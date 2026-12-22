@@ -11,7 +11,7 @@ class SourceLayoutTest:
     """The sources sit where a reader looks for them and reach only what their layer allows: a source of `engine/src` sits next to its header or in a folder of one implementation under it, every file of the platform lives in the namespace of its folder, the source of a header of the Lua toolkit sits in `toolkit/` or in the folder of its header, the engine names no folder of the samples or the templates, apps include only the public headers of the engine, and a macro only configures a dependency."""
 
     # The folders that hold one implementation of a capability among others, of which the build picks one by the system interface, by what the platform allows or by whether Varn builds its TLS.
-    VARIANTS = frozenset({"libffi", "poco", "posix", "quic", "unavailable", "web", "windows"})
+    VARIANTS = frozenset({"android", "libffi", "poco", "posix", "quic", "unavailable", "web", "windows"})
     # The folders of the runtime of one platform, whose files live in the namespace `haylen::platform::<folder>`, while the root of the runtime, its folder `native` and the files of the context of the platform live in `haylen::platform`.
     PLATFORM_FOLDERS = frozenset({"android", "apple", "headless", "linux", "posix", "sdl", "server", "web", "windows", "worker"})
     PLATFORM_ROOTS = ("engine/include/haylen/platform/", "engine/src/platform/", "engine/src/runtime/", "engine/tests/platform/", "engine/tests/runtime/")

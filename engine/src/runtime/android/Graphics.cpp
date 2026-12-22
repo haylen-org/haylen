@@ -67,14 +67,14 @@ gpu::Surface Graphics::describeOutput(ANativeWindow& native, int width, int heig
     return {.kind = gpu::SurfaceKind::Android, .window = &native, .size = {.width = width, .height = height, .windowWidth = width, .windowHeight = height}, .sampleCount = settings.sampleCount, .vsync = settings.vsync};
 }
 
-// A device of OpenGL ES always draws through the context, and any other device draws into the window, which is missing while the activity has none.
+// A device of OpenGL ES always draws through the context, and any other device draws into the window, which is missing while the activity has none, with the transactions of the window.
 gpu::Surface Graphics::describeSurface(gpu::Api value) const {
     const gpu::Surface::Size size = window.getSurfaceSize();
     if (gpu::Devices::usesGlContext(value)) {
         return {.kind = gpu::SurfaceKind::Gl, .gl = egl.get(), .size = size, .sampleCount = settings.sampleCount, .vsync = settings.vsync};
     }
 
-    return {.kind = gpu::SurfaceKind::Android, .window = window.getNative(), .size = size, .sampleCount = settings.sampleCount, .vsync = settings.vsync};
+    return {.kind = gpu::SurfaceKind::Android, .window = window.getNative(), .size = size, .sampleCount = settings.sampleCount, .vsync = settings.vsync, .transactions = &transactions};
 }
 
 } // namespace haylen::platform::android

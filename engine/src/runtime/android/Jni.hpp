@@ -43,6 +43,9 @@ class Jni final {
     bool call(const Method& method, std::initializer_list<jvalue> arguments = {});
     [[nodiscard]] std::optional<bool> callBoolean(const Method& method, std::initializer_list<jvalue> arguments = {});
 
+    // Returns the object that the method returns, which is empty when the method threw or returned null.
+    [[nodiscard]] JavaLocalRef<jobject> callObject(const Method& method, std::initializer_list<jvalue> arguments = {});
+
     // Return the text of a byte array, or the texts of an array of byte arrays, that the method returns.
     [[nodiscard]] std::optional<std::string> callText(const Method& method, std::initializer_list<jvalue> arguments = {});
     [[nodiscard]] std::optional<std::vector<std::string>> callTexts(const Method& method, std::initializer_list<jvalue> arguments = {});

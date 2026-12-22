@@ -4,6 +4,7 @@
 #include <cstring>
 #include <format>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -11,6 +12,7 @@
 
 #include "gpu/DriverIssues.hpp"
 #include "gpu/vulkan/Conversions.hpp"
+#include "gpu/vulkan/HardwareBuffers.hpp"
 #include "gpu/vulkan/Instance.hpp"
 #include "haylen/core/Log.hpp"
 
@@ -184,6 +186,13 @@ void Context::createDevice() {
     // A driver that runs Vulkan over another API names the parts of Vulkan it lacks through this extension, which it then requires.
     if (has("VK_KHR_portability_subset")) {
         extensions.push_back("VK_KHR_portability_subset");
+    }
+
+    // The frames that present with the transactions of the window draw into buffers of the platform, which every extension that draws into them and hands their fences to the compositor brings together.
+    const std::span<const char* const> bufferExtensions = HardwareBuffers::getExtensions();
+    hardwareBuffers = !bufferExtensions.empty() && std::ranges::all_of(bufferExtensions, has);
+    if (hardwareBuffers) {
+        extensions.insert(extensions.end(), bufferExtensions.begin(), bufferExtensions.end());
     }
 
     // A present that carries an id lets the device wait until the display shows it, which both extensions bring together.

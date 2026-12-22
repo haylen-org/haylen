@@ -132,6 +132,7 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
         FrameLayout content = findViewById(contentViewId);
         overlays = new HaylenOverlayLayer(this, content);
         HaylenNativeViews.attach(this);
+        HaylenFrameTransactions.attach(mSurfaceView);
         turnScreen = new HaylenTurnScreen(this, content);
         turnScreen.report(getResources().getConfiguration());
         textInput = new HaylenTextInput(this, content);
@@ -361,6 +362,7 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
         HaylenPlugins.activityDestroyed(this);
         overlays.removeAll();
         HaylenNativeViews.detach(this);
+        HaylenFrameTransactions.detach(mSurfaceView);
         splash.dismiss();
         accessibility.unregister();
         accessibilityTree.detach();

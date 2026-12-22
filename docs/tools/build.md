@@ -310,10 +310,11 @@ The Android SDK keeps the list `HAYLEN_ANDROID_LIBRARIES` of the same file. The 
 | `mfplat`, `mfreadwrite`, `mfuuid` | Windows | The decoding of videos through Media Foundation. |
 | `uiautomationcore` | Windows | The accessibility of the UI for screen readers. |
 | `runtimeobject`, `CoreMessaging` | Windows | The display information of the Windows Runtime, which tells the changes of the brightness and the SDR white of a monitor, and the dispatcher queue of the thread of the window that its events reach. |
-| `android`, `log` | Android | The native activity, the window, the assets and the log. |
+| `android`, `log` | Android | The native activity, the window with its transactions, the assets and the log. |
 | `EGL` | Android | The context of OpenGL ES. |
 | `jnigraphics` | Android | The pixels of the bitmaps of the video streams of plugins. |
 | `mediandk` | Android | The decoding of videos, whose functions of Android 9 the decoder references weakly behind a check of the version, so apps run on Android 8.1 without videos. |
+| `nativewindow` | Android | The hardware buffers that the device of Vulkan draws the frames that move native views into, which the transactions of the window show from Android 14 on. |
 
 On Linux the runtime links no library of the desktop and opens `libgio-2.0.so.0`, `libfontconfig.so.1`, `libpulse.so.0` and `libpulse-mainloop-glib.so.0` while it runs, where the system has them, as the libraries that SDL and miniaudio open.
 

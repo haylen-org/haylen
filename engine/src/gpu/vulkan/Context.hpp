@@ -97,6 +97,11 @@ class Context final {
         return displayTiming;
     }
 
+    // Whether the device draws into the buffers of the platform that the compositor of the window shows, and hands their fences to it, which the frames that present with the transactions of the window need.
+    [[nodiscard]] bool hasHardwareBuffers() const noexcept {
+        return hardwareBuffers;
+    }
+
     // How many bits of a timestamp of the queue count, or none where the queue measures no time.
     [[nodiscard]] std::uint32_t getTimestampBits() const noexcept {
         return timestampBits;
@@ -167,6 +172,7 @@ class Context final {
     bool presentWait = false;
     bool displayTiming = false;
     bool memoryBudget = false;
+    bool hardwareBuffers = false;
     bool namesObjects = false;
     // The text of the last name given to an object, kept so naming never allocates once it holds the longest name.
     mutable std::string nameText;

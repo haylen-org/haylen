@@ -57,6 +57,7 @@ class LuaReachTest:
             "haylen/gpu/Devices.hpp": "The player picks the GPU device from it before any Lua runs.",
             "haylen/gpu/GlContext.hpp": "The platform hands its OpenGL context to the GPU devices of OpenGL.",
             "haylen/gpu/SurfaceTurn.hpp": "The GPU devices turn the passes of a turned swapchain with it.",
+            "haylen/gpu/WindowTransactions.hpp": "The platform hands the GPU devices the transactions of its window with it.",
             "haylen/graphics/ColorLut.hpp": "Lua loads a color table as the asset type `colorLut`.",
             "haylen/graphics/ExternalTextures.hpp": "Lua draws an external texture through the texture of a video or a stream.",
             "haylen/graphics/ShaderPackageError.hpp": "A shader package that the engine refuses reaches Lua as the sentence of its error.",

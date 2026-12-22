@@ -15,7 +15,14 @@ target_sources(haylen-gpu PRIVATE
   "${CMAKE_CURRENT_LIST_DIR}/Staging.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/Swapchain.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/UploadMemory.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/WindowFrames.cpp"
 )
+# The frames that present with the transactions of the window draw into the hardware buffers of Android, which the other systems lack.
+if(ANDROID)
+  target_sources(haylen-gpu PRIVATE "${CMAKE_CURRENT_LIST_DIR}/android/HardwareBuffers.cpp")
+else()
+  target_sources(haylen-gpu PRIVATE "${CMAKE_CURRENT_LIST_DIR}/unavailable/HardwareBuffers.cpp")
+endif()
 target_link_libraries(haylen-gpu PRIVATE haylen-vulkan-memory-allocator)
 target_compile_definitions(haylen-gpu PUBLIC HAYLEN_GPU_VULKAN)
 

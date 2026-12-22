@@ -30,6 +30,7 @@
 #include "runtime/android/Activity.hpp"
 #include "runtime/android/Bridge.hpp"
 #include "runtime/android/Displays.hpp"
+#include "runtime/android/FrameTransactions.hpp"
 #include "runtime/android/Gamepads.hpp"
 #include "runtime/android/InputEvents.hpp"
 #include "runtime/android/MouseWheel.hpp"
@@ -40,7 +41,7 @@
 
 namespace haylen::platform::android {
 
-Runtime::Runtime(Parts value) : window(value.activity), graphics(window), parts(std::move(value)) {}
+Runtime::Runtime(Parts value) : window(value.activity), graphics(window, *value.transactions), parts(std::move(value)) {}
 
 // The plugins of the process start as the library loads, and a process that ends before its first app closes the activity where that app would start. From then on every hold of the engine starts the app when no app runs.
 jint Runtime::load(JavaVM& vm) {

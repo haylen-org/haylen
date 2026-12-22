@@ -4,6 +4,7 @@ import android.graphics.SurfaceTexture;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Surface;
+import android.view.View;
 import dev.haylen.plugin.HaylenConnection;
 import dev.haylen.plugin.HaylenView;
 import java.nio.charset.StandardCharsets;
@@ -186,11 +187,12 @@ final class HaylenNativeViews {
         });
     }
 
-    // Applies the calls of the frame that ended on the main thread, with the framebuffer pixels in a pixel of the window, which a pixel density cap of the app lowers.
+    // Applies the calls of the frame that ended on the main thread, with the framebuffer pixels in a pixel of the window, which a pixel density cap of the app lowers, and the transaction of the window that shows the frame with them, so the views and the frame reach the screen together.
     static void commit(float scale) {
+        Consumer<View> transaction = HaylenFrameTransactions.take();
         List<Runnable> calls;
         synchronized (batchLock) {
-            if (batch.isEmpty()) {
+            if (batch.isEmpty() && transaction == null) {
                 return;
             }
 
@@ -209,6 +211,10 @@ final class HaylenNativeViews {
 
             if (layer != null) {
                 layer.order();
+            }
+
+            if (transaction != null) {
+                transaction.accept(layer);
             }
         });
     }

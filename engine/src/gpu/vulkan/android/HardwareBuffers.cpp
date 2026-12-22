@@ -1,0 +1,83 @@
+#include "gpu/vulkan/HardwareBuffers.hpp"
+
+#include <android/hardware_buffer.h>
+#include <unistd.h>
+
+#include <array>
+#include <bit>
+#include <cstdint>
+#include <format>
+#include <stdexcept>
+
+#include "gpu/vulkan/Context.hpp"
+
+namespace haylen::gpu::vulkan {
+
+std::span<const char* const> HardwareBuffers::getExtensions() noexcept {
+    static constexpr std::array<const char*, 3> kExtensions{VK_ANDROID_EXTERNAL_MEMORY_ANDROID_HARDWARE_BUFFER_EXTENSION_NAME, VK_EXT_QUEUE_FAMILY_FOREIGN_EXTENSION_NAME, VK_KHR_EXTERNAL_SEMAPHORE_FD_EXTENSION_NAME};
+    return kExtensions;
+}
+
+// The buffer takes the color format of the swapchain, which the formats of `AHardwareBuffer` hold for the formats that Android gives the surfaces of windows.
+std::optional<HardwareBuffers::Image> HardwareBuffers::make(const Context& context, VkExtent2D extent, VkFormat format) {
+    std::uint32_t bufferFormat = 0;
+    switch (format) {
+    case VK_FORMAT_R8G8B8A8_UNORM:
+        bufferFormat = AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM;
+        break;
+    case VK_FORMAT_R16G16B16A16_SFLOAT:
+        bufferFormat = AHARDWAREBUFFER_FORMAT_R16G16B16A16_FLOAT;
+        break;
+    case VK_FORMAT_A2B10G10R10_UNORM_PACK32:
+        bufferFormat = AHARDWAREBUFFER_FORMAT_R10G10B10A2_UNORM;
+        break;
+    default:
+        return std::nullopt;
+    }
+
+    const AHardwareBuffer_Desc description{.width = extent.width, .height = extent.height, .layers = 1, .format = bufferFormat, .usage = AHARDWAREBUFFER_USAGE_GPU_COLOR_OUTPUT | AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE | AHARDWAREBUFFER_USAGE_COMPOSER_OVERLAY, .stride = 0, .rfu0 = 0, .rfu1 = 0};
+    AHardwareBuffer* buffer = nullptr;
+    if (AHardwareBuffer_allocate(&description, &buffer) != 0) {
+        throw std::runtime_error(std::format("Android refused a buffer of {} by {} pixels for the frames that move native views with the window.", extent.width, extent.height));
+    }
+
+    Image made{.buffer = buffer};
+    try {
+        const VolkDeviceTable& vk = context.getFunctions();
+        const VkDevice device = context.getDevice();
+        VkAndroidHardwareBufferFormatPropertiesANDROID formatProperties{.sType = VK_STRUCTURE_TYPE_ANDROID_HARDWARE_BUFFER_FORMAT_PROPERTIES_ANDROID, .pNext = nullptr, .format = VK_FORMAT_UNDEFINED, .externalFormat = 0, .formatFeatures = 0, .samplerYcbcrConversionComponents = {}, .suggestedYcbcrModel = VK_SAMPLER_YCBCR_MODEL_CONVERSION_RGB_IDENTITY, .suggestedYcbcrRange = VK_SAMPLER_YCBCR_RANGE_ITU_FULL, .suggestedXChromaOffset = VK_CHROMA_LOCATION_COSITED_EVEN, .suggestedYChromaOffset = VK_CHROMA_LOCATION_COSITED_EVEN};
+        VkAndroidHardwareBufferPropertiesANDROID properties{.sType = VK_STRUCTURE_TYPE_ANDROID_HARDWARE_BUFFER_PROPERTIES_ANDROID, .pNext = &formatProperties, .allocationSize = 0, .memoryTypeBits = 0};
+        Context::check(vk.vkGetAndroidHardwareBufferPropertiesANDROID(device, buffer, &properties), "read a buffer of the window");
+
+        const VkExternalMemoryImageCreateInfo external{.sType = VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO, .pNext = nullptr, .handleTypes = VK_EXTERNAL_MEMORY_HANDLE_TYPE_ANDROID_HARDWARE_BUFFER_BIT_ANDROID};
+        const VkImageCreateInfo info{.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, .pNext = &external, .flags = 0, .imageType = VK_IMAGE_TYPE_2D, .format = format, .extent = {extent.width, extent.height, 1}, .mipLevels = 1, .arrayLayers = 1, .samples = VK_SAMPLE_COUNT_1_BIT, .tiling = VK_IMAGE_TILING_OPTIMAL, .usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, .sharingMode = VK_SHARING_MODE_EXCLUSIVE, .queueFamilyIndexCount = 0, .pQueueFamilyIndices = nullptr, .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED};
+        Context::check(vk.vkCreateImage(device, &info, nullptr, &made.image), "make an image of a buffer of the window");
+
+        // The memory of the buffer belongs to the image alone, as Vulkan asks of every imported buffer of Android.
+        const VkImportAndroidHardwareBufferInfoANDROID imported{.sType = VK_STRUCTURE_TYPE_IMPORT_ANDROID_HARDWARE_BUFFER_INFO_ANDROID, .pNext = nullptr, .buffer = buffer};
+        const VkMemoryDedicatedAllocateInfo dedicated{.sType = VK_STRUCTURE_TYPE_MEMORY_DEDICATED_ALLOCATE_INFO, .pNext = &imported, .image = made.image, .buffer = VK_NULL_HANDLE};
+        const VkMemoryAllocateInfo allocation{.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, .pNext = &dedicated, .allocationSize = properties.allocationSize, .memoryTypeIndex = static_cast<std::uint32_t>(std::countr_zero(properties.memoryTypeBits))};
+        Context::check(vk.vkAllocateMemory(device, &allocation, nullptr, &made.memory), "take the memory of a buffer of the window");
+        Context::check(vk.vkBindImageMemory(device, made.image, made.memory, 0), "bind the memory of a buffer of the window");
+    } catch (...) {
+        destroy(context, made);
+        throw;
+    }
+
+    return made;
+}
+
+void HardwareBuffers::destroy(const Context& context, const Image& image) noexcept {
+    const VolkDeviceTable& vk = context.getFunctions();
+    vk.vkDestroyImage(context.getDevice(), image.image, nullptr);
+    vk.vkFreeMemory(context.getDevice(), image.memory, nullptr);
+    AHardwareBuffer_release(static_cast<AHardwareBuffer*>(image.buffer));
+}
+
+void HardwareBuffers::closeFence(int fence) noexcept {
+    if (fence >= 0) {
+        close(fence);
+    }
+}
+
+} // namespace haylen::gpu::vulkan

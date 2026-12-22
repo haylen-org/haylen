@@ -46,6 +46,7 @@
 #include "runtime/android/Context.hpp"
 #include "runtime/android/Displays.hpp"
 #include "runtime/android/Fonts.hpp"
+#include "runtime/android/FrameTransactions.hpp"
 #include "runtime/android/Gamepads.hpp"
 #include "runtime/android/Jni.hpp"
 #include "runtime/android/NativeViews.hpp"
@@ -77,7 +78,8 @@ void Services::provide(RuntimePlugin& runtime, JavaVM& vm) {
     const auto androidOutputs = std::make_shared<Outputs>(jni);
     const auto androidTextInput = std::make_shared<TextInput>(jni);
     const auto plugins = std::make_shared<Plugins>(jni);
-    const auto androidRuntime = std::make_shared<Runtime>(Runtime::Parts{.activity = activity, .displays = androidDisplays, .gamepads = androidGamepads, .outputs = androidOutputs, .textInput = androidTextInput, .plugins = plugins});
+    const auto transactions = std::make_shared<FrameTransactions>(jni);
+    const auto androidRuntime = std::make_shared<Runtime>(Runtime::Parts{.activity = activity, .displays = androidDisplays, .gamepads = androidGamepads, .outputs = androidOutputs, .textInput = androidTextInput, .plugins = plugins, .transactions = transactions});
     const auto bridge = std::make_shared<Bridge>(jni);
     const auto androidScreens = std::make_shared<Screens>(jni);
     const auto tree = std::make_shared<AccessibilityTree>(jni);

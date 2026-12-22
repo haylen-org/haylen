@@ -28,6 +28,13 @@
     static void commit(float);
 }
 
+-keep class dev.haylen.HaylenFrameTransactions {
+    static boolean isAvailable();
+    static android.view.SurfaceControl$Transaction begin(int, int, int, int, boolean);
+    static android.view.SurfaceControl child();
+    static void hide();
+}
+
 -keep class dev.haylen.HaylenTextInput {
     static void edit(byte[]);
     static void finish();

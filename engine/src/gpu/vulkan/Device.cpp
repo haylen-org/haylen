@@ -62,6 +62,8 @@ Device::Device(const std::optional<Surface>& surface, const Settings& settings) 
             window.swapchain->attach(*context, frames.size(), VK_FORMAT_UNDEFINED, colorSpace);
             window.settings = {.size = surface->size, .sampleCount = surface->sampleCount, .vsync = surface->vsync, .transparent = surface->transparent};
             window.swapchain->configure(window.settings);
+            window.transactions = surface->transactions;
+            configureWindowFrames(window);
             updateSwapchainTarget();
         }
     } catch (...) {
@@ -449,6 +451,7 @@ void Device::commit() {
     }
 
     rules.commit();
+    withWindow = false;
 
     if (!frameOpen) {
         pollFrames();
@@ -472,6 +475,11 @@ void Device::commit() {
     signalSemaphores.clear();
     for (const std::unique_ptr<SurfaceChain>& chain : chains) {
         if (chain == nullptr || !chain->acquired) {
+            continue;
+        }
+
+        if (chain->transacted) {
+            releaseWindowFrame(*chain, frame.graphics);
             continue;
         }
 
@@ -531,6 +539,14 @@ void Device::commit() {
             continue;
         }
 
+        if (chain->transacted) {
+            chain->acquired = false;
+            chain->transacted = false;
+            presentedSinceWait = true;
+            chain->windowFrames->present(chain->imageIndex);
+            continue;
+        }
+
         const VkResult presented = chain->swapchain->present(chain->imageIndex);
         presentedSinceWait = presentedSinceWait || presented == VK_SUCCESS || presented == VK_SUBOPTIMAL_KHR;
         if (presented == VK_ERROR_OUT_OF_DATE_KHR || presented == VK_SUBOPTIMAL_KHR || presented == VK_ERROR_SURFACE_LOST_KHR || presented == VK_ERROR_FULL_SCREEN_EXCLUSIVE_MODE_LOST_EXT) {
@@ -554,8 +570,10 @@ void Device::commit() {
     Context::check(failure, "present the swapchain of a surface");
 }
 
-// Vulkan hands its frames to the window system through the swapchain of the surface, which joins no transaction of the window, so the frame presents as always.
-void Device::presentWithWindow() {}
+// The swapchain of Vulkan joins no transaction of the window, so the frame draws into a buffer that the transactions of the window show, where the platform offers them and the GPU draws into its buffers, and presents through the swapchain elsewhere.
+void Device::presentWithWindow() {
+    withWindow = true;
+}
 
 bool Device::paceWindow(int, std::function<void()>) {
     rules.requireNoPass();
@@ -641,10 +659,18 @@ void Device::waitForNextFrame() {
 // The frame of a lost device submits nothing, so it lets go of the images it acquired, and the surfaces go and come back without a frame that holds them.
 void Device::abandonFrame() noexcept {
     frameOpen = false;
+    withWindow = false;
     for (const std::unique_ptr<SurfaceChain>& chain : chains) {
-        if (chain != nullptr) {
-            chain->acquired = false;
+        if (chain == nullptr) {
+            continue;
         }
+
+        if (chain->transacted) {
+            chain->windowFrames->abandon(chain->imageIndex);
+            chain->transacted = false;
+        }
+
+        chain->acquired = false;
     }
 }
 
@@ -731,7 +757,12 @@ void Device::detachSurface() {
     SurfaceRules::requireNotDrawn(window.acquired);
 
     waitIdle();
-    forgetViews(*window.swapchain);
+    forgetViews(window.swapchain->getViews());
+    if (window.windowFrames) {
+        forgetViews(window.windowFrames->getViews());
+        window.windowFrames.reset();
+    }
+
     releaseRetired(completedSerial);
     window.swapchain.reset();
 }
@@ -744,6 +775,7 @@ void Device::attachSurface(const Surface& surface) {
     SurfaceChain& window = *chains.front();
     window.swapchain = std::move(made);
     window.settings = {.size = surface.size, .sampleCount = surface.sampleCount, .vsync = surface.vsync, .transparent = surface.transparent};
+    window.transactions = surface.transactions;
     window.dirty = true;
 }
 
@@ -791,7 +823,7 @@ void Device::removeSurface(int number) {
     SurfaceRules::requireNotDrawn(chain.acquired);
 
     waitIdle();
-    forgetViews(*chain.swapchain);
+    forgetViews(chain.swapchain->getViews());
     releaseRetired(completedSerial);
     chains[static_cast<std::size_t>(number)].reset();
 }
@@ -821,8 +853,8 @@ Device::SurfaceChain& Device::requireAddedChain(int surface) const {
     return SurfaceRules::require(surface == 0 ? nullptr : findChain(surface));
 }
 
-void Device::forgetViews(const Swapchain& chain) {
-    for (VkImageView view : chain.getViews()) {
+void Device::forgetViews(std::span<const VkImageView> views) {
+    for (VkImageView view : views) {
         renderPasses.forgetView(view, completedSerial);
     }
 }
@@ -835,11 +867,75 @@ void Device::reconfigureSwapchain(SurfaceChain& chain) {
         return;
     }
 
-    forgetViews(*chain.swapchain);
+    forgetViews(chain.swapchain->getViews());
+    if (chain.windowFrames) {
+        forgetViews(chain.windowFrames->getViews());
+    }
+
     releaseRetired(completedSerial);
     chain.swapchain->configure(chain.settings);
+    configureWindowFrames(chain);
     chain.dirty = false;
     updateSwapchainTarget();
+}
+
+// The frames that present with the window take the size, the turns and the formats of the images of the swapchain, so the passes and the pipelines of the swapchain draw into them alike.
+void Device::configureWindowFrames(SurfaceChain& chain) {
+    if (chain.transactions == nullptr || !context->hasHardwareBuffers()) {
+        return;
+    }
+
+    if (!chain.windowFrames) {
+        chain.windowFrames = std::make_unique<WindowFrames>(*context, *chain.transactions);
+    }
+
+    const Swapchain& swapchain = *chain.swapchain;
+    if (!swapchain.hasImages()) {
+        chain.windowFrames->destroyImages();
+        return;
+    }
+
+    chain.windowFrames->configure({.extent = swapchain.getExtent(), .format = swapchain.getFormat(), .colorSpace = swapchain.getColorSpace(), .turns = swapchain.getTurns(), .transparent = chain.settings.transparent});
+}
+
+// A frame that moves native views presents with the window where the window takes such frames, and so does every frame while the window has not shown the last frame that it took, so the frames keep their order.
+bool Device::presentsWithWindow(SurfaceChain& chain) {
+    WindowFrames* windowFrames = chain.windowFrames.get();
+    if (windowFrames == nullptr) {
+        return false;
+    }
+
+    if (!withWindow && windowFrames->getWindow().preparePlainPresent()) {
+        return false;
+    }
+
+    return windowFrames->isAvailable() && windowFrames->makeImages();
+}
+
+// A window that keeps every frame that long leaves this frame without an image, as a swapchain that keeps every image does, and the next frame asks again.
+bool Device::acquireWindowFrame(SurfaceChain& chain) {
+    if (!chain.windowFrames->acquire(Swapchain::kAcquireTimeout, chain.imageIndex)) {
+        return false;
+    }
+
+    chain.acquired = true;
+    chain.transacted = true;
+    chain.refusedSerial = 0;
+    return true;
+}
+
+// The submission waits until the window let go of the image and signals once it drew it, and the image goes to the compositor of the window, which reads it in the general layout.
+void Device::releaseWindowFrame(SurfaceChain& chain, VkCommandBuffer commands) {
+    WindowFrames& windowFrames = *chain.windowFrames;
+    const VkSemaphore released = windowFrames.takeReleased(chain.imageIndex);
+    if (released != VK_NULL_HANDLE) {
+        waitSemaphores.push_back(released);
+        waitStages.push_back(VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT);
+    }
+
+    signalSemaphores.push_back(windowFrames.getDrawn(chain.imageIndex));
+    const VkImageMemoryBarrier barrier{.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER, .pNext = nullptr, .srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, .dstAccessMask = 0, .oldLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, .newLayout = VK_IMAGE_LAYOUT_GENERAL, .srcQueueFamilyIndex = context->getQueueFamily(), .dstQueueFamilyIndex = VK_QUEUE_FAMILY_FOREIGN_EXT, .image = chain.getImage(), .subresourceRange = {.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .baseMipLevel = 0, .levelCount = 1, .baseArrayLayer = 0, .layerCount = 1}};
+    vk.vkCmdPipelineBarrier(commands, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, 0, 0, nullptr, 0, nullptr, 1, &barrier);
 }
 
 // The swapchain whose formats the pipelines of swapchain passes take: the one of the window, or while the window has none, such as for an app without a window, the first surface beyond it.
@@ -889,6 +985,10 @@ bool Device::acquireSwapchainImage(SurfaceChain& chain) {
 
     if (lost || !chain.swapchain->hasImages()) {
         return false;
+    }
+
+    if (presentsWithWindow(chain)) {
+        return acquireWindowFrame(chain);
     }
 
     VkResult result = chain.swapchain->acquire(frameIndex, acquireTimeout, chain.imageIndex);
@@ -1896,7 +1996,6 @@ void Device::beginSwapchainPass(const PassDesc& desc) {
     const Swapchain& swapchain = *chain.swapchain;
     pass.turns = swapchain.getTurns();
     pass.window = swapchain.getWindowExtent();
-    const std::uint32_t imageIndex = chain.imageIndex;
     const VkCommandBuffer commands = frames[frameIndex].graphics;
     const bool multisampled = swapchain.getSamples() != VK_SAMPLE_COUNT_1_BIT;
     const VkAttachmentLoadOp load = Conversions::toLoad(desc.load);
@@ -1907,7 +2006,7 @@ void Device::beginSwapchainPass(const PassDesc& desc) {
     const VkImageSubresourceRange colorRange{.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .baseMipLevel = 0, .levelCount = 1, .baseArrayLayer = 0, .layerCount = 1};
     const VkImageLayout colorLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
     const VkImageLayout depthLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
-    imageBarriers.push_back(ImageLayouts::makeBarrier(swapchain.getImage(imageIndex), colorRange, chain.drawn ? colorLayout : VK_IMAGE_LAYOUT_UNDEFINED, previous, colorLayout));
+    imageBarriers.push_back(ImageLayouts::makeBarrier(chain.getImage(), colorRange, chain.drawn ? colorLayout : VK_IMAGE_LAYOUT_UNDEFINED, previous, colorLayout));
     if (multisampled) {
         imageBarriers.push_back(ImageLayouts::makeBarrier(swapchain.getColorImage(), colorRange, colorLayout, VK_IMAGE_LAYOUT_UNDEFINED, colorLayout));
     }
@@ -1920,10 +2019,10 @@ void Device::beginSwapchainPass(const PassDesc& desc) {
 
     PassTarget target{.colorCount = 1, .hasDepth = true, .extent = swapchain.getExtent()};
     AttachmentTarget& color = target.colors[0];
-    color = {.view = multisampled ? swapchain.getColorView() : swapchain.getView(imageIndex), .format = swapchain.getFormat(), .samples = swapchain.getSamples(), .load = load, .store = multisampled ? VK_ATTACHMENT_STORE_OP_DONT_CARE : VK_ATTACHMENT_STORE_OP_STORE};
+    color = {.view = multisampled ? swapchain.getColorView() : chain.getView(), .format = swapchain.getFormat(), .samples = swapchain.getSamples(), .load = load, .store = multisampled ? VK_ATTACHMENT_STORE_OP_DONT_CARE : VK_ATTACHMENT_STORE_OP_STORE};
     color.clear.color = {{desc.clear.r, desc.clear.g, desc.clear.b, desc.clear.a}};
     if (multisampled) {
-        color.resolveView = swapchain.getView(imageIndex);
+        color.resolveView = chain.getView();
         color.resolveFormat = swapchain.getFormat();
         color.resolveMode = VK_RESOLVE_MODE_AVERAGE_BIT;
     }

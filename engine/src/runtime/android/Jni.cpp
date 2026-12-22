@@ -96,6 +96,16 @@ std::optional<bool> Jni::callBoolean(const Method& method, std::initializer_list
     return result == JNI_TRUE;
 }
 
+JavaLocalRef<jobject> Jni::callObject(const Method& method, std::initializer_list<jvalue> arguments) {
+    JNIEnv& env = getEnv();
+    JavaLocalRef<jobject> result(env, env.CallStaticObjectMethodA(method.owner, method.id, arguments.begin()));
+    if (clearException(env)) {
+        return {env, nullptr};
+    }
+
+    return result;
+}
+
 std::optional<std::string> Jni::callText(const Method& method, std::initializer_list<jvalue> arguments) {
     JNIEnv& env = getEnv();
     const JavaLocalRef bytes(env, static_cast<jbyteArray>(env.CallStaticObjectMethodA(method.owner, method.id, arguments.begin())));

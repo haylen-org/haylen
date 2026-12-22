@@ -4,6 +4,7 @@
 
 #include "haylen/gpu/Device.hpp"
 #include "haylen/gpu/Surface.hpp"
+#include "haylen/gpu/WindowTransactions.hpp"
 #include "runtime/android/EglContext.hpp"
 #include "runtime/android/Window.hpp"
 
@@ -18,7 +19,8 @@ class Graphics final {
         bool vsync = true;
     };
 
-    explicit Graphics(const Window& activityWindow) noexcept : window(activityWindow) {}
+    // Takes the window of the activity and the transactions of that window, which the device of Vulkan presents the frames that move native views through.
+    Graphics(const Window& activityWindow, gpu::WindowTransactions& windowTransactions) noexcept : window(activityWindow), transactions(windowTransactions) {}
 
     // Takes the settings of the window, before the first device.
     void configure(Settings value) noexcept {
@@ -66,6 +68,7 @@ class Graphics final {
     void makeContext();
 
     const Window& window;
+    gpu::WindowTransactions& transactions;
     Settings settings;
     gpu::Api api = gpu::Api::None;
     std::unique_ptr<EglContext> egl;

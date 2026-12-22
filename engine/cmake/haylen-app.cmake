@@ -13,8 +13,8 @@ set(HAYLEN_APPLE_FRAMEWORKS_MACCATALYST ${HAYLEN_APPLE_FRAMEWORKS_IOS} IOKit)
 set(HAYLEN_APPLE_FRAMEWORKS_TVOS ${HAYLEN_APPLE_FRAMEWORKS_IOS})
 set(HAYLEN_APPLE_FRAMEWORKS_VISIONOS ${HAYLEN_APPLE_FRAMEWORKS_IOS})
 
-# The system libraries that the engine needs on Android, which the engine port of the tooling checks against the libraries that the library of each app needs. The native activity, the window and the assets come from `android` and the log from `log`, the context of OpenGL ES comes from EGL, through which the device of OpenGL ES loads its functions, the video streams of plugins read the pixels of bitmaps through `jnigraphics`, and videos decode through `mediandk`, whose functions of Android 9 the runtime references weakly behind checks of the version, as `__ANDROID_UNAVAILABLE_SYMBOLS_ARE_WEAK__` makes the headers of the NDK declare them.
-set(HAYLEN_ANDROID_LIBRARIES android log EGL jnigraphics mediandk)
+# The system libraries that the engine needs on Android, which the engine port of the tooling checks against the libraries that the library of each app needs. The native activity, the window and the assets come from `android` and the log from `log`, the context of OpenGL ES comes from EGL, through which the device of OpenGL ES loads its functions, the video streams of plugins read the pixels of bitmaps through `jnigraphics`, the device of Vulkan draws the frames that move native views into the hardware buffers of `nativewindow`, and videos decode through `mediandk`, whose functions of Android 9 the runtime references weakly behind checks of the version, as `__ANDROID_UNAVAILABLE_SYMBOLS_ARE_WEAK__` makes the headers of the NDK declare them.
+set(HAYLEN_ANDROID_LIBRARIES android log EGL jnigraphics mediandk nativewindow)
 
 # Adds the system libraries and link options every runtime needs, with PUBLIC for the runtime the engine builds and INTERFACE for the one an installed SDK imports.
 function(haylen_link_runtime_platform target scope)

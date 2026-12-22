@@ -7,6 +7,7 @@
 namespace haylen::gpu {
 
 class GlContext;
+class WindowTransactions;
 
 // The window a device draws into, as the platform hands it over: the native handles of the window that the graphics API makes its swapchain on, the size of its drawable in pixels and how the frames reach the screen.
 struct Surface {
@@ -45,6 +46,9 @@ struct Surface {
 
     // Whether the window shows what lies behind it through the alpha of its pixels, which the swapchain then composites as premultiplied.
     bool transparent = false;
+
+    // The transactions of the window, through which a device whose swapchain joins none presents the frames that move native views with the window, where the platform offers them.
+    WindowTransactions* transactions = nullptr;
 };
 
 } // namespace haylen::gpu

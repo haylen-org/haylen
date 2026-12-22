@@ -33,6 +33,7 @@
 #include "gpu/vulkan/Retired.hpp"
 #include "gpu/vulkan/Swapchain.hpp"
 #include "gpu/vulkan/UploadMemory.hpp"
+#include "gpu/vulkan/WindowFrames.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/gpu/DeviceOptions.hpp"
 #include "haylen/gpu/Devices.hpp"
@@ -287,6 +288,19 @@ class Device final : public gpu::Device {
 
         // The serial of the frame whose acquire found no image of the swapchain, whose later passes into the surface draw nothing instead of asking again.
         std::uint64_t refusedSerial = 0;
+
+        // The transactions of the window, where the platform offers them, with the frames that present through them where the GPU draws into the buffers of the platform, and whether the frame that records draws into one of those frames at the image index instead of the swapchain.
+        WindowTransactions* transactions = nullptr;
+        std::unique_ptr<WindowFrames> windowFrames;
+        bool transacted = false;
+
+        [[nodiscard]] VkImage getImage() const noexcept {
+            return transacted ? windowFrames->getImage(imageIndex) : swapchain->getImage(imageIndex);
+        }
+
+        [[nodiscard]] VkImageView getView() const noexcept {
+            return transacted ? windowFrames->getView(imageIndex) : swapchain->getView(imageIndex);
+        }
     };
 
     // The color format, depth format and sample count of the swapchain of the window that pipelines drawing into a swapchain take, whose generation changes with any of them. The swapchains of the other surfaces take them too.
@@ -386,8 +400,12 @@ class Device final : public gpu::Device {
     [[nodiscard]] SurfaceChain* findChain(int surface) const noexcept;
     [[nodiscard]] SurfaceChain& requireChain(int surface) const;
     [[nodiscard]] SurfaceChain& requireAddedChain(int surface) const;
-    void forgetViews(const Swapchain& chain);
+    void forgetViews(std::span<const VkImageView> views);
     void reconfigureSwapchain(SurfaceChain& chain);
+    void configureWindowFrames(SurfaceChain& chain);
+    [[nodiscard]] bool presentsWithWindow(SurfaceChain& chain);
+    [[nodiscard]] bool acquireWindowFrame(SurfaceChain& chain);
+    void releaseWindowFrame(SurfaceChain& chain, VkCommandBuffer commands);
     [[nodiscard]] const Swapchain* findTargetSwapchain() const noexcept;
     // The color format of the swapchains that exist, or `VK_FORMAT_UNDEFINED` while none does.
     [[nodiscard]] VkFormat getDrawnFormat() const noexcept;
@@ -477,6 +495,9 @@ class Device final : public gpu::Device {
 
     // Whether a frame presented a surface since the platform last waited for the display.
     bool presentedSinceWait = false;
+
+    // Whether the frame that records presents with the window, which its commit ends.
+    bool withWindow = false;
     std::uint64_t nextSerial = 1;
     std::uint64_t completedSerial = 0;
     std::optional<double> gpuFrameSeconds;

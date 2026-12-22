@@ -26,6 +26,7 @@ namespace haylen::platform::android {
 
 class Activity;
 class Displays;
+class FrameTransactions;
 class Gamepads;
 class Outputs;
 class Plugins;
@@ -34,7 +35,7 @@ class TextInput;
 // Plays the app of the process. Its frame thread runs while a `GameActivity` shows the app or a hold of the engine lasts: it creates the player as it starts, starts the app when the first activity first shows its window or at once for a hold, draws a frame for each refresh of the display while the activity is resumed and has a window or a display of a plugin shows the app, ticks the app otherwise, and ends the app when it quits, or once no activity is attached and no hold lasts. An activity that is destroyed while a hold lasts detaches from the app, which runs on without a window, and the next activity attaches to the same app. The callbacks of the activity run on the UI thread and reach the frame thread through a queue, in order with the input, and a callback that ends the window or the activity returns only once the frame thread let go of it. A quit finishes the activity like the back button does, and the process lives on, so a new activity or hold starts the frame thread anew.
 class Runtime final {
   public:
-    // The capabilities that the frame thread reaches: the activity of the Java side, the displays, the controllers, the outputs and the text input of the process, whose editing keeps back with the app, and the plugins of the Java side, which stop once the app ends.
+    // The capabilities that the frame thread reaches: the activity of the Java side, the displays, the controllers, the outputs and the text input of the process, whose editing keeps back with the app, the plugins of the Java side, which stop once the app ends, and the transactions of the window of the activity.
     struct Parts {
         std::shared_ptr<Activity> activity;
         std::shared_ptr<Displays> displays;
@@ -42,6 +43,7 @@ class Runtime final {
         std::shared_ptr<Outputs> outputs;
         std::shared_ptr<const TextInput> textInput;
         std::shared_ptr<Plugins> plugins;
+        std::shared_ptr<FrameTransactions> transactions;
     };
 
     explicit Runtime(Parts value);
