@@ -5,12 +5,15 @@
 #include <string>
 #include <vector>
 
+#include "haylen/math/Vec3.hpp"
+
 namespace haylen::core {
 class JsonReader;
 }
 
 namespace haylen::animation3d {
 
+class ModifierPose3D;
 class Skeleton3D;
 
 // A chain of bones from a root bone down to a tip bone, each the parent of the next, such as a leg, a spine or a tail, which the solvers of inverse kinematics move.
@@ -33,6 +36,9 @@ class BoneChain3D final {
     [[nodiscard]] std::span<const std::size_t> getBones() const noexcept {
         return bones;
     }
+
+    // Turns each bone of the chain from the root down so its next joint lies toward the point of the same place of the chain, which keeps the lengths of the bones. The points hold one place for each bone of the chain.
+    void aim(ModifierPose3D& pose, std::span<const math::Vec3> points) const;
 
     // Reads the names of the keys `root` and `tip` of a description.
     [[nodiscard]] static BoneChain3D read(const core::JsonReader& description);

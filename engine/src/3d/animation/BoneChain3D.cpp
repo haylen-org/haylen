@@ -5,8 +5,10 @@
 #include <stdexcept>
 #include <utility>
 
+#include "haylen/3d/animation/ModifierPose3D.hpp"
 #include "haylen/3d/animation/Skeleton3D.hpp"
 #include "haylen/core/JsonReader.hpp"
+#include "haylen/math/Quat.hpp"
 
 namespace haylen::animation3d {
 
@@ -35,6 +37,18 @@ void BoneChain3D::bind(const Skeleton3D& skeleton) {
 
     std::ranges::reverse(found);
     bones = std::move(found);
+}
+
+// Each turn moves the bones under it along, so a bone turns from where its next joint lies now.
+void BoneChain3D::aim(ModifierPose3D& pose, std::span<const math::Vec3> points) const {
+    for (std::size_t index = 0; index + 1 < bones.size(); ++index) {
+        const math::Vec3 joint = pose.getModel(bones[index]).position;
+        const math::Vec3 now = pose.getModel(bones[index + 1]).position - joint;
+        const math::Vec3 wanted = points[index + 1] - joint;
+        if (now.getLength() > 1e-6F && wanted.getLength() > 1e-6F) {
+            pose.rotateModel(bones[index], math::Quat::between(now, wanted));
+        }
+    }
 }
 
 BoneChain3D BoneChain3D::read(const core::JsonReader& description) {

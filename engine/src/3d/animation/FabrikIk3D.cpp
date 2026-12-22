@@ -1,12 +1,12 @@
 #include "haylen/3d/animation/FabrikIk3D.hpp"
 
 #include <cmath>
+#include <span>
 #include <stdexcept>
 #include <utility>
 
 #include "haylen/3d/animation/ModifierPose3D.hpp"
 #include "haylen/core/JsonReader.hpp"
-#include "haylen/math/Quat.hpp"
 
 namespace haylen::animation3d {
 
@@ -26,7 +26,6 @@ void FabrikIk3D::bind(const Skeleton3D& skeleton) {
     lengths.resize(points.size() - 1);
 }
 
-// Each bone turns from where its next joint lies now toward the place that the points reached, from the root down, so every turn moves the bones under it along.
 void FabrikIk3D::apply(ModifierPose3D& pose) {
     const std::span<const std::size_t> bones = settings.chain.getBones();
     for (std::size_t index = 0; index < bones.size(); ++index) {
@@ -38,14 +37,7 @@ void FabrikIk3D::apply(ModifierPose3D& pose) {
     }
 
     reach(pose.resolve(getTarget()).position);
-    for (std::size_t index = 0; index + 1 < bones.size(); ++index) {
-        const math::Vec3 joint = pose.getModel(bones[index]).position;
-        const math::Vec3 now = pose.getModel(bones[index + 1]).position - joint;
-        const math::Vec3 wanted = points[index + 1] - joint;
-        if (now.getLength() > 1e-6F && wanted.getLength() > 1e-6F) {
-            pose.rotateModel(bones[index], math::Quat::between(now, wanted));
-        }
-    }
+    settings.chain.aim(pose, points);
 }
 
 // A target beyond the reach of the chain stretches it straight toward the target, and a target within it takes passes from the tip and back from the root until the tip lies within the tolerance.

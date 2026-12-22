@@ -1451,6 +1451,7 @@ haylen_add_plugin(haylen.animation3d CLASS haylen::animation3d::Animation3DPlugi
     src/3d/animation/BoneChain3D.cpp
     src/3d/animation/BoneMap3D.cpp
     src/3d/animation/CcdIk3D.cpp
+    src/3d/animation/ChainLimits3D.cpp
     src/3d/animation/Clip3D.cpp
     src/3d/animation/ClipPlayer3D.cpp
     src/3d/animation/ClipRetargeter3D.cpp
@@ -1461,6 +1462,7 @@ haylen_add_plugin(haylen.animation3d CLASS haylen::animation3d::Animation3DPlugi
     src/3d/animation/GltfClip3DReader.cpp
     src/3d/animation/GltfNodeNames3D.cpp
     src/3d/animation/Humanoid3D.cpp
+    src/3d/animation/JacobianIk3D.cpp
     src/3d/animation/JointLimit3D.cpp
     src/3d/animation/LimitAngularVelocity3D.cpp
     src/3d/animation/LimitRotation3D.cpp
@@ -1478,6 +1480,7 @@ haylen_add_plugin(haylen.animation3d CLASS haylen::animation3d::Animation3DPlugi
     src/3d/animation/Skin3D.cpp
     src/3d/animation/SkinWeights3D.cpp
     src/3d/animation/Skinning3D.cpp
+    src/3d/animation/SplineIk3D.cpp
     src/3d/animation/Track3D.cpp
     src/3d/animation/TwistDistribution3D.cpp
     src/3d/animation/TwoBoneIk3D.cpp

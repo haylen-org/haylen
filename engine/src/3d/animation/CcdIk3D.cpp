@@ -1,12 +1,11 @@
 #include "haylen/3d/animation/CcdIk3D.hpp"
 
 #include <cmath>
-#include <format>
+#include <span>
 #include <stdexcept>
 #include <utility>
 
 #include "haylen/3d/animation/ModifierPose3D.hpp"
-#include "haylen/3d/animation/Skeleton3D.hpp"
 #include "haylen/core/JsonReader.hpp"
 
 namespace haylen::animation3d {
@@ -21,24 +20,9 @@ CcdIk3D::CcdIk3D(Settings value) : settings(std::move(value)) {
     }
 }
 
-// A joint turns around the direction toward the next bone of the chain, so its twist is the turn of the bone around its own length.
 void CcdIk3D::bind(const Skeleton3D& skeleton) {
     settings.chain.bind(skeleton);
-    const std::span<const std::size_t> bones = settings.chain.getBones();
-    for (const auto& [name, limit] : settings.limits) {
-        const std::optional<std::size_t> bone = skeleton.findBone(name);
-        if (!bone || std::ranges::find(bones.begin(), bones.end() - 1, *bone) == bones.end() - 1) {
-            throw std::invalid_argument(std::format("The chain from \"{}\" to \"{}\" limits the bone \"{}\", which is no joint above its tip.", settings.chain.getRoot(), settings.chain.getTip(), name));
-        }
-    }
-
-    joints.assign(bones.size(), {});
-    for (std::size_t index = 0; index + 1 < bones.size(); ++index) {
-        const Skeleton3D::Bone& bone = skeleton.getBones()[bones[index]];
-        const math::Vec3 next = skeleton.getBones()[bones[index + 1]].rest.position;
-        const auto limit = settings.limits.find(bone.name);
-        joints[index] = {.limit = limit == settings.limits.end() ? std::nullopt : std::optional<JointLimit3D>(limit->second), .rest = bone.rest.rotation, .axis = next.isZero() ? math::Vec3::up() : next.getNormalized()};
-    }
+    settings.limits.bind(skeleton, settings.chain);
 }
 
 void CcdIk3D::apply(ModifierPose3D& pose) {
@@ -60,12 +44,7 @@ void CcdIk3D::apply(ModifierPose3D& pose) {
             }
 
             pose.rotateModel(bone, math::Quat::between(toTip, toTarget));
-            const Joint& limited = joints[index];
-            if (limited.limit) {
-                math::Transform3D local = pose.getLocal(bone);
-                local.rotation = limited.limit->clamp(local.rotation, limited.rest, limited.axis);
-                pose.setLocal(bone, local);
-            }
+            settings.limits.clamp(pose, index, bone);
         }
     }
 }
@@ -75,12 +54,7 @@ std::shared_ptr<CcdIk3D> CcdIk3D::read(const core::JsonReader& description) {
     Settings value{.chain = BoneChain3D::read(description)};
     value.iterations = description.readWhole<std::size_t>("iterations", value.iterations);
     value.tolerance = description.readFloat("tolerance", value.tolerance);
-    if (const std::optional<core::JsonReader> limits = description.find("limits")) {
-        limits->requireObject();
-        for (const auto& [name, limit] : limits->getValue().items()) {
-            value.limits.insert_or_assign(name, JointLimit3D::read(limits->at(name)));
-        }
-    }
+    value.limits = ChainLimits3D::read(description);
 
     return std::make_shared<CcdIk3D>(std::move(value));
 }

@@ -1,17 +1,11 @@
 #pragma once
 
 #include <cstddef>
-#include <map>
 #include <memory>
-#include <optional>
-#include <string>
-#include <vector>
 
 #include "haylen/3d/animation/BoneChain3D.hpp"
-#include "haylen/3d/animation/JointLimit3D.hpp"
+#include "haylen/3d/animation/ChainLimits3D.hpp"
 #include "haylen/3d/animation/SkeletonModifier3D.hpp"
-#include "haylen/math/Quat.hpp"
-#include "haylen/math/Vec3.hpp"
 
 namespace haylen::core {
 class JsonReader;
@@ -29,8 +23,7 @@ class CcdIk3D final : public SkeletonModifier3D {
         // How close in meters the tip comes to the target before the passes stop.
         float tolerance = 0.001F;
 
-        // The limits of the joints by the names of their bones, which turn around the direction toward the next bone of the chain.
-        std::map<std::string, JointLimit3D, std::less<>> limits{};
+        ChainLimits3D limits{};
     };
 
     // Throws `std::invalid_argument` for no iterations, a tolerance that is not a finite number above zero and a limit of a bone outside the chain, which `bind` finds.
@@ -47,15 +40,7 @@ class CcdIk3D final : public SkeletonModifier3D {
     [[nodiscard]] static std::shared_ptr<CcdIk3D> read(const core::JsonReader& description);
 
   private:
-    // The limit of a joint of the chain with the rest rotation and the axis it turns from.
-    struct Joint {
-        std::optional<JointLimit3D> limit{};
-        math::Quat rest{};
-        math::Vec3 axis{};
-    };
-
     Settings settings;
-    std::vector<Joint> joints;
 };
 
 } // namespace haylen::animation3d

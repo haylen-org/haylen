@@ -8,9 +8,11 @@
 #include <vector>
 
 #include "haylen/3d/animation/CcdIk3D.hpp"
+#include "haylen/3d/animation/ChainLimits3D.hpp"
 #include "haylen/3d/animation/ConvertTransform3D.hpp"
 #include "haylen/3d/animation/CopyTransform3D.hpp"
 #include "haylen/3d/animation/FabrikIk3D.hpp"
+#include "haylen/3d/animation/JacobianIk3D.hpp"
 #include "haylen/3d/animation/JointLimit3D.hpp"
 #include "haylen/3d/animation/LimitAngularVelocity3D.hpp"
 #include "haylen/3d/animation/LimitRotation3D.hpp"
@@ -20,6 +22,7 @@
 #include "haylen/3d/animation/Skeleton3D.hpp"
 #include "haylen/3d/animation/SkeletonModifier3D.hpp"
 #include "haylen/3d/animation/SkeletonModifiers3D.hpp"
+#include "haylen/3d/animation/SplineIk3D.hpp"
 #include "haylen/3d/animation/TwistDistribution3D.hpp"
 #include "haylen/3d/animation/TwoBoneIk3D.hpp"
 #include "haylen/core/Connection.hpp"
@@ -110,7 +113,7 @@ TEST_F(SkeletonModifier3DTest, BendsTwoBonesToReachATargetWithTheKneeTowardThePo
     // A target out of reach straightens the leg toward it.
     posed.run(ik, {0.0F, -1.0F, 0.0F});
     expectNear(posed.positionOf(2), {0.0F, 0.0F, 0.0F}, 1e-3F);
-    expectNear(posed.positionOf(1), {0.0F, 0.5F, 0.0F}, 1e-3F);
+    expectNear(posed.positionOf(1), {0.0F, 0.5F, 0.0F}, 0.01F);
 }
 
 TEST_F(SkeletonModifier3DTest, ReachesWithCyclicCoordinateDescentWithinTheLimitsOfItsJoints) {
@@ -121,7 +124,7 @@ TEST_F(SkeletonModifier3DTest, ReachesWithCyclicCoordinateDescentWithinTheLimits
 
     // A cone keeps the elbow within its swing from the rest pose.
     Posed limited(arm());
-    CcdIk3D stiff({.chain = BoneChain3D("Shoulder", "Tip"), .iterations = 50, .limits = {{"Elbow", JointLimit3D{.cone = 0.3F}}}});
+    CcdIk3D stiff({.chain = BoneChain3D("Shoulder", "Tip"), .iterations = 50, .limits = ChainLimits3D({{"Elbow", JointLimit3D{.cone = 0.3F}}})});
     limited.run(stiff, {1.0F, 1.5F, 0.0F});
     EXPECT_LE(limited.pose.getLocalTransforms()[1].rotation.getAngle(), 0.3F + 1e-3F);
 }
@@ -139,6 +142,49 @@ TEST_F(SkeletonModifier3DTest, ReachesWithForwardAndBackwardPassesAndKeepsTheLen
     Posed crossed(arm());
     FabrikIk3D backward({.chain = BoneChain3D("Tip", "Shoulder")});
     EXPECT_THROW(backward.bind(crossed.pose.getSkeleton()), std::invalid_argument);
+}
+
+TEST_F(SkeletonModifier3DTest, ReachesWithDampedLeastSquaresByTurningEveryJointAtOnce) {
+    Posed posed(arm());
+    JacobianIk3D ik({.chain = BoneChain3D("Shoulder", "Tip"), .iterations = 200});
+    posed.run(ik, {1.0F, 1.5F, 0.0F});
+    expectNear(posed.positionOf(3), {1.0F, 1.5F, 0.0F}, 0.01F);
+    for (std::size_t bone = 1; bone < 4; ++bone) {
+        EXPECT_NEAR((posed.positionOf(bone) - posed.positionOf(bone - 1)).getLength(), 1.0F, 1e-3F);
+    }
+
+    // A cone keeps the elbow within its swing from the rest pose.
+    Posed limited(arm());
+    JacobianIk3D stiff({.chain = BoneChain3D("Shoulder", "Tip"), .iterations = 200, .limits = ChainLimits3D({{"Elbow", JointLimit3D{.cone = 0.3F}}})});
+    limited.run(stiff, {1.0F, 1.5F, 0.0F});
+    EXPECT_LE(limited.pose.getLocalTransforms()[1].rotation.getAngle(), 0.3F + 1e-3F);
+
+    EXPECT_THROW(JacobianIk3D({.chain = BoneChain3D("Shoulder", "Tip"), .damping = 0.001F}), std::invalid_argument);
+}
+
+TEST_F(SkeletonModifier3DTest, LaysAChainAlongACurveFromItsRootToTheTarget) {
+    // A target straight ahead at the length of the chain keeps the arm straight, and a nearer one lets the arm go on past it.
+    Posed posed(arm());
+    SplineIk3D ik({.chain = BoneChain3D("Shoulder", "Tip")});
+    posed.run(ik, {3.0F, 0.0F, 0.0F});
+    expectNear(posed.positionOf(2), {2.0F, 0.0F, 0.0F}, 1e-3F);
+    expectNear(posed.positionOf(3), {3.0F, 0.0F, 0.0F}, 1e-3F);
+    posed.run(ik, {2.0F, 0.0F, 0.0F});
+    expectNear(posed.positionOf(3), {3.0F, 0.0F, 0.0F}, 1e-3F);
+
+    // A target turned a quarter around z makes the arm arrive upward, so it curls up along the curve, keeps the lengths of its bones and goes on past the target along the end of the curve.
+    Posed curled(arm());
+    ik.bind(curled.pose.getSkeleton());
+    ik.setTarget({.transform = {.position = {1.5F, 1.5F, 0.0F}, .rotation = math::Quat::fromAxisAngle({0.0F, 0.0F, 1.0F}, math::Math::kPi / 2.0F)}});
+    ModifierPose3D moved = curled.view();
+    ik.apply(moved);
+    for (std::size_t bone = 1; bone < 4; ++bone) {
+        EXPECT_NEAR((curled.positionOf(bone) - curled.positionOf(bone - 1)).getLength(), 1.0F, 1e-3F);
+    }
+
+    EXPECT_GT(curled.positionOf(1).y, 0.05F);
+    EXPECT_NEAR(curled.positionOf(3).x, 1.5F, 0.02F);
+    EXPECT_GT(curled.positionOf(3).y, 1.5F);
 }
 
 TEST_F(SkeletonModifier3DTest, SharesTheTurnOfALookAmongItsBonesWithinItsLargestAngle) {

@@ -10,9 +10,11 @@
 #include "haylen/3d/animation/ConvertTransform3D.hpp"
 #include "haylen/3d/animation/CopyTransform3D.hpp"
 #include "haylen/3d/animation/FabrikIk3D.hpp"
+#include "haylen/3d/animation/JacobianIk3D.hpp"
 #include "haylen/3d/animation/LimitAngularVelocity3D.hpp"
 #include "haylen/3d/animation/LimitRotation3D.hpp"
 #include "haylen/3d/animation/LookAt3D.hpp"
+#include "haylen/3d/animation/SplineIk3D.hpp"
 #include "haylen/3d/animation/TwistDistribution3D.hpp"
 #include "haylen/3d/animation/TwoBoneIk3D.hpp"
 #include "haylen/animation/AnimationPlugin.hpp"
@@ -51,6 +53,8 @@ void Animation3DPlugin::addBuiltInModifiers() {
     (void)skeletonModifiers.add("twoBone", &TwoBoneIk3D::read, owner);
     (void)skeletonModifiers.add("ccd", &CcdIk3D::read, owner);
     (void)skeletonModifiers.add("fabrik", &FabrikIk3D::read, owner);
+    (void)skeletonModifiers.add("jacobian", &JacobianIk3D::read, owner);
+    (void)skeletonModifiers.add("spline", &SplineIk3D::read, owner);
     (void)skeletonModifiers.add("lookAt", &LookAt3D::read, owner);
     (void)skeletonModifiers.add("copyTransform", &CopyTransform3D::read, owner);
     (void)skeletonModifiers.add("convertTransform", &ConvertTransform3D::read, owner);
