@@ -3,7 +3,10 @@
 #include <algorithm>
 #include <climits>
 #include <cmath>
+#include <format>
+#include <memory>
 #include <numeric>
+#include <optional>
 #include <stdexcept>
 
 namespace haylen::animation2d {
@@ -145,6 +148,10 @@ AtlasBuilder::Packed AtlasBuilder::pack(const Options& options) const {
         throw std::invalid_argument("An atlas needs a padding of zero or more, an extrusion of at most half the padding and a positive largest size.");
     }
 
+    if (options.outlineCorners != 0 && (options.outlineCorners < graphics::ImageOutline::kMinCorners || options.outlineCorners > graphics::ImageOutline::kMaxCorners)) {
+        throw std::invalid_argument(std::format("The outlines of the frames of an atlas have from {} to {} corners, or 0 for none, while it was given {}.", graphics::ImageOutline::kMinCorners, graphics::ImageOutline::kMaxCorners, options.outlineCorners));
+    }
+
     if (entries.empty()) {
         throw std::invalid_argument("An atlas needs at least one image.");
     }
@@ -221,6 +228,14 @@ AtlasBuilder::Packed AtlasBuilder::pack(const Options& options) const {
         packed.image.buildMipmaps();
     }
 
+    // Each cell traces its outline once, for every frame that shows it.
+    std::vector<std::shared_ptr<const graphics::ImageOutline>> outlines(areas.size());
+    for (std::size_t cell = 0; options.outlineCorners != 0 && cell < areas.size(); ++cell) {
+        if (std::optional<graphics::ImageOutline> traced = graphics::ImageOutline::trace(*sources[cell], areas[cell], options.outlineCorners)) {
+            outlines[cell] = std::make_shared<const graphics::ImageOutline>(std::move(*traced));
+        }
+    }
+
     // A trimmed frame keeps where its pixels sat in its untrimmed frame.
     for (std::size_t index = 0; index < entries.size(); ++index) {
         const Entry& entry = entries[index];
@@ -229,6 +244,7 @@ AtlasBuilder::Packed AtlasBuilder::pack(const Options& options) const {
         SpriteFrame frame = entry.frame;
         frame.source = {static_cast<float>(placed.x), static_cast<float>(placed.y), static_cast<float>(placed.width), static_cast<float>(placed.height)};
         frame.offset += math::Vec2{static_cast<float>(areas[cell].x - entry.area.x), static_cast<float>(areas[cell].y - entry.area.y)};
+        frame.outline = outlines[cell];
         packed.frames.emplace_back(entry.name, std::move(frame));
     }
 
@@ -238,6 +254,7 @@ AtlasBuilder::Packed AtlasBuilder::pack(const Options& options) const {
             const SpriteFrame& placed = packed.frames[animationEntries[index][frame]].second;
             animation.frames[frame].source = placed.source;
             animation.frames[frame].offset = placed.offset;
+            animation.frames[frame].outline = placed.outline;
             animation.frames[frame].originalSize = placed.originalSize;
         }
 

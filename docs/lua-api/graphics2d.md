@@ -3042,7 +3042,7 @@ Vector and color properties return copies, so assign a new value instead of chan
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `texture` | Texture | the argument | The texture to draw. |
+| `texture` | Texture | the argument | The texture to draw. Setting it drops the outline. |
 | `x`, `y` | number | `0` | The position of the pivot. |
 | `position` | Vec2 | `{0, 0}` | The same position as a vector. |
 | `width`, `height` | number | `0` | The drawn size before scaling. When both are 0, the size of the source is used. |
@@ -3052,7 +3052,8 @@ Vector and color properties return copies, so assign a new value instead of chan
 | `tilt` | number | `0` | Lays the turned sprite on a plane that leans away from the viewer, as the `tilt` of `graphics2d.draw` does. |
 | `color` | Color | `'#FFFFFFFF'` | Multiplies the texture color. |
 | `flash` | Color | `'#00000000'` | Mixes the result toward this color by its alpha. |
-| `source` | Rect | empty | The region of the texture in pixels. An empty rectangle covers the whole texture, and a region that reaches past the texture shows it again by its `wrap`. |
+| `source` | Rect | empty | The region of the texture in pixels. An empty rectangle covers the whole texture, and a region that reaches past the texture shows it again by its `wrap`. Setting it drops the outline. |
+| `outline` | list of Vec2 or nil | `nil` | Read only. The corners of the outline of the frame that [`atlas:apply`](animation2d.md#atlasapplysprite-name) gave the sprite, as shares of its source. The sprite draws this polygon instead of its rectangle, so the GPU fills none of the transparent corners of the frame, while a sprite with an effect still draws its rectangle. |
 | `flipHorizontal`, `flipVertical` | boolean | `false` | Mirror the image. |
 | `flipDiagonal` | boolean | `false` | Mirrors the image across its diagonal from the top-left corner. |
 | `layer`, `depth`, `sortOffset`, `sortId`, `visibility`, `blend` | | `0`, `0`, `0`, `0`, `1`, `'alpha'` | The [draw order](#draw-order). |

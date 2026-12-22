@@ -119,6 +119,31 @@ TEST_F(AtlasBuilder2DTest, CarriesTheFramesAndAnimationsOfAtlases) {
     EXPECT_FALSE(hero.hasFrame("extra"));
 }
 
+TEST_F(AtlasBuilder2DTest, TracesTheOutlinesOfTheFramesThatSaveFill) {
+    // A diamond leaves its corners transparent, while a full square has nothing to leave out.
+    auto diamond = std::make_shared<graphics::Image>(32, 32);
+    for (int row = 0; row < 32; ++row) {
+        const int half = row < 16 ? row + 1 : 32 - row;
+        diamond->fill({16 - half, row, half * 2, 1}, math::Color::white());
+    }
+
+    AtlasBuilder builder;
+    builder.add("diamond", diamond);
+    builder.add("square", sprite(16, 16, {0, 0, 16, 16}, math::Color::white()));
+    const AtlasBuilder::Packed plain = builder.pack({});
+    EXPECT_EQ(plain.frames.front().second.outline, nullptr);
+
+    const AtlasBuilder::Packed packed = builder.pack({.outlineCorners = 8});
+    std::map<std::string, SpriteFrame> frames(packed.frames.begin(), packed.frames.end());
+    ASSERT_NE(frames.at("diamond").outline, nullptr);
+    EXPECT_LE(frames.at("diamond").outline->getCorners().size(), 8U);
+    EXPECT_LT(frames.at("diamond").outline->getCoverage(), 0.75F);
+    EXPECT_EQ(frames.at("square").outline, nullptr);
+
+    EXPECT_THROW((void)builder.pack({.outlineCorners = 2}), std::invalid_argument);
+    EXPECT_THROW((void)builder.pack({.outlineCorners = graphics::ImageOutline::kMaxCorners + 1}), std::invalid_argument);
+}
+
 TEST_F(AtlasBuilder2DTest, RejectsWhatCannotPack) {
     AtlasBuilder builder;
     EXPECT_THROW((void)builder.pack({}), std::invalid_argument);

@@ -36,6 +36,10 @@ struct DrawItem {
     std::uint32_t first = 0;
     std::uint32_t count = 0;
 
+    // The strip of the outline that the instances draw instead of the quad, as its first corner and its count of corners in the corners of the frame, or no corners for the quad.
+    std::uint32_t cornerFirst = 0;
+    std::uint32_t cornerCount = 0;
+
     // A distortion draw goes into the distortion map of its canvas instead of its image.
     bool distortion = false;
 

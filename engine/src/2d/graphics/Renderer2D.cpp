@@ -360,13 +360,17 @@ void Renderer2D::draw(const Sprite& sprite) {
         return;
     }
 
-    if (!sprite.order.partMask.isValid()) {
-        state->addInstances(Program::Sprite, sprite.order, sprite.texture, std::span(&gpu, 1), sprite.position.y);
-        return;
+    DrawItem* item = nullptr;
+    if (sprite.order.partMask.isValid()) {
+        const std::array<GpuInstance, 2> recolored{gpu, GpuInstance::makeParts(sprite.partColors)};
+        item = &state->addInstances(Program::Recolor, sprite.order, sprite.texture, recolored, sprite.position.y);
+    } else {
+        item = &state->addInstances(Program::Sprite, sprite.order, sprite.texture, std::span(&gpu, 1), sprite.position.y);
     }
 
-    const std::array<GpuInstance, 2> recolored{gpu, GpuInstance::makeParts(sprite.partColors)};
-    state->addInstances(Program::Recolor, sprite.order, sprite.texture, recolored, sprite.position.y);
+    if (sprite.outline) {
+        state->addOutline(*item, sprite.outline, sprite.flip);
+    }
 }
 
 template <typename DataAt> void Renderer2D::checkBatch(std::span<const graphics::Texture> textures, std::size_t count, const DataAt& dataAt, bool hasData) {
@@ -560,6 +564,7 @@ void Renderer2D::drawVector(const graphics::VectorImage& image, const Sprite& sp
     Sprite placed = sprite;
     placed.texture = raster.texture;
     placed.source = raster.source;
+    placed.outline.reset();
     placed.size = size;
     placed.scale = {1.0F, 1.0F};
     draw(placed);

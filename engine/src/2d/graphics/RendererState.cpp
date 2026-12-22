@@ -420,6 +420,8 @@ void RendererState::closeCanvas() {
 
 void RendererState::resetFrame() {
     instances.clear();
+    outlineStrips.clear();
+    lastOutline.reset();
     upload.clear();
     splats.clear();
     vertices.clear();
@@ -756,7 +758,7 @@ DrawItem& RendererState::addItem(Program program, const DrawOrder& order, graphi
     return FrameStorage::append(items, item);
 }
 
-void RendererState::addInstances(Program program, const DrawOrder& order, const graphics::Texture& texture, std::span<const GpuInstance> data, float standingY, std::uint8_t features) {
+DrawItem& RendererState::addInstances(Program program, const DrawOrder& order, const graphics::Texture& texture, std::span<const GpuInstance> data, float standingY, std::uint8_t features) {
     retain(texture);
     DrawItem& item = addItem(program, order, texture.getResource().get(), standingY);
     item.features = features;
@@ -771,6 +773,44 @@ void RendererState::addInstances(Program program, const DrawOrder& order, const 
     if (program != Program::Shape && program != Program::Box && program != Program::BoxShadow) {
         stats.sprites += program == Program::Recolor || program == Program::Effect || program == Program::GradientText ? data.size() / 2 : data.size();
     }
+
+    return item;
+}
+
+// The vertex stage looks a corner up mirrored first and with its axes swapped last, so the strip swaps first and mirrors last to put each corner of the outline where the quad shows it. The strip goes from side to side across the polygon, which a convex polygon allows.
+void RendererState::addOutline(DrawItem& item, const std::shared_ptr<const graphics::ImageOutline>& outline, SpriteFlip flip) {
+    const std::span<const math::Vec2> outlineCorners = outline->getCorners();
+    item.cornerCount = static_cast<std::uint32_t>(outlineCorners.size());
+    if (outline == lastOutline && flip == lastFlip) {
+        item.cornerFirst = lastCornerFirst;
+        return;
+    }
+
+    lastOutline = outline;
+    lastFlip = flip;
+    lastCornerFirst = static_cast<std::uint32_t>(outlineStrips.size() / 2);
+    item.cornerFirst = lastCornerFirst;
+    FrameStorage::reserveFor(outlineStrips, outlineStrips.size() + outlineCorners.size() * 2);
+
+    std::size_t front = 0;
+    std::size_t back = outlineCorners.size() - 1;
+    writeCorner(outlineCorners[front], flip);
+    for (bool fromFront = true; front < back; fromFront = !fromFront) {
+        writeCorner(fromFront ? outlineCorners[++front] : outlineCorners[back--], flip);
+    }
+}
+
+void RendererState::writeCorner(math::Vec2 corner, SpriteFlip flip) {
+    math::Vec2 placed = flip.diagonal ? math::Vec2{corner.y, corner.x} : corner;
+    if (flip.horizontal) {
+        placed.x = 1.0F - placed.x;
+    }
+    if (flip.vertical) {
+        placed.y = 1.0F - placed.y;
+    }
+
+    outlineStrips.push_back(placed.x);
+    outlineStrips.push_back(placed.y);
 }
 
 void RendererState::addShape(const Shape& shape, const DrawOrder& order) {

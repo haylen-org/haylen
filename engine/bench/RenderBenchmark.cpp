@@ -101,6 +101,7 @@ class RenderBenchmark final {
         gpu.printDevice(engine);
         BenchmarkTable::printTitles("Scene", kTableColumns);
         measureSprites(engine, gpu);
+        measureOverdraw(engine, gpu);
         measureShapes(engine, gpu);
         measureGlass(engine, gpu);
         measurePaths(engine, gpu);
@@ -778,6 +779,35 @@ class RenderBenchmark final {
             }
         });
         // clang-format on
+    }
+
+    // Draws 400 gems of 256 pixels that overlap across the screen, from an atlas that draws their rectangles and from one that traced their outlines, so the time of the GPU shows the fill that the transparent corners cost.
+    static void measureOverdraw(core::Engine& engine, BenchmarkGpu& gpu) {
+        auto gem = std::make_shared<graphics::Image>(256, 256);
+        for (int row = 0; row < 256; ++row) {
+            const int half = row < 128 ? row + 1 : 256 - row;
+            gem->fill({128 - half, row, half * 2, 1}, math::Color::white());
+        }
+
+        const graphics2d::Camera camera;
+        for (const std::size_t corners : {std::size_t{0}, std::size_t{8}}) {
+            animation2d::AtlasBuilder builder;
+            builder.add("gem", gem);
+            animation2d::AtlasBuilder::Packed packed = builder.pack({.outlineCorners = corners});
+            graphics::Texture image = engine.getGraphics().createTexture(packed.image);
+            const auto atlas = std::make_shared<const animation2d::SpriteAtlas>(animation2d::AtlasBuilder::finish(std::move(packed), image));
+            const std::string_view name = corners == 0 ? "Overdraw, 400 gems of 256 pixels as rectangles" : "Overdraw, 400 gems of 256 pixels through outlines";
+            // clang-format off
+            measure(engine, gpu, name, [atlas, &camera](core::Engine& current) {
+                graphics2d::Renderer2D& renderer = current.getService<haylen::graphics2d::Renderer2D>();
+                renderer.beginWorld(camera);
+                const animation2d::SpriteFrame& frame = atlas->getFrame("gem");
+                for (int index = 0; index < 400; ++index) {
+                    renderer.draw({.texture = atlas->getTexture(), .source = frame.source, .position = {static_cast<float>(index % 20) * 96.0F - 912.0F, static_cast<float>(index / 20) * 54.0F - 513.0F}, .color = {1.0F, 1.0F, 1.0F, 0.5F}, .outline = frame.outline});
+                }
+            });
+            // clang-format on
+        }
     }
 
     // Packs 400 images of 8 to 72 pixels a side, trimmed, padded and extruded, as a game packs its art when it starts. The packing repeats after a few runs that warm it up, as the frames of the other rows do, so its time is that of the packing and not of the state that the rows before left the processor in, which a single run of a few milliseconds takes in.

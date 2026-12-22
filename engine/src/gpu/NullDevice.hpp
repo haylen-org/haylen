@@ -246,8 +246,10 @@ class NullDevice final : public Device {
         recordingWrites = value;
     }
 
-    // A draw of the frame that the device committed last, with the scissor it drew inside and the bytes of the uniform blocks that `applyUniforms` fed it by their slots, which the device keeps only while a test records draws.
+    // A draw of the frame that the device committed last, with its counts of vertices and instances, the scissor it drew inside and the bytes of the uniform blocks that `applyUniforms` fed it by their slots, which the device keeps only while a test records draws.
     struct DrawRecord {
+        int vertices = 0;
+        int instances = 0;
         math::Rect2D scissor{};
         std::vector<std::pair<int, std::vector<std::byte>>> uniforms;
     };

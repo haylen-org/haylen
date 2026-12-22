@@ -1,6 +1,8 @@
 #include "2d/graphics/SpriteBinding.hpp"
 
 #include <cstdint>
+#include <span>
+#include <vector>
 
 #include "debug/PickRegistry.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
@@ -27,6 +29,43 @@ template <typename Handle> int SpriteBinding::pushHandle(lua_State* L, const Han
 
 template <typename Handle> Handle SpriteBinding::readHandle(lua_State* L, int index) {
     return lua_isnil(L, index) ? Handle{} : lua::Stack::read<Handle>(L, index);
+}
+
+int SpriteBinding::getSource(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<haylen::graphics2d::Sprite>(L, 1).source);
+    return 1;
+}
+
+int SpriteBinding::setSource(lua_State* L) {
+    haylen::graphics2d::Sprite& sprite = lua::Userdata::check<haylen::graphics2d::Sprite>(L, 1);
+    sprite.source = lua::Stack::read<haylen::math::Rect2D>(L, 3);
+    sprite.outline.reset();
+    return 0;
+}
+
+int SpriteBinding::getTexture(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<haylen::graphics2d::Sprite>(L, 1).texture);
+    return 1;
+}
+
+int SpriteBinding::setTexture(lua_State* L) {
+    haylen::graphics2d::Sprite& sprite = lua::Userdata::check<haylen::graphics2d::Sprite>(L, 1);
+    sprite.texture = lua::Stack::read<haylen::graphics::Texture>(L, 3);
+    sprite.outline.reset();
+    return 0;
+}
+
+// The outline is the list of its corners as shares of the source, or nil for a sprite that draws its rectangle.
+int SpriteBinding::outline(lua_State* L) {
+    const haylen::graphics2d::Sprite& sprite = lua::Userdata::check<haylen::graphics2d::Sprite>(L, 1);
+    if (!sprite.outline) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    const std::span<const haylen::math::Vec2> corners = sprite.outline->getCorners();
+    lua::Stack::push(L, std::vector<haylen::math::Vec2>(corners.begin(), corners.end()));
+    return 1;
 }
 
 int SpriteBinding::getMaterial(lua_State* L) {
@@ -87,7 +126,7 @@ haylen::debug::Picking::Placement SpriteBinding::place(const haylen::graphics2d:
 }
 
 void SpriteBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::graphics2d::Sprite>(L).field<&haylen::graphics2d::Sprite::texture>("texture").nestedField<&haylen::graphics2d::Sprite::position, &haylen::math::Vec2::x>("x").nestedField<&haylen::graphics2d::Sprite::position, &haylen::math::Vec2::y>("y").field<&haylen::graphics2d::Sprite::position>("position").nestedField<&haylen::graphics2d::Sprite::size, &haylen::math::Vec2::x>("width").nestedField<&haylen::graphics2d::Sprite::size, &haylen::math::Vec2::y>("height").nestedField<&haylen::graphics2d::Sprite::scale, &haylen::math::Vec2::x>("scaleX").nestedField<&haylen::graphics2d::Sprite::scale, &haylen::math::Vec2::y>("scaleY").nestedField<&haylen::graphics2d::Sprite::pivot, &haylen::math::Vec2::x>("pivotX").nestedField<&haylen::graphics2d::Sprite::pivot, &haylen::math::Vec2::y>("pivotY").field<&haylen::graphics2d::Sprite::rotation>("rotation").field<&haylen::graphics2d::Sprite::tilt>("tilt").field<&haylen::graphics2d::Sprite::color>("color").field<&haylen::graphics2d::Sprite::flash>("flash").field<&haylen::graphics2d::Sprite::source>("source").nestedField<&haylen::graphics2d::Sprite::order, &haylen::graphics2d::DrawOrder::layer>("layer").nestedField<&haylen::graphics2d::Sprite::order, &haylen::graphics2d::DrawOrder::depth>("depth").nestedField<&haylen::graphics2d::Sprite::order, &haylen::graphics2d::DrawOrder::sortOffset>("sortOffset").nestedField<&haylen::graphics2d::Sprite::order, &haylen::graphics2d::DrawOrder::sortId>("sortId").nestedField<&haylen::graphics2d::Sprite::order, &haylen::graphics2d::DrawOrder::visibility>("visibility").nestedField<&haylen::graphics2d::Sprite::order, &haylen::graphics2d::DrawOrder::blend>("blend").property("material", &getMaterial, &setMaterial).property("partMask", &getPartMask, &setPartMask).field<&haylen::graphics2d::Sprite::partColors>("partColors").field<&haylen::graphics2d::Sprite::effect>("effect").nestedField<&haylen::graphics2d::Sprite::order, &haylen::graphics2d::DrawOrder::distortion>("distortion").property("normalMap", &getNormalMap, &setNormalMap).nestedField<&haylen::graphics2d::Sprite::order, &haylen::graphics2d::DrawOrder::specular>("specular").nestedField<&haylen::graphics2d::Sprite::order, &haylen::graphics2d::DrawOrder::shininess>("shininess").nestedField<&haylen::graphics2d::Sprite::order, &haylen::graphics2d::DrawOrder::emission>("emission").nestedField<&haylen::graphics2d::Sprite::order, &haylen::graphics2d::DrawOrder::lightMask>("lightMask").nestedField<&haylen::graphics2d::Sprite::order, &haylen::graphics2d::DrawOrder::unshaded>("unshaded").nestedField<&haylen::graphics2d::Sprite::flip, &haylen::graphics2d::SpriteFlip::horizontal>("flipHorizontal").nestedField<&haylen::graphics2d::Sprite::flip, &haylen::graphics2d::SpriteFlip::vertical>("flipVertical").nestedField<&haylen::graphics2d::Sprite::flip, &haylen::graphics2d::SpriteFlip::diagonal>("flipDiagonal").function("draw", &lua::Binding::native<&draw>).install();
+    lua::ClassBuilder<haylen::graphics2d::Sprite>(L).property("texture", &getTexture, &setTexture).nestedField<&haylen::graphics2d::Sprite::position, &haylen::math::Vec2::x>("x").nestedField<&haylen::graphics2d::Sprite::position, &haylen::math::Vec2::y>("y").field<&haylen::graphics2d::Sprite::position>("position").nestedField<&haylen::graphics2d::Sprite::size, &haylen::math::Vec2::x>("width").nestedField<&haylen::graphics2d::Sprite::size, &haylen::math::Vec2::y>("height").nestedField<&haylen::graphics2d::Sprite::scale, &haylen::math::Vec2::x>("scaleX").nestedField<&haylen::graphics2d::Sprite::scale, &haylen::math::Vec2::y>("scaleY").nestedField<&haylen::graphics2d::Sprite::pivot, &haylen::math::Vec2::x>("pivotX").nestedField<&haylen::graphics2d::Sprite::pivot, &haylen::math::Vec2::y>("pivotY").field<&haylen::graphics2d::Sprite::rotation>("rotation").field<&haylen::graphics2d::Sprite::tilt>("tilt").field<&haylen::graphics2d::Sprite::color>("color").field<&haylen::graphics2d::Sprite::flash>("flash").property("source", &getSource, &setSource).property("outline", &outline).nestedField<&haylen::graphics2d::Sprite::order, &haylen::graphics2d::DrawOrder::layer>("layer").nestedField<&haylen::graphics2d::Sprite::order, &haylen::graphics2d::DrawOrder::depth>("depth").nestedField<&haylen::graphics2d::Sprite::order, &haylen::graphics2d::DrawOrder::sortOffset>("sortOffset").nestedField<&haylen::graphics2d::Sprite::order, &haylen::graphics2d::DrawOrder::sortId>("sortId").nestedField<&haylen::graphics2d::Sprite::order, &haylen::graphics2d::DrawOrder::visibility>("visibility").nestedField<&haylen::graphics2d::Sprite::order, &haylen::graphics2d::DrawOrder::blend>("blend").property("material", &getMaterial, &setMaterial).property("partMask", &getPartMask, &setPartMask).field<&haylen::graphics2d::Sprite::partColors>("partColors").field<&haylen::graphics2d::Sprite::effect>("effect").nestedField<&haylen::graphics2d::Sprite::order, &haylen::graphics2d::DrawOrder::distortion>("distortion").property("normalMap", &getNormalMap, &setNormalMap).nestedField<&haylen::graphics2d::Sprite::order, &haylen::graphics2d::DrawOrder::specular>("specular").nestedField<&haylen::graphics2d::Sprite::order, &haylen::graphics2d::DrawOrder::shininess>("shininess").nestedField<&haylen::graphics2d::Sprite::order, &haylen::graphics2d::DrawOrder::emission>("emission").nestedField<&haylen::graphics2d::Sprite::order, &haylen::graphics2d::DrawOrder::lightMask>("lightMask").nestedField<&haylen::graphics2d::Sprite::order, &haylen::graphics2d::DrawOrder::unshaded>("unshaded").nestedField<&haylen::graphics2d::Sprite::flip, &haylen::graphics2d::SpriteFlip::horizontal>("flipHorizontal").nestedField<&haylen::graphics2d::Sprite::flip, &haylen::graphics2d::SpriteFlip::vertical>("flipVertical").nestedField<&haylen::graphics2d::Sprite::flip, &haylen::graphics2d::SpriteFlip::diagonal>("flipDiagonal").function("draw", &lua::Binding::native<&draw>).install();
 }
 
 } // namespace haylen::lua::graphics2d

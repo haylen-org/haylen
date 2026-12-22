@@ -374,7 +374,7 @@ void FrameSubmitter::appendCanvas(const std::vector<std::uint32_t>& order, bool 
 }
 
 void FrameSubmitter::append(const DrawItem& item) {
-    Command command{.program = item.program, .blend = item.blend, .clip = item.clip, .fade = item.fade, .shade = item.shade, .texture = item.texture, .batch = item.batch, .transform = item.transform, .tint = item.tint, .count = item.count, .features = item.features};
+    Command command{.program = item.program, .blend = item.blend, .clip = item.clip, .fade = item.fade, .shade = item.shade, .texture = item.texture, .batch = item.batch, .transform = item.transform, .tint = item.tint, .count = item.count, .cornerFirst = item.cornerFirst, .cornerCount = item.cornerCount, .features = item.features};
 
     if (item.program == Program::Mesh) {
         command.first = static_cast<std::uint32_t>(state.uploadIndices.size());
@@ -394,7 +394,8 @@ void FrameSubmitter::append(const DrawItem& item) {
         Command& previous = state.commands.back();
         const bool sameShade = previous.shade == command.shade || state.shades[previous.shade].matches(state.shades[command.shade]);
         const bool samePlacement = previous.transform == command.transform && previous.tint == command.tint;
-        const bool sameState = previous.program == command.program && previous.features == command.features && previous.blend == command.blend && previous.clip == command.clip && previous.fade == command.fade && sameShade && previous.texture == command.texture && samePlacement;
+        const bool sameCorners = previous.cornerFirst == command.cornerFirst && previous.cornerCount == command.cornerCount;
+        const bool sameState = previous.program == command.program && previous.features == command.features && previous.blend == command.blend && previous.clip == command.clip && previous.fade == command.fade && sameShade && previous.texture == command.texture && samePlacement && sameCorners;
         const bool single = command.program == Program::ImageBlend || command.program == Program::Backdrop || command.program == Program::Metaball || command.program == Program::Glass;
         const bool mergeable = !single && previous.batch == nullptr && command.batch == nullptr && previous.first + previous.count == command.first;
         if (sameState && mergeable) {
@@ -434,6 +435,7 @@ void FrameSubmitter::upload() {
     writeInstances(state.glassInstances, glassBase);
     writeBuffer(state.vertexBuffer, state.vertexCapacity, std::as_bytes(std::span(state.vertices)), sizeof(GpuVertex), false);
     writeBuffer(state.indexBuffer, state.indexCapacity, std::as_bytes(std::span(state.uploadIndices)), sizeof(std::uint32_t), true);
+    writeBuffer(state.cornerBuffer, state.cornerCapacity, std::as_bytes(std::span(state.outlineStrips)), sizeof(float) * 2, false);
 
     // Every light takes the slot of its index, so the canvases draw their own ranges of the buffer.
     FrameStorage::reserveFor(state.lightInstances, state.lights.size());
@@ -1125,7 +1127,8 @@ void FrameSubmitter::drawCommands(const Canvas& canvas, std::size_t begin, std::
         if (command.program == Program::Mesh) {
             state.getGpu().draw(static_cast<int>(command.first), static_cast<int>(command.count), 1);
         } else {
-            state.getGpu().draw(0, 4, static_cast<int>(command.count / getStride(command)));
+            const int corners = command.cornerCount > 0 ? static_cast<int>(command.cornerCount) : 4;
+            state.getGpu().draw(0, corners, static_cast<int>(command.count / getStride(command)));
         }
 
         ++state.stats.drawCalls;
@@ -1172,6 +1175,11 @@ gpu::Device::Bindings FrameSubmitter::makeBindings(const Command& command, const
     if (command.program == Program::Mesh) {
         bindings.vertexBuffers[0] = state.vertexBuffer.get();
         bindings.indexBuffer = state.indexBuffer.get();
+    } else if (command.cornerCount > 0) {
+        bindings.vertexBuffers[0] = state.cornerBuffer.get();
+        bindings.vertexOffsets[0] = static_cast<int>(command.cornerFirst * sizeof(float) * 2);
+        bindings.vertexBuffers[1] = state.instanceBuffer.get();
+        bindings.vertexOffsets[1] = static_cast<int>(command.first * sizeof(GpuInstance));
     } else {
         bindings.vertexBuffers[0] = state.quad.get();
         bindings.vertexBuffers[1] = command.batch != nullptr ? command.batch->buffer.get() : state.instanceBuffer.get();

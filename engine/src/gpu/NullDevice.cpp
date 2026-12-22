@@ -470,7 +470,7 @@ void NullDevice::draw(int first, int count, int instances) {
     record.instances += instances;
 
     if (recordingDraws) {
-        draws.push_back({.scissor = appliedScissor, .uniforms = appliedUniforms});
+        draws.push_back({.vertices = count, .instances = instances, .scissor = appliedScissor, .uniforms = appliedUniforms});
     }
 }
 

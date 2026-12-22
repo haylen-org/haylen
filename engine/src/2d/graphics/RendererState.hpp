@@ -45,6 +45,7 @@
 #include "haylen/2d/graphics/ImageBlend.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
+#include "haylen/2d/graphics/SpriteFlip.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
 #include "haylen/debug/TrackedObject.hpp"
 #include "haylen/gpu/Device.hpp"
@@ -53,6 +54,7 @@
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/FrameSource.hpp"
 #include "haylen/graphics/GpuObject.hpp"
+#include "haylen/graphics/ImageOutline.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
@@ -245,6 +247,12 @@ struct RendererState {
     std::vector<std::pair<std::uint32_t, std::uint32_t>> placements;
     std::vector<std::pair<LightDraw*, const Canvas*>> shadowCasts;
 
+    // The corners of the outlines that the sprites of the frame draw instead of their quads, two floats each in the order of triangle strips, with the outline and the flips of the last strip, which the sprites that follow with the same frame share. The state holds the last outline, so no other outline takes its place in memory while a sprite compares with it.
+    std::vector<float> outlineStrips;
+    std::shared_ptr<const graphics::ImageOutline> lastOutline;
+    SpriteFlip lastFlip{};
+    std::uint32_t lastCornerFirst = 0;
+
     graphics::GpuObject<gpu::Device::Buffer> instanceBuffer;
     std::size_t instanceCapacity = 0;
     graphics::GpuObject<gpu::Device::Buffer> vertexBuffer;
@@ -253,6 +261,8 @@ struct RendererState {
     std::size_t indexCapacity = 0;
     graphics::GpuObject<gpu::Device::Buffer> lightBuffer;
     std::size_t lightCapacity = 0;
+    graphics::GpuObject<gpu::Device::Buffer> cornerBuffer;
+    std::size_t cornerCapacity = 0;
 
     // The streaming buffers above count as one `RendererBuffers` object with their bytes in the debug statistics.
     static debug::ObjectCounter& bufferCounter;
@@ -351,7 +361,11 @@ struct RendererState {
     // Scales the coverage of the instances or vertices a distortion draw recorded by its distortion, so their alpha adds up in the distortion map.
     static void scaleCoverage(std::span<GpuInstance> data, Program program, float distortion) noexcept;
     static void scaleCoverage(std::span<GpuVertex> data, float distortion) noexcept;
-    void addInstances(Program program, const DrawOrder& order, const graphics::Texture& texture, std::span<const GpuInstance> data, float standingY, std::uint8_t features = 0);
+    DrawItem& addInstances(Program program, const DrawOrder& order, const graphics::Texture& texture, std::span<const GpuInstance> data, float standingY, std::uint8_t features = 0);
+
+    // Makes the instances of the item draw the strip of the outline, mirrored as the sprite flips, instead of the quad.
+    void addOutline(DrawItem& item, const std::shared_ptr<const graphics::ImageOutline>& outline, SpriteFlip flip);
+    void writeCorner(math::Vec2 corner, SpriteFlip flip);
 
     // Records a shape whose quad reaches a pixel of the destination past its edge, where the edge fades out, and half its softness further. A shape stands on the lowest point of its turned rectangle.
     void addShape(const Shape& shape, const DrawOrder& order);

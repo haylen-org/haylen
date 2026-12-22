@@ -30,7 +30,7 @@ class AtlasBuilderBinding final {
     static int create(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 4> kOptionFields{"padding", "extrude", "maxSize", "trim"};
+    static constexpr std::array<std::string_view, 5> kOptionFields{"padding", "extrude", "maxSize", "trim", "outlineCorners"};
 
     [[nodiscard]] static haylen::animation2d::AtlasBuilder::Options readOptions(lua_State* L, int index, std::span<const std::string_view> extra);
     static int add(lua_State* L);

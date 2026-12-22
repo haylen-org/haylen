@@ -92,6 +92,32 @@ TEST(Animation2DTest, SeeksTheCurrentAnimationWithoutCallbacks) {
     EXPECT_NE(fixture.lua("animator:seek('soon')").find("number expected"), std::string::npos);
 }
 
+// A builder traces the outlines of the frames that save fill, which every sprite of the frame draws until a script gives it another source.
+TEST(Animation2DTest, TracesTheOutlinesOfTheFramesOfABuiltAtlas) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        animation2d, graphics, graphics2d = require('haylen.animation2d'), require('haylen.graphics'), require('haylen.graphics2d')
+        diamond = graphics.newImage(32, 32)
+        for row = 0, 31 do
+            local half = row < 16 and row + 1 or 32 - row
+            diamond:fill('#FFFFFFFF', {16 - half, row, half * 2, 1})
+        end
+        builder = animation2d.newAtlasBuilder()
+        builder:add('diamond', diamond)
+        builder:add('square', graphics.newImage(16, 16, '#FFFFFFFF'))
+        atlas = builder:build({outlineCorners = 8})
+        sprite = graphics2d.newSprite(atlas.texture)
+    )");
+    // clang-format on
+
+    EXPECT_EQ(fixture.lua("return #atlas:frame('diamond').outline .. ' ' .. tostring(atlas:frame('square').outline) .. ' ' .. tostring(builder:build():frame('diamond').outline)"), "8 nil nil");
+    EXPECT_EQ(fixture.lua("atlas:apply(sprite, 'diamond') local corner = sprite.outline[1] return #sprite.outline .. ' ' .. tostring(corner.x >= 0 and corner.x <= 1 and corner.y >= 0 and corner.y <= 1)"), "8 true");
+    EXPECT_EQ(fixture.lua("sprite.source = sprite.source return tostring(sprite.outline)"), "nil");
+    EXPECT_EQ(fixture.lua("atlas:apply(sprite, 'diamond') sprite.texture = sprite.texture return tostring(sprite.outline)"), "nil");
+    EXPECT_NE(fixture.lua("builder:build({outlineCorners = 9})").find("The outlines of the frames of an atlas have from 3 to 8 corners, or 0 for none, while it was given 9."), std::string::npos);
+}
+
 // The build of an atlas on the task pool gives its call up when the owner ends or the cancellation is cancelled first, and the app goes on.
 TEST(Animation2DTest, GivesUpTheBuildOfAnAtlasWhenTheOwnerOrTheCancellationEndsFirst) {
     test::LuaFixture fixture;

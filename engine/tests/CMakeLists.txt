@@ -294,6 +294,7 @@ set(HAYLEN_TEST_SOURCES
   graphics/TextureImageTests.cpp
   graphics/GraphicsTests.cpp
   graphics/ImageFiltersTests.cpp
+  graphics/ImageOutlineTests.cpp
   graphics/ImagePaletteTests.cpp
   graphics/MemoryTrimTests.cpp
   graphics/ShaderTests.cpp

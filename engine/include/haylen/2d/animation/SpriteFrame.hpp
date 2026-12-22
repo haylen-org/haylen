@@ -1,11 +1,13 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "haylen/graphics/ImageOutline.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -32,6 +34,9 @@ struct SpriteFrame {
     std::vector<Box> boxes{};
     std::vector<Point> points{};
     std::vector<std::string> events{};
+
+    // The outline that a sprite of the frame draws instead of its source rectangle, which an atlas builder traces from the alpha of the frame, or null for the rectangle.
+    std::shared_ptr<const graphics::ImageOutline> outline{};
 
     [[nodiscard]] const Box* findBox(std::string_view name) const noexcept {
         for (const Box& box : boxes) {

@@ -1,11 +1,13 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <utility>
@@ -23,6 +25,7 @@
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/ImageOutline.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Transform2D.hpp"
@@ -291,6 +294,60 @@ TEST_F(Renderer2DPlacementTest, RefusesLightsUnderATransform) {
         drawing.popTransform();
     });
     // clang-format on
+}
+
+// A sprite with an outline draws the strip of its corners instead of the quad, mirrored as the sprite flips, and the sprites that share an outline and a flip share one strip and one draw.
+TEST_F(Renderer2DPlacementTest, DrawsSpritesThroughTheStripOfTheirOutline) {
+    graphics::Image diamond(32, 32);
+    for (int row = 0; row < 32; ++row) {
+        const int half = row < 16 ? row + 1 : 32 - row;
+        diamond.fill({16 - half, row, half * 2, 1}, math::Color::white());
+    }
+
+    std::optional<graphics::ImageOutline> traced = graphics::ImageOutline::trace(diamond, diamond.getArea(), 8);
+    ASSERT_TRUE(traced.has_value());
+    const auto outline = std::make_shared<const graphics::ImageOutline>(std::move(*traced));
+    const std::span<const math::Vec2> corners = outline->getCorners();
+    const graphics::Texture texture = fixture.engine().getGraphics().createTexture(diamond);
+    fixture.device().getGpu().setRecordingWrites(true);
+
+    // clang-format off
+    const std::vector<gpu::NullDevice::DrawRecord> drawn = drawFrame([&](Renderer2D& drawing) {
+        drawing.beginScreen();
+        drawing.draw({.texture = texture, .position = {20.0F, 20.0F}, .outline = outline});
+        drawing.draw({.texture = texture, .position = {60.0F, 20.0F}, .outline = outline});
+        drawing.draw({.texture = texture, .position = {100.0F, 20.0F}, .flip = {.horizontal = true}, .outline = outline});
+        drawing.draw({.texture = texture, .position = {140.0F, 20.0F}});
+    });
+    // clang-format on
+    fixture.device().getGpu().setRecordingWrites(false);
+
+    ASSERT_EQ(drawn.size(), 3U);
+    EXPECT_EQ(drawn[0].vertices, static_cast<int>(corners.size()));
+    EXPECT_EQ(drawn[0].instances, 2);
+    EXPECT_EQ(drawn[1].vertices, static_cast<int>(corners.size()));
+    EXPECT_EQ(drawn[1].instances, 1);
+    EXPECT_EQ(drawn[2].vertices, 4);
+
+    // The strip runs from side to side across the outline, and the flipped sprite takes its mirror after it.
+    std::vector<float> strip{corners[0].x, corners[0].y};
+    std::size_t front = 0;
+    std::size_t back = corners.size() - 1;
+    for (bool fromFront = true; front < back; fromFront = !fromFront) {
+        const math::Vec2 corner = fromFront ? corners[++front] : corners[back--];
+        strip.insert(strip.end(), {corner.x, corner.y});
+    }
+    const std::size_t count = strip.size();
+    for (std::size_t index = 0; index < count; index += 2) {
+        strip.insert(strip.end(), {1.0F - strip[index], strip[index + 1]});
+    }
+
+    const std::span<const std::byte> expected = std::as_bytes(std::span(strip));
+    bool written = false;
+    for (const gpu::NullDevice::WrittenBuffer& write : fixture.device().getGpu().getLastBufferWrites()) {
+        written = written || (write.offset == 0 && std::ranges::equal(write.bytes, expected));
+    }
+    EXPECT_TRUE(written);
 }
 
 // A text laid out once draws every frame without shaping it again, so a frame that draws it twice under transforms, tints and clips allocates no more than an empty frame once the storage of the renderer has grown.

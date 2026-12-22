@@ -779,6 +779,25 @@ class Archer final {
 };
 ```
 
+### Outlines of frames
+
+A large sprite with transparent corners, such as a round shield, a tree or a character that spreads its arms, makes the GPU fill and blend every transparent pixel of its rectangle. The class `graphics::ImageOutline` traces the alpha of an area of an image into the convex polygon of a few corners that holds every visible pixel with a texel of room for the filter, and `AtlasBuilder` traces one for every frame when its option `outlineCorners` names the most corners, from 3 to 8. The frame keeps its outline, `apply` hands it to the sprite, and the sprite draws the polygon instead of its rectangle through the same program, so it looks the same and the GPU skips the corners. A frame whose outline would cover more than 85 percent of its rectangle keeps the rectangle.
+
+Sprites in a row that share an outline and a flip share one strip of corners and draw in one call, as sprites of one rectangle do. A sprite with an outline draws on its own instead of joining the batch of a sprite component, a sprite with an effect draws its rectangle, since the glow of the effect reaches past the pixels of the frame, and sprite batches and animated batches keep their rectangles. A script that sets the `source` or the `texture` of a sprite takes it off the outline of its frame.
+
+```lua
+local animation2d = require('haylen.animation2d')
+local assets = require('haylen.assets')
+local graphics2d = require('haylen.graphics2d')
+
+local builder = animation2d.newAtlasBuilder()
+builder:add('shield', assets.load('items/shield.png', 'image'))
+local items = builder:build({outlineCorners = 8, filter = 'linear'})
+local shield = graphics2d.newSprite(items.texture)
+items:apply(shield, 'shield')
+print(#shield.outline)
+```
+
 ## Skeletons
 
 The poses of the skeletons of [`haylen.animation2d`](animation.md#skeletons) keep the bones in the world, and the attachment, color and deform of every slot in draw order. The class `graphics2d::SkeletonRenderer2D` draws a `Pose2D`. Its method `draw(renderer, pose, order)` sends every slot that shows a region or a mesh as a mesh of the atlas texture. A region is the quad of its frame on its bone, cut to the pixels a trimmed frame keeps, and a mesh places each vertex by its bone or by the weights of its bones, plus the offsets of its deform. Neighbouring slots of one blend mode share one draw, and a slot of another blend mode starts the next. The attachments meet edge to edge, so their meshes keep hard edges instead of fading their outline. The method `getBounds(pose)` returns the rectangle around every region and mesh of the pose, which culls poses outside the view. A renderer keeps its vertices between calls, so it allocates nothing once they have grown, and one renderer serves any number of poses. In Lua, `pose:draw(order)` and `pose:bounds()` go through the renderer that the engine keeps for Lua. The `skeleton2d` component of a node draws the pose of the `animator2d` component of its node through a renderer of its own, with the world transform of the node as the transform of the draw, as [What a node shows](nodes.md#what-a-node-shows) explains.
@@ -1436,6 +1455,7 @@ haylen engine bench --suite render
 The suite `render` builds `haylen-render-benchmark` in Release, from `engine/bench/RenderBenchmark.cpp`. It runs whole engine frames on the headless platform, whose null GPU device takes the draw calls and uploads without a GPU. So it measures what the frame thread spends to record, sort, batch and submit. With `--graphics-api` or `--gpu` it draws the same frames offscreen through the GPU devices of the build and adds the time of the GPU, as the [benchmarks guide](../tools/benchmarks.md) explains. Each scene runs 30 warm-up frames and 300 measured frames of a 1920 by 1080 design area:
 
 - Ten thousand sprites in runs of four textures, and then alternating them.
+- 400 gems of 256 pixels that overlap across the screen, drawn as their rectangles and then through the outlines that their atlas traced, whose GPU time on a real device shows the fill that the transparent corners cost.
 - A thousand circles, rounded panels and lines.
 - 400 circles under a bar, a card and a sheet of glass, and the same circles without the glass.
 - 200 kept paths of curves, arcs and a hole, each filled by the even-odd rule and stroked with round joins, and then one wave of 16 curves whose commands change every frame.

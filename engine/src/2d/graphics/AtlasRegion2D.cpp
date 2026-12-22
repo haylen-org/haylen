@@ -9,6 +9,7 @@ namespace haylen::graphics2d {
 void AtlasRegion2D::apply(Sprite& sprite, const graphics::Texture& texture, math::Vec2 pivot) const {
     sprite.texture = texture;
     sprite.source = frame->source;
+    sprite.outline = frame->outline;
     sprite.size = frame->source.getSize();
     sprite.pivot = getPivot(pivot, sprite.flip);
 }

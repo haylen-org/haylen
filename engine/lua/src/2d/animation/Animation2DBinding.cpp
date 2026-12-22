@@ -1,6 +1,7 @@
 #include "2d/animation/Animation2DBinding.hpp"
 
 #include <memory>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -151,7 +152,7 @@ haylen::animation2d::SpriteFrame Animation2DBinding::readFrame(lua_State* L, int
     return frame;
 }
 
-// Describes a frame as a table with its source, trim offset, original size, duration, ticks, pivot, boxes, points and events.
+// Describes a frame as a table with its source, trim offset, original size, duration, ticks, pivot, boxes, points, events and outline.
 void Animation2DBinding::pushFrame(lua_State* L, const haylen::animation2d::SpriteFrame& frame) {
     lua_createtable(L, 0, 9);
     lua::Stack::push(L, frame.source);
@@ -201,6 +202,11 @@ void Animation2DBinding::pushFrame(lua_State* L, const haylen::animation2d::Spri
     lua_setfield(L, -2, "points");
     lua::Stack::push(L, frame.events);
     lua_setfield(L, -2, "events");
+    if (frame.outline) {
+        const std::span<const haylen::math::Vec2> corners = frame.outline->getCorners();
+        lua::Stack::push(L, std::vector<haylen::math::Vec2>(corners.begin(), corners.end()));
+        lua_setfield(L, -2, "outline");
+    }
 }
 
 int Animation2DBinding::animationDuration(lua_State* L) {

@@ -31,6 +31,9 @@ class AtlasBuilder final {
 
         // Leaves out the transparent borders of every image.
         bool trim = true;
+
+        // The most corners of the outline that each frame traces from its alpha and its sprites draw instead of their rectangles, from 3 to `graphics::ImageOutline::kMaxCorners`, or 0 to draw every frame as its rectangle.
+        std::size_t outlineCorners = 0;
         graphics::Texture::Options texture{};
     };
 
@@ -51,7 +54,7 @@ class AtlasBuilder final {
         return entries.size();
     }
 
-    // Throws `std::invalid_argument` for options that cannot pack and `std::runtime_error` when the images need more room than the largest texture.
+    // Throws `std::invalid_argument` for options that cannot pack, such as a count of outline corners outside its range, and `std::runtime_error` when the images need more room than the largest texture.
     [[nodiscard]] Packed pack(const Options& options) const;
     [[nodiscard]] static SpriteAtlas finish(Packed packed, graphics::Texture texture);
 

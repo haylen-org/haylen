@@ -229,7 +229,7 @@ print(source.x, run:frameAt(0.25), run:frameAt(10))
 
 ### anim:frameData(index)
 
-Returns the frame `index`, counted from 1, as a table with `source`, `offset`, `originalSize`, `duration`, `ticks`, `pivot` (a `Vec2`, absent without one), `boxes`, `points` and `events`, in the shape `fromFrames` takes them. An index outside the animation raises an argument error that says `frame index out of range`.
+Returns the frame `index`, counted from 1, as a table with `source`, `offset`, `originalSize`, `duration`, `ticks`, `pivot` (a `Vec2`, absent without one), `boxes`, `points`, `events` and `outline` (a list of `Vec2`, absent without one), in the shape `fromFrames` takes them, which reads no `outline`. An index outside the animation raises an argument error that says `frame index out of range`.
 
 ### anim:addEvent(index, name)
 
@@ -1058,9 +1058,10 @@ Packs the frames into a `SpriteAtlas` on the frame thread and returns it. The op
 | `extrude` | integer | `1` | Pixels each frame repeats its edges outward, at most half the padding. |
 | `maxSize` | integer | `4096` | The largest width and height, at most `graphics.maxTextureSize()`. |
 | `trim` | boolean | `true` | Leaves out the transparent borders of every frame. |
+| `outlineCorners` | integer | `0` | The most corners, from 3 to 8, of the outline that each frame traces from its alpha, or `0` for none. A sprite of a frame with an outline draws that polygon instead of its rectangle, which saves the fill of large frames with transparent corners. A frame whose outline would cover more than 85 percent of its rectangle keeps the rectangle, which batches with more sprites. |
 | `filter`, `wrap`, `mipmaps` | | | The options of the texture, as `graphics.newTexture` takes them. |
 
-No frames raise `An atlas needs at least one image.`. A negative padding or an extrusion over half the padding raises `An atlas needs a padding of zero or more, an extrusion of at most half the padding and a positive largest size.`, and frames that need more room raise `The images of the atlas need more room than a texture of <n> pixels.`
+No frames raise `An atlas needs at least one image.`. A negative padding or an extrusion over half the padding raises `An atlas needs a padding of zero or more, an extrusion of at most half the padding and a positive largest size.`, and frames that need more room raise `The images of the atlas need more room than a texture of <n> pixels.`, and a count of outline corners outside its range raises `The outlines of the frames of an atlas have from 3 to 8 corners, or 0 for none, while it was given <n>.`
 
 ### builder:buildAsync(options)
 
@@ -1158,6 +1159,7 @@ Describes the frame `name` with a table of these fields. An unknown name raises 
 | `boxes` | table | The boxes of the frame, each `{name, x, y, width, height}`. |
 | `points` | table | The points of the frame, each `{name, x, y}`. |
 | `events` | table | The events of the frame. |
+| `outline` | list of Vec2 or nil | The corners of the outline that `builder:build` traced with `outlineCorners`, as shares of the source, in order around the polygon. It is absent for a frame without one. |
 
 ```lua
 local assets = require('haylen.assets')
@@ -1430,6 +1432,7 @@ scene.push({
 | `An atlas needs at least one image.` | Raised by `builder:build`, as its section explains. |
 | `An atlas needs a padding of zero or more, an extrusion of at most half the padding and a positive largest size.` | Raised by `builder:build`, as its section explains. |
 | `The images of the atlas need more room than a texture of <n> pixels.` | Raised by `builder:build`, as its section explains. |
+| `The outlines of the frames of an atlas have from 3 to 8 corners, or 0 for none, while it was given <n>.` | Raised by `builder:build`, as its section explains. |
 | `The frame "<name>" does not exist in this atlas.` | Raised by `atlas:frame`, as its section explains. |
 | `The animation "<name>" does not exist in this atlas.` | Raised by `atlas:animation`, as its section explains. |
 | `The slice "<name>" does not exist in this atlas.` | Raised by `atlas:slice`, as its section explains. |

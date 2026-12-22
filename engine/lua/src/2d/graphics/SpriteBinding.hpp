@@ -25,6 +25,12 @@ class SpriteBinding final {
     template <typename Handle> static int pushHandle(lua_State* L, const Handle& handle);
     template <typename Handle> [[nodiscard]] static Handle readHandle(lua_State* L, int index);
 
+    // A source or a texture that a script sets takes the sprite off the outline of the frame it showed.
+    static int getSource(lua_State* L);
+    static int setSource(lua_State* L);
+    static int getTexture(lua_State* L);
+    static int setTexture(lua_State* L);
+    static int outline(lua_State* L);
     static int getMaterial(lua_State* L);
     static int setMaterial(lua_State* L);
     static int getPartMask(lua_State* L);

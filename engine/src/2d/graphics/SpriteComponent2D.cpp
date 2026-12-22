@@ -71,8 +71,16 @@ void SpriteComponent2D::Pool::apply(std::size_t index) {
     Entry& entry = entries[index];
     const Settings& settings = entry.settings;
     Sprite& sprite = entry.sprite;
+    const graphics::Texture shown = sprite.texture;
     NodeTextures2D::resolve(assets, sprite.texture, settings.texture, settings.filter, settings.wrap);
-    sprite.source = {settings.source.x, settings.source.y, settings.source.z, settings.source.w};
+    const math::Rect2D source{settings.source.x, settings.source.y, settings.source.z, settings.source.w};
+
+    // An outline belongs to the source of the frame that set it, so another source or texture draws its rectangle.
+    if (sprite.texture != shown || sprite.source != source) {
+        sprite.outline.reset();
+    }
+
+    sprite.source = source;
     sprite.position = settings.position;
     sprite.size = settings.size;
     sprite.scale = settings.scale;
@@ -141,7 +149,7 @@ void SpriteComponent2D::Pool::draw(Renderer2D& renderer, std::size_t index, cons
     order.layer += world.layer;
     order.depth += world.depth;
     order.sortOffset += world.sortOffset;
-    if (sprite.effect.isActive() || order.partMask.isValid()) {
+    if (sprite.effect.isActive() || order.partMask.isValid() || sprite.outline) {
         flush(renderer);
         Sprite placed = sprite;
         placed.position = placement.position;

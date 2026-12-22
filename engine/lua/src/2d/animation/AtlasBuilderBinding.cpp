@@ -40,6 +40,7 @@ haylen::animation2d::AtlasBuilder::Options AtlasBuilderBinding::readOptions(lua_
     fields.read("extrude", options.extrude);
     fields.read("maxSize", options.maxSize);
     fields.read("trim", options.trim);
+    fields.read("outlineCorners", options.outlineCorners);
     options.maxSize = std::min(options.maxSize, lua::Runtime::getEngine(L).getGraphics().getMaxTextureSize());
     return options;
 }

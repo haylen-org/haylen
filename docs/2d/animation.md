@@ -446,6 +446,7 @@ When it packs, the builder:
 - Shares one place between frames that show the same pixels.
 - Pads every frame and repeats its edge pixels outward, so neighbours never bleed into each other when the texture is scaled.
 - Bleeds the colors of an atlas with the `'linear'` filter into its transparent pixels, so edges stay clean.
+- Traces, when `outlineCorners` asks for it, the alpha of every frame into a convex outline of a few corners, which the sprites of the frame draw instead of their rectangles, as the [graphics guide](graphics.md#outlines-of-frames) explains.
 
 The method `builder:addAtlas` adds a whole atlas with its animations under a name prefix, and `atlas:subset(prefix)` gives back the part of one character. The method `builder:buildAsync` packs on the task pool without holding up the frame. Use a builder for art that the app combines while it runs, and pack fixed art ahead of time with an art tool.
 
@@ -460,7 +461,7 @@ async.spawn(function()
         local atlas = assets.loadAsync('units/' .. name .. '.json', 'spriteAtlas2d', {filter = 'linear'}):await()
         builder:addAtlas(name .. '/', atlas, assets.loadAsync('units/' .. name .. '.png', 'image'):await())
     end
-    local packed = builder:buildAsync({padding = 4, extrude = 2, filter = 'linear'}):await()
+    local packed = builder:buildAsync({padding = 4, extrude = 2, outlineCorners = 8, filter = 'linear'}):await()
     local knight = packed:subset('knight/')
     print(#packed:frameNames(), knight:animation('run').frameCount)
 end)

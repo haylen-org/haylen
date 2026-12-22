@@ -1,9 +1,12 @@
 #pragma once
 
+#include <memory>
+
 #include "haylen/2d/graphics/DrawOrder.hpp"
 #include "haylen/2d/graphics/PartColors.hpp"
 #include "haylen/2d/graphics/SpriteEffect.hpp"
 #include "haylen/2d/graphics/SpriteFlip.hpp"
+#include "haylen/graphics/ImageOutline.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
@@ -11,7 +14,7 @@
 
 namespace haylen::graphics2d {
 
-// Immediate sprite draw. An empty size draws the source rectangle at its pixel size multiplied by the scale. The part colors recolor the sprite where the part mask of its order marks its parts, and an active effect dissolves, outlines or lights up the sprite.
+// Immediate sprite draw. An empty size draws the source rectangle at its pixel size multiplied by the scale. The part colors recolor the sprite where the part mask of its order marks its parts, and an active effect dissolves, outlines or lights up the sprite. An outline of the source, which `AtlasRegion2D::apply` sets with the source of a frame that has one, draws the polygon of the outline instead of the whole rectangle, so the GPU fills none of its transparent corners, while a sprite with an effect draws its rectangle, since the outline and the glow of the effect reach past the pixels of the source.
 struct Sprite {
     graphics::Texture texture{};
     math::Rect2D source{};
@@ -27,6 +30,7 @@ struct Sprite {
     PartColors partColors{};
     SpriteEffect effect{};
     DrawOrder order{};
+    std::shared_ptr<const graphics::ImageOutline> outline{};
 };
 
 } // namespace haylen::graphics2d
