@@ -45,6 +45,7 @@
 #include "haylen/ui/native/NativeView.hpp"
 #include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/Painter.hpp"
+#include "haylen/ui/tools/GuiInspector.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/RecordingNativeViews.hpp"
@@ -365,6 +366,21 @@ TEST_F(NativeViewTest, KeepsItsViewThroughARebuildAndHidesAndReleasesIt) {
     getUi().unmount(*gui);
     frames();
     EXPECT_TRUE(view.isReleased());
+}
+
+// The inspector lists the view of a native view with its plugin, its mode and its state, which the console command "guiTree" prints.
+TEST_F(NativeViewTest, DescribesItsViewToTheInspector) {
+    auto gui = mount(std::string(R"({"kind": "column", "children": [)") + kMap + "]}");
+    frames(2);
+    const test::RecordingNativeViews::View& view = getViews().getLast();
+
+    std::vector<GuiInspector::Node> nodes;
+    getUi().getContext().getInspector().collectNodes(getUi().getContext(), *gui, nodes);
+    const auto found = std::ranges::find(nodes, std::string_view("map"), &GuiInspector::Node::id);
+    ASSERT_NE(found, nodes.end());
+    EXPECT_EQ(found->details.value("state", ""), "shown");
+    EXPECT_EQ(found->details.value("mode", ""), "layered");
+    EXPECT_EQ(found->details.value("number", std::uint64_t{0}), view.getId());
 }
 
 // A view that takes the focus is a control of the focus of its GUI: Tab enters it at its first control and Shift and Tab at its last one, the Tab that leaves its controls goes on from its node, and the focus that the GUI moves off the node takes the keyboard back from a view that holds it.

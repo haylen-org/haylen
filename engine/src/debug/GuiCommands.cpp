@@ -42,7 +42,12 @@ std::string GuiCommands::describeTree(ui::Ui& ui) {
             const ui::Component* component = node.id.empty() ? nullptr : guis[index]->find(node.id);
             const std::string records = component != nullptr ? std::format(", painted {} times", component->getPaintRecords()) : std::string();
             const std::string id = node.id.empty() ? std::string() : std::format(" \"{}\"", node.id);
-            appendLine(text, std::format("{:{}}{}{} at {:g}, {:g}, {:g} by {:g}{}{}{}", "", (node.depth + 1) * 2, node.kind, id, node.bounds.x, node.bounds.y, node.bounds.width, node.bounds.height, node.visible ? "" : ", hidden", node.enabled ? "" : ", disabled", records + states));
+            std::string details;
+            for (const auto& [key, value] : node.details.items()) {
+                details += std::format(", {} {}", key, value.is_string() ? value.get<std::string>() : value.dump());
+            }
+
+            appendLine(text, std::format("{:{}}{}{} at {:g}, {:g}, {:g} by {:g}{}{}{}{}", "", (node.depth + 1) * 2, node.kind, id, node.bounds.x, node.bounds.y, node.bounds.width, node.bounds.height, node.visible ? "" : ", hidden", node.enabled ? "" : ", disabled", records + states, details));
         }
     }
 

@@ -111,6 +111,9 @@ class NativeView final : public Component {
         return showsPicture();
     }
 
+    // The view of the node with its number, its mode, who takes the pointer over it, whether it covers the content over it, and whether it shows, draws as a picture, waits or failed.
+    void describeInspection(core::Json& details) const override;
+
     // A view that the platform shows itself is an element whose own elements a screen reader reaches in the place of the node.
     [[nodiscard]] bool describeAccessibility(Context& context, platform::AccessibilityElement& element) const override;
 

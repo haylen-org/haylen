@@ -44,7 +44,7 @@ void InspectorBinding::addTo(lua_State* L, int module) {
     }
 }
 
-// Returns the nodes of the GUI in the order of its tree, each a table with its `depth`, `kind`, `id`, `bounds`, `clip`, `constraints`, `measured`, `margin`, `padding`, `states`, `visible` and `enabled`.
+// Returns the nodes of the GUI in the order of its tree, each a table with its `depth`, `kind`, `id`, `bounds`, `clip`, `constraints`, `measured`, `margin`, `padding`, `states`, `visible`, `enabled` and the `details` that its kind adds.
 int InspectorBinding::inspectGui(lua_State* L) {
     const haylen::ui::Gui& gui = UiBinding::checkGui(L);
     const haylen::ui::Context& context = UiBinding::getUi(L).getContext();
@@ -96,6 +96,11 @@ int InspectorBinding::inspectGui(lua_State* L) {
         lua_setfield(L, -2, "visible");
         lua::Stack::push(L, node.enabled);
         lua_setfield(L, -2, "enabled");
+        if (!node.details.empty()) {
+            lua::JsonConverter::push(L, node.details);
+            lua_setfield(L, -2, "details");
+        }
+
         lua_rawseti(L, -2, ++index);
     }
 

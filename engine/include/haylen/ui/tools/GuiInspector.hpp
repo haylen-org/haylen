@@ -32,7 +32,7 @@ class GuiInspector final {
     // The events that the log keeps, the newest ones.
     static constexpr std::size_t kEventLimit = 200;
 
-    // A node of a GUI, after the node that holds it and one level deeper. The bounds lie where the node last drew in UI units, the clip is the part of the screen where it showed, which only a frame drawn while inspecting records, and the constraints and the size are those of the last measure the node worked out. The kind and the id stay valid while the node lives.
+    // A node of a GUI, after the node that holds it and one level deeper. The bounds lie where the node last drew in UI units, the clip is the part of the screen where it showed, which only a frame drawn while inspecting records, the constraints and the size are those of the last measure the node worked out, and the details are what the kind adds, such as the view of a native view. The kind and the id stay valid while the node lives.
     struct Node {
         std::size_t depth = 0;
         std::string_view kind;
@@ -46,6 +46,7 @@ class GuiInspector final {
         InteractionState states;
         bool visible = true;
         bool enabled = true;
+        core::Json details = core::Json::object();
     };
 
     // A value of the style of a node or of a part, empty for the node, as the layer that set it writes it: the layer with its name, the variant or the class, the block of states and conditions it came from, empty for the base, and whether it applies or a later layer or block sets the key over it.

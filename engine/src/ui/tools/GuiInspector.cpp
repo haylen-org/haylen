@@ -51,6 +51,8 @@ void GuiInspector::collectNode(const Component& node, std::size_t depth, bool ri
         entry.clip = drawn->clip;
     }
 
+    node.describeInspection(entry.details);
+
     for (const auto& child : node.getChildren()) {
         collectNode(*child, depth + 1, mirrored, out);
     }

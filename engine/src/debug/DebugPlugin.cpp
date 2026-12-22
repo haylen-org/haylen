@@ -799,7 +799,7 @@ void DebugPlugin::addBuiltInCommands(core::Engine& engine) {
         setInspectorVisible(arguments.empty() ? !inspectorVisible : arguments[0].get<bool>());
         return std::string(inspectorVisible ? "The inspector shows." : "The inspector is hidden.");
     }}));
-    builtInCommands.push_back(console.addCommand({.name = "guiTree", .help = "Lists the nodes of every mounted GUI with their place, their states and how many times they painted.", .parameters = {}, .handler = [&engine](const core::Json&) {
+    builtInCommands.push_back(console.addCommand({.name = "guiTree", .help = "Lists the nodes of every mounted GUI with their place, their states, how many times they painted and what their kind adds, such as the view of a native view.", .parameters = {}, .handler = [&engine](const core::Json&) {
         return debug::GuiCommands::describeTree(engine.getService<ui::Ui>());
     }}));
     builtInCommands.push_back(console.addCommand({.name = "guiStyle", .help = "Lists the style of the node with the id, every value with the layer that gave it, such as \"guiStyle play\".", .parameters = {{.kind = Kind::String}}, .handler = [&engine](const core::Json& arguments) {

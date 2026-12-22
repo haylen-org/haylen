@@ -6670,6 +6670,7 @@ Returns the nodes of the GUI in the order of its tree, each a table with these f
 | `margin` and `padding` | The sides of the margin and of the padding, with `left`, `top`, `right` and `bottom`, which follow the direction of the UI. |
 | `states` | The states of the node, as in [`gui:states`](#guistatesid). |
 | `visible` and `enabled` | Whether the node shows and takes input. |
+| `details` | What the kind adds, `nil` for the kinds that add nothing. A `nativeView` adds its `plugin` and `view`, its `mode` and `interaction`, whether it is `exclusive`, the `number` of the view that the platform made, and its `state`: `'waiting'` until the view is ready, `'shown'` while the platform shows it, `'picture'` while the node draws it as a picture, or `'failed'`. |
 
 The cells of a collection are not listed, since the collection draws them from its items.
 

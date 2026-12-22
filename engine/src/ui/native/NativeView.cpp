@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
+#include <optional>
 #include <utility>
 
 #include "haylen/2d/graphics/Shape.hpp"
@@ -380,6 +382,27 @@ bool NativeView::describeAccessibility(Context&, platform::AccessibilityElement&
     element.role = platform::AccessibilityElement::Role::Group;
     element.nativeView = platformView->getId();
     return true;
+}
+
+void NativeView::describeInspection(core::Json& details) const {
+    details["plugin"] = plugin;
+    details["view"] = view;
+    details["mode"] = core::EnumNames<platform::NativeViewsClient::Mode>::name(mode);
+    details["interaction"] = core::EnumNames<platform::NativeViewsClient::Interaction>::name(interaction);
+    details["exclusive"] = exclusive;
+    if (const std::optional<std::uint64_t> id = getViewId()) {
+        details["number"] = *id;
+    }
+
+    if (failedRequest) {
+        details["state"] = "failed";
+    } else if (showsPicture()) {
+        details["state"] = "picture";
+    } else if (isShowingView()) {
+        details["state"] = "shown";
+    } else {
+        details["state"] = "waiting";
+    }
 }
 
 bool NativeView::isShowingView() const noexcept {

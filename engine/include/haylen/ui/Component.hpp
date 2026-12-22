@@ -724,6 +724,9 @@ class Component {
         return false;
     }
 
+    // Adds what the inspector shows of the node beyond what every node has, such as the view that a native view shows, as keys of the object.
+    virtual void describeInspection(core::Json&) const {}
+
     // Describes the node to screen readers with its role, label, value, states and actions, and returns whether its kind is an element of its own. Containers leave it alone, so their children join the element around them.
     [[nodiscard]] virtual bool describeAccessibility(Context&, platform::AccessibilityElement&) const {
         return false;
