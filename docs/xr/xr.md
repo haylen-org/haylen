@@ -222,6 +222,20 @@ function Scene:update(dt)
 end
 ```
 
+The rays also tell what they do. `controllers:on(event, fn, {owner})` in Lua and `XrControllers3D::onRay` in C++ hear a ray `enter` a pickable mesh, `move` over it, `leave` it, and the trigger or the squeeze of its source `press` and `release`, each with the mesh, the hit with the coordinate of the texture where the ray meets it and the button. A release names the mesh of its press, also once the ray slid off it, so a GUI drawn on a panel of the world takes the coordinate of the texture as the place of its pointer and keeps a press that leaves the panel, as a mouse that drags out of a window does. The listeners run inside the update, after it placed every source.
+
+```lua
+local m = require('haylen.math')
+
+self.controllers:on('enter', function(event)
+    event.instance.tint = m.color(1, 0.9, 0.6)
+end, {owner = self})
+
+self.controllers:on('leave', function(event)
+    event.instance.tint = m.color(1, 1, 1)
+end, {owner = self})
+```
+
 ## Hands, planes, meshes and anchors
 
 A session tracks the world around the person through its runtime and through the extensions of XR that plugins add, which the section [extensions](#extensions) explains. All of them publish into the same four lists of the session, so the app reads one hand, one floor or one anchor the same way whoever found it.

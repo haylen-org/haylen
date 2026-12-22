@@ -6,6 +6,7 @@
 #include <memory>
 #include <optional>
 #include <stdexcept>
+#include <vector>
 
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
@@ -14,6 +15,7 @@
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/XrControllers3D.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/xr/RuntimesClient.hpp"
@@ -39,9 +41,10 @@ class XrControllers3DTest : public ::testing::Test {
 
         MeshData3D data;
         data.positions = {{-5.0F, -5.0F, 0.0F}, {5.0F, -5.0F, 0.0F}, {5.0F, 5.0F, 0.0F}, {-5.0F, 5.0F, 0.0F}};
+        data.uv0 = {{0.0F, 1.0F}, {1.0F, 1.0F}, {1.0F, 0.0F}, {0.0F, 0.0F}};
         data.indices = {0, 1, 2, 0, 2, 3};
         const Mesh3D wall = Mesh3D::create(engine.getGraphics(), data, {.pickable = true});
-        static_cast<void>(world->add({.mesh = wall, .materials = {Material3D::create()}, .transform = math::Mat4::compose({0.0F, 1.6F, -2.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+        wallInstance = world->add({.mesh = wall, .materials = {Material3D::create()}, .transform = math::Mat4::compose({0.0F, 1.6F, -2.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})});
     }
 
     [[nodiscard]] std::size_t countVisible() const {
@@ -55,6 +58,7 @@ class XrControllers3DTest : public ::testing::Test {
     std::shared_ptr<xr::Session> session;
     std::shared_ptr<RenderWorld3D> world = std::make_shared<RenderWorld3D>();
     Camera3D camera;
+    MeshInstance3D wallInstance{};
 };
 
 // A controller in the right hand shows its model of eight parts, its beam and its dot where its ray meets the wall, and its pressed trigger lights up, while a tracked hand shows no model, the gaze shows its dot alone, and a frame without sources shows nothing.
@@ -118,6 +122,65 @@ TEST_F(XrControllers3DTest, EndsItsRaysAtTheirLengthAndLeavesWithTheSession) {
 
     EXPECT_EQ(world->size(), 1U);
     EXPECT_THROW(XrControllers3D(fixture.engine().getGraphics(), world, {.rayLength = 0.0F}), std::invalid_argument);
+}
+
+// The ray of a controller enters the wall, moves over it, presses it with the trigger, slides off it holding the press and releases it there, and a source that leaves lets go of its presses.
+TEST_F(XrControllers3DTest, TellsWhatEachRayPointsAtAndPresses) {
+    XrControllers3D controllers(fixture.engine().getGraphics(), world, {});
+    std::vector<XrControllers3D::RayEvent> heard;
+    core::LifetimeSource owner;
+    static_cast<void>(controllers.onRay([&heard](const XrControllers3D::RayEvent& event) { heard.push_back(event); }, {.owner = owner.getLifetime()}));
+    // clang-format off
+    const auto aimAt = [](float x, float turn) {
+        return xr::SessionClient::Location{.tracked = true, .pose = {.position = {x, 1.4F, -0.3F}, .orientation = math::Quat::fromAxisAngle(math::Vec3::up(), turn)}};
+    };
+    const auto play = [&](float x, float turn, std::uint32_t buttons) {
+        const xr::SessionClient::InputSource right{.id = 4, .handedness = xr::Session::Handedness::Right, .targetRayMode = xr::Session::TargetRayMode::TrackedPointer, .aim = aimAt(x, turn), .hasGrip = true, .grip = aimAt(x, turn), .buttons = buttons};
+        runtime.inputs = {{.state = right, .profile = ""}};
+        heard.clear();
+        fixture.frames(1);
+        controllers.update(*session, camera);
+    };
+    // clang-format on
+
+    play(0.0F, 0.0F, 0);
+    ASSERT_EQ(heard.size(), 1U);
+    EXPECT_EQ(heard[0].type, XrControllers3D::RayEvent::Type::Enter);
+    EXPECT_EQ(heard[0].instance, wallInstance);
+    ASSERT_TRUE(heard[0].hit.has_value());
+    EXPECT_NEAR(heard[0].hit->uv.x, 0.5F, 1e-4F);
+
+    play(0.0F, 0.0F, 0);
+    EXPECT_TRUE(heard.empty());
+
+    play(0.5F, 0.0F, xr::Session::kTrigger);
+    ASSERT_EQ(heard.size(), 2U);
+    EXPECT_EQ(heard[0].type, XrControllers3D::RayEvent::Type::Move);
+    EXPECT_EQ(heard[1].type, XrControllers3D::RayEvent::Type::Press);
+    EXPECT_EQ(heard[1].button, XrControllers3D::RayEvent::Button::Trigger);
+    EXPECT_EQ(heard[1].instance, wallInstance);
+
+    play(0.0F, 3.0F, xr::Session::kTrigger);
+    ASSERT_EQ(heard.size(), 1U);
+    EXPECT_EQ(heard[0].type, XrControllers3D::RayEvent::Type::Leave);
+    EXPECT_FALSE(heard[0].hit.has_value());
+
+    play(0.0F, 3.0F, xr::Session::kSqueeze);
+    ASSERT_EQ(heard.size(), 2U);
+    EXPECT_EQ(heard[0].type, XrControllers3D::RayEvent::Type::Press);
+    EXPECT_EQ(heard[0].button, XrControllers3D::RayEvent::Button::Squeeze);
+    EXPECT_FALSE(heard[0].instance.isValid());
+    EXPECT_EQ(heard[1].type, XrControllers3D::RayEvent::Type::Release);
+    EXPECT_EQ(heard[1].instance, wallInstance);
+    EXPECT_FALSE(heard[1].hit.has_value());
+
+    runtime.inputs.clear();
+    heard.clear();
+    fixture.frames(1);
+    controllers.update(*session, camera);
+    ASSERT_EQ(heard.size(), 1U);
+    EXPECT_EQ(heard[0].type, XrControllers3D::RayEvent::Type::Release);
+    EXPECT_EQ(heard[0].button, XrControllers3D::RayEvent::Button::Squeeze);
 }
 
 } // namespace haylen::graphics3d

@@ -142,7 +142,7 @@ TEST_F(XrTest, ReadsTheSourcesOfInputOfASession) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
-// The controllers of a render world cast the ray of each source of input of the session up to their length, and their models and beams turn off while the app runs.
+// The controllers of a render world cast the ray of each source of input of the session up to their length, tell their listeners what the rays press, and their models and beams turn off while the app runs.
 TEST_F(XrTest, ShowsTheControllersAndTheRaysOfASession) {
     test::LuaFixture fixture;
     test::TestXrRuntime runtime;
@@ -167,6 +167,17 @@ TEST_F(XrTest, ShowsTheControllersAndTheRaysOfASession) {
     ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return session ~= nil and #session.inputSources") == "1"; }));
     fixture.runLua("controllers:update(session, camera)");
     EXPECT_EQ(fixture.lua("local ray = controllers.rays[1] return ray.source .. ' ' .. ray.ray.length .. ' ' .. tostring(ray.hit) .. ' ' .. tostring(controllers.beams) .. ' ' .. world.size"), "5 4.0 nil false 10");
+    // The listeners of the rays hear a press on the call that updates the controllers, whose caller hears their errors.
+    fixture.runLua("heard = {} controllers:on('press', function(event) heard[#heard + 1] = event.type .. ' ' .. event.source .. ' ' .. event.button .. ' ' .. tostring(event.instance) end)");
+    fixture.runLua("controllers:on('release', function() error('Released.') end)");
+    runtime.inputs[0].state.buttons = haylen::xr::Session::kTrigger;
+    fixture.frames(1);
+    fixture.runLua("controllers:update(session, camera)");
+    EXPECT_EQ(fixture.lua("return table.concat(heard, ',')"), "press 5 trigger nil");
+    runtime.inputs[0].state.buttons = 0;
+    fixture.frames(1);
+    EXPECT_NE(fixture.lua("local ok, message = pcall(controllers.update, controllers, session, camera) return tostring(message)").find("Released."), std::string::npos);
+    EXPECT_NE(fixture.lua("local ok, message = pcall(controllers.on, controllers, 'hover', function() end) return message"), "");
     fixture.runLua("controllers.models = false controllers.rayLength = 2 controllers:update(session, camera)");
     EXPECT_EQ(fixture.lua("return tostring(controllers.models) .. ' ' .. controllers.rays[1].ray.length"), "false 2.0");
     EXPECT_NE(fixture.lua("local ok, message = pcall(function() controllers.rayLength = 0 end) return message"), "");

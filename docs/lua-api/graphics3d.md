@@ -3011,6 +3011,29 @@ end
 graphics3d.renderSession(world, session, camera)
 ```
 
+### controllers:on(event, fn, options)
+
+Calls `fn(event)` with what the rays do in each update and returns a [`Connection`](signal.md#connection). The table `options` takes `owner`, whose end ends the listener. A listener runs inside `controllers:update`, whose caller hears its error, once the update placed every source, in the order of the sources. A name that is no event raises the error of the enum.
+
+| Event | When |
+| --- | --- |
+| `enter` | The ray starts to meet a pickable mesh. |
+| `move` | The ray meets the same mesh at another point. |
+| `leave` | The ray meets another mesh or none, or its source goes away. |
+| `press` | The trigger or the squeeze of the source goes down, on the mesh that the ray meets then, or on none. |
+| `release` | The button goes up, or its source goes away, which names the mesh of its press, so a GUI on a panel follows a press that slides off it. |
+
+The table `event` holds `type`, the name of the event, `source`, the number of its source of input, `button`, `trigger` or `squeeze` for a press and a release, `ray`, the `Ray3D` of the update, `instance`, the `MeshInstance3D` that the event is about, absent for a press or a release on no mesh, and `hit`, what [`world:raycast`](#worldraycastray-options) reports where the ray meets that mesh, with its `uv`, absent for a leave and for a release away from the mesh.
+
+```lua
+controllers:on('press', function(event)
+    if event.instance and event.button == 'trigger' then
+        self.held = event.instance
+        self.grabbedAt = event.hit.point
+    end
+end, {owner = self})
+```
+
 ## XrHands3D
 
 The hands that an XR session tracks in a render world, a sphere of the radius of each joint of the hand skeleton of XR, or 8 millimeters where the runtime reports none, and a cylinder of half the radius of its thinner joint for each bone between two joints. The tips of the thumb and of the index finger take the active color as the hand pinches. A hand shows while it is tracked and the session runs. Its meshes are unlit, cast no shadow and are not pickable, so rays and raycasts never meet them, and they leave the world with the hands. The [XR guide](../xr/xr.md#hands-planes-meshes-and-anchors) explains where hands come from.

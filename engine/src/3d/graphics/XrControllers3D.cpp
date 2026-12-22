@@ -1,6 +1,7 @@
 #include "haylen/3d/graphics/XrControllers3D.hpp"
 
 #include <cmath>
+#include <optional>
 #include <stdexcept>
 #include <utility>
 
@@ -59,11 +60,16 @@ void XrControllers3D::prepare() {
 }
 
 void XrControllers3D::update(const xr::Session& session, const Camera3D& camera) {
+    if (delivering) {
+        throw std::logic_error("The controllers of XR update once in a frame, never from a listener of their rays.");
+    }
+
     for (Controller& controller : controllers) {
         controller.seen = false;
     }
 
     rays.clear();
+    events.clear();
     if (session.isRunning()) {
         prepare();
         for (const xr::Session::InputSource& source : session.getInputSources()) {
@@ -75,17 +81,96 @@ void XrControllers3D::update(const xr::Session& session, const Camera3D& camera)
             Controller& controller = findController(source.state.id);
             controller.seen = true;
             place(controller, source, camera, cast);
+            trackRay(controller, source, cast);
         }
     }
 
-    // The instances of a source that left leave the world with it.
-    for (const Controller& controller : controllers) {
+    // The instances of a source that left leave the world with it, and its ray leaves its mesh and lets go of its presses.
+    for (Controller& controller : controllers) {
         if (!controller.seen) {
+            leaveRay(controller);
             removeController(controller);
         }
     }
 
     std::erase_if(controllers, [](const Controller& controller) { return !controller.seen; });
+    deliver();
+}
+
+core::Connection XrControllers3D::onRay(RaySignal::Slot slot, RaySignal::Options connection) {
+    return listeners.connect(std::move(slot), std::move(connection));
+}
+
+// The listeners hear a copy of the events, which the next update reuses, so they never see a list that changes under them.
+void XrControllers3D::deliver() {
+    if (events.empty()) {
+        return;
+    }
+
+    delivered.assign(events.begin(), events.end());
+    delivering = true;
+    try {
+        for (const RayEvent& event : delivered) {
+            listeners.emit(event);
+        }
+    } catch (...) {
+        delivering = false;
+        throw;
+    }
+
+    delivering = false;
+}
+
+void XrControllers3D::trackRay(Controller& controller, const xr::Session::InputSource& source, const Ray& cast) {
+    controller.ray = cast.ray;
+    const MeshInstance3D met = cast.hit ? cast.hit->instance : MeshInstance3D{};
+    if (controller.hovered.isValid() && controller.hovered != met) {
+        events.push_back({.type = RayEvent::Type::Leave, .source = controller.source, .ray = cast.ray, .instance = controller.hovered});
+        controller.hovered = {};
+    }
+
+    if (met.isValid()) {
+        const bool entered = controller.hovered != met;
+        if (entered || controller.hoveredPoint != cast.hit->point) {
+            events.push_back({.type = entered ? RayEvent::Type::Enter : RayEvent::Type::Move, .source = controller.source, .ray = cast.ray, .instance = met, .hit = cast.hit});
+        }
+
+        controller.hovered = met;
+        controller.hoveredPoint = cast.hit->point;
+    }
+
+    const std::uint32_t buttons = source.state.buttons;
+    for (std::size_t index = 0; index < kRayButtons.size(); ++index) {
+        const std::uint32_t button = kRayButtons[index];
+        const bool down = (buttons & button) != 0;
+        const bool wasDown = (controller.buttons & button) != 0;
+        if (down && !wasDown) {
+            controller.pressed[index] = met;
+            events.push_back({.type = RayEvent::Type::Press, .source = controller.source, .button = static_cast<RayEvent::Button>(index), .ray = cast.ray, .instance = met, .hit = cast.hit});
+        } else if (!down && wasDown) {
+            const MeshInstance3D held = std::exchange(controller.pressed[index], MeshInstance3D{});
+            const std::optional<RenderWorld3D::Hit> still = held.isValid() && held == met ? cast.hit : std::nullopt;
+            events.push_back({.type = RayEvent::Type::Release, .source = controller.source, .button = static_cast<RayEvent::Button>(index), .ray = cast.ray, .instance = held, .hit = still});
+        }
+    }
+
+    controller.buttons = buttons & (xr::Session::kTrigger | xr::Session::kSqueeze);
+}
+
+void XrControllers3D::leaveRay(Controller& controller) {
+    if (controller.hovered.isValid()) {
+        events.push_back({.type = RayEvent::Type::Leave, .source = controller.source, .ray = controller.ray, .instance = controller.hovered});
+        controller.hovered = {};
+    }
+
+    for (std::size_t index = 0; index < kRayButtons.size(); ++index) {
+        if ((controller.buttons & kRayButtons[index]) != 0) {
+            const MeshInstance3D held = std::exchange(controller.pressed[index], MeshInstance3D{});
+            events.push_back({.type = RayEvent::Type::Release, .source = controller.source, .button = static_cast<RayEvent::Button>(index), .ray = controller.ray, .instance = held});
+        }
+    }
+
+    controller.buttons = 0;
 }
 
 XrControllers3D::Controller& XrControllers3D::findController(std::uint64_t source) {

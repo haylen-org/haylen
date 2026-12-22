@@ -13,6 +13,10 @@
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshInstance3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/core/Connection.hpp"
+#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/EnumTable.hpp"
+#include "haylen/core/Signal.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Ray3D.hpp"
@@ -24,7 +28,7 @@ class Device;
 
 namespace haylen::graphics3d {
 
-// The controllers and the rays of the sources of input of an XR session in a 3D world. A controller that a hand holds shows the model of a controller made for Haylen at its grip, whose trigger, squeeze, thumbstick and buttons move and light up with their state, and every source casts its ray from its aim into the pickable meshes of the world, which a beam shows up to the first mesh it meets, or up to its length, with a dot where it meets one. A tracked hand takes no model of a controller, and a source that points with the head or a finger on a screen shows only its dot. The meshes are unlit, cast no shadow, take the layers of the options and are not pickable, so the rays and the raycasts of the world never meet them. The camera places the space of the session in the world, as `Renderer3D::renderSession` does.
+// The controllers and the rays of the sources of input of an XR session in a 3D world, whose rays tell their listeners what they point at and press, so a GUI on a panel or an object of the world reacts to them. A controller that a hand holds shows the model of a controller made for Haylen at its grip, whose trigger, squeeze, thumbstick and buttons move and light up with their state, and every source casts its ray from its aim into the pickable meshes of the world, which a beam shows up to the first mesh it meets, or up to its length, with a dot where it meets one. A tracked hand takes no model of a controller, and a source that points with the head or a finger on a screen shows only its dot. The meshes are unlit, cast no shadow, take the layers of the options and are not pickable, so the rays and the raycasts of the world never meet them. The camera places the space of the session in the world, as `Renderer3D::renderSession` does.
 class XrControllers3D final {
   public:
     struct Options {
@@ -48,6 +52,32 @@ class XrControllers3D final {
         std::optional<RenderWorld3D::Hit> hit{};
     };
 
+    // What a ray did in an update. It enters the pickable mesh that it starts to meet, moves while it meets the same mesh at another point, and leaves it as it meets another mesh, none or the source goes away. A press is the trigger or the squeeze of its source going down, which `button` names, on the mesh that the ray meets then, or on none, and its release names the same mesh, with the hit of the ray on it while the ray still meets it, so a GUI on a panel follows a press that slides off it. The `hit` of an enter, a move and a press is where the ray meets the mesh, with the coordinate of its texture in `uv`, and a leave has none.
+    struct RayEvent {
+        enum class Type : std::uint8_t {
+            Enter,
+            Move,
+            Leave,
+            Press,
+            Release,
+        };
+
+        // The button of a press or a release.
+        enum class Button : std::uint8_t {
+            Trigger,
+            Squeeze,
+        };
+
+        Type type = Type::Move;
+        std::uint64_t source = 0;
+        std::optional<Button> button{};
+        math::Ray3D ray{};
+        MeshInstance3D instance{};
+        std::optional<RenderWorld3D::Hit> hit{};
+    };
+
+    using RaySignal = core::Signal<const RayEvent&>;
+
     // The radius of the beam and of the dot where a ray meets a mesh, in meters.
     static constexpr float kBeamRadius = 0.0015F;
     static constexpr float kDotRadius = 0.006F;
@@ -64,8 +94,11 @@ class XrControllers3D final {
     XrControllers3D(const XrControllers3D&) = delete;
     XrControllers3D& operator=(const XrControllers3D&) = delete;
 
-    // Places the models, the beams and the dots of the sources of the frame of the session and casts their rays, and takes out those of the sources that left, or all of them while the session does not run.
+    // Places the models, the beams and the dots of the sources of the frame of the session and casts their rays, and takes out those of the sources that left, or all of them while the session does not run. The listeners of the rays hear the events of the update once it placed every source, in the order of the sources, and a source that left leaves its mesh and releases its buttons.
     void update(const xr::Session& session, const Camera3D& camera);
+
+    // Hears what the rays do from the next update on, until the owner of the options ends or the connection is disconnected.
+    core::Connection onRay(RaySignal::Slot slot, RaySignal::Options connection = {});
 
     // The rays of the sources of the last update, in the order of the sources of the session.
     [[nodiscard]] std::span<const Ray> getRays() const noexcept {
@@ -101,12 +134,20 @@ class XrControllers3D final {
     // Where a part of the model stands in the space of the grip, with the controls of the source in their state, for the hand of the source.
     [[nodiscard]] static math::Mat4 getPartTransform(Part part, const xr::Session::InputSource& source);
 
-    // The instances of a source of input, which stay while the source stays.
+    // The buttons of a source whose presses and releases the rays report, by their bits of `xr::Session` in the order of `RayEvent::Button`.
+    static constexpr std::array<std::uint32_t, 2> kRayButtons{xr::Session::kTrigger, xr::Session::kSqueeze};
+
+    // The instances of a source of input, which stay while the source stays, with the mesh that its ray meets and the mesh that each of its buttons pressed.
     struct Controller {
         std::uint64_t source = 0;
         std::array<MeshInstance3D, kParts> parts{};
         MeshInstance3D beam{};
         MeshInstance3D dot{};
+        MeshInstance3D hovered{};
+        std::optional<math::Vec3> hoveredPoint{};
+        std::uint32_t buttons = 0;
+        std::array<MeshInstance3D, kRayButtons.size()> pressed{};
+        math::Ray3D ray{};
         bool seen = false;
     };
 
@@ -116,6 +157,9 @@ class XrControllers3D final {
     void placeModel(Controller& controller, const xr::Session::InputSource& source, const math::Mat4& grip);
     void placeRay(Controller& controller, const xr::Session::InputSource& source, const Ray& cast);
     [[nodiscard]] bool isPartActive(Part part, const xr::Session::InputSource& source) const noexcept;
+    void deliver();
+    void trackRay(Controller& controller, const xr::Session::InputSource& source, const Ray& cast);
+    void leaveRay(Controller& controller);
     void removeController(const Controller& controller);
     void removeInstance(MeshInstance3D instance);
 
@@ -129,6 +173,22 @@ class XrControllers3D final {
     Material3D beamMaterial{};
     std::vector<Controller> controllers;
     std::vector<Ray> rays;
+    std::vector<RayEvent> events;
+    std::vector<RayEvent> delivered;
+    RaySignal listeners;
+    bool delivering = false;
 };
 
 } // namespace haylen::graphics3d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::graphics3d::XrControllers3D::RayEvent::Type> : EnumTable<haylen::graphics3d::XrControllers3D::RayEvent::Type> {
+    static constexpr std::array<Entry, 5> kNames{{{"enter", Value::Enter}, {"move", Value::Move}, {"leave", Value::Leave}, {"press", Value::Press}, {"release", Value::Release}}};
+};
+
+template <> struct EnumNames<haylen::graphics3d::XrControllers3D::RayEvent::Button> : EnumTable<haylen::graphics3d::XrControllers3D::RayEvent::Button> {
+    static constexpr std::array<Entry, 2> kNames{{{"trigger", Value::Trigger}, {"squeeze", Value::Squeeze}}};
+};
+
+} // namespace haylen::core

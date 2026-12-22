@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <memory>
 #include <span>
+#include <utility>
 
 #include "3d/graphics/Camera3DBinding.hpp"
 #include "3d/graphics/RenderWorld3DBinding.hpp"
@@ -46,8 +47,83 @@ int XrControllers3DBinding::update(lua_State* L) {
     XrControllers3D& controllers = lua::Userdata::check<XrControllers3D>(L, 1);
     const haylen::xr::Session& session = lua::Userdata::check<haylen::xr::Session>(L, 2);
     const haylen::graphics3d::Camera3D& camera = lua::Userdata::check<haylen::graphics3d::Camera3D>(L, 3);
-    controllers.update(session, camera);
+    lua_State* previous = std::exchange(updating, L);
+    try {
+        controllers.update(session, camera);
+    } catch (...) {
+        updating = previous;
+        throw;
+    }
+
+    updating = previous;
     return 0;
+}
+
+// Listens to the rays with `controllers:on(event, fn, {owner})`, where the event is `enter`, `move`, `leave`, `press` or `release`, and returns the connection.
+int XrControllers3DBinding::on(lua_State* L) {
+    XrControllers3D& controllers = lua::Userdata::check<XrControllers3D>(L, 1);
+    const auto type = lua::Stack::read<XrControllers3D::RayEvent::Type>(L, 2);
+    const lua::Owners::Listener listener = lua::Owners::readListener(L, 3, 4);
+    lua::Userdata::pushField(L, 1, "world");
+    auto world = std::make_shared<const lua::Reference>(L, -1);
+    lua_pop(L, 1);
+    lua_State* main = lua::Runtime::getMainThread(L);
+
+    // clang-format off
+    haylen::core::Connection connection = controllers.onRay([function = listener.function, world = std::move(world), main, type](const XrControllers3D::RayEvent& event) {
+        if (event.type == type) {
+            notify(*function, *world, main, event);
+        }
+    }, {.owner = listener.lifetime});
+    // clang-format on
+    lua::Owners::pushConnection(L, listener, std::move(connection));
+    return 1;
+}
+
+// A listener runs on the call that updates the controllers, whose caller hears its error, or on the main thread, which reports its error, outside one.
+void XrControllers3DBinding::notify(const lua::Owners::Function& function, const lua::Reference& world, lua_State* main, const XrControllers3D::RayEvent& event) {
+    lua_State* state = updating != nullptr ? updating : main;
+    if (!function.push(state)) {
+        return;
+    }
+
+    pushEvent(state, event, world);
+    if (updating != nullptr) {
+        lua_call(state, 1, 0);
+        return;
+    }
+
+    lua::Runtime::protectedCall(state, 1, 0);
+}
+
+// Pushes `{type, source, button, ray, instance, hit}`, whose `button` is there for a press and a release, `instance` for a ray that names a mesh and `hit` where the ray meets it.
+void XrControllers3DBinding::pushEvent(lua_State* L, const XrControllers3D::RayEvent& event, const lua::Reference& world) {
+    lua_createtable(L, 0, 6);
+    world.push(L);
+    const int worldIndex = lua_gettop(L);
+    lua::Stack::push(L, event.type);
+    lua_setfield(L, -3, "type");
+    lua::Stack::push(L, event.source);
+    lua_setfield(L, -3, "source");
+    if (event.button) {
+        lua::Stack::push(L, *event.button);
+        lua_setfield(L, -3, "button");
+    }
+
+    lua::Stack::push(L, event.ray);
+    lua_setfield(L, -3, "ray");
+    if (event.instance.isValid()) {
+        lua::Userdata::emplace<haylen::graphics3d::MeshInstance3D>(L, event.instance);
+        lua::Userdata::setField(L, -1, "world", worldIndex);
+        lua_setfield(L, -3, "instance");
+    }
+
+    if (event.hit) {
+        RenderWorld3DBinding::pushHit(L, *event.hit, worldIndex);
+        lua_setfield(L, -3, "hit");
+    }
+
+    lua_pop(L, 1);
 }
 
 // Each ray is `{source, ray, hit}`, where `source` is the number of its source of input, `ray` the ray in the world up to its length and `hit` what `world:raycast` reports for the first mesh it meets, absent where it meets none.
@@ -118,6 +194,7 @@ void XrControllers3DBinding::install(lua_State* L) {
     // clang-format off
     lua::ClassBuilder<XrControllers3D>(L)
         .function("update", &lua::Binding::native<&update>)
+        .function("on", &lua::Binding::native<&on>)
         .property("rays", &lua::Binding::native<&rays>)
         .property("models", &lua::Binding::native<&models>, &lua::Binding::native<&setModels>)
         .property("beams", &lua::Binding::native<&beams>, &lua::Binding::native<&setBeams>)
