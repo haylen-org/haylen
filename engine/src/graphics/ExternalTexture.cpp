@@ -115,6 +115,9 @@ bool ExternalTexture::update(Device& device) {
     }
 
     ++frameCount;
+    if (arrival == Arrival::Pixels) {
+        ++copiedFrameCount;
+    }
 
     if (arrival == Arrival::Buffer) {
         showBuffer(device, std::move(arriving));

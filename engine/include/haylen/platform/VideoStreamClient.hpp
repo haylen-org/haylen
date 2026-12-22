@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `ac9cb67524ef3fa0b03ea823bf5283331ea3ce91955908ae7b26d3513b890e4a`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `8d602ff2ba162a270e98901001d34db2502615039c73284f44512d39ec44ee00`.
 #pragma once
 
 #include <array>
@@ -189,6 +189,10 @@ class VideoStreamClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->pushGpuFrame(self, &frameValue, released, failure.getError());
         failure.check(code, kName, "pushGpuFrame");
+    }
+
+    [[nodiscard]] bool importsGpuFrames(VideoStreamClient::BufferKind kind, VideoStreamClient::BufferFormat format) const noexcept {
+        return table->importsGpuFrames(self, static_cast<std::uint32_t>(kind), static_cast<std::uint32_t>(format));
     }
 
   private:

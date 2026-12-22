@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `0ac4acfb1058cd425e5c20c84931ba19edc4e4229e4f996d9bf37798114ef89a`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `6b33e4d3fb3fe45525d64494dbac9836fc521177e660744147d1818d3ee335ca`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1380,6 +1380,8 @@ typedef struct HaylenPlatformVideoStreamTable {
     HaylenResult (*push)(void* self, const HaylenPlatformVideoStreamFrame* frame, HaylenError* error);
     // Hands the stream a frame in a buffer of the platform, which the app shows from its next frame without copying its pixels. A newer frame replaces one that the app has not received yet. The callback runs once on the frame thread when the engine no longer reads the buffer, or at once when the engine refuses the frame, so a producer that recycles its buffers, such as a pool of a camera, takes a buffer back only then. Fails with `invalid` for a size that is not positive, and with `unsupported` for a kind of buffer that the graphics API of the app does not import, with a message that names the kind and the API.
     HaylenResult (*pushGpuFrame)(void* self, const HaylenPlatformVideoStreamGpuFrame* frame, HaylenCallback released, HaylenError* error);
+    // Tells whether the graphics API of the app samples frames in buffers of the kind and the format without a copy, which stays `false` until the app drew the stream once, so a producer that can hand over pixels instead pushes them until then.
+    bool (*importsGpuFrames)(void* self, uint32_t kind, uint32_t format);
 } HaylenPlatformVideoStreamTable;
 
 // An audio stream of a plugin, which the app plays through `audioStream` of the handle of the plugin from a ring of samples. It lives as long as the process, so the plugin keeps it for good.

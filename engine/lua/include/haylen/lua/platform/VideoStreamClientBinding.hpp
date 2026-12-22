@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `93dc609ecff0511cded206bf7b548d88defa1a593ce7050bc7ffff8c431feb8d`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `fbd9c1047a59f20cd2461e4d53ae0a8813bfd08f9a5b53ffbd8d0de1ca152e9e`.
 #pragma once
 
 #include <array>
@@ -18,9 +18,10 @@ class VideoStreamClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 3> methods{{
+        static constexpr std::array<luaL_Reg, 4> methods{{
             {"push", &push},
             {"pushGpuFrame", &pushGpuFrame},
+            {"importsGpuFrames", &importsGpuFrames},
             {nullptr, nullptr},
         }};
         return methods.data();
@@ -47,6 +48,19 @@ class VideoStreamClientBinding final {
             const auto released = haylen::lua::ContractValues::readCallback(L, 3, &pushCPlatformVideoStreamReleased);
             client.pushGpuFrame(frame, released);
             return 0;
+        });
+        // clang-format on
+    }
+
+    static int importsGpuFrames(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::platform::VideoStreamClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto kind = haylen::lua::Stack::read<haylen::platform::VideoStreamClient::BufferKind>(L, 2);
+            const auto format = haylen::lua::Stack::read<haylen::platform::VideoStreamClient::BufferFormat>(L, 3);
+            const auto result = client.importsGpuFrames(kind, format);
+            haylen::lua::Stack::push(L, result);
+            return 1;
         });
         // clang-format on
     }

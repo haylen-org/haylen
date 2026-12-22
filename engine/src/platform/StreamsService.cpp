@@ -111,6 +111,12 @@ void StreamsService::Video::pushGpuFrame(const VideoStreamClient::GpuFrame& fram
     }
 }
 
+bool StreamsService::Video::importsGpuFrames(VideoStreamClient::BufferKind kind, VideoStreamClient::BufferFormat format) noexcept {
+    const auto index = static_cast<std::size_t>(kind);
+    const bool known = index < kBufferKinds.size() && format <= VideoStreamClient::BufferFormat::P010;
+    return known && stream->getExternalTexture()->importsFrames(kBufferKinds[index], static_cast<gpu::Device::ExternalFrame::Format>(format));
+}
+
 void StreamsService::Video::release(const core::ContractCallback& callback, double timestamp) noexcept {
     // clang-format off
     BoundaryGuard::run("haylen.platform.VideoStream.pushGpuFrame", [&] {

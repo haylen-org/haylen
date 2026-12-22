@@ -171,6 +171,9 @@ TEST_F(NativePartServicesTest, HandsTheBuffersOfGpuFramesBackToThePlugin) {
     std::vector<double> released;
     test::EngineFixture fixture;
     const VideoStreamClient video = fixture.engine().getClient<StreamsClient>().openVideo({.plugin = "camera", .name = "buffers", .format = StreamsClient::PixelFormat::Bgra8});
+    EXPECT_FALSE(video.importsGpuFrames(VideoStreamClient::BufferKind::HardwareBuffer, VideoStreamClient::BufferFormat::Rgba8)) << "No engine drew the stream yet.";
+    EXPECT_FALSE(video.importsGpuFrames(static_cast<VideoStreamClient::BufferKind>(9), VideoStreamClient::BufferFormat::Rgba8));
+
     VideoStreamClient::GpuFrame frame{.kind = VideoStreamClient::BufferKind::HardwareBuffer, .handle = 1, .width = 4, .height = 2, .format = VideoStreamClient::BufferFormat::Rgba8, .fence = -1, .timestamp = 1.0};
     video.pushGpuFrame(frame, hearReleases(released));
     frame.timestamp = 2.0;

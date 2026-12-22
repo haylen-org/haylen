@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `f8d10b125826e9f7cbde29c8d64f5bb9e1a04dff1725412ee5bd0d21bbb6e170`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `38e2a394b557f2c8cb62d0e87f7ec2963a732e9e91c9eea6e2eacbd16f2bdff6`.
 #pragma once
 
 #include <cstdint>
@@ -41,6 +41,7 @@ class VideoStreamProvider {
 
     virtual void push(const VideoStreamClient::Frame& frame) = 0;
     virtual void pushGpuFrame(const VideoStreamClient::GpuFrame& frame, HaylenCallback released) = 0;
+    [[nodiscard]] virtual bool importsGpuFrames(VideoStreamClient::BufferKind kind, VideoStreamClient::BufferFormat format) noexcept = 0;
 
   protected:
     VideoStreamProvider() = default;
@@ -64,8 +65,12 @@ class VideoStreamProvider {
         // clang-format on
     }
 
+    static bool importsGpuFramesEntry(void* self, uint32_t kind, uint32_t format) noexcept {
+        return haylen::core::ContractGuard::call([&]() noexcept { return static_cast<VideoStreamProvider*>(self)->importsGpuFrames(static_cast<VideoStreamClient::BufferKind>(kind), static_cast<VideoStreamClient::BufferFormat>(format)); });
+    }
+
     [[nodiscard]] static const HaylenPlatformVideoStreamTable& getTable() noexcept {
-        static constexpr HaylenPlatformVideoStreamTable table{.push = &VideoStreamProvider::pushEntry, .pushGpuFrame = &VideoStreamProvider::pushGpuFrameEntry};
+        static constexpr HaylenPlatformVideoStreamTable table{.push = &VideoStreamProvider::pushEntry, .pushGpuFrame = &VideoStreamProvider::pushGpuFrameEntry, .importsGpuFrames = &VideoStreamProvider::importsGpuFramesEntry};
         return table;
     }
 };

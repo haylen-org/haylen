@@ -39,7 +39,7 @@ TEST(StreamsTest, HandsPluginModulesTheStreamsOfTheirNativeParts) {
     // clang-format on
     producer.join();
     fixture.frames(1);
-    EXPECT_EQ(fixture.lua("return table.concat({#frames, frames[1], preview.width, preview.height, texture.width, preview.frameCount, preview.timestamp}, ' ')"), "1 1.5 4 4 4 1 1.5");
+    EXPECT_EQ(fixture.lua("return table.concat({#frames, frames[1], preview.width, preview.height, texture.width, preview.frameCount, preview.copiedFrameCount, preview.timestamp}, ' ')"), "1 1.5 4 4 4 1 1 1.5");
 
     // The app reads the newest samples for analysis and plays the stream as a voice with the options that apply to it.
     EXPECT_EQ(mic->push(std::vector<float>{0.25F, -0.25F, 0.5F, -0.5F}), 2U);

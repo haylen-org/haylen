@@ -816,6 +816,17 @@
             {"name": "frame", "type": "struct<GpuFrame>", "documentation": "The frame."},
             {"name": "released", "type": "callback<Released>", "documentation": "The callback that hears when the engine lets go of the buffer."}
           ]
+        },
+        {
+          "name": "importsGpuFrames",
+          "documentation": "Tells whether the graphics API of the app samples frames in buffers of the kind and the format without a copy, which stays `false` until the app drew the stream once, so a producer that can hand over pixels instead pushes them until then.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "kind", "type": "enum<BufferKind>", "documentation": "The kind of the buffers."},
+            {"name": "format", "type": "enum<BufferFormat>", "documentation": "The pixel format of the buffers."}
+          ],
+          "returns": {"type": "bool", "documentation": "Whether `pushGpuFrame` takes such frames."}
         }
       ]
     },

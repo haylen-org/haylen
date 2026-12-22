@@ -536,6 +536,7 @@ An `ExternalTexture`, named `haylen.ExternalTexture` in messages, shows the fram
 | `texture` | `Texture` | The texture that shows the frames. Until the first frame arrives it holds transparent pixels of the size that the producer opened it with, or a single pixel. |
 | `width`, `height` | integer | The size of the frame that the texture shows, or the size that the producer opened it with before the first frame. |
 | `frameCount` | integer | How many frames the texture received. Frames that newer ones replaced before a frame of the app do not count. |
+| `copiedFrameCount` | integer | How many of the received frames came as pixels, which the engine copied into the texture. The other frames came in buffers of the platform, which the GPU samples without a copy where the graphics API of the app imports them, as the [streams of plugins](../platform/plugins.md#streams) describe. |
 | `timestamp` | number | The timestamp of the frame that the texture shows, in the seconds of the producer. |
 
 The properties are read-only.

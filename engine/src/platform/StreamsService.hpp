@@ -34,6 +34,7 @@ class StreamsService final : public StreamsProvider {
 
         void push(const VideoStreamClient::Frame& frame) override;
         void pushGpuFrame(const VideoStreamClient::GpuFrame& frame, HaylenCallback released) override;
+        [[nodiscard]] bool importsGpuFrames(VideoStreamClient::BufferKind kind, VideoStreamClient::BufferFormat format) noexcept override;
 
       private:
         // Tells the plugin that the engine let go of the buffer of a frame.

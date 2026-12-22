@@ -70,6 +70,11 @@ class ExternalTexture final {
     [[nodiscard]] std::uint64_t getFrameCount() const noexcept {
         return frameCount;
     }
+
+    // How many of the frames that the app received came as pixels, which the texture copied, while the others came in buffers of the platform that the graphics device samples without a copy.
+    [[nodiscard]] std::uint64_t getCopiedFrameCount() const noexcept {
+        return copiedFrameCount;
+    }
     [[nodiscard]] double getTimestamp() const noexcept {
         return shown.timestamp;
     }
@@ -112,6 +117,7 @@ class ExternalTexture final {
     Frame shown;
     Texture texture;
     std::uint64_t frameCount = 0;
+    std::uint64_t copiedFrameCount = 0;
 };
 
 } // namespace haylen::graphics

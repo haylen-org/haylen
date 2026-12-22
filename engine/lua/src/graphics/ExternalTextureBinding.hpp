@@ -32,6 +32,7 @@ class ExternalTextureBinding final {
     static int getWidth(lua_State* L);
     static int getHeight(lua_State* L);
     static int getFrameCount(lua_State* L);
+    static int getCopiedFrameCount(lua_State* L);
     static int getTimestamp(lua_State* L);
     static int on(lua_State* L);
 };

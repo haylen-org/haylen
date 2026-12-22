@@ -120,6 +120,7 @@ TEST_F(ExternalTextureTest, HoldsTheBufferOfTheShownFrameUntilAnotherReplacesIt)
     fixture.frames(2);
     EXPECT_EQ(texture.getWidth(), 8);
     EXPECT_EQ(picture->getFrameCount(), 2U);
+    EXPECT_EQ(picture->getCopiedFrameCount(), 0U) << "The device samples the buffers without a copy.";
     EXPECT_EQ(gpu.getFrameImageCount(), 1U);
     EXPECT_EQ(releases.load(), 2) << "The device lets go of the buffer of the replaced frame once the GPU took the frame.";
 
@@ -127,6 +128,7 @@ TEST_F(ExternalTextureTest, HoldsTheBufferOfTheShownFrameUntilAnotherReplacesIt)
     picture->push(pixels);
     fixture.frames(2);
     EXPECT_FALSE(texture.getResource()->isFrame());
+    EXPECT_EQ(picture->getCopiedFrameCount(), 1U);
     EXPECT_EQ(texture.getWidth(), 2);
     EXPECT_EQ(gpu.getFrameImageCount(), 0U);
     EXPECT_EQ(releases.load(), 3);
