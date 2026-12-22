@@ -190,7 +190,7 @@ void SessionViews3D::followLayers(const xr::Session& session, const Camera3D& ca
                 layerWorld = std::make_shared<RenderWorld3D>();
             }
 
-            layers.push_back({.layer = layer});
+            layers.push_back({.layer = layer, .shape = {}, .far = 0.0F, .instances = {}});
             found = layers.end() - 1;
         }
 
