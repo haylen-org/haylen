@@ -26,8 +26,9 @@ namespace haylen::localization {
 
 class CatalogsService;
 class CatalogSourcesService;
+class PluralRulesService;
 
-// The built-in plugin `haylen.localization`, which owns the translated text of the app. It adds the asset type `catalog`, whose typed loads hand out a `std::shared_ptr<localization::LanguageFile>`, and loads the language files of a folder as those assets, so they follow the delivery of the content and reload in place. It loads the languages that the `localization` section of `haylen.json` names before any script runs, holding the start of the app while their files come to the device, hands the catalog the languages of the system whenever they change, asks the sources of texts of plugins for every language that becomes the current or the fallback language, and publishes `LanguageChanged` at the start of the frame after the current language changed, whatever changed it. C++ reaches the catalog as the service `localization::Catalog`, and plugins of every language reach it through `haylen.localization.Catalogs` and add their sources through `haylen.localization.CatalogSources`.
+// The built-in plugin `haylen.localization`, which owns the translated text of the app. It adds the asset type `catalog`, whose typed loads hand out a `std::shared_ptr<localization::LanguageFile>`, and loads the language files of a folder as those assets, so they follow the delivery of the content and reload in place. It loads the languages that the `localization` section of `haylen.json` names before any script runs, holding the start of the app while their files come to the device, hands the catalog the languages of the system whenever they change, asks the sources of texts of plugins for every language that becomes the current or the fallback language, and publishes `LanguageChanged` at the start of the frame after the current language changed, whatever changed it. C++ reaches the catalog as the service `localization::Catalog`, and plugins of every language reach it through `haylen.localization.Catalogs`, add their sources through `haylen.localization.CatalogSources` and their plural rules through `haylen.localization.PluralRules`.
 class LocalizationPlugin final : public core::Plugin {
   public:
     static constexpr std::string_view kService = "haylen.localization.Localization";
@@ -84,6 +85,7 @@ class LocalizationPlugin final : public core::Plugin {
     Catalog catalog;
     std::unique_ptr<CatalogsService> catalogs;
     std::unique_ptr<CatalogSourcesService> sources;
+    std::unique_ptr<PluralRulesService> pluralRules;
     std::set<std::string, std::less<>> folders;
     std::map<std::string, File, std::less<>> loadedFiles;
     std::vector<std::shared_ptr<FolderLoad>> folderLoads;

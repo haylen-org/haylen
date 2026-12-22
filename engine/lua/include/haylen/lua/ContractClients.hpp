@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `794cd6bff1dba29f7a83ec95618fde83b6292ab86a3378033b547f8888c9293e`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `abd2f646824e0d27025ccfbc4f753856bb00066bd055aa69d950552b93855cd3`.
 #pragma once
 
 #include <array>
@@ -73,6 +73,8 @@
 #include "haylen/lua/localization/CatalogSourcesClientBinding.hpp"
 #include "haylen/lua/localization/CatalogsClientBinding.hpp"
 #include "haylen/lua/localization/FormatterClientBinding.hpp"
+#include "haylen/lua/localization/PluralRuleClientBinding.hpp"
+#include "haylen/lua/localization/PluralRulesClientBinding.hpp"
 #include "haylen/lua/net/AuthenticatorClientBinding.hpp"
 #include "haylen/lua/net/AuthenticatorsClientBinding.hpp"
 #include "haylen/lua/net/LobbyClientBinding.hpp"
@@ -240,8 +242,10 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::input::VirtualGamepadClientBinding::kMetatable, haylen::lua::input::VirtualGamepadClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::localization::CatalogsClientBinding::kMetatable, haylen::lua::localization::CatalogsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::localization::CatalogSourcesClientBinding::kMetatable, haylen::lua::localization::CatalogSourcesClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::localization::PluralRulesClientBinding::kMetatable, haylen::lua::localization::PluralRulesClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::localization::FormatterClientBinding::kMetatable, haylen::lua::localization::FormatterClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::localization::CatalogSourceClientBinding::kMetatable, haylen::lua::localization::CatalogSourceClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::localization::PluralRuleClientBinding::kMetatable, haylen::lua::localization::PluralRuleClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::ServicesClientBinding::kMetatable, haylen::lua::ServicesClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::ServiceClientBinding::kMetatable, haylen::lua::ServiceClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::net::SocketsClientBinding::kMetatable, haylen::lua::net::SocketsClientBinding::getMethods());
@@ -390,6 +394,9 @@ class ContractClients final {
         if (registry == "haylen.localization.CatalogSources") {
             return Contribution{.parameters = kLocalizationCatalogSources, .owner = 2};
         }
+        if (registry == "haylen.localization.PluralRules") {
+            return Contribution{.parameters = kLocalizationPluralRules, .owner = 2};
+        }
         if (registry == "haylen.lua.Services") {
             return Contribution{.parameters = kLuaServices, .owner = 2};
         }
@@ -467,6 +474,7 @@ class ContractClients final {
     static constexpr std::array<std::string_view, 2> kInputGlyphSets{"set", "owner"};
     static constexpr std::array<std::string_view, 3> kInputVirtualGamepads{"gamepad", "description", "owner"};
     static constexpr std::array<std::string_view, 3> kLocalizationCatalogSources{"name", "source", "owner"};
+    static constexpr std::array<std::string_view, 3> kLocalizationPluralRules{"language", "rule", "owner"};
     static constexpr std::array<std::string_view, 3> kLuaServices{"name", "service", "owner"};
     static constexpr std::array<std::string_view, 3> kNetTransports{"name", "transport", "owner"};
     static constexpr std::array<std::string_view, 3> kNetMatchmakers{"name", "matchmaker", "owner"};

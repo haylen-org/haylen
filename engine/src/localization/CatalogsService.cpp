@@ -1,5 +1,6 @@
 #include "localization/CatalogsService.hpp"
 
+#include <cmath>
 #include <cstdint>
 #include <format>
 #include <stdexcept>
@@ -81,6 +82,26 @@ std::string_view CatalogsService::findBestMatch(std::string_view tag) {
 bool CatalogsService::isRightToLeft(std::string_view language) {
     try {
         return catalog.getDirection(language) == text::Direction::RightToLeft;
+    } catch (const std::invalid_argument& error) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());
+    }
+}
+
+PluralRuleClient::Category CatalogsService::selectPlural(std::string_view language, double count) {
+    return catalog.selectPlural(readPluralLanguage(language, count), count);
+}
+
+PluralRuleClient::Category CatalogsService::selectOrdinal(std::string_view language, double count) {
+    return catalog.selectOrdinal(readPluralLanguage(language, count), count);
+}
+
+std::string CatalogsService::readPluralLanguage(std::string_view language, double count) {
+    if (!std::isfinite(count)) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The plural category needs a finite count, not {}.", count));
+    }
+
+    try {
+        return Catalog::normalizeTag(language);
     } catch (const std::invalid_argument& error) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());
     }

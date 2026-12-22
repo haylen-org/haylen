@@ -28,13 +28,15 @@
 #include "haylen/localization/CatalogSourcesClient.hpp"
 #include "haylen/localization/CatalogsClient.hpp"
 #include "haylen/localization/LanguageTag.hpp"
+#include "haylen/localization/PluralRulesClient.hpp"
 #include "haylen/platform/System.hpp"
 #include "localization/CatalogSourcesService.hpp"
 #include "localization/CatalogsService.hpp"
+#include "localization/PluralRulesService.hpp"
 
 namespace haylen::localization {
 
-LocalizationPlugin::LocalizationPlugin() : catalogs(std::make_unique<CatalogsService>(catalog)), sources(std::make_unique<CatalogSourcesService>(catalog)) {}
+LocalizationPlugin::LocalizationPlugin() : catalogs(std::make_unique<CatalogsService>(catalog)), sources(std::make_unique<CatalogSourcesService>(catalog)), pluralRules(std::make_unique<PluralRulesService>(catalog)) {}
 
 LocalizationPlugin::~LocalizationPlugin() = default;
 
@@ -45,6 +47,7 @@ void LocalizationPlugin::define(core::PluginDefinition& definition) {
     definition.provide(catalog);
     definition.provide(CatalogsClient::kName, catalogs->getObject());
     definition.provide(CatalogSourcesClient::kName, sources->getObject());
+    definition.provide(PluralRulesClient::kName, pluralRules->getObject());
     definition.require(core::TypesClient::kName, typesObject);
     definition.require(core::EventsClient::kName, eventsObject);
     definition.hook<&LocalizationPlugin::beginFrame>(core::Stages::kPreUpdate);
@@ -56,6 +59,7 @@ void LocalizationPlugin::start(core::Engine& engine) {
     languageChangedType = CatalogsClient::LanguageChanged::addType(core::TypesClient(typesObject));
     addCatalogType(engine);
     sources->start(engine.getKernel().getLifetimes(), [&engine] { engine.requestRedraw(); });
+    pluralRules->start(engine.getKernel().getLifetimes());
     engine.getEvents().on<core::Engine::PackageChanged>([this](const core::Engine::PackageChanged& changed, core::EventBus::Event&) { loadNewFiles(changed.paths); }, {.channel = {}, .priority = core::EventBus::kBeforeApp, .once = false, .owner = getLifetime(), .filter = {}});
     const std::string& folder = engine.getConfig().localization.folder;
     std::vector<std::string> configured = folder.empty() ? std::vector<std::string>() : getLanguageFiles(folder);

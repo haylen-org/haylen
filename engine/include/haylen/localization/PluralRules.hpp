@@ -1,29 +1,17 @@
 #pragma once
 
-#include <array>
 #include <cstdint>
-#include <optional>
 #include <string_view>
-#include <utility>
 
-#include "haylen/core/EnumTable.hpp"
+#include "haylen/localization/PluralRuleClient.hpp"
 
 namespace haylen::localization {
 
 // Picks the plural category of a count by the rules of a language, the categories of the Unicode plural rules: `zero`, `one`, `two`, `few`, `many` and `other`. Cardinal rules count things, as in "3 apples", and ordinal rules rank them, as in "3rd". A language without rules of its own, or without ordinal rules, uses `other` for every count. The language is a tag in the canonical form that `Catalog::normalizeTag` returns.
 class PluralRules final {
   public:
-    enum class Category : std::uint8_t {
-        Zero,
-        One,
-        Two,
-        Few,
-        Many,
-        Other,
-    };
-
-    [[nodiscard]] static Category select(std::string_view language, double count) noexcept;
-    [[nodiscard]] static Category selectOrdinal(std::string_view language, double count) noexcept;
+    [[nodiscard]] static PluralRuleClient::Category select(std::string_view language, double count) noexcept;
+    [[nodiscard]] static PluralRuleClient::Category selectOrdinal(std::string_view language, double count) noexcept;
 
   private:
     // The operands of the Unicode rules: the absolute value, its integer digits, the count of its visible fraction digits and those digits with and without trailing zeros, as the shortest decimal form of the count shows them.
@@ -49,11 +37,3 @@ class PluralRules final {
 };
 
 } // namespace haylen::localization
-
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::localization::PluralRules::Category> : EnumTable<haylen::localization::PluralRules::Category> {
-    static constexpr std::array<Entry, 6> kNames{{{"zero", Value::Zero}, {"one", Value::One}, {"two", Value::Two}, {"few", Value::Few}, {"many", Value::Many}, {"other", Value::Other}}};
-};
-
-} // namespace haylen::core

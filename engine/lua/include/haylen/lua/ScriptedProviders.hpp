@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b6a3969117a571ea2426717dabcfdfafb2baf139dcdc96d675fef2de464d847f`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2223bfa0f8e8233c2a3ccaac0ef1bb4a3fb62b26f54c5dd452a9dacead319b35`.
 #pragma once
 
 #include <array>
@@ -41,6 +41,7 @@
 #include "haylen/lua/localization/ScriptedCatalogSourcesProvider.hpp"
 #include "haylen/lua/localization/ScriptedCatalogsProvider.hpp"
 #include "haylen/lua/localization/ScriptedFormatterProvider.hpp"
+#include "haylen/lua/localization/ScriptedPluralRulesProvider.hpp"
 #include "haylen/lua/net/ScriptedAuthenticatorsProvider.hpp"
 #include "haylen/lua/net/ScriptedMatchmakersProvider.hpp"
 #include "haylen/lua/net/ScriptedSocketsProvider.hpp"
@@ -183,6 +184,9 @@ class ScriptedProviders final {
         }
         if (service == "haylen.localization.CatalogSources") {
             return std::make_unique<haylen::lua::localization::ScriptedCatalogSourcesProvider>();
+        }
+        if (service == "haylen.localization.PluralRules") {
+            return std::make_unique<haylen::lua::localization::ScriptedPluralRulesProvider>();
         }
         if (service == "haylen.localization.Formatter") {
             return std::make_unique<haylen::lua::localization::ScriptedFormatterProvider>();

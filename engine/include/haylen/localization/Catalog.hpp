@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -11,9 +12,12 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
+#include "haylen/core/Lifetime.hpp"
 #include "haylen/core/Variant.hpp"
+#include "haylen/localization/PluralRuleClient.hpp"
 #include "haylen/text/Direction.hpp"
 
 namespace haylen::localization {
@@ -25,6 +29,12 @@ class Catalog final {
 
     // The entry of a language table that declares the direction its language writes in, `leftToRight` or `rightToLeft`.
     static constexpr std::string_view kDirectionKey = "@direction";
+
+    // The plural rules of a language that a plugin or the app adds: `select` picks the category of a count of things, as in "3 apples", and `selectOrdinal` the category of a rank, as in "3rd", which is `other` for every rank when it is empty.
+    struct PluralRule {
+        std::function<PluralRuleClient::Category(double count)> select;
+        std::function<PluralRuleClient::Category(double count)> selectOrdinal;
+    };
 
     // Adds or merges a language table. Nested objects become dotted keys, and an object whose keys are only plural categories, `zero`, `one`, `two`, `few`, `many` and `other`, with always `other`, is a plural form. The `@direction` entry declares the direction of the language, which is left to right until a table declares otherwise. The first language added is the fallback language until the app names another.
     void add(const std::string& name, const core::JsonReader& table);
@@ -70,8 +80,17 @@ class Catalog final {
 
     // Returns a number that grows whenever a text that `getText` returns may change, which starts above 0.
     [[nodiscard]] std::uint64_t getRevision() const noexcept {
-        return revision;
+        return revision + *ruleChanges;
     }
+
+    // Adds the plural rules of a language, which pick the plural forms of its texts and of the languages under it without rules of their own, such as `pt-BR` under `pt`, in place of the rules of the engine, until the owner ends or the connection is disconnected. The rules added last answer first. Throws `std::invalid_argument` for a text that is no language tag and for rules without `select`.
+    core::Connection addPluralRule(std::string_view name, PluralRule rule, core::Lifetime owner);
+
+    // Returns the plural category of a count of things in a language by the rules added for the language or the closest language above it, and by the rules of the engine otherwise.
+    [[nodiscard]] PluralRuleClient::Category selectPlural(std::string_view name, double count) const;
+
+    // Returns the plural category of a rank in a language, as `selectPlural` does for a count.
+    [[nodiscard]] PluralRuleClient::Category selectOrdinal(std::string_view name, double count) const;
 
     // Replaces `{name}` placeholders with the arguments, a map of their names or nothing, and `{{` and `}}` with single braces. A `count` argument picks the plural form by the plural rules of the language that holds the text, an `ordinal` argument of `true` picks it by the ordinal rules, a `zero` form takes a count of 0 whatever the rules say, and a form that the entry lacks falls back to `other`. Throws `std::invalid_argument` for arguments that are no map.
     [[nodiscard]] std::string getText(std::string_view key, const core::Variant& arguments = {}) const;
@@ -99,6 +118,25 @@ class Catalog final {
 
   private:
     using Table = std::map<std::string, core::Json, std::less<>>;
+
+    // Plural rules that were added, which count every change of their own in `changes`, so the revision grows when they leave with their owner.
+    struct AddedRule final : core::Connection::Link {
+        std::string language;
+        PluralRule rule;
+        std::shared_ptr<std::uint64_t> changes;
+        core::Connection ending;
+        bool connected = true;
+        bool blocked = false;
+
+        void disconnect() override;
+        [[nodiscard]] bool isConnected() const noexcept override {
+            return connected;
+        }
+        void setBlocked(bool value) override;
+        [[nodiscard]] bool isBlocked() const noexcept override {
+            return blocked;
+        }
+    };
     using Tables = std::map<std::string, Table, std::less<>>;
 
     // The texts of a layer by language.
@@ -132,6 +170,9 @@ class Catalog final {
 
     [[nodiscard]] static const core::Json* findEntry(const Tables& source, std::string_view tag, std::string_view key);
 
+    // Returns the rules added last for the language or the closest language above it that are connected and not blocked.
+    [[nodiscard]] const PluralRule* findPluralRule(std::string_view name) const;
+
     // Returns the entry and the language that holds it.
     [[nodiscard]] std::pair<const core::Json*, const std::string*> find(std::string_view key) const;
     void requireLanguage(std::string_view name) const;
@@ -151,6 +192,8 @@ class Catalog final {
     std::string fallback;
     bool pseudo = false;
     std::uint64_t revision = 1;
+    std::vector<std::shared_ptr<AddedRule>> pluralRules;
+    std::shared_ptr<std::uint64_t> ruleChanges = std::make_shared<std::uint64_t>(0);
 };
 
 } // namespace haylen::localization

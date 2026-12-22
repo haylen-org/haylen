@@ -25,6 +25,8 @@ class LocalizationBinding final {
     static constexpr std::array<std::string_view, 2> kPluralOptions{"ordinal", "language"};
     static constexpr std::array<std::string_view, 2> kNameOptions{"width", "language"};
     static constexpr std::array<std::string_view, 1> kLanguageOptions{"language"};
+    static constexpr std::array<std::string_view, 1> kRuleOptions{"owner"};
+    static constexpr std::array<const char*, 2> kRuleMethods{"select", "selectOrdinal"};
 
     // The catalog that the engine chose, whose client answers `unsupported` with its sentence where no plugin provides one.
     [[nodiscard]] static haylen::localization::CatalogsClient getCatalogs(lua_State* L);
@@ -63,6 +65,7 @@ class LocalizationBinding final {
     static int formatDate(lua_State* L);
     static int formatList(lua_State* L);
     static int pluralCategory(lua_State* L);
+    static int addPluralRules(lua_State* L);
     static int firstDay(lua_State* L);
     static int dayNames(lua_State* L);
     static int monthNames(lua_State* L);

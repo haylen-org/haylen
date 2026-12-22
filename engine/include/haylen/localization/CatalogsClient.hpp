@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `1fa8fd7fc7b53e23a931408e7b58eba8c335baf4e4b001b252e5cd043fb5e815`.
+// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `0282c13f0b166c71e2b80e37f0553a6614b992398881c8a3e8c936da34f16b20`.
 #pragma once
 
 #include <array>
@@ -17,6 +17,7 @@
 #include "haylen/core/TypeAccessorsProvider.hpp"
 #include "haylen/core/TypesClient.hpp"
 #include "haylen/core/Variant.hpp"
+#include "haylen/localization/PluralRuleClient.hpp"
 
 namespace haylen::localization {
 
@@ -168,6 +169,22 @@ class CatalogsClient final {
         const HaylenResult code = table->isRightToLeft(self, haylen::core::ContractValues::toC(language), &result, failure.getError());
         failure.check(code, kName, "isRightToLeft");
         return result;
+    }
+
+    [[nodiscard]] PluralRuleClient::Category selectPlural(std::string_view language, double count) const {
+        uint32_t result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->selectPlural(self, haylen::core::ContractValues::toC(language), count, &result, failure.getError());
+        failure.check(code, kName, "selectPlural");
+        return static_cast<PluralRuleClient::Category>(result);
+    }
+
+    [[nodiscard]] PluralRuleClient::Category selectOrdinal(std::string_view language, double count) const {
+        uint32_t result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->selectOrdinal(self, haylen::core::ContractValues::toC(language), count, &result, failure.getError());
+        failure.check(code, kName, "selectOrdinal");
+        return static_cast<PluralRuleClient::Category>(result);
     }
 
     void setPseudo(bool value) const noexcept {

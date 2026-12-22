@@ -26,6 +26,8 @@ class CatalogsService final : public CatalogsProvider {
     [[nodiscard]] std::string_view getLanguageAt(std::uint32_t index) override;
     [[nodiscard]] std::string_view findBestMatch(std::string_view tag) override;
     [[nodiscard]] bool isRightToLeft(std::string_view language) override;
+    [[nodiscard]] PluralRuleClient::Category selectPlural(std::string_view language, double count) override;
+    [[nodiscard]] PluralRuleClient::Category selectOrdinal(std::string_view language, double count) override;
     void setPseudo(bool value) noexcept override;
     [[nodiscard]] bool isPseudo() noexcept override;
     [[nodiscard]] std::uint64_t getRevision() noexcept override;
@@ -33,6 +35,9 @@ class CatalogsService final : public CatalogsProvider {
     [[nodiscard]] std::string_view getText(std::string_view key, const core::Variant& arguments) override;
 
   private:
+    // Returns the canonical form of the language of a plural category, after it checked the count.
+    [[nodiscard]] static std::string readPluralLanguage(std::string_view language, double count);
+
     Catalog& catalog;
 
     // The text of the last call of `getText` or `findBestMatch`, which the caller reads until its next call.

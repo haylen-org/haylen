@@ -384,6 +384,29 @@ print(localization.pluralCategory(3, {language = 'ru'})) -- few
 print(localization.pluralCategory(22, {ordinal = true, language = 'en'})) -- two
 ```
 
+#### localization.addPluralRules(language, rules, options)
+
+Adds the plural rules of a language and returns a [`Connection`](events.md) whose `disconnect` removes them. The rules pick the plural forms of the texts of the language in place of the rules of the engine, and those of every language under it without rules of its own, so rules of `pt` also serve `pt-BR`. Rules added later answer first. The table `rules` holds two methods, `select(self, count)` for a count of things and `selectOrdinal(self, count)` for a rank, and each returns a plural category: `'zero'`, `'one'`, `'two'`, `'few'`, `'many'` or `'other'`. A language without ordinal forms returns `'other'` from `selectOrdinal`. The texts and [`localization.pluralCategory`](#localizationpluralcategorycount-options) take the rules at once, and the rules leave with their owner.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the owner of the code that runs | The owner whose end removes the rules. |
+
+```lua
+local localization = require('haylen.localization')
+
+-- The invented language of a game world, whose words for three, six and nine things take their own form.
+localization.add('tlh', {stars = {few = '{count} stars of a cluster', other = '{count} stars'}})
+localization.addPluralRules('tlh', {
+    select = function(self, count)
+        return count % 3 == 0 and 'few' or 'other'
+    end,
+    selectOrdinal = function(self, count)
+        return 'other'
+    end,
+}, {owner = self})
+```
+
 #### localization.formatNumber(value, options)
 
 Writes the number `value` with the decimal mark, the grouping and the signs of the language. A negative number starts with `-`, unless it rounds to zero. Hindi groups by the Indian system, such as `1,23,45,678`.
@@ -529,4 +552,6 @@ end)
 | `The date of a date format must be "short", "medium", "long", "full" or false.` | The function `localization.formatDate` received another date style. |
 | `A time zone offset runs from -1080 to 1080 minutes.` | The function `localization.formatDate` received an offset beyond 18 hours. |
 | `The type of a list must be "and" or "or".` | The function `localization.formatList` received another type. |
+| `The plural rules need the method "<method>", which returns the plural category of a count, such as "one" or "other".` | The function `localization.addPluralRules` received rules without `select` or `selectOrdinal`. |
+| `The plural category needs a finite count, not <count>.` | The function `localization.pluralCategory` received NaN or an infinity. |
 | `Unknown option "<key>".` | An options table holds a key that the function does not take. |

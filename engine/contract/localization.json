@@ -1,6 +1,6 @@
 {
   "context": "localization",
-  "documentation": "The translated text of the app, which the built-in plugin `haylen.localization` provides: the catalog of the languages that the package and the app add, whose current language follows the languages of the system until the app picks one, and the sources of catalogs that plugins add, such as a service that updates the texts of the app without a release, and the formatter of numbers, dates and lists that each platform provides from its system.",
+  "documentation": "The translated text of the app, which the built-in plugin `haylen.localization` provides: the catalog of the languages that the package and the app add, whose current language follows the languages of the system until the app picks one, and the sources of catalogs that plugins add, such as a service that updates the texts of the app without a release, the plural rules that plugins add for languages, and the formatter of numbers, dates and lists that each platform provides from its system.",
   "interfaces": [
     {
       "name": "CatalogSource",
@@ -15,6 +15,47 @@
           "parameters": [
             {"name": "language", "type": "string", "documentation": "The language in the canonical form of BCP 47, such as `pt-BR`."}
           ]
+        }
+      ]
+    },
+    {
+      "name": "PluralRule",
+      "documentation": "The plural rules of a language that a plugin or a script adds, which pick the plural category of a count, such as the rules of a language that the engine has no rules for or of a language that a game invents for its world. The catalog asks the rules for every text of a plural form in their language.",
+      "lua": {"module": "haylen.localization"},
+      "enums": [
+        {
+          "name": "Category",
+          "documentation": "A plural category of the Unicode plural rules, which names a form of a text.",
+          "values": [
+            {"name": "zero", "documentation": "The form of no things, in the languages whose rules give 0 a form of its own."},
+            {"name": "one", "documentation": "The form of one thing, and of the counts that the language says as one."},
+            {"name": "two", "documentation": "The form of two things, in the languages with a dual."},
+            {"name": "few", "documentation": "The form of a few things, such as 2 to 4 in Czech."},
+            {"name": "many", "documentation": "The form of many things, such as 5 and more in Russian."},
+            {"name": "other", "documentation": "The form of every other count, which every language has."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "select",
+          "documentation": "Picks the plural category of a count of things, as in `3 apples`.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "count", "type": "f64", "documentation": "The count, which is finite and may have a fraction, such as 1.5."}
+          ],
+          "returns": {"type": "enum<Category>", "documentation": "The category of the count."}
+        },
+        {
+          "name": "selectOrdinal",
+          "documentation": "Picks the plural category of a rank, as in `3rd`, which is `other` for every rank of a language without ordinal forms.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "count", "type": "f64", "documentation": "The rank, which is a whole number."}
+          ],
+          "returns": {"type": "enum<Category>", "documentation": "The category of the rank."}
         }
       ]
     }
@@ -134,6 +175,28 @@
           "returns": {"type": "bool", "documentation": "Whether the language writes from right to left."}
         },
         {
+          "name": "selectPlural",
+          "documentation": "Returns the plural category of a count of things in a language, by the plural rules that plugins added for the language or a language above it, such as `pt` for `pt-BR`, and by the rules of the engine otherwise, as the plural forms of the texts pick it.",
+          "thread": "frame",
+          "errors": ["invalid", "failed"],
+          "parameters": [
+            {"name": "language", "type": "string", "documentation": "The language tag, written with `-` or `_` in any case."},
+            {"name": "count", "type": "f64", "documentation": "The count, which is finite."}
+          ],
+          "returns": {"type": "enum<PluralRule.Category>", "documentation": "The category of the count."}
+        },
+        {
+          "name": "selectOrdinal",
+          "documentation": "Returns the plural category of a rank in a language, as `selectPlural` does for a count.",
+          "thread": "frame",
+          "errors": ["invalid", "failed"],
+          "parameters": [
+            {"name": "language", "type": "string", "documentation": "The language tag, written with `-` or `_` in any case."},
+            {"name": "count", "type": "f64", "documentation": "The rank, which is a whole number."}
+          ],
+          "returns": {"type": "enum<PluralRule.Category>", "documentation": "The category of the rank."}
+        },
+        {
           "name": "setPseudo",
           "documentation": "Turns every text into a pseudo translation while it is on: accented letters, a third longer and between guillemets, with the placeholders and the tags of rich text kept, so text that overflows its space, that a font cannot draw or that skipped the catalog shows without translating the app.",
           "thread": "frame",
@@ -170,9 +233,9 @@
         },
         {
           "name": "getText",
-          "documentation": "Returns the text of the key in the current language with its placeholders filled: `{name}` takes the argument of the name, a `count` argument picks the plural form and `{{` and `}}` give single braces. The text stays valid until the next call of the service.",
+          "documentation": "Returns the text of the key in the current language with its placeholders filled: `{name}` takes the argument of the name, a `count` argument picks the plural form and `{{` and `}}` give single braces. The text stays valid until the next call of the service. Fails with `failed` when the plural rules that a plugin added fail.",
           "thread": "frame",
-          "errors": ["invalid"],
+          "errors": ["invalid", "failed"],
           "parameters": [
             {"name": "key", "type": "string", "documentation": "The dotted key of the text."},
             {"name": "arguments", "type": "variant", "documentation": "A map of the arguments by their names, or null for none. A text shows as it is, a whole number without a fraction and any other value as JSON writes it."}
@@ -217,6 +280,35 @@
             {"name": "source", "type": "handle<CatalogSource>", "documentation": "The handle of the source."},
             {"name": "language", "type": "string", "documentation": "The language tag, written with `-` or `_` in any case."},
             {"name": "texts", "type": "string", "documentation": "The JSON text of the language, an object as a language file of the package holds, with nested objects, plural forms and `@direction`."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "PluralRules",
+      "kind": "registry",
+      "documentation": "The plural rules that plugins and scripts add for languages, which pick the plural forms of the texts of the catalog in place of the rules of the engine. Rules added for a language serve it and every language under it that has none of its own, so rules of `pt` serve `pt-BR`, and the rules added last answer first.",
+      "lua": {"module": "haylen.localization"},
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds the plural rules of a language under an owner, whose end removes them. The texts of the catalog take the rules from the next frame.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "language", "type": "string", "documentation": "The language tag, written with `-` or `_` in any case."},
+            {"name": "rule", "type": "object<PluralRule>", "documentation": "The rules."},
+            {"name": "owner", "type": "owner", "documentation": "The owner of the rules, or 0 for rules that stay until they are removed."}
+          ],
+          "returns": {"type": "handle<PluralRule>", "documentation": "The handle of the rules, which `remove` takes."}
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes plural rules, so the rules under them pick the forms again.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "rule", "type": "handle<PluralRule>", "documentation": "The handle of the rules."}
           ]
         }
       ]

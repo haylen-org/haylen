@@ -124,6 +124,25 @@ TEST_F(LocalizationFormatTest, ReadsTheLanguageOptionInAnyFormOfItsTag) {
     EXPECT_NE(fixture.lua("localization.formatList({'a'}, {language = 'not a tag'})").find("The language tag \"not a tag\" is not valid."), std::string::npos);
 }
 
+TEST_F(LocalizationFormatTest, PicksPluralFormsByTheRulesThatAScriptAdds) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        localization = require('haylen.localization')
+        localization.add('tlh', {stars = {one = '{count} star', few = '{count} stars of a cluster', other = '{count} stars'}})
+        localization.setLanguage('tlh')
+        rules = {
+            select = function(self, count) return count % 3 == 0 and 'few' or 'other' end,
+            selectOrdinal = function(self, count) return 'one' end,
+        }
+        connection = localization.addPluralRules('tlh', rules)
+    )");
+    // clang-format on
+    EXPECT_EQ(fixture.lua("return localization.text('stars', {count = 6}) .. ', ' .. localization.pluralCategory(4, {ordinal = true})"), "6 stars of a cluster, one");
+    EXPECT_EQ(fixture.lua("connection:disconnect() return localization.text('stars', {count = 6})"), "6 stars");
+    EXPECT_NE(fixture.lua("localization.addPluralRules('tlh', {select = rules.select})").find("The plural rules need the method \"selectOrdinal\""), std::string::npos);
+}
+
 TEST_F(LocalizationFormatTest, ReadsTheCalendarOfEachLanguage) {
     test::LuaFixture fixture;
     fixture.runLua("localization = require('haylen.localization')");

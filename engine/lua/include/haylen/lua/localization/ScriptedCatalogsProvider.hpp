@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `586861e2d5f81cca58b1fbccc2fb0530e0c86a39697764ec7127315860774708`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `010622f938489e1e04cf6b934b0990f1847a6fb7233bb364938ae3b8e46293dd`.
 #pragma once
 
 #include <exception>
@@ -7,6 +7,7 @@
 
 #include "haylen/core/Variant.hpp"
 #include "haylen/localization/CatalogsProvider.hpp"
+#include "haylen/localization/PluralRuleClient.hpp"
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -160,6 +161,32 @@ class ScriptedCatalogsProvider final : public haylen::localization::CatalogsProv
             haylen::lua::Stack::push(L, language);
             callMethod(L, 1, 1);
             result = haylen::lua::Stack::read<bool>(L, -1);
+        });
+        // clang-format on
+        return result;
+    }
+
+    [[nodiscard]] haylen::localization::PluralRuleClient::Category selectPlural(std::string_view language, double count) override {
+        haylen::localization::PluralRuleClient::Category result{};
+        // clang-format off
+        runMethod("selectPlural", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, language);
+            haylen::lua::Stack::push(L, count);
+            callMethod(L, 2, 1);
+            result = haylen::lua::Stack::read<haylen::localization::PluralRuleClient::Category>(L, -1);
+        });
+        // clang-format on
+        return result;
+    }
+
+    [[nodiscard]] haylen::localization::PluralRuleClient::Category selectOrdinal(std::string_view language, double count) override {
+        haylen::localization::PluralRuleClient::Category result{};
+        // clang-format off
+        runMethod("selectOrdinal", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, language);
+            haylen::lua::Stack::push(L, count);
+            callMethod(L, 2, 1);
+            result = haylen::lua::Stack::read<haylen::localization::PluralRuleClient::Category>(L, -1);
         });
         // clang-format on
         return result;

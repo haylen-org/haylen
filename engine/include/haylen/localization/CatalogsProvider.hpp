@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `91c3608fd782586b4d2cb2987ee691294626f8d6afd53cd83b430174e8f2c8b4`.
+// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `0bc70275d36ddc9212567331912812a23a5788616adbeb8f468718c9b3439863`.
 #pragma once
 
 #include <cstdint>
@@ -11,6 +11,7 @@
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/localization/CatalogsClient.hpp"
+#include "haylen/localization/PluralRuleClient.hpp"
 
 namespace haylen::localization {
 
@@ -52,6 +53,8 @@ class CatalogsProvider {
     [[nodiscard]] virtual std::string_view getLanguageAt(std::uint32_t index) = 0;
     [[nodiscard]] virtual std::string_view findBestMatch(std::string_view tag) = 0;
     [[nodiscard]] virtual bool isRightToLeft(std::string_view language) = 0;
+    [[nodiscard]] virtual PluralRuleClient::Category selectPlural(std::string_view language, double count) = 0;
+    [[nodiscard]] virtual PluralRuleClient::Category selectOrdinal(std::string_view language, double count) = 0;
     virtual void setPseudo(bool value) noexcept = 0;
     [[nodiscard]] virtual bool isPseudo() noexcept = 0;
     [[nodiscard]] virtual std::uint64_t getRevision() noexcept = 0;
@@ -106,6 +109,14 @@ class CatalogsProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, CatalogsClient::kName, "isRightToLeft", {}}, [&] { *result = static_cast<CatalogsProvider*>(self)->isRightToLeft(haylen::core::ContractValues::fromC(language)); });
     }
 
+    static HaylenResult selectPluralEntry(void* self, HaylenString language, double count, uint32_t* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, CatalogsClient::kName, "selectPlural", {}}, [&] { *result = static_cast<std::uint32_t>(static_cast<CatalogsProvider*>(self)->selectPlural(haylen::core::ContractValues::fromC(language), count)); });
+    }
+
+    static HaylenResult selectOrdinalEntry(void* self, HaylenString language, double count, uint32_t* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, CatalogsClient::kName, "selectOrdinal", {}}, [&] { *result = static_cast<std::uint32_t>(static_cast<CatalogsProvider*>(self)->selectOrdinal(haylen::core::ContractValues::fromC(language), count)); });
+    }
+
     static void setPseudoEntry(void* self, bool value) noexcept {
         haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, CatalogsClient::kName, "setPseudo", {}}, [&]() noexcept { static_cast<CatalogsProvider*>(self)->setPseudo(value); });
     }
@@ -127,7 +138,7 @@ class CatalogsProvider {
     }
 
     [[nodiscard]] static const HaylenLocalizationCatalogsTable& getTable() noexcept {
-        static constexpr HaylenLocalizationCatalogsTable table{.getLanguage = &CatalogsProvider::getLanguageEntry, .getFallback = &CatalogsProvider::getFallbackEntry, .setLanguage = &CatalogsProvider::setLanguageEntry, .followSystem = &CatalogsProvider::followSystemEntry, .isFollowingSystem = &CatalogsProvider::isFollowingSystemEntry, .setFallback = &CatalogsProvider::setFallbackEntry, .add = &CatalogsProvider::addEntry, .getLanguageCount = &CatalogsProvider::getLanguageCountEntry, .getLanguageAt = &CatalogsProvider::getLanguageAtEntry, .findBestMatch = &CatalogsProvider::findBestMatchEntry, .isRightToLeft = &CatalogsProvider::isRightToLeftEntry, .setPseudo = &CatalogsProvider::setPseudoEntry, .isPseudo = &CatalogsProvider::isPseudoEntry, .getRevision = &CatalogsProvider::getRevisionEntry, .has = &CatalogsProvider::hasEntry, .getText = &CatalogsProvider::getTextEntry};
+        static constexpr HaylenLocalizationCatalogsTable table{.getLanguage = &CatalogsProvider::getLanguageEntry, .getFallback = &CatalogsProvider::getFallbackEntry, .setLanguage = &CatalogsProvider::setLanguageEntry, .followSystem = &CatalogsProvider::followSystemEntry, .isFollowingSystem = &CatalogsProvider::isFollowingSystemEntry, .setFallback = &CatalogsProvider::setFallbackEntry, .add = &CatalogsProvider::addEntry, .getLanguageCount = &CatalogsProvider::getLanguageCountEntry, .getLanguageAt = &CatalogsProvider::getLanguageAtEntry, .findBestMatch = &CatalogsProvider::findBestMatchEntry, .isRightToLeft = &CatalogsProvider::isRightToLeftEntry, .selectPlural = &CatalogsProvider::selectPluralEntry, .selectOrdinal = &CatalogsProvider::selectOrdinalEntry, .setPseudo = &CatalogsProvider::setPseudoEntry, .isPseudo = &CatalogsProvider::isPseudoEntry, .getRevision = &CatalogsProvider::getRevisionEntry, .has = &CatalogsProvider::hasEntry, .getText = &CatalogsProvider::getTextEntry};
         return table;
     }
 };

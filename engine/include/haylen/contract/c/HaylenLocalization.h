@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `272d0bfbf0663da2e494d77c3393ffbd7710872c63534b9b7602ea4fd7277cac`.
+// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `cb962ef3c863f8936087b76a46fc9c2bb2c27ef4bb08f18f925ee5edcc9515b4`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -8,7 +8,10 @@
 extern "C" {
 #endif
 
-// The translated text of the app, which the built-in plugin `haylen.localization` provides: the catalog of the languages that the package and the app add, whose current language follows the languages of the system until the app picks one, and the sources of catalogs that plugins add, such as a service that updates the texts of the app without a release, and the formatter of numbers, dates and lists that each platform provides from its system.
+// The translated text of the app, which the built-in plugin `haylen.localization` provides: the catalog of the languages that the package and the app add, whose current language follows the languages of the system until the app picks one, and the sources of catalogs that plugins add, such as a service that updates the texts of the app without a release, the plural rules that plugins add for languages, and the formatter of numbers, dates and lists that each platform provides from its system.
+
+// A plural category of the Unicode plural rules, which names a form of a text.
+enum HaylenLocalizationPluralRuleCategory { HAYLEN_LOCALIZATION_PLURAL_RULE_CATEGORY_ZERO = 0, HAYLEN_LOCALIZATION_PLURAL_RULE_CATEGORY_ONE = 1, HAYLEN_LOCALIZATION_PLURAL_RULE_CATEGORY_TWO = 2, HAYLEN_LOCALIZATION_PLURAL_RULE_CATEGORY_FEW = 3, HAYLEN_LOCALIZATION_PLURAL_RULE_CATEGORY_MANY = 4, HAYLEN_LOCALIZATION_PLURAL_RULE_CATEGORY_OTHER = 5 };
 
 // The current language changed, because the app picked one, the languages of the system changed, the fallback changed or the app added a language that matches better. It arrives at the start of the frame after the change.
 typedef struct HaylenLocalizationCatalogsLanguageChanged {
@@ -91,6 +94,14 @@ typedef struct HaylenLocalizationCatalogSourceTable {
     HaylenResult (*load)(void* self, HaylenString language, HaylenError* error);
 } HaylenLocalizationCatalogSourceTable;
 
+// The plural rules of a language that a plugin or a script adds, which pick the plural category of a count, such as the rules of a language that the engine has no rules for or of a language that a game invents for its world. The catalog asks the rules for every text of a plural form in their language.
+typedef struct HaylenLocalizationPluralRuleTable {
+    // Picks the plural category of a count of things, as in `3 apples`.
+    HaylenResult (*select)(void* self, double count, uint32_t* result, HaylenError* error);
+    // Picks the plural category of a rank, as in `3rd`, which is `other` for every rank of a language without ordinal forms.
+    HaylenResult (*selectOrdinal)(void* self, double count, uint32_t* result, HaylenError* error);
+} HaylenLocalizationPluralRuleTable;
+
 // The qualified name by which plugins provide and require the service whose table is `HaylenLocalizationCatalogsTable`.
 static const char HAYLEN_LOCALIZATION_CATALOGS_SERVICE[] = "haylen.localization.Catalogs";
 
@@ -118,6 +129,10 @@ typedef struct HaylenLocalizationCatalogsTable {
     HaylenResult (*findBestMatch)(void* self, HaylenString tag, HaylenString* result, HaylenError* error);
     // Returns whether an added language writes from right to left, as its texts declare.
     HaylenResult (*isRightToLeft)(void* self, HaylenString language, bool* result, HaylenError* error);
+    // Returns the plural category of a count of things in a language, by the plural rules that plugins added for the language or a language above it, such as `pt` for `pt-BR`, and by the rules of the engine otherwise, as the plural forms of the texts pick it.
+    HaylenResult (*selectPlural)(void* self, HaylenString language, double count, uint32_t* result, HaylenError* error);
+    // Returns the plural category of a rank in a language, as `selectPlural` does for a count.
+    HaylenResult (*selectOrdinal)(void* self, HaylenString language, double count, uint32_t* result, HaylenError* error);
     // Turns every text into a pseudo translation while it is on: accented letters, a third longer and between guillemets, with the placeholders and the tags of rich text kept, so text that overflows its space, that a font cannot draw or that skipped the catalog shows without translating the app.
     void (*setPseudo)(void* self, bool value);
     // Returns whether the texts show as a pseudo translation.
@@ -126,7 +141,7 @@ typedef struct HaylenLocalizationCatalogsTable {
     uint64_t (*getRevision)(void* self);
     // Returns whether the current or the fallback language holds a text for the key.
     bool (*has)(void* self, HaylenString key);
-    // Returns the text of the key in the current language with its placeholders filled: `{name}` takes the argument of the name, a `count` argument picks the plural form and `{{` and `}}` give single braces. The text stays valid until the next call of the service.
+    // Returns the text of the key in the current language with its placeholders filled: `{name}` takes the argument of the name, a `count` argument picks the plural form and `{{` and `}}` give single braces. The text stays valid until the next call of the service. Fails with `failed` when the plural rules that a plugin added fail.
     HaylenResult (*getText)(void* self, HaylenString key, HaylenVariant arguments, HaylenString* result, HaylenError* error);
 } HaylenLocalizationCatalogsTable;
 
@@ -142,6 +157,17 @@ typedef struct HaylenLocalizationCatalogSourcesTable {
     // Hands the catalog the texts of a language from a source, which replace what the source delivered for that language before. The texts are read as a language file of the package is read, and they show from the next frame when the language is the current or the fallback language, while the texts of any other language wait until it becomes one.
     HaylenResult (*deliver)(void* self, HaylenHandle source, HaylenString language, HaylenString texts, HaylenError* error);
 } HaylenLocalizationCatalogSourcesTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenLocalizationPluralRulesTable`.
+static const char HAYLEN_LOCALIZATION_PLURAL_RULES_SERVICE[] = "haylen.localization.PluralRules";
+
+// The plural rules that plugins and scripts add for languages, which pick the plural forms of the texts of the catalog in place of the rules of the engine. Rules added for a language serve it and every language under it that has none of its own, so rules of `pt` serve `pt-BR`, and the rules added last answer first.
+typedef struct HaylenLocalizationPluralRulesTable {
+    // Adds the plural rules of a language under an owner, whose end removes them. The texts of the catalog take the rules from the next frame.
+    HaylenResult (*add)(void* self, HaylenString language, HaylenObject rule, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes plural rules, so the rules under them pick the forms again.
+    HaylenResult (*remove)(void* self, HaylenHandle rule, HaylenError* error);
+} HaylenLocalizationPluralRulesTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenLocalizationFormatterTable`.
 static const char HAYLEN_LOCALIZATION_FORMATTER_SERVICE[] = "haylen.localization.Formatter";

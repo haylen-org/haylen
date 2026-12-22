@@ -1,14 +1,18 @@
 #include <gtest/gtest.h>
 
+#include <cstdint>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
 #include "core/VariantJson.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/localization/Catalog.hpp"
+#include "haylen/localization/PluralRuleClient.hpp"
 
 namespace haylen::localization {
 
@@ -283,6 +287,29 @@ TEST_F(CatalogTest, DeclaresTheDirectionOfALanguage) {
     EXPECT_EQ(catalog.getText("menu.play"), "العب");
     EXPECT_FALSE(catalog.has("@direction"));
     EXPECT_THROW((void)catalog.getDirection("xx"), std::invalid_argument);
+}
+
+TEST_F(CatalogTest, PicksPluralFormsByTheRulesThatTheAppAddsUntilTheirOwnerEnds) {
+    Catalog catalog = makeEnglish();
+    catalog.add("pt-BR", texts(haylen::core::Json::parse(R"({"coins": {"one": "{count} moeda", "many": "{count} moedas", "other": "{count} moedonas"}})")));
+    catalog.setLanguage("pt-BR");
+    EXPECT_EQ(catalog.getText("coins", arguments({{"count", 7}})), "7 moedonas");
+
+    haylen::core::LifetimeSource owner;
+    const Catalog::PluralRule rule{.select = [](double count) { return count > 5 ? PluralRuleClient::Category::Many : PluralRuleClient::Category::One; }, .selectOrdinal = {}};
+    const std::uint64_t before = catalog.getRevision();
+    const haylen::core::Connection connection = catalog.addPluralRule("PT", rule, owner.getLifetime());
+    EXPECT_GT(catalog.getRevision(), before);
+    EXPECT_EQ(catalog.getText("coins", arguments({{"count", 7}})), "7 moedas");
+    EXPECT_EQ(catalog.selectOrdinal("pt-BR", 3), PluralRuleClient::Category::Other);
+    EXPECT_EQ(catalog.selectPlural("en", 7), PluralRuleClient::Category::Other);
+
+    const std::uint64_t added = catalog.getRevision();
+    owner.end();
+    EXPECT_FALSE(connection.isConnected());
+    EXPECT_GT(catalog.getRevision(), added);
+    EXPECT_EQ(catalog.getText("coins", arguments({{"count", 7}})), "7 moedonas");
+    EXPECT_THROW((void)catalog.addPluralRule("pt", {}, {}), std::invalid_argument);
 }
 
 } // namespace haylen::localization

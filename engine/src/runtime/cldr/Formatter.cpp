@@ -57,7 +57,7 @@ std::string Formatter::writeCompact(std::string_view language, const Locale& loc
 
     std::string_view source = "0";
     if (scale != nullptr) {
-        const std::string_view category = core::EnumNames<localization::PluralRules::Category>::name(localization::PluralRules::select(language, shown.rounded));
+        const std::string_view category = core::EnumNames<localization::PluralRuleClient::Category>::name(localization::PluralRules::select(language, shown.rounded));
         const auto form = scale->forms.find(category);
         source = form == scale->forms.end() ? scale->forms.at("other") : form->second;
     }

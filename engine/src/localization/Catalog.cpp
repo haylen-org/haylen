@@ -6,10 +6,14 @@
 #include <charconv>
 #include <cmath>
 #include <cstdint>
+#include <format>
+#include <memory>
 #include <optional>
 #include <ranges>
 #include <span>
 #include <stdexcept>
+#include <string>
+#include <string_view>
 #include <utility>
 
 #include "core/VariantJson.hpp"
@@ -25,7 +29,7 @@ bool Catalog::isPlural(const core::Json& value) {
     }
 
     for (const auto& [form, text] : value.items()) {
-        if (!core::EnumNames<PluralRules::Category>::fromName(form) || !text.is_string()) {
+        if (!core::EnumNames<PluralRuleClient::Category>::fromName(form) || !text.is_string()) {
             return false;
         }
     }
@@ -319,6 +323,86 @@ text::Direction Catalog::getDirection(std::string_view name) const {
     return found != directions.end() ? found->second : text::Direction::LeftToRight;
 }
 
+core::Connection Catalog::addPluralRule(std::string_view name, PluralRule rule, core::Lifetime owner) {
+    std::string tag = LanguageTag::normalize(name);
+    if (!rule.select) {
+        throw std::invalid_argument(std::format("The plural rules of \"{}\" need the function that picks the category of a count.", tag));
+    }
+
+    std::erase_if(pluralRules, [](const std::shared_ptr<AddedRule>& added) { return !added->isConnected(); });
+    auto added = std::make_shared<AddedRule>();
+    added->language = std::move(tag);
+    added->rule = std::move(rule);
+    added->changes = ruleChanges;
+
+    // clang-format off
+    added->ending = owner.onEnd([weak = std::weak_ptr<AddedRule>(added)] {
+        if (const std::shared_ptr<AddedRule> ended = weak.lock()) {
+            ended->disconnect();
+        }
+    });
+    // clang-format on
+
+    pluralRules.push_back(added);
+    ++revision;
+    return core::Connection(added);
+}
+
+PluralRuleClient::Category Catalog::selectPlural(std::string_view name, double count) const {
+    if (const PluralRule* rule = findPluralRule(name)) {
+        return rule->select(count);
+    }
+
+    return PluralRules::select(name, count);
+}
+
+PluralRuleClient::Category Catalog::selectOrdinal(std::string_view name, double count) const {
+    const PluralRule* rule = findPluralRule(name);
+    if (rule == nullptr) {
+        return PluralRules::selectOrdinal(name, count);
+    }
+
+    return rule->selectOrdinal ? rule->selectOrdinal(count) : PluralRuleClient::Category::Other;
+}
+
+// The language and then each language above it, without its last subtag, look for rules, so `pt-BR` takes the rules of `pt` when it has none of its own.
+const Catalog::PluralRule* Catalog::findPluralRule(std::string_view name) const {
+    if (pluralRules.empty()) {
+        return nullptr;
+    }
+
+    std::string_view tag = name;
+    while (!tag.empty()) {
+        for (const std::shared_ptr<AddedRule>& added : std::views::reverse(pluralRules)) {
+            if (added->language == tag && added->isConnected() && !added->isBlocked()) {
+                return &added->rule;
+            }
+        }
+
+        const std::size_t dash = tag.rfind('-');
+        tag = dash == std::string_view::npos ? std::string_view() : tag.substr(0, dash);
+    }
+
+    return nullptr;
+}
+
+void Catalog::AddedRule::disconnect() {
+    if (!connected) {
+        return;
+    }
+
+    connected = false;
+    ending.disconnect();
+    ++*changes;
+}
+
+void Catalog::AddedRule::setBlocked(bool value) {
+    if (value != blocked) {
+        blocked = value;
+        ++*changes;
+    }
+}
+
 // The layers lie over the tables that `add` merged, the highest first, in the current language and then in the fallback language.
 std::pair<const core::Json*, const std::string*> Catalog::find(std::string_view key) const {
     for (const std::string* candidate : {&language, &fallback}) {
@@ -376,11 +460,11 @@ void Catalog::appendText(std::string& text, std::string_view key, const core::Va
         const double value = *count;
         const core::Variant* ordinal = findArgument(arguments, "ordinal");
         const bool ranks = ordinal != nullptr && ordinal->getKind() == core::Variant::Kind::Bool && ordinal->getBool();
-        const PluralRules::Category category = ranks ? PluralRules::selectOrdinal(*entryLanguage, value) : PluralRules::select(*entryLanguage, value);
+        const PluralRuleClient::Category category = ranks ? selectOrdinal(*entryLanguage, value) : selectPlural(*entryLanguage, value);
         if (value == 0.0 && !ranks && entry->contains("zero")) {
             form = "zero";
-        } else if (entry->contains(core::EnumNames<PluralRules::Category>::name(category))) {
-            form = core::EnumNames<PluralRules::Category>::name(category);
+        } else if (entry->contains(core::EnumNames<PluralRuleClient::Category>::name(category))) {
+            form = core::EnumNames<PluralRuleClient::Category>::name(category);
         }
     }
 

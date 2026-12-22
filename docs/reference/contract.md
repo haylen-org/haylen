@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 222 of the contract.
+The engine follows version 223 of the contract.
 
 ## The context ai
 
@@ -3633,7 +3633,7 @@ In Lua: A file system reads the files of its scheme from any thread, where Lua n
 
 ## The context localization
 
-The translated text of the app, which the built-in plugin `haylen.localization` provides: the catalog of the languages that the package and the app add, whose current language follows the languages of the system until the app picks one, and the sources of catalogs that plugins add, such as a service that updates the texts of the app without a release, and the formatter of numbers, dates and lists that each platform provides from its system.
+The translated text of the app, which the built-in plugin `haylen.localization` provides: the catalog of the languages that the package and the app add, whose current language follows the languages of the system until the app picks one, and the sources of catalogs that plugins add, such as a service that updates the texts of the app without a release, the plural rules that plugins add for languages, and the formatter of numbers, dates and lists that each platform provides from its system.
 
 ### `haylen.localization.CatalogSource`
 
@@ -3644,6 +3644,30 @@ In Lua: the module `haylen.plugins` reaches it.
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `load(language: string)` | Nothing | `frame` | `failed` | Asks the source for the texts of a language, once a language becomes the current or the fallback language for the first time since the source was added. The source answers with `CatalogSources.deliver`, at once or later, and delivers again whenever its texts change. |
+
+### `haylen.localization.PluralRule`
+
+An interface. The plural rules of a language that a plugin or a script adds, which pick the plural category of a count, such as the rules of a language that the engine has no rules for or of a language that a game invents for its world. The catalog asks the rules for every text of a plural form in their language. The C++ layer calls it through `localization::PluralRuleClient` and implements it through `localization::PluralRuleProvider`.
+
+In Lua: the module `haylen.localization` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `select(count: f64)` | `enum<Category>` | `frame` | `failed` | Picks the plural category of a count of things, as in `3 apples`. |
+| `selectOrdinal(count: f64)` | `enum<Category>` | `frame` | `failed` | Picks the plural category of a rank, as in `3rd`, which is `other` for every rank of a language without ordinal forms. |
+
+#### The enum `PluralRule.Category` of localization
+
+A plural category of the Unicode plural rules, which names a form of a text.
+
+| Value | Description |
+| --- | --- |
+| `zero` | The form of no things, in the languages whose rules give 0 a form of its own. |
+| `one` | The form of one thing, and of the counts that the language says as one. |
+| `two` | The form of two things, in the languages with a dual. |
+| `few` | The form of a few things, such as 2 to 4 in Czech. |
+| `many` | The form of many things, such as 5 and more in Russian. |
+| `other` | The form of every other count, which every language has. |
 
 ### `haylen.localization.Catalogs`
 
@@ -3664,11 +3688,13 @@ In Lua: the module `haylen.localization` reaches it.
 | `getLanguageAt(index: u32)` | `string` | `frame` | `invalid` | Returns an added language by its place in the order the languages were first added. |
 | `findBestMatch(tag: string)` | `string` | `frame` | `invalid` | Returns the added language closest to a language tag: the tag itself, then the tag without its last subtag, again and again, then the first added language of the same language whose script agrees. |
 | `isRightToLeft(language: string)` | `bool` | `frame` | `invalid` | Returns whether an added language writes from right to left, as its texts declare. |
+| `selectPlural(language: string, count: f64)` | `enum<PluralRule.Category>` | `frame` | `invalid`, `failed` | Returns the plural category of a count of things in a language, by the plural rules that plugins added for the language or a language above it, such as `pt` for `pt-BR`, and by the rules of the engine otherwise, as the plural forms of the texts pick it. |
+| `selectOrdinal(language: string, count: f64)` | `enum<PluralRule.Category>` | `frame` | `invalid`, `failed` | Returns the plural category of a rank in a language, as `selectPlural` does for a count. |
 | `setPseudo(value: bool)` | Nothing | `frame` | None | Turns every text into a pseudo translation while it is on: accented letters, a third longer and between guillemets, with the placeholders and the tags of rich text kept, so text that overflows its space, that a font cannot draw or that skipped the catalog shows without translating the app. |
 | `isPseudo()` | `bool` | `frame` | None | Returns whether the texts show as a pseudo translation. |
 | `getRevision()` | `u64` | `frame` | None | Returns a number that grows whenever a text that `getText` answers may change: the language, the fallback, the pseudo translation or the texts of a language changed. The interface of the app keeps each text it translated until the number grows. |
 | `has(key: string)` | `bool` | `frame` | None | Returns whether the current or the fallback language holds a text for the key. |
-| `getText(key: string, arguments: variant)` | `string` | `frame` | `invalid` | Returns the text of the key in the current language with its placeholders filled: `{name}` takes the argument of the name, a `count` argument picks the plural form and `{{` and `}}` give single braces. The text stays valid until the next call of the service. |
+| `getText(key: string, arguments: variant)` | `string` | `frame` | `invalid`, `failed` | Returns the text of the key in the current language with its placeholders filled: `{name}` takes the argument of the name, a `count` argument picks the plural form and `{{` and `}}` give single braces. The text stays valid until the next call of the service. Fails with `failed` when the plural rules that a plugin added fail. |
 
 #### The event `Catalogs.LanguageChanged` of localization
 
@@ -3690,6 +3716,17 @@ In Lua: the module `haylen.plugins` reaches it.
 | `add(name: string, source: object<CatalogSource>, owner: owner)` | `handle<CatalogSource>` | `frame` | `invalid`, `stale` | Adds a source under an owner, whose end removes the source with its texts. The engine asks the source for the current and the fallback language at once. |
 | `remove(source: handle<CatalogSource>)` | Nothing | `frame` | `stale` | Removes a source with its texts, so the texts under them show again. |
 | `deliver(source: handle<CatalogSource>, language: string, texts: string)` | Nothing | `frame` | `invalid`, `stale` | Hands the catalog the texts of a language from a source, which replace what the source delivered for that language before. The texts are read as a language file of the package is read, and they show from the next frame when the language is the current or the fallback language, while the texts of any other language wait until it becomes one. |
+
+### `haylen.localization.PluralRules`
+
+A registry service. The plural rules that plugins and scripts add for languages, which pick the plural forms of the texts of the catalog in place of the rules of the engine. Rules added for a language serve it and every language under it that has none of its own, so rules of `pt` serve `pt-BR`, and the rules added last answer first. The C++ layer calls it through `localization::PluralRulesClient` and implements it through `localization::PluralRulesProvider`.
+
+In Lua: the module `haylen.localization` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(language: string, rule: object<PluralRule>, owner: owner)` | `handle<PluralRule>` | `frame` | `invalid`, `stale` | Adds the plural rules of a language under an owner, whose end removes them. The texts of the catalog take the rules from the next frame. |
+| `remove(rule: handle<PluralRule>)` | Nothing | `frame` | `stale` | Removes plural rules, so the rules under them pick the forms again. |
 
 ### `haylen.localization.Formatter`
 

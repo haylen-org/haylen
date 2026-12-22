@@ -3,6 +3,7 @@
 #include <lua.hpp>
 
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -11,6 +12,7 @@
 #include <vector>
 
 #include "haylen/assets/LoadError.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
@@ -20,14 +22,21 @@
 #include "haylen/localization/FormatterClient.hpp"
 #include "haylen/localization/LanguageTag.hpp"
 #include "haylen/localization/LocalizationPlugin.hpp"
-#include "haylen/localization/PluralRules.hpp"
+#include "haylen/localization/PluralRuleClient.hpp"
+#include "haylen/localization/PluralRulesClient.hpp"
 #include "haylen/lua/Binding.hpp"
+#include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
+#include "haylen/lua/Reference.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
+#include "haylen/lua/TypeConverter.hpp"
+#include "haylen/lua/Userdata.hpp"
 #include "haylen/lua/VariantConverter.hpp"
+#include "haylen/lua/localization/ScriptedPluralRuleProvider.hpp"
 #include "haylen/text/Direction.hpp"
+#include "runtime/Owners.hpp"
 
 namespace haylen::lua::localization {
 
@@ -358,7 +367,42 @@ int LocalizationBinding::pluralCategory(lua_State* L) {
     }
 
     const std::string language = readLanguage(L, fields);
-    lua::Stack::push(L, haylen::core::EnumNames<haylen::localization::PluralRules::Category>::name(ordinal ? haylen::localization::PluralRules::selectOrdinal(language, count) : haylen::localization::PluralRules::select(language, count)));
+    const haylen::localization::CatalogsClient catalogs = getCatalogs(L);
+    const haylen::localization::PluralRuleClient::Category category = ordinal ? catalogs.selectOrdinal(language, count) : catalogs.selectPlural(language, count);
+    lua::Stack::push(L, category);
+    return 1;
+}
+
+// Adds the plural rules of a language with `addPluralRules(language, rules[, {owner}])`, whose methods `select(count)` and `selectOrdinal(count)` return a plural category, and returns the connection that removes them.
+int LocalizationBinding::addPluralRules(lua_State* L) {
+    const auto language = lua::Stack::read<std::string_view>(L, 1);
+    luaL_checktype(L, 2, LUA_TTABLE);
+    for (const char* method : kRuleMethods) {
+        const int type = lua_getfield(L, 2, method);
+        lua_pop(L, 1);
+        if (type != LUA_TFUNCTION) {
+            return luaL_error(L, "The plural rules need the method \"%s\", which returns the plural category of a count, such as \"one\" or \"other\".", method);
+        }
+    }
+
+    const std::optional<lua::Options> fields = lua::Options::find(L, 3, {kRuleOptions});
+    HaylenOwner owner = 0;
+    haylen::core::Connection connection = lua::ContractValues::makeOwner(L, lua::Owners::pushOwner(L, fields), owner);
+    auto rules = std::make_unique<ScriptedPluralRuleProvider>();
+    rules->bindTable(lua::Reference(L, 2));
+    const haylen::localization::PluralRuleClient object(rules->getProvidedObject());
+
+    lua::ContractValues::Storage storage;
+    storage.keepProvider(std::move(rules));
+    storage.keepUntilEnd(L, owner);
+    try {
+        (void)lua::Runtime::getEngine(L).getClient<haylen::localization::PluralRulesClient>().add(language, object, owner);
+    } catch (...) {
+        connection.disconnect();
+        throw;
+    }
+
+    lua::Userdata::emplace<haylen::core::Connection>(L, std::move(connection));
     return 1;
 }
 
@@ -370,7 +414,7 @@ int LocalizationBinding::assetPath(lua_State* L) {
 
 int LocalizationBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"add", &lua::Binding::native<&add>}, {"loadFolder", &lua::Binding::native<&loadFolder>}, {"loadFolderAsync", &lua::Binding::native<&loadFolderAsync>}, {"setLanguage", &lua::Binding::native<&setLanguage>}, {"language", &lua::Binding::native<&language>}, {"followSystem", &lua::Binding::native<&followSystem>}, {"followingSystem", &lua::Binding::native<&followingSystem>}, {"setFallback", &lua::Binding::native<&setFallback>}, {"fallback", &lua::Binding::native<&fallback>}, {"setPseudo", &lua::Binding::native<&setPseudo>}, {"pseudo", &lua::Binding::native<&pseudo>}, {"languages", &lua::Binding::native<&languages>}, {"has", &lua::Binding::native<&has>}, {"text", &lua::Binding::native<&text>}, {"format", &lua::Binding::native<&format>}, {"findBestMatch", &lua::Binding::native<&findBestMatch>}, {"normalizeTag", &lua::Binding::native<&normalizeTag>}, {"direction", &lua::Binding::native<&direction>}, {"formatNumber", &lua::Binding::native<&formatNumber>}, {"formatDate", &lua::Binding::native<&formatDate>}, {"formatList", &lua::Binding::native<&formatList>}, {"pluralCategory", &lua::Binding::native<&pluralCategory>}, {"firstDay", &lua::Binding::native<&firstDay>}, {"dayNames", &lua::Binding::native<&dayNames>}, {"monthNames", &lua::Binding::native<&monthNames>}, {"hourCycle", &lua::Binding::native<&hourCycle>}, {"assetPath", &lua::Binding::native<&assetPath>}, {nullptr, nullptr},
+        {"add", &lua::Binding::native<&add>}, {"loadFolder", &lua::Binding::native<&loadFolder>}, {"loadFolderAsync", &lua::Binding::native<&loadFolderAsync>}, {"setLanguage", &lua::Binding::native<&setLanguage>}, {"language", &lua::Binding::native<&language>}, {"followSystem", &lua::Binding::native<&followSystem>}, {"followingSystem", &lua::Binding::native<&followingSystem>}, {"setFallback", &lua::Binding::native<&setFallback>}, {"fallback", &lua::Binding::native<&fallback>}, {"setPseudo", &lua::Binding::native<&setPseudo>}, {"pseudo", &lua::Binding::native<&pseudo>}, {"languages", &lua::Binding::native<&languages>}, {"has", &lua::Binding::native<&has>}, {"text", &lua::Binding::native<&text>}, {"format", &lua::Binding::native<&format>}, {"findBestMatch", &lua::Binding::native<&findBestMatch>}, {"normalizeTag", &lua::Binding::native<&normalizeTag>}, {"direction", &lua::Binding::native<&direction>}, {"formatNumber", &lua::Binding::native<&formatNumber>}, {"formatDate", &lua::Binding::native<&formatDate>}, {"formatList", &lua::Binding::native<&formatList>}, {"pluralCategory", &lua::Binding::native<&pluralCategory>}, {"addPluralRules", &lua::Binding::native<&addPluralRules>}, {"firstDay", &lua::Binding::native<&firstDay>}, {"dayNames", &lua::Binding::native<&dayNames>}, {"monthNames", &lua::Binding::native<&monthNames>}, {"hourCycle", &lua::Binding::native<&hourCycle>}, {"assetPath", &lua::Binding::native<&assetPath>}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
     return 1;

@@ -14,8 +14,8 @@ class PluralRulesTest : public ::testing::Test {
     [[nodiscard]] static std::string categories(std::string_view language, const std::vector<double>& counts, bool ordinal = false) {
         std::string names;
         for (const double count : counts) {
-            const PluralRules::Category category = ordinal ? PluralRules::selectOrdinal(language, count) : PluralRules::select(language, count);
-            names += (names.empty() ? "" : " ") + std::string(core::EnumNames<PluralRules::Category>::name(category));
+            const PluralRuleClient::Category category = ordinal ? PluralRules::selectOrdinal(language, count) : PluralRules::select(language, count);
+            names += (names.empty() ? "" : " ") + std::string(core::EnumNames<PluralRuleClient::Category>::name(category));
         }
 
         return names;
@@ -47,8 +47,8 @@ TEST_F(PluralRulesTest, PicksOrdinalCategories) {
     EXPECT_EQ(categories("fr", {1, 2}, true), "one other");
     EXPECT_EQ(categories("it", {8, 11, 9}, true), "many many other");
     EXPECT_EQ(categories("de", {1}, true), "other");
-    EXPECT_EQ(core::EnumNames<PluralRules::Category>::fromName("few"), PluralRules::Category::Few);
-    EXPECT_FALSE(core::EnumNames<PluralRules::Category>::fromName("several").has_value());
+    EXPECT_EQ(core::EnumNames<PluralRuleClient::Category>::fromName("few"), PluralRuleClient::Category::Few);
+    EXPECT_FALSE(core::EnumNames<PluralRuleClient::Category>::fromName("several").has_value());
 }
 
 } // namespace haylen::localization
