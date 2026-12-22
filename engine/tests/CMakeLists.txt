@@ -527,6 +527,7 @@ set(HAYLEN_TEST_SOURCES
   ui/LayoutTests.cpp
   ui/MediaViewTests.cpp
   ui/MessageStackTests.cpp
+  ui/RuntimeViewTests.cpp
   ui/FocusTests.cpp
   ui/GameComponentTests.cpp
   ui/GestureArenaTests.cpp

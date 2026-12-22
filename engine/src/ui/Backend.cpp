@@ -378,6 +378,7 @@ void Backend::beginFrame(float deltaSeconds, const graphics::Viewport& viewport,
     pointsPerUnit = std::min(density.x, density.y) / window.getDpiScale();
     scrollArbiter->setPointsPerUnit(pointsPerUnit);
     origin = visible.getMin();
+    framebufferOrigin = viewport.toFramebuffer(origin);
     displaySize = {visible.width / scale, visible.height / scale};
     noticeSafeArea(viewport);
 

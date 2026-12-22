@@ -22,6 +22,7 @@
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/math/Insets.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Orientation.hpp"
@@ -46,6 +47,8 @@ class EmbeddedRuntime final {
         Window::Cursor cursor = Window::Cursor::Default;
         Window::MouseMode mouseMode = Window::MouseMode::Normal;
         Orientation orientation = Orientation::Any;
+
+        [[nodiscard]] bool operator==(const WindowRequests&) const = default;
     };
 
     // How the embedded app runs: its package, the application that plays it, which is the application of the program unless another one is named, the size of its surface in points, the pixels of each point, its safe area in points, its launch arguments, whether it reaches native code through `ffi`, `process` and `haylen.native`, the budget of its Lua and the bus of the mixer of the app around it that its sound plays through.
@@ -76,8 +79,8 @@ class EmbeddedRuntime final {
     static constexpr std::size_t kMinBudgetMemory = std::size_t{16} * 1024 * 1024;
     static constexpr std::size_t kMaxBudgetMemory = std::size_t{4096} * 1024 * 1024;
 
-    // Throws `std::invalid_argument` for options without a package, a size or a density that is not positive and finite, or a surface whose side in pixels passes `kMaxSide` or a budget outside its bounds, and for a bus that the mixer of the app around it does not have.
-    EmbeddedRuntime(core::Engine& host, Options options);
+    // Takes the number that names the app among the embedded apps of the app around it. Throws `std::invalid_argument` for options without a package, a size or a density that is not positive and finite, or a surface whose side in pixels passes `kMaxSide` or a budget outside its bounds, and for a bus that the mixer of the app around it does not have.
+    EmbeddedRuntime(core::Engine& host, std::uint64_t id, Options options);
     ~EmbeddedRuntime();
 
     EmbeddedRuntime(const EmbeddedRuntime&) = delete;
@@ -96,8 +99,15 @@ class EmbeddedRuntime final {
     void destroy();
     [[nodiscard]] bool isDestroyed() const noexcept;
 
-    // Sends the app to the background, or brings it back to the foreground.
+    // Sends the app to the background, or brings it back to the foreground. An app that goes to the background with the input of the player loses that input first, so every key, button and finger that went down in it goes up.
     void setPaused(bool value);
+
+    // Gives the app the input of the player, or takes it away, as the window of an app gains or loses the focus. While it has it, the gamepads of the app around it are gamepads of the app, and the text fields of the app edit through the text input of the app around it, with the input methods and the on-screen keyboard of the system. Losing it releases every key, button and finger that went down in the app, and the gamepads stay with the app at rest.
+    void setFocused(bool value);
+    [[nodiscard]] bool isFocused() const noexcept;
+
+    // Where the app around it shows the surface, in framebuffer pixels of its window, which places the text field that the app edits for the input methods and the on-screen keyboard of the system.
+    void setPlacement(const math::Rect2D& pixels);
 
     // Gives the surface a new size and density, which the app hears as a resize of its window from its next frame. Throws `std::invalid_argument` as the constructor does.
     void resize(math::Vec2 size, float density, const math::Insets& safeArea);
@@ -115,6 +125,9 @@ class EmbeddedRuntime final {
     void frame(double seconds);
 
     [[nodiscard]] Status getStatus() const noexcept;
+
+    // The number that names the app among the embedded apps of the app around it, such as in the property `runtime` of a `runtimeView`, which no other embedded app of that app takes.
+    [[nodiscard]] std::uint64_t getId() const noexcept;
 
     // The texture that the app draws into, as large as its surface in pixels, which holds its last frame.
     [[nodiscard]] const graphics::Texture& getTexture() const;
@@ -138,6 +151,9 @@ class EmbeddedRuntime final {
 
     core::Signal<Status> statusChanged;
 
+    // The app changed what it asks of its window, such as fullscreen, which the app around it applies to the view that shows the app, such as the whole screen for a fullscreen app.
+    core::Signal<const WindowRequests&> windowRequested;
+
     // A message that the app sends through `haylen.platform.EmbeddedHost`.
     core::Signal<std::string_view, const core::Json&> messageReceived;
 
@@ -154,6 +170,7 @@ class EmbeddedRuntime final {
     void close();
     void requireAlive() const;
     void setStatus(Status value);
+    void followFocus(bool before);
     void report();
 
     std::unique_ptr<State> state;

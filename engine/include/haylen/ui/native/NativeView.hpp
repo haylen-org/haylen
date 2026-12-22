@@ -94,6 +94,7 @@ class NativeView final : public Component {
 
     [[nodiscard]] PointerCoverage getPointerCoverage() const noexcept override;
     [[nodiscard]] GestureInterest getGestureInterest(const PointerEvent& down) const override;
+    [[nodiscard]] bool takesHoverAndWheel() const noexcept override;
 
   protected:
     [[nodiscard]] bool isFocusable() const noexcept override {

@@ -38,6 +38,8 @@
 #include "haylen/localization/Catalog.hpp"
 #include "haylen/math/Easing.hpp"
 #include "haylen/platform/Accessibility.hpp"
+#include "haylen/platform/EmbeddedRuntime.hpp"
+#include "haylen/platform/EmbeddedRuntimesPlugin.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/System.hpp"
 #include "haylen/platform/TextCurve.hpp"
@@ -160,6 +162,7 @@ void Ui::start(core::Engine& engine, core::Lifetime value, platform::NativeViews
         .mixer = [this] { return sounds->getMixer(); },
         .videos = [this](std::string_view path, const graphics::Video::Options& options, core::Lifetime lifetime) { return videos->open(path, options, lifetime); },
         .closedVideos = [this](const graphics::Video& video) { videos->close(video); },
+        .runtimes = [&engine](std::uint64_t id) { return findRuntime(engine, id); },
     };
     context = std::make_unique<ui::Context>(*backend, focus, drag, items, engine.getService<localization::Catalog>(), engine.getService<input::Input>(), engine.getJobs(), std::move(sources), engine.getService<haylen::text::TextPlugin>().getRegistry());
     // clang-format on
@@ -615,15 +618,21 @@ void Ui::readPixel(std::string_view path, int x, int y, ui::Context::PixelRead d
     // clang-format on
 }
 
-// A text field that edits takes every key, and a control that listens for a binding takes every key and gamepad button. A control with the focus takes every navigation action and Tab, a play area with the focus leaves the directions, accept and menu to the game, and the UI otherwise takes the presses it answers itself.
+std::shared_ptr<platform::EmbeddedRuntime> Ui::findRuntime(core::Engine& engine, std::uint64_t id) {
+    platform::EmbeddedRuntimesPlugin* runtimes = engine.findService<platform::EmbeddedRuntimesPlugin>();
+    return runtimes != nullptr ? runtimes->find(id) : nullptr;
+}
+
+// A text field that edits takes every key, and a control that listens for a binding or shows an embedded app takes every key and gamepad. A control with the focus takes every navigation action and Tab, a play area with the focus leaves the directions, accept and menu to the game, and the UI otherwise takes the presses it answers itself.
 input::ActionMap::Capture Ui::getCapture() const {
     using Action = ui::NavigationInput::Action;
     const ui::GuiLayer::Focused focused = guiLayer->findFocused();
-    const bool holding = focused.node != nullptr && focused.node->holdsInput();
+    const bool holding = focused.node != nullptr && focused.node->holdsKeysAndGamepads();
     input::ActionMap::Capture capture{.keyboard = holding || backend->isEditingText()};
-    // A node that holds the input, such as a key capture that listens, hears every gamepad, and the navigation the gamepads that the UI hears.
+    // A node that holds the keys and the gamepads, such as a key capture that listens or the view of an embedded app, hears every gamepad, and the navigation the gamepads that the UI hears.
     if (holding) {
         capture.buttons.set();
+        capture.axes.set();
         capture.gamepads.set();
     } else {
         for (std::size_t index = 0; index < input::Input::kMaxGamepads; ++index) {

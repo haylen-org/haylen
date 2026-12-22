@@ -67,6 +67,10 @@ namespace haylen::localization {
 class Catalog;
 }
 
+namespace haylen::platform {
+class EmbeddedRuntime;
+}
+
 namespace haylen::text {
 class FontFamily;
 class RichTextRegistry;
@@ -210,7 +214,10 @@ class Context final {
     // Lets go of a video that a node opened.
     using VideoCloser = std::function<void(const graphics::Video& video)>;
 
-    // The sources a context reads images, fonts, the providers of languages, themes and the textures of styles from, the player of the sounds of the UI, and the sound files, the voices and the videos of the views that play them.
+    // Returns the embedded app of a number that `platform::EmbeddedRuntime::getId` gives, or null for a number that names none.
+    using RuntimeSource = std::function<std::shared_ptr<platform::EmbeddedRuntime>(std::uint64_t id)>;
+
+    // The sources a context reads images, fonts, the providers of languages, themes and the textures of styles from, the player of the sounds of the UI, the sound files, the voices and the videos of the views that play them, and the embedded apps that views show.
     struct Sources {
         ImageSource images;
         ImageSizeSource imageSizes;
@@ -226,6 +233,7 @@ class Context final {
         MixerSource mixer;
         VideoOpener videos;
         VideoCloser closedVideos;
+        RuntimeSource runtimes;
     };
 
     Context(Backend& uiBackend, FocusNavigator& focusNavigator, DragSession& dragSession, ItemStack& itemStack, const localization::Catalog& textCatalog, const input::Input& devices, core::JobSystem& jobSystem, Sources sources, std::shared_ptr<text::RichTextRegistry> registry);
@@ -420,6 +428,9 @@ class Context final {
     // Opens a video of a path of the package `content/` folder for a node, which loads in the background and plays until the node closes it or ends, so a view that goes never leaves its video playing.
     [[nodiscard]] std::shared_ptr<graphics::Video> openVideo(std::string_view path, const graphics::Video::Options& options, core::Lifetime owner) const;
     void closeVideo(const graphics::Video& video) const;
+
+    // Returns the embedded app that a view shows by its number, or null for a number that names none.
+    [[nodiscard]] std::shared_ptr<platform::EmbeddedRuntime> findRuntime(std::uint64_t id) const;
 
     // Returns the family of a theme font role, or of a UI font name, which throws for a name the UI does not know.
     [[nodiscard]] std::shared_ptr<text::FontFamily> getFontFamily(Theme::Font role) const;

@@ -568,6 +568,10 @@ bool GuiLayer::move(const PointerEvent& event) {
         const std::size_t depth = findPath(event.position, path);
         backend.handlePointer(event);
         hover(event, depth, depth > 0);
+        if (depth > 0 && takesHoverAndWheel(path[0])) {
+            static_cast<void>(deliver(path[0], event, path[0].part));
+        }
+
         return depth > 0;
     }
 
@@ -636,14 +640,26 @@ bool GuiLayer::end(const PointerEvent& event) {
     return taken;
 }
 
-// The wheel over what the GUIs drew reaches the areas that scroll through the pointer frame of the UI alone.
+// The wheel over what the GUIs drew reaches the innermost node under it when that node takes the wheel, and otherwise the areas that scroll through the pointer frame of the UI alone.
 bool GuiLayer::wheel(const PointerEvent& event) {
-    if (findPath(event.position, path) == 0) {
+    const std::size_t depth = findPath(event.position, path);
+    if (depth == 0) {
         return passOn(event);
+    }
+
+    if (takesHoverAndWheel(path[0])) {
+        static_cast<void>(deliver(path[0], event, path[0].part));
+        return true;
     }
 
     backend.handlePointer(event);
     return true;
+}
+
+bool GuiLayer::takesHoverAndWheel(const Target& target) const {
+    const std::shared_ptr<Gui> gui = target.gui.lock();
+    const Component* node = gui ? gui->findNode(target.node) : nullptr;
+    return node != nullptr && target.enabled && node->takesHoverAndWheel();
 }
 
 bool GuiLayer::passOn(const PointerEvent& event) {

@@ -1106,7 +1106,7 @@ HTTP requests with Varn "http" and WebSockets with "haylen.net" against public e
 
 #### Platform (PLT)
 
-What the window and the device report, "haylen.system", every event of the platform, the displays and the outputs on other displays. The tests are in `source/categories/platform/`. The codes `PLT-001` and `PLT-002` are retired and never used again, since the tests of native libraries and plugins show the bridge, and the code `PLT-010` is retired and never used again too, since the engine owns no permissions.
+What the window and the device report, "haylen.system", every event of the platform, the displays, the outputs on other displays and the apps that run inside the app. The tests are in `source/categories/platform/`. The codes `PLT-001` and `PLT-002` are retired and never used again, since the tests of native libraries and plugins show the bridge, and the code `PLT-010` is retired and never used again too, since the engine owns no permissions.
 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
@@ -1120,6 +1120,7 @@ What the window and the device report, "haylen.system", every event of the platf
 | `PLT-012` | Pixel density | The framebuffer capped at 2, 1.5, 1 or 0.5 pixels in each point or taking every pixel of the display, with its size and scale, the points of the window that stay the same, and rings, hairlines and text that soften as the cap lowers. |  |
 | `PLT-013` | Redraw | The app drawing in every frame or only in the frames that something changed in, with the frames it drew in the last second, a mark for each one, a box that a tween slides and a dial whose own code asks for its frames. |  |
 | `PLT-014` | Input age | The time from the moment the platform read the input of a frame until the display showed it, where the graphics API reports it, against the bound of three frames of the display. |  |
+| `PLT-015` | Embedded app | A small app package that the test writes into its storage and runs inside the project in a view, which hears the presses on the view and, once the view has the focus, the keys, while Escape and the back button stay with the project. |  |
 
 #### Plugins (PLG)
 

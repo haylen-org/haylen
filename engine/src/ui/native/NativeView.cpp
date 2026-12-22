@@ -72,6 +72,11 @@ GestureInterest NativeView::getGestureInterest(const PointerEvent& down) const {
     return {};
 }
 
+// A picture of a view that takes the pointer hears the mouse that hovers it and the wheel over it, as the platform view would.
+bool NativeView::takesHoverAndWheel() const noexcept {
+    return showsPicture() && interaction != platform::NativeViewsClient::Interaction::None;
+}
+
 void NativeView::handlePointer(InputContext&, const PointerEvent& event) {
     if (!showsPicture() || interaction == platform::NativeViewsClient::Interaction::None) {
         return;

@@ -21,12 +21,16 @@
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/debug/TraceRecorder.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
+#include "haylen/input/VirtualGamepadsClient.hpp"
 #include "haylen/platform/EmbeddedHostPlugin.hpp"
 #include "haylen/platform/PluginStreams.hpp"
 #include "haylen/platform/native/NativeLibraries.hpp"
+#include "haylen/ui/TextInputSessionsClient.hpp"
 #include "platform/BridgeHandlersService.hpp"
 #include "platform/ConsoleRelay.hpp"
 #include "platform/EmbeddedChannel.hpp"
+#include "platform/EmbeddedGamepads.hpp"
+#include "platform/EmbeddedTextInput.hpp"
 #include "platform/EmbeddedWindow.hpp"
 #include "platform/LaunchStack.hpp"
 #include "platform/NativeOverlays.hpp"
@@ -65,11 +69,16 @@ struct EmbeddedRuntime::State {
         debug::TraceRecorder* outer;
     };
 
-    State(core::Engine& owner, Options value) : host(owner), options(std::move(value)), overlays(&State::getOverlayScale), bridgeHandlers(owner.getKernel().getLifetimes().getClient()), screenOpeners(owner.getKernel().getLifetimes().getClient()) {}
+    State(core::Engine& owner, std::uint64_t number, Options value) : host(owner), id(number), options(std::move(value)), overlays(&State::getOverlayScale), bridgeHandlers(owner.getKernel().getLifetimes().getClient()), screenOpeners(owner.getKernel().getLifetimes().getClient()) {}
 
     // The native views of plugins never cover an embedded app, so nothing scales their reserved insets.
     [[nodiscard]] static float getOverlayScale() noexcept {
         return 1.0F;
+    }
+
+    // Whether the app has the input of the player, which an app in the background never has.
+    [[nodiscard]] bool hasInput() const noexcept {
+        return focused && !paused;
     }
 
     [[nodiscard]] core::Engine::Setup getSetup() noexcept {
@@ -77,6 +86,7 @@ struct EmbeddedRuntime::State {
     }
 
     core::Engine& host;
+    std::uint64_t id = 0;
     Options options;
     std::shared_ptr<io::Package> package;
     LaunchStack launches;
@@ -89,7 +99,9 @@ struct EmbeddedRuntime::State {
     NativeLibraries nativeLibraries;
     PluginStreams pluginStreams;
     ProvidedDisplays providedDisplays;
-    EmbeddedWindow window;
+    std::vector<Event> events;
+    EmbeddedTextInput textInput{events};
+    EmbeddedWindow window{textInput};
     EmbeddedChannel channel;
     graphics::RenderTarget target;
     gpu::EmbeddedDevice* device = nullptr;
@@ -99,9 +111,14 @@ struct EmbeddedRuntime::State {
     HaylenHandle voice = 0;
     Status status = Status::Stopped;
     bool paused = false;
+    bool focused = false;
+    math::Rect2D placement;
+    EmbeddedGamepads gamepads;
+    input::VirtualGamepadsClient virtualGamepads;
+    HaylenOwner contributions = 0;
+    WindowRequests reportedRequests;
     bool destroyed = false;
     std::uint8_t exitStatus = 0;
-    std::vector<Event> events;
     std::vector<Event> handing;
     std::vector<LogLine> lines;
     std::vector<LogLine> reporting;
@@ -112,7 +129,7 @@ struct EmbeddedRuntime::State {
     debug::TraceRecorder* traceRecorder = nullptr;
 };
 
-EmbeddedRuntime::EmbeddedRuntime(core::Engine& host, Options options) {
+EmbeddedRuntime::EmbeddedRuntime(core::Engine& host, std::uint64_t id, Options options) {
     if (!options.package) {
         throw std::invalid_argument("An embedded app needs a package to play.");
     }
@@ -125,7 +142,7 @@ EmbeddedRuntime::EmbeddedRuntime(core::Engine& host, Options options) {
         throw std::invalid_argument("The memory budget of an embedded app must be from 16 to 4096 megabytes.");
     }
 
-    state = std::make_unique<State>(host, std::move(options));
+    state = std::make_unique<State>(host, id, std::move(options));
     State& current = *state;
     current.mixer = host.findClient<audio::MixerClient>();
     if (current.mixer.isPresent()) {
@@ -201,6 +218,7 @@ void EmbeddedRuntime::restart() {
     start();
 }
 
+// The app loses the input of the player before it goes to the background and gains it back once it came back.
 void EmbeddedRuntime::setPaused(bool value) {
     State& current = *state;
     requireAlive();
@@ -208,10 +226,54 @@ void EmbeddedRuntime::setPaused(bool value) {
         return;
     }
 
+    const bool before = current.hasInput();
     current.paused = value;
-    current.events.push_back({.type = value ? Event::Type::Suspended : Event::Type::Resumed});
+    if (value) {
+        followFocus(before);
+        current.events.push_back({.type = Event::Type::Suspended});
+    } else {
+        current.events.push_back({.type = Event::Type::Resumed});
+        followFocus(before);
+    }
+
     if (current.engine != nullptr) {
         setStatus(value ? Status::Paused : Status::Running);
+    }
+}
+
+void EmbeddedRuntime::setFocused(bool value) {
+    State& current = *state;
+    requireAlive();
+    if (current.focused == value) {
+        return;
+    }
+
+    const bool before = current.hasInput();
+    current.focused = value;
+    followFocus(before);
+}
+
+bool EmbeddedRuntime::isFocused() const noexcept {
+    return state->focused;
+}
+
+void EmbeddedRuntime::setPlacement(const math::Rect2D& pixels) {
+    State& current = *state;
+    current.placement = pixels;
+    current.textInput.setPlacement(pixels, current.window.getFramebufferSize());
+}
+
+// The engine of the app hears the input come and go as the focus of a window, whose loss releases every key, button and finger that went down in the app.
+void EmbeddedRuntime::followFocus(bool before) {
+    State& current = *state;
+    const bool now = current.hasInput();
+    if (before == now) {
+        return;
+    }
+
+    current.textInput.setFocused(now);
+    if (current.engine != nullptr) {
+        current.events.push_back({.type = now ? Event::Type::FocusGained : Event::Type::FocusLost});
     }
 }
 
@@ -238,6 +300,7 @@ void EmbeddedRuntime::resize(math::Vec2 size, float density, const math::Insets&
 
     const math::Insets pixels{safeArea.left * density, safeArea.top * density, safeArea.right * density, safeArea.bottom * density};
     current.window.setSurface({static_cast<float>(width), static_cast<float>(height)}, density, pixels);
+    current.textInput.setPlacement(current.placement, {static_cast<float>(width), static_cast<float>(height)});
     if (current.device != nullptr) {
         current.device->setImages({.color = current.target.getColorAttachment(0), .depth = current.target.getDepthAttachment(), .width = width, .height = height});
         current.events.push_back({.type = Event::Type::Resized});
@@ -271,6 +334,7 @@ void EmbeddedRuntime::frame(double seconds) {
         return;
     }
 
+    current.gamepads.update(current.host, current.virtualGamepads, current.contributions, current.hasInput());
     {
         const State::Scope scope(current);
         current.handing.clear();
@@ -295,6 +359,10 @@ void EmbeddedRuntime::frame(double seconds) {
 
 EmbeddedRuntime::Status EmbeddedRuntime::getStatus() const noexcept {
     return state->status;
+}
+
+std::uint64_t EmbeddedRuntime::getId() const noexcept {
+    return state->id;
 }
 
 const graphics::Texture& EmbeddedRuntime::getTexture() const {
@@ -365,6 +433,9 @@ void EmbeddedRuntime::open(std::shared_ptr<io::Package> source) {
     }
 
     current.device = opened;
+    current.contributions = current.host.getKernel().getLifetimes().create({});
+    current.textInput.connect(current.host.findClient<ui::TextInputSessionsClient>(), current.host.getKernel().getLifetimes(), current.contributions);
+    current.textInput.setFocused(current.hasInput());
     // clang-format off
     current.engine->getEvents().on<core::Engine::AppErrorRaised>([&current](const core::Engine::AppErrorRaised& raised, core::EventBus::Event&) {
         current.failures.push_back({.error = raised.error, .phase = std::string(raised.phase)});
@@ -372,6 +443,7 @@ void EmbeddedRuntime::open(std::shared_ptr<io::Package> source) {
     // clang-format on
 
     current.engine->start();
+    current.virtualGamepads = current.engine->findClient<input::VirtualGamepadsClient>();
     if (current.mixer.isPresent()) {
         audio::MixerClient::PlayOptions play = audio::MixerValues::makePlayOptions(current.bus);
         current.voice = current.mixer.playStream(current.channel.audio.lendStream(), play);
@@ -393,7 +465,7 @@ void EmbeddedRuntime::reopen(std::shared_ptr<io::Package> source) {
     }
 }
 
-// The texture keeps the last frame of the app, and its sound ends with its engine.
+// The texture keeps the last frame of the app, and its sound, the session of its text field and its gamepads end with its engine.
 void EmbeddedRuntime::close() {
     State& current = *state;
     if (current.engine == nullptr) {
@@ -405,12 +477,17 @@ void EmbeddedRuntime::close() {
         current.voice = 0;
     }
 
+    // What the runtime added to the app ends before its engine stops, so the app that stops reaches no session of the app around it.
+    current.textInput.reset();
+    current.host.getKernel().getLifetimes().end(std::exchange(current.contributions, 0));
     {
         const State::Scope scope(current);
         current.engine->stop();
         current.engine.reset();
     }
 
+    current.gamepads.clear();
+    current.virtualGamepads = {};
     current.device = nullptr;
     current.events.clear();
     current.channel.toApp.clear();
@@ -456,7 +533,7 @@ void EmbeddedRuntime::setStatus(Status value) {
     statusChanged.emit(value);
 }
 
-// The app around it hears the lines, the errors and the messages of the frame in that order, from storage that each report reuses.
+// The app around it hears the lines, the errors, the messages and the requests of the window of the frame in that order, from storage that each report reuses.
 void EmbeddedRuntime::report() {
     State& current = *state;
     current.reporting.clear();
@@ -475,6 +552,11 @@ void EmbeddedRuntime::report() {
     std::swap(current.received, current.channel.toHost);
     for (const EmbeddedChannel::Message& message : current.received) {
         messageReceived.emit(message.name, message.data);
+    }
+
+    if (current.window.getRequests() != current.reportedRequests) {
+        current.reportedRequests = current.window.getRequests();
+        windowRequested.emit(current.reportedRequests);
     }
 }
 

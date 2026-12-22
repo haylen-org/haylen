@@ -12,7 +12,7 @@
 
 namespace haylen::platform {
 
-// Follows the fingers on the screen for the platform layers whose system reports each finger on its own, while the engine hands every touch of the screen with each change, with the finger that changed marked. A finger that lifts travels one last time before it leaves the list.
+// Follows the fingers on the screen for the platform layers whose system reports each finger on its own and for the views that hand an embedded app its fingers, while the engine hands every touch of the screen with each change, with the finger that changed marked. A finger that lifts travels one last time before it leaves the list.
 class Touches final {
   public:
     enum class Phase : std::uint8_t {

@@ -1,6 +1,6 @@
 # 🪟 Embedded apps
 
-This guide explains how an app runs other apps inside it, such as an editor that runs the app it edits, a launcher that shows a live preview of each app or a tutorial that runs a small app next to its text. It covers what an embedded app has of its own, what it shares with the app around it, how its frames, its picture and its sound reach that app, how the two apps talk, how a failure stays inside the embedded app and what an embedded app cannot do. The reference of [`haylen.embedded`](../lua-api/embedded.md) lists every function, property and event.
+This guide explains how an app runs other apps inside it, such as an editor that runs the app it edits, a launcher that shows a live preview of each app or a tutorial that runs a small app next to its text. It covers what an embedded app has of its own, what it shares with the app around it, how its frames, its picture and its sound reach that app, how a GUI shows it and hands it the input of the player, how the two apps talk, how a failure stays inside the embedded app and what an embedded app cannot do. The reference of [`haylen.embedded`](../lua-api/embedded.md) lists every function, property and event.
 
 ## What an embedded app is
 
@@ -39,18 +39,46 @@ Its sound plays through one voice of the mixer of the host, on the bus that the 
 
 An embedded app has its own engine and everything that an engine holds. Its storage lives in the folder of its own identifier, so it never reads or writes the files of the host, and an app without an identifier gets one from the path of its package, as every app does.
 
-It shares with the host the services of the process that every app shares: the system information, the languages, the theme, the battery, the network, the clipboard, and the displays of the device. It never reaches what belongs to the window of the host: the window itself, the text input of the platform, the screen of the device, the outputs on other displays, the native views, the screens and calls of native plugins, the links that open the app, the accessibility tree of the platform, the audio output and input with their session and route, the gamepads, the crash reports, the background tasks and the events of the process, which reach only the engine of the window. Where the app asks its window for something, the request holds for its surface alone:
+It shares with the host the services of the process that every app shares: the system information, the languages, the theme, the battery, the network, the clipboard, and the displays of the device. It never reaches what belongs to the window of the host: the window itself, the screen of the device, the outputs on other displays, the native views, the screens and calls of native plugins, the links that open the app, the accessibility tree of the platform, the audio output and input with their session and route, the crash reports, the background tasks and the events of the process, which reach only the engine of the window. The input of the player, the text input of the platform and the gamepads reach it only through the host while it has the focus, as the next section explains. Where the app asks its window for something, the request holds for its surface alone:
 
 | Request | What the embedded app gets |
 | --- | --- |
-| Title | Kept in `runtime.title`, which the host shows where it names the app. |
+| Title | Kept in `runtime.title`, which the host shows where it names the app and a `runtimeView` gives screen readers as its label. |
 | Fullscreen | Kept in `runtime.fullscreen`, so the host may show the surface over its whole window, and granted. A fullscreen on a named display or in a mode is unsupported. |
-| Cursor | Kept in `runtime.cursor` for the host to show over the surface. |
+| Cursor | Kept in `runtime.cursor`, which a `runtimeView` shows while the pointer is over it. |
 | Mouse modes | `normal` and `hidden` are kept in `runtime.mouseMode`, and the modes that hold the pointer in place or inside the window are unsupported. |
 | Orientation lock | Kept in `runtime.orientation`, which the host turns the surface to. |
 | Keeping the screen on | Unsupported, since the screen belongs to the host. |
 
+Each change of these requests reaches the host as the event `window` of the runtime, with every request in one table, so the host follows a fullscreen without reading the properties in every frame.
+
 An embedded app reaches native code through `ffi`, `process` and `haylen.native` only when the option `nativeAccess` asks for it and the host reaches native code itself, as `haylen.launch` does for the apps it launches.
+
+## Showing it in a GUI
+
+The UI component `runtimeView` shows an embedded app in a GUI and hands it the input of the player, as a window hands an app its input. The property `runtime` names the app by its number, `runtime.id`, so a GUI described in JSON or built again by the app finds the same app. By default the view gives the app its own size, density and safe area, so the app lays out for the space that it has, as a window that resizes. With `fit = 'contain'`, `'cover'` or `'fill'` the app keeps the size that the host gives it, such as a phone screen in an editor, and its picture fits the view whole, fills it or stretches to it, over black.
+
+```lua
+local embedded = require('haylen.embedded')
+local storage = require('haylen.storage')
+local ui = require('haylen.ui')
+
+local preview = embedded.newRuntime(storage.root() .. '/projects/racer', {width = 360, height = 640, density = 2, owner = self})
+preview:start()
+
+self.gui = ui.mount(ui.row{
+    ui.column{grow = 1, ui.label{text = 'Racer'}},
+    ui.runtimeView{id = 'preview', runtime = preview.id, fit = 'contain', grow = 2, keys = {'f1'}, onKey = function(event)
+        if event.down then
+            preview:restart()
+        end
+    end},
+}, {owner = self})
+```
+
+The mouse, fingers and pens that land on the view reach the app in the pixels of its surface, with the moves of the mouse that hovers it and the wheel over it, and a finger that the app follows never scrolls an area around the view. A press on the view, or a move of the focus onto it with the keyboard, a gamepad or a remote, gives the app the focus, which `runtime.focused` tells. While the app has the focus it hears every key, the characters that the keys type and the gamepads of the host, whose buttons and sticks then reach neither the UI around the view nor the game of the host, and a text field of the app edits through the text input of the host, so the input methods, the composition and the on-screen keyboard of the system work there as in the host. The gamepads stay connected to the app at rest while it lacks the focus, so it reads their names and labels, and its rumble reaches a gamepad only while it has the focus.
+
+When the app loses the focus, because the focus moved to another control, the view stopped drawing, the host paused the app or the window of the host lost the focus, every key, button and finger that went down in the app goes up, so it never holds an input that the person let go of elsewhere. The host keeps a way out: the back button of the platform, such as the back of Android or the Menu button of a TV remote, goes to the host, as do the keys that the property `keys` of the view names and the navigation actions that its `actions` names, which the host hears through the events `key` and `action` of the node. A host that shows a game on a phone often names nothing and shows the view over its whole window while `runtime.fullscreen` is set, with a button of its own that leaves the game.
 
 ## Messages
 
@@ -94,7 +122,7 @@ A runtime starts stopped. The method `runtime:start()` reads the package again a
 
 ## C++
 
-A C++ app makes an embedded app through the plugin `platform::EmbeddedRuntimesPlugin`, which returns a `platform::EmbeddedRuntime`. Its options also take the application that plays the package, so a C++ host runs a C++ app of its program. The method `handleEvent` hands the app input in the pixels of its surface, and its signals tell of its lines, its errors, its status, its messages and its quit. The embedded app finds `platform::EmbeddedHostPlugin`, which sends messages to the host and hears its messages.
+A C++ app makes an embedded app through the plugin `platform::EmbeddedRuntimesPlugin`, which returns a `platform::EmbeddedRuntime`. Its options also take the application that plays the package, so a C++ host runs a C++ app of its program. The method `handleEvent` hands the app input in the pixels of its surface, `setFocused` gives it the input of the player or takes it away, which releases what went down in it, and `setPlacement` tells it where its picture lies on the screen in framebuffer pixels, which places the text field that it edits for the input methods of the system. The `runtimeView` does all three, and the number of `getId` finds the app through `EmbeddedRuntimesPlugin::find`. Its signals tell of its lines, its errors, its status, its requests of the window, its messages and its quit. The embedded app finds `platform::EmbeddedHostPlugin`, which sends messages to the host and hears its messages.
 
 ```cpp
 void PreviewPlugin::start(haylen::core::Engine& engine) {

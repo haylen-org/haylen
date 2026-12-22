@@ -144,6 +144,8 @@ The keyboard, gamepads and TV remotes press the control that has the focus throu
 
 The mouse and a pen that hover tell the nodes under them that they enter and leave. The nodes that the pointer was over and the nodes it is over share their outer nodes, which hear nothing. So the nodes it left hear it leave from the innermost out, and the nodes it reached hear it enter from the outermost in.
 
+A node whose kind hands the pointer to something else, such as a `runtimeView` that hands it to an embedded app or the picture of a `nativeView`, also hears every move of the mouse or a pen that hovers it and the wheel over it, which then scrolls no area around it. The kind says so with the method `takesHoverAndWheel` of `ui::Component`, while every other node hears only the enter and the leave and leaves the wheel to the areas that scroll.
+
 ## Gestures of a kind in C++
 
 A kind of a plugin takes part in hit tests and arenas through three methods of `ui::Component`, the same ones the built-in kinds use. The method `getPointerCoverage` says how the node takes the pointer. The method `getGestureInterest` returns the `ui::GestureInterest` of a pointer that goes down on the node or inside it. The method `handlePointer` hears the pointer once the node holds it.

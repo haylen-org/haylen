@@ -26,11 +26,15 @@ void EmbeddedRuntimesPlugin::start(core::Engine& engine) {
     const core::EventBus::Options options{.priority = core::EventBus::kBeforeApp, .owner = getLifetime()};
     background = core::ScopedConnection(events.on<core::Engine::AppBackground>([this](const core::Engine::AppBackground&, core::EventBus::Event&) { setBackground(true); }, options));
     active = core::ScopedConnection(events.on<core::Engine::AppActive>([this](const core::Engine::AppActive&, core::EventBus::Event&) { setBackground(false); }, options));
+    focusGained = core::ScopedConnection(events.on<core::Engine::WindowFocusGained>([this](const core::Engine::WindowFocusGained&, core::EventBus::Event&) { followWindowFocus(true); }, options));
+    focusLost = core::ScopedConnection(events.on<core::Engine::WindowFocusLost>([this](const core::Engine::WindowFocusLost&, core::EventBus::Event&) { followWindowFocus(false); }, options));
 }
 
 void EmbeddedRuntimesPlugin::stop(core::Engine&) {
     background.disconnect();
     active.disconnect();
+    focusGained.disconnect();
+    focusLost.disconnect();
     for (const std::weak_ptr<EmbeddedRuntime>& entry : runtimes) {
         if (const std::shared_ptr<EmbeddedRuntime> runtime = entry.lock()) {
             runtime->destroy();
@@ -47,13 +51,23 @@ std::shared_ptr<EmbeddedRuntime> EmbeddedRuntimesPlugin::create(EmbeddedRuntime:
     }
 
     std::erase_if(runtimes, [](const std::weak_ptr<EmbeddedRuntime>& entry) { return entry.expired(); });
-    auto runtime = std::make_shared<EmbeddedRuntime>(*owner, std::move(options));
+    auto runtime = std::make_shared<EmbeddedRuntime>(*owner, ++lastId, std::move(options));
     if (inBackground) {
         runtime->handleEvent({.type = Event::Type::Suspended});
     }
 
     runtimes.push_back(runtime);
     return runtime;
+}
+
+std::shared_ptr<EmbeddedRuntime> EmbeddedRuntimesPlugin::find(std::uint64_t id) const {
+    for (const std::weak_ptr<EmbeddedRuntime>& entry : runtimes) {
+        if (std::shared_ptr<EmbeddedRuntime> runtime = entry.lock(); runtime != nullptr && runtime->getId() == id) {
+            return runtime;
+        }
+    }
+
+    return nullptr;
 }
 
 // A listener of one embedded app may make, stop or destroy others, so the frame runs the apps that lived as it began.
@@ -82,6 +96,16 @@ void EmbeddedRuntimesPlugin::setBackground(bool value) {
     const Event event{.type = value ? Event::Type::Suspended : Event::Type::Resumed};
     for (const std::weak_ptr<EmbeddedRuntime>& entry : runtimes) {
         if (const std::shared_ptr<EmbeddedRuntime> runtime = entry.lock()) {
+            runtime->handleEvent(event);
+        }
+    }
+}
+
+// The embedded app that has the input of the player and runs in the foreground loses it with the window, so every key, button and finger that went down in it goes up, and gains it back with the window.
+void EmbeddedRuntimesPlugin::followWindowFocus(bool value) {
+    const Event event{.type = value ? Event::Type::FocusGained : Event::Type::FocusLost};
+    for (const std::weak_ptr<EmbeddedRuntime>& entry : runtimes) {
+        if (const std::shared_ptr<EmbeddedRuntime> runtime = entry.lock(); runtime != nullptr && runtime->isFocused() && runtime->getStatus() == EmbeddedRuntime::Status::Running) {
             runtime->handleEvent(event);
         }
     }

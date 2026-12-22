@@ -55,6 +55,10 @@ namespace haylen::graphics {
 class Viewport;
 }
 
+namespace haylen::platform {
+class EmbeddedRuntime;
+}
+
 namespace haylen::ui {
 class DebugLayer;
 class GuiHost;
@@ -341,6 +345,10 @@ class Ui final {
 
     // Answers a read of a pixel of a picture from the pixels of the `image` asset that the app keeps, or reads it back from the texture that the UI draws.
     void readPixel(std::string_view path, int x, int y, ui::Context::PixelRead done, core::Lifetime lifetime);
+
+    // Returns the embedded app of a number among those of the app, where an app without the plugin of embedded apps has none.
+    [[nodiscard]] static std::shared_ptr<platform::EmbeddedRuntime> findRuntime(core::Engine& engine, std::uint64_t id);
+
     [[nodiscard]] input::ActionMap::Capture getCapture() const;
 
     // Whether the focus or the navigation answers a press of a navigation action itself.

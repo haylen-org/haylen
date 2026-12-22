@@ -16,6 +16,9 @@ namespace haylen::platform {
 // The window of an embedded app, a surface of the size, density and safe area that the app around it gives. What the embedded app asks of its window, fullscreen, the cursor, the mouse mode and the orientation, holds for that surface alone and reaches the host as the requests of `EmbeddedRuntime::getWindowRequests`, while what belongs to the screen and the window of the host, such as keeping the screen on, the status bar, the style of a desktop window and other displays, answers `Unsupported` or stays as the app set it without effect.
 class EmbeddedWindow final : public Window {
   public:
+    // Takes the text input of the embedded app, which the embedded runtime keeps.
+    explicit EmbeddedWindow(TextInput& input) noexcept : textInput(input) {}
+
     // Sets the size of the surface in pixels, the pixels of each point and the safe area in pixels.
     void setSurface(math::Vec2 pixels, float density, const math::Insets& safeArea) noexcept;
 
@@ -84,7 +87,7 @@ class EmbeddedWindow final : public Window {
     float maxPixelDensity = 0.0F;
     bool resizable = false;
     bool transparent = false;
-    TextInput textInput;
+    TextInput& textInput;
 };
 
 } // namespace haylen::platform

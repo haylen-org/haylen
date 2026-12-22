@@ -201,12 +201,12 @@ int EmbeddedRuntimeBinding::capture(lua_State* L) {
     return 1;
 }
 
-// Listens with `runtime:on(event, function, {owner})` to `log`, `error`, `status`, `message` and `quit`, as the reference of `haylen.embedded` describes.
+// Listens with `runtime:on(event, function, {owner})` to `log`, `error`, `status`, `message`, `window` and `quit`, as the reference of `haylen.embedded` describes.
 int EmbeddedRuntimeBinding::on(lua_State* L) {
     EmbeddedRuntime& runtime = lua::Userdata::check<EmbeddedRuntime>(L, 1);
     const auto event = lua::Stack::read<std::string_view>(L, 2);
-    if (event != "log" && event != "error" && event != "status" && event != "message" && event != "quit") {
-        return luaL_error(L, "The embedded app has no event \"%s\". Its events are \"log\", \"error\", \"status\", \"message\" and \"quit\".", std::string(event).c_str());
+    if (event != "log" && event != "error" && event != "status" && event != "message" && event != "window" && event != "quit") {
+        return luaL_error(L, "The embedded app has no event \"%s\". Its events are \"log\", \"error\", \"status\", \"message\", \"window\" and \"quit\".", std::string(event).c_str());
     }
 
     const lua::Owners::Listener listener = lua::Owners::readListener(L, 3, 4);
@@ -251,6 +251,15 @@ int EmbeddedRuntimeBinding::on(lua_State* L) {
                 }
             });
         }, {.owner = listener.lifetime});
+    } else if (event == "window") {
+        connection = runtime.windowRequested.connect([function, main](const EmbeddedRuntime::WindowRequests& requests) {
+            lua::Runtime::runReporting(main, [&] {
+                if (function->push(main)) {
+                    pushRequests(main, requests);
+                    lua::Runtime::protectedCall(main, 1, 0);
+                }
+            });
+        }, {.owner = listener.lifetime});
     } else {
         connection = runtime.quit.connect([function, main](std::uint8_t value) {
             lua::Runtime::runReporting(main, [&] {
@@ -263,6 +272,16 @@ int EmbeddedRuntimeBinding::on(lua_State* L) {
     }
     // clang-format on
     lua::Owners::pushConnection(L, listener, std::move(connection));
+    return 1;
+}
+
+int EmbeddedRuntimeBinding::id(lua_State* L) {
+    lua_pushinteger(L, static_cast<lua_Integer>(lua::Userdata::check<EmbeddedRuntime>(L, 1).getId()));
+    return 1;
+}
+
+int EmbeddedRuntimeBinding::focused(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<EmbeddedRuntime>(L, 1).isFocused());
     return 1;
 }
 
@@ -386,6 +405,20 @@ void EmbeddedRuntimeBinding::pushMessage(lua_State* L, std::string_view name, co
     lua::JsonConverter::push(L, data);
 }
 
+void EmbeddedRuntimeBinding::pushRequests(lua_State* L, const EmbeddedRuntime::WindowRequests& requests) {
+    lua_createtable(L, 0, 5);
+    lua::Stack::push(L, requests.title);
+    lua_setfield(L, -2, "title");
+    lua::Stack::push(L, requests.fullscreen);
+    lua_setfield(L, -2, "fullscreen");
+    lua::Stack::push(L, requests.cursor);
+    lua_setfield(L, -2, "cursor");
+    lua::Stack::push(L, requests.mouseMode);
+    lua_setfield(L, -2, "mouseMode");
+    lua::Stack::push(L, requests.orientation);
+    lua_setfield(L, -2, "orientation");
+}
+
 int EmbeddedRuntimeBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
         {"newRuntime", &lua::Binding::native<&newRuntime>}, {"hosted", &lua::Binding::native<&hosted>}, {"send", &lua::Binding::native<&sendToHost>}, {"on", &lua::Binding::native<&onHost>}, {nullptr, nullptr},
@@ -395,7 +428,7 @@ int EmbeddedRuntimeBinding::open(lua_State* L) {
 }
 
 void EmbeddedRuntimeBinding::install(lua_State* L) {
-    lua::ClassBuilder<EmbeddedRuntime>(L).property("status", &status).property("destroyed", &destroyed).property("texture", &texture).property("width", &width).property("height", &height).property("density", &density).property("safeArea", &safeArea).property("exitStatus", &exitStatus).property("title", &title).property("fullscreen", &fullscreen).property("cursor", &cursor).property("mouseMode", &mouseMode).property("orientation", &orientation).function("start", &lua::Binding::native<&start>).function("stop", &lua::Binding::native<&stop>).function("restart", &lua::Binding::native<&restart>).function("pause", &lua::Binding::native<&pause>).function("resume", &lua::Binding::native<&resume>).function("destroy", &lua::Binding::native<&destroy>).function("resize", &lua::Binding::native<&resize>).function("send", &lua::Binding::native<&send>).function("captureAsync", &lua::Binding::native<&capture>).function("on", &lua::Binding::native<&on>).meta("__eq", &lua::Userdata::equal<EmbeddedRuntime>).install();
+    lua::ClassBuilder<EmbeddedRuntime>(L).property("id", &id).property("focused", &focused).property("status", &status).property("destroyed", &destroyed).property("texture", &texture).property("width", &width).property("height", &height).property("density", &density).property("safeArea", &safeArea).property("exitStatus", &exitStatus).property("title", &title).property("fullscreen", &fullscreen).property("cursor", &cursor).property("mouseMode", &mouseMode).property("orientation", &orientation).function("start", &lua::Binding::native<&start>).function("stop", &lua::Binding::native<&stop>).function("restart", &lua::Binding::native<&restart>).function("pause", &lua::Binding::native<&pause>).function("resume", &lua::Binding::native<&resume>).function("destroy", &lua::Binding::native<&destroy>).function("resize", &lua::Binding::native<&resize>).function("send", &lua::Binding::native<&send>).function("captureAsync", &lua::Binding::native<&capture>).function("on", &lua::Binding::native<&on>).meta("__eq", &lua::Userdata::equal<EmbeddedRuntime>).install();
     lua::Binding::preload(L, "haylen.embedded", &open);
 }
 

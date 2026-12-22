@@ -77,6 +77,8 @@ An `EmbeddedRuntime` is an app that runs inside the app, which [`embedded.newRun
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
+| `id` | integer | read | The number of the app among the embedded apps of the app, which the property `runtime` of a [`runtimeView`](ui.md#uiruntimeviewproperties) names. |
+| `focused` | boolean | read | Whether the app has the input of the player, which a `runtimeView` gives it while it has the focus, as the [embedded apps guide](../platform/embedded-apps.md#showing-it-in-a-gui) explains. |
 | `status` | string | read | `'stopped'` before the app started and after it stopped or quit, `'running'`, or `'paused'` while it is in the background. |
 | `destroyed` | boolean | read | Whether [`runtime:destroy()`](#runtimedestroy) ran. |
 | `texture` | Texture or `nil` | read | The texture that the app draws into, which keeps the last frame of the app while it is stopped, and `nil` once the app was destroyed. A resize gives it a new texture. |
@@ -207,7 +209,7 @@ end, {owner = self})
 
 ## Events
 
-The method [`runtime:on`](#runtimeonevent-fn-options) listens to these events, which reach Lua on the frame thread after the frame of the embedded app ended, in the order log, error and message.
+The method [`runtime:on`](#runtimeonevent-fn-options) listens to these events, which reach Lua on the frame thread after the frame of the embedded app ended, in the order log, error, message and window.
 
 | Event | When | Data |
 | --- | --- | --- |
@@ -215,6 +217,7 @@ The method [`runtime:on`](#runtimeonevent-fn-options) listens to these events, w
 | `error` | An error stopped the app, whose error screen shows in its texture. | The report `{code, phase, message, file, line, traceback, frames}` of the error, with the fields of the event `appErrorRaised` of [`haylen.events`](events.md), where `code` is `'executionBudget'` for code that ran longer than the option `executionBudget` and `'memory'` for a Lua state that passed the option `memoryBudget`, and `phase` is `'startup'` for an app whose engine did not start. |
 | `status` | The status of the app changed. | The new status. |
 | `message` | The app sent a message with [`embedded.send`](#embeddedsendname-data). | The name and the data. |
+| `window` | The app changed what it asks of its window, such as its title or fullscreen. | A table `{title, fullscreen, cursor, mouseMode, orientation}` with the values of the properties of the same names. |
 | `quit` | The app quit. | The status that it quit with. |
 
 ```lua
@@ -225,6 +228,7 @@ local lines = {}
 runtime:on('log', function(line) lines[#lines + 1] = line.level .. ' ' .. line.text end, {owner = self})
 runtime:on('quit', function(status) print('The app quit with ' .. status .. '.') end, {owner = self})
 runtime:on('message', function(name, data) print(name, data.points) end, {owner = self})
+runtime:on('window', function(requests) print('The app asks for fullscreen: ' .. tostring(requests.fullscreen) .. '.') end, {owner = self})
 runtime:start()
 ```
 
@@ -242,6 +246,6 @@ runtime:start()
 | `The embedded app runs already. Stop it before starting it again.` | The method `runtime:start` ran while the app runs. |
 | `The embedded app does not run, so no message reaches it. Start it first.` | The method `runtime:send` ran while the app does not run. |
 | `The embedded app was destroyed, so it runs no more. Make another one.` | A method ran after `runtime:destroy`. |
-| `The embedded app has no event "<event>". Its events are "log", "error", "status", "message" and "quit".` | The method `runtime:on` names another event. |
+| `The embedded app has no event "<event>". Its events are "log", "error", "status", "message", "window" and "quit".` | The method `runtime:on` names another event. |
 | `The module "haylen.embedded" has no event "<event>". Its event is "message".` | The function `embedded.on` names another event. |
 | `No other app runs this app inside it, so "embedded.send" has no app to send to. Check "embedded.hosted()" first.` | The function `embedded.send` ran in an app that no app runs. |

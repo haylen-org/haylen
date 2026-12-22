@@ -424,6 +424,10 @@ void Context::closeVideo(const graphics::Video& video) const {
     sources.closedVideos(video);
 }
 
+std::shared_ptr<platform::EmbeddedRuntime> Context::findRuntime(std::uint64_t id) const {
+    return sources.runtimes(id);
+}
+
 std::shared_ptr<text::FontFamily> Context::getFontFamily(Theme::Font role) const {
     return getFontFamily(getFontName(role));
 }

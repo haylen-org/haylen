@@ -175,6 +175,11 @@ class Backend final {
         return origin;
     }
 
+    // Converts a point of UI coordinates into the framebuffer pixels of the window in the current frame.
+    [[nodiscard]] math::Vec2 toFramebuffer(math::Vec2 uiPoint) const noexcept {
+        return framebufferOrigin + uiPoint * density;
+    }
+
     // Converts between design coordinates and UI coordinates, whose origin is the top left of the visible area.
     [[nodiscard]] math::Vec2 toUi(math::Vec2 designPoint) const noexcept {
         return (designPoint - origin) / scale;
@@ -335,6 +340,7 @@ class Backend final {
     float scale = 1.0F;
     float pointsPerUnit = 1.0F;
     math::Vec2 density{1.0F, 1.0F};
+    math::Vec2 framebufferOrigin;
     math::Rect2D safeRect;
     std::vector<math::Rect2D> touchControls;
     std::optional<std::uint64_t> primaryTouch;

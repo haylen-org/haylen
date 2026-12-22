@@ -753,10 +753,12 @@ set(HAYLEN_ENGINE_SOURCES
   src/platform/ProvidedDisplays.cpp
   src/platform/DisplaysService.cpp
   src/platform/EmbeddedAudio.cpp
+  src/platform/EmbeddedGamepads.cpp
   src/platform/EmbeddedHostPlugin.cpp
   src/platform/EmbeddedRuntime.cpp
   src/platform/EmbeddedRuntimesPlugin.cpp
   src/platform/EmbeddedScope.cpp
+  src/platform/EmbeddedTextInput.cpp
   src/platform/EmbeddedWindow.cpp
   src/platform/Touches.cpp
   src/platform/EnginePlatform.cpp
@@ -906,6 +908,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/components/media/FilePreview.cpp
   src/ui/components/media/ImageView.cpp
   src/ui/components/media/MediaControls.cpp
+  src/ui/components/media/RuntimeFocus.cpp
+  src/ui/components/media/RuntimeView.cpp
   src/ui/components/media/SoundView.cpp
   src/ui/components/media/VideoView.cpp
   src/ui/components/overlays/ContextMenu.cpp

@@ -505,6 +505,11 @@ class Component {
     // Hears a pointer that the GUI layer hands the node: the press of a gesture the node won, its moves and its end, a pointer that slides onto a node that takes sliding pointers, and the mouse or a pen entering and leaving it.
     virtual void handlePointer(InputContext&, const PointerEvent&) {}
 
+    // Whether the node also hears every move of the mouse or a pen that hovers it and the wheel over it, which then scrolls no area around it, as a view that hands the pointer to an app or a plugin does.
+    [[nodiscard]] virtual bool takesHoverAndWheel() const noexcept {
+        return false;
+    }
+
     // Hear a key, text or a navigation action while the focus is on the node or on a node inside it, from the focused node out to the root of its GUI, and return whether the node takes it, which ends its way out. A node that takes a key or an action that goes down hears its repeats and its release, or its cancel, wherever the focus goes meanwhile. What no node takes goes on to the focus, which moves, presses or goes back with it, and then to the game. While a control edits, such as a text field, only the node with the focus hears a new key, text or action. Kinds answer by their own rules, and every node takes the keys and actions that its `keys` and `actions` name.
     virtual bool handleKey(InputContext&, const KeyEvent&) {
         return false;
@@ -519,6 +524,11 @@ class Component {
     // Whether the node holds the input while it has the focus, such as a field that listens for a binding: it takes every pointer that goes down, wherever it lands, and the game hears no key and no button of any gamepad meanwhile.
     [[nodiscard]] virtual bool holdsInput() const noexcept {
         return false;
+    }
+
+    // Whether the node takes every key and gamepad while it has the focus, so the game hears no key, button or stick meanwhile, such as the view of an embedded app, which hands them to that app. A node that holds the input holds them too.
+    [[nodiscard]] virtual bool holdsKeysAndGamepads() const noexcept {
+        return holdsInput();
     }
 
     // Whether the node takes a key or an action through its `keys` or `actions`, and hands it to the listeners of its `key` or `action` events when it does.

@@ -89,6 +89,16 @@ TEST_F(EmbeddedTest, EndsTheAppWithItsOwner) {
     EXPECT_EQ(fixture.lua("return select(2, pcall(other.start, other))"), "The embedded app was destroyed, so it runs no more. Make another one.");
 }
 
+TEST_F(EmbeddedTest, ShowsTheAppInAView) {
+    runApp("require('haylen.window').setTitle('Racer')");
+    fixture.runLua("runtime:on('window', function(requests) heard[#heard + 1] = 'window ' .. requests.title .. ' ' .. requests.cursor .. ' ' .. tostring(requests.fullscreen) end) "
+                   "ui = require('haylen.ui') gui = ui.mount(ui.runtimeView{id = 'app', runtime = runtime.id, width = 200, height = 100})");
+    ASSERT_TRUE(heardSomething());
+    EXPECT_EQ(fixture.lua("return heard[1]"), "window Racer default false");
+    EXPECT_EQ(fixture.lua("return math.type(runtime.id) .. ' ' .. tostring(runtime.id > 0) .. ' ' .. tostring(runtime.focused)"), "integer true false");
+    EXPECT_EQ(fixture.lua("return select(2, pcall(runtime.on, runtime, 'resize', function() end))"), "The embedded app has no event \"resize\". Its events are \"log\", \"error\", \"status\", \"message\", \"window\" and \"quit\".");
+}
+
 TEST_F(EmbeddedTest, RefusesWhatItCannotRun) {
     EXPECT_EQ(fixture.lua("return select(2, pcall(require('haylen.embedded').newRuntime, 'missing-folder'))"), "No app package is at \"missing-folder\". Name a folder or a zip file that holds \"haylen.json\".");
     EXPECT_EQ(fixture.lua("return select(2, pcall(require('haylen.embedded').send, 'ping', {}))"), "No other app runs this app inside it, so \"embedded.send\" has no app to send to. Check \"embedded.hosted()\" first.");

@@ -68,6 +68,8 @@ class EmbeddedRuntimeBinding final {
     static int capture(lua_State* L);
     static int on(lua_State* L);
 
+    static int id(lua_State* L);
+    static int focused(lua_State* L);
     static int status(lua_State* L);
     static int destroyed(lua_State* L);
     static int texture(lua_State* L);
@@ -85,6 +87,7 @@ class EmbeddedRuntimeBinding final {
     static void pushLine(lua_State* L, const haylen::platform::EmbeddedRuntime::LogLine& line);
     static void pushError(lua_State* L, const haylen::core::AppError& error, std::string_view phase);
     static void pushMessage(lua_State* L, std::string_view name, const haylen::core::Json& data);
+    static void pushRequests(lua_State* L, const haylen::platform::EmbeddedRuntime::WindowRequests& requests);
 };
 
 } // namespace haylen::lua::platform

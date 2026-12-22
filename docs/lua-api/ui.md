@@ -84,6 +84,7 @@ Every kind is also a function of the module, so `ui.button{text = 'Play'}` build
 | [`richText`](#uirichtextproperties) | [Text](#text) | Text in markup, with links, effects and a typewriter reveal. |
 | [`richTextEditor`](#uirichtexteditorproperties) | [Inputs](#inputs) | A `textEditor` for styled text, with bold, italic, underline, strike, colors, fonts, sizes, links and lists, commands for a toolbar and markup that reads and writes the styles. |
 | [`row`](#uirowproperties) | [Containers](#containers) | Children from left to right, in lines that can wrap. |
+| [`runtimeView`](#uiruntimeviewproperties) | [Media](#media) | An embedded app of [`haylen.embedded`](embedded.md), which hears the input of the player that lands on it and, while it has the focus, the keys and gamepads. |
 | [`safeArea`](#uisafeareaproperties) | [Containers](#containers) | Keeps its child inside the safe area of the screen. |
 | [`scroll`](#uiscrollproperties) | [Containers](#containers) | One child in an area that scrolls. |
 | [`secretField`](#uisecretfieldproperties) | [Inputs](#inputs) | A text field that hides what the player types. |
@@ -2382,6 +2383,32 @@ local ui = require('haylen.ui')
 ui.mount(ui.videoView{video = 'videos/trailer.mp4', width = 640, height = 360, text = 'Trailer', onFail = function(event)
     print('The trailer does not play: ' .. event.message)
 end})
+```
+
+#### ui.runtimeView(properties)
+
+A runtime view shows an embedded app of [`haylen.embedded`](embedded.md), which `runtime` names by its number, `runtime.id`, and hands it the input of the player, as the [embedded apps guide](../platform/embedded-apps.md#showing-it-in-a-gui) explains. With `fit = 'resize'` the view gives the app its own size, density and safe area, so the app lays out for the space that it has, and with `'contain'`, `'cover'` or `'fill'` the app keeps its size and its picture fits the view whole, fills it or stretches to it, over black and clipped to the view, while the view takes the size of the app without a size of its own. A view that names no app, or an app that was destroyed, shows nothing and takes no input.
+
+The mouse, fingers and pens on the view reach the app in the pixels of its surface, with the hover of the mouse and the wheel, and the view claims every finger that goes down on it, so no area around it scrolls. A press on the view or the focus that moves onto it gives the app the focus, and while it has the focus the app hears every key, the characters they type and the gamepads, and its text fields edit through the text input of the system. The back button of the platform and the keys and actions that `keys` and `actions` name stay with the app around the view, which hears them through the events `key` and `action`. The focus that leaves the view releases every key, button and finger that went down in the app. The view shows the cursor that the app asks for while the pointer is over it, and screen readers read it as a play area with the title of the app as its label.
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `runtime` | integer from 0 | `0` | The number of the embedded app, `runtime.id`, or `0` for none. |
+| `fit` | string | `'resize'` | How the view and the app fit: `'resize'` gives the app the size of the view, `'contain'` shows the picture of the app whole, `'cover'` fills the view and hides what spills over, and `'fill'` stretches the picture to the view. |
+| `alignX`, `alignY` | string | `'center'` | Where the picture of an app that keeps its size lies along each axis that it leaves room on or spills over: `'start'`, `'center'` or `'end'`. Start is the left of a left-to-right UI and the right of a right-to-left one, and the top along the vertical axis. |
+
+```lua
+local embedded = require('haylen.embedded')
+local storage = require('haylen.storage')
+local ui = require('haylen.ui')
+
+local game = embedded.newRuntime(storage.root() .. '/projects/racer', {owner = self})
+game:start()
+ui.mount(ui.runtimeView{runtime = game.id, grow = 1, keys = {'escape'}, onKey = function(event)
+    if event.down then
+        game:pause()
+    end
+end}, {owner = self})
 ```
 
 #### ui.filePreview(properties)
@@ -6476,7 +6503,7 @@ Sends the command `name` to the node `id`. The table `arguments` is optional, an
 - The commands `'undo'` and `'redo'` step an `inspector` back and forth through its edits, and a `textEditor` through the history of its document.
 - The commands `'selectAll'`, `'addCaretAbove'`, `'addCaretBelow'`, `'goToLine'`, `'markSaved'`, `'findNext'`, `'findPrevious'`, `'selectMatches'`, `'replace'` and `'replaceAll'` edit a `textEditor`, as [its section](#uitexteditorproperties) lists.
 
-These kinds take the focus: `button`, `imageButton`, `menuButton`, `chip`, `checkbox`, `toggle`, `radioGroup`, `combo`, `segmentedControl`, `textField`, `secretField`, `textArea`, `textEditor`, `codeEditor`, `richTextEditor`, `filterField`, `numberField`, `slider`, `rangeSlider`, `stepper`, `keyCapture`, `colorField`, `list`, `tree`, `slotGrid`, `accordion`, `carousel`, `playArea`, `collection`, `dataGrid`, `treeTable`, `inspector`, `imageView`, `soundView`, `videoView` and a `richText` with links. Some of them choose an entry:
+These kinds take the focus: `button`, `imageButton`, `menuButton`, `chip`, `checkbox`, `toggle`, `radioGroup`, `combo`, `segmentedControl`, `textField`, `secretField`, `textArea`, `textEditor`, `codeEditor`, `richTextEditor`, `filterField`, `numberField`, `slider`, `rangeSlider`, `stepper`, `keyCapture`, `colorField`, `list`, `tree`, `slotGrid`, `accordion`, `carousel`, `playArea`, `collection`, `dataGrid`, `treeTable`, `inspector`, `imageView`, `soundView`, `videoView`, `runtimeView` and a `richText` with links. Some of them choose an entry:
 
 - A radio group, a list, a tree and a slot grid focus their selected entry. They focus their first entry that can be picked when none is selected, or when the selected one cannot take the focus, such as an item of a closed branch.
 - An accordion focuses its first header.

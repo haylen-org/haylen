@@ -220,6 +220,9 @@ class GuiLayer final : public Layer {
     [[nodiscard]] bool isUsingPress(const Press& record) const;
     [[nodiscard]] bool isPlayArea(const Target& target) const;
 
+    // Whether the node of a target hears the hover and the wheel over it.
+    [[nodiscard]] bool takesHoverAndWheel(const Target& target) const;
+
     // Moves a pointer that slides onto or off a node that takes sliding pointers.
     void slide(Press& record, const PointerEvent& event);
 

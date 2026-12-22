@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -21,6 +22,10 @@
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/core/Stages.hpp"
+#include "haylen/input/GamepadButton.hpp"
+#include "haylen/input/GamepadState.hpp"
+#include "haylen/input/Input.hpp"
+#include "haylen/input/Key.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/platform/EmbeddedHostPlugin.hpp"
 #include "haylen/platform/EmbeddedRuntime.hpp"
@@ -235,6 +240,91 @@ TEST_F(EmbeddedRuntimeTest, ResizesTheWindowOfTheApp) {
     ASSERT_NE(runtime->getEngine(), nullptr);
     EXPECT_FLOAT_EQ(runtime->getEngine()->getWindow().getFramebufferSize().x, 400.0F);
     EXPECT_THROW(runtime->resize({10000.0F, 300.0F}, 1.0F, {}), std::invalid_argument);
+}
+
+// The app keeps every key that went down in it while it has the input of the player, and losing the input or the focus of the window releases them.
+TEST_F(EmbeddedRuntimeTest, ReleasesTheInputOfTheAppWhenItLosesTheFocus) {
+    const std::shared_ptr<EmbeddedRuntime> runtime = create();
+    runtime->start();
+    runtime->setFocused(true);
+    runtime->handleEvent({.type = Event::Type::KeyDown, .key = input::Key::A});
+    app.frames(2);
+    ASSERT_NE(runtime->getEngine(), nullptr);
+    const input::Input& keys = runtime->getEngine()->getService<input::Input>();
+    EXPECT_TRUE(runtime->isFocused());
+    EXPECT_TRUE(keys.isKeyDown(input::Key::A));
+
+    app.engine().handleEvent({.type = Event::Type::FocusLost});
+    app.frames(2);
+    EXPECT_FALSE(keys.isKeyDown(input::Key::A));
+
+    app.engine().handleEvent({.type = Event::Type::FocusGained});
+    runtime->handleEvent({.type = Event::Type::KeyDown, .key = input::Key::B});
+    app.frames(2);
+    EXPECT_TRUE(keys.isKeyDown(input::Key::B));
+
+    runtime->setFocused(false);
+    app.frames(2);
+    EXPECT_FALSE(runtime->isFocused());
+    EXPECT_FALSE(keys.isKeyDown(input::Key::B));
+}
+
+// Every gamepad of the app around it is a gamepad of the app with its name, at rest until the app has the input of the player, and it leaves the app when it leaves the app around it.
+TEST_F(EmbeddedRuntimeTest, HandsTheGamepadsToTheAppWhileItHasTheFocus) {
+    input::GamepadState pad{.connected = true, .name = "Pad"};
+    pad.buttons[static_cast<std::size_t>(input::GamepadButton::South)] = true;
+    app.device().setGamepad(0, pad);
+    const std::shared_ptr<EmbeddedRuntime> runtime = create();
+    runtime->start();
+    app.frames(3);
+    ASSERT_NE(runtime->getEngine(), nullptr);
+    const input::Input& gamepads = runtime->getEngine()->getService<input::Input>();
+    EXPECT_TRUE(gamepads.getGamepad(0).connected);
+    EXPECT_EQ(gamepads.getGamepad(0).name, "Pad");
+    EXPECT_FALSE(gamepads.isGamepadDown(0, input::GamepadButton::South));
+
+    runtime->setFocused(true);
+    app.frames(2);
+    EXPECT_TRUE(gamepads.isGamepadDown(0, input::GamepadButton::South));
+
+    app.device().setGamepad(0, input::GamepadState{});
+    app.frames(3);
+    EXPECT_FALSE(gamepads.getGamepad(0).connected);
+}
+
+// Each app has a number of its own, which finds it while its caller keeps it.
+TEST_F(EmbeddedRuntimeTest, FindsEachAppByItsNumber) {
+    std::shared_ptr<EmbeddedRuntime> first = create();
+    const std::shared_ptr<EmbeddedRuntime> second = create();
+    const std::uint64_t id = first->getId();
+    EXPECT_NE(id, second->getId());
+
+    const EmbeddedRuntimesPlugin& runtimes = app.engine().getService<EmbeddedRuntimesPlugin>();
+    EXPECT_EQ(runtimes.find(id), first);
+    EXPECT_EQ(runtimes.find(second->getId()), second);
+
+    first.reset();
+    EXPECT_EQ(runtimes.find(id), nullptr);
+}
+
+// The app around it hears what the app asks of its window once it changes.
+TEST_F(EmbeddedRuntimeTest, ReportsWhatTheAppAsksOfItsWindow) {
+    std::vector<std::string> titles;
+    // clang-format off
+    onUpdate = [this](core::Engine& engine) {
+        if (updates == 2) {
+            engine.getWindow().setTitle("Racer");
+        }
+    };
+    // clang-format on
+    const std::shared_ptr<EmbeddedRuntime> runtime = create();
+    runtime->windowRequested.connect([&titles](const EmbeddedRuntime::WindowRequests& requests) { titles.push_back(requests.title); });
+    runtime->start();
+
+    ASSERT_TRUE(app.frameUntil([&titles] { return !titles.empty(); }));
+    app.frames(2);
+    EXPECT_EQ(titles, std::vector<std::string>{"Racer"});
+    EXPECT_EQ(runtime->getWindowRequests().title, "Racer");
 }
 
 TEST_F(EmbeddedRuntimeTest, EndsWithTheEngineOfTheAppAroundIt) {

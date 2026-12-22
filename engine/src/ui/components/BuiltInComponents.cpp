@@ -61,6 +61,7 @@
 #include "ui/components/inputs/TimePicker.hpp"
 #include "ui/components/media/FilePreview.hpp"
 #include "ui/components/media/ImageView.hpp"
+#include "ui/components/media/RuntimeView.hpp"
 #include "ui/components/media/SoundView.hpp"
 #include "ui/components/media/VideoView.hpp"
 #include "ui/components/overlays/ContextMenu.hpp"
@@ -140,6 +141,7 @@ void BuiltInComponents::registerAll(ComponentRegistry& registry) {
     registry.add<ImageView>("imageView");
     registry.add<SoundView>("soundView");
     registry.add<VideoView>("videoView");
+    registry.add<RuntimeView>("runtimeView");
     registry.add<FilePreview>("filePreview");
     registry.add<NativeView>("nativeView");
     registry.add<Avatar>("avatar");
