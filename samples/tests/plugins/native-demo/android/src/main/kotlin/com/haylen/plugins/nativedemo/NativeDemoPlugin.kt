@@ -69,6 +69,8 @@ class NativeDemoPlugin : HaylenPlugin() {
         registerRequirements()
         registerDependency()
         registerEngineService()
+        NativeDemoViews.add(context)
+
         // The error screen of the app shows this error. The plugin keeps it and hands it to the next app when that app sends `start`.
         context.on("appErrorRaised") { fields ->
             lastError = JSONObject().put("message", fields.optString("message")).put("file", fields.optString("file")).put("line", fields.optInt("line")).put("language", LANGUAGE)

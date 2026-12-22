@@ -56,7 +56,7 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
     }
 
     // An element as the engine hands it, with its bounds in the content of its parent, its place among its siblings, the place of its children in its content and whether it cuts them to its bounds, in pixels of the surface. An element whose value a reader moves through by character has the start of each character in UTF-16 units of its value, the characters where its words and lines start and its selection, by their places among its characters.
-    private record Element(long id, long parent, long order, float x, float y, float width, float height, float offsetX, float offsetY, boolean clipsChildren, String role, String label, String value, String hint, int states, int actions, int live, int[] characterStarts, int[] wordStarts, int[] lineStarts, int selectionStart, int selectionEnd) {
+    private record Element(long id, long parent, long order, float x, float y, float width, float height, float offsetX, float offsetY, boolean clipsChildren, long nativeView, String role, String label, String value, String hint, int states, int actions, int live, int[] characterStarts, int[] wordStarts, int[] lineStarts, int selectionStart, int selectionEnd) {
         static Element read(ByteBuffer records) {
             long id = records.getLong();
             long parent = records.getLong();
@@ -72,8 +72,7 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
             int actions = Byte.toUnsignedInt(records.get());
             int live = records.get();
             boolean clipsChildren = records.get() != 0;
-            // Android shows no native views of plugins, so no element holds the number of one.
-            records.position(records.position() + Long.BYTES);
+            long nativeView = records.getLong();
             String label = readText(records);
             String value = readText(records);
             String hint = readText(records);
@@ -82,7 +81,7 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
             int[] lineStarts = readPlaces(records);
             int selectionStart = records.getInt();
             int selectionEnd = records.getInt();
-            return new Element(id, parent, order, x, y, width, height, offsetX, offsetY, clipsChildren, role, label, value, hint, states, actions, live, characterStarts, wordStarts, lineStarts, selectionStart, selectionEnd);
+            return new Element(id, parent, order, x, y, width, height, offsetX, offsetY, clipsChildren, nativeView, role, label, value, hint, states, actions, live, characterStarts, wordStarts, lineStarts, selectionStart, selectionEnd);
         }
 
         private static String readText(ByteBuffer records) {
@@ -291,6 +290,17 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
             return virtualIds.get(id);
         }
 
+        @Nullable
+        Integer getVirtualIdOfView(long view) {
+            for (Element element : byId.values()) {
+                if (element.nativeView == view) {
+                    return virtualIds.get(element.id);
+                }
+            }
+
+            return null;
+        }
+
         boolean isEmpty() {
             return byId.isEmpty();
         }
@@ -395,6 +405,12 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
         tree.moveFocus(tree.latest.getFocused());
         state().current = tree;
         return tree;
+    }
+
+    // The virtual view of the element whose node shows the native view, which screen readers read as the parent of the view.
+    @Nullable
+    Integer findVirtualIdOfView(long nativeView) {
+        return latest.getVirtualIdOfView(nativeView);
     }
 
     void detach() {
@@ -644,6 +660,10 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
 
         node.setFocusable((element.actions & ACTION_FOCUS) != 0);
         node.setFocused((element.states & FOCUSED) != 0);
+        HaylenNativeViewHost host = element.nativeView != 0 ? HaylenNativeViews.findHost(element.nativeView) : null;
+        if (host != null && host.isGrafted()) {
+            node.addChild(host);
+        }
         if ((element.actions & ACTION_ACTIVATE) != 0) {
             node.setClickable(true);
             node.addAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_CLICK);

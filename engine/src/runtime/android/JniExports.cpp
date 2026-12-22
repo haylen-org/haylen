@@ -22,6 +22,7 @@
 #include "runtime/android/Jni.hpp"
 #include "runtime/android/Keys.hpp"
 #include "runtime/android/MouseWheel.hpp"
+#include "runtime/android/NativeViews.hpp"
 #include "runtime/android/Outputs.hpp"
 #include "runtime/android/PluginBackgroundTasks.hpp"
 #include "runtime/android/PluginDisplays.hpp"
@@ -211,6 +212,14 @@ JNIEXPORT void JNICALL Java_dev_haylen_HaylenOutputs_nativeEnded(JNIEnv* env, jc
 
 JNIEXPORT void JNICALL Java_dev_haylen_HaylenOutputs_nativeTouch(JNIEnv* env, jclass, jint number, jint type, jintArray ids, jfloatArray points, jint changed) {
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::android::Outputs>().receiveTouch(*env, static_cast<std::uint32_t>(number), type, ids, points, changed); });
+}
+
+JNIEXPORT void JNICALL Java_dev_haylen_HaylenNativeViews_nativeEvent(JNIEnv* env, jclass, jlong id, jint kind, jfloat width, jfloat height, jbyteArray name, jbyteArray data, jbyteArray text) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::android::NativeViews>().receiveEvent(*env, static_cast<std::uint64_t>(id), static_cast<haylen::platform::NativeViewsClient::EventKind>(kind), width, height, name, data, text); });
+}
+
+JNIEXPORT void JNICALL Java_dev_haylen_HaylenNativeViews_nativeOverlaySurface(JNIEnv* env, jclass, jobject surface) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::android::NativeViews>().receiveOverlaySurface(*env, surface); });
 }
 
 JNIEXPORT void JNICALL Java_dev_haylen_HaylenFold_nativeFold(JNIEnv*, jclass, jboolean present, jint left, jint top, jint right, jint bottom, jboolean vertical, jboolean halfOpened, jboolean separating, jboolean occluding) {

@@ -52,6 +52,9 @@ public interface HaylenPluginContext {
     // Places native views over the app. It works on the main thread while an activity exists.
     HaylenOverlay overlay();
 
+    // The native views of the plugin, which the `nativeView` nodes of the GUIs show.
+    HaylenViews views();
+
     // What the project of the app holds, which the plugin checks before it calls a system API that needs it.
     HaylenRequirements requirements();
 

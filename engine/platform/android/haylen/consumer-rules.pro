@@ -12,6 +12,22 @@
     static void stop();
 }
 
+-keep class dev.haylen.HaylenNativeViews {
+    static void create(long, byte[], byte[], byte[], int, int, boolean);
+    static void update(long, float[], float[], boolean, int, boolean, boolean);
+    static void setParams(long, byte[]);
+    static void pointer(long, byte[]);
+    static void key(long, byte[]);
+    static void typed(long, byte[]);
+    static void focus(long, boolean);
+    static void blur(long);
+    static void release(long);
+    static void openOverlay(long);
+    static void updateOverlay(long, int, int, int, int, int, boolean);
+    static void releaseOverlay(long);
+    static void commit(float);
+}
+
 -keep class dev.haylen.HaylenTextInput {
     static void edit(byte[]);
     static void finish();

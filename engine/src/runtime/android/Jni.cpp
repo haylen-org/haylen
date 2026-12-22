@@ -190,6 +190,17 @@ JavaLocalRef<jbyteArray> Jni::toBytes(JNIEnv& env, std::string_view text) {
     return bytes;
 }
 
+JavaLocalRef<jfloatArray> Jni::toFloatArray(JNIEnv& env, std::span<const float> values) {
+    JavaLocalRef array(env, env.NewFloatArray(static_cast<jsize>(values.size())));
+    if (array.get() == nullptr) {
+        clearException(env);
+        throw std::runtime_error("Java has no memory for an array of " + std::to_string(values.size()) + " numbers.");
+    }
+
+    env.SetFloatArrayRegion(array.get(), 0, static_cast<jsize>(values.size()), values.data());
+    return array;
+}
+
 JavaLocalRef<jobjectArray> Jni::toByteArrays(JNIEnv& env, std::span<const std::vector<std::byte>> buffers) const {
     JavaLocalRef arrays(env, env.NewObjectArray(static_cast<jsize>(buffers.size()), byteArrayClass, nullptr));
     if (arrays.get() == nullptr) {

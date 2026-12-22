@@ -1,0 +1,134 @@
+package dev.haylen;
+
+import android.content.Context;
+import android.util.Log;
+import dev.haylen.plugin.HaylenViewRequest;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+// The request of one native view, which the factory of its plugin receives and the view keeps. Once the node let the view go, every call does nothing.
+final class HaylenRuntimeViewRequest implements HaylenViewRequest {
+    private static final String TAG = "haylen";
+
+    private final long id;
+    private final String plugin;
+    private final String name;
+    private final JSONObject params;
+    private final String mode;
+    private final String interaction;
+    private final boolean focusable;
+    private final Context context;
+    private volatile boolean ended;
+    private volatile boolean failed;
+
+    HaylenRuntimeViewRequest(long id, String plugin, String name, String params, String mode, String interaction, boolean focusable, Context context) {
+        this.id = id;
+        this.plugin = plugin;
+        this.name = name;
+        this.params = parse(params);
+        this.mode = mode;
+        this.interaction = interaction;
+        this.focusable = focusable;
+        this.context = context;
+    }
+
+    String plugin() {
+        return plugin;
+    }
+
+    String name() {
+        return name;
+    }
+
+    boolean hasFailed() {
+        return failed;
+    }
+
+    void end() {
+        ended = true;
+    }
+
+    @Override
+    public long id() {
+        return id;
+    }
+
+    @Override
+    public JSONObject params() {
+        return params;
+    }
+
+    @Override
+    public String mode() {
+        return mode;
+    }
+
+    @Override
+    public String interaction() {
+        return interaction;
+    }
+
+    @Override
+    public boolean focusable() {
+        return focusable;
+    }
+
+    @Override
+    public Context context() {
+        return context;
+    }
+
+    @Override
+    public void send(String event, Object data) {
+        if (ended) {
+            return;
+        }
+
+        Object wrapped = JSONObject.wrap(data);
+        if (wrapped == null) {
+            Log.e(TAG, "The native view \"" + name + "\" of the plugin \"" + plugin + "\" sends the event \"" + event + "\" with data that is no JSON value, so the event is dropped.");
+            return;
+        }
+
+        String json = wrapped instanceof String value ? JSONObject.quote(value) : wrapped.toString();
+        report(HaylenNativeViews.PLUGIN, 0, 0, event, json, null);
+    }
+
+    @Override
+    public void setPreferredSize(int width, int height) {
+        HaylenNativeViewsLayer layer = HaylenNativeViews.layer();
+        float scale = layer == null ? 1.0F : layer.getScale();
+        report(HaylenNativeViews.PREFERRED_SIZE, width * scale, height * scale, null, null, null);
+    }
+
+    @Override
+    public void showStream(String stream) {
+        if (!mode.equals("stream")) {
+            Log.e(TAG, "The native view \"" + name + "\" of the plugin \"" + plugin + "\" names a video stream in the \"" + mode + "\" mode, where the runtime shows the view itself.");
+            return;
+        }
+
+        report(HaylenNativeViews.READY, 0, 0, stream, null, null);
+    }
+
+    @Override
+    public void fail(String message) {
+        failed = true;
+        report(HaylenNativeViews.FAILED, 0, 0, null, null, message);
+    }
+
+    // Tells the engine what the view did, until the node let the view go.
+    void report(int kind, float width, float height, String eventName, String data, String text) {
+        if (!ended) {
+            HaylenNativeViews.nativeEvent(id, kind, width, height, HaylenNativeViews.bytes(eventName), HaylenNativeViews.bytes(data), HaylenNativeViews.bytes(text));
+        }
+    }
+
+    private static JSONObject parse(String params) {
+        try {
+            return new JSONObject(params);
+        } catch (JSONException error) {
+            throw new IllegalArgumentException("The engine handed the parameters of a native view as no JSON object.", error);
+        }
+    }
+}

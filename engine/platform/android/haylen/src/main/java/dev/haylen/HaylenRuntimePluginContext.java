@@ -22,6 +22,7 @@ import dev.haylen.plugin.HaylenPluginContext;
 import dev.haylen.plugin.HaylenRequirements;
 import dev.haylen.plugin.HaylenScreen;
 import dev.haylen.plugin.HaylenVideoStream;
+import dev.haylen.plugin.HaylenViews;
 import java.util.ArrayList;
 import java.util.List;
 import org.json.JSONObject;
@@ -37,6 +38,7 @@ final class HaylenRuntimePluginContext implements HaylenPluginContext {
     private final Application application;
     private final JSONObject parameters;
     private final HaylenRuntimeOverlay overlay;
+    private final HaylenRuntimeViews views;
     private final HaylenRuntimeRequirements requirements;
     private final List<HaylenConnection> connections = new ArrayList<>();
     private int covers;
@@ -46,6 +48,7 @@ final class HaylenRuntimePluginContext implements HaylenPluginContext {
         this.application = application;
         this.parameters = parameters;
         overlay = new HaylenRuntimeOverlay(id);
+        views = new HaylenRuntimeViews(id);
         requirements = new HaylenRuntimeRequirements(application, "The plugin \"" + id + "\"");
     }
 
@@ -122,6 +125,11 @@ final class HaylenRuntimePluginContext implements HaylenPluginContext {
     @Override
     public HaylenOverlay overlay() {
         return overlay;
+    }
+
+    @Override
+    public HaylenViews views() {
+        return views;
     }
 
     @Override

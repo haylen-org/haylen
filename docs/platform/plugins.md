@@ -1631,6 +1631,7 @@ public final class ShareSheetPlugin extends HaylenPlugin {
 | `on(event, listener)` | Hears the [event of the engine](#events-of-the-engine) of the name, such as `appErrorRaised`, with a `HaylenListener` that receives its fields as a `JSONObject` on the main thread, and returns a `HaylenConnection` whose `disconnect()` ends it. It throws an `IllegalArgumentException` for an empty name. |
 | `emit(event, payload)`, `emit(event, payload, options)` | Send the event `<id>.<event>`. The options `HaylenEmitOptions.RETAIN` and `HaylenEmitOptions.BATCHED`, or `new HaylenEmitOptions(retain, batched)`, send it retained, batched or both. The payload is converted like the value of `reply.success`, with `byte[]` and `ByteBuffer` values as bytes. |
 | `overlay()` | The overlay that places native views of the plugin over the app, as [Android overlays](#android-overlays) describes. |
+| `views()` | The native views of the plugin, which the `nativeView` nodes of the GUIs show, as [Android native views](#android-native-views) describes. |
 | `requirements()` | The `HaylenRequirements` of the plugin, as [Android requirements](#android-requirements) describes. |
 | `coverApp()`, `uncoverApp()` | Cover the app while native UI of the plugin covers it, and end the cover, as [covering the app](#covering-the-app) describes. The covers of a plugin end with the activity. An `uncoverApp` without a cover of the plugin is logged as an error, and a `coverApp` while no activity exists is logged as a warning and covers nothing. |
 | `linkIntent()` | An intent for the activity of links and notifications, which the `dev.haylen:haylen-links` library declares, so the plugin sets its action and extras and starts it from a notification, as [links and notifications](#links-and-notifications) describes. |
@@ -1765,6 +1766,64 @@ HaylenOverlay.Panel banner = context.overlay().add(bannerView, placement);
 banner.update(new HaylenPlacement(HaylenPlacement.Anchor.TOP));
 banner.remove();
 ```
+
+### Android native views
+
+The function `context.views().add(name, factory)` adds the view `name` that the `nativeView` nodes of the GUIs show, as the [native views guide](../ui/native-views.md) describes, and returns a `HaylenConnection` whose `disconnect()` removes it, which a later factory of the name replaces too. For every node that names the plugin and `name`, the runtime calls the `HaylenView.Factory` on the main thread with a `HaylenViewRequest`, and the factory returns a `HaylenView`, or `null` after it failed the request with the reason. The request works from any thread and has these members:
+
+| Member | Meaning |
+| --- | --- |
+| `id()` | The number of the view, which the calls of the bridge name it by in `view`. |
+| `params()` | The parameters of the node as a `JSONObject`. |
+| `mode()` | How the GUI shows the view: `layered`, `texture` or `stream`. |
+| `interaction()` | Who takes the pointer over the view: `cooperative`, `nativeFirst` or `none`. |
+| `focusable()` | Whether the view takes the focus of the keyboard. |
+| `context()` | The activity that shows the node, which the view takes as its context. |
+| `send(event, data)` | Sends the event of the plugin with the JSON of the data, a value of `org.json` or `null`, which the app hears on the node. |
+| `setPreferredSize(width, height)` | Tells the size in pixels of the screen that the content prefers, which a node that fits its content takes. |
+| `showStream(name)` | In the `stream` mode, names the video stream of the plugin that `openVideoStream` opened, whose frames the node draws, and shows the view. |
+| `fail(message)` | Fails the view with the sentence that says why, so the node shows its placeholder. |
+
+Every method of `HaylenView` has a default, and the runtime calls them on the main thread:
+
+| Method | Meaning |
+| --- | --- |
+| `view()` | The `View` of the `layered` and the `texture` modes, which the runtime sizes to the node and places, clips, rounds, fades and transforms with it, or draws into the picture of the node. |
+| `setParams(params)` | Takes the parameters that the node holds now. |
+| `focus(entry)` | Takes the focus of the keyboard at the first control of the view for `first` or at its last control for `last`, and returns whether it did. Without it, the runtime gives the focus to the first or the last view inside the view that takes it. |
+| `setVisible(visible)` | Hears that the view hides or shows again, such as when its node scrolls out of sight. |
+| `pointer(event)`, `key(event)`, `text(text)` | In the `stream` mode, take the input that the node takes over the picture of the view, with positions in framebuffer pixels from the top left of the view. |
+| `dispose()` | Lets the view go, once its node leaves the GUI. |
+
+```kotlin
+// Shows a web page in every node that names the view "page" of the plugin.
+context.views().add("page") { request -> PageView(request) }
+
+class PageView(private val request: HaylenViewRequest) : HaylenView {
+    private val web = WebView(request.context())
+
+    init {
+        load(request.params().optString("url", "about:blank"))
+    }
+
+    override fun view(): View = web
+
+    override fun setParams(params: JSONObject) {
+        load(params.optString("url", "about:blank"))
+    }
+
+    override fun dispose() {
+        web.destroy()
+    }
+
+    private fun load(url: String) {
+        web.loadUrl(url)
+        request.send("loaded", JSONObject().put("url", url))
+    }
+}
+```
+
+The keys that the person types while a control of a view holds the focus stay with the view, so the app does not hear them. The pointer over a part of a view that content of the GUI covers goes to the GUI.
 
 ### Threads
 

@@ -131,6 +131,7 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
         // The views over the app share the layout of its surface, above it.
         FrameLayout content = findViewById(contentViewId);
         overlays = new HaylenOverlayLayer(this, content);
+        HaylenNativeViews.attach(this);
         turnScreen = new HaylenTurnScreen(this, content);
         turnScreen.report(getResources().getConfiguration());
         textInput = new HaylenTextInput(this, content);
@@ -359,6 +360,7 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
         super.onDestroy();
         HaylenPlugins.activityDestroyed(this);
         overlays.removeAll();
+        HaylenNativeViews.detach(this);
         splash.dismiss();
         accessibility.unregister();
         accessibilityTree.detach();
@@ -516,6 +518,14 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
 
     HaylenOverlayLayer overlays() {
         return overlays;
+    }
+
+    View surface() {
+        return mSurfaceView;
+    }
+
+    HaylenAccessibilityTree accessibilityTree() {
+        return accessibilityTree;
     }
 
     HaylenTurnScreen turnScreen() {

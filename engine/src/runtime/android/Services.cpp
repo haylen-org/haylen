@@ -48,6 +48,7 @@
 #include "runtime/android/Fonts.hpp"
 #include "runtime/android/Gamepads.hpp"
 #include "runtime/android/Jni.hpp"
+#include "runtime/android/NativeViews.hpp"
 #include "runtime/android/Network.hpp"
 #include "runtime/android/Outputs.hpp"
 #include "runtime/android/PluginBackgroundTasks.hpp"
@@ -80,6 +81,7 @@ void Services::provide(RuntimePlugin& runtime, JavaVM& vm) {
     const auto bridge = std::make_shared<Bridge>(jni);
     const auto androidScreens = std::make_shared<Screens>(jni);
     const auto tree = std::make_shared<AccessibilityTree>(jni);
+    const auto nativeViews = std::make_shared<NativeViews>(jni, androidRuntime);
     const auto androidSystem = std::make_shared<System>(jni);
     const auto androidClipboard = std::make_shared<Clipboard>(jni);
     const auto network = std::make_shared<Network>(jni);
@@ -95,6 +97,7 @@ void Services::provide(RuntimePlugin& runtime, JavaVM& vm) {
     runtime.addCapability(androidRuntime);
     runtime.addCapability(bridge);
     runtime.addCapability(tree);
+    runtime.addCapability(nativeViews);
     runtime.addCapability(backgroundTime);
     runtime.addCapability(std::make_shared<PluginDisplays>(androidRuntime, androidOutputs));
     runtime.addCapability(std::make_shared<PluginBackgroundTasks>(jni));
@@ -149,6 +152,7 @@ void Services::provide(RuntimePlugin& runtime, JavaVM& vm) {
     runtime.provide(port::Provision::of(screens));
     runtime.provide(port::Provision::of(std::make_shared<SystemFontsService>([fonts](char32_t codePoint) { return fonts->find(codePoint); }, &SystemFontReader::read)));
     runtime.provide(port::Provision::of(accessibility));
+    runtime.provide(port::Provision::of(nativeViews));
     runtime.provide(port::Provision::of(std::make_shared<AudioRoute>(jni)));
     runtime.provide(port::Provision::of(std::make_shared<AudioSession>(jni)));
     runtime.provide(port::Provision::of(std::make_shared<BackgroundAudio>(jni)));

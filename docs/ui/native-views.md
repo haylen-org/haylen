@@ -157,7 +157,7 @@ The platform shows native views through the service `haylen.platform.NativeViews
 | Platform | Native views |
 | --- | --- |
 | macOS, iOS, iPadOS, Mac Catalyst, tvOS and visionOS | Provided, with the views that the Apple parts of plugins add through `context.views`, as [Apple platforms](#apple-platforms) describes. |
-| Android | Not provided yet, so every node shows its placeholder. |
+| Android | Provided, with the views that the Android parts of plugins add through `context.views()`, as [Android](#android) describes. |
 | Web | Provided, with the views that the web modules of plugins add through `context.views.add`, as [the web](#the-web) describes. |
 | Windows and Linux | Not provided yet, so every node shows its placeholder. |
 | Headless | Not provided. The tests of the engine provide views that record their frames. |
@@ -180,6 +180,27 @@ A view of the `texture` mode fails, since UIKit and AppKit draw the views of the
 | --- | --- |
 | A view may lie a frame apart from the GUI around it while its node moves. | The Metal layer of the app presents its frames apart from the transaction of Core Animation that moves the views. |
 | Apple TV has no web view. | The SDK of tvOS holds no `WKWebView`. |
+
+## Android
+
+On Android a view is a `View` that the Android part of its plugin makes, as [Android native views](../platform/plugins.md#android-native-views) describes. The runtime holds the views in a layer over the `SurfaceView` of the app, clips each one to the clip of its node, rounds its corners with the outline of the view and gives it the rotation, the scales and the opacity of its node, and places every view of a frame in one pass of the main thread once the engine finished the frame. The stacking follows the graphics API that draws the app:
+
+| Graphics API | Stacking | Why |
+| --- | --- | --- |
+| Vulkan | `overlays` | A Vulkan device draws into any window of the activity, so the overlay of each view is a transparent `TextureView` of its own right over the view, which takes no pointer. |
+| OpenGL ES | `above` | The EGL context of the app keeps no alpha in its surfaces, so no overlay could let the view show through, and the views lie over every GUI. |
+
+With `cooperative`, a touch that lands on the view reaches the GUI too, and a drag that passes the slop along an axis that an area of the GUI moves goes to the GUI and cancels the touch of the view, while a drag along the other axis, or a view that asks its parent not to intercept the touch, such as a map or a pager, keeps it. A touch that lands on content of the GUI over the view goes to the GUI. The focus of the system moves into a `focusable` view, and the D-pad or the Tab that leaves its controls down or right tells `focusNext` and up or left tells `focusPrevious`, so the focus of the GUI goes on from the node. The view of a node joins the elements of the screen reader inside the element of its node.
+
+A view of the `texture` mode draws itself into a bitmap every time it changes, which the runtime pushes into a video stream that the node draws, and the node hands it the pointers, the keys and the text that it takes as the events of the system. Android has these limits too:
+
+| Limit | Why |
+| --- | --- |
+| A view may lie a frame apart from the GUI around it while its node moves. | The swapchain of the app presents its frames apart from the pass of the main thread that moves the views. |
+| A shear in the transform of a node does not reach its view. | A view of Android takes a rotation and a scale on each axis, and no shear. |
+| Below Android 13 a view takes the smallest radius of its corners on every corner. | The outline of a view takes a path of its own only from Android 13. |
+| A view of the `texture` mode that holds a `SurfaceView` or a `TextureView` fails. | Those views draw outside the drawing of the view, so a bitmap never holds their pixels. |
+| A view fails when its activity goes away. | Every view belongs to the window of the activity that showed it. |
 
 ## The web
 

@@ -27,13 +27,15 @@ class InputEvents final {
     static void dispatchKey(const GameActivityKeyEvent& event, Gamepads& gamepads);
     static void dispatchMotion(const GameActivityMotionEvent& event, Gamepads& gamepads);
 
+    // The key of the app that a key code of Android names, or `Unknown` for a key that the app does not know.
+    [[nodiscard]] static input::Key toKey(std::int32_t code) noexcept;
+
   private:
     static void dispatchTouches(const GameActivityMotionEvent& event);
     [[nodiscard]] static bool dispatchHover(const GameActivityMotionEvent& event);
     [[nodiscard]] static bool isPen(const GameActivityPointerAxes& pointer) noexcept;
     [[nodiscard]] static Pen readPen(const GameActivityPointerAxes& pointer) noexcept;
     [[nodiscard]] static bool typesCharacter(const GameActivityKeyEvent& event) noexcept;
-    [[nodiscard]] static input::Key toKey(std::int32_t code) noexcept;
     [[nodiscard]] static input::KeyModifiers toModifiers(std::int32_t metaState) noexcept;
     [[nodiscard]] static std::optional<Event::Type> toTouchType(std::int32_t action) noexcept;
 };
