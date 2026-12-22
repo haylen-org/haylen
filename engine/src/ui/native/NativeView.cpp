@@ -35,10 +35,15 @@ void NativeView::describe(KindBuilder<NativeView>& builder) {
     builder.choice<&NativeView::interaction>("interaction", {.invalidation = Invalidation::kPaint, .flags = inspected});
     builder.property<&NativeView::exclusive>("exclusive", {.invalidation = Invalidation::kPaint, .flags = inspected});
     builder.choice<&NativeView::fit>("fit", {.invalidation = Invalidation::kLayout, .flags = inspected});
-    builder.property<&NativeView::focusable>("focusable", {.invalidation = Invalidation::kAccessibility, .flags = inspected});
     builder.event<Ready>();
     builder.event<Failed>();
     builder.event<PluginEvent>();
+}
+
+Component::CommonProperties NativeView::makeDefaults() {
+    CommonProperties defaults;
+    defaults.focusable = false;
+    return defaults;
 }
 
 std::optional<std::uint64_t> NativeView::getViewId() const noexcept {
@@ -234,7 +239,7 @@ void NativeView::showView(Context& context) {
     }
 
     try {
-        platformView = views->create({.plugin = plugin, .view = view, .mode = mode, .interaction = interaction, .focusable = focusable}, params.dump());
+        platformView = views->create({.plugin = plugin, .view = view, .mode = mode, .interaction = interaction, .focusable = getCommon().focusable}, params.dump());
         paramsChanged = false;
     } catch (const core::ContractError& error) {
         fail(context, error.what());
@@ -245,7 +250,7 @@ void NativeView::showView(Context& context) {
 void NativeView::fail(Context& context, std::string message) {
     platformView.reset();
     invalidatePaint();
-    failedRequest = Request{.plugin = plugin, .view = view, .mode = mode, .interaction = interaction, .focusable = focusable};
+    failedRequest = Request{.plugin = plugin, .view = view, .mode = mode, .interaction = interaction, .focusable = getCommon().focusable};
     invalidateLayout();
     context.emit(*this, Failed{.message = std::move(message)});
 }
@@ -275,7 +280,7 @@ void NativeView::deliverNotices(Context& context) {
             failure = notice.data;
             break;
         case Kind::Focused:
-            if (focusable) {
+            if (getCommon().focusable) {
                 command(context, "focus", core::Json());
             }
             break;
@@ -346,7 +351,7 @@ void NativeView::followFocus(Context& context) {
     FocusNavigator& focus = context.getFocus();
     const TargetId target = context.getId("##view");
     const math::Rect2D& bounds = getBounds();
-    const bool takesFocus = focusable && isShowingView();
+    const bool takesFocus = getCommon().focusable && isShowingView();
     if (takesFocus) {
         focus.addTarget(target, bounds);
         if (takeFocusRequest()) {
@@ -364,7 +369,7 @@ void NativeView::followFocus(Context& context) {
 }
 
 bool NativeView::asksFor(const Request& request) const noexcept {
-    return request.plugin == plugin && request.view == view && request.mode == mode && request.interaction == interaction && request.focusable == focusable;
+    return request.plugin == plugin && request.view == view && request.mode == mode && request.interaction == interaction && request.focusable == getCommon().focusable;
 }
 
 bool NativeView::describeAccessibility(Context&, platform::AccessibilityElement& element) const {

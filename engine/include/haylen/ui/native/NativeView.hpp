@@ -78,6 +78,8 @@ class NativeView final : public Component {
         }
     };
 
+    NativeView() : Component(makeDefaults()) {}
+
     static void describe(KindBuilder<NativeView>& builder);
 
     [[nodiscard]] std::size_t getChildLimit() const noexcept override {
@@ -98,7 +100,7 @@ class NativeView final : public Component {
 
   protected:
     [[nodiscard]] bool isFocusable() const noexcept override {
-        return focusable;
+        return getCommon().focusable;
     }
 
     // A picture of a view takes every key but tab and escape, which move the focus out of the node and go back, and the directions, while its node holds the focus.
@@ -141,6 +143,9 @@ class NativeView final : public Component {
         return core::EnumNames<To>::fromName(core::EnumNames<From>::name(value)).value();
     }
 
+    // The common properties of a native view, which keeps out of the order of the focus unless the app makes it `focusable`.
+    [[nodiscard]] static CommonProperties makeDefaults();
+
     [[nodiscard]] static platform::NativeViewClient::PointerKind convert(PointerEvent::Kind kind) noexcept;
     [[nodiscard]] static platform::NativeViewClient::Modifiers convert(input::KeyModifiers modifiers) noexcept;
 
@@ -156,7 +161,6 @@ class NativeView final : public Component {
     platform::NativeViewsClient::Interaction interaction = platform::NativeViewsClient::Interaction::Cooperative;
     bool exclusive = false;
     Fit fit = Fit::Fixed;
-    bool focusable = false;
 
     std::shared_ptr<PlatformView> platformView;
     std::string typed;

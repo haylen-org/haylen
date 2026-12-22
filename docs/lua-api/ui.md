@@ -1636,7 +1636,7 @@ The node takes one child, its placeholder, which shows until the view is ready, 
 | `interaction` | `'cooperative'`, `'nativeFirst'` or `'none'` | `'cooperative'` | Who takes the pointer over the view: the view with the drags that scroll the GUI left to the GUI, the view alone, or the GUI under it. |
 | `exclusive` | boolean | `false` | Keeps every pointer over the view for the view, even where content of the GUI draws over it. |
 | `fit` | `'fixed'` or `'content'` | `'fixed'` | Where the size of the node comes from: its own sizes, or the size that the content of the view prefers. |
-| `focusable` | boolean | `false` | Makes the node a control of the focus of its GUI, so Tab and every move of the focus enter the view and the Tab that leaves the controls of the view goes on to the control after or before the node. |
+| `focusable` | boolean | `false` | The [common property](#common-properties), which starts `false` on a native view. The value `true` makes the node a control of the focus of its GUI, so Tab and every move of the focus enter the view and the Tab that leaves the controls of the view goes on to the control after or before the node. |
 
 | Event | Fields | When |
 | --- | --- | --- |
