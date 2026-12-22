@@ -18,16 +18,20 @@
 #include "haylen/3d/animation/Skeleton3D.hpp"
 #include "haylen/3d/animation/Track3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
+#include "haylen/animation/AnimationPlugin.hpp"
 #include "haylen/core/Signal.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeRegistry.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "haylen/math/Vec4.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/ComponentPool.hpp"
 #include "haylen/nodes/ComponentType.hpp"
+#include "varn/dataview/DataView.h"
 
 namespace haylen::animation3d {
 
-// The `animator3d` component type of 3D nodes. Each animator holds the clips that the app gives it, plays one of them by name in the update phase, writes the tracks of the bones of its skeleton into its pose and the tracks of the nodes of its subtree into those nodes, and keeps the events it passes for `deliverEvents`, which runs the listeners outside the phase.
+// The `animator3d` component type of 3D nodes. Each animator holds the clips that the app gives it, plays one of them by name in the update phase, writes the tracks of the bones of its skeleton into its pose and the tracks of the nodes of its subtree into those nodes, hands the tracks of plugins their values, and keeps the events it passes for `deliverEvents`, which runs the listeners outside the phase. The tracks and the blend nodes of plugins come from `animation::AnimationPlugin`.
 class AnimatorComponent3D final : public nodes::ComponentType {
   public:
     // The listeners of one animator, which outlive it while an event for them waits, and which hear nothing once it is gone.
@@ -58,6 +62,15 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         Part part = Part::Position;
     };
 
+    // A track of a clip whose property names a track of a plugin, with the count of its numbers and the track of the clip that fades out for the same target, whose value the crossfade mixes in.
+    struct PluginTrack {
+        std::size_t offset = 0;
+        std::size_t components = 0;
+        std::string target{};
+        animation::AnimationPlugin::Track track{};
+        std::optional<std::size_t> fadingMatch{};
+    };
+
     // An event that an update passed, or the end of a clip that plays once when `event` is null, waiting for the listeners.
     struct Pending {
         std::shared_ptr<Listeners> listeners{};
@@ -84,9 +97,10 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         std::vector<BoneTrack> boneTracks{};
     };
 
-    // One animator, which is the values of its component: its clips, the clip it plays or waits for, how it plays, its skeleton with the pose, and the tracks bound to bones and to nodes of its subtree.
+    // One animator, which is the values of its component: its clips, the clip it plays or waits for, how it plays, its skeleton with the pose, the tracks bound to bones, to nodes of its subtree and to the tracks of plugins, and its blend.
     struct Animator {
         nodes3d::Node3D node{};
+        const animation::AnimationPlugin* animation = nullptr;
         std::shared_ptr<Queue> queue{};
         std::vector<std::shared_ptr<const Clip3D>> clips{};
         std::string clip{};
@@ -96,6 +110,7 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         std::optional<Pose3D> pose{};
         std::vector<BoneTrack> boneTracks{};
         std::vector<NodeTrack> nodeTracks{};
+        std::vector<PluginTrack> pluginTracks{};
         std::vector<Layer> layers{};
         std::shared_ptr<Listeners> listeners = std::make_shared<Listeners>();
 
@@ -103,8 +118,16 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         std::unique_ptr<ClipPlayer3D> fading{};
         std::vector<BoneTrack> fadingBoneTracks{};
         std::vector<NodeTrack> fadingNodeTracks{};
+        std::vector<PluginTrack> fadingPluginTracks{};
         float fade = 0.0F;
         float fadeDuration = 0.0F;
+
+        // The blend with its blend node, its parameter, and the weights that the blend node writes through a view of them, which the blend makes once.
+        std::optional<Animator3D::Blend> blend{};
+        std::optional<animation::AnimationPlugin::BlendNode> blendNode{};
+        math::Vec2 blendParameter{};
+        std::vector<float> blendWeights{};
+        varn::dataview::DataView blendView{};
 
         static void describe(core::TypeBuilder<Animator>& type);
 
@@ -136,9 +159,24 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         // Gives the animator a skeleton, with a pose at its rest, or takes it away for null, and binds the tracks again.
         void setSkeleton(std::shared_ptr<const Skeleton3D> value);
 
-        // Binds the tracks of the playing clip, and of the clip that fades out, to the bones of the skeleton by their names, and the others to the nodes of the subtree of the animator by their names.
+        // Binds the tracks of the playing clip, and of the clip that fades out, to the bones of the skeleton by their names, the others that move a transform to the nodes of the subtree of the animator by their names, and those whose property names a track of a plugin to that track. Throws `std::invalid_argument` for a track of a plugin that a clip keys with other values than one to four numbers.
         void bind();
-        void bindTracks(const Clip3D& played, std::vector<BoneTrack>& bones, std::vector<NodeTrack>& nodes) const;
+        void bindTracks(const Clip3D& played, std::vector<BoneTrack>& bones, std::vector<NodeTrack>& nodes, std::vector<PluginTrack>& plugins) const;
+
+        // Throws `std::invalid_argument` for a track of a plugin that the clip keys with other values than one to four numbers.
+        void checkTracks(const Clip3D& played) const;
+
+        // Pairs each track of a plugin of the playing clip with the one of the clip that fades out for the same target.
+        void matchFading();
+
+        // Sets the blend or takes it away, with the errors of `Animator3D::setBlend`.
+        void setBlend(std::optional<Animator3D::Blend> value);
+
+        // Asks the blend node for the weights of the layers of the blend. Throws `std::logic_error` for a blend node that left its registry and for a weight outside 0 to 1.
+        void runBlend(float deltaSeconds);
+
+        // Hands every track of a plugin the value of each of its targets, from the playing clip and the clip that fades out. Throws `std::logic_error` for a track that left its registry.
+        void applyTracks() const;
 
         // Adds a layer and starts its clip, with the errors of `Animator3D::addLayer`.
         void addLayer(std::string_view name, const Animator3D::Layer& settings);
@@ -177,12 +215,16 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         [[nodiscard]] float getFadingShare() const noexcept;
 
         [[nodiscard]] static std::optional<Part> partOf(const Track3D& track) noexcept;
+        // The count of numbers of a track of a plugin. Throws `std::invalid_argument` for a track whose keys are no numbers.
+        [[nodiscard]] static std::size_t componentsOf(const Clip3D& played, const Track3D& track);
+        [[nodiscard]] static math::Vec4 valueOf(const PluginTrack& track, std::span<const float> values) noexcept;
+        static void apply(const nodes3d::Node3D& node, const PluginTrack& track, math::Vec4 value);
         [[nodiscard]] static nodes3d::Node3D findNode(const nodes3d::Node3D& root, std::string_view name);
     };
 
     class Pool final : public nodes::ComponentPool {
       public:
-        Pool(const AnimatorComponent3D& animatorType, std::shared_ptr<Queue> events) noexcept : ComponentPool(animatorType), queue(std::move(events)) {}
+        Pool(const AnimatorComponent3D& animatorType, std::shared_ptr<Queue> events) noexcept : ComponentPool(animatorType), queue(std::move(events)), animation(animatorType.animation) {}
         ~Pool() override;
 
         Pool(const Pool&) = delete;
@@ -211,6 +253,7 @@ class AnimatorComponent3D final : public nodes::ComponentType {
 
       private:
         std::shared_ptr<Queue> queue;
+        const animation::AnimationPlugin& animation;
         std::vector<std::unique_ptr<Animator>> animators;
     };
 
@@ -220,8 +263,8 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         Animator& animator;
     };
 
-    // Registers the values of an animator in the types of the engine.
-    explicit AnimatorComponent3D(core::TypeRegistry& types);
+    // Registers the values of an animator in the types of the engine, whose animators find the tracks and the blend nodes of plugins in the animation plugin.
+    AnimatorComponent3D(core::TypeRegistry& types, const animation::AnimationPlugin& animationPlugin);
 
     // Finds the animator of a component of this type, with the errors of `nodes::ComponentStore::locate`.
     [[nodiscard]] static Target find(const nodes::Component& component);
@@ -245,6 +288,7 @@ class AnimatorComponent3D final : public nodes::ComponentType {
     static constexpr std::array<nodes::Dimension, 1> kDimensions{nodes::Dimension::ThreeD};
 
     std::shared_ptr<Queue> queue = std::make_shared<Queue>();
+    const animation::AnimationPlugin& animation;
 };
 
 } // namespace haylen::animation3d

@@ -1,11 +1,18 @@
 #include <gtest/gtest.h>
 
+#include <cstdint>
+#include <span>
 #include <string>
 
+#include "haylen/animation/BlendNodeProvider.hpp"
+#include "haylen/animation/BlendNodesClient.hpp"
+#include "haylen/animation/TrackProvider.hpp"
+#include "haylen/animation/TracksClient.hpp"
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/Engine.hpp"
 
 #include "support/LuaFixture.hpp"
+#include "varn/dataview/DataView.h"
 
 namespace haylen::lua::animation3d {
 
@@ -179,6 +186,78 @@ TEST_F(Animator3DTest, ClonesAndRefuses) {
     EXPECT_NE(lua("component:set('loop', 'twice')").find("The property \"loop\" of the \"animator3d\" component takes the name of one of its values."), std::string::npos);
     EXPECT_EQ(lua("component:remove() return tostring(animator.valid)"), "false");
     EXPECT_NE(lua("return animator.time").find("holds no \"animator3d\" component."), std::string::npos);
+}
+
+// An animator plays the tracks and the blend nodes that plugins add in C++, which a script names in the tracks of its clips and in the blend of the animator.
+class Animator3DPluginsTest : public ::testing::Test {
+  protected:
+    class Glow final : public haylen::animation::TrackProvider {
+      public:
+        void apply(const haylen::animation::TrackClient::Sample& sample) override {
+            ++samples;
+            target = sample.target;
+            value = sample.value.x;
+        }
+
+        int samples = 0;
+        std::string target;
+        float value = 0.0F;
+    };
+
+    class Stride final : public haylen::animation::BlendNodeProvider {
+      public:
+        void evaluate(const haylen::animation::BlendNodeClient::Step& step) override {
+            const varn::dataview::DataView view = varn::dataview::DataView::share(step.weights);
+            const std::span<float> weights(reinterpret_cast<float*>(view.data()), step.count);
+            weights[0] = 1.0F - step.parameter.x;
+            weights[1] = step.parameter.x;
+        }
+    };
+
+    Animator3DPluginsTest() {
+        haylen::core::Engine& engine = fixture.engine();
+        (void)engine.getClient<haylen::animation::TracksClient>().add("test.glow", glow.getClient(), 0);
+        (void)engine.getClient<haylen::animation::BlendNodesClient>().add("test.stride", stride.getClient(), 0);
+    }
+
+    // The engine keeps the entries of the owner 0 until it stops, so the providers outlive it.
+    Glow glow;
+    Stride stride;
+    test::LuaFixture fixture;
+};
+
+TEST_F(Animator3DPluginsTest, BlendsLayersAndHandsTracksTheirValuesFromLua) {
+    // clang-format off
+    fixture.runLua(R"(
+        animation3d = require('haylen.animation3d')
+        nodes3d = require('haylen.nodes3d')
+        tree = nodes3d.tree(require('haylen.nodes').newWorld())
+        animator = animation3d.animator(tree:add({name = 'Hero'}):addComponent('animator3d', {paused = true}))
+        animator.skeleton = animation3d.newSkeleton({{name = 'Root'}, {name = 'Hand', parent = 1}})
+        animator:addClip(animation3d.newClip({name = 'glowing', tracks = {animation3d.newTrack({target = 'Aura', property = 'test.glow', type = 'number', times = {0, 1}, values = {0, 1}})}}))
+        animator:addClip(animation3d.newClip({name = 'walk', tracks = {animation3d.newTrack({target = 'Hand', property = 'position', type = 'vec3', times = {0, 1}, values = {0, 1, 0, 0, 1, 0}})}}))
+        animator:addClip(animation3d.newClip({name = 'run', tracks = {animation3d.newTrack({target = 'Hand', property = 'position', type = 'vec3', times = {0, 1}, values = {0, 0, 1, 0, 0, 1}})}}))
+        animator.clip = 'glowing'
+        animator.time = 0.5
+        animator:addLayer('walk', {clip = 'walk', weight = 0})
+        animator:addLayer('run', {clip = 'run', weight = 0})
+        animator.blend = {node = 'test.stride', layers = {'walk', 'run'}}
+        animator.blendParameter = {x = 0.25, y = 0}
+    )");
+    // clang-format on
+    fixture.frames(1);
+
+    // The track hears the middle of its keys, and the blend node shows the walk three quarters and the run a quarter.
+    EXPECT_GT(glow.samples, 0);
+    EXPECT_EQ(glow.target, "Aura");
+    EXPECT_NEAR(glow.value, 0.5F, 1e-5F);
+    EXPECT_EQ(fixture.lua("return string.format('%.2f %.2f', animator:layerWeight('walk'), animator:layerWeight('run'))"), "0.75 0.25");
+    EXPECT_EQ(fixture.lua("local blend = animator.blend return blend.node .. ' ' .. table.concat(blend.layers, ',') .. ' ' .. animator.blendParameter.x"), "test.stride walk,run 0.25");
+
+    EXPECT_NE(fixture.lua("animator.blend = {node = 'test.hop', layers = {'walk'}}").find(R"(No blend node is named "test.hop". Add the plugin that provides it to the app.)"), std::string::npos);
+    EXPECT_NE(fixture.lua("animator.blend = {node = 'test.stride', layer = {'walk'}}").find(R"(Unknown option "layer".)"), std::string::npos);
+    EXPECT_NE(fixture.lua("animator:addClip(animation3d.newClip({name = 'words', tracks = {animation3d.newTrack({target = 'Aura', property = 'test.glow', type = 'string', interpolation = 'step', times = {0}, strings = {'bright'}})}}))").find(R"(keys the animation track "test.glow" with keys of the type "string")"), std::string::npos);
+    EXPECT_EQ(fixture.lua("animator.blend = nil return tostring(animator.blend)"), "nil");
 }
 
 } // namespace haylen::lua::animation3d

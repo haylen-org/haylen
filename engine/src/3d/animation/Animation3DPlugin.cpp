@@ -6,6 +6,7 @@
 #include "3d/animation/AnimatorComponent3D.hpp"
 #include "3d/animation/BoneAttachmentComponent3D.hpp"
 #include "3d/animation/ScriptNodes3D.hpp"
+#include "haylen/animation/AnimationPlugin.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/Stages.hpp"
@@ -17,6 +18,7 @@ void Animation3DPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.animation3d");
     definition.setName("3D animation");
     definition.provide(*this);
+    definition.require(animation::AnimationPlugin::kService, animationObject);
     definition.hook<&Animation3DPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&Animation3DPlugin::weighScriptNodes>(core::Stages::kPreUpdate);
     definition.hook<&Animation3DPlugin::update>(core::Stages::kUpdate);
@@ -27,7 +29,7 @@ Animation3DPlugin::Animation3DPlugin() : scriptNodes(std::make_unique<ScriptNode
 Animation3DPlugin::~Animation3DPlugin() = default;
 
 void Animation3DPlugin::start(core::Engine& engine) {
-    animator = std::make_shared<AnimatorComponent3D>(engine.getTypes());
+    animator = std::make_shared<AnimatorComponent3D>(engine.getTypes(), engine.getService<animation::AnimationPlugin>());
     boneAttachment = std::make_shared<BoneAttachmentComponent3D>(engine.getTypes(), animator);
     nodes::ComponentTypes& types = engine.getService<nodes::NodesPlugin>().getComponentTypes();
     types.add(animator);

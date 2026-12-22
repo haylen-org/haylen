@@ -328,6 +328,27 @@ animator:addScriptNode('gait', {
 
 A node costs one Lua call in every frame, so a crowd of characters sets the weights of its layers with `animator:fadeLayer` only when what drives them changes, or poses its characters with a [pose batch](#crowds), instead of a script node for each one. C++ adds the same node with `Animation3DPlugin::addScriptNode` and an `animation3d::ScriptNode3D`, whose function writes the weights into a span, without Lua.
 
+## Tracks and blend nodes of plugins
+
+A plugin carries values of its own in the clips of characters through the tracks that it adds to `haylen.animation.Tracks`, and blends the layers of an animator by a rule of its own through the blend nodes that it adds to `haylen.animation.BlendNodes`, the same entries that the animators of 2D play, as the [2D animation guide](../2d/animation.md#tracks-and-blend-nodes-of-plugins) explains with the C++ of both.
+
+A track of a clip of 3D whose `property` is the name of such a track, such as `effects.glow`, keys that track for its `target`, with keys of one to four numbers: `number`, `vec2`, `vec3`, `vec4`, `quat` or `color`. Once in every update, after the clip of the animator moved the nodes, the animator hands the track the value of each of its targets with the key of the node of the animator, so the plugin applies it in one call for each target and character. The tracks of plugins follow the clip of the animator and its crossfade, which mixes the value of a target that both clips key, while layers move bones alone. The animator finds them when a clip starts, so a plugin that adds its track later reaches the clips that start afterwards, and a clip that keys a track of a plugin with words or flags is refused when it joins the animator.
+
+```lua
+local glow = animation3d.newTrack({target = 'Aura', property = 'effects.glow', type = 'color', times = {0, 0.5}, values = {0, 0, 0, 1, 1, 0.6, 0.2, 1}})
+animator:addClip(animation3d.newClip({name = 'charge', tracks = {glow}}))
+animator.clip = 'charge'
+```
+
+The `blend` of an animator names a blend node and the override layers whose weights it sets, and its `blendParameter` is the `Vec2` that the node reads, such as the speed of a character in `x`. In every update, once the times of its clips moved and before the layers pose the bones, the animator hands the node the weights of those layers as one data view, the node writes a weight from 0 to 1 for each, and a rollback through the snapshots keeps the parameter. A blend node costs no call across the Lua boundary, so it suits a crowd where a [script node](#script-nodes) for each character would cost too much.
+
+```lua
+animator:addLayer('walk', {clip = 'walk', weight = 0})
+animator:addLayer('run', {clip = 'run', weight = 0})
+animator.blend = {node = 'locomotion.walk', layers = {'walk', 'run'}}
+animator.blendParameter = m.vec2(speed / 6, 0)
+```
+
 ## Rolling an animator back
 
 A simulation that rolls back, such as a game of rollback over the network, adds each animator to the [snapshots](../lua-api/snapshots.md) as a part. The snapshots keep, for every step, the clip that the animator names, how the next clip starts, the time of its clip, the clip that a state graph crossfades from with its time and the fade, and the weight, the fade and the time of each layer, and a restore takes them back without the events between, starting the clip again only when another one plays. The next update writes the pose and the nodes of that state, and the steps after the restore pass the same events as the first time. A restore takes back the weights and players of the layers that the app added and never adds or removes one, so an animator with other layers refuses the state.

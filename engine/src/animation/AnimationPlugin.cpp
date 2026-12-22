@@ -36,6 +36,10 @@ AnimationPlugin::Track AnimationPlugin::findTrack(std::string_view name) const {
     return {.name = std::string(name), .client = entry.client, .lifetime = entry.lifetime};
 }
 
+bool AnimationPlugin::hasTrack(std::string_view name) const {
+    return tracks->contains(name);
+}
+
 AnimationPlugin::BlendNode AnimationPlugin::findBlendNode(std::string_view name) const {
     const auto entry = blendNodes->resolve(name);
     return {.name = std::string(name), .client = entry.client, .lifetime = entry.lifetime};

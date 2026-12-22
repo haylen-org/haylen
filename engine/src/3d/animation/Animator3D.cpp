@@ -34,6 +34,7 @@ void Animator3D::addClip(std::shared_ptr<const Clip3D> clip) {
         throw std::invalid_argument("The animator of \"" + component.getNode().getPath() + "\" holds a clip named \"" + clip->getName() + "\" already.");
     }
 
+    target.animator.checkTracks(*clip);
     const bool named = clip->getName() == target.animator.clip;
     const std::string name = clip->getName();
     target.animator.clips.push_back(std::move(clip));
@@ -162,7 +163,12 @@ void Animator3D::addLayer(std::string_view name, const Layer& layer) {
 }
 
 void Animator3D::removeLayer(std::string_view name) {
-    std::erase_if(AnimatorComponent3D::find(component).animator.layers, [name](const AnimatorComponent3D::Layer& layer) { return layer.name == name; });
+    AnimatorComponent3D::Animator& animator = AnimatorComponent3D::find(component).animator;
+    if (animator.blend && std::ranges::find(animator.blend->layers, name) != animator.blend->layers.end()) {
+        throw std::invalid_argument(std::format("The blend node \"{}\" of the animator of \"{}\" blends the layer \"{}\". Take the blend away before the layer.", animator.blend->node, animator.node.getPath(), name));
+    }
+
+    std::erase_if(animator.layers, [name](const AnimatorComponent3D::Layer& layer) { return layer.name == name; });
 }
 
 std::vector<std::string> Animator3D::getLayers() const {
@@ -199,6 +205,27 @@ void Animator3D::fadeLayer(std::string_view name, float weight, float seconds) {
     layer.rate = std::abs(weight - layer.settings.weight) / seconds;
 }
 
+const std::optional<Animator3D::Blend>& Animator3D::getBlend() const {
+    return AnimatorComponent3D::find(component).animator.blend;
+}
+
+void Animator3D::setBlend(std::optional<Blend> value) {
+    AnimatorComponent3D::find(component).animator.setBlend(std::move(value));
+}
+
+math::Vec2 Animator3D::getBlendParameter() const {
+    return AnimatorComponent3D::find(component).animator.blendParameter;
+}
+
+void Animator3D::setBlendParameter(math::Vec2 value) {
+    AnimatorComponent3D::Animator& animator = AnimatorComponent3D::find(component).animator;
+    if (!std::isfinite(value.x) || !std::isfinite(value.y)) {
+        throw std::invalid_argument(std::format("The blend parameter of the animator of \"{}\" needs finite numbers.", animator.node.getPath()));
+    }
+
+    animator.blendParameter = value;
+}
+
 void Animator3D::save(State& state) const {
     const AnimatorComponent3D::Animator& animator = AnimatorComponent3D::find(component).animator;
     state.clip = animator.clip;
@@ -223,6 +250,7 @@ void Animator3D::save(State& state) const {
         saved.rate = layer.rate;
         saved.player = layer.player ? std::optional(layer.player->save()) : std::nullopt;
     }
+    state.blendParameter = animator.blendParameter;
 }
 
 // The layers are what the app set up, so a restore takes back their weights and players and never adds or removes one.
@@ -271,6 +299,7 @@ void Animator3D::restore(const State& state) {
             layer.player->restore(*saved.player);
         }
     }
+    animator.blendParameter = state.blendParameter;
 }
 
 std::uint64_t Animator3D::computeStateHash() const {
@@ -307,6 +336,8 @@ std::uint64_t Animator3D::computeStateHash() const {
             layer.player->save().mix(hash);
         }
     }
+    hash.mix(std::bit_cast<std::uint32_t>(animator.blendParameter.x));
+    hash.mix(std::bit_cast<std::uint32_t>(animator.blendParameter.y));
 
     return hash.getValue();
 }

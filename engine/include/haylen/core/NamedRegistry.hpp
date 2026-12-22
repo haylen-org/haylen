@@ -79,6 +79,12 @@ template <typename Provider, typename Client> class NamedRegistry final : public
         return {.client = entries->get(found->second.handle), .lifetime = found->second.removal->getLifetime()};
     }
 
+    // Whether an entry holds the name.
+    [[nodiscard]] bool contains(std::string_view name) const {
+        requireStarted();
+        return names.contains(name);
+    }
+
   private:
     // The handle of a named entry and the source of its lifetime, which ends when the entry leaves.
     struct Named {

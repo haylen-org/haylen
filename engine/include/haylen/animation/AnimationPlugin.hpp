@@ -49,6 +49,9 @@ class AnimationPlugin final : public core::Plugin {
     [[nodiscard]] Track findTrack(std::string_view name) const;
     [[nodiscard]] BlendNode findBlendNode(std::string_view name) const;
 
+    // Whether a plugin added a track of the name.
+    [[nodiscard]] bool hasTrack(std::string_view name) const;
+
   private:
     std::unique_ptr<core::NamedRegistry<TracksProvider, TrackClient>> tracks;
     std::unique_ptr<core::NamedRegistry<BlendNodesProvider, BlendNodeClient>> blendNodes;

@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <span>
 #include <stdexcept>
@@ -17,17 +18,26 @@
 #include "haylen/3d/animation/Skeleton3D.hpp"
 #include "haylen/3d/animation/Track3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
+#include "haylen/animation/BlendNodeProvider.hpp"
+#include "haylen/animation/BlendNodesClient.hpp"
 #include "haylen/animation/StateGraph.hpp"
 #include "haylen/animation/StateGraphPlayer.hpp"
+#include "haylen/animation/TrackProvider.hpp"
+#include "haylen/animation/TracksClient.hpp"
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/StatePart.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/math/Vec4.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
+#include "haylen/nodes/Phase.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/SpinnerComponent3D.hpp"
+#include "varn/dataview/DataView.h"
 
 namespace haylen::animation3d {
 
@@ -56,6 +66,58 @@ class Animator3DTest : public ::testing::Test {
         return std::make_shared<const Clip3D>(Clip3D({.name = std::move(name), .tracks = std::move(tracks)}));
     }
 
+    // A clip of one second that moves the hand bone along x and keys the target `Aura` of the track `test.glow` of a plugin from 0 to 1, with keys of the type that it names.
+    static std::shared_ptr<const Clip3D> glowing(std::string name = "glowing", Track3D::Type type = Track3D::Type::Number) {
+        std::vector<Track3D> tracks;
+        tracks.push_back(Track3D({.target = "Hand", .property = "position", .type = Track3D::Type::Vec3, .times = {0.0F, 1.0F}, .values = {1.0F, 0.0F, 0.0F, 2.0F, 0.0F, 0.0F}}));
+        if (type == Track3D::Type::String) {
+            tracks.push_back(Track3D({.target = "Aura", .property = "test.glow", .type = type, .interpolation = animation::Interpolation::Step, .times = {0.0F}, .strings = {"bright"}}));
+        } else {
+            tracks.push_back(Track3D({.target = "Aura", .property = "test.glow", .type = type, .times = {0.0F, 1.0F}, .values = {0.0F, 1.0F}}));
+        }
+        return std::make_shared<const Clip3D>(Clip3D({.name = std::move(name), .tracks = std::move(tracks)}));
+    }
+
+    // A track of a plugin that keeps the last value an animator handed it.
+    class Glow final : public animation::TrackProvider {
+      public:
+        void apply(const animation::TrackClient::Sample& sample) override {
+            ++samples;
+            node = sample.node;
+            target = sample.target;
+            value = sample.value;
+        }
+
+        int samples = 0;
+        std::uint64_t node = 0;
+        std::string target;
+        math::Vec4 value{};
+    };
+
+    // A blend node of a plugin that moves from the first layer to the second as the first number of the parameter goes from 0 to 1, or gives a weight past 1 once it is told to.
+    class Stride final : public animation::BlendNodeProvider {
+      public:
+        void evaluate(const animation::BlendNodeClient::Step& step) override {
+            const varn::dataview::DataView view = varn::dataview::DataView::share(step.weights);
+            const std::span<float> weights(reinterpret_cast<float*>(view.data()), step.count);
+            weights[0] = 1.0F - step.parameter.x;
+            weights[1] = overshoots ? 2.0F : step.parameter.x;
+        }
+
+        bool overshoots = false;
+    };
+
+    // The result of a call of the contract, which is `HAYLEN_RESULT_OK` for a call that did not fail.
+    [[nodiscard]] static HaylenResult resultOf(const std::function<void()>& call) {
+        try {
+            call();
+        } catch (const core::ContractError& error) {
+            return error.getResult();
+        }
+
+        return HAYLEN_RESULT_OK;
+    }
+
     static std::shared_ptr<const Skeleton3D> arm() {
         return std::make_shared<const Skeleton3D>(std::vector<Skeleton3D::Bone>{{.name = "Root"}, {.name = "Hand", .parent = 0}});
     }
@@ -77,6 +139,9 @@ class Animator3DTest : public ::testing::Test {
         return world->getTree<nodes3d::NodeTree3D>();
     }
 
+    // The engine keeps the entries of the owner 0 until it stops, so the providers outlive it.
+    Glow glow;
+    Stride stride;
     test::EngineFixture app;
     std::shared_ptr<nodes::World> world = app.engine().getService<nodes::NodesPlugin>().createWorld();
 };
@@ -497,6 +562,66 @@ TEST_F(Animator3DTest, RefusesWhatItCannotPlay) {
 
     const nodes3d::Node3D wheel = tree->add({.name = "Wheel"});
     EXPECT_THROW((void)Animator3D(wheel.addComponent(std::make_shared<test::SpinnerComponent3D>(app.engine().getTypes()))), std::invalid_argument);
+}
+
+// A track of a plugin receives the value of its target that the clip of an animator keys, once in every update, and a blend node of a plugin sets the weights of the layers it blends from the parameter of the animator, without allocating.
+TEST_F(Animator3DTest, HandsTheTracksOfPluginsTheirValuesAndBlendsLayersThroughTheBlendNodesOfPlugins) {
+    const animation::TracksClient tracks = app.engine().getClient<animation::TracksClient>();
+    const animation::BlendNodesClient blendNodes = app.engine().getClient<animation::BlendNodesClient>();
+    const HaylenHandle glowHandle = tracks.add("test.glow", glow.getClient(), 0);
+    (void)blendNodes.add("test.stride", stride.getClient(), 0);
+
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = getTree();
+    const nodes3d::Node3D character = tree->add({.name = "Hero"});
+    Animator3D animator = addAnimator(character);
+    animator.setSkeleton(arm());
+    animator.addClip(glowing());
+    animator.addClip(hold("walk", {0.0F, 1.0F, 0.0F}));
+    animator.addClip(hold("run", {0.0F, 0.0F, 1.0F}));
+    animator.setClip("glowing");
+    for (int frame = 0; frame < 5; ++frame) {
+        tree->getComponents().run(nodes::Phase::Update, 0.1F);
+    }
+
+    EXPECT_EQ(glow.samples, 5);
+    EXPECT_EQ(glow.node, character.getKey());
+    EXPECT_EQ(glow.target, "Aura");
+    EXPECT_NEAR(glow.value.x, 0.5F, 1e-5F);
+    EXPECT_EQ(glow.value.y, 0.0F);
+
+    // A clip that keys the track with words instead of numbers is refused.
+    EXPECT_THROW(animator.addClip(glowing("glowingWords", Track3D::Type::String)), std::invalid_argument);
+    EXPECT_EQ(animator.getClips().size(), 3U);
+
+    // The blend node sets the weights of its layers, so the walk shows three quarters and the run a quarter.
+    animator.addLayer("walk", {.clip = "walk", .weight = 0.0F});
+    animator.addLayer("run", {.clip = "run", .weight = 0.0F});
+    EXPECT_THROW(animator.setBlend(Animator3D::Blend{.node = "test.stride", .layers = {"walk", "swim"}}), std::invalid_argument);
+    EXPECT_EQ(resultOf([&] { animator.setBlend(Animator3D::Blend{.node = "test.hop", .layers = {"walk"}}); }), HAYLEN_RESULT_NOT_FOUND);
+    animator.setBlend(Animator3D::Blend{.node = "test.stride", .layers = {"walk", "run"}});
+    animator.setBlendParameter({0.25F, 0.0F});
+    animator.setPaused(true);
+    tree->getComponents().run(nodes::Phase::Update, 0.1F);
+    EXPECT_FLOAT_EQ(animator.getLayerWeight("walk"), 0.75F);
+    EXPECT_FLOAT_EQ(animator.getLayerWeight("run"), 0.25F);
+    EXPECT_THROW(animator.removeLayer("run"), std::invalid_argument);
+    {
+        const test::AllocationTracker tracker;
+        tree->getComponents().run(nodes::Phase::Update, 0.1F);
+        EXPECT_EQ(tracker.getTotal(), 0U);
+    }
+
+    // A weight outside 0 to 1 stops the update with a sentence that names the blend node.
+    stride.overshoots = true;
+    EXPECT_THROW(tree->getComponents().run(nodes::Phase::Update, 0.1F), std::logic_error);
+    stride.overshoots = false;
+
+    // A track that leaves its registry fails the animators that still play it at their next update.
+    tracks.remove(glowHandle);
+    EXPECT_THROW(tree->getComponents().run(nodes::Phase::Update, 0.1F), std::logic_error);
+    animator.setBlend(std::nullopt);
+    animator.removeLayer("run");
+    EXPECT_EQ(animator.getLayers(), std::vector<std::string>{"walk"});
 }
 
 } // namespace haylen::animation3d

@@ -1,7 +1,9 @@
 #include "3d/animation/AnimatorComponent3D.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstddef>
 #include <format>
 #include <memory>
 #include <stdexcept>
@@ -19,7 +21,7 @@
 
 namespace haylen::animation3d {
 
-AnimatorComponent3D::AnimatorComponent3D(core::TypeRegistry& types) : ComponentType(types.add<Animator>()) {}
+AnimatorComponent3D::AnimatorComponent3D(core::TypeRegistry& types, const animation::AnimationPlugin& animationPlugin) : ComponentType(types.add<Animator>()), animation(animationPlugin) {}
 
 void AnimatorComponent3D::Animator::describe(core::TypeBuilder<Animator>& type) {
     const core::TypeDescriptor::PropertyOptions saved{.flags = {.serialize = true, .inspect = true}};
@@ -71,6 +73,7 @@ AnimatorComponent3D::Pool::~Pool() {
 void AnimatorComponent3D::Pool::add(const nodes::Node& node) {
     auto animator = std::make_unique<Animator>();
     animator->node = nodes3d::Node3D::from(node);
+    animator->animation = &animation;
     animator->queue = queue;
     animators.push_back(std::move(animator));
 }
@@ -81,11 +84,12 @@ void AnimatorComponent3D::Pool::remove(std::size_t index) {
     animators.pop_back();
 }
 
-// The copy shares the clips and the skeleton, starts from the pose and the time of the original, and binds the tracks to the nodes of its own subtree.
+// The copy shares the clips and the skeleton, starts from the pose and the time of the original, binds the tracks to the nodes of its own subtree and blends as the original does.
 void AnimatorComponent3D::Pool::copy(std::size_t index, const nodes::Node& node) {
     const Animator& source = *animators[index];
     auto animator = std::make_unique<Animator>();
     animator->node = nodes3d::Node3D::from(node);
+    animator->animation = &animation;
     animator->queue = queue;
     animator->clips = source.clips;
     animator->clip = source.clip;
@@ -107,6 +111,9 @@ void AnimatorComponent3D::Pool::copy(std::size_t index, const nodes::Node& node)
             copied.player->setTime(layer.player->getTime());
         }
     }
+
+    made.blendParameter = source.blendParameter;
+    made.setBlend(source.blend);
 }
 
 void AnimatorComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
@@ -122,12 +129,16 @@ void AnimatorComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
         }
 
         animator.advanceFade(batch.deltaSeconds);
+        if (animator.blendNode) {
+            animator.runBlend(batch.deltaSeconds);
+        }
         animator.advanceLayers(batch.deltaSeconds);
         if (animator.pose) {
             animator.writeBones();
         }
         if (animator.player) {
             animator.writeNodes();
+            animator.applyTracks();
         }
     }
 }
@@ -165,6 +176,10 @@ std::shared_ptr<const Clip3D> AnimatorComponent3D::Animator::findClip(std::strin
 }
 
 void AnimatorComponent3D::Animator::setClip(std::string value) {
+    if (const std::shared_ptr<const Clip3D> named = findClip(value)) {
+        checkTracks(*named);
+    }
+
     clip = std::move(value);
     options.time.reset();
     start();
@@ -248,8 +263,13 @@ void AnimatorComponent3D::Animator::setSkeleton(std::shared_ptr<const Skeleton3D
     }
 }
 
-// The way the last clip played carries over to the next one, which starts at the time the animator was given or at its start.
+// The way the last clip played carries over to the next one, which starts at the time the animator was given or at its start. The tracks of plugins of the clip are checked before anything changes.
 void AnimatorComponent3D::Animator::start() {
+    std::shared_ptr<const Clip3D> playing = findClip(clip);
+    if (playing) {
+        checkTracks(*playing);
+    }
+
     if (player) {
         options.loop = player->getLoop();
         options.speed = player->getSpeed();
@@ -259,10 +279,11 @@ void AnimatorComponent3D::Animator::start() {
     player.reset();
     boneTracks.clear();
     nodeTracks.clear();
+    pluginTracks.clear();
     fading.reset();
     fadingBoneTracks.clear();
     fadingNodeTracks.clear();
-    std::shared_ptr<const Clip3D> playing = findClip(clip);
+    fadingPluginTracks.clear();
     if (!playing) {
         return;
     }
@@ -289,7 +310,8 @@ void AnimatorComponent3D::Animator::crossFade(std::string name, float seconds) {
     fading = std::move(leaving);
     fade = 0.0F;
     fadeDuration = seconds;
-    bindTracks(fading->getClip(), fadingBoneTracks, fadingNodeTracks);
+    bindTracks(fading->getClip(), fadingBoneTracks, fadingNodeTracks, fadingPluginTracks);
+    matchFading();
 }
 
 void AnimatorComponent3D::Animator::connect(ClipPlayer3D& played) const {
@@ -430,6 +452,8 @@ void AnimatorComponent3D::Animator::advanceFade(float deltaSeconds) {
         fading.reset();
         fadingBoneTracks.clear();
         fadingNodeTracks.clear();
+        fadingPluginTracks.clear();
+        matchFading();
     }
 }
 
@@ -441,35 +465,44 @@ void AnimatorComponent3D::Animator::restoreFade(const Animator3D::State& state) 
         fading.reset();
         fadingBoneTracks.clear();
         fadingNodeTracks.clear();
+        fadingPluginTracks.clear();
+        matchFading();
         return;
     }
 
     if (!fading || fading->getClip().getName() != state.fading) {
         fading = std::make_unique<ClipPlayer3D>(findClip(state.fading), ClipPlayer3D::Options{});
-        bindTracks(fading->getClip(), fadingBoneTracks, fadingNodeTracks);
+        bindTracks(fading->getClip(), fadingBoneTracks, fadingNodeTracks, fadingPluginTracks);
+        matchFading();
     }
     fading->restore(*state.fadingPlayer);
 }
 
 void AnimatorComponent3D::Animator::bind() {
-    bindTracks(player->getClip(), boneTracks, nodeTracks);
+    bindTracks(player->getClip(), boneTracks, nodeTracks, pluginTracks);
     if (fading) {
-        bindTracks(fading->getClip(), fadingBoneTracks, fadingNodeTracks);
+        bindTracks(fading->getClip(), fadingBoneTracks, fadingNodeTracks, fadingPluginTracks);
     }
+    matchFading();
 }
 
-void AnimatorComponent3D::Animator::bindTracks(const Clip3D& played, std::vector<BoneTrack>& bones, std::vector<NodeTrack>& nodes) const {
+// A track of a plugin is found when the clip starts, so a plugin that adds its track later reaches the clips that start after it.
+void AnimatorComponent3D::Animator::bindTracks(const Clip3D& played, std::vector<BoneTrack>& bones, std::vector<NodeTrack>& nodes, std::vector<PluginTrack>& plugins) const {
     bones.clear();
     nodes.clear();
+    plugins.clear();
     const std::span<const Track3D> tracks = played.getTracks();
     for (std::size_t index = 0; index < tracks.size(); ++index) {
         const Track3D& track = tracks[index];
+        const std::size_t offset = played.getValueOffset(index);
         const std::optional<Part> part = partOf(track);
         if (!part) {
+            if (animation->hasTrack(track.getProperty())) {
+                plugins.push_back({.offset = offset, .components = componentsOf(played, track), .target = track.getTarget(), .track = animation->findTrack(track.getProperty())});
+            }
             continue;
         }
 
-        const std::size_t offset = played.getValueOffset(index);
         if (skeleton) {
             if (const std::optional<std::size_t> bone = skeleton->findBone(track.getTarget())) {
                 bones.push_back({.offset = offset, .bone = *bone, .part = *part});
@@ -482,6 +515,134 @@ void AnimatorComponent3D::Animator::bindTracks(const Clip3D& played, std::vector
             nodes.push_back({.offset = offset, .node = std::move(target), .part = *part});
         }
     }
+}
+
+std::size_t AnimatorComponent3D::Animator::componentsOf(const Clip3D& played, const Track3D& track) {
+    switch (track.getType()) {
+    case Track3D::Type::Number:
+        return 1;
+    case Track3D::Type::Vec2:
+        return 2;
+    case Track3D::Type::Vec3:
+        return 3;
+    case Track3D::Type::Vec4:
+    case Track3D::Type::Quat:
+    case Track3D::Type::Color:
+        return 4;
+    case Track3D::Type::Weights:
+    case Track3D::Type::Boolean:
+    case Track3D::Type::String:
+        break;
+    }
+
+    throw std::invalid_argument(std::format("The track of \"{}\" in the clip \"{}\" keys the animation track \"{}\" with keys of the type \"{}\", while a track of a plugin takes one to four numbers.", track.getTarget(), played.getName(), track.getProperty(), core::EnumNames<Track3D::Type>::name(track.getType())));
+}
+
+void AnimatorComponent3D::Animator::checkTracks(const Clip3D& played) const {
+    for (const Track3D& track : played.getTracks()) {
+        if (!partOf(track) && animation->hasTrack(track.getProperty())) {
+            (void)componentsOf(played, track);
+        }
+    }
+}
+
+void AnimatorComponent3D::Animator::matchFading() {
+    for (PluginTrack& playing : pluginTracks) {
+        playing.fadingMatch.reset();
+        for (std::size_t index = 0; index < fadingPluginTracks.size(); ++index) {
+            const PluginTrack& leaving = fadingPluginTracks[index];
+            if (leaving.track.name == playing.track.name && leaving.target == playing.target) {
+                playing.fadingMatch = index;
+                break;
+            }
+        }
+    }
+}
+
+void AnimatorComponent3D::Animator::setBlend(std::optional<Animator3D::Blend> value) {
+    if (!value) {
+        blend.reset();
+        blendNode.reset();
+        blendView = {};
+        blendWeights.clear();
+        return;
+    }
+
+    const std::string path = node.getPath();
+    if (value->layers.empty()) {
+        throw std::invalid_argument(std::format("The blend of the animator of \"{}\" needs at least one layer for the blend node \"{}\".", path, value->node));
+    }
+
+    for (const std::string& layer : value->layers) {
+        if (findLayer(layer) == nullptr) {
+            throw std::invalid_argument(std::format("The blend of the animator of \"{}\" names the layer \"{}\", which the animator lacks. Add the layer first.", path, layer));
+        }
+        if (std::ranges::count(value->layers, layer) > 1) {
+            throw std::invalid_argument(std::format("The blend of the animator of \"{}\" names the layer \"{}\" twice.", path, layer));
+        }
+    }
+
+    animation::AnimationPlugin::BlendNode found = animation->findBlendNode(value->node);
+    blendWeights.assign(value->layers.size(), 0.0F);
+    blendView = varn::dataview::DataView::wrap(blendWeights.data(), blendWeights.size() * sizeof(float), {});
+    blendNode = std::move(found);
+    blend = std::move(value);
+}
+
+void AnimatorComponent3D::Animator::runBlend(float deltaSeconds) {
+    if (blendNode->lifetime.isEnded()) {
+        throw std::logic_error(std::format("The blend node \"{}\" left its registry while the animator of \"{}\" still blended with it. Remove a blend node once the animators that blend with it ended.", blendNode->name, node.getPath()));
+    }
+
+    blendNode->client.evaluate({.node = node.getKey(), .parameter = blendParameter, .deltaSeconds = deltaSeconds, .count = static_cast<std::uint32_t>(blendWeights.size()), .weights = blendView.handle()});
+    for (std::size_t index = 0; index < blendWeights.size(); ++index) {
+        const float weight = blendWeights[index];
+        const std::string& name = blend->layers[index];
+        if (!(weight >= 0.0F && weight <= 1.0F)) {
+            throw std::logic_error(std::format("The blend node \"{}\" gave the layer \"{}\" the weight {}, while a weight is from 0 to 1.", blendNode->name, name, weight));
+        }
+
+        Layer& layer = getLayer(name);
+        layer.settings.weight = weight;
+        layer.target = weight;
+        layer.rate = 0.0F;
+    }
+}
+
+// The clip that fades out moves the value of each target that it keys from the value of the playing clip toward its own by the share of the fade that is left, as it does for the nodes, and a target that only it keys rises from zero.
+void AnimatorComponent3D::Animator::applyTracks() const {
+    const std::span<const float> values = player->getValues();
+    const float share = getFadingShare();
+    const std::span<const float> fadingValues = fading ? fading->getValues() : std::span<const float>();
+    for (const PluginTrack& track : pluginTracks) {
+        math::Vec4 value = valueOf(track, values);
+        if (track.fadingMatch) {
+            value = math::Vec4::lerp(value, valueOf(fadingPluginTracks[*track.fadingMatch], fadingValues), share);
+        }
+        apply(node, track, value);
+    }
+
+    for (std::size_t index = 0; index < fadingPluginTracks.size(); ++index) {
+        const bool matched = std::ranges::any_of(pluginTracks, [index](const PluginTrack& track) { return track.fadingMatch == index; });
+        if (!matched) {
+            const PluginTrack& track = fadingPluginTracks[index];
+            apply(node, track, valueOf(track, fadingValues) * share);
+        }
+    }
+}
+
+math::Vec4 AnimatorComponent3D::Animator::valueOf(const PluginTrack& track, std::span<const float> values) noexcept {
+    std::array<float, 4> numbers{};
+    std::copy_n(values.begin() + static_cast<std::ptrdiff_t>(track.offset), track.components, numbers.begin());
+    return {numbers[0], numbers[1], numbers[2], numbers[3]};
+}
+
+void AnimatorComponent3D::Animator::apply(const nodes3d::Node3D& node, const PluginTrack& track, math::Vec4 value) {
+    if (track.track.lifetime.isEnded()) {
+        throw std::logic_error(std::format("The animation track \"{}\" left its registry while the animator of \"{}\" still played it. Remove a track once the animators that play it ended.", track.track.name, node.getPath()));
+    }
+
+    track.track.client.apply({.node = node.getKey(), .target = track.target, .value = value});
 }
 
 std::optional<AnimatorComponent3D::Part> AnimatorComponent3D::Animator::partOf(const Track3D& track) noexcept {

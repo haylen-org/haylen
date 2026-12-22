@@ -369,6 +369,8 @@ An `Animator3D` is the handle of the `animator3d` component of a 3D node, which 
 | `skeleton` | Skeleton3D or nil | read and write | The skeleton that the tracks of bones move, which many animators share. A new skeleton starts a pose at its rest, and nil takes the pose away. |
 | `clips` | list of Clip3D | read | The clips of the animator, in the order they joined it. |
 | `layers` | list of strings | read | The names of the [layers](#animatoraddlayername-options), from the lowest to the highest. |
+| `blend` | table or nil | read and write | `{node, layers}`, a [blend node of a plugin](../3d/animation.md#tracks-and-blend-nodes-of-plugins) by name and the names of the override layers whose weights it sets in every update, in its order, or nil for none. A blend node that no plugin added raises `No blend node is named "<name>". Add the plugin that provides it to the app.`, a blend without layers raises `The blend of the animator of "<path>" needs at least one layer for the blend node "<name>".`, a layer the animator lacks raises `The blend of the animator of "<path>" names the layer "<layer>", which the animator lacks. Add the layer first.`, a layer named twice raises `The blend of the animator of "<path>" names the layer "<layer>" twice.`, and another key raises `Unknown option "<key>".`. |
+| `blendParameter` | Vec2 | read and write | The parameter that the blend node reads, such as the speed of a character in `x`, or a direction in both. A parameter that is not finite raises `The blend parameter of the animator of "<path>" needs finite numbers.`. |
 
 ### animation3d.animator(component)
 
@@ -387,7 +389,7 @@ local animator = animation3d.animator(door:addComponent('animator3d', {clip = 'o
 
 ### animator:addClip(clip)
 
-Adds a clip by its name, and starts it when the animator names it and plays nothing. A clip without a name raises `A clip that joins an animator needs a name, which the animator plays it by.`, and a name it holds already raises `The animator of "<path>" holds a clip named "<name>" already.`.
+Adds a clip by its name, and starts it when the animator names it and plays nothing. A clip without a name raises `A clip that joins an animator needs a name, which the animator plays it by.`, a name it holds already raises `The animator of "<path>" holds a clip named "<name>" already.`, and a track that keys a [track of a plugin](../3d/animation.md#tracks-and-blend-nodes-of-plugins) with keys that are no numbers raises `The track of "<target>" in the clip "<clip>" keys the animation track "<track>" with keys of the type "<type>", while a track of a plugin takes one to four numbers.`.
 
 ### animator:removeClip(name)
 
@@ -420,7 +422,7 @@ animator:fadeLayer('wave', 1, 0.3)
 
 ### animator:removeLayer(name)
 
-Removes the layer of the name, and does nothing without one.
+Removes the layer of the name, and does nothing without one. A layer that the `blend` names raises `The blend node "<name>" of the animator of "<path>" blends the layer "<layer>". Take the blend away before the layer.`.
 
 ### animator:layerWeight(name)
 
@@ -428,7 +430,7 @@ Returns the weight of the layer of the name as of the last update. A name of no 
 
 ### animator:fadeLayer(name, weight, seconds)
 
-Moves the weight of the layer of the name to `weight` evenly over `seconds` of updates, or at once without `seconds`, so a layer comes in and goes out without a jump. A name of no layer raises the error of `animator:layerWeight`, a weight outside 0 to 1 raises `The weight of the layer "<name>" must be from 0 to 1, while it was given <weight>.`, and seconds below zero raise `The layer "<name>" fades over a finite number of seconds from zero, while it was given <seconds>.`.
+Moves the weight of the layer of the name to `weight` evenly over `seconds` of updates, or at once without `seconds`, so a layer comes in and goes out without a jump. The `blend` sets the weights of the layers it names in every update instead. A name of no layer raises the error of `animator:layerWeight`, a weight outside 0 to 1 raises `The weight of the layer "<name>" must be from 0 to 1, while it was given <weight>.`, and seconds below zero raise `The layer "<name>" fades over a finite number of seconds from zero, while it was given <seconds>.`.
 
 ### animator:addScriptNode(name, options, listenerOptions)
 
@@ -787,4 +789,11 @@ Keys that break the rules of a track raise a sentence that names the track and t
 | `The animator of "<path>" holds no clip named "<name>". Add the clip to the animator first.` | An animator is set to play a clip it lacks. |
 | `The animator of "<path>" holds a clip named "<name>" already.` | An animator gets a second clip of one name. |
 | `A clip that joins an animator needs a name, which the animator plays it by.` | An animator gets a clip without a name. |
+| `The track of "<target>" in the clip "<clip>" keys the animation track "<track>" with keys of the type "<type>", while a track of a plugin takes one to four numbers.` | Raised by `animator:addClip`, as its section explains. |
+| `No blend node is named "<name>". Add the plugin that provides it to the app.` | Raised by the `blend` of an animator, as its section explains. |
+| `The blend of the animator of "<path>" needs at least one layer for the blend node "<name>".` | Raised by the `blend` of an animator, as its section explains. |
+| `The blend of the animator of "<path>" names the layer "<layer>", which the animator lacks. Add the layer first.` | Raised by the `blend` of an animator, as its section explains. |
+| `The blend of the animator of "<path>" names the layer "<layer>" twice.` | Raised by the `blend` of an animator, as its section explains. |
+| `The blend parameter of the animator of "<path>" needs finite numbers.` | Raised by the `blendParameter` of an animator, as its section explains. |
+| `The blend node "<name>" of the animator of "<path>" blends the layer "<layer>". Take the blend away before the layer.` | Raised by `animator:removeLayer`, as its section explains. |
 | `The animator has no skeleton, so it has no pose. Give it one with "skeleton" first.` | `animator:modelMatrix` runs without a skeleton. |

@@ -8,6 +8,7 @@
 #include "haylen/3d/animation/ClipPlayer3D.hpp"
 #include "haylen/3d/animation/PoseBatch3D.hpp"
 #include "haylen/3d/animation/ScriptNode3D.hpp"
+#include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LiveObjects.hpp"
@@ -55,6 +56,7 @@ class Animation3DPlugin final : public core::Plugin {
   private:
     [[nodiscard]] bool isMoving() const;
 
+    HaylenObject animationObject{};
     std::shared_ptr<AnimatorComponent3D> animator;
     std::shared_ptr<BoneAttachmentComponent3D> boneAttachment;
     std::unique_ptr<ScriptNodes3D> scriptNodes;
