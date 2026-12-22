@@ -1,6 +1,8 @@
 package dev.haylen;
 
 import android.graphics.Bitmap;
+import android.hardware.HardwareBuffer;
+import android.os.ParcelFileDescriptor;
 import dev.haylen.plugin.HaylenVideoStream;
 import java.nio.ByteBuffer;
 
@@ -35,6 +37,16 @@ final class HaylenRuntimeVideoStream implements HaylenVideoStream {
         nativePushBitmap(stream, bitmap, timestamp);
     }
 
+    @Override
+    public void push(HardwareBuffer buffer, ParcelFileDescriptor fence, double timestamp, Runnable released) {
+        nativePushHardwareBuffer(stream, buffer, fence == null ? -1 : fence.getFd(), timestamp, released);
+    }
+
+    // Runs the release of a frame of a hardware buffer, which the engine calls once it let go of the buffer.
+    static void released(Runnable release) {
+        release.run();
+    }
+
     private static native long nativeOpen(byte[] plugin, byte[] name, int format, int width, int height);
 
     private static native void nativePushBuffer(long stream, ByteBuffer pixels, int offset, int length, int width, int height, int stride, double timestamp);
@@ -42,4 +54,6 @@ final class HaylenRuntimeVideoStream implements HaylenVideoStream {
     private static native void nativePushArray(long stream, byte[] pixels, int offset, int length, int width, int height, int stride, double timestamp);
 
     private static native void nativePushBitmap(long stream, Bitmap bitmap, double timestamp);
+
+    private static native void nativePushHardwareBuffer(long stream, HardwareBuffer buffer, int fence, double timestamp, Runnable released);
 }

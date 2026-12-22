@@ -1,6 +1,8 @@
 package dev.haylen.plugin;
 
 import android.graphics.Bitmap;
+import android.hardware.HardwareBuffer;
+import android.os.ParcelFileDescriptor;
 import java.nio.ByteBuffer;
 
 // A video stream that a plugin opens with `HaylenPluginContext.openVideoStream` and pushes frames into from any thread, such as the frames of a camera or a video decoder, which the app draws through `handle:videoStream(name)`. The engine keeps only the newest frame and uploads it once per frame at most. The stream belongs to the process, so it stays valid for good.
@@ -45,4 +47,7 @@ public interface HaylenVideoStream {
 
     // Pushes the pixels of a bitmap of `Bitmap.Config.ARGB_8888`, which Android keeps as RGBA bytes, into a stream of the format `RGBA8`. Throws an `IllegalArgumentException` for a bitmap of another config and an `IllegalStateException` for a stream of the format `BGRA8` or a recycled bitmap.
     void push(Bitmap bitmap, double timestamp);
+
+    // Shows a frame of a hardware buffer of `HardwareBuffer.RGBA_8888` with the usage `HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE`, such as a frame that the plugin drew, without copying its pixels, whatever the format of the stream. The fence signals once the producer finished writing the buffer, null for a finished buffer. The plugin keeps the buffer as it is and the fence open until the engine runs `released`, on the thread that lets go of the buffer once the GPU read it last, so a pool hands the buffer out again only then. Throws an `IllegalArgumentException` for a buffer of another format or usage, and the engine reports an error for a buffer that the graphics API of the app does not import, after it ran `released`.
+    void push(HardwareBuffer buffer, ParcelFileDescriptor fence, double timestamp, Runnable released);
 }

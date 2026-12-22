@@ -1,8 +1,11 @@
 #include "runtime/android/Streams.hpp"
 
 #include <android/bitmap.h>
+#include <android/hardware_buffer_jni.h>
 
+#include <cstdint>
 #include <span>
+#include <utility>
 
 #include "haylen/platform/PluginStreams.hpp"
 #include "runtime/Process.hpp"
@@ -53,6 +56,33 @@ void Streams::pushBitmap(JNIEnv& env, jlong stream, jobject bitmap, jdouble time
     const std::optional<Failure> failure = attempt([&] { target.push(static_cast<const std::byte*>(pixels), static_cast<int>(info.width), static_cast<int>(info.height), info.stride, timestamp); });
     AndroidBitmap_unlockPixels(&env, bitmap);
     raise(env, failure);
+}
+
+// The engine takes a reference of the buffer of its own, so the plugin may close the `HardwareBuffer` at once, while it keeps the buffer and its fence as they are until the runnable runs.
+void Streams::pushHardwareBuffer(JNIEnv& env, jlong stream, jobject buffer, jint fence, jdouble timestamp, jobject released, FrameReleases& releases) {
+    VideoStream& target = getVideo(stream);
+    AHardwareBuffer* native = AHardwareBuffer_fromHardwareBuffer(&env, buffer);
+    AHardwareBuffer_Desc description{};
+    AHardwareBuffer_describe(native, &description);
+    if (description.format != AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM || (description.usage & AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE) == 0) {
+        raise(env, Failure{.javaClass = kIllegalArgument, .message = "A video frame takes a hardware buffer of the format \"RGBA_8888\" with the usage \"USAGE_GPU_SAMPLED_IMAGE\"."});
+        return;
+    }
+
+    // clang-format off
+    raise(env, attempt([&] {
+        AHardwareBuffer_acquire(native);
+        gpu::Device::ExternalFrame frame{.kind = gpu::Device::ExternalFrame::Kind::HardwareBuffer, .handle = reinterpret_cast<std::uintptr_t>(native), .width = static_cast<int>(description.width), .height = static_cast<int>(description.height), .format = gpu::Device::ExternalFrame::Format::Rgba8, .fence = fence};
+        try {
+            frame.release = releases.makeRelease(env, released, native);
+        } catch (...) {
+            AHardwareBuffer_release(native);
+            throw;
+        }
+
+        target.push(std::move(frame), timestamp);
+    }));
+    // clang-format on
 }
 
 jlong Streams::openAudio(JNIEnv& env, jbyteArray plugin, jbyteArray name, jint sampleRate, jint channels, jint format, jint capacity) {

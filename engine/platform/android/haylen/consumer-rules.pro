@@ -64,6 +64,10 @@
     static byte[] info();
 }
 
+-keep class dev.haylen.HaylenRuntimeVideoStream {
+    static void released(java.lang.Runnable);
+}
+
 -keep class dev.haylen.HaylenClipboard {
     static byte[] set(byte[]);
     static byte[] text();

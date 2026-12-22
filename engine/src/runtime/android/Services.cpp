@@ -47,6 +47,7 @@
 #include "runtime/android/Displays.hpp"
 #include "runtime/android/Fonts.hpp"
 #include "runtime/android/Formatter.hpp"
+#include "runtime/android/FrameReleases.hpp"
 #include "runtime/android/FrameTransactions.hpp"
 #include "runtime/android/Gamepads.hpp"
 #include "runtime/android/Jni.hpp"
@@ -89,10 +90,12 @@ void Services::provide(RuntimePlugin& runtime, JavaVM& vm) {
     const auto nativeViews = std::make_shared<NativeViews>(jni, androidRuntime);
     const auto androidSystem = std::make_shared<System>(jni);
     const auto androidClipboard = std::make_shared<Clipboard>(jni);
+    const auto frameReleases = std::make_shared<FrameReleases>(jni);
     const auto network = std::make_shared<Network>(jni);
     const auto backgroundTime = std::make_shared<BackgroundTime>(jni, androidRuntime);
     const auto fonts = std::make_shared<Fonts>();
     runtime.addCapability(jni);
+    runtime.addCapability(frameReleases);
     runtime.addCapability(activity);
     runtime.addCapability(context);
     runtime.addCapability(androidDisplays);

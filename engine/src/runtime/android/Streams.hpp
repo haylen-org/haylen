@@ -11,6 +11,7 @@
 
 #include "haylen/platform/AudioStream.hpp"
 #include "haylen/platform/VideoStream.hpp"
+#include "runtime/android/FrameReleases.hpp"
 
 namespace haylen::platform::android {
 
@@ -26,6 +27,9 @@ class Streams final {
 
     // Pushes the pixels of an `ARGB_8888` bitmap, which Android keeps as RGBA bytes, while they stay locked.
     static void pushBitmap(JNIEnv& env, jlong stream, jobject bitmap, jdouble timestamp);
+
+    // Pushes a `HardwareBuffer` of RGBA colors that the GPU samples, without a copy, with the file descriptor of its fence or -1, and the runnable that hears when the engine let go of it.
+    static void pushHardwareBuffer(JNIEnv& env, jlong stream, jobject buffer, jint fence, jdouble timestamp, jobject released, FrameReleases& releases);
 
     // Takes the format of `HaylenAudioStream.Format`, 0 for 32-bit floats and 1 for 16-bit integers.
     [[nodiscard]] static jlong openAudio(JNIEnv& env, jbyteArray plugin, jbyteArray name, jint sampleRate, jint channels, jint format, jint capacity);

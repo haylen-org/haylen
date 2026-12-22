@@ -18,6 +18,7 @@
 #include "runtime/android/Context.hpp"
 #include "runtime/android/DeviceInfo.hpp"
 #include "runtime/android/Displays.hpp"
+#include "runtime/android/FrameReleases.hpp"
 #include "runtime/android/Gamepads.hpp"
 #include "runtime/android/Jni.hpp"
 #include "runtime/android/Keys.hpp"
@@ -276,6 +277,10 @@ JNIEXPORT void JNICALL Java_dev_haylen_HaylenRuntimeVideoStream_nativePushArray(
 
 JNIEXPORT void JNICALL Java_dev_haylen_HaylenRuntimeVideoStream_nativePushBitmap(JNIEnv* env, jclass, jlong stream, jobject bitmap, jdouble timestamp) {
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::android::Streams::pushBitmap(*env, stream, bitmap, timestamp); });
+}
+
+JNIEXPORT void JNICALL Java_dev_haylen_HaylenRuntimeVideoStream_nativePushHardwareBuffer(JNIEnv* env, jclass, jlong stream, jobject buffer, jint fence, jdouble timestamp, jobject released) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::android::Streams::pushHardwareBuffer(*env, stream, buffer, fence, timestamp, released, haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::android::FrameReleases>()); });
 }
 
 JNIEXPORT jlong JNICALL Java_dev_haylen_HaylenRuntimeAudioStream_nativeOpen(JNIEnv* env, jclass, jbyteArray plugin, jbyteArray name, jint sampleRate, jint channels, jint format, jint capacity) {
