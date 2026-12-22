@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (179 tasks) | DOING (26 tasks) | BLOCKED (13 tasks) | REVIEW (1 task) | TESTING (33 tasks) | DONE (485 tasks, 30 days) |
+| TODO (180 tasks) | DOING (26 tasks) | BLOCKED (13 tasks) | REVIEW (1 task) | TESTING (33 tasks) | DONE (485 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-010 · Estabilização do texto, da ferramenta, dos samples e revisão geral](#kb-010)**<br>🟠 high · `epic` · 9/10 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-662 · O Music Streaming aparece no CarPlay como app de áudio e no Android Auto como app de mídia](#kb-662)**<br>🔴 critical · `feature` · 7/10 | **[KB-457 · Completar a publicação do Runner no iOS, no tvOS e no Android com screenshots de marketing](#kb-457)**<br>🟠 high · `task` · 6/10 | **[KB-151 · Gizmos de transformação em tempo de execução e o gizmo de eixos no canto da visão, que mostra a orientação da…](#kb-151)**<br>🔴 critical · `feature` · 5/10 | **[KB-756 · Plugins do Android ligam o desugaring da biblioteca do Java no módulo do app](#kb-756)**<br>🟡 medium · `feature` · 2/10 |
 | **[KB-011 · Limpeza de legibilidade em todos os arquivos da engine](#kb-011)**<br>🟠 high · `feature` · 3/10 | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-663 · O Ride Hailing aparece no Android Auto como app de navegação com o mapa da cidade](#kb-663)**<br>🔴 critical · `feature` · 7/10 | — | **[KB-477 · Bloco 1 da GUI: base no renderizador 2D e a fonte padrão fora do Dear ImGui](#kb-477)**<br>🔴 critical · `feature` · 6/10 | **[KB-753 · Os testes das tarefas das extensões de ferramentas não dependem da carga da máquina](#kb-753)**<br>🟠 high · `bug` · 2/10 |
@@ -175,15 +175,15 @@
 | **[KB-747 · O contrato do editor web dá a depuração que uma página permite](#kb-747)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-523 · Contrato de plugins, bloco 7: gráficos no contrato](#kb-523)**<br>🟠 high · `refactor` · 9/10 |
 | **[KB-755 · As propriedades de estilo dos tipos de componente se movem pelas transições do estilo](#kb-755)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | **[KB-522 · Contrato de plugins, bloco 6: conteúdo, dados, texto, mídia e ferramentas no contrato](#kb-522)**<br>🟠 high · `refactor` · 8/10 |
 | **[KB-759 · O `Process.run_quietly` das ferramentas espera pelo relógio do contexto](#kb-759)**<br>🟡 medium · `bug` · 1/10 | — | — | — | — | **[KB-521 · Contrato de plugins, bloco 5: o kernel separado das cenas, do viewport, dos tempos e da entrada, sem os getters do Engine](#kb-521)**<br>🔴 critical · `refactor` · 8/10 |
-| **[KB-001 · Arte, samples e jogos](#kb-001)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | **[KB-513 · Bloco 37 da GUI: gráficos e seletores de data e hora](#kb-513)**<br>🟠 high · `feature` · 5/10 |
-| **[KB-004 · Recursos e problemas comuns de jogos 2D](#kb-004)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | **[KB-511 · Bloco 35 da GUI: o inspetor e a paleta de comandos](#kb-511)**<br>🟠 high · `feature` · 6/10 |
-| **[KB-288 · Documentação final e repositório sem passado](#kb-288)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | **[KB-510 · Bloco 34 da GUI: o editor de texto rico](#kb-510)**<br>🟠 high · `feature` · 6/10 |
-| **[KB-289 · README.md final, revisto quando todo o resto estiver pronto](#kb-289)**<br>🟢 low · `docs` · 3/10 | — | — | — | — | **[KB-509 · Bloco 33 da GUI: os serviços de linguagem do editor de código](#kb-509)**<br>🟠 high · `feature` · 6/10 |
-| **[KB-290 · Documentação completa em docs](#kb-290)**<br>🟢 low · `docs` · 3/10 | — | — | — | — | **[KB-508 · Bloco 32 da GUI: a vista do editor de código](#kb-508)**<br>🟠 high · `feature` · 7/10 |
-| **[KB-291 · Revisão final do AGENTS.md, do KANBAN.md, do README.md, de docs, dos comentários e de todo arquivo do…](#kb-291)**<br>🟢 low · `task` · 5/10 | — | — | — | — | **[KB-507 · Bloco 31 da GUI: o editor de texto](#kb-507)**<br>🟠 high · `feature` · 7/10 |
-| **[KB-464 · Efeitos de antialiasing 3D escritos num shader, junto do KB-462](#kb-464)**<br>🟢 low · `feature` · 3/10 | — | — | — | — | **[KB-505 · Bloco 29 da GUI: vistas nativas no Windows e no Linux e todas as plataformas juntas](#kb-505)**<br>🟠 high · `feature` · 7/10 |
-| **[KB-546 · Sample Smart Home com app de relógio](#kb-546)**<br>🟢 low · `feature` · 6/10 | — | — | — | — | **[KB-504 · Bloco 28 da GUI: vistas nativas na web](#kb-504)**<br>🟠 high · `feature` · 8/10 |
-| — | — | — | — | — | **[KB-503 · Bloco 27 da GUI: vistas nativas no Android](#kb-503)**<br>🟠 high · `feature` · 9/10 |
+| **[KB-761 · O MessagePack da engine lê e escreve o tempo padrão, e as extensões valem por codificador](#kb-761)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | **[KB-513 · Bloco 37 da GUI: gráficos e seletores de data e hora](#kb-513)**<br>🟠 high · `feature` · 5/10 |
+| **[KB-001 · Arte, samples e jogos](#kb-001)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | **[KB-511 · Bloco 35 da GUI: o inspetor e a paleta de comandos](#kb-511)**<br>🟠 high · `feature` · 6/10 |
+| **[KB-004 · Recursos e problemas comuns de jogos 2D](#kb-004)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | **[KB-510 · Bloco 34 da GUI: o editor de texto rico](#kb-510)**<br>🟠 high · `feature` · 6/10 |
+| **[KB-288 · Documentação final e repositório sem passado](#kb-288)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | **[KB-509 · Bloco 33 da GUI: os serviços de linguagem do editor de código](#kb-509)**<br>🟠 high · `feature` · 6/10 |
+| **[KB-289 · README.md final, revisto quando todo o resto estiver pronto](#kb-289)**<br>🟢 low · `docs` · 3/10 | — | — | — | — | **[KB-508 · Bloco 32 da GUI: a vista do editor de código](#kb-508)**<br>🟠 high · `feature` · 7/10 |
+| **[KB-290 · Documentação completa em docs](#kb-290)**<br>🟢 low · `docs` · 3/10 | — | — | — | — | **[KB-507 · Bloco 31 da GUI: o editor de texto](#kb-507)**<br>🟠 high · `feature` · 7/10 |
+| **[KB-291 · Revisão final do AGENTS.md, do KANBAN.md, do README.md, de docs, dos comentários e de todo arquivo do…](#kb-291)**<br>🟢 low · `task` · 5/10 | — | — | — | — | **[KB-505 · Bloco 29 da GUI: vistas nativas no Windows e no Linux e todas as plataformas juntas](#kb-505)**<br>🟠 high · `feature` · 7/10 |
+| **[KB-464 · Efeitos de antialiasing 3D escritos num shader, junto do KB-462](#kb-464)**<br>🟢 low · `feature` · 3/10 | — | — | — | — | **[KB-504 · Bloco 28 da GUI: vistas nativas na web](#kb-504)**<br>🟠 high · `feature` · 8/10 |
+| **[KB-546 · Sample Smart Home com app de relógio](#kb-546)**<br>🟢 low · `feature` · 6/10 | — | — | — | — | **[KB-503 · Bloco 27 da GUI: vistas nativas no Android](#kb-503)**<br>🟠 high · `feature` · 9/10 |
 | — | — | — | — | — | **[KB-502 · Bloco 26 da GUI: vistas nativas nas plataformas da Apple](#kb-502)**<br>🟠 high · `feature` · 8/10 |
 | — | — | — | — | — | **[KB-501 · Bloco 25 da GUI: o nó das vistas nativas com o serviço da plataforma e o compositor](#kb-501)**<br>🟠 high · `feature` · 8/10 |
 | — | — | — | — | — | **[KB-499 · Bloco 23 da GUI: a remoção do Dear ImGui](#kb-499)**<br>🔴 critical · `refactor` · 6/10 |
@@ -16473,7 +16473,7 @@ Etapa: multijogador. Um cliente de um servidor de jogo de terceiros escrito em L
 - **Complexity:** 8
 - **Depends on:** [KB-581 · Arquitetura da rede em camadas](#kb-581)
 - **Parent:** [KB-564 · Camada de multijogador](#kb-564)
-- **Progress:** No repositório de plugins: o decodificador de schema v5 por reflexão, o cliente, o matchmaking, as salas, a reconexão, a autenticação, o relógio da sala, a entrada, a predição com suavização, rollback, eventos e spawns previstos, e a regra de dono do cliente e das salas, para a Colyseus 0.18. Faltam os nomes e as assinaturas do SDK oficial em toda a API (`joinOrCreate`, `onMessage`, `onStateChange`, `Callbacks.get(room)` e os da predição), as mensagens pelo MessagePack e pelos blocos do [KB-585](#kb-585), o transporte H3 pelas sessões cruas de WebTransport do [KB-760](#kb-760) e os testes de conformidade do [KB-588](#kb-588).
+- **Progress:** No repositório de plugins: toda a API da Colyseus 0.18 com os nomes e as assinaturas do SDK oficial, o cliente, o matchmaking, as salas, `Callbacks.get(room)`, o decodificador de schema v5 por reflexão, a reconexão, a autenticação, o HTTP, o relógio da sala, a entrada e a predição, com as mensagens pelo MessagePack e pelos blocos de bytes e de WebSocket da engine e a regra de dono do cliente e das salas, e o README completo. Faltam o transporte H3 pelas sessões cruas de WebTransport do [KB-760](#kb-760) e o tipo de extensão de tempo do MessagePack na engine do [KB-761](#kb-761).
 
 #### Description
 
@@ -20431,6 +20431,27 @@ As sessões de WebTransport do `haylen.net` levam só o protocolo do par de jogo
 
 #### Attachments
 
+### KB-761
+
+- **Title:** O MessagePack da engine lê e escreve o tempo padrão, e as extensões valem por codificador
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 3
+- **Parent:** [KB-585 · Blocos para clientes de servidores de jogo de terceiros escritos em Lua: bytes, MessagePack, WebSocket binário e o custo medido](#kb-585)
+
+#### Description
+
+O plugin `colyseus` registra no MessagePack da engine os tipos de extensão 0 e -1 quando carrega, e a engine aceita uma extensão por tipo no processo, então um app ou outro plugin que registra um desses tipos recebe um erro. O tipo -1 é o tempo padrão da especificação do MessagePack, que a engine passa a ler e escrever sozinha, em C++ e em Lua. As outras extensões passam a valer por codificador, num `net.newMessagePack{extensions}` e no seu par de C++, assim cada plugin e o app têm as suas sem colidir.
+
+#### Acceptance criteria
+
+- [ ] O MessagePack da engine lê e escreve o tipo -1 de tempo com segundos e nanossegundos, nas três formas da especificação.
+- [ ] Um codificador leva as suas extensões, e dois codificadores com o mesmo tipo não colidem.
+- [ ] Testes de C++ e de Lua, e a referência de `haylen.net` descreve as extensões.
+
+#### Attachments
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -20455,7 +20476,7 @@ As sessões de WebTransport do `haylen.net` levam só o protocolo do par de jogo
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-761. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-762. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
