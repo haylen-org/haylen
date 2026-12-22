@@ -1,4 +1,4 @@
-#include "3d/navigation/NavMeshState.hpp"
+#include "3d/navigation/recast/NavMeshState.hpp"
 
 #include <atomic>
 #include <cmath>
@@ -7,9 +7,9 @@
 #include <stdexcept>
 #include <utility>
 
-#include "3d/navigation/DetourVector.hpp"
-#include "3d/navigation/TileBaker.hpp"
-#include "3d/navigation/TileIndex.hpp"
+#include "3d/navigation/recast/DetourVector.hpp"
+#include "3d/navigation/recast/TileBaker.hpp"
+#include "3d/navigation/recast/TileIndex.hpp"
 
 namespace haylen::navigation3d {
 

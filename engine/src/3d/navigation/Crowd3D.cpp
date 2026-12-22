@@ -6,9 +6,9 @@
 #include <stdexcept>
 #include <string>
 
-#include "3d/navigation/CrowdState.hpp"
-#include "3d/navigation/DetourVector.hpp"
 #include "3d/navigation/NavigationDrawing3D.hpp"
+#include "3d/navigation/recast/CrowdState.hpp"
+#include "3d/navigation/recast/DetourVector.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/debug/DebugDrawClient.hpp"
 

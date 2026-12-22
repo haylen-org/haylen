@@ -1,4 +1,4 @@
-#include "3d/navigation/TileIndex.hpp"
+#include "3d/navigation/recast/TileIndex.hpp"
 
 namespace haylen::navigation3d {
 

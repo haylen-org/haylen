@@ -7,9 +7,9 @@
 #include <string_view>
 #include <vector>
 
-#include "3d/navigation/TileGrid.hpp"
-#include "3d/navigation/TileLayer.hpp"
-#include "3d/navigation/TileMesh.hpp"
+#include "3d/navigation/recast/TileGrid.hpp"
+#include "3d/navigation/recast/TileLayer.hpp"
+#include "3d/navigation/recast/TileMesh.hpp"
 #include "haylen/3d/navigation/NavMeshSettings3D.hpp"
 #include "haylen/3d/navigation/SourceGeometry3D.hpp"
 

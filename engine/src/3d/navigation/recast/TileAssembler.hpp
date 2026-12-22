@@ -10,9 +10,9 @@
 #include <stdexcept>
 #include <vector>
 
-#include "3d/navigation/MeshLink.hpp"
-#include "3d/navigation/TileLayer.hpp"
-#include "3d/navigation/TileMesh.hpp"
+#include "3d/navigation/recast/MeshLink.hpp"
+#include "3d/navigation/recast/TileLayer.hpp"
+#include "3d/navigation/recast/TileMesh.hpp"
 #include "haylen/3d/navigation/NavMeshSettings3D.hpp"
 #include "haylen/3d/navigation/NavObstacle3D.hpp"
 

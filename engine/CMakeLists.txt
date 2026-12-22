@@ -1583,31 +1583,31 @@ haylen_add_plugin(haylen.physics3d.jolt CLASS haylen::physics3d::jolt::Jolt3DPlu
 )
 # The navigation of 3D also holds the terrains, which bake navigation meshes and colliders and draw through the 3D renderer.
 haylen_add_plugin(haylen.navigation3d CLASS haylen::navigation3d::Navigation3DPlugin HEADER haylen/3d/navigation/Navigation3DPlugin.hpp NEEDS haylen.graphics3d haylen.physics3d LIBRARIES haylen-recast SOURCES
-    src/3d/navigation/AreaFilter.cpp
     src/3d/navigation/Crowd3D.cpp
-    src/3d/navigation/CrowdState.cpp
-    src/3d/navigation/LayerCodec.cpp
     src/3d/navigation/NavMesh3D.cpp
-    src/3d/navigation/NavMeshFile.cpp
     src/3d/navigation/NavMeshSettings3D.cpp
-    src/3d/navigation/NavMeshState.cpp
     src/3d/navigation/NavQueryFilter3D.cpp
     src/3d/navigation/NavVolume3D.cpp
     src/3d/navigation/NavVolumeState3D.cpp
     src/3d/navigation/Navigation3DPlugin.cpp
     src/3d/navigation/NavigationDrawing3D.cpp
-    src/3d/navigation/PolygonValidator.cpp
-    src/3d/navigation/RandomPoints.cpp
     src/3d/navigation/SourceGeometry3D.cpp
     src/3d/navigation/SteeringAgent3D.cpp
     src/3d/navigation/TeleportArc3D.cpp
-    src/3d/navigation/TileAssembler.cpp
-    src/3d/navigation/TileBaker.cpp
-    src/3d/navigation/TileGrid.cpp
-    src/3d/navigation/TileIndex.cpp
     src/3d/navigation/VolumeBaker3D.cpp
     src/3d/navigation/VolumeSearch3D.cpp
     src/3d/navigation/Wanderer3D.cpp
+    src/3d/navigation/recast/AreaFilter.cpp
+    src/3d/navigation/recast/CrowdState.cpp
+    src/3d/navigation/recast/LayerCodec.cpp
+    src/3d/navigation/recast/NavMeshFile.cpp
+    src/3d/navigation/recast/NavMeshState.cpp
+    src/3d/navigation/recast/PolygonValidator.cpp
+    src/3d/navigation/recast/RandomPoints.cpp
+    src/3d/navigation/recast/TileAssembler.cpp
+    src/3d/navigation/recast/TileBaker.cpp
+    src/3d/navigation/recast/TileGrid.cpp
+    src/3d/navigation/recast/TileIndex.cpp
     src/3d/terrain/Terrain3D.cpp
     src/3d/terrain/TerrainLod3D.cpp
     src/3d/terrain/TerrainScatter3D.cpp

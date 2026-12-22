@@ -1,4 +1,4 @@
-#include "3d/navigation/CrowdState.hpp"
+#include "3d/navigation/recast/CrowdState.hpp"
 
 #include <DetourCommon.h>
 #include <DetourNavMesh.h>
@@ -8,7 +8,7 @@
 #include <stdexcept>
 #include <string>
 
-#include "3d/navigation/DetourVector.hpp"
+#include "3d/navigation/recast/DetourVector.hpp"
 #include "haylen/core/JobSystem.hpp"
 
 namespace haylen::navigation3d {

@@ -1,4 +1,4 @@
-#include "3d/navigation/AreaFilter.hpp"
+#include "3d/navigation/recast/AreaFilter.hpp"
 
 #include <DetourNavMesh.h>
 

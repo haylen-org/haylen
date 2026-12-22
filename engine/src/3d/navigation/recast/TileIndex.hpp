@@ -5,7 +5,7 @@
 #include <span>
 #include <vector>
 
-#include "3d/navigation/TileGrid.hpp"
+#include "3d/navigation/recast/TileGrid.hpp"
 #include "haylen/3d/navigation/SourceGeometry3D.hpp"
 
 namespace haylen::navigation3d {

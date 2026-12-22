@@ -13,14 +13,14 @@
 #include <string>
 #include <vector>
 
-#include "3d/navigation/MeshLink.hpp"
-#include "3d/navigation/NavMeshFile.hpp"
-#include "3d/navigation/RandomPoints.hpp"
-#include "3d/navigation/TileAssembler.hpp"
-#include "3d/navigation/TileGrid.hpp"
-#include "3d/navigation/TileIndex.hpp"
-#include "3d/navigation/TileLayer.hpp"
-#include "3d/navigation/TileMesh.hpp"
+#include "3d/navigation/recast/MeshLink.hpp"
+#include "3d/navigation/recast/NavMeshFile.hpp"
+#include "3d/navigation/recast/RandomPoints.hpp"
+#include "3d/navigation/recast/TileAssembler.hpp"
+#include "3d/navigation/recast/TileGrid.hpp"
+#include "3d/navigation/recast/TileIndex.hpp"
+#include "3d/navigation/recast/TileLayer.hpp"
+#include "3d/navigation/recast/TileMesh.hpp"
 #include "haylen/3d/navigation/NavMesh3D.hpp"
 
 namespace haylen::navigation3d {

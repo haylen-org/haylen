@@ -1,4 +1,4 @@
-#include "3d/navigation/PolygonValidator.hpp"
+#include "3d/navigation/recast/PolygonValidator.hpp"
 
 #include <algorithm>
 

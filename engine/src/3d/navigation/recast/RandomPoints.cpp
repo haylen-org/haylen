@@ -1,4 +1,4 @@
-#include "3d/navigation/RandomPoints.hpp"
+#include "3d/navigation/recast/RandomPoints.hpp"
 
 #include <algorithm>
 #include <cmath>

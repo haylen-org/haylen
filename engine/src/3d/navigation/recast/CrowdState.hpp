@@ -15,8 +15,8 @@
 #include <optional>
 #include <vector>
 
-#include "3d/navigation/AreaFilter.hpp"
-#include "3d/navigation/NavMeshState.hpp"
+#include "3d/navigation/recast/AreaFilter.hpp"
+#include "3d/navigation/recast/NavMeshState.hpp"
 #include "haylen/3d/navigation/Crowd3D.hpp"
 
 namespace haylen::navigation3d {

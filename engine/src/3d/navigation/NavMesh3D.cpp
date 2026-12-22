@@ -11,13 +11,13 @@
 #include <stdexcept>
 #include <utility>
 
-#include "3d/navigation/AreaFilter.hpp"
-#include "3d/navigation/DetourVector.hpp"
-#include "3d/navigation/NavMeshFile.hpp"
-#include "3d/navigation/NavMeshState.hpp"
 #include "3d/navigation/NavigationDrawing3D.hpp"
-#include "3d/navigation/RandomPoints.hpp"
-#include "3d/navigation/TileAssembler.hpp"
+#include "3d/navigation/recast/AreaFilter.hpp"
+#include "3d/navigation/recast/DetourVector.hpp"
+#include "3d/navigation/recast/NavMeshFile.hpp"
+#include "3d/navigation/recast/NavMeshState.hpp"
+#include "3d/navigation/recast/RandomPoints.hpp"
+#include "3d/navigation/recast/TileAssembler.hpp"
 #include "haylen/content/Error.hpp"
 #include "haylen/debug/DebugDrawClient.hpp"
 

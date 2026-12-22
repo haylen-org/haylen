@@ -1,4 +1,4 @@
-#include "3d/navigation/TileAssembler.hpp"
+#include "3d/navigation/recast/TileAssembler.hpp"
 
 #include <DetourNavMesh.h>
 
@@ -7,8 +7,8 @@
 #include <stdexcept>
 #include <string>
 
-#include "3d/navigation/LayerCodec.hpp"
-#include "3d/navigation/PolygonValidator.hpp"
+#include "3d/navigation/recast/LayerCodec.hpp"
+#include "3d/navigation/recast/PolygonValidator.hpp"
 
 namespace haylen::navigation3d {
 

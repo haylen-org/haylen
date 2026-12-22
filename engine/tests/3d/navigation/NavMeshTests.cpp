@@ -10,7 +10,7 @@
 #include <utility>
 #include <vector>
 
-#include "3d/navigation/NavMeshFile.hpp"
+#include "3d/navigation/recast/NavMeshFile.hpp"
 #include "haylen/3d/navigation/NavMesh3D.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/math/Random.hpp"

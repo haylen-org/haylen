@@ -1,4 +1,4 @@
-#include "3d/navigation/TileBaker.hpp"
+#include "3d/navigation/recast/TileBaker.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -8,7 +8,7 @@
 #include <stdexcept>
 #include <string>
 
-#include "3d/navigation/LayerCodec.hpp"
+#include "3d/navigation/recast/LayerCodec.hpp"
 
 namespace haylen::navigation3d {
 

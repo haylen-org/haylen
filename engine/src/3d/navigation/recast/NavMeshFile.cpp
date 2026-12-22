@@ -1,4 +1,4 @@
-#include "3d/navigation/NavMeshFile.hpp"
+#include "3d/navigation/recast/NavMeshFile.hpp"
 
 #include <algorithm>
 #include <bit>
@@ -7,8 +7,8 @@
 #include <stdexcept>
 #include <tuple>
 
-#include "3d/navigation/LayerCodec.hpp"
-#include "3d/navigation/PolygonValidator.hpp"
+#include "3d/navigation/recast/LayerCodec.hpp"
+#include "3d/navigation/recast/PolygonValidator.hpp"
 #include "content/format/BinaryReader.hpp"
 #include "content/format/BinaryWriter.hpp"
 #include "haylen/3d/navigation/SourceGeometry3D.hpp"
