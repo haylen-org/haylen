@@ -10,12 +10,12 @@
 #include "haylen/audio/MixerClient.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FrameClock.hpp"
-#include "haylen/core/SceneManager.hpp"
-#include "haylen/core/TimerScheduler.hpp"
-#include "haylen/core/TweenManager.hpp"
 #include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/debug/Profiler.hpp"
 #include "haylen/net/SocketsClient.hpp"
+#include "haylen/scenes/ScenesClient.hpp"
+#include "haylen/timers/TimersClient.hpp"
+#include "haylen/tweens/TweensClient.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Ui.hpp"
 #include "platform/BoundaryGuard.hpp"
@@ -116,9 +116,9 @@ void Stats::update(core::Engine& engine, const Counters& lastFrame) {
     engine.getClient<core::MemoryClient>().listUsages(HaylenSink{.write = &Stats::addTracked, .user = &memory.tracked});
     std::ranges::sort(memory.tracked, std::ranges::greater{}, &core::MemoryClient::Category::bytes);
 
-    counts.scenes = engine.getService<core::SceneManager>().size();
-    counts.tweens = engine.getService<core::TweenManager>().size();
-    counts.timers = engine.getService<core::TimerScheduler>().size();
+    counts.scenes = countScenes(engine);
+    counts.tweens = countTweens(engine);
+    counts.timers = countTimers(engine);
     counts.voices = mixer.getVoiceCount();
     counts.assetsCached = engine.getAssets().getCachedCount();
     counts.assetsPending = engine.getAssets().getPendingCount();
@@ -128,6 +128,21 @@ void Stats::update(core::Engine& engine, const Counters& lastFrame) {
     counts.contacts2d = aliveOf("PhysicsContact2D");
     counts.particles2d = aliveOf("Particle");
     layout = engine.getService<ui::Ui>().getContext().getLastLayoutStats();
+}
+
+std::size_t Stats::countScenes(const core::Engine& engine) {
+    const scenes::ScenesClient scenes = engine.findClient<scenes::ScenesClient>();
+    return scenes.isPresent() ? scenes.getDepth() : 0;
+}
+
+std::size_t Stats::countTweens(const core::Engine& engine) {
+    const tweens::TweensClient tweens = engine.findClient<tweens::TweensClient>();
+    return tweens.isPresent() ? tweens.getCount() : 0;
+}
+
+std::size_t Stats::countTimers(const core::Engine& engine) {
+    const timers::TimersClient timers = engine.findClient<timers::TimersClient>();
+    return timers.isPresent() ? timers.getCount() : 0;
 }
 
 } // namespace haylen::debug

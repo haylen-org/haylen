@@ -5,6 +5,7 @@
 #include <cmath>
 #include <stdexcept>
 
+#include "core/VariantJson.hpp"
 #include "haylen/core/JsonValidator.hpp"
 #include "haylen/ui/PropertyReader.hpp"
 
@@ -32,14 +33,16 @@ void TextValue::read(const core::Json& value, std::string_view context, TextValu
     if (value.is_string()) {
         out.literal.assign(value.get_ref<const std::string&>());
         out.key.clear();
-        out.arguments = nullptr;
+        out.arguments = {};
+        out.translation.revision = 0;
         return;
     }
 
     if (value.is_number()) {
         formatNumber(value, out.literal);
         out.key.clear();
-        out.arguments = nullptr;
+        out.arguments = {};
+        out.translation.revision = 0;
         return;
     }
 
@@ -53,7 +56,8 @@ void TextValue::read(const core::Json& value, std::string_view context, TextValu
 
         out.literal.clear();
         out.key.assign(keyField->get_ref<const std::string&>());
-        out.arguments = argumentsField != value.end() ? *argumentsField : core::Json::object();
+        out.arguments = argumentsField != value.end() ? core::VariantJson::fromJson(*argumentsField) : core::Variant();
+        out.translation.revision = 0;
         return;
     }
 

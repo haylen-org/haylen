@@ -8,7 +8,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/input/Input.hpp"
-#include "haylen/localization/Catalog.hpp"
+#include "haylen/localization/CatalogsClient.hpp"
 #include "haylen/platform/Output.hpp"
 #include "haylen/platform/System.hpp"
 #include "haylen/platform/Window.hpp"
@@ -23,7 +23,7 @@ namespace haylen::ui {
 // A surface shows no native views, which only the system composes on the window, so the nodes of the views that show in layers draw their placeholders there.
 SurfaceRunner::SurfaceRunner(core::Engine& engine, std::shared_ptr<Surface> shown, core::Lifetime owner, DragSession& drag, const Context::Sources& sources, const Theme& theme) : surface(std::move(shown)), lifetime(std::move(owner)), backend(panes, engine.getWindow(), engine.getSystem()), focus(drag, panes, items), guiLayer(std::make_shared<GuiLayer>(backend, focus)), router(layers) {
     layers.add(guiLayer);
-    context = std::make_unique<Context>(backend, focus, drag, items, engine.getService<localization::Catalog>(), engine.getService<input::Input>(), engine.getJobs(), sources, engine.getService<text::TextPlugin>().getRegistry());
+    context = std::make_unique<Context>(backend, focus, drag, items, engine.findClient<localization::CatalogsClient>(), engine.getService<input::Input>(), engine.getJobs(), sources, engine.getService<text::TextPlugin>().getRegistry());
     context->setTheme(theme);
     backend.getTextSession().setOnWindow(false);
     textHandlesView = std::make_unique<TextHandlesView>(*context, *guiLayer, backend.getTextSession(), engine.getSystem().getInfo().os);

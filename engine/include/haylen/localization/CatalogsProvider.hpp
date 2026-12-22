@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `0d610825b8b5786b09e2f183c64a181aef61e8cd8405659578cafb1b11357eaa`.
+// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `91c3608fd782586b4d2cb2987ee691294626f8d6afd53cd83b430174e8f2c8b4`.
 #pragma once
 
 #include <cstdint>
@@ -45,6 +45,16 @@ class CatalogsProvider {
     [[nodiscard]] virtual std::string_view getFallback() noexcept = 0;
     virtual void setLanguage(std::string_view language) = 0;
     virtual void followSystem() noexcept = 0;
+    [[nodiscard]] virtual bool isFollowingSystem() noexcept = 0;
+    virtual void setFallback(std::string_view language) = 0;
+    virtual void add(std::string_view language, const haylen::core::Variant& texts) = 0;
+    [[nodiscard]] virtual std::uint32_t getLanguageCount() noexcept = 0;
+    [[nodiscard]] virtual std::string_view getLanguageAt(std::uint32_t index) = 0;
+    [[nodiscard]] virtual std::string_view findBestMatch(std::string_view tag) = 0;
+    [[nodiscard]] virtual bool isRightToLeft(std::string_view language) = 0;
+    virtual void setPseudo(bool value) noexcept = 0;
+    [[nodiscard]] virtual bool isPseudo() noexcept = 0;
+    [[nodiscard]] virtual std::uint64_t getRevision() noexcept = 0;
     [[nodiscard]] virtual bool has(std::string_view key) noexcept = 0;
     [[nodiscard]] virtual std::string_view getText(std::string_view key, const haylen::core::Variant& arguments) = 0;
 
@@ -68,6 +78,46 @@ class CatalogsProvider {
         haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, CatalogsClient::kName, "followSystem", {}}, [&]() noexcept { static_cast<CatalogsProvider*>(self)->followSystem(); });
     }
 
+    static bool isFollowingSystemEntry(void* self) noexcept {
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, CatalogsClient::kName, "isFollowingSystem", {}}, [&]() noexcept { return static_cast<CatalogsProvider*>(self)->isFollowingSystem(); });
+    }
+
+    static HaylenResult setFallbackEntry(void* self, HaylenString language, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, CatalogsClient::kName, "setFallback", {}}, [&] { static_cast<CatalogsProvider*>(self)->setFallback(haylen::core::ContractValues::fromC(language)); });
+    }
+
+    static HaylenResult addEntry(void* self, HaylenString language, HaylenVariant texts, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, CatalogsClient::kName, "add", {}}, [&] { static_cast<CatalogsProvider*>(self)->add(haylen::core::ContractValues::fromC(language), haylen::core::ContractValues::fromC(texts)); });
+    }
+
+    static uint32_t getLanguageCountEntry(void* self) noexcept {
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, CatalogsClient::kName, "getLanguageCount", {}}, [&]() noexcept { return static_cast<CatalogsProvider*>(self)->getLanguageCount(); });
+    }
+
+    static HaylenResult getLanguageAtEntry(void* self, uint32_t index, HaylenString* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, CatalogsClient::kName, "getLanguageAt", {}}, [&] { *result = haylen::core::ContractValues::toC(static_cast<CatalogsProvider*>(self)->getLanguageAt(index)); });
+    }
+
+    static HaylenResult findBestMatchEntry(void* self, HaylenString tag, HaylenString* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, CatalogsClient::kName, "findBestMatch", {}}, [&] { *result = haylen::core::ContractValues::toC(static_cast<CatalogsProvider*>(self)->findBestMatch(haylen::core::ContractValues::fromC(tag))); });
+    }
+
+    static HaylenResult isRightToLeftEntry(void* self, HaylenString language, bool* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, CatalogsClient::kName, "isRightToLeft", {}}, [&] { *result = static_cast<CatalogsProvider*>(self)->isRightToLeft(haylen::core::ContractValues::fromC(language)); });
+    }
+
+    static void setPseudoEntry(void* self, bool value) noexcept {
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, CatalogsClient::kName, "setPseudo", {}}, [&]() noexcept { static_cast<CatalogsProvider*>(self)->setPseudo(value); });
+    }
+
+    static bool isPseudoEntry(void* self) noexcept {
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, CatalogsClient::kName, "isPseudo", {}}, [&]() noexcept { return static_cast<CatalogsProvider*>(self)->isPseudo(); });
+    }
+
+    static uint64_t getRevisionEntry(void* self) noexcept {
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, CatalogsClient::kName, "getRevision", {}}, [&]() noexcept { return static_cast<CatalogsProvider*>(self)->getRevision(); });
+    }
+
     static bool hasEntry(void* self, HaylenString key) noexcept {
         return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, CatalogsClient::kName, "has", {}}, [&]() noexcept { return static_cast<CatalogsProvider*>(self)->has(haylen::core::ContractValues::fromC(key)); });
     }
@@ -77,7 +127,7 @@ class CatalogsProvider {
     }
 
     [[nodiscard]] static const HaylenLocalizationCatalogsTable& getTable() noexcept {
-        static constexpr HaylenLocalizationCatalogsTable table{.getLanguage = &CatalogsProvider::getLanguageEntry, .getFallback = &CatalogsProvider::getFallbackEntry, .setLanguage = &CatalogsProvider::setLanguageEntry, .followSystem = &CatalogsProvider::followSystemEntry, .has = &CatalogsProvider::hasEntry, .getText = &CatalogsProvider::getTextEntry};
+        static constexpr HaylenLocalizationCatalogsTable table{.getLanguage = &CatalogsProvider::getLanguageEntry, .getFallback = &CatalogsProvider::getFallbackEntry, .setLanguage = &CatalogsProvider::setLanguageEntry, .followSystem = &CatalogsProvider::followSystemEntry, .isFollowingSystem = &CatalogsProvider::isFollowingSystemEntry, .setFallback = &CatalogsProvider::setFallbackEntry, .add = &CatalogsProvider::addEntry, .getLanguageCount = &CatalogsProvider::getLanguageCountEntry, .getLanguageAt = &CatalogsProvider::getLanguageAtEntry, .findBestMatch = &CatalogsProvider::findBestMatchEntry, .isRightToLeft = &CatalogsProvider::isRightToLeftEntry, .setPseudo = &CatalogsProvider::setPseudoEntry, .isPseudo = &CatalogsProvider::isPseudoEntry, .getRevision = &CatalogsProvider::getRevisionEntry, .has = &CatalogsProvider::hasEntry, .getText = &CatalogsProvider::getTextEntry};
         return table;
     }
 };

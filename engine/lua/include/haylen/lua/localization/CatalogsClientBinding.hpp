@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d43c2142f2b3a0a04d35cc9f746397d85dfafe7f22471286040a90e4f42058c6`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3a0ce568358b293d969d92f2634009b9f941787a18200d74c6c7cf25fca055f7`.
 #pragma once
 
 #include <array>
@@ -20,11 +20,21 @@ class CatalogsClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 7> methods{{
+        static constexpr std::array<luaL_Reg, 17> methods{{
             {"getLanguage", &getLanguage},
             {"getFallback", &getFallback},
             {"setLanguage", &setLanguage},
             {"followSystem", &followSystem},
+            {"isFollowingSystem", &isFollowingSystem},
+            {"setFallback", &setFallback},
+            {"add", &add},
+            {"getLanguageCount", &getLanguageCount},
+            {"getLanguageAt", &getLanguageAt},
+            {"findBestMatch", &findBestMatch},
+            {"isRightToLeft", &isRightToLeft},
+            {"setPseudo", &setPseudo},
+            {"isPseudo", &isPseudo},
+            {"getRevision", &getRevision},
             {"has", &has},
             {"getText", &getText},
             {nullptr, nullptr},
@@ -73,6 +83,124 @@ class CatalogsClientBinding final {
             const haylen::localization::CatalogsClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             client.followSystem();
             return 0;
+        });
+        // clang-format on
+    }
+
+    static int isFollowingSystem(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::localization::CatalogsClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto result = client.isFollowingSystem();
+            haylen::lua::Stack::push(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int setFallback(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::localization::CatalogsClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
+            const auto language = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
+            client.setFallback(language);
+            return 0;
+        });
+        // clang-format on
+    }
+
+    static int add(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::localization::CatalogsClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
+            const auto language = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
+            const auto texts = haylen::lua::VariantConverter::read(L, 3);
+            client.add(language, texts);
+            return 0;
+        });
+        // clang-format on
+    }
+
+    static int getLanguageCount(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::localization::CatalogsClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto result = client.getLanguageCount();
+            haylen::lua::Stack::push(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int getLanguageAt(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::localization::CatalogsClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto index = haylen::lua::Stack::read<std::uint32_t>(L, 2);
+            const auto result = client.getLanguageAt(index);
+            haylen::lua::Stack::push(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int findBestMatch(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::localization::CatalogsClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
+            const auto tag = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
+            const auto result = client.findBestMatch(tag);
+            haylen::lua::Stack::push(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int isRightToLeft(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::localization::CatalogsClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
+            const auto language = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
+            const auto result = client.isRightToLeft(language);
+            haylen::lua::Stack::push(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int setPseudo(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::localization::CatalogsClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto value = haylen::lua::Stack::read<bool>(L, 2);
+            client.setPseudo(value);
+            return 0;
+        });
+        // clang-format on
+    }
+
+    static int isPseudo(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::localization::CatalogsClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto result = client.isPseudo();
+            haylen::lua::Stack::push(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int getRevision(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::localization::CatalogsClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto result = client.getRevision();
+            haylen::lua::Stack::push(L, result);
+            return 1;
         });
         // clang-format on
     }

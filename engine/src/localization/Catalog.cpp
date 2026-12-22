@@ -5,11 +5,14 @@
 #include <cctype>
 #include <charconv>
 #include <cmath>
+#include <cstdint>
 #include <optional>
 #include <ranges>
+#include <span>
 #include <stdexcept>
 #include <utility>
 
+#include "core/VariantJson.hpp"
 #include "haylen/localization/LanguageTag.hpp"
 #include "haylen/localization/PluralRules.hpp"
 #include "haylen/text/Style.hpp"
@@ -50,39 +53,84 @@ void Catalog::flatten(const core::JsonReader& value, std::size_t depth, Table& e
     }
 }
 
-void Catalog::appendArgument(std::string& text, const core::Json& value) {
-    if (value.is_string()) {
-        text.append(value.get_ref<const std::string&>());
+// A whole number shows without a fraction, and every other value shows as JSON writes it.
+void Catalog::appendArgument(std::string& text, const core::Variant& value) {
+    switch (value.getKind()) {
+    case core::Variant::Kind::String:
+        text.append(value.getString());
+        return;
+    case core::Variant::Kind::Integer:
+        appendInteger(text, value.getInteger());
+        return;
+    case core::Variant::Kind::Number:
+        appendNumber(text, value.getNumber());
+        return;
+    case core::Variant::Kind::Bool:
+        text.append(value.getBool() ? "true" : "false");
+        return;
+    default:
+        text.append(core::VariantJson::toJson(value).dump());
+    }
+}
+
+void Catalog::appendInteger(std::string& text, std::int64_t number) {
+    std::array<char, kNumberSize> written{};
+    const std::to_chars_result end = std::to_chars(written.data(), written.data() + written.size(), number);
+    text.append(written.data(), end.ptr);
+}
+
+void Catalog::appendNumber(std::string& text, double number) {
+    if (std::trunc(number) == number && std::abs(number) < kWholeNumberLimit) {
+        appendInteger(text, static_cast<std::int64_t>(number));
         return;
     }
 
-    if (value.is_number_float()) {
-        const double number = value.get<double>();
-        if (std::trunc(number) == number && std::abs(number) < 1e15) {
-            std::array<char, kWholeNumberSize> written{};
-            const std::to_chars_result end = std::to_chars(written.data(), written.data() + written.size(), static_cast<long long>(number));
-            text.append(written.data(), end.ptr);
-            return;
-        }
-    }
-
-    text.append(value.dump());
+    std::array<char, kNumberSize> written{};
+    const std::to_chars_result end = std::to_chars(written.data(), written.data() + written.size(), number);
+    text.append(written.data(), end.ptr);
 }
 
-void Catalog::checkArguments(const core::Json& arguments) {
-    if (!arguments.is_object()) {
-        throw std::invalid_argument("Localization arguments must be a JSON object.");
+void Catalog::checkArguments(const core::Variant& arguments) {
+    if (!arguments.isNil() && arguments.getKind() != core::Variant::Kind::Map) {
+        throw std::invalid_argument("The arguments of a text are a map of their names, or nothing.");
     }
 }
 
-std::string Catalog::format(std::string_view pattern, const core::Json& arguments) {
+const core::Variant* Catalog::findArgument(const core::Variant& arguments, std::string_view name) {
+    if (arguments.isNil()) {
+        return nullptr;
+    }
+
+    const std::span<const std::string> names = arguments.getKeys();
+    const auto found = std::ranges::find(names, name);
+    return found == names.end() ? nullptr : &arguments.getValues()[static_cast<std::size_t>(found - names.begin())];
+}
+
+std::optional<double> Catalog::findCount(const core::Variant& arguments) {
+    const core::Variant* count = findArgument(arguments, "count");
+    if (count == nullptr) {
+        return std::nullopt;
+    }
+
+    if (count->getKind() == core::Variant::Kind::Integer) {
+        return static_cast<double>(count->getInteger());
+    }
+
+    if (count->getKind() == core::Variant::Kind::Number) {
+        return count->getNumber();
+    }
+
+    return std::nullopt;
+}
+
+std::string Catalog::format(std::string_view pattern, const core::Variant& arguments) {
     checkArguments(arguments);
     std::string result;
     appendFormatted(result, pattern, arguments);
     return result;
 }
 
-void Catalog::appendFormatted(std::string& text, std::string_view pattern, const core::Json& arguments) {
+void Catalog::appendFormatted(std::string& text, std::string_view pattern, const core::Variant& arguments) {
     for (std::size_t index = 0; index < pattern.size(); ++index) {
         const char character = pattern[index];
         const bool doubled = index + 1 < pattern.size() && pattern[index + 1] == character;
@@ -101,8 +149,7 @@ void Catalog::appendFormatted(std::string& text, std::string_view pattern, const
 
         // A placeholder without a matching argument stays in the text, where it is easy to spot.
         const std::string_view name = pattern.substr(index + 1, close - index - 1);
-        const auto argument = arguments.find(name);
-        if (argument != arguments.end()) {
+        if (const core::Variant* argument = findArgument(arguments, name)) {
             appendArgument(text, *argument);
         } else {
             text.append(pattern.substr(index, close - index + 1));
@@ -208,10 +255,13 @@ void Catalog::setLayer(std::uint64_t layer, const std::string& name, const core:
     if (direction) {
         directions.insert_or_assign(tag, *direction);
     }
+
+    ++revision;
 }
 
 void Catalog::removeLayer(std::uint64_t layer) {
     std::erase_if(layers, [layer](const Layer& candidate) { return candidate.number == layer; });
+    ++revision;
 }
 
 void Catalog::requireLanguage(std::string_view name) const {
@@ -221,6 +271,7 @@ void Catalog::requireLanguage(std::string_view name) const {
 }
 
 void Catalog::resolveLanguage() {
+    ++revision;
     const std::span<const std::string> wanted = choice.empty() ? std::span<const std::string>(systemLanguages) : std::span<const std::string>(&choice, 1);
     for (const std::string& tag : wanted) {
         const std::optional<std::size_t> found = LanguageTag::findBestMatch(tag, languages);
@@ -299,13 +350,13 @@ bool Catalog::has(std::string_view key) const {
     return find(key).first != nullptr;
 }
 
-std::string Catalog::getText(std::string_view key, const core::Json& arguments) const {
+std::string Catalog::getText(std::string_view key, const core::Variant& arguments) const {
     std::string text;
     appendText(text, key, arguments);
     return text;
 }
 
-void Catalog::appendText(std::string& text, std::string_view key, const core::Json& arguments) const {
+void Catalog::appendText(std::string& text, std::string_view key, const core::Variant& arguments) const {
     checkArguments(arguments);
     const auto [entry, entryLanguage] = find(key);
     if (entry == nullptr) {
@@ -321,11 +372,10 @@ void Catalog::appendText(std::string& text, std::string_view key, const core::Js
 
     // The rules of the language the text comes from pick the form, a `zero` form always takes a count of 0, and a form the entry lacks falls back to `other`.
     std::string_view form = "other";
-    const auto count = arguments.find("count");
-    if (count != arguments.end() && count->is_number()) {
-        const double value = count->get<double>();
-        const auto ordinal = arguments.find("ordinal");
-        const bool ranks = ordinal != arguments.end() && ordinal->is_boolean() && ordinal->get<bool>();
+    if (const std::optional<double> count = findCount(arguments)) {
+        const double value = *count;
+        const core::Variant* ordinal = findArgument(arguments, "ordinal");
+        const bool ranks = ordinal != nullptr && ordinal->getKind() == core::Variant::Kind::Bool && ordinal->getBool();
         const PluralRules::Category category = ranks ? PluralRules::selectOrdinal(*entryLanguage, value) : PluralRules::select(*entryLanguage, value);
         if (value == 0.0 && !ranks && entry->contains("zero")) {
             form = "zero";

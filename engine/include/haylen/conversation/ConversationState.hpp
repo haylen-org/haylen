@@ -11,6 +11,7 @@
 #include "haylen/conversation/Conversation.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Signal.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/math/Random.hpp"
 
 namespace haylen::conversation {
@@ -65,6 +66,9 @@ class ConversationState final {
         return variables;
     }
     void setVariable(const std::string& name, core::Json value);
+
+    // Returns the variables as the arguments of a text of the catalog, a map of their names, which fill the placeholders of lines and choices.
+    [[nodiscard]] core::Variant getArguments() const;
     [[nodiscard]] std::int64_t getVisits(std::string_view node) const;
     [[nodiscard]] std::string_view getNodeName() const noexcept;
     [[nodiscard]] const std::shared_ptr<const Conversation>& getConversation() const noexcept {

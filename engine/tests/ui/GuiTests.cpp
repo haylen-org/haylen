@@ -231,7 +231,7 @@ TEST_F(GuiTest, ReadsPropertyValuesStrictly) {
     // clang-format on
     EXPECT_EQ(test::UiFixture::getComponent(sample, "count").getAlignment(), Alignment::Center);
     EXPECT_EQ(test::UiFixture::getComponent(sample, "count").getCommon().tooltip.key, "hint");
-    EXPECT_EQ(test::UiFixture::getComponent(sample, "count").getCommon().tooltip.arguments, (core::Json{{"n", 1}}));
+    EXPECT_EQ(test::UiFixture::getComponent(sample, "count").getCommon().tooltip.arguments, core::Variant::fromMap({{"n", core::Variant::fromInteger(1)}}));
     EXPECT_FALSE(test::UiFixture::getComponent(sample, "count").getCommon().width.has_value());
     EXPECT_EQ(test::UiFixture::getComponent(sample, "line").getRowAlignment(), Alignment::Center);
 

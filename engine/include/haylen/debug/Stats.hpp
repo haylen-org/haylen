@@ -78,6 +78,11 @@ class Stats final {
         std::uint64_t particles2d = 0;
     };
 
+    // Counts the scenes, the tweens and the timers through the services of the contract that the app chose, and 0 of a service that no plugin provides.
+    [[nodiscard]] static std::size_t countScenes(const core::Engine& engine);
+    [[nodiscard]] static std::size_t countTweens(const core::Engine& engine);
+    [[nodiscard]] static std::size_t countTimers(const core::Engine& engine);
+
     // Takes the snapshot with the counters of the rendering of the last frame the frame composer finished.
     [[nodiscard]] static Stats capture(core::Engine& engine, const Counters& lastFrame);
 

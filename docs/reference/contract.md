@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 185 of the contract.
+The engine follows version 186 of the contract.
 
 ## The context ai
 
@@ -3160,6 +3160,16 @@ In Lua: the module `haylen.localization` reaches it.
 | `getFallback()` | `string` | `frame` | None | Returns the fallback language, whose texts fill the keys that the current language lacks. |
 | `setLanguage(language: string)` | Nothing | `frame` | `invalid` | Picks the language of the app, which stays picked while languages are added, so the current language is the added one closest to it, or the fallback language when none is close. |
 | `followSystem()` | Nothing | `frame` | None | Lets the current language follow the languages that the person prefers on the system again. |
+| `isFollowingSystem()` | `bool` | `frame` | None | Returns whether the current language follows the languages of the system, which it does until the app picks one. |
+| `setFallback(language: string)` | Nothing | `frame` | `invalid` | Picks the fallback language, whose texts fill the keys that the current language lacks, among the added languages. |
+| `add(language: string, texts: variant)` | Nothing | `frame` | `invalid` | Adds the texts of a language or merges them into the texts it has. Nested maps become dotted keys, a map whose keys are only plural categories, always with `other`, is a plural form, and the entry `@direction` declares the direction of the language, `leftToRight` or `rightToLeft`. The first language added is the fallback language until the app picks another. |
+| `getLanguageCount()` | `u32` | `frame` | None | Counts the added languages. |
+| `getLanguageAt(index: u32)` | `string` | `frame` | `invalid` | Returns an added language by its place in the order the languages were first added. |
+| `findBestMatch(tag: string)` | `string` | `frame` | `invalid` | Returns the added language closest to a language tag: the tag itself, then the tag without its last subtag, again and again, then the first added language of the same language whose script agrees. |
+| `isRightToLeft(language: string)` | `bool` | `frame` | `invalid` | Returns whether an added language writes from right to left, as its texts declare. |
+| `setPseudo(value: bool)` | Nothing | `frame` | None | Turns every text into a pseudo translation while it is on: accented letters, a third longer and between guillemets, with the placeholders and the tags of rich text kept, so text that overflows its space, that a font cannot draw or that skipped the catalog shows without translating the app. |
+| `isPseudo()` | `bool` | `frame` | None | Returns whether the texts show as a pseudo translation. |
+| `getRevision()` | `u64` | `frame` | None | Returns a number that grows whenever a text that `getText` answers may change: the language, the fallback, the pseudo translation or the texts of a language changed. The interface of the app keeps each text it translated until the number grows. |
 | `has(key: string)` | `bool` | `frame` | None | Returns whether the current or the fallback language holds a text for the key. |
 | `getText(key: string, arguments: variant)` | `string` | `frame` | `invalid` | Returns the text of the key in the current language with its placeholders filled: `{name}` takes the argument of the name, a `count` argument picks the plural form and `{{` and `}}` give single braces. The text stays valid until the next call of the service. |
 

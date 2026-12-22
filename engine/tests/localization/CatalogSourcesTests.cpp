@@ -163,6 +163,44 @@ TEST_F(CatalogSourcesTest, RefusesTextsThatALanguageFileCouldNotHold) {
     EXPECT_EQ(getText("hello"), "Hello");
 }
 
+// A plugin reaches every part of the catalog that the app reaches, so a plugin that provides the service in its place replaces all of it.
+TEST_F(CatalogSourcesTest, AddsLanguagesAndChangesWhatTheTextsShow) {
+    const std::uint64_t first = catalogs.getRevision();
+    catalogs.add("ar_eg", core::Variant::fromMap({{"@direction", core::Variant::fromString("rightToLeft")}, {"menu", core::Variant::fromMap({{"play", core::Variant::fromString("العب")}})}}));
+    EXPECT_GT(catalogs.getRevision(), first);
+
+    std::vector<std::string> languages;
+    for (std::uint32_t index = 0; index < catalogs.getLanguageCount(); ++index) {
+        languages.emplace_back(catalogs.getLanguageAt(index));
+    }
+
+    ASSERT_EQ(languages.size(), 3U);
+    EXPECT_EQ(languages.back(), "ar-EG");
+    EXPECT_EQ(refusalOf([&] { (void)catalogs.getLanguageAt(3); }), "The catalog has 3 languages, so it has no language at the place 3.");
+    EXPECT_TRUE(catalogs.isRightToLeft("ar-EG"));
+    EXPECT_FALSE(catalogs.isRightToLeft("en"));
+    EXPECT_EQ(refusalOf([&] { (void)catalogs.isRightToLeft("de"); }), R"(No localization table was added for "de".)");
+    EXPECT_EQ(catalogs.findBestMatch("ar"), "ar-EG");
+    EXPECT_EQ(catalogs.findBestMatch("de"), "");
+
+    catalogs.setLanguage("ar");
+    EXPECT_FALSE(catalogs.isFollowingSystem());
+    EXPECT_EQ(getText("menu.play"), "العب");
+    catalogs.setFallback("pt");
+    EXPECT_EQ(getText("hello"), "Olá");
+    EXPECT_EQ(refusalOf([&] { catalogs.setFallback("de"); }), R"(No localization table was added for "de".)");
+
+    const std::uint64_t plain = catalogs.getRevision();
+    catalogs.setPseudo(true);
+    EXPECT_TRUE(catalogs.isPseudo());
+    EXPECT_GT(catalogs.getRevision(), plain);
+    EXPECT_EQ(getText("hello"), "« Ólá . »");
+    catalogs.setPseudo(false);
+    catalogs.followSystem();
+    EXPECT_TRUE(catalogs.isFollowingSystem());
+    EXPECT_EQ(refusalOf([&] { catalogs.add("de", core::Variant::fromList({})); }), "The table of \"localization.add\" needs an object, not [].");
+}
+
 TEST_F(CatalogSourcesTest, FillsTheTextsOfPluginsAndTellsThemOfEveryNewLanguage) {
     const core::Variant arguments = core::Variant::fromMap({{"name", core::Variant::fromString("Ana")}, {"count", core::Variant::fromInteger(2)}});
     Remote remote;
@@ -174,7 +212,8 @@ TEST_F(CatalogSourcesTest, FillsTheTextsOfPluginsAndTellsThemOfEveryNewLanguage)
     EXPECT_TRUE(catalogs.has("greeting"));
     EXPECT_FALSE(catalogs.has("missing"));
     EXPECT_EQ(catalogs.getText("missing", core::Variant()), "missing");
-    EXPECT_EQ(refusalOf([&] { (void)catalogs.getText("greeting", core::Variant::fromMap({{"name", core::Variant::fromList({})}})); }), R"(The argument "name" of the text "greeting" is no text, number or boolean.)");
+    EXPECT_EQ(catalogs.getText("greeting", core::Variant::fromMap({{"name", core::Variant::fromList({core::Variant::fromInteger(1)})}})), "Hello, [1]!");
+    EXPECT_EQ(refusalOf([&] { (void)catalogs.getText("greeting", core::Variant::fromList({})); }), "The arguments of a text are a map of their names, or nothing.");
 
     std::vector<std::string> heard;
     const HaylenOwner owner = lifetimes.create({.parent = 0, .next = nullptr});

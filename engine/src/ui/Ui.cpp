@@ -35,7 +35,7 @@
 #include "haylen/input/VirtualInput.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/io/Path.hpp"
-#include "haylen/localization/Catalog.hpp"
+#include "haylen/localization/CatalogsClient.hpp"
 #include "haylen/math/Easing.hpp"
 #include "haylen/platform/Accessibility.hpp"
 #include "haylen/platform/EmbeddedRuntime.hpp"
@@ -169,7 +169,7 @@ void Ui::start(core::Engine& engine, core::Lifetime value, platform::NativeViews
         .runtimes = [&engine](std::uint64_t id) { return findRuntime(engine, id); },
         .formatter = formatter,
     };
-    context = std::make_unique<ui::Context>(*backend, focus, drag, items, engine.getService<localization::Catalog>(), engine.getService<input::Input>(), engine.getJobs(), contextSources, engine.getService<haylen::text::TextPlugin>().getRegistry());
+    context = std::make_unique<ui::Context>(*backend, focus, drag, items, engine.findClient<localization::CatalogsClient>(), engine.getService<input::Input>(), engine.getJobs(), contextSources, engine.getService<haylen::text::TextPlugin>().getRegistry());
     // clang-format on
     nativeViews = std::make_unique<ui::NativeViewCompositor>(engine, nativeViewsClient);
     context->setNativeViews(nativeViews.get());
@@ -425,10 +425,11 @@ void Ui::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     images->beginFrame();
 
     // Text reads in the current language, and an automatic direction takes the one that language declares.
-    const localization::Catalog& catalog = engine.getService<localization::Catalog>();
-    const bool known = !catalog.getLanguage().empty();
-    const text::Direction resolved = direction == text::Direction::Auto ? (known ? catalog.getDirection(catalog.getLanguage()) : text::Direction::LeftToRight) : direction;
-    context->setBaseWriting(resolved, catalog.getLanguage());
+    const localization::CatalogsClient catalogs = engine.findClient<localization::CatalogsClient>();
+    const std::string_view language = catalogs.getLanguage();
+    const bool rightToLeft = !language.empty() && catalogs.isRightToLeft(language);
+    const text::Direction resolved = direction == text::Direction::Auto ? (rightToLeft ? text::Direction::RightToLeft : text::Direction::LeftToRight) : direction;
+    context->setBaseWriting(resolved, std::string(language));
     focus.update(screenNavigation, backend->getKeys(), guiLayer->getWithheldActions(), engine.getService<input::Input>().getLastDevice(), engine.getWindow().hasPointerDevice(), backend->getPointer());
 
     // The actions of screen readers reach the elements of the last frame, which the tree forgets once it starts the elements of this one.
@@ -443,7 +444,7 @@ void Ui::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     tree.setEnabled(accessibility.isTreeWanted());
     tree.beginFrame();
 
-    const ui::SurfaceRunner::Frame frame{.delta = delta, .elapsed = elapsed, .navigation = navigationInput, .textCurve = textCurve, .conditions = conditions, .direction = resolved, .language = catalog.getLanguage(), .longPressDuration = longPressDuration};
+    const ui::SurfaceRunner::Frame frame{.delta = delta, .elapsed = elapsed, .navigation = navigationInput, .textCurve = textCurve, .conditions = conditions, .direction = resolved, .language = language, .longPressDuration = longPressDuration};
     for (const std::unique_ptr<ui::SurfaceRunner>& runner : surfaces) {
         runner->beginFrame(engine, frame, runner.get() == focusedSurface);
     }

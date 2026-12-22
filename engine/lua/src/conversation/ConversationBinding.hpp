@@ -6,6 +6,7 @@
 
 #include "haylen/conversation/Conversation.hpp"
 #include "haylen/conversation/ConversationState.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/lua/Type.hpp"
 
 struct lua_State;
@@ -36,7 +37,7 @@ class ConversationBinding final {
     static constexpr std::array<std::string_view, 2> kStartFields{"variables", "seed"};
 
     static void pushState(lua_State* L, std::shared_ptr<haylen::conversation::ConversationState> state);
-    static void pushText(lua_State* L, const std::string& key, const haylen::core::Json& variables);
+    static void pushText(lua_State* L, const std::string& key, const haylen::core::Variant& arguments);
     static void deliver(haylen::conversation::ConversationState& state);
 
     static int open(lua_State* L);

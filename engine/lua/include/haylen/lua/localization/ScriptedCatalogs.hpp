@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e35ddb6712f0227f2713b354cde24d0b7a13c690fd64fea3fd7fc0ebea829770`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `590f1147964b49604cd61edef0c2888b06cda12d1dbb37b752ab73bb7d8b991d`.
 #pragma once
 
 #include <exception>
@@ -76,6 +76,136 @@ class ScriptedCatalogs final : public haylen::localization::CatalogsProvider, pu
         } catch (const std::exception& failure) {
             reportFailure(failure);
         }
+    }
+
+    [[nodiscard]] bool isFollowingSystem() noexcept override {
+        bool result{};
+        try {
+            // clang-format off
+            runMethod("isFollowingSystem", [&](lua_State* L) {
+                callMethod(L, 0, 1);
+                result = haylen::lua::Stack::read<bool>(L, -1);
+            });
+            // clang-format on
+        } catch (const std::exception& failure) {
+            reportFailure(failure);
+        }
+        return result;
+    }
+
+    void setFallback(std::string_view language) override {
+        // clang-format off
+        runMethod("setFallback", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, language);
+            callMethod(L, 1, 0);
+        });
+        // clang-format on
+    }
+
+    void add(std::string_view language, const haylen::core::Variant& texts) override {
+        // clang-format off
+        runMethod("add", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, language);
+            haylen::lua::VariantConverter::push(L, texts);
+            callMethod(L, 2, 0);
+        });
+        // clang-format on
+    }
+
+    [[nodiscard]] std::uint32_t getLanguageCount() noexcept override {
+        std::uint32_t result{};
+        try {
+            // clang-format off
+            runMethod("getLanguageCount", [&](lua_State* L) {
+                callMethod(L, 0, 1);
+                result = haylen::lua::Stack::read<std::uint32_t>(L, -1);
+            });
+            // clang-format on
+        } catch (const std::exception& failure) {
+            reportFailure(failure);
+        }
+        return result;
+    }
+
+    [[nodiscard]] std::string_view getLanguageAt(std::uint32_t index) override {
+        results.clear();
+        std::string_view result{};
+        // clang-format off
+        runMethod("getLanguageAt", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, index);
+            callMethod(L, 1, 1);
+            result = results.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
+        });
+        // clang-format on
+        return result;
+    }
+
+    [[nodiscard]] std::string_view findBestMatch(std::string_view tag) override {
+        results.clear();
+        std::string_view result{};
+        // clang-format off
+        runMethod("findBestMatch", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, tag);
+            callMethod(L, 1, 1);
+            result = results.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
+        });
+        // clang-format on
+        return result;
+    }
+
+    [[nodiscard]] bool isRightToLeft(std::string_view language) override {
+        bool result{};
+        // clang-format off
+        runMethod("isRightToLeft", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, language);
+            callMethod(L, 1, 1);
+            result = haylen::lua::Stack::read<bool>(L, -1);
+        });
+        // clang-format on
+        return result;
+    }
+
+    void setPseudo(bool value) noexcept override {
+        try {
+            // clang-format off
+            runMethod("setPseudo", [&](lua_State* L) {
+                haylen::lua::Stack::push(L, value);
+                callMethod(L, 1, 0);
+            });
+            // clang-format on
+        } catch (const std::exception& failure) {
+            reportFailure(failure);
+        }
+    }
+
+    [[nodiscard]] bool isPseudo() noexcept override {
+        bool result{};
+        try {
+            // clang-format off
+            runMethod("isPseudo", [&](lua_State* L) {
+                callMethod(L, 0, 1);
+                result = haylen::lua::Stack::read<bool>(L, -1);
+            });
+            // clang-format on
+        } catch (const std::exception& failure) {
+            reportFailure(failure);
+        }
+        return result;
+    }
+
+    [[nodiscard]] std::uint64_t getRevision() noexcept override {
+        std::uint64_t result{};
+        try {
+            // clang-format off
+            runMethod("getRevision", [&](lua_State* L) {
+                callMethod(L, 0, 1);
+                result = haylen::lua::Stack::read<std::uint64_t>(L, -1);
+            });
+            // clang-format on
+        } catch (const std::exception& failure) {
+            reportFailure(failure);
+        }
+        return result;
     }
 
     [[nodiscard]] bool has(std::string_view key) noexcept override {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `f28b32b395999cf39fa9269f1ac07b1498f8c7ba7f08fff2e5b29e3f35dbc61b`.
+// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `1fa8fd7fc7b53e23a931408e7b58eba8c335baf4e4b001b252e5cd043fb5e815`.
 #pragma once
 
 #include <array>
@@ -124,6 +124,62 @@ class CatalogsClient final {
 
     void followSystem() const noexcept {
         table->followSystem(self);
+    }
+
+    [[nodiscard]] bool isFollowingSystem() const noexcept {
+        return table->isFollowingSystem(self);
+    }
+
+    void setFallback(std::string_view language) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setFallback(self, haylen::core::ContractValues::toC(language), failure.getError());
+        failure.check(code, kName, "setFallback");
+    }
+
+    void add(std::string_view language, const haylen::core::Variant& texts) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->add(self, haylen::core::ContractValues::toC(language), haylen::core::ContractValues::toC(texts), failure.getError());
+        failure.check(code, kName, "add");
+    }
+
+    [[nodiscard]] std::uint32_t getLanguageCount() const noexcept {
+        return table->getLanguageCount(self);
+    }
+
+    [[nodiscard]] std::string_view getLanguageAt(std::uint32_t index) const {
+        HaylenString result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getLanguageAt(self, index, &result, failure.getError());
+        failure.check(code, kName, "getLanguageAt");
+        return haylen::core::ContractValues::fromC(result);
+    }
+
+    [[nodiscard]] std::string_view findBestMatch(std::string_view tag) const {
+        HaylenString result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->findBestMatch(self, haylen::core::ContractValues::toC(tag), &result, failure.getError());
+        failure.check(code, kName, "findBestMatch");
+        return haylen::core::ContractValues::fromC(result);
+    }
+
+    [[nodiscard]] bool isRightToLeft(std::string_view language) const {
+        bool result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->isRightToLeft(self, haylen::core::ContractValues::toC(language), &result, failure.getError());
+        failure.check(code, kName, "isRightToLeft");
+        return result;
+    }
+
+    void setPseudo(bool value) const noexcept {
+        table->setPseudo(self, value);
+    }
+
+    [[nodiscard]] bool isPseudo() const noexcept {
+        return table->isPseudo(self);
+    }
+
+    [[nodiscard]] std::uint64_t getRevision() const noexcept {
+        return table->getRevision(self);
     }
 
     [[nodiscard]] bool has(std::string_view key) const noexcept {

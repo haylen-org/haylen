@@ -23,6 +23,7 @@
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/Video.hpp"
+#include "haylen/localization/CatalogsClient.hpp"
 #include "haylen/localization/FormatterClient.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
@@ -63,10 +64,6 @@ namespace haylen::input {
 class Input;
 class VirtualInput;
 } // namespace haylen::input
-
-namespace haylen::localization {
-class Catalog;
-}
 
 namespace haylen::platform {
 class EmbeddedRuntime;
@@ -238,7 +235,7 @@ class Context final {
         localization::FormatterClient formatter;
     };
 
-    Context(Backend& uiBackend, FocusNavigator& focusNavigator, DragSession& dragSession, ItemStack& itemStack, const localization::Catalog& textCatalog, const input::Input& devices, core::JobSystem& jobSystem, Sources sources, std::shared_ptr<text::RichTextRegistry> registry);
+    Context(Backend& uiBackend, FocusNavigator& focusNavigator, DragSession& dragSession, ItemStack& itemStack, localization::CatalogsClient textCatalogs, const input::Input& devices, core::JobSystem& jobSystem, Sources sources, std::shared_ptr<text::RichTextRegistry> registry);
 
     // The active theme, which every node reads from unless a node around it gives a theme or a style of its own.
     void setTheme(const Theme& value) noexcept {
@@ -808,7 +805,7 @@ class Context final {
     FocusNavigator& focus;
     DragSession& drag;
     ItemStack& items;
-    const localization::Catalog& catalog;
+    localization::CatalogsClient catalogs;
     const input::Input& input;
     core::JobSystem& jobs;
     Sources sources;

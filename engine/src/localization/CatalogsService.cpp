@@ -1,11 +1,16 @@
 #include "localization/CatalogsService.hpp"
 
-#include <cstddef>
+#include <cstdint>
 #include <format>
-#include <span>
 #include <stdexcept>
+#include <string>
+#include <vector>
 
+#include "core/VariantJson.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/Json.hpp"
+#include "haylen/core/JsonReader.hpp"
+#include "haylen/text/Direction.hpp"
 
 namespace haylen::localization {
 
@@ -29,15 +34,43 @@ void CatalogsService::followSystem() noexcept {
     catalog.followSystem();
 }
 
-bool CatalogsService::has(std::string_view key) noexcept {
-    return catalog.has(key);
+bool CatalogsService::isFollowingSystem() noexcept {
+    return catalog.isFollowingSystem();
 }
 
-std::string_view CatalogsService::getText(std::string_view key, const core::Variant& arguments) {
-    const core::Json filled = toArguments(key, arguments);
-    text.clear();
+void CatalogsService::setFallback(std::string_view language) {
     try {
-        catalog.appendText(text, key, filled);
+        catalog.setFallback(language);
+    } catch (const std::invalid_argument& error) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());
+    }
+}
+
+void CatalogsService::add(std::string_view language, const core::Variant& texts) {
+    try {
+        const core::Json table = core::VariantJson::toJson(texts);
+        catalog.add(std::string(language), core::JsonReader::fromTable(table, "localization.add"));
+    } catch (const std::invalid_argument& error) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());
+    }
+}
+
+std::uint32_t CatalogsService::getLanguageCount() noexcept {
+    return static_cast<std::uint32_t>(catalog.getLanguages().size());
+}
+
+std::string_view CatalogsService::getLanguageAt(std::uint32_t index) {
+    const std::vector<std::string>& languages = catalog.getLanguages();
+    if (index >= languages.size()) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The catalog has {} languages, so it has no language at the place {}.", languages.size(), index));
+    }
+
+    return languages[index];
+}
+
+std::string_view CatalogsService::findBestMatch(std::string_view tag) {
+    try {
+        text = catalog.findBestMatch(tag).value_or(std::string());
     } catch (const std::invalid_argument& error) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());
     }
@@ -45,47 +78,39 @@ std::string_view CatalogsService::getText(std::string_view key, const core::Vari
     return text;
 }
 
-core::Json CatalogsService::toArguments(std::string_view key, const core::Variant& arguments) {
-    core::Json filled = core::Json::object();
-    if (arguments.isNil()) {
-        return filled;
+bool CatalogsService::isRightToLeft(std::string_view language) {
+    try {
+        return catalog.getDirection(language) == text::Direction::RightToLeft;
+    } catch (const std::invalid_argument& error) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());
+    }
+}
+
+void CatalogsService::setPseudo(bool value) noexcept {
+    catalog.setPseudo(value);
+}
+
+bool CatalogsService::isPseudo() noexcept {
+    return catalog.isPseudo();
+}
+
+std::uint64_t CatalogsService::getRevision() noexcept {
+    return catalog.getRevision();
+}
+
+bool CatalogsService::has(std::string_view key) noexcept {
+    return catalog.has(key);
+}
+
+std::string_view CatalogsService::getText(std::string_view key, const core::Variant& arguments) {
+    text.clear();
+    try {
+        catalog.appendText(text, key, arguments);
+    } catch (const std::invalid_argument& error) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());
     }
 
-    if (arguments.getKind() != core::Variant::Kind::Map) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The arguments of the text \"{}\" are a map of their names, or null for none.", key));
-    }
-
-    const std::span<const std::string> names = arguments.getKeys();
-    const std::span<const core::Variant> values = arguments.getValues();
-    for (std::size_t index = 0; index < names.size(); ++index) {
-        const core::Variant& value = values[index];
-        switch (value.getKind()) {
-        case core::Variant::Kind::Bool:
-            filled[names[index]] = value.getBool();
-            break;
-        case core::Variant::Kind::Integer:
-            filled[names[index]] = value.getInteger();
-            break;
-        case core::Variant::Kind::Number:
-            filled[names[index]] = value.getNumber();
-            break;
-        case core::Variant::Kind::String:
-            filled[names[index]] = value.getString();
-            break;
-        case core::Variant::Kind::Null:
-        case core::Variant::Kind::Vec2:
-        case core::Variant::Kind::Vec3:
-        case core::Variant::Kind::Vec4:
-        case core::Variant::Kind::Quat:
-        case core::Variant::Kind::Color:
-        case core::Variant::Kind::Object:
-        case core::Variant::Kind::List:
-        case core::Variant::Kind::Map:
-            throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The argument \"{}\" of the text \"{}\" is no text, number or boolean.", names[index], key));
-        }
-    }
-
-    return filled;
+    return text;
 }
 
 } // namespace haylen::localization

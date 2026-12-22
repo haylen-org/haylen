@@ -69,6 +69,96 @@
           "parameters": []
         },
         {
+          "name": "isFollowingSystem",
+          "documentation": "Returns whether the current language follows the languages of the system, which it does until the app picks one.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "bool", "documentation": "Whether the language follows the system."}
+        },
+        {
+          "name": "setFallback",
+          "documentation": "Picks the fallback language, whose texts fill the keys that the current language lacks, among the added languages.",
+          "thread": "frame",
+          "errors": ["invalid"],
+          "parameters": [
+            {"name": "language", "type": "string", "documentation": "The language tag of an added language, written with `-` or `_` in any case."}
+          ]
+        },
+        {
+          "name": "add",
+          "documentation": "Adds the texts of a language or merges them into the texts it has. Nested maps become dotted keys, a map whose keys are only plural categories, always with `other`, is a plural form, and the entry `@direction` declares the direction of the language, `leftToRight` or `rightToLeft`. The first language added is the fallback language until the app picks another.",
+          "thread": "frame",
+          "errors": ["invalid"],
+          "parameters": [
+            {"name": "language", "type": "string", "documentation": "The language tag, written with `-` or `_` in any case."},
+            {"name": "texts", "type": "variant", "documentation": "The map of the texts by their keys."}
+          ]
+        },
+        {
+          "name": "getLanguageCount",
+          "documentation": "Counts the added languages.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "u32", "documentation": "The number of added languages."}
+        },
+        {
+          "name": "getLanguageAt",
+          "documentation": "Returns an added language by its place in the order the languages were first added.",
+          "thread": "frame",
+          "errors": ["invalid"],
+          "parameters": [
+            {"name": "index", "type": "u32", "documentation": "The place of the language, from 0."}
+          ],
+          "returns": {"type": "string", "documentation": "The language in the canonical form of BCP 47."}
+        },
+        {
+          "name": "findBestMatch",
+          "documentation": "Returns the added language closest to a language tag: the tag itself, then the tag without its last subtag, again and again, then the first added language of the same language whose script agrees.",
+          "thread": "frame",
+          "errors": ["invalid"],
+          "parameters": [
+            {"name": "tag", "type": "string", "documentation": "The language tag, written with `-` or `_` in any case."}
+          ],
+          "returns": {"type": "string", "documentation": "The added language, or an empty text when none is close."}
+        },
+        {
+          "name": "isRightToLeft",
+          "documentation": "Returns whether an added language writes from right to left, as its texts declare.",
+          "thread": "frame",
+          "errors": ["invalid"],
+          "parameters": [
+            {"name": "language", "type": "string", "documentation": "The language tag of an added language."}
+          ],
+          "returns": {"type": "bool", "documentation": "Whether the language writes from right to left."}
+        },
+        {
+          "name": "setPseudo",
+          "documentation": "Turns every text into a pseudo translation while it is on: accented letters, a third longer and between guillemets, with the placeholders and the tags of rich text kept, so text that overflows its space, that a font cannot draw or that skipped the catalog shows without translating the app.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "value", "type": "bool", "documentation": "Whether the texts show as a pseudo translation."}
+          ]
+        },
+        {
+          "name": "isPseudo",
+          "documentation": "Returns whether the texts show as a pseudo translation.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "bool", "documentation": "Whether the pseudo translation is on."}
+        },
+        {
+          "name": "getRevision",
+          "documentation": "Returns a number that grows whenever a text that `getText` answers may change: the language, the fallback, the pseudo translation or the texts of a language changed. The interface of the app keeps each text it translated until the number grows.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "u64", "documentation": "The revision of the texts, which starts above 0."}
+        },
+        {
           "name": "has",
           "documentation": "Returns whether the current or the fallback language holds a text for the key.",
           "thread": "frame",
@@ -85,7 +175,7 @@
           "errors": ["invalid"],
           "parameters": [
             {"name": "key", "type": "string", "documentation": "The dotted key of the text."},
-            {"name": "arguments", "type": "variant", "documentation": "A map of the arguments by their names, each a text, a number or a boolean, or null for none."}
+            {"name": "arguments", "type": "variant", "documentation": "A map of the arguments by their names, or null for none. A text shows as it is, a whole number without a fraction and any other value as JSON writes it."}
           ],
           "returns": {"type": "string", "documentation": "The text, or the key itself when no language holds it."}
         }

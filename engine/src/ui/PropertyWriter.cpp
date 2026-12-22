@@ -4,6 +4,7 @@
 #include <optional>
 #include <string_view>
 
+#include "core/VariantJson.hpp"
 #include "haylen/core/JsonNumber.hpp"
 
 namespace haylen::ui {
@@ -38,8 +39,8 @@ core::Json PropertyWriter::toJson(const TextValue& value) {
     }
 
     core::Json translation{{"key", value.key}};
-    if (!value.arguments.empty()) {
-        translation["args"] = value.arguments;
+    if (!value.arguments.isNil() && !value.arguments.getKeys().empty()) {
+        translation["args"] = core::VariantJson::toJson(value.arguments);
     }
 
     return translation;

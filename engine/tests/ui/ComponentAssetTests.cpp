@@ -19,6 +19,7 @@
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/localization/LocalizationPlugin.hpp"
 #include "haylen/math/Color.hpp"
@@ -135,7 +136,7 @@ TEST_F(ComponentAssetTest, LoadsImagesThemesAndTranslations) {
     EXPECT_THROW((void)getEngine().getAssets().load<std::shared_ptr<const Theme>>("theme", "themes/wood.json", core::Json{{"base", 3}}), assets::LoadError);
 
     getEngine().getService<localization::LocalizationPlugin>().loadFolder("i18n");
-    EXPECT_EQ(getUi().getContext().getText({.literal = {}, .key = "menu.play", .arguments = {{"n", 2}}}), "Play 2");
+    EXPECT_EQ(getUi().getContext().getText({.literal = {}, .key = "menu.play", .arguments = core::Variant::fromMap({{"n", core::Variant::fromInteger(2)}})}), "Play 2");
     EXPECT_EQ(getUi().getContext().getText({.literal = "plain"}), "plain");
 
     mount(R"({"kind": "image", "image": "ui/missing.png"})");

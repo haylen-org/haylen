@@ -36,7 +36,6 @@ class FilePreview final : public Component {
 
   private:
     [[nodiscard]] core::Json makeFallback() const;
-    [[nodiscard]] static core::Json toJson(const TextValue& text);
 
     std::string file;
     TextValue noPreviewText{.literal = "This file has no preview."};

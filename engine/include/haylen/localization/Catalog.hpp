@@ -13,6 +13,7 @@
 
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/text/Direction.hpp"
 
 namespace haylen::localization {
@@ -67,18 +68,24 @@ class Catalog final {
 
     [[nodiscard]] bool has(std::string_view key) const;
 
-    // Replaces `{name}` placeholders with the arguments, and `{{` and `}}` with single braces. A `count` argument picks the plural form by the plural rules of the language that holds the text, an `ordinal` argument of `true` picks it by the ordinal rules, a `zero` form takes a count of 0 whatever the rules say, and a form that the entry lacks falls back to `other`.
-    [[nodiscard]] std::string getText(std::string_view key, const core::Json& arguments = core::Json::object()) const;
+    // Returns a number that grows whenever a text that `getText` returns may change, which starts above 0.
+    [[nodiscard]] std::uint64_t getRevision() const noexcept {
+        return revision;
+    }
+
+    // Replaces `{name}` placeholders with the arguments, a map of their names or nothing, and `{{` and `}}` with single braces. A `count` argument picks the plural form by the plural rules of the language that holds the text, an `ordinal` argument of `true` picks it by the ordinal rules, a `zero` form takes a count of 0 whatever the rules say, and a form that the entry lacks falls back to `other`. Throws `std::invalid_argument` for arguments that are no map.
+    [[nodiscard]] std::string getText(std::string_view key, const core::Variant& arguments = {}) const;
 
     // Appends what `getText` returns to a text that keeps its storage, such as a label that the UI translates every frame.
-    void appendText(std::string& text, std::string_view key, const core::Json& arguments) const;
+    void appendText(std::string& text, std::string_view key, const core::Variant& arguments) const;
 
     // Fills a text that is not in the catalog the way the catalog fills its own: `{name}` placeholders take the arguments, `{{` and `}}` give single braces, and a placeholder without an argument stays as it is.
-    [[nodiscard]] static std::string format(std::string_view pattern, const core::Json& arguments);
+    [[nodiscard]] static std::string format(std::string_view pattern, const core::Variant& arguments);
 
     // Turns every text of the catalog into a pseudo translation while it is on: accented letters, a third longer and between guillemets, with the placeholders and the tags of rich text kept. Text that overflows its space, that a font cannot draw or that skipped the catalog then shows without translating the app.
     void setPseudo(bool value) noexcept {
         pseudo = value;
+        ++revision;
     }
     [[nodiscard]] bool isPseudo() const noexcept {
         return pseudo;
@@ -102,8 +109,11 @@ class Catalog final {
 
     static constexpr std::size_t kMaxDepth = 32;
 
-    // The room of a whole number below 1e15 with its sign.
-    static constexpr std::size_t kWholeNumberSize = 24;
+    // The room of the shortest text of any number of 64 bits.
+    static constexpr std::size_t kNumberSize = 32;
+
+    // The largest number that shows as a whole number without a fraction.
+    static constexpr double kWholeNumberLimit = 1e15;
 
     // A plural form holds only texts of plural categories, and always `other`.
     [[nodiscard]] static bool isPlural(const core::Json& value);
@@ -111,9 +121,13 @@ class Catalog final {
 
     // Adds the entries of a language table to the table of its language, and returns the direction that the table declares.
     [[nodiscard]] static std::optional<text::Direction> read(const core::JsonReader& table, Table& entries);
-    static void checkArguments(const core::Json& arguments);
-    static void appendFormatted(std::string& text, std::string_view pattern, const core::Json& arguments);
-    static void appendArgument(std::string& text, const core::Json& value);
+    static void checkArguments(const core::Variant& arguments);
+    [[nodiscard]] static const core::Variant* findArgument(const core::Variant& arguments, std::string_view name);
+    [[nodiscard]] static std::optional<double> findCount(const core::Variant& arguments);
+    static void appendFormatted(std::string& text, std::string_view pattern, const core::Variant& arguments);
+    static void appendArgument(std::string& text, const core::Variant& value);
+    static void appendInteger(std::string& text, std::int64_t number);
+    static void appendNumber(std::string& text, double number);
     [[nodiscard]] static std::string translatePseudo(std::string_view pattern);
 
     [[nodiscard]] static const core::Json* findEntry(const Tables& source, std::string_view tag, std::string_view key);
@@ -136,6 +150,7 @@ class Catalog final {
     std::string language;
     std::string fallback;
     bool pseudo = false;
+    std::uint64_t revision = 1;
 };
 
 } // namespace haylen::localization

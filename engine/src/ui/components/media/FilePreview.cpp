@@ -3,6 +3,7 @@
 #include <string_view>
 
 #include "haylen/ui/ComponentRegistry.hpp"
+#include "haylen/ui/PropertyWriter.hpp"
 #include "haylen/ui/tools/FilePreviews.hpp"
 
 namespace haylen::ui {
@@ -36,16 +37,8 @@ core::Json FilePreview::makeFallback() const {
     const std::string_view path = file;
     const std::string_view name = path.substr(path.find_last_of('/') + 1);
     core::Json title{{"kind", "label"}, {"text", name}, {"font", "heading"}, {"textAlign", "center"}};
-    core::Json caption{{"kind", "label"}, {"text", toJson(noPreviewText)}, {"font", "caption"}, {"textAlign", "center"}, {"wrap", true}};
+    core::Json caption{{"kind", "label"}, {"text", PropertyWriter::toJson(noPreviewText)}, {"font", "caption"}, {"textAlign", "center"}, {"wrap", true}};
     return core::Json{{"kind", "column"}, {"justify", "center"}, {"alignItems", "center"}, {"children", core::Json::array({std::move(title), std::move(caption)})}};
-}
-
-core::Json FilePreview::toJson(const TextValue& text) {
-    if (text.key.empty()) {
-        return text.literal;
-    }
-
-    return core::Json{{"key", text.key}, {"args", text.arguments}};
 }
 
 math::Vec2 FilePreview::measureContent(LayoutContext& layout, const Constraints& constraints) {

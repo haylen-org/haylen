@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <iterator>
 #include <limits>
@@ -13,7 +14,6 @@
 
 #include "haylen/core/Utf8.hpp"
 #include "haylen/input/VirtualInput.hpp"
-#include "haylen/localization/Catalog.hpp"
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/RichTextRegistry.hpp"
 #include "haylen/ui/Backend.hpp"
@@ -44,7 +44,7 @@ Context::EventRedirect::~EventRedirect() {
     context.redirect = previous;
 }
 
-Context::Context(Backend& uiBackend, FocusNavigator& focusNavigator, DragSession& dragSession, ItemStack& itemStack, const localization::Catalog& textCatalog, const input::Input& devices, core::JobSystem& jobSystem, Sources contextSources, std::shared_ptr<text::RichTextRegistry> registry) : backend(uiBackend), focus(focusNavigator), drag(dragSession), items(itemStack), catalog(textCatalog), input(devices), jobs(jobSystem), sources(std::move(contextSources)), textRegistry(std::move(registry)) {}
+Context::Context(Backend& uiBackend, FocusNavigator& focusNavigator, DragSession& dragSession, ItemStack& itemStack, localization::CatalogsClient textCatalogs, const input::Input& devices, core::JobSystem& jobSystem, Sources contextSources, std::shared_ptr<text::RichTextRegistry> registry) : backend(uiBackend), focus(focusNavigator), drag(dragSession), items(itemStack), catalogs(textCatalogs), input(devices), jobs(jobSystem), sources(std::move(contextSources)), textRegistry(std::move(registry)) {}
 
 template <typename Value, typename FromStyle, typename FromTheme> Value Context::resolve(const FromStyle& fromStyle, const FromTheme& fromTheme) const {
     for (auto layer = layers.rbegin(); layer != layers.rend(); ++layer) {
@@ -349,8 +349,15 @@ std::string_view Context::getText(const TextValue& value) {
         return value.literal;
     }
 
+    // A text keeps its translation until the catalog changes, so a text that the frame before drew reaches no catalog and allocates nothing.
+    const std::uint64_t revision = catalogs.getRevision();
+    if (value.translation.revision != revision) {
+        value.translation.text.assign(catalogs.getText(value.key, value.arguments));
+        value.translation.revision = revision;
+    }
+
     std::string& translated = getFrameText();
-    catalog.appendText(translated, value.key, value.arguments);
+    translated.assign(value.translation.text);
     return translated;
 }
 

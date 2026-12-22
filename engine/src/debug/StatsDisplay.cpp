@@ -10,12 +10,10 @@
 #include "haylen/audio/MixerClient.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FrameClock.hpp"
-#include "haylen/core/SceneManager.hpp"
-#include "haylen/core/TimerScheduler.hpp"
-#include "haylen/core/TweenManager.hpp"
 #include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
 #include "haylen/debug/Profiler.hpp"
+#include "haylen/debug/Stats.hpp"
 #include "haylen/graphics/ScreenCanvas.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/platform/Window.hpp"
@@ -83,7 +81,7 @@ void StatsDisplay::format(core::Engine& engine, const Counters& rendering) {
             break;
         }
         case Item::Counters:
-            std::format_to(out, "Scenes {}, tweens {}, timers {}", engine.getService<core::SceneManager>().size(), engine.getService<core::TweenManager>().size(), engine.getService<core::TimerScheduler>().size());
+            std::format_to(out, "Scenes {}, tweens {}, timers {}", Stats::countScenes(engine), Stats::countTweens(engine), Stats::countTimers(engine));
             break;
         case Item::Physics2D:
             std::format_to(out, "Bodies 2D {}, contacts 2D {}", countAlive("PhysicsBody2D"), countAlive("PhysicsContact2D"));

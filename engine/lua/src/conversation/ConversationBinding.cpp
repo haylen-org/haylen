@@ -13,7 +13,9 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/localization/Catalog.hpp"
+#include "haylen/localization/CatalogsClient.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/JsonConverter.hpp"
@@ -35,9 +37,14 @@ void ConversationBinding::pushState(lua_State* L, std::shared_ptr<haylen::conver
 }
 
 // A key of the catalog becomes its text, and anything else is the text itself, both with the variables in their placeholders.
-void ConversationBinding::pushText(lua_State* L, const std::string& key, const haylen::core::Json& variables) {
-    const haylen::localization::Catalog& catalog = lua::Runtime::getEngine(L).getService<haylen::localization::Catalog>();
-    lua::Stack::push(L, catalog.has(key) ? catalog.getText(key, variables) : haylen::localization::Catalog::format(key, variables));
+void ConversationBinding::pushText(lua_State* L, const std::string& key, const haylen::core::Variant& arguments) {
+    const haylen::localization::CatalogsClient catalogs = lua::Runtime::getEngine(L).findClient<haylen::localization::CatalogsClient>();
+    if (catalogs.has(key)) {
+        lua::Stack::push(L, catalogs.getText(key, arguments));
+        return;
+    }
+
+    lua::Stack::push(L, haylen::localization::Catalog::format(key, arguments));
 }
 
 // Listeners run after the step that ran the commands returned, so a listener may advance the state.
@@ -113,7 +120,7 @@ int ConversationBinding::line(lua_State* L) {
     lua_createtable(L, 0, 4);
     lua::Stack::push(L, shown.speaker);
     lua_setfield(L, -2, "speaker");
-    pushText(L, shown.text, state.getVariables());
+    pushText(L, shown.text, state.getArguments());
     lua_setfield(L, -2, "text");
     lua::Stack::push(L, shown.text);
     lua_setfield(L, -2, "key");
@@ -126,10 +133,11 @@ int ConversationBinding::line(lua_State* L) {
 int ConversationBinding::choices(lua_State* L) {
     const haylen::conversation::ConversationState& state = lua::Userdata::check<haylen::conversation::ConversationState>(L, 1);
     const std::vector<haylen::conversation::ConversationState::Choice>& offered = state.getChoices();
+    const haylen::core::Variant arguments = state.getArguments();
     lua_createtable(L, static_cast<int>(offered.size()), 0);
     for (std::size_t index = 0; index < offered.size(); ++index) {
         lua_createtable(L, 0, 2);
-        pushText(L, offered[index].text, state.getVariables());
+        pushText(L, offered[index].text, arguments);
         lua_setfield(L, -2, "text");
         lua::Stack::push(L, offered[index].text);
         lua_setfield(L, -2, "key");

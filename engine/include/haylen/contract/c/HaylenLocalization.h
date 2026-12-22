@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `2c19ce72aeb29746aaf2ed38889415bfffe97b3eb8fc5789fd4f44072adf3ddd`.
+// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `272d0bfbf0663da2e494d77c3393ffbd7710872c63534b9b7602ea4fd7277cac`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -104,6 +104,26 @@ typedef struct HaylenLocalizationCatalogsTable {
     HaylenResult (*setLanguage)(void* self, HaylenString language, HaylenError* error);
     // Lets the current language follow the languages that the person prefers on the system again.
     void (*followSystem)(void* self);
+    // Returns whether the current language follows the languages of the system, which it does until the app picks one.
+    bool (*isFollowingSystem)(void* self);
+    // Picks the fallback language, whose texts fill the keys that the current language lacks, among the added languages.
+    HaylenResult (*setFallback)(void* self, HaylenString language, HaylenError* error);
+    // Adds the texts of a language or merges them into the texts it has. Nested maps become dotted keys, a map whose keys are only plural categories, always with `other`, is a plural form, and the entry `@direction` declares the direction of the language, `leftToRight` or `rightToLeft`. The first language added is the fallback language until the app picks another.
+    HaylenResult (*add)(void* self, HaylenString language, HaylenVariant texts, HaylenError* error);
+    // Counts the added languages.
+    uint32_t (*getLanguageCount)(void* self);
+    // Returns an added language by its place in the order the languages were first added.
+    HaylenResult (*getLanguageAt)(void* self, uint32_t index, HaylenString* result, HaylenError* error);
+    // Returns the added language closest to a language tag: the tag itself, then the tag without its last subtag, again and again, then the first added language of the same language whose script agrees.
+    HaylenResult (*findBestMatch)(void* self, HaylenString tag, HaylenString* result, HaylenError* error);
+    // Returns whether an added language writes from right to left, as its texts declare.
+    HaylenResult (*isRightToLeft)(void* self, HaylenString language, bool* result, HaylenError* error);
+    // Turns every text into a pseudo translation while it is on: accented letters, a third longer and between guillemets, with the placeholders and the tags of rich text kept, so text that overflows its space, that a font cannot draw or that skipped the catalog shows without translating the app.
+    void (*setPseudo)(void* self, bool value);
+    // Returns whether the texts show as a pseudo translation.
+    bool (*isPseudo)(void* self);
+    // Returns a number that grows whenever a text that `getText` answers may change: the language, the fallback, the pseudo translation or the texts of a language changed. The interface of the app keeps each text it translated until the number grows.
+    uint64_t (*getRevision)(void* self);
     // Returns whether the current or the fallback language holds a text for the key.
     bool (*has)(void* self, HaylenString key);
     // Returns the text of the key in the current language with its placeholders filled: `{name}` takes the argument of the name, a `count` argument picks the plural form and `{{` and `}}` give single braces. The text stays valid until the next call of the service.

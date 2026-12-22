@@ -250,7 +250,7 @@ print(localization.normalizeTag('PT_br')) -- pt-BR
 
 #### localization.text(key, arguments)
 
-Returns the translated text of `key`, or `key` itself when neither the current nor the fallback language has it. The table `arguments` is optional, and arguments given as a list raise `Localization arguments must be a JSON object.`.
+Returns the translated text of `key`, or `key` itself when neither the current nor the fallback language has it. The table `arguments` is optional, and arguments given as a list raise `The arguments of a text are a table of their names, such as {name = 'Ana'}, or nothing.`.
 
 Placeholders work this way:
 
@@ -305,7 +305,7 @@ end
 
 #### localization.format(text, arguments)
 
-Fills the placeholders of `text`, a text that is not a key of the catalog. Use it for a text written in the code or in a data file before it is translated. It fills the placeholders the same way as [`localization.text`](#localizationtextkey-arguments). The text never goes through the catalog, so it shows without the pseudo translation. Arguments given as a list raise `Localization arguments must be a JSON object.`.
+Fills the placeholders of `text`, a text that is not a key of the catalog. Use it for a text written in the code or in a data file before it is translated. It fills the placeholders the same way as [`localization.text`](#localizationtextkey-arguments). The text never goes through the catalog, so it shows without the pseudo translation. Arguments given as a list raise `The arguments of a text are a table of their names, such as {name = 'Ana'}, or nothing.`.
 
 ```lua
 local localization = require('haylen.localization')
@@ -515,15 +515,14 @@ end)
 | `A localization table needs a language.` | The function `localization.add` received an empty language. |
 | `The language tag "<tag>" is not valid. Write a language such as "en", with a script or a region where it needs one, such as "zh-Hans", "pt-BR" or "pt_BR".` | A function received a text that is no language tag. |
 | `The localization file "<path>" is not named after a language tag. Name it after its language, such as "en.json", "pt-BR.json" or "pt_BR.json".` | The function `localization.loadFolder` found a file whose name is no language tag. |
-| `The table of "localization.add" needs an object, not <value>.` | The function `localization.add` received a list or another value instead of a table with string keys. |
+| `A table that a value holds is a list with the keys 1 to its length or a map with string keys, not a mix of both.` | The function `localization.add` received a list instead of a table with string keys, or a language table or the arguments hold a table with keys that are no strings. |
 | `The key "<key>" of the table of "localization.add" needs a text, a plural form or a group of entries, not <value>.` | A language table holds a number, a boolean or a list. A language file names itself in place of the table, as `of "locale/en.json"`. |
 | `The key "<key>" of the table of "localization.add" nests deeper than 32 levels.` | A language table nests its groups more than 32 levels deep. |
 | `The key "@direction" of the table of "localization.add" needs "leftToRight" or "rightToLeft", not <value>.` | A language table declares another direction. |
 | `The localization file "<path>" is not valid JSON.` | The function `localization.loadFolder` found a broken file. |
 | `No localization table was added for "<language>".` | The function `localization.setFallback` or `localization.direction` named a language that was never added. |
-| `Localization arguments must be a JSON object.` | The function `localization.text` or `localization.format` received a list as arguments. |
-| `A <type> cannot be converted to JSON.` | A language table or the arguments hold a function, a thread or a userdata. |
-| `A <type> key cannot be converted to JSON.` | A language table or the arguments hold a table with a key that is not a string or a number. |
+| `The arguments of a text are a table of their names, such as {name = 'Ana'}, or nothing.` | The function `localization.text` or `localization.format` received a list as arguments. |
+| `A value holds nil, booleans, numbers, strings, vectors, rotations, colors and tables of them, not a <type>.` | A language table or the arguments hold a function, a thread or another userdata. |
 | `A number to format must be finite.` | The function `localization.formatNumber` received NaN or an infinity. |
 | `The style of a number must be "decimal", "percent", "currency" or "compact".` | The function `localization.formatNumber` received another style. |
 | `Fraction digits run from 0 to 20, with the minimum not above the maximum.` | The fraction digits of `localization.formatNumber` are out of range. |

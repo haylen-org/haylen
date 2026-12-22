@@ -6,6 +6,8 @@
 #include <stdexcept>
 #include <utility>
 
+#include "core/VariantJson.hpp"
+
 namespace haylen::conversation {
 
 ConversationState::ConversationState(std::shared_ptr<const Conversation> graph, const core::Json& values, std::uint64_t seed) : conversation(std::move(graph)), variables(conversation->getVariables()), visits(conversation->getNodes().size(), 0), random(seed) {
@@ -152,6 +154,10 @@ core::Json ConversationState::lookup(std::string_view name) const {
 
 bool ConversationState::allows(const std::optional<Expression>& condition) const {
     return !condition || condition->test([this](std::string_view key) { return lookup(key); });
+}
+
+core::Variant ConversationState::getArguments() const {
+    return core::VariantJson::fromJson(variables);
 }
 
 void ConversationState::setVariable(const std::string& name, core::Json value) {

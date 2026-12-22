@@ -4,8 +4,10 @@
 #include <string>
 #include <vector>
 
+#include "core/VariantJson.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/localization/Catalog.hpp"
 
 namespace haylen::localization {
@@ -13,6 +15,10 @@ namespace haylen::localization {
 class CatalogTest : public ::testing::Test {
   protected:
     // Reads a table as the file of a language, which outlives the call that reads it when the table is a temporary of that call.
+    [[nodiscard]] static haylen::core::Variant arguments(const haylen::core::Json& value) {
+        return haylen::core::VariantJson::fromJson(value);
+    }
+
     [[nodiscard]] static haylen::core::JsonReader texts(const haylen::core::Json& table) {
         return {table, "locale/texts.json"};
     }
@@ -47,15 +53,15 @@ TEST_F(CatalogTest, TranslatesFormatsAndPluralizes) {
     EXPECT_EQ(catalog.getLanguage(), "en");
     EXPECT_EQ(catalog.getFallback(), "en");
     EXPECT_EQ(catalog.getText("menu.play"), "Play");
-    EXPECT_EQ(catalog.getText("greeting", {{"name", "Ana"}}), "Hello, Ana!");
-    EXPECT_EQ(catalog.getText("coins", {{"count", 0}}), "No coins");
-    EXPECT_EQ(catalog.getText("coins", {{"count", 1}}), "1 coin");
-    EXPECT_EQ(catalog.getText("coins", {{"count", 5}}), "5 coins");
-    EXPECT_EQ(catalog.getText("coins", {{"count", 2.5}}), "2.5 coins");
-    EXPECT_EQ(catalog.getText("coins", {{"count", 3.0}}), "3 coins");
+    EXPECT_EQ(catalog.getText("greeting", arguments({{"name", "Ana"}})), "Hello, Ana!");
+    EXPECT_EQ(catalog.getText("coins", arguments({{"count", 0}})), "No coins");
+    EXPECT_EQ(catalog.getText("coins", arguments({{"count", 1}})), "1 coin");
+    EXPECT_EQ(catalog.getText("coins", arguments({{"count", 5}})), "5 coins");
+    EXPECT_EQ(catalog.getText("coins", arguments({{"count", 2.5}})), "2.5 coins");
+    EXPECT_EQ(catalog.getText("coins", arguments({{"count", 3.0}})), "3 coins");
     EXPECT_EQ(catalog.getText("coins"), "{count} coins");
-    EXPECT_EQ(catalog.getText("trees", {{"count", 1}}), "1 trees");
-    EXPECT_EQ(catalog.getText("trees", {{"count", 0}}), "0 trees");
+    EXPECT_EQ(catalog.getText("trees", arguments({{"count", 1}})), "1 trees");
+    EXPECT_EQ(catalog.getText("trees", arguments({{"count", 0}})), "0 trees");
     EXPECT_EQ(catalog.getText("missing.key"), "missing.key");
     EXPECT_TRUE(catalog.has("menu.quit"));
     EXPECT_FALSE(catalog.has("menu"));
@@ -67,8 +73,8 @@ TEST_F(CatalogTest, TranslatesIntoAPseudoLanguageThatShowsOverflowAndGaps) {
     catalog.setPseudo(true);
     EXPECT_TRUE(catalog.isPseudo());
     EXPECT_EQ(catalog.getText("menu.play"), "« Pláý .. »");
-    EXPECT_EQ(catalog.getText("greeting", {{"name", "Ana"}}), "« Hélló, Ana! .. »");
-    EXPECT_EQ(catalog.getText("coins", {{"count", 5}}), "« 5 çóíñs .. »");
+    EXPECT_EQ(catalog.getText("greeting", arguments({{"name", "Ana"}})), "« Hélló, Ana! .. »");
+    EXPECT_EQ(catalog.getText("coins", arguments({{"count", 5}})), "« 5 çóíñs .. »");
     EXPECT_EQ(catalog.getText("story"), "« [b]Óñçé[/b] úpóñ {a} tímé .... »");
     EXPECT_EQ(catalog.getText("missing.key"), "missing.key");
     catalog.setPseudo(false);
@@ -79,7 +85,7 @@ TEST_F(CatalogTest, ShowsKeysUnchangedBeforeAnyLanguageIsAdded) {
     const Catalog catalog;
     EXPECT_TRUE(catalog.getLanguage().empty());
     EXPECT_FALSE(catalog.has("menu.play"));
-    EXPECT_EQ(catalog.getText("menu.play", {{"count", 2}}), "menu.play");
+    EXPECT_EQ(catalog.getText("menu.play", arguments({{"count", 2}})), "menu.play");
 }
 
 TEST_F(CatalogTest, FallsBackAndMergesLanguages) {
@@ -127,13 +133,13 @@ TEST_F(CatalogTest, LaysLayersOverTheAddedTables) {
 TEST_F(CatalogTest, HandlesBracesAndGroupsThatLookLikePlurals) {
     Catalog catalog;
     catalog.add("en", texts(haylen::core::Json::parse(R"({"note": "{{literal}} {missing} {flag} {n} {oops", "odd": {"several": "a", "other": "b"}})")));
-    EXPECT_EQ(catalog.getText("note", {{"flag", true}, {"n", 3}}), "{literal} {missing} true 3 {oops");
+    EXPECT_EQ(catalog.getText("note", arguments({{"flag", true}, {"n", 3}})), "{literal} {missing} true 3 {oops");
     EXPECT_EQ(catalog.getText("odd.several"), "a");
     EXPECT_EQ(catalog.getText("odd.other"), "b");
     EXPECT_FALSE(catalog.has("odd"));
 
     EXPECT_THROW(catalog.add("", texts(haylen::core::Json::object())), std::invalid_argument);
-    EXPECT_THROW((void)catalog.getText("note", haylen::core::Json::array()), std::invalid_argument);
+    EXPECT_THROW((void)catalog.getText("note", arguments(haylen::core::Json::array())), std::invalid_argument);
 }
 
 // A wrong entry names the file of its language and the key of the entry.
@@ -166,8 +172,8 @@ TEST_F(CatalogTest, RefusesTablesThatNestWithoutEnd) {
 }
 
 TEST_F(CatalogTest, FormatsTextsOutsideTheCatalogLikeItsOwn) {
-    EXPECT_EQ(Catalog::format("You carry {gold} coins, {{gold}} {missing}.", {{"gold", 30}}), "You carry 30 coins, {gold} {missing}.");
-    EXPECT_THROW((void)Catalog::format("{gold}", haylen::core::Json::array()), std::invalid_argument);
+    EXPECT_EQ(Catalog::format("You carry {gold} coins, {{gold}} {missing}.", arguments({{"gold", 30}})), "You carry 30 coins, {gold} {missing}.");
+    EXPECT_THROW((void)Catalog::format("{gold}", arguments(haylen::core::Json::array())), std::invalid_argument);
 }
 
 TEST_F(CatalogTest, NormalizesLanguageTags) {

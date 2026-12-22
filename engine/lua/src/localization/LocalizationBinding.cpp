@@ -14,29 +14,31 @@
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
-#include "haylen/core/JsonReader.hpp"
+#include "haylen/core/Variant.hpp"
+#include "haylen/localization/Catalog.hpp"
+#include "haylen/localization/CatalogsClient.hpp"
 #include "haylen/localization/FormatterClient.hpp"
 #include "haylen/localization/LanguageTag.hpp"
 #include "haylen/localization/LocalizationPlugin.hpp"
 #include "haylen/localization/PluralRules.hpp"
 #include "haylen/lua/Binding.hpp"
-#include "haylen/lua/JsonConverter.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/text/Style.hpp"
+#include "haylen/lua/VariantConverter.hpp"
+#include "haylen/text/Direction.hpp"
 
 namespace haylen::lua::localization {
 
-haylen::localization::Catalog& LocalizationBinding::getCatalog(lua_State* L) {
-    return lua::Runtime::getEngine(L).getService<haylen::localization::Catalog>();
+haylen::localization::CatalogsClient LocalizationBinding::getCatalogs(lua_State* L) {
+    return lua::Runtime::getEngine(L).findClient<haylen::localization::CatalogsClient>();
 }
 
 int LocalizationBinding::add(lua_State* L) {
-    const std::string language = lua::Stack::read<std::string>(L, 1);
-    const haylen::core::Json table = lua::JsonConverter::read(L, 2);
-    getCatalog(L).add(language, haylen::core::JsonReader::fromTable(table, "localization.add"));
+    const auto language = lua::Stack::read<std::string_view>(L, 1);
+    const haylen::core::Variant texts = lua::VariantConverter::read(L, 2, haylen::core::Variant::Kind::Map);
+    getCatalogs(L).add(language, texts);
     return 0;
 }
 
@@ -70,79 +72,105 @@ int LocalizationBinding::loadFolderAsync(lua_State* L) {
 }
 
 int LocalizationBinding::setLanguage(lua_State* L) {
-    getCatalog(L).setLanguage(lua::Stack::read<std::string_view>(L, 1));
+    getCatalogs(L).setLanguage(lua::Stack::read<std::string_view>(L, 1));
     return 0;
 }
 
 int LocalizationBinding::language(lua_State* L) {
-    lua::Stack::push(L, getCatalog(L).getLanguage());
+    lua::Stack::push(L, getCatalogs(L).getLanguage());
     return 1;
 }
 
 int LocalizationBinding::followSystem(lua_State* L) {
-    getCatalog(L).followSystem();
+    getCatalogs(L).followSystem();
     return 0;
 }
 
 int LocalizationBinding::followingSystem(lua_State* L) {
-    lua::Stack::push(L, getCatalog(L).isFollowingSystem());
+    lua::Stack::push(L, getCatalogs(L).isFollowingSystem());
     return 1;
 }
 
 int LocalizationBinding::setFallback(lua_State* L) {
-    getCatalog(L).setFallback(lua::Stack::read<std::string_view>(L, 1));
+    getCatalogs(L).setFallback(lua::Stack::read<std::string_view>(L, 1));
     return 0;
 }
 
 int LocalizationBinding::fallback(lua_State* L) {
-    lua::Stack::push(L, getCatalog(L).getFallback());
+    lua::Stack::push(L, getCatalogs(L).getFallback());
     return 1;
 }
 
 int LocalizationBinding::setPseudo(lua_State* L) {
-    getCatalog(L).setPseudo(lua::Stack::read<bool>(L, 1));
+    getCatalogs(L).setPseudo(lua::Stack::read<bool>(L, 1));
     return 0;
 }
 
 int LocalizationBinding::pseudo(lua_State* L) {
-    lua::Stack::push(L, getCatalog(L).isPseudo());
+    lua::Stack::push(L, getCatalogs(L).isPseudo());
     return 1;
 }
 
 int LocalizationBinding::languages(lua_State* L) {
-    lua::Stack::push(L, getCatalog(L).getLanguages());
+    const haylen::localization::CatalogsClient catalogs = getCatalogs(L);
+    const std::uint32_t count = catalogs.getLanguageCount();
+    lua_createtable(L, static_cast<int>(count), 0);
+    for (std::uint32_t index = 0; index < count; ++index) {
+        lua::Stack::push(L, catalogs.getLanguageAt(index));
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index) + 1);
+    }
+
     return 1;
 }
 
 int LocalizationBinding::has(lua_State* L) {
-    lua::Stack::push(L, getCatalog(L).has(lua::Stack::read<std::string_view>(L, 1)));
+    lua::Stack::push(L, getCatalogs(L).has(lua::Stack::read<std::string_view>(L, 1)));
     return 1;
+}
+
+// A list is refused before it is read, since an empty table reads as a map of no arguments.
+haylen::core::Variant LocalizationBinding::readArguments(lua_State* L, int index) {
+    if (lua_istable(L, index) && lua_rawlen(L, index) > 0) {
+        luaL_error(L, "The arguments of a text are a table of their names, such as {name = 'Ana'}, or nothing.");
+    }
+
+    return lua::VariantConverter::read(L, index, haylen::core::Variant::Kind::Map);
 }
 
 // Translates with `text(key[, arguments])`, where `arguments` fill `{name}` placeholders and `count` picks the plural form.
 int LocalizationBinding::text(lua_State* L) {
-    const haylen::core::Json arguments = lua_isnoneornil(L, 2) ? haylen::core::Json::object() : lua::JsonConverter::read(L, 2);
-    lua::Stack::push(L, getCatalog(L).getText(lua::Stack::read<std::string_view>(L, 1), arguments));
+    const auto key = lua::Stack::read<std::string_view>(L, 1);
+    const haylen::core::Variant arguments = readArguments(L, 2);
+    lua::Stack::push(L, getCatalogs(L).getText(key, arguments));
     return 1;
 }
 
 // Fills with `format(text[, arguments])` the placeholders of a text that is not a key, the way `text` fills the texts of the catalog.
 int LocalizationBinding::format(lua_State* L) {
-    const haylen::core::Json arguments = lua_isnoneornil(L, 2) ? haylen::core::Json::object() : lua::JsonConverter::read(L, 2);
-    lua::Stack::push(L, haylen::localization::Catalog::format(lua::Stack::read<std::string_view>(L, 1), arguments));
+    const auto pattern = lua::Stack::read<std::string_view>(L, 1);
+    const haylen::core::Variant arguments = readArguments(L, 2);
+    lua::Stack::push(L, haylen::localization::Catalog::format(pattern, arguments));
     return 1;
 }
 
 // Returns with `direction([language])` the direction the current or the named language declares, `leftToRight` or `rightToLeft`.
 int LocalizationBinding::direction(lua_State* L) {
-    const haylen::localization::Catalog& catalog = getCatalog(L);
-    const std::string language = lua_isnoneornil(L, 1) ? catalog.getLanguage() : lua::Stack::read<std::string>(L, 1);
-    lua::Stack::push(L, haylen::core::EnumNames<haylen::text::Direction>::name(catalog.getDirection(language)));
+    const haylen::localization::CatalogsClient catalogs = getCatalogs(L);
+    const std::string language = lua_isnoneornil(L, 1) ? std::string(catalogs.getLanguage()) : lua::Stack::read<std::string>(L, 1);
+    const haylen::text::Direction written = catalogs.isRightToLeft(language) ? haylen::text::Direction::RightToLeft : haylen::text::Direction::LeftToRight;
+    lua::Stack::push(L, haylen::core::EnumNames<haylen::text::Direction>::name(written));
     return 1;
 }
 
+// Returns with `findBestMatch(tag)` the added language closest to the tag, or nil when none is close.
 int LocalizationBinding::findBestMatch(lua_State* L) {
-    lua::Stack::push(L, getCatalog(L).findBestMatch(lua::Stack::read<std::string_view>(L, 1)));
+    const std::string_view found = getCatalogs(L).findBestMatch(lua::Stack::read<std::string_view>(L, 1));
+    if (found.empty()) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    lua::Stack::push(L, found);
     return 1;
 }
 
@@ -154,12 +182,12 @@ int LocalizationBinding::normalizeTag(lua_State* L) {
 // The option takes a language tag in any form, so its canonical form picks the rules and the marks that the catalog would pick for it.
 std::string LocalizationBinding::readLanguage(lua_State* L, const std::optional<lua::Options>& fields) {
     if (!fields) {
-        return getCatalog(L).getLanguage();
+        return std::string(getCatalogs(L).getLanguage());
     }
 
     std::optional<std::string> language;
     fields->read("language", language);
-    return language ? haylen::localization::LanguageTag::normalize(*language) : getCatalog(L).getLanguage();
+    return language ? haylen::localization::LanguageTag::normalize(*language) : std::string(getCatalogs(L).getLanguage());
 }
 
 haylen::localization::FormatterClient LocalizationBinding::getFormatter(lua_State* L) {

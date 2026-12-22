@@ -7,12 +7,10 @@
 
 struct lua_State;
 
+#include "haylen/core/Variant.hpp"
+#include "haylen/localization/CatalogsClient.hpp"
 #include "haylen/localization/FormatterClient.hpp"
 #include "haylen/lua/Options.hpp"
-
-namespace haylen::localization {
-class Catalog;
-}
 
 namespace haylen::lua::localization {
 // Installs `haylen.localization`, which adds languages, follows the languages of the system or the choice of the app and translates keys.
@@ -28,10 +26,14 @@ class LocalizationBinding final {
     static constexpr std::array<std::string_view, 2> kNameOptions{"width", "language"};
     static constexpr std::array<std::string_view, 1> kLanguageOptions{"language"};
 
-    [[nodiscard]] static haylen::localization::Catalog& getCatalog(lua_State* L);
+    // The catalog that the engine chose, whose client answers `unsupported` with its sentence where no plugin provides one.
+    [[nodiscard]] static haylen::localization::CatalogsClient getCatalogs(lua_State* L);
 
     // The formatter of the engine, whose client answers `unsupported` with its sentence where no plugin provides one.
     [[nodiscard]] static haylen::localization::FormatterClient getFormatter(lua_State* L);
+
+    // Reads the arguments of a text at the index, a table of their names or nothing.
+    [[nodiscard]] static haylen::core::Variant readArguments(lua_State* L, int index);
 
     // Reads the `language` option of the table at the index, the current language by default.
     [[nodiscard]] static std::string readLanguage(lua_State* L, const std::optional<lua::Options>& fields);
