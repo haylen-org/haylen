@@ -42,6 +42,7 @@
         {"name": "metalIos", "documentation": "The Metal shading language of iOS, iPadOS, tvOS and visionOS devices."},
         {"name": "metalIosSimulator", "documentation": "The Metal shading language of the simulators of iOS, iPadOS, tvOS and visionOS."},
         {"name": "hlsl5", "documentation": "HLSL of shader model 5.0, which both devices of Direct3D run."},
+        {"name": "dxil", "documentation": "DXIL of shader model 6.1, which DXC signed and the device of Direct3D 12 runs where its driver has shader model 6.1."},
         {"name": "glsl430", "documentation": "GLSL 4.30 of OpenGL."},
         {"name": "glsl300es", "documentation": "GLSL ES 3.00 of OpenGL ES 3.0 and WebGL2, without storage buffers."},
         {"name": "glsl310es", "documentation": "GLSL ES 3.10 of OpenGL ES 3.1 and later."},

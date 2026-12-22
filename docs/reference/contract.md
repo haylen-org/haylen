@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 219 of the contract.
+The engine follows version 220 of the contract.
 
 ## The context ai
 
@@ -2390,6 +2390,7 @@ The shader language that a GPU device runs, which picks the code of a program in
 | `metalIos` | The Metal shading language of iOS, iPadOS, tvOS and visionOS devices. |
 | `metalIosSimulator` | The Metal shading language of the simulators of iOS, iPadOS, tvOS and visionOS. |
 | `hlsl5` | HLSL of shader model 5.0, which both devices of Direct3D run. |
+| `dxil` | DXIL of shader model 6.1, which DXC signed and the device of Direct3D 12 runs where its driver has shader model 6.1. |
 | `glsl430` | GLSL 4.30 of OpenGL. |
 | `glsl300es` | GLSL ES 3.00 of OpenGL ES 3.0 and WebGL2, without storage buffers. |
 | `glsl310es` | GLSL ES 3.10 of OpenGL ES 3.1 and later. |

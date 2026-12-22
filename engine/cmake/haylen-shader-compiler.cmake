@@ -1,4 +1,4 @@
-# Provides the Haylen shader compiler `haylen-shaderc`, pinned in `haylen-shader-compiler.json` to a release and the commit of that release. A machine whose system and processor the release ships a binary for downloads it and checks its SHA-256, and any other machine downloads the source of the commit, checks it the same way and builds the compiler there, so every machine that runs CMake gets a compiler. Each pinned commit lives in a folder of its own under the cache folder, so a new pin brings its own compiler, also under the same version, and every build tree shares one.
+# Provides the Haylen shader compiler `haylen-shaderc`, pinned in `haylen-shader-compiler.json` to a release and the commit of that release. A machine whose system and processor the release ships a binary for downloads it and checks its SHA-256, and any other machine downloads the source of the commit, checks it the same way and builds the compiler there, so every machine that runs CMake gets a compiler, with the library of DXC that compiles its DXIL next to it. Each pinned commit lives in a folder of its own under the cache folder, so a new pin brings its own compiler, also under the same version, and every build tree shares one.
 # The engine includes this file when `HAYLEN_SHADERC` names no compiler, and the tooling runs it as a script, `cmake -D HAYLEN_SHADERC_CACHE=<folder> -D HAYLEN_SHADERC_RESULT=<file> -P haylen-shader-compiler.cmake`, which writes the path of the compiler into the result file.
 
 # The system and processor of the machine as the pins name them, such as `macos-arm64` or `windows-x64`.
@@ -61,7 +61,7 @@ function(haylen_shader_compiler output pins cache)
     string(JSON sha256 GET "${binary}" sha256)
     haylen_shader_compiler_fetch("${url}" "${sha256}" "${folder}/download" contents)
     file(CHMOD "${contents}/${executable}" FILE_PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
-    file(RENAME "${contents}/${executable}" "${folder}/${executable}")
+    haylen_shader_compiler_place("${contents}" "${folder}" "${executable}")
   endif()
   file(REMOVE_RECURSE "${folder}/download")
 endfunction()
@@ -89,7 +89,18 @@ function(haylen_shader_compiler_build url sha256 folder executable)
     message(FATAL_ERROR "The Haylen shader compiler did not build in \"${tree}\". Its output above names the cause.")
   endif()
   list(GET made 0 made)
-  file(RENAME "${made}" "${folder}/${executable}")
+  get_filename_component(made "${made}" DIRECTORY)
+  haylen_shader_compiler_place("${made}" "${folder}" "${executable}")
+endfunction()
+
+# Moves the compiler from `source` into `folder` with the library of DXC that sits next to it and the licenses of an archive, the executable last, so a folder that holds the executable holds everything it runs with.
+function(haylen_shader_compiler_place source folder executable)
+  file(GLOB files "${source}/*dxcompiler*" "${source}/LICENSE*")
+  foreach(file IN LISTS files)
+    get_filename_component(name "${file}" NAME)
+    file(RENAME "${file}" "${folder}/${name}")
+  endforeach()
+  file(RENAME "${source}/${executable}" "${folder}/${executable}")
 endfunction()
 
 # Downloads `url` into `folder`, checks its SHA-256, which deletes a download that differs, and sets `output` to the folder its archive extracts into.

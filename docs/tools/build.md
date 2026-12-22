@@ -183,7 +183,7 @@ The script `engine/cmake/haylen-shader-compiler.cmake` provides the compiler fro
 1. It names the machine by its system and processor, such as `macos-arm64` or `windows-x64`.
 2. The release ships binaries for macOS on Apple silicon and Intel, Linux on x64 and ARM64 with glibc 2.28 or later, and Windows on x64, and on ARM64 from Windows 11. On those machines the script downloads the binary and checks its hash.
 3. On any other machine, it downloads the source of the commit, checks its hash and builds the compiler with CMake on half of the processors.
-4. It keeps the compiler in a folder named after the first seven characters of the commit. The compiler keeps one version and rebuilds its release at every change, so a new pin brings its own compiler under the same version.
+4. It keeps the compiler in a folder named after the first seven characters of the commit, with the library of DXC that the compiler loads from its own folder to compile the target `dxil`, and the licenses of both. The compiler keeps one version and rebuilds its release at every change, so a new pin brings its own compiler under the same version.
 5. Builds that configure at the same time wait for the first one, which moves the finished compiler into place.
 
 The tooling runs it with `.tools/` as the folder of the compilers and hands the result to every build tree as `HAYLEN_SHADERC`. Set the environment variable `HAYLEN_SHADER_COMPILER` to a build of the compiler, and the tooling uses that one instead. A CMake project that adds the engine runs the same script when `HAYLEN_SHADERC` is empty, as the [CMake options](#cmake-options) describe.

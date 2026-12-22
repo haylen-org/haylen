@@ -27,7 +27,7 @@ gpu::Language ShaderResource::getLanguage(std::uint8_t target) noexcept {
 }
 
 bool ShaderResource::isBinary(gpu::Language language) noexcept {
-    return language == gpu::Language::Spirv || language == gpu::Language::Port;
+    return language == gpu::Language::Spirv || language == gpu::Language::Dxil || language == gpu::Language::Port;
 }
 
 gpu::Device::Stage ShaderResource::readStage(std::uint8_t value) {

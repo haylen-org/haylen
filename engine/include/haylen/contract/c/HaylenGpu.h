@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `a7fa3ba7a7a69f64e9a20a7f9eec741d65022e972048e80dae2718dd2b0f9301`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `089e79dae753e156eb97fc839b4a55cb7425bab5e270d1166c714afc4f6741e9`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -17,7 +17,7 @@ enum HaylenGpuApi { HAYLEN_GPU_API_NONE = 0, HAYLEN_GPU_API_METAL = 1, HAYLEN_GP
 enum HaylenGpuSurfaceKind { HAYLEN_GPU_SURFACE_KIND_METAL_LAYER = 0, HAYLEN_GPU_SURFACE_KIND_WIN32 = 1, HAYLEN_GPU_SURFACE_KIND_DIRECT_COMPOSITION = 2, HAYLEN_GPU_SURFACE_KIND_XLIB = 3, HAYLEN_GPU_SURFACE_KIND_WAYLAND = 4, HAYLEN_GPU_SURFACE_KIND_ANDROID = 5, HAYLEN_GPU_SURFACE_KIND_WEB_CANVAS = 6, HAYLEN_GPU_SURFACE_KIND_GL = 7, HAYLEN_GPU_SURFACE_KIND_PORT = 8 };
 
 // The shader language that a GPU device runs, which picks the code of a program in a shader package. Every language but `glsl300es` and `none` reads storage buffers.
-enum HaylenGpuLanguage { HAYLEN_GPU_LANGUAGE_NONE = 0, HAYLEN_GPU_LANGUAGE_METAL_MACOS = 1, HAYLEN_GPU_LANGUAGE_METAL_IOS = 2, HAYLEN_GPU_LANGUAGE_METAL_IOS_SIMULATOR = 3, HAYLEN_GPU_LANGUAGE_HLSL5 = 4, HAYLEN_GPU_LANGUAGE_GLSL430 = 5, HAYLEN_GPU_LANGUAGE_GLSL300ES = 6, HAYLEN_GPU_LANGUAGE_GLSL310ES = 7, HAYLEN_GPU_LANGUAGE_WGSL = 8, HAYLEN_GPU_LANGUAGE_SPIRV = 9, HAYLEN_GPU_LANGUAGE_PORT = 10 };
+enum HaylenGpuLanguage { HAYLEN_GPU_LANGUAGE_NONE = 0, HAYLEN_GPU_LANGUAGE_METAL_MACOS = 1, HAYLEN_GPU_LANGUAGE_METAL_IOS = 2, HAYLEN_GPU_LANGUAGE_METAL_IOS_SIMULATOR = 3, HAYLEN_GPU_LANGUAGE_HLSL5 = 4, HAYLEN_GPU_LANGUAGE_DXIL = 5, HAYLEN_GPU_LANGUAGE_GLSL430 = 6, HAYLEN_GPU_LANGUAGE_GLSL300ES = 7, HAYLEN_GPU_LANGUAGE_GLSL310ES = 8, HAYLEN_GPU_LANGUAGE_WGSL = 9, HAYLEN_GPU_LANGUAGE_SPIRV = 10, HAYLEN_GPU_LANGUAGE_PORT = 11 };
 
 // The tool of a graphics API that records the commands of frames into a capture file, which its debugger opens.
 enum HaylenGpuCaptureTool { HAYLEN_GPU_CAPTURE_TOOL_NONE = 0, HAYLEN_GPU_CAPTURE_TOOL_METAL_FRAME_CAPTURE = 1, HAYLEN_GPU_CAPTURE_TOOL_RENDER_DOC = 2, HAYLEN_GPU_CAPTURE_TOOL_PIX = 3 };

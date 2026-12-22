@@ -125,6 +125,7 @@ void ProgramSlots::checkCode(const Device::ProgramDesc& desc, Language language)
         }
 
         return;
+    case Language::Dxil:
     case Language::Port:
         if (std::ranges::any_of(stages, [](const Device::StageCode* stage) { return stage->bytecode.empty(); })) {
             throw ContractError(ContractError::Rule::Program);

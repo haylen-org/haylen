@@ -20,11 +20,11 @@ namespace haylen::graphics {
 class ShaderPackage final {
   public:
     static constexpr std::array<char, 8> kMagic{'h', 'a', 'y', 'l', 'e', 'n', 's', 'h'};
-    static constexpr std::uint32_t kVersion = 14;
+    static constexpr std::uint32_t kVersion = 15;
     static constexpr std::size_t kHeaderSize = 20;
 
-    // The count of the targets that the format numbers, `msl-macos`, `msl-ios`, `msl-ios-simulator`, `hlsl5`, `glsl430`, `glsl300es`, `glsl310es`, `wgsl`, `spirv` and `port`, the last one written by the shader tool of a port.
-    static constexpr std::size_t kTargetCount = 10;
+    // The count of the targets that the format numbers, `msl-macos`, `msl-ios`, `msl-ios-simulator`, `hlsl5`, `dxil`, `glsl430`, `glsl300es`, `glsl310es`, `wgsl`, `spirv` and `port`, the last one written by the shader tool of a port.
+    static constexpr std::size_t kTargetCount = 11;
     static constexpr std::size_t kMaxFeatures = 64;
 
     // The numbers of the stages and of the kinds of programs, a render program of a vertex and a fragment stage or a compute program of a compute stage.

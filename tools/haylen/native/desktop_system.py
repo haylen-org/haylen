@@ -49,7 +49,7 @@ class DesktopSystem:
                 "msvc",
                 "ucrt",
                 ("direct3D12", "direct3D11", "vulkan", "openGl"),
-                ("hlsl5", "spirv", "glsl430"),
+                ("dxil", "hlsl5", "spirv", "glsl430"),
                 (*XrRuntime.WINDOW, XrRuntime.OPEN_XR),
             ),
             DesktopSystem(

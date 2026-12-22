@@ -31,7 +31,7 @@ endforeach()
 
 # The shader languages that the device of each API runs, which the shader packages of the engine carry. Metal carries its three kinds, since one slice of iOS runs on devices and Mac Catalyst and another on the simulator.
 set(haylen_shader_languages_metal msl-macos msl-ios msl-ios-simulator)
-set(haylen_shader_languages_direct3D12 hlsl5)
+set(haylen_shader_languages_direct3D12 dxil hlsl5)
 set(haylen_shader_languages_direct3D11 hlsl5)
 set(haylen_shader_languages_vulkan spirv)
 set(haylen_shader_languages_openGl glsl430)
