@@ -67,6 +67,29 @@ TEST_F(Graphics2DTest, MeasuresTextWithFonts) {
     EXPECT_NE(lua("graphics2d.defaultFont():measure('Hello', {layer = 2})").find("Unknown option \"layer\""), std::string::npos);
 }
 
+// A text path follows points, a path or a spline with its alignment, offset and distance, and plain and rich text draw along it with the style and the options of their straight draws.
+TEST_F(Graphics2DTest, DrawsTextAlongTextPaths) {
+    // clang-format off
+    const std::string made = R"(
+        local line = graphics2d.newTextPath({m.vec2(0, 0), m.vec2(30, 40)}, {alignment = 'center', offset = 2, distance = 3})
+        local frame = line:frame(25)
+        local circle = graphics2d.newPath():arc(0, 0, 10, 0, 2 * math.pi):close()
+        local around = graphics2d.newTextPath(circle, {tolerance = 0.05})
+        local curve = graphics2d.newTextPath(m.spline2d({{0, 0}, {100, 0}, {100, 100}}))
+        line.distance = -1
+        local square = graphics2d.newTextPath({m.vec2(0, 0), m.vec2(10, 0), m.vec2(10, 10)}, {closed = true})
+        local spots = string.format('%d %.1f %.1f %.1f %.1f', #square.points, square.points[4].x, square:lineEnd(12), square:wrap(-2), line:textStart(10))
+        return string.format('%.1f %s %s %.1f %.1f %.1f %.1f %.1f %s %s ', line.length, tostring(line.closed), line.alignment, line.offset, line.distance, frame.point.x, frame.point.y, frame.tangent.y, tostring(around.closed), tostring(curve.length > 100)) .. spots
+    )";
+    // clang-format on
+    EXPECT_EQ(lua(made), "50.0 false center 2.0 -1.0 15.0 20.0 0.8 true true 4 0.0 20.0 32.1 22.0");
+    EXPECT_EQ(render("local path = graphics2d.newTextPath({m.vec2(-100, 0), m.vec2(0, -60), m.vec2(100, 0)}, {alignment = 'center'}) graphics2d.beginScreen() graphics2d.drawTextOnPath(nil, 'Along', path, {size = 24, underline = true, layer = 1, colors = {{from = 0, to = 2, color = '#FFFF0000'}}}) graphics2d.drawTextOnPath(require('haylen.text').layout(nil, 'Laid', {size = 16}), path, {color = '#FF00FF00'}) graphics2d.drawRichTextOnPath('[b]Rich[/b] text', path, {size = 20, tint = '#FFFFFFFF'})"), "nil");
+    EXPECT_NE(render("graphics2d.beginScreen() graphics2d.drawTextOnPath(nil, 'Turned', graphics2d.newTextPath({m.vec2(0, 0), m.vec2(10, 0)}), {rotation = 0.5})").find("Text on a path takes no anchor or rotation in its style, since the path places and turns it."), std::string::npos);
+    EXPECT_NE(lua("graphics2d.newTextPath({m.vec2(0, 0), m.vec2(10, 0)}, {tolerance = 1})").find("Unknown option \"tolerance\""), std::string::npos);
+    EXPECT_NE(lua("graphics2d.newTextPath({m.vec2(1, 1), m.vec2(1, 1)})").find("A text path needs at least two different points"), std::string::npos);
+    EXPECT_NE(lua("graphics2d.newTextPath({m.vec2(0, 0), m.vec2(10, 0)}, {alignment = 'middle'})").find("unknown value 'middle'"), std::string::npos);
+}
+
 // Shapes take a kind, one radius for every corner or four, a rotation, a sweep, a fill, a texture, a border and a softness, and draw as one quad each, in one call for each texture.
 TEST_F(Graphics2DTest, DrawsShapesWithTheirOptions) {
     // clang-format off

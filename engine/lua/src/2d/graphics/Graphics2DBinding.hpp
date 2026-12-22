@@ -152,6 +152,7 @@ class Graphics2DBinding final {
     static int drawPolyline(lua_State* L);
     static int drawMesh(lua_State* L);
     static int drawText(lua_State* L);
+    static int drawTextOnPath(lua_State* L);
     static int measureText(lua_State* L);
     static int drawNineSlice(lua_State* L);
     static int drawLight(lua_State* L);

@@ -10,6 +10,7 @@
 #include "2d/graphics/Program.hpp"
 #include "2d/graphics/VectorAtlas.hpp"
 #include "haylen/2d/graphics/SpriteInstance.hpp"
+#include "haylen/2d/graphics/TextPath2D.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -51,6 +52,10 @@ class TextPainter final {
     // Paints rich text with the top-left of its block at the position, scaled from that corner and with every color multiplied by the tint.
     void paintRichText(const text::Layout& layout, math::Vec2 position, const Target& canvas, math::Vec2 scale = {1.0F, 1.0F}, math::Color tint = math::Color::white());
 
+    // Paint text along a path, which the baseline of its first line follows, stretched by the scale along the path and away from it, with every glyph turned by the direction of the path at its middle and the boxes of the text in pieces along the lines of the path.
+    void paintTextOnPath(const text::Layout& layout, const TextPath2D& path, const text::Style& style, std::span<const text::ColorRun> colors, const Target& canvas);
+    void paintRichTextOnPath(const text::Layout& layout, const TextPath2D& path, const Target& canvas, math::Vec2 scale = {1.0F, 1.0F}, math::Color tint = math::Color::white());
+
     [[nodiscard]] std::span<const Batch> getBatches() const noexcept {
         return {batches.data(), batchCount};
     }
@@ -66,9 +71,22 @@ class TextPainter final {
         Fill,
     };
 
+    // Where a point of the layout lands on the canvas and how the layout turns around it: the whole block turns as one piece, and on a path each piece of the text turns by the direction of the path at its middle.
+    struct Frame {
+        math::Vec2 local{};
+        math::Vec2 position{};
+        float rotation = 0.0F;
+    };
+
+    [[nodiscard]] Frame getBlockFrame() const noexcept;
+    [[nodiscard]] Frame getFrame(float middle) const noexcept;
+    [[nodiscard]] bool isOnPath(float middle) const noexcept;
+    [[nodiscard]] static float getMiddle(const text::Layout::Glyph& glyph) noexcept;
+    [[nodiscard]] math::Vec2 place(math::Vec2 local, const Frame& frame) const noexcept;
+    void followPath(const text::Layout& layout, const TextPath2D& line, math::Vec2 scale);
+
     // A glyph leans around its baseline, so its pivot sits on the baseline at its left edge.
     [[nodiscard]] SpriteInstance placeGlyph(const text::Layout::Glyph& glyph, math::Vec2 offset, math::Color color, math::Color flash) const noexcept;
-    [[nodiscard]] math::Vec2 place(math::Vec2 local) const noexcept;
 
     // Returns the weight, the width and the skew of a glyph in the units of the distance field of its font, without an outline or a softness.
     [[nodiscard]] static GpuInstance::TextParameters getParameters(const text::Layout::Look& look, const text::Layout::Glyph& glyph) noexcept;
@@ -76,12 +94,15 @@ class TextPainter final {
     void add(Program requested, const graphics::Texture& texture, const GpuInstance& instance);
     void addGradientGlyph(const graphics::Texture& page, const GpuInstance& glyph, const GpuInstance& gradient);
     [[nodiscard]] GpuInstance makeGradient(const text::Layout& layout, const text::Layout::Glyph& glyph, const text::Gradient& gradient) const noexcept;
+    void paintPlainLayers(const text::Layout& layout, const text::Style& style, std::span<const text::ColorRun> colors);
+    void paintRichLayers(const text::Layout& layout);
     void addColorGlyph(const text::Layout::Glyph& glyph, SpriteInstance instance);
     void paintPlainGlyphs(const text::Layout& layout, const text::Style& style, std::span<const text::ColorRun> colors, Layer layer);
 
     // The color of the run that covers the character of a glyph, or the color of the style where no run does.
     [[nodiscard]] static math::Color getFillColor(const text::Layout& layout, const text::Layout::Glyph& glyph, const text::Style& style, std::span<const text::ColorRun> colors) noexcept;
     void paintBoxes(const text::Layout& layout, bool underText, math::Color tint);
+    void paintBoxOnPath(const math::Rect2D& rect, math::Color color);
     void paintGlows(const text::Layout& layout);
     void paintShadows(const text::Layout& layout);
     void paintOutlines(const text::Layout& layout);
@@ -99,6 +120,11 @@ class TextPainter final {
     math::Color blockTint = math::Color::white();
     std::optional<PixelGrid> pixels;
     float lineShift = 0.0F;
+
+    // The path the text follows, where the left edge of the block lies along it and which baseline of the layout sits on it.
+    const TextPath2D* path = nullptr;
+    float pathStart = 0.0F;
+    float pathBaseline = 0.0F;
 };
 
 } // namespace haylen::graphics2d

@@ -26,6 +26,7 @@
 #include "haylen/2d/graphics/Parallax.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/SpriteBatch.hpp"
+#include "haylen/2d/graphics/TextPath2D.hpp"
 #include "haylen/2d/lighting/Light.hpp"
 #include "haylen/2d/lighting/Occluder.hpp"
 #include "haylen/assets/Manager.hpp"
@@ -471,6 +472,32 @@ TEST(Renderer2DTest, KeepsHighDynamicRangeInTheImagesOfACanvasThatAsksForIt) {
 
     // The canvas of the default range that follows takes images of 8 bits again.
     EXPECT_EQ(halfFloatPasses(false).first, 1);
+}
+
+// Text on a path draws again without allocating once its layout is kept, and the path refuses a style that places or turns the text itself.
+TEST(Renderer2DTest, DrawsTextOnAPathAgainWithoutAllocating) {
+    test::EngineFixture fixture;
+    const std::array<math::Vec2, 3> arch{math::Vec2{0.0F, 200.0F}, math::Vec2{200.0F, 40.0F}, math::Vec2{400.0F, 200.0F}};
+    TextPath2D path(arch);
+    path.setAlignment(TextPath2D::Alignment::Center);
+    path.setDistance(6.0F);
+    // clang-format off
+    fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&path](core::Engine& engine) {
+        Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
+        renderer.beginScreen();
+        renderer.drawTextOnPath(*engine.getService<text::FontLibrary>().getDefaultFont(), "Along the arch", path, {.size = 24.0F, .outlineWidth = 2.0F, .underline = true});
+    }));
+    // clang-format on
+    fixture.frames(3);
+    ASSERT_EQ(fixture.engine().getError(), nullptr);
+    const test::AllocationTracker tracker;
+    fixture.frames(2);
+    EXPECT_EQ(tracker.getTotal(), 0U);
+
+    Renderer2D& renderer = fixture.engine().getService<haylen::graphics2d::Renderer2D>();
+    text::Font& font = *fixture.engine().getService<text::FontLibrary>().getDefaultFont();
+    EXPECT_THROW(renderer.drawTextOnPath(font, "Turned", path, {.rotation = 0.5F}), std::invalid_argument);
+    EXPECT_THROW(renderer.drawTextOnPath(font, "Anchored", path, {.anchor = {0.5F, 0.5F}}), std::invalid_argument);
 }
 
 // A canvas maps its tones in its composite, or in a pass of its own after its materials, whose composite keeps its colors above 1 for them, and hands the shader the curve, the exposure, the white point and the grain only where the tones map.

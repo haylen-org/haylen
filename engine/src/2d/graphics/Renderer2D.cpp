@@ -602,29 +602,78 @@ void Renderer2D::drawText(text::FontFamily& family, std::string_view content, ma
 
 // The fonts of the layout upload the glyphs it added before its instances draw.
 void Renderer2D::drawText(const text::Layout& layout, math::Vec2 position, const text::Style& style, std::span<const text::ColorRun> colors, const DrawOrder& order) {
+    requireOrderedColors(colors);
+    if (!state->accepts(order)) {
+        return;
+    }
+
+    syncFonts(layout);
+    state->painter.paintText(layout, position, style, colors, state->getTextTarget(), style.pixelSnap ? state->getPixelGrid() : std::nullopt);
+    state->addText(order, position.y);
+}
+
+void Renderer2D::drawTextOnPath(text::Font& font, std::string_view content, const TextPath2D& path, const text::Style& style, const DrawOrder& order) {
+    requirePathStyle(style);
+    if (state->accepts(order)) {
+        drawTextOnPath(*font.layout(content, style), path, style, {}, order);
+    }
+}
+
+void Renderer2D::drawTextOnPath(text::FontFamily& family, std::string_view content, const TextPath2D& path, const text::Style& style, const DrawOrder& order) {
+    requirePathStyle(style);
+    if (state->accepts(order)) {
+        drawTextOnPath(*family.layout(content, style), path, style, {}, order);
+    }
+}
+
+void Renderer2D::drawTextOnPath(const text::Layout& layout, const TextPath2D& path, const text::Style& style, std::span<const text::ColorRun> colors, const DrawOrder& order) {
+    requirePathStyle(style);
+    requireOrderedColors(colors);
+    if (!state->accepts(order)) {
+        return;
+    }
+
+    syncFonts(layout);
+    state->painter.paintTextOnPath(layout, path, style, colors, state->getTextTarget());
+    state->addText(order, getPathMiddle(layout, path, style.scale).y);
+}
+
+// Rich text draws the frame of this moment, with its effects and reveal, along the path.
+void Renderer2D::drawRichTextOnPath(text::RichText& richText, const TextPath2D& path, const DrawOrder& order, math::Vec2 scale, math::Color tint) {
+    if (!state->accepts(order)) {
+        return;
+    }
+
+    const text::Layout& frame = richText.getFrame();
+    syncFonts(frame);
+    state->painter.paintRichTextOnPath(frame, path, state->getTextTarget(), scale, tint);
+    state->addText(order, getPathMiddle(frame, path, scale).y);
+}
+
+void Renderer2D::requireOrderedColors(std::span<const text::ColorRun> colors) {
     for (std::size_t index = 0; index < colors.size(); ++index) {
         const bool ordered = colors[index].begin <= colors[index].end && (index == 0 || colors[index - 1].end <= colors[index].begin);
         if (!ordered) {
             throw std::invalid_argument("The colors of a text are ranges that each end after they begin and follow each other in the order of the text without overlapping.");
         }
     }
+}
 
-    if (!state->accepts(order)) {
-        return;
+void Renderer2D::requirePathStyle(const text::Style& style) {
+    if (style.anchor != math::Vec2{} || style.rotation != 0.0F) {
+        throw std::invalid_argument("Text on a path takes no anchor or rotation in its style, since the path places and turns it. Use the alignment, the offset and the distance of the path instead.");
     }
+}
 
+void Renderer2D::syncFonts(const text::Layout& layout) {
     for (const text::Layout::Look& look : layout.looks) {
         look.font->sync();
     }
+}
 
-    TextPainter& painter = state->painter;
-    painter.paintText(layout, position, style, colors, {.pixelsPerUnit = state->getPixelsPerUnit(), .frame = state->frame}, style.pixelSnap ? state->getPixelGrid() : std::nullopt);
-
-    for (const TextPainter::Batch& batch : painter.getBatches()) {
-        state->addInstances(batch.program, order, batch.texture, batch.instances, position.y);
-    }
-
-    painter.clear();
+math::Vec2 Renderer2D::getPathMiddle(const text::Layout& layout, const TextPath2D& path, math::Vec2 scale) noexcept {
+    const float width = layout.size.x * scale.x;
+    return path.getFrame(path.getTextStart(width) + width * 0.5F).point;
 }
 
 // Rich text draws the frame of this moment, with its effects and reveal, and uploads the glyphs its fonts added.
@@ -634,18 +683,9 @@ void Renderer2D::drawRichText(text::RichText& richText, math::Vec2 position, con
     }
 
     const text::Layout& frame = richText.getFrame();
-    for (const text::Layout::Look& look : frame.looks) {
-        look.font->sync();
-    }
-
-    TextPainter& painter = state->painter;
-    painter.paintRichText(frame, position, {.pixelsPerUnit = state->getPixelsPerUnit(), .frame = state->frame}, scale, tint);
-
-    for (const TextPainter::Batch& batch : painter.getBatches()) {
-        state->addInstances(batch.program, order, batch.texture, batch.instances, position.y + frame.size.y * scale.y);
-    }
-
-    painter.clear();
+    syncFonts(frame);
+    state->painter.paintRichText(frame, position, state->getTextTarget(), scale, tint);
+    state->addText(order, position.y + frame.size.y * scale.y);
 }
 
 void Renderer2D::drawMesh(const graphics::Texture& texture, std::span<const MeshVertex> vertices, std::span<const std::uint32_t> indices, const DrawOrder& order, bool fadeEdges) {

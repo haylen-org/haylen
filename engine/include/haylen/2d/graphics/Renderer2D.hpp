@@ -31,6 +31,7 @@
 #include "haylen/2d/graphics/SpriteLayout.hpp"
 #include "haylen/2d/graphics/StaticSpriteBatch.hpp"
 #include "haylen/2d/graphics/Stroke.hpp"
+#include "haylen/2d/graphics/TextPath2D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/debug/Picking.hpp"
 #include "haylen/graphics/FrameSource.hpp"
@@ -271,6 +272,14 @@ class Renderer2D final : public graphics::FrameSource {
     // Draws rich text with the top-left of its block at the position, scaled from that corner and with its colors multiplied by the tint. A y-sorted canvas sorts it by the bottom of the block.
     void drawRichText(text::RichText& richText, math::Vec2 position, const DrawOrder& order = {}, math::Vec2 scale = {1.0F, 1.0F}, math::Color tint = math::Color::white());
 
+    // Draw text along a path, whose alignment, offset and distance place it, with the baseline of its first line on the path and every glyph turned by the direction of the path at its middle, so no glyph bends. The scale of the style stretches the text along the path and away from it, and its anchor and rotation must stay at their defaults, since the path places and turns the text. A y-sorted canvas sorts the text by the point of the path at its middle. Throw `std::invalid_argument` for a style with an anchor or a rotation, and for runs of colors as `drawText` does.
+    void drawTextOnPath(text::Font& font, std::string_view content, const TextPath2D& path, const text::Style& style = {}, const DrawOrder& order = {});
+    void drawTextOnPath(text::FontFamily& family, std::string_view content, const TextPath2D& path, const text::Style& style = {}, const DrawOrder& order = {});
+    void drawTextOnPath(const text::Layout& layout, const TextPath2D& path, const text::Style& style = {}, std::span<const text::ColorRun> colors = {}, const DrawOrder& order = {});
+
+    // Draws rich text along a path as `drawTextOnPath` draws plain text, scaled along the path and away from it and with its colors multiplied by the tint.
+    void drawRichTextOnPath(text::RichText& richText, const TextPath2D& path, const DrawOrder& order = {}, math::Vec2 scale = {1.0F, 1.0F}, math::Color tint = math::Color::white());
+
     // Draws triangles of a texture, or of white without one, whose outline, the edges that only one triangle holds, fades over one pixel of the destination like the edges of every other shape, unless `fadeEdges` is off, which suits triangles that already fade their own edges or that meet other meshes edge to edge. Throws `std::invalid_argument` for a count of indices that is not a multiple of three or an index past the last vertex.
     void drawMesh(const graphics::Texture& texture, std::span<const MeshVertex> vertices, std::span<const std::uint32_t> indices, const DrawOrder& order = {}, bool fadeEdges = true);
 
@@ -432,6 +441,10 @@ class Renderer2D final : public graphics::FrameSource {
     void validateRange(const CanvasOptions& options) const;
     static void checkViewport(const Camera& camera);
     void requireBlendedColor(const graphics::RenderTarget& target) const;
+    static void requireOrderedColors(std::span<const text::ColorRun> colors);
+    static void requirePathStyle(const text::Style& style);
+    static void syncFonts(const text::Layout& layout);
+    [[nodiscard]] static math::Vec2 getPathMiddle(const text::Layout& layout, const TextPath2D& path, math::Vec2 scale) noexcept;
 
     [[nodiscard]] static std::vector<std::uint8_t> radialFalloff(int size);
     [[nodiscard]] static std::vector<std::uint8_t> metaballKernel(int size);

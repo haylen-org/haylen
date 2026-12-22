@@ -35,6 +35,7 @@ set(HAYLEN_TEST_SOURCES
   2d/graphics/RendererStateTests.cpp
   2d/graphics/Renderer2DTests.cpp
   2d/graphics/TextPainterTests.cpp
+  2d/graphics/TextPath2DTests.cpp
   2d/graphics/TileMapRenderer2DTests.cpp
   2d/graphics/VectorAtlasTests.cpp
   2d/lighting/Lighting2DTests.cpp

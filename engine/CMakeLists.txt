@@ -145,6 +145,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/graphics/StrokeBuilder.cpp
   src/2d/graphics/TextComponent2D.cpp
   src/2d/graphics/TextPainter.cpp
+  src/2d/graphics/TextPath2D.cpp
   src/2d/graphics/TileLayer.cpp
   src/2d/graphics/TileMapRenderer2D.cpp
   src/2d/graphics/VectorAtlas.cpp

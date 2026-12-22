@@ -983,6 +983,26 @@ scene.push({
 })
 ```
 
+### Text on paths
+
+Text follows a path through a `graphics2d::TextPath2D`, which `graphics2d.newTextPath` makes from a list of points, a [path](#paths) with one outline or a `Spline2D`, so a title arches over a banner, a name runs around the rim of a badge or a label rides the curve of a road. The path keeps its curves as lines measured by their length, within a tenth of a unit by default, and each glyph finds its point and direction by its distance along the path. The baseline of the first line of the text sits on the path, and every glyph sits with the middle of its baseline on the path and turns by the direction of the path there, as one quad of its distance field, so no glyph bends, stretches or blurs. Further lines of the text follow below the first, the way a block of text stacks.
+
+The path holds where the text sits. Its `alignment` puts the text at the start of the path, around its middle or before its end, its `offset` moves it along the path, which also animates text that runs around a closed path, and its `distance` lifts it away from the path toward the tops of the glyphs, or below the path when negative. The glyphs whose middle falls past the ends of an open path do not draw, so text slides in and out of a path, while a closed path takes the text around. The style of the text keeps every other part of its look, its outline, shadow, gradient, bold and italic, and its `scale` stretches the text along the path and away from it, while its `anchor` and `rotation` stay at their defaults, since the path places and turns the text. Underlines, strikes and the backgrounds of rich text draw one piece along each line of the path that they cover, and every gradient follows its glyph. `Renderer2D::drawTextOnPath` and `drawRichTextOnPath` draw text along a path in C++, and the same laid out text draws on a path without shaping it again, so a text on a path that draws what it drew in the frame before allocates nothing.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+local banner = graphics2d.newTextPath(graphics2d.newPath():arc(480, 420, 260, math.pi * 1.2, math.pi * 0.6), {alignment = 'center', distance = 12})
+
+scene.push({
+    ui = function(self)
+        graphics2d.beginScreen()
+        graphics2d.drawTextOnPath(nil, 'Summer Festival', banner, {size = 48, outlineWidth = 3, outlineColor = '#FF3A2A1E'})
+    end,
+})
+```
+
 ## Groups and masks
 
 A group draws several draws as one image, so parts that overlap fade together instead of showing through each other. A mask draws content only inside, or outside, a shape drawn with any draws. Use `graphics2d.beginGroup` and `graphics2d.endGroup` for groups, and `graphics2d.pushMask` and `graphics2d.popMask` for masks. In C++ they are `Renderer2D::beginGroup` and `Renderer2D::endGroup`, and `Renderer2D::pushMask`, `Renderer2D::endMaskShape` and `Renderer2D::popMask`.

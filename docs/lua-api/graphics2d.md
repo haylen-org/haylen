@@ -65,6 +65,10 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics2d.drawText(layout, x, y, style)`](#graphics2ddrawtextlayout-x-y-style) | Nothing | [Text](#text) |
 | [`graphics2d.measureText(font, text, style)`](#graphics2dmeasuretextfont-text-style) | The width and height of a text block | [Text](#text) |
 | [`graphics2d.defaultFont()`](#graphics2ddefaultfont) | The default font of the engine | [Text](#text) |
+| [`graphics2d.newTextPath(source, options)`](#graphics2dnewtextpathsource-options) | A line that text follows | [TextPath2D](#textpath2d) |
+| [`graphics2d.drawTextOnPath(font, text, path, style)`](#graphics2ddrawtextonpathfont-text-path-style) | Nothing | [TextPath2D](#textpath2d) |
+| [`graphics2d.drawTextOnPath(layout, path, style)`](#graphics2ddrawtextonpathlayout-path-style) | Nothing | [TextPath2D](#textpath2d) |
+| [`graphics2d.drawRichTextOnPath(markup, path, options)`](#graphics2ddrawrichtextonpathmarkup-path-options) | Nothing | [TextPath2D](#textpath2d) |
 | [`graphics2d.newRichText(markup, options)`](#graphics2dnewrichtextmarkup-options) | A laid out rich text | [RichText](#richtext) |
 | [`graphics2d.drawRichText(markup, x, y, options)`](#graphics2ddrawrichtextmarkup-x-y-options) | Nothing | [RichText](#richtext) |
 | [`graphics2d.measureRichText(markup, options)`](#graphics2dmeasurerichtextmarkup-options) | The width and height of a rich text block | [RichText](#richtext) |
@@ -4149,6 +4153,151 @@ local shape, closed = leaf:outlines(0.5)
 print(#shape, closed[1], m.polygon.area(shape))
 ```
 
+## TextPath2D
+
+A `TextPath2D` is a line that text follows, such as the curve of a banner, the rim of a badge or the edge of a road. The baseline of the first line of the text sits on the path from its start toward its end, and every glyph turns by the direction of the path at its middle, so no glyph bends or stretches. The [rendering guide](../2d/graphics.md#text-on-paths) explains how text follows a path.
+
+### graphics2d.newTextPath(source, options)
+
+Returns a new `TextPath2D` that follows the source: a list of points, a [`Path`](#path) with one outline, or a `Spline2D` of [`haylen.math`](math.md). The curves and arcs of a path or a spline turn into lines within `tolerance` of them.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `closed` | boolean | `false` | Joins the last point of a list of points to its first, so the text goes on around. A path or a spline keeps its own closing. |
+| `tolerance` | number | `0.1` | The largest distance between the curves of a path or a spline and the lines that follow them. |
+| `alignment` | string | `'start'` | Puts the text at the `'start'` of the path, around its middle with `'center'` or before its `'end'`. |
+| `offset` | number | `0` | Moves the text along the path, toward its end when positive. |
+| `distance` | number | `0` | Lifts the text away from the path toward the tops of its glyphs, or below the path when negative. |
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+local rim = graphics2d.newPath():arc(400, 300, 120, math.pi, math.pi)
+local badge = graphics2d.newTextPath(rim, {alignment = 'center', distance = 8})
+
+scene.push({
+    ui = function(self)
+        graphics2d.beginScreen()
+        graphics2d.drawTextOnPath(nil, 'HARBOR TOWN', badge, {size = 36, color = '#FFFFD166'})
+    end,
+})
+```
+
+### graphics2d.drawTextOnPath(font, text, path, style)
+
+Draws plain text along the path with the font and the style of [`graphics2d.drawText`](#graphics2ddrawtextfont-text-x-y-style), the draw order and the `colors` of ranges of the text included. The `scale` of the style stretches the text along the path and away from it. The path places and turns the text, so a style with an `anchor` or a `rotation` raises an error. The glyphs whose middle falls past the ends of an open path do not draw, and a closed path takes the text around. A y-sorted canvas sorts the text by the point of the path at its middle.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+local road = graphics2d.newTextPath({{100, 400}, {300, 300}, {500, 360}, {700, 260}}, {alignment = 'center', distance = 6})
+
+scene.push({
+    ui = function(self)
+        graphics2d.beginScreen()
+        graphics2d.drawPolyline({{100, 400}, {300, 300}, {500, 360}, {700, 260}}, 4, '#FF5A5A6E')
+        graphics2d.drawTextOnPath(nil, 'Coast road', road, {size = 28, underline = true})
+    end,
+})
+```
+
+### graphics2d.drawTextOnPath(layout, path, style)
+
+Draws a `TextLayout` of [`haylen.text`](text.md) along the path, whose style gives the paint of the text, its colors and the draw order, as [`graphics2d.drawText(layout, x, y, style)`](#graphics2ddrawtextlayout-x-y-style) does. Text laid out once draws every frame without shaping it again.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+local text = require('haylen.text')
+
+local ring = graphics2d.newTextPath(graphics2d.newPath():arc(300, 300, 90, 0, 2 * math.pi):close())
+local motto = text.layout(nil, 'Around and around we go', {size = 24})
+
+scene.push({
+    ui = function(self)
+        ring.offset = ring.offset + 1
+        graphics2d.beginScreen()
+        graphics2d.drawTextOnPath(motto, ring, {color = '#FF9CFF6A'})
+    end,
+})
+```
+
+### graphics2d.drawRichTextOnPath(markup, path, options)
+
+Draws rich text along the path with the options of [`graphics2d.drawRichText`](#graphics2ddrawrichtextmarkup-x-y-options), its effects, images, backgrounds and lines included, whose pieces follow each line of the path they cover.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+local arch = graphics2d.newTextPath(graphics2d.newPath():arc(480, 360, 200, math.pi, math.pi), {alignment = 'center'})
+
+scene.push({
+    ui = function(self)
+        graphics2d.beginScreen()
+        graphics2d.drawRichTextOnPath('[color=#FFFFD166][b]Grand[/b][/color] [wave]opening[/wave]', arch, {size = 40})
+    end,
+})
+```
+
+### Properties
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `points` | table | read | The points of the lines of the path as a list of `Vec2`, where a closed path ends with its first point again. |
+| `length` | number | read | The length of the path. |
+| `closed` | boolean | read | Whether the path closes, so the text goes on around. |
+| `alignment` | string | read and write | Where the text sits: `'start'`, `'center'` or `'end'`. |
+| `offset` | number | read and write | How far the text moves along the path from where its alignment puts it. |
+| `distance` | number | read and write | How far the text lifts away from the path toward the tops of its glyphs. |
+
+### path:frame(distance)
+
+Returns the point of the path at the distance along it and the direction of the path there as `{point, tangent}`, two `Vec2` of which the tangent has length 1. A closed path goes around as often as the distance does, and an open path goes on straight past its ends.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+
+local path = graphics2d.newTextPath({{0, 0}, {300, 400}})
+local frame = path:frame(250)
+print(frame.point.x, frame.point.y, frame.tangent.x, frame.tangent.y)
+```
+
+### path:lineEnd(distance)
+
+Returns the distance along the path where the straight line that holds the distance ends, so a drawing that follows the path can bend only where the path does. Past the end of a lap of a closed path, the result lies past the distance by the same amount.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+
+local path = graphics2d.newTextPath({{0, 0}, {100, 0}, {100, 100}})
+print(path:lineEnd(40), path:lineEnd(120))
+```
+
+### path:wrap(distance)
+
+Returns the distance from 0 to the length of a closed path that the distance stands for after it goes around, such as `30` for `-10` on a path of length `40`. An open path returns the distance as it is.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+
+local ring = graphics2d.newTextPath({{0, 0}, {10, 0}, {10, 10}, {0, 10}}, {closed = true})
+print(ring:wrap(-10), ring:wrap(95))
+```
+
+### path:textStart(width)
+
+Returns the distance along the path where text of the width starts, by the alignment and the offset of the path, so a script can place its own drawings next to the text.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+
+local path = graphics2d.newTextPath({{0, 0}, {200, 0}}, {alignment = 'center'})
+print(path:textStart(80))
+```
+
 ## RichText
 
 A `RichText` is BBCode markup laid out with a font family. It caches its layout for its width and scale, runs its effects and its typewriter reveal as `text:update(dt)` advances, and draws the moment it has reached. The [text guide](../graphics/text.md#markup) lists every tag and explains the effects and the reveal.
@@ -4826,6 +4975,11 @@ These messages come from the functions and methods of the module, besides the er
 | `The exposure and the white point of a canvas must be positive.` | A canvas got an `exposure` or a `whitePoint` that is 0, negative or not a finite number. |
 | `The graphics API "<api>" of this device does not render, blend and filter half floats, so no canvas keeps high dynamic range on it. Ask for it only where the renderer reports lighting of high dynamic range.` | A canvas got `highDynamicRange` where `graphics2d.hdrLighting()` is `false`. |
 | `Screen canvases do not support a clear color.` | A screen canvas got a `clear` color. |
+| `Text on a path takes no anchor or rotation in its style, since the path places and turns it. Use the alignment, the offset and the distance of the path instead.` | A text on a path got an `anchor` or a `rotation`. |
+| `A text path needs at least two different points, so its text has a line to follow.` | A text path got fewer than two different points. |
+| `A text path follows one outline of a path, and this path has <count>.` | A text path got a path with no outline or with several. |
+| `The points of a text path must be finite numbers.` | A text path got a point that is not a finite number. |
+| `The offset and the distance of a text path must be finite numbers.` | A text path got an `offset` or a `distance` that is not a finite number. |
 | `A render target canvas needs a valid render target.` | The target of `graphics2d.beginTarget` is not valid. |
 | `A canvas draws into the first color of a render target, of the format "<format>", which the graphics API "<api>" of this device does not blend into. ...` | The first color of the target of `graphics2d.beginTarget` is in a format the device does not blend into. |
 | `A glass reads what its canvas drew before it, which a memoryless render target of several samples keeps only inside each pass. ...` | A glass draws into a canvas whose target is memoryless and has several samples. |

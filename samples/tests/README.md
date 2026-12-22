@@ -334,6 +334,7 @@ TrueType, OpenType and bitmap fonts, families and fallbacks, complex scripts, wr
 | `TXT-021` | Text editor | A document of a hundred thousand lines that lays out only the lines that show, with numbered lines, several carets, rectangles, a search of plain text or regular expressions that replaces its matches, and two documents that each keep their text, carets, history and scroll. | tvos |
 | `TXT-022` | Code editor | A file of Lua in the colors of the theme whose blocks fold, with a minimap, breakpoints set from the gutter, a diagnostic and a hint, a comparison with the saved version inline or side by side, and a language provider in Lua that suggests, explains, shows signatures, offers an action, formats and checks the code. | tvos |
 | `TXT-023` | Rich text editor | A note of styled text whose toolbar makes the selection bold, italic, underlined, struck, colored, larger or linked and turns lines into bulleted or numbered items, while the markup of the text follows every edit, undo and redo. | tvos |
+| `TXT-024` | Text on paths | A title in a TrueType font on an arch of a path, whose alignment of "start", "center" or "end" on a combo and distance from the arch on a slider move it along and away from the arch, a line that runs around the rim of a closed circle by the "offset" of its path on a switch, and rich text with a wave, a color and an underline along a curve of a "Spline2D", where every glyph sits on its path and turns with it without bending. |  |
 
 #### Lighting (LIT)
 

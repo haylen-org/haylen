@@ -323,6 +323,12 @@ struct RendererState {
     // Returns the pixels of the destination of the open canvas in the units of the next draw, or nothing when its view or the transform of the draw turns or skews them.
     [[nodiscard]] std::optional<TextPainter::PixelGrid> getPixelGrid();
 
+    // The canvas that text paints into, with the pixels that one of its units covers for the next draw.
+    [[nodiscard]] TextPainter::Target getTextTarget();
+
+    // Adds the batches of the painter with the order, sorted by the y, and clears the painter for the next text.
+    void addText(const DrawOrder& order, float sortY);
+
     // Tells whether a draw with the order shows in the open canvas, whose visibility mask may leave it out.
     [[nodiscard]] bool accepts(const DrawOrder& order);
 

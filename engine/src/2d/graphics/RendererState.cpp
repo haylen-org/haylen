@@ -258,6 +258,18 @@ math::Vec2 RendererState::getAxisPixels(const math::Transform2D& placement) {
     return {std::hypot(view.a, view.b) * pixels.x, std::hypot(view.c, view.d) * pixels.y};
 }
 
+TextPainter::Target RendererState::getTextTarget() {
+    return {.pixelsPerUnit = getPixelsPerUnit(), .frame = frame};
+}
+
+void RendererState::addText(const DrawOrder& order, float sortY) {
+    for (const TextPainter::Batch& batch : painter.getBatches()) {
+        addInstances(batch.program, order, batch.texture, batch.instances, sortY);
+    }
+
+    painter.clear();
+}
+
 float RendererState::getPixelsPerUnit() {
     const math::Vec2 axisPixels = getAxisPixels(transform);
     return std::max(axisPixels.x, axisPixels.y);

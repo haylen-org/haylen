@@ -28,6 +28,7 @@ set(HAYLEN_LUA_SOURCES
   src/2d/graphics/SpriteBatchBinding.cpp
   src/2d/graphics/SpriteBinding.cpp
   src/2d/graphics/StrokeBinding.cpp
+  src/2d/graphics/TextPath2DBinding.cpp
   src/2d/graphics/TileLayerBinding.cpp
   src/2d/graphics/TileMapRenderer2DBinding.cpp
   src/2d/graphics/TypeConverter2D.cpp

@@ -7,12 +7,14 @@
 #include <cstdint>
 #include <cstring>
 #include <memory>
+#include <numbers>
 #include <span>
 #include <string>
 #include <vector>
 
 #include "2d/graphics/GpuInstance.hpp"
 #include "2d/graphics/TextPainter.hpp"
+#include "haylen/2d/graphics/TextPath2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
@@ -444,6 +446,81 @@ TEST_F(TextPainter2DTest, FillsTheGlyphsOfAGradientTag) {
     ASSERT_EQ(pixel.getBatches().size(), 1U);
     EXPECT_EQ(pixel.getBatches()[0].program, Program::Sprite);
     EXPECT_EQ(pixel.getBatches()[0].instances.size(), 2U);
+}
+
+// Every glyph on a path sits with the middle of its baseline on the path and turns by its direction there, lifted by the distance toward its top, so a glyph moves with the path and never bends.
+TEST_F(TextPainter2DTest, TurnsEveryGlyphOnAPathByItsDirection) {
+    const graphics::Texture page = fixture.engine().getGraphics().createTexture(graphics::Image(16, 8, math::Color::white()));
+    const std::shared_ptr<text::Font> grid = makeGridFont(page);
+    const text::Style style{.size = 8.0F};
+    const std::shared_ptr<const text::Layout> layout = grid->layout("AB", style);
+    const std::array<math::Vec2, 2> down{math::Vec2{0.0F, 0.0F}, math::Vec2{0.0F, 100.0F}};
+    TextPath2D path(down);
+    path.setDistance(2.0F);
+    TextPainter painter = makePainter();
+    painter.paintTextOnPath(*layout, path, style, {}, {});
+
+    // A path down the canvas turns the glyphs a quarter turn, and the tops of the glyphs, which point toward negative y in the layout, point toward positive x.
+    const std::vector<GpuInstance>& glyphs = painter.getBatches()[0].instances;
+    ASSERT_EQ(glyphs.size(), layout->glyphs.size());
+    for (std::size_t index = 0; index < glyphs.size(); ++index) {
+        EXPECT_NEAR(glyphs[index].rotation, std::numbers::pi_v<float> * 0.5F, 0.0001F);
+        EXPECT_NEAR(glyphs[index].position[0], 2.0F, 0.0001F);
+        EXPECT_NEAR(glyphs[index].position[1], layout->glyphs[index].position.x, 0.0001F);
+        EXPECT_FLOAT_EQ(glyphs[index].size[0], layout->glyphs[index].size.x);
+    }
+}
+
+// The glyphs whose middle falls past the ends of an open path do not draw, while a closed path takes them around.
+TEST_F(TextPainter2DTest, HidesGlyphsPastTheEndsOfAnOpenPath) {
+    const graphics::Texture page = fixture.engine().getGraphics().createTexture(graphics::Image(16, 8, math::Color::white()));
+    const std::shared_ptr<text::Font> grid = makeGridFont(page);
+    const text::Style style{.size = 8.0F};
+    const std::shared_ptr<const text::Layout> layout = grid->layout("AB", style);
+    const std::array<math::Vec2, 2> line{math::Vec2{0.0F, 0.0F}, math::Vec2{10.0F, 0.0F}};
+    const std::array<math::Vec2, 3> triangle{math::Vec2{0.0F, 0.0F}, math::Vec2{10.0F, 0.0F}, math::Vec2{0.0F, 2.0F}};
+    // clang-format off
+    const auto count = [&](const TextPath2D& path) {
+        TextPainter painter = makePainter();
+        painter.paintTextOnPath(*layout, path, style, {}, {});
+        return painter.getBatches().empty() ? std::size_t{0} : painter.getBatches()[0].instances.size();
+    };
+    // clang-format on
+
+    TextPath2D open(line);
+    EXPECT_EQ(count(open), 1U);
+
+    open.setAlignment(TextPath2D::Alignment::End);
+    EXPECT_EQ(count(open), 1U);
+
+    open.setOffset(20.0F);
+    EXPECT_EQ(count(open), 0U);
+
+    EXPECT_EQ(count(TextPath2D(triangle, true)), 2U);
+}
+
+// An underline on a path draws one piece along each line of the path that it covers, turned with that line.
+TEST_F(TextPainter2DTest, DrawsTheLinesOfTextOnAPathAlongEachLineOfThePath) {
+    const graphics::Texture page = fixture.engine().getGraphics().createTexture(graphics::Image(16, 8, math::Color::white()));
+    const std::shared_ptr<text::Font> grid = makeGridFont(page);
+    const text::Style style{.size = 8.0F, .underline = true};
+    const std::shared_ptr<const text::Layout> layout = grid->layout("ABAB", style);
+    const std::array<math::Vec2, 3> corner{math::Vec2{0.0F, 0.0F}, math::Vec2{20.0F, 0.0F}, math::Vec2{20.0F, 40.0F}};
+    TextPainter painter = makePainter();
+    painter.paintTextOnPath(*layout, TextPath2D(corner), style, {}, {});
+
+    const TextPainter::Batch& underline = painter.getBatches().back();
+    ASSERT_EQ(underline.texture, fixture.engine().getGraphics().getWhiteTexture());
+    ASSERT_EQ(underline.instances.size(), 2U);
+    EXPECT_FLOAT_EQ(underline.instances[0].rotation, 0.0F);
+    EXPECT_NEAR(underline.instances[1].rotation, std::numbers::pi_v<float> * 0.5F, 0.0001F);
+    EXPECT_NEAR(underline.instances[0].size[0] + underline.instances[1].size[0], layout->size.x, 0.0001F);
+
+    // The line lies below the baseline by the same depth along both lines, which is down the canvas on the first and toward negative x on the second.
+    const float depth = underline.instances[0].position[1];
+    EXPECT_GT(depth, 0.0F);
+    EXPECT_NEAR(underline.instances[1].position[0], 20.0F - depth, 0.0001F);
+    EXPECT_NEAR(underline.instances[1].position[1], 0.0F, 0.0001F);
 }
 
 } // namespace haylen::graphics2d

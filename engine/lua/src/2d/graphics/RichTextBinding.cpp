@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "2d/graphics/TextPath2DBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/assets/Manager.hpp"
@@ -149,6 +150,14 @@ haylen::text::RichText& RichTextBinding::getDrawnText(lua_State* L, int options)
 int RichTextBinding::drawRichText(lua_State* L) {
     haylen::text::RichText& richText = getDrawnText(L, 4);
     lua::Runtime::getEngine(L).getService<haylen::graphics2d::Renderer2D>().drawRichText(richText, {lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)}, lua::TypeConverter2D::readDrawOrder(L, 4, {kOptionFields, kTintFields}), {1.0F, 1.0F}, readTint(L, 4));
+    return 0;
+}
+
+// Draws markup along a text path with `drawRichTextOnPath(markup, path, options)`, whose options are those of `drawRichText`.
+int RichTextBinding::drawRichTextOnPath(lua_State* L) {
+    haylen::text::RichText& richText = getDrawnText(L, 3);
+    const haylen::graphics2d::TextPath2D& path = lua::Userdata::check<haylen::graphics2d::TextPath2D>(L, 2);
+    lua::Runtime::getEngine(L).getService<haylen::graphics2d::Renderer2D>().drawRichTextOnPath(richText, path, lua::TypeConverter2D::readDrawOrder(L, 3, {kOptionFields, kTintFields}), {1.0F, 1.0F}, readTint(L, 3));
     return 0;
 }
 

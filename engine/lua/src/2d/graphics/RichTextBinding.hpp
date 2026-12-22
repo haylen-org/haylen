@@ -43,6 +43,7 @@ class RichTextBinding final {
 
     static int newRichText(lua_State* L);
     static int drawRichText(lua_State* L);
+    static int drawRichTextOnPath(lua_State* L);
     static int measureRichText(lua_State* L);
     static int addTextEffect(lua_State* L);
     static int addTextIcon(lua_State* L);
