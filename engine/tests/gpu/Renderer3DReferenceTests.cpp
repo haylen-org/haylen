@@ -49,7 +49,7 @@
 namespace haylen::gpu {
 
 // Draws reference scenes with the 3D renderer of a real engine on the device of each graphics API, through a capture into a render target, and compares them with the references of `engine/tests/data/gpu/3d/`, which hold for every API: the materials of glTF files, lamps, shadows, bloom, the curves of tone mapping, the light of a view in floats, cut and hashed alpha, weighted transparency, the frames of temporal antialiasing and of the reflections of the screen, subpixel morphological antialiasing and flat colors that match exactly. Every view keeps its light in half floats with one sample, so every device draws the same pixels, and each case names how far a device may draw apart from its reference and why.
-class GpuRenderer3DReferenceTest : public ::testing::TestWithParam<Device::Api> {
+class GpuRenderer3DReferenceTest : public ::testing::TestWithParam<Api> {
   protected:
     static constexpr int kSize = 64;
     static constexpr int kLargeSize = 128;
@@ -64,7 +64,7 @@ class GpuRenderer3DReferenceTest : public ::testing::TestWithParam<Device::Api> 
     static constexpr math::Color kGray{.r = 0.5F, .g = 0.5F, .b = 0.5F, .a = 1.0F};
 
     void SetUp() override {
-        if (GetParam() == Device::Api::None) {
+        if (GetParam() == Api::None) {
             FAIL() << "The variable \"HAYLEN_TEST_GRAPHICS_API\" names no graphics API.";
         }
 
@@ -73,10 +73,10 @@ class GpuRenderer3DReferenceTest : public ::testing::TestWithParam<Device::Api> 
             startEngine();
         } catch (const std::runtime_error& error) {
             if (test::GpuFixture::isApiRequired()) {
-                FAIL() << "The device of \"" << core::EnumNames<Device::Api>::name(GetParam()) << "\", which \"HAYLEN_TEST_GRAPHICS_API\" names, cannot start on this machine: " << error.what();
+                FAIL() << "The device of \"" << core::EnumNames<Api>::name(GetParam()) << "\", which \"HAYLEN_TEST_GRAPHICS_API\" names, cannot start on this machine: " << error.what();
             }
 
-            GTEST_SKIP() << "The device of \"" << core::EnumNames<Device::Api>::name(GetParam()) << "\" cannot start on this machine: " << error.what();
+            GTEST_SKIP() << "The device of \"" << core::EnumNames<Api>::name(GetParam()) << "\" cannot start on this machine: " << error.what();
         }
 
         const Device::FormatSupport& halves = fixture->engine().getGraphics().getGpu().getCapabilities().getFormat(Device::PixelFormat::Rgba16Float);

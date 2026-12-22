@@ -36,6 +36,7 @@
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/gpu/Devices.hpp"
+#include "haylen/gpu/SurfaceKind.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/io/Package.hpp"
@@ -43,7 +44,6 @@
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/EventQueueClient.hpp"
 #include "haylen/platform/GpuSurface.hpp"
-#include "haylen/platform/GpuSurfaceKind.hpp"
 #include "haylen/platform/LinksProvider.hpp"
 #include "haylen/platform/WindowProvider.hpp"
 #include "haylen/platform/native/AppNativeLibraries.hpp"
@@ -154,7 +154,7 @@ class PlayerTest : public ::testing::Test {
 
     // Creates the player for the command line on a port whose GPU devices the function makes.
     static void create(std::span<char*> arguments, std::function<std::unique_ptr<gpu::Device>()> make) {
-        gpu::Devices::add(gpu::Device::Api::Port, std::make_unique<PortDevices>(std::move(make)), devices.getLifetime());
+        gpu::Devices::add(gpu::Api::Port, std::make_unique<PortDevices>(std::move(make)), devices.getLifetime());
         Player::create(static_cast<int>(arguments.size()), arguments.data(), {});
     }
 
@@ -217,7 +217,7 @@ class PlayerTest : public ::testing::Test {
         }
 
         [[nodiscard]] GpuSurface getSurface() override {
-            return {.kind = GpuSurfaceKind::Port, .width = side, .height = side, .windowWidth = side, .windowHeight = side, .sampleCount = 1, .vsync = true};
+            return {.kind = gpu::SurfaceKind::Port, .width = side, .height = side, .windowWidth = side, .windowHeight = side, .sampleCount = 1, .vsync = true};
         }
 
       private:
@@ -532,7 +532,7 @@ class PlayerTest : public ::testing::Test {
 
         const test::TemporaryDirectory folder;
         folder.write("haylen.json", R"({"name": "Embedded"})");
-        gpu::Devices::add(gpu::Device::Api::Port, std::make_unique<PortDevices>([] { return std::make_unique<gpu::NullDevice>(); }), devices.getLifetime());
+        gpu::Devices::add(gpu::Api::Port, std::make_unique<PortDevices>([] { return std::make_unique<gpu::NullDevice>(); }), devices.getLifetime());
         const std::string package = folder.getPath().string();
         const std::array<HaylenString, 2> arguments{core::ContractValues::toC("haylen"), core::ContractValues::toC(package)};
         embedding.create({.arguments = arguments});

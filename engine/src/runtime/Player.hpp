@@ -212,7 +212,7 @@ class Player final {
     [[nodiscard]] App load(const std::function<std::shared_ptr<io::Package>()>& open);
     [[nodiscard]] App makeStopped(std::shared_ptr<io::Package> source);
     void failLoad(App& app, const std::exception& error);
-    [[nodiscard]] std::vector<gpu::Device::Api> resolveGraphicsApis(std::string_view requested, std::span<const gpu::Device::Api> configured);
+    [[nodiscard]] std::vector<gpu::Api> resolveGraphicsApis(std::string_view requested, std::span<const gpu::Api> configured);
     void pressBack();
 
     [[nodiscard]] std::shared_ptr<io::Package> withOverlay(std::shared_ptr<io::Package> source) const;

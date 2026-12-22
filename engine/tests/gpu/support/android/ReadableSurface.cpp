@@ -80,9 +80,9 @@ class ReadableSurface::Native final {
 ReadableSurface::ReadableSurface(const gpu::Device& device, OffscreenSurface& offscreen, int width, int height) : native(std::make_unique<Native>(width, height)) {
     if (gpu::Devices::usesGlContext(device.getApi())) {
         drawable = offscreen.makeWindowDrawable(native->getWindow());
-        surface = {.kind = gpu::Surface::Kind::Gl, .gl = drawable.get()};
+        surface = {.kind = gpu::SurfaceKind::Gl, .gl = drawable.get()};
     } else {
-        surface = {.kind = gpu::Surface::Kind::Android, .window = native->getWindow()};
+        surface = {.kind = gpu::SurfaceKind::Android, .window = native->getWindow()};
     }
 
     surface.size = {.width = width, .height = height, .windowWidth = width, .windowHeight = height};

@@ -197,11 +197,11 @@ void Device::readCapabilities() {
     }
 }
 
-gpu::Device::Language Device::getLanguage() const noexcept {
+gpu::Language Device::getLanguage() const noexcept {
     return Language::Hlsl5;
 }
 
-gpu::Device::Api Device::getApi() const noexcept {
+gpu::Api Device::getApi() const noexcept {
     return Api::Direct3D11;
 }
 

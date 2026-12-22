@@ -405,7 +405,7 @@ TEST(Renderer2DTest, DrawsCanvasesIntoTheFirstColorOfAnyRenderTarget) {
 TEST(Renderer2DTest, RefusesWhatARenderTargetCannotHoldForACanvas) {
     gpu::Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();
     capabilities.getFormat(gpu::Device::PixelFormat::Rgba16Float).blend = false;
-    test::EngineFixture fixture({}, nullptr, {.gpuDevice = [capabilities] { return std::make_unique<gpu::NullDevice>(gpu::Device::Language::None, capabilities, gpu::Device::Api::Metal); }});
+    test::EngineFixture fixture({}, nullptr, {.gpuDevice = [capabilities] { return std::make_unique<gpu::NullDevice>(gpu::Language::None, capabilities, gpu::Api::Metal); }});
     graphics::Device& device = fixture.engine().getGraphics();
     Renderer2D& renderer = fixture.engine().getService<haylen::graphics2d::Renderer2D>();
     const graphics::RenderTarget memoryless = device.createRenderTarget(16, 16, {}, {.samples = 4, .memoryless = true});

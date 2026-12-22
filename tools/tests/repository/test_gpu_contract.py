@@ -5,12 +5,12 @@ from tests.support.engine_sources import EngineSources
 
 
 class GpuContractTest:
-    """Every GPU device keeps one contract: the rule classes of `engine/src/gpu` alone refuse a call that breaks it, the table of `gpu::Device::Api` alone names the graphics APIs, and a device reaches the platform only through the guard of the entries that code of another language calls."""
+    """Every GPU device keeps one contract: the rule classes of `engine/src/gpu` alone refuse a call that breaks it, the table of `gpu::Api`, which the contract generates from `engine/contract/gpu.json`, alone names the graphics APIs, and a device reaches the platform only through the guard of the entries that code of another language calls."""
 
     GPU = re.compile(r"engine/(?:src|include/haylen)/gpu/")
     PLATFORM_INCLUDE = re.compile(r'#\s*(?:include|import)\s*"(?:haylen/)?(platform/[\w/]+\.hpp)"')
     CONTRACT_THROW = re.compile(r"\bthrow\s+(?:gpu::)?ContractError\s*\(")
-    TABLE = "engine/include/haylen/gpu/Device.hpp"
+    TABLE = "engine/include/haylen/gpu/Api.hpp"
     # The rows of the table of the names of the graphics APIs, whose names that are common words, "none" and "port", other tables use too.
     ROW = re.compile(r'\{"(\w+)", Value::\w+\}')
     COMMON_WORDS = frozenset({"none", "port"})
@@ -26,7 +26,7 @@ class GpuContractTest:
     @staticmethod
     def api_names() -> list[str]:
         source = EngineSources.read()[GpuContractTest.TABLE]
-        table = source[source.index("EnumNames<haylen::gpu::Device::Api>") :]
+        table = source[source.index("EnumNames<haylen::gpu::Api>") :]
         return [name for name in GpuContractTest.ROW.findall(table[: table.index("}};")]) if name not in GpuContractTest.COMMON_WORDS]
 
     def test_gpu_sources_include_no_platform_header_but_the_boundary_guard(self):

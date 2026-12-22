@@ -13,7 +13,7 @@ namespace haylen::test {
 class OffscreenGlContext final : public gpu::GlContext {
   public:
     // Throws `std::runtime_error` with the reason when the machine cannot make the context of the API.
-    OffscreenGlContext(gpu::Device::Api api, int pixelsWide, int pixelsHigh);
+    OffscreenGlContext(gpu::Api api, int pixelsWide, int pixelsHigh);
     OffscreenGlContext(const OffscreenGlContext&) = delete;
     OffscreenGlContext& operator=(const OffscreenGlContext&) = delete;
     ~OffscreenGlContext() override;

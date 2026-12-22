@@ -82,6 +82,6 @@ TEST_P(UniformRingTest, BindsARepeatedBlockOnce) {
     EXPECT_EQ(counter.getCalls(), 1);
 }
 
-INSTANTIATE_TEST_SUITE_P(Flavours, UniformRingTest, ::testing::Values(Device::Api::OpenGl, Device::Api::OpenGlEs), OpenGlTest::getFlavourName);
+INSTANTIATE_TEST_SUITE_P(Flavours, UniformRingTest, ::testing::Values(Api::OpenGl, Api::OpenGlEs), OpenGlTest::getFlavourName);
 
 } // namespace haylen::gpu::opengl

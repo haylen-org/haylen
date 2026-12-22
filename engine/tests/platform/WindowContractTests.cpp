@@ -5,10 +5,10 @@
 #include <string>
 #include <string_view>
 
+#include "haylen/gpu/Api.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/platform/Display.hpp"
 #include "haylen/platform/FullscreenTarget.hpp"
-#include "haylen/platform/GpuApi.hpp"
 #include "haylen/platform/GpuSurface.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
 #include "haylen/platform/Window.hpp"
@@ -24,11 +24,11 @@ class WindowContractTest : public ::testing::Test {
     // A window that records what the engine asks of it and answers every request with the answer that the test gives it.
     class Recorder final : public WindowProvider {
       public:
-        void openFor(GpuApi value) override {
+        void openFor(gpu::Api value) override {
             api = value;
         }
 
-        [[nodiscard]] GpuApi getApi() noexcept override {
+        [[nodiscard]] gpu::Api getApi() noexcept override {
             return api;
         }
 
@@ -37,7 +37,7 @@ class WindowContractTest : public ::testing::Test {
         }
 
         [[nodiscard]] GpuSurface getSurface() override {
-            return {.kind = GpuSurfaceKind::Gl, .width = 1280, .height = 720, .windowWidth = 1280, .windowHeight = 720, .sampleCount = 4, .vsync = true, .detached = true};
+            return {.kind = gpu::SurfaceKind::Gl, .width = 1280, .height = 720, .windowWidth = 1280, .windowHeight = 720, .sampleCount = 4, .vsync = true, .detached = true};
         }
 
         [[nodiscard]] bool isContextLost() noexcept override {
@@ -49,7 +49,7 @@ class WindowContractTest : public ::testing::Test {
         }
 
         void closeSurface() noexcept override {
-            api = GpuApi::None;
+            api = gpu::Api::None;
         }
 
         [[nodiscard]] math::Vec2 getFramebufferSize() noexcept override {
@@ -134,7 +134,7 @@ class WindowContractTest : public ::testing::Test {
         Window::MouseMode mouseMode = Window::MouseMode::Normal;
         bool mouseRaw = false;
         std::int32_t frameRate = 0;
-        GpuApi api = GpuApi::None;
+        gpu::Api api = gpu::Api::None;
         int renewals = 0;
     };
 
@@ -195,25 +195,25 @@ TEST_F(WindowContractTest, HandsTheWindowItselfThroughTheContract) {
 }
 
 TEST_F(WindowContractTest, OpensTheSurfaceOfEveryGraphicsApiThroughTheContract) {
-    for (const auto& [name, api] : core::EnumNames<gpu::Device::Api>::kNames) {
-        client.openFor(ContractWindow::write(api));
+    for (const auto& [name, api] : core::EnumNames<gpu::Api>::kNames) {
+        client.openFor(api);
 
-        EXPECT_EQ(ContractWindow::read(client.getApi()), api) << name;
+        EXPECT_EQ(client.getApi(), api) << name;
     }
 
     client.closeSurface();
 
-    EXPECT_EQ(window.api, GpuApi::None);
+    EXPECT_EQ(window.api, gpu::Api::None);
 }
 
 TEST_F(WindowContractTest, HandsTheSurfaceOfTheWindowWithoutItsDrawableThroughTheContract) {
-    client.openFor(ContractWindow::write(gpu::Device::Api::OpenGlEs));
+    client.openFor(gpu::Api::OpenGlEs);
     client.renewContext();
 
     const GpuSurface surface = client.getSurface();
 
     EXPECT_EQ(window.renewals, 1);
-    EXPECT_EQ(surface.kind, GpuSurfaceKind::Gl);
+    EXPECT_EQ(surface.kind, gpu::SurfaceKind::Gl);
     EXPECT_EQ(surface.sampleCount, 4);
     EXPECT_TRUE(surface.detached);
 }

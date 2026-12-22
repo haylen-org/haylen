@@ -133,7 +133,7 @@ using haylen::platform::Theme;
         }
 
         haylen::gpu::Surface surface;
-        surface.kind = haylen::gpu::Surface::Kind::MetalLayer;
+        surface.kind = haylen::gpu::SurfaceKind::MetalLayer;
         surface.layer = (__bridge void*)view.layer;
         surface.size = size;
         Process::getCurrent().getProvidedDisplays().add(std::move(display), surface);

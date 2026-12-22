@@ -76,7 +76,7 @@ class BenchmarkGpu final {
   private:
     [[nodiscard]] std::unique_ptr<gpu::Device> makeDevice();
 
-    std::optional<gpu::Device::Api> api;
+    std::optional<gpu::Api> api;
     std::unique_ptr<test::OffscreenSurface> surface;
     gpu::Device* device = nullptr;
     int width = 0;

@@ -4,7 +4,7 @@
 
 namespace haylen::port {
 
-std::unique_ptr<gpu::Device> CheckingDevice::create(gpu::Device::Api api, gpu::Device::Language language) {
+std::unique_ptr<gpu::Device> CheckingDevice::create(gpu::Api api, gpu::Language language) {
     return gpu::Devices::createChecking(api, language);
 }
 

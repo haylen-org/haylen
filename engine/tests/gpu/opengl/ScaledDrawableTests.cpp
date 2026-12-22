@@ -46,6 +46,6 @@ TEST_P(ScaledDrawableTest, MakesTheFramebufferOfASizeAgainAfterTheContextRefused
     EXPECT_NE(drawable.getFramebuffer(), 0U);
 }
 
-INSTANTIATE_TEST_SUITE_P(Flavours, ScaledDrawableTest, ::testing::Values(Device::Api::OpenGl, Device::Api::OpenGlEs), OpenGlTest::getFlavourName);
+INSTANTIATE_TEST_SUITE_P(Flavours, ScaledDrawableTest, ::testing::Values(Api::OpenGl, Api::OpenGlEs), OpenGlTest::getFlavourName);
 
 } // namespace haylen::gpu::opengl

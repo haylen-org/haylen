@@ -265,7 +265,7 @@ TEST_F(AppConfigTest, ReadsTheColorSpaceOfTheWindow) {
 TEST_F(AppConfigTest, ReadsTheGraphicsApisTheWindowTriesFirst) {
     EXPECT_TRUE(AppConfig::fromJson(Json::object()).window.graphicsApis.empty());
     const AppConfig config = AppConfig::fromJson(Json::parse(R"({"window": {"graphicsApis": ["vulkan", "openGl"]}})"));
-    EXPECT_EQ(config.window.graphicsApis, (std::vector<gpu::Device::Api>{gpu::Device::Api::Vulkan, gpu::Device::Api::OpenGl}));
+    EXPECT_EQ(config.window.graphicsApis, (std::vector<gpu::Api>{gpu::Api::Vulkan, gpu::Api::OpenGl}));
     EXPECT_EQ(config.toJson().at("window").at("graphicsApis"), Json::parse(R"(["vulkan", "openGl"])"));
 
     EXPECT_EQ(refusal(R"({"window": {"graphicsApis": ["vulkan", "glide"]}})"), "The key \"window.graphicsApis[1]\" of \"haylen.json\" needs \"none\", \"metal\", \"direct3D11\", \"direct3D12\", \"vulkan\", \"openGl\", \"openGlEs\", \"webGl2\", \"webGpu\" or \"port\", not \"glide\".");

@@ -29,7 +29,7 @@ void PluginDisplays::add(JNIEnv& env, std::string id, std::string plugin, std::s
     const math::Rect2D bounds{0.0F, 0.0F, static_cast<float>(width) / density, static_cast<float>(height) / density};
     Entry entry{.window = ANativeWindow_fromSurface(&env, surface), .display = {.id = id, .name = std::move(title), .bounds = bounds, .workArea = bounds, .scale = density}, .size = {.width = width, .height = height, .windowWidth = width, .windowHeight = height}};
     entry.display.plugin = std::move(plugin);
-    gpu::Surface native{.kind = gpu::Surface::Kind::Android, .window = entry.window, .size = entry.size};
+    gpu::Surface native{.kind = gpu::SurfaceKind::Android, .window = entry.window, .size = entry.size};
 
     // clang-format off
     runtime->runOnFrameThread([display = entry.display, native] {

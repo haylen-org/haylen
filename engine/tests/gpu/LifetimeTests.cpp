@@ -246,7 +246,7 @@ TEST_P(GpuLifetimeTest, MakesProgramsThatItPreparedAhead) {
 
 // A device that the engine releases is no lost device, so the end of it that WebGPU reports in a later turn of the event loop logs no error. The devices of the other APIs report no end of a device that the engine releases.
 TEST_P(GpuLifetimeTest, ReleasesADeviceWithoutReportingItLost) {
-    if (GetParam() != Device::Api::WebGpu) {
+    if (GetParam() != Api::WebGpu) {
         GTEST_SKIP() << "Only WebGPU reports the end of a device that the engine releases.";
     }
 

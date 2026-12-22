@@ -663,7 +663,7 @@ core::Json DebugPlugin::describeCommands() const {
 void DebugPlugin::captureGpu(int frames, graphics::Device::CaptureCallback done) {
     graphics::Device& graphics = owner->getGraphics();
     const std::filesystem::path folder = owner->getStorage().getRoot() / kGpuCaptureFolder;
-    if (graphics.getCaptureSupport().tool != gpu::Device::CaptureTool::None) {
+    if (graphics.getCaptureSupport().tool != gpu::CaptureTool::None) {
         std::filesystem::create_directories(folder);
     }
 
@@ -698,7 +698,7 @@ void DebugPlugin::reportCapture(int frames, const std::optional<std::filesystem:
 
     const std::u8string text = path->u8string();
     const std::string shown(text.begin(), text.end());
-    const std::string_view tool = core::EnumNames<gpu::Device::CaptureTool>::kNames[static_cast<std::size_t>(owner->getGraphics().getCaptureSupport().tool)].first;
+    const std::string_view tool = core::EnumNames<gpu::CaptureTool>::kNames[static_cast<std::size_t>(owner->getGraphics().getCaptureSupport().tool)].first;
     const std::string line = std::format("The GPU capture of {} {} is in \"{}\".", frames, frames == 1 ? "frame" : "frames", shown);
     core::Log::info("{}", line);
 
@@ -838,7 +838,7 @@ void DebugPlugin::addBuiltInCommands(core::Engine& engine) {
     builtInCommands.push_back(console.addCommand({.name = "gpuCapture", .help = "Captures the next frames of the GPU, 1 unless the line names more, with the capture tool of the graphics API, and prints the path of the file once it ends.", .parameters = {{.kind = Kind::Integer, .optional = true}}, .handler = [this, &engine](const core::Json& arguments) {
         const int frames = arguments.empty() ? 1 : arguments[0].get<int>();
         captureGpu(frames, [](std::optional<std::filesystem::path>, const std::string&) {});
-        const std::string_view tool = core::EnumNames<gpu::Device::CaptureTool>::kNames[static_cast<std::size_t>(engine.getGraphics().getCaptureSupport().tool)].first;
+        const std::string_view tool = core::EnumNames<gpu::CaptureTool>::kNames[static_cast<std::size_t>(engine.getGraphics().getCaptureSupport().tool)].first;
         return std::format("Capturing the next {} {} with \"{}\".", frames, frames == 1 ? "frame" : "frames", tool);
     }}));
     // clang-format on

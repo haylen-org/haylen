@@ -111,6 +111,6 @@ TEST_P(StateCacheTest, BindsATextureAgainOnceItsNameIsForgotten) {
     opened.gl.deleteTextures(1, &texture);
 }
 
-INSTANTIATE_TEST_SUITE_P(Flavours, StateCacheTest, ::testing::Values(Device::Api::OpenGl, Device::Api::OpenGlEs), OpenGlTest::getFlavourName);
+INSTANTIATE_TEST_SUITE_P(Flavours, StateCacheTest, ::testing::Values(Api::OpenGl, Api::OpenGlEs), OpenGlTest::getFlavourName);
 
 } // namespace haylen::gpu::opengl

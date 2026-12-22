@@ -28,7 +28,7 @@ class GpuLibraryCacheTest : public test::GpuFixture {
 
 // Prepared sources go to the compiler service of Metal, which compiles them side by side and calls back, and a program takes the library that the callback made and shares it with the next program of the same source.
 TEST_P(GpuLibraryCacheTest, HandsProgramsTheLibrariesThatTheCompilerServiceMade) {
-    if (GetParam() != gpu::Device::Api::Metal) {
+    if (GetParam() != gpu::Api::Metal) {
         GTEST_SKIP() << "Only the Metal device compiles libraries in the compiler service of Metal.";
     }
 
@@ -54,7 +54,7 @@ TEST_P(GpuLibraryCacheTest, HandsProgramsTheLibrariesThatTheCompilerServiceMade)
 
 // A prepared source that does not compile hands the program the reason of Metal, and leaves the cache, so the next program compiles it again.
 TEST_P(GpuLibraryCacheTest, ReportsTheReasonOfAPreparedSourceThatDoesNotCompile) {
-    if (GetParam() != gpu::Device::Api::Metal) {
+    if (GetParam() != gpu::Api::Metal) {
         GTEST_SKIP() << "Only the Metal device compiles libraries in the compiler service of Metal.";
     }
 

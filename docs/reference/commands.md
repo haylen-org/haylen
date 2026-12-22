@@ -619,7 +619,7 @@ Builds and runs the engine tests of this machine by default. The [testing guide]
 | `--cmake-target` | A CMake target that builds before CTest runs, which repeats, every target of the tree by default. |
 | `--shard` | Runs one of the equal parts of the engine tests of this machine, or of the checks of the web with `--target web`, such as `2/4`, so several machines run them side by side and together run each test once. |
 | `--gpu` | Runs the GPU tests instead of the engine tests. |
-| `--graphics-api` | A name of `core::EnumNames<gpu::Device::Api>` that the GPU tests, or the pages of the checks of the web, use alone. |
+| `--graphics-api` | A name of `core::EnumNames<gpu::Api>` that the GPU tests, or the pages of the checks of the web, use alone. |
 | `--device` | The device, simulator or emulator of the target, or the iOS simulator of `--browser safari`, which `haylen devices` lists. |
 | `--browser` | The browser of the checks of the web with `--target web`, `chrome` by default, a headless Chrome that runs every check. With `firefox` a headless Firefox and with `safari` Safari of an iOS simulator on a Mac run [the clipboard check](../tools/testing.md#the-clipboard-check-of-the-web), whose outcome their own rules decide, without a shard or the GPU tests, and Safari without `--graphics-api`. |
 | `--libraries` | With `--target android`, runs the tests of the Android libraries of the engine instead: the tests of `src/test` on the Java of this machine and the instrumented tests of `src/androidTest` on the device of `--device` or on an emulator that it starts. Gradle installs the test app, runs it and uninstalls it. |

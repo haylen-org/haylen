@@ -1,15 +1,15 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ac9349fffc0fa843cdf01318e560945074ab906186c3337352023b4042d589dc`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0a557b54221644109b98caad9397d9a6f73c3c6aa2197922650e95a5b268ac5b`.
 #pragma once
 
 #include <exception>
 #include <lua.hpp>
 #include <string_view>
 
+#include "haylen/gpu/Api.hpp"
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
-#include "haylen/platform/GpuApi.hpp"
 #include "haylen/xr/SessionClient.hpp"
 #include "haylen/xr/SessionProvider.hpp"
 
@@ -619,7 +619,7 @@ class ScriptedSession final : public haylen::xr::SessionProvider, public haylen:
         lua_pop(L, 1);
         lua_getfield(L, table, "api");
         if (!lua_isnil(L, -1)) {
-            result.api = haylen::lua::Stack::read<haylen::platform::GpuApi>(L, -1);
+            result.api = haylen::lua::Stack::read<haylen::gpu::Api>(L, -1);
         }
         lua_pop(L, 1);
         lua_getfield(L, table, "color");

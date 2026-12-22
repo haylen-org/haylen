@@ -12,7 +12,7 @@ namespace haylen::platform {
 class GraphicsApiOrder final {
   public:
     // Takes the name that `--graphics-api` gives, empty when the command line names none, and the APIs of `haylen.json`. Throws `std::invalid_argument` for a name that is not a graphics API. The order leaves out the APIs the build did not compile, and logs a warning when the command line asks for one.
-    [[nodiscard]] static std::vector<gpu::Device::Api> resolve(std::string_view requested, std::span<const gpu::Device::Api> configured);
+    [[nodiscard]] static std::vector<gpu::Api> resolve(std::string_view requested, std::span<const gpu::Api> configured);
 };
 
 } // namespace haylen::platform

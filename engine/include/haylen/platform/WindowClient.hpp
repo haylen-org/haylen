@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `772ea39ffeb470b97b97384abd5f25a0011c5bf06259be16c0cceffef9dfee4e`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `a842a489feac9a7df35fe77dd61324f4a092a88fcaf2588ab78b2fd5b285ad39`.
 #pragma once
 
 #include <array>
@@ -12,8 +12,8 @@
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/gpu/Api.hpp"
 #include "haylen/math/Vec2.hpp"
-#include "haylen/platform/GpuApi.hpp"
 #include "haylen/platform/GpuSurface.hpp"
 
 namespace haylen::platform {
@@ -113,7 +113,7 @@ class WindowClient final {
         return {table, self};
     }
 
-    void openFor(GpuApi api) const {
+    void openFor(haylen::gpu::Api api) const {
         if (table == nullptr) {
             throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
@@ -122,11 +122,11 @@ class WindowClient final {
         failure.check(code, kName, "openFor");
     }
 
-    [[nodiscard]] GpuApi getApi() const noexcept {
+    [[nodiscard]] haylen::gpu::Api getApi() const noexcept {
         if (table == nullptr) {
             return {};
         }
-        return static_cast<GpuApi>(table->getApi(self));
+        return static_cast<haylen::gpu::Api>(table->getApi(self));
     }
 
     [[nodiscard]] bool hasArea() const noexcept {

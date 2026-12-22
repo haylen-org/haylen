@@ -165,7 +165,7 @@ class Device final {
     // Sends the regions of the dynamic textures that changed since the last upload and returns how many bytes they took, together with the images that the frame fills itself, such as the shadow atlas of the lights, since the GPU device takes the images of a frame in one call, and then generates the mip levels of the textures whose GPU makes them. The renderer calls it once per frame, before its passes.
     std::size_t uploadTextures(std::span<const gpu::Device::ImageWrite> frameImages = {});
 
-    // The name of the graphics API the device draws through, from `core::EnumNames<gpu::Device::Api>`: `metal`, `direct3D12`, `direct3D11`, `vulkan`, `openGl`, `openGlEs`, `webGl2`, `webGpu`, `port` for the device of a port, or `none` where nothing draws, such as the headless platform of tests.
+    // The name of the graphics API the device draws through, from `core::EnumNames<gpu::Api>`: `metal`, `direct3D12`, `direct3D11`, `vulkan`, `openGl`, `openGlEs`, `webGl2`, `webGpu`, `port` for the device of a port, or `none` where nothing draws, such as the headless platform of tests.
     [[nodiscard]] std::string_view getApiName() const;
 
     // The seconds the GPU took for the last frame that it finished, which lags the frame that runs by a frame or two, or nothing where the graphics API does not measure it. Metal measures it, and the other APIs do not.

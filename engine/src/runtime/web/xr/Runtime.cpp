@@ -51,7 +51,7 @@ void Runtime::getSupport(haylen::xr::RuntimeClient::Mode mode, HaylenCallback do
     const std::uint64_t question = nextQuestion++;
     questions.emplace(question, std::move(answer));
     const std::string name(core::EnumNames<haylen::xr::RuntimeClient::Mode>::name(mode));
-    const std::string api(core::EnumNames<platform::GpuApi>::name(getApi()));
+    const std::string api(core::EnumNames<gpu::Api>::name(getApi()));
     haylen_js_xr_support(static_cast<double>(question), name.c_str(), api.c_str());
 }
 
@@ -71,7 +71,7 @@ haylen::xr::SessionClient Runtime::open(const haylen::xr::RuntimeClient::Request
     const std::string space(core::EnumNames<haylen::xr::SessionClient::Space>::name(request.space));
     const std::string required = joinFeatures(request.required);
     const std::string optional = joinFeatures(request.optional);
-    const std::string api(core::EnumNames<platform::GpuApi>::name(getApi()));
+    const std::string api(core::EnumNames<gpu::Api>::name(getApi()));
     haylen_js_xr_open(static_cast<double>(id), mode.c_str(), space.c_str(), required.c_str(), optional.c_str(), api.c_str());
     return client;
 }
@@ -125,8 +125,8 @@ void Runtime::playFrame() {
 }
 
 // The contract names the graphics APIs with the names of the device, so a name that it lacks is a defect of the engine.
-platform::GpuApi Runtime::getApi() {
-    const std::optional<platform::GpuApi> api = core::EnumNames<platform::GpuApi>::fromName(core::EnumNames<gpu::Device::Api>::name(Services::getGraphicsApi()));
+gpu::Api Runtime::getApi() {
+    const std::optional<gpu::Api> api = core::EnumNames<gpu::Api>::fromName(core::EnumNames<gpu::Api>::name(Services::getGraphicsApi()));
     if (!api) {
         throw std::logic_error("The plugin contract has no name for the graphics API of the device.");
     }

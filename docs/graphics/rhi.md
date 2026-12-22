@@ -442,6 +442,21 @@ A `FormatSupport` holds nine values:
 
 For example, the light map of lit canvases is `Rgba16Float` only when that format renders, blends and filters, as the [lighting section](../2d/graphics.md#lighting) explains.
 
+### The device in the plugin contract
+
+Plugins of every language read the device through the service `haylen.gpu.Device` of the [plugin contract](../tools/contract.md), which the built-in plugin `haylen.graphics` provides: the graphics API, `gpu::Api`, the shader language, `gpu::Language`, the capabilities above without the formats, and the capture tool, `gpu::CaptureTool`, whose call fails with `unsupported` and the sentence that says what is missing on a device without one. The enums are the ones the devices use, and `gpu::SurfaceKind` names what the native handles of a surface are, for the windows of the platforms and the outputs of plugins alike. A C++ plugin reads the same values through the client:
+
+```cpp
+#include "haylen/core/Engine.hpp"
+#include "haylen/gpu/DeviceClient.hpp"
+
+void ShaderPicker::start(haylen::core::Engine& engine) {
+    const haylen::gpu::DeviceClient device = engine.getClient<haylen::gpu::DeviceClient>();
+    useStorageBuffers = device.getCapabilities().maxFragmentStorageBuffers > 0;
+    language = device.getLanguage();
+}
+```
+
 ## Pixel formats
 
 `PixelFormat` names every format of images, and its `core::EnumNames` specialization names each one the way Lua writes it. The formats fall into three groups:
@@ -503,7 +518,7 @@ For profiling, `getGpuFrameSeconds()` returns the time the GPU took for the last
 
 ## Frame captures
 
-A frame capture records every command of the device during some frames into a file that the debugger of a capture tool opens, which replays each pass and draw with its pipeline, bindings, buffers and images. Each device names its tool with `getCaptureSupport()`, which returns `{tool, missing}`: the `gpu::Device::CaptureTool` it captures with, named by its `core::EnumNames` specialization, or `None` with the sentence that says what is missing and how to get it. A capture tool hooks the graphics API before the device exists, so a device finds its tool when it starts and never loads one itself. Every device answers its capture calls through one `gpu::FrameCapture` of `engine/src/gpu/FrameCapture.hpp`, which holds the `FrameCapture::Tool` that the device found, or the sentence of what is missing, and keeps the order of the captures in the rules of the device.
+A frame capture records every command of the device during some frames into a file that the debugger of a capture tool opens, which replays each pass and draw with its pipeline, bindings, buffers and images. Each device names its tool with `getCaptureSupport()`, which returns `{tool, missing}`: the `gpu::CaptureTool` it captures with, named by its `core::EnumNames` specialization, or `None` with the sentence that says what is missing and how to get it. A capture tool hooks the graphics API before the device exists, so a device finds its tool when it starts and never loads one itself. Every device answers its capture calls through one `gpu::FrameCapture` of `engine/src/gpu/FrameCapture.hpp`, which holds the `FrameCapture::Tool` that the device found, or the sentence of what is missing, and keeps the order of the captures in the rules of the device.
 
 | Device | Capture tool | What the app needs |
 | --- | --- | --- |
@@ -519,7 +534,7 @@ A frame capture records every command of the device during some frames into a fi
 
 ## The rules of the null device
 
-`gpu::NullDevice` in `engine/src/gpu/NullDevice.hpp` is the device of the headless platform. It draws nothing, and it throws `gpu::ContractError` of `haylen/gpu/ContractError.hpp` on every call that breaks the contract, in every build, so the engine tests fail on a renderer that a real device would reject. Every device of the engine throws the same error for a call that breaks the contract, since the rules live once in `engine/src/gpu/` and every device calls them first in each entry: `FrameRules` keeps the order of the calls of a frame, `ObjectRules` refuses a call that names an object that does not exist, `BufferRules`, `ImageRules`, `PassRules`, `PipelineRules`, `ProgramSlots` and `SamplerRules` check the objects that the calls make and bind, and `SurfaceRules` checks the window and the surfaces that the device draws into. `ProgramSlots` also checks that the code of a program comes in the form of the language of the device and gives each device the check of the binding numbers and the sets that its graphics API takes. Only these classes throw `gpu::ContractError`, which the tests `GpuContractTest` of `tools/tests/repository/test_gpu_contract.py` check, with the rule that a GPU device reaches the platform only through `platform/BoundaryGuard.hpp` and that only the table of `gpu::Device::Api` names the graphics APIs. Only a bug of the engine or of a port makes such a call, so the message of the error says `Haylen hit an internal error in its graphics device. Report it with the steps that led to it.`, and the rule that the call breaks, such as `Rule::PassOrder` or `Rule::MissingObject`, is a value of the error that tests check with `getRule`, never part of its message. In short, the null device checks that:
+`gpu::NullDevice` in `engine/src/gpu/NullDevice.hpp` is the device of the headless platform. It draws nothing, and it throws `gpu::ContractError` of `haylen/gpu/ContractError.hpp` on every call that breaks the contract, in every build, so the engine tests fail on a renderer that a real device would reject. Every device of the engine throws the same error for a call that breaks the contract, since the rules live once in `engine/src/gpu/` and every device calls them first in each entry: `FrameRules` keeps the order of the calls of a frame, `ObjectRules` refuses a call that names an object that does not exist, `BufferRules`, `ImageRules`, `PassRules`, `PipelineRules`, `ProgramSlots` and `SamplerRules` check the objects that the calls make and bind, and `SurfaceRules` checks the window and the surfaces that the device draws into. `ProgramSlots` also checks that the code of a program comes in the form of the language of the device and gives each device the check of the binding numbers and the sets that its graphics API takes. Only these classes throw `gpu::ContractError`, which the tests `GpuContractTest` of `tools/tests/repository/test_gpu_contract.py` check, with the rule that a GPU device reaches the platform only through `platform/BoundaryGuard.hpp` and that only the table of `gpu::Api` names the graphics APIs. Only a bug of the engine or of a port makes such a call, so the message of the error says `Haylen hit an internal error in its graphics device. Report it with the steps that led to it.`, and the rule that the call breaks, such as `Rule::PassOrder` or `Rule::MissingObject`, is a value of the error that tests check with `getRule`, never part of its message. In short, the null device checks that:
 
 - Objects exist when they are used, and images fit their type, size, layers, mip levels, sample count, format and kind, with cube arrays only on a device that has them and no depth volume.
 - A view takes a type that its image has a view of and a range of mip levels and layers that the image holds, on a device with views, and goes with its image.
@@ -714,7 +729,7 @@ The [context loss check of the web](../tools/testing.md#the-context-loss-check-o
 
 ## Writing a device
 
-A new graphics API of the repository gets a folder in `engine/src/gpu/<api>/` with a `device.cmake`, which adds its sources to `haylen-gpu` and defines `HAYLEN_GPU_<API>`, a value in `gpu::Device::Api` with its name in `core::EnumNames<gpu::Device::Api>`, its shader language in `gpu::Device::Language`, a case in `gpu::BuiltInDevices` of `engine/src/gpu/BuiltInDevices.cpp`, which hands its factory to `gpu::Devices`, a place in the default order of its platforms and its shader languages in `haylen_shader_languages_<api>` of `engine/cmake/haylen-gpu.cmake`, and its name in `TestCommand.GRAPHICS_APIS` of `tools/haylen/cli/commands/test.py`, which `tools/tests/repository/test_graphics_api_names.py` checks. The GPU tests then run the whole conformance suite and the reference images on it. A graphics API that the repository cannot hold, such as the API of a game console, comes through a [port](../platform/ports.md) instead.
+A new graphics API of the repository gets a folder in `engine/src/gpu/<api>/` with a `device.cmake`, which adds its sources to `haylen-gpu` and defines `HAYLEN_GPU_<API>`, a value in `gpu::Api` with its name in `core::EnumNames<gpu::Api>`, its shader language in `gpu::Language`, a case in `gpu::BuiltInDevices` of `engine/src/gpu/BuiltInDevices.cpp`, which hands its factory to `gpu::Devices`, a place in the default order of its platforms and its shader languages in `haylen_shader_languages_<api>` of `engine/cmake/haylen-gpu.cmake`, and its name in `TestCommand.GRAPHICS_APIS` of `tools/haylen/cli/commands/test.py`, which `tools/tests/repository/test_graphics_api_names.py` checks. The GPU tests then run the whole conformance suite and the reference images on it. A graphics API that the repository cannot hold, such as the API of a game console, comes through a [port](../platform/ports.md) instead.
 
 The class `gpu::Devices` of `engine/include/haylen/gpu/Devices.hpp` is a registry of providers of devices, a `gpu::Devices::Provider` for each graphics API with its `prepare` and `create`. The devices that the build compiled are its first providers, which last for the whole process. The call `gpu::Devices::add(api, provider, owner)` adds a provider of a plugin over them until its owner, a `core::Lifetime`, ends, and the provider added last answers for its API, so a plugin adds a device of an API that the build lacks, replaces the device of an API, or wraps it. A wrapper reaches the provider under it with `gpu::Devices::prepareUnder` and `createUnder`, such as a provider that records every call of the device it wraps, and the provider under it answers again once the owner of the wrapper ends. An API joins `getApis` in the default order while it has a provider. The tests use providers to start devices of APIs that the machine lacks, and to start devices that refuse to start.
 
@@ -722,14 +737,14 @@ The class `gpu::Devices` of `engine/include/haylen/gpu/Devices.hpp` is a registr
 class RecordingProvider final : public gpu::Devices::Provider {
   public:
     bool prepare(const gpu::DeviceOptions& options) override {
-        return gpu::Devices::prepareUnder(gpu::Device::Api::Vulkan, *this, options);
+        return gpu::Devices::prepareUnder(gpu::Api::Vulkan, *this, options);
     }
 
     std::unique_ptr<gpu::Device> create(const std::optional<gpu::Surface>& surface, const gpu::DeviceOptions& options) override {
-        return std::make_unique<RecordingDevice>(gpu::Devices::createUnder(gpu::Device::Api::Vulkan, *this, surface, options));
+        return std::make_unique<RecordingDevice>(gpu::Devices::createUnder(gpu::Api::Vulkan, *this, surface, options));
     }
 };
 
 core::LifetimeSource owner;
-gpu::Devices::add(gpu::Device::Api::Vulkan, std::make_unique<RecordingProvider>(), owner.getLifetime());
+gpu::Devices::add(gpu::Api::Vulkan, std::make_unique<RecordingProvider>(), owner.getLifetime());
 ```

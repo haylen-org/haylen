@@ -11,37 +11,6 @@
         {"name": "denied", "documentation": "The person or the system refused the call."},
         {"name": "unsupported", "documentation": "The platform has no such capability, or the project of the app lacks a requirement."}
       ]
-    },
-    {
-      "name": "GpuApi",
-      "documentation": "A graphics API that a GPU device draws through, with the names of `core::EnumNames<gpu::Device::Api>`.",
-      "values": [
-        {"name": "none", "documentation": "No graphics API, such as a window that is not open for one."},
-        {"name": "metal", "documentation": "Metal."},
-        {"name": "direct3D11", "documentation": "Direct3D 11."},
-        {"name": "direct3D12", "documentation": "Direct3D 12."},
-        {"name": "vulkan", "documentation": "Vulkan."},
-        {"name": "openGl", "documentation": "OpenGL."},
-        {"name": "openGlEs", "documentation": "OpenGL ES."},
-        {"name": "webGl2", "documentation": "WebGL2."},
-        {"name": "webGpu", "documentation": "WebGPU."},
-        {"name": "port", "documentation": "The graphics API of the device of a port."}
-      ]
-    },
-    {
-      "name": "GpuSurfaceKind",
-      "documentation": "What the handles of a surface that the GPU device draws into are.",
-      "values": [
-        {"name": "metalLayer", "documentation": "A `CAMetalLayer` in `layer`."},
-        {"name": "win32", "documentation": "An `HWND` in `window` and the `HINSTANCE` of the process in `display`."},
-        {"name": "directComposition", "documentation": "An `IDCompositionVisual` of DirectComposition in `layer`, which the composition of the `HWND` in `window` shows, with the `IDCompositionDevice2` that made the visual in `display`. The device sets the content and the transform of the visual, so the platform places it through the visual it adds it to, and only the devices of Direct3D draw into it."},
-        {"name": "xlib", "documentation": "An X11 `Window` in `window` and its `Display` in `display`."},
-        {"name": "wayland", "documentation": "A Wayland `wl_surface` in `window` and its `wl_display` in `display`."},
-        {"name": "android", "documentation": "An `ANativeWindow` in `window`."},
-        {"name": "webCanvas", "documentation": "The canvas of the page under the selector in `canvas`."},
-        {"name": "gl", "documentation": "The context of OpenGL, OpenGL ES or WebGL2 of the engine in `gl`, which owns the drawable and which only the runtimes of the engine make."},
-        {"name": "port", "documentation": "The native handles of the window of a port in `window` and `display`, which only the device of the port reads."}
-      ]
     }
   ],
   "structs": [
@@ -78,7 +47,7 @@
       "name": "GpuSurface",
       "documentation": "A surface that the GPU device of the app draws into, with the size of its drawable and of the window that shows it in pixels. The window is larger while the app caps its pixel density.",
       "fields": [
-        {"name": "kind", "type": "enum<GpuSurfaceKind>", "documentation": "What the handles are."},
+        {"name": "kind", "type": "enum<gpu.SurfaceKind>", "documentation": "What the handles are."},
         {"name": "layer", "type": "u64", "documentation": "The layer of a `metalLayer` surface or the visual of a `directComposition` surface."},
         {"name": "window", "type": "u64", "documentation": "The window of the surface."},
         {"name": "display", "type": "u64", "documentation": "The display or the process that the window belongs to, or the device of DirectComposition of a `directComposition` surface."},
@@ -3698,7 +3667,7 @@
           "thread": "frame",
           "errors": ["failed", "unsupported"],
           "parameters": [
-            {"name": "api", "type": "enum<GpuApi>", "documentation": "The graphics API."}
+            {"name": "api", "type": "enum<gpu.Api>", "documentation": "The graphics API."}
           ]
         },
         {
@@ -3707,7 +3676,7 @@
           "thread": "frame",
           "errors": [],
           "parameters": [],
-          "returns": {"type": "enum<GpuApi>", "documentation": "The graphics API."}
+          "returns": {"type": "enum<gpu.Api>", "documentation": "The graphics API."}
         },
         {
           "name": "hasArea",

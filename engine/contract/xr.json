@@ -243,7 +243,7 @@
           "documentation": "The image that the engine draws a view of a frame into, which the runtime owns, shows and reprojects, and which stays valid until `endFrame`. Several views may share one image, each in its own viewport, such as the two eyes of the WebGL layer of a session of WebXR.",
           "fields": [
             {"name": "kind", "type": "enum<TargetKind>", "documentation": "What the image is."},
-            {"name": "api", "type": "enum<platform.GpuApi>", "documentation": "The graphics API of the image, which is the one of the GPU device of the app."},
+            {"name": "api", "type": "enum<gpu.Api>", "documentation": "The graphics API of the image, which is the one of the GPU device of the app."},
             {"name": "color", "type": "u64", "documentation": "The color of the image in the graphics API: the name of a texture or a framebuffer of OpenGL, OpenGL ES or WebGL2, an `id<MTLTexture>` of Metal, a `VkImage` of Vulkan, an `ID3D11Texture2D` or an `ID3D12Resource` of Direct3D or a `WGPUTexture` of WebGPU, and 0 for the window."},
             {"name": "depth", "type": "u64", "documentation": "The depth of the image in the same form, which the engine writes the depth of the view into for the runtime, or 0 for none."},
             {"name": "colorFormat", "type": "enum<ColorFormat>", "documentation": "The pixels of the color."},

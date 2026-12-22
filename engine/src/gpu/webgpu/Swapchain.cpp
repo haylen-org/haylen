@@ -34,7 +34,7 @@ EM_JS(int, haylen_js_shows_display_p3_canvas, (WGPUSurface surface), {
 namespace haylen::gpu::webgpu {
 
 Swapchain::Swapchain(WGPUInstance instance, WGPUDevice owner, const Surface& target, Device::PixelFormat canvasFormat, int samples, bool displayP3) : device(owner), canvas(target.canvas), format(canvasFormat), sampleCount(samples), size(target.size), askedP3(displayP3) {
-    if (target.kind != Surface::Kind::WebCanvas) {
+    if (target.kind != SurfaceKind::WebCanvas) {
         throw std::runtime_error("The WebGPU device draws only into the canvas of a page.");
     }
 

@@ -20,8 +20,8 @@
 namespace haylen::lua::debug {
 
 int GpuCaptureBinding::gpuCaptureTool(lua_State* L) {
-    const haylen::gpu::Device::CaptureTool tool = lua::Runtime::getEngine(L).getGraphics().getCaptureSupport().tool;
-    lua::Stack::push(L, haylen::core::EnumNames<haylen::gpu::Device::CaptureTool>::kNames[static_cast<std::size_t>(tool)].first);
+    const haylen::gpu::CaptureTool tool = lua::Runtime::getEngine(L).getGraphics().getCaptureSupport().tool;
+    lua::Stack::push(L, haylen::core::EnumNames<haylen::gpu::CaptureTool>::kNames[static_cast<std::size_t>(tool)].first);
     return 1;
 }
 
@@ -46,7 +46,7 @@ int GpuCaptureBinding::captureGpuAsync(lua_State* L) {
     haylen::graphics::Device& graphics = engine.getGraphics();
     const lua::Promise promise(engine);
     const haylen::gpu::Device::CaptureSupport support = graphics.getCaptureSupport();
-    if (support.tool == haylen::gpu::Device::CaptureTool::None) {
+    if (support.tool == haylen::gpu::CaptureTool::None) {
         reject(L, promise, "unsupported", support.missing, false);
         promise.push(L);
         return 1;
@@ -59,7 +59,7 @@ int GpuCaptureBinding::captureGpuAsync(lua_State* L) {
     }
 
     lua_State* main = lua::Runtime::getMainThread(L);
-    const std::string_view tool = haylen::core::EnumNames<haylen::gpu::Device::CaptureTool>::kNames[static_cast<std::size_t>(support.tool)].first;
+    const std::string_view tool = haylen::core::EnumNames<haylen::gpu::CaptureTool>::kNames[static_cast<std::size_t>(support.tool)].first;
     const int count = static_cast<int>(frames);
     std::optional<std::string> refusal;
     try {

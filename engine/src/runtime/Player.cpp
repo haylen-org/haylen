@@ -423,7 +423,7 @@ void Player::failLoad(App& app, const std::exception& error) {
 }
 
 // A graphics API that the command line or the web page names wrongly fails the app with the reason on its error screen, which opens through the order of the app.
-std::vector<gpu::Device::Api> Player::resolveGraphicsApis(std::string_view requested, std::span<const gpu::Device::Api> configured) {
+std::vector<gpu::Api> Player::resolveGraphicsApis(std::string_view requested, std::span<const gpu::Api> configured) {
     try {
         return GraphicsApiOrder::resolve(requested, configured);
     } catch (const std::invalid_argument& error) {

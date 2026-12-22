@@ -84,7 +84,7 @@
 namespace haylen::gpu {
 
 // Draws render worlds with the 3D renderer of a real engine on the device of each graphics API, through a capture into a render target, and reads its pixels back: depth, indices of 16 and 32 bits, blending, the light of the clear color through the output of a view, 2D drawn over 3D, surfaces lit by directional, point and spot lights, the textures of lit materials, the shadows of the sun and of spot lights, and the meshes that skins and morph targets deform on the GPU as the CPU poses them.
-class GpuRenderer3DTest : public ::testing::TestWithParam<Device::Api> {
+class GpuRenderer3DTest : public ::testing::TestWithParam<Api> {
   protected:
     static constexpr int kSize = 64;
 
@@ -148,7 +148,7 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Device::Api> {
     };
 
     void SetUp() override {
-        if (GetParam() == Device::Api::None) {
+        if (GetParam() == Api::None) {
             FAIL() << "The variable \"HAYLEN_TEST_GRAPHICS_API\" names no graphics API.";
         }
 
@@ -163,10 +163,10 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Device::Api> {
             fixture = std::make_unique<test::EngineFixture>(std::map<std::string, std::string>{}, nullptr, test::EngineFixture::Options{.gpuDevice = makeDevice});
         } catch (const std::runtime_error& error) {
             if (test::GpuFixture::isApiRequired()) {
-                FAIL() << "The device of \"" << core::EnumNames<Device::Api>::name(GetParam()) << "\", which \"HAYLEN_TEST_GRAPHICS_API\" names, cannot start on this machine: " << error.what();
+                FAIL() << "The device of \"" << core::EnumNames<Api>::name(GetParam()) << "\", which \"HAYLEN_TEST_GRAPHICS_API\" names, cannot start on this machine: " << error.what();
             }
 
-            GTEST_SKIP() << "The device of \"" << core::EnumNames<Device::Api>::name(GetParam()) << "\" cannot start on this machine: " << error.what();
+            GTEST_SKIP() << "The device of \"" << core::EnumNames<Api>::name(GetParam()) << "\" cannot start on this machine: " << error.what();
         }
 
         ASSERT_TRUE(fixture->readShaders3D());

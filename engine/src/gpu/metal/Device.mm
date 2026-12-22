@@ -629,7 +629,7 @@ void Device::Native::copyLevel(id<MTLBlitCommandEncoder> blit, id<MTLBuffer> sou
 }
 
 std::unique_ptr<gpu::Device> Device::create(const std::optional<Surface>& surface, const DeviceOptions& options) {
-    if (surface && (surface->kind != Surface::Kind::MetalLayer || surface->layer == nullptr)) {
+    if (surface && (surface->kind != SurfaceKind::MetalLayer || surface->layer == nullptr)) {
         throw std::runtime_error("The Metal device draws only into a surface that holds a \"CAMetalLayer\".");
     }
 
@@ -691,7 +691,7 @@ Device::~Device() {
     reportErrors();
 }
 
-gpu::Device::Language Device::getLanguage() const noexcept {
+gpu::Language Device::getLanguage() const noexcept {
 #if TARGET_OS_SIMULATOR
     return Language::MetalIosSimulator;
 #elif TARGET_OS_OSX
@@ -701,7 +701,7 @@ gpu::Device::Language Device::getLanguage() const noexcept {
 #endif
 }
 
-gpu::Device::Api Device::getApi() const noexcept {
+gpu::Api Device::getApi() const noexcept {
     return Api::Metal;
 }
 

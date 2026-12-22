@@ -8,11 +8,11 @@
 
 namespace haylen::platform::headless {
 
-void WindowService::openFor(GpuApi value) {
+void WindowService::openFor(gpu::Api value) {
     device.openWindowFor(value);
 }
 
-GpuApi WindowService::getApi() noexcept {
+gpu::Api WindowService::getApi() noexcept {
     return device.getWindowApi();
 }
 

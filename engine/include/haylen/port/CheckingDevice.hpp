@@ -10,7 +10,7 @@ namespace haylen::port {
 class CheckingDevice final {
   public:
     // Makes the device, which reports the API and runs the shader language it is given.
-    [[nodiscard]] static std::unique_ptr<gpu::Device> create(gpu::Device::Api api, gpu::Device::Language language);
+    [[nodiscard]] static std::unique_ptr<gpu::Device> create(gpu::Api api, gpu::Language language);
 };
 
 } // namespace haylen::port

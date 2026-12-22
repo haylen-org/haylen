@@ -57,6 +57,6 @@ TEST_P(DebugOutputTest, KeepsNotesAboutPerformanceOutOfTheErrors) {
     taken(kDebugSourceApi, kDebugTypePerformance, 0, kDebugSeverityHigh, static_cast<Gl::Sizei>(note.size()), note.data(), nullptr);
 }
 
-INSTANTIATE_TEST_SUITE_P(Flavours, DebugOutputTest, ::testing::Values(Device::Api::OpenGl, Device::Api::OpenGlEs), OpenGlTest::getFlavourName);
+INSTANTIATE_TEST_SUITE_P(Flavours, DebugOutputTest, ::testing::Values(Api::OpenGl, Api::OpenGlEs), OpenGlTest::getFlavourName);
 
 } // namespace haylen::gpu::opengl

@@ -146,7 +146,7 @@ TEST_F(VulkanDeviceTest, ReleasesTheFramebuffersOfDestroyedImages) {
 
 // A frame that the loss of the GPU abandons lets go of the images it took from the swapchains, so the window and the surfaces beyond it go without waiting for a present that never comes.
 TEST_F(VulkanDeviceTest, LetsGoOfTheSurfacesOfAFrameThatALossAbandoned) {
-    test::OffscreenSurface offscreen(gpu::Device::Api::Vulkan);
+    test::OffscreenSurface offscreen(gpu::Api::Vulkan);
     std::unique_ptr<test::SecondSurface> window;
     std::unique_ptr<test::SecondSurface> output;
     try {
@@ -191,7 +191,7 @@ TEST_F(VulkanDeviceTest, RefusesImagesBeyondTheLimitsOfTheirFormat) {
 
 // An app without a window shows itself only on the surfaces of plugins, such as the image reader of a car display on Android, which may offer only a format that the window would not take, so the first surface sets the format that the swapchains draw with.
 TEST_F(VulkanDeviceTest, ClearsANativeSurfaceOfAPluginWithoutAWindow) {
-    test::OffscreenSurface offscreen(gpu::Device::Api::Vulkan);
+    test::OffscreenSurface offscreen(gpu::Api::Vulkan);
     std::unique_ptr<test::ReadableSurface> readable;
     try {
         readable = std::make_unique<test::ReadableSurface>(*device, offscreen, kSize, kSize);

@@ -23,7 +23,7 @@ class GpuCaptureTest : public ::testing::Test {
     [[nodiscard]] test::LuaFixture::Options withCaptureTool(bool development = false) {
         // clang-format off
         return {.development = development, .gpuDevice = [this] {
-            auto made = std::make_unique<haylen::gpu::NullDevice>(haylen::gpu::Device::Language::None, haylen::gpu::NullDevice::getDefaultCapabilities(), haylen::gpu::Device::Api::None, haylen::gpu::Device::CaptureTool::RenderDoc);
+            auto made = std::make_unique<haylen::gpu::NullDevice>(haylen::gpu::Language::None, haylen::gpu::NullDevice::getDefaultCapabilities(), haylen::gpu::Api::None, haylen::gpu::CaptureTool::RenderDoc);
             device = made.get();
             return made;
         }};

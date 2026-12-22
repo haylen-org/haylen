@@ -29,7 +29,7 @@
 namespace haylen::gpu::opengl {
 
 std::unique_ptr<gpu::Device> Device::create(Api flavour, const std::optional<Surface>& surface, const DeviceOptions& options) {
-    if (!surface || surface->kind != Surface::Kind::Gl || surface->gl == nullptr) {
+    if (!surface || surface->kind != SurfaceKind::Gl || surface->gl == nullptr) {
         throw std::runtime_error("The OpenGL device draws through an OpenGL context, and the platform gave it no surface with one.");
     }
 
@@ -367,11 +367,11 @@ bool Device::isStorage(PixelFormat format) const noexcept {
     }
 }
 
-Device::Language Device::getLanguage() const noexcept {
+Language Device::getLanguage() const noexcept {
     return language;
 }
 
-Device::Api Device::getApi() const noexcept {
+Api Device::getApi() const noexcept {
     return api;
 }
 
@@ -1695,7 +1695,7 @@ void Device::detachSurface() {
 // The objects of the device live in its context, so the platform keeps the context while the window is away and hands the same one back with the new drawable, whose size replaces any size that the window had before it went.
 void Device::attachSurface(const Surface& surface) {
     rules.requireNoPass();
-    SurfaceRules::requireContext(surface.kind == Surface::Kind::Gl && surface.gl == surfaceContext);
+    SurfaceRules::requireContext(surface.kind == SurfaceKind::Gl && surface.gl == surfaceContext);
 
     surfaceContext->makeCurrent();
     surfaceContext->setSwapInterval(surface.vsync ? 1 : 0);
@@ -1754,7 +1754,7 @@ std::unique_ptr<Device::Readback> Device::readBuffer(Buffer buffer, std::size_t 
 // The drawable takes the swap interval of its surface while it is current, and the window takes its own back, since some platforms keep the interval with the context rather than with the drawable.
 int Device::addSurface(const Surface& added) {
     rules.requireNoPass();
-    if (added.kind != Surface::Kind::Gl || added.gl == nullptr) {
+    if (added.kind != SurfaceKind::Gl || added.gl == nullptr) {
         throw std::runtime_error("The OpenGL device draws only into a surface that holds another drawable of the context of the window, which the platform makes for it.");
     }
 

@@ -100,7 +100,7 @@ struct AppConfig {
         bool externalDisplays = false;
 
         // The graphics APIs the window tries first, in order, before the other APIs of the build in the order of the platform, which an empty list leaves as it is.
-        std::vector<gpu::Device::Api> graphicsApis{};
+        std::vector<gpu::Api> graphicsApis{};
 
         // The adapter that the app draws with, the most powerful GPU by default.
         gpu::DeviceOptions::Adapter adapter = gpu::DeviceOptions::Adapter::HighPerformance;
@@ -319,7 +319,7 @@ struct AppConfig {
     [[nodiscard]] static Plugin readPlugin(const JsonReader& entry, const std::string& id);
     static void readPluginText(const JsonReader& entry, std::string_view key, std::string& target);
     static void requireToolingSections(const JsonReader& file);
-    [[nodiscard]] static std::vector<gpu::Device::Api> readGraphicsApis(const JsonReader& list);
+    [[nodiscard]] static std::vector<gpu::Api> readGraphicsApis(const JsonReader& list);
     [[nodiscard]] static bool isContentPattern(std::string_view pattern) noexcept;
     static void readWindow(const JsonReader& section, AppConfig& config);
     static void readDesign(const JsonReader& section, AppConfig& config);

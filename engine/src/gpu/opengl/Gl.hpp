@@ -310,18 +310,18 @@ class Gl final {
     };
 
     // Loads every entry point of the flavour from the context, which must be current, and throws `std::runtime_error` when the context is older than the flavour needs or lacks one of them.
-    void load(GlContext& context, Device::Api flavour);
+    void load(GlContext& context, Api flavour);
 
     [[nodiscard]] const Features& getFeatures() const noexcept {
         return features;
     }
 
     [[nodiscard]] bool isDesktop() const noexcept {
-        return api == Device::Api::OpenGl;
+        return api == Api::OpenGl;
     }
 
     [[nodiscard]] bool isWeb() const noexcept {
-        return api == Device::Api::WebGl2;
+        return api == Api::WebGl2;
     }
 
     [[nodiscard]] std::string getString(Enum name) const;
@@ -511,7 +511,7 @@ class Gl final {
     void loadCore(GlContext& context);
     void loadOptional(GlContext& context);
 
-    Device::Api api = Device::Api::OpenGl;
+    Api api = Api::OpenGl;
     Features features;
     Suffixes suffixes;
     std::string extensions;

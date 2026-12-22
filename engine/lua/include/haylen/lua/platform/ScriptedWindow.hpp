@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a2ea8f8162a58a691e63b8abc6592b12dfce6961af32712cea16ca56fa73c97b`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `37b0725b4c8cae9368054b89a9aaa90417a0579b9ee0f375274f5d295683f639`.
 #pragma once
 
 #include <cstddef>
@@ -7,6 +7,8 @@
 #include <span>
 #include <string_view>
 
+#include "haylen/gpu/Api.hpp"
+#include "haylen/gpu/SurfaceKind.hpp"
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -14,9 +16,7 @@
 #include "haylen/platform/Answer.hpp"
 #include "haylen/platform/AnswerRequirement.hpp"
 #include "haylen/platform/AnswerState.hpp"
-#include "haylen/platform/GpuApi.hpp"
 #include "haylen/platform/GpuSurface.hpp"
-#include "haylen/platform/GpuSurfaceKind.hpp"
 #include "haylen/platform/WindowClient.hpp"
 #include "haylen/platform/WindowProvider.hpp"
 
@@ -33,7 +33,7 @@ class ScriptedWindow final : public haylen::platform::WindowProvider, public hay
         return getObject();
     }
 
-    void openFor(haylen::platform::GpuApi api) override {
+    void openFor(haylen::gpu::Api api) override {
         // clang-format off
         runMethod("openFor", [&](lua_State* L) {
             haylen::lua::Stack::push(L, api);
@@ -42,13 +42,13 @@ class ScriptedWindow final : public haylen::platform::WindowProvider, public hay
         // clang-format on
     }
 
-    [[nodiscard]] haylen::platform::GpuApi getApi() noexcept override {
-        haylen::platform::GpuApi result{};
+    [[nodiscard]] haylen::gpu::Api getApi() noexcept override {
+        haylen::gpu::Api result{};
         try {
             // clang-format off
             runMethod("getApi", [&](lua_State* L) {
                 callMethod(L, 0, 1);
-                result = haylen::lua::Stack::read<haylen::platform::GpuApi>(L, -1);
+                result = haylen::lua::Stack::read<haylen::gpu::Api>(L, -1);
             });
             // clang-format on
         } catch (const std::exception& failure) {
@@ -486,7 +486,7 @@ class ScriptedWindow final : public haylen::platform::WindowProvider, public hay
         haylen::platform::GpuSurface result;
         lua_getfield(L, table, "kind");
         if (!lua_isnil(L, -1)) {
-            result.kind = haylen::lua::Stack::read<haylen::platform::GpuSurfaceKind>(L, -1);
+            result.kind = haylen::lua::Stack::read<haylen::gpu::SurfaceKind>(L, -1);
         }
         lua_pop(L, 1);
         lua_getfield(L, table, "layer");

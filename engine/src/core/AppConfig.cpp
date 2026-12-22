@@ -261,20 +261,20 @@ bool AppConfig::isPluginId(std::string_view text) noexcept {
     return true;
 }
 
-// The names are the ones of `EnumNames<gpu::Device::Api>`, each once, and the name that means none draws nothing.
-std::vector<gpu::Device::Api> AppConfig::readGraphicsApis(const JsonReader& list) {
+// The names are the ones of `EnumNames<gpu::Api>`, each once, and the name that means none draws nothing.
+std::vector<gpu::Api> AppConfig::readGraphicsApis(const JsonReader& list) {
     list.requireList();
 
-    std::vector<gpu::Device::Api> apis;
+    std::vector<gpu::Api> apis;
     for (std::size_t index = 0; index < list.size(); ++index) {
         const JsonReader entry = list.item(index);
-        const gpu::Device::Api api = entry.readName<gpu::Device::Api>();
-        if (api == gpu::Device::Api::None) {
+        const gpu::Api api = entry.readName<gpu::Api>();
+        if (api == gpu::Api::None) {
             entry.fail("a graphics API that draws, such as \"metal\" or \"vulkan\"");
         }
 
         if (std::ranges::find(apis, api) != apis.end()) {
-            throw std::invalid_argument("The \"window.graphicsApis\" of \"haylen.json\" names \"" + std::string(EnumNames<gpu::Device::Api>::name(api)) + "\" twice.");
+            throw std::invalid_argument("The \"window.graphicsApis\" of \"haylen.json\" names \"" + std::string(EnumNames<gpu::Api>::name(api)) + "\" twice.");
         }
 
         apis.push_back(api);
@@ -874,8 +874,8 @@ Json AppConfig::toJson() const {
 
     windowJson["graphicsApis"] = Json::array();
 
-    for (const gpu::Device::Api api : window.graphicsApis) {
-        windowJson["graphicsApis"].push_back(EnumNames<gpu::Device::Api>::name(api));
+    for (const gpu::Api api : window.graphicsApis) {
+        windowJson["graphicsApis"].push_back(EnumNames<gpu::Api>::name(api));
     }
 
     // A rule that names a group keeps the name until `Content::expandGroups` replaces it with the patterns of the group.

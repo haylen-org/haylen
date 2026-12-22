@@ -17,7 +17,7 @@ class TextInputTest : public ::testing::Test {
     void SetUp() override {
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
         ASSERT_TRUE(SDL_InitSubSystem(SDL_INIT_VIDEO)) << SDL_GetError();
-        window.open({.width = 400, .height = 300}, gpu::Device::Api::None);
+        window.open({.width = 400, .height = 300}, gpu::Api::None);
         window.setMaxPixelDensity(0.5F);
         window.refresh();
         ASSERT_EQ(window.getPixelSize(), (math::Vec2{200.0F, 150.0F}));

@@ -43,7 +43,7 @@ class Services final {
     [[nodiscard]] static std::unique_ptr<NativeVideoDecoder> openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path);
 
     // The graphics API of the window, on the page or in the worker of the Worker mode, once the window opened.
-    [[nodiscard]] static gpu::Device::Api getGraphicsApi();
+    [[nodiscard]] static gpu::Api getGraphicsApi();
 
   private:
     // The folder of the file system of the module that holds the package of a release or of the web app of a CMake project.

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b874df92f429418a902d354ded3c6070e52bb2b9516fa9d3557e1f5af4aa993b`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8078a4d38eb030f7b7d94937f9b843c36cc529ae7efd35648adcc1ff5cb39cb2`.
 #pragma once
 
 #include <array>
@@ -6,13 +6,13 @@
 #include <lua.hpp>
 #include <span>
 
+#include "haylen/gpu/Api.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/platform/Answer.hpp"
 #include "haylen/platform/AnswerRequirement.hpp"
-#include "haylen/platform/GpuApi.hpp"
 #include "haylen/platform/GpuSurface.hpp"
 #include "haylen/platform/WindowClient.hpp"
 
@@ -36,7 +36,7 @@ class WindowClientBinding final {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::platform::WindowClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
-            const auto api = haylen::lua::Stack::read<haylen::platform::GpuApi>(L, 2);
+            const auto api = haylen::lua::Stack::read<haylen::gpu::Api>(L, 2);
             client.openFor(api);
             return 0;
         });

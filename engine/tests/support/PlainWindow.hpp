@@ -3,10 +3,10 @@
 #include <cstdint>
 #include <string_view>
 
+#include "haylen/gpu/Api.hpp"
+#include "haylen/gpu/SurfaceKind.hpp"
 #include "haylen/math/Vec2.hpp"
-#include "haylen/platform/GpuApi.hpp"
 #include "haylen/platform/GpuSurface.hpp"
-#include "haylen/platform/GpuSurfaceKind.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
 #include "haylen/platform/WindowProvider.hpp"
 #include "platform/ContractAnswers.hpp"
@@ -18,11 +18,11 @@ class PlainWindow : public platform::WindowProvider {
   public:
     static constexpr std::int32_t kSide = 64;
 
-    void openFor(platform::GpuApi value) override {
+    void openFor(gpu::Api value) override {
         api = value;
     }
 
-    [[nodiscard]] platform::GpuApi getApi() noexcept override {
+    [[nodiscard]] gpu::Api getApi() noexcept override {
         return api;
     }
 
@@ -31,7 +31,7 @@ class PlainWindow : public platform::WindowProvider {
     }
 
     [[nodiscard]] platform::GpuSurface getSurface() override {
-        return {.kind = platform::GpuSurfaceKind::Port, .width = kSide, .height = kSide, .windowWidth = kSide, .windowHeight = kSide, .sampleCount = 1, .vsync = true};
+        return {.kind = gpu::SurfaceKind::Port, .width = kSide, .height = kSide, .windowWidth = kSide, .windowHeight = kSide, .sampleCount = 1, .vsync = true};
     }
 
     [[nodiscard]] bool isContextLost() noexcept override {
@@ -41,7 +41,7 @@ class PlainWindow : public platform::WindowProvider {
     void renewContext() override {}
 
     void closeSurface() noexcept override {
-        api = platform::GpuApi::None;
+        api = gpu::Api::None;
     }
 
     [[nodiscard]] math::Vec2 getFramebufferSize() noexcept override {
@@ -109,7 +109,7 @@ class PlainWindow : public platform::WindowProvider {
     void setMaxPixelDensity(float) noexcept override {}
 
   private:
-    platform::GpuApi api = platform::GpuApi::None;
+    gpu::Api api = gpu::Api::None;
 };
 
 } // namespace haylen::test

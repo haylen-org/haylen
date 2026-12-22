@@ -20,10 +20,10 @@ class Window final : public platform::NativeWindow {
     ~Window() override;
 
     // Prepares the canvas for the graphics API: a WebGL2 context for WebGL2, while WebGPU makes its own context on the canvas. Throws `std::runtime_error` when the canvas gives no such context, so the runtime tries the next graphics API.
-    void open(const core::AppConfig::Window& options, gpu::Device::Api value);
+    void open(const core::AppConfig::Window& options, gpu::Api value);
     void close() noexcept;
 
-    [[nodiscard]] gpu::Device::Api getApi() const noexcept {
+    [[nodiscard]] gpu::Api getApi() const noexcept {
         return api;
     }
 
@@ -70,7 +70,7 @@ class Window final : public platform::NativeWindow {
 
   private:
     core::AppConfig::Window options;
-    gpu::Device::Api api = gpu::Device::Api::None;
+    gpu::Api api = gpu::Api::None;
     std::unique_ptr<GlContext> gl;
     int sampleCount = 1;
     bool vsync = true;

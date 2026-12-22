@@ -13,9 +13,9 @@ namespace haylen::platform {
 
 // The command line overrides the APIs of `haylen.json`, and both only move the APIs of the build to the front of the order of the platform.
 TEST(GraphicsApiOrderTest, PutsTheCommandLineBeforeTheAppAndThePlatform) {
-    const std::array<gpu::Device::Api, 2> configured{gpu::Device::Api::OpenGl, gpu::Device::Api::Vulkan};
+    const std::array<gpu::Api, 2> configured{gpu::Api::OpenGl, gpu::Api::Vulkan};
     EXPECT_EQ(GraphicsApiOrder::resolve("", configured), gpu::Devices::order(configured));
-    const std::array<gpu::Device::Api, 1> metal{gpu::Device::Api::Metal};
+    const std::array<gpu::Api, 1> metal{gpu::Api::Metal};
     EXPECT_EQ(GraphicsApiOrder::resolve("metal", configured), gpu::Devices::order(metal));
     EXPECT_EQ(GraphicsApiOrder::resolve("", {}), gpu::Devices::getApis());
 }

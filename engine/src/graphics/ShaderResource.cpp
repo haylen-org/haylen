@@ -20,12 +20,12 @@ const ShaderResource::Attribute* ShaderResource::LayoutInfo::findAttribute(std::
     return found == attributes.end() ? nullptr : &*found;
 }
 
-gpu::Device::Language ShaderResource::getLanguage(std::uint8_t target) noexcept {
-    return static_cast<gpu::Device::Language>(target + 1U);
+gpu::Language ShaderResource::getLanguage(std::uint8_t target) noexcept {
+    return static_cast<gpu::Language>(target + 1U);
 }
 
-bool ShaderResource::isBinary(gpu::Device::Language language) noexcept {
-    return language == gpu::Device::Language::Spirv || language == gpu::Device::Language::Port;
+bool ShaderResource::isBinary(gpu::Language language) noexcept {
+    return language == gpu::Language::Spirv || language == gpu::Language::Port;
 }
 
 gpu::Device::Stage ShaderResource::readStage(std::uint8_t value) {
@@ -91,13 +91,13 @@ gpu::Device::SamplerType ShaderResource::readSamplerType(std::uint8_t value) {
 }
 
 // Every slot the program declares needs a binding in every language. SPIR-V and the language of a port name the descriptor set and the binding of each slot, WGSL places the uniform blocks in the bind group 0 and the textures and samplers in 1, and the other languages have no sets.
-ShaderResource::Binding ShaderResource::readBinding(const std::vector<ShaderPackage::Binding>& entries, int slot, gpu::Device::Language language) {
+ShaderResource::Binding ShaderResource::readBinding(const std::vector<ShaderPackage::Binding>& entries, int slot, gpu::Language language) {
     const auto found = std::ranges::find(entries, slot, &ShaderPackage::Binding::slot);
     if (found == entries.end()) {
         throw ShaderPackageError(ShaderPackageError::Problem::MissingBinding);
     }
 
-    const int set = isBinary(language) || language == gpu::Device::Language::Wgsl ? found->set : 0;
+    const int set = isBinary(language) || language == gpu::Language::Wgsl ? found->set : 0;
     return {.slot = slot, .binding = found->binding, .set = set};
 }
 
@@ -181,7 +181,7 @@ ShaderResource::LayoutInfo ShaderResource::readLayout(const ShaderPackage::Layou
 }
 
 // Every slot of the reflection needs a binding in every language, and the GLSL targets name every uniform block. A language without storage buffers has a reflection without them.
-ShaderResource::InterfaceInfo ShaderResource::readInterface(const ShaderPackage::Interface& interface, const LayoutInfo& layout, gpu::Device::Language language) {
+ShaderResource::InterfaceInfo ShaderResource::readInterface(const ShaderPackage::Interface& interface, const LayoutInfo& layout, gpu::Language language) {
     InterfaceInfo read{.vertexEntry = interface.vertex.entry, .vertexProfile = interface.vertex.profile, .fragmentEntry = interface.fragment.entry, .fragmentProfile = interface.fragment.profile};
     if (!layout.storageBuffers.empty() && !gpu::Device::readsStorageBuffers(language)) {
         throw ShaderPackageError(ShaderPackageError::Problem::MissingBinding);
@@ -192,7 +192,7 @@ ShaderResource::InterfaceInfo ShaderResource::readInterface(const ShaderPackage:
         read.storageBindings.push_back(readBinding(interface.storageBuffers, buffer.slot, language));
     }
 
-    const bool glsl = language == gpu::Device::Language::Glsl430 || language == gpu::Device::Language::Glsl300es || language == gpu::Device::Language::Glsl310es;
+    const bool glsl = language == gpu::Language::Glsl430 || language == gpu::Language::Glsl300es || language == gpu::Language::Glsl310es;
     if (glsl) {
         if (interface.blockNames.size() != layout.blocks.size()) {
             throw ShaderPackageError(ShaderPackageError::Problem::OpenGlBlock);
@@ -237,7 +237,7 @@ ShaderResource::ProgramInfo ShaderResource::readProgram(const ShaderPackage& rea
 
     ProgramInfo info{.program = program.program, .key = program.key, .requirements = program.requirements};
     for (const ShaderPackage::Code& code : program.codes) {
-        const gpu::Device::Language language = getLanguage(code.target);
+        const gpu::Language language = getLanguage(code.target);
         const auto [found, added] = places.try_emplace(std::make_tuple(code.layout, code.interface, code.target), interfaces.size());
         if (added) {
             interfaces.push_back(readInterface(read.getInterfaces()[code.interface], layouts[code.layout], language));
@@ -250,15 +250,15 @@ ShaderResource::ProgramInfo ShaderResource::readProgram(const ShaderPackage& rea
 }
 
 std::optional<ShaderResource::Target> ShaderResource::findTarget(const ProgramInfo& program, const gpu::Device& device) const noexcept {
-    const gpu::Device::Language language = device.getLanguage();
-    if (language != gpu::Device::Language::None) {
+    const gpu::Language language = device.getLanguage();
+    if (language != gpu::Language::None) {
         return program.targets[static_cast<std::size_t>(language)];
     }
 
     // The device of the headless platform draws no code, and its programs take the reflection that a device with its capabilities would read.
     const bool storage = device.getCapabilities().hasStorageBuffers();
     for (std::size_t index = 0; index < program.targets.size(); ++index) {
-        if (program.targets[index] && gpu::Device::readsStorageBuffers(static_cast<gpu::Device::Language>(index)) == storage) {
+        if (program.targets[index] && gpu::Device::readsStorageBuffers(static_cast<gpu::Language>(index)) == storage) {
             return program.targets[index];
         }
     }
@@ -447,16 +447,16 @@ ShaderResource::Binding ShaderResource::findBinding(const std::vector<Binding>& 
 }
 
 // A SPIR-V module and the code of a port hold whole words of four bytes, which the decode checks once, off the frame thread.
-void ShaderResource::decode(const ShaderPackage& package, const Target& target, gpu::Device::Language language) {
+void ShaderResource::decode(const ShaderPackage& package, const Target& target, gpu::Language language) {
     for (const std::size_t source : {target.vertex, target.fragment}) {
         const ShaderPackage::SourceBytes bytes = package.getSource(source);
-        if (language == gpu::Device::Language::Spirv && bytes.code.size() % 4 != 0) {
+        if (language == gpu::Language::Spirv && bytes.code.size() % 4 != 0) {
             throw ShaderPackageError(ShaderPackageError::Problem::Code);
         }
     }
 }
 
-gpu::Device::StageCode ShaderResource::describeStage(const ShaderPackage& package, std::size_t source, std::string_view entry, std::string_view profile, gpu::Device::Language language) {
+gpu::Device::StageCode ShaderResource::describeStage(const ShaderPackage& package, std::size_t source, std::string_view entry, std::string_view profile, gpu::Language language) {
     const ShaderPackage::SourceBytes bytes = package.getSource(source);
     if (isBinary(language)) {
         return {.bytecode = bytes.code, .entry = entry};
@@ -468,7 +468,7 @@ gpu::Device::StageCode ShaderResource::describeStage(const ShaderPackage& packag
 }
 
 void ShaderResource::describe(const ProgramInfo& program, const gpu::Device& device, std::string_view label, Described& described) const {
-    const gpu::Device::Language language = device.getLanguage();
+    const gpu::Language language = device.getLanguage();
     const std::optional<Target> target = findTarget(program, device);
     if (!target) {
         throw std::invalid_argument(std::format("The shader program \"{}\" has no code for the graphics API that this device draws with. Compile it again with \"haylen app shaders\".", label));
@@ -516,7 +516,7 @@ void ShaderResource::describe(const ProgramInfo& program, const gpu::Device& dev
     described.desc.samplers = described.samplers;
     described.desc.pairs = described.pairs;
     described.desc.label = label;
-    if (language != gpu::Device::Language::None) {
+    if (language != gpu::Language::None) {
         described.desc.vertex = describeStage(*package, target->vertex, interface.vertexEntry, interface.vertexProfile, language);
         described.desc.fragment = describeStage(*package, target->fragment, interface.fragmentEntry, interface.fragmentProfile, language);
     }
@@ -573,7 +573,7 @@ bool ShaderResource::hasRequirements(const ProgramInfo& program, const gpu::Devi
 
 void ShaderResource::checkRequirements(const ProgramInfo& program, const gpu::Device& device, std::string_view label) const {
     const gpu::Device::Capabilities& capabilities = device.getCapabilities();
-    const std::string_view api = core::EnumNames<gpu::Device::Api>::name(device.getApi());
+    const std::string_view api = core::EnumNames<gpu::Api>::name(device.getApi());
     if ((program.requirements & ShaderPackage::kSubgroupsRequirement) != 0 && !capabilities.subgroups) {
         throw std::runtime_error(std::format("The shader \"{}\" calls the subgroup functions of the program \"{}\", which the graphics API \"{}\" of this device lacks. Check \"subgroups\" of \"graphics.capabilities()\" before drawing with it.", name, label, api));
     }
@@ -611,7 +611,7 @@ const Shader::Program& ShaderResource::getProgram(gpu::Device& device, core::Ser
 
     const ProgramInfo& info = getInfo(program);
     const gpu::Device::Capabilities& capabilities = device.getCapabilities();
-    const std::string_view api = core::EnumNames<gpu::Device::Api>::name(device.getApi());
+    const std::string_view api = core::EnumNames<gpu::Api>::name(device.getApi());
     const LayoutInfo& layout = getLayout(program, device);
     const bool samplesCubeArrays = std::ranges::find(layout.textures, gpu::Device::TextureType::CubeArray, &TextureInfo::type) != layout.textures.end();
     if (samplesCubeArrays && !capabilities.cubeArrays) {

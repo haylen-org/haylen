@@ -194,12 +194,12 @@ class Device : public NativeWindow {
     }
 
     // What the window service of the device answers, which `WindowService` hands to the engine.
-    void openWindowFor(GpuApi value);
-    [[nodiscard]] GpuApi getWindowApi() const noexcept {
+    void openWindowFor(gpu::Api value);
+    [[nodiscard]] gpu::Api getWindowApi() const noexcept {
         return api;
     }
     void closeSurface() noexcept {
-        api = GpuApi::None;
+        api = gpu::Api::None;
     }
     [[nodiscard]] GpuSurface getSurface() const;
     void enterFullscreen(const Window::Fullscreen& target, const std::function<void(SystemAnswer answer)>& callback);
@@ -236,7 +236,7 @@ class Device : public NativeWindow {
 
   protected:
     [[nodiscard]] bool queryOpen() const noexcept override {
-        return api != GpuApi::None;
+        return api != gpu::Api::None;
     }
     [[nodiscard]] void* queryHandle() const noexcept override {
         return nullptr;
@@ -298,7 +298,7 @@ class Device : public NativeWindow {
     core::LifetimeSource gpuOwner;
     gpu::NullDevice* gpu = nullptr;
     std::function<std::unique_ptr<gpu::Device>()> gpuDeviceMaker;
-    GpuApi api = GpuApi::None;
+    gpu::Api api = gpu::Api::None;
     int sampleCount = 1;
     bool transparencySupported = false;
     math::Vec2 windowSize;

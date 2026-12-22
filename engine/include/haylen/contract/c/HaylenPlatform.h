@@ -1,8 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `7cad972d4a10130afde8bdb792f3dbfc2c80e65695258265b192e76b10663f54`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `ce66f54fa8e945b6abd5c4fa40de4f900e32ee0042400d92dd034a9e7c3f675c`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenContractVersion.h"
+#include "haylen/contract/c/HaylenGpu.h"
 #include "haylen/contract/c/HaylenIo.h"
 
 #ifdef __cplusplus
@@ -13,12 +14,6 @@ extern "C" {
 
 // How the system answered a call that it may refuse.
 enum HaylenPlatformAnswerState { HAYLEN_PLATFORM_ANSWER_STATE_GRANTED = 0, HAYLEN_PLATFORM_ANSWER_STATE_PROMPT = 1, HAYLEN_PLATFORM_ANSWER_STATE_DENIED = 2, HAYLEN_PLATFORM_ANSWER_STATE_UNSUPPORTED = 3 };
-
-// A graphics API that a GPU device draws through, with the names of `core::EnumNames<gpu::Device::Api>`.
-enum HaylenPlatformGpuApi { HAYLEN_PLATFORM_GPU_API_NONE = 0, HAYLEN_PLATFORM_GPU_API_METAL = 1, HAYLEN_PLATFORM_GPU_API_DIRECT3D11 = 2, HAYLEN_PLATFORM_GPU_API_DIRECT3D12 = 3, HAYLEN_PLATFORM_GPU_API_VULKAN = 4, HAYLEN_PLATFORM_GPU_API_OPEN_GL = 5, HAYLEN_PLATFORM_GPU_API_OPEN_GL_ES = 6, HAYLEN_PLATFORM_GPU_API_WEB_GL2 = 7, HAYLEN_PLATFORM_GPU_API_WEB_GPU = 8, HAYLEN_PLATFORM_GPU_API_PORT = 9 };
-
-// What the handles of a surface that the GPU device draws into are.
-enum HaylenPlatformGpuSurfaceKind { HAYLEN_PLATFORM_GPU_SURFACE_KIND_METAL_LAYER = 0, HAYLEN_PLATFORM_GPU_SURFACE_KIND_WIN32 = 1, HAYLEN_PLATFORM_GPU_SURFACE_KIND_DIRECT_COMPOSITION = 2, HAYLEN_PLATFORM_GPU_SURFACE_KIND_XLIB = 3, HAYLEN_PLATFORM_GPU_SURFACE_KIND_WAYLAND = 4, HAYLEN_PLATFORM_GPU_SURFACE_KIND_ANDROID = 5, HAYLEN_PLATFORM_GPU_SURFACE_KIND_WEB_CANVAS = 6, HAYLEN_PLATFORM_GPU_SURFACE_KIND_GL = 7, HAYLEN_PLATFORM_GPU_SURFACE_KIND_PORT = 8 };
 
 // What the app lacks for a call, such as a feature of the permissions policy of a page.
 typedef struct HaylenPlatformAnswerRequirement {

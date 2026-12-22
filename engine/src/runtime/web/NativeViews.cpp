@@ -69,7 +69,7 @@ namespace haylen::platform::web {
 
 // A WebGPU device draws into any canvas of the page, so the content of the GUIs over a view goes into a canvas over it, while a WebGL2 context draws only into the canvas of the window.
 NativeViewsClient::Stacking NativeViews::getStacking() noexcept {
-    return Services::getGraphicsApi() == gpu::Device::Api::WebGpu ? NativeViewsClient::Stacking::Overlays : NativeViewsClient::Stacking::Cutouts;
+    return Services::getGraphicsApi() == gpu::Api::WebGpu ? NativeViewsClient::Stacking::Overlays : NativeViewsClient::Stacking::Cutouts;
 }
 
 NativeOverlayClient NativeViews::openOverlay() {
@@ -186,7 +186,7 @@ void NativeViews::PageOverlay::update(const NativeOverlayClient::Frame& frame) {
 }
 
 GpuSurface NativeViews::PageOverlay::getSurface() noexcept {
-    return {.kind = GpuSurfaceKind::WebCanvas, .canvas = canvas, .width = width, .height = height, .windowWidth = width, .windowHeight = height, .sampleCount = 1, .vsync = true, .transparent = true};
+    return {.kind = gpu::SurfaceKind::WebCanvas, .canvas = canvas, .width = width, .height = height, .windowWidth = width, .windowHeight = height, .sampleCount = 1, .vsync = true, .transparent = true};
 }
 
 void NativeViews::PageOverlay::release() noexcept {

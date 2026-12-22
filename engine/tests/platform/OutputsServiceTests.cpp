@@ -34,7 +34,7 @@ class OutputsServiceTest : public ::testing::Test {
 
     // A surface with every handle and size away from its default, so a part that the contract loses shows.
     [[nodiscard]] static gpu::Surface makeSurface() {
-        return {.kind = gpu::Surface::Kind::WebCanvas, .layer = reinterpret_cast<void*>(0x10), .window = reinterpret_cast<void*>(0x20), .display = reinterpret_cast<void*>(0x30), .canvas = "!haylen-output-4", .size = {.width = 2560, .height = 1440, .windowWidth = 1280, .windowHeight = 720}, .sampleCount = 4, .vsync = false, .transparent = true};
+        return {.kind = gpu::SurfaceKind::WebCanvas, .layer = reinterpret_cast<void*>(0x10), .window = reinterpret_cast<void*>(0x20), .display = reinterpret_cast<void*>(0x30), .canvas = "!haylen-output-4", .size = {.width = 2560, .height = 1440, .windowWidth = 1280, .windowHeight = 720}, .sampleCount = 4, .vsync = false, .transparent = true};
     }
 
     [[nodiscard]] static std::vector<Display> twoDisplays() {
@@ -55,7 +55,7 @@ class OutputsServiceTest : public ::testing::Test {
         .open = [this](std::uint32_t number, std::string_view display, const Output::Options& options) { opened.push_back({.number = number, .display = std::string(display), .options = options}); return refusal; },
         .close = [this](std::uint32_t number) { closed.push_back(number); },
         .report = [](std::uint32_t) { return OutputReport{.surface = makeSurface(), .scale = 2.0F, .placed = false}; },
-        .prepare = [](std::uint32_t, const gpu::Surface& native) { gpu::Surface prepared = native; prepared.kind = gpu::Surface::Kind::Gl; return prepared; },
+        .prepare = [](std::uint32_t, const gpu::Surface& native) { gpu::Surface prepared = native; prepared.kind = gpu::SurfaceKind::Gl; return prepared; },
         .release = [this](std::uint32_t number) { released.push_back(number); },
         .externalDisplays = [this](bool value) { externalDisplays = value; }}};
     // clang-format on
@@ -79,7 +79,7 @@ TEST_F(OutputsServiceTest, HandsTheOutputsOfAPlatformThroughTheContract) {
     EXPECT_EQ(opened.front().options.clearColor, math::Color::white());
     EXPECT_FALSE(report.ending.has_value());
     ASSERT_TRUE(report.surface.has_value());
-    EXPECT_EQ(report.surface->kind, gpu::Surface::Kind::WebCanvas);
+    EXPECT_EQ(report.surface->kind, gpu::SurfaceKind::WebCanvas);
     EXPECT_EQ(report.surface->layer, reinterpret_cast<void*>(0x10));
     EXPECT_EQ(report.surface->window, reinterpret_cast<void*>(0x20));
     EXPECT_EQ(report.surface->display, reinterpret_cast<void*>(0x30));
@@ -108,10 +108,10 @@ TEST_F(OutputsServiceTest, PreparesTheSurfaceOfADisplayOfAPluginThroughThePlatfo
     plain.getClient().releaseSurface(5);
     plain.getClient().setExternalDisplays(true);
 
-    EXPECT_EQ(prepared.kind, gpu::Surface::Kind::Gl);
+    EXPECT_EQ(prepared.kind, gpu::SurfaceKind::Gl);
     EXPECT_EQ(prepared.window, reinterpret_cast<void*>(0x20));
     EXPECT_EQ(released, (std::vector<std::uint32_t>{5}));
-    EXPECT_EQ(kept.kind, gpu::Surface::Kind::WebCanvas);
+    EXPECT_EQ(kept.kind, gpu::SurfaceKind::WebCanvas);
     EXPECT_EQ(kept.size, makeSurface().size);
 }
 

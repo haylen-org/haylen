@@ -26,7 +26,7 @@ void Graphics::detachWindow(gpu::Device* device) noexcept {
     }
 }
 
-void Graphics::open(gpu::Device::Api value) {
+void Graphics::open(gpu::Api value) {
     api = value;
     if (!gpu::Devices::usesGlContext(value)) {
         egl.reset();
@@ -61,20 +61,20 @@ void Graphics::makeContext() {
 gpu::Surface Graphics::describeOutput(ANativeWindow& native, int width, int height, std::unique_ptr<gpu::GlContext>& drawable) const {
     if (egl != nullptr) {
         drawable = egl->makeDrawable(native);
-        return {.kind = gpu::Surface::Kind::Gl, .gl = drawable.get(), .size = {.width = width, .height = height, .windowWidth = width, .windowHeight = height}, .sampleCount = settings.sampleCount, .vsync = settings.vsync};
+        return {.kind = gpu::SurfaceKind::Gl, .gl = drawable.get(), .size = {.width = width, .height = height, .windowWidth = width, .windowHeight = height}, .sampleCount = settings.sampleCount, .vsync = settings.vsync};
     }
 
-    return {.kind = gpu::Surface::Kind::Android, .window = &native, .size = {.width = width, .height = height, .windowWidth = width, .windowHeight = height}, .sampleCount = settings.sampleCount, .vsync = settings.vsync};
+    return {.kind = gpu::SurfaceKind::Android, .window = &native, .size = {.width = width, .height = height, .windowWidth = width, .windowHeight = height}, .sampleCount = settings.sampleCount, .vsync = settings.vsync};
 }
 
 // A device of OpenGL ES always draws through the context, and any other device draws into the window, which is missing while the activity has none.
-gpu::Surface Graphics::describeSurface(gpu::Device::Api value) const {
+gpu::Surface Graphics::describeSurface(gpu::Api value) const {
     const gpu::Surface::Size size = window.getSurfaceSize();
     if (gpu::Devices::usesGlContext(value)) {
-        return {.kind = gpu::Surface::Kind::Gl, .gl = egl.get(), .size = size, .sampleCount = settings.sampleCount, .vsync = settings.vsync};
+        return {.kind = gpu::SurfaceKind::Gl, .gl = egl.get(), .size = size, .sampleCount = settings.sampleCount, .vsync = settings.vsync};
     }
 
-    return {.kind = gpu::Surface::Kind::Android, .window = window.getNative(), .size = size, .sampleCount = settings.sampleCount, .vsync = settings.vsync};
+    return {.kind = gpu::SurfaceKind::Android, .window = window.getNative(), .size = size, .sampleCount = settings.sampleCount, .vsync = settings.vsync};
 }
 
 } // namespace haylen::platform::android

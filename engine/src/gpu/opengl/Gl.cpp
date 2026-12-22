@@ -9,7 +9,7 @@
 
 namespace haylen::gpu::opengl {
 
-void Gl::load(GlContext& context, Device::Api flavour) {
+void Gl::load(GlContext& context, Api flavour) {
     api = flavour;
     require(context, getError, "glGetError");
     require(context, getIntegerv, "glGetIntegerv");

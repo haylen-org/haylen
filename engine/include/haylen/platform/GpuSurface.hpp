@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `372fcd916f942cd123fd59b334bd7eea568428b0845a5376fea120703e6f4da7`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `bbada38cd1de4ed99d6ff5209c313cefacc80ce7970deae09844b9a18d6603e4`.
 #pragma once
 
 #include <cstdint>
@@ -7,13 +7,13 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPlatform.h"
 #include "haylen/core/ContractValues.hpp"
-#include "haylen/platform/GpuSurfaceKind.hpp"
+#include "haylen/gpu/SurfaceKind.hpp"
 
 namespace haylen::platform {
 
 // A surface that the GPU device of the app draws into, with the size of its drawable and of the window that shows it in pixels. The window is larger while the app caps its pixel density.
 struct GpuSurface {
-    GpuSurfaceKind kind{};
+    haylen::gpu::SurfaceKind kind{};
     std::uint64_t layer{};
     std::uint64_t window{};
     std::uint64_t display{};
@@ -51,7 +51,7 @@ struct GpuSurface {
     }
     [[nodiscard]] static GpuSurface fromC(const HaylenPlatformGpuSurface& value) noexcept {
         GpuSurface result;
-        result.kind = static_cast<GpuSurfaceKind>(value.kind);
+        result.kind = static_cast<haylen::gpu::SurfaceKind>(value.kind);
         result.layer = value.layer;
         result.window = value.window;
         result.display = value.display;

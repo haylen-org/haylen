@@ -10,12 +10,12 @@
 
 #include "haylen/3d/graphics/Primitives3D.hpp"
 #include "haylen/core/EnumNames.hpp"
+#include "haylen/gpu/Api.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Rect2D.hpp"
-#include "haylen/platform/GpuApi.hpp"
 #include "math/Panorama3D.hpp"
 
 namespace haylen::graphics3d {
@@ -31,11 +31,11 @@ void SessionViews3D::render(Renderer3D& renderer, const std::shared_ptr<RenderWo
         throw std::invalid_argument("The frame of the XR session has more views than the 3D renderer draws.");
     }
 
-    const std::string_view api = core::EnumNames<gpu::Device::Api>::name(device.getGpu().getApi());
+    const std::string_view api = core::EnumNames<gpu::Api>::name(device.getGpu().getApi());
     for (const xr::Session::Target& target : targets) {
         const bool window = target.kind == xr::SessionClient::TargetKind::Window;
-        if (!window && core::EnumNames<platform::GpuApi>::name(target.api) != api) {
-            throw std::invalid_argument("The XR runtime \"" + session.getRuntime() + "\" hands images of the graphics API \"" + std::string(core::EnumNames<platform::GpuApi>::name(target.api)) + "\", while the app draws through \"" + std::string(api) + "\".");
+        if (!window && core::EnumNames<gpu::Api>::name(target.api) != api) {
+            throw std::invalid_argument("The XR runtime \"" + session.getRuntime() + "\" hands images of the graphics API \"" + std::string(core::EnumNames<gpu::Api>::name(target.api)) + "\", while the app draws through \"" + std::string(api) + "\".");
         }
     }
 

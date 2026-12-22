@@ -116,7 +116,7 @@ void Services::provide(RuntimePlugin& runtime) {
         },
         .blur = [children] { children->blur(); },
         .commit = [children] { children->commit(); },
-        .canOverlay = [window] { return window->getApi() == GpuApi::Direct3D11 || window->getApi() == GpuApi::Direct3D12; },
+        .canOverlay = [window] { return window->getApi() == gpu::Api::Direct3D11 || window->getApi() == gpu::Api::Direct3D12; },
         .openOverlay = [children] { return children->openOverlay(); }});
     // clang-format on
     runtime.addCapability(pluginViews);

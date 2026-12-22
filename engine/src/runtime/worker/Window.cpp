@@ -38,7 +38,7 @@ Window::~Window() {
     close();
 }
 
-void Window::open(const core::AppConfig::Window& value, gpu::Device::Api graphicsApi) {
+void Window::open(const core::AppConfig::Window& value, gpu::Api graphicsApi) {
     close();
     options = value;
     api = graphicsApi;
@@ -47,7 +47,7 @@ void Window::open(const core::AppConfig::Window& value, gpu::Device::Api graphic
     transparent = value.transparent;
     haylen_js_name_canvas();
 
-    if (api == gpu::Device::Api::WebGl2) {
+    if (api == gpu::Api::WebGl2) {
         gl = std::make_unique<GlContext>(options);
     }
 
@@ -58,17 +58,17 @@ void Window::open(const core::AppConfig::Window& value, gpu::Device::Api graphic
 void Window::close() noexcept {
     opened = false;
     gl.reset();
-    api = gpu::Device::Api::None;
+    api = gpu::Api::None;
 }
 
 // A WebGPU device draws into the canvas through the selector of the canvas of the module, and a WebGL2 device through the context of the canvas.
 gpu::Surface Window::getSurface() const {
     gpu::Surface surface;
     if (gl != nullptr) {
-        surface.kind = gpu::Surface::Kind::Gl;
+        surface.kind = gpu::SurfaceKind::Gl;
         surface.gl = gl.get();
     } else {
-        surface.kind = gpu::Surface::Kind::WebCanvas;
+        surface.kind = gpu::SurfaceKind::WebCanvas;
         surface.canvas = "#canvas";
     }
 

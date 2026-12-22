@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `3494aee83304c281c032e90496a3a1596b413fd9cf20c368d0d8f36b123f4a5a`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `4b27ca94a3f943270267dcb8f2f6afebf56ad18cd72b4de222a718d2cf92e43f`.
 #pragma once
 
 #include <cstdint>
@@ -10,8 +10,8 @@
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
+#include "haylen/gpu/Api.hpp"
 #include "haylen/math/Vec2.hpp"
-#include "haylen/platform/GpuApi.hpp"
 #include "haylen/platform/GpuSurface.hpp"
 #include "haylen/platform/WindowClient.hpp"
 
@@ -44,8 +44,8 @@ class WindowProvider {
         return {};
     }
 
-    virtual void openFor(GpuApi api) = 0;
-    [[nodiscard]] virtual GpuApi getApi() noexcept = 0;
+    virtual void openFor(haylen::gpu::Api api) = 0;
+    [[nodiscard]] virtual haylen::gpu::Api getApi() noexcept = 0;
     [[nodiscard]] virtual bool hasArea() noexcept = 0;
     [[nodiscard]] virtual GpuSurface getSurface() = 0;
     [[nodiscard]] virtual bool isContextLost() noexcept = 0;
@@ -77,7 +77,7 @@ class WindowProvider {
 
   private:
     static HaylenResult openForEntry(void* self, uint32_t api, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, WindowClient::kName, "openFor", {}}, [&] { static_cast<WindowProvider*>(self)->openFor(static_cast<GpuApi>(api)); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, WindowClient::kName, "openFor", {}}, [&] { static_cast<WindowProvider*>(self)->openFor(static_cast<haylen::gpu::Api>(api)); });
     }
 
     static uint32_t getApiEntry(void* self) noexcept {

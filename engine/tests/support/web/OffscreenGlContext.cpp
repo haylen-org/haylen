@@ -11,8 +11,8 @@
 namespace haylen::test {
 
 // The page holds WebGL2 on its canvas, which draws hidden in a browser without a window, and the context holds the handle that Emscripten gives the WebGL2 context of the canvas.
-OffscreenGlContext::OffscreenGlContext(gpu::Device::Api api, int pixelsWide, int pixelsHigh) : width(pixelsWide), height(pixelsHigh) {
-    if (api != gpu::Device::Api::WebGl2) {
+OffscreenGlContext::OffscreenGlContext(gpu::Api api, int pixelsWide, int pixelsHigh) : width(pixelsWide), height(pixelsHigh) {
+    if (api != gpu::Api::WebGl2) {
         throw std::runtime_error("The page of a browser runs WebGL2 alone, without OpenGL or OpenGL ES.");
     }
 
@@ -62,7 +62,7 @@ void* OffscreenGlContext::getProcAddress(const char* name) {
 }
 
 gpu::Surface OffscreenGlContext::getSurface() {
-    return {.kind = gpu::Surface::Kind::Gl, .gl = this, .size = {.width = width, .height = height, .windowWidth = width, .windowHeight = height}};
+    return {.kind = gpu::SurfaceKind::Gl, .gl = this, .size = {.width = width, .height = height, .windowWidth = width, .windowHeight = height}};
 }
 
 // A WebGL2 context belongs to its one canvas and shares its objects with no other.

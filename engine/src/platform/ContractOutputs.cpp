@@ -7,10 +7,8 @@ namespace haylen::platform {
 
 // The handles cross the contract as numbers, which hold a pointer of every platform.
 GpuSurface ContractOutputs::write(const gpu::Surface& surface) noexcept {
-    static_assert(static_cast<GpuSurfaceKind>(gpu::Surface::Kind::MetalLayer) == GpuSurfaceKind::MetalLayer && static_cast<GpuSurfaceKind>(gpu::Surface::Kind::DirectComposition) == GpuSurfaceKind::DirectComposition && static_cast<GpuSurfaceKind>(gpu::Surface::Kind::WebCanvas) == GpuSurfaceKind::WebCanvas);
-    static_assert(static_cast<GpuSurfaceKind>(gpu::Surface::Kind::Gl) == GpuSurfaceKind::Gl && static_cast<GpuSurfaceKind>(gpu::Surface::Kind::Port) == GpuSurfaceKind::Port);
     return {
-        .kind = static_cast<GpuSurfaceKind>(surface.kind),
+        .kind = surface.kind,
         .layer = toHandle(surface.layer),
         .window = toHandle(surface.window),
         .display = toHandle(surface.display),
@@ -28,7 +26,7 @@ GpuSurface ContractOutputs::write(const gpu::Surface& surface) noexcept {
 
 gpu::Surface ContractOutputs::read(const GpuSurface& surface) noexcept {
     return {
-        .kind = static_cast<gpu::Surface::Kind>(surface.kind),
+        .kind = surface.kind,
         .layer = toPointer(surface.layer),
         .window = toPointer(surface.window),
         .display = toPointer(surface.display),

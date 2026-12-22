@@ -30,16 +30,16 @@
 namespace haylen::gpu::direct3d {
 
 // Runs the devices of Direct3D 11 and 12 on WARP, which every Windows machine has and which draws the same pixels on every one, with validation on, into windows that never show. A device logs what its validation finds, and any error fails the test.
-class Direct3DDeviceTest : public ::testing::TestWithParam<Device::Api> {
+class Direct3DDeviceTest : public ::testing::TestWithParam<Api> {
   public:
     // The APIs of Direct3D that the build compiled.
-    [[nodiscard]] static std::vector<Device::Api> getCompiledApis() {
-        std::vector<Device::Api> apis;
+    [[nodiscard]] static std::vector<Api> getCompiledApis() {
+        std::vector<Api> apis;
 #if defined(HAYLEN_GPU_DIRECT3D11)
-        apis.push_back(Device::Api::Direct3D11);
+        apis.push_back(Api::Direct3D11);
 #endif
 #if defined(HAYLEN_GPU_DIRECT3D12)
-        apis.push_back(Device::Api::Direct3D12);
+        apis.push_back(Api::Direct3D12);
 #endif
         return apis;
     }
@@ -112,12 +112,12 @@ float4 main() : SV_Target0 { return color; }
         Microsoft::WRL::ComPtr<IDXGIFactory6> factory = Adapter::createFactory(true);
         Microsoft::WRL::ComPtr<IDXGIAdapter1> warp = Adapter::getSoftware(*factory.Get());
 #if defined(HAYLEN_GPU_DIRECT3D11)
-        if (GetParam() == Device::Api::Direct3D11) {
+        if (GetParam() == Api::Direct3D11) {
             device = std::make_unique<d3d11::Device>(factory, warp, surface, options);
         }
 #endif
 #if defined(HAYLEN_GPU_DIRECT3D12)
-        if (GetParam() == Device::Api::Direct3D12) {
+        if (GetParam() == Api::Direct3D12) {
             device = std::make_unique<d3d12::Device>(factory, warp, surface, options);
         }
 #endif
@@ -150,7 +150,7 @@ float4 main() : SV_Target0 { return color; }
         }
 
         windows.push_back(window);
-        return {.kind = Surface::Kind::Win32, .window = window, .display = windowClass.hInstance, .size = {.width = width, .height = height, .windowWidth = width, .windowHeight = height}, .transparent = transparent};
+        return {.kind = SurfaceKind::Win32, .window = window, .display = windowClass.hInstance, .size = {.width = width, .height = height, .windowWidth = width, .windowHeight = height}, .transparent = transparent};
     }
 
     [[nodiscard]] Pipeline makePipeline(bool swapchain) {
@@ -223,7 +223,7 @@ float4 main() : SV_Target0 { return color; }
 TEST_P(Direct3DDeviceTest, DrawsAndReadsBackOnWarp) {
     start();
     EXPECT_EQ(device->getApi(), GetParam());
-    EXPECT_EQ(device->getLanguage(), Device::Language::Hlsl5);
+    EXPECT_EQ(device->getLanguage(), Language::Hlsl5);
     EXPECT_FALSE(device->getAdapterName().empty());
     images.push_back(device->makeImage({.width = kSize, .height = kSize, .kind = Device::ImageKind::RenderTarget, .label = "haylen-test-target"}));
     const Pipeline pipeline = makePipeline(false);
@@ -345,7 +345,7 @@ TEST_P(Direct3DDeviceTest, DrawsIntoAVisualThatThePlatformComposes) {
     ASSERT_TRUE(SUCCEEDED(root->AddVisual(app.Get(), FALSE, nullptr)));
     ASSERT_TRUE(SUCCEEDED(target->SetRoot(root.Get())));
 
-    surface.kind = Surface::Kind::DirectComposition;
+    surface.kind = SurfaceKind::DirectComposition;
     surface.layer = static_cast<IDCompositionVisual*>(app.Get());
     surface.display = static_cast<IDCompositionDevice2*>(composition.Get());
     surface.transparent = false;
@@ -364,7 +364,7 @@ TEST_P(Direct3DDeviceTest, DrawsIntoAVisualThatThePlatformComposes) {
 
 // A warning of the debug layer reaches the log as an error, so the tests fail on it, as a draw whose scissor covers no pixel shows on Direct3D 12, whose debug layer warns about it.
 TEST_P(Direct3DDeviceTest, ReportsTheWarningsOfTheDebugLayerAsErrors) {
-    if (GetParam() != Device::Api::Direct3D12) {
+    if (GetParam() != Api::Direct3D12) {
         GTEST_SKIP() << "Only the debug layer of Direct3D 12 warns about a scissor without pixels.";
     }
 
@@ -526,7 +526,7 @@ TEST_P(Direct3DDeviceTest, GivesBackTheViewsOfASurfaceThatFailsToBeAdded) {
     std::vector<Device::Pool> before;
     device->readPools(before);
 
-    const Surface unusable{.kind = Surface::Kind::Win32, .size = {.width = 16, .height = 16, .windowWidth = 16, .windowHeight = 16}};
+    const Surface unusable{.kind = SurfaceKind::Win32, .size = {.width = 16, .height = 16, .windowWidth = 16, .windowHeight = 16}};
     for (int attempt = 0; attempt < 3; ++attempt) {
         EXPECT_THROW(static_cast<void>(device->addSurface(unusable)), std::runtime_error);
     }
@@ -558,7 +558,7 @@ TEST_P(Direct3DDeviceTest, RefusesTexturesOfOneStageAtOneRegister) {
 
 // The time of a frame on the GPU starts with the copies of its transfer list, which run before its passes, so a frame that uploads a large buffer and draws nothing measures the copy.
 TEST_P(Direct3DDeviceTest, MeasuresTheCopiesOfAFrame) {
-    if (GetParam() != Device::Api::Direct3D12) {
+    if (GetParam() != Api::Direct3D12) {
         GTEST_SKIP() << "Direct3D 11 copies no data of a frame on the GPU, since the driver takes the data of its buffers.";
     }
 
@@ -576,6 +576,6 @@ TEST_P(Direct3DDeviceTest, MeasuresTheCopiesOfAFrame) {
     EXPECT_GT(*seconds, 0.001);
 }
 
-INSTANTIATE_TEST_SUITE_P(Direct3D, Direct3DDeviceTest, ::testing::ValuesIn(Direct3DDeviceTest::getCompiledApis()), [](const ::testing::TestParamInfo<Device::Api>& parameter) { return parameter.param == Device::Api::Direct3D11 ? std::string("Direct3D11") : std::string("Direct3D12"); });
+INSTANTIATE_TEST_SUITE_P(Direct3D, Direct3DDeviceTest, ::testing::ValuesIn(Direct3DDeviceTest::getCompiledApis()), [](const ::testing::TestParamInfo<Api>& parameter) { return parameter.param == Api::Direct3D11 ? std::string("Direct3D11") : std::string("Direct3D12"); });
 
 } // namespace haylen::gpu::direct3d

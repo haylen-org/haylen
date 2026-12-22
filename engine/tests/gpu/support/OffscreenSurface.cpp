@@ -10,7 +10,7 @@
 
 namespace haylen::test {
 
-OffscreenSurface::OffscreenSurface(gpu::Device::Api api) {
+OffscreenSurface::OffscreenSurface(gpu::Api api) {
     if (!gpu::Devices::usesGlContext(api)) {
         return;
     }

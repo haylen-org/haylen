@@ -25,12 +25,12 @@ class Graphics final {
         settings = value;
     }
 
-    [[nodiscard]] gpu::Device::Api getApi() const noexcept {
+    [[nodiscard]] gpu::Api getApi() const noexcept {
         return api;
     }
 
     // Opens the window for the graphics API. The window takes the frames of one graphics API at a time, so a device that draws into it directly first ends the context of OpenGL ES that an earlier app drew through, and OpenGL ES draws through the context of the activity, which a new one replaces once the GPU lost it. Throws `std::runtime_error` when EGL cannot start.
-    void open(gpu::Device::Api value);
+    void open(gpu::Api value);
 
     // Makes a new EGL context for the device that replaces a lost one of OpenGL ES, and keeps the window of the other graphics APIs as it is. Throws `std::runtime_error` when EGL cannot start.
     void renewContext();
@@ -39,7 +39,7 @@ class Graphics final {
     [[nodiscard]] gpu::Surface describeWindow(bool& detached) const;
 
     void close() noexcept {
-        api = gpu::Device::Api::None;
+        api = gpu::Api::None;
     }
 
     // Hand the window to the device of the running app, or to none, when the window comes, and take it away before it goes.
@@ -52,7 +52,7 @@ class Graphics final {
     // Ends the EGL context once the activity ends, after the last device, so the window of the next activity opens again.
     void release() noexcept {
         egl.reset();
-        api = gpu::Device::Api::None;
+        api = gpu::Api::None;
     }
 
   private:
@@ -62,12 +62,12 @@ class Graphics final {
     static constexpr bool kValidation = true;
 #endif
 
-    [[nodiscard]] gpu::Surface describeSurface(gpu::Device::Api value) const;
+    [[nodiscard]] gpu::Surface describeSurface(gpu::Api value) const;
     void makeContext();
 
     const Window& window;
     Settings settings;
-    gpu::Device::Api api = gpu::Device::Api::None;
+    gpu::Api api = gpu::Api::None;
     std::unique_ptr<EglContext> egl;
 };
 

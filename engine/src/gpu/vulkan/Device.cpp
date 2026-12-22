@@ -295,11 +295,11 @@ void Device::releaseRetired(std::uint64_t completed) {
     // clang-format on
 }
 
-gpu::Device::Language Device::getLanguage() const noexcept {
+gpu::Language Device::getLanguage() const noexcept {
     return Language::Spirv;
 }
 
-gpu::Device::Api Device::getApi() const noexcept {
+gpu::Api Device::getApi() const noexcept {
     return Api::Vulkan;
 }
 

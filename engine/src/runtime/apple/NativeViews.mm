@@ -136,7 +136,7 @@ void NativeViews::HostOverlay::update(const NativeOverlayClient::Frame& frame) {
 
 GpuSurface NativeViews::HostOverlay::getSurface() noexcept {
     const auto handle = static_cast<std::uint64_t>(reinterpret_cast<std::uintptr_t>((__bridge void*)view.layer));
-    return {.kind = GpuSurfaceKind::MetalLayer, .layer = handle, .width = width, .height = height, .windowWidth = width, .windowHeight = height, .sampleCount = 1, .vsync = true, .transparent = true};
+    return {.kind = gpu::SurfaceKind::MetalLayer, .layer = handle, .width = width, .height = height, .windowWidth = width, .windowHeight = height, .sampleCount = 1, .vsync = true, .transparent = true};
 }
 
 void NativeViews::HostOverlay::release() noexcept {

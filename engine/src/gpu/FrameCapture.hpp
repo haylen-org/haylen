@@ -17,7 +17,7 @@ class FrameCapture final {
       public:
         virtual ~Tool() = default;
 
-        [[nodiscard]] virtual Device::CaptureTool getKind() const noexcept = 0;
+        [[nodiscard]] virtual CaptureTool getKind() const noexcept = 0;
 
         // Starts recording into a file at the path, to which the tool adds its extension. Throws `std::runtime_error` when the tool does not start.
         virtual void start(const std::filesystem::path& path) = 0;

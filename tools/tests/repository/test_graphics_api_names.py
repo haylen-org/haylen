@@ -9,7 +9,7 @@ class GraphicsApiNamesTest:
     ROW = re.compile(r'\{"(\w+)", Value::\w+\}')
 
     def test_the_tests_take_every_graphics_api_of_the_engine(self):
-        source = (Repository.ENGINE / "include" / "haylen" / "gpu" / "Device.hpp").read_text(encoding="utf-8")
-        table = source[source.index("EnumNames<haylen::gpu::Device::Api>") :]
+        source = (Repository.ENGINE / "include" / "haylen" / "gpu" / "Api.hpp").read_text(encoding="utf-8")
+        table = source[source.index("EnumNames<haylen::gpu::Api>") :]
         names = GraphicsApiNamesTest.ROW.findall(table[: table.index("}};")])
         assert sorted(GraphicsApi.NAMES) == sorted(name for name in names if name not in ("none", "port"))

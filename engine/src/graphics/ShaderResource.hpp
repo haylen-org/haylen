@@ -233,7 +233,7 @@ struct ShaderResource {
     void release() noexcept;
 
     // The shader language of a target of a package, which the targets number from the first language after `None`.
-    [[nodiscard]] static gpu::Device::Language getLanguage(std::uint8_t target) noexcept;
+    [[nodiscard]] static gpu::Language getLanguage(std::uint8_t target) noexcept;
 
   private:
     // The descriptions of a program for a device point into these, which live as long as the call that makes the program.
@@ -248,7 +248,7 @@ struct ShaderResource {
     };
 
     // Whether the code of the language comes as bytes, such as a SPIR-V module, rather than as source text.
-    [[nodiscard]] static bool isBinary(gpu::Device::Language language) noexcept;
+    [[nodiscard]] static bool isBinary(gpu::Language language) noexcept;
     [[nodiscard]] static gpu::Device::Stage readStage(std::uint8_t value);
     [[nodiscard]] static gpu::Device::Stages readStages(std::uint8_t bits);
     [[nodiscard]] static int readSlot(int value, std::size_t limit);
@@ -257,9 +257,9 @@ struct ShaderResource {
     [[nodiscard]] static gpu::Device::SampleType readSampleType(std::uint8_t value);
     [[nodiscard]] static gpu::Device::SamplerType readSamplerType(std::uint8_t value);
     [[nodiscard]] static Binding findBinding(const std::vector<Binding>& bindings, int slot) noexcept;
-    [[nodiscard]] static Binding readBinding(const std::vector<ShaderPackage::Binding>& entries, int slot, gpu::Device::Language language);
+    [[nodiscard]] static Binding readBinding(const std::vector<ShaderPackage::Binding>& entries, int slot, gpu::Language language);
     [[nodiscard]] static LayoutInfo readLayout(const ShaderPackage::Layout& layout);
-    [[nodiscard]] static InterfaceInfo readInterface(const ShaderPackage::Interface& interface, const LayoutInfo& layout, gpu::Device::Language language);
+    [[nodiscard]] static InterfaceInfo readInterface(const ShaderPackage::Interface& interface, const LayoutInfo& layout, gpu::Language language);
     [[nodiscard]] ProgramInfo readProgram(const ShaderPackage& read, const ShaderPackage::Program& program, std::map<std::tuple<std::size_t, std::size_t, std::uint8_t>, std::size_t>& places);
     [[nodiscard]] std::optional<Target> findTarget(const ProgramInfo& program, const gpu::Device& device) const noexcept;
     [[nodiscard]] Target getTarget(std::string_view program, const gpu::Device& device) const;
@@ -269,9 +269,9 @@ struct ShaderResource {
     [[nodiscard]] static std::vector<LibraryBinding> readLibraryBindings(const LayoutInfo& layout);
 
     // Decodes the sources of the stages of a program, which checks that a SPIR-V module or the code of a port holds whole words.
-    static void decode(const ShaderPackage& package, const Target& target, gpu::Device::Language language);
+    static void decode(const ShaderPackage& package, const Target& target, gpu::Language language);
     static void wait(const Decode& decode);
-    [[nodiscard]] static gpu::Device::StageCode describeStage(const ShaderPackage& package, std::size_t source, std::string_view entry, std::string_view profile, gpu::Device::Language language);
+    [[nodiscard]] static gpu::Device::StageCode describeStage(const ShaderPackage& package, std::size_t source, std::string_view entry, std::string_view profile, gpu::Language language);
 
     // Describes a program for a device, or for the device of the headless platform, which gives no code.
     void describe(const ProgramInfo& program, const gpu::Device& device, std::string_view label, Described& described) const;

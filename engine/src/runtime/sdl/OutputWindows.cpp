@@ -31,14 +31,14 @@ void OutputWindows::open(std::uint32_t number, const Display& display, const Out
     }
 
     switch (main.getApi()) {
-    case gpu::Device::Api::Metal:
+    case gpu::Api::Metal:
         flags |= SDL_WINDOW_METAL;
         break;
-    case gpu::Device::Api::Vulkan:
+    case gpu::Api::Vulkan:
         flags |= SDL_WINDOW_VULKAN;
         break;
-    case gpu::Device::Api::OpenGl:
-    case gpu::Device::Api::OpenGlEs:
+    case gpu::Api::OpenGl:
+    case gpu::Api::OpenGlEs:
         flags |= SDL_WINDOW_OPENGL;
         break;
     default:
@@ -66,7 +66,7 @@ void OutputWindows::open(std::uint32_t number, const Display& display, const Out
         SDL_SetWindowSize(entry.window, static_cast<int>(std::lround(options.size.x * units)), static_cast<int>(std::lround(options.size.y * units)));
     }
 
-    if (main.getApi() == gpu::Device::Api::Metal) {
+    if (main.getApi() == gpu::Api::Metal) {
         entry.view = SDL_Metal_CreateView(entry.window);
         if (entry.view == nullptr) {
             destroy(entry);
@@ -84,7 +84,7 @@ void OutputWindows::open(std::uint32_t number, const Display& display, const Out
 
     if (main.getGlContext() != nullptr) {
         entry.gl = std::make_unique<GlContext>(entry.window, *main.getGlContext());
-        entry.report.surface = gpu::Surface{.kind = gpu::Surface::Kind::Gl, .gl = entry.gl.get()};
+        entry.report.surface = gpu::Surface{.kind = gpu::SurfaceKind::Gl, .gl = entry.gl.get()};
     } else {
         entry.report.surface = Window::describe(entry.window, entry.view);
     }

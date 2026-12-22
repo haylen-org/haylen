@@ -165,11 +165,11 @@ std::uint64_t Device::alignTo(std::uint64_t value, std::uint64_t alignment) noex
     return (value + alignment - 1U) / alignment * alignment;
 }
 
-gpu::Device::Language Device::getLanguage() const noexcept {
+gpu::Language Device::getLanguage() const noexcept {
     return Language::Wgsl;
 }
 
-gpu::Device::Api Device::getApi() const noexcept {
+gpu::Api Device::getApi() const noexcept {
     return Api::WebGpu;
 }
 

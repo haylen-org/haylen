@@ -1339,7 +1339,7 @@ TEST(Renderer3DDeviceTest, DrawsWithoutShadowsWhereTheDeviceSamplesNoDepthOrBrea
                 capabilities.getFormat(format).sample = samples;
             }
 
-            return std::make_unique<gpu::NullDevice>(gpu::Device::Language::None, capabilities);
+            return std::make_unique<gpu::NullDevice>(gpu::Language::None, capabilities);
         };
         // clang-format on
         test::EngineFixture fixture({}, nullptr, test::EngineFixture::Options{.gpuDevice = makeDevice});
@@ -1380,7 +1380,7 @@ TEST(Renderer3DDeviceTest, DrawsWithoutShadowsWhereTheDeviceSamplesNoDepthOrBrea
 TEST(Renderer3DDeviceTest, MapsTheLightOfViewsOnTheScreenToTheHeadroomOfTheDisplay) {
     // clang-format off
     const auto makeDevice = [] {
-        auto device = std::make_unique<gpu::NullDevice>(gpu::Device::Language::None, gpu::NullDevice::getDefaultCapabilities());
+        auto device = std::make_unique<gpu::NullDevice>(gpu::Language::None, gpu::NullDevice::getDefaultCapabilities());
         device->setExtendedRange(true);
         return device;
     };
@@ -1425,7 +1425,7 @@ TEST(Renderer3DDeviceTest, MapsTheLightOfViewsOnTheScreenToTheHeadroomOfTheDispl
 TEST(Renderer3DDeviceTest, FitsTheLightOfViewsOnTheScreenIntoTheGamutOfDisplayP3) {
     // clang-format off
     const auto makeDevice = [] {
-        auto device = std::make_unique<gpu::NullDevice>(gpu::Device::Language::None, gpu::NullDevice::getDefaultCapabilities());
+        auto device = std::make_unique<gpu::NullDevice>(gpu::Language::None, gpu::NullDevice::getDefaultCapabilities());
         device->setDisplayP3(true);
         return device;
     };
@@ -1474,7 +1474,7 @@ TEST(Renderer3DDeviceTest, FiltersMomentsWithPcfWhereTheDeviceFiltersNoHalfFloat
     const auto makeDevice = [] {
         gpu::Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();
         capabilities.getFormat(gpu::Device::PixelFormat::Rgba16Float).filter = false;
-        return std::make_unique<gpu::NullDevice>(gpu::Device::Language::None, capabilities);
+        return std::make_unique<gpu::NullDevice>(gpu::Language::None, capabilities);
     };
     // clang-format on
     test::EngineFixture fixture({}, nullptr, test::EngineFixture::Options{.gpuDevice = makeDevice});
@@ -1605,7 +1605,7 @@ TEST(Renderer3DDeviceTest, FollowsTheDepthAndFormatsOfTheDevice) {
         capabilities.getFormat(gpu::Device::PixelFormat::Rgba16Float).blend = false;
         capabilities.getFormat(gpu::Device::PixelFormat::Depth32Float).render = false;
         capabilities.getFormat(gpu::Device::PixelFormat::Depth24Stencil8).sampleCounts = 1 | 2;
-        return std::make_unique<gpu::NullDevice>(gpu::Device::Language::None, capabilities);
+        return std::make_unique<gpu::NullDevice>(gpu::Language::None, capabilities);
     };
     // clang-format on
     test::EngineFixture limited({}, nullptr, test::EngineFixture::Options{.gpuDevice = makeDevice});
@@ -1686,7 +1686,7 @@ TEST(Renderer3DDeviceTest, SendsTheRecordsOfTheRunsOnThePortableTier) {
         gpu::Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();
         capabilities.maxVertexStorageBuffers = 0;
         capabilities.maxFragmentStorageBuffers = 0;
-        return std::make_unique<gpu::NullDevice>(gpu::Device::Language::None, capabilities);
+        return std::make_unique<gpu::NullDevice>(gpu::Language::None, capabilities);
     };
     // clang-format on
     test::EngineFixture fixture({}, nullptr, test::EngineFixture::Options{.gpuDevice = makeDevice});
@@ -1730,7 +1730,7 @@ TEST(Renderer3DDeviceTest, WritesTheLightsOfAViewInOneRegionOnThePortableTier) {
         gpu::Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();
         capabilities.maxVertexStorageBuffers = 0;
         capabilities.maxFragmentStorageBuffers = 0;
-        return std::make_unique<gpu::NullDevice>(gpu::Device::Language::None, capabilities);
+        return std::make_unique<gpu::NullDevice>(gpu::Language::None, capabilities);
     };
     // clang-format on
     test::EngineFixture fixture({}, nullptr, test::EngineFixture::Options{.gpuDevice = makeDevice});
@@ -1776,7 +1776,7 @@ TEST(Renderer3DDeviceTest, RunsTheEffectsOfThePortableTierWhereBuffersServeNoSto
         gpu::Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();
         capabilities.maxVertexStorageBuffers = 0;
         capabilities.maxFragmentStorageBuffers = 0;
-        auto made = std::make_unique<gpu::NullDevice>(gpu::Device::Language::None, capabilities);
+        auto made = std::make_unique<gpu::NullDevice>(gpu::Language::None, capabilities);
         device = made.get();
         return made;
     };
@@ -1827,7 +1827,7 @@ TEST(Renderer3DDeviceTest, DrawsViewsIntoEightBitsWhereTheDeviceBlendsNoHalfFloa
     const auto makeDevice = [] {
         gpu::Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();
         capabilities.getFormat(gpu::Device::PixelFormat::Rgba16Float).blend = false;
-        return std::make_unique<gpu::NullDevice>(gpu::Device::Language::None, capabilities);
+        return std::make_unique<gpu::NullDevice>(gpu::Language::None, capabilities);
     };
     // clang-format on
     test::EngineFixture fixture({}, nullptr, test::EngineFixture::Options{.gpuDevice = makeDevice});
@@ -1870,7 +1870,7 @@ TEST(Renderer3DDeviceTest, SkipsTheDepthPrepassOfLogarithmicDepthWhereTheDeviceL
         const auto makeDevice = [keeps] {
             gpu::Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();
             capabilities.colorlessFragmentDepth = keeps;
-            return std::make_unique<gpu::NullDevice>(gpu::Device::Language::None, capabilities);
+            return std::make_unique<gpu::NullDevice>(gpu::Language::None, capabilities);
         };
         // clang-format on
         test::EngineFixture fixture({}, nullptr, test::EngineFixture::Options{.gpuDevice = makeDevice});
@@ -1923,7 +1923,7 @@ TEST(Renderer3DDeviceTest, WeighsTheSamplesOfViewsWhereTheDeviceReadsThem) {
         const auto makeDevice = [reads] {
             gpu::Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();
             capabilities.multisampledTextures = reads;
-            return std::make_unique<gpu::NullDevice>(gpu::Device::Language::None, capabilities);
+            return std::make_unique<gpu::NullDevice>(gpu::Language::None, capabilities);
         };
         // clang-format on
         test::EngineFixture fixture({}, nullptr, test::EngineFixture::Options{.gpuDevice = makeDevice});

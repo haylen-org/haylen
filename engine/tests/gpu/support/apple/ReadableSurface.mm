@@ -38,7 +38,7 @@ class ReadableSurface::Native final {
     }
 
     [[nodiscard]] gpu::Surface describe() const noexcept {
-        return {.kind = gpu::Surface::Kind::MetalLayer, .layer = (__bridge void*)layer};
+        return {.kind = gpu::SurfaceKind::MetalLayer, .layer = (__bridge void*)layer};
     }
 
     // Reads the middle of the last drawable that the device took, which shows the frame once the device finished drawing it.
@@ -73,7 +73,7 @@ class ReadableSurface::Native final {
 };
 
 ReadableSurface::ReadableSurface(const gpu::Device& device, OffscreenSurface&, int width, int height) {
-    if (device.getApi() != gpu::Device::Api::Metal) {
+    if (device.getApi() != gpu::Api::Metal) {
         throw std::runtime_error("Apple platforms draw only through Metal.");
     }
 

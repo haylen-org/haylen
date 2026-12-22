@@ -12,11 +12,11 @@ OffscreenSwapchain::~OffscreenSwapchain() {
     device->destroy(target);
 }
 
-gpu::Device::Language OffscreenSwapchain::getLanguage() const noexcept {
+gpu::Language OffscreenSwapchain::getLanguage() const noexcept {
     return device->getLanguage();
 }
 
-gpu::Device::Api OffscreenSwapchain::getApi() const noexcept {
+gpu::Api OffscreenSwapchain::getApi() const noexcept {
     return device->getApi();
 }
 

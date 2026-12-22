@@ -18,8 +18,8 @@ class Capturer final : public FrameCapture::Tool {
     // The capturer that the process holds, or null when it holds none.
     [[nodiscard]] static std::unique_ptr<Capturer> find();
 
-    [[nodiscard]] Device::CaptureTool getKind() const noexcept override {
-        return Device::CaptureTool::Pix;
+    [[nodiscard]] CaptureTool getKind() const noexcept override {
+        return CaptureTool::Pix;
     }
 
     // PIX writes the file of the path with the extension `.wpix`.

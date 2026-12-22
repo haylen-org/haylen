@@ -23,7 +23,7 @@ Swapchain::~Swapchain() {
 }
 
 void Swapchain::attach(const Surface& surface) {
-    if (surface.kind != Surface::Kind::MetalLayer || surface.layer == nullptr) {
+    if (surface.kind != SurfaceKind::MetalLayer || surface.layer == nullptr) {
         throw std::runtime_error("The Metal device draws only into a surface that holds a \"CAMetalLayer\".");
     }
 

@@ -1,0 +1,140 @@
+{
+  "context": "gpu",
+  "documentation": "The GPU device of an app, which the built-in plugin `haylen.graphics` starts for the first graphics API of the order of the app that starts on the machine: the graphics API it draws through, the shader language it runs, what it can do and the tool that captures its frames, so a plugin of any language picks the code and the formats it hands the device, and the kinds of surface that a window gives a device to draw into.",
+  "enums": [
+    {
+      "name": "Api",
+      "documentation": "A graphics API that a GPU device draws through. The device of the headless platform draws through none, and `port` is the API of the device that a port of the engine to another platform adds, since a build holds at most one port.",
+      "values": [
+        {"name": "none", "documentation": "No graphics API, such as a window that is not open for one."},
+        {"name": "metal", "documentation": "Metal."},
+        {"name": "direct3D11", "documentation": "Direct3D 11."},
+        {"name": "direct3D12", "documentation": "Direct3D 12."},
+        {"name": "vulkan", "documentation": "Vulkan."},
+        {"name": "openGl", "documentation": "OpenGL."},
+        {"name": "openGlEs", "documentation": "OpenGL ES."},
+        {"name": "webGl2", "documentation": "WebGL2."},
+        {"name": "webGpu", "documentation": "WebGPU."},
+        {"name": "port", "documentation": "The graphics API of the device of a port."}
+      ]
+    },
+    {
+      "name": "SurfaceKind",
+      "documentation": "What the native handles of a surface that a GPU device draws into are.",
+      "values": [
+        {"name": "metalLayer", "documentation": "A `CAMetalLayer` in `layer`."},
+        {"name": "win32", "documentation": "An `HWND` in `window` and the `HINSTANCE` of the process in `display`."},
+        {"name": "directComposition", "documentation": "An `IDCompositionVisual` of DirectComposition in `layer`, which the composition of the `HWND` in `window` shows, with the `IDCompositionDevice2` that made the visual in `display`. The platform owns the composition, so it stacks the frames of the app with visuals of its own, such as the native views of plugins. The device sets the content and the transform of the visual, so the platform places it through the visual it adds it to, and only the devices of Direct3D draw into it."},
+        {"name": "xlib", "documentation": "An X11 `Window` in `window` and its `Display` in `display`."},
+        {"name": "wayland", "documentation": "A Wayland `wl_surface` in `window` and its `wl_display` in `display`."},
+        {"name": "android", "documentation": "An `ANativeWindow` in `window`."},
+        {"name": "webCanvas", "documentation": "The canvas of the page under the selector in `canvas`."},
+        {"name": "gl", "documentation": "The context of OpenGL, OpenGL ES or WebGL2 of the engine in `gl`, which owns the drawable and which only the runtimes of the engine make."},
+        {"name": "port", "documentation": "The native handles of the window of a port in `window` and `display`, which only the device of the port reads."}
+      ]
+    },
+    {
+      "name": "Language",
+      "documentation": "The shader language that a GPU device runs, which picks the code of a program in a shader package. Every language but `glsl300es` and `none` reads storage buffers.",
+      "values": [
+        {"name": "none", "documentation": "No language, on the device of the headless platform, which runs no program."},
+        {"name": "metalMacos", "documentation": "The Metal shading language of macOS and Mac Catalyst."},
+        {"name": "metalIos", "documentation": "The Metal shading language of iOS, iPadOS, tvOS and visionOS devices."},
+        {"name": "metalIosSimulator", "documentation": "The Metal shading language of the simulators of iOS, iPadOS, tvOS and visionOS."},
+        {"name": "hlsl5", "documentation": "HLSL of shader model 5.0, which both devices of Direct3D run."},
+        {"name": "glsl430", "documentation": "GLSL 4.30 of OpenGL."},
+        {"name": "glsl300es", "documentation": "GLSL ES 3.00 of OpenGL ES 3.0 and WebGL2, without storage buffers."},
+        {"name": "glsl310es", "documentation": "GLSL ES 3.10 of OpenGL ES 3.1 and later."},
+        {"name": "wgsl", "documentation": "WGSL of WebGPU."},
+        {"name": "spirv", "documentation": "SPIR-V of Vulkan."},
+        {"name": "port", "documentation": "The language of the device of a port, whose shader tool writes its code into the packages."}
+      ]
+    },
+    {
+      "name": "CaptureTool",
+      "documentation": "The tool of a graphics API that records the commands of frames into a capture file, which its debugger opens.",
+      "values": [
+        {"name": "none", "documentation": "No capture tool, such as in a browser or on the headless platform."},
+        {"name": "metalFrameCapture", "documentation": "The frame capture of Metal, which writes a `.gputrace` document."},
+        {"name": "renderDoc", "documentation": "RenderDoc, which writes an `.rdc` file."},
+        {"name": "pix", "documentation": "PIX, which writes a `.wpix` file."}
+      ]
+    }
+  ],
+  "services": [
+    {
+      "name": "Device",
+      "kind": "singleton",
+      "documentation": "The GPU device that draws every frame of the app, as the plugin `haylen.graphics` started it. A device that the engine replaces after a loss keeps its graphics API, so what this service answers stays the same while the app runs.",
+      "lua": {"reason": "Scripts read the graphics API, the capabilities and the capture tool of the device through `graphics.api`, `graphics.capabilities` and `graphics.captureGpuAsync` of `haylen.graphics` and `haylen.debug`, which read the device itself."},
+      "absent": "This app has no GPU device.",
+      "structs": [
+        {
+          "name": "Capabilities",
+          "documentation": "What the device can do, from its GPU when it starts, so the values differ between machines. The sizes are in pixels and the bytes are bytes.",
+          "fields": [
+            {"name": "maxImageSize", "type": "i32", "documentation": "The largest side of a flat image and of the layers of an array."},
+            {"name": "maxArrayLayers", "type": "i32", "documentation": "The most layers of an array and of a cube array."},
+            {"name": "maxVolumeSize", "type": "i32", "documentation": "The largest side and the most slices of a volume."},
+            {"name": "maxCubeSize", "type": "i32", "documentation": "The largest side of the faces of a cube and of a cube array."},
+            {"name": "cubeArrays", "type": "bool", "documentation": "Whether images of cube arrays exist and programs sample them."},
+            {"name": "imageViews", "type": "bool", "documentation": "Whether the device makes views of ranges of the mip levels and layers of images."},
+            {"name": "multisampledTextures", "type": "bool", "documentation": "Whether programs read the samples of multisampled images one by one."},
+            {"name": "depthLayers", "type": "bool", "documentation": "Whether a pass draws depth into a layer after the first of a depth image of an array, a cube or a cube array."},
+            {"name": "colorlessFragmentDepth", "type": "bool", "documentation": "Whether a draw that writes no color keeps the depth that its fragment stage writes."},
+            {"name": "depthReadsBesideComparisons", "type": "bool", "documentation": "Whether a draw that samples a depth image without a comparison keeps the comparisons of its other samplers."},
+            {"name": "zeroToOneDepth", "type": "bool", "documentation": "Whether the range of depth in clip space is `0` to `1`, rather than `-1` to `1`."},
+            {"name": "independentBlend", "type": "bool", "documentation": "Whether each color target of a pipeline takes a blend and a write mask of its own."},
+            {"name": "memorylessAttachments", "type": "bool", "documentation": "Whether transient images take no memory, as on tile GPUs."},
+            {"name": "gpuTiming", "type": "bool", "documentation": "Whether the device measures the time that the GPU takes for each frame."},
+            {"name": "maxAnisotropy", "type": "i32", "documentation": "The most samples of anisotropic filtering that a sampler takes, 1 without it."},
+            {"name": "maxLodBias", "type": "f32", "documentation": "The largest bias of the level of detail that a sampler adds, 0 without a bias."},
+            {"name": "borderColors", "type": "bool", "documentation": "Whether samplers read a border color outside the image."},
+            {"name": "maxVertexStorageBuffers", "type": "i32", "documentation": "The most storage buffers that the vertex stage of a program reads, 0 without storage buffers."},
+            {"name": "maxFragmentStorageBuffers", "type": "i32", "documentation": "The most storage buffers that the fragment stage of a program reads, 0 without storage buffers."},
+            {"name": "maxStorageBufferSize", "type": "u64", "documentation": "The largest storage buffer that a stage reads, in bytes."},
+            {"name": "indirectBuffers", "type": "bool", "documentation": "Whether buffers serve as the arguments of indirect draws."},
+            {"name": "subgroups", "type": "bool", "documentation": "Whether programs whose fragment stages require subgroups run."},
+            {"name": "multiview", "type": "bool", "documentation": "Whether programs whose vertex stages require multiview run."},
+            {"name": "externalImages", "type": "bool", "documentation": "Whether the device draws into images that an owner outside it made."},
+            {"name": "maxUniformBlockSize", "type": "u64", "documentation": "The most bytes of one uniform block of a program."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "getApi",
+          "documentation": "Returns the graphics API that the device draws through.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "enum<Api>", "documentation": "The graphics API."}
+        },
+        {
+          "name": "getLanguage",
+          "documentation": "Returns the shader language that the device runs, whose code of a shader package it reads.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "enum<Language>", "documentation": "The shader language."}
+        },
+        {
+          "name": "getCapabilities",
+          "documentation": "Returns what the device can do.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "struct<Capabilities>", "documentation": "The capabilities, which stay the same while the app runs."}
+        },
+        {
+          "name": "getCaptureTool",
+          "documentation": "Returns the tool that captures the frames of the device, or `none` with the sentence that says what is missing in the message of the error `unsupported`.",
+          "thread": "frame",
+          "errors": ["unsupported"],
+          "parameters": [],
+          "returns": {"type": "enum<CaptureTool>", "documentation": "The capture tool."}
+        }
+      ]
+    }
+  ]
+}

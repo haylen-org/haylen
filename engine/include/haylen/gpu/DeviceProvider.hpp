@@ -1,0 +1,75 @@
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `3071d479caed6406abe6d0f000a1affbce07bb3b73cc674531792c2cb7315faf`.
+#pragma once
+
+#include <cstdint>
+#include <span>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractGuard.hpp"
+#include "haylen/gpu/Api.hpp"
+#include "haylen/gpu/CaptureTool.hpp"
+#include "haylen/gpu/DeviceClient.hpp"
+#include "haylen/gpu/Language.hpp"
+
+namespace haylen::gpu {
+
+// The base of an implementation of `haylen.gpu.Device`, whose object fills the table of the contract with the functions of the class.
+class DeviceProvider {
+  public:
+    virtual ~DeviceProvider() = default;
+
+    DeviceProvider(const DeviceProvider&) = delete;
+    DeviceProvider& operator=(const DeviceProvider&) = delete;
+
+    [[nodiscard]] HaylenObject getObject() noexcept {
+        return {&getTable(), this};
+    }
+
+    // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
+    [[nodiscard]] DeviceClient getClient() noexcept {
+        return DeviceClient(getObject());
+    }
+
+    // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
+    [[nodiscard]] static DeviceProvider* findProvider(HaylenObject object) noexcept {
+        return object.table == &getTable() ? static_cast<DeviceProvider*>(object.self) : nullptr;
+    }
+
+    // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
+    [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
+        return {};
+    }
+
+    [[nodiscard]] virtual Api getApi() noexcept = 0;
+    [[nodiscard]] virtual Language getLanguage() noexcept = 0;
+    [[nodiscard]] virtual DeviceClient::Capabilities getCapabilities() noexcept = 0;
+    [[nodiscard]] virtual CaptureTool getCaptureTool() = 0;
+
+  protected:
+    DeviceProvider() = default;
+
+  private:
+    static uint32_t getApiEntry(void* self) noexcept {
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, DeviceClient::kName, "getApi", {}}, [&]() noexcept { return static_cast<std::uint32_t>(static_cast<DeviceProvider*>(self)->getApi()); });
+    }
+
+    static uint32_t getLanguageEntry(void* self) noexcept {
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, DeviceClient::kName, "getLanguage", {}}, [&]() noexcept { return static_cast<std::uint32_t>(static_cast<DeviceProvider*>(self)->getLanguage()); });
+    }
+
+    static void getCapabilitiesEntry(void* self, HaylenGpuDeviceCapabilities* result) noexcept {
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, DeviceClient::kName, "getCapabilities", {}}, [&]() noexcept { *result = DeviceClient::Capabilities::toC(static_cast<DeviceProvider*>(self)->getCapabilities()); });
+    }
+
+    static HaylenResult getCaptureToolEntry(void* self, uint32_t* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DeviceClient::kName, "getCaptureTool", {}}, [&] { *result = static_cast<std::uint32_t>(static_cast<DeviceProvider*>(self)->getCaptureTool()); });
+    }
+
+    [[nodiscard]] static const HaylenGpuDeviceTable& getTable() noexcept {
+        static constexpr HaylenGpuDeviceTable table{.getApi = &DeviceProvider::getApiEntry, .getLanguage = &DeviceProvider::getLanguageEntry, .getCapabilities = &DeviceProvider::getCapabilitiesEntry, .getCaptureTool = &DeviceProvider::getCaptureToolEntry};
+        return table;
+    }
+};
+
+} // namespace haylen::gpu

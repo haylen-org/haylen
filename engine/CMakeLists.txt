@@ -782,6 +782,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/ColorLut.cpp
   src/graphics/Device.cpp
   src/graphics/DeviceState.cpp
+  src/graphics/DeviceService.cpp
   src/graphics/ExternalTexture.cpp
   src/graphics/ExternalTextures.cpp
   src/graphics/FrameComposer.cpp

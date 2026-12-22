@@ -14,8 +14,8 @@ class WindowService final : public WindowProvider {
   public:
     explicit WindowService(Device& owner) noexcept : device(owner) {}
 
-    void openFor(GpuApi value) override;
-    [[nodiscard]] GpuApi getApi() noexcept override;
+    void openFor(gpu::Api value) override;
+    [[nodiscard]] gpu::Api getApi() noexcept override;
     [[nodiscard]] bool hasArea() noexcept override;
     [[nodiscard]] GpuSurface getSurface() override;
     [[nodiscard]] bool isContextLost() noexcept override;

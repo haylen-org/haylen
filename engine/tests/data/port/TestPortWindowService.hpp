@@ -15,8 +15,8 @@ class TestPortWindowService final : public WindowProvider {
   public:
     explicit TestPortWindowService(TestPortRuntime& owner) noexcept : runtime(owner) {}
 
-    void openFor(GpuApi value) override;
-    [[nodiscard]] GpuApi getApi() noexcept override;
+    void openFor(gpu::Api value) override;
+    [[nodiscard]] gpu::Api getApi() noexcept override;
     [[nodiscard]] bool hasArea() noexcept override;
     [[nodiscard]] GpuSurface getSurface() override;
     [[nodiscard]] bool isContextLost() noexcept override;
@@ -48,7 +48,7 @@ class TestPortWindowService final : public WindowProvider {
     static void send(HaylenCallback callback, const Answer& value);
 
     TestPortRuntime& runtime;
-    GpuApi api = GpuApi::None;
+    gpu::Api api = gpu::Api::None;
 };
 
 } // namespace haylen::platform

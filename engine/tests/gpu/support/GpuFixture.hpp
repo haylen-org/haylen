@@ -24,7 +24,7 @@
 namespace haylen::test {
 
 // Runs a test on the device of each graphics API that the build compiled, or of the one that the environment variable `HAYLEN_TEST_GRAPHICS_API` names, drawing offscreen with the validation of the API on and the GPU that `getDeviceOptions` picks. A device that cannot start on this machine skips the test with the reason, or fails it when the variable names its API, and an error that the device logs, such as a message of the validation of its API, fails it. The programs come from `engine/tests/gpu/shaders/conformance.glsl`.
-class GpuFixture : public ::testing::TestWithParam<gpu::Device::Api> {
+class GpuFixture : public ::testing::TestWithParam<gpu::Api> {
   public:
     // The pixels that a test reads back, four bytes a pixel with the top row first.
     struct Pixels {
@@ -42,8 +42,8 @@ class GpuFixture : public ::testing::TestWithParam<gpu::Device::Api> {
     static constexpr std::chrono::seconds kPrepareTimeout{10};
 
     // The APIs the tests run on, which `INSTANTIATE_TEST_SUITE_P` takes, and the name each run of a test takes after its API.
-    [[nodiscard]] static std::vector<gpu::Device::Api> getTestedApis();
-    [[nodiscard]] static std::string nameApi(const ::testing::TestParamInfo<gpu::Device::Api>& info);
+    [[nodiscard]] static std::vector<gpu::Api> getTestedApis();
+    [[nodiscard]] static std::string nameApi(const ::testing::TestParamInfo<gpu::Api>& info);
 
     // Whether the environment variable `HAYLEN_TEST_GRAPHICS_API` names the API the tests run on, so a device that cannot start fails them instead of skipping them, as a run of continuous integration that counts on that device needs.
     [[nodiscard]] static bool isApiRequired();
@@ -52,7 +52,7 @@ class GpuFixture : public ::testing::TestWithParam<gpu::Device::Api> {
     [[nodiscard]] static gpu::DeviceOptions getDeviceOptions();
 
     // Makes what the API draws into and the device of the API with its validation on, once the API is ready to make it. The API prepares before the surface opens, since the drivers of a laptop with two GPUs pick the GPU of OpenGL when its first context opens.
-    [[nodiscard]] static std::unique_ptr<gpu::Device> makeDevice(gpu::Device::Api api, std::unique_ptr<OffscreenSurface>& surface);
+    [[nodiscard]] static std::unique_ptr<gpu::Device> makeDevice(gpu::Api api, std::unique_ptr<OffscreenSurface>& surface);
 
     // Whether the channels of a color lie within the tolerance in 255ths of the expected ones.
     [[nodiscard]] static ::testing::AssertionResult isNear(math::Color actual, math::Color expected, int tolerance = 2);

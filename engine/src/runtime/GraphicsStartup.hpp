@@ -16,7 +16,7 @@ namespace haylen::platform {
 class GraphicsStartup final {
   public:
     // Takes the graphics APIs in the order to try them.
-    explicit GraphicsStartup(std::vector<gpu::Device::Api> order);
+    explicit GraphicsStartup(std::vector<gpu::Api> order);
 
     // Returns the device of the first graphics API that starts on the window with the options, starting from the API of the last device, or nothing while an API prepares, the window waits for its context or has no area, so the platform layer asks again in a later frame from the same API. Throws `std::runtime_error` with `kFailure` once no API is left.
     [[nodiscard]] std::unique_ptr<gpu::Device> open(const WindowClient& window, const gpu::DeviceOptions& options);
@@ -28,11 +28,11 @@ class GraphicsStartup final {
 
   private:
     // Starts the device on the surface of the window, which a device of a context of the window takes without its drawable while the window is gone, and any other device takes as no surface.
-    [[nodiscard]] static std::unique_ptr<gpu::Device> createDevice(gpu::Device::Api api, const WindowClient& window, const gpu::DeviceOptions& options);
+    [[nodiscard]] static std::unique_ptr<gpu::Device> createDevice(gpu::Api api, const WindowClient& window, const gpu::DeviceOptions& options);
 
-    std::vector<gpu::Device::Api> apis;
+    std::vector<gpu::Api> apis;
     std::size_t next = 0;
-    gpu::Device::Api started = gpu::Device::Api::None;
+    gpu::Api started = gpu::Api::None;
     bool renewing = false;
     bool replaced = false;
 };

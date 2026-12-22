@@ -20,12 +20,12 @@ namespace haylen::platform::android {
 
 WindowService::WindowService(std::shared_ptr<Activity> reporter, std::shared_ptr<Runtime> frames, std::shared_ptr<Pointer> mouse) : activity(std::move(reporter)), runtime(std::move(frames)), pointer(std::move(mouse)) {}
 
-void WindowService::openFor(GpuApi api) {
-    runtime->getGraphics().open(ContractWindow::read(api));
+void WindowService::openFor(gpu::Api api) {
+    runtime->getGraphics().open(api);
 }
 
-GpuApi WindowService::getApi() noexcept {
-    return ContractWindow::write(runtime->getGraphics().getApi());
+gpu::Api WindowService::getApi() noexcept {
+    return runtime->getGraphics().getApi();
 }
 
 // A device starts while the activity has no window, detached until the window comes, as it does when the window goes.

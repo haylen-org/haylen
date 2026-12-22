@@ -129,7 +129,7 @@ TEST(SceneTransition3DDeviceTest, RefusesToDrawOnADeviceThatSamplesNoDepth) {
             capabilities.getFormat(format).sample = false;
         }
 
-        return std::make_unique<gpu::NullDevice>(gpu::Device::Language::None, capabilities);
+        return std::make_unique<gpu::NullDevice>(gpu::Language::None, capabilities);
     };
     // clang-format on
     test::EngineFixture fixture({}, nullptr, test::EngineFixture::Options{.gpuDevice = makeDevice});

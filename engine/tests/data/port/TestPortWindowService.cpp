@@ -3,17 +3,17 @@
 #include "TestPortRuntime.hpp"
 #include "TestPortWindow.hpp"
 #include "haylen/core/ContractCallback.hpp"
+#include "haylen/gpu/SurfaceKind.hpp"
 #include "haylen/platform/AnswerState.hpp"
-#include "haylen/platform/GpuSurfaceKind.hpp"
 #include "haylen/platform/PixelDensityCap.hpp"
 
 namespace haylen::platform {
 
-void TestPortWindowService::openFor(GpuApi value) {
+void TestPortWindowService::openFor(gpu::Api value) {
     api = value;
 }
 
-GpuApi TestPortWindowService::getApi() noexcept {
+gpu::Api TestPortWindowService::getApi() noexcept {
     return api;
 }
 
@@ -23,7 +23,7 @@ bool TestPortWindowService::hasArea() noexcept {
 
 GpuSurface TestPortWindowService::getSurface() {
     const gpu::Surface::Size size = runtime.getWindow().getSurfaceSize();
-    return {.kind = GpuSurfaceKind::Port, .width = size.width, .height = size.height, .windowWidth = size.windowWidth, .windowHeight = size.windowHeight, .sampleCount = 1, .vsync = true};
+    return {.kind = gpu::SurfaceKind::Port, .width = size.width, .height = size.height, .windowWidth = size.windowWidth, .windowHeight = size.windowHeight, .sampleCount = 1, .vsync = true};
 }
 
 // The test port has no context that the GPU loses.
@@ -34,7 +34,7 @@ bool TestPortWindowService::isContextLost() noexcept {
 void TestPortWindowService::renewContext() {}
 
 void TestPortWindowService::closeSurface() noexcept {
-    api = GpuApi::None;
+    api = gpu::Api::None;
 }
 
 math::Vec2 TestPortWindowService::getFramebufferSize() noexcept {

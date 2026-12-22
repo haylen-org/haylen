@@ -18,8 +18,8 @@ class FrameCaptureTest : public testing::Test {
     // A tool whose first start fails, as a tool does that captures no device of the app.
     class Tool final : public FrameCapture::Tool {
       public:
-        [[nodiscard]] Device::CaptureTool getKind() const noexcept override {
-            return Device::CaptureTool::RenderDoc;
+        [[nodiscard]] CaptureTool getKind() const noexcept override {
+            return CaptureTool::RenderDoc;
         }
 
         void start(const std::filesystem::path& path) override {
@@ -47,7 +47,7 @@ TEST_F(FrameCaptureTest, RefusesWithTheSentenceOfWhatIsMissingWithoutATool) {
     FrameRules rules;
     FrameCapture capture(nullptr, kMissing);
     const Device::CaptureSupport support = capture.getSupport();
-    EXPECT_EQ(support.tool, Device::CaptureTool::None);
+    EXPECT_EQ(support.tool, CaptureTool::None);
     EXPECT_EQ(support.missing, kMissing);
 
     try {
@@ -69,7 +69,7 @@ TEST_F(FrameCaptureTest, RefusesWithTheSentenceOfWhatIsMissingWithoutATool) {
 TEST_F(FrameCaptureTest, CapturesAgainAfterTheToolFailedToStart) {
     FrameRules rules;
     FrameCapture capture(std::make_unique<Tool>(), kMissing);
-    EXPECT_EQ(capture.getSupport().tool, Device::CaptureTool::RenderDoc);
+    EXPECT_EQ(capture.getSupport().tool, CaptureTool::RenderDoc);
     EXPECT_TRUE(capture.getSupport().missing.empty());
 
     EXPECT_THROW(capture.begin(rules, "captures/frame"), std::runtime_error);

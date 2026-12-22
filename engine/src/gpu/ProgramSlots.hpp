@@ -70,7 +70,7 @@ class ProgramSlots final {
     ProgramSlots() = delete;
 
     // Throws `ContractError` of the rule `Program` for code that is not in the form of the language, which is SPIR-V words, the bytes of the shader tool of a port or text, for GLSL without the name of a block, for a binding outside the slots of the contract, a binding number below zero, a block without bytes or larger than the device takes, a storage buffer without bytes or with elements of part of a word, more storage buffers in a stage than the device reads, a texture slot of cube arrays on a device without them, a multisampled texture slot that the device or the contract does not take, a pair of a texture and a sampler that names a slot the program lacks, two storage buffers at one slot, or two other bindings of one kind and one stage at one slot, and returns what a device keeps of the slots. A device that runs no language checks no code.
-    [[nodiscard]] static Description check(const Device::ProgramDesc& desc, const Device::Capabilities& capabilities, Device::Language language);
+    [[nodiscard]] static Description check(const Device::ProgramDesc& desc, const Device::Capabilities& capabilities, Language language);
 
     // Throws `ContractError` of the rule `Program` for a binding number outside the range of its kind, and for two bindings of one kind and one stage at one number where the registers are distinct.
     static void checkRegisters(const Device::ProgramDesc& desc, const Registers& registers);
@@ -84,7 +84,7 @@ class ProgramSlots final {
   private:
     [[nodiscard]] static Description describe(const Device::ProgramDesc& desc) noexcept;
 
-    static void checkCode(const Device::ProgramDesc& desc, Device::Language language);
+    static void checkCode(const Device::ProgramDesc& desc, Language language);
     static void checkPairs(const Device::ProgramDesc& desc);
 
     template <typename Binding> static void checkRange(std::span<const Binding> bindings, const Range& range) {

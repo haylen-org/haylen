@@ -80,10 +80,10 @@ gpu::Surface DisplaysService::toSurface(const DisplaysClient::Description& descr
     }
 
     if (description.surfaceKind == DisplaysClient::SurfaceKind::MetalLayer) {
-        surface.kind = gpu::Surface::Kind::MetalLayer;
+        surface.kind = gpu::SurfaceKind::MetalLayer;
         surface.layer = handle;
     } else {
-        surface.kind = gpu::Surface::Kind::Android;
+        surface.kind = gpu::SurfaceKind::Android;
         surface.window = handle;
     }
 

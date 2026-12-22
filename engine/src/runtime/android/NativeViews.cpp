@@ -261,7 +261,7 @@ void NativeViews::HostOverlay::update(const NativeOverlayClient::Frame& frame) {
 }
 
 GpuSurface NativeViews::HostOverlay::getSurface() noexcept {
-    return {.kind = GpuSurfaceKind::Android, .window = reinterpret_cast<std::uint64_t>(window), .width = width, .height = height, .windowWidth = width, .windowHeight = height, .sampleCount = 1, .vsync = true, .transparent = true};
+    return {.kind = gpu::SurfaceKind::Android, .window = reinterpret_cast<std::uint64_t>(window), .width = width, .height = height, .windowWidth = width, .windowHeight = height, .sampleCount = 1, .vsync = true, .transparent = true};
 }
 
 void NativeViews::HostOverlay::release() noexcept {

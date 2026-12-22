@@ -23,7 +23,7 @@ Window::~Window() {
     close();
 }
 
-void Window::open(const core::AppConfig::Window& options, gpu::Device::Api value) {
+void Window::open(const core::AppConfig::Window& options, gpu::Api value) {
     close();
     api = value;
     sampleCount = options.sampleCount;
@@ -78,7 +78,7 @@ void Window::close() noexcept {
 
     SDL_DestroyWindow(window);
     window = nullptr;
-    api = gpu::Device::Api::None;
+    api = gpu::Api::None;
 }
 
 void Window::show() {
@@ -177,7 +177,7 @@ float Window::queryScale() const noexcept {
 }
 
 // The window opens hidden, so it first shows with the style that the app gives it as it starts, and UIKit replaces the root view controller of a window that SDL gives its Metal view without a transition of its appearance.
-SDL_WindowFlags Window::getFlags(const core::AppConfig::Window& options, gpu::Device::Api api) noexcept {
+SDL_WindowFlags Window::getFlags(const core::AppConfig::Window& options, gpu::Api api) noexcept {
     SDL_WindowFlags flags = SDL_WINDOW_HIDDEN | SDL_WINDOW_HIGH_PIXEL_DENSITY;
     if (options.fullscreen) {
         flags |= SDL_WINDOW_FULLSCREEN;
@@ -209,13 +209,13 @@ SDL_WindowFlags Window::getFlags(const core::AppConfig::Window& options, gpu::De
     }
 
     switch (api) {
-    case gpu::Device::Api::Metal:
+    case gpu::Api::Metal:
         return flags | SDL_WINDOW_METAL;
-    case gpu::Device::Api::Vulkan:
+    case gpu::Api::Vulkan:
         return flags | SDL_WINDOW_VULKAN;
-    case gpu::Device::Api::OpenGl:
-    case gpu::Device::Api::OpenGlEs:
-    case gpu::Device::Api::WebGl2:
+    case gpu::Api::OpenGl:
+    case gpu::Api::OpenGlEs:
+    case gpu::Api::WebGl2:
         return flags | SDL_WINDOW_OPENGL;
     default:
         return flags;
@@ -223,14 +223,14 @@ SDL_WindowFlags Window::getFlags(const core::AppConfig::Window& options, gpu::De
 }
 
 // The pixel format of a window of OpenGL is chosen before it opens: the version of the context, the samples of the window and the depth, stencil and alpha of its framebuffer, which the swapchain passes of the device draw into.
-void Window::describeGl(const core::AppConfig::Window& options, gpu::Device::Api api) {
+void Window::describeGl(const core::AppConfig::Window& options, gpu::Api api) {
     SDL_GL_ResetAttributes();
 
-    if (api == gpu::Device::Api::OpenGl) {
+    if (api == gpu::Api::OpenGl) {
         SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
         SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 4);
         SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
-    } else if (api == gpu::Device::Api::OpenGlEs || api == gpu::Device::Api::WebGl2) {
+    } else if (api == gpu::Api::OpenGlEs || api == gpu::Api::WebGl2) {
         SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
         SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
         SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
@@ -250,7 +250,7 @@ void Window::describeGl(const core::AppConfig::Window& options, gpu::Device::Api
     SDL_GL_SetAttribute(SDL_GL_GREEN_SIZE, 8);
     SDL_GL_SetAttribute(SDL_GL_BLUE_SIZE, 8);
     // A WebGL2 canvas keeps an alpha channel, so the native views that the page places under the canvas show through the shapes that a frame erases.
-    SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE, options.transparent || api == gpu::Device::Api::WebGl2 ? 8 : 0);
+    SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE, options.transparent || api == gpu::Api::WebGl2 ? 8 : 0);
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
     SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
     SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, options.sampleCount > 1 ? 1 : 0);
@@ -259,16 +259,16 @@ void Window::describeGl(const core::AppConfig::Window& options, gpu::Device::Api
 
 void Window::attachApi() {
     switch (api) {
-    case gpu::Device::Api::Metal:
+    case gpu::Api::Metal:
         metalView = SDL_Metal_CreateView(window);
         if (metalView == nullptr) {
             throw std::runtime_error("The window could not create the Metal layer that the GPU device draws into.");
         }
 
         break;
-    case gpu::Device::Api::OpenGl:
-    case gpu::Device::Api::OpenGlEs:
-    case gpu::Device::Api::WebGl2:
+    case gpu::Api::OpenGl:
+    case gpu::Api::OpenGlEs:
+    case gpu::Api::WebGl2:
         gl = std::make_unique<GlContext>(window);
         break;
     default:
@@ -295,7 +295,7 @@ void Window::readHandles() noexcept {
 
 gpu::Surface Window::getNativeSurface() const {
     if (gl != nullptr) {
-        return {.kind = gpu::Surface::Kind::Gl, .gl = gl.get()};
+        return {.kind = gpu::SurfaceKind::Gl, .gl = gl.get()};
     }
 
     return describe(window, metalView);
@@ -303,22 +303,22 @@ gpu::Surface Window::getNativeSurface() const {
 
 gpu::Surface Window::describe([[maybe_unused]] SDL_Window* described, SDL_MetalView view) {
     if (view != nullptr) {
-        return {.kind = gpu::Surface::Kind::MetalLayer, .layer = SDL_Metal_GetLayer(view)};
+        return {.kind = gpu::SurfaceKind::MetalLayer, .layer = SDL_Metal_GetLayer(view)};
     }
 
 #if defined(_WIN32)
     const SDL_PropertiesID properties = SDL_GetWindowProperties(described);
-    return {.kind = gpu::Surface::Kind::Win32, .window = SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr), .display = SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WIN32_INSTANCE_POINTER, nullptr)};
+    return {.kind = gpu::SurfaceKind::Win32, .window = SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr), .display = SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WIN32_INSTANCE_POINTER, nullptr)};
 #elif defined(__EMSCRIPTEN__)
     const SDL_PropertiesID properties = SDL_GetWindowProperties(described);
-    return {.kind = gpu::Surface::Kind::WebCanvas, .canvas = SDL_GetStringProperty(properties, SDL_PROP_WINDOW_EMSCRIPTEN_CANVAS_ID_STRING, "")};
+    return {.kind = gpu::SurfaceKind::WebCanvas, .canvas = SDL_GetStringProperty(properties, SDL_PROP_WINDOW_EMSCRIPTEN_CANVAS_ID_STRING, "")};
 #elif defined(__linux__)
     const SDL_PropertiesID properties = SDL_GetWindowProperties(described);
     if (std::string_view(SDL_GetCurrentVideoDriver()) == "wayland") {
-        return {.kind = gpu::Surface::Kind::Wayland, .window = SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WAYLAND_SURFACE_POINTER, nullptr), .display = SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WAYLAND_DISPLAY_POINTER, nullptr)};
+        return {.kind = gpu::SurfaceKind::Wayland, .window = SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WAYLAND_SURFACE_POINTER, nullptr), .display = SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WAYLAND_DISPLAY_POINTER, nullptr)};
     }
 
-    return {.kind = gpu::Surface::Kind::Xlib, .window = reinterpret_cast<void*>(static_cast<std::uintptr_t>(SDL_GetNumberProperty(properties, SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0))), .display = SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_X11_DISPLAY_POINTER, nullptr)};
+    return {.kind = gpu::SurfaceKind::Xlib, .window = reinterpret_cast<void*>(static_cast<std::uintptr_t>(SDL_GetNumberProperty(properties, SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0))), .display = SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_X11_DISPLAY_POINTER, nullptr)};
 #else
     throw std::runtime_error("The window has no surface for the graphics API.");
 #endif

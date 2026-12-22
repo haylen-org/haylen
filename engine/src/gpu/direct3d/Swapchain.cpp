@@ -18,8 +18,8 @@ Swapchain::Swapchain(IDXGIFactory6& factory, IUnknown& presenter, const Surface&
     QueryPerformanceFrequency(&frequency);
     ticksPerSecond = frequency.QuadPart;
 
-    hosted = surface.kind == Surface::Kind::DirectComposition;
-    if (surface.kind != Surface::Kind::Win32 && !hosted) {
+    hosted = surface.kind == SurfaceKind::DirectComposition;
+    if (surface.kind != SurfaceKind::Win32 && !hosted) {
         throw std::runtime_error("Direct3D draws only into a window of Windows or into a visual of DirectComposition that a window shows.");
     }
 

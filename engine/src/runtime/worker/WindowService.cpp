@@ -30,12 +30,12 @@ namespace haylen::platform::worker {
 
 WindowService::WindowService(std::shared_ptr<platform::web::Page> value) : page(std::move(value)) {}
 
-void WindowService::openFor(GpuApi api) {
-    Runtime::find()->getWindow().open(Player::getOpeningConfig().window, ContractWindow::read(api));
+void WindowService::openFor(gpu::Api api) {
+    Runtime::find()->getWindow().open(Player::getOpeningConfig().window, api);
 }
 
-GpuApi WindowService::getApi() noexcept {
-    return ContractWindow::write(Runtime::find()->getWindow().getApi());
+gpu::Api WindowService::getApi() noexcept {
+    return Runtime::find()->getWindow().getApi();
 }
 
 bool WindowService::hasArea() noexcept {

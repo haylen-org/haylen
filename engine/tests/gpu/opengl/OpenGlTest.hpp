@@ -14,10 +14,10 @@
 namespace haylen::gpu::opengl {
 
 // Runs a test on each flavour of OpenGL this machine makes a context of, skipping the others with the reason, and fails it when OpenGL reported an error meanwhile.
-class OpenGlTest : public ::testing::TestWithParam<Device::Api> {
+class OpenGlTest : public ::testing::TestWithParam<Api> {
   public:
-    [[nodiscard]] static std::string getFlavourName(const ::testing::TestParamInfo<Device::Api>& info) {
-        return info.param == Device::Api::OpenGl ? "OpenGl" : "OpenGlEs";
+    [[nodiscard]] static std::string getFlavourName(const ::testing::TestParamInfo<Api>& info) {
+        return info.param == Api::OpenGl ? "OpenGl" : "OpenGlEs";
     }
 
   protected:

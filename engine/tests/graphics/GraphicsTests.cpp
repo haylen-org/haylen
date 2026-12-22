@@ -17,9 +17,11 @@
 
 #include "gpu/NullDevice.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/gpu/DeviceClient.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/GpuObject.hpp"
@@ -290,6 +292,18 @@ TEST(DeviceTest, MakesTexturesWithMipmaps) {
     EXPECT_THROW((void)device.createRenderTarget(4, 4, {.mipmaps = true}), std::invalid_argument);
 }
 
+// Plugins of every language read the device through `haylen.gpu.Device`, which answers what the device of the engine answers, and the headless device has no capture tool.
+TEST(DeviceTest, AnswersThroughTheServiceOfTheContract) {
+    test::EngineFixture fixture;
+    const gpu::Device& gpu = fixture.engine().getGraphics().getGpu();
+    const gpu::DeviceClient client = fixture.engine().getClient<gpu::DeviceClient>();
+    EXPECT_EQ(client.getApi(), gpu.getApi());
+    EXPECT_EQ(client.getLanguage(), gpu.getLanguage());
+    EXPECT_EQ(client.getCapabilities().maxImageSize, gpu.getCapabilities().maxImageSize);
+    EXPECT_EQ(client.getCapabilities().maxUniformBlockSize, gpu.getCapabilities().maxUniformBlockSize);
+    EXPECT_THROW(static_cast<void>(client.getCaptureTool()), core::ContractError);
+}
+
 // A texture made from an image keeps mipmaps by default when its filter is linear, so art drawn far below its size stays smooth, while pixel art with the nearest filter, render targets and textures that change in place keep none.
 TEST(DeviceTest, KeepsMipmapsOfLinearTexturesByDefault) {
     test::EngineFixture fixture;
@@ -395,7 +409,7 @@ TEST(DeviceTest, RefusesRenderTargetsThatTheDeviceCannotDraw) {
     gpu::Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();
     capabilities.depthResolves = 1U << static_cast<unsigned>(gpu::Device::DepthResolve::Min);
     core::JobSystem jobs([](const std::string& error) { ADD_FAILURE() << error; });
-    graphics::Device device(std::make_unique<gpu::NullDevice>(gpu::Device::Language::None, capabilities, gpu::Device::Api::Direct3D12), jobs);
+    graphics::Device device(std::make_unique<gpu::NullDevice>(gpu::Language::None, capabilities, gpu::Api::Direct3D12), jobs);
     // clang-format off
     const auto refusal = [&device](const graphics::RenderTarget::Options& attachments) {
         try {
@@ -490,7 +504,7 @@ TEST(DeviceTest, RefusesATextureInAFormatThatTheDeviceDoesNotSample) {
     gpu::Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();
     capabilities.getFormat(gpu::Device::PixelFormat::Astc4x4).sample = false;
     core::JobSystem jobs([](const std::string& error) { ADD_FAILURE() << error; });
-    graphics::Device device(std::make_unique<gpu::NullDevice>(gpu::Device::Language::None, capabilities, gpu::Device::Api::Vulkan), jobs);
+    graphics::Device device(std::make_unique<gpu::NullDevice>(gpu::Language::None, capabilities, gpu::Api::Vulkan), jobs);
     const std::vector<std::byte> block(16);
     const std::array<std::span<const std::byte>, 1> levels{block};
 
@@ -507,11 +521,11 @@ TEST(DeviceTest, RefusesATextureInAFormatThatTheDeviceDoesNotSample) {
 }
 
 TEST(DeviceTest, CapturesTheFramesItIsAskedForAndEndsACaptureThatStops) {
-    auto made = std::make_unique<gpu::NullDevice>(gpu::Device::Language::None, gpu::NullDevice::getDefaultCapabilities(), gpu::Device::Api::None, gpu::Device::CaptureTool::RenderDoc);
+    auto made = std::make_unique<gpu::NullDevice>(gpu::Language::None, gpu::NullDevice::getDefaultCapabilities(), gpu::Api::None, gpu::CaptureTool::RenderDoc);
     gpu::NullDevice& gpu = *made;
     core::JobSystem jobs([](const std::string& error) { ADD_FAILURE() << error; });
     graphics::Device device(std::move(made), jobs);
-    EXPECT_EQ(device.getCaptureSupport().tool, gpu::Device::CaptureTool::RenderDoc);
+    EXPECT_EQ(device.getCaptureSupport().tool, gpu::CaptureTool::RenderDoc);
 
     std::optional<std::filesystem::path> written;
     device.captureFrames(2, "captures/first", [&written](std::optional<std::filesystem::path> path, const std::string&) { written = std::move(path); });
@@ -538,7 +552,7 @@ TEST(DeviceTest, CapturesTheFramesItIsAskedForAndEndsACaptureThatStops) {
 TEST(DeviceTest, RefusesACaptureWithoutACaptureTool) {
     core::JobSystem jobs([](const std::string& error) { ADD_FAILURE() << error; });
     graphics::Device device(std::make_unique<gpu::NullDevice>(), jobs);
-    EXPECT_EQ(device.getCaptureSupport().tool, gpu::Device::CaptureTool::None);
+    EXPECT_EQ(device.getCaptureSupport().tool, gpu::CaptureTool::None);
 
     try {
         device.captureFrames(1, "captures/frame", [](std::optional<std::filesystem::path>, const std::string&) {});

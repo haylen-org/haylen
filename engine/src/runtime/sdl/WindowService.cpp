@@ -38,15 +38,15 @@ void WindowService::setStyle(const WindowStyle& value) {
 }
 
 // The window opens where `haylen.json` places it on the desktop.
-void WindowService::openFor(GpuApi api) {
-    Runtime::find()->getWindow().open(Player::getOpeningConfig().window, ContractWindow::read(api));
+void WindowService::openFor(gpu::Api api) {
+    Runtime::find()->getWindow().open(Player::getOpeningConfig().window, api);
     if (const std::optional<math::Rect2D> frame = Player::getOpeningFrame()) {
         RuntimeServices::find<DesktopClient>(Player::getKernel()).setWindowFrame(*frame);
     }
 }
 
-GpuApi WindowService::getApi() noexcept {
-    return ContractWindow::write(Runtime::find()->getWindow().getApi());
+gpu::Api WindowService::getApi() noexcept {
+    return Runtime::find()->getWindow().getApi();
 }
 
 bool WindowService::hasArea() noexcept {

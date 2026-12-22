@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 150 of the contract.
+The engine follows version 151 of the contract.
 
 ## The context ai
 
@@ -1889,6 +1889,119 @@ In Lua: the module `haylen.debug` reaches it.
 | `add(window: object<Window>, owner: owner)` | `handle<Window>` | `frame` | `invalid`, `stale` | Adds a window under an owner whose end removes it. |
 | `remove(window: handle<Window>)` | Nothing | `frame` | `stale` | Removes a window. |
 
+## The context gpu
+
+The GPU device of an app, which the built-in plugin `haylen.graphics` starts for the first graphics API of the order of the app that starts on the machine: the graphics API it draws through, the shader language it runs, what it can do and the tool that captures its frames, so a plugin of any language picks the code and the formats it hands the device, and the kinds of surface that a window gives a device to draw into.
+
+#### The enum `Api` of gpu
+
+A graphics API that a GPU device draws through. The device of the headless platform draws through none, and `port` is the API of the device that a port of the engine to another platform adds, since a build holds at most one port.
+
+| Value | Description |
+| --- | --- |
+| `none` | No graphics API, such as a window that is not open for one. |
+| `metal` | Metal. |
+| `direct3D11` | Direct3D 11. |
+| `direct3D12` | Direct3D 12. |
+| `vulkan` | Vulkan. |
+| `openGl` | OpenGL. |
+| `openGlEs` | OpenGL ES. |
+| `webGl2` | WebGL2. |
+| `webGpu` | WebGPU. |
+| `port` | The graphics API of the device of a port. |
+
+#### The enum `SurfaceKind` of gpu
+
+What the native handles of a surface that a GPU device draws into are.
+
+| Value | Description |
+| --- | --- |
+| `metalLayer` | A `CAMetalLayer` in `layer`. |
+| `win32` | An `HWND` in `window` and the `HINSTANCE` of the process in `display`. |
+| `directComposition` | An `IDCompositionVisual` of DirectComposition in `layer`, which the composition of the `HWND` in `window` shows, with the `IDCompositionDevice2` that made the visual in `display`. The platform owns the composition, so it stacks the frames of the app with visuals of its own, such as the native views of plugins. The device sets the content and the transform of the visual, so the platform places it through the visual it adds it to, and only the devices of Direct3D draw into it. |
+| `xlib` | An X11 `Window` in `window` and its `Display` in `display`. |
+| `wayland` | A Wayland `wl_surface` in `window` and its `wl_display` in `display`. |
+| `android` | An `ANativeWindow` in `window`. |
+| `webCanvas` | The canvas of the page under the selector in `canvas`. |
+| `gl` | The context of OpenGL, OpenGL ES or WebGL2 of the engine in `gl`, which owns the drawable and which only the runtimes of the engine make. |
+| `port` | The native handles of the window of a port in `window` and `display`, which only the device of the port reads. |
+
+#### The enum `Language` of gpu
+
+The shader language that a GPU device runs, which picks the code of a program in a shader package. Every language but `glsl300es` and `none` reads storage buffers.
+
+| Value | Description |
+| --- | --- |
+| `none` | No language, on the device of the headless platform, which runs no program. |
+| `metalMacos` | The Metal shading language of macOS and Mac Catalyst. |
+| `metalIos` | The Metal shading language of iOS, iPadOS, tvOS and visionOS devices. |
+| `metalIosSimulator` | The Metal shading language of the simulators of iOS, iPadOS, tvOS and visionOS. |
+| `hlsl5` | HLSL of shader model 5.0, which both devices of Direct3D run. |
+| `glsl430` | GLSL 4.30 of OpenGL. |
+| `glsl300es` | GLSL ES 3.00 of OpenGL ES 3.0 and WebGL2, without storage buffers. |
+| `glsl310es` | GLSL ES 3.10 of OpenGL ES 3.1 and later. |
+| `wgsl` | WGSL of WebGPU. |
+| `spirv` | SPIR-V of Vulkan. |
+| `port` | The language of the device of a port, whose shader tool writes its code into the packages. |
+
+#### The enum `CaptureTool` of gpu
+
+The tool of a graphics API that records the commands of frames into a capture file, which its debugger opens.
+
+| Value | Description |
+| --- | --- |
+| `none` | No capture tool, such as in a browser or on the headless platform. |
+| `metalFrameCapture` | The frame capture of Metal, which writes a `.gputrace` document. |
+| `renderDoc` | RenderDoc, which writes an `.rdc` file. |
+| `pix` | PIX, which writes a `.wpix` file. |
+
+### `haylen.gpu.Device`
+
+A singleton service. The GPU device that draws every frame of the app, as the plugin `haylen.graphics` started it. A device that the engine replaces after a loss keeps its graphics API, so what this service answers stays the same while the app runs. The C++ layer calls it through `gpu::DeviceClient` and implements it through `gpu::DeviceProvider`.
+
+Without a provider: This app has no GPU device.
+
+In Lua: Scripts read the graphics API, the capabilities and the capture tool of the device through `graphics.api`, `graphics.capabilities` and `graphics.captureGpuAsync` of `haylen.graphics` and `haylen.debug`, which read the device itself.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getApi()` | `enum<Api>` | `frame` | None | Returns the graphics API that the device draws through. |
+| `getLanguage()` | `enum<Language>` | `frame` | None | Returns the shader language that the device runs, whose code of a shader package it reads. |
+| `getCapabilities()` | `struct<Capabilities>` | `frame` | None | Returns what the device can do. |
+| `getCaptureTool()` | `enum<CaptureTool>` | `frame` | `unsupported` | Returns the tool that captures the frames of the device, or `none` with the sentence that says what is missing in the message of the error `unsupported`. |
+
+#### The struct `Device.Capabilities` of gpu
+
+What the device can do, from its GPU when it starts, so the values differ between machines. The sizes are in pixels and the bytes are bytes.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `maxImageSize` | `i32` | The largest side of a flat image and of the layers of an array. |
+| `maxArrayLayers` | `i32` | The most layers of an array and of a cube array. |
+| `maxVolumeSize` | `i32` | The largest side and the most slices of a volume. |
+| `maxCubeSize` | `i32` | The largest side of the faces of a cube and of a cube array. |
+| `cubeArrays` | `bool` | Whether images of cube arrays exist and programs sample them. |
+| `imageViews` | `bool` | Whether the device makes views of ranges of the mip levels and layers of images. |
+| `multisampledTextures` | `bool` | Whether programs read the samples of multisampled images one by one. |
+| `depthLayers` | `bool` | Whether a pass draws depth into a layer after the first of a depth image of an array, a cube or a cube array. |
+| `colorlessFragmentDepth` | `bool` | Whether a draw that writes no color keeps the depth that its fragment stage writes. |
+| `depthReadsBesideComparisons` | `bool` | Whether a draw that samples a depth image without a comparison keeps the comparisons of its other samplers. |
+| `zeroToOneDepth` | `bool` | Whether the range of depth in clip space is `0` to `1`, rather than `-1` to `1`. |
+| `independentBlend` | `bool` | Whether each color target of a pipeline takes a blend and a write mask of its own. |
+| `memorylessAttachments` | `bool` | Whether transient images take no memory, as on tile GPUs. |
+| `gpuTiming` | `bool` | Whether the device measures the time that the GPU takes for each frame. |
+| `maxAnisotropy` | `i32` | The most samples of anisotropic filtering that a sampler takes, 1 without it. |
+| `maxLodBias` | `f32` | The largest bias of the level of detail that a sampler adds, 0 without a bias. |
+| `borderColors` | `bool` | Whether samplers read a border color outside the image. |
+| `maxVertexStorageBuffers` | `i32` | The most storage buffers that the vertex stage of a program reads, 0 without storage buffers. |
+| `maxFragmentStorageBuffers` | `i32` | The most storage buffers that the fragment stage of a program reads, 0 without storage buffers. |
+| `maxStorageBufferSize` | `u64` | The largest storage buffer that a stage reads, in bytes. |
+| `indirectBuffers` | `bool` | Whether buffers serve as the arguments of indirect draws. |
+| `subgroups` | `bool` | Whether programs whose fragment stages require subgroups run. |
+| `multiview` | `bool` | Whether programs whose vertex stages require multiview run. |
+| `externalImages` | `bool` | Whether the device draws into images that an owner outside it made. |
+| `maxUniformBlockSize` | `u64` | The most bytes of one uniform block of a program. |
+
 ## The context input
 
 The input of the player, which the built-in plugin `haylen.input` provides: the devices that plugins add, such as a wheel, a pedal, a pen or a controller of a port, each with the controls that the paths of the input name, such as `<wheel>/steer`, and the filters that take input before the UI and the app read it, the recognizers of gestures, the sets of the glyphs of the controls, and the users of a local multiplayer app with the devices that each one holds.
@@ -3726,39 +3839,6 @@ How the system answered a call that it may refuse.
 | `denied` | The person or the system refused the call. |
 | `unsupported` | The platform has no such capability, or the project of the app lacks a requirement. |
 
-#### The enum `GpuApi` of platform
-
-A graphics API that a GPU device draws through, with the names of `core::EnumNames<gpu::Device::Api>`.
-
-| Value | Description |
-| --- | --- |
-| `none` | No graphics API, such as a window that is not open for one. |
-| `metal` | Metal. |
-| `direct3D11` | Direct3D 11. |
-| `direct3D12` | Direct3D 12. |
-| `vulkan` | Vulkan. |
-| `openGl` | OpenGL. |
-| `openGlEs` | OpenGL ES. |
-| `webGl2` | WebGL2. |
-| `webGpu` | WebGPU. |
-| `port` | The graphics API of the device of a port. |
-
-#### The enum `GpuSurfaceKind` of platform
-
-What the handles of a surface that the GPU device draws into are.
-
-| Value | Description |
-| --- | --- |
-| `metalLayer` | A `CAMetalLayer` in `layer`. |
-| `win32` | An `HWND` in `window` and the `HINSTANCE` of the process in `display`. |
-| `directComposition` | An `IDCompositionVisual` of DirectComposition in `layer`, which the composition of the `HWND` in `window` shows, with the `IDCompositionDevice2` that made the visual in `display`. The device sets the content and the transform of the visual, so the platform places it through the visual it adds it to, and only the devices of Direct3D draw into it. |
-| `xlib` | An X11 `Window` in `window` and its `Display` in `display`. |
-| `wayland` | A Wayland `wl_surface` in `window` and its `wl_display` in `display`. |
-| `android` | An `ANativeWindow` in `window`. |
-| `webCanvas` | The canvas of the page under the selector in `canvas`. |
-| `gl` | The context of OpenGL, OpenGL ES or WebGL2 of the engine in `gl`, which owns the drawable and which only the runtimes of the engine make. |
-| `port` | The native handles of the window of a port in `window` and `display`, which only the device of the port reads. |
-
 #### The struct `AnswerRequirement` of platform
 
 What the app lacks for a call, such as a feature of the permissions policy of a page.
@@ -3797,7 +3877,7 @@ A surface that the GPU device of the app draws into, with the size of its drawab
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `kind` | `enum<GpuSurfaceKind>` | What the handles are. |
+| `kind` | `enum<gpu.SurfaceKind>` | What the handles are. |
 | `layer` | `u64` | The layer of a `metalLayer` surface or the visual of a `directComposition` surface. |
 | `window` | `u64` | The window of the surface. |
 | `display` | `u64` | The display or the process that the window belongs to, or the device of DirectComposition of a `directComposition` surface. |
@@ -5972,8 +6052,8 @@ In Lua: the module `haylen.window` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `openFor(api: enum<GpuApi>)` | Nothing | `frame` | `failed`, `unsupported` | Opens the window for a graphics API, or opens it again with what that API draws through, such as a context of OpenGL with its pixel format, a Metal layer, a canvas or the window of an Android activity. Fails with `failed` and a sentence when the system cannot make such a window, so the engine tries the next API. |
-| `getApi()` | `enum<GpuApi>` | `frame` | None | Returns the graphics API that the window is open for, or `none` while it is closed for every API. |
+| `openFor(api: enum<gpu.Api>)` | Nothing | `frame` | `failed`, `unsupported` | Opens the window for a graphics API, or opens it again with what that API draws through, such as a context of OpenGL with its pixel format, a Metal layer, a canvas or the window of an Android activity. Fails with `failed` and a sentence when the system cannot make such a window, so the engine tries the next API. |
+| `getApi()` | `enum<gpu.Api>` | `frame` | None | Returns the graphics API that the window is open for, or `none` while it is closed for every API. |
 | `hasArea()` | `bool` | `frame` | None | Reads the size of the window again and returns whether its drawable has pixels to draw into, which a window that its system hides or minimizes may lack. The engine starts no device until it has. |
 | `getSurface()` | `struct<GpuSurface>` | `frame` | `failed`, `unsupported` | Returns the surface that the device of the graphics API of the window draws into. Fails with `failed` and a sentence when the window system hands over no surface that the API draws into. |
 | `isContextLost()` | `bool` | `frame` | None | Returns whether the window waits for its context to come back before a device can replace a lost one, which only a page does while the browser holds the WebGL2 context of its canvas lost. |
@@ -7407,7 +7487,7 @@ The image that the engine draws a view of a frame into, which the runtime owns, 
 | Field | Type | Description |
 | --- | --- | --- |
 | `kind` | `enum<TargetKind>` | What the image is. |
-| `api` | `enum<platform.GpuApi>` | The graphics API of the image, which is the one of the GPU device of the app. |
+| `api` | `enum<gpu.Api>` | The graphics API of the image, which is the one of the GPU device of the app. |
 | `color` | `u64` | The color of the image in the graphics API: the name of a texture or a framebuffer of OpenGL, OpenGL ES or WebGL2, an `id<MTLTexture>` of Metal, a `VkImage` of Vulkan, an `ID3D11Texture2D` or an `ID3D12Resource` of Direct3D or a `WGPUTexture` of WebGPU, and 0 for the window. |
 | `depth` | `u64` | The depth of the image in the same form, which the engine writes the depth of the view into for the runtime, or 0 for none. |
 | `colorFormat` | `enum<ColorFormat>` | The pixels of the color. |

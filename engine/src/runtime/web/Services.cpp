@@ -406,7 +406,7 @@ void Services::setGamepadMotion(input::GamepadMotion::Sensors sensors) {
 std::string Services::openOutput(Outputs& webOutputs, std::uint32_t number, std::string_view display, const Output::Options& options) {
     worker::Runtime* runtime = worker::Runtime::find();
     const int sampleCount = runtime != nullptr ? runtime->getWindow().getSampleCount() : sdl::Runtime::find()->getWindow().getSampleCount();
-    if (getGraphicsApi() != gpu::Device::Api::WebGpu) {
+    if (getGraphicsApi() != gpu::Api::WebGpu) {
         return "A WebGL2 context draws only into its own canvas, so the page shows outputs on other screens only through WebGPU.";
     }
 
@@ -414,7 +414,7 @@ std::string Services::openOutput(Outputs& webOutputs, std::uint32_t number, std:
     return {};
 }
 
-gpu::Device::Api Services::getGraphicsApi() {
+gpu::Api Services::getGraphicsApi() {
     worker::Runtime* runtime = worker::Runtime::find();
     return runtime != nullptr ? runtime->getWindow().getApi() : sdl::Runtime::find()->getWindow().getApi();
 }

@@ -67,11 +67,11 @@ void NullDevice::requireRoom(int used, int size, std::string_view message) {
     }
 }
 
-Device::Language NullDevice::getLanguage() const noexcept {
+Language NullDevice::getLanguage() const noexcept {
     return language;
 }
 
-Device::Api NullDevice::getApi() const noexcept {
+Api NullDevice::getApi() const noexcept {
     return api;
 }
 

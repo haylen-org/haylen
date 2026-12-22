@@ -19,7 +19,7 @@ class DrawnClearTest : public OpenGlTest {
             return;
         }
 
-        if (GetParam() != Device::Api::OpenGlEs) {
+        if (GetParam() != Api::OpenGlEs) {
             GTEST_SKIP() << "The drawn clear serves OpenGL ES drivers alone.";
         }
 
@@ -86,6 +86,6 @@ TEST_P(DrawnClearTest, PaintsEverySampleOfAMultisampledAttachment) {
     gl.deleteRenderbuffers(1, &samples);
 }
 
-INSTANTIATE_TEST_SUITE_P(Flavours, DrawnClearTest, ::testing::Values(Device::Api::OpenGl, Device::Api::OpenGlEs), OpenGlTest::getFlavourName);
+INSTANTIATE_TEST_SUITE_P(Flavours, DrawnClearTest, ::testing::Values(Api::OpenGl, Api::OpenGlEs), OpenGlTest::getFlavourName);
 
 } // namespace haylen::gpu::opengl

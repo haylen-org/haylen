@@ -1,16 +1,16 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `aaf9ca2b729ae2006b35335d409dc45fbfc0dd59db3a4f491f5a6d40a4ad554b`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a6e7d3d9893bfc4ca4181f7ed75404792417b853bcb417dd5137ba5656e4c406`.
 #pragma once
 
 #include <exception>
 #include <lua.hpp>
 #include <string_view>
 
+#include "haylen/gpu/SurfaceKind.hpp"
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/platform/GpuSurface.hpp"
-#include "haylen/platform/GpuSurfaceKind.hpp"
 #include "haylen/platform/NativeOverlayClient.hpp"
 #include "haylen/platform/NativeOverlayProvider.hpp"
 
@@ -81,7 +81,7 @@ class ScriptedNativeOverlay final : public haylen::platform::NativeOverlayProvid
         haylen::platform::GpuSurface result;
         lua_getfield(L, table, "kind");
         if (!lua_isnil(L, -1)) {
-            result.kind = haylen::lua::Stack::read<haylen::platform::GpuSurfaceKind>(L, -1);
+            result.kind = haylen::lua::Stack::read<haylen::gpu::SurfaceKind>(L, -1);
         }
         lua_pop(L, 1);
         lua_getfield(L, table, "layer");

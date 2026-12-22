@@ -50,7 +50,7 @@ class DriverIssues final {
 
     // A driver as its graphics API describes it: the name of its GPU, its version text and its version number, which is 0 where the API gives none.
     struct Driver {
-        Device::Api api = Device::Api::None;
+        Api api = Api::None;
         std::string_view renderer;
         std::string_view version{};
         std::uint64_t versionNumber = 0;
@@ -64,7 +64,7 @@ class DriverIssues final {
 
   private:
     struct Entry {
-        Device::Api api = Device::Api::None;
+        Api api = Api::None;
         Issue issue = Issue::AvoidApi;
         std::string_view renderer;
         std::string_view version{};

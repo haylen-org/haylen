@@ -192,8 +192,8 @@ TEST_P(GpuPassTest, ClearsEverySampleOfALaterTargetOfFourSamples) {
 
 // Every graphics API of the engine but WebGL2 and OpenGL ES before 3.1 reads the samples of a multisampled image one by one, so its device reports it for the target of four samples of the bytes of each color that every device draws, Direct3D 12 among them.
 TEST_P(GpuPassTest, ReportsTheReadsOfSamplesOnEveryGraphicsApiThatHasThem) {
-    const Device::Api api = GetParam();
-    if (api == Device::Api::WebGl2 || api == Device::Api::OpenGlEs) {
+    const Api api = GetParam();
+    if (api == Api::WebGl2 || api == Api::OpenGlEs) {
         GTEST_SKIP() << "WebGL2 lacks multisampled textures, and OpenGL ES has them only from 3.1 on, which not every device of it reaches.";
     }
 
@@ -569,7 +569,7 @@ TEST_P(GpuPassTest, TakesAFrameOnlyOnceTheGpuRunsFewerThanItsFramesInFlight) {
     }
 
     // The page settles the work of the queue and the fences of WebGL2 only in a turn of its event loop, which the frames above never gave it.
-    const bool waitsItself = GetParam() != Device::Api::WebGpu && GetParam() != Device::Api::WebGl2;
+    const bool waitsItself = GetParam() != Api::WebGpu && GetParam() != Api::WebGl2;
     EXPECT_EQ(device().canTakeFrame(), waitsItself);
 
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);

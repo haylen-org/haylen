@@ -10,7 +10,7 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractCallback.hpp"
-#include "haylen/platform/GpuApi.hpp"
+#include "haylen/gpu/Api.hpp"
 #include "haylen/xr/RuntimeProvider.hpp"
 #include "haylen/xr/SystemRuntimeProvider.hpp"
 #include "runtime/web/xr/Session.hpp"
@@ -56,7 +56,7 @@ class Runtime final : public haylen::xr::RuntimeProvider {
     static void playFrame();
 
     // The graphics API that the app draws through, whose images the sessions hand the engine.
-    [[nodiscard]] static platform::GpuApi getApi();
+    [[nodiscard]] static gpu::Api getApi();
 
   private:
     template <typename T> [[nodiscard]] static T readName(std::string_view name);

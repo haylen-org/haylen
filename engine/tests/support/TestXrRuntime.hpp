@@ -16,10 +16,10 @@
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
+#include "haylen/gpu/Api.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
-#include "haylen/platform/GpuApi.hpp"
 #include "haylen/xr/RuntimeProvider.hpp"
 #include "haylen/xr/SessionProvider.hpp"
 #include "haylen/xr/TrackingClient.hpp"
@@ -35,7 +35,7 @@ class TestXrRuntime final : public xr::RuntimeProvider {
 
     // The image that both views draw into, by its graphics API and the handles of its color and its depth, which the null device takes as they come.
     struct Image {
-        platform::GpuApi api = platform::GpuApi::None;
+        gpu::Api api = gpu::Api::None;
         std::uint64_t color = 0x7E57'0001;
         std::uint64_t depth = 0x7E57'0002;
     };

@@ -9,7 +9,7 @@
 
 namespace haylen::gpu {
 
-ProgramSlots::Description ProgramSlots::check(const Device::ProgramDesc& desc, const Device::Capabilities& capabilities, Device::Language language) {
+ProgramSlots::Description ProgramSlots::check(const Device::ProgramDesc& desc, const Device::Capabilities& capabilities, Language language) {
     checkCode(desc, language);
 
     for (const Device::BlockBinding& block : desc.blocks) {
@@ -64,27 +64,27 @@ ProgramSlots::Description ProgramSlots::check(const Device::ProgramDesc& desc, c
 }
 
 // SPIR-V comes as the words of a module, the language of a port as the bytes its shader tool wrote, and every other language as text, whose blocks GLSL finds by their names.
-void ProgramSlots::checkCode(const Device::ProgramDesc& desc, Device::Language language) {
+void ProgramSlots::checkCode(const Device::ProgramDesc& desc, Language language) {
     const Device::StageCode& vertex = desc.vertex;
     const Device::StageCode& fragment = desc.fragment;
     switch (language) {
-    case Device::Language::None:
+    case Language::None:
         return;
-    case Device::Language::Spirv:
+    case Language::Spirv:
         if (vertex.bytecode.empty() || fragment.bytecode.empty() || vertex.bytecode.size() % 4 != 0 || fragment.bytecode.size() % 4 != 0) {
             throw ContractError(ContractError::Rule::Program);
         }
 
         return;
-    case Device::Language::Port:
+    case Language::Port:
         if (vertex.bytecode.empty() || fragment.bytecode.empty()) {
             throw ContractError(ContractError::Rule::Program);
         }
 
         return;
-    case Device::Language::Glsl430:
-    case Device::Language::Glsl300es:
-    case Device::Language::Glsl310es:
+    case Language::Glsl430:
+    case Language::Glsl300es:
+    case Language::Glsl310es:
         if (std::ranges::any_of(desc.blocks, [](const Device::BlockBinding& block) { return block.glslName.empty(); })) {
             throw ContractError(ContractError::Rule::Program);
         }

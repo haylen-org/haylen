@@ -234,7 +234,7 @@ class OpenGlDeviceTest : public OpenGlTest {
         }
 
         device = Device::create(GetParam(), context->getSurface(), {.validation = true});
-        const std::string header = GetParam() == Device::Api::OpenGl ? "#version 430\n" : "#version 300 es\nprecision highp float;\n";
+        const std::string header = GetParam() == Api::OpenGl ? "#version 430\n" : "#version 300 es\nprecision highp float;\n";
         vertex = header + "layout(std140) uniform shift { vec4 amount; };\nin vec2 position;\nin vec2 offset;\nvoid main() { gl_Position = vec4(position + offset + amount.xy, 0.0, 1.0); }\n";
         fragment = header + "uniform highp sampler2D picture;\nout vec4 color;\nvoid main() { color = texture(picture, vec2(0.5)); }\n";
     }
@@ -252,7 +252,7 @@ class OpenGlDeviceTest : public OpenGlTest {
 
     // Draws one triangle that winds counter-clockwise over the whole viewport, with the back faces culled, into the top half of a render target, red where the fragment stage sees a front face and green where it sees a back one, and reads the render target back.
     std::vector<std::uint8_t> drawIntoTheTopHalf() {
-        const std::string header = GetParam() == Device::Api::OpenGl ? "#version 430\n" : "#version 300 es\nprecision highp float;\n";
+        const std::string header = GetParam() == Api::OpenGl ? "#version 430\n" : "#version 300 es\nprecision highp float;\n";
         const std::string corner = header + "in vec2 position;\nvoid main() { gl_Position = vec4(position, 0.0, 1.0); }\n";
         const std::string red = header + "out vec4 color;\nvoid main() { color = gl_FrontFacing ? vec4(1.0, 0.0, 0.0, 1.0) : vec4(0.0, 1.0, 0.0, 1.0); }\n";
         const std::array<Device::Attribute, 1> attributes{{{.location = 0, .name = "position"}}};
@@ -364,7 +364,7 @@ TEST_P(OpenGlDeviceTest, StartsOnlyOnAnOpenGlSurface) {
 }
 
 TEST_P(OpenGlDeviceTest, RefusesAContextOfTheOtherFlavour) {
-    const Device::Api other = GetParam() == Device::Api::OpenGl ? Device::Api::OpenGlEs : Device::Api::OpenGl;
+    const Api other = GetParam() == Api::OpenGl ? Api::OpenGlEs : Api::OpenGl;
     EXPECT_THROW(static_cast<void>(Device::create(other, context->getSurface(), {})), std::runtime_error);
 }
 
@@ -372,11 +372,11 @@ TEST_P(OpenGlDeviceTest, RefusesAContextOfTheOtherFlavour) {
 TEST_P(OpenGlDeviceTest, ReportsItsFlavourAndItsLanguage) {
     const Device::Capabilities& capabilities = device->getCapabilities();
     EXPECT_EQ(device->getApi(), GetParam());
-    if (GetParam() == Device::Api::OpenGl) {
-        EXPECT_EQ(device->getLanguage(), Device::Language::Glsl430);
+    if (GetParam() == Api::OpenGl) {
+        EXPECT_EQ(device->getLanguage(), Language::Glsl430);
         EXPECT_TRUE(capabilities.hasStorageBuffers());
     } else {
-        EXPECT_EQ(device->getLanguage(), capabilities.hasStorageBuffers() ? Device::Language::Glsl310es : Device::Language::Glsl300es);
+        EXPECT_EQ(device->getLanguage(), capabilities.hasStorageBuffers() ? Language::Glsl310es : Language::Glsl300es);
     }
 
     EXPECT_EQ(Device::readsStorageBuffers(device->getLanguage()), capabilities.hasStorageBuffers());
@@ -578,6 +578,6 @@ TEST_P(OpenGlDeviceTest, PresentsADrawableBeforeAPassLeavesIt) {
     device.reset();
 }
 
-INSTANTIATE_TEST_SUITE_P(Flavours, OpenGlDeviceTest, ::testing::Values(Device::Api::OpenGl, Device::Api::OpenGlEs), OpenGlTest::getFlavourName);
+INSTANTIATE_TEST_SUITE_P(Flavours, OpenGlDeviceTest, ::testing::Values(Api::OpenGl, Api::OpenGlEs), OpenGlTest::getFlavourName);
 
 } // namespace haylen::gpu::opengl

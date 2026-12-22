@@ -45,7 +45,7 @@ class FontFuzzer final {
         gpu::Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();
         capabilities.maxImageSize = kLargestTexture;
         static core::JobSystem* const jobs = new core::JobSystem(&FontFuzzer::failJob);
-        return new graphics::Device(std::make_unique<gpu::NullDevice>(gpu::Device::Language::None, capabilities), *jobs);
+        return new graphics::Device(std::make_unique<gpu::NullDevice>(gpu::Language::None, capabilities), *jobs);
     }
 
     // A failure of a job of the run stops the fuzzer with its message.

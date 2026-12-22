@@ -14,7 +14,7 @@ namespace haylen::gpu {
 class BuiltInDevices final {
   public:
     // The provider of the device that the build compiled for the API, or null when the build has none.
-    [[nodiscard]] static std::unique_ptr<Devices::Provider> find(Device::Api api);
+    [[nodiscard]] static std::unique_ptr<Devices::Provider> find(Api api);
 
   private:
     // The factory of a device folder, which tells the drivers of a laptop with two GPUs which one the options ask for before the device starts, and waits for what the API hands over in a later turn of the event loop when it has a request to make.

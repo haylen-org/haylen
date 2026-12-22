@@ -102,8 +102,8 @@ class OffscreenGlContext::Drawable final : public gpu::GlContext {
     HDC deviceContext = nullptr;
 };
 
-OffscreenGlContext::OffscreenGlContext(gpu::Device::Api api, int pixelsWide, int pixelsHigh) : width(pixelsWide), height(pixelsHigh) {
-    if (api != gpu::Device::Api::OpenGl) {
+OffscreenGlContext::OffscreenGlContext(gpu::Api api, int pixelsWide, int pixelsHigh) : width(pixelsWide), height(pixelsHigh) {
+    if (api != gpu::Api::OpenGl) {
         throw std::runtime_error("Windows runs OpenGL ES only through a translation layer, which the tests do not use.");
     }
 
@@ -196,7 +196,7 @@ void* OffscreenGlContext::getProcAddress(const char* name) {
 }
 
 gpu::Surface OffscreenGlContext::getSurface() {
-    return {.kind = gpu::Surface::Kind::Gl, .gl = this, .size = {.width = width, .height = height, .windowWidth = width, .windowHeight = height}};
+    return {.kind = gpu::SurfaceKind::Gl, .gl = this, .size = {.width = width, .height = height, .windowWidth = width, .windowHeight = height}};
 }
 
 std::unique_ptr<gpu::GlContext> OffscreenGlContext::makeDrawable(int pixelsWide, int pixelsHigh) {

@@ -16,7 +16,7 @@ class OffscreenSurface final {
     static constexpr int kHeight = 64;
 
     // Throws `std::runtime_error` with the reason when this machine cannot make what the API draws into.
-    explicit OffscreenSurface(gpu::Device::Api api);
+    explicit OffscreenSurface(gpu::Api api);
     OffscreenSurface(const OffscreenSurface&) = delete;
     OffscreenSurface& operator=(const OffscreenSurface&) = delete;
     ~OffscreenSurface();

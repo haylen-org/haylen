@@ -48,7 +48,7 @@ class GpuMetalLibrariesTest : public test::GpuFixture {
 
 // Every stage of every program of the renderer, the embedded packages of 2D and the packages of 3D of the build, loads from a Metal library of its package, so no app compiles the Metal source of the renderer when it starts.
 TEST_P(GpuMetalLibrariesTest, HoldsALibraryForEveryStageOfTheRenderer) {
-    if (GetParam() != gpu::Device::Api::Metal) {
+    if (GetParam() != gpu::Api::Metal) {
         GTEST_SKIP() << "Only the Metal device loads Metal libraries.";
     }
 

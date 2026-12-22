@@ -32,48 +32,48 @@ class Devices final {
     };
 
     // The APIs that have a provider, in the order of `kDefaultOrder`.
-    [[nodiscard]] static std::vector<Device::Api> getApis();
+    [[nodiscard]] static std::vector<Api> getApis();
 
     // The APIs to try in order: the preferred ones of `getApis`, then the others of `getApis` in the default order.
-    [[nodiscard]] static std::vector<Device::Api> order(std::span<const Device::Api> preferred);
+    [[nodiscard]] static std::vector<Api> order(std::span<const Api> preferred);
 
     // Makes the devices of the API with the provider until the owner ends, over the providers that the API had. Throws `std::runtime_error` for the API `none`.
-    static void add(Device::Api api, std::unique_ptr<Provider> provider, core::Lifetime owner);
+    static void add(Api api, std::unique_ptr<Provider> provider, core::Lifetime owner);
 
     // Whether the API draws through a `GlContext` that the platform creates with the window.
-    [[nodiscard]] static bool usesGlContext(Device::Api api) noexcept;
+    [[nodiscard]] static bool usesGlContext(Api api) noexcept;
 
     // Starts what the API needs before `create` that arrives in a later turn of the event loop, such as the adapter and the device that the browser hands to WebGPU, which follow the options that ask for a software rasterizer or a GPU of low power, and returns whether `create` can run now. The platform keeps running its frames while it returns false, and `create` then reports a request that failed. The devices of the build also tell the drivers of a laptop with two GPUs which one the options ask for, through `AdapterPreference`, so the platform calls it before it opens the window of the API.
-    [[nodiscard]] static bool prepare(Device::Api api, const DeviceOptions& options);
+    [[nodiscard]] static bool prepare(Api api, const DeviceOptions& options);
 
     // Creates the device of the API, drawing into the surface or offscreen when there is none. Throws `std::runtime_error` with a clear sentence when the API cannot start on this machine, so the platform tries the next one.
-    [[nodiscard]] static std::unique_ptr<Device> create(Device::Api api, const std::optional<Surface>& surface, const DeviceOptions& options);
+    [[nodiscard]] static std::unique_ptr<Device> create(Api api, const std::optional<Surface>& surface, const DeviceOptions& options);
 
     // Prepare and create through the provider of the API under the one given, which a provider calls that wraps the devices of the API. The creation throws `std::runtime_error` when no provider lies under it.
-    [[nodiscard]] static bool prepareUnder(Device::Api api, const Provider& above, const DeviceOptions& options);
-    [[nodiscard]] static std::unique_ptr<Device> createUnder(Device::Api api, const Provider& above, const std::optional<Surface>& surface, const DeviceOptions& options);
+    [[nodiscard]] static bool prepareUnder(Api api, const Provider& above, const DeviceOptions& options);
+    [[nodiscard]] static std::unique_ptr<Device> createUnder(Api api, const Provider& above, const std::optional<Surface>& surface, const DeviceOptions& options);
 
     // A device that draws nothing and checks every call of the engine against the contract of `Device`, reporting the API and running the shader language it is given, on which a runtime plays apps before its own device draws.
-    [[nodiscard]] static std::unique_ptr<Device> createChecking(Device::Api api, Device::Language language);
+    [[nodiscard]] static std::unique_ptr<Device> createChecking(Api api, Language language);
 
   private:
     struct Entry {
-        Device::Api api = Device::Api::None;
+        Api api = Api::None;
         std::unique_ptr<Provider> provider;
         core::Lifetime owner;
     };
 
     // Every API in the default order of preference of the platforms.
-    static constexpr std::array<Device::Api, 9> kDefaultOrder{Device::Api::Port, Device::Api::Metal, Device::Api::Direct3D12, Device::Api::Direct3D11, Device::Api::Vulkan, Device::Api::WebGpu, Device::Api::OpenGl, Device::Api::OpenGlEs, Device::Api::WebGl2};
+    static constexpr std::array<Api, 9> kDefaultOrder{Api::Port, Api::Metal, Api::Direct3D12, Api::Direct3D11, Api::Vulkan, Api::WebGpu, Api::OpenGl, Api::OpenGlEs, Api::WebGl2};
 
     // The entries in the order they were added, the devices of the build first, without the ones whose owner ended.
     [[nodiscard]] static std::vector<Entry>& getEntries();
     [[nodiscard]] static std::vector<Entry>& makeEntries();
 
     // The provider of the API added last, or added last before the provider above when one is given, or null.
-    [[nodiscard]] static Provider* findProvider(Device::Api api, const Provider* above = nullptr);
+    [[nodiscard]] static Provider* findProvider(Api api, const Provider* above = nullptr);
 
-    [[noreturn]] static void throwMissing(Device::Api api);
+    [[noreturn]] static void throwMissing(Api api);
 };
 
 } // namespace haylen::gpu

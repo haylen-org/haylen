@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `615cfa3eaab69b21feaf1192050623d3c5b4ec9d3febc09e62fa8539117c59c6`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `6a17ae852c8ce0f4031135ff302f18db85bb5b641f10e0ba030711ce1de8fa31`.
 #pragma once
 
 #include <array>
@@ -10,12 +10,12 @@
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/gpu/Api.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/math/Vec4.hpp"
-#include "haylen/platform/GpuApi.hpp"
 
 namespace haylen::xr {
 
@@ -223,7 +223,7 @@ class SessionClient final {
     // The image that the engine draws a view of a frame into, which the runtime owns, shows and reprojects, and which stays valid until `endFrame`. Several views may share one image, each in its own viewport, such as the two eyes of the WebGL layer of a session of WebXR.
     struct Target {
         SessionClient::TargetKind kind{};
-        haylen::platform::GpuApi api{};
+        haylen::gpu::Api api{};
         std::uint64_t color{};
         std::uint64_t depth{};
         SessionClient::ColorFormat colorFormat{};
@@ -255,7 +255,7 @@ class SessionClient final {
         [[nodiscard]] static Target fromC(const HaylenXrSessionTarget& value) noexcept {
             Target result;
             result.kind = static_cast<SessionClient::TargetKind>(value.kind);
-            result.api = static_cast<haylen::platform::GpuApi>(value.api);
+            result.api = static_cast<haylen::gpu::Api>(value.api);
             result.color = value.color;
             result.depth = value.depth;
             result.colorFormat = static_cast<SessionClient::ColorFormat>(value.colorFormat);

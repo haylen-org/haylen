@@ -20,8 +20,8 @@ class WindowService final : public WindowProvider {
     WindowService(const WindowService&) = delete;
     WindowService& operator=(const WindowService&) = delete;
 
-    void openFor(GpuApi api) override;
-    [[nodiscard]] GpuApi getApi() noexcept override;
+    void openFor(gpu::Api api) override;
+    [[nodiscard]] gpu::Api getApi() noexcept override;
     [[nodiscard]] bool hasArea() noexcept override;
     [[nodiscard]] GpuSurface getSurface() override;
     [[nodiscard]] bool isContextLost() noexcept override;

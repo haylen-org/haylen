@@ -34,12 +34,12 @@
 namespace haylen::gpu::opengl {
 
 // Draws an XR session of the test runtime through the 3D renderer of a real engine into the textures that the runtime owns, as a runtime of a headset hands them out: both eyes land in their halves of the image, each from its own place, and the textures stay with their owner once the session lets them go.
-class GpuXrSessionTest : public ::testing::TestWithParam<Device::Api> {
+class GpuXrSessionTest : public ::testing::TestWithParam<Api> {
   public:
     // The flavours of OpenGL among the APIs that the GPU tests run on, whose devices draw into the textures of another owner.
-    [[nodiscard]] static std::vector<Device::Api> getFlavours() {
-        std::vector<Device::Api> flavours = test::GpuFixture::getTestedApis();
-        std::erase_if(flavours, [](Device::Api api) { return api != Device::Api::OpenGl && api != Device::Api::OpenGlEs; });
+    [[nodiscard]] static std::vector<Api> getFlavours() {
+        std::vector<Api> flavours = test::GpuFixture::getTestedApis();
+        std::erase_if(flavours, [](Api api) { return api != Api::OpenGl && api != Api::OpenGlEs; });
         return flavours;
     }
 
@@ -59,10 +59,10 @@ class GpuXrSessionTest : public ::testing::TestWithParam<Device::Api> {
             fixture = std::make_unique<test::EngineFixture>(std::map<std::string, std::string>{}, nullptr, test::EngineFixture::Options{.gpuDevice = makeDevice});
         } catch (const std::runtime_error& error) {
             if (test::GpuFixture::isApiRequired()) {
-                FAIL() << "The device of \"" << core::EnumNames<Device::Api>::name(GetParam()) << "\", which \"HAYLEN_TEST_GRAPHICS_API\" names, cannot start on this machine: " << error.what();
+                FAIL() << "The device of \"" << core::EnumNames<Api>::name(GetParam()) << "\", which \"HAYLEN_TEST_GRAPHICS_API\" names, cannot start on this machine: " << error.what();
             }
 
-            GTEST_SKIP() << "The device of \"" << core::EnumNames<Device::Api>::name(GetParam()) << "\" cannot start on this machine: " << error.what();
+            GTEST_SKIP() << "The device of \"" << core::EnumNames<Api>::name(GetParam()) << "\" cannot start on this machine: " << error.what();
         }
 
         ASSERT_TRUE(fixture->readShaders3D());
@@ -123,7 +123,7 @@ TEST_P(GpuXrSessionTest, DrawsEachEyeIntoItsHalfOfTheImageOfTheRuntime) {
     core::Engine& engine = fixture->engine();
     test::TestXrRuntime runtime;
     runtime.grant(xr::Session::Mode::ImmersiveVr);
-    runtime.image = {.api = GetParam() == Device::Api::OpenGl ? platform::GpuApi::OpenGl : platform::GpuApi::OpenGlEs, .color = textures[0], .depth = textures[1]};
+    runtime.image = {.api = GetParam() == Api::OpenGl ? gpu::Api::OpenGl : gpu::Api::OpenGlEs, .color = textures[0], .depth = textures[1]};
     static_cast<void>(engine.getClient<xr::RuntimesClient>().add(runtime.getClient(), 0));
     std::shared_ptr<xr::Session> session;
     engine.getService<xr::Xr>().requestSession({.mode = xr::Session::Mode::ImmersiveVr}, {}, [&session](xr::Xr::Opening opening) { session = opening.session; });

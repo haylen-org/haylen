@@ -62,7 +62,7 @@
 namespace haylen::gpu {
 
 // Draws reference scenes with the 2D renderer of a real engine on the device of each graphics API, offscreen into a render target, and compares them with the reference images of `engine/tests/data/gpu`, which hold for every API.
-class GpuRenderer2DTest : public ::testing::TestWithParam<Device::Api> {
+class GpuRenderer2DTest : public ::testing::TestWithParam<Api> {
   protected:
     static constexpr int kSize = 128;
 
@@ -70,7 +70,7 @@ class GpuRenderer2DTest : public ::testing::TestWithParam<Device::Api> {
     static constexpr test::ImageComparison::Tolerance kTolerance{.channel = 6, .allowedPixels = kSize * kSize / 100};
 
     void SetUp() override {
-        if (GetParam() == Device::Api::None) {
+        if (GetParam() == Api::None) {
             FAIL() << "The variable \"HAYLEN_TEST_GRAPHICS_API\" names no graphics API.";
         }
 
@@ -85,10 +85,10 @@ class GpuRenderer2DTest : public ::testing::TestWithParam<Device::Api> {
             fixture = std::make_unique<test::EngineFixture>(std::map<std::string, std::string>{}, nullptr, test::EngineFixture::Options{.gpuDevice = makeDevice});
         } catch (const std::runtime_error& error) {
             if (test::GpuFixture::isApiRequired()) {
-                FAIL() << "The device of \"" << core::EnumNames<Device::Api>::name(GetParam()) << "\", which \"HAYLEN_TEST_GRAPHICS_API\" names, cannot start on this machine: " << error.what();
+                FAIL() << "The device of \"" << core::EnumNames<Api>::name(GetParam()) << "\", which \"HAYLEN_TEST_GRAPHICS_API\" names, cannot start on this machine: " << error.what();
             }
 
-            GTEST_SKIP() << "The device of \"" << core::EnumNames<Device::Api>::name(GetParam()) << "\" cannot start on this machine: " << error.what();
+            GTEST_SKIP() << "The device of \"" << core::EnumNames<Api>::name(GetParam()) << "\" cannot start on this machine: " << error.what();
         }
 
         target = fixture->engine().getGraphics().createRenderTarget(kSize, kSize);

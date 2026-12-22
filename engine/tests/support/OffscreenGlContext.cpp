@@ -56,7 +56,7 @@ class OffscreenGlContext::Drawable final : public gpu::GlContext {
 };
 
 // Mesa without a display server draws through its surfaceless platform, and Android has one display.
-OffscreenGlContext::OffscreenGlContext(gpu::Device::Api api, int pixelsWide, int pixelsHigh) : width(pixelsWide), height(pixelsHigh) {
+OffscreenGlContext::OffscreenGlContext(gpu::Api api, int pixelsWide, int pixelsHigh) : width(pixelsWide), height(pixelsHigh) {
 #if defined(__ANDROID__)
     EGLDisplay made = eglGetDisplay(EGL_DEFAULT_DISPLAY);
 #else
@@ -68,7 +68,7 @@ OffscreenGlContext::OffscreenGlContext(gpu::Device::Api api, int pixelsWide, int
 
     display = made;
 
-    const bool desktop = api == gpu::Device::Api::OpenGl;
+    const bool desktop = api == gpu::Api::OpenGl;
     if (eglBindAPI(desktop ? EGL_OPENGL_API : EGL_OPENGL_ES_API) == EGL_FALSE) {
         throw std::runtime_error(std::format("EGL does not run {} on this machine.", desktop ? "OpenGL" : "OpenGL ES"));
     }
@@ -143,7 +143,7 @@ void* OffscreenGlContext::getProcAddress(const char* name) {
 }
 
 gpu::Surface OffscreenGlContext::getSurface() {
-    return {.kind = gpu::Surface::Kind::Gl, .gl = this, .size = {.width = width, .height = height, .windowWidth = width, .windowHeight = height}};
+    return {.kind = gpu::SurfaceKind::Gl, .gl = this, .size = {.width = width, .height = height, .windowWidth = width, .windowHeight = height}};
 }
 
 std::unique_ptr<gpu::GlContext> OffscreenGlContext::makeDrawable(int pixelsWide, int pixelsHigh) {

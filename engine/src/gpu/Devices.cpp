@@ -18,7 +18,7 @@ std::vector<Devices::Entry>& Devices::getEntries() {
 // The devices of the build lie under every provider that plugins add, with an owner that never ends.
 std::vector<Devices::Entry>& Devices::makeEntries() {
     auto& entries = *new std::vector<Entry>();
-    for (const Device::Api api : kDefaultOrder) {
+    for (const Api api : kDefaultOrder) {
         if (std::unique_ptr<Provider> provider = BuiltInDevices::find(api)) {
             entries.push_back({.api = api, .provider = std::move(provider), .owner = {}});
         }
@@ -27,7 +27,7 @@ std::vector<Devices::Entry>& Devices::makeEntries() {
     return entries;
 }
 
-Devices::Provider* Devices::findProvider(Device::Api api, const Provider* above) {
+Devices::Provider* Devices::findProvider(Api api, const Provider* above) {
     const std::vector<Entry>& entries = getEntries();
     auto from = entries.rbegin();
     if (above != nullptr) {
@@ -43,13 +43,13 @@ Devices::Provider* Devices::findProvider(Device::Api api, const Provider* above)
     return found == entries.rend() ? nullptr : found->provider.get();
 }
 
-void Devices::throwMissing(Device::Api api) {
-    throw std::runtime_error(std::format("This build has no device of the graphics API \"{}\". Add it to \"HAYLEN_GRAPHICS_APIS\" when the engine is built, or add the plugin that provides it.", core::EnumNames<Device::Api>::name(api)));
+void Devices::throwMissing(Api api) {
+    throw std::runtime_error(std::format("This build has no device of the graphics API \"{}\". Add it to \"HAYLEN_GRAPHICS_APIS\" when the engine is built, or add the plugin that provides it.", core::EnumNames<Api>::name(api)));
 }
 
-std::vector<Device::Api> Devices::getApis() {
-    std::vector<Device::Api> apis;
-    for (const Device::Api api : kDefaultOrder) {
+std::vector<Api> Devices::getApis() {
+    std::vector<Api> apis;
+    for (const Api api : kDefaultOrder) {
         if (findProvider(api) != nullptr) {
             apis.push_back(api);
         }
@@ -58,12 +58,12 @@ std::vector<Device::Api> Devices::getApis() {
     return apis;
 }
 
-std::vector<Device::Api> Devices::order(std::span<const Device::Api> preferred) {
-    const std::vector<Device::Api> available = getApis();
-    std::vector<Device::Api> ordered;
+std::vector<Api> Devices::order(std::span<const Api> preferred) {
+    const std::vector<Api> available = getApis();
+    std::vector<Api> ordered;
     ordered.reserve(available.size());
     // clang-format off
-    const auto add = [&ordered, &available](Device::Api api) {
+    const auto add = [&ordered, &available](Api api) {
         if (std::ranges::find(available, api) != available.end() && std::ranges::find(ordered, api) == ordered.end()) {
             ordered.push_back(api);
         }
@@ -74,25 +74,25 @@ std::vector<Device::Api> Devices::order(std::span<const Device::Api> preferred) 
     return ordered;
 }
 
-void Devices::add(Device::Api api, std::unique_ptr<Provider> provider, core::Lifetime owner) {
-    if (api == Device::Api::None) {
+void Devices::add(Api api, std::unique_ptr<Provider> provider, core::Lifetime owner) {
+    if (api == Api::None) {
         throw std::runtime_error("The graphics API \"none\" names no device, so no provider can make its devices.");
     }
 
     getEntries().push_back({.api = api, .provider = std::move(provider), .owner = std::move(owner)});
 }
 
-bool Devices::usesGlContext(Device::Api api) noexcept {
-    return api == Device::Api::OpenGl || api == Device::Api::OpenGlEs || api == Device::Api::WebGl2;
+bool Devices::usesGlContext(Api api) noexcept {
+    return api == Api::OpenGl || api == Api::OpenGlEs || api == Api::WebGl2;
 }
 
 // An API without a provider is ready at once, so `create` reports what is missing.
-bool Devices::prepare(Device::Api api, const DeviceOptions& options) {
+bool Devices::prepare(Api api, const DeviceOptions& options) {
     Provider* provider = findProvider(api);
     return provider == nullptr || provider->prepare(options);
 }
 
-std::unique_ptr<Device> Devices::create(Device::Api api, const std::optional<Surface>& surface, const DeviceOptions& options) {
+std::unique_ptr<Device> Devices::create(Api api, const std::optional<Surface>& surface, const DeviceOptions& options) {
     Provider* provider = findProvider(api);
     if (provider == nullptr) {
         throwMissing(api);
@@ -101,12 +101,12 @@ std::unique_ptr<Device> Devices::create(Device::Api api, const std::optional<Sur
     return provider->create(surface, options);
 }
 
-bool Devices::prepareUnder(Device::Api api, const Provider& above, const DeviceOptions& options) {
+bool Devices::prepareUnder(Api api, const Provider& above, const DeviceOptions& options) {
     Provider* provider = findProvider(api, &above);
     return provider == nullptr || provider->prepare(options);
 }
 
-std::unique_ptr<Device> Devices::createUnder(Device::Api api, const Provider& above, const std::optional<Surface>& surface, const DeviceOptions& options) {
+std::unique_ptr<Device> Devices::createUnder(Api api, const Provider& above, const std::optional<Surface>& surface, const DeviceOptions& options) {
     Provider* provider = findProvider(api, &above);
     if (provider == nullptr) {
         throwMissing(api);
@@ -115,7 +115,7 @@ std::unique_ptr<Device> Devices::createUnder(Device::Api api, const Provider& ab
     return provider->create(surface, options);
 }
 
-std::unique_ptr<Device> Devices::createChecking(Device::Api api, Device::Language language) {
+std::unique_ptr<Device> Devices::createChecking(Api api, Language language) {
     return std::make_unique<NullDevice>(language, NullDevice::getDefaultCapabilities(), api);
 }
 

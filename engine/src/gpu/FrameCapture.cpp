@@ -7,7 +7,7 @@ namespace haylen::gpu {
 
 Device::CaptureSupport FrameCapture::getSupport() const {
     if (!tool) {
-        return {.tool = Device::CaptureTool::None, .missing = std::string(missing)};
+        return {.tool = CaptureTool::None, .missing = std::string(missing)};
     }
 
     return {.tool = tool->getKind(), .missing = {}};

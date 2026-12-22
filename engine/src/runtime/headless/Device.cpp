@@ -26,7 +26,7 @@ Process::Runtime Device::getRuntime(std::function<std::unique_ptr<core::Applicat
 
 // The device outlives every process that plays on it, so the process holds the device and its services without owning them.
 void Device::provide(RuntimePlugin& runtime) {
-    gpu::Devices::add(gpu::Device::Api::Port, std::make_unique<GpuDevices>(*this), gpuOwner.getLifetime());
+    gpu::Devices::add(gpu::Api::Port, std::make_unique<GpuDevices>(*this), gpuOwner.getLifetime());
 
     runtime.provide(borrow(windowService));
     runtime.provide(borrow(system));
@@ -101,8 +101,8 @@ void Device::setClipboard(std::string_view value, const std::function<void(Syste
 }
 
 // The window fills the screen of the device at the size that the program gives it, with the samples and the transparency of the first app that opens it, which last for the whole run as they do on a desktop.
-void Device::openWindowFor(GpuApi value) {
-    if (ContractWindow::read(value) != gpu::Device::Api::Port) {
+void Device::openWindowFor(gpu::Api value) {
+    if (value != gpu::Api::Port) {
         throw std::runtime_error("The headless window draws through the graphics API \"port\" alone.");
     }
 
@@ -114,7 +114,7 @@ void Device::openWindowFor(GpuApi value) {
 
 // The null device draws into the window, while a device that a test made draws offscreen.
 GpuSurface Device::getSurface() const {
-    GpuSurface surface = ContractOutputs::write({.kind = gpu::Surface::Kind::Port, .size = getSurfaceSize(), .sampleCount = sampleCount, .vsync = true, .transparent = transparencySupported});
+    GpuSurface surface = ContractOutputs::write({.kind = gpu::SurfaceKind::Port, .size = getSurfaceSize(), .sampleCount = sampleCount, .vsync = true, .transparent = transparencySupported});
     surface.detached = static_cast<bool>(gpuDeviceMaker);
     return surface;
 }

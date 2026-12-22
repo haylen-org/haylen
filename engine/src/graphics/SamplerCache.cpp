@@ -45,7 +45,7 @@ gpu::Device::Sampler SamplerCache::get(Texture::Options options) {
 
 Texture::Options SamplerCache::settle(Texture::Options options) const {
     const gpu::Device::Capabilities& capabilities = gpu.getCapabilities();
-    const std::string_view api = core::EnumNames<gpu::Device::Api>::name(gpu.getApi());
+    const std::string_view api = core::EnumNames<gpu::Api>::name(gpu.getApi());
     const bool mipmaps = options.mipmaps.value_or(false);
     const bool linear = options.filter == Texture::Filter::Linear;
     options.anisotropy = options.anisotropy.value_or(linear && mipmaps ? capabilities.maxAnisotropy : 1);

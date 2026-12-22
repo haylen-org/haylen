@@ -818,7 +818,7 @@ template GpuObject<gpu::Device::Pipeline> Device::own(gpu::Device::Pipeline hand
 template GpuObject<gpu::Device::Sampler> Device::own(gpu::Device::Sampler handle) const noexcept;
 
 std::string_view Device::getApiName() const {
-    return core::EnumNames<gpu::Device::Api>::name(state->gpu->getApi());
+    return core::EnumNames<gpu::Api>::name(state->gpu->getApi());
 }
 
 std::optional<double> Device::getGpuFrameSeconds() const noexcept {

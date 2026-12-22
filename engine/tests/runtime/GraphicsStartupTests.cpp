@@ -13,10 +13,10 @@
 #include "gpu/NullDevice.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/gpu/Api.hpp"
 #include "haylen/gpu/DeviceOptions.hpp"
 #include "haylen/gpu/Devices.hpp"
 #include "haylen/gpu/Surface.hpp"
-#include "haylen/platform/GpuApi.hpp"
 #include "haylen/platform/GpuSurface.hpp"
 #include "haylen/platform/WindowClient.hpp"
 #include "platform/ContractWindow.hpp"
@@ -29,9 +29,9 @@ class GraphicsStartupTest : public ::testing::Test {
   protected:
     // What the window and the devices of the test record, and how they answer, as the test says.
     struct Script {
-        std::set<gpu::Device::Api> preparing;
-        std::set<gpu::Device::Api> refusedWindows;
-        std::set<gpu::Device::Api> refusedDevices;
+        std::set<gpu::Api> preparing;
+        std::set<gpu::Api> refusedWindows;
+        std::set<gpu::Api> refusedDevices;
         bool area = true;
         bool contextLost = false;
         bool detached = false;
@@ -43,8 +43,8 @@ class GraphicsStartupTest : public ::testing::Test {
       public:
         explicit RecordingWindow(Script& shared) noexcept : script(shared) {}
 
-        void openFor(GpuApi value) override {
-            const gpu::Device::Api asked = ContractWindow::read(value);
+        void openFor(gpu::Api value) override {
+            const gpu::Api asked = value;
             script.calls.push_back("open " + name(asked));
             if (script.refusedWindows.contains(asked)) {
                 throw std::runtime_error("The window refused this API.");
@@ -83,7 +83,7 @@ class GraphicsStartupTest : public ::testing::Test {
     // The devices of a graphics API, which prepare and start as the script says.
     class RecordingDevices final : public gpu::Devices::Provider {
       public:
-        RecordingDevices(gpu::Device::Api reported, Script& shared) noexcept : api(reported), script(shared) {}
+        RecordingDevices(gpu::Api reported, Script& shared) noexcept : api(reported), script(shared) {}
 
         [[nodiscard]] bool prepare(const gpu::DeviceOptions&) override {
             script.calls.push_back("prepare " + name(api));
@@ -96,16 +96,16 @@ class GraphicsStartupTest : public ::testing::Test {
                 throw std::runtime_error("The device refused to start.");
             }
 
-            return std::make_unique<gpu::NullDevice>(gpu::Device::Language::None, gpu::NullDevice::getDefaultCapabilities(), api);
+            return std::make_unique<gpu::NullDevice>(gpu::Language::None, gpu::NullDevice::getDefaultCapabilities(), api);
         }
 
       private:
-        gpu::Device::Api api;
+        gpu::Api api;
         Script& script;
     };
 
     GraphicsStartupTest() : listener(core::Log::addListener([this](core::Log::Level level, std::string_view line) { record(level, line); })) {
-        for (const gpu::Device::Api api : kApis) {
+        for (const gpu::Api api : kApis) {
             gpu::Devices::add(api, std::make_unique<RecordingDevices>(api, script), devices.getLifetime());
         }
     }
@@ -127,11 +127,11 @@ class GraphicsStartupTest : public ::testing::Test {
         return startup.open(client, {});
     }
 
-    [[nodiscard]] static std::string name(gpu::Device::Api api) {
-        return std::string(core::EnumNames<gpu::Device::Api>::name(api));
+    [[nodiscard]] static std::string name(gpu::Api api) {
+        return std::string(core::EnumNames<gpu::Api>::name(api));
     }
 
-    static constexpr std::array<gpu::Device::Api, 3> kApis{gpu::Device::Api::Vulkan, gpu::Device::Api::OpenGl, gpu::Device::Api::WebGpu};
+    static constexpr std::array<gpu::Api, 3> kApis{gpu::Api::Vulkan, gpu::Api::OpenGl, gpu::Api::WebGpu};
 
     Script script;
     core::LifetimeSource devices;
@@ -144,11 +144,11 @@ class GraphicsStartupTest : public ::testing::Test {
 
 // An API whose window or device does not start closes the window and gives way to the next API in the order, and the log says why each one failed.
 TEST_F(GraphicsStartupTest, FallsBackToTheNextApiWhenAWindowOrADeviceDoesNotStart) {
-    script.refusedWindows.insert(gpu::Device::Api::Vulkan);
-    script.refusedDevices.insert(gpu::Device::Api::OpenGl);
+    script.refusedWindows.insert(gpu::Api::Vulkan);
+    script.refusedDevices.insert(gpu::Api::OpenGl);
     const std::unique_ptr<gpu::Device> device = open();
     ASSERT_NE(device, nullptr);
-    EXPECT_EQ(device->getApi(), gpu::Device::Api::WebGpu);
+    EXPECT_EQ(device->getApi(), gpu::Api::WebGpu);
     EXPECT_EQ(script.calls, (std::vector<std::string>{"prepare vulkan", "open vulkan", "close", "prepare openGl", "open openGl", "create openGl", "close", "prepare webGpu", "open webGpu", "create webGpu"}));
     ASSERT_EQ(warnings.size(), 2U);
     EXPECT_NE(warnings[0].find("The graphics API \"vulkan\" could not start. The window refused this API."), std::string::npos);
@@ -157,26 +157,26 @@ TEST_F(GraphicsStartupTest, FallsBackToTheNextApiWhenAWindowOrADeviceDoesNotStar
 
 // An API that still prepares, or a window without area, holds the start, and the next call goes on from the same API with the window it opened.
 TEST_F(GraphicsStartupTest, WaitsForAnApiThatPreparesAndForAWindowWithAnArea) {
-    script.preparing.insert(gpu::Device::Api::Vulkan);
+    script.preparing.insert(gpu::Api::Vulkan);
     EXPECT_EQ(open(), nullptr);
     EXPECT_EQ(script.calls, (std::vector<std::string>{"prepare vulkan"}));
 
     script.preparing.clear();
     script.area = false;
     EXPECT_EQ(open(), nullptr);
-    EXPECT_EQ(ContractWindow::read(client.getApi()), gpu::Device::Api::Vulkan);
+    EXPECT_EQ(client.getApi(), gpu::Api::Vulkan);
 
     script.area = true;
     script.calls.clear();
     const std::unique_ptr<gpu::Device> device = open();
     ASSERT_NE(device, nullptr);
-    EXPECT_EQ(device->getApi(), gpu::Device::Api::Vulkan);
+    EXPECT_EQ(device->getApi(), gpu::Api::Vulkan);
     EXPECT_EQ(script.calls, (std::vector<std::string>{"prepare vulkan", "create vulkan"}));
     EXPECT_TRUE(warnings.empty());
 }
 
 TEST_F(GraphicsStartupTest, FailsWithItsSentenceOnceNoApiStarts) {
-    script.refusedDevices = {gpu::Device::Api::Vulkan, gpu::Device::Api::OpenGl, gpu::Device::Api::WebGpu};
+    script.refusedDevices = {gpu::Api::Vulkan, gpu::Api::OpenGl, gpu::Api::WebGpu};
     try {
         const std::unique_ptr<gpu::Device> device = open();
         ADD_FAILURE() << "A device started although every API refused.";
@@ -185,18 +185,18 @@ TEST_F(GraphicsStartupTest, FailsWithItsSentenceOnceNoApiStarts) {
     }
 
     EXPECT_EQ(warnings.size(), 3U);
-    EXPECT_EQ(ContractWindow::read(client.getApi()), gpu::Device::Api::None);
+    EXPECT_EQ(client.getApi(), gpu::Api::None);
 }
 
 // The device of the next app starts from the API that started, without trying again the APIs that failed before it.
 TEST_F(GraphicsStartupTest, StartsTheNextDeviceFromTheApiThatStarted) {
-    script.refusedDevices.insert(gpu::Device::Api::Vulkan);
+    script.refusedDevices.insert(gpu::Api::Vulkan);
     ASSERT_NE(open(), nullptr);
 
     script.calls.clear();
     const std::unique_ptr<gpu::Device> next = open();
     ASSERT_NE(next, nullptr);
-    EXPECT_EQ(next->getApi(), gpu::Device::Api::OpenGl);
+    EXPECT_EQ(next->getApi(), gpu::Api::OpenGl);
     EXPECT_EQ(script.calls, (std::vector<std::string>{"prepare openGl", "create openGl"}));
 }
 
@@ -220,11 +220,11 @@ TEST_F(GraphicsStartupTest, FallsBackToTheNextApiWhenTheReplacementDoesNotStart)
     ASSERT_NE(open(), nullptr);
     ASSERT_EQ(startup.recordLoss(), std::nullopt);
 
-    script.refusedDevices.insert(gpu::Device::Api::Vulkan);
+    script.refusedDevices.insert(gpu::Api::Vulkan);
     script.calls.clear();
     const std::unique_ptr<gpu::Device> replacement = open();
     ASSERT_NE(replacement, nullptr);
-    EXPECT_EQ(replacement->getApi(), gpu::Device::Api::OpenGl);
+    EXPECT_EQ(replacement->getApi(), gpu::Api::OpenGl);
     EXPECT_EQ(script.calls, (std::vector<std::string>{"prepare vulkan", "renew", "create vulkan", "close", "prepare openGl", "open openGl", "create openGl"}));
 }
 
@@ -246,12 +246,12 @@ TEST_F(GraphicsStartupTest, WaitsForTheContextOfTheWindowBeforeItReplacesALostDe
 // A window without its drawable, as an activity without its window, starts a device that draws into it directly offscreen, and a device of its context on the context alone.
 TEST_F(GraphicsStartupTest, StartsTheDeviceOfAWindowWithoutItsDrawable) {
     script.detached = true;
-    script.refusedDevices.insert(gpu::Device::Api::Vulkan);
+    script.refusedDevices.insert(gpu::Api::Vulkan);
 
     const std::unique_ptr<gpu::Device> device = open();
 
     ASSERT_NE(device, nullptr);
-    EXPECT_EQ(device->getApi(), gpu::Device::Api::OpenGl);
+    EXPECT_EQ(device->getApi(), gpu::Api::OpenGl);
     EXPECT_EQ(script.calls, (std::vector<std::string>{"prepare vulkan", "open vulkan", "create offscreen vulkan", "close", "prepare openGl", "open openGl", "create openGl"}));
 }
 

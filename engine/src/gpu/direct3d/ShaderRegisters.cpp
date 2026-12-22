@@ -3,7 +3,7 @@
 namespace haylen::gpu::direct3d {
 
 ProgramSlots::Description ShaderRegisters::check(const Device::ProgramDesc& desc, const Device::Capabilities& capabilities, const Limits& limits) {
-    const ProgramSlots::Description slots = ProgramSlots::check(desc, capabilities, Device::Language::Hlsl5);
+    const ProgramSlots::Description slots = ProgramSlots::check(desc, capabilities, Language::Hlsl5);
     const ProgramSlots::Registers registers{
         .blocks = {.end = limits.blocks},
         .storageBuffers = {.first = kFirstStorageRegister, .end = static_cast<int>(kShaderResources)},

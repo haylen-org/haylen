@@ -21,17 +21,17 @@ math::Color GpuFixture::Pixels::at(int x, int y) const {
 }
 
 // A name that is not a graphics API runs once as the API of none, which fails with the name.
-std::vector<gpu::Device::Api> GpuFixture::getTestedApis() {
+std::vector<gpu::Api> GpuFixture::getTestedApis() {
     const std::string requested = Environment::get("HAYLEN_TEST_GRAPHICS_API");
     if (requested.empty()) {
         return gpu::Devices::getApis();
     }
 
-    return {core::EnumNames<gpu::Device::Api>::fromName(requested).value_or(gpu::Device::Api::None)};
+    return {core::EnumNames<gpu::Api>::fromName(requested).value_or(gpu::Api::None)};
 }
 
-std::string GpuFixture::nameApi(const ::testing::TestParamInfo<gpu::Device::Api>& info) {
-    return std::string(core::EnumNames<gpu::Device::Api>::name(info.param));
+std::string GpuFixture::nameApi(const ::testing::TestParamInfo<gpu::Api>& info) {
+    return std::string(core::EnumNames<gpu::Api>::name(info.param));
 }
 
 bool GpuFixture::isApiRequired() {
@@ -69,7 +69,7 @@ bool GpuFixture::isEnabled(const char* variable) {
 }
 
 // The tests wait for an API whose device arrives in a later turn of the event loop, such as WebGPU, before they make its device.
-std::unique_ptr<gpu::Device> GpuFixture::makeDevice(gpu::Device::Api api, std::unique_ptr<OffscreenSurface>& surface) {
+std::unique_ptr<gpu::Device> GpuFixture::makeDevice(gpu::Api api, std::unique_ptr<OffscreenSurface>& surface) {
     const auto deadline = std::chrono::steady_clock::now() + kPrepareTimeout;
     while (!gpu::Devices::prepare(api, getDeviceOptions())) {
         if (std::chrono::steady_clock::now() > deadline) {
@@ -84,7 +84,7 @@ std::unique_ptr<gpu::Device> GpuFixture::makeDevice(gpu::Device::Api api, std::u
 }
 
 void GpuFixture::SetUp() {
-    if (GetParam() == gpu::Device::Api::None) {
+    if (GetParam() == gpu::Api::None) {
         FAIL() << "The variable \"HAYLEN_TEST_GRAPHICS_API\" names \"" << Environment::get("HAYLEN_TEST_GRAPHICS_API") << "\", which is not a graphics API. Name one that \"haylen engine test --graphics-api\" takes, such as \"vulkan\".";
     }
 
@@ -94,10 +94,10 @@ void GpuFixture::SetUp() {
         made = makeDevice(GetParam(), surface);
     } catch (const std::runtime_error& error) {
         if (isApiRequired()) {
-            FAIL() << "The device of \"" << core::EnumNames<gpu::Device::Api>::name(GetParam()) << "\", which \"HAYLEN_TEST_GRAPHICS_API\" names, cannot start on this machine: " << error.what();
+            FAIL() << "The device of \"" << core::EnumNames<gpu::Api>::name(GetParam()) << "\", which \"HAYLEN_TEST_GRAPHICS_API\" names, cannot start on this machine: " << error.what();
         }
 
-        GTEST_SKIP() << "The device of \"" << core::EnumNames<gpu::Device::Api>::name(GetParam()) << "\" cannot start on this machine: " << error.what();
+        GTEST_SKIP() << "The device of \"" << core::EnumNames<gpu::Api>::name(GetParam()) << "\" cannot start on this machine: " << error.what();
     }
 
     shaders = graphics::Shader::parse(core::EmbeddedFiles::getConformanceShader());

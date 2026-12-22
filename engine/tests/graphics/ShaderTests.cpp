@@ -110,7 +110,7 @@ class ShaderTest : public ::testing::Test {
         return {bytes.begin(), bytes.end()};
     }
 
-    [[nodiscard]] static test::EngineFixture::Options deviceOf(gpu::Device::Language language) {
+    [[nodiscard]] static test::EngineFixture::Options deviceOf(gpu::Language language) {
         // clang-format off
         return {.gpuDevice = [language] {
             return std::make_unique<gpu::NullDevice>(language);
@@ -121,7 +121,7 @@ class ShaderTest : public ::testing::Test {
     [[nodiscard]] static test::EngineFixture::Options portDevice() {
         // clang-format off
         return {.gpuDevice = [] {
-            return std::make_unique<gpu::NullDevice>(gpu::Device::Language::Port, gpu::NullDevice::getDefaultCapabilities(), gpu::Device::Api::Port);
+            return std::make_unique<gpu::NullDevice>(gpu::Language::Port, gpu::NullDevice::getDefaultCapabilities(), gpu::Api::Port);
         }};
         // clang-format on
     }
@@ -299,7 +299,7 @@ TEST_F(ShaderTest, TellsAProgramCompiledWithAnotherVersionOfTheLibrary) {
     const graphics::Shader renamed = withLibraryTexture("haylen_old_table", 0);
     const graphics::Shader layered = withLibraryTexture("haylen_table", 1);
 
-    test::EngineFixture fixture({}, nullptr, deviceOf(gpu::Device::Language::MetalMacos));
+    test::EngineFixture fixture({}, nullptr, deviceOf(gpu::Language::MetalMacos));
     graphics::Device& device = fixture.engine().getGraphics();
 
     EXPECT_TRUE(library[1].sharesLibraryWith(device, "sprite", library));
@@ -325,7 +325,7 @@ TEST_F(ShaderTest, ComparesTheLibraryOfTheCodeThatTheDeviceRuns) {
     sprite(contents).codes[1].layout = 1;
     const graphics::Shader tiers = graphics::Shader::parse(test::ShaderPackages::write(contents));
 
-    for (const auto [language, shares] : {std::pair{gpu::Device::Language::MetalMacos, true}, std::pair{gpu::Device::Language::Glsl300es, false}}) {
+    for (const auto [language, shares] : {std::pair{gpu::Language::MetalMacos, true}, std::pair{gpu::Language::Glsl300es, false}}) {
         test::EngineFixture fixture({}, nullptr, deviceOf(language));
         EXPECT_EQ(tiers.sharesLibraryWith(fixture.engine().getGraphics(), "sprite", library), shares) << static_cast<int>(language);
     }
@@ -514,7 +514,7 @@ TEST_F(ShaderTest, DecodesTheCodeOfAProgramOnlyWhenItIsAskedFor) {
     EXPECT_EQ(package->getDecodedChunkCount(), 0U);
     EXPECT_EQ(resource->layouts.size(), 1U);
     EXPECT_EQ(resource->interfaces.size(), 2U);
-    gpu::NullDevice device(gpu::Device::Language::MetalMacos);
+    gpu::NullDevice device(gpu::Language::MetalMacos);
     EXPECT_EQ(&resource->getLayout("sprite_39", device), &resource->getLayout("sprite", device));
 
     test::EngineFixture fixture;
@@ -688,7 +688,7 @@ TEST_F(ShaderTest, FindsProgramsOfLongNamesWithoutAllocating) {
     graphics::Device& graphics = fixture.engine().getGraphics();
     shader.request(graphics, kName);
     EXPECT_EQ(graphics.getPreparations().drain(), nullptr);
-    gpu::NullDevice metal(gpu::Device::Language::MetalMacos);
+    gpu::NullDevice metal(gpu::Language::MetalMacos);
     static_cast<void>(shader.getResource()->getProgram(metal, graphics.getPreparations(), kName));
 
     const test::AllocationTracker tracker;
@@ -706,7 +706,7 @@ TEST_F(ShaderTest, MakesAProgramThatRequiresSubgroupsOnlyOnADeviceWithThem) {
     const graphics::Shader shader = graphics::Shader::parse(test::ShaderPackages::write(contents));
     test::EngineFixture fixture;
     core::SerialQueue& preparations = fixture.engine().getGraphics().getPreparations();
-    gpu::NullDevice lacking(gpu::Device::Language::MetalMacos, gpu::NullDevice::getDefaultCapabilities(), gpu::Device::Api::Metal);
+    gpu::NullDevice lacking(gpu::Language::MetalMacos, gpu::NullDevice::getDefaultCapabilities(), gpu::Api::Metal);
     try {
         (void)shader.getResource()->getProgram(lacking, preparations, "sprite");
         ADD_FAILURE() << "A program that requires subgroups was made on a device without them.";
@@ -718,7 +718,7 @@ TEST_F(ShaderTest, MakesAProgramThatRequiresSubgroupsOnlyOnADeviceWithThem) {
     EXPECT_EQ(lacking.getPreparedPrograms(), 0);
     gpu::Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();
     capabilities.subgroups = true;
-    gpu::NullDevice having(gpu::Device::Language::MetalMacos, capabilities, gpu::Device::Api::Metal);
+    gpu::NullDevice having(gpu::Language::MetalMacos, capabilities, gpu::Api::Metal);
     EXPECT_NO_THROW((void)shader.getResource()->getProgram(having, preparations, "sprite"));
 
     EXPECT_EQ(changeError([](Contents& changed) { sprite(changed).requirements = 4; }), Problem::Structure);
@@ -729,7 +729,7 @@ TEST_F(ShaderTest, NamesTheLanguageAProgramLacks) {
     const graphics::Shader shader = graphics::Shader::parse(test::ShaderPackages::write(test::ShaderPackages::small()));
     test::EngineFixture fixture;
     core::SerialQueue& preparations = fixture.engine().getGraphics().getPreparations();
-    gpu::NullDevice gles(gpu::Device::Language::Glsl300es);
+    gpu::NullDevice gles(gpu::Language::Glsl300es);
     try {
         (void)shader.getResource()->getProgram(gles, preparations, "sprite");
         ADD_FAILURE() << "A program without the language of the device was made.";
@@ -739,7 +739,7 @@ TEST_F(ShaderTest, NamesTheLanguageAProgramLacks) {
 
     shader.getResource()->prepare(gles, preparations, "sprite");
     EXPECT_EQ(gles.getPreparedPrograms(), 0);
-    gpu::NullDevice metal(gpu::Device::Language::MetalMacos);
+    gpu::NullDevice metal(gpu::Language::MetalMacos);
     const graphics::ShaderResource::Decode& decode = shader.getResource()->request(metal, preparations, "sprite");
     decode.task.wait();
     shader.getResource()->prepare(metal, preparations, "sprite");
@@ -754,7 +754,7 @@ TEST_F(ShaderTest, ReadsTheSpirvModulesAndTheirDescriptorSets) {
     const graphics::Shader shader = graphics::Shader::parse(test::ShaderPackages::write(test::ShaderPackages::withTarget(test::ShaderPackages::kSpirv, module, bindings)));
 
     test::EngineFixture fixture;
-    gpu::NullDevice vulkan(gpu::Device::Language::Spirv);
+    gpu::NullDevice vulkan(gpu::Language::Spirv);
     const gpu::NullDevice::ProgramRecord& record = vulkan.getProgramRecord(shader.getResource()->getProgram(vulkan, fixture.engine().getGraphics().getPreparations(), "sprite").program.get());
     EXPECT_EQ(record.vertexBytes, 8U);
     EXPECT_EQ(record.fragmentBytes, 8U);
@@ -780,7 +780,7 @@ TEST_F(ShaderTest, ReplacesTheCodeWhenItReloads) {
     shader.replace(graphics::Shader::parse(test::ShaderPackages::write(test::ShaderPackages::withTarget(test::ShaderPackages::kSpirv, std::vector<std::byte>(12), bindings))));
 
     test::EngineFixture fixture;
-    gpu::NullDevice vulkan(gpu::Device::Language::Spirv);
+    gpu::NullDevice vulkan(gpu::Language::Spirv);
     const gpu::NullDevice::ProgramRecord& record = vulkan.getProgramRecord(shader.getResource()->getProgram(vulkan, fixture.engine().getGraphics().getPreparations(), "sprite").program.get());
     EXPECT_EQ(record.vertexBytes, 12U);
     EXPECT_EQ(record.fragmentBytes, 12U);
@@ -792,8 +792,8 @@ TEST_F(ShaderTest, ReadsTheCodeOfAPortAndItsBindings) {
     const graphics::Shader shader = graphics::Shader::parse(test::ShaderPackages::write(test::ShaderPackages::withTarget(test::ShaderPackages::kPort, test::ShaderPackages::bytes("PORT"), bindings)));
 
     test::EngineFixture fixture;
-    gpu::NullDevice port(gpu::Device::Language::Port, gpu::NullDevice::getDefaultCapabilities(), gpu::Device::Api::Port);
-    EXPECT_EQ(port.getApi(), gpu::Device::Api::Port);
+    gpu::NullDevice port(gpu::Language::Port, gpu::NullDevice::getDefaultCapabilities(), gpu::Api::Port);
+    EXPECT_EQ(port.getApi(), gpu::Api::Port);
     const gpu::NullDevice::ProgramRecord& record = port.getProgramRecord(shader.getResource()->getProgram(port, fixture.engine().getGraphics().getPreparations(), "sprite").program.get());
     EXPECT_EQ(record.vertexBytes, 4U);
     EXPECT_EQ(record.fragmentBytes, 4U);

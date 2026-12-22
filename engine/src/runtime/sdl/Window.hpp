@@ -22,7 +22,7 @@ class Window final : public platform::NativeWindow {
     ~Window() override;
 
     // Opens the window hidden, with the options of the app and what the graphics API draws through: a Metal layer, a Vulkan surface or a context of OpenGL. Throws `std::runtime_error` when the system cannot make such a window, so the runtime tries the next graphics API.
-    void open(const core::AppConfig::Window& options, gpu::Device::Api api);
+    void open(const core::AppConfig::Window& options, gpu::Api api);
     void close() noexcept;
     void show();
 
@@ -30,7 +30,7 @@ class Window final : public platform::NativeWindow {
         return window;
     }
 
-    [[nodiscard]] gpu::Device::Api getApi() const noexcept {
+    [[nodiscard]] gpu::Api getApi() const noexcept {
         return api;
     }
 
@@ -88,14 +88,14 @@ class Window final : public platform::NativeWindow {
     [[nodiscard]] float queryScale() const noexcept override;
 
   private:
-    [[nodiscard]] static SDL_WindowFlags getFlags(const core::AppConfig::Window& options, gpu::Device::Api api) noexcept;
-    static void describeGl(const core::AppConfig::Window& options, gpu::Device::Api api);
+    [[nodiscard]] static SDL_WindowFlags getFlags(const core::AppConfig::Window& options, gpu::Api api) noexcept;
+    static void describeGl(const core::AppConfig::Window& options, gpu::Api api);
     void attachApi();
     void readHandles() noexcept;
     [[nodiscard]] gpu::Surface getNativeSurface() const;
 
     SDL_Window* window = nullptr;
-    gpu::Device::Api api = gpu::Device::Api::None;
+    gpu::Api api = gpu::Api::None;
     SDL_MetalView metalView = nullptr;
     std::unique_ptr<GlContext> gl;
     int sampleCount = 1;

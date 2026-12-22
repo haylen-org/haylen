@@ -1,16 +1,16 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3dc295b6beed10cbf7e7ae041bc052ca8df141e09ce84132399b3e8842d4a146`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d85477eac34684191743a38b29e9ca0e2a14f7319b372ba1ff30c8f653bb1455`.
 #pragma once
 
 #include <exception>
 #include <lua.hpp>
 #include <string_view>
 
+#include "haylen/gpu/SurfaceKind.hpp"
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/platform/GpuSurface.hpp"
-#include "haylen/platform/GpuSurfaceKind.hpp"
 #include "haylen/platform/OutputsClient.hpp"
 #include "haylen/platform/OutputsProvider.hpp"
 
@@ -163,7 +163,7 @@ class ScriptedOutputs final : public haylen::platform::OutputsProvider, public h
         haylen::platform::GpuSurface result;
         lua_getfield(L, table, "kind");
         if (!lua_isnil(L, -1)) {
-            result.kind = haylen::lua::Stack::read<haylen::platform::GpuSurfaceKind>(L, -1);
+            result.kind = haylen::lua::Stack::read<haylen::gpu::SurfaceKind>(L, -1);
         }
         lua_pop(L, 1);
         lua_getfield(L, table, "layer");

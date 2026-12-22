@@ -59,7 +59,7 @@ void RecordingNativeViews::Overlay::update(const platform::NativeOverlayClient::
 platform::GpuSurface RecordingNativeViews::Overlay::getSurface() noexcept {
     const auto width = static_cast<std::int32_t>(frame.rect.width);
     const auto height = static_cast<std::int32_t>(frame.rect.height);
-    return {.kind = platform::GpuSurfaceKind::Gl, .width = width, .height = height, .windowWidth = width, .windowHeight = height, .sampleCount = 1, .transparent = true, .detached = true};
+    return {.kind = gpu::SurfaceKind::Gl, .width = width, .height = height, .windowWidth = width, .windowHeight = height, .sampleCount = 1, .transparent = true, .detached = true};
 }
 
 void RecordingNativeViews::Overlay::release() noexcept {

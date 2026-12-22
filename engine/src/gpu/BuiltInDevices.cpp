@@ -39,43 +39,43 @@ std::unique_ptr<Devices::Provider> BuiltInDevices::make(Provider::Create factory
     return std::make_unique<Provider>(factory, request);
 }
 
-std::unique_ptr<Devices::Provider> BuiltInDevices::find(Device::Api api) {
+std::unique_ptr<Devices::Provider> BuiltInDevices::find(Api api) {
     switch (api) {
 #if defined(HAYLEN_GPU_PORT)
-    case Device::Api::Port:
+    case Api::Port:
         return make(&port::Device::create);
 #endif
 #if defined(HAYLEN_GPU_METAL)
-    case Device::Api::Metal:
+    case Api::Metal:
         return make(&metal::Device::create);
 #endif
 #if defined(HAYLEN_GPU_DIRECT3D12)
-    case Device::Api::Direct3D12:
+    case Api::Direct3D12:
         return make(&d3d12::Device::create);
 #endif
 #if defined(HAYLEN_GPU_DIRECT3D11)
-    case Device::Api::Direct3D11:
+    case Api::Direct3D11:
         return make(&d3d11::Device::create);
 #endif
 #if defined(HAYLEN_GPU_VULKAN)
-    case Device::Api::Vulkan:
+    case Api::Vulkan:
         return make(&vulkan::Device::create);
 #endif
 #if defined(HAYLEN_GPU_WEBGPU)
-    case Device::Api::WebGpu:
+    case Api::WebGpu:
         return make(&webgpu::Device::create, &webgpu::Device::prepare);
 #endif
 #if defined(HAYLEN_GPU_OPENGL)
-    case Device::Api::OpenGl:
-        return make([](const std::optional<Surface>& surface, const DeviceOptions& options) { return opengl::Device::create(Device::Api::OpenGl, surface, options); });
+    case Api::OpenGl:
+        return make([](const std::optional<Surface>& surface, const DeviceOptions& options) { return opengl::Device::create(Api::OpenGl, surface, options); });
 #endif
 #if defined(HAYLEN_GPU_OPENGLES)
-    case Device::Api::OpenGlEs:
-        return make([](const std::optional<Surface>& surface, const DeviceOptions& options) { return opengl::Device::create(Device::Api::OpenGlEs, surface, options); });
+    case Api::OpenGlEs:
+        return make([](const std::optional<Surface>& surface, const DeviceOptions& options) { return opengl::Device::create(Api::OpenGlEs, surface, options); });
 #endif
 #if defined(HAYLEN_GPU_WEBGL2)
-    case Device::Api::WebGl2:
-        return make([](const std::optional<Surface>& surface, const DeviceOptions& options) { return opengl::Device::create(Device::Api::WebGl2, surface, options); });
+    case Api::WebGl2:
+        return make([](const std::optional<Surface>& surface, const DeviceOptions& options) { return opengl::Device::create(Api::WebGl2, surface, options); });
 #endif
     default:
         return nullptr;

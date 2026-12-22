@@ -126,7 +126,7 @@ TEST_F(NullDeviceTest, RejectsPipelinesWhoseColorsBlendApartWithoutIndependentBl
 
     Device::Capabilities capabilities = NullDevice::getDefaultCapabilities();
     capabilities.independentBlend = true;
-    NullDevice independent(Device::Language::None, capabilities);
+    NullDevice independent(Language::None, capabilities);
     const Device::Program made = independent.makeProgram({.label = "empty"});
     EXPECT_NO_THROW((void)independent.makePipeline({.program = made, .colors = blends, .label = "blends"}));
 
@@ -228,7 +228,7 @@ TEST_F(NullDeviceTest, ChecksTheSampleCountsAndTheSizesOfEachKindOfImage) {
     capabilities.getFormat(Device::PixelFormat::Depth24Stencil8).sampleCounts = 1 | 4;
     capabilities.maxVolumeSize = 16;
     capabilities.maxCubeSize = 32;
-    NullDevice device(Device::Language::None, capabilities);
+    NullDevice device(Language::None, capabilities);
 
     EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeImage({.width = 4, .height = 4, .sampleCount = 4, .format = Device::PixelFormat::R32Float, .kind = Device::ImageKind::RenderTarget, .label = "floats"}); }), gpu::ContractError::Rule::Image);
     EXPECT_NO_THROW((void)device.makeImage({.width = 4, .height = 4, .sampleCount = 8, .format = Device::PixelFormat::Rgba16Float, .kind = Device::ImageKind::RenderTarget, .label = "halves"}));
@@ -392,7 +392,7 @@ TEST_F(NullDeviceTest, ReadsTheSamplesOfMultisampledImagesThroughMultisampledSlo
 
     Device::Capabilities capabilities = NullDevice::getDefaultCapabilities();
     capabilities.multisampledTextures = false;
-    NullDevice limited(Device::Language::None, capabilities);
+    NullDevice limited(Language::None, capabilities);
     EXPECT_EQ(test::ContractRule::of([&] { (void)limited.makeProgram({.textures = textures, .samplers = samplers, .label = "samples"}); }), gpu::ContractError::Rule::Program);
 }
 
@@ -402,7 +402,7 @@ TEST_F(NullDeviceTest, ChecksSamplersAgainstTheCapabilities) {
     capabilities.maxAnisotropy = 8;
     capabilities.maxLodBias = 0.0F;
     capabilities.borderColors = false;
-    NullDevice device(Device::Language::None, capabilities);
+    NullDevice device(Language::None, capabilities);
 
     EXPECT_NO_THROW((void)device.makeSampler({.mipmap = Device::Filter::Linear, .maxAnisotropy = 8, .label = "anisotropic"}));
     EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeSampler({.mipmap = Device::Filter::Linear, .maxAnisotropy = 16}); }), gpu::ContractError::Rule::Sampler);
@@ -419,7 +419,7 @@ TEST_F(NullDeviceTest, ChecksSamplersAgainstTheCapabilities) {
 TEST_F(NullDeviceTest, MakesCompressedTexturesOfWholeBlocks) {
     Device::Capabilities capabilities = NullDevice::getDefaultCapabilities();
     capabilities.getFormat(Device::PixelFormat::Astc6x6).sample = false;
-    NullDevice device(Device::Language::None, capabilities);
+    NullDevice device(Language::None, capabilities);
 
     // A level of 8 by 8 pixels holds four blocks of BC7, and its second level of 4 by 4 pixels one block.
     const std::vector<std::byte> large(64);
@@ -524,7 +524,7 @@ TEST_F(NullDeviceTest, ChecksTheUsagesAndTheUpdateOfBuffers) {
     capabilities.maxVertexStorageBuffers = 0;
     capabilities.maxFragmentStorageBuffers = 0;
     capabilities.indirectBuffers = false;
-    NullDevice limited(Device::Language::None, capabilities);
+    NullDevice limited(Language::None, capabilities);
     EXPECT_EQ(test::ContractRule::of([&] { (void)limited.makeBuffer({.size = 64, .usage = {.storage = true}, .update = Device::BufferUpdate::Dynamic, .label = "storage"}); }), gpu::ContractError::Rule::Buffer);
     EXPECT_EQ(test::ContractRule::of([&] { (void)limited.makeBuffer({.size = 64, .usage = {.indirect = true}, .update = Device::BufferUpdate::Dynamic, .label = "indirect"}); }), gpu::ContractError::Rule::Buffer);
 }
@@ -641,7 +641,7 @@ TEST_F(NullDeviceTest, BindsWholeStorageBuffersWithinTheLimitsOfEachStage) {
 
     Device::Capabilities capabilities = NullDevice::getDefaultCapabilities();
     capabilities.maxVertexStorageBuffers = 1;
-    NullDevice limited(Device::Language::None, capabilities);
+    NullDevice limited(Language::None, capabilities);
     const std::array<Device::StorageBinding, 2> twoInVertex{{{.slot = 0, .size = 16}, {.slot = 1, .size = 16, .binding = 1}}};
     EXPECT_EQ(test::ContractRule::of([&] { (void)limited.makeProgram({.storageBuffers = twoInVertex, .label = "two"}); }), gpu::ContractError::Rule::Program);
     EXPECT_NO_THROW((void)limited.makeProgram({.storageBuffers = std::span(twoInVertex).first(1), .label = "one"}));
@@ -873,7 +873,7 @@ TEST_F(NullDeviceTest, ChecksCubeArraysAndTheTypesOfDepthImages) {
 
     Device::Capabilities capabilities = NullDevice::getDefaultCapabilities();
     capabilities.cubeArrays = false;
-    NullDevice limited(Device::Language::None, capabilities);
+    NullDevice limited(Language::None, capabilities);
     EXPECT_EQ(test::ContractRule::of([&] { (void)limited.makeImage({.type = Device::TextureType::CubeArray, .width = 4, .height = 4, .layers = 6, .kind = Device::ImageKind::RenderTarget, .label = "cubes"}); }), gpu::ContractError::Rule::Image);
 }
 
@@ -913,7 +913,7 @@ TEST_F(NullDeviceTest, MakesViewsOfTheRangesThatTheirImagesHold) {
 
     Device::Capabilities capabilities = NullDevice::getDefaultCapabilities();
     capabilities.imageViews = false;
-    NullDevice limited(Device::Language::None, capabilities);
+    NullDevice limited(Language::None, capabilities);
     const Device::Image image = limited.makeImage({.width = 8, .height = 8, .mipLevels = 2, .kind = Device::ImageKind::RenderTarget, .label = "flat"});
     EXPECT_EQ(test::ContractRule::of([&] { (void)limited.makeView({.image = image}); }), gpu::ContractError::Rule::View);
 }
@@ -972,7 +972,7 @@ TEST_F(NullDeviceTest, WritesEveryMipLevelAndLayerOfDynamicImages) {
 TEST_F(NullDeviceTest, GeneratesTheMipLevelsOfDynamicImagesAndRenderTargets) {
     Device::Capabilities capabilities = NullDevice::getDefaultCapabilities();
     capabilities.getFormat(Device::PixelFormat::Rgba16Float).mipmaps = false;
-    NullDevice device(Device::Language::None, capabilities);
+    NullDevice device(Language::None, capabilities);
     const Device::Image dynamic = device.makeImage({.type = Device::TextureType::Cube, .width = 4, .height = 4, .layers = 6, .mipLevels = 3, .kind = Device::ImageKind::Dynamic, .label = "dynamic"});
     const Device::Image target = device.makeImage({.width = 4, .height = 4, .mipLevels = 3, .kind = Device::ImageKind::RenderTarget, .label = "target"});
     device.generateMipmaps(dynamic);
@@ -1045,7 +1045,7 @@ TEST_F(NullDeviceTest, AttachesDepthAndResolvesAtAMipLevelAndALayer) {
 TEST_F(NullDeviceTest, DrawsDepthIntoLaterLayersOnlyWithTheCapability) {
     Device::Capabilities capabilities = NullDevice::getDefaultCapabilities();
     capabilities.depthLayers = false;
-    NullDevice device(Device::Language::None, capabilities);
+    NullDevice device(Language::None, capabilities);
     const Device::Image cascades = device.makeImage({.type = Device::TextureType::Array, .width = 4, .height = 4, .layers = 3, .format = Device::PixelFormat::Depth32Float, .kind = Device::ImageKind::DepthStencil, .label = "cascades"});
     const Device::Image faces = device.makeImage({.type = Device::TextureType::Cube, .width = 4, .height = 4, .layers = 6, .format = Device::PixelFormat::Depth16, .kind = Device::ImageKind::DepthStencil, .label = "faces"});
     const Device::Image colors = device.makeImage({.type = Device::TextureType::Array, .width = 4, .height = 4, .layers = 3, .kind = Device::ImageKind::RenderTarget, .label = "colors"});
@@ -1152,7 +1152,7 @@ TEST_F(NullDeviceTest, KeepsNothingOfTransientImagesPastTheirPass) {
 TEST_F(NullDeviceTest, ResolvesDepthByTheModesOfTheDevice) {
     Device::Capabilities capabilities = NullDevice::getDefaultCapabilities();
     capabilities.depthResolves = 1U << static_cast<unsigned>(Device::DepthResolve::SampleZero);
-    NullDevice device(Device::Language::None, capabilities);
+    NullDevice device(Language::None, capabilities);
     const Device::Image samples = device.makeImage({.width = 4, .height = 4, .sampleCount = 4, .format = Device::PixelFormat::Depth32Float, .kind = Device::ImageKind::DepthStencil, .label = "samples"});
     const Device::Image depth = device.makeImage({.type = Device::TextureType::Array, .width = 8, .height = 8, .layers = 2, .mipLevels = 2, .format = Device::PixelFormat::Depth32Float, .kind = Device::ImageKind::DepthStencil, .label = "depth"});
     EXPECT_NO_THROW(device.beginPass({.depthStencil = Device::DepthStencilAttachment{.image = samples, .resolve = depth, .resolveMipLevel = 1, .resolveLayer = 1}}));
@@ -1190,7 +1190,7 @@ TEST_F(NullDeviceTest, ResolvesDepthByTheModesOfTheDevice) {
 
     Device::Capabilities lacking = NullDevice::getDefaultCapabilities();
     lacking.depthResolves = 0;
-    NullDevice without(Device::Language::None, lacking);
+    NullDevice without(Language::None, lacking);
     const Device::Image lackingSamples = without.makeImage({.width = 4, .height = 4, .sampleCount = 4, .format = Device::PixelFormat::Depth16, .kind = Device::ImageKind::DepthStencil, .label = "samples"});
     const Device::Image lackingDepth = without.makeImage({.width = 4, .height = 4, .format = Device::PixelFormat::Depth16, .kind = Device::ImageKind::DepthStencil, .label = "depth"});
     EXPECT_EQ(test::ContractRule::of([&] { without.beginPass({.depthStencil = Device::DepthStencilAttachment{.image = lackingSamples, .resolve = lackingDepth}}); }), gpu::ContractError::Rule::PassAttachments);

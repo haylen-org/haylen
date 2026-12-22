@@ -50,7 +50,7 @@ void CompositionOverlay::update(const NativeOverlayClient::Frame& frame) {
 GpuSurface CompositionOverlay::getSurface() noexcept {
     IDCompositionVisual* visual = content.Get();
     IDCompositionDevice2* device = composition.Get();
-    return {.kind = GpuSurfaceKind::DirectComposition, .layer = reinterpret_cast<std::uint64_t>(visual), .window = reinterpret_cast<std::uint64_t>(NativeWindow::getHandle()), .display = reinterpret_cast<std::uint64_t>(device), .width = width, .height = height, .windowWidth = windowWidth, .windowHeight = windowHeight, .sampleCount = 1, .vsync = true, .transparent = true};
+    return {.kind = gpu::SurfaceKind::DirectComposition, .layer = reinterpret_cast<std::uint64_t>(visual), .window = reinterpret_cast<std::uint64_t>(NativeWindow::getHandle()), .display = reinterpret_cast<std::uint64_t>(device), .width = width, .height = height, .windowWidth = windowWidth, .windowHeight = windowHeight, .sampleCount = 1, .vsync = true, .transparent = true};
 }
 
 void CompositionOverlay::release() noexcept {

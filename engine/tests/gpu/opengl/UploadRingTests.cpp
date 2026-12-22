@@ -49,6 +49,6 @@ TEST_P(UploadRingTest, GrowsWhenAFrameWritesMoreThanItsRegion) {
     EXPECT_EQ(slice.offset, 0U);
 }
 
-INSTANTIATE_TEST_SUITE_P(Flavours, UploadRingTest, ::testing::Values(Device::Api::OpenGl, Device::Api::OpenGlEs), OpenGlTest::getFlavourName);
+INSTANTIATE_TEST_SUITE_P(Flavours, UploadRingTest, ::testing::Values(Api::OpenGl, Api::OpenGlEs), OpenGlTest::getFlavourName);
 
 } // namespace haylen::gpu::opengl

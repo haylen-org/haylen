@@ -18,7 +18,7 @@ void CaptureRequest::begin(gpu::Device& gpu, int frames, const std::filesystem::
     }
 
     gpu::Device::CaptureSupport support = gpu.getCaptureSupport();
-    if (support.tool == gpu::Device::CaptureTool::None) {
+    if (support.tool == gpu::CaptureTool::None) {
         throw std::runtime_error(std::move(support.missing));
     }
 

@@ -46,7 +46,7 @@ Context::Context(const Instance& owner, VkSurfaceKHR surface, DeviceOptions::Ada
     vkGetPhysicalDeviceProperties(physicalDevice, &properties);
     apiVersion = std::min(properties.apiVersion, owner.getApiVersion());
 
-    const DriverIssues::Driver driver{.api = gpu::Device::Api::Vulkan, .renderer = properties.deviceName, .versionNumber = properties.driverVersion};
+    const DriverIssues::Driver driver{.api = gpu::Api::Vulkan, .renderer = properties.deviceName, .versionNumber = properties.driverVersion};
     const std::optional<std::string_view> unnamed = DriverIssues::find(driver, DriverIssues::Issue::NoObjectNames);
     if (owner.hasDebugUtils() && unnamed) {
         core::Log::info("The Vulkan device works around its driver. {}", *unnamed);
@@ -71,7 +71,7 @@ Context::Candidate Context::rate(VkPhysicalDevice candidate, VkSurfaceKHR surfac
         return {};
     }
 
-    const DriverIssues::Driver driver{.api = gpu::Device::Api::Vulkan, .renderer = described.deviceName, .versionNumber = described.driverVersion};
+    const DriverIssues::Driver driver{.api = gpu::Api::Vulkan, .renderer = described.deviceName, .versionNumber = described.driverVersion};
     if (const std::optional<std::string_view> reason = DriverIssues::find(driver, DriverIssues::Issue::AvoidApi)) {
         return {.avoided = *reason};
     }

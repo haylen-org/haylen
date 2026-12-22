@@ -18,8 +18,8 @@ class Capturer final : public FrameCapture::Tool {
     // The capturer of the device, or null when Metal writes no GPU traces for the process.
     [[nodiscard]] static std::unique_ptr<Capturer> find(id<MTLDevice> device);
 
-    [[nodiscard]] Device::CaptureTool getKind() const noexcept override {
-        return Device::CaptureTool::MetalFrameCapture;
+    [[nodiscard]] CaptureTool getKind() const noexcept override {
+        return CaptureTool::MetalFrameCapture;
     }
 
     // Metal writes the document of the path with the extension `.gputrace`, which must not exist yet.

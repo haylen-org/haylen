@@ -30,6 +30,7 @@ void GraphicsPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.graphics");
     definition.setName("Graphics");
     definition.provide(externalTextures);
+    definition.provide(gpu::DeviceClient::kName, deviceService.getObject());
     definition.hook<&GraphicsPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&GraphicsPlugin::uploadExternalTextures>(core::Stages::kPreUpdate);
 }
@@ -37,6 +38,7 @@ void GraphicsPlugin::define(core::PluginDefinition& definition) {
 void GraphicsPlugin::start(core::Engine& engine) {
     assets::Manager& assets = engine.getAssets();
     Device& device = engine.getGraphics();
+    deviceService.start(device);
     addTextures(assets, device);
     addImages(assets);
     addColorLuts(assets, device);
@@ -47,6 +49,7 @@ void GraphicsPlugin::start(core::Engine& engine) {
 
 void GraphicsPlugin::stop(core::Engine&) {
     externalTextures.clear();
+    deviceService.stop();
 }
 
 void GraphicsPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {

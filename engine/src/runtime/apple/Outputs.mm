@@ -41,7 +41,7 @@ std::string Outputs::open(std::uint32_t number, std::string_view display, const 
     entry.window.rootViewController = controller;
 
     entry.report.surface = surface;
-    entry.report.surface->kind = gpu::Surface::Kind::MetalLayer;
+    entry.report.surface->kind = gpu::SurfaceKind::MetalLayer;
     entry.report.surface->layer = (__bridge void*)entry.view.layer;
     entry.report.surface->transparent = false;
     resize(number);

@@ -56,7 +56,7 @@ class SecondSurface::Native final {
     }
 
     [[nodiscard]] gpu::Surface describe() const noexcept {
-        return {.kind = gpu::Surface::Kind::Win32, .window = window, .display = GetModuleHandleW(nullptr)};
+        return {.kind = gpu::SurfaceKind::Win32, .window = window, .display = GetModuleHandleW(nullptr)};
     }
 
   private:
@@ -86,7 +86,7 @@ class SecondSurface::Native final {
     }
 
     [[nodiscard]] gpu::Surface describe() const noexcept {
-        return {.kind = gpu::Surface::Kind::Xlib, .window = reinterpret_cast<void*>(static_cast<std::uintptr_t>(window)), .display = display};
+        return {.kind = gpu::SurfaceKind::Xlib, .window = reinterpret_cast<void*>(static_cast<std::uintptr_t>(window)), .display = display};
     }
 
   private:
@@ -106,7 +106,7 @@ class SecondSurface::Native final {
     }
 
     [[nodiscard]] gpu::Surface describe() const noexcept {
-        return {.kind = gpu::Surface::Kind::WebCanvas, .canvas = selector};
+        return {.kind = gpu::SurfaceKind::WebCanvas, .canvas = selector};
     }
 
   private:
@@ -127,7 +127,7 @@ class SecondSurface::Native final {
 SecondSurface::SecondSurface(const gpu::Device& device, OffscreenSurface& offscreen, int width, int height) {
     if (gpu::Devices::usesGlContext(device.getApi())) {
         drawable = offscreen.makeDrawable(width, height);
-        surface = {.kind = gpu::Surface::Kind::Gl, .gl = drawable.get()};
+        surface = {.kind = gpu::SurfaceKind::Gl, .gl = drawable.get()};
     } else {
         native = std::make_unique<Native>(width, height, device);
         surface = native->describe();

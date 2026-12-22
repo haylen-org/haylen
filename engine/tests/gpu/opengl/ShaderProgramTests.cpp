@@ -23,7 +23,7 @@ class ShaderProgramTest : public OpenGlTest {
 
         opened.gl.load(*context, GetParam());
         opened.state.reset();
-        const std::string header = GetParam() == Device::Api::OpenGl ? "#version 430\n" : "#version 300 es\nprecision highp float;\n";
+        const std::string header = GetParam() == Api::OpenGl ? "#version 430\n" : "#version 300 es\nprecision highp float;\n";
         vertex = header + "layout(std140) uniform tint { vec4 tints[2]; };\nin vec2 position;\nout vec4 shade;\nvoid main() { shade = tints[0] + tints[1]; gl_Position = vec4(position, 0.0, 1.0); }\n";
         fragment = header + "uniform highp sampler2D picture;\nin vec4 shade;\nout vec4 color;\nvoid main() { color = shade * texture(picture, vec2(0.5)); }\n";
     }
@@ -126,7 +126,7 @@ TEST_P(ShaderProgramTest, KeepsTheBlocksAndUnitsOfAVertexStageThatFlipsRows) {
 
 // The vertex stage of a material calls a function of the shader library named `haylen_vertex_main` from its entry point, which the stage that flips rows renames without meeting it.
 TEST_P(ShaderProgramTest, FlipsTheRowsOfAVertexStageThatCallsTheVertexFunctionOfTheShaderLibrary) {
-    const std::string header = GetParam() == Device::Api::OpenGl ? "#version 430\n" : "#version 300 es\nprecision highp float;\n";
+    const std::string header = GetParam() == Api::OpenGl ? "#version 430\n" : "#version 300 es\nprecision highp float;\n";
     vertex = header + "layout(std140) uniform tint { vec4 tints[2]; };\nin vec2 position;\nout vec4 shade;\nvoid haylen_vertex_main() { shade = tints[0] + tints[1]; gl_Position = vec4(position, 0.0, 1.0); }\nvoid main() { haylen_vertex_main(); }\n";
     const ShaderProgram program(opened, describe(), true);
     ASSERT_NE(program.findBlock(2), nullptr);
@@ -146,8 +146,8 @@ TEST_P(ShaderProgramTest, NamesTheProgramWhoseFlippingVertexStageHasNoVersionLin
 
 // The fragment stage of a program that flips rows reads which face it draws through the sign of the turn, which the vertex stage hands it in a flat varying declared after the extensions of the package, so the fragment stage gains no uniform, which some drivers count after the registers of its uniform blocks.
 TEST_P(ShaderProgramTest, ReadsTheFaceOfAFragmentStageThatFlipsRowsThroughAVaryingAfterItsExtensions) {
-    const std::string version = GetParam() == Device::Api::OpenGl ? "#version 430\n" : "#version 300 es\n";
-    const std::string precision = GetParam() == Device::Api::OpenGl ? "" : "precision highp float;\n";
+    const std::string version = GetParam() == Api::OpenGl ? "#version 430\n" : "#version 300 es\n";
+    const std::string precision = GetParam() == Api::OpenGl ? "" : "precision highp float;\n";
     fragment = version + "#extension all : warn\n" + precision + "uniform highp sampler2D picture;\nin vec4 shade;\nout vec4 color;\nvoid main() { color = gl_FrontFacing ? shade * texture(picture, vec2(0.5)) : vec4(0.0); }\n";
     recordSources();
     const ShaderProgram program(opened, describe(), true);
@@ -180,6 +180,6 @@ TEST_P(ShaderProgramTest, NamesTheProgramWhoseFacingFragmentStageHasNoVersionLin
     }
 }
 
-INSTANTIATE_TEST_SUITE_P(Flavours, ShaderProgramTest, ::testing::Values(Device::Api::OpenGl, Device::Api::OpenGlEs), OpenGlTest::getFlavourName);
+INSTANTIATE_TEST_SUITE_P(Flavours, ShaderProgramTest, ::testing::Values(Api::OpenGl, Api::OpenGlEs), OpenGlTest::getFlavourName);
 
 } // namespace haylen::gpu::opengl

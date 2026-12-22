@@ -15,6 +15,9 @@
 #include <vector>
 
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/gpu/Api.hpp"
+#include "haylen/gpu/CaptureTool.hpp"
+#include "haylen/gpu/Language.hpp"
 #include "haylen/gpu/Surface.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Mat4.hpp"
@@ -29,47 +32,10 @@ namespace haylen::gpu {
 // The graphics device of the RHI of Haylen: the buffers, images, samplers, programs and pipelines that the renderers of the engine create, and the passes and draws they record, with no type of the graphics API behind it. Each graphics API has its device, which draws into the surface of the window the platform opened, and the renderers of every dimension share it. Every method runs on the frame thread. Methods that create an object throw `std::runtime_error` with a clear sentence when the device has no room for it or rejects it.
 class Device {
   public:
-    // The shader language that the device runs, which picks the code of a program in a shader package. The device of the headless platform runs none, and `Port` is the language of the device of a port, whose shader tool writes its code into the packages. Every language but `Glsl300es` reads storage buffers, so its programs compile with `HAYLEN_STORAGE_BUFFERS`.
-    enum class Language : std::uint8_t {
-        None,
-        MetalMacos,
-        MetalIos,
-        MetalIosSimulator,
-        Hlsl5,
-        Glsl430,
-        Glsl300es,
-        Glsl310es,
-        Wgsl,
-        Spirv,
-        Port,
-    };
-
     // Whether the programs of the language read storage buffers, which every language but `Glsl300es` and `None` does.
     [[nodiscard]] static constexpr bool readsStorageBuffers(Language language) noexcept {
         return language != Language::Glsl300es && language != Language::None;
     }
-
-    // The graphics API that the device draws through, which every device names the same way. The device of the headless platform draws through none, and `Port` is the API of the device that a port of the engine to another platform adds, since a build holds at most one port.
-    enum class Api : std::uint8_t {
-        None,
-        Metal,
-        Direct3D11,
-        Direct3D12,
-        Vulkan,
-        OpenGl,
-        OpenGlEs,
-        WebGl2,
-        WebGpu,
-        Port,
-    };
-
-    // The tool of a graphics API that records the commands of frames into a capture file, which its debugger opens: the frame capture of Metal, which writes a `.gputrace` document, RenderDoc, which writes an `.rdc` file, and PIX, which writes a `.wpix` file.
-    enum class CaptureTool : std::uint8_t {
-        None,
-        MetalFrameCapture,
-        RenderDoc,
-        Pix,
-    };
 
     // The formats of images. The depth formats belong to depth and stencil attachments, and a device that lacks `Depth24Stencil8` gives `Depth32FloatStencil8` its place. The block compressed formats of the BC, ETC2, EAC and ASTC families hold blocks of pixels that a device samples as they are, which images take only as textures and never as attachments, and the `Hdr` formats of ASTC hold the blocks of its HDR profile.
     enum class PixelFormat : std::uint8_t {
@@ -993,30 +959,6 @@ class Device {
 } // namespace haylen::gpu
 
 namespace haylen::core {
-
-template <> struct EnumNames<haylen::gpu::Device::Api> : EnumTable<haylen::gpu::Device::Api> {
-    static constexpr std::array<Entry, 10> kNames{{
-        {"none", Value::None},
-        {"metal", Value::Metal},
-        {"direct3D11", Value::Direct3D11},
-        {"direct3D12", Value::Direct3D12},
-        {"vulkan", Value::Vulkan},
-        {"openGl", Value::OpenGl},
-        {"openGlEs", Value::OpenGlEs},
-        {"webGl2", Value::WebGl2},
-        {"webGpu", Value::WebGpu},
-        {"port", Value::Port},
-    }};
-};
-
-template <> struct EnumNames<haylen::gpu::Device::CaptureTool> : EnumTable<haylen::gpu::Device::CaptureTool> {
-    static constexpr std::array<Entry, 4> kNames{{
-        {"none", Value::None},
-        {"metalFrameCapture", Value::MetalFrameCapture},
-        {"renderDoc", Value::RenderDoc},
-        {"pix", Value::Pix},
-    }};
-};
 
 template <> struct EnumNames<haylen::gpu::Device::PixelFormat> : EnumTable<haylen::gpu::Device::PixelFormat> {
     static constexpr std::array<Entry, 83> kNames{{

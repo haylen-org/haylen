@@ -224,7 +224,7 @@ TEST_P(GpuSurfaceTest, StretchesADrawableSmallerThanItsWindow) {
 
 // A platform reads the input of a frame once the wait for the display returns, so the age of that input on the screen counts the frames that the GPU still had to finish then. Each frame here gives the GPU far more work than it takes the CPU to record, as a frame that would let the CPU run ahead of the GPU does, and presents a surface. The copy of the target of each frame starts after its commit and comes before the next frame on the GPU. Once the wait after a frame returns, the GPU finished the frame before it, so the copy of the frame before that one finished too, and the input of the next frame waits behind one frame at most.
 TEST_P(GpuSurfaceTest, ReadsTheInputOfAFrameBehindOneFrameAtMost) {
-    if (GetParam() == Device::Api::WebGpu || GetParam() == Device::Api::WebGl2) {
+    if (GetParam() == Api::WebGpu || GetParam() == Api::WebGl2) {
         GTEST_SKIP() << "The browser paces the frames of a page by its animation frames, and a page may not wait for the GPU.";
     }
 

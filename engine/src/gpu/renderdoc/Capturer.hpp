@@ -17,8 +17,8 @@ class Capturer final : public FrameCapture::Tool {
     // The API of the RenderDoc library that the process holds, which captures the device, such as the `ID3D11Device` of Direct3D 11 or the dispatch table of a `VkInstance`, or every device for null, or null when the process holds no library.
     [[nodiscard]] static std::unique_ptr<Capturer> find(void* device);
 
-    [[nodiscard]] Device::CaptureTool getKind() const noexcept override {
-        return Device::CaptureTool::RenderDoc;
+    [[nodiscard]] CaptureTool getKind() const noexcept override {
+        return CaptureTool::RenderDoc;
     }
 
     // RenderDoc writes a file whose name starts with the path.
