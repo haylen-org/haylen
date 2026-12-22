@@ -6152,6 +6152,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 3
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
+- **Dependencies:** [KB-046](#kb-046)
 
 #### Description
 
