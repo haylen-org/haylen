@@ -2,9 +2,11 @@
 
 #include <cmath>
 #include <cstdint>
+#include <functional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_properties.h>
@@ -13,11 +15,11 @@
 
 #if defined(__APPLE__)
 #include <TargetConditionals.h>
-#elif defined(__EMSCRIPTEN__)
-#include "runtime/web/Page.hpp"
 #endif
 
 namespace haylen::platform::sdl {
+
+Window::Window(std::function<void(int width)> listener) : drawableWidthListener(std::move(listener)) {}
 
 Window::~Window() {
     close();
@@ -127,9 +129,9 @@ void Window::refresh() noexcept {
     windowHeight.store(pixelHeight);
     width.store(size.width);
     height.store(size.height);
-#if defined(__EMSCRIPTEN__)
-    platform::web::Page::setDrawableWidth(size.width);
-#endif
+    if (drawableWidthListener) {
+        drawableWidthListener(size.width);
+    }
 
     if (pixelWidth <= 0 || pixelHeight <= 0) {
         return;

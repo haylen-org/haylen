@@ -27,7 +27,6 @@ class SdlConditionsTest:
         },
         "Hints.cpp": {
             "defined(__APPLE__)": "The header of the targets of Apple that the next conditions read.",
-            "defined(__EMSCRIPTEN__)": "The hints of SDL that name the canvas of the page.",
             "!defined(__APPLE__) || TARGET_OS_OSX": "The hints of the gamepads of SDL, which UIKit apps do not start.",
             "defined(__linux__)": "The hint of SDL that orders the window systems of Linux.",
         },

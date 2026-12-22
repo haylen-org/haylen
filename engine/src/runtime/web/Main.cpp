@@ -15,6 +15,7 @@
 #include "runtime/sdl/Layer.hpp"
 #include "runtime/sdl/Runtime.hpp"
 #include "runtime/web/Editor.hpp"
+#include "runtime/web/Page.hpp"
 #include "runtime/web/PageModifiers.hpp"
 #include "runtime/web/Services.hpp"
 #include "runtime/worker/Layer.hpp"
@@ -57,9 +58,9 @@ int Main::run(int argc, char* argv[]) {
     return sdl::Runtime::run(argc, argv);
 }
 
-// A page plays the mix through its own output, shows an app that cannot go on on its error screen and edits every package that it plays file by file, and its one thread delivers every message only once the frame returns, so the debugger never halts inside a frame there. It hears what the player does with its apps and what every batch of a development server did, reads the scrolls over the canvas on its own and keeps the animation frames of the browser.
+// A page draws into the canvas that it names, follows the size of its drawable, plays the mix through its own output, shows an app that cannot go on on its error screen and edits every package that it plays file by file, and its one thread delivers every message only once the frame returns, so the debugger never halts inside a frame there. It hears what the player does with its apps and what every batch of a development server did, reads the scrolls over the canvas on its own and keeps the animation frames of the browser.
 sdl::Runtime::Parts Main::getPageParts() {
-    return {.player = {.keepsWindowAfterFailure = true, .overlaysEveryPackage = true, .reportReloaded = &Editor::hearReload}, .playsOnAfterReturn = true, .hearPlayer = &Editor::hearPlayer, .readsWheel = false, .followsAnimationFrames = true, .labelsGamepadsByVendor = true};
+    return {.player = {.keepsWindowAfterFailure = true, .overlaysEveryPackage = true, .reportReloaded = &Editor::hearReload}, .playsOnAfterReturn = true, .hearPlayer = &Editor::hearPlayer, .readsWheel = false, .followsAnimationFrames = true, .labelsGamepadsByVendor = true, .canvasSelector = Page::getCanvasSelector(), .followDrawableWidth = &Page::setDrawableWidth};
 }
 
 void Main::scroll(math::Vec2 value, bool precise, int modifiers) {

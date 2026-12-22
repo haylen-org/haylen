@@ -44,9 +44,9 @@ Layer& Runtime::getLayer() {
 }
 
 #if !defined(__APPLE__) || TARGET_OS_OSX
-Runtime::Runtime(const Parts& parts) : gamepads(parts.labelsGamepadsByVendor) {}
+Runtime::Runtime(const Parts& parts) : window(parts.followDrawableWidth), gamepads(parts.labelsGamepadsByVendor) {}
 #else
-Runtime::Runtime(const Parts&) {}
+Runtime::Runtime(const Parts& parts) : window(parts.followDrawableWidth) {}
 #endif
 
 Runtime& Runtime::getRunning() {
@@ -271,7 +271,7 @@ SDL_AppResult Runtime::initialize(int argc, char* argv[]) {
     const core::AppConfig& config = Player::getOpeningConfig();
     window.setMaxPixelDensity(config.window.maxPixelDensity);
     transparent = config.window.transparent;
-    Hints::apply(config);
+    Hints::apply(config, getLayer().parts.canvasSelector);
 
     if (!SDL_Init(kSubsystems)) {
         return failStart("The window system of this machine could not start, so the app cannot open its window.");

@@ -79,6 +79,10 @@ class Runtime final {
         bool followsAnimationFrames = false;
         // Whether the gamepads label their face buttons by the vendor of each controller, as the page does in both of its modes.
         bool labelsGamepadsByVendor = false;
+        // The CSS selector of the canvas that SDL draws into, which only a page has.
+        std::string canvasSelector{};
+        // Hears the width of the drawable whenever the window sizes it, such as the page, which turns framebuffer pixels into page pixels over the canvas.
+        std::function<void(int width)> followDrawableWidth{};
         // Finds the display of SDL that shows a display of the engine where the platform names its displays itself, such as the outputs of a Wayland session.
         std::function<SDL_DisplayID(const Display& display)> findDisplay{};
         // Whether a desktop window shows at once instead of with the first complete frame of the app, such as the window of a Wayland session, which takes frames only once it shows.
