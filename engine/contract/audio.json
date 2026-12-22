@@ -268,6 +268,45 @@
           "returns": {"type": "bytes", "documentation": "The samples of the frames that the mix rendered."}
         }
       ]
+    },
+    {
+      "name": "Recording",
+      "documentation": "One opening of the audio input, which the engine starts once it read its format and stops and releases when the app closes the input. The start and the stop never fail, and a recording that stops working after it opened says why through `getFailure`.",
+      "lua": {"module": "haylen.audio"},
+      "structs": [
+        {
+          "name": "Format",
+          "documentation": "What a recording writes into its sink.",
+          "fields": [
+            {"name": "sampleRate", "type": "u32", "documentation": "The samples of each second."},
+            {"name": "channels", "type": "u32", "documentation": "The channels of each frame."}
+          ]
+        }
+      ],
+      "functions": [
+        {"name": "getFormat", "documentation": "Returns what the recording writes, the request where the input takes it and its own rate and channels otherwise.", "thread": "frame", "errors": [], "parameters": [], "returns": {"type": "struct<Format>", "documentation": "The format of the recording."}},
+        {"name": "start", "documentation": "Starts writing the samples of the input into the sink.", "thread": "frame", "errors": [], "parameters": []},
+        {"name": "stop", "documentation": "Stops writing into the sink, which no call of the recording writes into after it returns.", "thread": "frame", "errors": [], "parameters": []},
+        {"name": "getFailure", "documentation": "Returns the sentence that says why the recording stopped working, such as a microphone that the person unplugged or a permission that the person took back.", "thread": "frame", "errors": [], "parameters": [], "returns": {"type": "string", "documentation": "The sentence, or an empty text while the recording works."}},
+        {"name": "release", "documentation": "Closes the recording, which writes into its sink no more.", "thread": "frame", "errors": [], "parameters": []}
+      ]
+    },
+    {
+      "name": "Sink",
+      "documentation": "Where a recording of the audio input writes its samples, which the engine keeps until the recording that writes into it is released.",
+      "lua": {"module": "haylen.audio"},
+      "functions": [
+        {
+          "name": "write",
+          "documentation": "Writes frames of interleaved 32-bit float samples in the format of the recording from the one thread that records, and drops the frames that do not fit while the app reads behind. The call allocates nothing.",
+          "thread": "realtime",
+          "errors": [],
+          "parameters": [
+            {"name": "samples", "type": "bytes", "documentation": "The samples of whole frames."}
+          ],
+          "returns": {"type": "u64", "documentation": "The frames that fit."}
+        }
+      ]
     }
   ],
   "services": [
@@ -617,6 +656,47 @@
           "errors": [],
           "parameters": [],
           "returns": {"type": "u32", "documentation": "The changes of the route since the output began to follow it."}
+        }
+      ]
+    },
+    {
+      "name": "Input",
+      "kind": "singleton",
+      "documentation": "The audio input of the app, such as the microphone of the device, which a plugin of the microphone provides together with its permission, since the engine owns no permission. A recording writes into the sink of the engine from the thread that records, and the audio session of the app records while a recording is open, as a call when it processes the voice.",
+      "lua": {"module": "haylen.audio"},
+      "absent": "The app has no audio input, so `audio.openInput` fails with the code `unsupported`.",
+      "enums": [
+        {
+          "name": "Processing",
+          "documentation": "What the input does to the samples before it writes them.",
+          "values": [
+            {"name": "none", "documentation": "Writes the samples as the input hears them."},
+            {"name": "voice", "documentation": "Cancels the echo of the speakers and lowers the noise around a voice, where the platform has it, for a call or a voice chat."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Request",
+          "documentation": "The recording that the app asks for.",
+          "fields": [
+            {"name": "sampleRate", "type": "u32", "documentation": "The samples of each second, or 0 for the rate of the input."},
+            {"name": "channels", "type": "u32", "documentation": "The channels of each frame, or 0 for the channels of the input."},
+            {"name": "processing", "type": "enum<Processing>", "documentation": "What the input does to the samples."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "open",
+          "documentation": "Opens a recording of the input that writes into the sink once it starts, until it is released. A plugin fails with `denied` while the person has not granted the permission of the microphone, which the app asks for through the API of the plugin first.",
+          "thread": "frame",
+          "errors": ["denied", "failed", "unsupported"],
+          "parameters": [
+            {"name": "request", "type": "struct<Request>", "documentation": "The recording that the app asks for."},
+            {"name": "sink", "type": "object<Sink>", "documentation": "Where the recording writes."}
+          ],
+          "returns": {"type": "object<Recording>", "documentation": "The recording, which the engine releases."}
         }
       ]
     }

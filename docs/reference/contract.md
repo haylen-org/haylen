@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 141 of the contract.
+The engine follows version 142 of the contract.
 
 ## The context ai
 
@@ -450,6 +450,39 @@ In Lua: the module `haylen.audio` reaches it.
 | --- | --- | --- | --- | --- |
 | `render(frames: u32)` | `bytes` | `realtime` | None | Mixes the next frames, at most the `periodFrames` of the format of the playback, and returns them as interleaved 32-bit floats in that format with the front left and front right channels first. The samples stay valid until the next call, and the call allocates nothing. |
 
+### `haylen.audio.Recording`
+
+An interface. One opening of the audio input, which the engine starts once it read its format and stops and releases when the app closes the input. The start and the stop never fail, and a recording that stops working after it opened says why through `getFailure`. The C++ layer calls it through `audio::RecordingClient` and implements it through `audio::RecordingProvider`.
+
+In Lua: the module `haylen.audio` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getFormat()` | `struct<Format>` | `frame` | None | Returns what the recording writes, the request where the input takes it and its own rate and channels otherwise. |
+| `start()` | Nothing | `frame` | None | Starts writing the samples of the input into the sink. |
+| `stop()` | Nothing | `frame` | None | Stops writing into the sink, which no call of the recording writes into after it returns. |
+| `getFailure()` | `string` | `frame` | None | Returns the sentence that says why the recording stopped working, such as a microphone that the person unplugged or a permission that the person took back. |
+| `release()` | Nothing | `frame` | None | Closes the recording, which writes into its sink no more. |
+
+#### The struct `Recording.Format` of audio
+
+What a recording writes into its sink.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `sampleRate` | `u32` | The samples of each second. |
+| `channels` | `u32` | The channels of each frame. |
+
+### `haylen.audio.Sink`
+
+An interface. Where a recording of the audio input writes its samples, which the engine keeps until the recording that writes into it is released. The C++ layer calls it through `audio::SinkClient` and implements it through `audio::SinkProvider`.
+
+In Lua: the module `haylen.audio` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `write(samples: bytes)` | `u64` | `realtime` | None | Writes frames of interleaved 32-bit float samples in the format of the recording from the one thread that records, and drops the frames that do not fit while the app reads behind. The call allocates nothing. |
+
 ### `haylen.audio.Mixer`
 
 A singleton service. The mixer of an app, which every sound, video and theme plays through, so a plugin that provides it with a mixer of its own, such as one that mixes through another audio library, keeps every part of the engine and `haylen.audio` playing. The buses `master`, `music`, `sfx`, `ui` and `ambience` exist from the start, and a call with a voice that already ended changes nothing and answers what an ended voice has. The C++ layer calls it through `audio::MixerClient` and implements it through `audio::MixerProvider`.
@@ -783,6 +816,37 @@ The output that the mixer asks for.
 | `sampleRate` | `u32` | The samples of each second. |
 | `channels` | `u32` | The channels of each frame, or 0 for the channels that the output plays itself, which the format of the playback reports. |
 | `latency` | `enum<Latency>` | How the output trades its delay for its power. |
+
+### `haylen.audio.Input`
+
+A singleton service. The audio input of the app, such as the microphone of the device, which a plugin of the microphone provides together with its permission, since the engine owns no permission. A recording writes into the sink of the engine from the thread that records, and the audio session of the app records while a recording is open, as a call when it processes the voice. The C++ layer calls it through `audio::InputClient` and implements it through `audio::InputProvider`.
+
+Without a provider: The app has no audio input, so `audio.openInput` fails with the code `unsupported`.
+
+In Lua: the module `haylen.audio` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `open(request: struct<Request>, sink: object<Sink>)` | `object<Recording>` | `frame` | `denied`, `failed`, `unsupported` | Opens a recording of the input that writes into the sink once it starts, until it is released. A plugin fails with `denied` while the person has not granted the permission of the microphone, which the app asks for through the API of the plugin first. |
+
+#### The enum `Input.Processing` of audio
+
+What the input does to the samples before it writes them.
+
+| Value | Description |
+| --- | --- |
+| `none` | Writes the samples as the input hears them. |
+| `voice` | Cancels the echo of the speakers and lowers the noise around a voice, where the platform has it, for a call or a voice chat. |
+
+#### The struct `Input.Request` of audio
+
+The recording that the app asks for.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `sampleRate` | `u32` | The samples of each second, or 0 for the rate of the input. |
+| `channels` | `u32` | The channels of each frame, or 0 for the channels of the input. |
+| `processing` | `enum<Processing>` | What the input does to the samples. |
 
 ## The context content
 

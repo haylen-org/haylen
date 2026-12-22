@@ -544,6 +544,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/audio/BinauralPanner.cpp
   src/audio/Bitcrusher.cpp
   src/audio/BufferSource.cpp
+  src/audio/Capture.cpp
   src/audio/ChannelLayout.cpp
   src/audio/ChannelMap.cpp
   src/audio/Chorus.cpp

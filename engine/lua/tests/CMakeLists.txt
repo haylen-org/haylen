@@ -93,6 +93,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   assets/PackageTests.cpp
   audio/AcousticsTests.cpp
   audio/AnalyzerTests.cpp
+  audio/AudioInputTests.cpp
   audio/AudioOutputTests.cpp
   audio/AudioSessionTests.cpp
   audio/AudioStreamTests.cpp

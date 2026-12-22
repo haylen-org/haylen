@@ -950,6 +950,26 @@ A frame of the app that takes much longer than usual therefore does not starve t
 
 Browsers keep audio silent until the player interacts with the page. The runtime resumes the output at every tap, click or key while the app plays in the foreground. This also brings the sound back after Safari on iOS suspends it for an interruption. Until the unlock, the output fills its 50 ms and then asks for no more blocks. So voices that started earlier, such as the menu music, begin when the player first clicks or taps. The engine adds no unlock screen of its own. A web app whose first screen matters for sound should wait for a click, as a title screen with a start button does.
 
+## Recording the microphone
+
+The microphone of the device is an optional capability, so a plugin of the microphone brings it, with its permission, and provides the audio input `haylen.audio.Input`. The engine records through whichever plugin provides it, so the code of the app stays the same on every platform. [`audio.openInput`](../lua-api/audio.md#audioopeninputoptions) opens a recording, whose samples arrive in an [`AudioStream`](../lua-api/audio.md#audiostream) that the app reads, measures or plays.
+
+```lua
+local audio = require('haylen.audio')
+
+-- The plugin of the microphone asks for its permission first, through its own Lua API.
+local input = audio.openInput({processing = 'voice', owner = scene})
+print(input.sampleRate, input.channels)
+
+-- The app hears itself, as a voice chat that checks the microphone does.
+input.stream:play({bus = 'ui'})
+```
+
+- **The session.** While a recording is open, the [audio session](#the-audio-session) records, and a recording that processes the voice holds the session alone as a call does, with the voice mode on.
+- **How the samples cross.** The thread of the microphone writes 32-bit float samples into the ring of the stream, which never allocates, locks or waits there. Samples that the app does not read in time are dropped, so the microphone never waits for the app.
+- **When it fails.** Without a plugin of the microphone, `audio.openInput` fails with the code `unsupported`, and while the person has not granted the microphone, the plugin fails it with `denied`. A recording that stops working, such as a microphone that the person unplugs, says why in `failure`.
+- **When it ends.** A recording ends with its owner and with `close`, and its stream keeps the samples that arrived before.
+
 ## Recording the mix
 
 A tap hears the mix of the master bus, the sound that the output plays, so an app records its own sound together with a capture of its screen, or hands its sound to a plugin that streams or saves it. [`audio.tapMaster`](../lua-api/audio.md#audiotapmasteroptions) opens one.
@@ -1136,6 +1156,7 @@ C++ code reaches the same audio through these classes:
 - The structure `haylen::audio::Emitter` of `haylen/audio/Emitter.hpp` is the place of a positional voice, with its `Emitter::Space`, its position, its velocity, its direction and its `Emitter::Cone`, which `PlayOptions::emitter` and `Mixer::setEmitter` take and `Emitter::onPlane` makes for a 2D scene. The structure `haylen::audio::Spatialization` of `haylen/audio/Spatialization.hpp` holds the settings of one space, which `Mixer::setSpatialization` changes and `Spatialization::getDefault` gives.
 - The class `haylen::audio::Spatializer` of `haylen/audio/Spatializer.hpp` turns the listener, an emitter, its velocity and the settings of its space into the gain, pan and pitch of a voice, a `Spatializer::Mix`. The mixer runs one for every positional voice of both spaces, the `audio::PanSpatializer` by default, and a plugin replaces it with its own through `Mixer::setSpatializer`, while `Mixer::getSpatialMix` returns what it gave a voice, with the azimuth, the elevation and the distance that a binaural voice plays from.
 - The class `haylen::audio::HrtfSet` of `haylen/audio/HrtfSet.hpp` holds the impulse responses of the ears of a head. The audio plugin adds the asset type `hrtfSet`, which reads a `.hrtf` file into a `std::shared_ptr<const HrtfSet>`. Its constructor takes a sample rate and an `HrtfSet::Response` for each direction, and `HrtfSet::generate` makes the set of the average head. The method `Mixer::setHrtfSet` gives it to the binaural voices, `Mixer::setPanningModel` and `Mixer::setBusPanningModel` choose a `Mixer::PanningModel`, `PlayOptions::panningModel` chooses it for a play, and `Mixer::setHeadphones` takes the `Mixer::Headphones` that the platform reports, which the model `Auto` follows. The field `Setup::maxBinauralVoices` bounds the binaural voices of a mixer.
+- The class `haylen::audio::Capture` of `haylen/audio/Capture.hpp` is a recording of the audio input that a plugin of the microphone provides as `haylen.audio.Input`. The method `Capture::open` takes the engine, a `Capture::Options` and the `core::Lifetime` of its owner, throws a `core::ContractError` with the code `unsupported` or the error of the input, such as `denied`, and the samples arrive in the `std::shared_ptr<platform::AudioStream>` of `Capture::getStream`, which `Mixer::play` plays.
 - The class `haylen::audio::Tap` of `haylen/audio/Tap.hpp` is a tap on the master bus, which `Mixer::tapMaster` opens with room for a number of frames. One thread at a time reads it with `Tap::read` into a span of floats, the frame thread or a thread of a plugin, and `Tap::close` ends it on the frame thread.
 
 The engine applies its pause through `Mixer::setProcessPaused`. The method `Mixer::deviceEventReceived` delivers device events on the frame thread, and the audio plugin turns them into the interruptions and events above. The method `Mixer::isOutputAvailable` tells whether the mix reaches an audio device. A mixer made without a device mixes on demand through `render`, which tests and offline tools use. Every mixer takes the `core::JobSystem` whose I/O pool decodes its streamed voices.

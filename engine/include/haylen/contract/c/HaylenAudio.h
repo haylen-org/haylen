@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `66e7460d15891f8ed81f01c22ec96729ecffc33aa5fe4716b2342bc4d2e14cb5`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `e5af85aeddd0c5a540d79fd47b12cdad51852d374fcc3a218a3143c93da1fe5b`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -143,6 +143,16 @@ typedef struct HaylenAudioPlaybackFormat {
 
 // The id of the type of `HaylenAudioPlaybackFormat`, the hash of `haylen.audio.Playback.Format`.
 static const uint64_t HAYLEN_AUDIO_PLAYBACK_FORMAT_TYPE = 0xE5523B121F6A5E90ULL;
+
+// What a recording writes into its sink.
+typedef struct HaylenAudioRecordingFormat {
+    HaylenStruct header;
+    uint32_t sampleRate;
+    uint32_t channels;
+} HaylenAudioRecordingFormat;
+
+// The id of the type of `HaylenAudioRecordingFormat`, the hash of `haylen.audio.Recording.Format`.
+static const uint64_t HAYLEN_AUDIO_RECORDING_FORMAT_TYPE = 0x020F66F518064EEEULL;
 
 // How a positional voice sounds from its place.
 enum HaylenAudioMixerPanningModel { HAYLEN_AUDIO_MIXER_PANNING_MODEL_INHERIT = 0, HAYLEN_AUDIO_MIXER_PANNING_MODEL_AUTO = 1, HAYLEN_AUDIO_MIXER_PANNING_MODEL_SPEAKERS = 2, HAYLEN_AUDIO_MIXER_PANNING_MODEL_HRTF = 3 };
@@ -321,6 +331,20 @@ typedef struct HaylenAudioOutputRequest {
 // The id of the type of `HaylenAudioOutputRequest`, the hash of `haylen.audio.Output.Request`.
 static const uint64_t HAYLEN_AUDIO_OUTPUT_REQUEST_TYPE = 0x05855898F8BCD47CULL;
 
+// What the input does to the samples before it writes them.
+enum HaylenAudioInputProcessing { HAYLEN_AUDIO_INPUT_PROCESSING_NONE = 0, HAYLEN_AUDIO_INPUT_PROCESSING_VOICE = 1 };
+
+// The recording that the app asks for.
+typedef struct HaylenAudioInputRequest {
+    HaylenStruct header;
+    uint32_t sampleRate;
+    uint32_t channels;
+    uint32_t processing;
+} HaylenAudioInputRequest;
+
+// The id of the type of `HaylenAudioInputRequest`, the hash of `haylen.audio.Input.Request`.
+static const uint64_t HAYLEN_AUDIO_INPUT_REQUEST_TYPE = 0xDF2F06A7BFBCF495ULL;
+
 // Audio that the mixer plays, such as a sound that the engine decoded or streams from a file, or the audio of a plugin, which a mixer of a plugin reads through `open` and the built-in mixer plays as it plays a streamed sound.
 typedef struct HaylenAudioSoundTable {
     // Returns what the sound holds.
@@ -404,6 +428,26 @@ typedef struct HaylenAudioMixTable {
     // Mixes the next frames, at most the `periodFrames` of the format of the playback, and returns them as interleaved 32-bit floats in that format with the front left and front right channels first. The samples stay valid until the next call, and the call allocates nothing.
     HaylenBytes (*render)(void* self, uint32_t frames);
 } HaylenAudioMixTable;
+
+// One opening of the audio input, which the engine starts once it read its format and stops and releases when the app closes the input. The start and the stop never fail, and a recording that stops working after it opened says why through `getFailure`.
+typedef struct HaylenAudioRecordingTable {
+    // Returns what the recording writes, the request where the input takes it and its own rate and channels otherwise.
+    void (*getFormat)(void* self, HaylenAudioRecordingFormat* result);
+    // Starts writing the samples of the input into the sink.
+    void (*start)(void* self);
+    // Stops writing into the sink, which no call of the recording writes into after it returns.
+    void (*stop)(void* self);
+    // Returns the sentence that says why the recording stopped working, such as a microphone that the person unplugged or a permission that the person took back.
+    HaylenString (*getFailure)(void* self);
+    // Closes the recording, which writes into its sink no more.
+    void (*release)(void* self);
+} HaylenAudioRecordingTable;
+
+// Where a recording of the audio input writes its samples, which the engine keeps until the recording that writes into it is released.
+typedef struct HaylenAudioSinkTable {
+    // Writes frames of interleaved 32-bit float samples in the format of the recording from the one thread that records, and drops the frames that do not fit while the app reads behind. The call allocates nothing.
+    uint64_t (*write)(void* self, HaylenBytes samples);
+} HaylenAudioSinkTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenAudioMixerTable`.
 static const char HAYLEN_AUDIO_MIXER_SERVICE[] = "haylen.audio.Mixer";
@@ -602,6 +646,15 @@ typedef struct HaylenAudioOutputTable {
     // Returns how many times the route of the output moved, such as to headphones that the person plugs in or to other speakers that the person picks, which the mixer reads once per frame on the frame thread and publishes as a route change of the output whenever the count grows, as the system outputs report theirs. The first speakers that the output learns, such as those that a page reads once its first output made its audio context, are no change, since the app heard no route before them.
     uint32_t (*getRouteChanges)(void* self);
 } HaylenAudioOutputTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenAudioInputTable`.
+static const char HAYLEN_AUDIO_INPUT_SERVICE[] = "haylen.audio.Input";
+
+// The audio input of the app, such as the microphone of the device, which a plugin of the microphone provides together with its permission, since the engine owns no permission. A recording writes into the sink of the engine from the thread that records, and the audio session of the app records while a recording is open, as a call when it processes the voice.
+typedef struct HaylenAudioInputTable {
+    // Opens a recording of the input that writes into the sink once it starts, until it is released. A plugin fails with `denied` while the person has not granted the permission of the microphone, which the app asks for through the API of the plugin first.
+    HaylenResult (*open)(void* self, const HaylenAudioInputRequest* request, HaylenObject sink, HaylenObject* result, HaylenError* error);
+} HaylenAudioInputTable;
 
 #ifdef __cplusplus
 }

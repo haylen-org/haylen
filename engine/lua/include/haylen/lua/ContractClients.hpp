@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0aa98b928c09fcc4aa9877021a7b055505c0a63463c4931da70a2ccc70b9af30`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `787ffa5e3eadb96fe84a8e1dd44513f283301d0c88b8e44ff91a30b5c66cb8f9`.
 #pragma once
 
 #include <array>
@@ -20,11 +20,14 @@
 #include "haylen/lua/animation/BlendNodesClientBinding.hpp"
 #include "haylen/lua/animation/TracksClientBinding.hpp"
 #include "haylen/lua/audio/EffectClientBinding.hpp"
+#include "haylen/lua/audio/InputClientBinding.hpp"
 #include "haylen/lua/audio/MixClientBinding.hpp"
 #include "haylen/lua/audio/MixerClientBinding.hpp"
 #include "haylen/lua/audio/OutputClientBinding.hpp"
 #include "haylen/lua/audio/PlaybackClientBinding.hpp"
+#include "haylen/lua/audio/RecordingClientBinding.hpp"
 #include "haylen/lua/audio/SessionClientBinding.hpp"
+#include "haylen/lua/audio/SinkClientBinding.hpp"
 #include "haylen/lua/audio/SoundClientBinding.hpp"
 #include "haylen/lua/audio/TapClientBinding.hpp"
 #include "haylen/lua/conversation/ConversationsClientBinding.hpp"
@@ -168,11 +171,14 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::audio::MixerClientBinding::kMetatable, haylen::lua::audio::MixerClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::audio::SessionClientBinding::kMetatable, haylen::lua::audio::SessionClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::audio::OutputClientBinding::kMetatable, haylen::lua::audio::OutputClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::audio::InputClientBinding::kMetatable, haylen::lua::audio::InputClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::audio::SoundClientBinding::kMetatable, haylen::lua::audio::SoundClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::audio::EffectClientBinding::kMetatable, haylen::lua::audio::EffectClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::audio::TapClientBinding::kMetatable, haylen::lua::audio::TapClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::audio::PlaybackClientBinding::kMetatable, haylen::lua::audio::PlaybackClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::audio::MixClientBinding::kMetatable, haylen::lua::audio::MixClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::audio::RecordingClientBinding::kMetatable, haylen::lua::audio::RecordingClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::audio::SinkClientBinding::kMetatable, haylen::lua::audio::SinkClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::conversation::ConversationsClientBinding::kMetatable, haylen::lua::conversation::ConversationsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::core::PluginsClientBinding::kMetatable, haylen::lua::core::PluginsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::core::LogClientBinding::kMetatable, haylen::lua::core::LogClientBinding::getMethods());

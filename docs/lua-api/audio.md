@@ -1098,6 +1098,28 @@ local audio = require('haylen.audio')
 print(audio.busSession('music')) -- hold
 ```
 
+### Audio input
+
+The audio input is the microphone of the device, which a plugin of the microphone provides with its permission, as the [audio guide](../audio/audio.md#recording-the-microphone) explains.
+
+#### audio.openInput(options)
+
+Opens a recording of the audio input and returns an [`AudioInput`](#audioinput). The audio session records while it is open. The table `options` is optional and takes these keys:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `sampleRate` | integer | `0` | The samples of each second, or `0` for the rate of the input. |
+| `channels` | integer | `0` | The channels of each frame, or `0` for the channels of the input. |
+| `processing` | string | `'none'` | What the input does to the samples, `'none'` or `'voice'`, which cancels the echo of the speakers and lowers the noise around a voice for a call, and makes the session a call. |
+| `seconds` | number | `1` | The seconds of samples that the stream holds between two reads, more than 0 and at most 60. |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Closes the input when the owner ends. |
+
+```lua
+local audio = require('haylen.audio')
+
+local input = audio.openInput({processing = 'voice'})
+```
+
 ### Recording the mix
 
 A tap hears the mix of the master bus as the output plays it, at the sample rate and in the channels of the mixer, such as to record the sound of the app together with a capture of its screen or to send it to a plugin. A mix that takes another [channel layout](../audio/audio.md#speakers-and-channel-layouts) closes its open taps, and `tap.closed` then reads `true`. The [audio guide](../audio/audio.md#recording-the-mix) explains how a tap works.
@@ -1471,6 +1493,30 @@ local audio = require('haylen.audio')
 local tap = audio.tapMaster()
 tap:close()
 print(tap.closed)
+```
+
+## AudioInput
+
+An `AudioInput`, named `haylen.AudioInput` in messages, is a recording that [`audio.openInput`](#audioopeninputoptions) opened.
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `stream` | [`AudioStream`](#audiostream) | The stream that the samples arrive in, which the app reads or plays, and which keeps the samples that arrived once the input closed. |
+| `sampleRate` | integer | The sample rate of the recording in hertz. |
+| `channels` | integer | The channels of the recording. |
+| `failure` | string | The sentence that says why the recording stopped working, such as a microphone that the person unplugged, or an empty string while it works. |
+| `closed` | boolean | `true` once the input closed, by `close`, its owner or the end of the app. |
+
+### input:close()
+
+Stops the recording and ends its request of the audio session. Closing a closed input does nothing.
+
+```lua
+local audio = require('haylen.audio')
+
+local input = audio.openInput()
+input:close()
+print(input.closed) -- true
 ```
 
 ## AudioStream
@@ -1938,6 +1984,8 @@ end)
 | Message | Cause |
 | --- | --- |
 | `Unknown option "<key>".` | An options table has a key that the function does not take. |
+| `The app has no audio input. Add a plugin of the microphone, which provides it with its permission.` | The function `audio.openInput` ran in an app whose plugins bring no microphone. |
+| `An audio input holds more than 0 and at most 60 seconds of samples between two reads.` | The function `audio.openInput` got `seconds` outside that range. |
 | `A request of the audio session mixes with other apps only in the category "playback", since "ambient" always mixes and "soloAmbient" never does.` | The function `audio.addSessionRequest` got `mixWithOthers` with another category. |
 | `Audio data is not a file of a sound format that the engine or a plugin decodes, which are <extensions>.` | The function `audio.newSound` or a `sound` asset got bytes that are not a sound file. |
 | `Audio data contains no samples.` | The function `audio.newSound` got a file or raw samples without a sample. |
