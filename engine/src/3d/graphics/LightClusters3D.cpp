@@ -9,9 +9,50 @@ namespace haylen::graphics3d {
 
 // Each light reaches a box of clusters, which it joins in two passes: the first counts the lights of each cluster, which places the list of each cluster after the one before it, and the second writes the lights into those places.
 void LightClusters3D::build(const Frame& frame, std::span<const Light> lights) {
+    const bool found = find(frame, lights);
+    if (!found && listed) {
+        return;
+    }
+
+    changed = true;
+    listed = true;
+    counts.fill(0);
+    for (std::size_t index = 0; index < lights.size(); ++index) {
+        addToCells(reaches[index], lights[index].index, false);
+    }
+
+    std::uint32_t listedTotal = 0;
+    for (std::size_t cell = 0; cell < offsets.size(); ++cell) {
+        offsets[cell] = listedTotal;
+        listedTotal += counts[cell];
+    }
+
+    halves.assign(static_cast<std::size_t>(rows) * kWidth * 2, 0);
+    counts.fill(0);
+    for (std::size_t index = 0; index < lights.size(); ++index) {
+        addToCells(reaches[index], lights[index].index, true);
+    }
+
+    // Each cluster takes two words of the table, the first of its lights in the list and their count, each as its lower and upper halves.
+    for (std::size_t cell = 0; cell < offsets.size(); ++cell) {
+        halves[cell * 4] = static_cast<std::uint16_t>(offsets[cell] & 0xFFFFU);
+        halves[cell * 4 + 1] = static_cast<std::uint16_t>(offsets[cell] >> 16U);
+        halves[cell * 4 + 2] = static_cast<std::uint16_t>(counts[cell] & 0xFFFFU);
+        halves[cell * 4 + 3] = static_cast<std::uint16_t>(counts[cell] >> 16U);
+    }
+}
+
+void LightClusters3D::plan(const Frame& frame, std::span<const Light> lights) {
+    if (find(frame, lights)) {
+        listed = false;
+    }
+}
+
+// The grid and the box of each light follow the frame and the lights, and the sum of the clusters of the boxes sizes the list before any light joins it. This returns whether the frame or the lights changed since the last build or plan.
+bool LightClusters3D::find(const Frame& frame, std::span<const Light> lights) {
     changed = !hasBuilt || frame != current || !std::ranges::equal(lights, built);
     if (!changed) {
-        return;
+        return false;
     }
 
     hasBuilt = true;
@@ -30,33 +71,29 @@ void LightClusters3D::build(const Frame& frame, std::span<const Light> lights) {
     sliceScale = static_cast<float>(kSlices) / std::log(farDistance / frame.nearPlane);
 
     reaches.clear();
-    counts.fill(0);
+    boxes.clear();
+    total = 0;
     for (const Light& light : lights) {
-        reaches.push_back(reach(light));
-        addToCells(reaches.back(), light.index, false);
-    }
+        const Reach found = reach(light);
+        reaches.push_back(found);
+        if (found.slices.last < found.slices.first) {
+            continue;
+        }
 
-    std::uint32_t total = 0;
-    for (std::size_t cell = 0; cell < offsets.size(); ++cell) {
-        offsets[cell] = total;
-        total += counts[cell];
+        const auto columns = static_cast<std::uint32_t>(found.columns.last - found.columns.first + 1);
+        const auto rowCount = static_cast<std::uint32_t>(found.rows.last - found.rows.first + 1);
+        const auto slices = static_cast<std::uint32_t>(found.slices.last - found.slices.first + 1);
+        total += columns * rowCount * slices;
+
+        const std::uint32_t across = static_cast<std::uint32_t>(found.columns.first) | static_cast<std::uint32_t>(found.columns.last) << 8U | static_cast<std::uint32_t>(found.rows.first) << 16U | static_cast<std::uint32_t>(found.rows.last) << 24U;
+        const std::uint32_t deep = static_cast<std::uint32_t>(found.slices.first) | static_cast<std::uint32_t>(found.slices.last) << 8U | static_cast<std::uint32_t>(light.index) << 16U;
+        boxes.push_back(across);
+        boxes.push_back(deep);
     }
 
     const std::size_t words = kTableWords + (total + 1) / 2;
     rows = static_cast<int>((words + kWidth - 1) / kWidth);
-    halves.assign(static_cast<std::size_t>(rows) * kWidth * 2, 0);
-    counts.fill(0);
-    for (std::size_t index = 0; index < lights.size(); ++index) {
-        addToCells(reaches[index], lights[index].index, true);
-    }
-
-    // Each cluster takes two words of the table, the first of its lights in the list and their count, each as its lower and upper halves.
-    for (std::size_t cell = 0; cell < offsets.size(); ++cell) {
-        halves[cell * 4] = static_cast<std::uint16_t>(offsets[cell] & 0xFFFFU);
-        halves[cell * 4 + 1] = static_cast<std::uint16_t>(offsets[cell] >> 16U);
-        halves[cell * 4 + 2] = static_cast<std::uint16_t>(counts[cell] & 0xFFFFU);
-        halves[cell * 4 + 3] = static_cast<std::uint16_t>(counts[cell] >> 16U);
-    }
+    return true;
 }
 
 bool LightClusters3D::isChanged() const noexcept {
@@ -84,6 +121,14 @@ int LightClusters3D::getCell(float x, float y, float depth) const noexcept {
 std::span<const std::uint16_t> LightClusters3D::getLights(int cell) const noexcept {
     const auto place = static_cast<std::size_t>(cell);
     return std::span(halves).subspan(kTableWords * 2 + offsets[place], counts[place]);
+}
+
+std::span<const std::uint32_t> LightClusters3D::getBoxes() const noexcept {
+    return boxes;
+}
+
+int LightClusters3D::getListWords() const noexcept {
+    return static_cast<int>((total + 1) / 2);
 }
 
 std::span<const std::byte> LightClusters3D::getWords() const noexcept {

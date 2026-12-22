@@ -1375,6 +1375,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/Lens3D.cpp
     src/3d/graphics/LensFlares3D.cpp
     src/3d/graphics/LightClusters3D.cpp
+    src/3d/graphics/LightCulling3D.cpp
     src/3d/graphics/LightShafts3D.cpp
     src/3d/graphics/MapTexture3D.cpp
     src/3d/graphics/Material3D.cpp
@@ -1597,6 +1598,7 @@ if(HAYLEN_PLUGIN_GRAPHICS3D)
     haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/${surface}.glsl")
   endforeach()
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/shadowtiles3d.glsl")
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/clusters3d.glsl")
   foreach(curve agx aces reinhard cineon neutral none)
     haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/tone/${curve}.glsl" FILE "tone3d-${curve}")
   endforeach()

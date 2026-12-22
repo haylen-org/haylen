@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <random>
@@ -110,6 +111,43 @@ TEST_F(LightClusters3DTest, WritesTheTableAndTheListAsWordsInWholeRows) {
             EXPECT_EQ((place % 2 == 0 ? word : word >> 16U) & 0xFFFFU, listed[index]);
         }
     }
+}
+
+// A plan finds the box of clusters of each light that reaches the view, in the order of the lights, which lists every cluster as the build does, with the rows and the words of the list of the build, and a build after a plan of the same frame and lights still lists them.
+TEST_F(LightClusters3DTest, PlansTheBoxesThatListTheLightsOfTheBuild) {
+    std::mt19937 random(13);
+    const std::vector<LightClusters3D::Light> lights = scatter(random, 96);
+    clusters.build(frame, lights);
+    LightClusters3D planned;
+    planned.plan(frame, lights);
+    EXPECT_EQ(planned.getRows(), clusters.getRows());
+
+    const std::span<const std::uint32_t> boxes = planned.getBoxes();
+    std::size_t total = 0;
+    for (int cell = 0; cell < LightClusters3D::kCellCount; ++cell) {
+        const int column = cell % LightClusters3D::kColumns;
+        const int row = cell / LightClusters3D::kColumns % LightClusters3D::kRows;
+        const int slice = cell / (LightClusters3D::kColumns * LightClusters3D::kRows);
+        std::vector<std::uint16_t> listed;
+        for (std::size_t box = 0; box < boxes.size(); box += 2) {
+            const std::uint32_t across = boxes[box];
+            const std::uint32_t deep = boxes[box + 1];
+            const bool columns = column >= static_cast<int>(across & 0xFFU) && column <= static_cast<int>((across >> 8U) & 0xFFU);
+            const bool rows = row >= static_cast<int>((across >> 16U) & 0xFFU) && row <= static_cast<int>(across >> 24U);
+            const bool slices = slice >= static_cast<int>(deep & 0xFFU) && slice <= static_cast<int>((deep >> 8U) & 0xFFU);
+            if (columns && rows && slices) {
+                listed.push_back(static_cast<std::uint16_t>(deep >> 16U));
+            }
+        }
+
+        ASSERT_TRUE(std::ranges::equal(listed, clusters.getLights(cell))) << "The boxes list other lights in the cluster " << cell << ".";
+        total += listed.size();
+    }
+
+    EXPECT_EQ(static_cast<std::size_t>(planned.getListWords()), (total + 1) / 2);
+    planned.build(frame, lights);
+    EXPECT_TRUE(planned.isChanged());
+    EXPECT_TRUE(std::ranges::equal(planned.getWords(), clusters.getWords()));
 }
 
 // A view of a thousand lights, each reaching every cluster, lists them all in 16 bits within the rows that a data image of every device holds.

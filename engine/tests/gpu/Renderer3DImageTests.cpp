@@ -21,6 +21,8 @@
 #include <utility>
 #include <vector>
 
+#include "3d/graphics/LightClusters3D.hpp"
+#include "3d/graphics/LightCulling3D.hpp"
 #include "core/EmbeddedFiles.hpp"
 #include "gpu/support/GpuFixture.hpp"
 #include "gpu/support/ImageComparison.hpp"
@@ -778,6 +780,58 @@ TEST_P(GpuRenderer3DTest, FadesPointLightsWithTheSquareOfTheirDistance) {
 
     EXPECT_GT(far, 0.02F);
     EXPECT_NEAR(near / far, 4.0F, 0.3F);
+}
+
+// The compute programs of the clusters list the same lights in the same order as the clusters of the CPU, for lights that reach a few clusters, lights that reach the near plane and lights that the view does not reach.
+TEST_P(GpuRenderer3DTest, ListsTheLightsOfClustersOnTheGpuAsTheCpuDoes) {
+    graphics::Device& graphics = fixture->engine().getGraphics();
+    if (!graphics.getGpu().getCapabilities().compute || !graphics.getGpu().getCapabilities().hasStorageBuffers()) {
+        GTEST_SKIP() << "The device runs no compute programs, so its views list the lights of their clusters on the CPU.";
+    }
+
+    graphics3d::Camera3D eye;
+    eye.position = {0.0F, 2.0F, 8.0F};
+    eye.lookAt({0.0F, 0.0F, 0.0F});
+    constexpr int kWidth = 640;
+    constexpr int kHeight = 360;
+    const graphics3d::LightClusters3D::Frame frame{.view = eye.getViewMatrix(), .projection = eye.getProjectionMatrix({static_cast<float>(kWidth), static_cast<float>(kHeight)}, graphics.getGpu().getCapabilities().depthRange, true), .nearPlane = eye.nearPlane, .width = kWidth, .height = kHeight};
+    std::vector<graphics3d::LightClusters3D::Light> lights;
+    for (int index = 0; index < 600; ++index) {
+        const math::Vec3 place{static_cast<float>(index % 25) * 0.7F - 8.4F, static_cast<float>(index % 7) * 0.5F - 1.5F, 9.0F - static_cast<float>(index / 25) * 1.2F};
+        lights.push_back({.position = place, .range = 0.3F + static_cast<float>(index % 11) * 0.35F, .index = static_cast<std::uint16_t>(index)});
+    }
+
+    graphics3d::LightClusters3D cpu;
+    cpu.build(frame, lights);
+    graphics3d::LightClusters3D planned;
+    planned.plan(frame, lights);
+    ASSERT_EQ(planned.getRows(), cpu.getRows());
+
+    const std::size_t bytes = static_cast<std::size_t>(planned.getRows()) * graphics3d::LightClusters3D::kWidth * sizeof(std::uint32_t);
+    const graphics::Buffer words = graphics.createBuffer(bytes, {.usage = {.storage = true, .copySource = true}, .update = Device::BufferUpdate::Dynamic, .label = "clusters"});
+    const graphics3d::Shaders3D& shaders = fixture->engine().getService<graphics3d::Graphics3DPlugin>().getShaders();
+    graphics3d::LightCulling3D culling(graphics, shaders.get("clusters3d"), static_cast<std::uint32_t>(lights.size()));
+    culling.dispatch(fixture->engine().getFrameComposer(), planned, words);
+    fixture->frames(1);
+
+    std::optional<std::vector<std::uint8_t>> read;
+    std::string failure;
+    bool done = false;
+    const std::size_t listed = static_cast<std::size_t>(graphics3d::LightClusters3D::kTableWords + planned.getListWords()) * sizeof(std::uint32_t);
+    // The read ends with this test, so a read that the wait gave up on never writes into it later.
+    const core::LifetimeSource reading;
+    // clang-format off
+    graphics.readBuffer(words, 0, listed, [&](std::optional<std::vector<std::uint8_t>> result, const std::string& error) {
+        read = std::move(result);
+        failure = error;
+        done = true;
+    }, reading.getLifetime());
+    // clang-format on
+    ASSERT_TRUE(fixture->frameUntil([&done] { return done; })) << "The read of the words never finished.";
+    ASSERT_TRUE(read.has_value()) << failure;
+
+    const std::span<const std::byte> expected = cpu.getWords().first(listed);
+    EXPECT_TRUE(std::ranges::equal(std::as_bytes(std::span(*read)), expected)) << "The words that the GPU listed differ from those of the CPU.";
 }
 
 // A spot light lights the middle of its cone and leaves the wall outside its outer angle dark.

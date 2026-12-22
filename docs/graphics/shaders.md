@@ -232,7 +232,7 @@ class Ripple final {
 };
 ```
 
-No part of the engine runs on compute programs: every renderer of the engine draws with render programs alone, so every capability of the engine works on OpenGL ES 3.0 and WebGL2. A part of the engine that runs a compute program where a device has one names in its guide how it does the same work where a device has none.
+Every capability of the engine works on a device without compute, such as OpenGL ES 3.0 and WebGL2, and a part of the engine that runs compute programs where a device has them does the same work another way elsewhere, as its guide says. The 3D renderer lists the lights of the clusters of its views through the compute programs of `clusters3d` on a device with compute and on the CPU elsewhere, with the same lists, as the [lights of 3D](../3d/rendering.md#lights) describe.
 
 ## Compiling
 

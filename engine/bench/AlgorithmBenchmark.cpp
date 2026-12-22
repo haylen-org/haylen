@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cstdint>
@@ -11,6 +12,7 @@
 #include <vector>
 
 #include "2d/physics/box2d/Backend2D.hpp"
+#include "3d/graphics/LightClusters3D.hpp"
 #include "haylen/2d/navigation/Avoidance2D.hpp"
 #include "haylen/2d/navigation/Crowd2D.hpp"
 #include "haylen/2d/navigation/FlowField.hpp"
@@ -28,6 +30,7 @@
 #include "haylen/2d/spatial/KdTree2D.hpp"
 #include "haylen/spatial/Neighbor.hpp"
 #include "haylen/2d/spatial/SpatialRayHit2D.hpp"
+#include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/navigation/Crowd3D.hpp"
 #include "haylen/3d/navigation/NavMesh3D.hpp"
 #include "haylen/3d/navigation/NavVolume3D.hpp"
@@ -56,7 +59,7 @@
 
 namespace haylen::bench {
 
-// Times the path finding and crowds of 2D and 3D, the spatial structures of 2D and 3D, mesh hierarchy, ray casting and batch math algorithms on the CPU and prints the average time of each run.
+// Times the path finding and crowds of 2D and 3D, the spatial structures of 2D and 3D, mesh hierarchy, the light clusters of 3D, ray casting and batch math algorithms on the CPU and prints the average time of each run.
 class AlgorithmBenchmark final {
   public:
     static int run() {
@@ -70,6 +73,7 @@ class AlgorithmBenchmark final {
         measureSpatial();
         measureSpatial3D();
         measureMeshBvh();
+        measureLightClusters3D();
         measureRaycasts(jobs);
         measureBatchMath();
         return 0;
@@ -474,6 +478,33 @@ class AlgorithmBenchmark final {
     }
 
     // Measures the rays and closest points of a mesh of 200000 triangles, next to a search through every triangle.
+    // The clusters of a view of 1000 lamps that move in every frame, listed on the CPU as a device without compute lists them, and only planned, as a device with compute plans them before its dispatches list them, so the difference is the work that compute takes off the CPU.
+    static void measureLightClusters3D() {
+        graphics3d::Camera3D camera;
+        camera.position = {0.0F, 6.0F, 8.0F};
+        camera.lookAt({0.0F, 0.0F, -12.0F});
+        const graphics3d::LightClusters3D::Frame frame{.view = camera.getViewMatrix(), .projection = camera.getProjectionMatrix({1920.0F, 1080.0F}, math::Mat4::DepthRange::ZeroToOne, true), .nearPlane = camera.nearPlane, .width = 1920, .height = 1080};
+        std::array<std::vector<graphics3d::LightClusters3D::Light>, 2> frames;
+        for (std::uint16_t index = 0; index < 1000; ++index) {
+            const math::Vec3 place{static_cast<float>(index % 40) * 1.3F - 26.0F, 1.6F, -static_cast<float>(index / 40) * 1.3F + 4.0F};
+            frames[0].push_back({.position = place, .range = 3.0F, .index = index});
+            frames[1].push_back({.position = place + math::Vec3{0.0F, 0.1F, 0.0F}, .range = 3.0F, .index = index});
+        }
+
+        graphics3d::LightClusters3D built;
+        graphics3d::LightClusters3D planned;
+        // clang-format off
+        BenchmarkTable::measure("Light clusters of 3D, 1000 moving lamps, listed on the CPU", 200, [&, turn = std::size_t{0}]() mutable {
+            built.build(frame, frames[turn % 2]);
+            ++turn;
+        });
+        BenchmarkTable::measure("Light clusters of 3D, 1000 moving lamps, planned for compute", 200, [&, turn = std::size_t{0}]() mutable {
+            planned.plan(frame, frames[turn % 2]);
+            ++turn;
+        });
+        // clang-format on
+    }
+
     static void measureMeshBvh() {
         constexpr int kSide = 316;
         math::Random random(32);

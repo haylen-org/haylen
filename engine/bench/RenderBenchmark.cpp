@@ -330,6 +330,17 @@ class RenderBenchmark final {
             current.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
         });
         // clang-format on
+
+        // The camera turns a little in every frame, so the view lists the lights of its clusters again in every frame, through compute programs on a device with compute and on the CPU elsewhere.
+        const auto turn = std::make_shared<float>(0.0F);
+        // clang-format off
+        measure(engine, gpu, std::format("lights-1000 turning, 768 lit boxes, {} samples", samples), [world, camera, turn](core::Engine& current) {
+            *turn += 0.002F;
+            graphics3d::Camera3D turned = camera;
+            turned.lookAt({std::sin(*turn) * 4.0F, 0.0F, -12.0F});
+            current.getService<haylen::graphics3d::Renderer3D>().render(world, turned);
+        });
+        // clang-format on
     }
 
     // A hundred spot lights that cast shadows, each over a box on a floor, with the tiles of the atlas that the cache keeps while nothing moves, then with one box that moves in every frame, which draws the tile of its spot alone, then with every spot moving, which draws every tile in every frame, and then still again with the soft shadows of the percentage-closer and variance filters.

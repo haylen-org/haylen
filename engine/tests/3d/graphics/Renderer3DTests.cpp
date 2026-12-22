@@ -1462,6 +1462,45 @@ TEST(Renderer3DDeviceTest, DrawsWithoutShadowsWhereTheDeviceSamplesNoDepthOrBrea
     }
 }
 
+// A device with compute lists the lights of the clusters of a view in three dispatches of the frame whose lights moved, and a device without compute writes the words that the CPU listed instead.
+TEST(Renderer3DDeviceTest, ListsTheLightsOfClustersByComputeWhereTheDeviceRunsIt) {
+    for (const bool computes : {true, false}) {
+        // clang-format off
+        const auto makeDevice = [computes] {
+            gpu::Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();
+            capabilities.compute = computes;
+            return std::make_unique<gpu::NullDevice>(gpu::Language::None, capabilities);
+        };
+        // clang-format on
+        test::EngineFixture fixture({}, nullptr, test::EngineFixture::Options{.gpuDevice = makeDevice});
+        ASSERT_TRUE(fixture.readShaders3D());
+
+        MeshData3D data;
+        data.positions = {{-0.5F, -0.5F, 0.0F}, {0.5F, -0.5F, 0.0F}, {0.0F, 0.5F, 0.0F}};
+        const Mesh3D mesh = Mesh3D::create(fixture.engine().getGraphics(), data);
+        const std::shared_ptr<RenderWorld3D> world = std::make_shared<RenderWorld3D>();
+        static_cast<void>(world->add({.mesh = mesh, .materials = {Material3D::create()}}));
+        const LightInstance3D lamp = world->addLight({.type = RenderWorld3D::LightType::Point, .position = {0.0F, 0.0F, 1.0F}, .range = 2.0F});
+        static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Point, .position = {1.0F, 0.0F, 1.0F}, .range = 2.0F}));
+        Camera3D camera;
+        camera.position = {0.0F, 0.0F, 10.0F};
+        // clang-format off
+        fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&world, &camera](core::Engine& engine) {
+            engine.getService<graphics3d::Renderer3D>().render(world, camera);
+        }));
+        // clang-format on
+        fixture.frames(3);
+        const auto& device = dynamic_cast<const gpu::NullDevice&>(fixture.engine().getGraphics().getGpu());
+        EXPECT_EQ(device.getLastFrame().dispatches, 0) << computes;
+
+        world->setLight(lamp, {.type = RenderWorld3D::LightType::Point, .position = {0.0F, 0.5F, 1.0F}, .range = 2.0F});
+        fixture.frames(1);
+        EXPECT_EQ(device.getLastFrame().computePasses, computes ? 1 : 0);
+        EXPECT_EQ(device.getLastFrame().dispatches, computes ? 3 : 0);
+        EXPECT_EQ(fixture.engine().getError(), nullptr) << computes;
+    }
+}
+
 // A device of extended range takes the views on the screen to the headroom of the display of the window, which reaches the output of each view as its peak, and the renderer refuses a headroom below the white of standard content.
 TEST(Renderer3DDeviceTest, MapsTheLightOfViewsOnTheScreenToTheHeadroomOfTheDisplay) {
     // clang-format off

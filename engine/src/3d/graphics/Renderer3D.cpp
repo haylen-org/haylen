@@ -28,6 +28,7 @@
 #include "3d/graphics/Deformations3D.hpp"
 #include "3d/graphics/EnvironmentBaker3D.hpp"
 #include "3d/graphics/LightClusters3D.hpp"
+#include "3d/graphics/LightCulling3D.hpp"
 #include "3d/graphics/OcclusionVolume3D.hpp"
 #include "3d/graphics/Outline3D.hpp"
 #include "3d/graphics/PanoramaCapture3D.hpp"
@@ -517,6 +518,7 @@ struct Renderer3D::State {
         std::vector<ReflectionEnvironment> reflectionEnvironments;
         std::vector<LightClusters3D::Light> clusterLights;
         LightClusters3D clusters;
+        std::optional<LightCulling3D> culling;
         graphics::Buffer lightsBuffer;
         std::optional<LightsBlock> writtenLights;
 
@@ -1356,6 +1358,10 @@ struct Renderer3D::State {
     gpu::Device::PixelFormat depthFormat = gpu::Device::PixelFormat::Depth32Float;
     Tier3D tier = Tier3D::Portable;
 
+    // Whether compute programs list the lights of the clusters of the views on the GPU, which the modern tier does on a device with compute, through the programs of `clusters3d`.
+    bool computesClusters = false;
+    std::optional<graphics::Shader> clustersShader;
+
     // The indices from 0 up that the draws of single instances and of batches read on the modern tier.
     graphics::Buffer instanceIndices;
     std::size_t indexCapacity = 0;
@@ -1473,6 +1479,7 @@ Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, g
     }
 
     tier = capabilities.hasStorageBuffers() ? Tier3D::Modern : Tier3D::Portable;
+    computesClusters = tier == Tier3D::Modern && capabilities.compute;
     if (drawsLight(gpu::Device::PixelFormat::Rgba16Float)) {
         colorFormat = gpu::Device::PixelFormat::Rgba16Float;
     }
@@ -2285,6 +2292,11 @@ void Renderer3D::State::loadShaders() {
 
     tilesShader = shaders.get("shadowtiles3d");
     tilesShader->prepare(device);
+    if (computesClusters) {
+        clustersShader = shaders.get("clusters3d");
+        clustersShader->prepare(device);
+    }
+
     exposureShader = shaders.get("exposure3d");
     for (const std::string_view name : kBuiltInToneMappings) {
         graphics::Shader& tone = toneMappings.find(name)->second->value;
@@ -3636,7 +3648,12 @@ void Renderer3D::State::buildClusters(View& view, std::size_t globals, std::size
         view.clusterLights.push_back({.position = light.position, .range = light.range, .index = static_cast<std::uint16_t>(index)});
     }
 
-    view.clusters.build({.view = view.viewMatrix, .projection = view.projection, .nearPlane = view.camera.nearPlane, .width = view.width, .height = view.height}, view.clusterLights);
+    const LightClusters3D::Frame sight{.view = view.viewMatrix, .projection = view.projection, .nearPlane = view.camera.nearPlane, .width = view.width, .height = view.height};
+    if (computesClusters) {
+        view.clusters.plan(sight, view.clusterLights);
+    } else {
+        view.clusters.build(sight, view.clusterLights);
+    }
 
     LightsBlock& block = view.lights;
     block.depthRow = view.block.depthRow;
@@ -3646,7 +3663,7 @@ void Renderer3D::State::buildClusters(View& view, std::size_t globals, std::size
     block.clusterSlices = view.clusters.getSlices();
 }
 
-// The records of the lights of a view lie in a storage buffer, or in the first rows of its data image, as large as the light budget, and the words of its clusters in a storage buffer, or under the records, that keeps its rows while the lists fit them and grows to twice its rows when they do not, up to the rows of a view whose lights each reach every cluster. A frame whose records or clusters changed writes them, before the images of the frame upload, while the lights block and the shadows block go with the upload when they changed.
+// The records of the lights of a view lie in a storage buffer, or in the first rows of its data image, as large as the light budget, and the words of its clusters in a storage buffer, or under the records, that keeps its rows while the lists fit them and grows to twice its rows when they do not, up to the rows of a view whose lights each reach every cluster. On a device with compute the dispatches of the frame list the lights of the clusters into their storage buffer, from the boxes that the view planned. A frame whose records or clusters changed writes them, before the images of the frame upload, while the lights block and the shadows block go with the upload when they changed.
 void Renderer3D::State::prepareClusters(View& view) {
     gpu::Device& gpu = device.getGpu();
     const bool storage = tier == Tier3D::Modern;
@@ -3687,7 +3704,13 @@ void Renderer3D::State::prepareClusters(View& view) {
             device.writeBuffer(view.lightRecordsBuffer, 0, std::as_bytes(std::span(view.writtenRecords)));
         }
 
-        if (clustersChanged) {
+        if (clustersChanged && computesClusters) {
+            if (!view.culling) {
+                view.culling.emplace(device, *clustersShader, lightBudget);
+            }
+
+            view.culling->dispatch(composer, view.clusters, view.clusterBuffer);
+        } else if (clustersChanged) {
             device.writeBuffer(view.clusterBuffer, 0, view.clusters.getWords());
         }
 
