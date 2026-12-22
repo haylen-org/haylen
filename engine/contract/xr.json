@@ -996,7 +996,7 @@
           "errors": ["invalid", "unsupported"],
           "parameters": [
             {"name": "light", "type": "struct<Light>", "documentation": "The light."},
-            {"name": "harmonics", "type": "list<vec3>", "documentation": "The nine spherical harmonics of the illuminance in lux of the light from every side in linear light of the colors of sRGB, in the order of their bands, or none where the runtime gives only the ambient intensity and color."}
+            {"name": "harmonics", "type": "list<vec3>", "documentation": "The nine spherical harmonics of the radiance of the light from every side in linear light of the colors of sRGB, in the order of their bands, where light of one radiance from every side gives a surface the illuminance in lux of pi times that radiance, or none where the runtime gives only the ambient intensity and color."}
           ]
         },
         {

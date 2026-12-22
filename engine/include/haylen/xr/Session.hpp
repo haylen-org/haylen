@@ -305,7 +305,7 @@ class Session final {
         [[nodiscard]] float getDistance(math::Vec2 point) const noexcept;
     };
 
-    // The light around the person that a runtime of augmented reality estimates, in the units of the lights of 3D: the illuminance in lux and the sRGB color of the light from every side, with its nine spherical harmonics in linear light where the runtime gives them, and those of the strongest light with the direction it travels, whose intensity is 0 where the runtime finds none.
+    // The light around the person that a runtime of augmented reality estimates, in the units of the lights of 3D: the illuminance in lux and the sRGB color of the light from every side, with the nine spherical harmonics of its radiance in linear light where the runtime gives them, and those of the strongest light with the direction it travels, whose intensity is 0 where the runtime finds none.
     struct Light {
         float ambientIntensity = 0.0F;
         math::Color ambientColor = math::Color::white();
