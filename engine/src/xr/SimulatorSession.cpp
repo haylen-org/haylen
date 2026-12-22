@@ -319,4 +319,27 @@ float SimulatorSession::getKeyAxis(const input::Input& input, input::Key negativ
     return (input.isKeyDown(positive) ? 1.0F : 0.0F) - (input.isKeyDown(negative) ? 1.0F : 0.0F);
 }
 
+// The runtime "simulator" draws no models of its own, so the controllers that it simulates show the model of Haylen.
+void SimulatorSession::requestModels(std::span<const HaylenString>) noexcept {}
+
+std::uint32_t SimulatorSession::getModelCount() noexcept {
+    return 0;
+}
+
+SessionClient::Model SimulatorSession::getModel(std::uint32_t) {
+    throw core::ContractError(HAYLEN_RESULT_INVALID, "The runtime \"simulator\" has no models of controllers.");
+}
+
+std::span<const std::byte> SimulatorSession::getModelData(std::uint64_t) {
+    throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, "The runtime \"simulator\" has no models of controllers.");
+}
+
+std::string_view SimulatorSession::getModelNodeName(std::uint64_t, std::uint32_t) {
+    throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, "The runtime \"simulator\" has no models of controllers.");
+}
+
+SessionClient::ModelNode SimulatorSession::getModelNode(std::uint64_t, std::uint32_t) {
+    throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, "The runtime \"simulator\" has no models of controllers.");
+}
+
 } // namespace haylen::xr

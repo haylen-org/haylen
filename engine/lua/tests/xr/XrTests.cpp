@@ -1,6 +1,8 @@
 #include <gtest/gtest.h>
 
+#include <cstddef>
 #include <string>
+#include <vector>
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/xr/ExtensionsClient.hpp"
@@ -137,6 +139,44 @@ TEST_F(XrTest, ReadsTheSourcesOfInputOfASession) {
     runtime.inputs.clear();
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return #session.inputSources .. ' ' .. tostring(input.control('<xrLeftHand>/squeeze'))"), "0 nil");
+    fixture.runLua("session:close()");
+    provided->report(haylen::xr::Session::State::Ended);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+// The models of the controllers of a runtime come only once the app asks for them, with the names and states of their nodes that move and their files, and the request with the same extensions again changes nothing.
+TEST_F(XrTest, ReadsTheModelsOfTheControllersOfTheRuntime) {
+    test::LuaFixture fixture;
+    test::TestXrRuntime runtime;
+    runtime.grant(haylen::xr::Session::Mode::ImmersiveVr);
+    static_cast<void>(fixture.engine().getClient<haylen::xr::RuntimesClient>().add(runtime.getClient(), 0));
+    const haylen::xr::SessionClient::Location root{.tracked = true, .pose = {.position = {0.1F, 1.0F, -0.3F}, .orientation = math::Quat::identity()}};
+    const haylen::xr::SessionClient::ModelNode trigger{.visible = false, .pose = {.position = {0.0F, 0.5F, 0.0F}, .orientation = math::Quat::identity()}};
+    runtime.models = {{.state = {.id = 7, .handedness = haylen::xr::Session::Handedness::Right, .location = root, .nodeCount = 1}, .data = {std::byte{103}, std::byte{108}, std::byte{84}, std::byte{70}}, .nodes = {{"trigger", trigger}}}};
+    // clang-format off
+    fixture.runLua(R"(
+        xr, async = require('haylen.xr'), require('async')
+        async.spawn(function() session = xr.requestSessionAsync({mode = 'immersiveVr'}):await() end)
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([&runtime] { return runtime.getSession() != nullptr; }));
+    test::TestXrRuntime::Session* provided = runtime.getSession();
+    ASSERT_NE(provided, nullptr);
+    provided->report(haylen::xr::Session::State::Focused);
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return session ~= nil and session.running") == "true"; }));
+    EXPECT_EQ(fixture.lua("return #session.models"), "0");
+
+    fixture.runLua("session:requestModels({'KHR_texture_transform'})");
+    ASSERT_TRUE(runtime.modelExtensions.has_value());
+    EXPECT_EQ(*runtime.modelExtensions, std::vector<std::string>{"KHR_texture_transform"});
+    fixture.frames(1);
+    EXPECT_EQ(fixture.lua("local model = session.models[1] local node = model.nodes[1] return model.id .. ' ' .. model.handedness .. ' ' .. tostring(model.location.position) .. ' ' .. node.name .. ' ' .. tostring(node.visible) .. ' ' .. tostring(node.position)"), "7 right Vec3(0.1, 1.0, -0.3) trigger false Vec3(0.0, 0.5, 0.0)");
+    EXPECT_EQ(fixture.lua("return session:readModelData(7)"), "glTF");
+    EXPECT_NE(fixture.lua("return select(2, pcall(session.readModelData, session, 8))").find("no such model"), std::string::npos);
+
+    runtime.modelExtensions.reset();
+    fixture.runLua("session:requestModels({'KHR_texture_transform'})");
+    EXPECT_FALSE(runtime.modelExtensions.has_value());
     fixture.runLua("session:close()");
     provided->report(haylen::xr::Session::State::Ended);
     EXPECT_EQ(fixture.engine().getError(), nullptr);

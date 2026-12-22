@@ -666,4 +666,27 @@ void Session::report(const haylen::xr::SessionClient::Event& event) {
     events.invoke(haylen::xr::SessionClient::Event::toC(event).header);
 }
 
+// WebXR gives a page no models of the controllers, so they show the model of Haylen.
+void Session::requestModels(std::span<const HaylenString>) noexcept {}
+
+std::uint32_t Session::getModelCount() noexcept {
+    return 0;
+}
+
+haylen::xr::SessionClient::Model Session::getModel(std::uint32_t) {
+    throw core::ContractError(HAYLEN_RESULT_INVALID, "WebXR has no models of controllers.");
+}
+
+std::span<const std::byte> Session::getModelData(std::uint64_t) {
+    throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, "WebXR has no models of controllers.");
+}
+
+std::string_view Session::getModelNodeName(std::uint64_t, std::uint32_t) {
+    throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, "WebXR has no models of controllers.");
+}
+
+haylen::xr::SessionClient::ModelNode Session::getModelNode(std::uint64_t, std::uint32_t) {
+    throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, "WebXR has no models of controllers.");
+}
+
 } // namespace haylen::platform::web::xr

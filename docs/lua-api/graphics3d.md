@@ -2984,7 +2984,7 @@ The controllers and the rays of the sources of input of an XR session in a rende
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `models` | boolean | `true` | Whether controllers show their models. |
+| `models` | boolean | `true` | Whether controllers show their models, those of the runtime or the model of Haylen. |
 | `beams` | boolean | `true` | Whether rays show their beams and their dots. |
 | `rayLength` | number | `5` | How far a ray reaches, in meters. A value that is not a finite number above 0 raises `The rays of the controllers need a length in meters above 0.` |
 | `rays` | list of tables | | The rays of the last update, read-only, in the order of the sources of the session, each `{source, ray, hit}`: the number of its source of input, the `Ray3D` in the world up to its length, and what [`world:raycast`](#worldraycastray-options) reports for the first pickable mesh it meets, absent where it meets none. |
@@ -2999,7 +2999,7 @@ local controllers = graphics3d.newXrControllers(world, {rayLength = 8, rayLayers
 
 ### controllers:update(session, camera)
 
-Places the models, the beams and the dots of the sources of the frame of the `Session` `session` through the `Camera3D` `camera`, which places the space of the session in the world as [`graphics3d.renderSession`](#graphics3drendersessionworld-session-camera-options) does, and casts their rays. The instances of a source that left leave the world, and every instance leaves while the session does not run. The app calls it in every frame before it draws the session.
+Places the models, the beams and the dots of the sources of the frame of the `Session` `session` through the `Camera3D` `camera`, which places the space of the session in the world as [`graphics3d.renderSession`](#graphics3drendersessionworld-session-camera-options) does, and casts their rays. The instances of a source that left leave the world, and every instance leaves while the session does not run. The app calls it in every frame before it draws the session. A running session gives the controllers the models of its runtime, which take the place of the model of Haylen for their hands once their files loaded, as the [XR guide](../xr/xr.md#controllers-and-rays) explains.
 
 ```lua
 controllers:update(session, camera)

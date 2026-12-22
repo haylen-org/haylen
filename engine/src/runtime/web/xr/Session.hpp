@@ -72,6 +72,12 @@ class Session final : public haylen::xr::SessionProvider {
     [[nodiscard]] float getFoveation() noexcept override;
     void setFoveation(float level) override;
     void setDepthRange(float nearPlane, float farPlane) noexcept override;
+    void requestModels(std::span<const HaylenString> extensions) noexcept override;
+    [[nodiscard]] std::uint32_t getModelCount() noexcept override;
+    [[nodiscard]] haylen::xr::SessionClient::Model getModel(std::uint32_t index) override;
+    [[nodiscard]] std::span<const std::byte> getModelData(std::uint64_t model) override;
+    [[nodiscard]] std::string_view getModelNodeName(std::uint64_t model, std::uint32_t node) override;
+    [[nodiscard]] haylen::xr::SessionClient::ModelNode getModelNode(std::uint64_t model, std::uint32_t node) override;
     [[nodiscard]] std::uint64_t addLayer(const haylen::xr::SessionClient::LayerShape& shape) override;
     void updateLayer(std::uint64_t layer, const haylen::xr::SessionClient::LayerShape& shape) override;
     [[nodiscard]] haylen::xr::SessionClient::Target getLayerTarget(std::uint64_t layer, std::uint32_t face) override;

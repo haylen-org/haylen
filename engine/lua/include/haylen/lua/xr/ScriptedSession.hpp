@@ -1,10 +1,13 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d060b6651ba52c2737d515b92b9c0998f92a0a781d508159526343fae2b74822`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `cb56ad33cdbd6a4cbd9ec6f52201ddf6ac51ba4a4a870e3ef3776aa7df6c3487`.
 #pragma once
 
+#include <cstddef>
 #include <exception>
 #include <lua.hpp>
+#include <span>
 #include <string_view>
 
+#include "haylen/core/ContractValues.hpp"
 #include "haylen/gpu/Api.hpp"
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/ScriptedProvider.hpp"
@@ -209,6 +212,82 @@ class ScriptedSession final : public haylen::xr::SessionProvider, public haylen:
             callMethod(L, 3, 0);
         });
         // clang-format on
+    }
+
+    void requestModels(std::span<const HaylenString> extensions) override {
+        // clang-format off
+        runMethod("requestModels", [&](lua_State* L) {
+            pushStringList(L, extensions);
+            callMethod(L, 1, 0);
+        });
+        // clang-format on
+    }
+
+    [[nodiscard]] std::uint32_t getModelCount() noexcept override {
+        std::uint32_t result{};
+        try {
+            // clang-format off
+            runMethod("getModelCount", [&](lua_State* L) {
+                callMethod(L, 0, 1);
+                result = haylen::lua::Stack::read<std::uint32_t>(L, -1);
+            });
+            // clang-format on
+        } catch (const std::exception& failure) {
+            reportFailure(failure);
+        }
+        return result;
+    }
+
+    [[nodiscard]] haylen::xr::SessionClient::Model getModel(std::uint32_t index) override {
+        haylen::xr::SessionClient::Model result{};
+        // clang-format off
+        runMethod("getModel", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, index);
+            callMethod(L, 1, 1);
+            result = readXrSessionModel(L, -1);
+        });
+        // clang-format on
+        return result;
+    }
+
+    [[nodiscard]] std::span<const std::byte> getModelData(std::uint64_t model) override {
+        results.clear();
+        std::span<const std::byte> result{};
+        // clang-format off
+        runMethod("getModelData", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, model);
+            callMethod(L, 1, 1);
+            result = haylen::lua::ContractValues::readBytes(L, -1, results);
+        });
+        // clang-format on
+        return result;
+    }
+
+    [[nodiscard]] std::string_view getModelNodeName(std::uint64_t model, std::uint32_t node) override {
+        results.clear();
+        std::string_view result{};
+        // clang-format off
+        runMethod("getModelNodeName", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, model);
+            haylen::lua::Stack::push(L, node);
+            callMethod(L, 2, 1);
+            result = results.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
+        });
+        // clang-format on
+        return result;
+    }
+
+    [[nodiscard]] haylen::xr::SessionClient::ModelNode getModelNode(std::uint64_t model, std::uint32_t node) override {
+        haylen::xr::SessionClient::ModelNode result{};
+        // clang-format off
+        runMethod("getModelNode", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, model);
+            haylen::lua::Stack::push(L, node);
+            callMethod(L, 2, 1);
+            result = readXrSessionModelNode(L, -1);
+        });
+        // clang-format on
+        return result;
     }
 
     [[nodiscard]] std::uint32_t getFeatureCount() noexcept override {
@@ -454,6 +533,14 @@ class ScriptedSession final : public haylen::xr::SessionProvider, public haylen:
     }
 
   private:
+    static void pushStringList(lua_State* L, std::span<const HaylenString> items) {
+        lua_createtable(L, static_cast<int>(items.size()), 0);
+        for (std::size_t position = 0; position < items.size(); ++position) {
+            haylen::lua::Stack::push(L, haylen::core::ContractValues::fromC(items[position]));
+            lua_rawseti(L, -2, static_cast<lua_Integer>(position + 1));
+        }
+    }
+
     static void pushXrSessionLayerShape(lua_State* L, const haylen::xr::SessionClient::LayerShape& value) {
         lua_createtable(L, 0, 14);
         haylen::lua::Stack::push(L, value.kind);
@@ -595,6 +682,50 @@ class ScriptedSession final : public haylen::xr::SessionProvider, public haylen:
         lua_getfield(L, table, "tracked");
         if (!lua_isnil(L, -1)) {
             result.tracked = haylen::lua::Stack::read<bool>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "pose");
+        if (!lua_isnil(L, -1)) {
+            result.pose = readXrSessionPose(L, -1);
+        }
+        lua_pop(L, 1);
+        return result;
+    }
+
+    [[nodiscard]] static haylen::xr::SessionClient::Model readXrSessionModel(lua_State* L, int index) {
+        luaL_checktype(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        haylen::xr::SessionClient::Model result;
+        lua_getfield(L, table, "id");
+        if (!lua_isnil(L, -1)) {
+            result.id = haylen::lua::Stack::read<std::uint64_t>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "handedness");
+        if (!lua_isnil(L, -1)) {
+            result.handedness = haylen::lua::Stack::read<haylen::xr::SessionClient::Handedness>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "location");
+        if (!lua_isnil(L, -1)) {
+            result.location = readXrSessionLocation(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "nodeCount");
+        if (!lua_isnil(L, -1)) {
+            result.nodeCount = haylen::lua::Stack::read<std::uint32_t>(L, -1);
+        }
+        lua_pop(L, 1);
+        return result;
+    }
+
+    [[nodiscard]] static haylen::xr::SessionClient::ModelNode readXrSessionModelNode(lua_State* L, int index) {
+        luaL_checktype(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        haylen::xr::SessionClient::ModelNode result;
+        lua_getfield(L, table, "visible");
+        if (!lua_isnil(L, -1)) {
+            result.visible = haylen::lua::Stack::read<bool>(L, -1);
         }
         lua_pop(L, 1);
         lua_getfield(L, table, "pose");

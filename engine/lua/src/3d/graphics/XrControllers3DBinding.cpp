@@ -38,14 +38,15 @@ int XrControllers3DBinding::create(lua_State* L) {
         fields.read("beamColor", options.beamColor);
     }
 
-    lua::Userdata::emplace<XrControllers3D>(L, std::make_shared<XrControllers3D>(lua::Runtime::getEngine(L).getGraphics(), world, options));
+    haylen::core::Engine& engine = lua::Runtime::getEngine(L);
+    lua::Userdata::emplace<XrControllers3D>(L, std::make_shared<XrControllers3D>(engine.getGraphics(), engine.getJobs(), world, options));
     lua::Userdata::setField(L, -1, "world", 1);
     return 1;
 }
 
 int XrControllers3DBinding::update(lua_State* L) {
     XrControllers3D& controllers = lua::Userdata::check<XrControllers3D>(L, 1);
-    const haylen::xr::Session& session = lua::Userdata::check<haylen::xr::Session>(L, 2);
+    haylen::xr::Session& session = lua::Userdata::check<haylen::xr::Session>(L, 2);
     const haylen::graphics3d::Camera3D& camera = lua::Userdata::check<haylen::graphics3d::Camera3D>(L, 3);
     lua_State* previous = std::exchange(updating, L);
     try {

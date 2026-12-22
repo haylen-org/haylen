@@ -139,6 +139,36 @@ void Session::setFoveation(float level) const {
     client.setFoveation(level);
 }
 
+void Session::requestModels(std::span<const std::string_view> extensions) {
+    if (!client.isPresent()) {
+        throw std::logic_error("The session of XR ended, so it has no models of controllers.");
+    }
+
+    if (modelExtensions && std::ranges::equal(*modelExtensions, extensions)) {
+        return;
+    }
+
+    std::vector<HaylenString> names;
+    names.reserve(extensions.size());
+    for (const std::string_view extension : extensions) {
+        names.push_back(core::ContractValues::toC(extension));
+    }
+
+    client.requestModels(names);
+    modelExtensions.emplace(extensions.begin(), extensions.end());
+}
+
+std::vector<std::uint8_t> Session::readModelData(std::uint64_t model) const {
+    if (!client.isPresent()) {
+        throw std::logic_error("The session of XR ended, so it has no models of controllers.");
+    }
+
+    const std::span<const std::byte> data = client.getModelData(model);
+    std::vector<std::uint8_t> bytes(data.size());
+    std::ranges::transform(data, bytes.begin(), [](std::byte value) { return std::to_integer<std::uint8_t>(value); });
+    return bytes;
+}
+
 void Session::setDepthRange(float nearPlane, float farPlane) const noexcept {
     if (client.isPresent()) {
         client.setDepthRange(nearPlane, farPlane);
@@ -601,6 +631,7 @@ void Session::apply(const SessionClient::Event& event) {
         insideBounds.reset();
         readLayers();
         dropInputs();
+        models.clear();
     }
 
     if (listener) {
@@ -627,6 +658,7 @@ void Session::beginFrame() {
 
     readLayers();
     readInputs();
+    readModels();
     followBounds();
     updateExtensions(frame);
     begun = true;
@@ -684,6 +716,33 @@ void Session::readInputs() {
     }
 
     inputs.swap(arriving);
+}
+
+// A model keeps the names of its nodes while the runtime offers it, so a frame reads only the states of its nodes and allocates nothing once the models stay.
+void Session::readModels() {
+    const std::uint32_t count = client.getModelCount();
+    arrivingModels.resize(count);
+    for (std::uint32_t index = 0; index < count; ++index) {
+        Model& model = arrivingModels[index];
+        model.state = client.getModel(index);
+        const std::uint64_t id = model.state.id;
+        const auto known = std::ranges::find(models, id, [](const Model& entry) { return entry.state.id; });
+        if (known != models.end() && known->nodeNames.size() == model.state.nodeCount) {
+            model.nodeNames.swap(known->nodeNames);
+        } else {
+            model.nodeNames.resize(model.state.nodeCount);
+            for (std::uint32_t node = 0; node < model.state.nodeCount; ++node) {
+                model.nodeNames[node].assign(client.getModelNodeName(id, node));
+            }
+        }
+
+        model.nodes.resize(model.state.nodeCount);
+        for (std::uint32_t node = 0; node < model.state.nodeCount; ++node) {
+            model.nodes[node] = client.getModelNode(id, node);
+        }
+    }
+
+    models.swap(arrivingModels);
 }
 
 // The controls follow the standard mapping of XR controllers, so the action map binds `<xrRightHand>/trigger` on every runtime.
@@ -781,6 +840,7 @@ void Session::release() noexcept {
 
     dropLayers();
     dropInputs();
+    models.clear();
     dropTracking();
     images.clear();
     std::exchange(client, {}).release();

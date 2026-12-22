@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <vector>
 
@@ -18,10 +19,13 @@
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Quat.hpp"
+#include "haylen/math/Vec3.hpp"
 #include "haylen/xr/RuntimesClient.hpp"
 #include "haylen/xr/Session.hpp"
 #include "haylen/xr/Xr.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/GltfFiles.hpp"
+#include "support/TestFiles.hpp"
 #include "support/TestXrRuntime.hpp"
 
 namespace haylen::graphics3d {
@@ -47,6 +51,24 @@ class XrControllers3DTest : public ::testing::Test {
         wallInstance = world->add({.mesh = wall, .materials = {Material3D::create()}, .transform = math::Mat4::compose({0.0F, 1.6F, -2.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})});
     }
 
+    [[nodiscard]] static std::vector<std::byte> toBytes(std::span<const std::uint8_t> file) {
+        std::vector<std::byte> bytes(file.size());
+        std::ranges::transform(file, bytes.begin(), [](std::uint8_t value) { return std::byte{value}; });
+        return bytes;
+    }
+
+    // Whether a visible instance of the world stands at the point.
+    [[nodiscard]] bool isShownAt(math::Vec3 point) const {
+        const RenderWorld3D::Instances instances = world->getInstances();
+        for (std::size_t index = 0; index < instances.transforms.size(); ++index) {
+            if (instances.visible[index] != 0 && math::Vec3::distance(instances.transforms[index].getTranslation(), point) < 1e-5F) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     [[nodiscard]] std::size_t countVisible() const {
         const RenderWorld3D::Instances instances = world->getInstances();
         return static_cast<std::size_t>(std::ranges::count(instances.visible, std::uint8_t{1}));
@@ -63,7 +85,7 @@ class XrControllers3DTest : public ::testing::Test {
 
 // A controller in the right hand shows its model of eight parts, its beam and its dot where its ray meets the wall, and its pressed trigger lights up, while a tracked hand shows no model, the gaze shows its dot alone, and a frame without sources shows nothing.
 TEST_F(XrControllers3DTest, ShowsTheModelAndTheRayOfEachSourceThatItHas) {
-    XrControllers3D controllers(fixture.engine().getGraphics(), world, {});
+    XrControllers3D controllers(fixture.engine().getGraphics(), fixture.engine().getJobs(), world, {});
     fixture.frames(1);
     controllers.update(*session, camera);
     EXPECT_TRUE(controllers.getRays().empty());
@@ -106,7 +128,7 @@ TEST_F(XrControllers3DTest, EndsItsRaysAtTheirLengthAndLeavesWithTheSession) {
     const xr::SessionClient::Location away{.tracked = true, .pose = {.position = {0.0F, 1.4F, -0.3F}, .orientation = math::Quat::fromAxisAngle(math::Vec3::up(), 3.0F)}};
     runtime.inputs = {{.state = {.id = 2, .handedness = xr::Session::Handedness::Left, .targetRayMode = xr::Session::TargetRayMode::TrackedPointer, .aim = away, .hasGrip = true, .grip = away}, .profile = ""}};
     {
-        XrControllers3D controllers(fixture.engine().getGraphics(), world, {.rayLength = 3.0F});
+        XrControllers3D controllers(fixture.engine().getGraphics(), fixture.engine().getJobs(), world, {.rayLength = 3.0F});
         fixture.frames(1);
         controllers.update(*session, camera);
         ASSERT_EQ(controllers.getRays().size(), 1U);
@@ -121,12 +143,12 @@ TEST_F(XrControllers3DTest, EndsItsRaysAtTheirLengthAndLeavesWithTheSession) {
     }
 
     EXPECT_EQ(world->size(), 1U);
-    EXPECT_THROW(XrControllers3D(fixture.engine().getGraphics(), world, {.rayLength = 0.0F}), std::invalid_argument);
+    EXPECT_THROW(XrControllers3D(fixture.engine().getGraphics(), fixture.engine().getJobs(), world, {.rayLength = 0.0F}), std::invalid_argument);
 }
 
 // The ray of a controller enters the wall, moves over it, presses it with the trigger, slides off it holding the press and releases it there, and a source that leaves lets go of its presses.
 TEST_F(XrControllers3DTest, TellsWhatEachRayPointsAtAndPresses) {
-    XrControllers3D controllers(fixture.engine().getGraphics(), world, {});
+    XrControllers3D controllers(fixture.engine().getGraphics(), fixture.engine().getJobs(), world, {});
     std::vector<XrControllers3D::RayEvent> heard;
     core::LifetimeSource owner;
     static_cast<void>(controllers.onRay([&heard](const XrControllers3D::RayEvent& event) { heard.push_back(event); }, {.owner = owner.getLifetime()}));
@@ -181,6 +203,45 @@ TEST_F(XrControllers3DTest, TellsWhatEachRayPointsAtAndPresses) {
     ASSERT_EQ(heard.size(), 1U);
     EXPECT_EQ(heard[0].type, XrControllers3D::RayEvent::Type::Release);
     EXPECT_EQ(heard[0].button, XrControllers3D::RayEvent::Button::Squeeze);
+}
+
+// A runtime that draws its own models of the controllers asks for the extensions of glTF that the engine reads, and once the file of the right one loaded it takes the place of the model of Haylen, with the node that the runtime moves at its new place and the node it hides gone with its child, while the left one, whose file does not load, leaves the model of Haylen, and every model leaves once the runtime no longer offers it.
+TEST_F(XrControllers3DTest, ShowsTheModelsOfTheRuntimeWithTheNodesThatItMoves) {
+    const xr::SessionClient::ModelNode moved{.visible = true, .pose = {.position = {-3.0F, 0.0F, 0.0F}, .orientation = math::Quat::identity()}};
+    const xr::SessionClient::ModelNode hidden{.visible = false, .pose = {.position = {}, .orientation = math::Quat::identity()}};
+    xr::SessionClient::Model model{.id = 9, .handedness = xr::Session::Handedness::Right, .location = {.tracked = true, .pose = {.position = {0.0F, 1.0F, 0.0F}, .orientation = math::Quat::identity()}}, .nodeCount = 2};
+    runtime.models = {{.state = model, .data = toBytes(test::TestFiles::read(test::GltfFiles::getFolder() / "hierarchy.glb")), .nodes = {{"Left", moved}, {"Turned", hidden}}}};
+    model.id = 10;
+    model.handedness = xr::Session::Handedness::Left;
+    runtime.models.push_back({.state = model, .data = std::vector<std::byte>(16, std::byte{7}), .nodes = {{"Left", moved}, {"Turned", hidden}}});
+
+    const xr::SessionClient::Location away{.tracked = true, .pose = {.position = {0.0F, 1.4F, -0.3F}, .orientation = math::Quat::fromAxisAngle(math::Vec3::up(), 3.0F)}};
+    const xr::SessionClient::InputSource right{.id = 4, .handedness = xr::Session::Handedness::Right, .targetRayMode = xr::Session::TargetRayMode::TrackedPointer, .aim = away, .hasGrip = true, .grip = away};
+    const xr::SessionClient::InputSource left{.id = 5, .handedness = xr::Session::Handedness::Left, .targetRayMode = xr::Session::TargetRayMode::TrackedPointer, .aim = away, .hasGrip = true, .grip = away};
+    runtime.inputs = {{.state = right, .profile = ""}, {.state = left, .profile = ""}};
+
+    XrControllers3D controllers(fixture.engine().getGraphics(), fixture.engine().getJobs(), world, {});
+    fixture.frames(1);
+    controllers.update(*session, camera);
+    ASSERT_TRUE(runtime.modelExtensions.has_value());
+    EXPECT_NE(std::ranges::find(*runtime.modelExtensions, "KHR_texture_transform"), runtime.modelExtensions->end());
+    EXPECT_EQ(countVisible(), 19U);
+
+    // clang-format off
+    const bool loaded = fixture.frameUntil([&] {
+        controllers.update(*session, camera);
+        return countVisible() == 14U;
+    });
+    // clang-format on
+    ASSERT_TRUE(loaded);
+    EXPECT_TRUE(isShownAt({-3.0F, 1.0F, 0.0F}));
+    EXPECT_TRUE(isShownAt({2.0F, 1.0F, 0.0F}));
+    EXPECT_FALSE(isShownAt({-2.0F, 1.0F, 0.0F}));
+
+    runtime.models.clear();
+    fixture.frames(1);
+    controllers.update(*session, camera);
+    EXPECT_EQ(countVisible(), 19U);
 }
 
 } // namespace haylen::graphics3d

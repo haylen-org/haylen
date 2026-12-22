@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 176 of the contract.
+The engine follows version 177 of the contract.
 
 ## The context ai
 
@@ -8229,6 +8229,12 @@ In Lua: the module `haylen.xr` reaches it.
 | `getInputSource(index: u32)` | `struct<InputSource>` | `frame` | `invalid` | Returns the state of a source of input of the frame that `beginFrame` read. |
 | `getInputProfile(index: u32)` | `string` | `frame` | `invalid` | Returns the profile of a source of input of the frame that `beginFrame` read, the name of the kind of controller in the registry of input profiles of XR, such as `oculus-touch-v3` or `generic-trigger-squeeze-thumbstick`, empty where the runtime does not tell it. |
 | `pulse(input: u64, strength: f32, seconds: f32)` | Nothing | `frame` | `invalid`, `unsupported`, `failed` | Runs the motor of a source of input for a while, where a strength of 0 stops it. |
+| `requestModels(extensions: list<string>)` | Nothing | `frame` | `failed` | Asks the runtime for the models of the controllers that the person holds, which it reports from the next `beginFrame` on where it draws them, in files of glTF that need no extension of glTF but those named. A runtime without models of its own reports none. |
+| `getModelCount()` | `u32` | `frame` | None | Returns the models of controllers of the frame that `beginFrame` read, none before `requestModels` and on a runtime without models of its own. |
+| `getModel(index: u32)` | `struct<Model>` | `frame` | `invalid` | Returns a model of a controller of the frame that `beginFrame` read. |
+| `getModelData(model: u64)` | `bytes` | `frame` | `notFound`, `failed` | Returns the file of a model, a binary file of glTF, which stays the same while the runtime offers the model. |
+| `getModelNodeName(model: u64, node: u32)` | `string` | `frame` | `notFound`, `invalid` | Returns the name of a node of a model that moves, the name of the node in its file. |
+| `getModelNode(model: u64, node: u32)` | `struct<ModelNode>` | `frame` | `notFound`, `invalid` | Returns the state of a node of a model that moves in the frame that `beginFrame` read. |
 | `getFeatureCount()` | `u32` | `frame` | None | Returns how many features the runtime enabled for the session, of those that the request named and those that the extensions of the app asked for. |
 | `getFeature(index: u32)` | `string` | `frame` | `invalid` | Returns a feature that the runtime enabled for the session, by its camelCase name of the engine, such as `handTracking`. |
 | `getBlendModeCount()` | `u32` | `frame` | None | Returns how many ways of mixing the views with the world the device of the session offers. |
@@ -8463,6 +8469,26 @@ Where a space is in another one.
 | --- | --- | --- |
 | `tracked` | `bool` | Whether the runtime tracks the space now, while a space that it lost keeps the pose it had last. |
 | `pose` | `struct<Pose>` | The place and the turn of the space in the other one. |
+
+#### The struct `Session.Model` of xr
+
+A model of a controller that the runtime draws for a source of input, in a file of glTF that `getModelData` reads, whose nodes that move, such as the trigger or a button, `getModelNode` places in the frame that `beginFrame` read.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `id` | `u64` | The number of the model, which stays the same while the runtime offers it and which no other model of the session takes. |
+| `handedness` | `enum<Handedness>` | The hand of the source of input whose controller the model shows, or `none` for a model of no hand. |
+| `location` | `struct<Location>` | Where the root of the model is in the space of the session. |
+| `nodeCount` | `u32` | The nodes of the model that move, which `getModelNodeName` names and `getModelNode` places. |
+
+#### The struct `Session.ModelNode` of xr
+
+The state of a node of a model that moves.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `visible` | `bool` | Whether the node shows, while a hidden node hides every node under it too. |
+| `pose` | `struct<Pose>` | The place and the turn of the node in the space of its parent, which take the place of those of the file. |
 
 #### The struct `Session.InputSource` of xr
 

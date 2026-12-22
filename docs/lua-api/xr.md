@@ -84,6 +84,7 @@ A session of XR. Its properties are read-only, besides `foveation` and `blendMod
 | `frameRates` | list of numbers | The frame rates that the runtime offers, empty where it picks the rate itself. |
 | `foveation` | number | How much the edges of the views lose of their resolution, from `0` for none to `1` for the most that the runtime offers. Setting it raises the sentence of a runtime without foveation, such as `inline`. |
 | `inputSources` | list of tables | The sources of input of the frame, such as the controllers, the hands, the gaze or a finger on the screen, each a table with `id`, the number of the source, `device`, the id of its input device that `input.rumbleDevice` takes, absent where the app removed the input plugin, `handedness`, `'none'`, `'left'` or `'right'`, `targetRayMode`, `'gaze'`, `'trackedPointer'`, `'screen'` or `'transientPointer'`, `hand`, whether the source is a tracked hand with no controller in it, `profile`, the kind of its controller or `''`, `aim`, the location of its ray, and `grip`, the location of the hand that holds it, absent for a source that nobody holds. Each location is `{tracked, position, orientation}` in the space of the session, as the [XR guide](../xr/xr.md#sources-of-input) explains with the controls that the action map reads. |
+| `models` | list of tables | The models of the controllers that the runtime draws in the frame, empty before `session:requestModels` and on a runtime without models of its own, each a table with `id`, the number of the model, `handedness`, the hand of its controller, `location`, where its root is, `{tracked, position, orientation}` in the space of the session, and `nodes`, its nodes that move, each `{name, visible, position, orientation}` with the name of the node in its file and its place and turn in the space of its parent node. The controllers of `graphics3d.newXrControllers` draw them by themselves. |
 | `features` | list of strings | The features that the runtime enabled for the session, in the camelCase names of the engine, such as `'handTracking'` or `'anchors'`, from those that the app and the extensions of XR asked for. |
 | `blendModes` | list of strings | The ways that the device mixes the views with the world behind them, `'opaque'` for a headset that shows only the views, `'additive'` for glasses that add their light to the world and `'alphaBlend'` for a device that shows the world through its cameras where the views are transparent. |
 | `blendMode` | string | The blend mode of the frames, one of `blendModes`. Setting it to another mode raises the sentence of a runtime that keeps its mode, such as WebXR. |
@@ -131,6 +132,23 @@ Asks the runtime to draw the views of the next frames at a share of their recomm
 if session:stats().missedFrames > 10 then
     session:requestViewScale(0.8)
 end
+```
+
+### session:requestModels(extensions)
+
+Asks the runtime for the models of the controllers that the person holds, files of glTF that need no extension of glTF but those of the list, which `models` lists from the next frame on where the runtime draws them, as the [XR guide](../xr/xr.md#controllers-and-rays) explains. A request with the extensions of the one before it changes nothing.
+
+```lua
+session:requestModels({'KHR_texture_transform'})
+```
+
+### session:readModelData(id)
+
+Returns the file of a model of `models` as a string of the bytes of a binary file of glTF, which `graphics3d.newModelAsync` loads. A model that the runtime no longer offers raises its sentence.
+
+```lua
+local model = session.models[1]
+local file = session:readModelData(model.id)
 ```
 
 ### session:stats()
@@ -333,6 +351,7 @@ The sessions publish these events on [`haylen.events`](events.md#engine-events).
 | `The session of XR does not run, so it locates no space. Locate spaces while its state is "running", "visible" or "focused".` | The method `session:locate` ran on a session that does not run. |
 | `The session of XR ended, so it takes no frame rate.` | The method `session:requestFrameRate` ran on an ended session. |
 | `The session of XR ended, so it takes no scale of its views.` | The method `session:requestViewScale` ran on an ended session. |
+| `The session of XR ended, so it has no models of controllers.` | The method `session:requestModels` or `session:readModelData` ran on an ended session. |
 | `The session of XR ended, so it takes no foveation.` | The property `foveation` was set on an ended session. |
 | `The session of XR ended, so it takes no layer.` | The method `session:addLayer` ran on an ended session. |
 | `An XR session holds at most 16 layers. Remove a layer before adding another.` | The method `session:addLayer` ran on a session with 16 layers. |

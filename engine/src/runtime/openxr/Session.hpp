@@ -26,6 +26,7 @@
 #include "runtime/openxr/Hands.hpp"
 #include "runtime/openxr/Instance.hpp"
 #include "runtime/openxr/Layers.hpp"
+#include "runtime/openxr/Models.hpp"
 
 namespace haylen::platform::openxr {
 
@@ -67,6 +68,9 @@ class Session final : public haylen::xr::SessionProvider {
     // Reads which controllers the person holds again, as the runtime reports.
     void changeProfiles() noexcept;
 
+    // Lists the models of the controllers again at the next frame, as the runtime reports.
+    void changeModels() noexcept;
+
     // The spatial container of a session of an app that started as a panel, or a null handle.
     [[nodiscard]] XrSpatialContainerEXT getContainer() const noexcept {
         return container ? container->get() : XR_NULL_HANDLE;
@@ -106,6 +110,12 @@ class Session final : public haylen::xr::SessionProvider {
     [[nodiscard]] haylen::xr::SessionClient::InputSource getInputSource(std::uint32_t index) override;
     [[nodiscard]] std::string_view getInputProfile(std::uint32_t index) override;
     void pulse(std::uint64_t input, float strength, float seconds) override;
+    void requestModels(std::span<const HaylenString> extensions) override;
+    [[nodiscard]] std::uint32_t getModelCount() noexcept override;
+    [[nodiscard]] haylen::xr::SessionClient::Model getModel(std::uint32_t index) override;
+    [[nodiscard]] std::span<const std::byte> getModelData(std::uint64_t model) override;
+    [[nodiscard]] std::string_view getModelNodeName(std::uint64_t model, std::uint32_t node) override;
+    [[nodiscard]] haylen::xr::SessionClient::ModelNode getModelNode(std::uint64_t model, std::uint32_t node) override;
 
     [[nodiscard]] std::uint32_t getFeatureCount() noexcept override {
         return static_cast<std::uint32_t>(features.size());
@@ -222,6 +232,7 @@ class Session final : public haylen::xr::SessionProvider {
     PFN_xrRequestDisplayRefreshRateFB requestRefreshRate = nullptr;
     std::unique_ptr<Actions> actions;
     std::unique_ptr<Hands> hands;
+    std::unique_ptr<Models> models;
     std::unique_ptr<Layers> layers;
     std::unique_ptr<Anchors> anchors;
     std::unique_ptr<Foveation> foveation;

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -26,7 +27,7 @@
 
 namespace haylen::test {
 
-// A runtime of XR named `test` that a test drives: it grants the modes the test names, opens one session at a time that reports only the states the test makes it report, and counts the frames that the engine begins and ends. Each frame shows 0.0125 seconds after the one before, or later by the periods that a test makes it miss. Its two views stand 0.064 meters apart, each moved along x by the count of frames that began, so a test tells which frame a view comes from, and draw side by side into one image of 2048 by 1024 pixels with its depth, which a test of a real GPU device names in `image`. It composes layers only once a test lets it, each into one image of its own, or six faces of one cube image, whose handle is `kLayerColor` plus the number of the layer. Its sources of input are those that a test lists in `inputs`, and it records the pulses that their motors run. Its bounds are those that a test lists in `bounds` and reports with `Session::reportBounds`. It enables every feature that the request names, offers the three blend modes, hands out `kNativeSession` as its handle `test.session`, follows the anchors of the app only once a test lets it, publishing each 0.01 meters above where the app put it, as a runtime that learned more of the world, and publishes in every frame what the function `track` of a test publishes.
+// A runtime of XR named `test` that a test drives: it grants the modes the test names, opens one session at a time that reports only the states the test makes it report, and counts the frames that the engine begins and ends. Each frame shows 0.0125 seconds after the one before, or later by the periods that a test makes it miss. Its two views stand 0.064 meters apart, each moved along x by the count of frames that began, so a test tells which frame a view comes from, and draw side by side into one image of 2048 by 1024 pixels with its depth, which a test of a real GPU device names in `image`. It composes layers only once a test lets it, each into one image of its own, or six faces of one cube image, whose handle is `kLayerColor` plus the number of the layer. Its sources of input are those that a test lists in `inputs`, and it records the pulses that their motors run. Its models of controllers are those that a test lists in `models`, which it reports once the engine asks for them, keeping the extensions of glTF of the request in `modelExtensions`. Its bounds are those that a test lists in `bounds` and reports with `Session::reportBounds`. It enables every feature that the request names, offers the three blend modes, hands out `kNativeSession` as its handle `test.session`, follows the anchors of the app only once a test lets it, publishing each 0.01 meters above where the app put it, as a runtime that learned more of the world, and publishes in every frame what the function `track` of a test publishes.
 class TestXrRuntime final : public xr::RuntimeProvider {
   public:
     static constexpr std::uint64_t kLayerColor = 0x7E57'1000;
@@ -44,6 +45,13 @@ class TestXrRuntime final : public xr::RuntimeProvider {
     struct Input {
         xr::SessionClient::InputSource state;
         std::string profile;
+    };
+
+    // A model of a controller that the sessions report once the engine asks for models, with its file and its nodes that move, each by its name.
+    struct Model {
+        xr::SessionClient::Model state;
+        std::vector<std::byte> data;
+        std::vector<std::pair<std::string, xr::SessionClient::ModelNode>> nodes;
     };
 
     // A pulse that the motor of a source of input ran.
@@ -167,6 +175,34 @@ class TestXrRuntime final : public xr::RuntimeProvider {
 
         void setDepthRange(float nearPlane, float farPlane) noexcept override {
             runtime.depthRange = {nearPlane, farPlane};
+        }
+
+        void requestModels(std::span<const HaylenString> extensions) override {
+            runtime.modelExtensions = read(extensions);
+        }
+
+        [[nodiscard]] std::uint32_t getModelCount() noexcept override {
+            return runtime.modelExtensions ? static_cast<std::uint32_t>(runtime.models.size()) : 0;
+        }
+
+        [[nodiscard]] xr::SessionClient::Model getModel(std::uint32_t index) override {
+            if (index >= getModelCount()) {
+                throw core::ContractError(HAYLEN_RESULT_INVALID, "The test runtime has no such model.");
+            }
+
+            return runtime.models[index].state;
+        }
+
+        [[nodiscard]] std::span<const std::byte> getModelData(std::uint64_t model) override {
+            return findModel(model).data;
+        }
+
+        [[nodiscard]] std::string_view getModelNodeName(std::uint64_t model, std::uint32_t node) override {
+            return findModelNode(model, node).first;
+        }
+
+        [[nodiscard]] xr::SessionClient::ModelNode getModelNode(std::uint64_t model, std::uint32_t node) override {
+            return findModelNode(model, node).second;
         }
 
         [[nodiscard]] std::uint64_t addLayer(const xr::SessionClient::LayerShape& shape) override {
@@ -306,6 +342,24 @@ class TestXrRuntime final : public xr::RuntimeProvider {
         }
 
       private:
+        [[nodiscard]] const Model& findModel(std::uint64_t model) const {
+            const auto found = std::ranges::find_if(runtime.models, [model](const Model& entry) { return entry.state.id == model; });
+            if (!runtime.modelExtensions || found == runtime.models.end()) {
+                throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, "The test runtime has no such model.");
+            }
+
+            return *found;
+        }
+
+        [[nodiscard]] const std::pair<std::string, xr::SessionClient::ModelNode>& findModelNode(std::uint64_t model, std::uint32_t node) const {
+            const Model& found = findModel(model);
+            if (node >= found.nodes.size()) {
+                throw core::ContractError(HAYLEN_RESULT_INVALID, "The test model has no such node.");
+            }
+
+            return found.nodes[node];
+        }
+
         [[nodiscard]] const Input& findInput(std::uint32_t index) const {
             if (index >= runtime.inputs.size()) {
                 throw core::ContractError(HAYLEN_RESULT_INVALID, "The test runtime has no such source of input.");
@@ -406,6 +460,10 @@ class TestXrRuntime final : public xr::RuntimeProvider {
     // The sources of input of the sessions in every frame, and the pulses of their motors.
     std::vector<Input> inputs;
     std::vector<Pulse> pulses;
+
+    // The models of the controllers of the sessions, which they report once the engine asks for them with the extensions of glTF it reads.
+    std::vector<Model> models;
+    std::optional<std::vector<std::string>> modelExtensions;
 
     // The bounds of the area that the person walks in, on the floor of the space `stage`, which a session reads once it reports them.
     std::vector<math::Vec2> bounds;

@@ -59,7 +59,7 @@ A session of OpenXR has the spaces `viewer`, `local`, `localFloor`, `stage` and 
 
 The blend modes of the session are those that the headset offers, and the app picks one with `session.blendMode`. The frame rates come from `XR_FB_display_refresh_rate` where the runtime has it, so `session:requestFrameRate(rate)` asks the headset for one of `session.frameRates`, and a runtime without it keeps its own. The scale of the views shrinks the part of each image that the views draw into.
 
-The extensions that the engine enables where the runtime offers them are `XR_EXT_hand_tracking`, `XR_FB_display_refresh_rate`, `XR_EXT_local_floor`, `XR_MSFT_unbounded_reference_space` and those of the layers, the anchors and the foveation below, besides the binding of the graphics API. The list `xr.openXrExtensions` of `haylen.json` enables more, such as `XR_FB_passthrough`, which a plugin then reaches through the handles of the session, and the log names each one that the runtime does not offer.
+The extensions that the engine enables where the runtime offers them are `XR_EXT_hand_tracking`, `XR_FB_display_refresh_rate`, `XR_EXT_local_floor`, `XR_MSFT_unbounded_reference_space`, `XR_EXT_render_model`, `XR_EXT_interaction_render_model` and those of the layers, the anchors and the foveation below, besides the binding of the graphics API. The list `xr.openXrExtensions` of `haylen.json` enables more, such as `XR_FB_passthrough`, which a plugin then reaches through the handles of the session, and the log names each one that the runtime does not offer.
 
 ## Layers, anchors and foveation
 
@@ -88,6 +88,8 @@ The runtime reads the controllers through one action set of the engine, whose ac
 | `/interaction_profiles/valve/index_controller` | `valve-index` |
 | `/interaction_profiles/htc/vive_controller` | `htc-vive` |
 | `/interaction_profiles/microsoft/motion_controller` | `microsoft-mixed-reality` |
+
+The models of the controllers come from `XR_EXT_render_model` and `XR_EXT_interaction_render_model` where the runtime offers them, once the app asks for them with `session:requestModels`, which the controllers of `graphics3d.newXrControllers` do. The session lists the models of the controllers that the person holds after the actions of a frame synced, and again when the runtime tells that they changed. Each model has the space at its root, which the frame locates, the file of glTF of the runtime and the states of its nodes that move. A runtime that has a model only in a file that needs an extension of glTF that Haylen does not read leaves that model out with a warning, so the controller shows the model of Haylen.
 
 A source exists only while the runtime binds a profile to its hand, and its profile follows the controller that the person picks up. A trigger or a squeeze presses past half of its travel. A session with the feature `handTracking` publishes the 26 joints of each hand that the runtime tracks into `session.hands`, in the order of the hand skeleton of XR, with the pinch from the gap between the tips of the thumb and the index finger past their radii, and the aim of the source of the same hand.
 

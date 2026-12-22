@@ -68,6 +68,13 @@ class Session final {
         HaylenHandle device = 0;
     };
 
+    // A model of a controller that the runtime draws, in the frame that the app updates: its number, the hand of its source, where its root is in the space of the session, and the names and states of its nodes that move, at the same places.
+    struct Model {
+        SessionClient::Model state;
+        std::vector<std::string> nodeNames;
+        std::vector<SessionClient::ModelNode> nodes;
+    };
+
     // The bits of the buttons and touches of a source of input, which follow the standard mapping of XR controllers.
     static constexpr std::uint32_t kTrigger = 1U << 0U;
     static constexpr std::uint32_t kSqueeze = 1U << 1U;
@@ -134,6 +141,17 @@ class Session final {
     [[nodiscard]] std::span<const InputSource> getInputSources() const noexcept {
         return inputs;
     }
+
+    // Asks the runtime for the models of the controllers that the person holds, which `getModels` lists from the next frame on where the runtime draws them, in files of glTF that need no extension of glTF but those named. A request with the extensions of the one before it changes nothing. Throws `core::ContractError` for a runtime that fails, and `std::logic_error` for a session that ended.
+    void requestModels(std::span<const std::string_view> extensions);
+
+    // The models of the controllers of the frame that the app updates, in the order the runtime lists them, empty before `requestModels`, on a runtime without models of its own and while the session does not run.
+    [[nodiscard]] std::span<const Model> getModels() const noexcept {
+        return models;
+    }
+
+    // Copies the file of a model of `getModels`, a binary file of glTF, which stays the same while the runtime offers the model. Throws `core::ContractError` for a model that the runtime no longer offers or a file that it fails to give, and `std::logic_error` for a session that ended.
+    [[nodiscard]] std::vector<std::uint8_t> readModelData(std::uint64_t model) const;
 
     // The layout of the input devices of the sources of a hand, `xrLeftHand` or `xrRightHand`, or `xrPointer` for a source without a hand, such as the gaze or a finger on a screen.
     [[nodiscard]] static std::string_view getInputLayout(Handedness handedness) noexcept;
@@ -308,6 +326,7 @@ class Session final {
     void countFrame(double shownAt) noexcept;
     void readLayers();
     void readInputs();
+    void readModels();
     void readBounds();
     void followBounds();
 
@@ -356,6 +375,9 @@ class Session final {
     std::vector<std::shared_ptr<Layer>> layers;
     std::vector<InputSource> inputs;
     std::vector<InputSource> arriving;
+    std::vector<Model> models;
+    std::vector<Model> arrivingModels;
+    std::optional<std::vector<std::string>> modelExtensions;
     std::vector<math::Vec2> bounds;
     std::optional<bool> insideBounds;
     std::optional<bool> crossing;

@@ -571,5 +571,28 @@ void Session::send(const haylen::xr::SessionClient::Event& event) noexcept {
     }
 }
 
+// The immersive spaces of visionOS track no controllers of their own, so they draw no models of them.
+void Session::requestModels(std::span<const HaylenString>) noexcept {}
+
+std::uint32_t Session::getModelCount() noexcept {
+    return 0;
+}
+
+haylen::xr::SessionClient::Model Session::getModel(std::uint32_t) {
+    throw core::ContractError(HAYLEN_RESULT_INVALID, "The immersive spaces of visionOS have no models of controllers.");
+}
+
+std::span<const std::byte> Session::getModelData(std::uint64_t) {
+    throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, "The immersive spaces of visionOS have no models of controllers.");
+}
+
+std::string_view Session::getModelNodeName(std::uint64_t, std::uint32_t) {
+    throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, "The immersive spaces of visionOS have no models of controllers.");
+}
+
+haylen::xr::SessionClient::ModelNode Session::getModelNode(std::uint64_t, std::uint32_t) {
+    throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, "The immersive spaces of visionOS have no models of controllers.");
+}
+
 } // namespace haylen::platform::apple::xr
 #endif

@@ -35,6 +35,10 @@ Session::Session(Runtime& owner, const Start& start, const haylen::xr::RuntimeCl
         hands = std::make_unique<Hands>(instance.get(), session.get());
     }
 
+    if (Models::isOffered(instance)) {
+        models = std::make_unique<Models>(instance, session.get());
+    }
+
     layers = std::make_unique<Layers>(instance, Layers::Start{.session = session.get(), .binding = binding, .format = format, .maxLayers = readMaxLayers()});
     anchors = Anchors::make(instance, system, session.get());
     if (foveated) {
@@ -269,6 +273,10 @@ void Session::finish() {
         hands->drop(tracking);
     }
 
+    if (models) {
+        models->drop();
+    }
+
     running = false;
     gpu::openxr::Results::check(xrEndSession(session.get()), "end the session");
 }
@@ -347,6 +355,10 @@ void Session::stopContainer() {
         hands->drop(tracking);
     }
 
+    if (models) {
+        models->drop();
+    }
+
     running = false;
     container->end();
     report(haylen::xr::SessionClient::State::Stopping);
@@ -382,6 +394,12 @@ void Session::changeProfiles() noexcept {
         actions->readProfiles(instance, session.get());
     } catch (const std::exception& error) {
         fail(error.what());
+    }
+}
+
+void Session::changeModels() noexcept {
+    if (models) {
+        models->change();
     }
 }
 
@@ -425,7 +443,11 @@ haylen::xr::SessionClient::Frame Session::beginFrame() {
     }
 
     const XrSpace base = findSpace(space);
-    actions->read(session.get(), base, frame.predictedDisplayTime, state == haylen::xr::SessionClient::State::Focused);
+    const bool focused = state == haylen::xr::SessionClient::State::Focused;
+    actions->read(session.get(), base, frame.predictedDisplayTime, focused);
+    if (models && focused) {
+        models->read(base, frame.predictedDisplayTime);
+    }
     if (hands) {
         hands->publish(tracking, base, frame.predictedDisplayTime, actions->getAims());
     }
@@ -602,6 +624,56 @@ std::string_view Session::getInputProfile(std::uint32_t index) {
 
 void Session::pulse(std::uint64_t input, float strength, float seconds) {
     actions->pulse(session.get(), input, strength, seconds);
+}
+
+// A runtime without the extensions of models reports none, so the controllers show the model of the engine.
+void Session::requestModels(std::span<const HaylenString> extensions) {
+    if (!models) {
+        return;
+    }
+
+    std::vector<std::string> names;
+    for (const HaylenString extension : extensions) {
+        names.emplace_back(core::ContractValues::fromC(extension));
+    }
+
+    models->request(std::move(names));
+}
+
+std::uint32_t Session::getModelCount() noexcept {
+    return models ? models->getCount() : 0;
+}
+
+haylen::xr::SessionClient::Model Session::getModel(std::uint32_t index) {
+    if (!models) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The OpenXR runtime has no models of controllers.");
+    }
+
+    return models->getModel(index);
+}
+
+std::span<const std::byte> Session::getModelData(std::uint64_t model) {
+    if (!models) {
+        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, "The OpenXR runtime has no models of controllers.");
+    }
+
+    return models->getData(model);
+}
+
+std::string_view Session::getModelNodeName(std::uint64_t model, std::uint32_t node) {
+    if (!models) {
+        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, "The OpenXR runtime has no models of controllers.");
+    }
+
+    return models->getNodeName(model, node);
+}
+
+haylen::xr::SessionClient::ModelNode Session::getModelNode(std::uint64_t model, std::uint32_t node) {
+    if (!models) {
+        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, "The OpenXR runtime has no models of controllers.");
+    }
+
+    return models->getNode(model, node);
 }
 
 std::string_view Session::getFeature(std::uint32_t index) {

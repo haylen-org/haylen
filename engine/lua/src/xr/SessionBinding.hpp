@@ -50,6 +50,9 @@ class SessionBinding final {
     static int bounds(lua_State* L);
     static int boundsDistance(lua_State* L);
     static int inputSources(lua_State* L);
+    static int requestModels(lua_State* L);
+    static int models(lua_State* L);
+    static int readModelData(lua_State* L);
     static int requestFrameRate(lua_State* L);
     static int requestViewScale(lua_State* L);
     static int foveation(lua_State* L);

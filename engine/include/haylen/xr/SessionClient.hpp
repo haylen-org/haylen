@@ -1,8 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `88a59154f2b0cd8e25b2dc251cf9a5bcffb285c2fabbff7298ea12f2c20aeb95`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `8eaa03331e017c2680701a13ca3afea02fa3c7a311f9ced1a01a978f82b17092`.
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
@@ -355,6 +357,58 @@ class SessionClient final {
         }
     };
 
+    // A model of a controller that the runtime draws for a source of input, in a file of glTF that `getModelData` reads, whose nodes that move, such as the trigger or a button, `getModelNode` places in the frame that `beginFrame` read.
+    struct Model {
+        std::uint64_t id{};
+        SessionClient::Handedness handedness{};
+        SessionClient::Location location{};
+        std::uint32_t nodeCount{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenXrSessionModel toC(const Model& value) noexcept {
+            HaylenXrSessionModel result{};
+            result.header.type = HAYLEN_XR_SESSION_MODEL_TYPE;
+            result.header.next = value.next;
+            result.id = value.id;
+            result.handedness = static_cast<std::uint32_t>(value.handedness);
+            result.location = SessionClient::Location::toC(value.location);
+            result.nodeCount = value.nodeCount;
+            return result;
+        }
+        [[nodiscard]] static Model fromC(const HaylenXrSessionModel& value) noexcept {
+            Model result;
+            result.id = value.id;
+            result.handedness = static_cast<SessionClient::Handedness>(value.handedness);
+            result.location = SessionClient::Location::fromC(value.location);
+            result.nodeCount = value.nodeCount;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // The state of a node of a model that moves.
+    struct ModelNode {
+        bool visible{};
+        SessionClient::Pose pose{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenXrSessionModelNode toC(const ModelNode& value) noexcept {
+            HaylenXrSessionModelNode result{};
+            result.header.type = HAYLEN_XR_SESSION_MODEL_NODE_TYPE;
+            result.header.next = value.next;
+            result.visible = value.visible;
+            result.pose = SessionClient::Pose::toC(value.pose);
+            return result;
+        }
+        [[nodiscard]] static ModelNode fromC(const HaylenXrSessionModelNode& value) noexcept {
+            ModelNode result;
+            result.visible = value.visible;
+            result.pose = SessionClient::Pose::fromC(value.pose);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
     // The state of a source of input, such as a controller, a hand, the gaze or a finger on a screen, at the moment that the frame of `beginFrame` shows, whose buttons follow the standard mapping of XR controllers: the trigger, the squeeze, the touchpad, the thumbstick, the primary and the secondary buttons of the face and the menu button.
     struct InputSource {
         std::uint64_t id{};
@@ -525,6 +579,48 @@ class SessionClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->pulse(self, input, strength, seconds, failure.getError());
         failure.check(code, kName, "pulse");
+    }
+
+    void requestModels(std::span<const HaylenString> extensions) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->requestModels(self, extensions.data(), extensions.size(), failure.getError());
+        failure.check(code, kName, "requestModels");
+    }
+
+    [[nodiscard]] std::uint32_t getModelCount() const noexcept {
+        return table->getModelCount(self);
+    }
+
+    [[nodiscard]] SessionClient::Model getModel(std::uint32_t index) const {
+        HaylenXrSessionModel result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getModel(self, index, &result, failure.getError());
+        failure.check(code, kName, "getModel");
+        return SessionClient::Model::fromC(result);
+    }
+
+    [[nodiscard]] std::span<const std::byte> getModelData(std::uint64_t model) const {
+        HaylenBytes result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getModelData(self, model, &result, failure.getError());
+        failure.check(code, kName, "getModelData");
+        return haylen::core::ContractValues::fromC(result);
+    }
+
+    [[nodiscard]] std::string_view getModelNodeName(std::uint64_t model, std::uint32_t node) const {
+        HaylenString result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getModelNodeName(self, model, node, &result, failure.getError());
+        failure.check(code, kName, "getModelNodeName");
+        return haylen::core::ContractValues::fromC(result);
+    }
+
+    [[nodiscard]] SessionClient::ModelNode getModelNode(std::uint64_t model, std::uint32_t node) const {
+        HaylenXrSessionModelNode result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getModelNode(self, model, node, &result, failure.getError());
+        failure.check(code, kName, "getModelNode");
+        return SessionClient::ModelNode::fromC(result);
     }
 
     [[nodiscard]] std::uint32_t getFeatureCount() const noexcept {

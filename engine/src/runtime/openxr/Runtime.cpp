@@ -232,6 +232,12 @@ void Runtime::handle(const XrEventDataBuffer& event) {
 
         break;
     }
+    case XR_TYPE_EVENT_DATA_INTERACTION_RENDER_MODELS_CHANGED_EXT:
+        if (session != nullptr) {
+            session->changeModels();
+        }
+
+        break;
     case XR_TYPE_EVENT_DATA_SPATIAL_CONTAINER_VISIBLE_CHANGED_EXT: {
         const auto& changed = reinterpret_cast<const XrEventDataSpatialContainerVisibleChangedEXT&>(event);
         if (Session* found = findSession(changed.spatialContainer)) {

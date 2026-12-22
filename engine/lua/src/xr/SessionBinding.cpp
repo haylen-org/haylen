@@ -3,10 +3,12 @@
 #include <lua.hpp>
 
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "haylen/core/EnumNames.hpp"
@@ -185,6 +187,52 @@ int SessionBinding::inputSources(lua_State* L) {
         lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
     }
 
+    return 1;
+}
+
+// The extensions are a list of names of extensions of glTF.
+int SessionBinding::requestModels(lua_State* L) {
+    const std::vector<std::string> names = lua::Stack::read<std::vector<std::string>>(L, 2);
+    const std::vector<std::string_view> extensions(names.begin(), names.end());
+    lua::Userdata::check<haylen::xr::Session>(L, 1).requestModels(extensions);
+    return 0;
+}
+
+// Each model is `{id, handedness, location, nodes}`, where `location` is `{tracked, position, orientation}` and each node that moves is `{name, visible, position, orientation}`.
+int SessionBinding::models(lua_State* L) {
+    const std::span<const haylen::xr::Session::Model> all = lua::Userdata::check<haylen::xr::Session>(L, 1).getModels();
+    lua_createtable(L, static_cast<int>(all.size()), 0);
+    for (std::size_t index = 0; index < all.size(); ++index) {
+        const haylen::xr::Session::Model& model = all[index];
+        lua_createtable(L, 0, 4);
+        lua::Stack::push(L, model.state.id);
+        lua_setfield(L, -2, "id");
+        lua::Stack::push(L, haylen::core::EnumNames<haylen::xr::Session::Handedness>::name(model.state.handedness));
+        lua_setfield(L, -2, "handedness");
+        pushLocation(L, model.state.location);
+        lua_setfield(L, -2, "location");
+        lua_createtable(L, static_cast<int>(model.nodes.size()), 0);
+        for (std::size_t node = 0; node < model.nodes.size(); ++node) {
+            lua_createtable(L, 0, 4);
+            lua::Stack::push(L, model.nodeNames[node]);
+            lua_setfield(L, -2, "name");
+            lua::Stack::push(L, model.nodes[node].visible);
+            lua_setfield(L, -2, "visible");
+            pushPose(L, model.nodes[node].pose);
+            lua_rawseti(L, -2, static_cast<lua_Integer>(node + 1));
+        }
+
+        lua_setfield(L, -2, "nodes");
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    return 1;
+}
+
+// The file is a string of the bytes of a binary file of glTF, which `graphics3d.newModelAsync` loads.
+int SessionBinding::readModelData(lua_State* L) {
+    const std::vector<std::uint8_t> data = lua::Userdata::check<haylen::xr::Session>(L, 1).readModelData(lua::Stack::read<std::uint64_t>(L, 2));
+    lua_pushlstring(L, reinterpret_cast<const char*>(data.data()), data.size());
     return 1;
 }
 
@@ -402,7 +450,7 @@ int SessionBinding::close(lua_State* L) {
 }
 
 void SessionBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::xr::Session>(L).property("mode", &mode).property("space", &space).property("state", &state).property("runtime", &runtime).property("running", &running).property("displayTime", &displayTime).property("shown", &shown).property("views", &views).property("frameRate", &frameRate).property("frameRates", &frameRates).property("layers", &layers).property("inputSources", &inputSources).property("viewer", &viewer).property("bounds", &bounds).property("foveation", &foveation, &lua::Binding::native<&setFoveation>).property("features", &features).property("blendModes", &blendModes).property("blendMode", &blendMode, &lua::Binding::native<&setBlendMode>).property("hands", &hands).property("planes", &planes).property("sceneMeshes", &sceneMeshes).property("anchors", &anchors).function("locate", &lua::Binding::native<&locate>).function("boundsDistance", &lua::Binding::native<&boundsDistance>).function("requestFrameRate", &lua::Binding::native<&requestFrameRate>).function("requestViewScale", &lua::Binding::native<&requestViewScale>).function("stats", &lua::Binding::native<&stats>).function("addLayer", &lua::Binding::native<&addLayer>).function("addAnchor", &lua::Binding::native<&addAnchor>).function("close", &lua::Binding::native<&close>).meta("__eq", &lua::Userdata::equal<haylen::xr::Session>).install();
+    lua::ClassBuilder<haylen::xr::Session>(L).property("mode", &mode).property("space", &space).property("state", &state).property("runtime", &runtime).property("running", &running).property("displayTime", &displayTime).property("shown", &shown).property("views", &views).property("frameRate", &frameRate).property("frameRates", &frameRates).property("layers", &layers).property("inputSources", &inputSources).property("models", &models).property("viewer", &viewer).property("bounds", &bounds).property("foveation", &foveation, &lua::Binding::native<&setFoveation>).property("features", &features).property("blendModes", &blendModes).property("blendMode", &blendMode, &lua::Binding::native<&setBlendMode>).property("hands", &hands).property("planes", &planes).property("sceneMeshes", &sceneMeshes).property("anchors", &anchors).function("locate", &lua::Binding::native<&locate>).function("boundsDistance", &lua::Binding::native<&boundsDistance>).function("requestFrameRate", &lua::Binding::native<&requestFrameRate>).function("requestViewScale", &lua::Binding::native<&requestViewScale>).function("requestModels", &lua::Binding::native<&requestModels>).function("readModelData", &lua::Binding::native<&readModelData>).function("stats", &lua::Binding::native<&stats>).function("addLayer", &lua::Binding::native<&addLayer>).function("addAnchor", &lua::Binding::native<&addAnchor>).function("close", &lua::Binding::native<&close>).meta("__eq", &lua::Userdata::equal<haylen::xr::Session>).install();
 }
 
 } // namespace haylen::lua::xr

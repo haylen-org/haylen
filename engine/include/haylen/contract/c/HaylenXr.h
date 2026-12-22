@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `156b649bdcf4e74341eb89f2dd77925ddc4f347386d77b8db6a13b5f41a8f922`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `c1c8d8887dcb75657bc0e3c44c3122582f7571f9c415e4db562aac186b9b2863`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -171,6 +171,28 @@ typedef struct HaylenXrSessionLocation {
 // The id of the type of `HaylenXrSessionLocation`, the hash of `haylen.xr.Session.Location`.
 static const uint64_t HAYLEN_XR_SESSION_LOCATION_TYPE = 0x907939F8C29B3883ULL;
 
+// A model of a controller that the runtime draws for a source of input, in a file of glTF that `getModelData` reads, whose nodes that move, such as the trigger or a button, `getModelNode` places in the frame that `beginFrame` read.
+typedef struct HaylenXrSessionModel {
+    HaylenStruct header;
+    uint64_t id;
+    uint32_t handedness;
+    HaylenXrSessionLocation location;
+    uint32_t nodeCount;
+} HaylenXrSessionModel;
+
+// The id of the type of `HaylenXrSessionModel`, the hash of `haylen.xr.Session.Model`.
+static const uint64_t HAYLEN_XR_SESSION_MODEL_TYPE = 0x8AF2529AC2423D41ULL;
+
+// The state of a node of a model that moves.
+typedef struct HaylenXrSessionModelNode {
+    HaylenStruct header;
+    bool visible;
+    HaylenXrSessionPose pose;
+} HaylenXrSessionModelNode;
+
+// The id of the type of `HaylenXrSessionModelNode`, the hash of `haylen.xr.Session.ModelNode`.
+static const uint64_t HAYLEN_XR_SESSION_MODEL_NODE_TYPE = 0xA65741004E88FC09ULL;
+
 // The state of a source of input, such as a controller, a hand, the gaze or a finger on a screen, at the moment that the frame of `beginFrame` shows, whose buttons follow the standard mapping of XR controllers: the trigger, the squeeze, the touchpad, the thumbstick, the primary and the secondary buttons of the face and the menu button.
 typedef struct HaylenXrSessionInputSource {
     HaylenStruct header;
@@ -303,6 +325,18 @@ typedef struct HaylenXrSessionTable {
     HaylenResult (*getInputProfile)(void* self, uint32_t index, HaylenString* result, HaylenError* error);
     // Runs the motor of a source of input for a while, where a strength of 0 stops it.
     HaylenResult (*pulse)(void* self, uint64_t input, float strength, float seconds, HaylenError* error);
+    // Asks the runtime for the models of the controllers that the person holds, which it reports from the next `beginFrame` on where it draws them, in files of glTF that need no extension of glTF but those named. A runtime without models of its own reports none.
+    HaylenResult (*requestModels)(void* self, const HaylenString* extensions, size_t extensionsCount, HaylenError* error);
+    // Returns the models of controllers of the frame that `beginFrame` read, none before `requestModels` and on a runtime without models of its own.
+    uint32_t (*getModelCount)(void* self);
+    // Returns a model of a controller of the frame that `beginFrame` read.
+    HaylenResult (*getModel)(void* self, uint32_t index, HaylenXrSessionModel* result, HaylenError* error);
+    // Returns the file of a model, a binary file of glTF, which stays the same while the runtime offers the model.
+    HaylenResult (*getModelData)(void* self, uint64_t model, HaylenBytes* result, HaylenError* error);
+    // Returns the name of a node of a model that moves, the name of the node in its file.
+    HaylenResult (*getModelNodeName)(void* self, uint64_t model, uint32_t node, HaylenString* result, HaylenError* error);
+    // Returns the state of a node of a model that moves in the frame that `beginFrame` read.
+    HaylenResult (*getModelNode)(void* self, uint64_t model, uint32_t node, HaylenXrSessionModelNode* result, HaylenError* error);
     // Returns how many features the runtime enabled for the session, of those that the request named and those that the extensions of the app asked for.
     uint32_t (*getFeatureCount)(void* self);
     // Returns a feature that the runtime enabled for the session, by its camelCase name of the engine, such as `handTracking`.

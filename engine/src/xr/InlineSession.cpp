@@ -157,4 +157,27 @@ bool InlineSession::isKnownSpace(SessionClient::Space value) noexcept {
     return value == SessionClient::Space::Viewer || value == SessionClient::Space::Local;
 }
 
+// The runtime "inline" has no controllers, so it draws no models of them.
+void InlineSession::requestModels(std::span<const HaylenString>) noexcept {}
+
+std::uint32_t InlineSession::getModelCount() noexcept {
+    return 0;
+}
+
+SessionClient::Model InlineSession::getModel(std::uint32_t) {
+    throw core::ContractError(HAYLEN_RESULT_INVALID, "The runtime \"inline\" has no models of controllers.");
+}
+
+std::span<const std::byte> InlineSession::getModelData(std::uint64_t) {
+    throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, "The runtime \"inline\" has no models of controllers.");
+}
+
+std::string_view InlineSession::getModelNodeName(std::uint64_t, std::uint32_t) {
+    throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, "The runtime \"inline\" has no models of controllers.");
+}
+
+SessionClient::ModelNode InlineSession::getModelNode(std::uint64_t, std::uint32_t) {
+    throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, "The runtime \"inline\" has no models of controllers.");
+}
+
 } // namespace haylen::xr

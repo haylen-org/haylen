@@ -121,6 +121,12 @@ class API_AVAILABLE(visionos(26.0)) Session final : public haylen::xr::SessionPr
     [[nodiscard]] float getFoveation() noexcept override;
     void setFoveation(float level) override;
     void setDepthRange(float nearPlane, float farPlane) noexcept override;
+    void requestModels(std::span<const HaylenString> extensions) noexcept override;
+    [[nodiscard]] std::uint32_t getModelCount() noexcept override;
+    [[nodiscard]] haylen::xr::SessionClient::Model getModel(std::uint32_t index) override;
+    [[nodiscard]] std::span<const std::byte> getModelData(std::uint64_t model) override;
+    [[nodiscard]] std::string_view getModelNodeName(std::uint64_t model, std::uint32_t node) override;
+    [[nodiscard]] haylen::xr::SessionClient::ModelNode getModelNode(std::uint64_t model, std::uint32_t node) override;
     void close() noexcept override;
     void release() noexcept override;
 

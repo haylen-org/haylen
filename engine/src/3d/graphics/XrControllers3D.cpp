@@ -5,6 +5,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "3d/graphics/XrRuntimeModels3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/Primitives3D.hpp"
 #include "haylen/math/Math.hpp"
@@ -19,12 +20,13 @@ void XrControllers3D::Options::check() const {
     }
 }
 
-XrControllers3D::XrControllers3D(graphics::Device& graphics, std::shared_ptr<RenderWorld3D> target, const Options& value) : device(graphics), world(std::move(target)), options(value) {
+XrControllers3D::XrControllers3D(graphics::Device& graphics, core::JobSystem& jobs, std::shared_ptr<RenderWorld3D> target, const Options& value) : device(graphics), world(std::move(target)), options(value) {
     if (world == nullptr) {
         throw std::invalid_argument("The controllers of XR need a world to draw into.");
     }
 
     options.check();
+    runtimeModels = std::make_unique<XrRuntimeModels3D>(device, jobs, world);
 }
 
 XrControllers3D::~XrControllers3D() {
@@ -59,7 +61,7 @@ void XrControllers3D::prepare() {
     beamMaterial = Material3D::create({.model = Material3D::Model::Unlit, .baseColor = math::Color::white(), .alphaMode = Material3D::AlphaMode::Blend});
 }
 
-void XrControllers3D::update(const xr::Session& session, const Camera3D& camera) {
+void XrControllers3D::update(xr::Session& session, const Camera3D& camera) {
     if (delivering) {
         throw std::logic_error("The controllers of XR update once in a frame, never from a listener of their rays.");
     }
@@ -72,6 +74,7 @@ void XrControllers3D::update(const xr::Session& session, const Camera3D& camera)
     events.clear();
     if (session.isRunning()) {
         prepare();
+        runtimeModels->update(session, camera, options.models, options.layers);
         for (const xr::Session::InputSource& source : session.getInputSources()) {
             const xr::Session::Pose& aim = source.state.aim.pose;
             const math::Vec3 origin = camera.position + camera.rotation.rotate(aim.position);
@@ -94,6 +97,10 @@ void XrControllers3D::update(const xr::Session& session, const Camera3D& camera)
     }
 
     std::erase_if(controllers, [](const Controller& controller) { return !controller.seen; });
+    if (!session.isRunning()) {
+        runtimeModels->clear();
+    }
+
     deliver();
 }
 
@@ -198,9 +205,9 @@ void XrControllers3D::place(Controller& controller, const xr::Session::InputSour
     placeRay(controller, source, cast);
 }
 
-// A tracked hand, a source without a grip and a source whose grip the runtime lost show no controller.
+// A tracked hand, a source without a grip, a source whose grip the runtime lost and a source whose hand shows the model of the runtime show no model of Haylen.
 void XrControllers3D::placeModel(Controller& controller, const xr::Session::InputSource& source, const math::Mat4& grip) {
-    const bool shown = options.models && source.state.hasGrip && source.state.grip.tracked && !source.state.hand;
+    const bool shown = options.models && source.state.hasGrip && source.state.grip.tracked && !source.state.hand && !runtimeModels->hasModel(source.state.handedness);
     for (std::size_t index = 0; index < kParts; ++index) {
         const MeshInstance3D part = controller.parts[index];
         world->setVisible(part, shown);

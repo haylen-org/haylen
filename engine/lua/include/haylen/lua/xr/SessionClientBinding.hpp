@@ -1,9 +1,12 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `28e28e6814039ceec79f67aeb7c4ee906ae1007b94230aacca6a30c1ece05c97`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a01dd63d7ef1ccfd0d868aef4fb1f8eb45d591e30b290fd3d65f185a83fd4378`.
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <lua.hpp>
+#include <span>
 
+#include "haylen/core/ContractValues.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -19,8 +22,8 @@ class SessionClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 36> methods{{
-            {"getState", &getState}, {"beginFrame", &beginFrame}, {"getView", &getView}, {"getTarget", &getTarget}, {"addLayer", &addLayer}, {"updateLayer", &updateLayer}, {"getLayerTarget", &getLayerTarget}, {"removeLayer", &removeLayer}, {"locate", &locate}, {"getBoundsCount", &getBoundsCount}, {"getBoundsPoint", &getBoundsPoint}, {"getInputCount", &getInputCount}, {"getInputSource", &getInputSource}, {"getInputProfile", &getInputProfile}, {"pulse", &pulse}, {"getFeatureCount", &getFeatureCount}, {"getFeature", &getFeature}, {"getBlendModeCount", &getBlendModeCount}, {"getOfferedBlendMode", &getOfferedBlendMode}, {"getBlendMode", &getBlendMode}, {"setBlendMode", &setBlendMode}, {"addAnchor", &addAnchor}, {"removeAnchor", &removeAnchor}, {"getNative", &getNative}, {"endFrame", &endFrame}, {"getFrameRateCount", &getFrameRateCount}, {"getOfferedFrameRate", &getOfferedFrameRate}, {"getFrameRate", &getFrameRate}, {"requestFrameRate", &requestFrameRate}, {"requestViewScale", &requestViewScale}, {"getFoveation", &getFoveation}, {"setFoveation", &setFoveation}, {"setDepthRange", &setDepthRange}, {"close", &close}, {"release", &release}, {nullptr, nullptr},
+        static constexpr std::array<luaL_Reg, 42> methods{{
+            {"getState", &getState}, {"beginFrame", &beginFrame}, {"getView", &getView}, {"getTarget", &getTarget}, {"addLayer", &addLayer}, {"updateLayer", &updateLayer}, {"getLayerTarget", &getLayerTarget}, {"removeLayer", &removeLayer}, {"locate", &locate}, {"getBoundsCount", &getBoundsCount}, {"getBoundsPoint", &getBoundsPoint}, {"getInputCount", &getInputCount}, {"getInputSource", &getInputSource}, {"getInputProfile", &getInputProfile}, {"pulse", &pulse}, {"requestModels", &requestModels}, {"getModelCount", &getModelCount}, {"getModel", &getModel}, {"getModelData", &getModelData}, {"getModelNodeName", &getModelNodeName}, {"getModelNode", &getModelNode}, {"getFeatureCount", &getFeatureCount}, {"getFeature", &getFeature}, {"getBlendModeCount", &getBlendModeCount}, {"getOfferedBlendMode", &getOfferedBlendMode}, {"getBlendMode", &getBlendMode}, {"setBlendMode", &setBlendMode}, {"addAnchor", &addAnchor}, {"removeAnchor", &removeAnchor}, {"getNative", &getNative}, {"endFrame", &endFrame}, {"getFrameRateCount", &getFrameRateCount}, {"getOfferedFrameRate", &getOfferedFrameRate}, {"getFrameRate", &getFrameRate}, {"requestFrameRate", &requestFrameRate}, {"requestViewScale", &requestViewScale}, {"getFoveation", &getFoveation}, {"setFoveation", &setFoveation}, {"setDepthRange", &setDepthRange}, {"close", &close}, {"release", &release}, {nullptr, nullptr},
         }};
         return methods.data();
     }
@@ -200,6 +203,79 @@ class SessionClientBinding final {
             const auto seconds = haylen::lua::Stack::read<float>(L, 4);
             client.pulse(input, strength, seconds);
             return 0;
+        });
+        // clang-format on
+    }
+
+    static int requestModels(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::xr::SessionClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
+            const auto extensions = readStringList(L, 2, storage);
+            client.requestModels(extensions);
+            return 0;
+        });
+        // clang-format on
+    }
+
+    static int getModelCount(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::xr::SessionClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto result = client.getModelCount();
+            haylen::lua::Stack::push(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int getModel(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::xr::SessionClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto index = haylen::lua::Stack::read<std::uint32_t>(L, 2);
+            const auto result = client.getModel(index);
+            pushXrSessionModel(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int getModelData(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::xr::SessionClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto model = haylen::lua::Stack::read<std::uint64_t>(L, 2);
+            const auto result = client.getModelData(model);
+            haylen::lua::ContractValues::pushBytes(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int getModelNodeName(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::xr::SessionClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto model = haylen::lua::Stack::read<std::uint64_t>(L, 2);
+            const auto node = haylen::lua::Stack::read<std::uint32_t>(L, 3);
+            const auto result = client.getModelNodeName(model, node);
+            haylen::lua::Stack::push(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int getModelNode(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::xr::SessionClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto model = haylen::lua::Stack::read<std::uint64_t>(L, 2);
+            const auto node = haylen::lua::Stack::read<std::uint32_t>(L, 3);
+            const auto result = client.getModelNode(model, node);
+            pushXrSessionModelNode(L, result);
+            return 1;
         });
         // clang-format on
     }
@@ -476,6 +552,26 @@ class SessionClientBinding final {
         lua_setfield(L, -2, "pose");
     }
 
+    static void pushXrSessionModel(lua_State* L, const haylen::xr::SessionClient::Model& value) {
+        lua_createtable(L, 0, 4);
+        haylen::lua::Stack::push(L, value.id);
+        lua_setfield(L, -2, "id");
+        haylen::lua::Stack::push(L, value.handedness);
+        lua_setfield(L, -2, "handedness");
+        pushXrSessionLocation(L, value.location);
+        lua_setfield(L, -2, "location");
+        haylen::lua::Stack::push(L, value.nodeCount);
+        lua_setfield(L, -2, "nodeCount");
+    }
+
+    static void pushXrSessionModelNode(lua_State* L, const haylen::xr::SessionClient::ModelNode& value) {
+        lua_createtable(L, 0, 2);
+        haylen::lua::Stack::push(L, value.visible);
+        lua_setfield(L, -2, "visible");
+        pushXrSessionPose(L, value.pose);
+        lua_setfield(L, -2, "pose");
+    }
+
     static void pushXrSessionPose(lua_State* L, const haylen::xr::SessionClient::Pose& value) {
         lua_createtable(L, 0, 2);
         haylen::lua::Stack::push(L, value.position);
@@ -524,6 +620,19 @@ class SessionClientBinding final {
         lua_setfield(L, -2, "height");
         haylen::lua::Stack::push(L, value.scale);
         lua_setfield(L, -2, "scale");
+    }
+
+    [[nodiscard]] static std::span<const HaylenString> readStringList(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
+        luaL_checktype(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        const auto count = static_cast<std::size_t>(luaL_len(L, table));
+        const std::span<HaylenString> items = storage.makeItems<HaylenString>(count);
+        for (std::size_t position = 0; position < count; ++position) {
+            lua_rawgeti(L, table, static_cast<lua_Integer>(position + 1));
+            items[position] = haylen::core::ContractValues::toC(storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)));
+            lua_pop(L, 1);
+        }
+        return items;
     }
 
     [[nodiscard]] static haylen::xr::SessionClient::LayerShape readXrSessionLayerShape(lua_State* L, int index) {

@@ -22,13 +22,19 @@
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/xr/Session.hpp"
 
+namespace haylen::core {
+class JobSystem;
+} // namespace haylen::core
+
 namespace haylen::graphics {
 class Device;
 } // namespace haylen::graphics
 
 namespace haylen::graphics3d {
 
-// The controllers and the rays of the sources of input of an XR session in a 3D world, whose rays tell their listeners what they point at and press, so a GUI on a panel or an object of the world reacts to them. A controller that a hand holds shows the model of a controller made for Haylen at its grip, whose trigger, squeeze, thumbstick and buttons move and light up with their state, and every source casts its ray from its aim into the pickable meshes of the world, which a beam shows up to the first mesh it meets, or up to its length, with a dot where it meets one. A tracked hand takes no model of a controller, and a source that points with the head or a finger on a screen shows only its dot. The meshes are unlit, cast no shadow, take the layers of the options and are not pickable, so the rays and the raycasts of the world never meet them. The camera places the space of the session in the world, as `Renderer3D::renderSession` does.
+class XrRuntimeModels3D;
+
+// The controllers and the rays of the sources of input of an XR session in a 3D world, whose rays tell their listeners what they point at and press, so a GUI on a panel or an object of the world reacts to them. A controller that a hand holds shows the model that the runtime draws for it where the runtime has one, a file of glTF that loads on the task pool and whose nodes move and hide as the runtime tells, and otherwise the model of a controller made for Haylen at its grip, whose trigger, squeeze, thumbstick and buttons move and light up with their state, and every source casts its ray from its aim into the pickable meshes of the world, which a beam shows up to the first mesh it meets, or up to its length, with a dot where it meets one. A tracked hand takes no model of a controller, and a source that points with the head or a finger on a screen shows only its dot. The meshes are unlit, cast no shadow, take the layers of the options and are not pickable, so the rays and the raycasts of the world never meet them. The camera places the space of the session in the world, as `Renderer3D::renderSession` does.
 class XrControllers3D final {
   public:
     struct Options {
@@ -88,14 +94,14 @@ class XrControllers3D final {
     static constexpr float kButtonTravel = 0.0015F;
 
     // Throws as `Options::check` does.
-    XrControllers3D(graphics::Device& device, std::shared_ptr<RenderWorld3D> world, const Options& options);
+    XrControllers3D(graphics::Device& device, core::JobSystem& jobs, std::shared_ptr<RenderWorld3D> world, const Options& options);
     ~XrControllers3D();
 
     XrControllers3D(const XrControllers3D&) = delete;
     XrControllers3D& operator=(const XrControllers3D&) = delete;
 
-    // Places the models, the beams and the dots of the sources of the frame of the session and casts their rays, and takes out those of the sources that left, or all of them while the session does not run. The listeners of the rays hear the events of the update once it placed every source, in the order of the sources, and a source that left leaves its mesh and releases its buttons.
-    void update(const xr::Session& session, const Camera3D& camera);
+    // Places the models, the beams and the dots of the sources of the frame of the session and casts their rays, and takes out those of the sources that left, or all of them while the session does not run. It asks a running session for the models of its runtime. The listeners of the rays hear the events of the update once it placed every source, in the order of the sources, and a source that left leaves its mesh and releases its buttons.
+    void update(xr::Session& session, const Camera3D& camera);
 
     // Hears what the rays do from the next update on, until the owner of the options ends or the connection is disconnected.
     core::Connection onRay(RaySignal::Slot slot, RaySignal::Options connection = {});
@@ -171,6 +177,7 @@ class XrControllers3D final {
     Mesh3D dotMesh{};
     Material3D material{};
     Material3D beamMaterial{};
+    std::unique_ptr<XrRuntimeModels3D> runtimeModels;
     std::vector<Controller> controllers;
     std::vector<Ray> rays;
     std::vector<RayEvent> events;
