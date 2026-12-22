@@ -700,6 +700,25 @@ TEST_P(GpuRenderer3DTest, DrawsIndicesOf16And32BitsAlike) {
     }
 }
 
+// Materials of one surface shader share the layout of their resources, so a view that draws a thousand instances, each with a material of its own, changes its pipeline as often as a view of one instance, never once for each material, and the nearest instance shows its own color.
+TEST_P(GpuRenderer3DTest, DrawsAThousandMaterialsWithThePipelinesOfOne) {
+    static constexpr int kMaterials = 1000;
+    const math::Color nearest = math::Color::fromHex(0xE8A33DFFU);
+    triangle = makeTriangle();
+    addAt(triangle, 0.0F, nearest);
+    const graphics3d::Renderer3D::Stats single = readStats();
+
+    for (int index = 1; index < kMaterials; ++index) {
+        const float shade = static_cast<float>(index) / static_cast<float>(kMaterials);
+        addAt(triangle, -0.001F * static_cast<float>(index), {.r = shade, .g = 0.25F, .b = 1.0F - shade, .a = 1.0F});
+    }
+
+    const graphics3d::Renderer3D::Stats thousand = readStats();
+    EXPECT_EQ(thousand.instances, single.instances * static_cast<std::size_t>(kMaterials));
+    EXPECT_EQ(thousand.pipelineChanges, single.pipelineChanges);
+    expectColor(readScene(), kSize / 2, kSize / 2, nearest);
+}
+
 // The clear color and the base colors are sRGB, which a view draws in linear light and its output turns back, so they reach the target as they were, and a blended surface mixes in linear light.
 TEST_P(GpuRenderer3DTest, KeepsTheColorsOfTheAppThroughLinearLight) {
     camera.clearColor = math::Color::fromHex(0x336699FFU);
