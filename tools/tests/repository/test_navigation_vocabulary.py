@@ -21,9 +21,10 @@ class NavigationVocabularyTest:
     }
     THREE_D_ONLY_TYPES: ClassVar[dict[str, str]] = {
         "NavVolume": "A navigation volume fills the open space above the ground of a world of 3D for agents that fly or swim, which a flat world does not have.",
+        "TeleportArc": "A teleport arc throws a parabola under gravity from a hand or a head of XR onto the floor of a world of 3D and its mesh, which a flat world does not have.",
     }
     TWO_D_ONLY: ClassVar[dict[str, frozenset[str]]] = {
-        "The geometry of 2D is flat, so it takes polygons of points, while 3D takes triangles and solids.": frozenset({"addPolygon", "points"}),
+        "The geometry of 2D is flat, so it takes polygons of points, while 3D takes triangles and solids.": frozenset({"addPolygon"}),
         "A box of 2D takes its center and its half extents with a rotation in its options, since `haylen.math` has no turned rectangle, while a box of 3D is an `Obb3D`.": frozenset({"halfExtents"}),
     }
     THREE_D_ONLY: ClassVar[dict[str, frozenset[str]]] = {
