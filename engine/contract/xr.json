@@ -107,6 +107,17 @@
       "lua": {"module": "haylen.xr"},
       "enums": [
         {
+          "name": "HitKind",
+          "documentation": "What a ray of a hit test meets in the world around the person.",
+          "values": [
+            {"name": "plane", "documentation": "A plane that the runtime tracks, such as the floor or a table."},
+            {"name": "point", "documentation": "A point of the world that the runtime found in the images of its cameras, without a plane around it."},
+            {"name": "mesh", "documentation": "A mesh of the world that the runtime tracks."},
+            {"name": "depth", "documentation": "A point that the depth of the cameras of the device measures, which the runtime knows before it tracks a plane there."},
+            {"name": "surface", "documentation": "A surface of the world whose kind the runtime does not tell, as a browser does, which a hit test never names among its kinds."}
+          ]
+        },
+        {
           "name": "State",
           "documentation": "Where the session is in its life.",
           "values": [
@@ -236,6 +247,16 @@
           "fields": [
             {"name": "position", "type": "vec3", "documentation": "The place in meters."},
             {"name": "orientation", "type": "quat", "documentation": "The turn, a normalized quaternion."}
+          ]
+        },
+        {
+          "name": "HitTest",
+          "documentation": "A ray that the runtime casts into the world around the person in every frame from the moment that `addHitTest` took it, such as the middle of the screen of a phone where the app shows where a model lands.",
+          "fields": [
+            {"name": "space", "type": "enum<Space>", "documentation": "The space of the origin and the direction, which the ray follows as the space moves, such as `viewer` for a ray that leaves the camera of a phone."},
+            {"name": "origin", "type": "vec3", "documentation": "Where the ray starts in its space, in meters."},
+            {"name": "direction", "type": "vec3", "documentation": "Where the ray points in its space, a vector of any length above 0."},
+            {"name": "kinds", "type": "u32", "documentation": "What the ray meets, one bit for each of the kinds `plane`, `point`, `mesh` and `depth`, 1 shifted left by the value of the kind in `HitKind`, such as 1 for planes alone."}
           ]
         },
         {
@@ -621,6 +642,21 @@
           "parameters": [{"name": "anchor", "type": "u64", "documentation": "The number of the anchor."}]
         },
         {
+          "name": "addHitTest",
+          "documentation": "Casts a ray into the world around the person in every frame from the next `beginFrame` on, whose hits the runtime publishes with `Tracking.setHits` under the number that it returns, while a runtime that finds no surfaces of the world answers `unsupported`.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [{"name": "test", "type": "struct<HitTest>", "documentation": "The ray and what it meets."}],
+          "returns": {"type": "u64", "documentation": "The number of the hit test, which no other hit test of the session takes."}
+        },
+        {
+          "name": "removeHitTest",
+          "documentation": "Stops a hit test that `addHitTest` started, whose hits the runtime publishes no more.",
+          "thread": "frame",
+          "errors": ["invalid"],
+          "parameters": [{"name": "test", "type": "u64", "documentation": "The number of the hit test."}]
+        },
+        {
           "name": "getNative",
           "documentation": "Returns a handle of the system behind the session by its name, such as `openxr.instance`, `openxr.session` or `openxr.getInstanceProcAddr`, which the extensions of plugins call the API of the system with, as the guide of XR lists for every runtime.",
           "thread": "frame",
@@ -716,9 +752,17 @@
     },
     {
       "name": "Tracking",
-      "documentation": "Where a runtime or an extension publishes what it tracks of a session of XR: the hands of the person and the planes, the meshes and the anchors of the world around them, in the space of the session at the moment that the frame of `beginFrame` shows. The engine makes one for every runtime and every extension of each session, so the numbers of the planes, the meshes and the anchors of one never meet those of another, and keeps what each one published until it publishes it again, removes it or the session ends. Every call comes from the frame thread while the session begins its frame, from the runtime inside `beginFrame` or from an extension inside its `update`.",
+      "documentation": "Where a runtime or an extension publishes what it tracks of a session of XR: the hands of the person, the planes, the meshes and the anchors of the world around them and the hits of the hit tests of the app, in the space of the session at the moment that the frame of `beginFrame` shows, and what a runtime of augmented reality sees of the world, the image of its camera, the light around the person and the depth of the room. The engine makes one for every runtime and every extension of each session, so the numbers of the planes, the meshes and the anchors of one never meet those of another, and keeps what each one published until it publishes it again, removes it or the session ends. Every call comes from the frame thread while the session begins its frame, from the runtime inside `beginFrame` or from an extension inside its `update`.",
       "lua": {"module": "haylen.xr"},
       "enums": [
+        {
+          "name": "DepthUnit",
+          "documentation": "The values of the pixels of a depth image of the world.",
+          "values": [
+            {"name": "millimeters", "documentation": "Whole millimeters in unsigned 16-bit numbers, as the depth of a camera often comes, where 0 is a pixel that the camera did not measure."},
+            {"name": "meters", "documentation": "Meters in 32-bit floats, where 0 is a pixel that the camera did not measure."}
+          ]
+        },
         {
           "name": "PlaneAlignment",
           "documentation": "Which way a plane of the world lies.",
@@ -730,6 +774,69 @@
         }
       ],
       "structs": [
+        {
+          "name": "Hit",
+          "documentation": "A place where the ray of a hit test meets the world.",
+          "fields": [
+            {"name": "pose", "type": "struct<Session.Pose>", "documentation": "The point that the ray meets in the space of the session, whose y axis is the normal of the surface there and whose negative z axis points along the ray as the surface lets it."},
+            {"name": "distance", "type": "f32", "documentation": "The distance in meters along the ray from its origin to the point."},
+            {"name": "kind", "type": "enum<Session.HitKind>", "documentation": "What the ray met."},
+            {"name": "plane", "type": "u64", "documentation": "The number of the plane that the ray met, under which the same source published it with `setPlane`, or 0 for none."}
+          ]
+        },
+        {
+          "name": "CameraImage",
+          "documentation": "Where the image of a camera lies in a view of a session, which a runtime of augmented reality on a phone publishes for every frame of its camera, and which the engine shows behind what the app draws in that view. A point of the viewport of the view, from 0 at its top left to 1 at its bottom right, reads the image at the texture coordinates `u.x * x + u.y * y + u.z` and `v.x * x + v.y * y + v.z`, from 0 at the top left of the image to 1 at its bottom right, which turns and crops the image of the sensor to the screen.",
+          "fields": [
+            {"name": "view", "type": "u32", "documentation": "The view that shows the image, 0 for the one view of a phone."},
+            {"name": "u", "type": "vec3", "documentation": "The terms of the coordinate across the image."},
+            {"name": "v", "type": "vec3", "documentation": "The terms of the coordinate down the image."}
+          ]
+        },
+        {
+          "name": "CameraPixels",
+          "documentation": "An image of a camera in RGBA pixels of sRGB colors, which the engine copies, for a runtime whose camera hands its images to the CPU.",
+          "fields": [
+            {"name": "pixels", "type": "bytes", "documentation": "The pixels, four bytes each, whose rows start `stride` bytes apart."},
+            {"name": "width", "type": "u32", "documentation": "The width in pixels."},
+            {"name": "height", "type": "u32", "documentation": "The height in pixels."},
+            {"name": "stride", "type": "u32", "documentation": "The bytes from the start of one row to the start of the next, at least four times the width."},
+            {"name": "timestamp", "type": "f64", "documentation": "The time of the image in seconds, on a clock of the runtime."}
+          ]
+        },
+        {
+          "name": "CameraReleased",
+          "documentation": "An image of a camera in a buffer of the platform that the engine let go of.",
+          "fields": [
+            {"name": "view", "type": "u32", "documentation": "The view that showed the image."},
+            {"name": "timestamp", "type": "f64", "documentation": "The time of the image that the engine let go of."}
+          ]
+        },
+        {
+          "name": "Light",
+          "documentation": "The light around the person that a runtime of augmented reality estimates from the images of its camera, which the engine lights the world of the session with, in the units of the lights of 3D.",
+          "fields": [
+            {"name": "ambientIntensity", "type": "f32", "documentation": "The illuminance in lux that the light from every side gives a surface, which the harmonics take the place of where the runtime gives them."},
+            {"name": "ambientColor", "type": "color", "documentation": "The color of the light from every side in sRGB."},
+            {"name": "mainIntensity", "type": "f32", "documentation": "The illuminance in lux that the strongest light gives a surface that faces it, 0 where the runtime finds none."},
+            {"name": "mainColor", "type": "color", "documentation": "The color of the strongest light in sRGB."},
+            {"name": "mainDirection", "type": "vec3", "documentation": "Where the strongest light travels in the space of the session, a vector of length 1."}
+          ]
+        },
+        {
+          "name": "Depth",
+          "documentation": "The distance from the camera of a view to the world in every pixel of an image of the depth of the room, which the engine hides what the app draws behind the world with. A point of the viewport of the view, from 0 at its top left to 1 at its bottom right, reads the image at the texture coordinates `u.x * x + u.y * y + u.z` and `v.x * x + v.y * y + v.z`, as the image of the camera does.",
+          "fields": [
+            {"name": "view", "type": "u32", "documentation": "The view that the image measures, 0 for the one view of a phone."},
+            {"name": "pixels", "type": "bytes", "documentation": "The distances along the axis of the view, in the unit, whose rows start `stride` bytes apart."},
+            {"name": "width", "type": "u32", "documentation": "The width in pixels."},
+            {"name": "height", "type": "u32", "documentation": "The height in pixels."},
+            {"name": "stride", "type": "u32", "documentation": "The bytes from the start of one row to the start of the next, at least the bytes of a row."},
+            {"name": "unit", "type": "enum<DepthUnit>", "documentation": "The values of the pixels."},
+            {"name": "u", "type": "vec3", "documentation": "The terms of the coordinate across the image."},
+            {"name": "v", "type": "vec3", "documentation": "The terms of the coordinate down the image."}
+          ]
+        },
         {
           "name": "Joint",
           "documentation": "A joint of a hand.",
@@ -843,6 +950,75 @@
           "thread": "frame",
           "errors": ["notFound"],
           "parameters": [{"name": "id", "type": "u64", "documentation": "The number of the anchor."}]
+        },
+        {
+          "name": "setHits",
+          "documentation": "Publishes where the ray of a hit test of the app meets the world in the frame, nearest first, which the hits of the frame before give way to.",
+          "thread": "frame",
+          "errors": ["invalid", "notFound"],
+          "parameters": [
+            {"name": "test", "type": "u64", "documentation": "The number that `Session.addHitTest` returned."},
+            {"name": "hits", "type": "list<struct<Hit>>", "documentation": "The hits, none where the ray meets nothing."}
+          ]
+        },
+        {
+          "name": "setCamera",
+          "documentation": "Publishes the image of the camera of a view in a buffer of the platform, which the GPU converts into the image of the camera without a copy of its pixels on the CPU and which the view shows from the next frame of the engine on, until the image of the next frame of the camera replaces it. The callback runs once on the frame thread when the GPU read the buffer for the conversion, or at once when the engine refuses the image, so a camera that recycles its buffers takes a buffer back only then. Fails with `invalid` for a size that is not positive, and with `unsupported` for a kind of buffer or a format that the graphics API of the app does not import, with a message that names it.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "image", "type": "struct<CameraImage>", "documentation": "Where the image lies in the view."},
+            {"name": "frame", "type": "struct<platform.VideoStream.GpuFrame>", "documentation": "The image."},
+            {"name": "released", "type": "callback<CameraReleased>", "documentation": "The callback that hears when the engine lets go of the buffer."}
+          ]
+        },
+        {
+          "name": "setCameraPixels",
+          "documentation": "Publishes the image of the camera of a view in pixels, which the engine copies and the view shows from the next frame of the engine on, until another image replaces it. Fails with `invalid` for a size that is not positive, a stride shorter than a row or pixels that end before the last row.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "image", "type": "struct<CameraImage>", "documentation": "Where the image lies in the view."},
+            {"name": "pixels", "type": "struct<CameraPixels>", "documentation": "The image."}
+          ]
+        },
+        {
+          "name": "removeCamera",
+          "documentation": "Tells that the camera of a view shows nothing more, such as while the runtime lost its camera, so the view shows the clear color of the app behind what it draws.",
+          "thread": "frame",
+          "errors": ["notFound"],
+          "parameters": [{"name": "view", "type": "u32", "documentation": "The view."}]
+        },
+        {
+          "name": "setLight",
+          "documentation": "Publishes the light around the person in the frame. Fails with `invalid` for an intensity that is not a finite number of at least 0, a main direction without a length or harmonics that are neither none nor nine.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "light", "type": "struct<Light>", "documentation": "The light."},
+            {"name": "harmonics", "type": "list<vec3>", "documentation": "The nine spherical harmonics of the illuminance in lux of the light from every side in linear light of the colors of sRGB, in the order of their bands, or none where the runtime gives only the ambient intensity and color."}
+          ]
+        },
+        {
+          "name": "removeLight",
+          "documentation": "Tells that the runtime no longer estimates the light around the person.",
+          "thread": "frame",
+          "errors": ["notFound"],
+          "parameters": []
+        },
+        {
+          "name": "setDepth",
+          "documentation": "Publishes the depth of the room of a view in the frame, which the engine copies. Fails with `invalid` for a size that is not positive, a stride shorter than a row or pixels that end before the last row.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [{"name": "depth", "type": "struct<Depth>", "documentation": "The depth."}]
+        },
+        {
+          "name": "removeDepth",
+          "documentation": "Tells that the runtime no longer measures the depth of the room of a view.",
+          "thread": "frame",
+          "errors": ["notFound"],
+          "parameters": [{"name": "view", "type": "u32", "documentation": "The view."}]
         }
       ]
     },

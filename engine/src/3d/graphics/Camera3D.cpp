@@ -1,5 +1,6 @@
 #include "haylen/3d/graphics/Camera3D.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <format>
@@ -48,6 +49,11 @@ void Camera3D::Background::check() const {
 
     if (!(std::isfinite(intensity) && intensity >= 0.0F)) {
         throw std::invalid_argument("The intensity of the background of a camera must be a finite number of at least 0.");
+    }
+
+    const bool finite = std::ranges::all_of(transform.values, [](float value) { return std::isfinite(value); });
+    if (!finite || transform.get(2, 0) != 0.0F || transform.get(2, 1) != 0.0F || transform.get(2, 2) != 1.0F) {
+        throw std::invalid_argument("The transform of the background of a camera must be a 2D affine transform of finite numbers, whose last row is 0, 0, 1.");
     }
 }
 

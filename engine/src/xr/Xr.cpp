@@ -169,6 +169,7 @@ void Xr::collect() {
         } else {
             session->collectLayers();
             session->collectAnchors();
+            session->collectHitTests();
         }
     }
 

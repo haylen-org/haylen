@@ -27,7 +27,7 @@
 
 namespace haylen::test {
 
-// A runtime of XR named `test` that a test drives: it grants the modes the test names, opens one session at a time that reports only the states the test makes it report, and counts the frames that the engine begins and ends. Each frame shows 0.0125 seconds after the one before, or later by the periods that a test makes it miss. Its two views stand 0.064 meters apart, each moved along x by the count of frames that began, so a test tells which frame a view comes from, and draw side by side into one image of 2048 by 1024 pixels with its depth, which a test of a real GPU device names in `image`. It composes layers only once a test lets it, each into one image of its own, or six faces of one cube image, whose handle is `kLayerColor` plus the number of the layer. Its sources of input are those that a test lists in `inputs`, and it records the pulses that their motors run. Its models of controllers are those that a test lists in `models`, which it reports once the engine asks for them, keeping the extensions of glTF of the request in `modelExtensions`. It reads the actions of the app that a test lists in `actions` itself, as a runtime that binds actions does, and keeps the bindings of the actions that the request named. Its bounds are those that a test lists in `bounds` and reports with `Session::reportBounds`. It enables every feature that the request names, offers the three blend modes, hands out `kNativeSession` as its handle `test.session`, follows the anchors of the app only once a test lets it, publishing each 0.01 meters above where the app put it, as a runtime that learned more of the world, and publishes in every frame what the function `track` of a test publishes.
+// A runtime of XR named `test` that a test drives: it grants the modes the test names, opens one session at a time that reports only the states the test makes it report, and counts the frames that the engine begins and ends. Each frame shows 0.0125 seconds after the one before, or later by the periods that a test makes it miss. Its two views stand 0.064 meters apart, each moved along x by the count of frames that began, so a test tells which frame a view comes from, and draw side by side into one image of 2048 by 1024 pixels with its depth, which a test of a real GPU device names in `image`. It composes layers only once a test lets it, each into one image of its own, or six faces of one cube image, whose handle is `kLayerColor` plus the number of the layer. Its sources of input are those that a test lists in `inputs`, and it records the pulses that their motors run. Its models of controllers are those that a test lists in `models`, which it reports once the engine asks for them, keeping the extensions of glTF of the request in `modelExtensions`. It reads the actions of the app that a test lists in `actions` itself, as a runtime that binds actions does, and keeps the bindings of the actions that the request named. Its bounds are those that a test lists in `bounds` and reports with `Session::reportBounds`. It enables every feature that the request names, offers the three blend modes, hands out `kNativeSession` as its handle `test.session`, follows the anchors of the app only once a test lets it, publishing each 0.01 meters above where the app put it, as a runtime that learned more of the world, casts the hit tests of the app only once a test lets it with `findsSurfaces`, and publishes in every frame what the function `track` of a test publishes.
 class TestXrRuntime final : public xr::RuntimeProvider {
   public:
     static constexpr std::uint64_t kLayerColor = 0x7E57'1000;
@@ -313,6 +313,22 @@ class TestXrRuntime final : public xr::RuntimeProvider {
             }
         }
 
+        [[nodiscard]] std::uint64_t addHitTest(const xr::SessionClient::HitTest& test) override {
+            if (!runtime.findsSurfaces) {
+                throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The test runtime finds no surfaces.");
+            }
+
+            ++runtime.hitTestCount;
+            hitTests.emplace_back(runtime.hitTestCount, test);
+            return runtime.hitTestCount;
+        }
+
+        void removeHitTest(std::uint64_t test) override {
+            if (std::erase_if(hitTests, [test](const auto& entry) { return entry.first == test; }) == 0) {
+                throw core::ContractError(HAYLEN_RESULT_INVALID, "The test runtime has no such hit test.");
+            }
+        }
+
         [[nodiscard]] std::uint64_t getNative(std::string_view name) override {
             if (name != "test.session") {
                 throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, "The test runtime has only the handle \"test.session\".");
@@ -324,6 +340,11 @@ class TestXrRuntime final : public xr::RuntimeProvider {
         // The anchors of the app that the session follows, by their numbers.
         [[nodiscard]] const std::vector<std::pair<std::uint64_t, xr::SessionClient::Pose>>& getAnchors() const noexcept {
             return anchors;
+        }
+
+        // The hit tests that the session casts, by their numbers.
+        [[nodiscard]] const std::vector<std::pair<std::uint64_t, xr::SessionClient::HitTest>>& getHitTests() const noexcept {
+            return hitTests;
         }
 
         // The layers that the session composes, by their numbers.
@@ -403,6 +424,7 @@ class TestXrRuntime final : public xr::RuntimeProvider {
         std::vector<std::string> features;
         std::vector<std::pair<std::uint64_t, xr::SessionClient::LayerShape>> layers;
         std::vector<std::pair<std::uint64_t, xr::SessionClient::Pose>> anchors;
+        std::vector<std::pair<std::uint64_t, xr::SessionClient::HitTest>> hitTests;
         xr::SessionClient::BlendMode blendMode = xr::SessionClient::BlendMode::Opaque;
         std::vector<math::Vec2> readBounds;
         xr::SessionClient::State state = xr::SessionClient::State::Idle;
@@ -511,6 +533,10 @@ class TestXrRuntime final : public xr::RuntimeProvider {
     // Whether the sessions follow the anchors of the app, and otherwise they answer `unsupported` and the engine keeps the anchors.
     bool tracksAnchors = false;
     std::uint64_t anchorCount = 0;
+
+    // Whether the sessions cast the hit tests of the app, whose hits `track` publishes, and otherwise they answer `unsupported`.
+    bool findsSurfaces = false;
+    std::uint64_t hitTestCount = 0;
 
     // What the sessions publish in every frame besides the anchors of the app.
     std::function<void(const xr::TrackingClient& tracking)> track;

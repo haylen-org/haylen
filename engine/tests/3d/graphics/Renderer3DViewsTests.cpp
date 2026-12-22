@@ -3,6 +3,7 @@
 #include <array>
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -34,6 +35,7 @@
 #include "haylen/xr/RuntimeImages.hpp"
 #include "haylen/xr/RuntimesClient.hpp"
 #include "haylen/xr/Session.hpp"
+#include "haylen/xr/TrackingClient.hpp"
 #include "haylen/xr/Xr.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
@@ -189,6 +191,47 @@ TEST_F(Renderer3DViewsTest, DrawsTheViewsOfAnXrSessionIntoTheImageOfItsRuntime) 
     EXPECT_EQ(getRenderer().getStats().views, 0U);
     EXPECT_EQ(getGpu().getExternalImageCount(), 0U);
     EXPECT_EQ(engine.getError(), nullptr);
+}
+
+// The views of a session of augmented reality show the image of the camera that its runtime publishes behind the world, one background for each eye, unless the app turns the image off.
+TEST_F(Renderer3DViewsTest, ShowsTheImageOfTheCameraOfAnArSessionBehindTheWorld) {
+    static_cast<void>(addAt({0.0F, 1.6F, -2.0F}, Material3D::create()));
+    core::Engine& engine = fixture.engine();
+    test::TestXrRuntime runtime;
+    runtime.grant(xr::Session::Mode::ImmersiveAr);
+    const std::vector<std::byte> pixels(16, std::byte{0x80});
+    // clang-format off
+    runtime.track = [&pixels](const xr::TrackingClient& tracking) {
+        for (std::uint32_t view = 0; view < 2; ++view) {
+            tracking.setCameraPixels({.view = view, .u = math::Vec3{0.0F, 1.0F, 0.0F}, .v = math::Vec3{1.0F, 0.0F, 0.0F}}, {.pixels = pixels, .width = 2, .height = 2, .stride = 8});
+        }
+    };
+    // clang-format on
+    static_cast<void>(engine.getClient<xr::RuntimesClient>().add(runtime.getClient(), 0));
+    std::shared_ptr<xr::Session> session;
+    engine.getService<xr::Xr>().requestSession({.mode = xr::Session::Mode::ImmersiveAr}, {}, [&session](xr::Xr::Opening opening) { session = opening.session; });
+    test::TestXrRuntime::Session* provided = runtime.getSession();
+    ASSERT_NE(provided, nullptr);
+    provided->report(xr::Session::State::Ready);
+    provided->report(xr::Session::State::Focused);
+    ASSERT_NE(session, nullptr);
+
+    Renderer3D::SessionOptions options{.cameraImage = false};
+    // clang-format off
+    drawEachFrame([this, &session, &options](core::Engine&) {
+        getRenderer().renderSession(world, *session, group, options);
+    });
+    // clang-format on
+    fixture.frames(2);
+    ASSERT_EQ(session->getCameras().size(), 2U);
+    const std::size_t plain = getRenderer().getStats().drawCalls;
+
+    options.cameraImage = true;
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().drawCalls, plain + 2);
+    EXPECT_EQ(engine.getError(), nullptr);
+    provided->report(xr::Session::State::Ended);
+    fixture.frames(1);
 }
 
 // A runtime that composes no layers leaves them to the renderer, which draws each layer for each eye in a view of its own after the world, while a runtime that composes them hands out their images, one for a quad and one for each face of a cube, and the views draw only the world.

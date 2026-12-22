@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `34800fbd7c923b5a69fb8243570d23c6d53dd59c7b19c30fba862bc7d2a2c264`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `ccc2454ab3f1d2e2b16dcd8cb937ad143d73ea551c34734afdb38ad8297af780`.
 #pragma once
 
 #include <cstdint>
@@ -11,6 +11,7 @@
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/platform/VideoStreamClient.hpp"
 #include "haylen/xr/SessionClient.hpp"
 #include "haylen/xr/TrackingClient.hpp"
 
@@ -51,6 +52,14 @@ class TrackingProvider {
     virtual void removeMesh(std::uint64_t id) = 0;
     virtual void setAnchor(const TrackingClient::Anchor& anchor) = 0;
     virtual void removeAnchor(std::uint64_t id) = 0;
+    virtual void setHits(std::uint64_t test, std::span<const HaylenXrTrackingHit> hits) = 0;
+    virtual void setCamera(const TrackingClient::CameraImage& image, const haylen::platform::VideoStreamClient::GpuFrame& frame, HaylenCallback released) = 0;
+    virtual void setCameraPixels(const TrackingClient::CameraImage& image, const TrackingClient::CameraPixels& pixels) = 0;
+    virtual void removeCamera(std::uint32_t view) = 0;
+    virtual void setLight(const TrackingClient::Light& light, std::span<const HaylenVec3> harmonics) = 0;
+    virtual void removeLight() = 0;
+    virtual void setDepth(const TrackingClient::Depth& depth) = 0;
+    virtual void removeDepth(std::uint32_t view) = 0;
 
   protected:
     TrackingProvider() = default;
@@ -108,8 +117,62 @@ class TrackingProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TrackingClient::kName, "removeAnchor", {}}, [&] { static_cast<TrackingProvider*>(self)->removeAnchor(id); });
     }
 
+    static HaylenResult setHitsEntry(void* self, uint64_t test, const HaylenXrTrackingHit* hits, size_t hitsCount, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TrackingClient::kName, "setHits", {}}, [&] { static_cast<TrackingProvider*>(self)->setHits(test, hitsCount == 0 ? std::span<const HaylenXrTrackingHit>() : std::span<const HaylenXrTrackingHit>(hits, hitsCount)); });
+    }
+
+    static HaylenResult setCameraEntry(void* self, const HaylenXrTrackingCameraImage* image, const HaylenPlatformVideoStreamGpuFrame* frame, HaylenCallback released, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TrackingClient::kName, "setCamera", {{image == nullptr ? nullptr : &image->header, HAYLEN_XR_TRACKING_CAMERA_IMAGE_TYPE, "haylen.xr.Tracking.CameraImage"}, {frame == nullptr ? nullptr : &frame->header, HAYLEN_PLATFORM_VIDEO_STREAM_GPU_FRAME_TYPE, "haylen.platform.VideoStream.GpuFrame"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(image->header.next, static_cast<TrackingProvider*>(self)->getKnownChains(), TrackingClient::kName, "setCamera");
+            haylen::core::ContractChain::requireKnown(frame->header.next, static_cast<TrackingProvider*>(self)->getKnownChains(), TrackingClient::kName, "setCamera");
+            static_cast<TrackingProvider*>(self)->setCamera(TrackingClient::CameraImage::fromC(*image), haylen::platform::VideoStreamClient::GpuFrame::fromC(*frame), released);
+        });
+        // clang-format on
+    }
+
+    static HaylenResult setCameraPixelsEntry(void* self, const HaylenXrTrackingCameraImage* image, const HaylenXrTrackingCameraPixels* pixels, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TrackingClient::kName, "setCameraPixels", {{image == nullptr ? nullptr : &image->header, HAYLEN_XR_TRACKING_CAMERA_IMAGE_TYPE, "haylen.xr.Tracking.CameraImage"}, {pixels == nullptr ? nullptr : &pixels->header, HAYLEN_XR_TRACKING_CAMERA_PIXELS_TYPE, "haylen.xr.Tracking.CameraPixels"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(image->header.next, static_cast<TrackingProvider*>(self)->getKnownChains(), TrackingClient::kName, "setCameraPixels");
+            haylen::core::ContractChain::requireKnown(pixels->header.next, static_cast<TrackingProvider*>(self)->getKnownChains(), TrackingClient::kName, "setCameraPixels");
+            static_cast<TrackingProvider*>(self)->setCameraPixels(TrackingClient::CameraImage::fromC(*image), TrackingClient::CameraPixels::fromC(*pixels));
+        });
+        // clang-format on
+    }
+
+    static HaylenResult removeCameraEntry(void* self, uint32_t view, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TrackingClient::kName, "removeCamera", {}}, [&] { static_cast<TrackingProvider*>(self)->removeCamera(view); });
+    }
+
+    static HaylenResult setLightEntry(void* self, const HaylenXrTrackingLight* light, const HaylenVec3* harmonics, size_t harmonicsCount, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TrackingClient::kName, "setLight", {{light == nullptr ? nullptr : &light->header, HAYLEN_XR_TRACKING_LIGHT_TYPE, "haylen.xr.Tracking.Light"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(light->header.next, static_cast<TrackingProvider*>(self)->getKnownChains(), TrackingClient::kName, "setLight");
+            static_cast<TrackingProvider*>(self)->setLight(TrackingClient::Light::fromC(*light), harmonicsCount == 0 ? std::span<const HaylenVec3>() : std::span<const HaylenVec3>(harmonics, harmonicsCount));
+        });
+        // clang-format on
+    }
+
+    static HaylenResult removeLightEntry(void* self, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TrackingClient::kName, "removeLight", {}}, [&] { static_cast<TrackingProvider*>(self)->removeLight(); });
+    }
+
+    static HaylenResult setDepthEntry(void* self, const HaylenXrTrackingDepth* depth, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TrackingClient::kName, "setDepth", {{depth == nullptr ? nullptr : &depth->header, HAYLEN_XR_TRACKING_DEPTH_TYPE, "haylen.xr.Tracking.Depth"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(depth->header.next, static_cast<TrackingProvider*>(self)->getKnownChains(), TrackingClient::kName, "setDepth");
+            static_cast<TrackingProvider*>(self)->setDepth(TrackingClient::Depth::fromC(*depth));
+        });
+        // clang-format on
+    }
+
+    static HaylenResult removeDepthEntry(void* self, uint32_t view, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TrackingClient::kName, "removeDepth", {}}, [&] { static_cast<TrackingProvider*>(self)->removeDepth(view); });
+    }
+
     [[nodiscard]] static const HaylenXrTrackingTable& getTable() noexcept {
-        static constexpr HaylenXrTrackingTable table{.setHand = &TrackingProvider::setHandEntry, .removeHand = &TrackingProvider::removeHandEntry, .setPlane = &TrackingProvider::setPlaneEntry, .removePlane = &TrackingProvider::removePlaneEntry, .setMesh = &TrackingProvider::setMeshEntry, .removeMesh = &TrackingProvider::removeMeshEntry, .setAnchor = &TrackingProvider::setAnchorEntry, .removeAnchor = &TrackingProvider::removeAnchorEntry};
+        static constexpr HaylenXrTrackingTable table{.setHand = &TrackingProvider::setHandEntry, .removeHand = &TrackingProvider::removeHandEntry, .setPlane = &TrackingProvider::setPlaneEntry, .removePlane = &TrackingProvider::removePlaneEntry, .setMesh = &TrackingProvider::setMeshEntry, .removeMesh = &TrackingProvider::removeMeshEntry, .setAnchor = &TrackingProvider::setAnchorEntry, .removeAnchor = &TrackingProvider::removeAnchorEntry, .setHits = &TrackingProvider::setHitsEntry, .setCamera = &TrackingProvider::setCameraEntry, .setCameraPixels = &TrackingProvider::setCameraPixelsEntry, .removeCamera = &TrackingProvider::removeCameraEntry, .setLight = &TrackingProvider::setLightEntry, .removeLight = &TrackingProvider::removeLightEntry, .setDepth = &TrackingProvider::setDepthEntry, .removeDepth = &TrackingProvider::removeDepthEntry};
         return table;
     }
 };

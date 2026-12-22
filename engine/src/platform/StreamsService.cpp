@@ -1,13 +1,12 @@
 #include "platform/StreamsService.hpp"
 
-#include <algorithm>
 #include <cstdint>
-#include <limits>
 #include <stdexcept>
 #include <utility>
 
 #include "haylen/core/ContractError.hpp"
 #include "platform/BoundaryGuard.hpp"
+#include "platform/PushedFrames.hpp"
 
 namespace haylen::platform {
 
@@ -48,60 +47,17 @@ AudioStreamClient StreamsService::openAudio(const StreamsClient::AudioOptions& o
 }
 
 void StreamsService::Video::push(const VideoStreamClient::Frame& frame) {
-    const std::size_t row = std::size_t{frame.width} * 4;
-    if (frame.width == 0 || frame.height == 0 || frame.stride < row) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, "A video frame needs a size of at least one pixel and a stride of at least four bytes for each pixel of a row.");
-    }
-
-    const std::size_t needed = std::size_t{frame.stride} * (frame.height - 1) + row;
-    if (frame.pixels.size() < needed) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, "The pixels of a video frame end before its last row.");
-    }
-
+    PushedFrames::checkPixels(frame.pixels, frame.width, frame.height, frame.stride);
     stream->push(frame.pixels.data(), static_cast<int>(frame.width), static_cast<int>(frame.height), frame.stride, frame.timestamp);
 }
 
 // The callback of the plugin hears the release through the guard of the boundary, so its failure becomes an error of the engine on the frame thread, and a frame that the stream refuses releases it before the error reaches the plugin.
 void StreamsService::Video::pushGpuFrame(const VideoStreamClient::GpuFrame& frame, HaylenCallback released) {
     const double timestamp = frame.timestamp;
-    const auto kind = static_cast<std::size_t>(frame.kind);
-    core::ContractCallback callback(released);
-    if (kind >= kBufferKinds.size()) {
-        release(callback, timestamp);
-        throw core::ContractError(HAYLEN_RESULT_INVALID, "A video frame in a buffer of the platform names a kind of buffer that this version of Haylen does not know.");
-    }
-
-    // The formats, matrices and ranges of the contract follow the order of those of the graphics device.
-    const bool known = frame.format <= VideoStreamClient::BufferFormat::P010 && frame.matrix <= VideoStreamClient::ColorMatrix::Bt2020 && frame.range <= VideoStreamClient::ColorRange::Full;
-    if (!known) {
-        release(callback, timestamp);
-        throw core::ContractError(HAYLEN_RESULT_INVALID, "A video frame in a buffer of the platform names a pixel format, a color matrix or a color range that this version of Haylen does not know.");
-    }
-
-    if (frame.width == 0 || frame.height == 0) {
-        release(callback, timestamp);
-        throw core::ContractError(HAYLEN_RESULT_INVALID, "A video frame in a buffer of the platform needs a size of at least one pixel.");
-    }
-
     // clang-format off
-    gpu::Device::ExternalFrame made{
-        .kind = kBufferKinds[kind],
-        .handle = frame.handle,
-        .width = static_cast<int>(std::min<std::uint32_t>(frame.width, std::numeric_limits<int>::max())),
-        .height = static_cast<int>(std::min<std::uint32_t>(frame.height, std::numeric_limits<int>::max())),
-        .format = static_cast<gpu::Device::ExternalFrame::Format>(frame.format),
-        .matrix = static_cast<gpu::Device::ExternalFrame::Matrix>(frame.matrix),
-        .range = static_cast<gpu::Device::ExternalFrame::Range>(frame.range),
-        .stride = frame.stride,
-        .offset = frame.offset,
-        .chromaHandle = frame.chromaHandle,
-        .chromaStride = frame.chromaStride,
-        .chromaOffset = frame.chromaOffset,
-        .modifier = frame.modifier,
-        .fence = frame.fence,
-        .fenceValue = frame.fenceValue,
-        .release = [callback = std::move(callback), timestamp]() { Video::release(callback, timestamp); },
-    };
+    gpu::Device::ExternalFrame made = PushedFrames::make(frame, [callback = core::ContractCallback(released), timestamp]() {
+        Video::release(callback, timestamp);
+    });
     // clang-format on
 
     try {
@@ -112,9 +68,7 @@ void StreamsService::Video::pushGpuFrame(const VideoStreamClient::GpuFrame& fram
 }
 
 bool StreamsService::Video::importsGpuFrames(VideoStreamClient::BufferKind kind, VideoStreamClient::BufferFormat format) noexcept {
-    const auto index = static_cast<std::size_t>(kind);
-    const bool known = index < kBufferKinds.size() && format <= VideoStreamClient::BufferFormat::P010;
-    return known && stream->getExternalTexture()->importsFrames(kBufferKinds[index], static_cast<gpu::Device::ExternalFrame::Format>(format));
+    return PushedFrames::imports(*stream->getExternalTexture(), kind, format);
 }
 
 void StreamsService::Video::release(const core::ContractCallback& callback, double timestamp) noexcept {

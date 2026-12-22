@@ -198,6 +198,15 @@ local camera = graphics3d.newCamera({clear = 'image', clearColor = {r = 0, g = 0
 camera.background = {image = assets.load('images/sunset.png'), fit = 'contain'}
 ```
 
+The `transform` of the background is a `Mat3`, a 2D affine transform that takes the texture coordinates of the fitted image, from 0 at its top left to 1 at its bottom right, to those that the image is read at, so an image turns, flips or crops in place without a copy. Its last row stays 0, 0, 1. The views of a session of augmented reality show the image of the camera of the phone this way, as the [guide of augmented reality](../xr/augmented-reality.md#the-camera-behind-the-world) explains.
+
+```lua
+local m = require('haylen.math')
+
+-- Shows the image turned by a quarter turn, with its right edge along the top of the view.
+camera.background = {image = picture, fit = 'stretch', transform = m.mat3(0, 1, 0, -1, 0, 0, 1, 0, 1)}
+```
+
 The image draws in the sky queue of the view, after the opaque and masked surfaces and before the blended ones, at the farthest depth, so it costs only the pixels that no surface covers.
 
 ## First-person views

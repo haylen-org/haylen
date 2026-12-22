@@ -18,6 +18,7 @@
 #include "haylen/lua/Userdata.hpp"
 #include "runtime/Owners.hpp"
 #include "xr/AnchorBinding.hpp"
+#include "xr/HitTestBinding.hpp"
 #include "xr/LayerBinding.hpp"
 #include "xr/RigBinding.hpp"
 #include "xr/SessionBinding.hpp"
@@ -117,6 +118,8 @@ int XrBinding::open(lua_State* L) {
 void XrBinding::install(lua_State* L) {
     SessionBinding::install(L);
     LayerBinding::install(L);
+    AnchorBinding::install(L);
+    HitTestBinding::install(L);
     RigBinding::install(L);
     lua::Binding::preload(L, "haylen.xr", &open);
 }

@@ -191,7 +191,7 @@ int Camera3DBinding::setEnvironment(lua_State* L) {
 
 int Camera3DBinding::getBackground(lua_State* L) {
     const Camera3D::Background& background = lua::Userdata::check<Camera3D>(L, 1).background;
-    lua_createtable(L, 0, 3);
+    lua_createtable(L, 0, 4);
     if (background.image.isValid()) {
         lua::Stack::push(L, background.image);
         lua_setfield(L, -2, "image");
@@ -201,6 +201,8 @@ int Camera3DBinding::getBackground(lua_State* L) {
     lua_setfield(L, -2, "fit");
     lua::Stack::push(L, background.intensity);
     lua_setfield(L, -2, "intensity");
+    lua::Stack::push(L, background.transform);
+    lua_setfield(L, -2, "transform");
     return 1;
 }
 
@@ -222,6 +224,7 @@ int Camera3DBinding::setBackground(lua_State* L) {
     lua_pop(L, 1);
     fields.read("fit", background.fit);
     fields.read("intensity", background.intensity);
+    fields.read("transform", background.transform);
     background.check();
     camera.background = background;
     return 0;

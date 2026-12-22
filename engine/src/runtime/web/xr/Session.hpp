@@ -38,7 +38,7 @@ class Session final : public haylen::xr::SessionProvider {
     // The frames after which the page lets go of the name of an image that no frame handed out since then.
     static constexpr std::uint64_t kNamedFrames = 4;
 
-    // The kinds of the records of what the page tracks in a frame, each followed by its numbers: a hand with its side, its pinch, its aim and its joints, a plane with its number, pose, orientation, label and outline, a mesh with its number, pose, label, vertices and indices, an anchor with its number and location, and the number or side of what was lost.
+    // The kinds of the records of what the page tracks in a frame, each followed by its numbers: a hand with its side, its pinch, its aim and its joints, a plane with its number, pose, orientation, label and outline, a mesh with its number, pose, label, vertices and indices, an anchor with its number and location, the number or side of what was lost, and the hits of a hit test with its number, their count and the location and distance of each.
     static constexpr double kHandRecord = 1.0;
     static constexpr double kHandLostRecord = 2.0;
     static constexpr double kPlaneRecord = 3.0;
@@ -47,6 +47,7 @@ class Session final : public haylen::xr::SessionProvider {
     static constexpr double kMeshLostRecord = 6.0;
     static constexpr double kAnchorRecord = 7.0;
     static constexpr double kAnchorLostRecord = 8.0;
+    static constexpr double kHitsRecord = 9.0;
 
     // The numbers of a location as the page writes them: whether it is tracked, the position and the orientation.
     static constexpr std::size_t kLocationNumbers = 8;
@@ -105,6 +106,8 @@ class Session final : public haylen::xr::SessionProvider {
     void setBlendMode(haylen::xr::SessionClient::BlendMode mode) override;
     [[nodiscard]] std::uint64_t addAnchor(const haylen::xr::SessionClient::Pose& pose) override;
     void removeAnchor(std::uint64_t anchor) override;
+    [[nodiscard]] std::uint64_t addHitTest(const haylen::xr::SessionClient::HitTest& test) override;
+    void removeHitTest(std::uint64_t test) override;
     [[nodiscard]] std::uint64_t getNative(std::string_view name) override;
     void close() noexcept override;
     void release() noexcept override;
@@ -119,6 +122,7 @@ class Session final : public haylen::xr::SessionProvider {
     [[nodiscard]] std::size_t publishHand(std::size_t at);
     [[nodiscard]] std::size_t publishPlane(std::size_t at);
     [[nodiscard]] std::size_t publishMesh(std::size_t at);
+    [[nodiscard]] std::size_t publishHits(std::size_t at);
     [[nodiscard]] std::string readLabel(double index) const;
     [[nodiscard]] const double* readNumbers(std::size_t at, std::size_t count) const;
     [[nodiscard]] static std::array<float, kLayerFloats> toFloats(const haylen::xr::SessionClient::LayerShape& shape) noexcept;
@@ -142,6 +146,7 @@ class Session final : public haylen::xr::SessionProvider {
     std::vector<HaylenVec2> polygon;
     std::vector<HaylenVec3> vertices;
     std::vector<std::uint32_t> indices;
+    std::vector<HaylenXrTrackingHit> hits;
 };
 
 } // namespace haylen::platform::web::xr

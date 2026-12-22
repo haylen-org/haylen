@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e9eead61fa493a1795ed88c040b781bf2d322d752581063b464b2b1ee1e7f33a`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3c5f55f9dc227cd94782c850b3bc22139310c38ffbcba96f67ff4733520f7c42`.
 #pragma once
 
 #include <cstddef>
@@ -12,13 +12,14 @@
 #include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
+#include "haylen/platform/VideoStreamClient.hpp"
 #include "haylen/xr/SessionClient.hpp"
 #include "haylen/xr/TrackingClient.hpp"
 #include "haylen/xr/TrackingProvider.hpp"
 
 namespace haylen::lua::xr {
 
-// The provider of the interface `haylen.xr.Tracking` that a Lua table gives, calling the method of the table with the name of each function. Where a runtime or an extension publishes what it tracks of a session of XR: the hands of the person and the planes, the meshes and the anchors of the world around them, in the space of the session at the moment that the frame of `beginFrame` shows. The engine makes one for every runtime and every extension of each session, so the numbers of the planes, the meshes and the anchors of one never meet those of another, and keeps what each one published until it publishes it again, removes it or the session ends. Every call comes from the frame thread while the session begins its frame, from the runtime inside `beginFrame` or from an extension inside its `update`.
+// The provider of the interface `haylen.xr.Tracking` that a Lua table gives, calling the method of the table with the name of each function. Where a runtime or an extension publishes what it tracks of a session of XR: the hands of the person, the planes, the meshes and the anchors of the world around them and the hits of the hit tests of the app, in the space of the session at the moment that the frame of `beginFrame` shows, and what a runtime of augmented reality sees of the world, the image of its camera, the light around the person and the depth of the room. The engine makes one for every runtime and every extension of each session, so the numbers of the planes, the meshes and the anchors of one never meet those of another, and keeps what each one published until it publishes it again, removes it or the session ends. Every call comes from the frame thread while the session begins its frame, from the runtime inside `beginFrame` or from an extension inside its `update`.
 class ScriptedTracking final : public haylen::xr::TrackingProvider, public haylen::lua::ScriptedProvider {
   public:
     ScriptedTracking() noexcept : ScriptedProvider(kName) {}
@@ -109,7 +110,125 @@ class ScriptedTracking final : public haylen::xr::TrackingProvider, public hayle
         // clang-format on
     }
 
+    void setHits(std::uint64_t test, std::span<const HaylenXrTrackingHit> hits) override {
+        // clang-format off
+        runMethod("setHits", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, test);
+            pushXrTrackingHitList(L, hits);
+            callMethod(L, 2, 0);
+        });
+        // clang-format on
+    }
+
+    void setCamera(const haylen::xr::TrackingClient::CameraImage& image, const haylen::platform::VideoStreamClient::GpuFrame& frame, HaylenCallback released) override {
+        // clang-format off
+        runMethod("setCamera", [&](lua_State* L) {
+            pushXrTrackingCameraImage(L, image);
+            pushPlatformVideoStreamGpuFrame(L, frame);
+            haylen::lua::ContractValues::pushCallback(L, released, &callXrTrackingCameraReleased);
+            callCompleting(L, 3);
+        });
+        // clang-format on
+    }
+
+    void setCameraPixels(const haylen::xr::TrackingClient::CameraImage& image, const haylen::xr::TrackingClient::CameraPixels& pixels) override {
+        // clang-format off
+        runMethod("setCameraPixels", [&](lua_State* L) {
+            pushXrTrackingCameraImage(L, image);
+            pushXrTrackingCameraPixels(L, pixels);
+            callMethod(L, 2, 0);
+        });
+        // clang-format on
+    }
+
+    void removeCamera(std::uint32_t view) override {
+        // clang-format off
+        runMethod("removeCamera", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, view);
+            callMethod(L, 1, 0);
+        });
+        // clang-format on
+    }
+
+    void setLight(const haylen::xr::TrackingClient::Light& light, std::span<const HaylenVec3> harmonics) override {
+        // clang-format off
+        runMethod("setLight", [&](lua_State* L) {
+            pushXrTrackingLight(L, light);
+            pushVec3List(L, harmonics);
+            callMethod(L, 2, 0);
+        });
+        // clang-format on
+    }
+
+    void removeLight() override {
+        // clang-format off
+        runMethod("removeLight", [&](lua_State* L) {
+            callMethod(L, 0, 0);
+        });
+        // clang-format on
+    }
+
+    void setDepth(const haylen::xr::TrackingClient::Depth& depth) override {
+        // clang-format off
+        runMethod("setDepth", [&](lua_State* L) {
+            pushXrTrackingDepth(L, depth);
+            callMethod(L, 1, 0);
+        });
+        // clang-format on
+    }
+
+    void removeDepth(std::uint32_t view) override {
+        // clang-format off
+        runMethod("removeDepth", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, view);
+            callMethod(L, 1, 0);
+        });
+        // clang-format on
+    }
+
   private:
+    static void callXrTrackingCameraReleased(lua_State* L, int index, const haylen::core::ContractCallback& callback) {
+        const haylen::xr::TrackingClient::CameraReleased value = readXrTrackingCameraReleased(L, index);
+        const HaylenXrTrackingCameraReleased converted = haylen::xr::TrackingClient::CameraReleased::toC(value);
+        callback.invoke(converted.header);
+    }
+
+    static void pushPlatformVideoStreamGpuFrame(lua_State* L, const haylen::platform::VideoStreamClient::GpuFrame& value) {
+        lua_createtable(L, 0, 16);
+        haylen::lua::Stack::push(L, value.kind);
+        lua_setfield(L, -2, "kind");
+        haylen::lua::Stack::push(L, value.handle);
+        lua_setfield(L, -2, "handle");
+        haylen::lua::Stack::push(L, value.width);
+        lua_setfield(L, -2, "width");
+        haylen::lua::Stack::push(L, value.height);
+        lua_setfield(L, -2, "height");
+        haylen::lua::Stack::push(L, value.format);
+        lua_setfield(L, -2, "format");
+        haylen::lua::Stack::push(L, value.matrix);
+        lua_setfield(L, -2, "matrix");
+        haylen::lua::Stack::push(L, value.range);
+        lua_setfield(L, -2, "range");
+        haylen::lua::Stack::push(L, value.stride);
+        lua_setfield(L, -2, "stride");
+        haylen::lua::Stack::push(L, value.offset);
+        lua_setfield(L, -2, "offset");
+        haylen::lua::Stack::push(L, value.chromaHandle);
+        lua_setfield(L, -2, "chromaHandle");
+        haylen::lua::Stack::push(L, value.chromaStride);
+        lua_setfield(L, -2, "chromaStride");
+        haylen::lua::Stack::push(L, value.chromaOffset);
+        lua_setfield(L, -2, "chromaOffset");
+        haylen::lua::Stack::push(L, value.modifier);
+        lua_setfield(L, -2, "modifier");
+        haylen::lua::Stack::push(L, value.fence);
+        lua_setfield(L, -2, "fence");
+        haylen::lua::Stack::push(L, value.fenceValue);
+        lua_setfield(L, -2, "fenceValue");
+        haylen::lua::Stack::push(L, value.timestamp);
+        lua_setfield(L, -2, "timestamp");
+    }
+
     static void pushU32List(lua_State* L, std::span<const uint32_t> items) {
         lua_createtable(L, static_cast<int>(items.size()), 0);
         for (std::size_t position = 0; position < items.size(); ++position) {
@@ -162,6 +281,50 @@ class ScriptedTracking final : public haylen::xr::TrackingProvider, public hayle
         lua_setfield(L, -2, "label");
     }
 
+    static void pushXrTrackingCameraImage(lua_State* L, const haylen::xr::TrackingClient::CameraImage& value) {
+        lua_createtable(L, 0, 3);
+        haylen::lua::Stack::push(L, value.view);
+        lua_setfield(L, -2, "view");
+        haylen::lua::Stack::push(L, value.u);
+        lua_setfield(L, -2, "u");
+        haylen::lua::Stack::push(L, value.v);
+        lua_setfield(L, -2, "v");
+    }
+
+    static void pushXrTrackingCameraPixels(lua_State* L, const haylen::xr::TrackingClient::CameraPixels& value) {
+        lua_createtable(L, 0, 5);
+        haylen::lua::ContractValues::pushBytes(L, value.pixels);
+        lua_setfield(L, -2, "pixels");
+        haylen::lua::Stack::push(L, value.width);
+        lua_setfield(L, -2, "width");
+        haylen::lua::Stack::push(L, value.height);
+        lua_setfield(L, -2, "height");
+        haylen::lua::Stack::push(L, value.stride);
+        lua_setfield(L, -2, "stride");
+        haylen::lua::Stack::push(L, value.timestamp);
+        lua_setfield(L, -2, "timestamp");
+    }
+
+    static void pushXrTrackingDepth(lua_State* L, const haylen::xr::TrackingClient::Depth& value) {
+        lua_createtable(L, 0, 8);
+        haylen::lua::Stack::push(L, value.view);
+        lua_setfield(L, -2, "view");
+        haylen::lua::ContractValues::pushBytes(L, value.pixels);
+        lua_setfield(L, -2, "pixels");
+        haylen::lua::Stack::push(L, value.width);
+        lua_setfield(L, -2, "width");
+        haylen::lua::Stack::push(L, value.height);
+        lua_setfield(L, -2, "height");
+        haylen::lua::Stack::push(L, value.stride);
+        lua_setfield(L, -2, "stride");
+        haylen::lua::Stack::push(L, value.unit);
+        lua_setfield(L, -2, "unit");
+        haylen::lua::Stack::push(L, value.u);
+        lua_setfield(L, -2, "u");
+        haylen::lua::Stack::push(L, value.v);
+        lua_setfield(L, -2, "v");
+    }
+
     static void pushXrTrackingHand(lua_State* L, const haylen::xr::TrackingClient::Hand& value) {
         lua_createtable(L, 0, 3);
         haylen::lua::Stack::push(L, value.handedness);
@@ -170,6 +333,26 @@ class ScriptedTracking final : public haylen::xr::TrackingProvider, public hayle
         lua_setfield(L, -2, "pinch");
         pushXrSessionLocation(L, value.aim);
         lua_setfield(L, -2, "aim");
+    }
+
+    static void pushXrTrackingHit(lua_State* L, const haylen::xr::TrackingClient::Hit& value) {
+        lua_createtable(L, 0, 4);
+        pushXrSessionPose(L, value.pose);
+        lua_setfield(L, -2, "pose");
+        haylen::lua::Stack::push(L, value.distance);
+        lua_setfield(L, -2, "distance");
+        haylen::lua::Stack::push(L, value.kind);
+        lua_setfield(L, -2, "kind");
+        haylen::lua::Stack::push(L, value.plane);
+        lua_setfield(L, -2, "plane");
+    }
+
+    static void pushXrTrackingHitList(lua_State* L, std::span<const HaylenXrTrackingHit> items) {
+        lua_createtable(L, static_cast<int>(items.size()), 0);
+        for (std::size_t position = 0; position < items.size(); ++position) {
+            pushXrTrackingHit(L, haylen::xr::TrackingClient::Hit::fromC(items[position]));
+            lua_rawseti(L, -2, static_cast<lua_Integer>(position + 1));
+        }
     }
 
     static void pushXrTrackingJoint(lua_State* L, const haylen::xr::TrackingClient::Joint& value) {
@@ -186,6 +369,20 @@ class ScriptedTracking final : public haylen::xr::TrackingProvider, public hayle
             pushXrTrackingJoint(L, haylen::xr::TrackingClient::Joint::fromC(items[position]));
             lua_rawseti(L, -2, static_cast<lua_Integer>(position + 1));
         }
+    }
+
+    static void pushXrTrackingLight(lua_State* L, const haylen::xr::TrackingClient::Light& value) {
+        lua_createtable(L, 0, 5);
+        haylen::lua::Stack::push(L, value.ambientIntensity);
+        lua_setfield(L, -2, "ambientIntensity");
+        haylen::lua::Stack::push(L, value.ambientColor);
+        lua_setfield(L, -2, "ambientColor");
+        haylen::lua::Stack::push(L, value.mainIntensity);
+        lua_setfield(L, -2, "mainIntensity");
+        haylen::lua::Stack::push(L, value.mainColor);
+        lua_setfield(L, -2, "mainColor");
+        haylen::lua::Stack::push(L, value.mainDirection);
+        lua_setfield(L, -2, "mainDirection");
     }
 
     static void pushXrTrackingPlane(lua_State* L, const haylen::xr::TrackingClient::Plane& value) {
@@ -208,6 +405,23 @@ class ScriptedTracking final : public haylen::xr::TrackingProvider, public hayle
         lua_setfield(L, -2, "pose");
         haylen::lua::Stack::push(L, value.label);
         lua_setfield(L, -2, "label");
+    }
+
+    [[nodiscard]] static haylen::xr::TrackingClient::CameraReleased readXrTrackingCameraReleased(lua_State* L, int index) {
+        luaL_checktype(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        haylen::xr::TrackingClient::CameraReleased result;
+        lua_getfield(L, table, "view");
+        if (!lua_isnil(L, -1)) {
+            result.view = haylen::lua::Stack::read<std::uint32_t>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "timestamp");
+        if (!lua_isnil(L, -1)) {
+            result.timestamp = haylen::lua::Stack::read<double>(L, -1);
+        }
+        lua_pop(L, 1);
+        return result;
     }
 };
 

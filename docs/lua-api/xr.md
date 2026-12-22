@@ -92,6 +92,10 @@ A session of XR. Its properties are read-only, besides `foveation` and `blendMod
 | `planes` | list of tables | The flat surfaces of the world that the runtime and the extensions track, each `{id, position, orientation, alignment, label, polygon}`, whose `alignment` is `'horizontal'`, `'vertical'` or `'arbitrary'`, `label` what it is, such as `'floor'`, or `''`, and `polygon` the outline as a list of `Vec2` in the `x` and `z` of its pose, whose `y` axis is its normal. |
 | `sceneMeshes` | list of tables | The meshes of the surfaces of the world, each `{id, revision, position, orientation, label, positions, indices}`, whose `positions` hold three numbers for each vertex and whose `indices` count the vertices from 1, three for each triangle, as [`graphics3d.newMesh`](graphics3d.md) takes them. The `revision` grows whenever the mesh changes. |
 | `anchors` | list of `XrAnchor` | The anchors of the session, those that the app added and those that the runtime and the extensions publish. |
+| `hitTests` | list of `XrHitTest` | The hit tests of the session that were not removed, in the order they were added. |
+| `cameras` | list of tables | The images of the cameras of the views that a runtime of augmented reality publishes, such as the camera of a phone, each `{view, texture}`, whose `view` counts the views of `views` from 1 and whose `texture` is an [`ExternalTexture`](graphics.md#externaltexture) that shows the newest image. The function `graphics3d.renderSession` draws them behind the world by itself, as the [guide of augmented reality](../xr/augmented-reality.md#the-camera-behind-the-world) explains. |
+| `depths` | list of tables | The depths of the room of the views that a runtime of augmented reality measures, each `{view, width, height, revision}`, with the size of the image of depth in pixels and a `revision` that grows with every image. The method `session:depthAt` reads a distance, and `graphics3d.renderSession` hides what stands behind the world by them. |
+| `light` | table or nil | The light around the person that a runtime of augmented reality estimates, `{ambientIntensity, ambientColor, harmonics, mainIntensity, mainColor, mainDirection}`: the illuminance in lux and the `Color` of the light from every side, its nine spherical harmonics in linear light as `Vec3` values or nil where the runtime gives none, and the intensity in lux, the `Color` and the direction the strongest light travels, a `Vec3`, whose intensity is `0` where the runtime finds none. It is nil where the runtime estimates no light. |
 | `layers` | list of `XrLayer` | The composition layers of the session that were not removed, in the order they were added, the lowest first. |
 | `viewer` | table or nil | Where the head of the person is in the space of the session in the frame that the app updates, `{position, orientation}`: the middle of the views, turned as the first view. It is nil before the first frame. |
 | `bounds` | list of `Vec2` | The bounds of the area that the person set up to walk in, a polygon on the floor of the space `stage` whose points are its `x` and its `z` in meters. The list is empty where the runtime knows no bounds or the session did not ask for `stage`, as the [guide of the rendering of XR](../xr/rendering.md#comfort-and-the-play-area) explains. |
@@ -196,6 +200,40 @@ if hit then
 end
 ```
 
+### session:addHitTest(options)
+
+Casts a ray into the world around the person in every frame and returns it as an `XrHitTest`, whose `hits` hold where it meets the world from the next frame on. A runtime of augmented reality finds the hits on the planes, the points, the meshes and the depth that it tracks, and a runtime that sees no world, such as `inline`, `simulator`, `openXr` or `compositorServices`, raises its sentence. Every option is optional, and a hit test without options looks ahead from the head, as from the middle of the screen of a phone.
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `space` | `'viewer'` | The space that the ray is in. |
+| `origin` | `Vec3(0, 0, 0)` | Where the ray starts in its space, in meters. |
+| `direction` | `Vec3(0, 0, -1)` | The direction of the ray in its space, which needs a length. |
+| `kinds` | `{'plane', 'point', 'mesh', 'depth'}` | What the ray meets: the planes, the feature points, the meshes of the world and the depth of the room that the runtime tracks. |
+| `owner` | The default owner | The owner whose end removes the hit test. |
+
+```lua
+self.aim = session:addHitTest({owner = self})
+
+function Scene:update()
+    local hit = self.aim.hits[1]
+    if hit then
+        self.reticle.position = hit.position
+    end
+end
+```
+
+### session:depthAt(x, y, view)
+
+Returns the distance in meters along the axis of a view to the world at a point of its viewport, from `0` at its top left to `1` at its bottom right, read from the nearest pixel of the depth of the room. The view counts the views from 1 and is `1` by default. It returns `0` where the camera measured nothing or the point falls outside the image, and nil for a view without depth.
+
+```lua
+local meters = session:depthAt(0.5, 0.5)
+if meters and meters > 0 then
+    label.text = string.format('%.2f m', meters)
+end
+```
+
 ### session:close()
 
 Asks the runtime to end the session, which reports `stopping` and then `ended`.
@@ -248,6 +286,22 @@ A place fixed to the world, which `session:addAnchor` added or the runtime or an
 ### anchor:remove()
 
 Removes an anchor that the app added. Removing it again changes nothing. An anchor of the runtime or of an extension raises its sentence, since they take it out themselves.
+
+## XrHitTest
+
+A ray that `session:addHitTest` casts into the world around the person in every frame. Its properties are read-only.
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `space` | string | The space that the ray is in. |
+| `origin`, `direction` | `Vec3` | Where the ray starts and the direction it goes in its space. |
+| `kinds` | list of strings | What the ray meets, from `'plane'`, `'point'`, `'mesh'` and `'depth'`. |
+| `hits` | list of tables | Where the ray meets the world in the frame that the app updates, nearest first, each `{position, orientation, distance, kind, plane}`: the point in the space of the session, whose `orientation` turns its `y` axis to the normal of the surface there, its distance in meters along the ray, what the ray met, `'plane'`, `'point'`, `'mesh'`, `'depth'` or `'surface'` for a runtime that does not tell, such as a browser, and the `id` of the plane of `session.planes` that it met, `0` for none. The list is empty before the runtime published the first hits and where the ray meets nothing. |
+| `removed` | boolean | `true` once the app removed it, its owner ended or its session ended. |
+
+### hitTest:remove()
+
+Stops the hit test, whose `hits` stay empty from then on. Removing it again changes nothing.
 
 ## XrRig
 
@@ -370,6 +424,10 @@ The sessions publish these events on [`haylen.events`](events.md#engine-events).
 | `The session of XR ended, so it takes no blend mode.` | The property `blendMode` was set on an ended session. |
 | `The session of XR does not run, so it takes no anchor. Add anchors while its state is "running", "visible" or "focused".` | The method `session:addAnchor` ran on a session that does not run. |
 | `An XR session holds at most 256 anchors. Remove an anchor before adding another.` | The method `session:addAnchor` ran on a session with 256 anchors. |
+| `The session of XR does not run, so it takes no hit test. Add hit tests while its state is "running", "visible" or "focused".` | The method `session:addHitTest` ran on a session that does not run. |
+| `A hit test of XR needs a finite origin and a direction with a length.` | The method `session:addHitTest` took a direction of length 0 or a value that is not finite. |
+| `A hit test of XR meets at least one of planes, points, meshes and depth.` | The option `kinds` of `session:addHitTest` named none of `'plane'`, `'point'`, `'mesh'` and `'depth'`. |
+| `An XR session holds at most 64 hit tests. Remove a hit test before adding another.` | The method `session:addHitTest` ran on a session with 64 hit tests. |
 | `The anchor comes from the runtime of XR or an extension of a plugin, which takes it out itself.` | The method `anchor:remove` ran on an anchor that the app did not add. |
 | `The session of XR has no bounds. Ask for the space "stage" when the session opens, on a runtime that knows the area that the person walks in.` | The method `session:boundsDistance` ran on a session without bounds. |
 | `The XR session drew no frame yet, so the rig does not know where the head of the person is. Steer the rig once the session runs.` | A method of `XrRig` that takes a session ran before its first frame. |

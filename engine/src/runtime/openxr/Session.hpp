@@ -138,6 +138,8 @@ class Session final : public haylen::xr::SessionProvider {
     void setBlendMode(haylen::xr::SessionClient::BlendMode mode) override;
     [[nodiscard]] std::uint64_t addAnchor(const haylen::xr::SessionClient::Pose& pose) override;
     void removeAnchor(std::uint64_t anchor) override;
+    [[nodiscard]] std::uint64_t addHitTest(const haylen::xr::SessionClient::HitTest& test) override;
+    void removeHitTest(std::uint64_t test) override;
     [[nodiscard]] std::uint64_t getNative(std::string_view name) override;
     void endFrame() override;
 

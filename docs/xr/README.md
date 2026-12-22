@@ -6,6 +6,7 @@ XR shows an app in a headset, over the world through the camera of a phone or in
 
 | Name | Description | Link |
 | --- | --- | --- |
+| Augmented reality | How an app places what it draws in the world around a phone: the image of the camera behind the world, the hit tests that find the surfaces of the room, the light that the runtime estimates, the depth of the room and how a runtime of a plugin, such as ARKit or ARCore, publishes them. | [`augmented-reality.md`](augmented-reality.md) |
 | Immersive spaces of visionOS | The runtime `compositorServices` of visionOS: how an app turns it on, how its immersive space opens next to the window, the frames and views of the compositor, the pinches and touches of the person, the anchors that the device keeps, the ornaments of plugins and the objects of the compositor and ARKit for plugins. | [`visionos.md`](visionos.md) |
 | Input of XR | How an app reads the people in a session: the sources of input of a runtime, the actions of the app that a runtime reads through its own bindings, the controllers with their models and rays, and the hands, planes, meshes and anchors that a session tracks. | [`input.md`](input.md) |
 | OpenXR | The runtime `openXr` of Windows, Linux and Android: how an app turns it on, the graphics APIs that draw a session, what a session offers, the controllers and hands it reads, how a headset of Android starts the app and the objects of OpenXR for plugins. | [`openxr.md`](openxr.md) |

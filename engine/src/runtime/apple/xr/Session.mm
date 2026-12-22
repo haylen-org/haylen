@@ -450,6 +450,14 @@ void Session::publishAnchors() const {
     }
 }
 
+std::uint64_t Session::addHitTest(const haylen::xr::SessionClient::HitTest&) {
+    throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "ARKit of visionOS casts no rays into the world around the person, so the immersive space finds no surfaces for hit tests.");
+}
+
+void Session::removeHitTest(std::uint64_t) {
+    throw core::ContractError(HAYLEN_RESULT_INVALID, "The immersive space of visionOS holds no hit tests.");
+}
+
 // A plugin reaches the objects of the compositor and of ARKit of the session by these names.
 std::uint64_t Session::getNative(std::string_view name) {
     if (name == "compositorServices.layerRenderer") {

@@ -100,6 +100,8 @@ class InlineSession final : public SessionProvider {
     void setBlendMode(SessionClient::BlendMode mode) override;
     [[nodiscard]] std::uint64_t addAnchor(const SessionClient::Pose& pose) override;
     void removeAnchor(std::uint64_t anchor) override;
+    [[nodiscard]] std::uint64_t addHitTest(const SessionClient::HitTest& test) override;
+    void removeHitTest(std::uint64_t test) override;
     [[nodiscard]] std::uint64_t getNative(std::string_view name) override;
     void close() noexcept override;
     void release() noexcept override;

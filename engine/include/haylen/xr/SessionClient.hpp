@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `6352dc0ee119a4ad1d85ec91a01a004a27a34b2e649d402bbe146228398e4a1f`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `038d6437765d82815e6fd4f5ef9460f532c3b4c5f177ea978b5b0e5f2788465d`.
 #pragma once
 
 #include <array>
@@ -24,6 +24,15 @@ namespace haylen::xr {
 // The client of the interface `haylen.xr.Session`, which calls the table of its provider. A session of XR that a runtime opened, which reports its states through the callback that `open` took, on the frame thread. While the session runs, the platform plays the frames of the engine at the pace of the runtime, and in every frame the engine reads the frame of the runtime with `beginFrame` before the app updates, the views of that frame with `getView` and the places of its spaces with `locate`, all at the moment that the frame shows, and hands the frame back with `endFrame` once it drew. The one who opened it lets it go once with `release`, which ends the session without reporting anything more, and no call reaches it after that.
 class SessionClient final {
   public:
+    // What a ray of a hit test meets in the world around the person.
+    enum class HitKind : std::uint32_t {
+        Plane,
+        Point,
+        Mesh,
+        Depth,
+        Surface,
+    };
+
     // Where the session is in its life.
     enum class State : std::uint32_t {
         Idle,
@@ -159,6 +168,35 @@ class SessionClient final {
             Pose result;
             result.position = haylen::core::ContractValues::fromC(value.position);
             result.orientation = haylen::core::ContractValues::fromC(value.orientation);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // A ray that the runtime casts into the world around the person in every frame from the moment that `addHitTest` took it, such as the middle of the screen of a phone where the app shows where a model lands.
+    struct HitTest {
+        SessionClient::Space space{};
+        haylen::math::Vec3 origin{};
+        haylen::math::Vec3 direction{};
+        std::uint32_t kinds{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenXrSessionHitTest toC(const HitTest& value) noexcept {
+            HaylenXrSessionHitTest result{};
+            result.header.type = HAYLEN_XR_SESSION_HIT_TEST_TYPE;
+            result.header.next = value.next;
+            result.space = static_cast<std::uint32_t>(value.space);
+            result.origin = haylen::core::ContractValues::toC(value.origin);
+            result.direction = haylen::core::ContractValues::toC(value.direction);
+            result.kinds = value.kinds;
+            return result;
+        }
+        [[nodiscard]] static HitTest fromC(const HaylenXrSessionHitTest& value) noexcept {
+            HitTest result;
+            result.space = static_cast<SessionClient::Space>(value.space);
+            result.origin = haylen::core::ContractValues::fromC(value.origin);
+            result.direction = haylen::core::ContractValues::fromC(value.direction);
+            result.kinds = value.kinds;
             result.next = value.header.next;
             return result;
         }
@@ -715,6 +753,21 @@ class SessionClient final {
         failure.check(code, kName, "removeAnchor");
     }
 
+    [[nodiscard]] std::uint64_t addHitTest(const SessionClient::HitTest& test) const {
+        const HaylenXrSessionHitTest testValue = SessionClient::HitTest::toC(test);
+        uint64_t result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->addHitTest(self, &testValue, &result, failure.getError());
+        failure.check(code, kName, "addHitTest");
+        return result;
+    }
+
+    void removeHitTest(std::uint64_t test) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->removeHitTest(self, test, failure.getError());
+        failure.check(code, kName, "removeHitTest");
+    }
+
     [[nodiscard]] std::uint64_t getNative(std::string_view name) const {
         uint64_t result{};
         haylen::core::ContractGuard::Collector failure;
@@ -787,6 +840,10 @@ class SessionClient final {
 } // namespace haylen::xr
 
 namespace haylen::core {
+
+template <> struct EnumNames<haylen::xr::SessionClient::HitKind> : EnumTable<haylen::xr::SessionClient::HitKind> {
+    static constexpr std::array<Entry, 5> kNames{{{"plane", Value::Plane}, {"point", Value::Point}, {"mesh", Value::Mesh}, {"depth", Value::Depth}, {"surface", Value::Surface}}};
+};
 
 template <> struct EnumNames<haylen::xr::SessionClient::State> : EnumTable<haylen::xr::SessionClient::State> {
     static constexpr std::array<Entry, 8> kNames{{{"idle", Value::Idle}, {"ready", Value::Ready}, {"running", Value::Running}, {"visible", Value::Visible}, {"focused", Value::Focused}, {"stopping", Value::Stopping}, {"lost", Value::Lost}, {"ended", Value::Ended}}};

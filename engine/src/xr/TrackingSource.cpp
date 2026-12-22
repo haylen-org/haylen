@@ -36,4 +36,36 @@ void TrackingSource::removeAnchor(std::uint64_t id) {
     session.loseAnchor(source, id);
 }
 
+void TrackingSource::setHits(std::uint64_t test, std::span<const HaylenXrTrackingHit> hits) {
+    session.trackHits(source, test, hits);
+}
+
+void TrackingSource::setCamera(const TrackingClient::CameraImage& image, const platform::VideoStreamClient::GpuFrame& frame, HaylenCallback released) {
+    session.trackCamera(source, image, frame, released);
+}
+
+void TrackingSource::setCameraPixels(const TrackingClient::CameraImage& image, const TrackingClient::CameraPixels& pixels) {
+    session.trackCameraPixels(source, image, pixels);
+}
+
+void TrackingSource::removeCamera(std::uint32_t view) {
+    session.loseCamera(source, view);
+}
+
+void TrackingSource::setLight(const TrackingClient::Light& light, std::span<const HaylenVec3> harmonics) {
+    session.trackLight(source, light, harmonics);
+}
+
+void TrackingSource::removeLight() {
+    session.loseLight(source);
+}
+
+void TrackingSource::setDepth(const TrackingClient::Depth& depth) {
+    session.trackDepth(source, depth);
+}
+
+void TrackingSource::removeDepth(std::uint32_t view) {
+    session.loseDepth(source, view);
+}
+
 } // namespace haylen::xr

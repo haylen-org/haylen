@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0a5c646e2d33fbecb19ae44f572aefeea750c55dc5de41ebc9e8eb8bf6d2cdfb`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `56c3e1229f4771afc7e7e582dfb661efe4e6317b2b7b9c3695456d6557119b2e`.
 #pragma once
 
 #include <cstddef>
@@ -430,6 +430,27 @@ class ScriptedSession final : public haylen::xr::SessionProvider, public haylen:
         // clang-format on
     }
 
+    [[nodiscard]] std::uint64_t addHitTest(const haylen::xr::SessionClient::HitTest& test) override {
+        std::uint64_t result{};
+        // clang-format off
+        runMethod("addHitTest", [&](lua_State* L) {
+            pushXrSessionHitTest(L, test);
+            callMethod(L, 1, 1);
+            result = haylen::lua::Stack::read<std::uint64_t>(L, -1);
+        });
+        // clang-format on
+        return result;
+    }
+
+    void removeHitTest(std::uint64_t test) override {
+        // clang-format off
+        runMethod("removeHitTest", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, test);
+            callMethod(L, 1, 0);
+        });
+        // clang-format on
+    }
+
     [[nodiscard]] std::uint64_t getNative(std::string_view name) override {
         std::uint64_t result{};
         // clang-format off
@@ -579,6 +600,18 @@ class ScriptedSession final : public haylen::xr::SessionProvider, public haylen:
             haylen::lua::Stack::push(L, haylen::core::ContractValues::fromC(items[position]));
             lua_rawseti(L, -2, static_cast<lua_Integer>(position + 1));
         }
+    }
+
+    static void pushXrSessionHitTest(lua_State* L, const haylen::xr::SessionClient::HitTest& value) {
+        lua_createtable(L, 0, 4);
+        haylen::lua::Stack::push(L, value.space);
+        lua_setfield(L, -2, "space");
+        haylen::lua::Stack::push(L, value.origin);
+        lua_setfield(L, -2, "origin");
+        haylen::lua::Stack::push(L, value.direction);
+        lua_setfield(L, -2, "direction");
+        haylen::lua::Stack::push(L, value.kinds);
+        lua_setfield(L, -2, "kinds");
     }
 
     static void pushXrSessionLayerShape(lua_State* L, const haylen::xr::SessionClient::LayerShape& value) {

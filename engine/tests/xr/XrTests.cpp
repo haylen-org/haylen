@@ -1,8 +1,11 @@
 #include <gtest/gtest.h>
 
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -291,6 +294,73 @@ TEST_F(XrTest, KeepsTheAnchorsOfTheAppAndTheBlendModeOfTheDevice) {
     EXPECT_TRUE(owned->isRemoved());
     EXPECT_TRUE(provided->getAnchors().empty());
     EXPECT_TRUE(session->getAnchors().empty());
+}
+
+// A runtime of augmented reality publishes the image of its camera, the light around the person and the depth of the room, and casts the hit tests of the app onto the planes that it tracks.
+TEST_F(XrTest, SeesTheWorldThroughTheCameraOfAPhoneWithItsLightDepthAndHits) {
+    test::EngineFixture fixture;
+    core::Engine& engine = fixture.engine();
+    test::TestXrRuntime runtime;
+    runtime.grant(Session::Mode::ImmersiveAr);
+    const std::vector<std::byte> pixels(8, std::byte{0x80});
+    const std::vector<std::uint16_t> millimeters{1500, 0, 2000, 250};
+    const std::vector<HaylenVec3> harmonics(9, HaylenVec3{.x = 0.5F, .y = 0.5F, .z = 0.5F});
+    const Session::Pose floor{.position = math::Vec3{0.0F, -1.4F, -1.0F}, .orientation = math::Quat::identity()};
+    const std::vector<HaylenVec2> outline{{.x = -1.0F, .y = -1.0F}, {.x = 1.0F, .y = -1.0F}, {.x = 0.0F, .y = 1.0F}};
+    // clang-format off
+    runtime.track = [&](const TrackingClient& tracking) {
+        tracking.setPlane({.id = 5, .pose = floor, .alignment = TrackingClient::PlaneAlignment::Horizontal, .label = "floor"}, outline);
+        tracking.setCameraPixels({.view = 0, .u = math::Vec3{0.0F, 1.0F, 0.0F}, .v = math::Vec3{1.0F, 0.0F, 0.0F}}, {.pixels = pixels, .width = 2, .height = 1, .stride = 8});
+        tracking.setLight({.ambientIntensity = 400.0F, .ambientColor = math::Color::white(), .mainIntensity = 20000.0F, .mainColor = math::Color::white(), .mainDirection = math::Vec3{0.0F, -2.0F, 0.0F}}, harmonics);
+        tracking.setDepth({.view = 0, .pixels = std::as_bytes(std::span(millimeters)), .width = 2, .height = 2, .stride = 4, .unit = TrackingClient::DepthUnit::Millimeters, .u = math::Vec3{1.0F, 0.0F, 0.0F}, .v = math::Vec3{0.0F, 1.0F, 0.0F}});
+        const std::vector<HaylenXrTrackingHit> hits{TrackingClient::Hit::toC({.pose = floor, .distance = 1.72F, .kind = SessionClient::HitKind::Plane, .plane = 5})};
+        for (const auto& [number, cast] : runtime.getSession()->getHitTests()) {
+            tracking.setHits(number, hits);
+        }
+    };
+    // clang-format on
+    add(engine, runtime);
+    request(engine, {.mode = Session::Mode::ImmersiveAr});
+    test::TestXrRuntime::Session* provided = runtime.getSession();
+    ASSERT_NE(provided, nullptr);
+    provided->report(Session::State::Focused);
+    ASSERT_TRUE(opening.has_value());
+    ASSERT_NE(opening->session, nullptr);
+    const std::shared_ptr<Session> session = opening->session;
+    const HitTest::Options ray{.space = Session::Space::Viewer, .origin = math::Vec3{}, .direction = math::Vec3{0.0F, 0.0F, -1.0F}, .kinds = 1U << static_cast<std::uint32_t>(HitTest::Kind::Plane)};
+    EXPECT_THROW(static_cast<void>(session->addHitTest(ray, {})), core::ContractError);
+    fixture.frames(1);
+
+    ASSERT_EQ(session->getCameras().size(), 1U);
+    EXPECT_EQ(session->getCameras().front().texture->getWidth(), 2);
+    EXPECT_FLOAT_EQ(session->getCameras().front().u.y, 1.0F);
+    ASSERT_TRUE(session->getLight().has_value());
+    EXPECT_FLOAT_EQ(session->getLight()->mainDirection.y, -1.0F);
+    ASSERT_TRUE(session->getLight()->harmonics.has_value());
+    ASSERT_EQ(session->getDepths().size(), 1U);
+    EXPECT_FLOAT_EQ(session->getDepths().front().meters[0], 1.5F);
+    EXPECT_FLOAT_EQ(session->getDepths().front().meters[1], 0.0F);
+    EXPECT_FLOAT_EQ(session->getDepths().front().getDistance({0.25F, 0.75F}), 2.0F);
+    EXPECT_FLOAT_EQ(session->getDepths().front().getDistance({1.5F, 0.25F}), 0.0F);
+
+    runtime.findsSurfaces = true;
+    EXPECT_THROW(static_cast<void>(session->addHitTest({.space = Session::Space::Viewer, .direction = math::Vec3{}, .kinds = 1}, {})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(session->addHitTest({.space = Session::Space::Viewer, .direction = math::Vec3{0.0F, 0.0F, -1.0F}, .kinds = 0}, {})), std::invalid_argument);
+    core::LifetimeSource holder;
+    const std::shared_ptr<HitTest> test = session->addHitTest(ray, holder.getLifetime());
+    ASSERT_EQ(provided->getHitTests().size(), 1U);
+    EXPECT_TRUE(test->getHits().empty());
+    fixture.frames(1);
+    ASSERT_EQ(test->getHits().size(), 1U);
+    ASSERT_EQ(session->getPlanes().size(), 1U);
+    EXPECT_EQ(test->getHits().front().plane, session->getPlanes().front().id);
+    EXPECT_FLOAT_EQ(test->getHits().front().distance, 1.72F);
+
+    holder.end();
+    fixture.frames(1);
+    EXPECT_TRUE(test->isRemoved());
+    EXPECT_TRUE(test->getHits().empty());
+    EXPECT_TRUE(provided->getHitTests().empty());
 }
 
 // The app lowers the size of the views and sets their foveation through the runtime, and the frames that show late count the periods of the frame rate that they missed.

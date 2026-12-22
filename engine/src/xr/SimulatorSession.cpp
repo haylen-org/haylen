@@ -145,6 +145,14 @@ void SimulatorSession::removeAnchor(std::uint64_t) {
     throw core::ContractError(HAYLEN_RESULT_INVALID, "The runtime \"simulator\" holds no anchors.");
 }
 
+std::uint64_t SimulatorSession::addHitTest(const SessionClient::HitTest&) {
+    throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The runtime \"simulator\" sees no world around the person, so it finds no surfaces for hit tests.");
+}
+
+void SimulatorSession::removeHitTest(std::uint64_t) {
+    throw core::ContractError(HAYLEN_RESULT_INVALID, "The runtime \"simulator\" holds no hit tests.");
+}
+
 std::uint64_t SimulatorSession::getNative(std::string_view) {
     throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, "The runtime \"simulator\" runs in the engine, so it has no handles of the system.");
 }

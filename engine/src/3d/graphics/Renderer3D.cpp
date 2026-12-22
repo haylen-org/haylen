@@ -832,7 +832,8 @@ struct Renderer3D::State {
 
     // The blocks of the program of the background image, whose numbers `sky3d.glsl` describes.
     struct SkyBlock {
-        std::array<float, 4> fit{};
+        std::array<float, 4> across{};
+        std::array<float, 4> down{};
         std::array<float, 4> settings{};
         std::array<float, 4> pixels{};
     };
@@ -6366,14 +6367,17 @@ void Renderer3D::State::drawBackground(const View& view) {
     const std::array<float, 16>& projection = view.projection.values;
     const float aspect = view.capture != 0 ? static_cast<float>(view.tile.width) / static_cast<float>(view.tile.height) : std::abs(projection[5] / projection[0]);
 
-    // The image fits the whole image that a tile draws a part of, so the points of the tile move to their place in it.
+    // The image fits the whole image that a tile draws a part of, so the points of the tile move to their place in it, and the transform of the background then takes them to where the image is read.
     const std::array<float, 4> whole = getBackgroundFit(background, aspect);
     const float acrossShare = static_cast<float>(view.width) / static_cast<float>(view.tile.width);
     const float downShare = static_cast<float>(view.height) / static_cast<float>(view.tile.height);
     const float left = static_cast<float>(view.tile.x) / static_cast<float>(view.tile.width);
     const float top = static_cast<float>(view.tile.y) / static_cast<float>(view.tile.height);
+    const math::Mat3 fit = math::Mat3::fromColumns({whole[0] * acrossShare, 0.0F, 0.0F}, {0.0F, whole[1] * downShare, 0.0F}, {whole[0] * left + whole[2], whole[1] * top + whole[3], 1.0F});
+    const math::Mat3 placed = background.transform * fit;
     const SkyBlock block{
-        .fit = {whole[0] * acrossShare, whole[1] * downShare, whole[0] * left + whole[2], whole[1] * top + whole[3]},
+        .across = {placed.get(0, 0), placed.get(0, 1), placed.get(0, 2), 0.0F},
+        .down = {placed.get(1, 0), placed.get(1, 1), placed.get(1, 2), 0.0F},
         .settings = {background.intensity * view.exposure, view.compresses ? 1.0F : 0.0F, background.fit == Camera3D::BackgroundFit::Contain ? 1.0F : 0.0F, background.image.isSampledEncoded() ? 1.0F : 0.0F},
         .pixels = {static_cast<float>(view.width), static_cast<float>(view.height), 0.0F, view.unsignedLight ? 1.0F : 0.0F},
     };

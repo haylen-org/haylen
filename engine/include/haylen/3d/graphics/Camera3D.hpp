@@ -200,7 +200,10 @@ class Camera3D final {
         BackgroundFit fit = BackgroundFit::Cover;
         float intensity = 1.0F;
 
-        // Throws `std::invalid_argument` for an image that is no flat texture or an intensity that is not a finite number of at least 0.
+        // The texture transform that takes the texture coordinates of the fitted image, from 0 at its top left to 1 at its bottom right, to those that the image is read at: a 2D affine transform whose last row is 0, 0, 1, such as the turn and the crop of the image of the camera of a phone.
+        math::Mat3 transform = math::Mat3::identity();
+
+        // Throws `std::invalid_argument` for an image that is no flat texture, an intensity that is not a finite number of at least 0 or a transform that is no 2D affine transform of finite numbers.
         void check() const;
 
         friend bool operator==(const Background&, const Background&) = default;

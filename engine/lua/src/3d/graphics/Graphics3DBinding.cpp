@@ -310,8 +310,10 @@ int Graphics3DBinding::renderSession(lua_State* L) {
         lua::Table::readFields(L, 4, kSessionFields, {}, [L, &options](std::string_view key) {
             if (key == "order") {
                 lua::Table::readValue(L, key, options.order);
-            } else {
+            } else if (key == "mirror") {
                 lua::Table::readValue(L, key, options.mirror);
+            } else {
+                lua::Table::readValue(L, key, options.cameraImage);
             }
         });
         // clang-format on

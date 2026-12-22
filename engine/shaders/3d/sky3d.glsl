@@ -15,9 +15,10 @@ void main() {
 @end
 
 @fs sky3d_image_fs
-// The scale and offset that take a point of the view, from 0 at the top-left to 1 at the bottom-right, to the texture coordinates of the image. The settings: the factor of the light, which holds the intensity and the exposure, 1 for a view of 8 bits, which keeps its light compressed, 1 for an image that the fit contains, whose texture coordinates outside the image show nothing, and 1 for an image of sRGB values that the sampler does not decode. The pixels: the size of the view and, in the fourth number, 1 for a view whose format holds no light below 0.
+// The rows of the 2D affine transform that takes a point of the view, from 0 at the top-left to 1 at the bottom-right, to the texture coordinates of the image, which holds the fit and the transform of the background. The settings: the factor of the light, which holds the intensity and the exposure, 1 for a view of 8 bits, which keeps its light compressed, 1 for an image that the fit contains, whose texture coordinates outside the image show nothing, and 1 for an image of sRGB values that the sampler does not decode. The pixels: the size of the view and, in the fourth number, 1 for a view whose format holds no light below 0.
 layout(binding=0) uniform sky3d_image_params {
-    vec4 fit;
+    vec4 across;
+    vec4 down;
     vec4 settings;
     vec4 pixels;
 };
@@ -33,7 +34,7 @@ void main() {
     vec2 point = gl_FragCoord.xy / pixels.xy;
 
     // The image is read before the bars of a contained image discard their pixels, so its lookup keeps the slopes of its texture coordinates in every pixel.
-    vec2 uv = point * fit.xy + fit.zw;
+    vec2 uv = vec2(dot(across.xyz, vec3(point, 1.0)), dot(down.xyz, vec3(point, 1.0)));
     vec4 texel = texture(sampler2D(background_image, background_sampler), uv);
     if (settings.z > 0.5 && (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0))))) {
         discard;

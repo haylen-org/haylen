@@ -764,6 +764,14 @@ void Session::removeAnchor(std::uint64_t anchor) {
     anchors->remove(anchor);
 }
 
+std::uint64_t Session::addHitTest(const haylen::xr::SessionClient::HitTest&) {
+    throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The runtime \"openXr\" casts no rays into the world around the person, so it finds no surfaces for hit tests.");
+}
+
+void Session::removeHitTest(std::uint64_t) {
+    throw core::ContractError(HAYLEN_RESULT_INVALID, "The runtime \"openXr\" holds no hit tests.");
+}
+
 // A plugin reaches the objects of OpenXR of the session by these names, and the functions of its extensions through the function that finds them.
 std::uint64_t Session::getNative(std::string_view name) {
     if (name == "openXr.instance") {

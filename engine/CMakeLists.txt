@@ -746,6 +746,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/platform/PluginManifest.cpp
   src/platform/PluginScenes.cpp
   src/platform/PluginStreams.cpp
+  src/platform/PushedFrames.cpp
   src/platform/Fold.cpp
   src/platform/FoldSimulation.cpp
   src/platform/FullscreenTarget.cpp
@@ -1102,6 +1103,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/viewport/ViewportPlugin.cpp
   src/viewport/ViewportService.cpp
   src/xr/Anchor.cpp
+  src/xr/HitTest.cpp
   src/xr/Extensions.cpp
   src/xr/InlineRuntime.cpp
   src/xr/InlineSession.cpp

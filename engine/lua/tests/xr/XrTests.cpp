@@ -1,6 +1,8 @@
 #include <gtest/gtest.h>
 
 #include <cstddef>
+#include <cstdint>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -8,6 +10,7 @@
 #include "haylen/xr/ExtensionsClient.hpp"
 #include "haylen/xr/RuntimesClient.hpp"
 #include "haylen/xr/Session.hpp"
+#include "haylen/xr/TrackingClient.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/TestXrExtension.hpp"
 #include "support/TestXrRuntime.hpp"
@@ -317,6 +320,60 @@ TEST_F(XrTest, ReadsWhatTheExtensionsTrackAndKeepsTheAnchorsOfTheApp) {
     fixture.runLua("owner = nil collectgarbage()");
     ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return #session.anchors") == "1"; }));
     EXPECT_EQ(fixture.lua("return tostring(placed.removed) .. ', ' .. table.concat(heard, ', ')"), "true, right true, plane added, anchor added, anchor added, anchor removed");
+    fixture.runLua("session:close()");
+    provided->report(haylen::xr::Session::State::Ended);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+// A runtime of augmented reality shows the app the image of its camera, the light around the person and the depth of the room, and the hit tests of the app look ahead from the head by default and hold where their ray meets a plane.
+TEST_F(XrTest, CastsHitTestsAndReadsTheCameraLightAndDepthOfAPhone) {
+    test::LuaFixture fixture;
+    test::TestXrRuntime runtime;
+    runtime.grant(haylen::xr::Session::Mode::ImmersiveAr);
+    runtime.findsSurfaces = true;
+    const std::vector<std::byte> pixels(8, std::byte{0x80});
+    const std::vector<std::uint16_t> millimeters{1500, 0, 2000, 250};
+    const std::vector<HaylenVec3> harmonics(9, HaylenVec3{.x = 0.5F, .y = 0.5F, .z = 0.5F});
+    const haylen::xr::Session::Pose floor{.position = haylen::math::Vec3{0.0F, -1.4F, -1.0F}, .orientation = haylen::math::Quat::identity()};
+    const std::vector<HaylenVec2> outline{{.x = -1.0F, .y = -1.0F}, {.x = 1.0F, .y = -1.0F}, {.x = 0.0F, .y = 1.0F}};
+    // clang-format off
+    runtime.track = [&](const haylen::xr::TrackingClient& tracking) {
+        tracking.setPlane({.id = 5, .pose = floor, .alignment = haylen::xr::TrackingClient::PlaneAlignment::Horizontal, .label = "floor"}, outline);
+        tracking.setCameraPixels({.view = 0, .u = haylen::math::Vec3{1.0F, 0.0F, 0.0F}, .v = haylen::math::Vec3{0.0F, 1.0F, 0.0F}}, {.pixels = pixels, .width = 2, .height = 1, .stride = 8});
+        tracking.setLight({.ambientIntensity = 400.0F, .ambientColor = haylen::math::Color::white(), .mainIntensity = 20000.0F, .mainColor = haylen::math::Color::white(), .mainDirection = haylen::math::Vec3{0.0F, -2.0F, 0.0F}}, harmonics);
+        tracking.setDepth({.view = 0, .pixels = std::as_bytes(std::span(millimeters)), .width = 2, .height = 2, .stride = 4, .unit = haylen::xr::TrackingClient::DepthUnit::Millimeters, .u = haylen::math::Vec3{1.0F, 0.0F, 0.0F}, .v = haylen::math::Vec3{0.0F, 1.0F, 0.0F}});
+        const std::vector<HaylenXrTrackingHit> hits{haylen::xr::TrackingClient::Hit::toC({.pose = floor, .distance = 1.5F, .kind = haylen::xr::SessionClient::HitKind::Plane, .plane = 5})};
+        for (const auto& [number, cast] : runtime.getSession()->getHitTests()) {
+            tracking.setHits(number, hits);
+        }
+    };
+    fixture.runLua(R"(
+        xr, async, m = require('haylen.xr'), require('async'), require('haylen.math')
+        owner = {}
+        async.spawn(function() session = xr.requestSessionAsync({mode = 'immersiveAr'}):await() end)
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([&runtime] { return runtime.getSession() != nullptr; }));
+    test::TestXrRuntime::Session* provided = runtime.getSession();
+    ASSERT_NE(provided, nullptr);
+    provided->report(haylen::xr::Session::State::Focused);
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return session ~= nil and #session.cameras") == "1"; }));
+
+    EXPECT_EQ(fixture.lua("local camera = session.cameras[1] return camera.view .. ' ' .. camera.texture.width .. 'x' .. camera.texture.height"), "1 2x1");
+    EXPECT_EQ(fixture.lua("local light = session.light return light.ambientIntensity .. ' ' .. light.mainIntensity .. ' ' .. tostring(light.mainDirection) .. ' ' .. #light.harmonics"), "400.0 20000.0 Vec3(0.0, -1.0, 0.0) 9");
+    EXPECT_EQ(fixture.lua("local depth = session.depths[1] return depth.view .. ' ' .. depth.width .. 'x' .. depth.height .. ' ' .. session:depthAt(0.25, 0.75) .. ' ' .. session:depthAt(0.75, 0.25) .. ' ' .. tostring(session:depthAt(0.5, 0.5, 2))"), "1 2x2 2.0 0.0 nil");
+
+    fixture.runLua("ahead = session:addHitTest({owner = owner}) floorOnly = session:addHitTest({space = 'localFloor', origin = m.vec3(0, 1, 0), direction = m.vec3(0, -1, 0), kinds = {'plane'}})");
+    EXPECT_EQ(fixture.lua("return ahead.space .. ' ' .. tostring(ahead.direction) .. ' ' .. table.concat(ahead.kinds, ' ') .. ', ' .. floorOnly.space .. ' ' .. table.concat(floorOnly.kinds, ' ') .. ' ' .. #session.hitTests"), "viewer Vec3(0.0, 0.0, -1.0) plane point mesh depth, localFloor plane 2");
+    EXPECT_NE(fixture.lua("session:addHitTest({kinds = {}})").find("at least one of planes"), std::string::npos);
+    EXPECT_NE(fixture.lua("session:addHitTest({kinds = {'surface'}})").find("at least one of planes"), std::string::npos);
+    EXPECT_NE(fixture.lua("session:addHitTest({length = 2})").find("Unknown option \"length\"."), std::string::npos);
+    fixture.frames(1);
+    EXPECT_EQ(fixture.lua("local hit = ahead.hits[1] return #ahead.hits .. ' ' .. hit.kind .. ' ' .. hit.distance .. ' ' .. tostring(hit.plane == session.planes[1].id) .. ' ' .. tostring(hit.position)"), "1 plane 1.5 true Vec3(0.0, -1.4, -1.0)");
+
+    fixture.runLua("floorOnly:remove() owner = nil collectgarbage()");
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return #session.hitTests") == "0"; }));
+    EXPECT_EQ(fixture.lua("return tostring(ahead.removed) .. ' ' .. #ahead.hits .. ' ' .. tostring(floorOnly.removed)"), "true 0 true");
     fixture.runLua("session:close()");
     provided->report(haylen::xr::Session::State::Ended);
     EXPECT_EQ(fixture.engine().getError(), nullptr);

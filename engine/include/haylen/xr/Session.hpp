@@ -19,11 +19,13 @@
 #include "haylen/input/ActionSources.hpp"
 #include "haylen/input/ControlKind.hpp"
 #include "haylen/input/DevicesClient.hpp"
+#include "haylen/math/Color.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/xr/Anchor.hpp"
 #include "haylen/xr/ExtensionClient.hpp"
 #include "haylen/xr/Hand.hpp"
+#include "haylen/xr/HitTest.hpp"
 #include "haylen/xr/Layer.hpp"
 #include "haylen/xr/Plane.hpp"
 #include "haylen/xr/RuntimeClient.hpp"
@@ -34,7 +36,12 @@
 
 namespace haylen::graphics {
 class Device;
+class ExternalTexture;
 } // namespace haylen::graphics
+
+namespace haylen::platform {
+class VideoStream;
+} // namespace haylen::platform
 
 namespace haylen::xr {
 
@@ -276,6 +283,67 @@ class Session final {
         return layers;
     }
 
+    // The image of the camera of a view that a runtime of augmented reality publishes, which the 3D renderer shows behind what the view draws: the view, the texture that shows the newest image, and the terms of the texture coordinates of the image at a point of the viewport of the view, from 0 at its top left to 1 at its bottom right, `u.x * x + u.y * y + u.z` across and `v.x * x + v.y * y + v.z` down.
+    struct Camera {
+        std::uint32_t view = 0;
+        std::shared_ptr<graphics::ExternalTexture> texture;
+        math::Vec3 u{};
+        math::Vec3 v{};
+    };
+
+    // The depth of the room of a view that a runtime of augmented reality publishes, which the 3D renderer hides what the view draws behind the world with: the view, the distances in meters along the axis of the view in rows of `width` floats, 0 where the camera measured nothing, the terms of its texture coordinates as those of the camera, and a number that grows with every image.
+    struct Depth {
+        std::uint32_t view = 0;
+        int width = 0;
+        int height = 0;
+        std::vector<float> meters{};
+        math::Vec3 u{};
+        math::Vec3 v{};
+        std::uint64_t revision = 0;
+
+        // The distance in meters at a point of the viewport of the view, from 0 at its top left to 1 at its bottom right, read from the nearest pixel, and 0 where the camera measured nothing or the point falls outside the image.
+        [[nodiscard]] float getDistance(math::Vec2 point) const noexcept;
+    };
+
+    // The light around the person that a runtime of augmented reality estimates, in the units of the lights of 3D: the illuminance in lux and the sRGB color of the light from every side, with its nine spherical harmonics in linear light where the runtime gives them, and those of the strongest light with the direction it travels, whose intensity is 0 where the runtime finds none.
+    struct Light {
+        float ambientIntensity = 0.0F;
+        math::Color ambientColor = math::Color::white();
+        std::optional<std::array<math::Vec3, 9>> harmonics;
+        float mainIntensity = 0.0F;
+        math::Color mainColor = math::Color::white();
+        math::Vec3 mainDirection{0.0F, -1.0F, 0.0F};
+    };
+
+    // The images of the cameras of the views, which the runtime publishes in the frame that the app updates, in the order they came.
+    [[nodiscard]] std::span<const Camera> getCameras() const noexcept {
+        return cameras;
+    }
+
+    // The depths of the room of the views, which the runtime publishes in the frame that the app updates, in the order they came.
+    [[nodiscard]] std::span<const Depth> getDepths() const noexcept {
+        return depths;
+    }
+
+    // The light around the person in the frame that the app updates, empty where the runtime estimates none.
+    [[nodiscard]] const std::optional<Light>& getLight() const noexcept {
+        return light;
+    }
+
+    // Casts a ray into the world around the person in every frame, whose hits the hit test holds from the next frame on. The hit test belongs to the owner and ends with it, with the session or once the app removes it. Throws `std::invalid_argument` for a direction without a length, kinds that name none of `HitTest::Kind` or a session that holds `kMaxHitTests` hit tests already, `core::ContractError` with `unsupported` for a runtime that finds no surfaces of the world, and `std::logic_error` for a session that does not run.
+    [[nodiscard]] std::shared_ptr<HitTest> addHitTest(const HitTest::Options& options, core::Lifetime holder);
+
+    // The hit tests of the session that were not removed, in the order they were added.
+    [[nodiscard]] std::span<const std::shared_ptr<HitTest>> getHitTests() const noexcept {
+        return hitTests;
+    }
+
+    // The most hit tests of one session.
+    static constexpr std::size_t kMaxHitTests = 64;
+
+    // The bits of every kind of `HitTest::Kind`.
+    static constexpr std::uint32_t kHitKinds = (1U << 4U) - 1U;
+
     // Asks the runtime to end the session, which reports `stopping` and then `ended`.
     void close() noexcept;
 
@@ -284,6 +352,7 @@ class Session final {
     friend class Layer;
 
     friend class Anchor;
+    friend class HitTest;
     friend class TrackingSource;
 
     // What the session tells the service that opened it: each event of the runtime, after the session applied it, and each failure of an extension, which leaves the session.
@@ -307,6 +376,12 @@ class Session final {
 
     // Where a plane, a mesh or an anchor comes from: the runtime, source 0, or an extension, and the number that it publishes it under.
     using Origin = Anchor::Origin;
+
+    // The source that publishes the camera of a view, and the stream that turns its images into the texture of the camera.
+    struct CameraFeed {
+        std::uint32_t source = 0;
+        std::shared_ptr<platform::VideoStream> stream;
+    };
 
     // An extension of a plugin that the session told it opened, with the source that it publishes through.
     struct Attachment {
@@ -337,9 +412,22 @@ class Session final {
     void loseMesh(std::uint32_t source, std::uint64_t key);
     void trackAnchor(std::uint32_t source, const TrackingClient::Anchor& anchor);
     void loseAnchor(std::uint32_t source, std::uint64_t key);
+    void trackHits(std::uint32_t source, std::uint64_t key, std::span<const HaylenXrTrackingHit> published);
+    void trackCamera(std::uint32_t source, const TrackingClient::CameraImage& image, const platform::VideoStreamClient::GpuFrame& frame, HaylenCallback released);
+    void trackCameraPixels(std::uint32_t source, const TrackingClient::CameraImage& image, const TrackingClient::CameraPixels& pixels);
+    [[nodiscard]] platform::VideoStream& findCamera(std::uint32_t source, const TrackingClient::CameraImage& image);
+    void loseCamera(std::uint32_t source, std::uint32_t view);
+    void trackLight(std::uint32_t source, const TrackingClient::Light& estimate, std::span<const HaylenVec3> harmonics);
+    void loseLight(std::uint32_t source);
+    void trackDepth(std::uint32_t source, const TrackingClient::Depth& depth);
+    void loseDepth(std::uint32_t source, std::uint32_t view);
+    [[nodiscard]] static float readDepth(const std::byte* pixel, TrackingClient::DepthUnit unit) noexcept;
     void dropSource(std::uint32_t source) noexcept;
     void removeAnchor(Anchor& anchor) noexcept;
     void collectAnchors() noexcept;
+    void removeHitTest(HitTest& test) noexcept;
+    void collectHitTests() noexcept;
+    void updateCameras();
     void dropTracking() noexcept;
 
     // The changes of what the session tracks since the XR plugin took them last, which it takes to publish them.
@@ -422,6 +510,14 @@ class Session final {
     std::vector<SceneMesh> meshes;
     std::vector<Origin> meshOrigins;
     std::vector<std::shared_ptr<Anchor>> anchors;
+    std::vector<std::shared_ptr<HitTest>> hitTests;
+    std::vector<Camera> cameras;
+    std::vector<CameraFeed> cameraFeeds;
+    std::vector<Depth> depths;
+    std::vector<std::uint32_t> depthSources;
+    std::uint64_t depthRevision = 0;
+    std::optional<Light> light;
+    std::uint32_t lightSource = 0;
     std::vector<TrackingChange> changes;
 };
 

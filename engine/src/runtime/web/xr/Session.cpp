@@ -187,6 +187,14 @@ EM_JS(int, haylen_js_xr_remove_anchor, (double id, double anchor), {
     return Module.haylenRuntime.page.xr.removeAnchor(id, anchor);
 });
 
+EM_JS(double, haylen_js_xr_add_hit_test, (double id, const char* space, const float* values, int kinds), {
+    return Module.haylenRuntime.page.xr.addHitTest(id, UTF8ToString(space), HEAPF32.subarray(values >> 2, (values >> 2) + 6), kinds);
+});
+
+EM_JS(int, haylen_js_xr_remove_hit_test, (double id, double test), {
+    return Module.haylenRuntime.page.xr.removeHitTest(id, test);
+});
+
 EM_JS(char*, haylen_js_xr_features, (double id), {
     return stringToNewUTF8(Module.haylenRuntime.page.xr.enabledFeatures(id));
 });
@@ -255,6 +263,8 @@ void Session::publishTracking() {
         } else if (kind == kAnchorLostRecord) {
             tracking.removeAnchor(static_cast<std::uint64_t>(number));
             at += 2;
+        } else if (kind == kHitsRecord) {
+            at = publishHits(at + 1);
         } else {
             throw core::ContractError(HAYLEN_RESULT_FAILED, "The page wrote a record of what WebXR tracks that this version of Haylen does not know.");
         }
@@ -312,6 +322,22 @@ std::size_t Session::publishMesh(std::size_t at) {
     const std::string label = readLabel(mesh[1 + kLocationNumbers]);
     tracking.setMesh({.id = static_cast<std::uint64_t>(mesh[0]), .pose = readLocation(mesh + 1).pose, .label = label}, vertices, indices);
     return at + 4 + kLocationNumbers + (vertexCount * 3) + indexCount;
+}
+
+// The browser tells no kind of the surface that a ray meets, so every hit of WebXR is a surface.
+std::size_t Session::publishHits(std::size_t at) {
+    const double* header = readNumbers(at, 2);
+    const auto count = static_cast<std::size_t>(header[1]);
+    const double* data = readNumbers(at + 2, count * (kLocationNumbers + 1));
+    hits.resize(count);
+    for (std::size_t index = 0; index < count; ++index) {
+        const double* hit = data + (index * (kLocationNumbers + 1));
+        const haylen::xr::TrackingClient::Hit published{.pose = readLocation(hit).pose, .distance = static_cast<float>(hit[kLocationNumbers]), .kind = haylen::xr::SessionClient::HitKind::Surface};
+        hits[index] = haylen::xr::TrackingClient::Hit::toC(published);
+    }
+
+    tracking.setHits(static_cast<std::uint64_t>(header[0]), hits);
+    return at + 2 + (count * (kLocationNumbers + 1));
 }
 
 std::string Session::readLabel(double index) const {
@@ -399,6 +425,28 @@ std::uint64_t Session::addAnchor(const haylen::xr::SessionClient::Pose& pose) {
 void Session::removeAnchor(std::uint64_t anchor) {
     if (haylen_js_xr_remove_anchor(static_cast<double>(id), static_cast<double>(anchor)) == 0) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, "The session of WebXR has no anchor " + std::to_string(anchor) + ".");
+    }
+}
+
+// The page answers 0 for a session without the feature "hitTest" or a ray that meets none of the kinds that a browser finds, planes, points and meshes, and -1 outside an animation frame of the session.
+std::uint64_t Session::addHitTest(const haylen::xr::SessionClient::HitTest& test) {
+    const std::array<float, 6> numbers{test.origin.x, test.origin.y, test.origin.z, test.direction.x, test.direction.y, test.direction.z};
+    const std::string space(core::EnumNames<haylen::xr::SessionClient::Space>::name(test.space));
+    const double key = haylen_js_xr_add_hit_test(static_cast<double>(id), space.c_str(), numbers.data(), static_cast<int>(test.kinds));
+    if (key == 0.0) {
+        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The session of WebXR has no feature \"hitTest\", or the ray meets only the depth, which a browser does not find. Name \"hitTest\" among the optional features of the session, and let the ray meet planes, points or meshes.");
+    }
+
+    if (key < 0.0) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The session of WebXR starts hit tests only while its frames run.");
+    }
+
+    return static_cast<std::uint64_t>(key);
+}
+
+void Session::removeHitTest(std::uint64_t test) {
+    if (haylen_js_xr_remove_hit_test(static_cast<double>(id), static_cast<double>(test)) == 0) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The session of WebXR has no hit test " + std::to_string(test) + ".");
     }
 }
 

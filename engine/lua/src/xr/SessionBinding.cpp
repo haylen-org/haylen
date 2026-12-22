@@ -11,6 +11,7 @@
 #include <string_view>
 #include <vector>
 
+#include "graphics/ExternalTextureBinding.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -22,6 +23,7 @@
 #include "haylen/math/Vec3.hpp"
 #include "runtime/Owners.hpp"
 #include "xr/AnchorBinding.hpp"
+#include "xr/HitTestBinding.hpp"
 #include "xr/LayerBinding.hpp"
 
 namespace haylen::lua::xr {
@@ -444,13 +446,135 @@ int SessionBinding::addAnchor(lua_State* L) {
     return 1;
 }
 
+int SessionBinding::hitTests(lua_State* L) {
+    const std::span<const std::shared_ptr<haylen::xr::HitTest>> all = lua::Userdata::check<haylen::xr::Session>(L, 1).getHitTests();
+    lua_createtable(L, static_cast<int>(all.size()), 0);
+    for (std::size_t index = 0; index < all.size(); ++index) {
+        lua::Userdata::emplace<haylen::xr::HitTest>(L, all[index]);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    return 1;
+}
+
+// The ray starts at the head and looks ahead by default, as from the middle of the screen of a phone, and meets every kind of surface. The hit test belongs to the owner of the options, or to the default owner, and ends with it.
+int SessionBinding::addHitTest(lua_State* L) {
+    haylen::xr::Session& session = lua::Userdata::check<haylen::xr::Session>(L, 1);
+    const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kHitTestOptions, kOwnerOptions});
+    haylen::xr::HitTest::Options options{.space = haylen::xr::Session::Space::Viewer, .origin = {}, .direction = haylen::math::Vec3::forward(), .kinds = haylen::xr::Session::kHitKinds};
+    if (fields) {
+        fields->read("space", options.space);
+        fields->read("origin", options.origin);
+        fields->read("direction", options.direction);
+
+        std::optional<std::vector<haylen::xr::HitTest::Kind>> kinds;
+        fields->read("kinds", kinds);
+        if (kinds) {
+            options.kinds = 0;
+            for (const haylen::xr::HitTest::Kind kind : *kinds) {
+                options.kinds |= 1U << static_cast<std::uint32_t>(kind);
+            }
+        }
+    }
+
+    const int owner = lua::Owners::pushOwner(L, fields);
+    const haylen::core::Lifetime lifetime = owner != 0 ? lua::Owners::getLifetime(L, owner) : haylen::core::Lifetime{};
+    lua::Userdata::emplace<haylen::xr::HitTest>(L, session.addHitTest(options, lifetime));
+    return 1;
+}
+
+// Each camera is `{view, texture}`, whose view counts the views of `session.views` from 1 and whose texture shows the newest image.
+int SessionBinding::cameras(lua_State* L) {
+    const std::span<const haylen::xr::Session::Camera> all = lua::Userdata::check<haylen::xr::Session>(L, 1).getCameras();
+    lua_createtable(L, static_cast<int>(all.size()), 0);
+    for (std::size_t index = 0; index < all.size(); ++index) {
+        lua_createtable(L, 0, 2);
+        lua::Stack::push(L, all[index].view + 1);
+        lua_setfield(L, -2, "view");
+        lua::Userdata::emplace<haylen::graphics::ExternalTexture>(L, all[index].texture);
+        lua_setfield(L, -2, "texture");
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    return 1;
+}
+
+// Each depth is `{view, width, height, revision}`, whose view counts the views of `session.views` from 1.
+int SessionBinding::depths(lua_State* L) {
+    const std::span<const haylen::xr::Session::Depth> all = lua::Userdata::check<haylen::xr::Session>(L, 1).getDepths();
+    lua_createtable(L, static_cast<int>(all.size()), 0);
+    for (std::size_t index = 0; index < all.size(); ++index) {
+        const haylen::xr::Session::Depth& depth = all[index];
+        lua_createtable(L, 0, 4);
+        lua::Stack::push(L, depth.view + 1);
+        lua_setfield(L, -2, "view");
+        lua::Stack::push(L, depth.width);
+        lua_setfield(L, -2, "width");
+        lua::Stack::push(L, depth.height);
+        lua_setfield(L, -2, "height");
+        lua::Stack::push(L, depth.revision);
+        lua_setfield(L, -2, "revision");
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    return 1;
+}
+
+// Answers the distance in meters at a point of the viewport of a view, the first by default, 0 where the camera measured nothing, or nil for a view without depth.
+int SessionBinding::depthAt(lua_State* L) {
+    const haylen::xr::Session& session = lua::Userdata::check<haylen::xr::Session>(L, 1);
+    const haylen::math::Vec2 point{static_cast<float>(luaL_checknumber(L, 2)), static_cast<float>(luaL_checknumber(L, 3))};
+    const lua_Integer view = luaL_optinteger(L, 4, 1);
+    for (const haylen::xr::Session::Depth& depth : session.getDepths()) {
+        if (static_cast<lua_Integer>(depth.view) + 1 == view) {
+            lua::Stack::push(L, depth.getDistance(point));
+            return 1;
+        }
+    }
+
+    lua_pushnil(L);
+    return 1;
+}
+
+// Answers `{ambientIntensity, ambientColor, harmonics, mainIntensity, mainColor, mainDirection}`, whose `harmonics` are nine vectors or nil, or nil where the runtime estimates no light.
+int SessionBinding::light(lua_State* L) {
+    const std::optional<haylen::xr::Session::Light>& estimate = lua::Userdata::check<haylen::xr::Session>(L, 1).getLight();
+    if (!estimate) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    lua_createtable(L, 0, 6);
+    lua::Stack::push(L, estimate->ambientIntensity);
+    lua_setfield(L, -2, "ambientIntensity");
+    lua::Stack::push(L, estimate->ambientColor);
+    lua_setfield(L, -2, "ambientColor");
+    if (estimate->harmonics) {
+        lua_createtable(L, static_cast<int>(estimate->harmonics->size()), 0);
+        for (std::size_t index = 0; index < estimate->harmonics->size(); ++index) {
+            lua::Stack::push(L, (*estimate->harmonics)[index]);
+            lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+        }
+
+        lua_setfield(L, -2, "harmonics");
+    }
+
+    lua::Stack::push(L, estimate->mainIntensity);
+    lua_setfield(L, -2, "mainIntensity");
+    lua::Stack::push(L, estimate->mainColor);
+    lua_setfield(L, -2, "mainColor");
+    lua::Stack::push(L, estimate->mainDirection);
+    lua_setfield(L, -2, "mainDirection");
+    return 1;
+}
+
 int SessionBinding::close(lua_State* L) {
     lua::Userdata::check<haylen::xr::Session>(L, 1).close();
     return 0;
 }
 
 void SessionBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::xr::Session>(L).property("mode", &mode).property("space", &space).property("state", &state).property("runtime", &runtime).property("running", &running).property("displayTime", &displayTime).property("shown", &shown).property("views", &views).property("frameRate", &frameRate).property("frameRates", &frameRates).property("layers", &layers).property("inputSources", &inputSources).property("models", &models).property("viewer", &viewer).property("bounds", &bounds).property("foveation", &foveation, &lua::Binding::native<&setFoveation>).property("features", &features).property("blendModes", &blendModes).property("blendMode", &blendMode, &lua::Binding::native<&setBlendMode>).property("hands", &hands).property("planes", &planes).property("sceneMeshes", &sceneMeshes).property("anchors", &anchors).function("locate", &lua::Binding::native<&locate>).function("boundsDistance", &lua::Binding::native<&boundsDistance>).function("requestFrameRate", &lua::Binding::native<&requestFrameRate>).function("requestViewScale", &lua::Binding::native<&requestViewScale>).function("requestModels", &lua::Binding::native<&requestModels>).function("readModelData", &lua::Binding::native<&readModelData>).function("stats", &lua::Binding::native<&stats>).function("addLayer", &lua::Binding::native<&addLayer>).function("addAnchor", &lua::Binding::native<&addAnchor>).function("close", &lua::Binding::native<&close>).meta("__eq", &lua::Userdata::equal<haylen::xr::Session>).install();
+    lua::ClassBuilder<haylen::xr::Session>(L).property("mode", &mode).property("space", &space).property("state", &state).property("runtime", &runtime).property("running", &running).property("displayTime", &displayTime).property("shown", &shown).property("views", &views).property("frameRate", &frameRate).property("frameRates", &frameRates).property("layers", &layers).property("inputSources", &inputSources).property("models", &models).property("viewer", &viewer).property("bounds", &bounds).property("foveation", &foveation, &lua::Binding::native<&setFoveation>).property("features", &features).property("blendModes", &blendModes).property("blendMode", &blendMode, &lua::Binding::native<&setBlendMode>).property("hands", &hands).property("planes", &planes).property("sceneMeshes", &sceneMeshes).property("anchors", &anchors).property("hitTests", &hitTests).property("cameras", &cameras).property("depths", &depths).property("light", &light).function("locate", &lua::Binding::native<&locate>).function("boundsDistance", &lua::Binding::native<&boundsDistance>).function("requestFrameRate", &lua::Binding::native<&requestFrameRate>).function("requestViewScale", &lua::Binding::native<&requestViewScale>).function("requestModels", &lua::Binding::native<&requestModels>).function("readModelData", &lua::Binding::native<&readModelData>).function("stats", &lua::Binding::native<&stats>).function("addLayer", &lua::Binding::native<&addLayer>).function("addAnchor", &lua::Binding::native<&addAnchor>).function("addHitTest", &lua::Binding::native<&addHitTest>).function("depthAt", &lua::Binding::native<&depthAt>).function("close", &lua::Binding::native<&close>).meta("__eq", &lua::Userdata::equal<haylen::xr::Session>).install();
 }
 
 } // namespace haylen::lua::xr

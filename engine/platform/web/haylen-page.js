@@ -4615,7 +4615,10 @@ class HaylenPageXr {
     static kJoints = ["wrist", "thumb-metacarpal", "thumb-phalanx-proximal", "thumb-phalanx-distal", "thumb-tip", "index-finger-metacarpal", "index-finger-phalanx-proximal", "index-finger-phalanx-intermediate", "index-finger-phalanx-distal", "index-finger-tip", "middle-finger-metacarpal", "middle-finger-phalanx-proximal", "middle-finger-phalanx-intermediate", "middle-finger-phalanx-distal", "middle-finger-tip", "ring-finger-metacarpal", "ring-finger-phalanx-proximal", "ring-finger-phalanx-intermediate", "ring-finger-phalanx-distal", "ring-finger-tip", "pinky-finger-metacarpal", "pinky-finger-phalanx-proximal", "pinky-finger-phalanx-intermediate", "pinky-finger-phalanx-distal", "pinky-finger-tip"];
 
     // The kinds of the records of what the page tracks in a frame, as the engine reads them.
-    static kRecords = { hand: 1, handLost: 2, plane: 3, planeLost: 4, mesh: 5, meshLost: 6, anchor: 7, anchorLost: 8 };
+    static kRecords = { hand: 1, handLost: 2, plane: 3, planeLost: 4, mesh: 5, meshLost: 6, anchor: 7, anchorLost: 8, hits: 9 };
+
+    // The entities that a hit test of WebXR finds, in the order of the bits of the kinds of the engine, which a browser does not find the depth of.
+    static kEntityTypes = ["plane", "point", "mesh"];
 
     // The gap between the tips of the thumb and the index finger past which a hand does not pinch at all, in meters.
     static kPinchGap = 0.04;
@@ -4700,7 +4703,7 @@ class HaylenPageXr {
             return;
         }
 
-        const entry = { session: null, context, api, binding: null, layer: null, colorFormat: "", composition: [], nextLayer: 1, inputs: new Map(), nextInput: 1, lingering: [], left: [], space, spaces: new Map(), names: new Map(), viewScale: 1, depthNear: 0, depthFar: 0, frame: null, pose: null, time: 0, held: false, closing: false, released: false, ended: false, hands: new Set(), planes: new Map(), meshes: new Map(), anchors: new Map(), nextTracked: 1, tracking: [], labels: [] };
+        const entry = { session: null, context, api, binding: null, layer: null, colorFormat: "", composition: [], nextLayer: 1, inputs: new Map(), nextInput: 1, lingering: [], left: [], space, spaces: new Map(), names: new Map(), viewScale: 1, depthNear: 0, depthFar: 0, frame: null, pose: null, time: 0, held: false, closing: false, released: false, ended: false, hands: new Set(), planes: new Map(), meshes: new Map(), anchors: new Map(), hitTests: new Map(), nextTracked: 1, tracking: [], labels: [] };
         this.sessions.set(id, entry);
         const type = HaylenPageXr.kSpaces[space];
         const others = Object.values(HaylenPageXr.kSpaces).filter((other) => other !== type);
@@ -5221,7 +5224,7 @@ class HaylenPageXr {
         return entry === undefined ? 0 : entry.time;
     }
 
-    // Gathers what the session tracks in the frame as records of numbers, each starting with its kind, and answers how many numbers they hold, or -1 outside an animation frame. Hands, planes and anchors tell their poses in every frame, while a mesh comes again only when the browser changed it.
+    // Gathers what the session tracks in the frame as records of numbers, each starting with its kind, and answers how many numbers they hold, or -1 outside an animation frame. Hands, planes, anchors and the hits of hit tests tell their poses in every frame, while a mesh comes again only when the browser changed it.
     trackingSize(id) {
         const entry = this.sessions.get(id);
         if (entry === undefined || entry.frame === null) {
@@ -5235,6 +5238,7 @@ class HaylenPageXr {
         HaylenPageXr.trackPlanes(entry, entry.frame, base);
         HaylenPageXr.trackMeshes(entry, entry.frame, base);
         HaylenPageXr.trackAnchors(entry, entry.frame, base);
+        HaylenPageXr.trackHits(entry, entry.frame, base);
         return entry.tracking.length;
     }
 
@@ -5383,6 +5387,75 @@ class HaylenPageXr {
                 HaylenPageXr.writeLocation(entry.tracking, frame.getPose(kept.anchor.anchorSpace, base));
             }
         }
+    }
+
+    // A hit test tells its hits once the browser started it, each with its distance from the origin of the ray, which lies in the space of the ray as that space stands in the frame.
+    static trackHits(entry, frame, base) {
+        for (const [key, kept] of entry.hitTests) {
+            const start = frame.getPose(kept.space, base);
+            if (!kept.source || !start) {
+                continue;
+            }
+
+            const values = entry.tracking;
+            values.push(HaylenPageXr.kRecords.hits, key, 0);
+            const count = values.length - 1;
+            const matrix = start.transform.matrix;
+            const [x, y, z] = kept.origin;
+            const origin = [0, 1, 2].map((row) => matrix[row] * x + matrix[4 + row] * y + matrix[8 + row] * z + matrix[12 + row]);
+            for (const result of frame.getHitTestResults(kept.source)) {
+                const pose = result.getPose(base);
+                if (!pose) {
+                    continue;
+                }
+
+                const { position } = pose.transform;
+                values[count] += 1;
+                HaylenPageXr.writeLocation(values, pose);
+                values.push(Math.hypot(position.x - origin[0], position.y - origin[1], position.z - origin[2]));
+            }
+        }
+    }
+
+    // Answers the number of the hit test, 0 for a session without the feature "hit-test" or a ray that meets none of the entities that a browser finds and -1 outside an animation frame.
+    addHitTest(id, space, values, kinds) {
+        const entry = this.sessions.get(id);
+        if (entry === undefined || entry.frame === null) {
+            return -1;
+        }
+
+        const entityTypes = HaylenPageXr.kEntityTypes.filter((type, bit) => (kinds & (1 << bit)) !== 0);
+        const origin = entry.spaces.get(space);
+        if (!entry.session.requestHitTestSource || entityTypes.length === 0 || !origin) {
+            return 0;
+        }
+
+        const key = entry.nextTracked++;
+        const kept = { source: null, space: origin, origin: [values[0], values[1], values[2]] };
+        entry.hitTests.set(key, kept);
+        const offsetRay = new XRRay(new DOMPointReadOnly(values[0], values[1], values[2], 1), new DOMPointReadOnly(values[3], values[4], values[5], 0));
+        entry.session.requestHitTestSource({ space: origin, offsetRay, entityTypes }).then(
+            (source) => {
+                if (entry.hitTests.get(key) === kept) {
+                    kept.source = source;
+                } else {
+                    source.cancel();
+                }
+            },
+            (error) => console.warn("The browser did not start a hit test of WebXR: " + error.message),
+        );
+        return key;
+    }
+
+    removeHitTest(id, key) {
+        const kept = this.sessions.get(id)?.hitTests.get(key);
+        if (kept === undefined) {
+            return 0;
+        }
+
+        this.sessions.get(id).hitTests.delete(key);
+        kept.source?.cancel();
+        return 1;
     }
 
     // Answers the number of the anchor, 0 for a session without the feature "anchors" and -1 outside an animation frame.

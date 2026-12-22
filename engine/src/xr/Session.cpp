@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <format>
 #include <limits>
 #include <optional>
@@ -15,9 +16,12 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/ExternalTexture.hpp"
 #include "haylen/input/ControlKind.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Segment2D.hpp"
+#include "haylen/platform/VideoStream.hpp"
+#include "platform/PushedFrames.hpp"
 #include "xr/InputDevice.hpp"
 #include "xr/TrackingSource.hpp"
 
@@ -264,6 +268,49 @@ void Session::collectAnchors() noexcept {
     }
 }
 
+// The runtime casts the ray from its next frame on under the number that it returns, which its hits come under.
+std::shared_ptr<HitTest> Session::addHitTest(const HitTest::Options& options, core::Lifetime holder) {
+    if (!client.isPresent() || !isRunning()) {
+        throw std::logic_error("The session of XR does not run, so it takes no hit test. Add hit tests while its state is \"running\", \"visible\" or \"focused\".");
+    }
+
+    if (options.direction.isZero() || !options.direction.isFinite() || !options.origin.isFinite()) {
+        throw std::invalid_argument("A hit test of XR needs a finite origin and a direction with a length.");
+    }
+
+    if ((options.kinds & kHitKinds) == 0) {
+        throw std::invalid_argument("A hit test of XR meets at least one of planes, points, meshes and depth.");
+    }
+
+    if (hitTests.size() >= kMaxHitTests) {
+        throw std::invalid_argument("An XR session holds at most 64 hit tests. Remove a hit test before adding another.");
+    }
+
+    const std::uint64_t key = client.addHitTest(options);
+    std::shared_ptr<HitTest> test(new HitTest(*this, key, options, std::move(holder)));
+    hitTests.push_back(test);
+    return test;
+}
+
+void Session::removeHitTest(HitTest& test) noexcept {
+    if (client.isPresent()) {
+        client.removeHitTest(test.key);
+    }
+
+    test.session = nullptr;
+    test.hits.clear();
+    std::erase_if(hitTests, [&test](const std::shared_ptr<HitTest>& entry) { return entry.get() == &test; });
+}
+
+void Session::collectHitTests() noexcept {
+    for (std::size_t index = hitTests.size(); index > 0; --index) {
+        const std::shared_ptr<HitTest> test = hitTests[index - 1];
+        if (test->owner.isEnded()) {
+            removeHitTest(*test);
+        }
+    }
+}
+
 void Session::attach(HaylenHandle handle, const ExtensionClient& extension) {
     Attachment& attachment = attachments.emplace_back(Attachment{.handle = handle, .client = extension, .tracking = std::make_unique<TrackingSource>(*this, nextSource++)});
     try {
@@ -469,6 +516,205 @@ void Session::loseAnchor(std::uint32_t source, std::uint64_t key) {
     changes.push_back({.kind = TrackingChange::Kind::Anchor, .change = Change::Removed, .id = anchor->id});
 }
 
+// The hits of a hit test take the storage of the hits before them, and a hit names the plane that the app knows under its own number.
+void Session::trackHits(std::uint32_t source, std::uint64_t key, std::span<const HaylenXrTrackingHit> published) {
+    const auto known = std::ranges::find(hitTests, key, [](const std::shared_ptr<HitTest>& entry) { return entry->key; });
+    if (source != 0 || known == hitTests.end()) {
+        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, "The hit test of XR was never added to the runtime, or it was removed.");
+    }
+
+    HitTest& test = **known;
+    test.hits.resize(published.size());
+    for (std::size_t index = 0; index < published.size(); ++index) {
+        const TrackingClient::Hit hit = TrackingClient::Hit::fromC(published[index]);
+        if (!std::isfinite(hit.distance) || hit.distance < 0.0F) {
+            test.hits.clear();
+            throw core::ContractError(HAYLEN_RESULT_INVALID, "The distance of a hit of XR is a finite number of at least 0.");
+        }
+
+        const auto plane = std::ranges::find(planeOrigins, Origin{.source = source, .key = hit.plane});
+        const std::uint64_t number = hit.plane != 0 && plane != planeOrigins.end() ? planes[static_cast<std::size_t>(plane - planeOrigins.begin())].id : 0;
+        test.hits[index] = {.pose = hit.pose, .distance = hit.distance, .kind = hit.kind, .plane = number};
+    }
+}
+
+// The camera of a view keeps one stream while a source publishes it, whose texture the device made at once, so the stream refuses a buffer that the graphics API does not import while the runtime still hears it.
+void Session::trackCamera(std::uint32_t source, const TrackingClient::CameraImage& image, const platform::VideoStreamClient::GpuFrame& frame, HaylenCallback released) {
+    const std::uint32_t view = image.view;
+    const double timestamp = frame.timestamp;
+    // clang-format off
+    gpu::Device::ExternalFrame made = platform::PushedFrames::make(frame, [callback = core::ContractCallback(released), view, timestamp]() {
+        const HaylenXrTrackingCameraReleased arguments = TrackingClient::CameraReleased::toC({.view = view, .timestamp = timestamp});
+        callback.invoke(arguments.header);
+    });
+    // clang-format on
+
+    platform::VideoStream& stream = findCamera(source, image);
+    try {
+        stream.push(std::move(made), timestamp);
+    } catch (const std::invalid_argument& failure) {
+        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, failure.what());
+    }
+}
+
+void Session::trackCameraPixels(std::uint32_t source, const TrackingClient::CameraImage& image, const TrackingClient::CameraPixels& pixels) {
+    platform::PushedFrames::checkPixels(pixels.pixels, pixels.width, pixels.height, pixels.stride);
+    platform::VideoStream& stream = findCamera(source, image);
+    stream.push(pixels.pixels.data(), static_cast<int>(pixels.width), static_cast<int>(pixels.height), pixels.stride, pixels.timestamp);
+}
+
+// The camera of a view belongs to the source that published it first, until that source removes it.
+platform::VideoStream& Session::findCamera(std::uint32_t source, const TrackingClient::CameraImage& image) {
+    const auto known = std::ranges::find(cameras, image.view, &Camera::view);
+    if (known != cameras.end()) {
+        const auto index = static_cast<std::size_t>(known - cameras.begin());
+        if (cameraFeeds[index].source != source) {
+            throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The camera of view {} of the XR session comes from another source, which removes it first.", image.view));
+        }
+
+        known->u = image.u;
+        known->v = image.v;
+        return *cameraFeeds[index].stream;
+    }
+
+    auto stream = std::make_shared<platform::VideoStream>(platform::VideoStream::Format::Rgba8, 0, 0);
+    static_cast<void>(stream->getExternalTexture()->getTexture(graphics));
+    cameras.push_back({.view = image.view, .texture = stream->getExternalTexture(), .u = image.u, .v = image.v});
+    cameraFeeds.push_back({.source = source, .stream = std::move(stream)});
+    return *cameraFeeds.back().stream;
+}
+
+void Session::loseCamera(std::uint32_t source, std::uint32_t view) {
+    const auto known = std::ranges::find(cameras, view, &Camera::view);
+    const auto index = static_cast<std::size_t>(known - cameras.begin());
+    if (known == cameras.end() || cameraFeeds[index].source != source) {
+        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, "The camera of the view of XR was never published, or it was removed.");
+    }
+
+    known->texture->detach();
+    cameras.erase(known);
+    cameraFeeds.erase(cameraFeeds.begin() + static_cast<std::ptrdiff_t>(index));
+}
+
+// The newest image of every camera reaches its texture once every source published the frame.
+void Session::updateCameras() {
+    for (const Camera& camera : cameras) {
+        static_cast<void>(camera.texture->update(graphics));
+    }
+}
+
+void Session::trackLight(std::uint32_t source, const TrackingClient::Light& estimate, std::span<const HaylenVec3> harmonics) {
+    const bool finite = std::isfinite(estimate.ambientIntensity) && std::isfinite(estimate.mainIntensity);
+    if (!finite || estimate.ambientIntensity < 0.0F || estimate.mainIntensity < 0.0F) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The intensities of the light of XR are finite numbers of at least 0.");
+    }
+
+    if (estimate.mainIntensity > 0.0F && (estimate.mainDirection.isZero() || !estimate.mainDirection.isFinite())) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The strongest light of XR travels along a direction with a length.");
+    }
+
+    if (!harmonics.empty() && harmonics.size() != 9) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The light of XR takes nine spherical harmonics, or none.");
+    }
+
+    if (light && lightSource != source) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The light of the XR session comes from another source, which removes it first.");
+    }
+
+    Light& target = light.emplace();
+    target.ambientIntensity = estimate.ambientIntensity;
+    target.ambientColor = estimate.ambientColor;
+    target.mainIntensity = estimate.mainIntensity;
+    target.mainColor = estimate.mainColor;
+    target.mainDirection = estimate.mainIntensity > 0.0F ? estimate.mainDirection.getNormalized() : math::Vec3{0.0F, -1.0F, 0.0F};
+    if (!harmonics.empty()) {
+        std::array<math::Vec3, 9>& bands = target.harmonics.emplace();
+        std::ranges::transform(harmonics, bands.begin(), [](HaylenVec3 value) { return core::ContractValues::fromC(value); });
+    }
+
+    lightSource = source;
+}
+
+void Session::loseLight(std::uint32_t source) {
+    if (!light || lightSource != source) {
+        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, "The light of XR was never published, or it was removed.");
+    }
+
+    light.reset();
+}
+
+// The depth of a view takes the storage of the depth before it, in meters whatever unit the runtime gives.
+void Session::trackDepth(std::uint32_t source, const TrackingClient::Depth& depth) {
+    const std::size_t size = depth.unit == TrackingClient::DepthUnit::Millimeters ? sizeof(std::uint16_t) : sizeof(float);
+    const std::size_t row = std::size_t{depth.width} * size;
+    if (depth.unit > TrackingClient::DepthUnit::Meters || depth.width == 0 || depth.height == 0 || depth.stride < row) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The depth of XR needs a known unit, a size of at least one pixel and a stride of at least the bytes of a row.");
+    }
+
+    if (depth.pixels.size() < std::size_t{depth.stride} * (depth.height - 1) + row) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The pixels of the depth of XR end before its last row.");
+    }
+
+    auto known = std::ranges::find(depths, depth.view, &Depth::view);
+    if (known == depths.end()) {
+        depths.push_back({.view = depth.view});
+        depthSources.push_back(source);
+        known = depths.end() - 1;
+    } else if (depthSources[static_cast<std::size_t>(known - depths.begin())] != source) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The depth of view {} of the XR session comes from another source, which removes it first.", depth.view));
+    }
+
+    Depth& target = *known;
+    target.width = static_cast<int>(depth.width);
+    target.height = static_cast<int>(depth.height);
+    target.u = depth.u;
+    target.v = depth.v;
+    target.revision = ++depthRevision;
+    target.meters.resize(std::size_t{depth.width} * depth.height);
+    for (std::size_t line = 0; line < depth.height; ++line) {
+        const std::byte* read = depth.pixels.data() + line * depth.stride;
+        float* written = target.meters.data() + line * depth.width;
+        for (std::size_t column = 0; column < depth.width; ++column) {
+            written[column] = readDepth(read + column * size, depth.unit);
+        }
+    }
+}
+
+float Session::readDepth(const std::byte* pixel, TrackingClient::DepthUnit unit) noexcept {
+    if (unit == TrackingClient::DepthUnit::Millimeters) {
+        std::uint16_t millimeters = 0;
+        std::memcpy(&millimeters, pixel, sizeof(millimeters));
+        return static_cast<float>(millimeters) * 0.001F;
+    }
+
+    float meters = 0.0F;
+    std::memcpy(&meters, pixel, sizeof(meters));
+    return std::isfinite(meters) && meters > 0.0F ? meters : 0.0F;
+}
+
+float Session::Depth::getDistance(math::Vec2 point) const noexcept {
+    const float across = u.x * point.x + u.y * point.y + u.z;
+    const float down = v.x * point.x + v.y * point.y + v.z;
+    if (!(across >= 0.0F && across <= 1.0F && down >= 0.0F && down <= 1.0F) || width <= 0 || height <= 0) {
+        return 0.0F;
+    }
+
+    const int column = std::min(static_cast<int>(across * static_cast<float>(width)), width - 1);
+    const int line = std::min(static_cast<int>(down * static_cast<float>(height)), height - 1);
+    return meters[static_cast<std::size_t>(line) * static_cast<std::size_t>(width) + static_cast<std::size_t>(column)];
+}
+
+void Session::loseDepth(std::uint32_t source, std::uint32_t view) {
+    const auto known = std::ranges::find(depths, view, &Depth::view);
+    const auto index = static_cast<std::size_t>(known - depths.begin());
+    if (known == depths.end() || depthSources[index] != source) {
+        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, "The depth of the view of XR was never published, or it was removed.");
+    }
+
+    depths.erase(known);
+    depthSources.erase(depthSources.begin() + static_cast<std::ptrdiff_t>(index));
+}
+
 // What a source published leaves with it, while the anchors that the app added through the runtime stay with the app.
 void Session::dropSource(std::uint32_t source) noexcept {
     for (std::size_t side = 0; side < hands.size(); ++side) {
@@ -499,6 +745,25 @@ void Session::dropSource(std::uint32_t source) noexcept {
             anchors.erase(anchors.begin() + static_cast<std::ptrdiff_t>(index - 1));
         }
     }
+
+    for (std::size_t index = cameras.size(); index > 0; --index) {
+        if (cameraFeeds[index - 1].source == source) {
+            cameras[index - 1].texture->detach();
+            cameras.erase(cameras.begin() + static_cast<std::ptrdiff_t>(index - 1));
+            cameraFeeds.erase(cameraFeeds.begin() + static_cast<std::ptrdiff_t>(index - 1));
+        }
+    }
+
+    for (std::size_t index = depths.size(); index > 0; --index) {
+        if (depthSources[index - 1] == source) {
+            depths.erase(depths.begin() + static_cast<std::ptrdiff_t>(index - 1));
+            depthSources.erase(depthSources.begin() + static_cast<std::ptrdiff_t>(index - 1));
+        }
+    }
+
+    if (light && lightSource == source) {
+        light.reset();
+    }
 }
 
 // The session tells every extension that it ended and forgets all it tracked, without changes for the app, which hears that the session ended.
@@ -514,6 +779,21 @@ void Session::dropTracking() noexcept {
     }
 
     anchors.clear();
+    for (const std::shared_ptr<HitTest>& test : hitTests) {
+        test->session = nullptr;
+        test->hits.clear();
+    }
+
+    hitTests.clear();
+    for (const Camera& camera : cameras) {
+        camera.texture->detach();
+    }
+
+    cameras.clear();
+    cameraFeeds.clear();
+    depths.clear();
+    depthSources.clear();
+    light.reset();
     planes.clear();
     planeOrigins.clear();
     meshes.clear();
@@ -662,6 +942,7 @@ void Session::beginFrame() {
     readModels();
     followBounds();
     updateExtensions(frame);
+    updateCameras();
     begun = true;
 }
 

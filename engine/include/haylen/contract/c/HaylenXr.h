@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `03f3dfc1c91805095685fe00d63180c170f8034478599d9d10a8a35cb5bff8ea`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `e26af19b839b0fe2cee6923c52188be004e99db222f1c26407162fe3842a9aa9`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenContractVersion.h"
 #include "haylen/contract/c/HaylenGpu.h"
+#include "haylen/contract/c/HaylenPlatform.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -58,6 +59,9 @@ typedef struct HaylenXrRuntimeRequest {
 // The id of the type of `HaylenXrRuntimeRequest`, the hash of `haylen.xr.Runtime.Request`.
 static const uint64_t HAYLEN_XR_RUNTIME_REQUEST_TYPE = 0xEC63EA984AD82029ULL;
 
+// What a ray of a hit test meets in the world around the person.
+enum HaylenXrSessionHitKind { HAYLEN_XR_SESSION_HIT_KIND_PLANE = 0, HAYLEN_XR_SESSION_HIT_KIND_POINT = 1, HAYLEN_XR_SESSION_HIT_KIND_MESH = 2, HAYLEN_XR_SESSION_HIT_KIND_DEPTH = 3, HAYLEN_XR_SESSION_HIT_KIND_SURFACE = 4 };
+
 // Where the session is in its life.
 enum HaylenXrSessionState { HAYLEN_XR_SESSION_STATE_IDLE = 0, HAYLEN_XR_SESSION_STATE_READY = 1, HAYLEN_XR_SESSION_STATE_RUNNING = 2, HAYLEN_XR_SESSION_STATE_VISIBLE = 3, HAYLEN_XR_SESSION_STATE_FOCUSED = 4, HAYLEN_XR_SESSION_STATE_STOPPING = 5, HAYLEN_XR_SESSION_STATE_LOST = 6, HAYLEN_XR_SESSION_STATE_ENDED = 7 };
 
@@ -111,6 +115,18 @@ typedef struct HaylenXrSessionPose {
 
 // The id of the type of `HaylenXrSessionPose`, the hash of `haylen.xr.Session.Pose`.
 static const uint64_t HAYLEN_XR_SESSION_POSE_TYPE = 0xDB16DB5B4C973BC1ULL;
+
+// A ray that the runtime casts into the world around the person in every frame from the moment that `addHitTest` took it, such as the middle of the screen of a phone where the app shows where a model lands.
+typedef struct HaylenXrSessionHitTest {
+    HaylenStruct header;
+    uint32_t space;
+    HaylenVec3 origin;
+    HaylenVec3 direction;
+    uint32_t kinds;
+} HaylenXrSessionHitTest;
+
+// The id of the type of `HaylenXrSessionHitTest`, the hash of `haylen.xr.Session.HitTest`.
+static const uint64_t HAYLEN_XR_SESSION_HIT_TEST_TYPE = 0x85C023CEED57D121ULL;
 
 // The frame of the runtime that the frame of the engine draws.
 typedef struct HaylenXrSessionFrame {
@@ -241,8 +257,86 @@ typedef struct HaylenXrSessionInputSource {
 // The id of the type of `HaylenXrSessionInputSource`, the hash of `haylen.xr.Session.InputSource`.
 static const uint64_t HAYLEN_XR_SESSION_INPUT_SOURCE_TYPE = 0x26B66AFB8395B38DULL;
 
+// The values of the pixels of a depth image of the world.
+enum HaylenXrTrackingDepthUnit { HAYLEN_XR_TRACKING_DEPTH_UNIT_MILLIMETERS = 0, HAYLEN_XR_TRACKING_DEPTH_UNIT_METERS = 1 };
+
 // Which way a plane of the world lies.
 enum HaylenXrTrackingPlaneAlignment { HAYLEN_XR_TRACKING_PLANE_ALIGNMENT_HORIZONTAL = 0, HAYLEN_XR_TRACKING_PLANE_ALIGNMENT_VERTICAL = 1, HAYLEN_XR_TRACKING_PLANE_ALIGNMENT_ARBITRARY = 2 };
+
+// A place where the ray of a hit test meets the world.
+typedef struct HaylenXrTrackingHit {
+    HaylenStruct header;
+    HaylenXrSessionPose pose;
+    float distance;
+    uint32_t kind;
+    uint64_t plane;
+} HaylenXrTrackingHit;
+
+// The id of the type of `HaylenXrTrackingHit`, the hash of `haylen.xr.Tracking.Hit`.
+static const uint64_t HAYLEN_XR_TRACKING_HIT_TYPE = 0x0AA948C0DE57CBB8ULL;
+
+// Where the image of a camera lies in a view of a session, which a runtime of augmented reality on a phone publishes for every frame of its camera, and which the engine shows behind what the app draws in that view. A point of the viewport of the view, from 0 at its top left to 1 at its bottom right, reads the image at the texture coordinates `u.x * x + u.y * y + u.z` and `v.x * x + v.y * y + v.z`, from 0 at the top left of the image to 1 at its bottom right, which turns and crops the image of the sensor to the screen.
+typedef struct HaylenXrTrackingCameraImage {
+    HaylenStruct header;
+    uint32_t view;
+    HaylenVec3 u;
+    HaylenVec3 v;
+} HaylenXrTrackingCameraImage;
+
+// The id of the type of `HaylenXrTrackingCameraImage`, the hash of `haylen.xr.Tracking.CameraImage`.
+static const uint64_t HAYLEN_XR_TRACKING_CAMERA_IMAGE_TYPE = 0x21E083B1F841D255ULL;
+
+// An image of a camera in RGBA pixels of sRGB colors, which the engine copies, for a runtime whose camera hands its images to the CPU.
+typedef struct HaylenXrTrackingCameraPixels {
+    HaylenStruct header;
+    HaylenBytes pixels;
+    uint32_t width;
+    uint32_t height;
+    uint32_t stride;
+    double timestamp;
+} HaylenXrTrackingCameraPixels;
+
+// The id of the type of `HaylenXrTrackingCameraPixels`, the hash of `haylen.xr.Tracking.CameraPixels`.
+static const uint64_t HAYLEN_XR_TRACKING_CAMERA_PIXELS_TYPE = 0x0FF750AB8ECD72F9ULL;
+
+// An image of a camera in a buffer of the platform that the engine let go of.
+typedef struct HaylenXrTrackingCameraReleased {
+    HaylenStruct header;
+    uint32_t view;
+    double timestamp;
+} HaylenXrTrackingCameraReleased;
+
+// The id of the type of `HaylenXrTrackingCameraReleased`, the hash of `haylen.xr.Tracking.CameraReleased`.
+static const uint64_t HAYLEN_XR_TRACKING_CAMERA_RELEASED_TYPE = 0x7C263B048203A453ULL;
+
+// The light around the person that a runtime of augmented reality estimates from the images of its camera, which the engine lights the world of the session with, in the units of the lights of 3D.
+typedef struct HaylenXrTrackingLight {
+    HaylenStruct header;
+    float ambientIntensity;
+    HaylenColor ambientColor;
+    float mainIntensity;
+    HaylenColor mainColor;
+    HaylenVec3 mainDirection;
+} HaylenXrTrackingLight;
+
+// The id of the type of `HaylenXrTrackingLight`, the hash of `haylen.xr.Tracking.Light`.
+static const uint64_t HAYLEN_XR_TRACKING_LIGHT_TYPE = 0x4FE05D6AAB208DE1ULL;
+
+// The distance from the camera of a view to the world in every pixel of an image of the depth of the room, which the engine hides what the app draws behind the world with. A point of the viewport of the view, from 0 at its top left to 1 at its bottom right, reads the image at the texture coordinates `u.x * x + u.y * y + u.z` and `v.x * x + v.y * y + v.z`, as the image of the camera does.
+typedef struct HaylenXrTrackingDepth {
+    HaylenStruct header;
+    uint32_t view;
+    HaylenBytes pixels;
+    uint32_t width;
+    uint32_t height;
+    uint32_t stride;
+    uint32_t unit;
+    HaylenVec3 u;
+    HaylenVec3 v;
+} HaylenXrTrackingDepth;
+
+// The id of the type of `HaylenXrTrackingDepth`, the hash of `haylen.xr.Tracking.Depth`.
+static const uint64_t HAYLEN_XR_TRACKING_DEPTH_TYPE = 0x77D56D094AA0C420ULL;
 
 // A joint of a hand.
 typedef struct HaylenXrTrackingJoint {
@@ -386,6 +480,10 @@ typedef struct HaylenXrSessionTable {
     HaylenResult (*addAnchor)(void* self, const HaylenXrSessionPose* pose, uint64_t* result, HaylenError* error);
     // Lets go of an anchor that `addAnchor` made, which the runtime no longer follows nor publishes.
     HaylenResult (*removeAnchor)(void* self, uint64_t anchor, HaylenError* error);
+    // Casts a ray into the world around the person in every frame from the next `beginFrame` on, whose hits the runtime publishes with `Tracking.setHits` under the number that it returns, while a runtime that finds no surfaces of the world answers `unsupported`.
+    HaylenResult (*addHitTest)(void* self, const HaylenXrSessionHitTest* test, uint64_t* result, HaylenError* error);
+    // Stops a hit test that `addHitTest` started, whose hits the runtime publishes no more.
+    HaylenResult (*removeHitTest)(void* self, uint64_t test, HaylenError* error);
     // Returns a handle of the system behind the session by its name, such as `openxr.instance`, `openxr.session` or `openxr.getInstanceProcAddr`, which the extensions of plugins call the API of the system with, as the guide of XR lists for every runtime.
     HaylenResult (*getNative)(void* self, HaylenString name, uint64_t* result, HaylenError* error);
     // Hands the frame of `beginFrame` back to the runtime once the engine drew it.
@@ -412,7 +510,7 @@ typedef struct HaylenXrSessionTable {
     void (*release)(void* self);
 } HaylenXrSessionTable;
 
-// Where a runtime or an extension publishes what it tracks of a session of XR: the hands of the person and the planes, the meshes and the anchors of the world around them, in the space of the session at the moment that the frame of `beginFrame` shows. The engine makes one for every runtime and every extension of each session, so the numbers of the planes, the meshes and the anchors of one never meet those of another, and keeps what each one published until it publishes it again, removes it or the session ends. Every call comes from the frame thread while the session begins its frame, from the runtime inside `beginFrame` or from an extension inside its `update`.
+// Where a runtime or an extension publishes what it tracks of a session of XR: the hands of the person, the planes, the meshes and the anchors of the world around them and the hits of the hit tests of the app, in the space of the session at the moment that the frame of `beginFrame` shows, and what a runtime of augmented reality sees of the world, the image of its camera, the light around the person and the depth of the room. The engine makes one for every runtime and every extension of each session, so the numbers of the planes, the meshes and the anchors of one never meet those of another, and keeps what each one published until it publishes it again, removes it or the session ends. Every call comes from the frame thread while the session begins its frame, from the runtime inside `beginFrame` or from an extension inside its `update`.
 typedef struct HaylenXrTrackingTable {
     // Publishes a hand that the runtime tracks in the frame.
     HaylenResult (*setHand)(void* self, const HaylenXrTrackingHand* hand, const HaylenXrTrackingJoint* joints, size_t jointsCount, HaylenError* error);
@@ -430,6 +528,22 @@ typedef struct HaylenXrTrackingTable {
     HaylenResult (*setAnchor)(void* self, const HaylenXrTrackingAnchor* anchor, HaylenError* error);
     // Tells that an anchor is gone, such as a persistent anchor that the person erased.
     HaylenResult (*removeAnchor)(void* self, uint64_t id, HaylenError* error);
+    // Publishes where the ray of a hit test of the app meets the world in the frame, nearest first, which the hits of the frame before give way to.
+    HaylenResult (*setHits)(void* self, uint64_t test, const HaylenXrTrackingHit* hits, size_t hitsCount, HaylenError* error);
+    // Publishes the image of the camera of a view in a buffer of the platform, which the GPU converts into the image of the camera without a copy of its pixels on the CPU and which the view shows from the next frame of the engine on, until the image of the next frame of the camera replaces it. The callback runs once on the frame thread when the GPU read the buffer for the conversion, or at once when the engine refuses the image, so a camera that recycles its buffers takes a buffer back only then. Fails with `invalid` for a size that is not positive, and with `unsupported` for a kind of buffer or a format that the graphics API of the app does not import, with a message that names it.
+    HaylenResult (*setCamera)(void* self, const HaylenXrTrackingCameraImage* image, const HaylenPlatformVideoStreamGpuFrame* frame, HaylenCallback released, HaylenError* error);
+    // Publishes the image of the camera of a view in pixels, which the engine copies and the view shows from the next frame of the engine on, until another image replaces it. Fails with `invalid` for a size that is not positive, a stride shorter than a row or pixels that end before the last row.
+    HaylenResult (*setCameraPixels)(void* self, const HaylenXrTrackingCameraImage* image, const HaylenXrTrackingCameraPixels* pixels, HaylenError* error);
+    // Tells that the camera of a view shows nothing more, such as while the runtime lost its camera, so the view shows the clear color of the app behind what it draws.
+    HaylenResult (*removeCamera)(void* self, uint32_t view, HaylenError* error);
+    // Publishes the light around the person in the frame. Fails with `invalid` for an intensity that is not a finite number of at least 0, a main direction without a length or harmonics that are neither none nor nine.
+    HaylenResult (*setLight)(void* self, const HaylenXrTrackingLight* light, const HaylenVec3* harmonics, size_t harmonicsCount, HaylenError* error);
+    // Tells that the runtime no longer estimates the light around the person.
+    HaylenResult (*removeLight)(void* self, HaylenError* error);
+    // Publishes the depth of the room of a view in the frame, which the engine copies. Fails with `invalid` for a size that is not positive, a stride shorter than a row or pixels that end before the last row.
+    HaylenResult (*setDepth)(void* self, const HaylenXrTrackingDepth* depth, HaylenError* error);
+    // Tells that the runtime no longer measures the depth of the room of a view.
+    HaylenResult (*removeDepth)(void* self, uint32_t view, HaylenError* error);
 } HaylenXrTrackingTable;
 
 // An extension of the sessions of XR, which a plugin adds to `Extensions` for a feature that a runtime offers behind a permission or an extension of its API, such as the joints of the hands, the planes and the meshes of the world, persistent anchors, the gaze, the face or the body. Before a runtime opens a session, the engine asks every extension for the features of that runtime that it needs, and adds them to the request, so a runtime of OpenXR enables the extensions of its API and a browser asks for the features of WebXR. Once the session opened, the extension reaches the system through the handles of `Session.getNative`, reads what it tracks in every frame and publishes it through the `Tracking` that it received, which the app reads as the hands, planes, meshes and anchors of the session. The plugin owns the permission of the feature and asks for it through the permission contract before the app opens the session.

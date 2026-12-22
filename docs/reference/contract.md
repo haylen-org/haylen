@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 196 of the contract.
+The engine follows version 197 of the contract.
 
 ## The context ai
 
@@ -10239,6 +10239,8 @@ In Lua: the module `haylen.xr` reaches it.
 | `setBlendMode(mode: enum<BlendMode>)` | Nothing | `frame` | `invalid`, `unsupported` | Mixes the views of the next frames with the world in another of the ways that the device offers. |
 | `addAnchor(pose: struct<Pose>)` | `u64` | `frame` | `invalid`, `unsupported`, `failed` | Fixes a place of the space of the session to the world, which the runtime follows as it learns more of the world and publishes with `Tracking.setAnchor` under the number that it returns, while a runtime that tracks no anchors answers `unsupported` and the engine keeps the place where it is. |
 | `removeAnchor(anchor: u64)` | Nothing | `frame` | `invalid` | Lets go of an anchor that `addAnchor` made, which the runtime no longer follows nor publishes. |
+| `addHitTest(test: struct<HitTest>)` | `u64` | `frame` | `invalid`, `unsupported` | Casts a ray into the world around the person in every frame from the next `beginFrame` on, whose hits the runtime publishes with `Tracking.setHits` under the number that it returns, while a runtime that finds no surfaces of the world answers `unsupported`. |
+| `removeHitTest(test: u64)` | Nothing | `frame` | `invalid` | Stops a hit test that `addHitTest` started, whose hits the runtime publishes no more. |
 | `getNative(name: string)` | `u64` | `frame` | `notFound` | Returns a handle of the system behind the session by its name, such as `openxr.instance`, `openxr.session` or `openxr.getInstanceProcAddr`, which the extensions of plugins call the API of the system with, as the guide of XR lists for every runtime. |
 | `endFrame()` | Nothing | `frame` | `failed` | Hands the frame of `beginFrame` back to the runtime once the engine drew it. |
 | `getFrameRateCount()` | `u32` | `frame` | None | Returns how many frame rates the runtime offers the session, 0 where it picks the rate itself. |
@@ -10251,6 +10253,18 @@ In Lua: the module `haylen.xr` reaches it.
 | `setDepthRange(nearPlane: f32, farPlane: f32)` | Nothing | `frame` | None | Tells the runtime the distances of the planes that the depth of the views of the frame spans, in reversed depth, 1 on the near plane and 0 on the far plane, which a runtime that reprojects the frame by the depth of its views reads, while one that takes no depth has nothing to do with it. The engine calls it in every frame that it draws, before `endFrame`. |
 | `close()` | Nothing | `frame` | None | Asks the runtime to end the session, which reports `stopping` and then `ended`. |
 | `release()` | Nothing | `frame` | None | Ends the session without reporting anything more and lets the object go. |
+
+#### The enum `Session.HitKind` of xr
+
+What a ray of a hit test meets in the world around the person.
+
+| Value | Description |
+| --- | --- |
+| `plane` | A plane that the runtime tracks, such as the floor or a table. |
+| `point` | A point of the world that the runtime found in the images of its cameras, without a plane around it. |
+| `mesh` | A mesh of the world that the runtime tracks. |
+| `depth` | A point that the depth of the cameras of the device measures, which the runtime knows before it tracks a plane there. |
+| `surface` | A surface of the world whose kind the runtime does not tell, as a browser does, which a hit test never names among its kinds. |
 
 #### The enum `Session.State` of xr
 
@@ -10395,6 +10409,17 @@ A place and a turn in meters.
 | `position` | `vec3` | The place in meters. |
 | `orientation` | `quat` | The turn, a normalized quaternion. |
 
+#### The struct `Session.HitTest` of xr
+
+A ray that the runtime casts into the world around the person in every frame from the moment that `addHitTest` took it, such as the middle of the screen of a phone where the app shows where a model lands.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `space` | `enum<Space>` | The space of the origin and the direction, which the ray follows as the space moves, such as `viewer` for a ray that leaves the camera of a phone. |
+| `origin` | `vec3` | Where the ray starts in its space, in meters. |
+| `direction` | `vec3` | Where the ray points in its space, a vector of any length above 0. |
+| `kinds` | `u32` | What the ray meets, one bit for each of the kinds `plane`, `point`, `mesh` and `depth`, 1 shifted left by the value of the kind in `HitKind`, such as 1 for planes alone. |
+
 #### The struct `Session.Frame` of xr
 
 The frame of the runtime that the frame of the engine draws.
@@ -10517,7 +10542,7 @@ The state of a source of input, such as a controller, a hand, the gaze or a fing
 
 ### `haylen.xr.Tracking`
 
-An interface. Where a runtime or an extension publishes what it tracks of a session of XR: the hands of the person and the planes, the meshes and the anchors of the world around them, in the space of the session at the moment that the frame of `beginFrame` shows. The engine makes one for every runtime and every extension of each session, so the numbers of the planes, the meshes and the anchors of one never meet those of another, and keeps what each one published until it publishes it again, removes it or the session ends. Every call comes from the frame thread while the session begins its frame, from the runtime inside `beginFrame` or from an extension inside its `update`. The C++ layer calls it through `xr::TrackingClient` and implements it through `xr::TrackingProvider`.
+An interface. Where a runtime or an extension publishes what it tracks of a session of XR: the hands of the person, the planes, the meshes and the anchors of the world around them and the hits of the hit tests of the app, in the space of the session at the moment that the frame of `beginFrame` shows, and what a runtime of augmented reality sees of the world, the image of its camera, the light around the person and the depth of the room. The engine makes one for every runtime and every extension of each session, so the numbers of the planes, the meshes and the anchors of one never meet those of another, and keeps what each one published until it publishes it again, removes it or the session ends. Every call comes from the frame thread while the session begins its frame, from the runtime inside `beginFrame` or from an extension inside its `update`. The C++ layer calls it through `xr::TrackingClient` and implements it through `xr::TrackingProvider`.
 
 In Lua: the module `haylen.xr` reaches it.
 
@@ -10531,6 +10556,23 @@ In Lua: the module `haylen.xr` reaches it.
 | `removeMesh(id: u64)` | Nothing | `frame` | `notFound` | Tells that the runtime no longer tracks a mesh. |
 | `setAnchor(anchor: struct<Anchor>)` | Nothing | `frame` | `invalid`, `unsupported` | Publishes where an anchor is in the frame. |
 | `removeAnchor(id: u64)` | Nothing | `frame` | `notFound` | Tells that an anchor is gone, such as a persistent anchor that the person erased. |
+| `setHits(test: u64, hits: list<struct<Hit>>)` | Nothing | `frame` | `invalid`, `notFound` | Publishes where the ray of a hit test of the app meets the world in the frame, nearest first, which the hits of the frame before give way to. |
+| `setCamera(image: struct<CameraImage>, frame: struct<platform.VideoStream.GpuFrame>, released: callback<CameraReleased>)` | Nothing | `frame` | `invalid`, `unsupported` | Publishes the image of the camera of a view in a buffer of the platform, which the GPU converts into the image of the camera without a copy of its pixels on the CPU and which the view shows from the next frame of the engine on, until the image of the next frame of the camera replaces it. The callback runs once on the frame thread when the GPU read the buffer for the conversion, or at once when the engine refuses the image, so a camera that recycles its buffers takes a buffer back only then. Fails with `invalid` for a size that is not positive, and with `unsupported` for a kind of buffer or a format that the graphics API of the app does not import, with a message that names it. |
+| `setCameraPixels(image: struct<CameraImage>, pixels: struct<CameraPixels>)` | Nothing | `frame` | `invalid`, `unsupported` | Publishes the image of the camera of a view in pixels, which the engine copies and the view shows from the next frame of the engine on, until another image replaces it. Fails with `invalid` for a size that is not positive, a stride shorter than a row or pixels that end before the last row. |
+| `removeCamera(view: u32)` | Nothing | `frame` | `notFound` | Tells that the camera of a view shows nothing more, such as while the runtime lost its camera, so the view shows the clear color of the app behind what it draws. |
+| `setLight(light: struct<Light>, harmonics: list<vec3>)` | Nothing | `frame` | `invalid`, `unsupported` | Publishes the light around the person in the frame. Fails with `invalid` for an intensity that is not a finite number of at least 0, a main direction without a length or harmonics that are neither none nor nine. |
+| `removeLight()` | Nothing | `frame` | `notFound` | Tells that the runtime no longer estimates the light around the person. |
+| `setDepth(depth: struct<Depth>)` | Nothing | `frame` | `invalid`, `unsupported` | Publishes the depth of the room of a view in the frame, which the engine copies. Fails with `invalid` for a size that is not positive, a stride shorter than a row or pixels that end before the last row. |
+| `removeDepth(view: u32)` | Nothing | `frame` | `notFound` | Tells that the runtime no longer measures the depth of the room of a view. |
+
+#### The enum `Tracking.DepthUnit` of xr
+
+The values of the pixels of a depth image of the world.
+
+| Value | Description |
+| --- | --- |
+| `millimeters` | Whole millimeters in unsigned 16-bit numbers, as the depth of a camera often comes, where 0 is a pixel that the camera did not measure. |
+| `meters` | Meters in 32-bit floats, where 0 is a pixel that the camera did not measure. |
 
 #### The enum `Tracking.PlaneAlignment` of xr
 
@@ -10541,6 +10583,75 @@ Which way a plane of the world lies.
 | `horizontal` | A plane that lies flat, such as the floor, a table or the ceiling. |
 | `vertical` | A plane that stands upright, such as a wall or a door. |
 | `arbitrary` | A plane at another angle, such as a ramp. |
+
+#### The struct `Tracking.Hit` of xr
+
+A place where the ray of a hit test meets the world.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `pose` | `struct<Session.Pose>` | The point that the ray meets in the space of the session, whose y axis is the normal of the surface there and whose negative z axis points along the ray as the surface lets it. |
+| `distance` | `f32` | The distance in meters along the ray from its origin to the point. |
+| `kind` | `enum<Session.HitKind>` | What the ray met. |
+| `plane` | `u64` | The number of the plane that the ray met, under which the same source published it with `setPlane`, or 0 for none. |
+
+#### The struct `Tracking.CameraImage` of xr
+
+Where the image of a camera lies in a view of a session, which a runtime of augmented reality on a phone publishes for every frame of its camera, and which the engine shows behind what the app draws in that view. A point of the viewport of the view, from 0 at its top left to 1 at its bottom right, reads the image at the texture coordinates `u.x * x + u.y * y + u.z` and `v.x * x + v.y * y + v.z`, from 0 at the top left of the image to 1 at its bottom right, which turns and crops the image of the sensor to the screen.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `view` | `u32` | The view that shows the image, 0 for the one view of a phone. |
+| `u` | `vec3` | The terms of the coordinate across the image. |
+| `v` | `vec3` | The terms of the coordinate down the image. |
+
+#### The struct `Tracking.CameraPixels` of xr
+
+An image of a camera in RGBA pixels of sRGB colors, which the engine copies, for a runtime whose camera hands its images to the CPU.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `pixels` | `bytes` | The pixels, four bytes each, whose rows start `stride` bytes apart. |
+| `width` | `u32` | The width in pixels. |
+| `height` | `u32` | The height in pixels. |
+| `stride` | `u32` | The bytes from the start of one row to the start of the next, at least four times the width. |
+| `timestamp` | `f64` | The time of the image in seconds, on a clock of the runtime. |
+
+#### The struct `Tracking.CameraReleased` of xr
+
+An image of a camera in a buffer of the platform that the engine let go of.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `view` | `u32` | The view that showed the image. |
+| `timestamp` | `f64` | The time of the image that the engine let go of. |
+
+#### The struct `Tracking.Light` of xr
+
+The light around the person that a runtime of augmented reality estimates from the images of its camera, which the engine lights the world of the session with, in the units of the lights of 3D.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `ambientIntensity` | `f32` | The illuminance in lux that the light from every side gives a surface, which the harmonics take the place of where the runtime gives them. |
+| `ambientColor` | `color` | The color of the light from every side in sRGB. |
+| `mainIntensity` | `f32` | The illuminance in lux that the strongest light gives a surface that faces it, 0 where the runtime finds none. |
+| `mainColor` | `color` | The color of the strongest light in sRGB. |
+| `mainDirection` | `vec3` | Where the strongest light travels in the space of the session, a vector of length 1. |
+
+#### The struct `Tracking.Depth` of xr
+
+The distance from the camera of a view to the world in every pixel of an image of the depth of the room, which the engine hides what the app draws behind the world with. A point of the viewport of the view, from 0 at its top left to 1 at its bottom right, reads the image at the texture coordinates `u.x * x + u.y * y + u.z` and `v.x * x + v.y * y + v.z`, as the image of the camera does.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `view` | `u32` | The view that the image measures, 0 for the one view of a phone. |
+| `pixels` | `bytes` | The distances along the axis of the view, in the unit, whose rows start `stride` bytes apart. |
+| `width` | `u32` | The width in pixels. |
+| `height` | `u32` | The height in pixels. |
+| `stride` | `u32` | The bytes from the start of one row to the start of the next, at least the bytes of a row. |
+| `unit` | `enum<DepthUnit>` | The values of the pixels. |
+| `u` | `vec3` | The terms of the coordinate across the image. |
+| `v` | `vec3` | The terms of the coordinate down the image. |
 
 #### The struct `Tracking.Joint` of xr
 

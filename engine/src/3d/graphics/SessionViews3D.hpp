@@ -25,7 +25,7 @@ class FrameComposer;
 
 namespace haylen::graphics3d {
 
-// The views of the XR sessions that `Renderer3D::renderSession` draws: the camera of each eye, the group camera that spans them, the render targets over the images of the runtime, and the layers that the runtime of a session does not compose, which it draws into the views itself as unlit surfaces of a world of its own, each layer in a view of its own after the world and the layers before it, without the depth of the world, as a runtime composes them.
+// The views of the XR sessions that `Renderer3D::renderSession` draws: the camera of each eye, which shows the image of the camera of its view behind the world where the runtime publishes one, the group camera that spans them, the render targets over the images of the runtime, and the layers that the runtime of a session does not compose, which it draws into the views itself as unlit surfaces of a world of its own, each layer in a view of its own after the world and the layers before it, without the depth of the world, as a runtime composes them.
 class SessionViews3D final {
   public:
     // The most views of one frame of a session.
@@ -50,7 +50,8 @@ class SessionViews3D final {
         std::vector<MeshInstance3D> instances;
     };
 
-    void placeEyes(const xr::Session& session, const Camera3D& camera);
+    void placeEyes(const xr::Session& session, const Camera3D& camera, const Renderer3D::SessionOptions& options);
+    void showCameraImage(Camera3D& eye, const xr::Session::Camera& image);
     void placeGroup(const Camera3D& camera);
     void drawImage(Renderer3D& renderer, const std::shared_ptr<RenderWorld3D>& world, const xr::Session& session, std::size_t first, const Renderer3D::SessionOptions& options, std::uint64_t frame);
     void mirror(Renderer3D& renderer, const std::shared_ptr<RenderWorld3D>& world, const Camera3D& camera, const Renderer3D::SessionOptions& options);

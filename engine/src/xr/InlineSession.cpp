@@ -135,6 +135,14 @@ void InlineSession::removeAnchor(std::uint64_t) {
     throw core::ContractError(HAYLEN_RESULT_INVALID, "The runtime \"inline\" holds no anchors.");
 }
 
+std::uint64_t InlineSession::addHitTest(const SessionClient::HitTest&) {
+    throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The runtime \"inline\" sees no world around the person, so it finds no surfaces for hit tests.");
+}
+
+void InlineSession::removeHitTest(std::uint64_t) {
+    throw core::ContractError(HAYLEN_RESULT_INVALID, "The runtime \"inline\" holds no hit tests.");
+}
+
 std::uint64_t InlineSession::getNative(std::string_view) {
     throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, "The runtime \"inline\" runs in the engine, so it has no handles of the system.");
 }

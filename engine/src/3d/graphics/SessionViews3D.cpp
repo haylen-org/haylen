@@ -12,7 +12,9 @@
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/gpu/Api.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/ExternalTexture.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
+#include "haylen/math/Mat3.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Rect2D.hpp"
@@ -44,7 +46,7 @@ void SessionViews3D::render(Renderer3D& renderer, const std::shared_ptr<RenderWo
     }
 
     // The runtime may reproject the frame by the depth of the eyes, which spans the planes of the camera.
-    placeEyes(session, camera);
+    placeEyes(session, camera, options);
     placeGroup(camera);
     session.setDepthRange(camera.nearPlane, camera.farPlane);
     followLayers(session, camera);
@@ -62,7 +64,7 @@ void SessionViews3D::render(Renderer3D& renderer, const std::shared_ptr<RenderWo
 }
 
 // Each eye looks from the camera moved and turned by the pose of its view, through the angles of its edges, into its viewport of its image.
-void SessionViews3D::placeEyes(const xr::Session& session, const Camera3D& camera) {
+void SessionViews3D::placeEyes(const xr::Session& session, const Camera3D& camera, const Renderer3D::SessionOptions& options) {
     const std::span<const xr::Session::View> views = session.getViews();
     const std::span<const xr::Session::Target> targets = session.getTargets();
     viewCount = targets.size();
@@ -80,6 +82,27 @@ void SessionViews3D::placeEyes(const xr::Session& session, const Camera3D& camer
         eye.viewport = {target.viewport.x / width, target.viewport.y / height, target.viewport.width / width, target.viewport.height / height};
         eye.scissor.reset();
     }
+
+    if (!options.cameraImage) {
+        return;
+    }
+
+    for (const xr::Session::Camera& image : session.getCameras()) {
+        if (image.view < viewCount) {
+            showCameraImage(eyes[image.view], image);
+        }
+    }
+}
+
+// The image of the camera fills the view through the terms of its texture coordinates, as light of its colors, which the exposure and the tone mapping of the eye take as they take every background.
+void SessionViews3D::showCameraImage(Camera3D& eye, const xr::Session::Camera& image) {
+    eye.clear = Camera3D::Clear::Image;
+    eye.background = {
+        .image = image.texture->getTexture(device),
+        .fit = Camera3D::BackgroundFit::Stretch,
+        .intensity = 1.0F,
+        .transform = math::Mat3::fromColumns({image.u.x, image.v.x, 0.0F}, {image.u.y, image.v.y, 0.0F}, {image.u.z, image.v.z, 1.0F}),
+    };
 }
 
 // The group camera looks from behind the eyes, as far back as the outer edges of the eyes need to meet its own edges, so its sight holds the sight of every eye from its near plane on.
