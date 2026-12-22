@@ -711,6 +711,35 @@ TEST_F(UiServicesTest, PaintsAKindOfAPluginWithTheStylePropertiesItDeclares) {
     kinds.remove(handle);
 }
 
+// The style properties of a kind of a plugin move through the transitions of its style from the value on the screen, by their names in "transitions" and in the "properties" of a "transition", and its paint receives the value of each frame.
+TEST_F(UiServicesTest, MovesTheStylePropertiesOfAKindOfAPluginThroughItsTransitions) {
+    frames(1);
+    const auto kinds = getEngine().getClient<ComponentKindsClient>();
+    GaugeKind kind(addDialType());
+    const std::array<HaylenString, 1> parts{core::ContractValues::toC(std::string_view("track"))};
+    const core::Variant properties = toVariant(R"({"needle": "#FF2E9E62", "needleWidth": 4})");
+    const core::Variant styles = toVariant(R"({"style": {"transitions": {"needleWidth": {"duration": 0.2, "easing": [0, 0, 1, 1]}}}})");
+    const HaylenHandle handle = kinds.add("gauge", {.type = kind.type, .parts = parts, .styleProperties = properties, .styles = styles}, kind.getClient(), 0);
+
+    auto gui = mount(R"({"kind": "column", "align": "start", "children": [{"kind": "gauge", "id": "fuel"}]})");
+    frames(2);
+    gui->set("fuel", core::Json::parse(R"({"style": {"properties": {"needle": "#FFC0392B", "needleWidth": 8}, "transition": {"duration": 0.2, "easing": [0, 0, 1, 1], "properties": ["needle"]}}})"));
+    frames(4);
+    ASSERT_FALSE(kind.widths.empty());
+    EXPECT_GT(kind.widths.back(), 4.0F);
+    EXPECT_LT(kind.widths.back(), 8.0F);
+    EXPECT_FALSE(drewColor(math::Color::fromRgba8(0x2E, 0x9E, 0x62)));
+    EXPECT_FALSE(drewColor(math::Color::fromRgba8(0xC0, 0x39, 0x2B)));
+
+    frames(20);
+    EXPECT_FLOAT_EQ(kind.widths.back(), 8.0F);
+    EXPECT_TRUE(drewColor(math::Color::fromRgba8(0xC0, 0x39, 0x2B)));
+    EXPECT_EQ(gui->getMotionCount(), 0U);
+
+    EXPECT_THROW(gui->set("fuel", core::Json::parse(R"({"style": {"transitions": {"needles": 0.2}}})")), std::invalid_argument);
+    kinds.remove(handle);
+}
+
 // A kind of a plugin lays out the children of its nodes, takes the focus, the pointer and the navigation actions as a control, sets the states that pick its styles and tells screen readers what it is.
 TEST_F(UiServicesTest, AddsAContainerKindThatIsAControl) {
     frames(1);

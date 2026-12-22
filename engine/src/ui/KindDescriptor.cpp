@@ -8,7 +8,9 @@
 #include <stdexcept>
 #include <utility>
 
+#include "haylen/core/EnumNames.hpp"
 #include "haylen/ui/PropertyReader.hpp"
+#include "haylen/ui/motion/Transition.hpp"
 
 namespace haylen::ui {
 
@@ -33,7 +35,7 @@ std::optional<std::size_t> KindDescriptor::findStyleProperty(std::string_view pr
     return found != styleProperties.end() ? std::optional(static_cast<std::size_t>(found - styleProperties.begin())) : std::nullopt;
 }
 
-// A style property shares the tables of the parts in what a script paints with, so no part takes its name.
+// A style property shares the tables of the parts in what a script paints with, so no part takes its name, and it shares the names of the transitions of a style with the values that every style moves, so it takes none of theirs.
 void KindDescriptor::checkStyleProperties() const {
     for (std::size_t index = 0; index < styleProperties.size(); ++index) {
         const std::string& property = styleProperties[index].name;
@@ -48,6 +50,10 @@ void KindDescriptor::checkStyleProperties() const {
 
         if (std::ranges::find(parts, property) != parts.end()) {
             throw std::invalid_argument(std::format("The style property \"{}\" of the component kind \"{}\" has the name of a part of the kind. Give it another name.", property, name));
+        }
+
+        if (core::EnumNames<Transition::Property>::fromName(property)) {
+            throw std::invalid_argument(std::format("The style property \"{}\" of the component kind \"{}\" has the name of a value that every style moves, which its transitions name. Give it another name.", property, name));
         }
     }
 }

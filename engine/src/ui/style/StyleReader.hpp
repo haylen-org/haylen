@@ -58,6 +58,7 @@ class StyleReader final {
     static void readTransform(const PropertyReader& reader, const core::Json& value, Effects& effects);
     [[nodiscard]] static float readTransformNumber(const PropertyReader& reader, const core::Json& value, std::string_view name, float fallback);
     static void readMotion(PropertyReader& reader, MotionStyle& motion);
+    static void setTransition(MotionStyle& motion, std::string_view name, const Transition& transition);
     static void readEdge(const core::Json& value, const std::string& path, PartStyle::Edge edge, PartStyle& part);
     [[nodiscard]] static Transition readTransitionText(const PropertyReader& reader, std::string_view key, const std::string& text);
     [[nodiscard]] static Theme::Bezier readEasing(const PropertyReader& reader, std::string_view key, const core::Json& value, Transition& transition);

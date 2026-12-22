@@ -11,10 +11,11 @@
 #include "haylen/math/Insets.hpp"
 #include "haylen/ui/motion/Transition.hpp"
 #include "haylen/ui/style/ResolvedStyle.hpp"
+#include "haylen/ui/style/StyleProperty.hpp"
 
 namespace haylen::ui {
 
-// How the look of a part moves from one style to another: every property becomes a list of numbers that move one by one, and what has no number between two looks switches halfway. Colors move in Oklab with premultiplied alpha, gradients stop by stop over the stops of both, shadow lists padded with transparent shadows to one length, lengths side by side and corner by corner, corner shapes through the exponent of a superellipse, and the transform by its move and its scale.
+// How the look of a part moves from one style to another: every property and every style property of the kind becomes a list of numbers that move one by one, and what has no number between two looks switches halfway. Colors move in Oklab with premultiplied alpha, gradients stop by stop over the stops of both, shadow lists padded with transparent shadows to one length, lengths side by side and corner by corner, corner shapes through the exponent of a superellipse, and the transform by its move and its scale.
 class Interpolation final {
   public:
     using Part = ResolvedStyle::Part;
@@ -37,6 +38,10 @@ class Interpolation final {
 
     // Writes a property of `out` from the numbers that `gather` lists for `from` and `to`, and takes what has no number from `to` once `switched` and from `from` before.
     static void scatter(std::span<const float> numbers, const Part& from, const Part& to, bool switched, Transition::Property property, Part& out);
+
+    // Appends the numbers of the value of a style property of the kind, a color or a number, and writes that value from them.
+    static void gatherStyleProperty(const StyleProperty::Resolved& value, bool color, std::vector<float>& numbers);
+    static void scatterStyleProperty(std::span<const float> numbers, bool color, StyleProperty::Resolved& out);
 
     // The exponent of the superellipse that a corner shape follows, where 2 is round and 1 cut.
     [[nodiscard]] static float toExponent(const graphics2d::Box2D::Corner& corner) noexcept;

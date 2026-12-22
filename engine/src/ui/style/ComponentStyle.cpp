@@ -52,29 +52,38 @@ void ComponentStyle::requireProperties(const PartStyle& part, const KindDescript
     }
 }
 
+// The transitions of a block name the style properties of the kind they move as its values do.
 void ComponentStyle::requireProperties(const StyleBlock& block, const KindDescriptor& kind, const std::string& path) {
     const std::span<const StyleProperty> declared = kind.getStyleProperties();
     for (const auto& [name, value] : block.properties) {
-        const std::string propertyPath = path + ".properties." + name;
-        const std::optional<std::size_t> index = kind.findStyleProperty(name);
-        if (!index && declared.empty()) {
-            throw std::invalid_argument(PropertyReader::describeProperty(propertyPath) + " names no style property of " + PropertyReader::describeKind(kind.getName()) + ", which declares none.");
-        }
-
-        if (!index) {
-            std::vector<std::string_view> names;
-            for (const StyleProperty& property : declared) {
-                names.emplace_back(property.name);
-            }
-
-            throw std::invalid_argument(PropertyReader::describeProperty(propertyPath) + " names no style property of " + PropertyReader::describeKind(kind.getName()) + ", whose style properties are " + listNames(names) + ".");
-        }
-
+        const std::size_t index = requireStyleProperty(kind, name, path + ".properties." + name);
         const bool color = std::holds_alternative<Style::Color>(value);
-        if (color != declared[*index].isColor()) {
-            throw std::invalid_argument(PropertyReader::describeProperty(propertyPath) + " takes " + (declared[*index].isColor() ? "a color" : "a number") + ", as the style property \"" + name + "\" of " + PropertyReader::describeKind(kind.getName()) + " does.");
+        if (color != declared[index].isColor()) {
+            throw std::invalid_argument(PropertyReader::describeProperty(path + ".properties." + name) + " takes " + (declared[index].isColor() ? "a color" : "a number") + ", as the style property \"" + name + "\" of " + PropertyReader::describeKind(kind.getName()) + " does.");
         }
     }
+
+    for (const MotionStyle::PropertyTransition& transition : block.motion.styleProperties) {
+        requireStyleProperty(kind, transition.first, path + ".transitions." + transition.first);
+    }
+}
+
+std::size_t ComponentStyle::requireStyleProperty(const KindDescriptor& kind, std::string_view name, const std::string& path) {
+    const std::span<const StyleProperty> declared = kind.getStyleProperties();
+    if (const std::optional<std::size_t> index = kind.findStyleProperty(name)) {
+        return *index;
+    }
+
+    if (declared.empty()) {
+        throw std::invalid_argument(PropertyReader::describeProperty(path) + " names no style property of " + PropertyReader::describeKind(kind.getName()) + ", which declares none.");
+    }
+
+    std::vector<std::string_view> names;
+    for (const StyleProperty& property : declared) {
+        names.emplace_back(property.name);
+    }
+
+    throw std::invalid_argument(PropertyReader::describeProperty(path) + " names no style property of " + PropertyReader::describeKind(kind.getName()) + ", whose style properties are " + listNames(names) + ".");
 }
 
 std::string ComponentStyle::listNames(std::span<const std::string_view> names) {

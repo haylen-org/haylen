@@ -149,7 +149,7 @@ int InspectorBinding::inspectStyle(lua_State* L) {
             lua_setfield(L, -2, "part");
         }
 
-        lua::Stack::push(L, haylen::core::EnumNames<haylen::ui::Transition::Property>::name(motion.property));
+        lua::Stack::push(L, std::string_view(motion.property));
         lua_setfield(L, -2, "property");
         lua::Stack::push(L, motion.elapsed);
         lua_setfield(L, -2, "elapsed");

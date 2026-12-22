@@ -51,7 +51,7 @@ void StyleResolver::resolve(Context& context, const Layers& layers, std::span<co
     flatten(context, values, resolved.front());
     const std::span<const StyleProperty> declared = layers.getKind().getStyleProperties();
     writeProperties(context, values, declared, resolved.front());
-    writeTransitions(context, values.motion, nullptr, resolved.front(), out);
+    writeTransitions(context, values.motion, nullptr, declared, resolved.front(), out);
     out.setTextRoles(values.text.isEmpty() ? nullptr : makeTextRoles(context, values.text));
 
     for (std::size_t index = 0; index < parts.size(); ++index) {
@@ -63,7 +63,7 @@ void StyleResolver::resolve(Context& context, const Layers& layers, std::span<co
         ResolvedStyle::Part& part = resolved[index + 1];
         flatten(context, partValues, part);
         writeProperties(context, partValues, declared, part);
-        writeTransitions(context, partValues.motion, &values.motion, part, out);
+        writeTransitions(context, partValues.motion, &values.motion, declared, part, out);
         if (!part.textColor) {
             part.textColor = resolved.front().textColor;
         }
@@ -80,8 +80,8 @@ void StyleResolver::applyEdge(const PartStyle* style, std::optional<PartStyle::E
     }
 }
 
-// The tokens of a transition take their values from the theme around the node, and a transition that changes the values at once leaves the property without one.
-void StyleResolver::writeTransitions(const Context& context, const MotionStyle& motion, const MotionStyle* node, ResolvedStyle::Part& part, ResolvedStyle& out) {
+// The tokens of a transition take their values from the theme around the node, and a transition that changes the values at once leaves the property without one. A style property of the kind takes the transition that names it or the one of every value, as the other values do.
+void StyleResolver::writeTransitions(const Context& context, const MotionStyle& motion, const MotionStyle* node, std::span<const StyleProperty> declared, ResolvedStyle::Part& part, ResolvedStyle& out) {
     part.transitions.fill(0);
     for (std::size_t index = 0; index < Transition::kPropertyCount; ++index) {
         const auto property = static_cast<Transition::Property>(index);
@@ -95,6 +95,21 @@ void StyleResolver::writeTransitions(const Context& context, const MotionStyle& 
         resolved.resolveTokens(context.getTheme());
         if (!resolved.isInstant()) {
             out.setTransition(part, property, resolved);
+        }
+    }
+
+    part.propertyTransitions.assign(declared.size(), 0);
+    for (std::size_t index = 0; index < declared.size(); ++index) {
+        const Transition* own = motion.findStyleProperty(declared[index].name);
+        const Transition* chosen = own != nullptr || node == nullptr ? own : node->findStyleProperty(declared[index].name);
+        if (chosen == nullptr) {
+            continue;
+        }
+
+        Transition resolved = *chosen;
+        resolved.resolveTokens(context.getTheme());
+        if (!resolved.isInstant()) {
+            out.setPropertyTransition(part, index, resolved);
         }
     }
 }

@@ -96,7 +96,7 @@ class StyleResolver final {
   private:
     static void applyPart(const ComponentStyle& style, std::string_view part, StyleKey key, StyleBlock& values);
     static void applyEdge(const PartStyle* style, std::optional<PartStyle::Edge> edge, StyleBlock& values);
-    static void writeTransitions(const Context& context, const MotionStyle& motion, const MotionStyle* node, ResolvedStyle::Part& part, ResolvedStyle& out);
+    static void writeTransitions(const Context& context, const MotionStyle& motion, const MotionStyle* node, std::span<const StyleProperty> declared, ResolvedStyle::Part& part, ResolvedStyle& out);
     static void flatten(Context& context, const StyleBlock& values, ResolvedStyle::Part& out);
     static void writeProperties(const Context& context, const StyleBlock& values, std::span<const StyleProperty> declared, ResolvedStyle::Part& out);
     static void writeBackground(Context& context, const BoxStyle& box, float tint, ResolvedStyle::Part& out);

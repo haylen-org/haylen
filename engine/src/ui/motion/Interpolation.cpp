@@ -420,6 +420,23 @@ void Interpolation::scatterLayout(Reader& reader, const Part& from, const Part& 
     }
 }
 
+void Interpolation::gatherStyleProperty(const StyleProperty::Resolved& value, bool color, std::vector<float>& numbers) {
+    if (color) {
+        addColor(value.color, numbers);
+    } else {
+        numbers.push_back(value.number);
+    }
+}
+
+void Interpolation::scatterStyleProperty(std::span<const float> numbers, bool color, StyleProperty::Resolved& out) {
+    Reader reader(numbers);
+    if (color) {
+        out.color = reader.takeColor();
+    } else {
+        out.number = reader.take();
+    }
+}
+
 void Interpolation::addColor(math::Color color, std::vector<float>& numbers) {
     const std::array<float, 4> lab = toOklab(color);
     numbers.insert(numbers.end(), lab.begin(), lab.end());

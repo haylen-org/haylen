@@ -477,12 +477,11 @@ void StyleReader::readMotion(PropertyReader& reader, MotionStyle& motion) {
             }
 
             for (const core::Json& name : *properties) {
-                const std::optional<Transition::Property> property = name.is_string() ? core::EnumNames<Transition::Property>::fromName(name.get_ref<const std::string&>()) : std::nullopt;
-                if (!property) {
-                    reader.fail("transition", "names a property that does not move, while its properties are among \"background\", \"border\", \"radius\", \"shadows\", \"outline\", \"color\", \"opacity\", \"tint\", \"transform\", \"padding\", \"margin\", \"width\" and \"height\"");
+                if (!name.is_string() || name.get_ref<const std::string&>().empty()) {
+                    reader.fail("transition", "must name each of its properties, a value of every style among \"background\", \"border\", \"radius\", \"shadows\", \"outline\", \"color\", \"opacity\", \"tint\", \"transform\", \"padding\", \"margin\", \"width\" and \"height\" or a style property of the kind");
                 }
 
-                motion.transitions[static_cast<std::size_t>(*property)] = transition;
+                setTransition(motion, name.get_ref<const std::string&>(), transition);
             }
         }
     }
@@ -497,17 +496,22 @@ void StyleReader::readMotion(PropertyReader& reader, MotionStyle& motion) {
     }
 
     for (const auto& [name, entry] : value->items()) {
-        const std::optional<Transition::Property> property = core::EnumNames<Transition::Property>::fromName(name);
-        if (!property) {
-            reader.fail("transitions", std::format("names \"{}\", which is not a property that moves, while its properties are among \"background\", \"border\", \"radius\", \"shadows\", \"outline\", \"color\", \"opacity\", \"tint\", \"transform\", \"padding\", \"margin\", \"width\" and \"height\"", name));
-        }
-
         if (entry.is_object() && entry.contains("properties")) {
             reader.fail("transitions", "gives a property a transition with \"properties\", which only \"transition\" takes");
         }
 
-        motion.transitions[static_cast<std::size_t>(*property)] = readTransition(reader, "transitions", entry);
+        setTransition(motion, name, readTransition(reader, "transitions", entry));
     }
+}
+
+// A name that no value of every style takes names a style property of the kind, which the kind checks once it knows the style.
+void StyleReader::setTransition(MotionStyle& motion, std::string_view name, const Transition& transition) {
+    if (const std::optional<Transition::Property> property = core::EnumNames<Transition::Property>::fromName(name)) {
+        motion.transitions[static_cast<std::size_t>(*property)] = transition;
+        return;
+    }
+
+    motion.setStyleProperty(name, transition);
 }
 
 // A curve that names neither its duration nor its easing takes the `motion.medium` duration and the `motion.standard` easing of the theme.

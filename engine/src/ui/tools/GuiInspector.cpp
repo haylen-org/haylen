@@ -8,6 +8,7 @@
 #include <tuple>
 
 #include "core/VariantJson.hpp"
+#include "haylen/core/EnumNames.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Component.hpp"
@@ -90,9 +91,11 @@ GuiInspector::NodeStyle GuiInspector::inspectStyle(Context& context, const Compo
     std::vector<MotionSet::Moving> moving;
     node.motions->collectMoving(node, moving);
     const std::span<const std::string> parts = node.getKindDescriptor().getParts();
+    const std::span<const StyleProperty> declared = node.getKindDescriptor().getStyleProperties();
     for (const MotionSet::Moving& entry : moving) {
         const std::string part = entry.part == 0 || entry.part > parts.size() ? std::string() : parts[entry.part - 1];
-        style.motions.push_back({.part = part, .property = entry.property, .transition = entry.transition, .elapsed = entry.elapsed});
+        const std::string property = entry.styleProperty ? declared[*entry.styleProperty].name : std::string(core::EnumNames<Transition::Property>::name(entry.property));
+        style.motions.push_back({.part = part, .property = property, .transition = entry.transition, .elapsed = entry.elapsed});
     }
 
     return style;

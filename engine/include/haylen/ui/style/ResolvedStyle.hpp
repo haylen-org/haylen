@@ -73,8 +73,9 @@ class ResolvedStyle final {
         Effects::Clip clip = Effects::Clip::None;
         std::optional<graphics2d::Glass> backdrop;
 
-        // The values of the style properties of the kind, in the order the kind declares them, which change at once when the style changes.
+        // The values of the style properties of the kind, in the order the kind declares them, with the transition of each as a place in the transitions of the style counted from 1, where 0 changes the property at once.
         std::vector<StyleProperty::Resolved> properties;
+        std::vector<std::uint8_t> propertyTransitions;
 
         // Whether the box paints anything, without its backdrop or with it.
         [[nodiscard]] bool isBoxPainted() const noexcept;
@@ -109,6 +110,12 @@ class ResolvedStyle final {
         return place != 0 ? &transitions[place - 1U] : nullptr;
     }
 
+    // How a style property of the kind moves in a part when the style changes to this one, by its place among the style properties of the kind, or null when it changes at once.
+    [[nodiscard]] const Transition* findPropertyTransition(const Part& part, std::size_t styleProperty) const noexcept {
+        const std::uint8_t place = styleProperty < part.propertyTransitions.size() ? part.propertyTransitions[styleProperty] : 0U;
+        return place != 0 ? &transitions[place - 1U] : nullptr;
+    }
+
     // Whether any property of the node or of a part moves when the style changes to this one.
     [[nodiscard]] bool hasTransitions() const noexcept {
         return !transitions.empty();
@@ -116,6 +123,7 @@ class ResolvedStyle final {
 
     // Gives a property of a part a transition, which the parts that move alike share.
     void setTransition(Part& part, Transition::Property property, const Transition& transition);
+    void setPropertyTransition(Part& part, std::size_t styleProperty, const Transition& transition);
     void clearTransitions() noexcept {
         transitions.clear();
     }
@@ -129,6 +137,8 @@ class ResolvedStyle final {
     }
 
   private:
+    [[nodiscard]] std::uint8_t addTransition(const Transition& transition);
+
     std::vector<Part> parts;
     std::vector<Transition> transitions;
     std::shared_ptr<const Style> textRoles;

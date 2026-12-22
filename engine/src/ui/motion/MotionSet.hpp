@@ -87,10 +87,11 @@ class MotionSet final {
     // How many nodes move.
     [[nodiscard]] std::size_t getRunningCount() const noexcept;
 
-    // One property of the node or of a part that moves to its style, for the tools: the place among the node and its parts, 0 for the node, with how it moves and the seconds it moved.
+    // One property of the node or of a part that moves to its style, for the tools: the place among the node and its parts, 0 for the node, the value of every style or the place of the style property of the kind that moves, with how it moves and the seconds it moved.
     struct Moving {
         std::size_t part = 0;
         Transition::Property property = Transition::Property::Background;
+        std::optional<std::size_t> styleProperty{};
         Transition transition;
         float elapsed = 0.0F;
     };
@@ -105,10 +106,11 @@ class MotionSet final {
         bool switched = false;
     };
 
-    // One property of one part, with its numbers in the number lists of the slot.
+    // One property of one part, with its numbers in the number lists of the slot. A channel of a style property of the kind names its place among the style properties of the kind, and `property` names the value of every style that moves only without one.
     struct Channel {
         std::uint16_t part = 0;
         Transition::Property property = Transition::Property::Background;
+        std::optional<std::uint16_t> styleProperty{};
         Transition transition;
         std::uint32_t first = 0;
         std::uint32_t count = 0;
@@ -163,12 +165,13 @@ class MotionSet final {
     [[nodiscard]] Slot& acquire(Component& node);
     [[nodiscard]] Slot* findSlot(const Component& node) const noexcept;
     void addStyleChannels(Slot& slot, std::size_t part, bool reduced);
+    void addPropertyChannels(Slot& slot, std::size_t part, bool reduced);
     static void addChannel(Slot& slot, Channel channel, std::span<const float> from, std::span<const float> to);
     [[nodiscard]] static Progress step(const Transition& transition, float& elapsed, std::span<const float> start, std::span<const float> end, std::span<float> value, std::span<float> velocity, float delta) noexcept;
     [[nodiscard]] static Progress stepCurve(const Transition& transition, float active, std::span<const float> start, std::span<const float> end, std::span<float> value, std::span<float> velocity, float delta) noexcept;
     [[nodiscard]] static Progress stepSpring(const Transition& transition, float time, std::span<const float> start, std::span<const float> end, std::span<float> value, std::span<float> velocity) noexcept;
     static void scatterChannel(Slot& slot, const Channel& channel);
-    static void markNode(Slot& slot, Transition::Property property);
+    static void markNode(Slot& slot, const Channel& channel);
     [[nodiscard]] static bool isResting(const Slot& slot) noexcept;
     void advanceSlot(Slot& slot, float delta);
     void releaseSlot(Slot& slot) noexcept;

@@ -1698,6 +1698,35 @@ TEST_F(ComponentTest, PaintsAKindOfAScriptWithTheStylePropertiesItDeclares) {
     EXPECT_NE(script.lua("ui.addComponent('dial', {styleProperties = {needle = 1}, style = {properties = {needle = 'accent'}}, build = print})").find("takes a number, as the style property \"needle\" of a \"dial\" does."), std::string::npos);
 }
 
+// The style properties of a kind of a script move through the transitions of its style, and its function "paint" receives the value of each frame of the motion.
+TEST_F(ComponentTest, MovesTheStylePropertiesOfAKindOfAScriptThroughItsTransitions) {
+    test::LuaFixture& script = getLuaFixture();
+    // clang-format off
+    script.runLua(R"(
+        ui = require('haylen.ui')
+        needleWidth = 0
+        ui.addComponent('gauge', {
+            styleProperties = {needle = '#2E9E62', needleWidth = 2},
+            style = {transitions = {needleWidth = {duration = 0.2, easing = {0, 0, 1, 1}}}},
+            variants = {warn = {properties = {needle = '#E67E22', needleWidth = 6}}},
+            paint = function(_, bounds, list, style)
+                list[#list + 1] = {draw = 'shape', bounds = {x = 0, y = 0, width = style.needleWidth, height = bounds.height}, color = style.needle}
+                needleWidth = style.needleWidth
+            end,
+        })
+    )");
+    // clang-format on
+    auto gui = mount(R"({"kind": "column", "padding": 20, "children": [{"kind": "gauge", "id": "fuel", "width": 200, "height": 40}]})");
+    frames();
+    gui->set("fuel", haylen::core::Json::parse(R"({"variant": "warn"})"));
+    frames(4);
+    EXPECT_EQ(script.lua("return tostring(needleWidth > 2 and needleWidth < 6)"), "true");
+    EXPECT_TRUE(findShape(0xE67E22FF).has_value());
+
+    frames(20);
+    EXPECT_EQ(script.lua("return tostring(needleWidth == 6)"), "true");
+}
+
 // A script describes to screen readers the pieces that a play area draws, every frame if it likes, and hears the actions of a screen reader on them as an event of the node.
 TEST_F(ComponentTest, DescribesTheElementsThatAPlayAreaDrawsFromLua) {
     test::LuaFixture& script = getLuaFixture();

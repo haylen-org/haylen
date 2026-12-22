@@ -65,7 +65,7 @@ ui.mount(ui.column{gap = 12,
 })
 ```
 
-A color of a style property may name a color role of the theme, such as `accent`, so it follows the theme. A style property changes at once when the style changes, since only the values of every node move through transitions. A change of its value paints the node again, so the function `paint` of a kind of a script runs again and receives the new values. A name that the kind does not declare, or a value of the other type, is an error. A class styles every kind that holds it, so a value of a class whose type differs from the style property of the same name of a kind sets nothing there, as a part of a class that a kind lacks styles nothing.
+A color of a style property may name a color role of the theme, such as `accent`, so it follows the theme. A style property moves through the transitions of the style like every other value, as [motion](#motion) explains, and a change of its value paints the node again, so the function `paint` of a kind of a script runs again in every frame of the motion and receives the value of that frame. A name that the kind does not declare, or a value of the other type, is an error, and no style property takes the name of a value that every style moves, such as `background`, since the transitions of a style name both. A class styles every kind that holds it, so a value of a class whose type differs from the style property of the same name of a kind sets nothing there, as a part of a class that a kind lacks styles nothing.
 
 A kind of Lua declares its style properties with `styleProperties` of [`ui.addComponent`](../lua-api/ui.md#uiaddcomponentkind-definition-options) and reads them in the fourth argument of its function `paint`. A kind of a plugin declares them in the field `styleProperties` of the description of [`haylen.ui.ComponentKinds`](../reference/contract.md) and reads them through `getStyleColor` and `getStyleNumber` of its painter, which also draws the box of a part with `drawBox` and gives its text color with `getTextColor`. A kind of C++ declares them with `KindBuilder::styleProperty` and reads them in the `properties` of the resolved style of the node or of a part, at the place that `KindDescriptor::findStyleProperty` gives.
 
@@ -190,6 +190,26 @@ A transition is a curve or a spring. A curve takes a duration and an easing, the
 
 Values move in the way that keeps them natural. Colors blend in Oklab with premultiplied alpha, so blue never passes through gray on its way to yellow and a color that fades keeps its hue. Gradients move stop by stop over the stops of both, a list of shadows that grows takes the new shadow out of a transparent copy of itself, lengths move side by side and corner by corner, and a corner that changes its shape passes through superellipses. Values that have no numbers between them, such as the style of a border, switch halfway.
 
+The style properties of a kind move the same way. The `transition` of a style moves them with every other value, a `transition` with `properties` moves the style properties it names, and `transitions` gives a style property a transition of its own by its name. A color blends in Oklab and a number moves straight, from the value on the screen, by a curve or a spring, and the paint of the kind receives the value of each frame: the function `paint` of a kind of a script, `getStyleColor` and `getStyleNumber` of the painter of a kind of a plugin and the resolved style that `Component::getStyle` gives a kind of C++.
+
+```lua
+local ui = require('haylen.ui')
+
+ui.addComponent('gauge', {
+    properties = {level = 0.5},
+    styleProperties = {needle = 'accent', needleWidth = 3},
+    style = {
+        transitions = {needle = 'motion.short', needleWidth = {spring = 'motion.snappy'}},
+        hovered = {properties = {needleWidth = 6}},
+    },
+    variants = {warning = {properties = {needle = 'warning'}}},
+    paint = function(gauge, bounds, list, style)
+        local x = bounds.width * gauge.level
+        list[#list + 1] = {draw = 'line', points = {x, 0, x, bounds.height}, width = style.needleWidth, color = style.needle}
+    end,
+})
+```
+
 The `transform` value moves and scales a node around its center only on the screen. Its input stays where its layout puts it, which suits a press that shrinks a button or a card that lifts.
 
 ### Appearing and disappearing
@@ -222,7 +242,7 @@ gui:replaceChildren('list', {ui.label{id = 'b', text = 'Bread'}, ui.label{id = '
 
 ### Reduced motion
 
-When the system asks for reduced motion, a transition whose `motion` is `'decorative'`, the default, ends at once. An `'essential'` transition, one that tells the person what changed, becomes a short cross-fade of its colors and its opacity, while its sizes, places and corners change at once. Layout motion follows the same rule, and an essential slide fades the child in at its new place. A style can also give looks of its own under the `reducedMotion` condition.
+When the system asks for reduced motion, a transition whose `motion` is `'decorative'`, the default, ends at once. An `'essential'` transition, one that tells the person what changed, becomes a short cross-fade of its colors, its opacity and the style properties of the kind, while its sizes, places and corners change at once. Layout motion follows the same rule, and an essential slide fades the child in at its new place. A style can also give looks of its own under the `reducedMotion` condition.
 
 ```lua
 local ui = require('haylen.ui')

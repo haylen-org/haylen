@@ -185,6 +185,10 @@ void StyleWriter::writeMotion(const MotionStyle& motion, core::Json& out) {
         }
     }
 
+    for (const auto& [name, transition] : motion.styleProperties) {
+        transitions[name] = writeTransition(transition);
+    }
+
     if (!transitions.empty()) {
         out["transitions"] = transitions;
     }

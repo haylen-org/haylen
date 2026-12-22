@@ -139,7 +139,7 @@ TEST_F(GuiInspectorTest, ListsTheTransitionsInProgress) {
     hover(*gui, "play");
 
     const GuiInspector::NodeStyle style = GuiInspector::inspectStyle(getUi().getContext(), getComponent(*gui, "play"));
-    const auto background = std::ranges::find(style.motions, Transition::Property::Background, &GuiInspector::Motion::property);
+    const auto background = std::ranges::find(style.motions, "background", &GuiInspector::Motion::property);
     ASSERT_NE(background, style.motions.end());
     EXPECT_TRUE(background->part.empty());
     EXPECT_FLOAT_EQ(background->transition.duration, 0.5F);

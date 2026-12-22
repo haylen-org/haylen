@@ -2,13 +2,16 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include <span>
 
 #include "haylen/math/Easing.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/Context.hpp"
+#include "haylen/ui/KindDescriptor.hpp"
 #include "haylen/ui/motion/Interpolation.hpp"
 #include "haylen/ui/style/StyleBlock.hpp"
+#include "haylen/ui/style/StyleProperty.hpp"
 
 namespace haylen::ui {
 
@@ -38,6 +41,7 @@ bool MotionSet::moveStyle(Component& node, const ResolvedStyle& onScreen, const 
 
     for (std::size_t part = 0; part < target.getParts().size(); ++part) {
         addStyleChannels(slot, part, reduced);
+        addPropertyChannels(slot, part, reduced);
     }
 
     slot.held = false;
@@ -81,6 +85,36 @@ void MotionSet::addStyleChannels(Slot& slot, std::size_t part, bool reduced) {
     }
 }
 
+// A style property of the kind changes only what the kind paints, so reduced motion treats it as a color, which an essential transition blends.
+void MotionSet::addPropertyChannels(Slot& slot, std::size_t part, bool reduced) {
+    const ResolvedStyle::Part& from = slot.from.getParts()[part];
+    const ResolvedStyle::Part& to = slot.target.getParts()[part];
+    const std::span<const StyleProperty> declared = slot.node->getKindDescriptor().getStyleProperties();
+    for (std::size_t index = 0; index < to.properties.size(); ++index) {
+        const Transition* found = slot.target.findPropertyTransition(to, index);
+        if (found == nullptr) {
+            continue;
+        }
+
+        const Transition transition = reduced ? found->reduced(Transition::Property::Color) : *found;
+        if (transition.isInstant()) {
+            continue;
+        }
+
+        const bool color = declared[index].isColor();
+        fromNumbers.clear();
+        toNumbers.clear();
+        Interpolation::gatherStyleProperty(from.properties[index], color, fromNumbers);
+        Interpolation::gatherStyleProperty(to.properties[index], color, toNumbers);
+        if (fromNumbers == toNumbers) {
+            continue;
+        }
+
+        const Channel channel{.part = static_cast<std::uint16_t>(part), .styleProperty = static_cast<std::uint16_t>(index), .transition = transition};
+        addChannel(slot, channel, fromNumbers, toNumbers);
+    }
+}
+
 void MotionSet::addChannel(Slot& slot, Channel channel, std::span<const float> from, std::span<const float> to) {
     channel.first = static_cast<std::uint32_t>(slot.start.size());
     channel.count = static_cast<std::uint32_t>(from.size());
@@ -88,7 +122,7 @@ void MotionSet::addChannel(Slot& slot, Channel channel, std::span<const float> f
     slot.end.insert(slot.end.end(), to.begin(), to.end());
     slot.value.insert(slot.value.end(), from.begin(), from.end());
 
-    const auto previous = std::ranges::find_if(slot.previous, [&channel](const Channel& entry) { return entry.part == channel.part && entry.property == channel.property && entry.count == channel.count; });
+    const auto previous = std::ranges::find_if(slot.previous, [&channel](const Channel& entry) { return entry.part == channel.part && entry.property == channel.property && entry.styleProperty == channel.styleProperty && entry.count == channel.count; });
     if (previous != slot.previous.end()) {
         const std::span<const float> carried = std::span<const float>(slot.previousVelocity).subspan(previous->first, previous->count);
         slot.velocity.insert(slot.velocity.end(), carried.begin(), carried.end());
@@ -254,7 +288,7 @@ void MotionSet::advanceSlot(Slot& slot, float delta) {
             const std::span<float> velocity = std::span(slot.velocity).subspan(channel.first, channel.count);
             channel.progress = step(channel.transition, channel.elapsed, std::span(slot.start).subspan(channel.first, channel.count), std::span(slot.end).subspan(channel.first, channel.count), value, velocity, delta);
             scatterChannel(slot, channel);
-            markNode(slot, channel.property);
+            markNode(slot, channel);
             running = running || channel.progress.running;
         }
 
@@ -338,14 +372,25 @@ MotionSet::Progress MotionSet::stepSpring(const Transition& transition, float ti
 
 void MotionSet::scatterChannel(Slot& slot, const Channel& channel) {
     const std::span<const float> numbers = std::span<const float>(slot.value).subspan(channel.first, channel.count);
+    if (channel.styleProperty) {
+        const bool color = slot.node->getKindDescriptor().getStyleProperties()[*channel.styleProperty].isColor();
+        Interpolation::scatterStyleProperty(numbers, color, slot.shown.getParts()[channel.part].properties[*channel.styleProperty]);
+        return;
+    }
+
     const ResolvedStyle::Part& from = slot.from.getParts()[channel.part];
     const ResolvedStyle::Part& to = slot.target.getParts()[channel.part];
     Interpolation::scatter(numbers, from, to, channel.progress.switched, channel.property, slot.shown.getParts()[channel.part]);
 }
 
-// A property of the box records the highlight again, the color of the text the paint, and a length lays the node out again, unless the node departs and no longer takes room, while the opacity, the tint and the transform apply as the node replays its paint.
-void MotionSet::markNode(Slot& slot, Transition::Property property) {
-    switch (property) {
+// A property of the box records the highlight again, the color of the text and a style property of the kind the paint, and a length lays the node out again, unless the node departs and no longer takes room, while the opacity, the tint and the transform apply as the node replays its paint.
+void MotionSet::markNode(Slot& slot, const Channel& channel) {
+    if (channel.styleProperty) {
+        slot.node->markStyleReach(StyleBlock::kReachPaint, false);
+        return;
+    }
+
+    switch (channel.property) {
     case Transition::Property::Background:
     case Transition::Property::Border:
     case Transition::Property::Radius:
@@ -430,7 +475,8 @@ void MotionSet::collectMoving(const Component& node, std::vector<Moving>& out) c
 
     for (const Channel& channel : slot->channels) {
         if (channel.progress.running) {
-            out.push_back({.part = channel.part, .property = channel.property, .transition = channel.transition, .elapsed = channel.elapsed});
+            const std::optional<std::size_t> styleProperty = channel.styleProperty ? std::optional<std::size_t>(*channel.styleProperty) : std::nullopt;
+            out.push_back({.part = channel.part, .property = channel.property, .styleProperty = styleProperty, .transition = channel.transition, .elapsed = channel.elapsed});
         }
     }
 }

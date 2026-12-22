@@ -59,10 +59,10 @@ class GuiInspector final {
         bool applied = false;
     };
 
-    // A property of the node or of a part that moves to the style of the node, with its transition and the seconds it moved.
+    // A property of the node or of a part that moves to the style of the node, a value of every style or a style property of the kind by its name, with its transition and the seconds it moved.
     struct Motion {
         std::string part;
-        Transition::Property property = Transition::Property::Background;
+        std::string property;
         Transition transition;
         float elapsed = 0.0F;
     };

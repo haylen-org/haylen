@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -73,6 +74,7 @@ class ComponentStyle final {
   private:
     static void requireProperties(const PartStyle& part, const KindDescriptor& kind, const std::string& path);
     static void requireProperties(const StyleBlock& block, const KindDescriptor& kind, const std::string& path);
+    static std::size_t requireStyleProperty(const KindDescriptor& kind, std::string_view name, const std::string& path);
     [[nodiscard]] static std::string listNames(std::span<const std::string_view> names);
     [[nodiscard]] static bool hasLayoutValues(const PartStyle& part) noexcept;
     [[nodiscard]] static bool hasLayoutChange(const PartStyle* from, const PartStyle* to) noexcept;

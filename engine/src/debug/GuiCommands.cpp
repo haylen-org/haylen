@@ -12,7 +12,6 @@
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/InteractionState.hpp"
 #include "haylen/ui/Ui.hpp"
-#include "haylen/ui/motion/Transition.hpp"
 #include "haylen/ui/style/StyleLayer.hpp"
 #include "haylen/ui/tools/GuiInspector.hpp"
 
@@ -70,7 +69,7 @@ std::string GuiCommands::describeStyle(ui::Ui& ui, std::string_view id) {
         }
 
         for (const ui::GuiInspector::Motion& motion : style.motions) {
-            appendLine(text, std::format("  {}{} moves, {:.2f} s in", motion.part.empty() ? "" : motion.part + ".", core::EnumNames<ui::Transition::Property>::name(motion.property), motion.elapsed));
+            appendLine(text, std::format("  {}{} moves, {:.2f} s in", motion.part.empty() ? "" : motion.part + ".", motion.property, motion.elapsed));
         }
 
         return text;

@@ -21,14 +21,22 @@ bool ResolvedStyle::Part::isPainted() const noexcept {
     return isBoxPainted() || backdrop.has_value();
 }
 
-// A style holds few distinct transitions, mostly the one a theme gives a whole component, so the parts that move alike point to one of them.
 void ResolvedStyle::setTransition(Part& part, Transition::Property property, const Transition& transition) {
+    part.transitions[static_cast<std::size_t>(property)] = addTransition(transition);
+}
+
+void ResolvedStyle::setPropertyTransition(Part& part, std::size_t styleProperty, const Transition& transition) {
+    part.propertyTransitions[styleProperty] = addTransition(transition);
+}
+
+// A style holds few distinct transitions, mostly the one a theme gives a whole component, so the parts and the style properties that move alike point to one of them.
+std::uint8_t ResolvedStyle::addTransition(const Transition& transition) {
     const std::size_t place = static_cast<std::size_t>(std::ranges::find(transitions, transition) - transitions.begin());
     if (place == transitions.size()) {
         transitions.push_back(transition);
     }
 
-    part.transitions[static_cast<std::size_t>(property)] = static_cast<std::uint8_t>(place + 1);
+    return static_cast<std::uint8_t>(place + 1);
 }
 
 } // namespace haylen::ui
