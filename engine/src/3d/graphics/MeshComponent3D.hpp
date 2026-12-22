@@ -10,6 +10,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "haylen/3d/animation/Animator3D.hpp"
 #include "haylen/3d/animation/Skin3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
@@ -27,7 +28,7 @@
 
 namespace haylen::graphics3d {
 
-// The `mesh3d` component type of 3D nodes: an instance of a mesh with its materials in the render world of the world of its tree, at the world transform of its node. The type runs in no phase of the nodes: before each frame draws, `sync` places only the instances of the nodes whose world state changed since, so a tree at rest costs nothing however many meshes it holds, besides the skinned meshes, which take the pose of the animator that bends them in every frame. It places its instances for the pick of the debug tools as the transforms of their nodes, which the app edits.
+// The `mesh3d` component type of 3D nodes: an instance of a mesh with its materials in the render world of the world of its tree, at the world transform of its node. The type runs in no phase of the nodes: before each frame draws, `sync` places only the instances of the nodes whose world state changed since, so a tree at rest costs nothing however many meshes it holds, besides the skinned meshes, which take the pose of the animator that bends them in every frame, and the meshes with morph targets, which take the weights that the tracks of weights of the animator above them mix in every frame. It places its instances for the pick of the debug tools as the transforms of their nodes, which the app edits.
 class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::PickSource {
   public:
     // The values of an instance that a component sets, with the meanings of `RenderWorld3D::InstanceOptions`. An instance shows while its component is visible and its node is visible in the hierarchy.
@@ -104,7 +105,7 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
         // Moves the mesh of the component by the weights of its morph targets, as `RenderWorld3D::setMorphWeights` moves an instance, with its errors from the next `sync`, or leaves them at 0 for no weights.
         void setMorphWeights(std::size_t index, std::vector<float> weights);
 
-        // Follows the render world of the tree, adds the instances that wait, places those of the nodes that moved and poses the skinned ones.
+        // Follows the render world of the tree, adds the instances that wait, places those of the nodes that moved, poses the skinned ones and moves the morphed ones by the weights of the animator above them.
         void sync();
 
         // The node whose mesh shows as the instance of the world, or nothing when no node of the tree holds it.
@@ -121,6 +122,11 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
         void show(const Entry& entry);
         void wait(std::size_t index);
         void pose(const Entry& entry);
+        void morph(const Entry& entry);
+        void followMorphs(std::size_t index);
+
+        // The nearest animator at or above the node, or nothing.
+        [[nodiscard]] std::optional<animation3d::Animator3D> findAnimator(const nodes3d::Node3D& node) const;
 
         std::shared_ptr<const nodes::ComponentType> animators;
         std::shared_ptr<Attachments> attachments;
@@ -130,6 +136,7 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
         std::unordered_map<std::uint32_t, std::size_t> bySlot;
         std::vector<std::size_t> pending;
         std::vector<std::size_t> skinned;
+        std::vector<std::size_t> morphed;
         std::vector<std::uint32_t> moved;
     };
 

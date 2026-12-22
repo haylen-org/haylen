@@ -65,6 +65,21 @@ TEST_F(Animator3DTest, PlaysItsClipOnNodesAndBones) {
     EXPECT_EQ(lua("animator.clip = nil return tostring(animator.clip)"), "nil");
 }
 
+// An animator mixes the weights of the morph targets that its clip keys on a node of its subtree, which a mesh with morph targets on that node takes.
+TEST_F(Animator3DTest, ReadsTheMorphWeightsThatItsClipKeys) {
+    // clang-format off
+    fixture.runLua(R"(
+        smile = animation3d.newTrack({target = 'Hips', property = 'weights', type = 'weights', times = {0, 1}, values = {0, 1, 1, 0}})
+        animator:addClip(animation3d.newClip({name = 'smile', tracks = {smile}}))
+        animator.clip = 'smile'
+        animator.paused = true
+        animator.time = 0.5
+    )");
+    // clang-format on
+    fixture.frames(1);
+    EXPECT_EQ(lua("local weights = animator:morphWeights(character:find('Hips')) return string.format('%d %.2f %.2f %d', #weights, weights[1], weights[2], #animator:morphWeights(character))"), "2 0.50 0.50 0");
+}
+
 // An animator joins the snapshots as a part, which takes its clip and its time back to a step.
 TEST_F(Animator3DTest, RollsBackItsClipAndTimeThroughTheSnapshots) {
     // clang-format off

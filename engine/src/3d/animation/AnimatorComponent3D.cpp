@@ -164,6 +164,7 @@ void AnimatorComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
         }
         if (animator.player) {
             animator.writeNodes();
+            animator.writeWeights();
             animator.applyTracks();
         }
     }
@@ -354,10 +355,13 @@ void AnimatorComponent3D::Animator::start() {
     boneTracks.clear();
     nodeTracks.clear();
     pluginTracks.clear();
+    weightsTracks.clear();
+    morphWeights.clear();
     fading.reset();
     fadingBoneTracks.clear();
     fadingNodeTracks.clear();
     fadingPluginTracks.clear();
+    fadingWeightsTracks.clear();
     if (!playing) {
         return;
     }
@@ -386,9 +390,10 @@ void AnimatorComponent3D::Animator::crossFade(std::string name, const animation:
     fadeDuration = with.seconds;
     fadeCurve = with.curve;
     fadeSync = with.sync;
-    bindTracks(fading->getClip(), fadingBoneTracks, fadingNodeTracks, fadingPluginTracks);
+    bindTracks(fading->getClip(), fadingBoneTracks, fadingNodeTracks, fadingPluginTracks, fadingWeightsTracks);
     matchFading();
     bindRoot();
+    gatherWeights();
 }
 
 void AnimatorComponent3D::Animator::connect(ClipPlayer3D& played) {
@@ -656,7 +661,9 @@ void AnimatorComponent3D::Animator::advanceFade(float deltaSeconds) {
         fadingBoneTracks.clear();
         fadingNodeTracks.clear();
         fadingPluginTracks.clear();
+        fadingWeightsTracks.clear();
         matchFading();
+        gatherWeights();
     }
 }
 
@@ -671,37 +678,50 @@ void AnimatorComponent3D::Animator::restoreFade(const Animator3D::State& state) 
         fadingBoneTracks.clear();
         fadingNodeTracks.clear();
         fadingPluginTracks.clear();
+        fadingWeightsTracks.clear();
         matchFading();
+        gatherWeights();
         return;
     }
 
     if (!fading || fading->getClip().getName() != state.fading) {
         fading = std::make_unique<ClipPlayer3D>(findClip(state.fading), ClipPlayer3D::Options{});
-        bindTracks(fading->getClip(), fadingBoneTracks, fadingNodeTracks, fadingPluginTracks);
+        bindTracks(fading->getClip(), fadingBoneTracks, fadingNodeTracks, fadingPluginTracks, fadingWeightsTracks);
         matchFading();
         bindRoot();
+        gatherWeights();
     }
     fading->restore(*state.fadingPlayer);
 }
 
 void AnimatorComponent3D::Animator::bind() {
-    bindTracks(player->getClip(), boneTracks, nodeTracks, pluginTracks);
+    bindTracks(player->getClip(), boneTracks, nodeTracks, pluginTracks, weightsTracks);
     if (fading) {
-        bindTracks(fading->getClip(), fadingBoneTracks, fadingNodeTracks, fadingPluginTracks);
+        bindTracks(fading->getClip(), fadingBoneTracks, fadingNodeTracks, fadingPluginTracks, fadingWeightsTracks);
     }
     matchFading();
     bindRoot();
+    gatherWeights();
 }
 
 // A track of a plugin is found when the clip starts, so a plugin that adds its track later reaches the clips that start after it.
-void AnimatorComponent3D::Animator::bindTracks(const Clip3D& played, std::vector<BoneTrack>& bones, std::vector<NodeTrack>& nodes, std::vector<PluginTrack>& plugins) const {
+void AnimatorComponent3D::Animator::bindTracks(const Clip3D& played, std::vector<BoneTrack>& bones, std::vector<NodeTrack>& nodes, std::vector<PluginTrack>& plugins, std::vector<WeightsTrack>& weights) const {
     bones.clear();
     nodes.clear();
     plugins.clear();
+    weights.clear();
     const std::span<const Track3D> tracks = played.getTracks();
     for (std::size_t index = 0; index < tracks.size(); ++index) {
         const Track3D& track = tracks[index];
         const std::size_t offset = played.getValueOffset(index);
+        if (track.getType() == Track3D::Type::Weights) {
+            nodes3d::Node3D target = findNode(node, track.getTarget());
+            if (target.isValid()) {
+                weights.push_back({.offset = offset, .count = track.getComponentCount(), .node = std::move(target)});
+            }
+            continue;
+        }
+
         const std::optional<Part> part = partOf(track);
         if (!part) {
             if (animation->hasTrack(track.getProperty())) {
@@ -764,6 +784,27 @@ void AnimatorComponent3D::Animator::matchFading() {
             }
         }
     }
+}
+
+// A node keeps its place while both clips key it, so the clip that fades out moves the weights that the playing clip wrote there.
+void AnimatorComponent3D::Animator::gatherWeights() {
+    morphWeights.clear();
+    for (std::vector<WeightsTrack>* tracks : {&weightsTracks, &fadingWeightsTracks}) {
+        for (WeightsTrack& track : *tracks) {
+            const auto found = std::ranges::find(morphWeights, track.node, &MorphWeights::node);
+            track.slot = static_cast<std::size_t>(found - morphWeights.begin());
+            if (found == morphWeights.end()) {
+                morphWeights.push_back({.node = track.node, .weights = std::vector<float>(track.count, 0.0F)});
+            } else if (found->weights.size() < track.count) {
+                found->weights.resize(track.count, 0.0F);
+            }
+        }
+    }
+}
+
+const AnimatorComponent3D::MorphWeights* AnimatorComponent3D::Animator::findMorphWeights(const nodes3d::Node3D& target) const noexcept {
+    const auto found = std::ranges::find(morphWeights, target, &MorphWeights::node);
+    return found != morphWeights.end() ? &*found : nullptr;
 }
 
 void AnimatorComponent3D::Animator::setBlend(std::optional<Animator3D::Blend> value) {
@@ -1011,6 +1052,33 @@ void AnimatorComponent3D::Animator::writeNodes() const {
         case Part::Scale:
             moved.setScale(PoseBlend3D::overrideVector(moved.getScale(), {value[0], value[1], value[2]}, share));
             break;
+        }
+    }
+}
+
+// The clip that fades out moves the weights of each node that the playing clip keys too from those of the playing clip toward its own by the share of the fade that is left, and the weights of a node that only it keys fall to zero with the fade.
+void AnimatorComponent3D::Animator::writeWeights() {
+    for (MorphWeights& entry : morphWeights) {
+        std::ranges::fill(entry.weights, 0.0F);
+    }
+
+    const std::span<const float> values = player->getValues();
+    for (const WeightsTrack& track : weightsTracks) {
+        std::copy_n(values.begin() + static_cast<std::ptrdiff_t>(track.offset), track.count, morphWeights[track.slot].weights.begin());
+    }
+
+    if (!fading) {
+        return;
+    }
+
+    const float share = getFadingShare();
+    const std::span<const float> fadingValues = fading->getValues();
+    for (const WeightsTrack& track : fadingWeightsTracks) {
+        const bool keyed = std::ranges::any_of(weightsTracks, [&track](const WeightsTrack& playing) { return playing.slot == track.slot; });
+        std::vector<float>& weights = morphWeights[track.slot].weights;
+        for (std::size_t target = 0; target < track.count; ++target) {
+            const float value = fadingValues[track.offset + target];
+            weights[target] = keyed ? weights[target] + ((value - weights[target]) * share) : value * share;
         }
     }
 }

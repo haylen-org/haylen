@@ -68,6 +68,20 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         Part part = Part::Position;
     };
 
+    // A track of the weights of the morph targets of a node, with the place of the weights of that node among the weights that the animator mixes.
+    struct WeightsTrack {
+        std::size_t offset = 0;
+        std::size_t count = 0;
+        nodes3d::Node3D node{};
+        std::size_t slot = 0;
+    };
+
+    // The weights of the morph targets of one node as of the last update, mixed from the playing clip and the clip that fades out.
+    struct MorphWeights {
+        nodes3d::Node3D node{};
+        std::vector<float> weights{};
+    };
+
     // A track of a clip whose property names a track of a plugin, with the count of its numbers and the track of the clip that fades out for the same target, whose value the crossfade mixes in.
     struct PluginTrack {
         std::size_t offset = 0;
@@ -125,6 +139,8 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         std::vector<BoneTrack> boneTracks{};
         std::vector<NodeTrack> nodeTracks{};
         std::vector<PluginTrack> pluginTracks{};
+        std::vector<WeightsTrack> weightsTracks{};
+        std::vector<MorphWeights> morphWeights{};
         std::vector<Layer> layers{};
         std::shared_ptr<Listeners> listeners = std::make_shared<Listeners>();
 
@@ -136,6 +152,7 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         std::vector<BoneTrack> fadingBoneTracks{};
         std::vector<NodeTrack> fadingNodeTracks{};
         std::vector<PluginTrack> fadingPluginTracks{};
+        std::vector<WeightsTrack> fadingWeightsTracks{};
         float fade = 0.0F;
         float fadeDuration = 0.0F;
         math::Easing::Type fadeCurve = math::Easing::Type::Linear;
@@ -191,15 +208,21 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         // Gives the animator a skeleton, with a pose at its rest, or takes it away for null, and binds the tracks again.
         void setSkeleton(std::shared_ptr<const Skeleton3D> value);
 
-        // Binds the tracks of the playing clip, and of the clip that fades out, to the bones of the skeleton by their names, the others that move a transform to the nodes of the subtree of the animator by their names, and those whose property names a track of a plugin to that track. Throws `std::invalid_argument` for a track of a plugin that a clip keys with other values than one to four numbers.
+        // Binds the tracks of the playing clip, and of the clip that fades out, to the bones of the skeleton by their names, the others that move a transform or the weights of morph targets to the nodes of the subtree of the animator by their names, and those whose property names a track of a plugin to that track. Throws `std::invalid_argument` for a track of a plugin that a clip keys with other values than one to four numbers.
         void bind();
-        void bindTracks(const Clip3D& played, std::vector<BoneTrack>& bones, std::vector<NodeTrack>& nodes, std::vector<PluginTrack>& plugins) const;
+        void bindTracks(const Clip3D& played, std::vector<BoneTrack>& bones, std::vector<NodeTrack>& nodes, std::vector<PluginTrack>& plugins, std::vector<WeightsTrack>& weights) const;
 
         // Throws `std::invalid_argument` for a track of a plugin that the clip keys with other values than one to four numbers.
         void checkTracks(const Clip3D& played) const;
 
         // Pairs each track of a plugin of the playing clip with the one of the clip that fades out for the same target.
         void matchFading();
+
+        // Gives every node that a track of weights of the playing clip or of the clip that fades out keys its weights, for as many morph targets as its longest track.
+        void gatherWeights();
+
+        // The weights of the morph targets of the node as of the last update, or null for a node that no track of weights keys.
+        [[nodiscard]] const MorphWeights* findMorphWeights(const nodes3d::Node3D& target) const noexcept;
 
         // Sets the blend or takes it away, with the errors of `Animator3D::setBlend`.
         void setBlend(std::optional<Animator3D::Blend> value);
@@ -252,9 +275,10 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         // Whether the pose of the update holds the playing clip alone, which animators of the same skeleton, clip, time and root motion share.
         [[nodiscard]] bool isShareable() const noexcept;
 
-        // Writes the values of the playing clip, of the clip that fades out and of the layers into the pose, and those of the playing clip and of the clip that fades out into the nodes of the tracks.
+        // Writes the values of the playing clip, of the clip that fades out and of the layers into the pose, and those of the playing clip and of the clip that fades out into the nodes of the tracks and the weights of their morph targets.
         void writeBones();
         void writeNodes() const;
+        void writeWeights();
 
         // Throws for a bone of the mask of a layer that the skeleton lacks.
         void checkMask(const Skeleton3D* checked, std::string_view layer, const Animator3D::Layer& settings) const;

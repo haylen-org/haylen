@@ -16,6 +16,7 @@
 #include "haylen/3d/animation/ClipPlayer3D.hpp"
 #include "haylen/3d/animation/Pose3D.hpp"
 #include "haylen/3d/animation/Skeleton3D.hpp"
+#include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/animation/Event.hpp"
 #include "haylen/animation/Loop.hpp"
 #include "haylen/animation/StateGraphPlayer.hpp"
@@ -173,6 +174,9 @@ class Animator3D final {
 
     // The pose of the skeleton as of the last update, with its model matrices computed, or null without a skeleton.
     [[nodiscard]] const Pose3D* getPose() const;
+
+    // The weights of the morph targets of a node of the subtree of the animator as of the last update, mixed from the tracks of weights of the playing clip and of the clip that fades out, or none for a node that no track of weights keys, whose mesh keeps the weights it holds.
+    [[nodiscard]] std::span<const float> getMorphWeights(const nodes3d::Node3D& target) const;
 
     // Adds a layer over the clip of the animator and the layers it holds, which starts its clip from the start. Throws `std::invalid_argument` for an empty name, a name the animator holds already, a clip that the animator lacks, a weight or a weight of the mask outside 0 to 1, a speed that is not finite and a bone of the mask that the skeleton lacks.
     void addLayer(std::string_view name, const Layer& layer);

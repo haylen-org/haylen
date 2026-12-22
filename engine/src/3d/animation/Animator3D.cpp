@@ -165,6 +165,11 @@ const Pose3D* Animator3D::getPose() const {
     return animator.pose ? &*animator.pose : nullptr;
 }
 
+std::span<const float> Animator3D::getMorphWeights(const nodes3d::Node3D& target) const {
+    const AnimatorComponent3D::MorphWeights* found = AnimatorComponent3D::find(component).animator.findMorphWeights(target);
+    return found != nullptr ? std::span<const float>(found->weights) : std::span<const float>();
+}
+
 void Animator3D::addLayer(std::string_view name, const Layer& layer) {
     const AnimatorComponent3D::Target target = AnimatorComponent3D::find(component);
     target.animator.addLayer(name, layer);

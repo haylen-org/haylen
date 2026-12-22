@@ -3,11 +3,11 @@
 #include <algorithm>
 #include <memory>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <utility>
 #include <vector>
 
-#include "haylen/3d/animation/Animator3D.hpp"
 #include "haylen/3d/animation/Pose3D.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
 
@@ -129,11 +129,13 @@ void MeshComponent3D::Pool::remove(std::size_t index) {
     bySlot.erase(entries[index].node.getIndex());
     std::erase(pending, index);
     std::erase(skinned, index);
+    std::erase(morphed, index);
     const std::size_t last = entries.size() - 1;
     if (index != last) {
         entries[index] = std::move(entries[last]);
         std::ranges::replace(pending, last, index);
         std::ranges::replace(skinned, last, index);
+        std::ranges::replace(morphed, last, index);
         bySlot[entries[index].node.getIndex()] = index;
     }
 
@@ -163,6 +165,7 @@ void MeshComponent3D::Pool::copy(std::size_t index, const nodes::Node& node) {
     }
 
     if (entries[made].mesh.isValid()) {
+        followMorphs(made);
         wait(made);
     }
 }
@@ -182,7 +185,16 @@ void MeshComponent3D::Pool::setMesh(std::size_t index, Mesh3D mesh, std::vector<
     release(entry);
     entry.mesh = std::move(mesh);
     entry.materials = std::move(materials);
+    followMorphs(index);
     wait(index);
+}
+
+// A mesh with morph targets follows the tracks of weights of the animator above it, which only the plugin of 3D animation brings.
+void MeshComponent3D::Pool::followMorphs(std::size_t index) {
+    std::erase(morphed, index);
+    if (animators && entries[index].mesh.hasMorphTargets()) {
+        morphed.push_back(index);
+    }
 }
 
 void MeshComponent3D::Pool::setSkin(std::size_t index, std::shared_ptr<const animation3d::Skin3D> skin) {
@@ -243,6 +255,10 @@ void MeshComponent3D::Pool::sync() {
     for (const std::size_t index : skinned) {
         pose(entries[index]);
     }
+
+    for (const std::size_t index : morphed) {
+        morph(entries[index]);
+    }
 }
 
 // A skinned mesh shows the rest of its vertices until an animator of the skeleton of its skin holds a pose.
@@ -251,19 +267,45 @@ void MeshComponent3D::Pool::pose(const Entry& entry) {
         return;
     }
 
-    nodes3d::Node3D holder = entry.node;
+    const std::optional<animation3d::Animator3D> animator = findAnimator(entry.node);
+    if (!animator) {
+        return;
+    }
+
+    const animation3d::Pose3D* current = animator->getPose();
+    if (current != nullptr && current->getSkeletonPointer() == entry.skin->getSkeletonPointer()) {
+        attached->setPose(*entry.instance, *entry.skin, *current);
+    }
+}
+
+// A mesh keeps the weights it holds while no track of weights of the animator above it keys its node.
+void MeshComponent3D::Pool::morph(const Entry& entry) {
+    if (!entry.instance || !entry.node.isValid()) {
+        return;
+    }
+
+    const std::optional<animation3d::Animator3D> animator = findAnimator(entry.node);
+    if (!animator) {
+        return;
+    }
+
+    const std::span<const float> weights = animator->getMorphWeights(entry.node);
+    if (!weights.empty()) {
+        attached->setMorphWeights(*entry.instance, weights);
+    }
+}
+
+std::optional<animation3d::Animator3D> MeshComponent3D::Pool::findAnimator(const nodes3d::Node3D& node) const {
+    nodes3d::Node3D holder = node;
     while (holder.isValid() && !tree.getComponents().has(holder, *animators)) {
         holder = holder.getParent();
     }
 
     if (!holder.isValid()) {
-        return;
+        return std::nullopt;
     }
 
-    const animation3d::Pose3D* current = animation3d::Animator3D(nodes::Component(holder, animators)).getPose();
-    if (current != nullptr && current->getSkeletonPointer() == entry.skin->getSkeletonPointer()) {
-        attached->setPose(*entry.instance, *entry.skin, *current);
-    }
+    return animation3d::Animator3D(nodes::Component(holder, animators));
 }
 
 void MeshComponent3D::Pool::releaseAll() {

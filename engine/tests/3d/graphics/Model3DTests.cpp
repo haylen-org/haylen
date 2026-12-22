@@ -9,6 +9,8 @@
 
 #include "haylen/3d/animation/Animation3DPlugin.hpp"
 #include "haylen/3d/animation/Animator3D.hpp"
+#include "haylen/3d/animation/Clip3D.hpp"
+#include "haylen/3d/animation/Track3D.hpp"
 #include "haylen/3d/gltf/ReadError.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
@@ -199,6 +201,38 @@ TEST_F(Model3DTest, PlacesACharacterInATree) {
 
     app.frames(1);
     EXPECT_EQ(graphics().getRenderWorld(*nodesWorld)->size(), 1U);
+}
+
+// A mesh starts from the morph weights of its node, and the animation of the weights of the file moves them as the animator plays it, crossfading into the weights of a clip that keys the same node.
+TEST_F(Model3DTest, AnimatesTheMorphWeightsOfAMesh) {
+    const Model3D model = load("morph.glb");
+    const nodes3d::Node3D root = graphics().instantiate(model, *tree, {}, {});
+    app.frames(1);
+    const std::shared_ptr<RenderWorld3D> world = graphics().getRenderWorld(*nodesWorld);
+    ASSERT_EQ(world->size(), 1U);
+    EXPECT_EQ(world->getInstances().morphWeights[0], (std::vector<float>{0.25F, 0.75F}));
+
+    const animation3d::Animation3DPlugin& animation = app.engine().getService<animation3d::Animation3DPlugin>();
+    animation3d::Animator3D animator(root.findComponent(animation.getAnimatorType()));
+    animator.setClip("animation 0");
+    animator.setPaused(true);
+    animator.setTime(0.5F);
+    app.frames(1);
+    const nodes3d::Node3D quad = root.find("Quad");
+    ASSERT_EQ(animator.getMorphWeights(quad).size(), 2U);
+    EXPECT_NEAR(world->getInstances().morphWeights[0][0], 0.5F, 1e-5F);
+    EXPECT_NEAR(world->getInstances().morphWeights[0][1], 0.5F, 1e-5F);
+    EXPECT_TRUE(animator.getMorphWeights(root).empty());
+
+    const animation3d::Track3D held({.target = "Quad", .property = "weights", .type = animation3d::Track3D::Type::Weights, .times = {0.0F, 1.0F}, .values = {1.0F, 1.0F, 1.0F, 1.0F}});
+    animator.addClip(std::make_shared<const animation3d::Clip3D>(animation3d::Clip3D({.name = "Held", .tracks = {held}})));
+    animation3d::Animator3D::StateGraphTarget states(animator);
+    states.play("Held", 0.0F, {.seconds = 1.0F});
+    animator.setPaused(false);
+    app.frames(1, 0.1);
+    const std::vector<float>& mixed = world->getInstances().morphWeights[0];
+    EXPECT_NEAR(mixed[0], 0.5F + (0.5F * 0.1F), 1e-4F);
+    EXPECT_NEAR(mixed[1], 0.5F + (0.5F * 0.1F), 1e-4F);
 }
 
 // The nodes of the scene keep their hierarchy and transforms under the root, which takes the name that the app gives it.

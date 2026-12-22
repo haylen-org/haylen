@@ -476,6 +476,10 @@ Returns the value of the track of a property of a target as of the last update, 
 
 Returns the `Mat4` of a bone of the pose in the space of the skeleton as of the last update, by its name or by its place counted from 1. An animator without a skeleton raises `The animator has no skeleton, so it has no pose. Give it one with "skeleton" first.`.
 
+### animator:morphWeights(node)
+
+Returns the morph weights that the `weights` tracks of the playing clip, mixed with the clip that fades out, gave a `Node3D` of the subtree of the animator in the last update, one number for each morph target, or an empty list for a node that no track of weights keys. The `mesh3d` component of the node takes these weights before the frame draws.
+
 ### animator:on(event, listener, options)
 
 Listens to `'event'`, which calls the listener with the [event table](animation.md#event-tables) `{name, time, data}` of every event the clip passes, or to `'complete'`, which calls it with the table `{name, time}` of the clip once a clip of `'once'` reaches its end, and returns a `Connection`. The listeners run once the update phase of the frame ends, after every animator moved. The optional table `options` takes `owner`, and without one the listener takes the default owner. Another event raises `The animator has no event "<event>". Its events are "event" and "complete".`.

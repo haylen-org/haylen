@@ -89,6 +89,7 @@ class Animator3DBinding final {
     [[nodiscard]] static bool readWeights(lua_State* L, int index, std::span<float> weights);
     static int value(lua_State* L);
     static int modelMatrix(lua_State* L);
+    static int morphWeights(lua_State* L);
     static int on(lua_State* L);
 
     // Plays a state graph on the animator of `graph:newPlayer(animator)`.
