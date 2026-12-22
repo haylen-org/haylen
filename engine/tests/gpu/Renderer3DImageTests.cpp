@@ -321,9 +321,9 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Api> {
     }
 
     // Replaces the scene with one that draws the world through the camera into the target, with the 2D of `overlay` after it, in every frame, or in the frames of a count and in none after them, so the frames that wait for a read add no work to the GPU.
-    void drawScene(std::function<void(graphics2d::Renderer2D&)> overlay, std::optional<int> frames) {
+    std::shared_ptr<test::DrawingScene> drawScene(std::function<void(graphics2d::Renderer2D&)> overlay, std::optional<int> frames) {
         // clang-format off
-        fixture->engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this, overlay = std::move(overlay)](core::Engine& engine) {
+        auto scene = std::make_shared<test::DrawingScene>([this, overlay = std::move(overlay)](core::Engine& engine) {
             if (orbit) {
                 orbit->update(camera, {}, getFrameTime(orbitFrames++));
             }
@@ -335,21 +335,26 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Api> {
             }
 
             engine.getFrameComposer().endCapture();
-        }, frames));
+        }, frames);
         // clang-format on
+        fixture->engine().getService<core::SceneManager>().replace(scene);
+        return scene;
     }
 
-    // Draws the world for the frames, two unless the test lets the history of effects gather, with the 2D of `overlay` after it, and reads the target back as the last of them drew it, since a read copies the target after the next frame.
+    // Plays frames until the scene drew its count of frames and the engine completed the last of them, since a device that compiles pipelines in the background shows a view only once they compiled.
+    void finishScene(const test::DrawingScene& scene) {
+        EXPECT_TRUE(fixture->frameUntil([this, &scene] { return scene.hasDrawnItsFrames(fixture->engine()); })) << "The scene never drew its frames.";
+    }
+
+    // Draws the world for the frames, two unless the test lets the history of effects gather, with the 2D of `overlay` after it, and reads the target back as the last of them drew it.
     [[nodiscard]] graphics::Image readScene(std::function<void(graphics2d::Renderer2D&)> overlay = {}, int frames = 2) {
-        drawScene(std::move(overlay), frames);
-        fixture->frames(frames - 1);
+        finishScene(*drawScene(std::move(overlay), frames));
         return readTarget(target);
     }
 
     // Draws the world in one frame and returns what the renderer counted in it.
     [[nodiscard]] graphics3d::Renderer3D::Stats readStats() {
-        drawScene({}, 1);
-        fixture->frames(1);
+        finishScene(*drawScene({}, 1));
         return fixture->engine().getService<haylen::graphics3d::Renderer3D>().getStats();
     }
 
@@ -585,11 +590,18 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Api> {
         return changed;
     }
 
+    // Draws the world in every frame, with the 2D of `overlay` after it, and plays the frames that the view takes to keep its image from a cut of the camera in the first frame that the engine completed, since a device that compiles pipelines in the background shows the view only once they compiled.
+    void drawUntilKept(std::function<void(graphics2d::Renderer2D&)> overlay = {}) {
+        drawScene(std::move(overlay), std::nullopt);
+        fixture->frames(1);
+        EXPECT_TRUE(fixture->frameUntil([this] { return fixture->engine().isFrameComplete(); })) << "The view never drew.";
+        camera.cut();
+        fixture->frames(kKeepFrames - 1);
+    }
+
     // Draws the world from a cut of the camera in every frame until the view keeps its image, and expects a later frame to hold the same bytes in every pixel, since the view keeps its history only while it draws in every frame.
     void expectStillImage(const std::string& what) {
-        camera.cut();
-        drawScene({}, std::nullopt);
-        fixture->frames(kKeepFrames - 1);
+        drawUntilKept();
         const graphics::Image kept = readTarget(target);
         const graphics::Image next = readTarget(target);
         ASSERT_EQ(kept.getPixels().size(), next.getPixels().size()) << what;
@@ -1894,14 +1906,15 @@ TEST_P(GpuRenderer3DTest, DrawsAnEffectWithTheSettingsOfEachCameraThatSharesIt) 
     right.post.effects = {{"bloom"}};
     graphics3d::Renderer3D& renderer = fixture->engine().getService<haylen::graphics3d::Renderer3D>();
     // clang-format off
-    fixture->engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
+    auto scene = std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
         engine.getFrameComposer().beginCapture(target);
         renderer.render(world, left);
         renderer.render(world, right);
         engine.getFrameComposer().endCapture();
-    }, 2));
+    }, 2);
     // clang-format on
-    fixture->frames(1);
+    fixture->engine().getService<core::SceneManager>().replace(scene);
+    finishScene(*scene);
     const graphics::Image image = readTarget(target);
 
     const int near = 6;
@@ -2383,7 +2396,7 @@ TEST_P(GpuRenderer3DTest, BringsTheNearestSurfacesOfTheIncomingSceneInFirst) {
     const graphics::RenderTarget incoming = fixture->engine().getGraphics().createRenderTarget(kSize, kSize, {}, attachments);
     // clang-format off
     const auto read = [&](graphics3d::SceneTransition3D::Kind kind, float progress) {
-        fixture->engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&, kind, progress](core::Engine& engine) {
+        auto scene = std::make_shared<test::DrawingScene>([&, kind, progress](core::Engine& engine) {
             graphics3d::Renderer3D& drawing = engine.getService<haylen::graphics3d::Renderer3D>();
             engine.getFrameComposer().beginCapture(outgoing);
             drawing.render(world, camera);
@@ -2394,8 +2407,9 @@ TEST_P(GpuRenderer3DTest, BringsTheNearestSurfacesOfTheIncomingSceneInFirst) {
             engine.getFrameComposer().beginCapture(target);
             drawing.drawTransition({.kind = kind, .frames = {.outgoing = outgoing, .incoming = incoming}, .progress = progress, .color = math::Color::white()});
             engine.getFrameComposer().endCapture();
-        }, 2));
-        fixture->frames(1);
+        }, 2);
+        fixture->engine().getService<core::SceneManager>().replace(scene);
+        finishScene(*scene);
         return readTarget(target);
     };
     // clang-format on
@@ -4371,9 +4385,7 @@ TEST_P(GpuRenderer3DTest, HoldsAViewStillWhileTheTimeGoesOnUnlessAShaderOfItRead
 
     options.shader = graphics::Shader::parse(core::EmbeddedFiles::getTimedSurfaceShader());
     floor.setOptions(options);
-    camera.cut();
-    drawScene({}, std::nullopt);
-    fixture->frames(kKeepFrames - 1);
+    drawUntilKept();
     const graphics::Image kept = readTarget(target);
     const graphics::Image next = readTarget(target);
     ASSERT_EQ(kept.getPixels().size(), next.getPixels().size());
@@ -4409,12 +4421,11 @@ TEST_P(GpuRenderer3DTest, DrawsTheSameImageOfAStillViewWhoseLightsTheAppSetsInEv
     const graphics3d::RenderWorld3D::LightOptions lampOptions = world->getLight(lamp);
     const graphics3d::Material3D::Options floorOptions = floor.getOptions();
     // clang-format off
-    drawScene([this, lamp, lampOptions, floor, floorOptions](graphics2d::Renderer2D&) mutable {
+    drawUntilKept([this, lamp, lampOptions, floor, floorOptions](graphics2d::Renderer2D&) mutable {
         world->setLight(lamp, lampOptions);
         floor.setOptions(floorOptions);
-    }, std::nullopt);
+    });
     // clang-format on
-    fixture->frames(kKeepFrames - 1);
     const graphics::Image kept = readTarget(target);
     const graphics::Image next = readTarget(target);
     ASSERT_EQ(kept.getPixels().size(), next.getPixels().size());

@@ -275,19 +275,20 @@ class GpuRenderer3DReferenceTest : public ::testing::TestWithParam<Api> {
         return fixture->engine().getGraphics().createTexture(document.decodeImage(source, graphics::Image::kMaxSide), options);
     }
 
-    // Draws the world through the camera into the target in the frames of the count and in none after them, so the frames that wait for a read add no work to the GPU, and runs the frames before the last, which the next read copies.
+    // Draws the world through the camera into the target in the frames of the count and in none after them, so the frames that wait for a read add no work to the GPU, and plays frames until the engine completed the last of them, since a device that compiles pipelines in the background shows a view only once they compiled.
     void drawFrames(int frames) {
         // clang-format off
-        fixture->engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this](core::Engine& engine) {
+        const auto scene = std::make_shared<test::DrawingScene>([this](core::Engine& engine) {
             engine.getFrameComposer().beginCapture(target);
             engine.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
             engine.getFrameComposer().endCapture();
-        }, frames));
+        }, frames);
         // clang-format on
-        fixture->frames(frames - 1);
+        fixture->engine().getService<core::SceneManager>().replace(scene);
+        EXPECT_TRUE(fixture->frameUntil([this, &scene] { return scene->hasDrawnItsFrames(fixture->engine()); })) << "The scene never drew its frames.";
     }
 
-    // Reads the target as the view drew it in its frame of the count, from 1 for its first frame, since a read copies the target as the next frame draws it.
+    // Reads the target as the view drew it in its frame of the count, from 1 for its first frame.
     [[nodiscard]] graphics::Image readScene(int frame) {
         drawFrames(frame);
 
