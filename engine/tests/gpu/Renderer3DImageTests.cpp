@@ -894,6 +894,49 @@ TEST_P(GpuRenderer3DTest, ReflectsTheAmbientAndHemisphereLightsAsASkyOfTheirColo
     EXPECT_NEAR(seen.b, 0.0F, kLightTolerance);
 }
 
+// A white metal under a sky of radiance 0.5 reflects all of it at every roughness, since its reflection gives back the light that one bounce between its microfacets loses, and the occlusion of 0.5 of a point holds back half of the reflection of a rough metal and only 27.5 percent of the reflection of a mirror, which takes the sky from one direction.
+TEST_P(GpuRenderer3DTest, KeepsTheEnergyOfRoughReflectionsAndOccludesTheReflectionOfAMirrorLess) {
+    const graphics3d::Mesh3D wall = makeWall(true);
+    // clang-format off
+    const auto readMetal = [&](float roughness, float occlusion) {
+        world = std::make_shared<graphics3d::RenderWorld3D>();
+        const graphics3d::Material3D metal = graphics3d::Material3D::create({.baseColor = math::Color::white(), .metallic = 1.0F, .roughness = roughness, .occlusionTexture = makeFlat({.r = occlusion, .g = occlusion, .b = occlusion, .a = 1.0F})});
+        static_cast<void>(world->add({.mesh = wall, .materials = {metal}}));
+        static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Ambient, .intensity = math::Math::kPi * 0.5F}));
+        return readLight(readScene(), kSize / 2, kSize / 2);
+    };
+    // clang-format on
+
+    EXPECT_NEAR(readMetal(0.0F, 1.0F), 0.5F, kLightTolerance);
+    EXPECT_NEAR(readMetal(0.5F, 1.0F), 0.5F, kLightTolerance);
+    EXPECT_NEAR(readMetal(1.0F, 1.0F), 0.5F, kLightTolerance);
+    EXPECT_NEAR(readMetal(1.0F, 0.5F), 0.25F, kLightTolerance);
+    EXPECT_NEAR(readMetal(0.0F, 0.5F), 0.5F * (std::sqrt(1.5F) - 0.5F), kLightTolerance);
+}
+
+// A white wall that the sun lights from behind stays dark in front without subsurface scattering, and with it the light passes through its thickness of 5 millimeters toward the eye, red the most and blue the least, since red light wanders farthest under the surface.
+TEST_P(GpuRenderer3DTest, LetsTheLightBehindASurfacePassThroughItsSubsurface) {
+    const graphics3d::Mesh3D wall = makeWall(true);
+    // clang-format off
+    const auto readWall = [&](float subsurface) {
+        world = std::make_shared<graphics3d::RenderWorld3D>();
+        const graphics3d::Material3D material = graphics3d::Material3D::create({.baseColor = math::Color::white(), .roughness = 1.0F, .thickness = 0.005F, .subsurface = subsurface, .subsurfaceRadius = 0.01F});
+        static_cast<void>(world->add({.mesh = wall, .materials = {material}}));
+        static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = {0.0F, 0.0F, 1.0F}}));
+        return readScene().getPixel(kSize / 2, kSize / 2).getLinear();
+    };
+    // clang-format on
+
+    const math::Color plain = readWall(0.0F);
+    EXPECT_NEAR(plain.r, 0.0F, kLightTolerance);
+    EXPECT_NEAR(plain.b, 0.0F, kLightTolerance);
+
+    const math::Color scattered = readWall(1.0F);
+    EXPECT_GT(scattered.r, 0.05F);
+    EXPECT_GT(scattered.r, scattered.g);
+    EXPECT_GT(scattered.g, scattered.b);
+}
+
 // A smooth metal reflects the environment of its material in place of the environment of its world, so a gray metal facing the eye reflects the 0.216 of the blue sky of radiance 1 of its material and nothing of the red sky of its world.
 TEST_P(GpuRenderer3DTest, ReflectsTheEnvironmentOfItsMaterialInPlaceOfTheEnvironmentOfItsWorld) {
     const Device::FormatSupport& halves = fixture->engine().getGraphics().getGpu().getCapabilities().getFormat(Device::PixelFormat::Rgba16Float);
