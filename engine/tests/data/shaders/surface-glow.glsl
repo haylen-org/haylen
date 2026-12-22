@@ -1,5 +1,5 @@
 // A surface shader of an app as a person writes it and then edits it while the app runs, where the edit puts a new uniform before the color, so its block lays the color out at another place.
-@include haylen/surface3d.glsl
+@include haylen/3d/surface3d.glsl
 
 @block surface_vertex
 void haylen_vertex(inout HaylenVertex v) {

@@ -1,5 +1,5 @@
 // A post material of the test project at the stage of the display, which test G3D-045 offers: it reads the depth of the view and mixes `color` into each surface by its distance past `start` meters, thicker as `density` grows, and it whitens the tops of the surfaces that face up with a frost as strong as `frost`, from the normals of the view, while the backdrop keeps its colors.
-@include haylen/post3d.glsl
+@include haylen/3d/post3d.glsl
 
 @fs post_fog_fs
 @include_block haylen_post3d_fragment

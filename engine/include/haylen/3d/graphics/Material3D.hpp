@@ -225,7 +225,7 @@ class Material3D final {
         // The environment whose sky the surface reflects, which takes the place of the environment of its view for the reflections of a lit surface and for the sky that shows through a transmissive one, while its ambient light stays that of the view, as a car under the studio of its showroom in a scene that the sun lights. A material without one reflects the environment of its view.
         std::optional<lighting3d::Environment3D> reflectionEnvironment{};
 
-        // A shader of the app or a plugin, a `.shader` package compiled from a source that includes `haylen/surface3d.glsl`, a surface shader, which gives each point of the surface its color, alpha, normal and the rest of the model of glTF in place of the standard surface and may move each vertex, or from a source that includes `haylen/raw3d.glsl` and declares the program `raw3d`, a raw shader, which writes its own vertex and fragment stages and draws its color as it is, unlit. Its uniforms and textures take their values through `set` and `setTexture`, while the options keep the model, the alpha mode with its cutoff, the depth write, the faces and the overlay queue. The textures and factors of the standard surface stay unread, and a transmission above 0 draws a surface shader in the transmissive pass, whose share the shader gives.
+        // A shader of the app or a plugin, a `.shader` package compiled from a source that includes `haylen/3d/surface3d.glsl`, a surface shader, which gives each point of the surface its color, alpha, normal and the rest of the model of glTF in place of the standard surface and may move each vertex, or from a source that includes `haylen/3d/raw3d.glsl` and declares the program `raw3d`, a raw shader, which writes its own vertex and fragment stages and draws its color as it is, unlit. Its uniforms and textures take their values through `set` and `setTexture`, while the options keep the model, the alpha mode with its cutoff, the depth write, the faces and the overlay queue. The textures and factors of the standard surface stay unread, and a transmission above 0 draws a surface shader in the transmissive pass, whose share the shader gives.
         graphics::Shader shader{};
 
         friend bool operator==(const Options&, const Options&) = default;
@@ -234,7 +234,7 @@ class Material3D final {
     // The type of the value of an option.
     template <auto Member> using OptionValue = std::remove_cvref_t<decltype(std::declval<const Options&>().*Member)>;
 
-    // The program that every surface shader holds, with a variant for each pass, mesh and material that `haylen/surface3d.glsl` declares, and the program of every raw shader, whose variants `haylen/raw3d.glsl` declares unless the source declares its own.
+    // The program that every surface shader holds, with a variant for each pass, mesh and material that `haylen/3d/surface3d.glsl` declares, and the program of every raw shader, whose variants `haylen/3d/raw3d.glsl` declares unless the source declares its own.
     static constexpr std::string_view kSurfaceProgram = "surface3d";
     static constexpr std::string_view kRawProgram = "raw3d";
 

@@ -1,5 +1,5 @@
 // Lays the weighted transparency of a 3D view over its light: the program `weighted3d` reads the sums of the light and the alpha of its blended surfaces, each weighed by its alpha and its distance, and the share of what lies behind them that still shows, and writes their weighted average light premultiplied by the share that they cover, which the blending of the pipeline lays over the view. Its variant `additive` covers the light that the blended surfaces of a view whose camera clears only its depth add, in the second image of the view, by the same share, and its variant `stereo` lays both eyes of a view of two eyes at once, in the layer of each eye.
-@include haylen/stereo3d.glsl
+@include haylen/3d/stereo3d.glsl
 
 @feature additive HAYLEN_ADDITIVE
 @variants * [additive] [stereo]

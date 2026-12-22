@@ -1,5 +1,5 @@
 // A surface of 3D for test G3D-026: lava whose crust drifts over glowing cracks and whose surface heaves slowly, on the surface contract of the engine.
-@include haylen/surface3d.glsl
+@include haylen/3d/surface3d.glsl
 
 @block surface_vertex
 // How far the surface heaves in meters and how fast, in waves per second.

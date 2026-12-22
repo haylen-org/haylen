@@ -1,5 +1,5 @@
-// The surface of trails and ribbons on the surface contract of `haylen/surface3d.glsl`: a strip whose vertices lie in pairs on the line of the trail, each pair turned across the line toward the camera by the half width in the fourth number of its tangent, whose first three numbers give the direction of the line, so the strip always shows its face, or already placed across its alignment with a half width of 0. Its color is its vertex colors times its texture, stretched along the trail by the first texture coordinate, and part of its light adds to what lies behind it. The second texture coordinate is 0 on one side and 1 on the other.
-@include haylen/surface3d.glsl
+// The surface of trails and ribbons on the surface contract of `haylen/3d/surface3d.glsl`: a strip whose vertices lie in pairs on the line of the trail, each pair turned across the line toward the camera by the half width in the fourth number of its tangent, whose first three numbers give the direction of the line, so the strip always shows its face, or already placed across its alignment with a half width of 0. Its color is its vertex colors times its texture, stretched along the trail by the first texture coordinate, and part of its light adds to what lies behind it. The second texture coordinate is 0 on one side and 1 on the other.
+@include haylen/3d/surface3d.glsl
 
 @block surface_vertex
 void haylen_vertex(inout HaylenVertex v) {

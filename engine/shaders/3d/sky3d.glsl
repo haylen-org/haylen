@@ -1,5 +1,5 @@
 // The sky queue of a 3D view, which draws behind its surfaces at the farthest depth, so only the pixels that no surface covers take it. The program `sky3d_image` shows the flat background image of the camera as light, fitted to the view, over the clear color, the program `sky3d_panorama` shows a panorama of the camera around the view, looking along the direction of each pixel into an equirectangular image of the whole turn or of the half turn in front, and the program `sky3d_environment` shows the background of the environment of the view, its sky blurred by the roughness levels of its reflection cube. The program `sky3d_depth` draws first in a view whose background has a depth, which it writes into the depth of the view with the background image, so the surfaces behind what the image shows hide behind it. Every program also compiles with `stereo` for a view of two eyes that a pass of two views draws at once, where each eye looks at the environment and the panorama through its own matrix and shows its own background image with its own depth, reading the half of its eye of a stereo image.
-@include haylen/tone3d.glsl
+@include haylen/3d/tone3d.glsl
 
 @feature stereo HAYLEN_STEREO
 

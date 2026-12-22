@@ -1,5 +1,5 @@
 // A tone mapping of the test project that rolls light off with the soft curve of the first tone setting of the camera and then steps its brightness into as many flat bands as the second setting, with edges as soft as the third, the look of a cartoon that test PLG-029 offers.
-@include haylen/output3d.glsl
+@include haylen/3d/output3d.glsl
 
 @fs band_fs
 @include_block haylen_output3d_fragment

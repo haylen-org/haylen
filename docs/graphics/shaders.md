@@ -261,7 +261,7 @@ Every capability of the engine works on a device without compute, such as OpenGL
 
 ## Compiling
 
-The tooling compiles every `.glsl` file under `content/shaders/` that declares an `@program`, every surface shader of 3D, a file that includes `haylen/surface3d.glsl` or one of the libraries of particles, skies and fog on it, `haylen/particles3d.glsl`, `haylen/skydome3d.glsl` and `haylen/fog3d.glsl`, whose library declares the program, as the [surface shaders guide](../3d/surfaces.md) explains, and every raw shader of 3D, a file that includes `haylen/raw3d.glsl` and declares the program `raw3d`, as the [raw shaders guide](../3d/raw-shaders.md) explains. It leaves the other files alone, since the sources include them. Every preparation of an app, which `app prepare`, `app build`, `app run` and `app package` start with, the protected releases of the `content` commands and the package of `app serve` compile the shaders that changed, and the development server of `haylen app run` compiles a shader again as soon as its source or a file it includes is saved and sends the package to the running app, so no command compiles shaders by hand. A folder that the desktop player runs directly holds no compiled shader, so an app with shaders of its own runs through `haylen app run`, which plays the package with them.
+The tooling compiles every `.glsl` file under `content/shaders/` that declares an `@program`, every surface shader of 3D, a file that includes `haylen/3d/surface3d.glsl` or one of the libraries of particles, skies and fog on it, `haylen/3d/particles3d.glsl`, `haylen/3d/skydome3d.glsl` and `haylen/3d/fog3d.glsl`, whose library declares the program, as the [surface shaders guide](../3d/surfaces.md) explains, and every raw shader of 3D, a file that includes `haylen/3d/raw3d.glsl` and declares the program `raw3d`, as the [raw shaders guide](../3d/raw-shaders.md) explains. It leaves the other files alone, since the sources include them. Every preparation of an app, which `app prepare`, `app build`, `app run` and `app package` start with, the protected releases of the `content` commands and the package of `app serve` compile the shaders that changed, and the development server of `haylen app run` compiles a shader again as soon as its source or a file it includes is saved and sends the package to the running app, so no command compiles shaders by hand. A folder that the desktop player runs directly holds no compiled shader, so an app with shaders of its own runs through `haylen app run`, which plays the package with them.
 
 The tooling runs `haylen-shaderc`, the Haylen shader compiler. Unless the environment variable `HAYLEN_SHADER_COMPILER` names a build of it, the tooling uses the release that `engine/cmake/haylen-shader-compiler.json` pins and keeps it in `.tools/`. It downloads the binary of that release for the machine and checks its SHA-256. Only on a machine that the release ships no binary for does it build the compiler from the source of the pinned commit, as the [build guide](../tools/build.md) describes.
 
@@ -273,7 +273,7 @@ haylen app run my-game
 
 The tooling also compiles the shaders under `content/shaders/` of every plugin that the app lists, wherever the plugin comes from: its folder `plugins/<id>/`, a `path` or a `git` repository. Each package lies in the import cache of the app at `imported/plugins/<id>/content/shaders/`, the package of the app carries it in `plugins/<id>/content/shaders/`, and a material loads it as `@<id>/shaders/<name>.shader`, as [the content of a plugin](../platform/plugins.md#content-of-a-plugin) shows. A shader of a plugin that does not compile stops the command with a sentence that names the file and the plugin, and in a development run the terminal and the app show that sentence until the source compiles.
 
-A source declares exactly one `@program`, whose vertex shader is `haylen_vs` for a material, `haylen_output3d_vs` for a [tone mapping of 3D](../3d/rendering.md#tone-mappings-of-an-app) or `haylen_post3d_vs` for a [post material of 3D](../3d/rendering.md#post-materials), or it is a surface or a raw shader of 3D. Otherwise the tooling stops with `The shader <path> must declare exactly one "@program" whose vertex shader is "haylen_vs" from "haylen/material.glsl", "haylen_output3d_vs" from "haylen/output3d.glsl" or "haylen_post3d_vs" from "haylen/post3d.glsl", include "haylen/surface3d.glsl" for a surface of 3D, or include "haylen/raw3d.glsl" and declare the program "raw3d" for a raw shader of 3D.`. A post material compiles into its program and the variants that its source declares with `@feature` and `@variants`, which its [passes](../3d/rendering.md#passes-of-post-materials) draw, each also with the feature `stereo` for the views of two eyes. A tone mapping compiles into the sixteen variants that `haylen/output3d.glsl` declares: the program itself and the program with each combination of the features `lut`, `auto`, `additive` and `layer`, from `<program>_lut` to `<program>_lut_auto_additive_layer`, where the eight with `layer` read the layer of one eye of a pair, which an app whose `graphics3d.features` leaves out `stereoViews` leaves out. A material compiles into the ten variants that `haylen/material.glsl` declares: one for each kind of draw, and each also with the feature `lit` for lit canvases. The library declares them with `@feature` and `@variants *`, so the tooling passes no variant to the compiler.
+A source declares exactly one `@program`, whose vertex shader is `haylen_vs` for a material, `haylen_output3d_vs` for a [tone mapping of 3D](../3d/rendering.md#tone-mappings-of-an-app) or `haylen_post3d_vs` for a [post material of 3D](../3d/rendering.md#post-materials), or it is a surface or a raw shader of 3D. Otherwise the tooling stops with `The shader <path> must declare exactly one "@program" whose vertex shader is "haylen_vs" from "haylen/material.glsl", "haylen_output3d_vs" from "haylen/3d/output3d.glsl" or "haylen_post3d_vs" from "haylen/3d/post3d.glsl", include "haylen/3d/surface3d.glsl" for a surface of 3D, or include "haylen/3d/raw3d.glsl" and declare the program "raw3d" for a raw shader of 3D.`. A post material compiles into its program and the variants that its source declares with `@feature` and `@variants`, which its [passes](../3d/rendering.md#passes-of-post-materials) draw, each also with the feature `stereo` for the views of two eyes. A tone mapping compiles into the sixteen variants that `haylen/3d/output3d.glsl` declares: the program itself and the program with each combination of the features `lut`, `auto`, `additive` and `layer`, from `<program>_lut` to `<program>_lut_auto_additive_layer`, where the eight with `layer` read the layer of one eye of a pair, which an app whose `graphics3d.features` leaves out `stereoViews` leaves out. A material compiles into the ten variants that `haylen/material.glsl` declares: one for each kind of draw, and each also with the feature `lit` for lit canvases. The library declares them with `@feature` and `@variants *`, so the tooling passes no variant to the compiler.
 
 | Variant of a program `ripple` | Defines | Draws |
 | --- | --- | --- |
@@ -308,7 +308,7 @@ In development, the development server of `haylen app run` and `haylen app serve
 
 ## The shader library
 
-The library keeps the files of each dimension apart. The files whose names end with `3d`, such as `haylen/surface3d.glsl` and `haylen/view3d.glsl`, belong to the shaders of 3D, and a shader of 2D or a file of the library without a dimension, such as `haylen/screen.glsl`, includes none of them.
+The library keeps the files of each dimension apart. The files of 3D live in the folder `haylen/3d/` and end with `3d`, such as `haylen/3d/surface3d.glsl` and `haylen/3d/view3d.glsl`, and a shader of 2D or a file of the library without a dimension, such as `haylen/screen.glsl`, includes none of them. The programs of the renderer of 3D live in `engine/shaders/3d/`, and those of its post chain, such as the bloom, the antialiasing and the tone mappings, in `engine/shaders/3d/post/`.
 
 The file `haylen/material.glsl` holds what every material shares:
 
@@ -341,7 +341,7 @@ A material reads its colors through `haylen_base`, so the same source shades spr
 
 The library keeps the names that start with `haylen_`, the names `uv` and `color`, and the outputs `frag_color`, `frag_emission`, `frag_surface` and `frag_info`. The compiler rejects a uniform or texture that repeats a name of the program. The shaders of the engine in `engine/shaders` include the same library, so a material draws exactly where the program of the engine would.
 
-The file `haylen/view3d.glsl` holds what the programs of the [effects of 3D views](../3d/rendering.md#effects-of-the-screen) read the G-buffer of a view with. A program pastes it into its fragment stage with `@include_block haylen_view3d`, and passes on the four rows of `ViewEffect3D::Reconstruction`, which it takes in a uniform block of its own: the size, the projection, the offsets and the depth. Every pixel it names is a point of the framebuffer, as `gl_FragCoord` gives it, so the functions read and place the pixels alike on every graphics API.
+The file `haylen/3d/view3d.glsl` holds what the programs of the [effects of 3D views](../3d/rendering.md#effects-of-the-screen) read the G-buffer of a view with. A program pastes it into its fragment stage with `@include_block haylen_view3d`, and passes on the four rows of `ViewEffect3D::Reconstruction`, which it takes in a uniform block of its own: the size, the projection, the offsets and the depth. Every pixel it names is a point of the framebuffer, as `gl_FragCoord` gives it, so the functions read and place the pixels alike on every graphics API.
 
 | Name | Kind | Meaning |
 | --- | --- | --- |
@@ -354,7 +354,7 @@ The file `haylen/view3d.glsl` holds what the programs of the [effects of 3D view
 | `haylen_view_pixel(vec3 point, vec4 size, vec4 projection, vec4 offsets)` | `vec2` | The pixel of the framebuffer where a point in the space of the camera lands. |
 
 ```glsl
-@include haylen/view3d.glsl
+@include haylen/3d/view3d.glsl
 
 @fs haze_fs
 layout(binding=0) uniform haze_params {
@@ -390,7 +390,7 @@ The file `haylen/tone.glsl` holds what the tone mappings of every renderer share
 | `haylen_cineon(vec3 light, float peak)` | `vec3` | The filmic curve of Cineon, back in linear light, up to the peak with middle gray where standard range puts it. |
 | `haylen_neutral(vec3 light, float peak)` | `vec3` | The neutral curve, which keeps light below 0.76 and compresses the light above it toward the peak. |
 
-The file `haylen/tone3d.glsl` includes it and holds the rest of the output of a 3D view: the grading of the light before the curves, the expansion of the light of a view of 8 bits and the fit of a color into a gamut, as the [rendering guide](../3d/rendering.md#tone-mapping) explains. A program pastes them with the curves into its fragment stage with `@include_block haylen_tone3d`, the fit alone with `@include_block haylen_gamut3d`, the expansion of the light of a view of 8 bits alone with `@include_block haylen_expand3d`, and the encoding of extended sRGB, `haylen_encode_extended`, which keeps the sign of a channel below 0, with the clamp of light into the gamut of Display P3, `haylen_clamp_display_p3`, with `@include_block haylen_wide3d`.
+The file `haylen/3d/tone3d.glsl` includes it and holds the rest of the output of a 3D view: the grading of the light before the curves, the expansion of the light of a view of 8 bits and the fit of a color into a gamut, as the [rendering guide](../3d/rendering.md#tone-mapping) explains. A program pastes them with the curves into its fragment stage with `@include_block haylen_tone3d`, the fit alone with `@include_block haylen_gamut3d`, the expansion of the light of a view of 8 bits alone with `@include_block haylen_expand3d`, and the encoding of extended sRGB, `haylen_encode_extended`, which keeps the sign of a channel below 0, with the clamp of light into the gamut of Display P3, `haylen_clamp_display_p3`, with `@include_block haylen_wide3d`.
 
 | Name | Kind | Meaning |
 | --- | --- | --- |
@@ -400,7 +400,7 @@ The file `haylen/tone3d.glsl` includes it and holds the rest of the output of a 
 | `haylen_expand_light(vec3 compressed)` | `vec3` | The light that a view of 8 bits keeps compressed as `x / (1 + x)`, expanded back. |
 
 ```glsl
-@include haylen/tone3d.glsl
+@include haylen/3d/tone3d.glsl
 
 @fs filmic_fs
 @include_block haylen_tone3d
@@ -411,10 +411,10 @@ vec3 shown(vec3 light) {
 @end
 ```
 
-The file `haylen/alpha3d.glsl` holds the threshold of [hashed alpha](../3d/rendering.md#hashed-alpha), which a program pastes into its fragment stage with `@include_block haylen_alpha3d`. The function `haylen_hashed_alpha_threshold(vec3 point, vec2 pixel, float turn)` returns a threshold from 0 to 1 that a surface draws a point above. With a `turn` below 0, it is noise that stays on `point`, a point in the space of the mesh, in grains about one pixel wide. With a `turn` from 0 to 1, it is noise spread evenly over the pixels of the screen at `pixel`, turned by that much, which a view that gathers frames changes every frame. A program passes `gl_FragCoord.xy`, which counts its rows from the top of the image on every graphics API, so the noise falls on the same pixels everywhere.
+The file `haylen/3d/alpha3d.glsl` holds the threshold of [hashed alpha](../3d/rendering.md#hashed-alpha), which a program pastes into its fragment stage with `@include_block haylen_alpha3d`. The function `haylen_hashed_alpha_threshold(vec3 point, vec2 pixel, float turn)` returns a threshold from 0 to 1 that a surface draws a point above. With a `turn` below 0, it is noise that stays on `point`, a point in the space of the mesh, in grains about one pixel wide. With a `turn` from 0 to 1, it is noise spread evenly over the pixels of the screen at `pixel`, turned by that much, which a view that gathers frames changes every frame. A program passes `gl_FragCoord.xy`, which counts its rows from the top of the image on every graphics API, so the noise falls on the same pixels everywhere.
 
 ```glsl
-@include haylen/alpha3d.glsl
+@include haylen/3d/alpha3d.glsl
 
 @fs leaf_fs
 @include_block haylen_alpha3d
@@ -428,7 +428,7 @@ void main() {
 @end
 ```
 
-The file `haylen/brdf3d.glsl` holds the terms of the reflection of light that every lit surface of 3D is made of, which the lights of the surface contract use and a program that lights by a model of its own pastes into its fragment stage with `@include_block haylen_brdf3d`. They read no texture and no buffer, and the GPU tests compare each one with its formula on every graphics API.
+The file `haylen/3d/brdf3d.glsl` holds the terms of the reflection of light that every lit surface of 3D is made of, which the lights of the surface contract use and a program that lights by a model of its own pastes into its fragment stage with `@include_block haylen_brdf3d`. They read no texture and no buffer, and the GPU tests compare each one with its formula on every graphics API.
 
 | Name | Kind | Meaning |
 | --- | --- | --- |
@@ -441,7 +441,7 @@ The file `haylen/brdf3d.glsl` holds the terms of the reflection of light that ev
 | `haylen_multiple_scattering(vec3 f0, vec2 sky_share)` | `vec3` | The scale of the specular reflection that gives back the light that a rough surface loses between its microfacets, from the scale and the bias of the reflection of a sky of one radiance. |
 
 ```glsl
-@include haylen/brdf3d.glsl
+@include haylen/3d/brdf3d.glsl
 
 @fs glossy_fs
 @include_block haylen_brdf3d
@@ -466,9 +466,9 @@ void main() {
 @end
 ```
 
-The file `haylen/distance3d.glsl` holds the fields of signed distances of 3D, shapes that no mesh holds, given at each point by their distance in meters to their surface, negative inside them. The block `haylen_distance3d` holds the distances of the common shapes around the origin, `haylen_sdf_sphere`, `haylen_sdf_box`, `haylen_sdf_round_box`, `haylen_sdf_capsule`, `haylen_sdf_cylinder`, `haylen_sdf_torus` and `haylen_sdf_plane`, and the ways to join two fields, `haylen_sdf_union`, `haylen_sdf_subtract`, `haylen_sdf_intersect` and `haylen_sdf_smooth_union`, whose seam fills over a distance in meters. The block `haylen_march3d` marches a ray through the field that the source defines as `float haylen_distance(vec3 point)` before it pastes the block: `haylen_march(vec3 origin, vec3 direction, float max_distance)` returns a `HaylenMarch` with `hit`, the `point` where the ray stopped and the `distance` it went, and `haylen_distance_normal(vec3 point, float step_size)` the normal of the field at a point, so a [surface shader that writes its depth](../3d/surfaces.md#shapes-that-a-ray-marches-through) draws the field inside a simple mesh.
+The file `haylen/3d/distance3d.glsl` holds the fields of signed distances of 3D, shapes that no mesh holds, given at each point by their distance in meters to their surface, negative inside them. The block `haylen_distance3d` holds the distances of the common shapes around the origin, `haylen_sdf_sphere`, `haylen_sdf_box`, `haylen_sdf_round_box`, `haylen_sdf_capsule`, `haylen_sdf_cylinder`, `haylen_sdf_torus` and `haylen_sdf_plane`, and the ways to join two fields, `haylen_sdf_union`, `haylen_sdf_subtract`, `haylen_sdf_intersect` and `haylen_sdf_smooth_union`, whose seam fills over a distance in meters. The block `haylen_march3d` marches a ray through the field that the source defines as `float haylen_distance(vec3 point)` before it pastes the block: `haylen_march(vec3 origin, vec3 direction, float max_distance)` returns a `HaylenMarch` with `hit`, the `point` where the ray stopped and the `distance` it went, and `haylen_distance_normal(vec3 point, float step_size)` the normal of the field at a point, so a [surface shader that writes its depth](../3d/surfaces.md#shapes-that-a-ray-marches-through) draws the field inside a simple mesh.
 
-The file `haylen/output3d.glsl` holds the output of a 3D view, which every tone mapping of 3D builds on, those of the engine and those of apps, as the [rendering guide](../3d/rendering.md#tone-mappings-of-an-app) explains. A tone mapping declares its program with the vertex stage `haylen_output3d_vs`, pastes `haylen_output3d_fragment` into its fragment stage, defines `vec3 haylen_tone_map(vec3 light)` and pastes `haylen_output3d_main` after it. Besides the functions of `haylen/tone3d.glsl`, the fragment block declares these names:
+The file `haylen/3d/output3d.glsl` holds the output of a 3D view, which every tone mapping of 3D builds on, those of the engine and those of apps, as the [rendering guide](../3d/rendering.md#tone-mappings-of-an-app) explains. A tone mapping declares its program with the vertex stage `haylen_output3d_vs`, pastes `haylen_output3d_fragment` into its fragment stage, defines `vec3 haylen_tone_map(vec3 light)` and pastes `haylen_output3d_main` after it. Besides the functions of `haylen/3d/tone3d.glsl`, the fragment block declares these names:
 
 | Name | Kind | Meaning |
 | --- | --- | --- |
@@ -478,7 +478,7 @@ The file `haylen/output3d.glsl` holds the output of a 3D view, which every tone 
 | `haylen_to_output(vec3 light)`, `haylen_from_output(vec3 light)` | `vec3` | Light moved from the primaries of sRGB to those of the output color space of the camera, and back. |
 | `haylen_encode_srgb(vec3 linear)` | `vec3` | Linear colors encoded with the curve of sRGB. |
 
-The file `haylen/post3d.glsl` holds the library of the post materials of 3D, as the [rendering guide](../3d/rendering.md#post-materials) explains. A post material declares its program with the vertex stage `haylen_post3d_vs`, pastes `haylen_post3d_fragment` into its fragment stage, declares its own uniform blocks from binding 2 and its own textures from binding 5, defines `vec4 haylen_post(HaylenPost p)` and pastes `haylen_post3d_main` after it. The fragment block declares these names, and the blocks `haylen_post3d_depth`, `haylen_post3d_normals` and `haylen_post3d_motion` declare the images of the G-buffer of the view at bindings 2, 3 and 4 with the functions that the [rendering guide](../3d/rendering.md#the-g-buffer-in-post-materials) lists:
+The file `haylen/3d/post3d.glsl` holds the library of the post materials of 3D, as the [rendering guide](../3d/rendering.md#post-materials) explains. A post material declares its program with the vertex stage `haylen_post3d_vs`, pastes `haylen_post3d_fragment` into its fragment stage, declares its own uniform blocks from binding 2 and its own textures from binding 5, defines `vec4 haylen_post(HaylenPost p)` and pastes `haylen_post3d_main` after it. The fragment block declares these names, and the blocks `haylen_post3d_depth`, `haylen_post3d_normals` and `haylen_post3d_motion` declare the images of the G-buffer of the view at bindings 2, 3 and 4 with the functions that the [rendering guide](../3d/rendering.md#the-g-buffer-in-post-materials) lists:
 
 | Name | Kind | Meaning |
 | --- | --- | --- |
@@ -487,12 +487,12 @@ The file `haylen/post3d.glsl` holds the library of the post materials of 3D, as 
 | `haylen_post_read_light(vec2 place)` | `vec4` | The color of the image of the view at a place from 0 to 1, as the material received it, which the last pass of a glow adds its light to. |
 | `haylen_post_size` | `vec4` | The size of the image that the pass draws in pixels in its first two numbers and 1 over it in its last two. |
 | `haylen_post_view_info` | `vec4` | The depth that the depth image holds where no surface drew in its first number and the exposure that the light holds in its second. |
-| `haylen_post_view_size` | `vec4` | The size of the G-buffer of the view in pixels in its first two numbers, which `haylen/view3d.glsl` reads with the rows `haylen_post_view_projection`, `haylen_post_view_offsets` and `haylen_post_view_depth`. |
+| `haylen_post_view_size` | `vec4` | The size of the G-buffer of the view in pixels in its first two numbers, which `haylen/3d/view3d.glsl` reads with the rows `haylen_post_view_projection`, `haylen_post_view_offsets` and `haylen_post_view_depth`. |
 | `haylen_eye` | `int` | The eye of the pixel in a view of two eyes, 0 or 1, whose rows of the view the names above read, and 0 in a view of one eye. |
 
 The file `haylen/screen.glsl` holds the vertex stage `screen_vs` of the programs that cover the viewport with one triangle, with its body in the block `haylen_screen_vertex`, which `haylen_output3d_vs` pastes in. It hands the fragment stage `uv`, from 0 at the top-left corner of the viewport to 1 at the bottom-right one. The block `haylen_screen_corner` holds the same triangle as the function `haylen_screen_place()`, for a vertex stage that hands the fragment stage more than `uv`.
 
-The file `haylen/stereo3d.glsl` holds what the passes of the effects of a 3D view of two eyes share, which draw both eyes at once in a pass of two views into images that are arrays of two layers, the first eye in the first layer. A source declares its programs with the vertex stage `stereo3d_vs` and the feature `stereo` in its variants, and pastes `haylen_stereo3d` into its fragment stage. With `stereo`, `haylen_layer_texture` and `haylen_layer_sampler` declare and read an array, `haylen_layer_point` and `haylen_layer_texel` turn a point or a texel into the one of the layer of the eye of the pixel, and `haylen_eye` is that eye, which picks the values of the eye from the arrays of a uniform block. Without it they read plain images and the eye is 0, so one code draws both kinds of view.
+The file `haylen/3d/stereo3d.glsl` holds what the passes of the effects of a 3D view of two eyes share, which draw both eyes at once in a pass of two views into images that are arrays of two layers, the first eye in the first layer. A source declares its programs with the vertex stage `stereo3d_vs` and the feature `stereo` in its variants, and pastes `haylen_stereo3d` into its fragment stage. With `stereo`, `haylen_layer_texture` and `haylen_layer_sampler` declare and read an array, `haylen_layer_point` and `haylen_layer_texel` turn a point or a texel into the one of the layer of the eye of the pixel, and `haylen_eye` is that eye, which picks the values of the eye from the arrays of a uniform block. Without it they read plain images and the eye is 0, so one code draws both kinds of view.
 
 The file `haylen/particles2d.glsl` holds the particles of 2D that an emitter on the GPU keeps, for the compute programs of the modules of plugins, as the [particles guide](../2d/particles.md#modules-on-the-gpu) explains. The block `particles2d_record` declares the struct `Particle2D` of a particle, and the block `particles2d_module`, which a compute stage of 128 invocations pastes in, declares the particles of the emitter with `particles2d_load(uint index)` and `particles2d_store(uint index, Particle2D particle)`, their count with `particles2d_count()`, the seconds of the update with `particles2d_delta_seconds()` and the center of the forces of the emitter with `particles2d_center()`.
 

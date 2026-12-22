@@ -52,7 +52,7 @@ class ShadowPlanner3D final {
     static constexpr float kVsmMode = 2.0F;
     static constexpr float kEvsmMode = 3.0F;
 
-    // The number that the mode of the filter of a tile adds when its transparent casters fill its part of the transmittance map, which the lit surfaces then read, as `kHaylenTransmittanceMode` of `haylen/lighting3d.glsl`.
+    // The number that the mode of the filter of a tile adds when its transparent casters fill its part of the transmittance map, which the lit surfaces then read, as `kHaylenTransmittanceMode` of `haylen/3d/lighting3d.glsl`.
     static constexpr float kTransmittanceMode = 4.0F;
 
     // Where a surface casts its shadow: nowhere, into the depth of the atlas, or into the transmittance map.
@@ -62,7 +62,7 @@ class ShadowPlanner3D final {
         Transmittance,
     };
 
-    // The block of the mesh program that holds the shadows of a view, laid out under the std140 rules as `haylen_surface_shadows` of `haylen/lighting3d.glsl`: the direction the camera looks along with the count of the cascades, the far distance of each cascade, the shadow distance with the scales of its fade and of the blend between cascades, the size of a texel of the atlas with 1 when depth is reversed, and for each tile its lookup, the size of its texels with the biases of its light, the rectangle that its lookups stay inside and its filter.
+    // The block of the mesh program that holds the shadows of a view, laid out under the std140 rules as `haylen_surface_shadows` of `haylen/3d/lighting3d.glsl`: the direction the camera looks along with the count of the cascades, the far distance of each cascade, the shadow distance with the scales of its fade and of the blend between cascades, the size of a texel of the atlas with 1 when depth is reversed, and for each tile its lookup, the size of its texels with the biases of its light, the rectangle that its lookups stay inside and its filter.
     struct Block {
         std::array<float, 4> forward{};
         std::array<float, 4> splits{};

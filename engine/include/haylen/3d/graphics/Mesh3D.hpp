@@ -91,7 +91,7 @@ class Mesh3D final {
         float distance = 0.0F;
     };
 
-    // The skin and the morph targets of the mesh in its deformation image: the joints of its skin and the influences of each vertex, 4 or 8, both 0 without a skin, the count of its morph targets, the first texel of the range of the entries of each vertex and of the entries, the texels of one entry, the first texel of the positions of the vertices as the mesh was made, which the image holds only on a device that bends them in compute programs and 0 elsewhere, and whether the entries move normals and tangents. The first two texels of the image are its header, which holds the influences, the first texels of the ranges and of the entries, the attributes that an entry moves and the first texel of the positions, and the skin starts after it, as `haylen/deform3d.glsl` reads them.
+    // The skin and the morph targets of the mesh in its deformation image: the joints of its skin and the influences of each vertex, 4 or 8, both 0 without a skin, the count of its morph targets, the first texel of the range of the entries of each vertex and of the entries, the texels of one entry, the first texel of the positions of the vertices as the mesh was made, which the image holds only on a device that bends them in compute programs and 0 elsewhere, and whether the entries move normals and tangents. The first two texels of the image are its header, which holds the influences, the first texels of the ranges and of the entries, the attributes that an entry moves and the first texel of the positions, and the skin starts after it, as `haylen/3d/deform3d.glsl` reads them.
     struct Deformation {
         std::uint32_t jointCount = 0;
         std::uint32_t influenceCount = 0;

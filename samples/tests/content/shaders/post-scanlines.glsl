@@ -1,5 +1,5 @@
 // A post material of the test project at the stage of the display, which test G3D-042 offers: it darkens the image in soft horizontal lines, `lines` of them over the height of the view, by `strength`, and darkens its corners a little, as the screen of an old monitor does.
-@include haylen/post3d.glsl
+@include haylen/3d/post3d.glsl
 
 @fs post_scanlines_fs
 @include_block haylen_post3d_fragment

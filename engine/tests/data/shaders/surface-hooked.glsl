@@ -1,5 +1,5 @@
 // A surface shader of the tests with every hook of the surface contract: its vertices move along x by the first number of `test_push` in meters, its coverage hook cuts the points whose first texture coordinate passes one half, and its light hook gives each light its color times its attenuation times the base color `test_tint`, whatever the angle the light comes from, as a flat cartoon light does.
-@include haylen/surface3d.glsl
+@include haylen/3d/surface3d.glsl
 
 @block surface_vertex
 // The meters that every vertex moves along x.

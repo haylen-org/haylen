@@ -1,6 +1,6 @@
 // The scene transitions of 3D, which mix the outgoing and the incoming images of a change by how far the surfaces of the incoming scene lie from its camera: `depthBlend` brings the incoming scene in from its nearest surfaces to its farthest ones through a soft edge, `depthWipe` sweeps a front with a glowing edge in the color of the transition through the depth of both scenes, and `depthDissolve` brings its pixels in in random order, the nearest surfaces first.
 @include haylen/screen.glsl
-@include haylen/view3d.glsl
+@include haylen/3d/view3d.glsl
 
 @fs transition3d_fs
 // The settings: the kind, 0 for `depthBlend`, 1 for `depthWipe` and 2 for `depthDissolve`, the eased progress from 0 to 1 and the share of the depth that a soft edge spans, then the color of the edge of a wipe. Each image then takes four rows: the size, the offsets and the depth of `ViewEffect3D::Reconstruction` of the last 3D view that drew into it, and its range: the nearest and the farthest distances of its surfaces, the depth where no surface drew and 1 when a 3D view filled its depth.

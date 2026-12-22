@@ -1,7 +1,7 @@
 // The shadows of the lights of 3D views that cast them as stencil volumes or onto a plane, which mark the pixels of a view in their shadow in a stencil image and then hold back the light there through the channel of the occlusion image of the light. The program `screenshadows3d_depth` copies the depth of the G-buffer into the depth of the stencil image, `screenshadows3d_volume` draws the shadow volume of a mesh, whose faces that look away from the light move away from it, so that the back faces of the volumes behind the surface of a pixel count up in the stencil and their front faces there count down, and `screenshadows3d` writes the value of its settings into the channels of its pipeline, wherever the stencil test of its pipeline lets it, on a plane only where the pixel shows the plane. Every program also compiles with `stereo` for a view of two eyes, which marks and lowers the shadows of both eyes at once in passes of two views into the layers of its images, each eye through its own numbers, matrices and plane.
 @feature logdepth HAYLEN_LOG_DEPTH
-@include haylen/stereo3d.glsl
-@include haylen/view3d.glsl
+@include haylen/3d/stereo3d.glsl
+@include haylen/3d/view3d.glsl
 
 @fs screenshadows3d_depth_fs
 @include_block haylen_stereo3d
@@ -132,7 +132,7 @@ void main() {
 
 @fs screenshadows3d_volume_fs
 #ifdef HAYLEN_LOG_DEPTH
-// The numbers of the logarithmic depth of the view, which `haylen_log_depth` of `haylen/view3d.glsl` reads.
+// The numbers of the logarithmic depth of the view, which `haylen_log_depth` of `haylen/3d/view3d.glsl` reads.
 layout(binding=0) uniform screenshadows3d_volume_depth {
     vec4 volume_log_depth;
 };

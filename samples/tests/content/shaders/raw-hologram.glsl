@@ -1,5 +1,5 @@
 // A raw shader of 3D for test G3D-041: a hologram whose bands of light scroll up through its mesh with the time of the world, brighter at the rim where the surface turns away from the camera, drawn blended in its own light.
-@include haylen/raw3d.glsl
+@include haylen/3d/raw3d.glsl
 
 @vs hologram_vs
 @include_block haylen_raw3d_vertex

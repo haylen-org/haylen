@@ -13,7 +13,7 @@
 
 namespace haylen::graphics3d {
 
-// The skin and the morph targets of a mesh packed into the texels of floats that the vertex stages of 3D read from the deformation image of the mesh, as `haylen/deform3d.glsl` describes, with the bounds that its instances take in a pose: a sphere around the vertices of each joint and the farthest that each target moves a vertex.
+// The skin and the morph targets of a mesh packed into the texels of floats that the vertex stages of 3D read from the deformation image of the mesh, as `haylen/3d/deform3d.glsl` describes, with the bounds that its instances take in a pose: a sphere around the vertices of each joint and the farthest that each target moves a vertex.
 class MeshDeformation3D final {
   public:
     struct Packed {

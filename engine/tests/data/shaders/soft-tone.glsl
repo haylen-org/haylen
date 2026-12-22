@@ -1,5 +1,5 @@
 // A tone mapping that takes each channel of light x to 1 - exp(-x times the first of the tone settings of the camera), which the build compiles for the GPU tests and the other tests.
-@include haylen/output3d.glsl
+@include haylen/3d/output3d.glsl
 
 @fs soft_fs
 @include_block haylen_output3d_fragment

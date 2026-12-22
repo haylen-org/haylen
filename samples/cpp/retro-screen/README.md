@@ -33,4 +33,4 @@ void RetroScreen::start(haylen::core::Engine& engine) {
 | `haylen.json` | The identity, the window, the design resolution, the `cpp` section that names `src/` and the features of 3D it draws with. |
 | `src/RetroApp.cpp` | The application, with its scene nested inside it, `Application::create()` and `Application::configureProcess()`. |
 | `src/RetroScreen.hpp` and `src/RetroScreen.cpp` | The plugin that adds the retro screen to the 3D renderer. |
-| `content/shaders/retro-screen.glsl` | The source of the post material, which includes `haylen/post3d.glsl`. |
+| `content/shaders/retro-screen.glsl` | The source of the post material, which includes `haylen/3d/post3d.glsl`. |

@@ -55,7 +55,7 @@
             {
               "name": "shader",
               "type": "bytes",
-              "documentation": "A `.shader` package compiled from a source that includes `haylen/surface3d.glsl` or `haylen/raw3d.glsl`, or no bytes for the standard surface."
+              "documentation": "A `.shader` package compiled from a source that includes `haylen/3d/surface3d.glsl` or `haylen/3d/raw3d.glsl`, or no bytes for the standard surface."
             },
             {
               "name": "model",
@@ -324,7 +324,7 @@
             {
               "name": "shader",
               "type": "bytes",
-              "documentation": "A `.shader` package compiled from a source that includes `haylen/post3d.glsl` and declares one program, whose uniforms take their values through `set`."
+              "documentation": "A `.shader` package compiled from a source that includes `haylen/3d/post3d.glsl` and declares one program, whose uniforms take their values through `set`."
             },
             {
               "name": "stage",
@@ -437,7 +437,7 @@
             {
               "name": "shader",
               "type": "bytes",
-              "documentation": "A `.shader` package compiled from a source that includes `haylen/output3d.glsl`, with the eight programs of a tone mapping."
+              "documentation": "A `.shader` package compiled from a source that includes `haylen/3d/output3d.glsl`, with the eight programs of a tone mapping."
             },
             {
               "name": "owner",

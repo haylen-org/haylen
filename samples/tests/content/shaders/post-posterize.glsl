@@ -1,5 +1,5 @@
 // A post material of the test project at the stage of the output, which test G3D-042 offers: it rounds each channel of the encoded colors of the image to `levels` steps, so the steps look even as people see them, with a noise of each pixel that `dither` scales and that hides the edges of the steps.
-@include haylen/post3d.glsl
+@include haylen/3d/post3d.glsl
 
 @fs post_posterize_fs
 @include_block haylen_post3d_fragment

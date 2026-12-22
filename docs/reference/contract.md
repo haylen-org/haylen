@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 227 of the contract.
+The engine follows version 228 of the contract.
 
 ## The context ai
 
@@ -3274,7 +3274,7 @@ How a material draws.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `shader` | `bytes` | A `.shader` package compiled from a source that includes `haylen/surface3d.glsl` or `haylen/raw3d.glsl`, or no bytes for the standard surface. |
+| `shader` | `bytes` | A `.shader` package compiled from a source that includes `haylen/3d/surface3d.glsl` or `haylen/3d/raw3d.glsl`, or no bytes for the standard surface. |
 | `model` | `enum<Model>` | How light reaches the surface. |
 | `baseColor` | `color` | The base color of the standard surface. |
 | `metallic` | `f32` | How metallic the standard surface is, from 0 to 1. |
@@ -3353,7 +3353,7 @@ How an effect runs.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `shader` | `bytes` | A `.shader` package compiled from a source that includes `haylen/post3d.glsl` and declares one program, whose uniforms take their values through `set`. |
+| `shader` | `bytes` | A `.shader` package compiled from a source that includes `haylen/3d/post3d.glsl` and declares one program, whose uniforms take their values through `set`. |
 | `stage` | `enum<Stage>` | Where the effect runs. |
 | `passes` | `list<struct<Pass>>` | The passes of the effect, or none for one pass of the program itself. |
 

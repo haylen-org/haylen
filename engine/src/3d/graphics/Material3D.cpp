@@ -482,7 +482,7 @@ void Material3D::checkShare(float value, std::string_view name) {
 void Material3D::checkShader(const graphics::Shader& shader) {
     const std::vector<std::string> programs = shader.getSourcePrograms();
     if (programs.size() != 1 || (programs.front() != kSurfaceProgram && programs.front() != kRawProgram)) {
-        throw std::invalid_argument(std::format("The shader \"{}\" is neither a surface shader nor a raw shader of 3D. Compile it from a source that includes \"haylen/surface3d.glsl\" and declares no program of its own, or that includes \"haylen/raw3d.glsl\" and declares the program \"raw3d\".", shader.getName()));
+        throw std::invalid_argument(std::format("The shader \"{}\" is neither a surface shader nor a raw shader of 3D. Compile it from a source that includes \"haylen/3d/surface3d.glsl\" and declares no program of its own, or that includes \"haylen/3d/raw3d.glsl\" and declares the program \"raw3d\".", shader.getName()));
     }
 
     for (const graphics::Shader::TextureSlot& texture : shader.getTextures()) {

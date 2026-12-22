@@ -1,5 +1,5 @@
 // A raw shader of the tests, which the build compiles for the GPU tests and the other tests: its vertices move along x by the first number of `test_push` in meters, and its color is `test_tint` times its texture in linear light, drawn with the normal of the mesh.
-@include haylen/raw3d.glsl
+@include haylen/3d/raw3d.glsl
 
 @vs test_raw_pattern_vs
 @include_block haylen_raw3d_vertex

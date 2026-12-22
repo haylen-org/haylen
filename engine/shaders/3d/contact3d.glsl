@@ -1,7 +1,7 @@
 // The contact shadows of 3D views, which read the thin G-buffer of a view. The program `contact3d` marches a short ray from each surface toward each of up to three lights through the depth that the view sees, and keeps in a channel for each light the share of its light that no surface in front of the ray holds back, and `contact3d_apply`, compiled with `HAYLEN_APPLY`, writes those shares into the green, blue and alpha channels of the occlusion image. Both programs also compile with `stereo` for a view of two eyes, which draws both eyes at once into the layers of its images, each eye through its own numbers, turn and lights. Every lookup stays inside its image.
 @feature apply HAYLEN_APPLY
-@include haylen/stereo3d.glsl
-@include haylen/view3d.glsl
+@include haylen/3d/stereo3d.glsl
+@include haylen/3d/view3d.glsl
 
 @fs contact3d_fs
 @include_block haylen_stereo3d

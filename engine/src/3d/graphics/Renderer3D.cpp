@@ -361,7 +361,7 @@ struct Renderer3D::State {
         std::array<float, 4> up{};
     };
 
-    // The view block of the surface program in a pass of two views, laid out under the std140 rules as `haylen/draw3d.glsl` declares it with `HAYLEN_STEREO`: for each eye the matrix from the world to clip space and its matrix in the frame before, the rows of the depth along the eye now and in the frame before, and its position, right axis and up axis, then the numbers of logarithmic depth, the size of each eye in pixels, the times of the world, and the matrix from the world to the clip space of the group camera, whose clusters of lights both eyes read.
+    // The view block of the surface program in a pass of two views, laid out under the std140 rules as `haylen/3d/draw3d.glsl` declares it with `HAYLEN_STEREO`: for each eye the matrix from the world to clip space and its matrix in the frame before, the rows of the depth along the eye now and in the frame before, and its position, right axis and up axis, then the numbers of logarithmic depth, the size of each eye in pixels, the times of the world, and the matrix from the world to the clip space of the group camera, whose clusters of lights both eyes read.
     struct StereoViewBlock {
         std::array<std::array<float, 16>, 2> viewProjection{};
         std::array<std::array<float, 16>, 2> previousViewProjection{};
@@ -1114,7 +1114,7 @@ struct Renderer3D::State {
     // The format of the moments of the variance filters, which a device draws into and filters for them, and the blocks of the passes that keep the tiles of the atlas: the depth that a clear writes, the light of the moments that a caster writes, and the step, the radius and the first pixel of a blur.
     static constexpr gpu::Device::PixelFormat kMomentsFormat = gpu::Device::PixelFormat::Rgba16Float;
 
-    // The exponent that warps the depths of the exponential variance filter, as `kHaylenMomentsExponent` of `haylen/lighting3d.glsl` does.
+    // The exponent that warps the depths of the exponential variance filter, as `kHaylenMomentsExponent` of `haylen/3d/lighting3d.glsl` does.
     static constexpr float kEvsmExponent = 5.54F;
 
     struct ClearBlock {
@@ -1195,7 +1195,7 @@ struct Renderer3D::State {
     // The step of the turn of the noise of hashed alpha from one frame to the next, in steps of 1 over `ViewEffect3D::kNoiseFrames`, an odd number near that count times the fraction of the golden ratio. The frames of a turn thus take each of that many evenly spaced turns once, so every pixel of a view whose antialiasing gathers those frames meets every threshold of its noise once and averages into its alpha, the first frames already spread over 0 to 1, and the frames of each offset of the jitter spread too.
     static constexpr std::uint64_t kAlphaNoiseStride = 39;
 
-    // The features of the variants of every tone mapping in the order of `haylen/output3d.glsl`: a color table, an automatic exposure, the light that the blended surfaces of a view that clears only its depth add to what lies behind it, and the light of an eye of a view of two eyes, which a layer of an image of two layers holds, which the bits of a variant pick in that order.
+    // The features of the variants of every tone mapping in the order of `haylen/3d/output3d.glsl`: a color table, an automatic exposure, the light that the blended surfaces of a view that clears only its depth add to what lies behind it, and the light of an eye of a view of two eyes, which a layer of an image of two layers holds, which the bits of a variant pick in that order.
     static constexpr std::array<std::string_view, 4> kOutputFeatures{"lut", "auto", "additive", "layer"};
     static constexpr unsigned kLayerOutput = 8;
     static constexpr unsigned kOutputVariants = 1U << kOutputFeatures.size();
@@ -8357,7 +8357,7 @@ std::shared_ptr<PostEffect3D> Renderer3D::findPostEffect(std::string_view name) 
     return found->second->value;
 }
 
-// A tone mapping holds the sixteen programs of the output of a view, which every source of `haylen/output3d.glsl` compiles into, and an app that leaves out `stereoViews` carries only the eight of them that show no layer of a pair of eyes.
+// A tone mapping holds the sixteen programs of the output of a view, which every source of `haylen/3d/output3d.glsl` compiles into, and an app that leaves out `stereoViews` carries only the eight of them that show no layer of a pair of eyes.
 core::Connection Renderer3D::addToneMapping(std::string name, graphics::Shader shader, core::Lifetime owner) {
     requireRunning();
     if (name.empty()) {
@@ -8373,7 +8373,7 @@ core::Connection Renderer3D::addToneMapping(std::string name, graphics::Shader s
         }
 
         if (programs.size() != 1 || !shader.findVariant(programs.front(), State::getOutputFeatures(variant, features))) {
-            throw std::invalid_argument(std::format("The shader of the tone mapping of 3D views \"{}\" holds no variant of one program with the features of a color table, an automatic exposure, added light and a layer of a pair of eyes. Compile a source that includes \"haylen/output3d.glsl\", which makes the sixteen variants of a tone mapping.", name));
+            throw std::invalid_argument(std::format("The shader of the tone mapping of 3D views \"{}\" holds no variant of one program with the features of a color table, an automatic exposure, added light and a layer of a pair of eyes. Compile a source that includes \"haylen/3d/output3d.glsl\", which makes the sixteen variants of a tone mapping.", name));
         }
     }
 

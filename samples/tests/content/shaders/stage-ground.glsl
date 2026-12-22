@@ -1,5 +1,5 @@
 // The surface of the plinth of the 3D stage of the test project: the color of its material on the top with lines every meter and darker lines every 5 meters, which tell scale and motion, and a darker side, on the surface contract of the engine.
-@include haylen/surface3d.glsl
+@include haylen/3d/surface3d.glsl
 
 @block surface_vertex
 void haylen_vertex(inout HaylenVertex v) {

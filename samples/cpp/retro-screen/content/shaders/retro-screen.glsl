@@ -1,5 +1,5 @@
 // The post material of the retro screen at the stage of the display: it moves the red and the blue of the image apart by `bleed` pixels, darkens it in `lines` soft horizontal lines by `strength` and darkens its corners, as the screen of an old television does.
-@include haylen/post3d.glsl
+@include haylen/3d/post3d.glsl
 
 @fs retro_screen_fs
 @include_block haylen_post3d_fragment

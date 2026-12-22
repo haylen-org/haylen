@@ -1,6 +1,6 @@
 // A surface shader of the GPU tests that draws a sphere inside its mesh, as a field of signed distances is drawn: each pass marches the ray of its eye from the point of the mesh to the sphere whose center and radius `test_sphere` holds in the world, shows the point it reaches in `test_color` and writes its depth, and draws nothing where the ray misses the sphere.
-@include haylen/surface3d.glsl
-@include haylen/distance3d.glsl
+@include haylen/3d/surface3d.glsl
+@include haylen/3d/distance3d.glsl
 
 @block surface_vertex
 void haylen_vertex(inout HaylenVertex v) {

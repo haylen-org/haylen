@@ -1,5 +1,5 @@
 // A post material of the tests, which the build compiles for the GPU tests and the other tests: it darkens every other row of pixels by `strength`, multiplies the image by `tint` and by its texture `pattern`, and keeps the alpha of the image.
-@include haylen/post3d.glsl
+@include haylen/3d/post3d.glsl
 
 @fs scanlines_fs
 @include_block haylen_post3d_fragment

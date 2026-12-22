@@ -633,11 +633,11 @@ A display of high dynamic range shows light brighter than the white of standard 
 
 ### Tone mappings of an app
 
-Every curve above is a tone mapping that the renderer adds under its name, and an app or a plugin adds its own the same way with [`graphics3d.addToneMapping`](../lua-api/graphics3d.md#graphics3daddtonemappingname-shader-options). A tone mapping is a shader source under `content/shaders/` that includes `haylen/output3d.glsl` of the shader library and defines one function, `vec3 haylen_tone_map(vec3 light)`, between its two blocks. The function takes light without channels below 0, after the exposure and the grading, in the primaries of the output color space of the camera, and returns linear colors of the output from 0 to the peak of the display, the first number of `display`, which is 1 on standard range and the headroom of the display for a view on the screen of a window of extended range, so a curve that returns colors up to 1 shows standard range on every display. The output does everything else: it fits the light into the gamut of the output, clamps what the curve returns to the peak, encodes it with the curve of sRGB and runs the grading after the curve. The four numbers of `toneSettings` of the post chain of the camera reach the function as `tone_settings`, and the library also offers the curves of the engine and `haylen_to_output` and `haylen_from_output`, which move light between the primaries of sRGB and those of the output for a curve that works in primaries of its own.
+Every curve above is a tone mapping that the renderer adds under its name, and an app or a plugin adds its own the same way with [`graphics3d.addToneMapping`](../lua-api/graphics3d.md#graphics3daddtonemappingname-shader-options). A tone mapping is a shader source under `content/shaders/` that includes `haylen/3d/output3d.glsl` of the shader library and defines one function, `vec3 haylen_tone_map(vec3 light)`, between its two blocks. The function takes light without channels below 0, after the exposure and the grading, in the primaries of the output color space of the camera, and returns linear colors of the output from 0 to the peak of the display, the first number of `display`, which is 1 on standard range and the headroom of the display for a view on the screen of a window of extended range, so a curve that returns colors up to 1 shows standard range on every display. The output does everything else: it fits the light into the gamut of the output, clamps what the curve returns to the peak, encodes it with the curve of sRGB and runs the grading after the curve. The four numbers of `toneSettings` of the post chain of the camera reach the function as `tone_settings`, and the library also offers the curves of the engine and `haylen_to_output` and `haylen_from_output`, which move light between the primaries of sRGB and those of the output for a curve that works in primaries of its own.
 
 ```glsl
 // The file `content/shaders/soft-tone.glsl`.
-@include haylen/output3d.glsl
+@include haylen/3d/output3d.glsl
 
 @fs soft_fs
 @include_block haylen_output3d_fragment
@@ -980,10 +980,10 @@ A post material is a shader of the app that a view runs on its image at a stage 
 
 The views of the display and the output draw on an image of half floats of the size of the area of the view, and the view copies the result into its destination, so a material sees whole pixels of the screen at any resolution scale. A view of a stereo display or a turned display gets the same copy that a view without post materials gets.
 
-A source includes `haylen/post3d.glsl`, pastes `haylen_post3d_fragment` into its fragment stage, defines `vec4 haylen_post(HaylenPost p)`, which returns the color of a pixel, pastes `haylen_post3d_main` after it and declares its one program with the vertex stage `haylen_post3d_vs`. Its own uniform blocks start at binding 2 and its own textures at binding 5, since bindings 1 to 4 hold the images of the view, as the [shader library](../graphics/shaders.md#the-shader-library) lists. The tooling [compiles it](../graphics/shaders.md#compiling) like any other shader of the app. The library gives the program its variant `stereo`, which draws both eyes of an [XR session](../xr/rendering.md) at once in a pass of two views over images of two layers, and `HaylenPost` hands each pixel the numbers of its own eye, so the same `haylen_post` serves one eye and two.
+A source includes `haylen/3d/post3d.glsl`, pastes `haylen_post3d_fragment` into its fragment stage, defines `vec4 haylen_post(HaylenPost p)`, which returns the color of a pixel, pastes `haylen_post3d_main` after it and declares its one program with the vertex stage `haylen_post3d_vs`. Its own uniform blocks start at binding 2 and its own textures at binding 5, since bindings 1 to 4 hold the images of the view, as the [shader library](../graphics/shaders.md#the-shader-library) lists. The tooling [compiles it](../graphics/shaders.md#compiling) like any other shader of the app. The library gives the program its variant `stereo`, which draws both eyes of an [XR session](../xr/rendering.md) at once in a pass of two views over images of two layers, and `HaylenPost` hands each pixel the numbers of its own eye, so the same `haylen_post` serves one eye and two.
 
 ```glsl
-@include haylen/post3d.glsl
+@include haylen/3d/post3d.glsl
 
 @fs scanlines_fs
 @include_block haylen_post3d_fragment
@@ -1033,7 +1033,7 @@ A post material reads the surfaces of the view, such as for an outline, a fog th
 This fog of the display mixes a color into the surfaces by their distance:
 
 ```glsl
-@include haylen/post3d.glsl
+@include haylen/3d/post3d.glsl
 
 @fs fog_fs
 @include_block haylen_post3d_fragment
@@ -1063,7 +1063,7 @@ A device that samples no depth image of 3D views runs no material that reads the
 A post material may run in several passes, such as a glow that keeps the bright light on an image of a quarter of the size, blurs it there and adds it to the view. The source declares a feature for each kind of pass with `@feature` and the variants of its program with `@variants`, and the code of each pass follows its define. The variants of the library reach only a program that declares none of its own, so a source that declares them names its program in `@variants` and lists `[stereo]` with its own features, and a material without the variant `stereo` of a pass raises an error once a view of two eyes draws it. The `passes` of the material list the features of the variant that each pass draws and the number that divides the size of the view into the size of its image. Each pass reads the image of the pass before it with `haylen_post_read`, the first one the image of the view, and every pass reads the image of the view with `haylen_post_read_light`. The last pass draws the result at the size of the view, so its scale is 1.
 
 ```glsl
-@include haylen/post3d.glsl
+@include haylen/3d/post3d.glsl
 
 @feature bright GLOW_BRIGHT
 @feature blur GLOW_BLUR
@@ -1225,7 +1225,7 @@ print(graphics3d.tier(), graphics3d.newScreenGlobalIllumination():support().stat
 
 The renderer offers the effects by name. It offers the built-in ones as `ambientOcclusion`, `contactShadows`, `screenReflections` and `screenGlobalIllumination`, and an app or a plugin adds more with `addEffect`, the same way, so an effect of a plugin reads the same G-buffer and writes the same images as the built-in ones. An effect added with an owner leaves with it, and a camera that names an effect that nobody added raises `No effect of 3D views has the name "<name>". Add the effect with "addEffect" before a camera names it.` A camera with an `obliquePlane` cannot take effects, since the oblique plane bends the depth that the effects read distances from. A device that samples no depth image of the format of the views takes no effects either, which the error of the camera says.
 
-A plugin writes an effect in C++ as a `graphics3d::ViewEffect3D`. It tells how it runs on the tier and the capabilities of the device, what it reads of a view, the motion and the light of the frame before, and the images it writes. Its `render` receives the G-buffer, the matrices of the view in this frame and the one before, the numbers that place its pixels, the images of the light of the screen and the lights with contact shadows, draws its passes through the frame composer and returns `true` while its images still change in a view that holds still. Its programs read the G-buffer with the functions of `haylen/view3d.glsl` of the [shader library](../graphics/shaders.md), which unfold the normals and turn a pixel and its depth into a point in the space of the camera on every graphics API, with reversed or logarithmic depth, and a `Denoiser3D` of its own gathers its samples.
+A plugin writes an effect in C++ as a `graphics3d::ViewEffect3D`. It tells how it runs on the tier and the capabilities of the device, what it reads of a view, the motion and the light of the frame before, and the images it writes. Its `render` receives the G-buffer, the matrices of the view in this frame and the one before, the numbers that place its pixels, the images of the light of the screen and the lights with contact shadows, draws its passes through the frame composer and returns `true` while its images still change in a view that holds still. Its programs read the G-buffer with the functions of `haylen/3d/view3d.glsl` of the [shader library](../graphics/shaders.md), which unfold the normals and turn a pixel and its depth into a point in the space of the camera on every graphics API, with reversed or logarithmic depth, and a `Denoiser3D` of its own gathers its samples.
 
 ```cpp
 #include "haylen/3d/graphics/Denoiser3D.hpp"

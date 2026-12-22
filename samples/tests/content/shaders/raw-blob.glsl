@@ -1,5 +1,5 @@
 // A raw shader of 3D for test G3D-041: two balls that melt into one blob and part again with the time of the world, which each pass marches its rays to inside a box, shaded by a light of its own and writing the depth of the blob, so the blob hides behind and in front of other surfaces where it lies, casts its shadow and takes outlines and the ambient occlusion of its view.
-@include haylen/raw3d.glsl
+@include haylen/3d/raw3d.glsl
 
 @vs blob_vs
 @include_block haylen_raw3d_vertex

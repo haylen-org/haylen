@@ -1,5 +1,5 @@
-// The surface of a terrain on the surface contract of `haylen/surface3d.glsl`: up to 8 paint layers, whose weights two images over the whole terrain hold, four layers each, and whose colors with their heights and normals two texture arrays hold, one layer of the arrays for each paint layer. Layers blend by their heights where they meet, so stones show through sand before the sand covers them, steep slopes take their textures along the three axes of the world, so cliffs show no stretched texels, far ground takes larger tiles, so the repeats fade with the distance, and stochastic tiling hides the repeats of every tile.
-@include haylen/surface3d.glsl
+// The surface of a terrain on the surface contract of `haylen/3d/surface3d.glsl`: up to 8 paint layers, whose weights two images over the whole terrain hold, four layers each, and whose colors with their heights and normals two texture arrays hold, one layer of the arrays for each paint layer. Layers blend by their heights where they meet, so stones show through sand before the sand covers them, steep slopes take their textures along the three axes of the world, so cliffs show no stretched texels, far ground takes larger tiles, so the repeats fade with the distance, and stochastic tiling hides the repeats of every tile.
+@include haylen/3d/surface3d.glsl
 
 @block surface_vertex
 void haylen_vertex(inout HaylenVertex v) {

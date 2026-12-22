@@ -1,5 +1,5 @@
 // A post material of the tests in two passes, which the build compiles for the GPU tests and the other tests. The pass with the feature `bright` keeps the light of the image above `threshold` on an image of a smaller size, and the last pass adds that light, times `strength`, to the image of the view where a surface drew that faces along positive z, toward a camera that looks along negative z, so the glow reads the depth and the normals of the view.
-@include haylen/post3d.glsl
+@include haylen/3d/post3d.glsl
 
 @feature bright POST_GLOW_BRIGHT
 @variants glow [bright] [stereo]

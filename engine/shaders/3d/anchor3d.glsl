@@ -1,6 +1,6 @@
 // The occlusion of the anchors that place GUIs over a 3D view. The program `anchor3d_visibility` measures, into one texel of an image for each anchor, the share of the points around the anchor where the depth of the view sees past it, of which a point outside the view counts as unseen, and writes 1 into alpha, so a read of the image tells a measured texel from one that holds nothing.
 @include haylen/screen.glsl
-@include haylen/view3d.glsl
+@include haylen/3d/view3d.glsl
 
 @fs anchor3d_visibility_fs
 // The anchor: its point in the space of the camera and 1 while it lies in front of the camera. The occlusion: the radius in pixels of the points that it reads, the depth that the depth image holds where no surface drew, and the share of the distance of the anchor by which a surface may lie in front of it without covering it. The numbers of the view that turn a point into a pixel and a depth into a distance.

@@ -1,21 +1,21 @@
 # 🧪 Raw shaders
 
-This page explains raw shaders, the shaders of 3D that write their own vertex and fragment stages: when to pick one over a surface shader, the library `haylen/raw3d.glsl` that they include, the functions it gives each stage, the passes a raw shader draws in, the normal and the depth it gives the G-buffer and the shadow maps, its variants, its uniforms and textures and the options of its material.
+This page explains raw shaders, the shaders of 3D that write their own vertex and fragment stages: when to pick one over a surface shader, the library `haylen/3d/raw3d.glsl` that they include, the functions it gives each stage, the passes a raw shader draws in, the normal and the depth it gives the G-buffer and the shadow maps, its variants, its uniforms and textures and the options of its material.
 
 ## What a raw shader is
 
 A [surface shader](surfaces.md) fills in a surface, and the engine lights it. A raw shader writes the whole program instead. Its vertex stage reads the attributes of the mesh it needs and places each vertex, and its fragment stage computes the color of each pixel as it is, in linear light, without the lights of the world. A raw shader suits a look that no lighting model holds, such as a hologram, a field of stars, a force field, a stylized effect or a shape that a ray marches through.
 
-A raw shader is still a material of the renderer. The library `haylen/raw3d.glsl` gives its stages the matrices, the instance, the deformation of skinned and morphed meshes and one function that writes the fragment. So the shader draws in every pass the renderer draws surfaces in: the views, the depth prepass and the G-buffer, weighted transparency, the mask of [outlines](rendering.md#outlines) and the shadow maps. A raw object takes the ambient occlusion, the outlines and the shadows of its view like any surface, and it casts shadows.
+A raw shader is still a material of the renderer. The library `haylen/3d/raw3d.glsl` gives its stages the matrices, the instance, the deformation of skinned and morphed meshes and one function that writes the fragment. So the shader draws in every pass the renderer draws surfaces in: the views, the depth prepass and the G-buffer, weighted transparency, the mask of [outlines](rendering.md#outlines) and the shadow maps. A raw object takes the ambient occlusion, the outlines and the shadows of its view like any surface, and it casts shadows.
 
 ## Writing a raw shader
 
-A source includes `haylen/raw3d.glsl`, writes a vertex stage and a fragment stage in the [Haylen shader language](../graphics/shaders.md#the-haylen-shader-language), and pairs them into the program `raw3d`. The vertex stage pastes the block `haylen_raw3d_vertex` with `@include_block`, and the fragment stage pastes `haylen_raw3d_fragment`. Each stage declares its own inputs, outputs, uniform blocks and textures.
+A source includes `haylen/3d/raw3d.glsl`, writes a vertex stage and a fragment stage in the [Haylen shader language](../graphics/shaders.md#the-haylen-shader-language), and pairs them into the program `raw3d`. The vertex stage pastes the block `haylen_raw3d_vertex` with `@include_block`, and the fragment stage pastes `haylen_raw3d_fragment`. Each stage declares its own inputs, outputs, uniform blocks and textures.
 
 This source draws a hologram whose stripes scroll up through the mesh:
 
 ```glsl
-@include haylen/raw3d.glsl
+@include haylen/3d/raw3d.glsl
 
 @vs hologram_vs
 @include_block haylen_raw3d_vertex
@@ -66,7 +66,7 @@ void main() {
 @program raw3d hologram_vs hologram_fs
 ```
 
-The tooling compiles every source under `content/shaders/` that includes `haylen/raw3d.glsl` into a `.shader` package, as the [shader guide](../graphics/shaders.md#compiling) explains. A material takes it in its `shader` option with the `unlit` model, and its uniforms and textures take their values through `material:set`:
+The tooling compiles every source under `content/shaders/` that includes `haylen/3d/raw3d.glsl` into a `.shader` package, as the [shader guide](../graphics/shaders.md#compiling) explains. A material takes it in its `shader` option with the `unlit` model, and its uniforms and textures take their values through `material:set`:
 
 ```lua
 local assets = require('haylen.assets')
@@ -116,7 +116,7 @@ The function `haylen_raw_write` does what each pass needs. A view draws the colo
 A raw shader can draw a shape that no mesh holds, such as a field of signed distances, inside a simple mesh around it. Its fragment stage marches from the point of the mesh along `haylen_raw_ray` until it reaches the shape, calls `haylen_raw_depth` with the point it reached and writes that point. Each pass then sees the shape where it lies: the camera, the G-buffer and the shadow maps, so the shape hides behind and in front of other surfaces and casts its own shadow. A source that does this declares `fragdepth` in each of its variants:
 
 ```glsl
-@include haylen/raw3d.glsl
+@include haylen/3d/raw3d.glsl
 
 @vs ball_vs
 @include_block haylen_raw3d_vertex
@@ -176,7 +176,7 @@ A shader that writes its depth turns off the early depth test of the GPU for its
 
 The library declares the variants of a source that declares none of its own: the views with a mask, logarithmic depth, a skin and morph targets, the G-buffer with its motion, the revealage, the mask of outlines and the shadow maps with the moments of the variance filters and the transmittance of blended objects, the blended objects of a view whose camera clears only its depth, without a mask, and every one of them again for the passes that draw both eyes of an XR session at once, but the shadow maps, whose casters of planar shadows they take without the moments and the transmittance. A source that draws only some of them declares them with `@variants raw3d`, so its package stays small, and a source that declares its own and draws blended objects in such views adds an `(additive)` line. The features of a raw shader are `gbuffer`, `caster`, `reveal`, `outline`, `mask`, `motion`, `logdepth`, `skin`, `morph`, `moments`, `transmittance`, `additive`, `stereo` and `fragdepth`, and each one defines its macro, such as `HAYLEN_SKIN`. The feature `stereo` draws the two eyes of an [XR session](../xr/rendering.md#drawing-a-session) in one pass of two views, where `haylen_raw_clip` places each vertex for both eyes and `haylen_raw_ray` follows the eye that draws each pixel, so a source that leaves it out of its `@variants raw3d` lines, or whose variants take `fragdepth`, draws each eye in a pass of its own. A raw shader that reads a stereo image picks the half of each eye through `haylen_draw_eye_index()`, as the [surface shaders](surfaces.md) do.
 
-A raw draw whose variant the package lacks fails at its first draw with `The shader "<name>" has no variant with the features <features>, which a draw of its material needs. Add them to its "@variants raw3d" lines, or leave those lines out to take the variants of "haylen/raw3d.glsl".` For example, a source without `(gbuffer)` variants fails in a view with ambient occlusion.
+A raw draw whose variant the package lacks fails at its first draw with `The shader "<name>" has no variant with the features <features>, which a draw of its material needs. Add them to its "@variants raw3d" lines, or leave those lines out to take the variants of "haylen/3d/raw3d.glsl".` For example, a source without `(gbuffer)` variants fails in a view with ambient occlusion.
 
 ## Uniforms, textures and options
 

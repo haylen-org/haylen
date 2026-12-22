@@ -1,8 +1,8 @@
 // The lines of the debug drawings of a 3D view, which `debug3d` draws over the destination of the view after its image, one instance for each line. The vertex stage places a quad around the line in pixels of the destination, its thickness and one pixel of fade on each side, after it moves an end behind the camera along the line to the front of the camera. The fragment stage fades the edge over its last pixel and hides a line whose depth test is on where the depth of the G-buffer of the view holds a surface in front of it, in the variant compiled with `HAYLEN_TESTED`, which a view takes when the device samples its depth, and with `HAYLEN_LAYER` also for a depth of two eyes, of which it reads the layer of the eye that the third number of the settings names.
 @feature tested HAYLEN_TESTED
 @feature layer HAYLEN_LAYER
-@include haylen/view3d.glsl
-@include haylen/tone3d.glsl
+@include haylen/3d/view3d.glsl
+@include haylen/3d/tone3d.glsl
 
 @vs debug3d_vs
 // The view matrix and the projection of the view without jitter. The frame: the size of the area of the view in pixels of the destination and the pixels in a point of the screen. The turn holds the columns of the turn of the positions in clip space, which the turned images of a swapchain pass need and which is the identity elsewhere.

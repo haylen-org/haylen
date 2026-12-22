@@ -24,7 +24,7 @@
 
 namespace haylen::graphics3d {
 
-// The raw shaders of apps, which write their own vertex and fragment stages on the library `haylen/raw3d.glsl` and draw their color as it is in every pass of a view.
+// The raw shaders of apps, which write their own vertex and fragment stages on the library `haylen/3d/raw3d.glsl` and draw their color as it is in every pass of a view.
 class RawShaders3DTest : public ::testing::Test {
   protected:
     void SetUp() override {
@@ -168,7 +168,7 @@ TEST_F(RawShaders3DTest, NamesTheVariantsOfTheRawProgramThatADrawLacks) {
     camera.effects = {"ambientOcclusion"};
     fixture.frames(1);
     ASSERT_NE(fixture.engine().getError(), nullptr);
-    EXPECT_STREQ(fixture.engine().getError()->what(), "The shader \"raw-flat\" has no variant with the features \"gbuffer\", \"motion\", which a draw of its material needs. Add them to its \"@variants raw3d\" lines, or leave those lines out to take the variants of \"haylen/raw3d.glsl\".");
+    EXPECT_STREQ(fixture.engine().getError()->what(), "The shader \"raw-flat\" has no variant with the features \"gbuffer\", \"motion\", which a draw of its material needs. Add them to its \"@variants raw3d\" lines, or leave those lines out to take the variants of \"haylen/3d/raw3d.glsl\".");
 }
 
 } // namespace haylen::graphics3d

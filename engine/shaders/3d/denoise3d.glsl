@@ -1,7 +1,7 @@
 // The denoiser of the effects of 3D views, which takes the noise out of an image that an effect measured with few samples in each pixel, at the size of the view or a share of it. The program `denoise3d` blends each pixel with the history of the view where the motion of the view and the depth of the frame before show that the history holds the same surface, after it clips the history to the spread of the values around the pixel, and `denoise3d_spatial`, compiled with `HAYLEN_SPATIAL`, blurs the image over a widening step across surfaces of one depth and one facing only. Both programs also compile with `stereo` for a view of two eyes, which denoises both eyes at once in the layers of its images, each eye through its own numbers. Every lookup stays inside its image.
 @feature spatial HAYLEN_SPATIAL
-@include haylen/stereo3d.glsl
-@include haylen/view3d.glsl
+@include haylen/3d/stereo3d.glsl
+@include haylen/3d/view3d.glsl
 
 @fs denoise3d_fs
 @include_block haylen_stereo3d

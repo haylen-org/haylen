@@ -97,7 +97,7 @@ function(haylen_compile_shader target)
   endif()
   # A source includes the shader library and the sources of its own folder, such as a vertex stage that several programs share.
   get_filename_component(folder "${SHADER_SOURCE}" DIRECTORY)
-  file(GLOB library "${HAYLEN_SHADER_LIBRARY_DIR}/haylen/*.glsl" "${folder}/*.glsl")
+  file(GLOB library "${HAYLEN_SHADER_LIBRARY_DIR}/haylen/*.glsl" "${HAYLEN_SHADER_LIBRARY_DIR}/haylen/3d/*.glsl" "${folder}/*.glsl")
 
   # A Debug build gives its packages the source maps that the frame captures of GPU tools show the source of a shader with.
   add_custom_command(

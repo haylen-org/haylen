@@ -1,5 +1,5 @@
-// The programs of the GPU tests that write the terms of the reflection of `haylen/brdf3d.glsl` into a float render target of 64 pixels in a row, so the tests compare each term with the formula it follows. The column of a pixel picks the parameters: the cosine is its column modulo 8 plus 1, over 8, and the roughness its column over 8 plus 2, over 9.
-@include haylen/brdf3d.glsl
+// The programs of the GPU tests that write the terms of the reflection of `haylen/3d/brdf3d.glsl` into a float render target of 64 pixels in a row, so the tests compare each term with the formula it follows. The column of a pixel picks the parameters: the cosine is its column modulo 8 plus 1, over 8, and the roughness its column over 8 plus 2, over 9.
+@include haylen/3d/brdf3d.glsl
 
 @vs terms_vs
 void main() {

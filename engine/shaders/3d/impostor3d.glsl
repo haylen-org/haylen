@@ -1,5 +1,5 @@
-// The surface of an impostor on the surface contract of `haylen/surface3d.glsl`: a quad that stands upright at the origin of its copy and turns around its vertical axis toward the camera, and shows the frame of an atlas of views of a model, taken around the model at even angles, that faces the camera most, so a far tree costs two triangles. The quad of `graphics3d.newImpostorMesh` runs from -0.5 to 0.5 along x and from 0 to 1 along y, the matrix of each copy gives its width with its x axis and its height with its y axis, and the atlas holds its frames in one row, the first seen from the positive z axis of the model and the next ones turning counter-clockwise seen from above.
-@include haylen/surface3d.glsl
+// The surface of an impostor on the surface contract of `haylen/3d/surface3d.glsl`: a quad that stands upright at the origin of its copy and turns around its vertical axis toward the camera, and shows the frame of an atlas of views of a model, taken around the model at even angles, that faces the camera most, so a far tree costs two triangles. The quad of `graphics3d.newImpostorMesh` runs from -0.5 to 0.5 along x and from 0 to 1 along y, the matrix of each copy gives its width with its x axis and its height with its y axis, and the atlas holds its frames in one row, the first seen from the positive z axis of the model and the next ones turning counter-clockwise seen from above.
+@include haylen/3d/surface3d.glsl
 
 @block surface_vertex
 // The count of the frames of the atlas in the first number.

@@ -33,7 +33,7 @@
 
 namespace haylen::graphics3d {
 
-// The post materials of 3D views, shaders of apps on the library `haylen/post3d.glsl` that run at a stage of the post chain of a camera.
+// The post materials of 3D views, shaders of apps on the library `haylen/3d/post3d.glsl` that run at a stage of the post chain of a camera.
 class PostMaterial3DTest : public ::testing::Test {
   protected:
     void SetUp() override {

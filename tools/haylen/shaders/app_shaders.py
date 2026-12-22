@@ -17,16 +17,16 @@ from haylen.toolchains.shader_compiler import ShaderCompiler
 
 
 class AppShaders:
-    """Compiles the shaders under `content/shaders` of an app and of every plugin of its package, wherever the plugin comes from, into `.shader` packages in the import cache of the app with every variant the engine draws with, which the shader library declares for a material of 2D with the vertex stage `haylen_vs`, a tone mapping of 3D with the vertex stage `haylen_output3d_vs`, a post material of 3D with the vertex stage `haylen_post3d_vs`, a surface of 3D that includes `haylen/surface3d.glsl` or a library of particles, skies or fog on it, whose library declares its program, or a raw shader of 3D that includes `haylen/raw3d.glsl` and declares the program `raw3d`, for every shader language of the engine, a surface or raw shader without the variants of the features of 3D that the app leaves out and none at all for an app that draws nothing in 3D, whenever the inputs of a package, which are its source, every source of the app that it may include, the shader library, the features of 3D of the app, the compiler and the shader tool of a port, or the package itself differ from what the build folder of the app records for it. The compiler runs on the host, never on the target. When the SDK of the target is the SDK of a port with a shader tool, the host tool `port-shaders` of this machine, the compiler runs the tool on every stage of the language that the port reads and writes the code of the device of the port into the `port` target of the package."""
+    """Compiles the shaders under `content/shaders` of an app and of every plugin of its package, wherever the plugin comes from, into `.shader` packages in the import cache of the app with every variant the engine draws with, which the shader library declares for a material of 2D with the vertex stage `haylen_vs`, a tone mapping of 3D with the vertex stage `haylen_output3d_vs`, a post material of 3D with the vertex stage `haylen_post3d_vs`, a surface of 3D that includes `haylen/3d/surface3d.glsl` or a library of particles, skies or fog on it, whose library declares its program, or a raw shader of 3D that includes `haylen/3d/raw3d.glsl` and declares the program `raw3d`, for every shader language of the engine, a surface or raw shader without the variants of the features of 3D that the app leaves out and none at all for an app that draws nothing in 3D, whenever the inputs of a package, which are its source, every source of the app that it may include, the shader library, the features of 3D of the app, the compiler and the shader tool of a port, or the package itself differ from what the build folder of the app records for it. The compiler runs on the host, never on the target. When the SDK of the target is the SDK of a port with a shader tool, the host tool `port-shaders` of this machine, the compiler runs the tool on every stage of the language that the port reads and writes the code of the device of the port into the `port` target of the package."""
 
     LIBRARY = Repository.ENGINE / "shaders" / "include"
     # The vertex stages that name the kinds of sources, a material of 2D, a tone mapping of 3D and a post material of 3D, whose libraries declare the variants of the program of a source.
     KINDS: ClassVar[tuple[str, ...]] = ("haylen_vs", "haylen_output3d_vs", "haylen_post3d_vs")
     PROGRAM = re.compile(r"^\s*@program\s+(\w+)\s+(\w+)\s+(\w+)", re.MULTILINE)
     # The include of the surface contract of 3D, or of a library of particles, skies or fog on it, whose library declares the program of every surface shader.
-    SURFACE = re.compile(r"^\s*@include\s+haylen/(?:surface3d|particles3d|skydome3d|fog3d)\.glsl\s*$", re.MULTILINE)
+    SURFACE = re.compile(r"^\s*@include\s+haylen/3d/(?:surface3d|particles3d|skydome3d|fog3d)\.glsl\s*$", re.MULTILINE)
     # The include of the raw shaders of 3D, whose sources declare the program `raw3d`.
-    RAW = re.compile(r"^\s*@include\s+haylen/raw3d\.glsl\s*$", re.MULTILINE)
+    RAW = re.compile(r"^\s*@include\s+haylen/3d/raw3d\.glsl\s*$", re.MULTILINE)
     RAW_PROGRAM = "raw3d"
     # The name of the shader tool among the host tools of the SDK of a port, whatever the suffix of its file, and the file of the SDK that names the shader languages of the port, the first of which the tool reads.
     PORT_TOOL = "port-shaders"
@@ -198,14 +198,14 @@ class AppShaders:
             return
         declared = AppShaders.PROGRAM.findall(text)
         if AppShaders.SURFACE.search(text) and declared:
-            rule = 'declares a "@program", while "haylen/surface3d.glsl" declares the program of every surface shader. Remove its "@program" line.'
+            rule = 'declares a "@program", while "haylen/3d/surface3d.glsl" declares the program of every surface shader. Remove its "@program" line.'
             raise ShaderError(f"The surface shader `{Repository.shown(source)}`{owner} {rule}", path=path, line=0, problem=f"The surface shader {rule}")
         raw = AppShaders.RAW.search(text) is not None
         if raw and (len(declared) != 1 or declared[0][0] != AppShaders.RAW_PROGRAM):
             rule = 'must declare exactly one "@program", named "raw3d", that pairs its vertex and fragment stages.'
             raise ShaderError(f"The raw shader `{Repository.shown(source)}`{owner} {rule}", path=path, line=0, problem=f"The raw shader {rule}")
         if not raw and not AppShaders.SURFACE.search(text) and (len(declared) != 1 or declared[0][1] not in AppShaders.KINDS):
-            kinds = 'exactly one "@program" whose vertex shader is "haylen_vs" from "haylen/material.glsl", "haylen_output3d_vs" from "haylen/output3d.glsl" or "haylen_post3d_vs" from "haylen/post3d.glsl", include "haylen/surface3d.glsl" for a surface of 3D, or include "haylen/raw3d.glsl" and declare the program "raw3d" for a raw shader of 3D.'
+            kinds = 'exactly one "@program" whose vertex shader is "haylen_vs" from "haylen/material.glsl", "haylen_output3d_vs" from "haylen/3d/output3d.glsl" or "haylen_post3d_vs" from "haylen/3d/post3d.glsl", include "haylen/3d/surface3d.glsl" for a surface of 3D, or include "haylen/3d/raw3d.glsl" and declare the program "raw3d" for a raw shader of 3D.'
             raise ShaderError(f"The shader `{Repository.shown(source)}`{owner} must declare {kinds}", path=path, line=0, problem=f"The shader must declare {kinds}")
         port = self.port_arguments(port_tool) if port_tool is not None else []
         # A surface or raw shader leaves out the variants of the features of 3D that the app does not draw with, as the content tool keeps the shaders of 3D of the engine.

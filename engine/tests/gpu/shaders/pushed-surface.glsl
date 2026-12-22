@@ -1,5 +1,5 @@
 // A surface shader of the GPU tests on the surface contract of the engine: its vertices move along x by the first number of `test_push` in meters, and its color is `test_tint` times its texture in linear light, whose alpha a masked material cuts by.
-@include haylen/surface3d.glsl
+@include haylen/3d/surface3d.glsl
 
 @block surface_vertex
 // The meters that every vertex moves along x.

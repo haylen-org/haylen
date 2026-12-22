@@ -218,13 +218,13 @@ class AppShadersTest:
         shaders.mkdir(parents=True)
         (shaders / "soft.glsl").write_text("@program soft haylen_output3d_vs soft_fs\n", encoding="utf-8")
         (shaders / "glow.glsl").write_text("@program glow haylen_vs glow_fs\n", encoding="utf-8")
-        (shaders / "lines.glsl").write_text("@include haylen/post3d.glsl\n@program lines haylen_post3d_vs lines_fs\n", encoding="utf-8")
+        (shaders / "lines.glsl").write_text("@include haylen/3d/post3d.glsl\n@program lines haylen_post3d_vs lines_fs\n", encoding="utf-8")
         (shaders / "other.glsl").write_text("@program other screen_vs other_fs\n", encoding="utf-8")
-        (shaders / "lava.glsl").write_text("@include haylen/surface3d.glsl\n@block surface_fragment\n@end\n", encoding="utf-8")
-        (shaders / "mist.glsl").write_text("@include haylen/fog3d.glsl\n@block surface_fragment\n@end\n", encoding="utf-8")
-        (shaders / "twice.glsl").write_text("@include haylen/surface3d.glsl\n@program twice haylen_vs twice_fs\n", encoding="utf-8")
-        (shaders / "stars.glsl").write_text("@include haylen/raw3d.glsl\n@program raw3d stars_vs stars_fs\n", encoding="utf-8")
-        (shaders / "misnamed.glsl").write_text("@include haylen/raw3d.glsl\n@program sky sky_vs sky_fs\n", encoding="utf-8")
+        (shaders / "lava.glsl").write_text("@include haylen/3d/surface3d.glsl\n@block surface_fragment\n@end\n", encoding="utf-8")
+        (shaders / "mist.glsl").write_text("@include haylen/3d/fog3d.glsl\n@block surface_fragment\n@end\n", encoding="utf-8")
+        (shaders / "twice.glsl").write_text("@include haylen/3d/surface3d.glsl\n@program twice haylen_vs twice_fs\n", encoding="utf-8")
+        (shaders / "stars.glsl").write_text("@include haylen/3d/raw3d.glsl\n@program raw3d stars_vs stars_fs\n", encoding="utf-8")
+        (shaders / "misnamed.glsl").write_text("@include haylen/3d/raw3d.glsl\n@program sky sky_vs sky_fs\n", encoding="utf-8")
         recorded: list[str] = []
         monkeypatch.setattr(fixture.context.process, "attempt", functools.partial(AppShadersTest.record_command, recorded))
         monkeypatch.setattr(ShaderCompiler, "path", staticmethod(AppShadersTest.compiler_path))
@@ -237,9 +237,9 @@ class AppShadersTest:
             AppShaders(fixture.context, AppShadersTest.EVERY_FEATURE).compile(shaders / f"{name}.glsl", shaders / f"{name}.shader", None, "", "content/shaders/test.glsl")
             assert recorded[recorded.index("--include") + 1] == str(AppShaders.LIBRARY)
             assert "--variant" not in recorded
-        with pytest.raises(BuildError, match=re.escape('"haylen_post3d_vs" from "haylen/post3d.glsl"')):
+        with pytest.raises(BuildError, match=re.escape('"haylen_post3d_vs" from "haylen/3d/post3d.glsl"')):
             AppShaders(fixture.context, AppShadersTest.EVERY_FEATURE).compile(shaders / "other.glsl", shaders / "other.shader", None, "", "content/shaders/test.glsl")
-        with pytest.raises(BuildError, match=re.escape('"haylen/surface3d.glsl" declares the program of every surface shader')):
+        with pytest.raises(BuildError, match=re.escape('"haylen/3d/surface3d.glsl" declares the program of every surface shader')):
             AppShaders(fixture.context, AppShadersTest.EVERY_FEATURE).compile(shaders / "twice.glsl", shaders / "twice.shader", None, "", "content/shaders/test.glsl")
         with pytest.raises(BuildError, match=re.escape('must declare exactly one "@program", named "raw3d"')):
             AppShaders(fixture.context, AppShadersTest.EVERY_FEATURE).compile(shaders / "misnamed.glsl", shaders / "misnamed.shader", None, "", "content/shaders/test.glsl")
@@ -249,8 +249,8 @@ class AppShadersTest:
         fixture = ToolingFixture(tmp_path)
         app = AppShadersTest.app(fixture, monkeypatch)
         shaders = app / "content" / "shaders"
-        (shaders / "lava.glsl").write_text("@include haylen/surface3d.glsl\n", encoding="utf-8")
-        (shaders / "stars.glsl").write_text("@include haylen/raw3d.glsl\n@program raw3d stars_vs stars_fs\n", encoding="utf-8")
+        (shaders / "lava.glsl").write_text("@include haylen/3d/surface3d.glsl\n", encoding="utf-8")
+        (shaders / "stars.glsl").write_text("@include haylen/3d/raw3d.glsl\n@program raw3d stars_vs stars_fs\n", encoding="utf-8")
         shadows = ShaderFeatures(draws3d=True, left_out=("skin", "morph"))
         assert AppShaders(fixture.context, shadows).update(PackageLayout.of(app, {}, True)) == [shaders / name for name in ("glow.glsl", "lava.glsl", "stars.glsl")]
 
@@ -269,7 +269,7 @@ class AppShadersTest:
         fixture = ToolingFixture(tmp_path)
         app = AppShadersTest.app(fixture, monkeypatch)
         shaders = app / "content" / "shaders"
-        (shaders / "lava.glsl").write_text("@include haylen/surface3d.glsl\n", encoding="utf-8")
+        (shaders / "lava.glsl").write_text("@include haylen/3d/surface3d.glsl\n", encoding="utf-8")
         assert AppShaders(fixture.context, AppShadersTest.EVERY_FEATURE).update(PackageLayout.of(app, {}, True)) == [shaders / "glow.glsl", shaders / "lava.glsl"]
 
         assert AppShaders(fixture.context, ShaderFeatures(draws3d=False, left_out=())).update(PackageLayout.of(app, {}, True)) == []

@@ -6,7 +6,7 @@ This page explains surface shaders, the shaders that give a material of 3D its o
 
 A material of 3D draws with the standard surface of the engine, the metallic and roughness model of glTF with its factors and textures, unless it names a surface shader. A surface shader decides two things in its place: where each vertex goes, and what each point of the surface shows, its color, alpha, normal, metallic share, roughness, occlusion, emission and transmission. Everything else stays the work of the renderer: the lights, the shadows, the effects of the screen, the transparency, the G-buffer and the shadow maps.
 
-A surface shader is a source in the [Haylen shader language](../graphics/shaders.md#the-haylen-shader-language) that includes `haylen/surface3d.glsl`, the surface contract. The contract declares one program, `surface3d`, with a variant for every pass, mesh and material, so a surface shader of an app or a plugin draws in every pass that the surfaces of the engine draw in: the depth prepass, the G-buffer, the lit and unlit passes, weighted transparency, transmission and the shadow maps. The surfaces of the engine use the same contract, so an app reaches everything they do.
+A surface shader is a source in the [Haylen shader language](../graphics/shaders.md#the-haylen-shader-language) that includes `haylen/3d/surface3d.glsl`, the surface contract. The contract declares one program, `surface3d`, with a variant for every pass, mesh and material, so a surface shader of an app or a plugin draws in every pass that the surfaces of the engine draw in: the depth prepass, the G-buffer, the lit and unlit passes, weighted transparency, transmission and the shadow maps. The surfaces of the engine use the same contract, so an app reaches everything they do.
 
 ## Writing a surface shader
 
@@ -15,7 +15,7 @@ A source includes the contract and defines up to two blocks. The block `surface_
 This source makes a surface of lava that flows and glows:
 
 ```glsl
-@include haylen/surface3d.glsl
+@include haylen/3d/surface3d.glsl
 
 @block surface_vertex
 @end
@@ -39,7 +39,7 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 @end
 ```
 
-The tooling compiles every source under `content/shaders/` that includes `haylen/surface3d.glsl` into a `.shader` package, as the [shader guide](../graphics/shaders.md#compiling) explains, and a material takes the shader in its `shader` option. Its uniforms and textures take their values through `material:set`:
+The tooling compiles every source under `content/shaders/` that includes `haylen/3d/surface3d.glsl` into a `.shader` package, as the [shader guide](../graphics/shaders.md#compiling) explains, and a material takes the shader in its `shader` option. Its uniforms and textures take their values through `material:set`:
 
 ```lua
 local assets = require('haylen.assets')
@@ -51,7 +51,7 @@ lava:set('lava_flow', {0.02, 0.01, 0, 0})
 lava:set('lava_noise', assets.texture('textures/noise.png', {colorSpace = 'linear'}))
 ```
 
-A source that declares a `@program` of its own next to the contract stops the command with `The surface shader <file> declares a "@program", while "haylen/surface3d.glsl" declares the program of every surface shader. Remove its "@program" line.`, and a shader that is neither a surface shader nor a [raw shader](raw-shaders.md) raises `The shader "<name>" is neither a surface shader nor a raw shader of 3D. Compile it from a source that includes "haylen/surface3d.glsl" and declares no program of its own, or that includes "haylen/raw3d.glsl" and declares the program "raw3d".` in `graphics3d.newMaterial`.
+A source that declares a `@program` of its own next to the contract stops the command with `The surface shader <file> declares a "@program", while "haylen/3d/surface3d.glsl" declares the program of every surface shader. Remove its "@program" line.`, and a shader that is neither a surface shader nor a [raw shader](raw-shaders.md) raises `The shader "<name>" is neither a surface shader nor a raw shader of 3D. Compile it from a source that includes "haylen/3d/surface3d.glsl" and declares no program of its own, or that includes "haylen/3d/raw3d.glsl" and declares the program "raw3d".` in `graphics3d.newMaterial`.
 
 The renderer fills the uniform blocks, textures, samplers and storage buffers of the shader library itself, so a surface shader works only with the library that the engine was built with. Before the renderer makes a program of a variant of a surface shader, it checks that every binding of the library that the code of the variant for the GPU device declares is one that the standard surface or a surface shader of the engine declares with the same slot, size and type, which a renderer of a plugin checks the same way with `Shader::sharesLibraryWith`. Only the code that the device runs counts, since the library binds a data image in place of storage buffers for a device without them, such as WebGL2, and the shaders of the engine carry only the languages of the devices of their build. A shader that a former version of the library compiled, such as one whose lights take another slot, fails at its first draw with `The shader "<name>" was compiled with another version of the shader library. Run the app with "haylen app run", which compiles its shaders again.`, and nothing of it reaches the GPU device.
 
@@ -147,7 +147,7 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 @variants surface3d (caster)
 ```
 
-The library `haylen/sampling3d.glsl`, which the contract includes, gives surfaces two lookups that hide the tiles of a texture. Triplanar mapping, `haylen_triplanar` with `haylen_triplanar_blend` and `haylen_triplanar_normal`, takes a texture along the three axes of the world and blends the projections by the normal, so steep faces and caves show no stretched texels. Stochastic tiling, `haylen_stochastic` with `haylen_stochastic_blend`, samples a texture at three shifted places of a grid of hexagons and blends them, so a texture repeated over a large surface shows no pattern. Each function gives the places to sample and the weights to blend, and the surface samples its own textures there, since the shader languages pass no texture to a function. The function `haylen_coordinate_frame(f, normal, coordinates)` gives the frame in the world of any two coordinates that run over the surface, such as the coordinates of one plane of a triplanar lookup, so a normal texture read along them tilts the normal the right way, as `haylen_map_normal` does along the texture coordinates.
+The library `haylen/3d/sampling3d.glsl`, which the contract includes, gives surfaces two lookups that hide the tiles of a texture. Triplanar mapping, `haylen_triplanar` with `haylen_triplanar_blend` and `haylen_triplanar_normal`, takes a texture along the three axes of the world and blends the projections by the normal, so steep faces and caves show no stretched texels. Stochastic tiling, `haylen_stochastic` with `haylen_stochastic_blend`, samples a texture at three shifted places of a grid of hexagons and blends them, so a texture repeated over a large surface shows no pattern. Each function gives the places to sample and the weights to blend, and the surface samples its own textures there, since the shader languages pass no texture to a function. The function `haylen_coordinate_frame(f, normal, coordinates)` gives the frame in the world of any two coordinates that run over the surface, such as the coordinates of one plane of a triplanar lookup, so a normal texture read along them tilts the normal the right way, as `haylen_map_normal` does along the texture coordinates.
 
 ## Uniforms and textures of a material
 
@@ -179,15 +179,15 @@ An instance with an outline draws its mask with the variant of `outline`, which 
 
 A skinned or morphed caster of depth draws with the variant of `preskinned` in the place of `skin` and `morph` on a device that bends such instances for the shadow maps in a compute program, as [skinned and morphed instances](render-worlds.md#skinned-and-morphed-instances) describe, which reads the positions that the program bent and runs the vertex hook on them. A source that declares its own caster lines takes it next to the skin and the morph targets, such as `@variants surface3d (caster) [mask] [skin|morph|skin morph|preskinned]`, and a source whose variants leave it out bends its casters in every shadow map.
 
-A draw that needs a variant the package lacks raises `The shader "<name>" has no variant with the features <features>, which a draw of its material needs. Add them to its "@variants surface3d" lines, or leave those lines out to take the variants of "haylen/surface3d.glsl".` at its first draw.
+A draw that needs a variant the package lacks raises `The shader "<name>" has no variant with the features <features>, which a draw of its material needs. Add them to its "@variants surface3d" lines, or leave those lines out to take the variants of "haylen/3d/surface3d.glsl".` at its first draw.
 
 ## Shapes that a ray marches through
 
 A surface shader can draw a shape that no mesh holds, such as a field of signed distances, a cloud of metaballs or a fractal, inside a simple mesh around it, such as a cube. Its hook marches from `world_position` along `ray_direction` until it reaches the shape, which the block `haylen_march3d` of the [library of signed distances](../graphics/shaders.md#the-shader-library) does for the field that the source defines as `haylen_distance`, sets `position` to the point it reached and its normal there, and discards the pixels whose ray misses the shape. A source that declares `fragdepth` in every one of its `@variants surface3d` lines writes the depth of that point in every pass, so the shape meets other surfaces where it really lies, and its lights and its shadows take that point too. In a shadow map, `ray_direction` runs along the rays of the light, so the shape casts its own shadow and not the shadow of the mesh around it.
 
 ```glsl
-@include haylen/surface3d.glsl
-@include haylen/distance3d.glsl
+@include haylen/3d/surface3d.glsl
+@include haylen/3d/distance3d.glsl
 
 @block surface_vertex
 void haylen_vertex(inout HaylenVertex v) {
@@ -240,7 +240,7 @@ Two more hooks let a source cut its shape and light it its own way. A source tur
 The struct `HaylenLight` holds the `direction` from the point toward the light, the `color` of the light times its intensity in linear light, and the `attenuation`, the share of the light that its distance, its cone and its shadows leave, tinted by the surfaces that let light through. A rectangle light reaches the hook from its middle, with the light that its whole area gives the point. The light of the sky, of the environment, of baked light and of the screen keeps the standard model, so a cartoon surface still sits in the light of its scene:
 
 ```glsl
-@include haylen/surface3d.glsl
+@include haylen/3d/surface3d.glsl
 
 @block surface_vertex
 void haylen_vertex(inout HaylenVertex v) {
@@ -274,7 +274,7 @@ vec3 haylen_light(HaylenFragment f, HaylenSurface s, HaylenLight light) {
 @variants surface3d (caster) (coverage) [uv]
 ```
 
-The library `haylen/brdf3d.glsl` gives a light hook the terms of the standard model, such as the distribution of GGX and the Fresnel term of Schlick, as [shaders](../graphics/shaders.md) describe, so a hook can change one term and keep the others.
+The library `haylen/3d/brdf3d.glsl` gives a light hook the terms of the standard model, such as the distribution of GGX and the Fresnel term of Schlick, as [shaders](../graphics/shaders.md) describe, so a hook can change one term and keep the others.
 
 ## Reading the scene
 
@@ -297,16 +297,16 @@ A surface that sets `additive` in its hook adds that share of its light to what 
 
 ## Particles, skies and fog
 
-Three libraries of the shader library build contracts of their own on the surface contract, each with its vertex code and its variants, so a surface shader of an app or a plugin that includes one draws that kind of surface with the code of its own hooks. Each includes `haylen/surface3d.glsl` and declares the variants that its kind of surface draws with, so a source that includes it declares no `@variants surface3d` lines of its own.
+Three libraries of the shader library build contracts of their own on the surface contract, each with its vertex code and its variants, so a surface shader of an app or a plugin that includes one draws that kind of surface with the code of its own hooks. Each includes `haylen/3d/surface3d.glsl` and declares the variants that its kind of surface draws with, so a source that includes it declares no `@variants surface3d` lines of its own.
 
 | Library | What it draws | What a source does | What its material needs |
 | --- | --- | --- | --- |
-| `haylen/particles3d.glsl` | Particles, each copy of a batch of the quad of `particles3d.newQuadMesh` a quad that faces the camera, sized and turned by the first axis of its matrix, as the `'particle'` surface of the engine draws them. | Pastes `haylen_particle3d_vertex` into its `surface_vertex` block, calls `haylen_particle_billboard(v)` from its vertex hook and gives each point its color, its alpha and its `additive` share. | The settings of particles, as the [particles guide](particles.md) explains. |
-| `haylen/skydome3d.glsl` | A sky on a closed mesh around the camera, such as a sphere larger than the world and inside the far end of the view, which stays centered on the eye, so it never comes closer as the camera moves. | Pastes `haylen_skydome3d_vertex` into its `surface_vertex` block and calls `haylen_skydome(v)` from its vertex hook, and pastes `haylen_skydome3d_fragment` into its `surface_fragment` block and reads the direction of each point of the sky with `haylen_sky_direction(f)`. | The `unlit` model, faces that the camera sees from inside, such as `doubleSided`, and instances that cast no shadow. |
-| `haylen/fog3d.glsl` | A volume of fog inside a box mesh from -0.5 to 0.5 along each axis, such as `graphics3d.newBoxMesh` of size 1, which the matrix of its instance places, scales and turns, seen from outside or from within. | Pastes `haylen_fog3d_vertex` into its `surface_vertex` block and calls `haylen_fog_volume(v)` from its vertex hook, and pastes `haylen_fog3d_fragment` into its `surface_fragment` block, finds the part of the ray of the pixel inside the box and in front of the opaque surfaces with `haylen_fog_segment(f)`, marches its density along it, sets `position` to the start of the segment and its alpha to the share of the light that the fog hides. | The `blend` alpha mode, the `unlit` model, `doubleSided`, a `softDistance` above 0, which gives the fog the depth of the surfaces behind it, and instances that cast no shadow. |
+| `haylen/3d/particles3d.glsl` | Particles, each copy of a batch of the quad of `particles3d.newQuadMesh` a quad that faces the camera, sized and turned by the first axis of its matrix, as the `'particle'` surface of the engine draws them. | Pastes `haylen_particle3d_vertex` into its `surface_vertex` block, calls `haylen_particle_billboard(v)` from its vertex hook and gives each point its color, its alpha and its `additive` share. | The settings of particles, as the [particles guide](particles.md) explains. |
+| `haylen/3d/skydome3d.glsl` | A sky on a closed mesh around the camera, such as a sphere larger than the world and inside the far end of the view, which stays centered on the eye, so it never comes closer as the camera moves. | Pastes `haylen_skydome3d_vertex` into its `surface_vertex` block and calls `haylen_skydome(v)` from its vertex hook, and pastes `haylen_skydome3d_fragment` into its `surface_fragment` block and reads the direction of each point of the sky with `haylen_sky_direction(f)`. | The `unlit` model, faces that the camera sees from inside, such as `doubleSided`, and instances that cast no shadow. |
+| `haylen/3d/fog3d.glsl` | A volume of fog inside a box mesh from -0.5 to 0.5 along each axis, such as `graphics3d.newBoxMesh` of size 1, which the matrix of its instance places, scales and turns, seen from outside or from within. | Pastes `haylen_fog3d_vertex` into its `surface_vertex` block and calls `haylen_fog_volume(v)` from its vertex hook, and pastes `haylen_fog3d_fragment` into its `surface_fragment` block, finds the part of the ray of the pixel inside the box and in front of the opaque surfaces with `haylen_fog_segment(f)`, marches its density along it, sets `position` to the start of the segment and its alpha to the share of the light that the fog hides. | The `blend` alpha mode, the `unlit` model, `doubleSided`, a `softDistance` above 0, which gives the fog the depth of the surfaces behind it, and instances that cast no shadow. |
 
 ```glsl
-@include haylen/fog3d.glsl
+@include haylen/3d/fog3d.glsl
 
 @block surface_vertex
 @include_block haylen_fog3d_vertex

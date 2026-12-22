@@ -1,5 +1,5 @@
 // A post material of the test project at the stage of the lens in three passes, which test G3D-045 offers. The pass with the feature `bright` keeps the light above `threshold` on an image of a quarter of the size, the pass with the feature `blur` spreads it over the pixels around each one on that image, and the last pass adds the spread light, times `strength`, to the image of the view.
-@include haylen/post3d.glsl
+@include haylen/3d/post3d.glsl
 
 @feature bright POST_GLOW_BRIGHT
 @feature blur POST_GLOW_BLUR

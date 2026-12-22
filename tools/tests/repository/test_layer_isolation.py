@@ -70,10 +70,10 @@ class LayerIsolationTest:
         assert crossing == [], f"These shaders of 2D or libraries without a dimension include a library of 3D: {crossing}."
 
     def test_the_scan_finds_a_shader_of_2d_that_includes_a_library_of_3d(self):
-        assert LayerIsolationTest.shader_crossings("engine/shaders/2d/sprite.glsl", "@include haylen/screen.glsl\n@include haylen/view3d.glsl") == ["haylen/view3d.glsl"]
-        assert LayerIsolationTest.shader_crossings("engine/shaders/include/haylen/material.glsl", "@include haylen/tone3d.glsl") == ["haylen/tone3d.glsl"]
-        assert LayerIsolationTest.shader_crossings("engine/shaders/include/haylen/post3d.glsl", "@include haylen/view3d.glsl") == []
-        assert LayerIsolationTest.shader_crossings("engine/shaders/3d/bloom3d.glsl", "@include haylen/screen.glsl\n@include haylen/view3d.glsl") == []
+        assert LayerIsolationTest.shader_crossings("engine/shaders/2d/sprite.glsl", "@include haylen/screen.glsl\n@include haylen/3d/view3d.glsl") == ["haylen/3d/view3d.glsl"]
+        assert LayerIsolationTest.shader_crossings("engine/shaders/include/haylen/material.glsl", "@include haylen/3d/tone3d.glsl") == ["haylen/3d/tone3d.glsl"]
+        assert LayerIsolationTest.shader_crossings("engine/shaders/include/haylen/3d/post3d.glsl", "@include haylen/3d/view3d.glsl") == []
+        assert LayerIsolationTest.shader_crossings("engine/shaders/3d/post/bloom3d.glsl", "@include haylen/screen.glsl\n@include haylen/3d/view3d.glsl") == []
 
     # The plugins, the Lua modules and the generated layers of the contract wire each dimension into the engine, so they are what reaches one from a folder without a dimension: the folders of the plugins and of the Lua modules, the plugin of a context, which lives in the folder of its context, and the generated headers that install the clients and the providers of every context in Lua.
     WIRING = re.compile(

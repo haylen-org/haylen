@@ -1,5 +1,5 @@
 // A raw shader that reads only the positions of its mesh and draws white with the normal of each face, on the variants of the views alone.
-@include haylen/raw3d.glsl
+@include haylen/3d/raw3d.glsl
 
 @vs flat_vs
 @include_block haylen_raw3d_vertex

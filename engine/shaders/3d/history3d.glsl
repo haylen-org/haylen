@@ -1,6 +1,6 @@
 // Keeps the light that a 3D view drew for the effects of the next frame, such as its reflections and indirect light: the program `history3d` reads the image of the view after its samples resolved, expands the light of a view of 8 bits and divides it by the exposure of the view, so the history holds the light of the surfaces themselves. Its variant `stereo` keeps both eyes of a view of two eyes at once, in the layer of each eye.
-@include haylen/stereo3d.glsl
-@include haylen/tone3d.glsl
+@include haylen/3d/stereo3d.glsl
+@include haylen/3d/tone3d.glsl
 
 @fs history3d_fs
 // The settings: 1 over the exposure of the view and 1 for a view of 8 bits, which keeps its light compressed.

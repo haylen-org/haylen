@@ -39,7 +39,7 @@ struct PostMaterial3D::State {
         int views = 1;
     };
 
-    // The bindings of the library of `haylen/post3d.glsl`: the image that a pass reads, the image of the view, the depth, normals and motion of its G-buffer, and the first binding of the textures of a material.
+    // The bindings of the library of `haylen/3d/post3d.glsl`: the image that a pass reads, the image of the view, the depth, normals and motion of its G-buffer, and the first binding of the textures of a material.
     static constexpr int kImageSlot = 0;
     static constexpr int kLightSlot = 1;
     static constexpr int kDepthSlot = 2;
@@ -196,7 +196,7 @@ void PostMaterial3D::checkShader(const graphics::Shader& shader) {
     }
 
     if (shader.getSourcePrograms().size() != 1) {
-        throw std::invalid_argument(std::format("The shader \"{}\" holds no single program, which a post material runs. Compile it from a source that includes \"haylen/post3d.glsl\" and declares one \"@program\".", shader.getName()));
+        throw std::invalid_argument(std::format("The shader \"{}\" holds no single program, which a post material runs. Compile it from a source that includes \"haylen/3d/post3d.glsl\" and declares one \"@program\".", shader.getName()));
     }
 
     for (const graphics::Shader::TextureSlot& texture : shader.getTextures()) {
