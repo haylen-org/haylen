@@ -53,6 +53,8 @@ class AnimationPlugin final : public core::Plugin {
     [[nodiscard]] bool hasTrack(std::string_view name) const;
 
   private:
+    void addStateGraphType(core::Engine& engine);
+
     std::unique_ptr<core::NamedRegistry<TracksProvider, TrackClient>> tracks;
     std::unique_ptr<core::NamedRegistry<BlendNodesProvider, BlendNodeClient>> blendNodes;
     HaylenObject lifetimesObject{};

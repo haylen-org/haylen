@@ -6,6 +6,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -104,10 +105,13 @@ class SpriteAnimator2D::StateGraphTarget final : public animation::StateGraphPla
     explicit StateGraphTarget(std::shared_ptr<SpriteAnimator2D> target) : animator(std::move(target)) {}
 
     [[nodiscard]] bool hasClip(std::string_view name) const override;
+    [[nodiscard]] bool canBlend(bool additive) const override;
+    [[nodiscard]] float getDuration(std::string_view clip) const override;
     [[nodiscard]] float getTime() const override;
     [[nodiscard]] float getElapsed() const override;
     [[nodiscard]] float getCycleDuration() const override;
     void play(const std::string& clip, float share, const animation::StateGraph::Fade& fade) override;
+    void blend(std::span<const animation::BlendTree::Leaf> leaves, float weight) override;
 
   private:
     std::shared_ptr<SpriteAnimator2D> animator;

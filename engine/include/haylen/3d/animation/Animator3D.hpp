@@ -88,7 +88,7 @@ class Animator3D final {
         float seconds = 0.0F;
     };
 
-    // The state of the animator for the snapshots of a simulation: the clip it names, how the next clip starts, whether a clip that plays once holds its last pose, the place of the player of its clip, the speed it moves to with the rate of that change, the clip that it crossfades from by name with the place of its player and the fade with its curve, the weight, the fade and the place of the player of each layer, in their order, and the parameter of its blend.
+    // The state of the animator for the snapshots of a simulation: the clip it names, how the next clip starts, whether a clip that plays once holds its last pose, the place of the player of its clip, the speed it moves to with the rate of that change, the clip that it crossfades from by name with the place of its player and the fade with its curve, the weight, the fade and the place of the player of each layer, in their order, the clips of the blend trees that a state graph player blends with the share they take together, and the parameter of its blend.
     struct State {
         struct Layer {
             std::string name{};
@@ -96,6 +96,18 @@ class Animator3D final {
             float target = 0.0F;
             float rate = 0.0F;
             std::optional<ClipPlayer3D::State> player{};
+        };
+
+        // A clip of a blend tree by the key of its leaf, with its mask, its weight, whether it adds and shows, its group and the place of its player.
+        struct Leaf {
+            std::uint64_t key = 0;
+            std::string clip{};
+            animation::BlendTree::Mask mask{};
+            float weight = 0.0F;
+            bool additive = false;
+            bool shows = false;
+            std::optional<std::size_t> group{};
+            ClipPlayer3D::State player{};
         };
 
         std::string clip{};
@@ -111,6 +123,8 @@ class Animator3D final {
         math::Easing::Type fadeCurve = math::Easing::Type::Linear;
         bool fadeSync = false;
         std::vector<Layer> layers{};
+        std::vector<Leaf> leaves{};
+        float treeWeight = 0.0F;
         math::Vec2 blendParameter{};
     };
 
@@ -232,16 +246,19 @@ class Animator3D final {
     nodes::Component component;
 };
 
-// The target of a state graph player that plays the clips of the states on an animator, each in a loop, which crossfades from the clip of the state before as the fade of each transition says: that clip plays on without reporting its events and gives way to the new clip, on the bones of the pose and on the nodes of the subtree, as an override layer under the layers of the animator does.
+// The target of a state graph player that plays the clips of the states on an animator, each in a loop, which crossfades from the clip of the state before as the fade of each transition says: that clip plays on without reporting its events and gives way to the new clip, on the bones of the pose and on the nodes of the subtree, as an override layer under the layers of the animator does. The clips of the blend trees of states blend over the clip of the animator and under its layers, on the bones of the pose: the clips that override by their weights, which the animator sums up for each part of each bone, so a part that a mask leaves out keeps the clip under the trees, and then the clips that add. The heaviest clip of a group that keeps step leads it and reports its events, and the other clips of the group follow its share of a pass and report none, while each clip of no group reports its own.
 class Animator3D::StateGraphTarget final : public animation::StateGraphPlayer::Target {
   public:
     explicit StateGraphTarget(Animator3D target) : animator(std::move(target)) {}
 
     [[nodiscard]] bool hasClip(std::string_view name) const override;
+    [[nodiscard]] bool canBlend(bool additive) const override;
+    [[nodiscard]] float getDuration(std::string_view clip) const override;
     [[nodiscard]] float getTime() const override;
     [[nodiscard]] float getElapsed() const override;
     [[nodiscard]] float getCycleDuration() const override;
     void play(const std::string& clip, float share, const animation::StateGraph::Fade& fade) override;
+    void blend(std::span<const animation::BlendTree::Leaf> leaves, float weight) override;
 
   private:
     Animator3D animator;

@@ -9,18 +9,22 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/animation/BlendTree.hpp"
 #include "haylen/core/EnumTable.hpp"
-#include "haylen/core/Json.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/math/Easing.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::animation {
 
-// The states of an animated character and the rules that move between them, checked once, which the animators of 2D and of 3D share: parameters (numbers, booleans, triggers and vectors), states that play a clip or a blend space, which places clips at the directions of a vector parameter, and transitions with a condition, an exit time and a fade, from a state or from any state. Conditions compare parameters with numbers and join them with `and`, `or` and `not`, parsed once, so a player evaluates them in C++, while a condition that they cannot express reads a parameter that a source of the player sets on `StateGraphPlayer::updating`.
+// The states of an animated character and the rules that move between them, checked once, which the animators of 2D and of 3D share, read from a description or a `.animgraph` file: parameters (numbers, booleans, triggers and vectors), states that play a clip, the points of a directional blend space, which places clips at the directions of a vector parameter, or a blend tree, submachines whose states join the graph under the path of the machine, such as `combat/slash`, and transitions with a condition, an exit time, a fade and a priority, from a state, from a machine or from any state of a machine. Conditions compare parameters with numbers and join them with `and`, `or` and `not`, parsed once, so a player evaluates them in C++, while a condition that they cannot express reads a parameter that a source of the player sets on `StateGraphPlayer::updating`.
 class StateGraph final {
   public:
-    // The `from` of a transition that leaves every other state, which is why no state takes this name.
+    // The `from` of a transition that leaves every other state of its machine, which is why no state takes this name.
     static constexpr std::string_view kAnyState = "any";
+
+    // What joins the name of a machine and the names of its states into their paths.
+    static constexpr char kPathSeparator = '/';
 
     enum class Kind : std::uint8_t {
         Number,
@@ -44,12 +48,21 @@ class StateGraph final {
         math::Vec2 at{};
     };
 
-    // A state plays its clip, or the clip of the point of its blend space whose direction lies nearest the direction of the vector parameter at the slot `by`.
+    // A state plays its clip, the clip of the point of its blend space whose direction lies nearest the direction of the vector parameter at the slot `by`, or the blend tree of the graph at the index `tree`. Its name is its path, with the names of the machines that hold it in front.
     struct State {
         std::string name;
         std::string clip{};
         std::vector<Point> points{};
         std::optional<std::size_t> by{};
+        std::optional<std::size_t> tree{};
+    };
+
+    // A machine whose states are the states of the graph from `first` to before `end`, entered at its initial state, where the first machine is the whole graph, named by an empty path.
+    struct Machine {
+        std::string name;
+        std::size_t first = 0;
+        std::size_t end = 0;
+        std::size_t initial = 0;
     };
 
     // A node of a parsed condition: a comparison of two operands, a joint of two conditions, a negation, a parameter or a number.
@@ -82,18 +95,26 @@ class StateGraph final {
         bool sync = false;
     };
 
-    // A transition from a state, or from any other state without one, which fires when its condition holds, which is always without a condition, and once the clip of the state has played the exit time, a share of one pass.
+    // A transition from the states from `first` to before `end`, which are one state, the states of a machine, or every other state of a machine with `fromAny`, which fires when its condition holds, which is always without a condition, and once the clip of the state has played the exit time, a share of one pass. The transitions of a graph keep the order a player tries them in: the higher priority first, then the transitions of an outer machine, then the order of the description.
     struct Transition {
-        std::optional<std::size_t> from;
+        std::size_t first = 0;
+        std::size_t end = 0;
+        bool fromAny = false;
         std::size_t to = 0;
         std::optional<std::size_t> condition;
         std::vector<std::size_t> triggers;
         float exitTime = 0.0F;
         Fade fade{};
+        std::int64_t priority = 0;
+
+        // Whether the transition leaves the state.
+        [[nodiscard]] bool leaves(std::size_t state) const noexcept {
+            return state >= first && state < end && !(fromAny && state == to);
+        }
     };
 
-    // Reads a description and throws `std::invalid_argument` with a sentence that names the state, the transition or the parameter at fault.
-    [[nodiscard]] static StateGraph parse(const core::Json& description);
+    // Reads a description, a table that a script hands over or a `.animgraph` file. Throws `std::invalid_argument` through the reader, which names the state, the transition or the parameter at fault.
+    [[nodiscard]] static StateGraph parse(const core::JsonReader& description);
 
     [[nodiscard]] const std::vector<Parameter>& getParameters() const noexcept {
         return parameters;
@@ -104,6 +125,12 @@ class StateGraph final {
     [[nodiscard]] const std::vector<Transition>& getTransitions() const noexcept {
         return transitions;
     }
+    [[nodiscard]] const std::vector<Machine>& getMachines() const noexcept {
+        return machines;
+    }
+    [[nodiscard]] const std::vector<BlendTree>& getTrees() const noexcept {
+        return trees;
+    }
     [[nodiscard]] std::size_t getInitial() const noexcept {
         return initial;
     }
@@ -112,7 +139,12 @@ class StateGraph final {
     }
 
     [[nodiscard]] const Parameter* findParameter(std::string_view name) const noexcept;
+
+    // The state of the path, or the state that the machine of the path enters, or nothing.
     [[nodiscard]] std::optional<std::size_t> findState(std::string_view name) const noexcept;
+
+    // The fewest transitions that lead from a state to another, in order, whatever their conditions say, or nothing when none leads there.
+    [[nodiscard]] std::optional<std::vector<std::size_t>> findRoute(std::size_t from, std::size_t to) const;
 
     // Returns whether a parsed condition holds for the values of a player.
     [[nodiscard]] bool evaluate(std::size_t condition, const std::vector<float>& values) const noexcept;
@@ -123,7 +155,7 @@ class StateGraph final {
     // Returns the point of a blend space whose direction lies nearest a direction, or its first point for a direction of zero.
     [[nodiscard]] static std::size_t nearestPoint(const State& state, math::Vec2 direction) noexcept;
 
-    // Every clip the states play, once each.
+    // Every clip the states and their blend trees play, once each.
     [[nodiscard]] std::vector<std::string> getClipNames() const;
 
   private:
@@ -136,11 +168,16 @@ class StateGraph final {
     // Reads conditions in the grammar of transitions from left to right.
     class Parser;
 
+    // Reads the states and transitions of machines, which nest.
+    class Reader;
+
     [[nodiscard]] float valueOf(std::size_t term, const std::vector<float>& values) const noexcept;
 
     std::vector<Parameter> parameters;
     std::vector<State> states;
     std::vector<Transition> transitions;
+    std::vector<Machine> machines;
+    std::vector<BlendTree> trees;
     std::vector<Term> terms;
     std::size_t initial = 0;
     std::size_t valueCount = 0;

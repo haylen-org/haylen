@@ -211,6 +211,14 @@ bool BatchAnimator2D::StateGraphTarget::hasClip(std::string_view name) const {
     return animator->hasAnimation(name);
 }
 
+bool BatchAnimator2D::StateGraphTarget::canBlend(bool) const {
+    return false;
+}
+
+float BatchAnimator2D::StateGraphTarget::getDuration(std::string_view clip) const {
+    return animator->animations[animator->findAnimation(clip)].getCycleDuration();
+}
+
 float BatchAnimator2D::StateGraphTarget::getTime() const {
     return animator->getTime(member);
 }
@@ -226,6 +234,11 @@ float BatchAnimator2D::StateGraphTarget::getCycleDuration() const {
 void BatchAnimator2D::StateGraphTarget::play(const std::string& clip, float share, const animation::StateGraph::Fade&) {
     animator->play(member, clip, true);
     animator->seek(member, share * animator->getCycleDuration(member));
+}
+
+// A sprite of a batch shows one frame at a time, so a player refuses the trees of its graph before it hands any leaves.
+void BatchAnimator2D::StateGraphTarget::blend(std::span<const animation::BlendTree::Leaf>, float) {
+    throw std::logic_error("A sprite of an animated batch shows one frame at a time and blends no clips.");
 }
 
 } // namespace haylen::animation2d

@@ -200,6 +200,14 @@ bool SpriteAnimator2D::StateGraphTarget::hasClip(std::string_view name) const {
     return animator->has(name);
 }
 
+bool SpriteAnimator2D::StateGraphTarget::canBlend(bool) const {
+    return false;
+}
+
+float SpriteAnimator2D::StateGraphTarget::getDuration(std::string_view clip) const {
+    return animator->getAnimation(clip).getCycleDuration();
+}
+
 float SpriteAnimator2D::StateGraphTarget::getTime() const {
     return animator->getTime();
 }
@@ -216,6 +224,11 @@ float SpriteAnimator2D::StateGraphTarget::getCycleDuration() const {
 void SpriteAnimator2D::StateGraphTarget::play(const std::string& clip, float share, const animation::StateGraph::Fade&) {
     animator->play(clip, true);
     animator->seek(share * animator->getAnimation(clip).getCycleDuration());
+}
+
+// A sprite shows one frame at a time, so a player refuses the trees of its graph before it hands any leaves.
+void SpriteAnimator2D::StateGraphTarget::blend(std::span<const animation::BlendTree::Leaf>, float) {
+    throw std::logic_error("A sprite animator shows one frame at a time and blends no clips.");
 }
 
 } // namespace haylen::animation2d

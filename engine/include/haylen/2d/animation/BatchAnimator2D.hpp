@@ -110,10 +110,13 @@ class BatchAnimator2D::StateGraphTarget final : public animation::StateGraphPlay
     StateGraphTarget(std::shared_ptr<BatchAnimator2D> target, std::size_t index);
 
     [[nodiscard]] bool hasClip(std::string_view name) const override;
+    [[nodiscard]] bool canBlend(bool additive) const override;
+    [[nodiscard]] float getDuration(std::string_view clip) const override;
     [[nodiscard]] float getTime() const override;
     [[nodiscard]] float getElapsed() const override;
     [[nodiscard]] float getCycleDuration() const override;
     void play(const std::string& clip, float share, const animation::StateGraph::Fade& fade) override;
+    void blend(std::span<const animation::BlendTree::Leaf> leaves, float weight) override;
 
   private:
     std::shared_ptr<BatchAnimator2D> animator;

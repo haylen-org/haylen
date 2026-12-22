@@ -5,6 +5,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -14,6 +15,7 @@
 #include "haylen/2d/animation/ClipPlayer2D.hpp"
 #include "haylen/2d/animation/Pose2D.hpp"
 #include "haylen/2d/animation/Skeleton2D.hpp"
+#include "haylen/animation/BlendTree.hpp"
 #include "haylen/animation/Event.hpp"
 #include "haylen/animation/Loop.hpp"
 #include "haylen/animation/StateGraphPlayer.hpp"
@@ -55,7 +57,7 @@ class Animator2D final {
         std::vector<std::string> layers{};
     };
 
-    // The state of the animator for the snapshots of a simulation: the clip it names, how the next clip starts, whether a clip that plays once holds its last pose, and the clip of the animator and of each layer, in their order, with the place of its player, the clip it fades from by name with the place of that player and the fade with its curve, the weight and the fade of the weight of each layer, and the parameter of its blend.
+    // The state of the animator for the snapshots of a simulation: the clip it names, how the next clip starts, whether a clip that plays once holds its last pose, and the clip of the animator and of each layer, in their order, with the place of its player, the clip it fades from by name with the place of that player and the fade with its curve, the weight and the fade of the weight of each layer, the clips of the blend trees that a state graph player blends with the share they take together, and the parameter of its blend.
     struct State {
         struct Playback {
             std::optional<ClipPlayer2D::State> player{};
@@ -80,7 +82,20 @@ class Animator2D final {
         ClipPlayer2D::Options options{};
         bool holding = true;
         Playback playback{};
+        // A clip of a blend tree by the key of its leaf, with its mask by bone names, its weight, whether it shows, its group and the place of its player.
+        struct Leaf {
+            std::uint64_t key = 0;
+            std::string clip{};
+            animation::BlendTree::Mask mask{};
+            float weight = 0.0F;
+            bool shows = false;
+            std::optional<std::size_t> group{};
+            ClipPlayer2D::State player{};
+        };
+
         std::vector<Layer> layers{};
+        std::vector<Leaf> leaves{};
+        float treeWeight = 0.0F;
         math::Vec2 blendParameter{};
     };
 
@@ -181,17 +196,20 @@ class Animator2D final {
     nodes::Component component;
 };
 
-// The target of a state graph player that plays the clips of the states on an animator, or on one of its layers, each in a loop, which crossfades from the clip of the state before over the fade of each transition: that clip plays on without reporting its events and gives way to the new clip. Players on several layers of one animator make layers of states.
+// The target of a state graph player that plays the clips of the states on an animator, or on one of its layers, each in a loop, which crossfades from the clip of the state before over the fade of each transition: that clip plays on without reporting its events and gives way to the new clip. Players on several layers of one animator make layers of states. The clips of the blend trees of states blend on the clip of the animator, over its clip and under its layers: each part of each bone takes the weights of the clips that override it, which the animator sums up for each bone, so a part that a mask leaves out keeps the clip under the trees, while the draw order and the targets of the tracks of plugins follow the clips without a mask. The heaviest clip of a group that keeps step leads it and reports its events, and the other clips of the group follow its share of a pass and report none. A target on a layer blends no tree, and no 2D target adds clips to the pose, since a 2D pose holds the values of its parts and no offsets from a rest.
 class Animator2D::StateGraphTarget final : public animation::StateGraphPlayer::Target {
   public:
     // Plays on the clip of the animator for an empty layer name, or on the layer of the name, which the animator must hold whenever the player plays a state.
     explicit StateGraphTarget(Animator2D target, std::string layerName = {}) : animator(std::move(target)), layer(std::move(layerName)) {}
 
     [[nodiscard]] bool hasClip(std::string_view name) const override;
+    [[nodiscard]] bool canBlend(bool additive) const override;
+    [[nodiscard]] float getDuration(std::string_view clip) const override;
     [[nodiscard]] float getTime() const override;
     [[nodiscard]] float getElapsed() const override;
     [[nodiscard]] float getCycleDuration() const override;
     void play(const std::string& clip, float share, const animation::StateGraph::Fade& fade) override;
+    void blend(std::span<const animation::BlendTree::Leaf> leaves, float weight) override;
 
   private:
     Animator2D animator;

@@ -47,7 +47,7 @@ class StateGraphTest : public ::testing::Test {
 
     [[nodiscard]] static test::LuaFixture makeFixture() {
         const std::vector<std::uint8_t> image = test::TestFiles::pngImage(64, 16, 0xFFFFFFFFU);
-        return test::LuaFixture({{"content/hero.png", std::string(image.begin(), image.end())}, {"content/hero.graph.json", kGraph}});
+        return test::LuaFixture({{"content/hero.png", std::string(image.begin(), image.end())}, {"content/hero.animgraph", kGraph}});
     }
 };
 
@@ -56,7 +56,7 @@ TEST_F(StateGraphTest, MovesBetweenStatesByConditionsTriggersAndExitTimes) {
     fixture.runLua(kSpriteAnimator);
     // clang-format off
     EXPECT_EQ(fixture.lua(R"(
-        player = animation.newStateGraph('hero.graph.json'):newPlayer(animator)
+        player = animation.newStateGraph('hero.animgraph'):newPlayer(animator)
         local changes = {}
         player:on('stateChanged', function(from, to) changes[#changes + 1] = from .. '>' .. to end, {owner = player})
         local trail = {}
@@ -93,7 +93,7 @@ TEST_F(StateGraphTest, TurnsTheBlendSpaceWithHysteresisAndKeepsTheShareOfThePass
     fixture.runLua(kSpriteAnimator);
     // clang-format off
     EXPECT_EQ(fixture.lua(R"(
-        player = animation.newStateGraph('hero.graph.json'):newPlayer(animator)
+        player = animation.newStateGraph('hero.animgraph'):newPlayer(animator)
         player:set('facing', {1, 0})
         player:update(0)
         local trail = {player.clip}
@@ -147,16 +147,16 @@ TEST_F(StateGraphTest, PlaysOnEveryKindOfAnimationObject) {
 TEST_F(StateGraphTest, ExplainsBadDescriptionsAndParameters) {
     test::LuaFixture fixture = makeFixture();
     fixture.runLua(kSpriteAnimator);
-    fixture.runLua("player = animation.newStateGraph('hero.graph.json'):newPlayer(animator)");
-    EXPECT_EQ(fixture.lua("local graph = animation.newStateGraph('hero.graph.json') return #graph.states .. ' ' .. graph.parameters.attack"), "4 trigger");
+    fixture.runLua("player = animation.newStateGraph('hero.animgraph'):newPlayer(animator)");
+    EXPECT_EQ(fixture.lua("local graph = animation.newStateGraph('hero.animgraph') return #graph.states .. ' ' .. graph.parameters.attack"), "4 trigger");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(player.set, player, 'height', 2) return message:match('The state graph.*')"), "The state graph has no parameter \"height\".");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(player.enter, player, 'swim') return message:match('The state graph.*')"), "The state graph has no state \"swim\".");
-    EXPECT_EQ(fixture.lua("local ok, message = pcall(animation.newStateGraph, {states = {a = {clip = 'a'}}, transitions = {{to = 'b'}}}) return message:match('The transition.*')"), "The transition 1 goes to the unknown state \"b\".");
-    EXPECT_EQ(fixture.lua("local ok, message = pcall(animation.newStateGraph, {states = {a = {clip = 'a'}}, transitions = {{from = 'b', to = 'a'}}}) return message:match('The transition.*')"), "The transition 1 starts from the unknown state \"b\".");
-    EXPECT_EQ(fixture.lua("local ok, message = pcall(animation.newStateGraph, {parameters = {v = {0, 0}}, states = {a = {clip = 'a'}}, transitions = {{to = 'a', when = 'v > 1'}}}) return message:match('The condition.*')"), "The condition \"v > 1\" of the transition 1 reads the vector \"v\" without \".x\" or \".y\".");
-    EXPECT_EQ(fixture.lua("local ok, message = pcall(animation.newStateGraph, {parameters = {n = 0}, states = {a = {clip = 'a'}}, transitions = {{to = 'a', when = '(n > 1'}}}) return message:match('The condition.*')"), "The condition \"(n > 1\" of the transition 1 misses a closing parenthesis.");
-    EXPECT_EQ(fixture.lua("local ok, message = pcall(animation.newStateGraph, {parameters = {n = 'fast'}, states = {a = {clip = 'a'}}}) return message:match('The parameter.*')"), "The parameter \"n\" must start as a number, a boolean, \"trigger\" or a vector of two numbers.");
-    EXPECT_EQ(fixture.lua("local ok, message = pcall(animation.newStateGraph, {states = {a = {clip = 'a'}}, speed = 1}) return message:match('Unknown.*')"), "Unknown option \"speed\".");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(animation.newStateGraph, {states = {a = {clip = 'a'}}, transitions = {{to = 'b'}}}) return message:match('The key.*')"), "The key \"transitions[0].to\" of the table of \"animation.newStateGraph\" names no state or machine of the graph.");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(animation.newStateGraph, {states = {a = {clip = 'a'}}, transitions = {{from = 'b', to = 'a'}}}) return message:match('The key.*')"), "The key \"transitions[0].from\" of the table of \"animation.newStateGraph\" names no state or machine of the graph.");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(animation.newStateGraph, {parameters = {v = {0, 0}}, states = {a = {clip = 'a'}}, transitions = {{to = 'a', when = 'v > 1'}}}) return message:match('The key.*')"), "The key \"transitions[0].when\" of the table of \"animation.newStateGraph\" reads the vector \"v\" without \".x\" or \".y\".");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(animation.newStateGraph, {parameters = {n = 0}, states = {a = {clip = 'a'}}, transitions = {{to = 'a', when = '(n > 1'}}}) return message:match('The key.*')"), "The key \"transitions[0].when\" of the table of \"animation.newStateGraph\" misses a closing parenthesis.");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(animation.newStateGraph, {parameters = {n = 'fast'}, states = {a = {clip = 'a'}}}) return message:match('The key.*')"), "The key \"parameters.n\" of the table of \"animation.newStateGraph\" needs a number, a boolean, \"trigger\" or a vector of two numbers, not \"fast\".");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(animation.newStateGraph, {states = {a = {clip = 'a'}}, speed = 1}) return message:match('The table.*')"), "The table of \"animation.newStateGraph\" has the unknown key \"speed\". It takes \"parameters\", \"trees\", \"states\", \"transitions\" or \"initial\".");
 }
 
 // A source of parameters of Lua runs once at the start of every update, before the update reads a parameter, until its connection ends.
@@ -185,6 +185,26 @@ TEST_F(StateGraphTest, RunsTheSourcesOfParametersOfLuaOncePerUpdate) {
     // clang-format on
     EXPECT_EQ(fixture.lua("local ok, message = pcall(player.on, player, 'tick', function() end) return message:match('The .*')"), "The state graph player has no event \"tick\". Its events are \"stateChanged\" and \"update\".");
     EXPECT_NE(fixture.lua("player:on('update', function() error('The source failed.') end, {owner = player}) player:update(0.1)").find("The source failed."), std::string::npos);
+}
+
+TEST_F(StateGraphTest, TravelsToAStateAndRefusesTreesOnASpriteAnimator) {
+    test::LuaFixture fixture = makeFixture();
+    fixture.runLua(kSpriteAnimator);
+    // clang-format off
+    EXPECT_EQ(fixture.lua(R"(
+        player = animation.newStateGraph('hero.animgraph'):newPlayer(animator)
+        player:travel('slash')
+        local before = tostring(player.traveling)
+        player:update(0.1)
+        return before .. ' ' .. player.state .. ' ' .. tostring(player.traveling)
+    )"), "true slash false");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(player.travel, player, 'swim') return message:match('The state graph.*')"), "The state graph has no state \"swim\".");
+    EXPECT_EQ(fixture.lua(R"(
+        local graph = animation.newStateGraph({parameters = {lean = 0}, states = {a = {tree = {node = 'blend2', inputs = {'fall', 'slash'}, by = 'lean'}}}})
+        local ok, message = pcall(graph.newPlayer, graph, animator)
+        return message:match('The state.*')
+    )"), "The state \"a\" plays a blend tree, which its target cannot blend, since it shows one clip at a time. Play the tree on a 2D or a 3D animator.");
+    // clang-format on
 }
 
 } // namespace haylen::lua::animation

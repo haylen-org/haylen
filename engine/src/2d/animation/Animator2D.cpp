@@ -254,6 +254,21 @@ float Animator2D::StateGraphTarget::getCycleDuration() const {
     return played.playback.player ? played.playback.player->getClip().duration : 0.0F;
 }
 
+// Only the clip of the animator blends trees, so the layers keep their clips, and a 2D pose holds the values of its parts, so no clip adds to it.
+bool Animator2D::StateGraphTarget::canBlend(bool additive) const {
+    return layer.empty() && !additive;
+}
+
+float Animator2D::StateGraphTarget::getDuration(std::string_view clip) const {
+    const std::shared_ptr<const Skeleton2D>& skeleton = animator.getSkeleton();
+    const Clip2D* found = skeleton ? skeleton->findClip(clip) : nullptr;
+    return found != nullptr ? found->duration : 0.0F;
+}
+
+void Animator2D::StateGraphTarget::blend(std::span<const animation::BlendTree::Leaf> leaves, float weight) {
+    AnimatorComponent2D::find(animator.getComponent()).entry.blendLeaves(leaves, weight);
+}
+
 // The clip of the state before plays on and fades out as the fade of the transition says, while the clip of the new state takes the loop mode of a state.
 void Animator2D::StateGraphTarget::play(const std::string& clip, float share, const animation::StateGraph::Fade& fade) {
     animator.requireClip(clip);

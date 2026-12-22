@@ -82,7 +82,6 @@ void BuiltInModules::registerAll(Modules& modules, std::span<const AppModules::E
     modules.add(std::make_unique<TypesModule>());
     modules.add(std::make_unique<SnapshotsModule>());
     modules.add(std::make_unique<MathModule>());
-    modules.add(std::make_unique<AnimationModule>());
     modules.add(std::make_unique<TweenModule>());
     modules.add(std::make_unique<AiModule>());
     modules.add(std::make_unique<JobsModule>());
@@ -95,6 +94,7 @@ void BuiltInModules::registerAll(Modules& modules, std::span<const AppModules::E
     modules.add(std::make_unique<TextModule>());
     modules.add(std::make_unique<AssetsModule>());
     modules.add(std::make_unique<ContentModule>());
+    modules.add(std::make_unique<AnimationModule>());
     modules.add(std::make_unique<Animation2DModule>());
     addLinked(modules, linked, "haylen.particles2d");
     modules.add(std::make_unique<AudioModule>());

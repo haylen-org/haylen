@@ -128,7 +128,7 @@ void Pose2D::restore(const Snapshot& snapshot) {
     channels = snapshot.channels;
 }
 
-// A mask weighs each bone, slot and constraint by its share, and keeps the draw order and the channels of the base, which belong to no bone. A deform that the base lacks is at rest, with every offset at zero.
+// A mask weighs each bone, slot and constraint by its share, and the draw order and the channels, which belong to no bone, by the share of its channels. A deform that the base lacks is at rest, with every offset at zero.
 void Pose2D::blend(const Snapshot& base, const Snapshot& from, float mix, float weight, const BoneMask2D& mask) {
     if (!mask.isEmpty() && mask.getSkeleton() != skeleton) {
         throw std::invalid_argument("The bone mask of a blend weighs the bones of another skeleton than the pose. Make the mask for the skeleton of the pose.");
@@ -162,10 +162,9 @@ void Pose2D::blend(const Snapshot& base, const Snapshot& from, float mix, float 
         }
     }
 
-    if (!mask.isEmpty()) {
-        drawOrder = base.drawOrder;
-    } else if (mix * weight < 0.5F) {
-        drawOrder = weight * (1.0F - mix) >= 0.5F ? from.drawOrder : base.drawOrder;
+    const float channelShare = weight * mask.getChannelShare();
+    if (mix * channelShare < 0.5F) {
+        drawOrder = channelShare * (1.0F - mix) >= 0.5F ? from.drawOrder : base.drawOrder;
     }
 
     for (std::size_t constraint = 0; constraint < ikMixes.size(); ++constraint) {
@@ -173,7 +172,6 @@ void Pose2D::blend(const Snapshot& base, const Snapshot& from, float mix, float 
         ikMixes[constraint] = base.ikMixes[constraint] + (from.ikMixes[constraint] + (ikMixes[constraint] - from.ikMixes[constraint]) * mix - base.ikMixes[constraint]) * share;
     }
 
-    const float channelShare = mask.isEmpty() ? weight : 0.0F;
     for (std::size_t channel = 0; channel < channels.size(); ++channel) {
         const math::Vec4 blended = from.channels[channel] + (channels[channel] - from.channels[channel]) * mix;
         channels[channel] = base.channels[channel] + (blended - base.channels[channel]) * channelShare;

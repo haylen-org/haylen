@@ -192,6 +192,7 @@ set(HAYLEN_TEST_SOURCES
   ai/DecisionTests.cpp
   ai/PerceptionTests.cpp
   ai/StateMachineTests.cpp
+  animation/BlendTreeTests.cpp
   animation/StateGraphPlayerTests.cpp
   assets/AssetIdsTests.cpp
   assets/ContractAssetsTests.cpp
@@ -819,7 +820,7 @@ gtest_discover_tests(haylen-tests
   PROPERTIES TIMEOUT 120
 )
 
-# The fuzzers of the content formats, of input recordings, of MessagePack, of the messages of peers, of the packets of UDP sessions, of highlight rules, of image placeholders, of image files, of the OpenEXR images that the content tool converts, of SVG documents, of navigation meshes, of Ogg pages, of TrueType fonts, of glTF files, of BMFont files, of the data of 3D physics shapes and of 3D physics queries run their parsers on the inputs libFuzzer generates.
+# The fuzzers of the content formats, of input recordings, of MessagePack, of the messages of peers, of the packets of UDP sessions, of highlight rules, of state graphs, of image placeholders, of image files, of the OpenEXR images that the content tool converts, of SVG documents, of navigation meshes, of Ogg pages, of TrueType fonts, of glTF files, of BMFont files, of the data of 3D physics shapes and of 3D physics queries run their parsers on the inputs libFuzzer generates.
 if(HAYLEN_BUILD_FUZZERS)
   add_executable(haylen-content-fuzzer fuzz/ContentFuzzer.cpp support/ContentParsers.cpp support/ReleaseFixture.cpp support/TemporaryDirectory.cpp support/TestFiles.cpp)
   set_target_properties(haylen-content-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
@@ -879,6 +880,12 @@ if(HAYLEN_BUILD_FUZZERS)
   target_link_libraries(haylen-highlight-rules-fuzzer PRIVATE haylen::engine)
   target_link_options(haylen-highlight-rules-fuzzer PRIVATE -fsanitize=fuzzer)
   haylen_enable_warnings(haylen-highlight-rules-fuzzer)
+
+  add_executable(haylen-state-graph-fuzzer fuzz/StateGraphFuzzer.cpp)
+  set_target_properties(haylen-state-graph-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
+  target_link_libraries(haylen-state-graph-fuzzer PRIVATE haylen::engine)
+  target_link_options(haylen-state-graph-fuzzer PRIVATE -fsanitize=fuzzer)
+  haylen_enable_warnings(haylen-state-graph-fuzzer)
 
   add_executable(haylen-placeholder-fuzzer fuzz/ImagePlaceholderFuzzer.cpp)
   set_target_properties(haylen-placeholder-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")

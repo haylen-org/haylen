@@ -87,6 +87,8 @@ class StateGraphBinding final {
     static int trigger(lua_State* L);
     static int update(lua_State* L);
     static int enter(lua_State* L);
+    static int travel(lua_State* L);
+    static int traveling(lua_State* L);
     static int state(lua_State* L);
     static int stateTime(lua_State* L);
     static int clip(lua_State* L);

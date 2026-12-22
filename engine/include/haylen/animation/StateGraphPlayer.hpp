@@ -2,17 +2,20 @@
 
 #include <cstddef>
 #include <memory>
+#include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "haylen/animation/BlendTree.hpp"
 #include "haylen/animation/StateGraph.hpp"
 #include "haylen/core/Signal.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::animation {
 
-// Runs a state graph on a target that plays the clips its states name, such as a sprite animator, one sprite of an animated batch, one layer of a 2D animator or a 3D animator. A player keeps the values of the parameters and the state, picks the point of a blend space by its vector, and takes the first transition whose source, exit time and condition allow it on each update, consuming the triggers its condition reads. It switches the clips of its target and never advances it, so the target updates as it always does.
+// Runs a state graph on a target that plays the clips its states name, such as a sprite animator, one sprite of an animated batch, one layer of a 2D animator or a 3D animator. A player keeps the values of the parameters and the state, picks the point of a directional blend space by its vector, evaluates the blend tree of a state into the leaves that a target blends, and takes the first transition whose source, exit time and condition allow it on each update, consuming the triggers its condition reads, or the next transition of the way that `travel` follows. It switches the clips of its target and hands it the leaves of its trees, and never advances it, so the target updates as it always does.
 class StateGraphPlayer final {
   public:
     // What a player drives, which each animator of both dimensions implements for itself.
@@ -21,6 +24,12 @@ class StateGraphPlayer final {
         virtual ~Target() = default;
 
         [[nodiscard]] virtual bool hasClip(std::string_view name) const = 0;
+
+        // Whether the target blends the leaves of blend trees, and with `additive` the leaves that add to the pose too, which a target that shows one frame at a time does not.
+        [[nodiscard]] virtual bool canBlend(bool additive) const = 0;
+
+        // The seconds of one pass of a clip of the target.
+        [[nodiscard]] virtual float getDuration(std::string_view clip) const = 0;
 
         // The time in the clip playing, whose share of one pass a blend space carries to the clip of the point it changes to.
         [[nodiscard]] virtual float getTime() const = 0;
@@ -33,12 +42,15 @@ class StateGraphPlayer final {
 
         // Plays a clip in a loop from a share of one pass, 0 at its start, crossfading from the clip before as the fade says where the target blends clips.
         virtual void play(const std::string& clip, float share, const StateGraph::Fade& fade) = 0;
+
+        // Blends the leaves of the trees of the states that play over the clip that the target plays, which the leaves take the share `weight` of together, from 0 to 1, in every update of the player. The target lets go of the clip it plays once the leaves take the whole weight, and an empty list of no weight ends the blend. Only a target that `canBlend` gets leaves.
+        virtual void blend(std::span<const BlendTree::Leaf> leaves, float weight) = 0;
     };
 
-    // Starts in the initial state. Throws `std::invalid_argument` when the target lacks a clip that a state plays.
+    // Starts in the initial state. Throws `std::invalid_argument` when the target lacks a clip that a state plays, or cannot blend the tree of a state.
     StateGraphPlayer(std::shared_ptr<const StateGraph> stateGraph, std::shared_ptr<Target> playTarget);
 
-    // Each throws `std::invalid_argument` for a parameter the graph lacks or of another kind.
+    // Each throws `std::invalid_argument` for a parameter the graph lacks or of another kind, and the setters for a value that is not finite.
     void setNumber(std::string_view name, float value);
     void setBoolean(std::string_view name, bool value);
     void setVector(std::string_view name, math::Vec2 value);
@@ -47,18 +59,29 @@ class StateGraphPlayer final {
     [[nodiscard]] bool getBoolean(std::string_view name) const;
     [[nodiscard]] math::Vec2 getVector(std::string_view name) const;
 
-    // Emits `updating` for the sources of parameters, then takes at most one transition and keeps the point of a blend space in step with its vector. The time counts how long the state has lasted.
+    // Emits `updating` for the sources of parameters, then takes at most one transition, keeps the point of a blend space in step with its vector and hands the target the leaves of the trees that play. The time counts how long the state has lasted.
     void update(float deltaSeconds);
 
-    // Enters a state at once, from its start. Throws `std::invalid_argument` for a state the graph lacks.
+    // Enters a state, or the initial state of a machine, at once, from its start, and ends a way that `travel` follows. Throws `std::invalid_argument` for a state the graph lacks.
     void enter(std::string_view state);
 
+    // Moves toward a state, or the initial state of a machine, along the fewest transitions of the graph, taking each one in an update once the exit time of its state passed, whatever its condition says, while the other transitions wait until the player arrives or `enter` ends the way. Throws `std::invalid_argument` for a state the graph lacks or that no transitions lead to.
+    void travel(std::string_view state);
+
+    // Whether the player follows a way that `travel` set.
+    [[nodiscard]] bool isTraveling() const noexcept {
+        return !route.empty();
+    }
+
+    // The path of the state, with the machines that hold it in front.
     [[nodiscard]] const std::string& getState() const noexcept {
         return graph->getStates()[current].name;
     }
     [[nodiscard]] float getStateTime() const noexcept {
         return stateTime;
     }
+
+    // The clip that plays, which is the heaviest clip of the tree of a state that plays one.
     [[nodiscard]] const std::string& getClip() const noexcept {
         return playing;
     }
@@ -74,10 +97,25 @@ class StateGraphPlayer final {
 
   private:
     [[nodiscard]] const StateGraph::Parameter& find(std::string_view name, StateGraph::Kind kind) const;
+    [[nodiscard]] std::size_t require(std::string_view state) const;
 
-    // Plays the clip of the current state from its start, or at the share of a pass the clip before it reached.
-    void playState(bool keepTime, const StateGraph::Fade& fade);
-    void enterState(std::size_t state, const StateGraph::Fade& fade);
+    // Plays the clip of the current state from a share of one pass, crossfading as the fade says.
+    void playState(float share, const StateGraph::Fade& with);
+    void enterState(std::size_t state, const StateGraph::Fade& with);
+
+    // The seconds that the state played and the seconds of one pass of its clip, the heaviest clip of a tree, which exit times measure.
+    [[nodiscard]] float getPlayed() const;
+    [[nodiscard]] float getCycle() const;
+    [[nodiscard]] bool hasPlayed(const StateGraph::Transition& transition) const;
+
+    // The share of one pass of the clip of the state that played, which a fade that syncs starts the next clip at.
+    [[nodiscard]] float getShare() const;
+
+    // Evaluates the trees of the state that plays and of the state that fades out into the leaves of the target.
+    void blendTrees(float deltaSeconds);
+
+    // Appends the leaves of the tree of a state by the share, named for the state.
+    void evaluateTree(std::size_t state, float share, float deltaSeconds);
 
     std::shared_ptr<const StateGraph> graph;
     std::shared_ptr<Target> target;
@@ -89,6 +127,22 @@ class StateGraphPlayer final {
     math::Vec2 facing{};
     std::string playing;
     float stateTime = 0.0F;
+
+    // The time of the trees of the graph, the leaves of an update, which the next update reuses, the state of a tree that fades out under the state that plays with the share it fades out from, the fade of the state that plays with its seconds so far, and whether the target blends leaves.
+    std::vector<BlendTree::Playback> playbacks;
+    std::vector<BlendTree::Leaf> leaves;
+    std::optional<std::size_t> fadingTree;
+    float fadingShare = 0.0F;
+    StateGraph::Fade fade{};
+    float fadeTime = 0.0F;
+    bool blending = false;
+
+    // The speed of the heaviest clip of the tree that plays, which exit times measure.
+    float leadSpeed = 1.0F;
+
+    // The transitions of a way that `travel` follows, and the next one to take.
+    std::vector<std::size_t> route;
+    std::size_t routeStep = 0;
 };
 
 } // namespace haylen::animation

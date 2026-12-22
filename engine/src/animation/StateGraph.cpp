@@ -1,13 +1,12 @@
 #include "haylen/animation/StateGraph.hpp"
 
 #include "haylen/core/EnumTable.hpp"
-#include "haylen/core/JsonNumber.hpp"
 
 #include <algorithm>
 #include <cctype>
 #include <cmath>
 #include <cstdlib>
-#include <map>
+#include <limits>
 #include <numbers>
 #include <stdexcept>
 
@@ -16,7 +15,7 @@ namespace haylen::animation {
 // Parses `expression := disjunction`, `disjunction := conjunction ("or" conjunction)*`, `conjunction := negation ("and" negation)*`, `negation := "not" negation | comparison` and `comparison := operand (operator operand)?`, where an operand is a number, `true`, `false`, a parameter, `name.x`, `name.y` or an expression in parentheses.
 class StateGraph::Parser final {
   public:
-    Parser(StateGraph& owner, std::string_view source, std::string_view where) : graph(owner), text(source), context(where) {}
+    Parser(StateGraph& owner, const core::JsonReader& condition, std::string_view source) : graph(owner), reader(condition), text(source) {}
 
     std::size_t parse() {
         const std::size_t root = disjunction();
@@ -39,7 +38,7 @@ class StateGraph::Parser final {
     };
 
     [[noreturn]] void fail(const std::string& problem) const {
-        throw std::invalid_argument("The condition \"" + std::string(text) + "\" of " + std::string(context) + " " + problem + ".");
+        reader.failBecause(problem + ".");
     }
 
     void skipSpaces() noexcept {
@@ -177,172 +176,233 @@ class StateGraph::Parser final {
     }
 
     StateGraph& graph;
+    const core::JsonReader& reader;
     std::string_view text;
-    std::string_view context;
     std::size_t position = 0;
 };
 
-StateGraph StateGraph::parse(const core::Json& description) {
-    if (!description.is_object()) {
-        throw std::invalid_argument("A state graph description must be an object with \"parameters\", \"states\" and \"transitions\".");
-    }
+// Reads a machine with the machines inside it depth first, so the states of a machine follow one another, and orders the transitions of every machine once they are all read.
+class StateGraph::Reader final {
+  public:
+    Reader(StateGraph& owner, std::optional<core::JsonReader> namedTrees) : graph(owner), trees(std::move(namedTrees)) {}
 
-    for (const auto& [key, value] : description.items()) {
-        if (key != "parameters" && key != "states" && key != "transitions" && key != "initial") {
-            throw std::invalid_argument("Unknown option \"" + key + "\".");
+    void readParameters(const core::JsonReader& list) {
+        list.requireObject();
+        std::vector<std::string> names;
+        for (const auto& [name, value] : list.getValue().items()) {
+            names.push_back(name);
+        }
+
+        // Parameters keep the order of their names, so slots never depend on the order of a table.
+        std::ranges::sort(names);
+        for (const std::string& name : names) {
+            const core::JsonReader value = list.at(name);
+            Parameter parameter{.name = name, .slot = graph.valueCount};
+            const core::Json& json = value.getValue();
+            if (json.is_number()) {
+                parameter.value[0] = value.readFloat();
+            } else if (json.is_boolean()) {
+                parameter.kind = Kind::Boolean;
+                parameter.value[0] = value.readBool() ? 1.0F : 0.0F;
+            } else if (json.is_string() && core::EnumNames<Kind>::fromName(json.get_ref<const std::string&>()) == Kind::Trigger) {
+                parameter.kind = Kind::Trigger;
+            } else if (json.is_array() && json.size() == 2) {
+                const math::Vec2 vector = value.readVec2();
+                parameter.kind = Kind::Vector;
+                parameter.value = {vector.x, vector.y};
+            } else {
+                value.fail("a number, a boolean, \"trigger\" or a vector of two numbers");
+            }
+
+            graph.valueCount += parameter.kind == Kind::Vector ? 2 : 1;
+            graph.parameters.push_back(std::move(parameter));
         }
     }
 
-    StateGraph graph;
-    // Parameters and states keep the order of their names, so slots and indices never depend on the order of a table.
-    const std::map<std::string, core::Json> parameterList = description.value("parameters", core::Json::object()).get<std::map<std::string, core::Json>>();
-    for (const auto& [name, value] : parameterList) {
-        Parameter parameter{.name = name, .slot = graph.valueCount};
-        if (value.is_number()) {
-            parameter.value[0] = core::JsonNumber::toFloat(value);
-        } else if (value.is_boolean()) {
-            parameter.kind = Kind::Boolean;
-            parameter.value[0] = value.get<bool>() ? 1.0F : 0.0F;
-        } else if (value.is_string() && core::EnumNames<Kind>::fromName(value.get_ref<const std::string&>()) == Kind::Trigger) {
-            parameter.kind = Kind::Trigger;
-        } else if (value.is_array() && value.size() == 2 && value[0].is_number() && value[1].is_number()) {
-            parameter.kind = Kind::Vector;
-            parameter.value = {core::JsonNumber::toFloat(value[0]), core::JsonNumber::toFloat(value[1])};
+    // Reads the states of a machine, in the order of their names, then its initial state and its transitions, and returns the machine.
+    std::size_t readMachine(const core::JsonReader& reader, const std::string& path, std::size_t depth) {
+        const std::size_t machine = graph.machines.size();
+        graph.machines.push_back({.name = path, .first = graph.states.size()});
+        const std::string prefix = path.empty() ? std::string() : path + kPathSeparator;
+        const core::JsonReader stateList = reader.at("states");
+        stateList.requireObject();
+        if (stateList.size() == 0) {
+            stateList.fail("one state or more");
+        }
+
+        std::vector<std::string> names;
+        for (const auto& [name, value] : stateList.getValue().items()) {
+            names.push_back(name);
+        }
+
+        std::ranges::sort(names);
+        for (const std::string& name : names) {
+            readState(stateList.at(name), name, prefix, depth);
+        }
+
+        graph.machines[machine].end = graph.states.size();
+        const std::optional<core::JsonReader> start = reader.find("initial");
+        graph.machines[machine].initial = start ? resolveState(*start, prefix) : graph.machines[machine].first;
+        if (const std::optional<core::JsonReader> list = reader.find("transitions")) {
+            list->requireList();
+            for (std::size_t index = 0; index < list->size(); ++index) {
+                readTransition(list->item(index), machine, prefix, depth);
+            }
+        }
+
+        return machine;
+    }
+
+    // Orders the transitions by their priority, the transitions of an outer machine first among one priority, and keeps the order of the description among the rest.
+    void finish() {
+        // clang-format off
+        std::ranges::stable_sort(ordered, [](const Ordered& left, const Ordered& right) {
+            if (left.transition.priority != right.transition.priority) {
+                return left.transition.priority > right.transition.priority;
+            }
+
+            return left.depth < right.depth;
+        });
+        // clang-format on
+
+        for (Ordered& entry : ordered) {
+            graph.transitions.push_back(std::move(entry.transition));
+        }
+    }
+
+  private:
+    struct Ordered {
+        Transition transition;
+        std::size_t depth = 0;
+    };
+
+    void readState(const core::JsonReader& reader, const std::string& name, const std::string& prefix, std::size_t depth) {
+        if (name.empty() || name == kAnyState || name.find(kPathSeparator) != std::string::npos) {
+            reader.failBecause("needs another name, since no state takes the name \"any\", which a transition from every other state names, an empty name or a \"/\", which joins the names of machines and their states.");
+        }
+
+        reader.requireObject({"clip", "points", "by", "tree", "machine"});
+        const int plays = (reader.find("clip") ? 1 : 0) + (reader.find("points") ? 1 : 0) + (reader.find("tree") ? 1 : 0) + (reader.find("machine") ? 1 : 0);
+        if (plays != 1) {
+            reader.failBecause("plays a \"clip\", the \"points\" of a blend space or a \"tree\", or holds a \"machine\", one of them.");
+        }
+
+        if (const std::optional<core::JsonReader> machine = reader.find("machine")) {
+            machine->requireObject({"states", "initial", "transitions"});
+            (void)readMachine(*machine, prefix + name, depth + 1);
+            return;
+        }
+
+        State state{.name = prefix + name};
+        if (const std::optional<core::JsonReader> clip = reader.find("clip")) {
+            state.clip = clip->readText();
+        } else if (const std::optional<core::JsonReader> tree = reader.find("tree")) {
+            // clang-format off
+            const auto slot = [this](const core::JsonReader& parameterName, BlendTree::Use use) {
+                return findSlot(parameterName, use);
+            };
+            // clang-format on
+            state.tree = graph.trees.size();
+            graph.trees.push_back(BlendTree::parse(*tree, trees, slot));
         } else {
-            throw std::invalid_argument("The parameter \"" + name + "\" must start as a number, a boolean, \"trigger\" or a vector of two numbers.");
-        }
-
-        graph.valueCount += parameter.kind == Kind::Vector ? 2 : 1;
-        graph.parameters.push_back(std::move(parameter));
-    }
-
-    const core::Json stateList = description.value("states", core::Json::object());
-    if (!stateList.is_object() || stateList.empty()) {
-        throw std::invalid_argument("A state graph needs at least one state.");
-    }
-
-    for (const auto& [name, value] : stateList.get<std::map<std::string, core::Json>>()) {
-        State state{.name = name};
-        if (name == kAnyState) {
-            throw std::invalid_argument("No state takes the name \"any\", since a transition from \"any\" leaves every other state.");
-        }
-
-        if (!value.is_object()) {
-            throw std::invalid_argument("The state \"" + name + "\" must be an object with a \"clip\" or the \"points\" of a blend space.");
-        }
-
-        for (const auto& [key, field] : value.items()) {
-            if (key != "clip" && key != "points" && key != "by") {
-                throw std::invalid_argument("The state \"" + name + "\" has the unknown key \"" + key + "\".");
-            }
-        }
-
-        if (value.contains("clip") == value.contains("points")) {
-            throw std::invalid_argument("The state \"" + name + "\" plays a \"clip\" or the \"points\" of a blend space, one of the two.");
-        }
-
-        if (value.contains("clip")) {
-            state.clip = value.at("clip").get<std::string>();
-            graph.states.push_back(std::move(state));
-            continue;
-        }
-
-        const Parameter* by = graph.findParameter(value.value("by", std::string()));
-        if (by == nullptr || by->kind != Kind::Vector) {
-            throw std::invalid_argument("The blend space of the state \"" + name + "\" needs \"by\", the name of a vector parameter.");
-        }
-
-        state.by = by->slot;
-        const core::Json& points = value.at("points");
-        if (!points.is_array() || points.size() < 2) {
-            throw std::invalid_argument("The blend space of the state \"" + name + "\" needs a list of two points or more in \"points\".");
-        }
-
-        for (std::size_t index = 0; index < points.size(); ++index) {
-            const core::Json& point = points[index];
-            const bool valid = point.is_object() && point.size() == 2 && point.contains("clip") && point.at("clip").is_string() && point.contains("at") && point.at("at").is_array() && point.at("at").size() == 2 && point.at("at")[0].is_number() && point.at("at")[1].is_number();
-            const math::Vec2 at = valid ? math::Vec2{core::JsonNumber::toFloat(point.at("at")[0]), core::JsonNumber::toFloat(point.at("at")[1])} : math::Vec2{};
-            if (!valid || at.isZero() || !std::isfinite(at.x) || !std::isfinite(at.y)) {
-                throw std::invalid_argument("The point " + std::to_string(index + 1) + " of the state \"" + name + "\" needs a \"clip\" and \"at\", a vector of two numbers that points away from zero, since a blend space picks its points by their directions.");
-            }
-
-            state.points.push_back({.clip = point.at("clip").get<std::string>(), .at = at});
+            readPoints(reader, state);
         }
 
         graph.states.push_back(std::move(state));
     }
 
-    const std::string initial = description.value("initial", graph.states.front().name);
-    const std::optional<std::size_t> start = graph.findState(initial);
-    if (!start) {
-        throw std::invalid_argument("The initial state \"" + initial + "\" does not exist.");
+    void readPoints(const core::JsonReader& reader, State& state) const {
+        state.by = findSlot(reader.at("by"), BlendTree::Use::Vector);
+        const core::JsonReader points = reader.at("points");
+        points.requireList();
+        if (points.size() < 2) {
+            points.fail("a list of two points or more");
+        }
+
+        for (std::size_t index = 0; index < points.size(); ++index) {
+            const core::JsonReader point = points.item(index);
+            point.requireObject({"clip", "at"});
+            const math::Vec2 at = point.at("at").readVec2();
+            if (at.isZero()) {
+                point.at("at").failBecause("points nowhere, while a directional blend space picks its points by their directions.");
+            }
+
+            state.points.push_back({.clip = point.at("clip").readText(), .at = at});
+        }
     }
 
-    graph.initial = *start;
-
-    std::size_t number = 0;
-    for (const core::Json& entry : description.value("transitions", core::Json::array())) {
-        ++number;
-        const std::string where = "the transition " + std::to_string(number);
-
-        if (!entry.is_object()) {
-            throw std::invalid_argument("The transition " + std::to_string(number) + " must be an object with \"from\" and \"to\".");
+    // The slot of the parameter that the reader names, of the kind that the use needs.
+    [[nodiscard]] std::size_t findSlot(const core::JsonReader& reader, BlendTree::Use use) const {
+        const Parameter* parameter = graph.findParameter(reader.readText());
+        const Kind kind = use == BlendTree::Use::Number ? Kind::Number : use == BlendTree::Use::Vector ? Kind::Vector : Kind::Trigger;
+        if (parameter == nullptr || parameter->kind != kind) {
+            reader.fail("the name of a " + std::string(core::EnumNames<Kind>::name(kind)) + " parameter");
         }
 
-        for (const auto& [key, field] : entry.items()) {
-            if (key != "from" && key != "to" && key != "when" && key != "exitTime" && key != "atEnd" && key != "fade" && key != "curve" && key != "sync") {
-                throw std::invalid_argument("The transition " + std::to_string(number) + " has the unknown key \"" + key + "\".");
+        return parameter->slot;
+    }
+
+    // The state of a name inside the machine of the prefix, or the state that a machine of that name enters.
+    [[nodiscard]] std::size_t resolveState(const core::JsonReader& reader, const std::string& prefix) const {
+        const std::optional<std::size_t> state = graph.findState(prefix + reader.readText());
+        if (!state) {
+            reader.failBecause("names no state or machine of the graph.");
+        }
+
+        return *state;
+    }
+
+    void readTransition(const core::JsonReader& entry, std::size_t machine, const std::string& prefix, std::size_t depth) {
+        entry.requireObject({"from", "to", "when", "exitTime", "atEnd", "fade", "curve", "sync", "priority"});
+        Transition transition{.first = graph.machines[machine].first, .end = graph.machines[machine].end, .fromAny = true};
+        if (const std::optional<core::JsonReader> from = entry.find("from"); from && from->readText() != kAnyState) {
+            const std::string path = prefix + from->readText();
+            const auto nested = std::ranges::find(graph.machines, path, &Machine::name);
+            transition.fromAny = false;
+            if (nested != graph.machines.end()) {
+                transition.first = nested->first;
+                transition.end = nested->end;
+            } else {
+                transition.first = resolveState(*from, prefix);
+                transition.end = transition.first + 1;
             }
         }
 
-        Transition transition;
-        const std::string from = entry.value("from", std::string(kAnyState));
-        if (from != kAnyState) {
-            transition.from = graph.findState(from);
-            if (!transition.from) {
-                throw std::invalid_argument("The transition " + std::to_string(number) + " starts from the unknown state \"" + from + "\".");
-            }
-        }
-
-        const std::string to = entry.value("to", std::string());
-        const std::optional<std::size_t> target = graph.findState(to);
-        if (!target) {
-            throw std::invalid_argument("The transition " + std::to_string(number) + " goes to the unknown state \"" + to + "\".");
-        }
-
-        transition.to = *target;
-        if (entry.contains("when")) {
-            const std::string condition = entry.at("when").get<std::string>();
-            Parser parser(graph, condition, where);
+        transition.to = resolveState(entry.at("to"), prefix);
+        if (const std::optional<core::JsonReader> when = entry.find("when")) {
+            const std::string condition = when->readText();
+            Parser parser(graph, *when, condition);
             transition.condition = parser.parse();
             transition.triggers = std::move(parser.triggers);
         }
 
-        transition.exitTime = entry.value("atEnd", false) ? 1.0F : core::JsonNumber::toFloat(entry, "exitTime", 0.0F);
-        transition.fade.seconds = core::JsonNumber::toFloat(entry, "fade", 0.0F);
-        if (!(transition.exitTime >= 0.0F && transition.fade.seconds >= 0.0F)) {
-            throw std::invalid_argument("The transition " + std::to_string(number) + " needs an exit time and a fade of at least 0.");
-        }
-
-        if (entry.contains("curve")) {
-            const core::Json& curve = entry.at("curve");
-            const std::optional<math::Easing::Type> eased = curve.is_string() ? core::EnumNames<math::Easing::Type>::fromName(curve.get_ref<const std::string&>()) : std::nullopt;
-            if (!eased) {
-                throw std::invalid_argument("The transition " + std::to_string(number) + " needs a \"curve\" that names an easing, such as \"sineInOut\".");
-            }
-
-            transition.fade.curve = *eased;
-        }
-
-        if (entry.contains("sync") && !entry.at("sync").is_boolean()) {
-            throw std::invalid_argument("The transition " + std::to_string(number) + " needs a \"sync\" of true or false.");
-        }
-
-        transition.fade.sync = entry.value("sync", false);
-
-        graph.transitions.push_back(std::move(transition));
+        transition.exitTime = entry.readBool("atEnd", false) ? 1.0F : (entry.find("exitTime") ? entry.at("exitTime").readFloat(0.0F, std::numeric_limits<float>::max()) : 0.0F);
+        transition.fade.seconds = entry.find("fade") ? entry.at("fade").readFloat(0.0F, std::numeric_limits<float>::max()) : 0.0F;
+        entry.readInto("curve", transition.fade.curve);
+        entry.readInto("sync", transition.fade.sync);
+        entry.readInto("priority", transition.priority);
+        ordered.push_back({.transition = std::move(transition), .depth = depth});
     }
 
+    StateGraph& graph;
+    std::optional<core::JsonReader> trees;
+    std::vector<Ordered> ordered;
+};
+
+StateGraph StateGraph::parse(const core::JsonReader& description) {
+    description.requireObject({"parameters", "trees", "states", "transitions", "initial"});
+    StateGraph graph;
+    Reader reader(graph, description.find("trees"));
+    if (const std::optional<core::JsonReader> trees = description.find("trees")) {
+        trees->requireObject();
+    }
+    if (const std::optional<core::JsonReader> parameters = description.find("parameters")) {
+        reader.readParameters(*parameters);
+    }
+
+    (void)reader.readMachine(description, std::string(), 0);
+    reader.finish();
+    graph.initial = graph.machines.front().initial;
     return graph;
 }
 
@@ -353,7 +413,49 @@ const StateGraph::Parameter* StateGraph::findParameter(std::string_view name) co
 
 std::optional<std::size_t> StateGraph::findState(std::string_view name) const noexcept {
     const auto found = std::ranges::find(states, name, &State::name);
-    return found != states.end() ? std::optional(static_cast<std::size_t>(found - states.begin())) : std::nullopt;
+    if (found != states.end()) {
+        return static_cast<std::size_t>(found - states.begin());
+    }
+
+    const auto machine = std::ranges::find(machines, name, &Machine::name);
+    if (machine != machines.end() && !name.empty()) {
+        return machine->initial;
+    }
+
+    return std::nullopt;
+}
+
+// A search by breadth finds the fewest transitions, trying the transitions of each state in the order a player tries them.
+std::optional<std::vector<std::size_t>> StateGraph::findRoute(std::size_t from, std::size_t to) const {
+    std::vector<std::optional<std::size_t>> reachedBy(states.size());
+    std::vector<std::size_t> cameFrom(states.size(), 0);
+    std::vector<bool> reached(states.size(), false);
+    std::vector<std::size_t> frontier{from};
+    reached[from] = true;
+    for (std::size_t next = 0; next < frontier.size() && !reached[to]; ++next) {
+        const std::size_t state = frontier[next];
+        for (std::size_t index = 0; index < transitions.size(); ++index) {
+            const Transition& transition = transitions[index];
+            if (transition.leaves(state) && !reached[transition.to]) {
+                reached[transition.to] = true;
+                reachedBy[transition.to] = index;
+                cameFrom[transition.to] = state;
+                frontier.push_back(transition.to);
+            }
+        }
+    }
+
+    if (!reached[to]) {
+        return std::nullopt;
+    }
+
+    std::vector<std::size_t> route;
+    for (std::size_t state = to; state != from; state = cameFrom[state]) {
+        route.push_back(*reachedBy[state]);
+    }
+
+    std::ranges::reverse(route);
+    return route;
 }
 
 float StateGraph::valueOf(std::size_t term, const std::vector<float>& values) const noexcept {
@@ -439,6 +541,14 @@ std::vector<std::string> StateGraph::getClipNames() const {
     for (const State& state : states) {
         if (!state.clip.empty() && std::ranges::find(names, state.clip) == names.end()) {
             names.push_back(state.clip);
+        }
+
+        if (state.tree) {
+            for (std::string& clip : trees[*state.tree].getClipNames()) {
+                if (std::ranges::find(names, clip) == names.end()) {
+                    names.push_back(std::move(clip));
+                }
+            }
         }
 
         for (const Point& point : state.points) {

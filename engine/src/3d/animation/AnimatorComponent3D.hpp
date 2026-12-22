@@ -21,6 +21,7 @@
 #include "haylen/3d/animation/Track3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/animation/AnimationPlugin.hpp"
+#include "haylen/animation/BlendTree.hpp"
 #include "haylen/animation/StateGraph.hpp"
 #include "haylen/core/FunctionRef.hpp"
 #include "haylen/core/JobSystem.hpp"
@@ -133,6 +134,23 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         float rootShare = 0.0F;
     };
 
+    // A clip of a blend tree that a state graph player blends on an animator, found again by the key of its leaf: the player of its clip, its mask with the tracks of the bones that the mask moves and the root bone of its clip, its weight, whether it adds to the pose, shows in this update and the update before and reports its events, its group, and the clip of the group whose share of a pass it follows, which is null for the heaviest clip of a group and a clip of no group.
+    struct TreeLeaf {
+        std::uint64_t key = 0;
+        std::unique_ptr<ClipPlayer3D> player{};
+        animation::BlendTree::Mask mask{};
+        std::vector<BoneTrack> boneTracks{};
+        RootMotion3D::Binding root{};
+        float rootShare = 0.0F;
+        float weight = 0.0F;
+        bool additive = false;
+        bool shows = false;
+        bool showed = false;
+        bool reports = false;
+        std::optional<std::size_t> group{};
+        const TreeLeaf* leader = nullptr;
+    };
+
     // One animator, which is the values of its component: its clips, the clip it plays or waits for, how it plays, its skeleton with the pose, the tracks bound to bones, to nodes of its subtree and to the tracks of plugins, and its blend.
     struct Animator {
         nodes3d::Node3D node{};
@@ -178,6 +196,11 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         math::Vec2 blendParameter{};
         std::vector<float> blendWeights{};
         varn::dataview::DataView blendView{};
+
+        // The clips of the blend trees that a state graph player blends over the clip of the animator, which the leaves take the share `treeWeight` of together, and the weights of each part of each bone that the leaves sum up in an update, which every update reuses.
+        std::vector<std::unique_ptr<TreeLeaf>> treeLeaves{};
+        float treeWeight = 0.0F;
+        std::vector<float> treeTotals{};
 
         // The root motion that the app set, the measure of it while the animator has a skeleton, the tracks of the root bone in the playing clip and in the clip that fades out, and the motion of the last update.
         std::optional<Animator3D::RootMotion> rootMotion{};
@@ -259,6 +282,27 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         // Hands every track of a plugin the value of each of its targets, from the playing clip and the clip that fades out. Throws `std::logic_error` for a track that left its registry.
         void applyTracks() const;
 
+        // Takes the leaves of the blend trees of a state graph player for the next updates, playing each clip of a leaf that did not show in the update before from its start or from where the leaf seeks, and lets go of the clip of the animator once the leaves take the whole weight. Throws `std::invalid_argument` for a clip that the animator lacks and a mask that names a bone that the skeleton lacks.
+        void blendLeaves(std::span<const animation::BlendTree::Leaf> leaves, float weight);
+
+        // Whether a clip of a blend tree shows.
+        [[nodiscard]] bool showsTree() const noexcept;
+
+        // The clip of a blend tree of the key, or null.
+        [[nodiscard]] TreeLeaf* findTreeLeaf(std::uint64_t key) const noexcept;
+
+        // Makes the clip of a blend tree of the key with its player, which reports its events while the clip reports them, with the errors of `blendLeaves`.
+        TreeLeaf& addTreeLeaf(std::uint64_t key, std::string_view name, const animation::BlendTree::Mask* mask);
+
+        // Points every clip of a group at the heaviest clip of its group, which alone reports its events, with the clips of no group.
+        void linkLeaders();
+
+        // Binds the tracks of the bones that the mask of a clip of a blend tree moves, and its root bone.
+        void bindTreeLeaf(TreeLeaf& leaf) const;
+
+        // Throws for a bone of a mask of a blend tree that the skeleton lacks.
+        void checkTreeMask(const Skeleton3D* checked, const animation::BlendTree::Mask& mask) const;
+
         // Adds a layer and starts its clip, with the errors of `Animator3D::addLayer`.
         void addLayer(std::string_view name, const Animator3D::Layer& settings);
 
@@ -283,8 +327,14 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         // Moves the clip that fades out and its fade by the time, and lets it go once the fade ends.
         void advanceFade(float deltaSeconds);
 
+        // Moves the clips of the blend trees that show by the time, each clip that follows another to the share of a pass of that clip.
+        void advanceTree(float deltaSeconds);
+
         // Takes back the crossfade of a state whose clips the caller checked, after the player of the clip of the state took back its place.
         void restoreFade(const Animator3D::State& state);
+
+        // Takes back the clips of the blend trees of a state, after it checked every clip and mask that they name, and hides the clips that the state does not show.
+        void restoreTree(const Animator3D::State& state);
 
         // Moves the clips, their fades and the weights of the layers by the time, which touches nothing but the animator, so animators move on the job system.
         void advance(float deltaSeconds);
@@ -312,6 +362,7 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         void connect(ClipPlayer3D& played);
         void bindLayer(Layer& layer) const;
         void writeClip();
+        void writeTree();
         void writeLayers();
         void writeFading();
         [[nodiscard]] float getFadingShare() const noexcept;

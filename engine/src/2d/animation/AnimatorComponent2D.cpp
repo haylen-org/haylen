@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdint>
 #include <format>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -216,6 +217,9 @@ bool AnimatorComponent2D::Pool::isAnimating(std::span<const std::uint8_t> active
         if (entry.playback.fading) {
             return true;
         }
+        if (std::ranges::any_of(entry.treeLeaves, [](const std::unique_ptr<TreeLeaf>& leaf) { return leaf->shows && leaf->player->isMoving(); })) {
+            return true;
+        }
 
         for (const Layer& layer : entry.layers) {
             if ((layer.playback.player && layer.playback.player->isMoving()) || layer.playback.fading || layer.settings.weight != layer.target) {
@@ -344,6 +348,14 @@ void AnimatorComponent2D::Entry::setSkeleton(std::shared_ptr<const Skeleton2D> v
     for (const Layer& layer : layers) {
         masks.push_back(makeMask(layer.name, layer.settings, value));
     }
+    for (const std::unique_ptr<TreeLeaf>& leaf : treeLeaves) {
+        if (value) {
+            checkTreeMask(*value, leaf->names);
+        }
+    }
+
+    // The clips of the trees belong to the skeleton, so the next blend makes them again from the new one.
+    treeLeaves.clear();
 
     tracks = std::move(found);
     skeleton = std::move(value);
@@ -500,7 +512,7 @@ AnimatorComponent2D::Layer& AnimatorComponent2D::Entry::getLayer(std::string_vie
 }
 
 bool AnimatorComponent2D::Entry::isPlaying() const noexcept {
-    return playback.player || std::ranges::any_of(layers, [](const Layer& layer) { return layer.playback.player != nullptr; });
+    return playback.player || showsTree() || std::ranges::any_of(layers, [](const Layer& layer) { return layer.playback.player != nullptr; });
 }
 
 bool AnimatorComponent2D::Entry::isHeld() const noexcept {
@@ -510,6 +522,7 @@ bool AnimatorComponent2D::Entry::isHeld() const noexcept {
 void AnimatorComponent2D::Entry::advance(float deltaSeconds) {
     const float step = isHeld() ? 0.0F : deltaSeconds;
     advancePlayback(playback, step, nullptr);
+    advanceTree(step);
     for (Layer& layer : layers) {
         advancePlayback(layer.playback, step, layer.settings.sync ? playback.player.get() : nullptr);
         float& weight = layer.settings.weight;
@@ -532,13 +545,7 @@ void AnimatorComponent2D::Entry::advancePlayback(Playback& played, float step, c
     }
 
     const bool completes = leader != nullptr && step > 0.0F ? played.player->follow(leader->getShare()) : played.player->advance(step);
-    const Clip2D& playing = played.player->getClip();
-    for (const std::size_t event : played.player->getPassed()) {
-        queue->pending.push_back({.listeners = listeners, .skeleton = skeleton, .clip = &playing, .event = &playing.events[event]});
-    }
-    if (completes) {
-        queue->pending.push_back({.listeners = listeners, .skeleton = skeleton, .clip = &playing, .time = played.player->getTime()});
-    }
+    queuePassed(*played.player, completes);
 
     if (!played.fading) {
         return;
@@ -560,9 +567,155 @@ void AnimatorComponent2D::Entry::advancePlayback(Playback& played, float step, c
     }
 }
 
+void AnimatorComponent2D::Entry::queuePassed(const ClipPlayer2D& played, bool completes) {
+    const Clip2D& playing = played.getClip();
+    for (const std::size_t event : played.getPassed()) {
+        queue->pending.push_back({.listeners = listeners, .skeleton = skeleton, .clip = &playing, .event = &playing.events[event]});
+    }
+    if (completes) {
+        queue->pending.push_back({.listeners = listeners, .skeleton = skeleton, .clip = &playing, .time = played.getTime()});
+    }
+}
+
+void AnimatorComponent2D::Entry::blendLeaves(std::span<const animation::BlendTree::Leaf> leaves, float weight) {
+    for (const std::unique_ptr<TreeLeaf>& leaf : treeLeaves) {
+        leaf->showed = leaf->shows;
+        leaf->shows = false;
+    }
+
+    for (const animation::BlendTree::Leaf& given : leaves) {
+        TreeLeaf* found = findTreeLeaf(given.key);
+        TreeLeaf& leaf = found != nullptr ? *found : addTreeLeaf(given.key, given.clip, given.mask);
+        ClipPlayer2D& played = *leaf.player;
+        leaf.shows = true;
+        leaf.weight = given.weight;
+        leaf.group = given.group;
+        if (played.getSpeed() != given.speed) {
+            played.setSpeed(given.speed);
+        }
+        if (played.getLoop() != given.loop) {
+            played.setLoop(given.loop);
+        }
+        if (given.seek) {
+            played.setTime(*given.seek);
+        } else if (!leaf.showed) {
+            played.setTime(given.speed < 0.0F ? played.getClip().duration : 0.0F);
+        }
+    }
+
+    linkLeaders();
+    treeWeight = weight;
+    if (weight >= 1.0F && playback.player) {
+        setClip({});
+    }
+}
+
+bool AnimatorComponent2D::Entry::showsTree() const noexcept {
+    return std::ranges::any_of(treeLeaves, [](const std::unique_ptr<TreeLeaf>& leaf) { return leaf->shows; });
+}
+
+AnimatorComponent2D::TreeLeaf* AnimatorComponent2D::Entry::findTreeLeaf(std::uint64_t key) const noexcept {
+    const auto found = std::ranges::find(treeLeaves, key, [](const std::unique_ptr<TreeLeaf>& leaf) { return leaf->key; });
+    return found != treeLeaves.end() ? found->get() : nullptr;
+}
+
+AnimatorComponent2D::TreeLeaf& AnimatorComponent2D::Entry::addTreeLeaf(std::uint64_t key, std::string_view name, const animation::BlendTree::Mask* names) {
+    if (!hasClip(name)) {
+        throw std::invalid_argument(std::format("The animator of \"{}\" has no clip \"{}\" in its skeleton, which its blend tree plays. Give the animator a skeleton that holds the clip.", node.getPath(), name));
+    }
+
+    auto leaf = std::make_unique<TreeLeaf>();
+    leaf->key = key;
+    if (names != nullptr && !names->empty()) {
+        checkTreeMask(*skeleton, *names);
+        leaf->names = *names;
+        leaf->mask = BoneMask2D(skeleton, *names);
+    }
+    leaf->player = std::make_unique<ClipPlayer2D>(skeleton, name, ClipPlayer2D::Options{});
+    treeLeaves.push_back(std::move(leaf));
+    return *treeLeaves.back();
+}
+
+// The heaviest clip of a group leads it, the first of the clips of one weight among them.
+void AnimatorComponent2D::Entry::linkLeaders() {
+    for (const std::unique_ptr<TreeLeaf>& leaf : treeLeaves) {
+        leaf->leader = nullptr;
+        if (!leaf->shows || !leaf->group) {
+            continue;
+        }
+
+        const TreeLeaf* heaviest = nullptr;
+        for (const std::unique_ptr<TreeLeaf>& other : treeLeaves) {
+            if (other->shows && other->group == leaf->group && (heaviest == nullptr || other->weight > heaviest->weight)) {
+                heaviest = other.get();
+            }
+        }
+
+        leaf->leader = heaviest == leaf.get() ? nullptr : heaviest;
+    }
+
+    for (const std::unique_ptr<TreeLeaf>& leaf : treeLeaves) {
+        leaf->reports = leaf->shows && leaf->leader == nullptr;
+    }
+}
+
+void AnimatorComponent2D::Entry::checkTreeMask(const Skeleton2D& checked, const animation::BlendTree::Mask& names) const {
+    for (const auto& [bone, weight] : names) {
+        if (!checked.findBone(bone)) {
+            throw std::invalid_argument(std::format("The skeleton of the animator of \"{}\" has no bone \"{}\", which a mask of its blend tree names.", node.getPath(), bone));
+        }
+    }
+}
+
+// The clips that lead or keep no step move first, so the clips that follow them take the share of the pass of this update.
+void AnimatorComponent2D::Entry::advanceTree(float step) {
+    for (const std::unique_ptr<TreeLeaf>& leaf : treeLeaves) {
+        if (leaf->shows && leaf->leader == nullptr) {
+            const bool completes = leaf->player->advance(step);
+            queuePassed(*leaf->player, completes);
+        }
+    }
+
+    for (const std::unique_ptr<TreeLeaf>& leaf : treeLeaves) {
+        if (leaf->shows && leaf->leader != nullptr && step > 0.0F) {
+            (void)leaf->player->follow(leaf->leader->player->getShare());
+        }
+    }
+}
+
+// The clip under the trees keeps the share that the trees leave it, so the first clip of a tree that covers a part takes all of it from the clips before it, and each clip after it takes its weight over the weights summed so far.
+void AnimatorComponent2D::Entry::sampleTree() {
+    if (treeWeight <= 0.0F || !showsTree()) {
+        return;
+    }
+
+    const std::size_t boneCount = skeleton->getBones().size();
+    treeTotals.assign(boneCount + 1, 1.0F - treeWeight);
+    treeShares.resize(boneCount);
+    for (const std::unique_ptr<TreeLeaf>& leaf : treeLeaves) {
+        if (!leaf->shows || leaf->weight <= 0.0F) {
+            continue;
+        }
+
+        for (std::size_t bone = 0; bone < boneCount; ++bone) {
+            const float part = leaf->weight * leaf->mask.getBoneShare(bone);
+            treeTotals[bone] += part;
+            treeShares[bone] = treeTotals[bone] > 0.0F ? part / treeTotals[bone] : 0.0F;
+        }
+
+        const float channelPart = leaf->weight * (leaf->mask.isEmpty() ? 1.0F : 0.0F);
+        float& channelTotal = treeTotals[boneCount];
+        channelTotal += channelPart;
+        const float channelShare = channelTotal > 0.0F ? channelPart / channelTotal : 0.0F;
+        leaf->shares.setShares(skeleton, treeShares, channelShare);
+        leaf->player->sample(*pose, 1.0F, leaf->shares);
+    }
+}
+
 void AnimatorComponent2D::Entry::sample() {
     pose->setRest();
     samplePlayback(playback, 1.0F, {}, holding);
+    sampleTree();
     for (const Layer& layer : layers) {
         if (layer.settings.weight > 0.0F) {
             samplePlayback(layer.playback, layer.settings.weight, layer.mask, layer.settings.holding);
@@ -610,6 +763,12 @@ void AnimatorComponent2D::Entry::save(Animator2D::State& state) const {
         saved.rate = layer.rate;
         layer.playback.save(saved.playback);
     }
+
+    state.leaves.clear();
+    for (const std::unique_ptr<TreeLeaf>& leaf : treeLeaves) {
+        state.leaves.push_back({.key = leaf->key, .clip = leaf->player->getClip().name, .mask = leaf->names, .weight = leaf->weight, .shows = leaf->shows, .group = leaf->group, .player = leaf->player->save()});
+    }
+    state.treeWeight = treeWeight;
 }
 
 // The layers are what the app set up, so a restore takes back their clips, weights and players and never adds or removes one. A clip that plays in the state starts again only when another one plays, so a restore of the same clips allocates nothing.
@@ -622,6 +781,12 @@ void AnimatorComponent2D::Entry::restore(const Animator2D::State& state) {
     requireSavedClips(state.clip, state.playback);
     for (const Animator2D::State::Layer& saved : state.layers) {
         requireSavedClips(saved.clip, saved.playback);
+    }
+    for (const Animator2D::State::Leaf& saved : state.leaves) {
+        if (!hasClip(saved.clip)) {
+            throw std::invalid_argument(std::format("The animator of \"{}\" has no clip \"{}\" in its skeleton, which plays in the state it restores. Give the animator the skeleton that played the state first.", node.getPath(), saved.clip));
+        }
+        checkTreeMask(*skeleton, saved.mask);
     }
 
     const bool playsAnother = !playback.player || playback.player->getClip().name != state.clip;
@@ -647,10 +812,35 @@ void AnimatorComponent2D::Entry::restore(const Animator2D::State& state) {
         }
         layer.playback.restore(saved.playback, skeleton);
     }
+    restoreTree(state);
 
     if (pose) {
         sample();
     }
+}
+
+// A clip of a tree that the animator holds under the same key goes on with its player, so a restore of the same blend allocates nothing.
+void AnimatorComponent2D::Entry::restoreTree(const Animator2D::State& state) {
+    for (const std::unique_ptr<TreeLeaf>& leaf : treeLeaves) {
+        leaf->shows = false;
+    }
+    for (const Animator2D::State::Leaf& saved : state.leaves) {
+        TreeLeaf* found = findTreeLeaf(saved.key);
+        if (found != nullptr && (found->player->getClip().name != saved.clip || found->names != saved.mask)) {
+            std::erase_if(treeLeaves, [found](const std::unique_ptr<TreeLeaf>& leaf) { return leaf.get() == found; });
+            found = nullptr;
+        }
+
+        TreeLeaf& leaf = found != nullptr ? *found : addTreeLeaf(saved.key, saved.clip, &saved.mask);
+        leaf.weight = saved.weight;
+        leaf.shows = saved.shows;
+        leaf.showed = saved.shows;
+        leaf.group = saved.group;
+        leaf.player->restore(saved.player);
+    }
+
+    linkLeaders();
+    treeWeight = state.treeWeight;
 }
 
 void AnimatorComponent2D::Entry::requireSavedClips(const std::string& played, const Animator2D::State::Playback& saved) const {
@@ -677,6 +867,14 @@ std::uint64_t AnimatorComponent2D::Entry::computeStateHash() const noexcept {
     hash.mix(std::bit_cast<std::uint32_t>(blendParameter.x));
     hash.mix(std::bit_cast<std::uint32_t>(blendParameter.y));
     playback.mix(hash);
+    for (const std::unique_ptr<TreeLeaf>& leaf : treeLeaves) {
+        hash.mix(leaf->key);
+        hash.mix(std::bit_cast<std::uint32_t>(leaf->weight));
+        hash.mix(leaf->shows ? 1U : 0U);
+        hash.mix(static_cast<std::uint64_t>(leaf->group.value_or(std::numeric_limits<std::size_t>::max())));
+        leaf->player->save().mix(hash);
+    }
+    hash.mix(std::bit_cast<std::uint32_t>(treeWeight));
     for (const Layer& layer : layers) {
         hash.mix(static_cast<std::uint64_t>(layer.settings.clip.size()));
         hash.mix(layer.settings.clip);

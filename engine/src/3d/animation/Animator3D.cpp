@@ -4,6 +4,7 @@
 #include <bit>
 #include <cmath>
 #include <format>
+#include <limits>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -297,6 +298,20 @@ void Animator3D::save(State& state) const {
         saved.rate = layer.rate;
         saved.player = layer.player ? std::optional(layer.player->save()) : std::nullopt;
     }
+    state.leaves.clear();
+    for (const std::unique_ptr<AnimatorComponent3D::TreeLeaf>& leaf : animator.treeLeaves) {
+        state.leaves.push_back({
+            .key = leaf->key,
+            .clip = leaf->player->getClip().getName(),
+            .mask = leaf->mask,
+            .weight = leaf->weight,
+            .additive = leaf->additive,
+            .shows = leaf->shows,
+            .group = leaf->group,
+            .player = leaf->player->save(),
+        });
+    }
+    state.treeWeight = animator.treeWeight;
     state.blendParameter = animator.blendParameter;
 }
 
@@ -349,6 +364,8 @@ void Animator3D::restore(const State& state) {
             layer.player->restore(*saved.player);
         }
     }
+
+    animator.restoreTree(state);
     animator.blendParameter = state.blendParameter;
 }
 
@@ -393,6 +410,15 @@ std::uint64_t Animator3D::computeStateHash() const {
             layer.player->save().mix(hash);
         }
     }
+    for (const std::unique_ptr<AnimatorComponent3D::TreeLeaf>& leaf : animator.treeLeaves) {
+        hash.mix(leaf->key);
+        hash.mix(std::bit_cast<std::uint32_t>(leaf->weight));
+        hash.mix(leaf->additive ? 1U : 0U);
+        hash.mix(leaf->shows ? 1U : 0U);
+        hash.mix(static_cast<std::uint64_t>(leaf->group.value_or(std::numeric_limits<std::size_t>::max())));
+        leaf->player->save().mix(hash);
+    }
+    hash.mix(std::bit_cast<std::uint32_t>(animator.treeWeight));
     hash.mix(std::bit_cast<std::uint32_t>(animator.blendParameter.x));
     hash.mix(std::bit_cast<std::uint32_t>(animator.blendParameter.y));
 
@@ -422,6 +448,19 @@ float Animator3D::StateGraphTarget::getElapsed() const {
 float Animator3D::StateGraphTarget::getCycleDuration() const {
     const std::shared_ptr<const Clip3D> playing = animator.getPlayingClip();
     return playing ? playing->getDuration() : 0.0F;
+}
+
+bool Animator3D::StateGraphTarget::canBlend(bool) const {
+    return true;
+}
+
+float Animator3D::StateGraphTarget::getDuration(std::string_view clip) const {
+    const std::shared_ptr<const Clip3D> found = AnimatorComponent3D::find(animator.getComponent()).animator.findClip(clip);
+    return found ? found->getDuration() : 0.0F;
+}
+
+void Animator3D::StateGraphTarget::blend(std::span<const animation::BlendTree::Leaf> leaves, float weight) {
+    AnimatorComponent3D::find(animator.getComponent()).animator.blendLeaves(leaves, weight);
 }
 
 // The clip of the state before plays on and fades out as the fade of the transition says, while the clip of the new state takes the loop mode of a state.

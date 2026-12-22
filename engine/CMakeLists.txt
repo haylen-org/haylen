@@ -230,6 +230,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ai/UtilitySelector.cpp
   src/ai/UtilitySelectorsService.cpp
   src/animation/AnimationPlugin.cpp
+  src/animation/BlendTree.cpp
   src/animation/Playhead.cpp
   src/animation/StateGraph.cpp
   src/animation/StateGraphPlayer.cpp

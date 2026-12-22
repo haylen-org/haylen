@@ -131,7 +131,7 @@ void AnimatorComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
     for (std::size_t index = 0; index < batch.nodes.size(); ++index) {
         Animator& animator = *animators[index];
         const bool layered = std::ranges::any_of(animator.layers, [](const Layer& layer) { return layer.player != nullptr; });
-        if (batch.active[index] == 0 || (!animator.player && !layered)) {
+        if (batch.active[index] == 0 || (!animator.player && !layered && !animator.showsTree())) {
             continue;
         }
 
@@ -242,6 +242,11 @@ bool AnimatorComponent3D::Pool::isAnimating(std::span<const std::uint8_t> active
                 return true;
             }
         }
+        for (const std::unique_ptr<TreeLeaf>& leaf : animator.treeLeaves) {
+            if (leaf->shows && leaf->player->isMoving()) {
+                return true;
+            }
+        }
     }
 
     return false;
@@ -325,6 +330,9 @@ void AnimatorComponent3D::Animator::setSkeleton(std::shared_ptr<const Skeleton3D
     for (const Layer& layer : layers) {
         checkMask(value.get(), layer.name, layer.settings);
     }
+    for (const std::unique_ptr<TreeLeaf>& leaf : treeLeaves) {
+        checkTreeMask(value.get(), leaf->mask);
+    }
     checkRoot(value.get(), rootMotion);
 
     skeleton = std::move(value);
@@ -341,6 +349,9 @@ void AnimatorComponent3D::Animator::setSkeleton(std::shared_ptr<const Skeleton3D
     }
     for (Layer& layer : layers) {
         bindLayer(layer);
+    }
+    for (const std::unique_ptr<TreeLeaf>& leaf : treeLeaves) {
+        bindTreeLeaf(*leaf);
     }
 }
 
@@ -484,6 +495,9 @@ void AnimatorComponent3D::Animator::makeRoot() {
     for (Layer& layer : layers) {
         bindLayer(layer);
     }
+    for (const std::unique_ptr<TreeLeaf>& leaf : treeLeaves) {
+        bindTreeLeaf(*leaf);
+    }
 }
 
 void AnimatorComponent3D::Animator::bindRoot() {
@@ -511,9 +525,14 @@ void AnimatorComponent3D::Animator::captureRoot() {
             root->capture(layer.root, *layer.player);
         }
     }
+    for (const std::unique_ptr<TreeLeaf>& leaf : treeLeaves) {
+        if (leaf->shows) {
+            root->capture(leaf->root, *leaf->player);
+        }
+    }
 }
 
-// The motion blends as the bones do: the clip that fades out by the share of the fade that is left, and each override layer that shows by its weight and the share of the root bone in its mask.
+// The motion blends as the bones do: the clip that fades out by the share of the fade that is left, the clips of blend trees that override by their weights among the weight of the clip under them, and each override layer that shows by its weight and the share of the root bone in its mask.
 void AnimatorComponent3D::Animator::moveRoot(float deltaSeconds) {
     RootMotion3D::Step step{};
     if (player) {
@@ -521,6 +540,17 @@ void AnimatorComponent3D::Animator::moveRoot(float deltaSeconds) {
     }
     if (fading) {
         step = RootMotion3D::mix(step, root->measure(rootFading, *fading), getFadingShare());
+    }
+
+    float total = 1.0F - treeWeight;
+    for (const std::unique_ptr<TreeLeaf>& leaf : treeLeaves) {
+        const float share = leaf->weight * leaf->rootShare;
+        if (!leaf->shows || leaf->additive || !(share > 0.0F)) {
+            continue;
+        }
+
+        total += share;
+        step = RootMotion3D::mix(step, root->measure(leaf->root, *leaf->player), share / total);
     }
     for (const Layer& layer : layers) {
         const float share = layer.settings.weight * layer.rootShare;
@@ -609,12 +639,13 @@ void AnimatorComponent3D::Animator::advance(float deltaSeconds) {
     }
 
     advanceFade(deltaSeconds);
+    advanceTree(deltaSeconds);
     advanceLayers(deltaSeconds);
 }
 
 bool AnimatorComponent3D::Animator::isShareable() const noexcept {
     const bool layered = std::ranges::any_of(layers, [](const Layer& layer) { return layer.player != nullptr; });
-    return player && !fading && !layered && (holding || !player->isFinished());
+    return player && !fading && !layered && !showsTree() && (holding || !player->isFinished());
 }
 
 bool AnimatorComponent3D::Animator::isHeld() const noexcept {
@@ -676,6 +707,162 @@ void AnimatorComponent3D::Animator::advanceFade(float deltaSeconds) {
     }
 }
 
+// The clips that leave the trees stay with their players, so a clip that comes back costs no allocation, and a clip that comes back plays from its start unless its leaf seeks.
+void AnimatorComponent3D::Animator::blendLeaves(std::span<const animation::BlendTree::Leaf> leaves, float weight) {
+    for (const std::unique_ptr<TreeLeaf>& leaf : treeLeaves) {
+        leaf->showed = leaf->shows;
+        leaf->shows = false;
+    }
+
+    for (const animation::BlendTree::Leaf& given : leaves) {
+        TreeLeaf* found = findTreeLeaf(given.key);
+        TreeLeaf& leaf = found != nullptr ? *found : addTreeLeaf(given.key, given.clip, given.mask);
+        ClipPlayer3D& played = *leaf.player;
+        leaf.shows = true;
+        leaf.weight = given.weight;
+        leaf.additive = given.additive;
+        leaf.group = given.group;
+        if (played.getSpeed() != given.speed) {
+            played.setSpeed(given.speed);
+        }
+        if (played.getLoop() != given.loop) {
+            played.setLoop(given.loop);
+        }
+        if (given.seek) {
+            played.setTime(*given.seek);
+        } else if (!leaf.showed) {
+            played.setTime(given.speed < 0.0F ? played.getClip().getDuration() : 0.0F);
+        }
+    }
+
+    linkLeaders();
+    treeWeight = weight;
+    if (weight >= 1.0F && player) {
+        setClip({});
+    }
+}
+
+bool AnimatorComponent3D::Animator::showsTree() const noexcept {
+    return std::ranges::any_of(treeLeaves, [](const std::unique_ptr<TreeLeaf>& leaf) { return leaf->shows; });
+}
+
+AnimatorComponent3D::TreeLeaf* AnimatorComponent3D::Animator::findTreeLeaf(std::uint64_t key) const noexcept {
+    const auto found = std::ranges::find(treeLeaves, key, [](const std::unique_ptr<TreeLeaf>& leaf) { return leaf->key; });
+    return found != treeLeaves.end() ? found->get() : nullptr;
+}
+
+AnimatorComponent3D::TreeLeaf& AnimatorComponent3D::Animator::addTreeLeaf(std::uint64_t key, std::string_view name, const animation::BlendTree::Mask* mask) {
+    std::shared_ptr<const Clip3D> played = findClip(name);
+    if (!played) {
+        throw std::invalid_argument(std::format("The animator of \"{}\" holds no clip named \"{}\", which its blend tree plays. Add the clip to the animator first.", node.getPath(), name));
+    }
+    if (mask != nullptr) {
+        checkTreeMask(skeleton.get(), *mask);
+    }
+
+    auto leaf = std::make_unique<TreeLeaf>();
+    leaf->key = key;
+    leaf->mask = mask != nullptr ? *mask : animation::BlendTree::Mask{};
+    leaf->player = std::make_unique<ClipPlayer3D>(std::move(played), ClipPlayer3D::Options{});
+    TreeLeaf* listened = leaf.get();
+    // clang-format off
+    (void)leaf->player->eventFired.connect([events = &passed, held = listeners, listened](const animation::Event& event) {
+        if (listened->reports) {
+            events->push_back({.listeners = held, .clip = listened->player->getClipPointer(), .event = &event});
+        }
+    });
+    (void)leaf->player->completed.connect([events = &passed, held = listeners, listened](const animation::Event& ended) {
+        if (listened->reports) {
+            events->push_back({.listeners = held, .clip = listened->player->getClipPointer(), .event = nullptr, .time = ended.time});
+        }
+    });
+    // clang-format on
+    bindTreeLeaf(*leaf);
+    treeLeaves.push_back(std::move(leaf));
+    return *treeLeaves.back();
+}
+
+// The heaviest clip of a group leads it, the first of the clips of one weight among them.
+void AnimatorComponent3D::Animator::linkLeaders() {
+    for (const std::unique_ptr<TreeLeaf>& leaf : treeLeaves) {
+        leaf->leader = nullptr;
+        if (!leaf->shows || !leaf->group) {
+            continue;
+        }
+
+        const TreeLeaf* heaviest = nullptr;
+        for (const std::unique_ptr<TreeLeaf>& other : treeLeaves) {
+            if (other->shows && other->group == leaf->group && (heaviest == nullptr || other->weight > heaviest->weight)) {
+                heaviest = other.get();
+            }
+        }
+
+        leaf->leader = heaviest == leaf.get() ? nullptr : heaviest;
+    }
+
+    for (const std::unique_ptr<TreeLeaf>& leaf : treeLeaves) {
+        leaf->reports = leaf->shows && leaf->leader == nullptr;
+    }
+}
+
+void AnimatorComponent3D::Animator::checkTreeMask(const Skeleton3D* checked, const animation::BlendTree::Mask& mask) const {
+    if (checked == nullptr) {
+        return;
+    }
+
+    for (const auto& [bone, weight] : mask) {
+        if (!checked->findBone(bone)) {
+            throw std::invalid_argument(std::format("The skeleton of the animator of \"{}\" has no bone \"{}\", which a mask of its blend tree names.", node.getPath(), bone));
+        }
+    }
+}
+
+// Only the bones that the mask gives a share take a track, as for a layer.
+void AnimatorComponent3D::Animator::bindTreeLeaf(TreeLeaf& leaf) const {
+    leaf.boneTracks.clear();
+    if (!skeleton) {
+        return;
+    }
+
+    if (root) {
+        root->bind(leaf.player->getClip(), leaf.root);
+        const auto found = leaf.mask.find(rootMotion->bone);
+        leaf.rootShare = leaf.mask.empty() ? 1.0F : found != leaf.mask.end() ? found->second : 0.0F;
+    }
+
+    const Clip3D& leafClip = leaf.player->getClip();
+    const std::span<const Track3D> tracks = leafClip.getTracks();
+    for (std::size_t index = 0; index < tracks.size(); ++index) {
+        const Track3D& track = tracks[index];
+        const std::optional<Part> part = partOf(track);
+        const std::optional<std::size_t> bone = part ? skeleton->findBone(track.getTarget()) : std::nullopt;
+        if (!bone) {
+            continue;
+        }
+
+        const auto found = leaf.mask.find(track.getTarget());
+        const float share = leaf.mask.empty() ? 1.0F : found != leaf.mask.end() ? found->second : 0.0F;
+        if (share > 0.0F) {
+            leaf.boneTracks.push_back({.offset = leafClip.getValueOffset(index), .bone = *bone, .part = *part, .share = share});
+        }
+    }
+}
+
+// The clips that lead move by the time first, so the clips that follow them take the share of a pass that their leaders reached in this update.
+void AnimatorComponent3D::Animator::advanceTree(float deltaSeconds) {
+    const float step = isHeld() ? 0.0F : deltaSeconds;
+    for (const std::unique_ptr<TreeLeaf>& leaf : treeLeaves) {
+        if (leaf->shows && leaf->leader == nullptr) {
+            leaf->player->update(step);
+        }
+    }
+    for (const std::unique_ptr<TreeLeaf>& leaf : treeLeaves) {
+        if (leaf->shows && leaf->leader != nullptr && step > 0.0F) {
+            leaf->player->follow(leaf->leader->player->getShare());
+        }
+    }
+}
+
 // A crossfade of the state plays its clip that fades out again by name, and a player of that clip goes on playing, so a restore of the same crossfade allocates nothing.
 void AnimatorComponent3D::Animator::restoreFade(const Animator3D::State& state) {
     fade = state.fade;
@@ -702,6 +889,38 @@ void AnimatorComponent3D::Animator::restoreFade(const Animator3D::State& state) 
         gatherWeights();
     }
     fading->restore(*state.fadingPlayer);
+}
+
+// A clip of a tree that the animator holds under the same key goes on with its player, so a restore of the same blend allocates nothing.
+void AnimatorComponent3D::Animator::restoreTree(const Animator3D::State& state) {
+    for (const Animator3D::State::Leaf& saved : state.leaves) {
+        if (!findClip(saved.clip)) {
+            throw std::invalid_argument(std::format("The animator of \"{}\" holds no clip named \"{}\", which plays in the state it restores. Add the clip to the animator first.", node.getPath(), saved.clip));
+        }
+        checkTreeMask(skeleton.get(), saved.mask);
+    }
+
+    for (const std::unique_ptr<TreeLeaf>& leaf : treeLeaves) {
+        leaf->shows = false;
+    }
+    for (const Animator3D::State::Leaf& saved : state.leaves) {
+        TreeLeaf* found = findTreeLeaf(saved.key);
+        if (found != nullptr && (found->player->getClip().getName() != saved.clip || found->mask != saved.mask)) {
+            std::erase_if(treeLeaves, [found](const std::unique_ptr<TreeLeaf>& leaf) { return leaf.get() == found; });
+            found = nullptr;
+        }
+
+        TreeLeaf& leaf = found != nullptr ? *found : addTreeLeaf(saved.key, saved.clip, saved.mask.empty() ? nullptr : &saved.mask);
+        leaf.weight = saved.weight;
+        leaf.additive = saved.additive;
+        leaf.shows = saved.shows;
+        leaf.showed = saved.shows;
+        leaf.group = saved.group;
+        leaf.player->restore(saved.player);
+    }
+
+    linkLeaders();
+    treeWeight = state.treeWeight;
 }
 
 void AnimatorComponent3D::Animator::bind() {
@@ -990,6 +1209,7 @@ void AnimatorComponent3D::Animator::writeBones() {
         writeFading();
     }
 
+    writeTree();
     writeLayers();
     if (root) {
         root->pin(pose->getLocalTransforms()[root->getBone()]);
@@ -1043,6 +1263,50 @@ void AnimatorComponent3D::Animator::writeFading() {
         case Part::Scale:
             bone.scale = PoseBlend3D::overrideVector(bone.scale, {value[0], value[1], value[2]}, share);
             break;
+        }
+    }
+}
+
+// The clips of the trees that override take each part of a bone by their weights among the weight that the part gathered so far, which starts at the share of the clip under the trees, so the parts blend by weights that sum to one and a part that a mask leaves out keeps the clip under the trees. The clips that add go over them by their weights.
+void AnimatorComponent3D::Animator::writeTree() {
+    if (!(treeWeight > 0.0F)) {
+        return;
+    }
+
+    const std::span<math::Transform3D> local = pose->getLocalTransforms();
+    treeTotals.assign(local.size() * 3, 1.0F - treeWeight);
+    for (const bool additive : {false, true}) {
+        for (const std::unique_ptr<TreeLeaf>& leaf : treeLeaves) {
+            if (!leaf->shows || leaf->additive != additive) {
+                continue;
+            }
+
+            const std::span<const float> values = leaf->player->getValues();
+            for (const BoneTrack& track : leaf->boneTracks) {
+                const float weight = leaf->weight * track.share;
+                float& total = treeTotals[(track.bone * 3) + static_cast<std::size_t>(track.part)];
+                total += additive ? 0.0F : weight;
+                const float share = additive ? weight : weight / total;
+                const float* value = values.data() + track.offset;
+                math::Transform3D& bone = local[track.bone];
+                switch (track.part) {
+                case Part::Position: {
+                    const math::Vec3 position{value[0], value[1], value[2]};
+                    bone.position = additive ? PoseBlend3D::addPosition(bone.position, position, share) : PoseBlend3D::overrideVector(bone.position, position, share);
+                    break;
+                }
+                case Part::Rotation: {
+                    const math::Quat rotation{.x = value[0], .y = value[1], .z = value[2], .w = value[3]};
+                    bone.rotation = additive ? PoseBlend3D::addRotation(bone.rotation, rotation, share) : PoseBlend3D::overrideRotation(bone.rotation, rotation, share);
+                    break;
+                }
+                case Part::Scale: {
+                    const math::Vec3 scale{value[0], value[1], value[2]};
+                    bone.scale = additive ? PoseBlend3D::addScale(bone.scale, scale, share) : PoseBlend3D::overrideVector(bone.scale, scale, share);
+                    break;
+                }
+                }
+            }
         }
     }
 }

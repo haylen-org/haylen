@@ -6,6 +6,7 @@
 
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/JsonConverter.hpp"
@@ -17,9 +18,17 @@
 
 namespace haylen::lua::animation {
 
+// A path loads the file through the asset type `stateGraph`, so every load of one file shares one graph, while a table makes a graph of its own.
 int StateGraphBinding::create(lua_State* L) {
-    const haylen::core::Json description = lua_type(L, 1) == LUA_TSTRING ? *lua::Runtime::getEngine(L).getAssets().load<std::shared_ptr<const haylen::core::Json>>("json", lua::Stack::read<std::string_view>(L, 1)) : lua::JsonConverter::read(L, 1);
-    lua::Userdata::emplace<haylen::animation::StateGraph>(L, std::make_shared<haylen::animation::StateGraph>(haylen::animation::StateGraph::parse(description)));
+    if (lua_type(L, 1) == LUA_TSTRING) {
+        const std::string_view path = lua::Stack::read<std::string_view>(L, 1);
+        lua::Userdata::emplace<haylen::animation::StateGraph>(L, lua::Runtime::getEngine(L).getAssets().load<std::shared_ptr<haylen::animation::StateGraph>>("stateGraph", path));
+        return 1;
+    }
+
+    const haylen::core::Json description = lua::JsonConverter::read(L, 1);
+    const haylen::core::JsonReader reader = haylen::core::JsonReader::fromTable(description, "animation.newStateGraph");
+    lua::Userdata::emplace<haylen::animation::StateGraph>(L, std::make_shared<haylen::animation::StateGraph>(haylen::animation::StateGraph::parse(reader)));
     return 1;
 }
 
@@ -141,6 +150,17 @@ int StateGraphBinding::enter(lua_State* L) {
     return 0;
 }
 
+int StateGraphBinding::travel(lua_State* L) {
+    const std::string name = lua::Stack::read<std::string>(L, 2);
+    move(L, [&name](haylen::animation::StateGraphPlayer& player) { player.travel(name); });
+    return 0;
+}
+
+int StateGraphBinding::traveling(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<haylen::animation::StateGraphPlayer>(L, 1).isTraveling());
+    return 1;
+}
+
 int StateGraphBinding::state(lua_State* L) {
     lua::Stack::push(L, lua::Userdata::check<haylen::animation::StateGraphPlayer>(L, 1).getState());
     return 1;
@@ -188,7 +208,7 @@ int StateGraphBinding::open(lua_State* L) {
 
 void StateGraphBinding::install(lua_State* L) {
     lua::ClassBuilder<haylen::animation::StateGraph>(L).property("states", &lua::Binding::native<&states>).property("parameters", &lua::Binding::native<&parameters>).function("newPlayer", &lua::Binding::native<&newPlayer>).install();
-    lua::ClassBuilder<haylen::animation::StateGraphPlayer>(L).function("set", &lua::Binding::native<&set>).function("get", &lua::Binding::native<&get>).function("trigger", &lua::Binding::native<&trigger>).function("update", &lua::Binding::native<&update>).function("enter", &lua::Binding::native<&enter>).function("on", &lua::Binding::native<&on>).property("state", &state).property("stateTime", &stateTime).property("clip", &clip).install();
+    lua::ClassBuilder<haylen::animation::StateGraphPlayer>(L).function("set", &lua::Binding::native<&set>).function("get", &lua::Binding::native<&get>).function("trigger", &lua::Binding::native<&trigger>).function("update", &lua::Binding::native<&update>).function("enter", &lua::Binding::native<&enter>).function("travel", &lua::Binding::native<&travel>).function("on", &lua::Binding::native<&on>).property("state", &state).property("stateTime", &stateTime).property("clip", &clip).property("traveling", &traveling).install();
     lua::ClassBuilder<TargetMaker>(L).install();
     lua::Binding::preload(L, "haylen.animation", &open);
 }

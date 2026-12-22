@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <memory>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -9,13 +10,14 @@
 #include "haylen/animation/StateGraph.hpp"
 #include "haylen/animation/StateGraphPlayer.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/math/Easing.hpp"
 
 namespace haylen::animation {
 
 class StateGraphPlayerTest : public ::testing::Test {
   protected:
-    // A target that plays clips of one second each and records what the player asked of it.
+    // A target that plays clips of one second each and records what the player asked of it, which blends trees and adds clips when it is told to.
     class RecordingTarget final : public StateGraphPlayer::Target {
       public:
         struct Play {
@@ -24,8 +26,23 @@ class StateGraphPlayerTest : public ::testing::Test {
             StateGraph::Fade fade{};
         };
 
+        // A clip of the last blend by its name and weight.
+        struct Blended {
+            std::string clip;
+            float weight = 0.0F;
+            bool additive = false;
+        };
+
+        explicit RecordingTarget(bool blends = true, bool adds = true) : blendsTrees(blends), addsClips(adds) {}
+
         [[nodiscard]] bool hasClip(std::string_view name) const override {
             return name != "missing";
+        }
+        [[nodiscard]] bool canBlend(bool additive) const override {
+            return blendsTrees && (!additive || addsClips);
+        }
+        [[nodiscard]] float getDuration(std::string_view) const override {
+            return 1.0F;
         }
         [[nodiscard]] float getTime() const override {
             return time;
@@ -41,6 +58,23 @@ class StateGraphPlayerTest : public ::testing::Test {
             time = share;
             elapsed = 0.0F;
         }
+        void blend(std::span<const BlendTree::Leaf> leaves, float weight) override {
+            blended.clear();
+            for (const BlendTree::Leaf& leaf : leaves) {
+                blended.push_back({.clip = std::string(leaf.clip), .weight = leaf.weight, .additive = leaf.additive});
+            }
+            treeWeight = weight;
+        }
+
+        // The weight of a clip in the last blend, the sum of its leaves.
+        [[nodiscard]] float getWeight(std::string_view clip) const {
+            float sum = 0.0F;
+            for (const Blended& leaf : blended) {
+                sum += leaf.clip == clip ? leaf.weight : 0.0F;
+            }
+
+            return sum;
+        }
 
         void advance(float seconds) {
             elapsed += seconds;
@@ -48,12 +82,19 @@ class StateGraphPlayerTest : public ::testing::Test {
         }
 
         std::vector<Play> plays;
+        std::vector<Blended> blended;
+        float treeWeight = 0.0F;
         float time = 0.0F;
         float elapsed = 0.0F;
+
+      private:
+        bool blendsTrees;
+        bool addsClips;
     };
 
     [[nodiscard]] static std::shared_ptr<const StateGraph> parse(const char* description) {
-        return std::make_shared<const StateGraph>(StateGraph::parse(core::Json::parse(description)));
+        const core::Json document = core::Json::parse(description);
+        return std::make_shared<const StateGraph>(StateGraph::parse(core::JsonReader(document, "graph.animgraph")));
     }
 };
 
@@ -134,17 +175,114 @@ TEST_F(StateGraphPlayerTest, ExplainsBadGraphsAndTargets) {
         return std::string();
     };
     // clang-format on
-    EXPECT_EQ(error(R"({"states": {"walk": {"clip": "walk", "points": []}}})"), "The state \"walk\" plays a \"clip\" or the \"points\" of a blend space, one of the two.");
-    EXPECT_EQ(error(R"({"states": {"any": {"clip": "idle"}}})"), "No state takes the name \"any\", since a transition from \"any\" leaves every other state.");
-    EXPECT_EQ(error(R"({"parameters": {"speed": 0}, "states": {"walk": {"by": "speed", "points": []}}})"), "The blend space of the state \"walk\" needs \"by\", the name of a vector parameter.");
-    EXPECT_EQ(error(R"({"parameters": {"move": [0, 0]}, "states": {"walk": {"by": "move", "points": [{"clip": "a", "at": [1, 0]}]}}})"), "The blend space of the state \"walk\" needs a list of two points or more in \"points\".");
-    EXPECT_EQ(error(R"({"states": {"idle": {"clip": "idle"}}, "transitions": [{"to": "idle", "curve": "wobbly"}]})"), "The transition 1 needs a \"curve\" that names an easing, such as \"sineInOut\".");
-    EXPECT_EQ(error(R"({"states": {"idle": {"clip": "idle"}}, "transitions": [{"to": "idle", "sync": 1}]})"), "The transition 1 needs a \"sync\" of true or false.");
-    EXPECT_EQ(error(R"({"parameters": {"move": [0, 0]}, "states": {"walk": {"by": "move", "points": [{"clip": "a", "at": [1, 0]}, {"clip": "b", "at": [0, 0]}]}}})"), "The point 2 of the state \"walk\" needs a \"clip\" and \"at\", a vector of two numbers that points away from zero, since a blend space picks its points by their directions.");
+    EXPECT_EQ(error(R"({"states": {"walk": {"clip": "walk", "points": []}}})"), "The key \"states.walk\" of \"graph.animgraph\" plays a \"clip\", the \"points\" of a blend space or a \"tree\", or holds a \"machine\", one of them.");
+    EXPECT_EQ(error(R"({"states": {"any": {"clip": "idle"}}})"), "The key \"states.any\" of \"graph.animgraph\" needs another name, since no state takes the name \"any\", which a transition from every other state names, an empty name or a \"/\", which joins the names of machines and their states.");
+    EXPECT_EQ(error(R"({"parameters": {"speed": 0}, "states": {"walk": {"by": "speed", "points": []}}})"), "The key \"states.walk.by\" of \"graph.animgraph\" needs the name of a vector parameter, not \"speed\".");
+    EXPECT_EQ(error(R"({"parameters": {"move": [0, 0]}, "states": {"walk": {"by": "move", "points": [{"clip": "a", "at": [1, 0]}]}}})"), "The key \"states.walk.points\" of \"graph.animgraph\" needs a list of two points or more, not [{\"at\":[1,0],\"clip\":\"a\"}].");
+    EXPECT_EQ(error(R"({"states": {"idle": {"clip": "idle"}}, "transitions": [{"to": "idle", "sync": 1}]})"), "The key \"transitions[0].sync\" of \"graph.animgraph\" needs true or false, not 1.");
+    EXPECT_EQ(error(R"({"states": {"idle": {"clip": "idle"}}, "transitions": [{"to": "walk"}]})"), "The key \"transitions[0].to\" of \"graph.animgraph\" names no state or machine of the graph.");
+    EXPECT_EQ(error(R"({"parameters": {"move": [0, 0]}, "states": {"walk": {"by": "move", "points": [{"clip": "a", "at": [1, 0]}, {"clip": "b", "at": [0, 0]}]}}})"), "The key \"states.walk.points[1].at\" of \"graph.animgraph\" points nowhere, while a directional blend space picks its points by their directions.");
+    EXPECT_EQ(error(R"({"states": {"idle": {"clip": "idle", "speed": 2}}})"), "The key \"states.idle\" of \"graph.animgraph\" has the unknown key \"speed\". It takes \"clip\", \"points\", \"by\", \"tree\" or \"machine\".");
 
     const std::shared_ptr<const StateGraph> graph = parse(R"({"states": {"idle": {"clip": "missing"}}})");
     EXPECT_THROW(StateGraphPlayer(graph, std::make_shared<RecordingTarget>()), std::invalid_argument);
     EXPECT_THROW(StateGraphPlayer(graph, nullptr), std::invalid_argument);
+
+    // A target that shows one clip at a time plays no tree, and a target that blends without adding plays no tree that adds.
+    const std::shared_ptr<const StateGraph> blended = parse(R"({"parameters": {"speed": 0}, "states": {"move": {"tree": {"node": "blend2", "inputs": ["walk", "run"], "by": "speed"}}}})");
+    EXPECT_THROW(StateGraphPlayer(blended, std::make_shared<RecordingTarget>(false)), std::invalid_argument);
+    const std::shared_ptr<const StateGraph> added = parse(R"({"states": {"move": {"tree": {"node": "add", "base": "walk", "additive": "lean", "weight": 0.5}}}})");
+    EXPECT_THROW(StateGraphPlayer(added, std::make_shared<RecordingTarget>(true, false)), std::invalid_argument);
+}
+
+TEST_F(StateGraphPlayerTest, BlendsTheTreeOfAStateAndCrossfadesItWithTheClipOfTheStateBefore) {
+    // clang-format off
+    const std::shared_ptr<const StateGraph> graph = parse(R"({
+        "parameters": {"speed": 0.25, "moving": false},
+        "initial": "idle",
+        "states": {"idle": {"clip": "idle"}, "move": {"tree": {"node": "blend2", "inputs": ["walk", "run"], "by": "speed"}}},
+        "transitions": [{"from": "idle", "to": "move", "when": "moving", "fade": 0.5}]
+    })");
+    // clang-format on
+    const auto target = std::make_shared<RecordingTarget>();
+    StateGraphPlayer player(graph, target);
+    EXPECT_TRUE(target->blended.empty());
+
+    // The tree comes in over the fade, while the clip of the idle state keeps the rest of the weight.
+    player.setBoolean("moving", true);
+    player.update(0.1F);
+    EXPECT_EQ(player.getState(), "move");
+    player.update(0.25F);
+    EXPECT_FLOAT_EQ(target->treeWeight, 0.5F);
+    EXPECT_FLOAT_EQ(target->getWeight("walk"), 0.375F);
+    EXPECT_FLOAT_EQ(target->getWeight("run"), 0.125F);
+
+    // Once in, the tree takes the whole weight, and its heaviest clip names the clip of the player.
+    player.setNumber("speed", 0.75F);
+    player.update(0.5F);
+    EXPECT_FLOAT_EQ(target->treeWeight, 1.0F);
+    EXPECT_FLOAT_EQ(target->getWeight("run"), 0.75F);
+    EXPECT_EQ(player.getClip(), "run");
+}
+
+TEST_F(StateGraphPlayerTest, TakesTheTransitionOfTheHighestPriorityAndOfTheOuterMachineFirst) {
+    // clang-format off
+    const std::shared_ptr<const StateGraph> graph = parse(R"({
+        "parameters": {"hit": false},
+        "initial": "ground",
+        "states": {
+            "ground": {"machine": {"initial": "idle", "states": {"idle": {"clip": "idle"}, "stagger": {"clip": "stagger"}}, "transitions": [{"from": "idle", "to": "stagger", "when": "hit"}]}},
+            "fall": {"clip": "fall"},
+            "dead": {"clip": "dead"}
+        },
+        "transitions": [{"from": "ground", "to": "fall", "when": "hit"}, {"from": "ground", "to": "dead", "when": "hit", "priority": 2}]
+    })");
+    // clang-format on
+    const auto target = std::make_shared<RecordingTarget>();
+    StateGraphPlayer player(graph, target);
+    EXPECT_EQ(player.getState(), "ground/idle");
+
+    // The transition of priority 2 wins over the one before it in the file, and both of the outer machine win over the one inside it.
+    player.setBoolean("hit", true);
+    player.update(0.1F);
+    EXPECT_EQ(player.getState(), "dead");
+
+    // Entering a machine enters its initial state.
+    player.enter("ground");
+    EXPECT_EQ(player.getState(), "ground/idle");
+    EXPECT_EQ(graph->getTransitions().front().priority, 2);
+}
+
+TEST_F(StateGraphPlayerTest, TravelsAlongTheFewestTransitionsWhateverTheirConditionsSay) {
+    // clang-format off
+    const std::shared_ptr<const StateGraph> graph = parse(R"({
+        "parameters": {"go": false},
+        "initial": "sit",
+        "states": {"sit": {"clip": "sit"}, "stand": {"clip": "stand"}, "walk": {"clip": "walk"}, "wave": {"clip": "wave"}},
+        "transitions": [
+            {"from": "sit", "to": "stand", "when": "go", "atEnd": true},
+            {"from": "stand", "to": "walk", "when": "go"},
+            {"from": "stand", "to": "wave", "when": "go"},
+            {"from": "walk", "to": "sit", "when": "go"}
+        ]
+    })");
+    // clang-format on
+    const auto target = std::make_shared<RecordingTarget>();
+    StateGraphPlayer player(graph, target);
+    player.travel("wave");
+    EXPECT_TRUE(player.isTraveling());
+
+    // The first step waits for the exit time of its state, and the next takes the following update.
+    target->advance(0.5F);
+    player.update(0.5F);
+    EXPECT_EQ(player.getState(), "sit");
+    target->advance(0.5F);
+    player.update(0.5F);
+    EXPECT_EQ(player.getState(), "stand");
+    player.update(0.1F);
+    EXPECT_EQ(player.getState(), "wave");
+    EXPECT_FALSE(player.isTraveling());
+    EXPECT_THROW(player.travel("sit"), std::invalid_argument);
 }
 
 } // namespace haylen::animation

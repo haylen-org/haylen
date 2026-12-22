@@ -39,7 +39,7 @@ std::pair<std::size_t, float> Clip2D::locate(const std::vector<Key>& keys, float
     return {index, keys[index].curve.apply(span > 0.0F ? (time - keys[index].time) / span : 0.0F)};
 }
 
-// A track of a bone takes the share of its bone, a track of a slot the share of its slot and a track of a constraint the share of its constraint, while the targets of plugins belong to no bone.
+// A track of a bone takes the share of its bone, a track of a slot the share of its slot and a track of a constraint the share of its constraint, while the targets of plugins belong to no bone and take the share of the channels.
 float Clip2D::getShare(const Track& track, const BoneMask2D& mask) noexcept {
     switch (track.property) {
     case Property::Rotate:
@@ -53,7 +53,7 @@ float Clip2D::getShare(const Track& track, const BoneMask2D& mask) noexcept {
     case Property::IkMix:
         return mask.getIkShare(track.target);
     case Property::Channel:
-        return mask.isEmpty() ? 1.0F : 0.0F;
+        return mask.getChannelShare();
     }
 
     return 0.0F;
@@ -155,7 +155,7 @@ void Clip2D::sample(Pose2D& pose, float time, float weight, const BoneMask2D& ma
         }
     }
 
-    if (mask.isEmpty() && weight >= 0.5F && !drawOrder.empty()) {
+    if (weight * mask.getChannelShare() >= 0.5F && !drawOrder.empty()) {
         const auto next = std::ranges::upper_bound(drawOrder, at, {}, &DrawOrderKey::time);
         if (next != drawOrder.begin()) {
             pose.drawOrder = (next - 1)->order;

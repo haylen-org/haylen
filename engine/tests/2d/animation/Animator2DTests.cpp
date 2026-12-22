@@ -28,6 +28,7 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/StatePart.hpp"
 #include "haylen/core/Variant.hpp"
@@ -293,7 +294,7 @@ TEST_F(Animator2DTest, CrossfadesTheTransitionsOfAStateGraph) {
     std::vector<std::string> heard;
     (void)animator.onEvent([&heard](const animation::Event& event) { heard.push_back(event.name); });
 
-    const auto graph = std::make_shared<animation::StateGraph>(animation::StateGraph::parse(core::Json::parse(R"({"parameters": {"lifting": false}, "initial": "wave", "states": {"wave": {"clip": "wave"}, "lift": {"clip": "lift"}}, "transitions": [{"from": "wave", "to": "lift", "when": "lifting", "fade": 0.5}]})")));
+    const auto graph = std::make_shared<animation::StateGraph>(animation::StateGraph::parse(core::JsonReader(core::Json::parse(R"({"parameters": {"lifting": false}, "initial": "wave", "states": {"wave": {"clip": "wave"}, "lift": {"clip": "lift"}}, "transitions": [{"from": "wave", "to": "lift", "when": "lifting", "fade": 0.5}]})"), "graph.animgraph")));
     animation::StateGraphPlayer player(graph, std::make_shared<Animator2D::StateGraphTarget>(animator));
     EXPECT_EQ(animator.getClip(), "wave");
     app.frames(15, 1.0 / 60.0);
@@ -318,7 +319,7 @@ TEST_F(Animator2DTest, FollowsTheCurveOfAFadeAndLetsGoOfAClipThatEndsWithoutHold
     const std::shared_ptr<nodes2d::NodeTree2D> tree = getTree();
     Animator2D animator = addAnimator(tree->add({.name = "Hero"}));
     animator.setSkeleton(hero());
-    const auto graph = std::make_shared<animation::StateGraph>(animation::StateGraph::parse(core::Json::parse(R"({"parameters": {"lifting": false}, "initial": "wave", "states": {"wave": {"clip": "wave"}, "lift": {"clip": "lift"}}, "transitions": [{"from": "wave", "to": "lift", "when": "lifting", "fade": 0.5, "curve": "quadIn"}]})")));
+    const auto graph = std::make_shared<animation::StateGraph>(animation::StateGraph::parse(core::JsonReader(core::Json::parse(R"({"parameters": {"lifting": false}, "initial": "wave", "states": {"wave": {"clip": "wave"}, "lift": {"clip": "lift"}}, "transitions": [{"from": "wave", "to": "lift", "when": "lifting", "fade": 0.5, "curve": "quadIn"}]})"), "graph.animgraph")));
     animation::StateGraphPlayer player(graph, std::make_shared<Animator2D::StateGraphTarget>(animator));
     app.frames(15, 1.0 / 60.0);
     player.setBoolean("lifting", true);
@@ -341,7 +342,7 @@ TEST_F(Animator2DTest, PlaysTheStatesOfAGraphOnALayer) {
     Animator2D animator = addAnimator(tree->add({.name = "Hero"}), {{"clip", "wave"}});
     animator.setSkeleton(hero());
     animator.addLayer("body", {.clip = "wave", .weight = 1.0F});
-    const auto graph = std::make_shared<animation::StateGraph>(animation::StateGraph::parse(core::Json::parse(R"({"parameters": {"lifting": false}, "initial": "rest", "states": {"rest": {"clip": "flap"}, "lift": {"clip": "lift"}}, "transitions": [{"from": "rest", "to": "lift", "when": "lifting", "fade": 0.25}]})")));
+    const auto graph = std::make_shared<animation::StateGraph>(animation::StateGraph::parse(core::JsonReader(core::Json::parse(R"({"parameters": {"lifting": false}, "initial": "rest", "states": {"rest": {"clip": "flap"}, "lift": {"clip": "lift"}}, "transitions": [{"from": "rest", "to": "lift", "when": "lifting", "fade": 0.25}]})"), "graph.animgraph")));
     animation::StateGraphPlayer player(graph, std::make_shared<Animator2D::StateGraphTarget>(animator, "body"));
     player.setBoolean("lifting", true);
     player.update(0.0F);
@@ -351,6 +352,25 @@ TEST_F(Animator2DTest, PlaysTheStatesOfAGraphOnALayer) {
     EXPECT_NEAR(boneOf(animator, "body").position.y, -39.5F, 1e-2F);
     EXPECT_EQ(animator.getClip(), "wave");
     EXPECT_THROW((void)animation::StateGraphPlayer(graph, std::make_shared<Animator2D::StateGraphTarget>(animator, "legs")), std::invalid_argument);
+}
+
+// The clip of the animator blends trees, while a layer keeps one clip and no 2D animator adds clips to its pose.
+TEST_F(Animator2DTest, BlendsTheTreeOfAStateOnTheClipOfTheAnimatorAlone) {
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = getTree();
+    Animator2D animator = addAnimator(tree->add({.name = "Hero"}), {{"clip", "lift"}});
+    animator.setSkeleton(hero());
+    animator.addLayer("body", {.clip = "wave", .weight = 0.0F});
+    const auto graph = std::make_shared<animation::StateGraph>(animation::StateGraph::parse(core::JsonReader(core::Json::parse(R"({"parameters": {"lean": 0}, "states": {"stand": {"tree": {"node": "blend2", "inputs": ["wave", "lift"], "by": "lean"}}}})"), "graph.animgraph")));
+    animation::StateGraphPlayer player(graph, std::make_shared<Animator2D::StateGraphTarget>(animator));
+
+    // The tree takes the whole pose, so the animator lets go of its clip, and the wave of the tree poses the arm from its start.
+    EXPECT_TRUE(animator.getClip().empty());
+    app.frames(15, 1.0 / 60.0);
+    EXPECT_NEAR(boneOf(animator, "upper").rotation, kQuarterTurn * 0.75F, 1e-3F);
+
+    EXPECT_THROW((void)animation::StateGraphPlayer(graph, std::make_shared<Animator2D::StateGraphTarget>(animator, "body")), std::invalid_argument);
+    const auto added = std::make_shared<animation::StateGraph>(animation::StateGraph::parse(core::JsonReader(core::Json::parse(R"({"states": {"stand": {"tree": {"node": "add", "base": "wave", "additive": "lift", "weight": 1}}}})"), "graph.animgraph")));
+    EXPECT_THROW((void)animation::StateGraphPlayer(added, std::make_shared<Animator2D::StateGraphTarget>(animator)), std::invalid_argument);
 }
 
 TEST_F(Animator2DTest, UpdatesItsCrossfadesAndLayersWithoutAllocating) {

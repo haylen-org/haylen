@@ -30,6 +30,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/core/StatePart.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
@@ -576,7 +577,7 @@ TEST_F(Animator3DTest, CrossfadesTheTransitionsOfAStateGraph) {
     std::vector<std::string> heard;
     (void)animator.onEvent([&heard](const animation::Event& event) { heard.push_back(event.name); });
 
-    const auto graph = std::make_shared<animation::StateGraph>(animation::StateGraph::parse(core::Json::parse(R"({"parameters": {"closing": false}, "initial": "open", "states": {"open": {"clip": "open"}, "shut": {"clip": "shut"}}, "transitions": [{"from": "open", "to": "shut", "when": "closing", "fade": 0.5}]})")));
+    const auto graph = std::make_shared<animation::StateGraph>(animation::StateGraph::parse(core::JsonReader(core::Json::parse(R"({"parameters": {"closing": false}, "initial": "open", "states": {"open": {"clip": "open"}, "shut": {"clip": "shut"}}, "transitions": [{"from": "open", "to": "shut", "when": "closing", "fade": 0.5}]})"), "graph.animgraph")));
     animation::StateGraphPlayer player(graph, std::make_shared<Animator3D::StateGraphTarget>(animator));
     app.frames(15, 1.0 / 60.0);
     EXPECT_NEAR(hinge.getPosition().y, 0.25F, 1e-3F);
@@ -614,7 +615,7 @@ TEST_F(Animator3DTest, CrossfadesAWalkIntoARunInStepAlongTheCurveOfTheTransition
     animator.addClip(pace("walk", 1.0F));
     animator.addClip(pace("run", 0.5F));
     animator.addClip(hold("stand", {}));
-    const auto graph = std::make_shared<animation::StateGraph>(animation::StateGraph::parse(core::Json::parse(R"({"parameters": {"speed": 0}, "initial": "walk", "states": {"walk": {"clip": "walk"}, "run": {"clip": "run"}, "stand": {"clip": "stand"}}, "transitions": [{"from": "walk", "to": "run", "when": "speed > 2", "fade": 0.25, "curve": "sineInOut", "sync": true}, {"from": "run", "to": "stand", "when": "speed == 0", "fade": 0.5, "curve": "quadIn"}]})")));
+    const auto graph = std::make_shared<animation::StateGraph>(animation::StateGraph::parse(core::JsonReader(core::Json::parse(R"({"parameters": {"speed": 0}, "initial": "walk", "states": {"walk": {"clip": "walk"}, "run": {"clip": "run"}, "stand": {"clip": "stand"}}, "transitions": [{"from": "walk", "to": "run", "when": "speed > 2", "fade": 0.25, "curve": "sineInOut", "sync": true}, {"from": "run", "to": "stand", "when": "speed == 0", "fade": 0.5, "curve": "quadIn"}]})"), "graph.animgraph")));
     animation::StateGraphPlayer player(graph, std::make_shared<Animator3D::StateGraphTarget>(animator));
     app.frames(24, 1.0 / 60.0);
     EXPECT_NEAR(reachOf(animator), 0.4F, 1e-3F);
@@ -633,6 +634,37 @@ TEST_F(Animator3DTest, CrossfadesAWalkIntoARunInStepAlongTheCurveOfTheTransition
     app.frames(15, 1.0 / 60.0);
     const float running = std::fmod(0.9F + 15.0F / 30.0F, 1.0F);
     EXPECT_NEAR(reachOf(animator), running * 0.75F, 1e-3F);
+}
+
+// The clips of a blend tree weigh each part of each bone by their weights over the weights of the clips that move it, so the bones that a mask leaves out take the clips beside it whole.
+TEST_F(Animator3DTest, BlendsTheClipsOfATreeByTheWeightsThatMoveEachBone) {
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = getTree();
+    Animator3D animator = addAnimator(tree->add({.name = "Character"}));
+    animator.setSkeleton(arm());
+    animator.addClip(hold("left", {-1.0F, 0.0F, 0.0F}));
+    animator.addClip(hold("right", {1.0F, 0.0F, 0.0F}));
+    // clang-format off
+    const auto graph = std::make_shared<animation::StateGraph>(animation::StateGraph::parse(core::JsonReader(core::Json::parse(R"({
+        "parameters": {"lean": 0.5},
+        "states": {"stand": {"tree": {"node": "blend2", "inputs": ["left", {"node": "clip", "clip": "right", "mask": {"Hand": 1}}], "by": "lean"}}}
+    })"), "graph.animgraph")));
+    // clang-format on
+    animation::StateGraphPlayer player(graph, std::make_shared<Animator3D::StateGraphTarget>(animator));
+    app.frames(2, 1.0 / 60.0);
+
+    // The root takes the left clip whole, while the hand takes both clips by halves, which meet at the root.
+    const Pose3D* pose = animator.getPose();
+    ASSERT_NE(pose, nullptr);
+    EXPECT_NEAR(pose->getModelMatrices()[0].getTranslation().x, -1.0F, 1e-5F);
+    EXPECT_NEAR(reachOf(animator), -1.0F, 1e-5F);
+    EXPECT_TRUE(animator.getClip().empty());
+
+    // The whole lean gives the hand to the right clip, while the root, which no clip of the lean moves, rests.
+    player.setNumber("lean", 1.0F);
+    player.update(1.0F / 60.0F);
+    app.frames(1, 1.0 / 60.0);
+    EXPECT_NEAR(pose->getModelMatrices()[0].getTranslation().x, 0.0F, 1e-5F);
+    EXPECT_NEAR(reachOf(animator), 1.0F, 1e-5F);
 }
 
 TEST_F(Animator3DTest, CarriesItsNodeByTheRootMotionUnderAScaledParentAndKeepsTheBoneOverItsRest) {

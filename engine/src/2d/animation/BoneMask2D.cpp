@@ -27,9 +27,31 @@ BoneMask2D::BoneMask2D(std::shared_ptr<const Skeleton2D> maskSkeleton, const std
         bones[*bone] = weight;
     }
 
+    shareParts();
+}
+
+void BoneMask2D::setShares(std::shared_ptr<const Skeleton2D> maskSkeleton, std::span<const float> boneShares, float channelShare) {
+    if (!maskSkeleton) {
+        throw std::invalid_argument("A bone mask weighs the bones of a skeleton, so it needs one.");
+    }
+    if (boneShares.size() != maskSkeleton->getBones().size()) {
+        throw std::invalid_argument(std::format("The bone mask needs a share for each of the {} bones of its skeleton, while it was given {}.", maskSkeleton->getBones().size(), boneShares.size()));
+    }
+
+    skeleton = std::move(maskSkeleton);
+    bones.assign(boneShares.begin(), boneShares.end());
+    channels = channelShare;
+    shareParts();
+}
+
+// A slot follows its bone and a constraint the first bone of its chain.
+void BoneMask2D::shareParts() {
+    slots.clear();
     for (const Skeleton2D::Slot& slot : skeleton->getSlots()) {
         slots.push_back(bones[slot.bone]);
     }
+
+    ikConstraints.clear();
     for (const Skeleton2D::IkConstraint& constraint : skeleton->getIkConstraints()) {
         ikConstraints.push_back(bones[constraint.bones.front()]);
     }

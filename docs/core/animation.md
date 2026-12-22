@@ -1,6 +1,6 @@
 # 🎬 Animation
 
-This guide explains the context `haylen::animation`, the part of animation that both dimensions share, and its Lua module `haylen.animation`. It covers the loop modes, interpolations and events that every clip player and animator of 2D and 3D speaks, the playhead that moves the time of a clip, and the state graphs that pick the clips of a character from its parameters. The guides of [2D animation](../2d/animation.md) and [3D animation](../3d/animation.md) explain the players of each dimension, and the [`haylen.animation` reference](../lua-api/animation.md) lists every function, option and error.
+This guide explains the context `haylen::animation`, the part of animation that both dimensions share, and its Lua module `haylen.animation`. It covers the loop modes, interpolations and events that every clip player and animator of 2D and 3D speaks, the playhead that moves the time of a clip, and the state graphs that pick and blend the clips of a character from its parameters, with their blend trees, machines of states and travel. The guides of [2D animation](../2d/animation.md) and [3D animation](../3d/animation.md) explain the players of each dimension, and the [`haylen.animation` reference](../lua-api/animation.md) lists every function, option and error.
 
 ## One language for both dimensions
 
@@ -10,7 +10,7 @@ Animation in 2D and in 3D uses the same words, so an app that animates sprites, 
 - A clip player plays one clip with its own time, speed and loop mode.
 - An animator holds clips and plays them on what it animates, such as a pose of a skeleton or the nodes of a tree.
 - A skeleton is the shared hierarchy of bones of a character, and a pose is the state of one character of it.
-- A state graph picks which clip an animator plays from the state of the character.
+- A state graph picks which clips an animator plays, and blends them, from the state of the character.
 
 Every one of these objects reports what it passes in the same way. A listener of `object:on('event', listener, {owner})` or `object:on('complete', listener, {owner})` receives one table with the `name` of the event or the clip, the `time` in the clip, the `data` of the event and, for a sprite, the `frame`. The listener ends with its owner, so nothing runs for a scene that is gone.
 
@@ -49,14 +49,14 @@ Every clip player of both dimensions moves its time through one `animation::Play
 A character often has many clips, and the code that picks the right one grows messy. A state graph moves that choice into data. It has:
 
 - Parameters, values that the game sets, such as `speed`, `grounded` or `facing`. A parameter is a number, a boolean, a trigger or a vector. A trigger is a one-time signal, such as an attack button press.
-- States, such as `idle`, `run` and `slash`. Each state plays one clip, or the clip of one point of a blend space.
+- States, such as `idle`, `run` and `slash`. Each state plays one clip, the clip of one point of a blend space or a blend tree that mixes clips, or holds a machine of states of its own.
 - Transitions, which move from one state to another when their condition holds, such as `'speed > 0.1'`.
 
 The `StateGraph` is the checked description, shared by every character. Each character gets its own `StateGraphPlayer`, which keeps its parameter values and its current state. The game sets parameters, and the player switches the clips of its target. The player never advances the target, so the app still updates its animator. The player evaluates conditions in C++, so only the changes of state reach Lua, through its `'stateChanged'` event.
 
-On each update, a player takes at most one transition. It tries the transitions in order, and the first one that may fire wins. A transition may fire when:
+On each update, a player takes at most one transition. It tries the transitions of the higher `priority` first, then the transitions of an outer machine before those of a machine inside it, then the order of the description, and the first one that may fire wins. A transition may fire when:
 
-- It starts from the current state, or from `'any'` state.
+- It starts from the current state, from a machine that holds it, or from `'any'` state of its machine.
 - Its exit time has passed. The exit time is the share of one pass of the clip of the state that must have played, so an exit time of 2 on a looping clip waits for two passes. With `atEnd = true` the state waits for the end of its clip.
 - Its condition holds. A transition consumes the triggers its condition reads, so one press fires one attack.
 
@@ -95,16 +95,60 @@ local graph = animation.newStateGraph({
 animator:addLayer('jog', {clip = 'jog', weight = 0, sync = true})
 ```
 
+## Blend trees
+
+A blend tree mixes many clips at once from the parameters, such as a walk and a run by the speed, a lean to each side, or a wave over the upper body while the legs walk. A state with a `tree` plays it, and its nodes are clips, blends of two and of three inputs, an additive clip over a base, a one-shot that a trigger fires over a base, a scale and a seek of time, a pick of one input with a crossfade, and blend spaces, whose points stand at numbers on a line or at vectors on a plane, where a Delaunay triangulation joins them into triangles. A named tree of `trees` joins any tree as a subtree, so many states share one locomotion.
+
+Each update, the player evaluates the tree into its leaves, the clips with their weights, and hands them to its target. The target blends the clips that override the pose by their weights, which it sums up for each part of each bone, so a bone that the mask of a node leaves out takes the clips beside it whole instead of a share of the rest pose. The clips that add come after them by their weights. A transition between a clip and a tree crossfades the same way as between two clips: the tree comes in along the curve of the fade while the clip under it keeps the rest of the weight, and a tree that fades out goes on with its own clips until the fade ends. The clips under a node with `sync` keep step: the heaviest leads, the others follow its share of a pass, and only the leader reports its events. The heaviest clip of the tree names the clip of the player and measures its exit times.
+
+```lua
+local animation = require('haylen.animation')
+
+local graph = animation.newStateGraph({
+    parameters = {speed = 0, wave = 'trigger'},
+    states = {
+        ground = {tree = {
+            node = 'oneShot', fire = 'wave',
+            base = {node = 'blendSpace', by = 'speed', sync = true, points = {{input = 'idle', at = 0}, {input = 'walk', at = 1.5}, {input = 'run', at = 5}}},
+            shot = {node = 'clip', clip = 'wave', mask = {spine = 1, armRight = 1}},
+        }},
+    },
+})
+local player = graph:newPlayer(animator)
+player:set('speed', 3)
+player:trigger('wave')
+```
+
+## Machines and travel
+
+A state with a `machine` holds states, an initial state and transitions of its own, so a large graph splits into parts, such as a machine of the ground and a machine of the air. The graph names the states inside a machine by their paths, such as `'ground/idle'`, a transition to a machine enters its initial state, and a transition from a machine leaves every state inside it, so one transition to `fall` serves every state of the ground.
+
+The function `player:travel(state)` moves a character toward a state along the fewest transitions of the graph, such as from sitting to waving through standing, whatever their conditions say. Each update takes the next transition of the way once the exit time of its state passed, with its fade, so the character goes through every state between, and `player:enter` ends the way.
+
+```lua
+local graph = animation.newStateGraph({
+    parameters = {grounded = true},
+    initial = 'ground',
+    states = {
+        ground = {machine = {initial = 'sit', states = {sit = {clip = 'sit'}, stand = {clip = 'stand'}, wave = {clip = 'wave'}}, transitions = {{from = 'sit', to = 'stand', when = 'false', atEnd = true}, {from = 'stand', to = 'wave', when = 'false'}}}},
+        fall = {clip = 'fall'},
+    },
+    transitions = {{from = 'ground', to = 'fall', when = 'not grounded', priority = 1}},
+})
+local player = graph:newPlayer(animator)
+player:travel('ground/wave')
+```
+
 ## Targets of a state graph
 
-A state graph plays on the animation objects of both dimensions, which each give the player what it needs: whether a clip exists, the time of the clip that plays, the seconds that played and the length of one pass, and a way to play a clip from a share of its pass with a fade.
+A state graph plays on the animation objects of both dimensions, which each give the player what it needs: whether a clip exists, whether it blends trees and adds clips, the length of a clip, the time of the clip that plays, the seconds that played and the length of one pass, a way to play a clip from a share of its pass with a fade, and a way to blend the leaves of trees. A target that shows one clip at a time, such as a sprite animator, plays no tree, and a 2D animator adds no clip, since a 2D pose holds the values of its parts and no offsets from a rest.
 
 | Target | What the states play | Fade |
 | --- | --- | --- |
 | A sprite animator of 2D | Its sprite animations. | None, since frames change at once. |
 | One sprite of an animated batch of 2D | The animations of that sprite. | None. |
-| An animator of 2D, or one of its layers | Its clip, or the clip of that layer. | The `fade` of each transition crossfades along its `curve`, in step with `sync`. |
-| An animator of 3D | Its clips. | The `fade` of each transition crossfades along its `curve`, in step with `sync`, on the bones of its pose and on the nodes of its subtree. |
+| An animator of 2D, or one of its layers | Its clip, or the clip of that layer, and on its clip the blend trees that add no clip. | The `fade` of each transition crossfades along its `curve`, in step with `sync`. |
+| An animator of 3D | Its clips and every blend tree. | The `fade` of each transition crossfades along its `curve`, in step with `sync`, on the bones of its pose and on the nodes of its subtree. |
 
 ```lua
 local animation = require('haylen.animation')
@@ -147,7 +191,7 @@ scene.push({
 
 ## From C++
 
-The C++ types live in `haylen/animation/`, in the namespace `haylen::animation`: the enums `Loop` and `Interpolation`, the struct `Event` with its `time`, `name` and JSON `data`, the `Playhead`, whose `follow` moves a clip to the share of a pass of another, the `StateGraph`, which `StateGraph::parse` reads from a JSON description, and the `StateGraphPlayer`. A player drives a `StateGraphPlayer::Target`, an interface of five methods that every animator of 2D and 3D implements in its nested `StateGraphTarget`, whose `play` takes the `StateGraph::Fade` of the transition with its seconds, `curve` and `sync`, so a plugin that brings an animator of its own plays state graphs by implementing the same interface. The built-in plugin `AnimationPlugin` keeps the tracks and the blend nodes that plugins add through the services `haylen.animation.Tracks` and `haylen.animation.BlendNodes`, whose interfaces `TrackProvider` and `BlendNodeProvider` have no dimension, as [tracks and blend nodes of plugins](../2d/animation.md#tracks-and-blend-nodes-of-plugins) describes. The player emits `stateChanged` with the state left and the state entered, and `updating` with the seconds of each update before it reads a parameter.
+The C++ types live in `haylen/animation/`, in the namespace `haylen::animation`: the enums `Loop` and `Interpolation`, the struct `Event` with its `time`, `name` and JSON `data`, the `Playhead`, whose `follow` moves a clip to the share of a pass of another, the `StateGraph`, which `StateGraph::parse` reads from a JSON description through a `core::JsonReader` that names the document, the `BlendTree` of a state, which evaluates into `BlendTree::Leaf` values, and the `StateGraphPlayer`, whose `travel` follows the route that `StateGraph::findRoute` finds. A player drives a `StateGraphPlayer::Target`, an interface of eight methods that every animator of 2D and 3D implements in its nested `StateGraphTarget`, whose `play` takes the `StateGraph::Fade` of the transition with its seconds, `curve` and `sync` and whose `blend` takes the leaves of the trees with the share they take together, so a plugin that brings an animator of its own plays state graphs by implementing the same interface. The plugin adds the asset type `stateGraph`, which reads `.animgraph` files into a `std::shared_ptr<StateGraph>`. The built-in plugin `AnimationPlugin` keeps the tracks and the blend nodes that plugins add through the services `haylen.animation.Tracks` and `haylen.animation.BlendNodes`, whose interfaces `TrackProvider` and `BlendNodeProvider` have no dimension, as [tracks and blend nodes of plugins](../2d/animation.md#tracks-and-blend-nodes-of-plugins) describes. The player emits `stateChanged` with the state left and the state entered, and `updating` with the seconds of each update before it reads a parameter.
 
 ```cpp
 #include <memory>
@@ -156,13 +200,15 @@ The C++ types live in `haylen/animation/`, in the namespace `haylen::animation`:
 #include "haylen/animation/StateGraph.hpp"
 #include "haylen/animation/StateGraphPlayer.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/core/Log.hpp"
 
-auto graph = std::make_shared<const haylen::animation::StateGraph>(haylen::animation::StateGraph::parse(haylen::core::Json::parse(R"({
+const haylen::core::Json description = haylen::core::Json::parse(R"({
     "parameters": {"speed": 0},
     "states": {"idle": {"clip": "idle"}, "run": {"clip": "run"}},
     "transitions": [{"from": "idle", "to": "run", "when": "speed > 0.1"}, {"from": "run", "to": "idle", "when": "speed <= 0.1"}]
-})")));
+})");
+auto graph = std::make_shared<const haylen::animation::StateGraph>(haylen::animation::StateGraph::parse(haylen::core::JsonReader(description, "hero.animgraph")));
 // The sprite animator `animator`, a `std::shared_ptr<haylen::animation2d::SpriteAnimator2D>`, holds the animations "idle" and "run".
 haylen::animation::StateGraphPlayer player(graph, std::make_shared<haylen::animation2d::SpriteAnimator2D::StateGraphTarget>(animator));
 player.stateChanged.connect([](std::string_view from, std::string_view to) { haylen::core::Log::info("{} to {}", from, to); });
