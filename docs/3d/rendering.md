@@ -55,7 +55,7 @@ The shaders of 3D compile into many variants, one for each mix of what a surface
 | `shadows` | The shadows of lights, with the [shadows of transparent surfaces](#shadows-of-transparent-surfaces), and with `screenEffects` the [stencil volumes](#shadow-volumes) and [planar shadows](#planar-shadows). |
 | `skinning` | Meshes whose joints bend their vertices on the GPU by the palettes of their instances. |
 | `softShadows` | The `pcss`, `vsm` and `evsm` shadow filters of lights, with the `shadows` feature. |
-| `transmission` | Surfaces that let the light behind them through, with the depth of the thin G-buffer that they read. |
+| `transmission` | Surfaces that let the light behind them through, with the depth of the thin G-buffer that they read, and the [caustics](#caustics) of their shadows. |
 | `transparentViews` | The light that the blended surfaces of a view whose camera clears only its depth add to what lies behind the view, as [views over 2D](#views-and-2d-canvases) describe. |
 | `vertexColors` | The colors of the vertices of meshes. |
 | `weightedTransparency` | Weighted blended transparency. |
@@ -248,6 +248,19 @@ local world = graphics3d.renderWorld(nodesWorld)
 world:addLight({type = 'directional', direction = m.vec3(-1, -2, -0.5), castsShadows = true})
 local redGlass = graphics3d.newMaterial({baseColor = {r = 1, g = 0.2, b = 0.2, a = 1}, transmission = 1, roughness = 0.05})
 local smoke = graphics3d.newMaterial({model = 'unlit', baseColor = {r = 0.5, g = 0.5, b = 0.5, a = 0.4}, alphaMode = 'blend'})
+```
+
+### Caustics
+
+A glass ball, a lens or a bottle of water bends the light that crosses it, so the light gathers into bright lines and spots on the table behind it. These bright patterns are caustics. A material with `caustics` set to `true` focuses the light that it lets through this way, on the modern tier of the [tiers](#tiers). When its transparent casters draw the transmittance map, each pixel bends the ray of the light into the volume by the `ior` of the material at the normal of the surface, carries the narrow beam that the pixel takes to the depth that the atlas keeps behind it, and compares the size of that beam with the size of the straight one. Where the bent rays meet, the beam narrows and the share of light in the map rises above 1, so the shadow of the glass turns brighter than the light around it. Where the rays part, the share falls. A beam focuses at most 8 times, because the rays of a light of real size never meet at one point.
+
+Only a volume bends the light, so a material with the refraction `'thin'` or a `thickness` of 0 focuses nothing, and the normals of the mesh shape the caustics, so a smooth sphere gathers the light into one spot and a faceted one into a pattern of facets. The caustics read the depths of the tile of the light, so the lights whose shadow filter keeps moments, `'vsm'` and `'evsm'`, tint their shadows without focusing them. The portable tier tints the shadows without focusing them too and says so once in the log. The caustics draw through caster variants of their own, which the feature `transmission` of `graphics3d.features` keeps, so a material without `caustics` pays nothing for them.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local lens = graphics3d.newMaterial({transmission = 1, ior = 1.5, roughness = 0, refraction = 'sphere', thickness = 0.2, caustics = true})
+local ball = graphics3d.newMesh(graphics3d.primitives.sphere({radius = 0.2, widthSegments = 48, heightSegments = 24}))
 ```
 
 ### Shadow intensity

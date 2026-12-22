@@ -977,6 +977,9 @@ struct Renderer3D::State {
     // A standard surface that projects its textures on a mesh without texture coordinates reads them along the projection through programs of their own, at a bit past the extensions, whose variants it always takes.
     static constexpr std::uint64_t kProjectedBit = 1ULL << 55U;
 
+    // A transparent caster that focuses the light it lets through into caustics reads the depths of its tile through programs of their own, at a bit past the projection, which only the casters take.
+    static constexpr std::uint64_t kCausticsBit = 1ULL << 56U;
+
     // The format of the transmittance map of the shadows, which a device draws into and blends for it, as half floats that keep the depth of the nearest transparent caster in their alpha.
     static constexpr gpu::Device::PixelFormat kTransmittanceFormat = gpu::Device::PixelFormat::Rgba16Float;
 
@@ -995,6 +998,12 @@ struct Renderer3D::State {
         std::array<float, 4> settings{};
     };
 
+    struct CausticsBlock {
+        std::array<float, 16> clip{};
+        std::array<float, 16> world{};
+        std::array<float, 4> depths{};
+    };
+
     struct BlurBlock {
         std::array<float, 4> settings{};
         std::array<float, 4> origin{};
@@ -1007,8 +1016,9 @@ struct Renderer3D::State {
         graphics::GpuObject<gpu::Device::Image> blurred;
     };
 
-    // The slots of the blocks of the program of the casters and of the programs of the tiles.
+    // The slots of the blocks of the program of the casters and of the programs of the tiles. The moments of the variance filters and the caustics of the transmittance map never meet in one caster, so they share a slot.
     static constexpr int kCasterMomentsBlock = 3;
+    static constexpr int kCasterCausticsBlock = 3;
     static constexpr int kTilesBlock = 0;
 
     // The state of a pass that draws casters into a depth image, a tile of the atlas, the image of the moments of a tile or the depth of a render target: the format and the samples of its depth, the label of its pipelines, the view whose block the casters draw through with the matrix of the pass, so a surface shader that moves its vertices, or turns them to the camera, draws the depth of what the view sees, the stream that holds the records of their runs, the instances of the world of the view, what the pass applied last, and for the moments of a variance filter the block of their light, which the casters then write as a color.
@@ -1021,6 +1031,7 @@ struct Renderer3D::State {
         ViewBlock viewBlock;
         RenderWorld3D::Instances instances;
         std::optional<MomentsBlock> moments{};
+        std::optional<CausticsBlock> caustics{};
         float alphaNoise = -1.0F;
         bool shadows = false;
         bool transmittance = false;
@@ -1073,7 +1084,7 @@ struct Renderer3D::State {
     static constexpr std::string_view kExtensionsFeature = "extensions";
 
     // The features of the surface program that the bits of a draw ask for, in no order, since a variant takes the features in the order that its shader declares them.
-    static constexpr std::array<std::pair<std::uint64_t, std::string_view>, 20> kFeatureBits{{{kSoftBit, "soft"}, {kProjectedBit, "projected"}, {kLitBit, "lit"}, {kExtensionsBit, kExtensionsFeature}, {kNormalBit, "normal"}, {kTangentBit, "tangent"}, {kMapsBit, "maps"}, {kTextureBit, "uv"}, {kColorBit, "color"}, {kMaskBit, "mask"}, {kShadowBit, "shadows"}, {kPcssBit, "pcss"}, {kMomentsBit, "moments"}, {kOcclusionBit, "occlusion"}, {kTransmissionBit, "transmission"}, {kMotionBit, "motion"}, {kLogDepthBit, "logdepth"}, {kSkinBit, "skin"}, {kMorphBit, "morph"}, {kTransmittanceBit, "transmittance"}}};
+    static constexpr std::array<std::pair<std::uint64_t, std::string_view>, 21> kFeatureBits{{{kSoftBit, "soft"}, {kProjectedBit, "projected"}, {kLitBit, "lit"}, {kExtensionsBit, kExtensionsFeature}, {kNormalBit, "normal"}, {kTangentBit, "tangent"}, {kMapsBit, "maps"}, {kTextureBit, "uv"}, {kColorBit, "color"}, {kMaskBit, "mask"}, {kShadowBit, "shadows"}, {kPcssBit, "pcss"}, {kMomentsBit, "moments"}, {kOcclusionBit, "occlusion"}, {kTransmissionBit, "transmission"}, {kMotionBit, "motion"}, {kLogDepthBit, "logdepth"}, {kSkinBit, "skin"}, {kMorphBit, "morph"}, {kTransmittanceBit, "transmittance"}, {kCausticsBit, "caustics"}}};
     // The feature of a source whose hook moves the points it shows and writes their depth, which every draw of such a source asks for.
     static constexpr std::string_view kFragmentDepth = "fragdepth";
     static constexpr std::size_t kViewDepthSlot = 14;
@@ -1275,6 +1286,8 @@ struct Renderer3D::State {
     void drawCasters(const ShadowPlanner3D::Tile& tile, std::span<const Draw> casters, const View& view, const Stream& stream, bool moments);
     void drawCaster(CasterPass& pass, const Draw& caster);
     void drawTransmittance(const ShadowPlanner3D::Tile& tile, std::span<const Draw> casters, const View& view, const Stream& stream);
+    [[nodiscard]] CausticsBlock makeCausticsBlock(const math::Mat4& viewProjection) const;
+    [[nodiscard]] static bool focusesCaustics(const Material3D& material) noexcept;
     void drawCascadeTransmittance(const View& leader);
     [[nodiscard]] static AlphaDraw getCasterAlphaDraw(const Material3D::Options& options, bool transmittance) noexcept;
     void clearTile(const math::Rect2D& pixels);
@@ -1393,6 +1406,7 @@ struct Renderer3D::State {
     std::vector<std::vector<Draw>> localCasters;
     std::vector<std::vector<Draw>> localTransparent;
     std::vector<std::size_t> localViews;
+    std::vector<std::uint8_t> localComplete;
     std::optional<gpu::Device::PixelFormat> shadowFormat;
     graphics::GpuObject<gpu::Device::Image> shadowAtlas;
     graphics::GpuObject<gpu::Device::Sampler> shadowSampler;
@@ -1407,6 +1421,7 @@ struct Renderer3D::State {
     bool screenShadowsWarned = false;
     bool momentsWarned = false;
     bool transmittanceWarned = false;
+    bool causticsWarned = false;
     bool localDrawn = false;
 
     std::optional<graphics::Shader> meshShader;
@@ -1707,6 +1722,10 @@ std::uint64_t Renderer3D::State::getCasterVariant(std::uint32_t casterBits) noex
 
     if ((casterBits & ShadowPlanner3D::kTransmittanceBit) != 0) {
         variant |= kTransmittanceBit;
+    }
+
+    if ((casterBits & ShadowPlanner3D::kCausticsBit) != 0) {
+        variant |= kCausticsBit;
     }
 
     if ((casterBits & ShadowPlanner3D::kNormalBit) != 0) {
@@ -3929,6 +3948,7 @@ void Renderer3D::State::cacheShadows() {
     localCasters.resize(entries.size());
     localTransparent.resize(entries.size());
     localViews.resize(entries.size());
+    localComplete.resize(entries.size());
     for (std::size_t index = 0; index < entries.size(); ++index) {
         const ShadowCache3D::Entry& entry = entries[index];
         std::vector<Draw>& casters = localCasters[index];
@@ -4323,7 +4343,7 @@ bool Renderer3D::State::writeBatch(WorldBuffer& buffer, const RenderWorld3D::Ins
     return moves;
 }
 
-// The tiles of spot and point lights draw before the first view reads the atlas, and each view then draws the cascades of its sun: a cascade of depths clears to the farthest depth and takes its casters in a pass that keeps the other tiles, or clears the whole atlas when the cache holds no tile, and a cascade of moments draws its moments and blurs them into its tile of the atlas of the moments. The views of a group camera read the cascades that the view leading them drew, while the atlas still holds them.
+// The tiles of spot and point lights draw before the first view reads the atlas, and each view then draws the cascades of its sun: a cascade of depths clears to the farthest depth and takes its casters in a pass that keeps the other tiles, or clears the whole atlas when the cache holds no tile, a cascade of moments draws its moments and blurs them into its tile of the atlas of the moments, and then the transparent casters of the cascades draw their parts of the transmittance map, whose caustics read the depths of the cascades. The views of a group camera read the cascades that the view leading them drew, while the atlas still holds them.
 void Renderer3D::State::drawShadows(View& view) {
     drawLocalShadows();
     const View& leader = views[view.leader];
@@ -4333,13 +4353,13 @@ void Renderer3D::State::drawShadows(View& view) {
     }
 
     shadowsHeld = view.leader + 1;
-    drawCascadeTransmittance(leader);
     if (isMoments(plan.cascades[0].filter)) {
         for (std::size_t cascade = 0; cascade < plan.cascadeCount; ++cascade) {
             drawMoments(plan.cascades[cascade], leader.casters[cascade], leader, leader.stream);
             ++stats.shadowTiles;
         }
 
+        drawCascadeTransmittance(leader);
         return;
     }
 
@@ -4357,6 +4377,7 @@ void Renderer3D::State::drawShadows(View& view) {
     }
 
     composer.endPass();
+    drawCascadeTransmittance(leader);
 }
 
 // The cascades with transparent casters draw their parts of the transmittance map in one pass that keeps the tiles of spot and point lights there.
@@ -4464,7 +4485,7 @@ bool Renderer3D::State::keepsDepth(const graphics::RenderTarget& target) noexcep
     return target.getOptions().depthFormat.has_value() && !target.getOptions().memoryless;
 }
 
-// The tiles of the cache that changed since they last drew draw once in a frame, before the first view reads the atlas, through the first view of their world, with the runs of their casters in the stream of the shadows of the world: the tiles of depths in one pass that keeps the others, and the tiles of moments one by one.
+// The tiles of the cache that changed since they last drew draw once in a frame, before the first view reads the atlas, through the first view of their world, with the runs of their casters in the stream of the shadows of the world: the tiles of depths in one pass that keeps the others, the tiles of moments one by one, and then the parts of the transmittance map of the tiles with transparent casters, whose caustics read the depths of their tiles.
 void Renderer3D::State::drawLocalShadows() {
     if (localDrawn) {
         return;
@@ -4472,25 +4493,6 @@ void Renderer3D::State::drawLocalShadows() {
 
     localDrawn = true;
     const std::span<const ShadowCache3D::Entry> entries = shadowCache.getEntries();
-
-    // The tiles with transparent casters draw their parts of the transmittance map before the cache marks them drawn, and a tile whose casters waited for their pipelines, there or in the atlas, stays as it was, so the next frame draws it again.
-    const std::size_t waited = stats.waitingDraws;
-    const bool transparent = std::ranges::any_of(entries, [](const ShadowCache3D::Entry& entry) { return entry.isDirty() && !entry.tile.transparent.empty(); });
-    if (transparent) {
-        const gpu::Device::ColorAttachment color{.image = shadowLayers.get(), .layer = kTransmittanceLayer, .load = gpu::Device::Load::Keep, .store = gpu::Device::Store::Store};
-        composer.beginPass({.colors = std::span(&color, 1), .label = "haylen-transmittance3d-tiles-pass"});
-        ++stats.passes;
-        for (std::size_t index = 0; index < entries.size(); ++index) {
-            const ShadowCache3D::Entry& entry = entries[index];
-            if (entry.isDirty() && !entry.tile.transparent.empty()) {
-                drawTransmittance(entry.tile, localTransparent[index], views[localViews[index]], buffers[entry.buffer].shadowStream);
-            }
-        }
-
-        composer.endPass();
-    }
-
-    const bool transmitted = stats.waitingDraws == waited;
     const bool depths = std::ranges::any_of(entries, [](const ShadowCache3D::Entry& entry) { return entry.isDirty() && !isMoments(entry.tile.filter); });
     if (depths) {
         const gpu::Device::DepthStencilAttachment atlas{.image = shadowAtlas.get(), .depthLoad = gpu::Device::Load::Keep, .depthStore = gpu::Device::Store::Store};
@@ -4505,10 +4507,7 @@ void Renderer3D::State::drawLocalShadows() {
             const std::size_t before = stats.waitingDraws;
             clearTile(entry.tile.pixels);
             drawCasters(entry.tile, localCasters[index], views[localViews[index]], buffers[entry.buffer].shadowStream, false);
-            if (transmitted && stats.waitingDraws == before) {
-                shadowCache.markDrawn(index);
-            }
-
+            localComplete[index] = stats.waitingDraws == before ? 1U : 0U;
             ++stats.shadowTiles;
         }
 
@@ -4520,11 +4519,32 @@ void Renderer3D::State::drawLocalShadows() {
         if (entry.isDirty() && isMoments(entry.tile.filter)) {
             const std::size_t before = stats.waitingDraws;
             drawMoments(entry.tile, localCasters[index], views[localViews[index]], buffers[entry.buffer].shadowStream);
-            if (transmitted && stats.waitingDraws == before) {
-                shadowCache.markDrawn(index);
-            }
-
+            localComplete[index] = stats.waitingDraws == before ? 1U : 0U;
             ++stats.shadowTiles;
+        }
+    }
+
+    const bool transparent = std::ranges::any_of(entries, [](const ShadowCache3D::Entry& entry) { return entry.isDirty() && !entry.tile.transparent.empty(); });
+    if (transparent) {
+        const gpu::Device::ColorAttachment color{.image = shadowLayers.get(), .layer = kTransmittanceLayer, .load = gpu::Device::Load::Keep, .store = gpu::Device::Store::Store};
+        composer.beginPass({.colors = std::span(&color, 1), .label = "haylen-transmittance3d-tiles-pass"});
+        ++stats.passes;
+        for (std::size_t index = 0; index < entries.size(); ++index) {
+            const ShadowCache3D::Entry& entry = entries[index];
+            if (entry.isDirty() && !entry.tile.transparent.empty()) {
+                const std::size_t before = stats.waitingDraws;
+                drawTransmittance(entry.tile, localTransparent[index], views[localViews[index]], buffers[entry.buffer].shadowStream);
+                localComplete[index] = localComplete[index] != 0 && stats.waitingDraws == before ? 1U : 0U;
+            }
+        }
+
+        composer.endPass();
+    }
+
+    // A tile whose casters waited for their pipelines, in the atlas or in the transmittance map, stays as it was, so the next frame draws it again.
+    for (std::size_t index = 0; index < entries.size(); ++index) {
+        if (entries[index].isDirty() && localComplete[index] != 0) {
+            shadowCache.markDrawn(index);
         }
     }
 }
@@ -4577,9 +4597,28 @@ void Renderer3D::State::drawTransmittance(const ShadowPlanner3D::Tile& tile, std
 
     CasterPass pass{.format = kTransmittanceFormat, .samples = 1, .label = "haylen-transmittance3d", .view = &view, .stream = &stream, .viewBlock = view.block, .instances = view.world->getInstances(), .shadows = true, .transmittance = true};
     pass.viewBlock.viewProjection = tile.viewProjection.values;
+
+    // The caustics of the modern tier read the depths of the tile, which a tile of a variance filter keeps as moments alone.
+    if (tier == Tier3D::Modern && !isMoments(tile.filter)) {
+        pass.caustics = makeCausticsBlock(tile.viewProjection);
+    }
+
     for (const Draw& caster : casters) {
         drawCaster(pass, caster);
     }
+}
+
+// The block of the caustics of a tile: its projection, the matrix that takes a place of the tile with a depth that the atlas keeps back to the world, and the depths of the near and far planes of the tile in the atlas, which keeps depths from 0 to 1 whatever the range of depth of the device.
+Renderer3D::State::CausticsBlock Renderer3D::State::makeCausticsBlock(const math::Mat4& viewProjection) const {
+    const math::Mat4 world = viewProjection.getInverse() * math::Mat4::depthRangeConversion(math::Mat4::DepthRange::ZeroToOne, depth.depthRange);
+    const float nearDepth = depth.reversedDepth ? 1.0F : 0.0F;
+    return {.clip = viewProjection.values, .world = world.values, .depths = {nearDepth, 1.0F - nearDepth, 0.0F, 0.0F}};
+}
+
+// A transparent caster focuses caustics where its material asks for them and its volume bends the light, which a thin wall or a thickness of 0 does not.
+bool Renderer3D::State::focusesCaustics(const Material3D& material) noexcept {
+    const Material3D::Options& options = material.getOptions();
+    return options.caustics && options.transmission > 0.0F && options.refraction != Material3D::Refraction::Thin && options.thickness > 0.0F;
 }
 
 // Draws a submesh of an instance, or a run of instances, with the caster variant of its surface shader, which writes its depth, and the moments of its depth for a pass of moments. A masked or hashed caster reads the alpha of its material. A hashed one casts a shadow against the noise of the texels of the atlas, which spreads its thresholds evenly over every few texels, so the filter of the shadows gathers them into the share of its alpha, and the noise turns with the frames of a view whose antialiasing gathers them, which gathers the shadows of the turns too. A hashed caster of the depth of a target casts against noise that stays on its surface. A skinned or morphed caster bends as its surface does.
@@ -4588,7 +4627,14 @@ void Renderer3D::State::drawCaster(CasterPass& pass, const Draw& caster) {
     const Mesh3D& mesh = pass.instances.meshes[caster.place];
     const MeshData3D::Submesh& submesh = mesh.getSubmeshes(caster.level)[caster.submesh];
     const Material3D& material = getMaterial(pass.instances.materials[caster.place], submesh.material);
-    const std::uint32_t bits = ShadowPlanner3D::getCasterBits(mesh, material, pass.shadows) | (pass.moments ? ShadowPlanner3D::kMomentsBit : 0U) | (pass.transmittance ? ShadowPlanner3D::kTransmittanceBit : 0U) | (pass.planar ? ShadowPlanner3D::kPlanarBit : 0U);
+    const bool focuses = pass.caustics && focusesCaustics(material);
+    const std::uint32_t caustics = focuses ? ShadowPlanner3D::kCausticsBit | (mesh.has(MeshData3D::Semantic::Normal) ? ShadowPlanner3D::kNormalBit : 0U) : 0U;
+    const std::uint32_t bits = ShadowPlanner3D::getCasterBits(mesh, material, pass.shadows) | (pass.moments ? ShadowPlanner3D::kMomentsBit : 0U) | (pass.transmittance ? ShadowPlanner3D::kTransmittanceBit : 0U) | (pass.planar ? ShadowPlanner3D::kPlanarBit : 0U) | caustics;
+    if (pass.transmittance && tier != Tier3D::Modern && material.getOptions().caustics && !causticsWarned) {
+        causticsWarned = true;
+        core::Log::warning("The portable tier of the 3D renderer focuses no caustics, so the transmissive 3D surfaces whose materials ask for them tint their shadows without brightening them.");
+    }
+
     const std::optional<IndexRange> range = getIndexRange(mesh, submesh);
     if (!range) {
         return;
@@ -4606,6 +4652,10 @@ void Renderer3D::State::drawCaster(CasterPass& pass, const Draw& caster) {
             gpu.applyUniforms(kCasterMomentsBlock, std::as_bytes(std::span(&*pass.moments, 1)));
         }
 
+        if (focuses) {
+            gpu.applyUniforms(kCasterCausticsBlock, std::as_bytes(std::span(&*pass.caustics, 1)));
+        }
+
         pass.applied = {.pipeline = pipeline};
     }
 
@@ -4620,6 +4670,11 @@ void Renderer3D::State::drawCaster(CasterPass& pass, const Draw& caster) {
 
     if ((bits & ShadowPlanner3D::kExtensionsBit) != 0) {
         bindMaps(bindings, options);
+    }
+
+    if (focuses) {
+        bindings.textures[kShadowDepthsSlot] = shadowAtlas.get();
+        bindings.samplers[kNearestSamplerSlot] = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
     }
 
     if (bindings != pass.applied.bindings) {

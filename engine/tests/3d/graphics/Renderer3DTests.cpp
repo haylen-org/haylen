@@ -1172,13 +1172,31 @@ TEST_F(Renderer3DTest, DrawsBlendedSurfacesByTheirFacesAndTheirDepthAndHashedOne
     camera.effects = {"recorded"};
     fixture.frames(1);
 
-    // The transmittance map takes the blended surface after the clear of each cascade, the shadows and the G-buffer take the hashed surface alone, and the view draws it, the background and the blended surface.
+    // The shadows take the hashed surface alone, the transmittance map then takes the blended surface after the clear of each cascade, the G-buffer takes the hashed surface, and the view draws it, the background and the blended surface.
     const gpu::NullDevice::FrameRecord& frame = getGpu().getLastFrame();
     ASSERT_GE(frame.passes.size(), 4U);
-    EXPECT_GE(frame.passes[0].draws, 2);
-    EXPECT_GE(frame.passes[1].draws, 1);
+    EXPECT_GE(frame.passes[0].draws, 1);
+    EXPECT_GE(frame.passes[1].draws, 2);
     EXPECT_EQ(frame.passes[2].draws, 1);
     EXPECT_EQ(frame.passes[3].draws, 3);
+}
+
+// A transmissive volume whose material asks for caustics draws its part of the transmittance map after the depths of the cascades of its light, which its caster reads through the bindings of its caustics variant, and a volume without them draws there too.
+TEST_F(Renderer3DTest, FocusesTheCausticsOfAVolumeAfterTheDepthsOfTheCascadesOfItsLight) {
+    static_cast<void>(addAt({0.0F, -1.0F, 0.0F}, Material3D::create()));
+    static_cast<void>(addAt({-1.0F, 0.0F, 0.0F}, Material3D::create({.transmission = 1.0F, .refraction = Material3D::Refraction::Sphere, .thickness = 0.5F, .caustics = true})));
+    static_cast<void>(addAt({1.0F, 0.0F, 0.0F}, Material3D::create({.transmission = 1.0F, .refraction = Material3D::Refraction::Sphere, .thickness = 0.5F})));
+    static_cast<void>(world->addLight({.direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true}));
+    renderWorldEachFrame();
+    fixture.frames(1);
+
+    const gpu::NullDevice::FrameRecord& frame = getGpu().getLastFrame();
+    ASSERT_GE(frame.passes.size(), 2U);
+    EXPECT_EQ(frame.passes[0].colors, 0U);
+    EXPECT_GE(frame.passes[0].draws, 1);
+    EXPECT_EQ(frame.passes[1].colors, 1U);
+    EXPECT_EQ(frame.passes[1].format, gpu::Device::PixelFormat::Rgba16Float);
+    EXPECT_GE(frame.passes[1].draws, 3);
 }
 
 // A view with a transmissive surface draws its G-buffer first, whose depth of the opaque surfaces tells the transmissive surface where the light behind it comes from, ends its pass after the sky, copies its light into an image whose smaller levels the device fills, and draws the transmissive surface and the blended ones over the copy in a second pass.

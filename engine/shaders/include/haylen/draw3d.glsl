@@ -130,6 +130,46 @@ vec4 haylen_caster_moments(vec3 world_position, float depth_written) {
     return vec4(nearest, moments - nearest);
 }
 #endif
+#if defined(HAYLEN_CASTER) && defined(HAYLEN_CAUSTICS)
+// The tile of a caster that focuses the light it lets through into caustics: the projection of the tile, the matrix that takes a place of the tile with a depth of the shadow atlas back to the world, and the depths of the near and far planes of the tile in the atlas.
+layout(binding=3) uniform haylen_surface_caustics {
+    mat4 haylen_caustics_clip;
+    mat4 haylen_caustics_world;
+    vec4 haylen_caustics_depths;
+};
+
+// The depths of the shadow atlas, which the transmittance map lies over at half its size, read texel by texel.
+@sample_type haylen_caustics_atlas depth
+layout(binding=15) uniform texture2D haylen_caustics_atlas;
+@sampler_type haylen_caustics_sampler nonfiltering
+layout(binding=8) uniform sampler haylen_caustics_sampler;
+
+// The most that a beam focuses, since the rays of a light of real size never meet at one point.
+const float kHaylenCausticsFocus = 8.0;
+
+// How much the light that a volume lets through at a point of its surface gathers on what lies behind it. The ray of the light bends into the volume by its index of refraction at the normal there, and the beam that the pixel takes, carried to the depth that the atlas keeps behind it, narrows or widens across the light, so the light gathers where the bent rays meet and spreads where they part. A point with nothing behind it focuses nothing.
+float haylen_caustics_focus(vec3 world_position, vec3 normal, float ior) {
+    vec4 clip = haylen_caustics_clip * vec4(world_position, 1.0);
+    vec2 place = clip.xy / clip.w;
+    vec4 near = haylen_caustics_world * vec4(place, haylen_caustics_depths.x, 1.0);
+    vec4 far = haylen_caustics_world * vec4(place, haylen_caustics_depths.y, 1.0);
+    vec3 l = normalize(far.xyz / far.w - near.xyz / near.w);
+    float stored = texelFetch(sampler2D(haylen_caustics_atlas, haylen_caustics_sampler), ivec2(gl_FragCoord.xy * 2.0), 0).r;
+    vec4 behind = haylen_caustics_world * vec4(place, stored, 1.0);
+    float reach = dot(behind.xyz / behind.w - world_position, l);
+
+    // The beam of the pixel across the light, straight and bent, at the depth of what lies behind the point.
+    vec3 n = dot(normal, l) > 0.0 ? -normal : normal;
+    vec3 bent = refract(l, n, 1.0 / max(ior, 1.0));
+    vec3 drift = bent / max(dot(bent, l), 0.1) - l;
+    vec3 across = dFdx(world_position);
+    vec3 down = dFdy(world_position);
+    float straight = abs(dot(cross(across, down), l));
+    float spread = abs(dot(cross(across + reach * dFdx(drift), down + reach * dFdy(drift)), l));
+    float focus = straight / max(spread, max(straight / kHaylenCausticsFocus, 1e-20));
+    return reach > 0.0 && stored != haylen_caustics_depths.y ? focus : 1.0;
+}
+#endif
 @end
 
 @block haylen_view_lights3d

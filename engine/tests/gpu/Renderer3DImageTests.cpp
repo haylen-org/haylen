@@ -1194,6 +1194,46 @@ TEST_P(GpuRenderer3DTest, CastsHardShadowsThroughStencilVolumesAndOntoAPlane) {
     }
 }
 
+// A ball of clear glass floats over a lit floor under the sun straight above, with its focus at the floor. Without caustics its shadow is a little darker than the floor beside it, and with them the ball gathers the light it lets through into a spot under it brighter than the floor beside it, on the modern tier, while the portable tier keeps the plain shadow.
+TEST_P(GpuRenderer3DTest, FocusesTheLightThatAGlassBallLetsThroughIntoACaustic) {
+    if (!castsShadows()) {
+        GTEST_SKIP() << kNoShadows;
+    }
+
+    graphics3d::MeshData3D floorData;
+    floorData.positions = {{-20.0F, 0.0F, 20.0F}, {20.0F, 0.0F, 20.0F}, {20.0F, 0.0F, -20.0F}, {-20.0F, 0.0F, -20.0F}};
+    floorData.normals.assign(4, {0.0F, 1.0F, 0.0F});
+    floorData.indices = {0, 1, 2, 0, 2, 3};
+    addLit(graphics3d::Mesh3D::create(fixture->engine().getGraphics(), floorData), math::Mat4::identity());
+    const graphics3d::Mesh3D ball = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), graphics3d::Primitives3D::sphere({.radius = 0.8F, .widthSegments = 64, .heightSegments = 32}));
+    graphics3d::Material3D::Options glass{.roughness = 0.0F, .transmission = 1.0F, .refraction = graphics3d::Material3D::Refraction::Sphere, .thickness = 1.6F};
+    const graphics3d::MeshInstance3D placed = world->add({.mesh = ball, .materials = {graphics3d::Material3D::create(glass)}, .transform = math::Mat4::compose({0.0F, 1.6F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})});
+    static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = {0.0F, -1.0F, 0.0F}, .castsShadows = true}));
+    camera.position = {0.0F, 6.0F, 6.0F};
+    camera.lookAt({0.0F, 0.0F, 0.0F});
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
+    const math::Vec3 under = camera.project({0.0F, 0.0F, 0.0F}, destination);
+    const math::Vec3 beside = camera.project({3.0F, 0.0F, 0.0F}, destination);
+    const auto read = [&](math::Vec3 pixel) { return readLight(readScene(), static_cast<int>(pixel.x), static_cast<int>(pixel.y)); };
+
+    const float aside = read(beside);
+    const float plain = read(under);
+    ASSERT_GT(aside, 0.05F);
+    EXPECT_LT(plain, aside);
+
+    glass.caustics = true;
+    world->setMaterials(placed, {graphics3d::Material3D::create(glass)});
+    const float focused = read(under);
+    const graphics3d::Renderer3D& renderer = fixture->engine().getService<haylen::graphics3d::Renderer3D>();
+    if (renderer.getTier() != graphics3d::Tier3D::Modern) {
+        EXPECT_NEAR(focused, plain, kLightTolerance);
+        return;
+    }
+
+    EXPECT_GT(focused, aside * 1.5F);
+    EXPECT_NEAR(read(beside), aside, kLightTolerance);
+}
+
 // An opaque cube and a cube of red glass over a lit floor, under the sun with one and four cascades and under a spot light: the opaque cube keeps the floor under it dark, while the glass lets the light through its two faces, tinted by its base color, so the floor under it takes the red of the light it lets through and almost none of the green.
 TEST_P(GpuRenderer3DTest, TintsTheShadowOfColoredGlassAndKeepsItLighterThanAnOpaqueOne) {
     if (!castsShadows()) {

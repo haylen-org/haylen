@@ -89,6 +89,7 @@ void Material3D::describe(core::TypeBuilder<Material3D>& type) {
     describeOption<&Options::attenuationColor>(type, "attenuationColor", {.group = "Transmission", .hint = "The color that the light takes inside the volume."});
     describeOption<&Options::attenuationDistance>(type, "attenuationDistance", {.unit = "meters", .group = "Transmission", .hint = "The distance after which the light inside the volume takes the attenuation color."});
     describeOption<&Options::dispersion>(type, "dispersion", {.group = "Transmission", .hint = "How far the index of refraction spreads over the colors, 20 over the Abbe number of the glass."});
+    describeOption<&Options::caustics>(type, "caustics", {.group = "Transmission", .hint = "Whether the volume focuses the light it lets through into caustics on what lies behind it."});
 
     describeOption<&Options::specular>(type, "specular", {.range = share, .group = "Specular", .hint = "The strength of the reflection of a dielectric."});
     describeOption<&Options::specularColor>(type, "specularColor", {.group = "Specular", .hint = "The tint of the reflection of a dielectric."});
