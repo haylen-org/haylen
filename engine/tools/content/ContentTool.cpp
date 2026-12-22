@@ -15,9 +15,6 @@
 #include "content/BootstrapWriter.hpp"
 #include "content/BytecodeCompiler.hpp"
 #include "content/ChannelPublisher.hpp"
-#include "content/CollisionBaker.hpp"
-#include "content/ExrConverter.hpp"
-#include "content/FractureBaker.hpp"
 #include "content/RecordCache.hpp"
 #include "content/ReleaseBuilder.hpp"
 #include "content/ReleasePackage.hpp"
@@ -31,6 +28,9 @@
 #include "haylen/core/Variant.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/io/Path.hpp"
+#include "model/CollisionBaker.hpp"
+#include "model/ExrConverter.hpp"
+#include "model/FractureBaker.hpp"
 
 namespace haylen::tools::content {
 
@@ -428,10 +428,10 @@ void ContentTool::runCollision(Arguments& arguments) {
     const std::filesystem::path app = arguments.takeOption("app");
     const std::string model = arguments.takeOption("model");
     const std::string target = arguments.takeOptional("output").value_or(model);
-    const auto options = readBake<CollisionBaker::Options>(arguments);
+    const auto options = readBake<model::CollisionBaker::Options>(arguments);
     arguments.finish();
 
-    for (const CollisionBaker::Split& split : CollisionBaker::bake(app, model, target, options)) {
+    for (const model::CollisionBaker::Split& split : model::CollisionBaker::bake(app, model, target, options)) {
         output << std::format("Split the collider of the node {} into {} convex hulls.\n", split.node, split.hulls);
     }
 
@@ -444,9 +444,9 @@ void ContentTool::runFracture(Arguments& arguments) {
     const std::string model = arguments.takeOption("model");
     const std::string node = arguments.takeOption("node");
     const std::string target = arguments.takeOptional("output").value_or(model);
-    const auto options = readBake<FractureBaker::Options>(arguments);
+    const auto options = readBake<model::FractureBaker::Options>(arguments);
     arguments.finish();
-    const FractureBaker::Result result = FractureBaker::bake(app, model, target, node, options);
+    const model::FractureBaker::Result result = model::FractureBaker::bake(app, model, target, node, options);
     output << std::format("Split the node {} into {} pieces.\n", result.node, result.pieces);
     output << std::format("Wrote the pieces into \"{}\".\n", target);
 }
@@ -562,7 +562,7 @@ void ContentTool::runTexture(Arguments& arguments) {
     const std::filesystem::path target = arguments.takeOption("output");
     arguments.finish();
 
-    const ExrConverter::Result result = ExrConverter::convert(input, target);
+    const model::ExrConverter::Result result = model::ExrConverter::convert(input, target);
     output << std::format("Wrote the texture of {} by {} pixels with {} levels into \"{}\".\n", result.width, result.height, result.levels, target.generic_string());
 }
 

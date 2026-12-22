@@ -1,4 +1,4 @@
-#include "content/FractureBaker.hpp"
+#include "model/FractureBaker.hpp"
 
 #include <format>
 #include <limits>
@@ -11,7 +11,7 @@
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/io/Package.hpp"
 
-namespace haylen::tools::content {
+namespace haylen::tools::model {
 
 void FractureBaker::Options::describe(core::TypeBuilder<Options>& type) {
     const auto most = static_cast<double>(physics3d::Fracture3D::kMaxVoronoiPieces);
@@ -93,4 +93,4 @@ void FractureBaker::writePieces(GltfFileWriter& writer, const gltf::Document& do
     json["scenes"].push_back({{"name", std::format("{} pieces", name)}, {"nodes", roots}, {"extras", {{"fracture", {{"node", node}}}}}});
 }
 
-} // namespace haylen::tools::content
+} // namespace haylen::tools::model

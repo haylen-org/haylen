@@ -1,4 +1,4 @@
-#include "content/ExrConverter.hpp"
+#include "model/ExrConverter.hpp"
 
 #include <exr.h>
 
@@ -13,11 +13,11 @@
 #include <stdexcept>
 #include <utility>
 
-#include "content/KtxFileWriter.hpp"
 #include "graphics/KtxTexture.hpp"
 #include "haylen/graphics/Image.hpp"
+#include "model/KtxFileWriter.hpp"
 
-namespace haylen::tools::content {
+namespace haylen::tools::model {
 
 void ExrConverter::Release::operator()(void* memory) const noexcept {
     std::free(memory);
@@ -233,4 +233,4 @@ std::string ExrConverter::describe(std::string_view file) {
     return file.empty() ? std::string("The OpenEXR image") : "The OpenEXR image \"" + std::string(file) + "\"";
 }
 
-} // namespace haylen::tools::content
+} // namespace haylen::tools::model

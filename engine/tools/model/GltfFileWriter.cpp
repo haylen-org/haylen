@@ -1,4 +1,4 @@
-#include "content/GltfFileWriter.hpp"
+#include "model/GltfFileWriter.hpp"
 
 #include <algorithm>
 #include <bit>
@@ -10,7 +10,7 @@
 #include "3d/gltf/GlbContainer.hpp"
 #include "core/Base64.hpp"
 
-namespace haylen::tools::content {
+namespace haylen::tools::model {
 
 GltfFileWriter::GltfFileWriter(const io::Package& package, std::string_view model) : original(package.readAsset(model)), glb(gltf::GlbContainer::isGlb(original)) {
     const std::size_t jsonStart = glb ? gltf::GlbContainer::kHeaderSize + gltf::GlbContainer::kChunkHeaderSize : 0;
@@ -86,4 +86,4 @@ void GltfFileWriter::appendWord(std::vector<std::uint8_t>& bytes, std::uint32_t 
     }
 }
 
-} // namespace haylen::tools::content
+} // namespace haylen::tools::model

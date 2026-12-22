@@ -102,20 +102,20 @@ class DependenciesTest:
                 unkeyed.append(name)
         assert unkeyed == []
 
-    def test_convex_decomposition_stays_in_the_content_tool(self):
-        """V-HACD splits meshes for the content tool alone, so only its sources include it and only its library links it, and no app carries it."""
+    def test_convex_decomposition_stays_in_the_model_tool(self):
+        """V-HACD splits meshes for the model tool alone, so only its sources include it and only its library links it, and no app carries it."""
         including = [name for name in TrackedFiles.names("engine") if PurePosixPath(name).suffix in (".cpp", ".hpp") and "VHACD.h" in (Repository.ROOT / name).read_text(encoding="utf-8")]
         assert including
-        assert [name for name in including if not name.startswith("engine/tools/content/")] == []
+        assert [name for name in including if not name.startswith("engine/tools/model/")] == []
         linking = [name for name in TrackedFiles.names("*CMakeLists.txt", "*.cmake") if "haylen-vhacd" in (Repository.ROOT / name).read_text(encoding="utf-8")]
-        assert linking == ["engine/tools/content/CMakeLists.txt"]
+        assert linking == ["engine/tools/model/CMakeLists.txt"]
 
-    def test_openexr_stays_in_the_content_tool(self):
-        """TinyEXR reads OpenEXR images for the content tool alone, which converts them into KTX2 textures while an app builds, so only its sources include it, only its library links it and no device reads an OpenEXR file."""
+    def test_openexr_stays_in_the_model_tool(self):
+        """TinyEXR reads OpenEXR images for the model tool alone, which converts them into KTX2 textures while an app builds, so only its sources include it, only its library links it and no device reads an OpenEXR file."""
         including = [name for name in TrackedFiles.names("engine") if PurePosixPath(name).suffix in (".cpp", ".hpp") and "<exr.h>" in (Repository.ROOT / name).read_text(encoding="utf-8")]
-        assert including == ["engine/tools/content/ExrConverter.cpp"]
+        assert including == ["engine/tools/model/ExrConverter.cpp"]
         linking = [name for name in TrackedFiles.names("*CMakeLists.txt", "*.cmake") if "haylen-tinyexr" in (Repository.ROOT / name).read_text(encoding="utf-8")]
-        assert linking == ["engine/tools/content/CMakeLists.txt"]
+        assert linking == ["engine/tools/model/CMakeLists.txt"]
 
     def test_no_file_of_the_engine_names_a_library_of_immediate_guis(self):
         naming = [name for name in TrackedFiles.names("engine") if DependenciesTest.IMMEDIATE_GUI.search((Repository.ROOT / name).read_bytes())]

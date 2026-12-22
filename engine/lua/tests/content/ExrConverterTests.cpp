@@ -13,10 +13,10 @@
 #include <vector>
 
 #include "content/ContentTool.hpp"
-#include "content/ExrConverter.hpp"
 #include "haylen/graphics/TextureImage.hpp"
 #include "haylen/math/ColorSpace.hpp"
 #include "math/HalfFloat.hpp"
+#include "model/ExrConverter.hpp"
 #include "support/TemporaryDirectory.hpp"
 #include "support/TestFiles.hpp"
 
@@ -118,7 +118,7 @@ class ExrConverterTest : public ::testing::Test {
 
     static std::string refusal(const std::vector<std::uint8_t>& image, int maxSide = 16384) {
         try {
-            (void)tools::content::ExrConverter::decode(image, maxSide, "skies/sky.exr");
+            (void)tools::model::ExrConverter::decode(image, maxSide, "skies/sky.exr");
         } catch (const std::runtime_error& error) {
             return error.what();
         }

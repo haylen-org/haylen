@@ -1,4 +1,4 @@
-#include "content/KtxFileWriter.hpp"
+#include "model/KtxFileWriter.hpp"
 
 #include <zstd.h>
 
@@ -9,7 +9,7 @@
 
 #include "graphics/KtxTexture.hpp"
 
-namespace haylen::tools::content {
+namespace haylen::tools::model {
 
 // The file holds the identifier and the header, the level index with the largest level first, the data format descriptor and the levels with the smallest first, as KTX2 lays them out, without the alignment that a supercompressed file leaves out.
 std::vector<std::uint8_t> KtxFileWriter::writeHalfFloats(int width, int height, std::span<const std::vector<std::uint16_t>> levels) {
@@ -132,4 +132,4 @@ void KtxFileWriter::putLong(std::vector<std::uint8_t>& bytes, std::size_t offset
     }
 }
 
-} // namespace haylen::tools::content
+} // namespace haylen::tools::model

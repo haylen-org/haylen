@@ -19,7 +19,7 @@ struct exr_context;
 struct exr_image;
 struct exr_part;
 
-namespace haylen::tools::content {
+namespace haylen::tools::model {
 
 // Converts an OpenEXR image of an app into the KTX2 texture of its linear light, half floats with mip levels that average the light, since no device of an app reads OpenEXR. The image is the first part of the file, its channels `R`, `G`, `B` and `A`, its luminance `Y` alone as gray, or its luminance and chroma, with an alpha of 1 where it has no `A`, and the light moves from the primaries and the white point that the file declares to those of sRGB.
 class ExrConverter final {
@@ -71,4 +71,4 @@ class ExrConverter final {
     [[nodiscard]] static std::string describe(std::string_view file);
 };
 
-} // namespace haylen::tools::content
+} // namespace haylen::tools::model

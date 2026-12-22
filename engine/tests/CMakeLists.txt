@@ -922,7 +922,7 @@ if(HAYLEN_BUILD_FUZZERS)
 
   add_executable(haylen-exr-fuzzer fuzz/ExrFuzzer.cpp)
   set_target_properties(haylen-exr-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
-  target_link_libraries(haylen-exr-fuzzer PRIVATE haylen-content-tool haylen::headless)
+  target_link_libraries(haylen-exr-fuzzer PRIVATE haylen-model-tool haylen::headless)
   target_link_options(haylen-exr-fuzzer PRIVATE -fsanitize=fuzzer)
   haylen_enable_warnings(haylen-exr-fuzzer)
 

@@ -1,4 +1,4 @@
-#include "content/CollisionBaker.hpp"
+#include "model/CollisionBaker.hpp"
 
 #include <VHACD.h>
 
@@ -13,7 +13,7 @@
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/io/Package.hpp"
 
-namespace haylen::tools::content {
+namespace haylen::tools::model {
 
 // The values that V-HACD takes have no upper bound of their own, so a bake asks for as much work as it names.
 void CollisionBaker::Options::describe(core::TypeBuilder<Options>& type) {
@@ -139,4 +139,4 @@ void CollisionBaker::writeHulls(GltfFileWriter& writer, std::size_t node, const 
     }
 }
 
-} // namespace haylen::tools::content
+} // namespace haylen::tools::model

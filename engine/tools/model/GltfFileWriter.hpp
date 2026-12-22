@@ -11,7 +11,7 @@
 #include "haylen/io/Package.hpp"
 #include "haylen/math/Vec3.hpp"
 
-namespace haylen::tools::content {
+namespace haylen::tools::model {
 
 // Rewrites the JSON of a glTF file of the content of an app, as the bakers of the content tool do: it opens the file as it is, adds data in a buffer of its own, a `data:` URI, and writes the result as a GLB file that keeps its binary chunk or as a `.gltf` file.
 class GltfFileWriter final {
@@ -40,4 +40,4 @@ class GltfFileWriter final {
     std::vector<std::uint8_t> data;
 };
 
-} // namespace haylen::tools::content
+} // namespace haylen::tools::model

@@ -5,7 +5,7 @@
 #include <span>
 #include <vector>
 
-namespace haylen::tools::content {
+namespace haylen::tools::model {
 
 // Writes the KTX2 file of a flat texture of half floats, red, green, blue and alpha in linear light with the primaries of sRGB, whose mip levels are each supercompressed with Zstandard, which the textures of the engine read on every device.
 class KtxFileWriter final {
@@ -30,4 +30,4 @@ class KtxFileWriter final {
     static void putLong(std::vector<std::uint8_t>& bytes, std::size_t offset, std::uint64_t value);
 };
 
-} // namespace haylen::tools::content
+} // namespace haylen::tools::model

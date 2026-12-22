@@ -2401,6 +2401,7 @@ if(haylen_benchmarks)
 endif()
 
 if((HAYLEN_BUILD_TOOLS OR HAYLEN_BUILD_TESTS) AND HAYLEN_DESKTOP)
+  add_subdirectory(tools/model)
   add_subdirectory(tools/content)
 endif()
 
