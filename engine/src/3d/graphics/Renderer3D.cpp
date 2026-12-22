@@ -616,7 +616,7 @@ struct Renderer3D::State {
         int postHeight = 0;
         gpu::Device::PixelFormat postFormat = gpu::Device::PixelFormat::Rgba16Float;
 
-        // What the effects of the view read and write, the lights with contact shadows in the order of their channels, and the G-buffer with the images of the light of the screen: two depth images that take turns, so the one of the frame before stays for the motion, the image of normals, the motion image, the light of the frame before, and the occlusion, reflections and indirect light.
+        // What the effects of the view read and write, the lights with contact shadows in the order of their channels, and the G-buffer with the images of the light of the screen: two depth images that take turns, so the one of the frame before stays for the motion, the image of normals, the motion image, the light of the frame before, and the occlusion, reflections and indirect light, with their size and the count of their layers, one for each eye that the view draws.
         ViewEffect3D::Needs needs;
         ViewEffect3D::Outputs outputs;
         std::array<ViewEffect3D::ContactLight, 3> contactLights{};
@@ -637,6 +637,7 @@ struct Renderer3D::State {
         graphics::GpuObject<gpu::Device::Image> indirect;
         int surfaceWidth = 0;
         int surfaceHeight = 0;
+        int surfaceViews = 1;
 
         // The frame that the slot drew last, the count of the frames that the slot drew before this one, which the jitter of its antialiasing and the noise of its effects follow, the projection without the jitter of this frame and of the frame before, the matrices and the numbers of the view in the frame before, whether the slot holds that frame, the frames in a row that drew the same camera, instances, surfaces and lights, the frames in a row of those whose effects kept their results, which the antialiasing gathers as one image, whether the antialiasing of the still view stopped settling, so it shows the image it kept and the view draws without jitter while it holds still, whether the frame jittered, and whether an effect or the antialiasing of the view still settles.
         std::uint64_t drawnFrame = 0;
@@ -2605,7 +2606,8 @@ void Renderer3D::State::prepareSurfaces(View& view) {
     }
 
     gpu::Device& gpu = device.getGpu();
-    const bool resized = view.surfaceWidth != view.width || view.surfaceHeight != view.height;
+    const int layers = getViews(view);
+    const bool resized = view.surfaceWidth != view.width || view.surfaceHeight != view.height || view.surfaceViews != layers;
     if (resized) {
         view.surfaceDepths = {};
         view.surfaceNormals = {};
@@ -2616,6 +2618,7 @@ void Renderer3D::State::prepareSurfaces(View& view) {
         view.indirect = {};
         view.surfaceWidth = view.width;
         view.surfaceHeight = view.height;
+        view.surfaceViews = layers;
     }
 
     bool made = false;
@@ -2625,7 +2628,7 @@ void Renderer3D::State::prepareSurfaces(View& view) {
             return;
         }
 
-        image = device.own(gpu.makeImage({.width = view.width, .height = view.height, .format = format, .kind = kind, .label = label}));
+        image = device.own(gpu.makeImage({.type = layers > 1 ? gpu::Device::TextureType::Array : gpu::Device::TextureType::Flat, .width = view.width, .height = view.height, .layers = layers, .format = format, .kind = kind, .label = label}));
         made = true;
     };
     // clang-format on
@@ -4956,13 +4959,13 @@ void Renderer3D::State::drawSurfaces(View& view) {
         {.image = view.motion.get(), .load = gpu::Device::Load::Clear, .clear = math::Color::transparent()},
     }};
     const gpu::Device::DepthStencilAttachment depthAttachment{.image = view.surfaceDepths[view.depthIndex].get(), .depthLoad = gpu::Device::Load::Clear, .depthStore = gpu::Device::Store::Store, .clearDepth = depth.reversedDepth ? 0.0F : 1.0F};
-    composer.beginPass({.colors = std::span(colors.data(), moving ? 2 : 1), .depthStencil = depthAttachment, .label = "haylen-gbuffer3d-pass"});
+    composer.beginPass({.colors = std::span(colors.data(), moving ? 2 : 1), .depthStencil = depthAttachment, .label = "haylen-gbuffer3d-pass", .views = getViews(view)});
     ++stats.passes;
 
     const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
     gpu.applyViewport(pixels);
     gpu.applyScissor(pixels);
-    drawDepthSurfaces(view, Queue::Mask, (view.logarithmicDepth ? kLogDepthBit : 0U) | (moving ? kMotionBit : 0U), false);
+    drawDepthSurfaces(view, Queue::Mask, getViewBits(view) | (moving ? kMotionBit : 0U), false);
     composer.endPass();
 }
 
@@ -5635,8 +5638,9 @@ void Renderer3D::State::keepLight(const View& view) {
     bindings.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
     const LuminanceBlock settings{.settings = {1.0F / view.exposure, view.compresses ? 1.0F : 0.0F, 0.0F, 0.0F}};
     const gpu::Device::ColorAttachment color{.image = view.previousLight.get(), .load = gpu::Device::Load::DontCare};
-    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *historyShader, 0, "history3d", ViewEffect3D::kLightFormat, gpu::Device::ColorMask::All);
-    ScreenPass3D::draw(device, composer, color, view.width, view.height, pipeline, bindings, std::as_bytes(std::span(&settings, 1)), "haylen-history3d-pass");
+    const int passViews = getViews(view);
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *historyShader, 0, "history3d", {}, ViewEffect3D::kLightFormat, gpu::Device::ColorMask::All, passViews);
+    ScreenPass3D::draw(device, composer, color, view.width, view.height, pipeline, bindings, std::as_bytes(std::span(&settings, 1)), "haylen-history3d-pass", passViews);
     ++stats.passes;
     ++stats.drawCalls;
 }
@@ -5837,11 +5841,12 @@ bool Renderer3D::State::canMergeEyes(const View& first, const View& second) {
     return true;
 }
 
-// A view fits a pass of two views when nothing reads its G-buffer, it takes no logarithmic depth and no background with a depth, which each eye measures on its own, and its surfaces draw in one pass, without weighted transparency, transmission or the light that blended surfaces add. Its antialiasing, its effects of the lens and the display, its automatic exposure and its resolution scale run on both eyes at once.
+// A view fits a pass of two views when it takes no logarithmic depth and no background with a depth, which each eye measures on its own, its surfaces draw in one pass, without weighted transparency, transmission or the light that blended surfaces add, and only its antialiasing and its effects of the lens read its G-buffer, not the effects of the screen, the volumes and planar shadows of its lights, soft surfaces, outlines, masks, anchors or the depth of its debug drawing. Its G-buffer, antialiasing, effects of the lens and the display, automatic exposure and resolution scale then run on both eyes at once.
 bool Renderer3D::State::fitsStereoPass(const View& view) noexcept {
     const bool plain = !view.logarithmicDepth && !view.camera.background.depth.isValid();
     const bool onePass = view.weightedDraws == 0 && view.transmissiveDraws == 0 && !view.keepsAdded;
-    return plain && onePass && !drawsGBuffer(view);
+    const bool readsApart = view.softDraws > 0 || !view.effects.empty() || view.screenShadowCount > 0 || view.anchorCamera != nullptr || !view.outlineDraws.empty() || view.debugTests || view.postMaskCount > 0;
+    return plain && onePass && !readsApart;
 }
 
 // A shader draws the surfaces of a pass of two views when its variants take `stereo` and none of them writes the depth of the points that its hook moves, which follows the matrix of one eye. The answer stays with the contents of the shader, so a frame that draws what the frame before drew asks no shader again.

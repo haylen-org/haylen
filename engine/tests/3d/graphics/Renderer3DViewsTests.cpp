@@ -107,6 +107,17 @@ class Renderer3DViewsTest : public ::testing::Test {
         return count;
     }
 
+    // Counts the passes of the last frame that draw the count of views into the G-buffers of the views.
+    [[nodiscard]] int countGBufferPasses(int views) {
+        int count = 0;
+        for (const gpu::NullDevice::PassRecord& pass : getGpu().getLastFrame().passes) {
+            const bool gBuffer = pass.groups.find("haylen-gbuffer3d") != std::string::npos;
+            count += gBuffer && pass.views == views ? 1 : 0;
+        }
+
+        return count;
+    }
+
     // Returns the sentence of the refusal of the call, or an empty one when it draws.
     [[nodiscard]] static std::string refusal(const std::function<void()>& call) {
         try {
@@ -388,6 +399,14 @@ TEST_F(Renderer3DViewsTest, DrawsBothEyesOfAnXrSessionInOnePassOfTwoViews) {
     EXPECT_EQ(getRenderer().getStats().stereoViews, 1U);
     EXPECT_GT(countStepPasses(gpu::Device::kMultiviewViews), 3);
     EXPECT_EQ(countStepPasses(1), 5);
+    EXPECT_EQ(engine.getError(), nullptr);
+
+    // An antialiasing that follows the motion of the surfaces reads the G-buffer, which both eyes draw in one pass of two views too.
+    group.antialiasing = "temporal";
+    fixture.frames(2);
+    EXPECT_EQ(getRenderer().getStats().stereoViews, 1U);
+    EXPECT_EQ(countGBufferPasses(gpu::Device::kMultiviewViews), 1);
+    EXPECT_EQ(countGBufferPasses(1), 0);
     EXPECT_EQ(engine.getError(), nullptr);
 
     group.logarithmicDepth = true;

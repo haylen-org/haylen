@@ -662,4 +662,4 @@ void main() {
 @variants * (additive) [uv] [color] (soft) [logdepth] [skin] [morph]
 @variants * (stereo) [uv] [color] [mask] [skin] [morph]
 @variants * (stereo) (lit) [normal|normal tangent] [uv] [color] [mask] [shadows|shadows pcss|shadows moments|shadows pcss moments] [skin] [morph]
-@variants * (stereo) (gbuffer) [normal|normal tangent] [uv] [color] [mask] [skin] [morph]
+@variants * (stereo) (gbuffer) [normal|normal tangent] [uv] [color] [mask] [motion] [skin] [morph]

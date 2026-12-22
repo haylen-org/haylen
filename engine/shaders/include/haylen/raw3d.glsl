@@ -227,4 +227,4 @@ void haylen_raw_write(vec4 color, vec3 world_position, vec3 object_position) {
 @variants * (caster) (transmittance) [skin] [morph]
 @variants * (additive) [logdepth] [skin] [morph]
 @variants * (stereo) [mask] [skin] [morph]
-@variants * (stereo) (gbuffer) [mask] [skin] [morph]
+@variants * (stereo) (gbuffer) [mask] [motion] [skin] [morph]
