@@ -61,7 +61,8 @@
                         "platforms": {"$ref": "#/$defs/platforms"},
                         "cmake": {"$ref": "#/$defs/path", "description": "The folder of the CMake project of the library."},
                         "prebuilt": {"$ref": "#/$defs/path", "description": "The folder of the prebuilt binaries, whose haylen-engine-part.json lists them by target."},
-                        "entry": {"type": "string", "pattern": "^haylen_plugin_[a-z][a-z0-9]*(_[a-z0-9]+)*$", "description": "The entry of the plugin contract, haylen_plugin_ followed by the id of the plugin with underscores, which fills the definition of the plugin."}
+                        "entry": {"type": "string", "pattern": "^haylen_plugin_[a-z][a-z0-9]*(_[a-z0-9]+)*$", "description": "The entry of the plugin contract, haylen_plugin_ followed by the id of the plugin with underscores, which fills the definition of the plugin."},
+                        "scope": {"enum": ["engine", "process"], "description": "Whether the plugin starts with each engine, the default, or once with the process before its first app, which lets it provide, wrap or take the services of the platform and the executor of the jobs of every engine. The definition of the plugin names the same scope."}
                     }
                 },
                 "apple": {

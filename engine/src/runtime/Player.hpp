@@ -77,6 +77,9 @@ class Player final {
     // What the player hands every engine that it makes and the plugin set of each one: the kernel, the window and the launches of the player, the native views of the process, why the engine of the app that plays started and whether the mix may play through the audio device of the system.
     [[nodiscard]] static core::Engine::Setup getEngineSetup() noexcept;
 
+    // Loads the libraries of the plugins of the app that the list of `--plugins` names, before the first launch phase starts the plugins of the process among them, unless the program carries the bootstrap of a release, which links in the plugins of its app. An empty list loads nothing. Returns `false` once a library cannot load, which ends the process with the status 1 and the failure in the log.
+    static bool loadPlugins(const std::filesystem::path& list);
+
     // Starts the plugin of the runtime and the plugins of the process that the runtime of the process adds, those of `core::Application::configureProcess` unless it names others, and runs the launch phases up to this one, which each platform runtime calls at the point of the platform that the phase names, while the first app runs the phases that are left. Returns `false` once the process ends before its first app, because a plugin of the process asked for it or could not start, with the status that `getExitStatus` then answers.
     static bool launchProcess(core::Kernel::Phase phase);
 

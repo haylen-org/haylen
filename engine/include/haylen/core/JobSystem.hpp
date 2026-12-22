@@ -16,6 +16,7 @@
 #include <type_traits>
 #include <utility>
 
+#include "haylen/core/ExecutorClient.hpp"
 #include "haylen/core/FunctionRef.hpp"
 #include "haylen/core/InplaceFunction.hpp"
 #include "haylen/core/Lifetime.hpp"
@@ -78,7 +79,8 @@ class JobSystem final {
 
     using ErrorHandler = std::function<void(const std::string&)>;
 
-    explicit JobSystem(ErrorHandler errorHandler, Workers workers = Workers::Processors);
+    // A job system with an executor, which a plugin of the process provides as `haylen.core.Executor`, runs its jobs on the threads of the executor instead of workers of its own, and splits parallel work by the threads of its task pool.
+    explicit JobSystem(ErrorHandler errorHandler, Workers workers = Workers::Processors, ExecutorClient threads = {});
     ~JobSystem();
 
     JobSystem(const JobSystem&) = delete;
@@ -166,7 +168,8 @@ class JobSystem final {
     // The most helpers one `parallelFor` schedules, whose handles it keeps on its stack.
     static constexpr std::size_t kMaxHelpers = 63;
 
-    [[nodiscard]] static std::unique_ptr<varn::runtime::Scheduler> makeScheduler(Workers workers, std::size_t taskWorkers);
+    [[nodiscard]] static std::size_t countWorkers(Workers workers, const ExecutorClient& threads);
+    [[nodiscard]] static std::unique_ptr<varn::runtime::Scheduler> makeScheduler(Workers workers, std::size_t taskWorkers, const ExecutorClient& threads);
     [[nodiscard]] TaskHandle scheduleTask(InplaceFunction<void()> work, const Options& options);
 
     // Hands a task whose dependencies finished, with the reference that the ready queue of its pool holds, to that queue, or to the store to cancel once the job system stopped.
@@ -185,6 +188,7 @@ class JobSystem final {
     }
 
     ErrorHandler onError;
+    ExecutorClient executor;
     std::size_t workerCount;
     std::thread::id frameThread = std::this_thread::get_id();
     std::shared_ptr<TaskStore> store;

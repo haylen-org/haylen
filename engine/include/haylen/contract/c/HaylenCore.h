@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `8b840e47d7940399e626a6c591af2f5d8cde66d208102968f0b962b236e5b46f`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `60c45ec33994e94e4a1cff7cdc022c81a8ce3b5f908098f9bef9a2bc934cfffb`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -281,6 +281,15 @@ typedef struct HaylenCoreJobsQueueOptions {
 
 // The id of the type of `HaylenCoreJobsQueueOptions`, the hash of `haylen.core.Jobs.QueueOptions`.
 static const uint64_t HAYLEN_CORE_JOBS_QUEUE_OPTIONS_TYPE = 0x8C0B4C6EC679DB0EULL;
+
+// What a turn of a pool receives on the thread of the executor that runs it.
+typedef struct HaylenCoreExecutorTurn {
+    HaylenStruct header;
+    uint32_t pool;
+} HaylenCoreExecutorTurn;
+
+// The id of the type of `HaylenCoreExecutorTurn`, the hash of `haylen.core.Executor.Turn`.
+static const uint64_t HAYLEN_CORE_EXECUTOR_TURN_TYPE = 0x2692A0AD48D41959ULL;
 
 // Where the engine is in its frames.
 typedef struct HaylenCoreFramesMarker {
@@ -579,6 +588,17 @@ typedef struct HaylenCoreJobsTable {
     // Lets a serial queue go once its jobs ended.
     HaylenResult (*destroyQueue)(void* self, HaylenHandle queue, HaylenError* error);
 } HaylenCoreJobsTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenCoreExecutorTable`.
+static const char HAYLEN_CORE_EXECUTOR_SERVICE[] = "haylen.core.Executor";
+
+// The threads that run the jobs of every engine of the process, which a plugin of the process provides where a platform or an app keeps pools of threads of its own, such as a console that gives each kind of work cores of its own. The job system of each engine keeps its queues, the order of its jobs and their cancellation, and hands the executor one turn of a pool at a time, in which a thread of the pool runs the next job that waits there.
+typedef struct HaylenCoreExecutorTable {
+    // Returns how many threads run the turns of a pool at once, which the job system splits parallel work by.
+    uint32_t (*getWorkerCount)(void* self, uint32_t pool);
+    // Runs a turn of a pool on one of its threads. The executor invokes the turn once on that thread and releases it there after the invocation returns, or releases it without invoking it once the executor stops, and the job system that posted it waits for that release before it stops, so the executor runs or releases every turn it took. A post that fails takes no turn, which stays with the caller.
+    HaylenResult (*post)(void* self, uint32_t pool, HaylenCallback turn, HaylenError* error);
+} HaylenCoreExecutorTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenCoreFramesTable`.
 static const char HAYLEN_CORE_FRAMES_SERVICE[] = "haylen.core.Frames";

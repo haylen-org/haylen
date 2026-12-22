@@ -83,7 +83,9 @@ class ResolvedProject:
             "contributions": [contribution.describe() for contribution in self.contributions],
             "settings": self.setting_origins(),
             "nativeLibraries": [{"name": library.name, "owner": library.owner, "static": library.static} for library in self.native_libraries],
-            "engineParts": [{"plugin": part.id, "entry": part.entry, "prebuilt": [library.text for library in part.slices]} for part in self.engine_parts],
+            "engineParts": [
+                {"plugin": part.id, "entry": part.entry, "scope": part.scope, "chooses": list(part.chooses), "prebuilt": [library.text for library in part.slices]} for part in self.engine_parts
+            ],
             "builtInPlugins": [plugin.id for plugin in self.built_in_plugins],
             "permissions": dict(self.permissions),
         }

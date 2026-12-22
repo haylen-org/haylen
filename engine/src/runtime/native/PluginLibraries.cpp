@@ -1,10 +1,13 @@
 #include "runtime/native/PluginLibraries.hpp"
 
+#include <cstddef>
 #include <format>
 #include <fstream>
 #include <iterator>
 #include <stdexcept>
+#include <string>
 #include <utility>
+#include <vector>
 
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
@@ -19,12 +22,17 @@ void PluginLibraries::load(const std::filesystem::path& list) {
 
     for (const Listed& plugin : read(list)) {
         const HaylenPluginEntry entry = open(plugin);
-        const std::string& id = ids.emplace_back(plugin.id);
-        entries.push_back({.id = id, .entry = entry});
+        const std::string& id = names.emplace_back(plugin.id);
+        std::vector<std::string_view>& chooses = choices.emplace_back();
+        for (const std::string& service : plugin.chooses) {
+            chooses.emplace_back(names.emplace_back(service));
+        }
+
+        entries.push_back({.id = id, .entry = entry, .scope = plugin.scope, .chooses = chooses});
     }
 }
 
-// The list is `{"plugins": [{"id", "library", "entry"}]}`, which the tooling writes into the build folder of the app, and a library without a folder of its own sits next to the list. A list that breaks this form is outdated or damaged, so its error says how to write it again.
+// The list is `{"plugins": [{"id", "library", "entry", "scope", "chooses"}]}`, which the tooling writes into the build folder of the app, and a library without a folder of its own sits next to the list. A list that breaks this form is outdated or damaged, so its error says how to write it again.
 std::vector<PluginLibraries::Listed> PluginLibraries::read(const std::filesystem::path& list) {
     std::ifstream stream(list, std::ios::binary);
     if (!stream) {
@@ -46,9 +54,16 @@ std::vector<PluginLibraries::Listed> PluginLibraries::readList(const core::JsonR
     std::vector<Listed> listed;
     listed.reserve(plugins.size());
     for (std::size_t index = 0; index < plugins.size(); ++index) {
-        const core::JsonReader plugin = plugins.item(index).requireObject({"id", "library", "entry"});
+        const core::JsonReader plugin = plugins.item(index).requireObject({"id", "library", "entry", "scope", "chooses"});
         const std::filesystem::path library = readNonEmpty(plugin.at("library"));
-        listed.push_back({.id = readNonEmpty(plugin.at("id")), .library = library.is_absolute() ? library : folder / library, .entry = readNonEmpty(plugin.at("entry"))});
+        const core::JsonReader chosen = plugin.at("chooses").requireList();
+        std::vector<std::string> chooses;
+        chooses.reserve(chosen.size());
+        for (std::size_t service = 0; service < chosen.size(); ++service) {
+            chooses.push_back(readNonEmpty(chosen.item(service)));
+        }
+
+        listed.push_back({.id = readNonEmpty(plugin.at("id")), .library = library.is_absolute() ? library : folder / library, .entry = readNonEmpty(plugin.at("entry")), .scope = plugin.at("scope").readName<core::PluginDefinition::Scope>(), .chooses = std::move(chooses)});
     }
 
     return listed;

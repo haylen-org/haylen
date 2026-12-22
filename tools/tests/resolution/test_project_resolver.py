@@ -216,7 +216,21 @@ class ProjectResolverTest:
             ("camera-kit", camera.resolve() / "engine", "haylen_plugin_camera_kit", "haylen-plugin-camera-kit")
         ]
         assert [(library.name, library.owner) for library in project.native_libraries] == [("camera-kit", "camera-kit")]
-        assert project.describe()["engineParts"] == [{"plugin": "camera-kit", "entry": "haylen_plugin_camera_kit", "prebuilt": []}]
+        assert project.describe()["engineParts"] == [{"plugin": "camera-kit", "entry": "haylen_plugin_camera_kit", "scope": "engine", "chooses": [], "prebuilt": []}]
+
+    def test_a_part_of_the_process_takes_the_services_that_the_app_chooses_it_for(self, tmp_path):
+        fixture = ToolingFixture(tmp_path)
+        fixture.sdk()
+        choose = {"haylen.platform.Clipboard": "studio", "haylen.core.Executor": "studio", "haylen.physics2d.Backends2D": "maps"}
+        app = fixture.app({"plugins": {"studio": {}, "maps": {}}, "engine": {"choose": choose}})
+        for plugin, scope in (("studio", "process"), ("maps", "engine")):
+            folder = fixture.plugin(app, plugin, {"parts": {"lua": {}, "engine": {"cmake": "engine", "entry": f"haylen_plugin_{plugin}", "scope": scope}}})
+            (folder / "engine").mkdir()
+            (folder / "engine" / "CMakeLists.txt").write_text("", encoding="utf-8")
+
+        parts = fixture.resolve(app).primary.engine_parts
+
+        assert [(part.id, part.scope, part.chooses) for part in parts] == [("studio", "process", ("haylen.platform.Clipboard", "haylen.core.Executor")), ("maps", "engine", ())]
 
     def test_takes_the_prebuilt_slices_of_each_architecture_and_refuses_another_contract_and_other_bytes(self, tmp_path):
         fixture = ToolingFixture(tmp_path)
@@ -231,7 +245,7 @@ class ProjectResolverTest:
         files = [[part.path(library.file).read_bytes() for part in project.engine_parts for library in part.slices] for project in both.projects]
         assert files == [[b"arm"], [b"intel"]]
         assert both.primary.engine_parts[0].cmake is None
-        assert both.primary.describe()["engineParts"] == [{"plugin": "camera-kit", "entry": "haylen_plugin_camera_kit", "prebuilt": ["fakeos-arm64-device static"]}]
+        assert both.primary.describe()["engineParts"] == [{"plugin": "camera-kit", "entry": "haylen_plugin_camera_kit", "scope": "engine", "chooses": [], "prebuilt": ["fakeos-arm64-device static"]}]
 
         (camera / "engine" / "arm64.a").write_bytes(b"changed")
         with pytest.raises(DamagedFileError, match=re.escape("holds other bytes than")):

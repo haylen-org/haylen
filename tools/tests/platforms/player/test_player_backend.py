@@ -91,7 +91,7 @@ class PlayerBackendTest:
         library = HostNativeLibraries.SHARED_LIBRARIES[product.primary.platform].format(name="haylen-plugin-camera-kit")
 
         assert PlayerBackendTest.built == [("haylen-plugin-camera-kit", 'the engine part of the plugin "camera-kit"')]
-        assert json.loads(listed.read_text(encoding="utf-8")) == {"plugins": [{"id": "camera-kit", "library": library, "entry": "haylen_plugin_camera_kit"}]}
+        assert json.loads(listed.read_text(encoding="utf-8")) == {"plugins": [{"id": "camera-kit", "library": library, "entry": "haylen_plugin_camera_kit", "scope": "engine", "chooses": []}]}
         assert (listed.parent / library).is_file()
         backend.run(backend.build(prepared), LaunchRequest(None, True, "127.0.0.1", 8000, 4711, {}, ("--test", "PLG-030")))
         command = PlayerBackendTest.RecordedRun.commands[0][0]

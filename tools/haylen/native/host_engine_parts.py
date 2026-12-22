@@ -28,7 +28,7 @@ class HostEngineParts:
         return HostEngineParts.folder(folders) / HostEngineParts.LIST
 
     def place(self, project: ResolvedProject, package: Path, builds: Path, folder: Path, maps: PrefixMaps) -> None:
-        """Builds the target `haylen-plugin-<id>` of every engine part that builds from source with the CMake package of the SDK in `package` and its tree under `builds`, and writes the libraries and their list in load order into `folder`, which it empties first. A project without engine parts gets an empty list, so the player always takes one."""
+        """Builds the target `haylen-plugin-<id>` of every engine part that builds from source with the CMake package of the SDK in `package` and its tree under `builds`, and writes the libraries and their list in load order into `folder`, which it empties first, each with its scope and the services that `haylen.json` chooses a part of the process for. A project without engine parts gets an empty list, so the player always takes one."""
         Folders.remove(folder)
         folder.mkdir(parents=True)
         listed = []
@@ -38,5 +38,5 @@ class HostEngineParts:
             else:
                 built = self.libraries.build(part.cmake, part.target, f'the engine part of the plugin "{part.id}"', project.platform, package, builds / part.id, maps)
             placed = HostNativeLibraries.copy_into(built, folder)
-            listed.append({"id": part.id, "library": placed.name, "entry": part.entry})
+            listed.append({"id": part.id, "library": placed.name, "entry": part.entry, "scope": part.scope, "chooses": list(part.chooses)})
         (folder / HostEngineParts.LIST).write_text(json.dumps({"plugins": listed}, indent=4) + "\n", encoding="utf-8")

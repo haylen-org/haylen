@@ -4,7 +4,9 @@
 #include <utility>
 
 #include "core/ScheduledTask.hpp"
+#include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/JobsClient.hpp"
 #include "varn/runtime/Scheduler.h"
 
 namespace haylen::core {
@@ -104,7 +106,11 @@ void ReadyQueue::postRunner() {
     varn::runtime::TaskPool& target = pool == JobSystem::Pool::Io ? scheduler.ioPool() : scheduler.taskPool();
 
     try {
-        target.post([this] { runNext(); });
+        if (jobs.executor.isPresent()) {
+            postTurn();
+        } else {
+            target.post([this] { runNext(); });
+        }
     } catch (...) {
         {
             const std::scoped_lock lock(mutex);
@@ -113,6 +119,50 @@ void ReadyQueue::postRunner() {
 
         jobs.reportFailure(std::current_exception());
     }
+}
+
+void ReadyQueue::waitForTurns() noexcept {
+    std::unique_lock lock(mutex);
+    turnsEnded.wait(lock, [this] { return turns == 0; });
+}
+
+// The turn only names its queue, so posting it allocates nothing of the job system, and a post that fails takes no turn.
+void ReadyQueue::postTurn() {
+    {
+        const std::scoped_lock lock(mutex);
+        ++turns;
+    }
+
+    const JobsClient::Pool target = pool == JobSystem::Pool::Io ? JobsClient::Pool::Io : JobsClient::Pool::Task;
+    try {
+        jobs.executor.post(target, {.invoke = &ReadyQueue::invokeTurn, .user = this, .release = &ReadyQueue::releaseTurn});
+    } catch (...) {
+        endTurn();
+        throw;
+    }
+}
+
+void ReadyQueue::takeTurn() noexcept {
+    try {
+        runNext();
+    } catch (...) {
+        jobs.reportFailure(std::current_exception());
+    }
+}
+
+// The count drops and the waiter hears it under the lock, since a stop that finds no turn left destroys the queue at once.
+void ReadyQueue::endTurn() noexcept {
+    const std::scoped_lock lock(mutex);
+    --turns;
+    turnsEnded.notify_all();
+}
+
+void ReadyQueue::invokeTurn(void* user, [[maybe_unused]] const HaylenStruct* arguments) noexcept {
+    ContractGuard::call([user]() noexcept { static_cast<ReadyQueue*>(user)->takeTurn(); });
+}
+
+void ReadyQueue::releaseTurn(void* user) noexcept {
+    ContractGuard::call([user]() noexcept { static_cast<ReadyQueue*>(user)->endTurn(); });
 }
 
 ScheduledTask* ReadyQueue::popFront() noexcept {

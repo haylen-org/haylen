@@ -28,6 +28,7 @@
 #include "haylen/core/AppConfigClient.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/EventsClient.hpp"
+#include "haylen/core/ExecutorClient.hpp"
 #include "haylen/core/FramesClient.hpp"
 #include "haylen/core/JobsClient.hpp"
 #include "haylen/core/JsonNumber.hpp"
@@ -91,7 +92,13 @@ PluginSet Engine::createPlugins(const Setup& setup, Application& application, st
         set.remove(id);
     }
 
+    // A choice of a plugin of the process reached the plugins of the process with the entry of that plugin, before any package opened.
+    const PluginScope* process = setup.kernel.getScope();
     for (const auto& [service, id] : engine.choose) {
+        if (process != nullptr && std::ranges::any_of(process->getMembers(), [&id](const PluginScope::Member& member) { return member.getId() == id; })) {
+            continue;
+        }
+
         set.choose(service, id);
     }
 
@@ -119,12 +126,13 @@ Engine::Engine(const Setup& setup, std::unique_ptr<gpu::Device> device, std::sha
     registerEvents(current.types);
     current.frameRunner = std::make_unique<FrameRunner>(*this, current);
 
-    // The job system comes first because asset loading, the services and the runtimes of scripts all run on its scheduler. A job runs once, so the app restarts after its failure instead of resuming without what the job would have done.
+    // The job system comes first because asset loading, the services and the runtimes of scripts all run on its scheduler, on the threads of the executor that a plugin of the process provides, if any. A job runs once, so the app restarts after its failure instead of resuming without what the job would have done.
+    const ExecutorClient executor = platform::RuntimeServices::find<ExecutorClient>(current.services);
     // clang-format off
     current.jobs = std::make_unique<JobSystem>([this](const std::string& message) {
         const PhaseScope scope(*this, Phase::Lifecycle);
         reportError(message);
-    });
+    }, JobSystem::Workers::Processors, executor);
     // clang-format on
     current.graphics = std::make_unique<graphics::Device>(std::move(device), *current.jobs);
 

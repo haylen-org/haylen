@@ -2,6 +2,7 @@
 
 #include <charconv>
 #include <exception>
+#include <filesystem>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -69,7 +70,7 @@ int Player::play(const Options& options) {
     Device device(options.dataDirectory.value_or(std::filesystem::temp_directory_path() / "haylen-headless"));
     Process process(device.getRuntime());
     EmbeddingService& embedding = process.getEmbedding();
-    if (!embedding.launch(core::EmbeddingClient::Phase::Early) || !embedding.launch(core::EmbeddingClient::Phase::Platform)) {
+    if (!platform::Player::loadPlugins(options.plugins.value_or(std::filesystem::path{})) || !embedding.launch(core::EmbeddingClient::Phase::Early) || !embedding.launch(core::EmbeddingClient::Phase::Platform)) {
         return embedding.getExitStatus();
     }
 
@@ -107,16 +108,11 @@ int Player::play(const Options& options) {
     return device.getErrorReports().empty() ? embedding.getExitStatus() : 1;
 }
 
-// The player reads the package, the development session and the arguments of the app from a command line, as the desktop player does.
+// The player reads the package, the development session and the arguments of the app from a command line, as the desktop player does, while the process loaded the libraries of the plugins before it launched.
 std::vector<std::string> Player::getCommandLine(const Options& options) {
     std::vector<std::string> commandLine{"haylen-headless", options.package.string()};
     if (options.development) {
         commandLine.emplace_back("--dev");
-    }
-
-    if (options.plugins) {
-        commandLine.emplace_back("--plugins");
-        commandLine.push_back(options.plugins->string());
     }
 
     commandLine.emplace_back("--");

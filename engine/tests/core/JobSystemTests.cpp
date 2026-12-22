@@ -26,6 +26,7 @@
 #include "haylen/debug/TraceRecorder.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/SchedulerPump.hpp"
+#include "support/ThreadExecutor.hpp"
 #include "varn/runtime/Scheduler.h"
 #include "varn/runtime/TaskPool.h"
 
@@ -215,6 +216,38 @@ TEST_F(JobSystemTest, PostAndPostIoRunInBackground) {
 
     ASSERT_TRUE(test::SchedulerPump::pumpUntil(jobs.getScheduler(), [&] { return count.load() == 3; }));
     EXPECT_GE(jobs.getWorkerCount(), 1U);
+}
+
+// A job system with an executor runs every job of both pools on the threads of the executor, splits parallel work by its threads and waits until the executor released every turn before it stops.
+TEST_F(JobSystemTest, RunsItsJobsOnTheThreadsOfAnExecutor) {
+    static constexpr std::size_t kJobs = 16;
+    test::ThreadExecutor executor;
+    std::mutex mutex;
+    std::condition_variable finished;
+    std::size_t ran = 0;
+    std::size_t onExecutor = 0;
+    {
+        JobSystem jobs([](const std::string& message) { FAIL() << message; }, JobSystem::Workers::Processors, executor.getClient());
+        EXPECT_EQ(jobs.getWorkerCount(), test::ThreadExecutor::kWorkers);
+
+        for (std::size_t index = 0; index < kJobs; ++index) {
+            // clang-format off
+            jobs.schedule([&] {
+                const std::scoped_lock lock(mutex);
+                ++ran;
+                onExecutor += std::this_thread::get_id() == executor.getThread() ? 1 : 0;
+                finished.notify_all();
+            }, {.pool = index % 2 == 0 ? JobSystem::Pool::Task : JobSystem::Pool::Io});
+            // clang-format on
+        }
+
+        std::unique_lock lock(mutex);
+        ASSERT_TRUE(finished.wait_for(lock, std::chrono::seconds(10), [&ran] { return ran == kJobs; }));
+    }
+
+    EXPECT_EQ(onExecutor, kJobs);
+    EXPECT_GT(executor.getPosted(), 0U);
+    EXPECT_EQ(executor.getReleased(), executor.getPosted());
 }
 
 // A job system of one worker in each pool, as a development connection keeps, still runs the jobs of both pools and the work of its event loop.

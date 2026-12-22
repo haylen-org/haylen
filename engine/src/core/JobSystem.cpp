@@ -9,6 +9,8 @@
 #include "core/ReadyQueue.hpp"
 #include "core/ScheduledTask.hpp"
 #include "core/TaskStore.hpp"
+#include "haylen/core/ExecutorClient.hpp"
+#include "haylen/core/JobsClient.hpp"
 #include "haylen/debug/TraceRecorder.hpp"
 #include "haylen/port/Contract.hpp"
 #include "varn/runtime/Scheduler.h"
@@ -41,14 +43,26 @@ struct JobSystem::ParallelRange {
     }
 };
 
-// The task pool starts all its workers with the job system and keeps them for its life, so a frame never starts a thread, not even one that finds every worker busy or comes after a quiet time, while the I/O pool, whose work belongs to loading, starts its workers as its jobs need them and retires the ones that stay idle. A platform without threads keeps no worker.
-JobSystem::JobSystem(ErrorHandler errorHandler, Workers workers) : onError(std::move(errorHandler)), workerCount(workers == Workers::Processors ? std::max(1U, std::thread::hardware_concurrency()) : 1U), store(std::make_shared<TaskStore>()), taskQueue(std::make_unique<ReadyQueue>(*this, Pool::Task)), ioQueue(std::make_unique<ReadyQueue>(*this, Pool::Io)), scheduler(makeScheduler(workers, workerCount)) {
-    if (workers == Workers::Processors) {
+// The task pool starts all its workers with the job system and keeps them for its life, so a frame never starts a thread, not even one that finds every worker busy or comes after a quiet time, while the I/O pool, whose work belongs to loading, starts its workers as its jobs need them and retires the ones that stay idle. A platform without threads keeps no worker. With an executor, the jobs run on its threads, and the pools of the scheduler keep only the work of the scheduler itself, such as the lookups of host names, with workers that start as that work needs them.
+JobSystem::JobSystem(ErrorHandler errorHandler, Workers workers, ExecutorClient threads) : onError(std::move(errorHandler)), executor(threads), workerCount(countWorkers(workers, threads)), store(std::make_shared<TaskStore>()), taskQueue(std::make_unique<ReadyQueue>(*this, Pool::Task)), ioQueue(std::make_unique<ReadyQueue>(*this, Pool::Io)), scheduler(makeScheduler(workers, workerCount, threads)) {
+    if (workers == Workers::Processors && !executor.isPresent()) {
         scheduler->taskPool().startThreads();
     }
 }
 
-std::unique_ptr<varn::runtime::Scheduler> JobSystem::makeScheduler(Workers workers, std::size_t taskWorkers) {
+std::size_t JobSystem::countWorkers(Workers workers, const ExecutorClient& threads) {
+    if (threads.isPresent()) {
+        return std::max(1U, threads.getWorkerCount(JobsClient::Pool::Task));
+    }
+
+    return workers == Workers::Processors ? std::max(1U, std::thread::hardware_concurrency()) : 1U;
+}
+
+std::unique_ptr<varn::runtime::Scheduler> JobSystem::makeScheduler(Workers workers, std::size_t taskWorkers, const ExecutorClient& threads) {
+    if (threads.isPresent()) {
+        return std::make_unique<varn::runtime::Scheduler>();
+    }
+
     if (workers == Workers::One) {
         return std::make_unique<varn::runtime::Scheduler>(varn::runtime::Scheduler::Options{.taskThreads = 1, .ioThreads = 1});
     }
@@ -138,12 +152,14 @@ void JobSystem::setTraceRecorder(std::shared_ptr<debug::TraceRecorder> value) {
     tracer = std::move(value);
 }
 
-// The ready queues close and the ready tasks go before the pools stop, so a runner finds nothing more, and the stop of the pools waits for the tasks that workers run. The tasks that those finish make ready reach the store, which cancels them after.
+// The ready queues close and the ready tasks go before the pools stop, so a runner finds nothing more, and the stop waits for the turns of the executor and the pools, which wait for the tasks that their threads run. The tasks that those finish make ready reach the store, which cancels them after.
 void JobSystem::stop() noexcept {
     stopped.store(true, std::memory_order_release);
     taskQueue->close();
     ioQueue->close();
     store->cancelReady();
+    taskQueue->waitForTurns();
+    ioQueue->waitForTurns();
     scheduler->stop();
     store->cancelReady();
 }

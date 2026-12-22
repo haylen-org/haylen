@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <array>
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -16,7 +17,9 @@
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/Names.hpp"
+#include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/PluginSet.hpp"
+#include "support/DefinedPlugin.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/LogListener.hpp"
 #include "support/TestApplication.hpp"
@@ -109,6 +112,29 @@ TEST_F(ApplicationsTest, PlaysAnAppOfTheKindOfALanguageRuntimeThroughItsRuntime)
     EXPECT_EQ(second.starts, 2U);
     EXPECT_EQ(second.stops, 1U);
     EXPECT_EQ(second.lines, 4U);
+}
+
+// A runtime that the program links in as a plugin of the process joins the process before any package opens, with the service that `haylen.json` chooses it for over another plugin of the process that provides the same, and the engine leaves that choice to the process.
+TEST_F(ApplicationsTest, StartsTheRuntimeThatTheProgramLinksInForTheProcess) {
+    static const std::array<std::string_view, 1> kChooses{TEST_TINY_SERVICE};
+    static constexpr int kOtherTable = 0;
+    std::map<std::string, std::string> files = makeTinyApp("log Hello from tiny\n");
+    files["haylen.json"] = std::string(R"({"kind": "tiny", "engine": {"choose": {")") + TEST_TINY_SERVICE + R"(": "c-tiny"}}})";
+    // clang-format off
+    const auto other = [](PluginSet& set) {
+        set.add(std::make_unique<test::DefinedPlugin>([](PluginDefinition& definition) {
+            definition.setId("test.other-tiny");
+            definition.setScope(PluginDefinition::Scope::Process);
+            definition.provide(TEST_TINY_SERVICE, {&kOtherTable, nullptr});
+        }));
+    };
+    // clang-format on
+
+    test::EngineFixture fixture(std::move(files), nullptr, {.processPlugins = other, .appPlugins = {{.id = "c-tiny", .entry = &haylen_plugin_c_tiny, .scope = PluginDefinition::Scope::Process, .chooses = kChooses}}});
+    fixture.frames(2);
+
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_EQ(getCounts(fixture.engine()).lines, 1U);
 }
 
 TEST_F(ApplicationsTest, ShowsTheErrorOfTheRuntimeWhenTheEntryOfAnAppFails) {

@@ -15,6 +15,18 @@ class EnginePartListTest:
         assert 'static constexpr std::array<Entry, 2> kEntries{{{"camera-kit", &haylen_plugin_camera_kit}, {"maps", &haylen_plugin_maps}}};' in source
         assert "std::span<const haylen::core::AppPlugins::Entry> haylen::core::AppPlugins::getEntries() {" in source
 
+    def test_lists_a_part_of_the_process_with_its_scope_and_the_services_chosen_for_it(self):
+        studio = EnginePart("studio-clipboard", "haylen_plugin_studio_clipboard", Path("/plugins/studio-clipboard/engine"), None, (), "process", ("haylen.platform.Clipboard",))
+        timer = EnginePart("timer", "haylen_plugin_timer", Path("/plugins/timer/engine"), None, (), "process")
+
+        source = EnginePartList.source((studio, timer), (), False)
+
+        assert '    static constexpr std::array<std::string_view, 1> kStudioClipboardChooses{"haylen.platform.Clipboard"};' in source
+        assert (
+            '{"studio-clipboard", &haylen_plugin_studio_clipboard, haylen::core::PluginDefinition::Scope::Process, kStudioClipboardChooses}, {"timer", &haylen_plugin_timer, haylen::core::PluginDefinition::Scope::Process}'
+            in source
+        )
+
     def test_declares_every_entry_with_the_export_macro_of_the_contract(self):
         declarations = [line for line in EnginePartList.source(EnginePartListTest.PARTS, (), False).splitlines() if line.startswith('extern "C"')]
 

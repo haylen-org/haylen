@@ -1,7 +1,12 @@
 #include <gtest/gtest.h>
 
+#include <chrono>
+#include <condition_variable>
 #include <memory>
+#include <mutex>
+#include <optional>
 #include <string_view>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -9,6 +14,8 @@
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
+#include "haylen/core/ExecutorClient.hpp"
+#include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
@@ -18,6 +25,7 @@
 #include "support/DefinedPlugin.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/TestApplication.hpp"
+#include "support/ThreadExecutor.hpp"
 
 namespace haylen::core {
 
@@ -87,6 +95,19 @@ class ProcessTest : public ::testing::Test {
         // clang-format on
     }
 
+    // The options of a fixture whose process runs the jobs of its engines on the executor, which a plugin of the process provides.
+    [[nodiscard]] static test::EngineFixture::Options withExecutor(test::ThreadExecutor& executor) {
+        // clang-format off
+        return {.processPlugins = [&executor](PluginSet& set) {
+            set.add(std::make_unique<test::DefinedPlugin>([&executor](PluginDefinition& definition) {
+                definition.setId("test.executor");
+                definition.setScope(PluginDefinition::Scope::Process);
+                definition.provide(ExecutorClient::kName, executor.getObject());
+            }));
+        }};
+        // clang-format on
+    }
+
     Clock* clock = nullptr;
 };
 
@@ -120,6 +141,28 @@ TEST_F(ProcessTest, GivesAPluginOfTheEngineTheServiceOfAPluginOfTheProcess) {
     test::EngineFixture fixture({}, std::move(application), withClock());
 
     EXPECT_EQ(resolved.self, clock);
+}
+
+TEST_F(ProcessTest, RunsTheJobsOfTheEngineOnTheExecutorOfAPluginOfTheProcess) {
+    test::ThreadExecutor executor;
+    test::EngineFixture fixture({}, nullptr, withExecutor(executor));
+    JobSystem& jobs = fixture.engine().getJobs();
+    EXPECT_EQ(jobs.getWorkerCount(), test::ThreadExecutor::kWorkers);
+
+    std::mutex mutex;
+    std::condition_variable finished;
+    std::optional<std::thread::id> thread;
+    // clang-format off
+    jobs.schedule([&] {
+        const std::scoped_lock lock(mutex);
+        thread = std::this_thread::get_id();
+        finished.notify_all();
+    });
+    // clang-format on
+
+    std::unique_lock lock(mutex);
+    ASSERT_TRUE(finished.wait_for(lock, std::chrono::seconds(10), [&thread] { return thread.has_value(); }));
+    EXPECT_EQ(*thread, executor.getThread());
 }
 
 } // namespace haylen::core

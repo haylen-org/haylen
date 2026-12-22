@@ -1303,6 +1303,68 @@
       ]
     },
     {
+      "name": "Executor",
+      "kind": "singleton",
+      "documentation": "The threads that run the jobs of every engine of the process, which a plugin of the process provides where a platform or an app keeps pools of threads of its own, such as a console that gives each kind of work cores of its own. The job system of each engine keeps its queues, the order of its jobs and their cancellation, and hands the executor one turn of a pool at a time, in which a thread of the pool runs the next job that waits there.",
+      "lua": {
+        "reason": "Lua never runs on the threads of the pools, and the executor serves the process before any script runs."
+      },
+      "absent": "The job system of each engine runs its jobs on threads of its own: a task worker for each processor, which start with the engine, and I/O workers, which start as their jobs need them.",
+      "structs": [
+        {
+          "name": "Turn",
+          "documentation": "What a turn of a pool receives on the thread of the executor that runs it.",
+          "fields": [
+            {
+              "name": "pool",
+              "type": "enum<Jobs.Pool>",
+              "documentation": "The pool whose next job the turn runs."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "getWorkerCount",
+          "documentation": "Returns how many threads run the turns of a pool at once, which the job system splits parallel work by.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {
+              "name": "pool",
+              "type": "enum<Jobs.Pool>",
+              "documentation": "The pool."
+            }
+          ],
+          "returns": {
+            "type": "u32",
+            "documentation": "The threads of the pool, at least 1."
+          }
+        },
+        {
+          "name": "post",
+          "documentation": "Runs a turn of a pool on one of its threads. The executor invokes the turn once on that thread and releases it there after the invocation returns, or releases it without invoking it once the executor stops, and the job system that posted it waits for that release before it stops, so the executor runs or releases every turn it took. A post that fails takes no turn, which stays with the caller.",
+          "thread": "any",
+          "errors": [
+            "failed",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "pool",
+              "type": "enum<Jobs.Pool>",
+              "documentation": "The pool of the turn."
+            },
+            {
+              "name": "turn",
+              "type": "callback<Turn>",
+              "documentation": "The turn."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Frames",
       "kind": "singleton",
       "documentation": "The frames of the engine: the requests of frames of an app that redraws on change, the completeness of the frame that draws, and the markers of the frame, which any thread reads, such as the profiler of a GPU that names its captures by frame.",

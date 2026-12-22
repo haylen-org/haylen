@@ -1,8 +1,11 @@
 #include "runtime/Process.hpp"
 
 #include <memory>
+#include <span>
 #include <stdexcept>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 #include "core/kernel/LifetimesService.hpp"
 #include "core/kernel/ServiceRegistry.hpp"
@@ -26,8 +29,7 @@ Process::Process(const Runtime& value) : bridgeHandlers(kernel.getLifetimes().ge
     }
 
     if (value.appPlugins) {
-        const std::span<const core::AppPlugins::Entry> linked = value.appPlugins();
-        program.appPlugins.assign(linked.begin(), linked.end());
+        addPlugins(value.appPlugins());
     }
 
     if (value.nativeLibraries) {
@@ -60,9 +62,26 @@ Process::Process(const Runtime& value) : bridgeHandlers(kernel.getLifetimes().ge
 
 void Process::loadPluginLibraries(const std::filesystem::path& list) {
     pluginLibraries.load(list);
-    const std::span<const core::AppPlugins::Entry> loaded = pluginLibraries.getEntries();
-    std::vector<core::AppPlugins::Entry>& appPlugins = kernel.getProgram().appPlugins;
-    appPlugins.insert(appPlugins.end(), loaded.begin(), loaded.end());
+    addPlugins(pluginLibraries.getEntries());
+}
+
+void Process::addPlugins(std::span<const core::AppPlugins::Entry> plugins) {
+    core::Kernel::Program& program = kernel.getProgram();
+    for (const core::AppPlugins::Entry& plugin : plugins) {
+        std::vector<core::AppPlugins::Entry>& joined = plugin.scope == core::PluginDefinition::Scope::Process ? program.processPlugins : program.appPlugins;
+        joined.push_back(plugin);
+    }
+}
+
+void Process::configureProcess(core::PluginSet& set) {
+    for (const core::AppPlugins::Entry& plugin : kernel.getProgram().processPlugins) {
+        set.add(plugin.id, plugin.entry);
+        for (const std::string_view service : plugin.chooses) {
+            set.choose(service, plugin.id);
+        }
+    }
+
+    processPlugins(set);
 }
 
 void Process::checkRequired(const RuntimePlugin& runtime) {

@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 201 of the contract.
+The engine follows version 202 of the contract.
 
 ## The context ai
 
@@ -1780,6 +1780,27 @@ How a serial queue runs its jobs.
 | Field | Type | Description |
 | --- | --- | --- |
 | `pool` | `enum<Pool>` | The pool that runs the jobs of the queue, one at a time. |
+
+### `haylen.core.Executor`
+
+A singleton service. The threads that run the jobs of every engine of the process, which a plugin of the process provides where a platform or an app keeps pools of threads of its own, such as a console that gives each kind of work cores of its own. The job system of each engine keeps its queues, the order of its jobs and their cancellation, and hands the executor one turn of a pool at a time, in which a thread of the pool runs the next job that waits there. The C++ layer calls it through `core::ExecutorClient` and implements it through `core::ExecutorProvider`.
+
+Without a provider: The job system of each engine runs its jobs on threads of its own: a task worker for each processor, which start with the engine, and I/O workers, which start as their jobs need them.
+
+In Lua: Lua never runs on the threads of the pools, and the executor serves the process before any script runs.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getWorkerCount(pool: enum<Jobs.Pool>)` | `u32` | `any` | None | Returns how many threads run the turns of a pool at once, which the job system splits parallel work by. |
+| `post(pool: enum<Jobs.Pool>, turn: callback<Turn>)` | Nothing | `any` | `failed`, `unsupported` | Runs a turn of a pool on one of its threads. The executor invokes the turn once on that thread and releases it there after the invocation returns, or releases it without invoking it once the executor stops, and the job system that posted it waits for that release before it stops, so the executor runs or releases every turn it took. A post that fails takes no turn, which stays with the caller. |
+
+#### The struct `Executor.Turn` of core
+
+What a turn of a pool receives on the thread of the executor that runs it.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `pool` | `enum<Jobs.Pool>` | The pool whose next job the turn runs. |
 
 ### `haylen.core.Frames`
 

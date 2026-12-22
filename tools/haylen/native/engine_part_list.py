@@ -3,14 +3,14 @@ from haylen.model.engine_part import EnginePart
 
 
 class EnginePartList:
-    """Writes `HaylenAppPlugins.cpp`, which every app of every backend compiles once: the definition of `haylen::core::AppPlugins::getEntries` with the id and the entry of the plugin contract of every engine part that the app links, in load order, each declared with `HAYLEN_PLUGIN_EXPORT` as its definition is, which the engine adds to the plugin set after its built-in plugins, the definition of `haylen::core::AppPlugins::getBuiltIns` with the optional built-in plugins that the app keeps, and for an app that runs Lua the definition of `haylen::lua::AppModules::getEntries` with their Lua modules, so the link of the app takes the code of those plugins alone."""
+    """Writes `HaylenAppPlugins.cpp`, which every app of every backend compiles once: the definition of `haylen::core::AppPlugins::getEntries` with the id and the entry of the plugin contract of every engine part that the app links, in load order, each declared with `HAYLEN_PLUGIN_EXPORT` as its definition is, which the engine adds to the plugin set of every engine after its built-in plugins, or, for a part of the process scope with the services that `haylen.json` chooses it for, to the plugins of the process after the plugin of the runtime, the definition of `haylen::core::AppPlugins::getBuiltIns` with the optional built-in plugins that the app keeps, and for an app that runs Lua the definition of `haylen::lua::AppModules::getEntries` with their Lua modules, so the link of the app takes the code of those plugins alone."""
 
     FILE = "HaylenAppPlugins.cpp"
 
     @staticmethod
     def source(parts: tuple[EnginePart, ...], built_ins: tuple[BuiltInPlugins.Plugin, ...], lua: bool) -> str:
         modules = tuple(module for plugin in built_ins for module in plugin.modules) if lua else ()
-        includes = ["#include <array>", "#include <span>", "", "#include <haylen/core/AppPlugins.hpp>"]
+        includes = ["#include <array>", "#include <span>", "#include <string_view>", "", "#include <haylen/core/AppPlugins.hpp>"]
         if lua:
             includes.append("#include <haylen/lua/AppModules.hpp>")
         includes += [f"#include <{plugin.header}>" for plugin in built_ins]
@@ -24,7 +24,11 @@ class EnginePartList:
         if parts:
             lines.append("")
         lines += EnginePartList.function(
-            "std::span<const haylen::core::AppPlugins::Entry> haylen::core::AppPlugins::getEntries()", "Entry", "kEntries", [f'{{"{part.id}", &{part.entry}}}' for part in parts]
+            "std::span<const haylen::core::AppPlugins::Entry> haylen::core::AppPlugins::getEntries()",
+            "Entry",
+            "kEntries",
+            [EnginePartList.entry(part) for part in parts],
+            EnginePartList.choices(parts),
         )
         lines += EnginePartList.function(
             "std::span<const haylen::core::AppPlugins::BuiltIn> haylen::core::AppPlugins::getBuiltIns()",
@@ -42,9 +46,32 @@ class EnginePartList:
         return "\n".join(lines)
 
     @staticmethod
-    def function(signature: str, type_name: str, constant: str, entries: list[str]) -> list[str]:
-        """The lines of a function that returns a constant array of entries, or an empty list without entries."""
-        lines = [f"{signature} {{"]
+    def entry(part: EnginePart) -> str:
+        """The entry of one engine part, which names its scope and its chosen services only for a part of the process."""
+        if part.scope != "process":
+            return f'{{"{part.id}", &{part.entry}}}'
+        chooses = f", {EnginePartList.choices_name(part)}" if part.chooses else ""
+        return f'{{"{part.id}", &{part.entry}, haylen::core::PluginDefinition::Scope::Process{chooses}}}'
+
+    @staticmethod
+    def choices_name(part: EnginePart) -> str:
+        """The constant with the services that `haylen.json` chooses a part of the process for, such as `kStudioClipboardChooses`."""
+        return "k" + "".join(word.capitalize() for word in part.id.split("-")) + "Chooses"
+
+    @staticmethod
+    def choices(parts: tuple[EnginePart, ...]) -> list[str]:
+        """The lines of the constants with the chosen services of the parts of the process, which their entries point to."""
+        lines = []
+        for part in parts:
+            if part.scope == "process" and part.chooses:
+                services = ", ".join(f'"{service}"' for service in part.chooses)
+                lines.append(f"    static constexpr std::array<std::string_view, {len(part.chooses)}> {EnginePartList.choices_name(part)}{{{services}}};")
+        return lines
+
+    @staticmethod
+    def function(signature: str, type_name: str, constant: str, entries: list[str], constants: list[str] | None = None) -> list[str]:
+        """The lines of a function that returns a constant array of entries after the constants that they point to, or an empty list without entries."""
+        lines = [f"{signature} {{", *(constants or [])]
         if entries:
             lines.append(f"    static constexpr std::array<{type_name}, {len(entries)}> {constant}{{{{{', '.join(entries)}}}}};")
             lines.append(f"    return {constant};")

@@ -62,7 +62,7 @@ class EngineFixture {
         // Adds the plugins of the process of the fixture, which start with every launch phase before the first engine, as those of `core::Application::configureProcess` do.
         std::function<void(core::PluginSet&)> processPlugins{};
 
-        // The plugins of the contract that every engine of the fixture adds after the built-ins, as those that the executable of an app links in, while a fixture without them adds none.
+        // The plugins of the contract that the executable of an app links in, which the process of the fixture adds after the plugin of the runtime or every engine adds after the built-ins, by their scope, while a fixture without them adds none.
         std::vector<core::AppPlugins::Entry> appPlugins{};
 
         // Adds the native libraries that the executable of an app links in, while a fixture without them adds none.

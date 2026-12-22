@@ -337,10 +337,10 @@ std::span<const haylen::core::AppPlugins::Entry> haylen::core::AppPlugins::getEn
 The players of the SDK, `haylen` and `haylen-headless`, link no plugin of an app, so their `getEntries` lists none. On the desktops they load the engine parts of the plugins of the app as shared libraries instead, from the file that `--plugins` names, which [`haylen app run`](../reference/commands.md#app-run) writes into the build folder of the app and [`haylen app build`](../reference/commands.md#app-build) reports with the target `player`:
 
 ```json
-{"plugins": [{"id": "c-counter", "library": "libraries/libplugin-test.dylib", "entry": "haylen_plugin_c_counter"}]}
+{"plugins": [{"id": "c-counter", "library": "libraries/libplugin-test.dylib", "entry": "haylen_plugin_c_counter", "scope": "engine", "chooses": []}]}
 ```
 
-A `library` without a folder of its own is relative to the folder of the list. The player loads each library when it starts, keeps it loaded for the rest of the process and adds the plugin of its entry to every engine after the plugins that the executable links in. The kernel keeps what the program gives the engines of its apps in `core::Kernel::Program`, the optional built-ins, the entries that the executable links in and those of the libraries that the player loaded, and the [embedded apps](../platform/embedded-apps.md#development-and-plugins) of an app take from it the entries of the plugins that they list. A library that does not load, or that lacks its entry, stops the player with a sentence that names the plugin and the file. A release build links its plugins in and ignores `--plugins` with a warning.
+A `library` without a folder of its own is relative to the folder of the list. The player loads each library when it starts, before the first launch phase, keeps it loaded for the rest of the process and adds the plugin of its entry to every engine after the plugins that the executable links in, or to the plugins of the process for an entry of the [process scope](#scopes). The kernel keeps what the program gives the process and the engines of its apps in `core::Kernel::Program`, the optional built-ins, the entries of the process scope and those of the engine scope, each those that the executable links in and then those of the libraries that the player loaded, and the [embedded apps](../platform/embedded-apps.md#development-and-plugins) of an app take from it the entries of the plugins that they list. A library that does not load, or that lacks its entry, stops the player with a sentence that names the plugin and the file. A release build links its plugins in and ignores `--plugins` with a warning.
 
 Plugins start after the plugins that provide what they require, and otherwise in the order of the set, and they stop in reverse. The engine publishes `pluginStarted` with the id of each plugin after it started and `pluginStopped` after it stopped, so a plugin that started earlier hears the plugins that start after it.
 
@@ -539,12 +539,46 @@ Every plugin has a scope.
 - **The engine scope** is the default. The plugin starts with each engine and stops with it, so it starts again whenever the app restarts, in development and for every app that `haylen.launch` starts.
 - **The process scope** belongs to the process, for the SDKs that start once per process and cannot start again, such as a crash reporter or a store client. The plugin starts once, at the earliest point of the platform, and outlives every engine. It sets `definition.setScope(core::PluginDefinition::Scope::Process)` and runs `startProcess` and `stopProcess`.
 
-The plugins of the process come from `Application::configureProcess`, a static function that the executable defines next to `Application::create`, since the process starts them before any application exists. The Lua player defines it for Lua apps, and a C++ app defines it in its own sources, even when it adds nothing.
+The plugins of the process come from two places, which the process adds after the plugin of the runtime of its platform as it launches, before any package opens:
+
+- The engine parts of the plugins of the app whose `plugin.json` names `"scope": "process"` in its [`engine` part](../reference/plugin-json.md#parts), in any language that calls C, which the executable links in through `core::AppPlugins` with their scope, or the player loads from the list of `--plugins`. The `choose` of the `engine` section of `haylen.json` that names such a plugin travels with its entry, since `haylen.json` is read only once the package opens, so the process gives the plugin the services that the app chooses it for, and every engine leaves those choices to the process.
+- `Application::configureProcess`, a static function that the executable defines next to `Application::create`. The Lua player defines it for Lua apps, and a C++ app defines it in its own sources, even when it adds nothing.
 
 ```cpp
 void haylen::core::Application::configureProcess(haylen::core::PluginSet& set) {
     set.add(std::make_unique<app::CrashReporter>());
 }
+```
+
+A plugin of the process provides, wraps or takes the services of the platform, which the plugin of the runtime provides, such as `haylen.platform.Window`, `System`, `Clipboard`, `SystemDisplays`, `Desktop`, `UserData`, `AudioRoute` and `Outputs`. It wraps one to change a detail and forward the rest, or provides it and has the app choose it in `haylen.json`:
+
+```json
+{
+    "plugins": {"studio-clipboard": {}},
+    "engine": {"choose": {"haylen.platform.Clipboard": "studio-clipboard"}}
+}
+```
+
+A plugin of the process that provides `haylen.core.Executor` runs the jobs of every engine of the process on its own threads, such as the cores that a console gives each kind of work. The job system of each engine keeps its queues, the order of its jobs and their cancellation, and posts the executor one turn of a pool at a time, which a thread of the pool runs and then releases, and the job system waits for every release before it stops. Without an executor, the job system runs its jobs on threads of its own.
+
+```cpp
+class StudioThreads final : public haylen::core::Plugin, public haylen::core::ExecutorProvider {
+  public:
+    void define(haylen::core::PluginDefinition& definition) override {
+        definition.setId("studio-threads");
+        definition.setScope(haylen::core::PluginDefinition::Scope::Process);
+        definition.provide(haylen::core::ExecutorClient::kName, getObject());
+    }
+
+    std::uint32_t getWorkerCount(haylen::core::JobsClient::Pool pool) noexcept override {
+        return pool == haylen::core::JobsClient::Pool::Task ? kTaskCores : kIoThreads;
+    }
+
+    // Runs the turn on a thread of the pool, then releases it there.
+    void post(haylen::core::JobsClient::Pool pool, HaylenCallback turn) override {
+        queueOf(pool).push(turn);
+    }
+};
 ```
 
 The kernel of the process, `core::Kernel`, holds the services of the kernel and the services of the plugins of the process, and each engine makes a registry of its own on top of it, which finds the services of the process. So a plugin of an engine requires a service of the process like any other, while a plugin of the process never requires a service of an engine, since none may run. A plugin of the process also has a part of the engine: its `start` and `stop` run for every engine of the window, before the plugins of the engine, where it hooks stages, registers types and listens to the events of that engine. An [embedded app](../platform/embedded-apps.md) runs without the parts of the engine of the plugins of the process, and its registry withholds the services of the process that belong to the window, so it finds only the services that every app shares.

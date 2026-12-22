@@ -30,6 +30,7 @@
 #include "haylen/platform/SystemDisplaysClient.hpp"
 #include "platform/BoundaryGuard.hpp"
 #include "platform/ContractDisplays.hpp"
+#include "platform/LaunchOptions.hpp"
 #include "platform/RuntimeServices.hpp"
 #include "runtime/Player.hpp"
 #include "runtime/Process.hpp"
@@ -82,7 +83,7 @@ Runtime* Runtime::find() noexcept {
 }
 
 int Runtime::run(int argc, char* argv[]) {
-    if (!Player::launchProcess(core::Kernel::Phase::Early)) {
+    if (!Player::loadPlugins(LaunchOptions::parse(argc, argv).plugins) || !Player::launchProcess(core::Kernel::Phase::Early)) {
         return Player::getExitStatus();
     }
 

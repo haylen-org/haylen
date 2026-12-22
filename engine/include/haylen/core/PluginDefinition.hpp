@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <deque>
 #include <string>
@@ -7,6 +8,7 @@
 #include <vector>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Stages.hpp"
 
 namespace haylen::core {
@@ -155,6 +157,10 @@ class PluginDefinition final {
     std::vector<HaylenStageDeclaration> builtDeclaredStages;
     std::vector<HaylenLaunchHook> builtLaunchHooks;
     HaylenPluginDefinition definition{};
+};
+
+template <> struct EnumNames<haylen::core::PluginDefinition::Scope> : EnumTable<haylen::core::PluginDefinition::Scope> {
+    static constexpr std::array<Entry, 2> kNames{{{"engine", Value::Engine}, {"process", Value::Process}}};
 };
 
 } // namespace haylen::core

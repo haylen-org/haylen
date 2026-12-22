@@ -2,6 +2,7 @@
 
 #include <cstdio>
 #include <exception>
+#include <filesystem>
 #include <stdexcept>
 #include <thread>
 #include <utility>
@@ -82,7 +83,7 @@ int Player::play(const Options& options) {
     Process process(runtime);
     signals->listen();
     EmbeddingService& embedding = process.getEmbedding();
-    if (!embedding.launch(core::EmbeddingClient::Phase::Early) || !embedding.launch(core::EmbeddingClient::Phase::Platform)) {
+    if (!platform::Player::loadPlugins(options.plugins.value_or(std::filesystem::path{})) || !embedding.launch(core::EmbeddingClient::Phase::Early) || !embedding.launch(core::EmbeddingClient::Phase::Platform)) {
         return embedding.getExitStatus();
     }
 
@@ -200,7 +201,7 @@ std::shared_ptr<io::Package> Player::openBundledPackage(const std::filesystem::p
     // clang-format on
 }
 
-// The player reads the package, the development session and the arguments of the app from a command line, as the desktop player does.
+// The player reads the package, the development session and the arguments of the app from a command line, as the desktop player does, while the process loaded the libraries of the plugins before it launched.
 std::vector<std::string> Player::getCommandLine(const Options& options) {
     std::vector<std::string> commandLine{"haylen-server"};
     if (options.package) {
@@ -214,11 +215,6 @@ std::vector<std::string> Player::getCommandLine(const Options& options) {
     if (options.developmentServer) {
         commandLine.emplace_back("--dev-server");
         commandLine.push_back(*options.developmentServer);
-    }
-
-    if (options.plugins) {
-        commandLine.emplace_back("--plugins");
-        commandLine.push_back(options.plugins->string());
     }
 
     commandLine.emplace_back("--");

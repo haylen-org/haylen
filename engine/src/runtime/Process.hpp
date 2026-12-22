@@ -111,13 +111,11 @@ class Process final {
         return appVariant;
     }
 
-    // Loads the libraries of the plugins of the app that the list names, which the program of the kernel gives every engine of the process after the plugins that the executable links in. Throws `std::runtime_error` as `PluginLibraries::load` does.
+    // Loads the libraries of the plugins of the app that the list names, which the program of the kernel gives the process or every engine of the process, by their scope, after the plugins that the executable links in. The player loads them before the first launch phase, which starts the plugins of the process. Throws `std::runtime_error` as `PluginLibraries::load` does.
     void loadPluginLibraries(const std::filesystem::path& list);
 
-    // Adds the plugins of the process after the plugin of the runtime.
-    void configureProcess(core::PluginSet& set) const {
-        processPlugins(set);
-    }
+    // Adds the plugins of the process after the plugin of the runtime: the plugins of the contract of the process scope that the program links in or the player loaded, with the services that `haylen.json` chooses them for, and then those of `Application::configureProcess`.
+    void configureProcess(core::PluginSet& set);
 
     // Opens the package that ships with the app, as the runtime describes.
     [[nodiscard]] std::shared_ptr<io::Package> openBundledPackage() const {
@@ -231,6 +229,7 @@ class Process final {
     static Process* current;
 
     static void checkRequired(const RuntimePlugin& runtime);
+    void addPlugins(std::span<const core::AppPlugins::Entry> plugins);
 
     // The services and the capabilities outlive the kernel, whose plugins provide them until they stop.
     RuntimeCapabilities capabilities;

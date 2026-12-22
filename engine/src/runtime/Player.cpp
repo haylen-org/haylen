@@ -90,17 +90,8 @@ void Player::prepare(int argc, char* argv[], const Options& options) {
         launchOptions.package.clear();
     }
 
-    if (!launchOptions.plugins.empty() && content::Bootstrap::find() != nullptr) {
-        core::Log::warning("The release build of the app ignores the plugins of \"{}\", since it links in the plugins of its app.", launchOptions.plugins);
-        launchOptions.plugins.clear();
-    }
-
     for (const std::string& folder : launchOptions.nativeFolders) {
         process.getNativeLibraries().addSearchFolder(folder);
-    }
-
-    if (!launchOptions.plugins.empty()) {
-        process.loadPluginLibraries(launchOptions.plugins);
     }
 
     runtime.launches.setArguments(std::move(launchOptions.arguments));
@@ -340,6 +331,30 @@ core::Engine::Setup Player::getEngineSetup() noexcept {
     Player& runtime = getCurrent();
     Process& process = Process::getCurrent();
     return {.kernel = getKernel(), .window = runtime.appWindow, .launches = runtime.launches, .nativeOverlays = process.getNativeOverlays(), .systemState = process.getSystemState(), .nativeReplies = process.getNativeReplies(), .console = process.getConsoleRelay(), .bridgeHandlers = process.getBridgeHandlers(), .screenOpeners = process.getScreenOpeners(), .nativeLibraries = process.getNativeLibraries(), .pluginStreams = process.getPluginStreams(), .providedDisplays = process.getProvidedDisplays(), .launchReason = runtime.launchReason, .appVariant = process.getAppVariant(), .audioDevice = runtime.allowed.audioDevice};
+}
+
+bool Player::loadPlugins(const std::filesystem::path& list) {
+    if (list.empty()) {
+        return true;
+    }
+
+    if (content::Bootstrap::find() != nullptr) {
+        core::Log::warning("The release build of the app ignores the plugins of \"{}\", since it links in the plugins of its app.", list.generic_string());
+        return true;
+    }
+
+    Process& process = Process::getCurrent();
+    try {
+        process.loadPluginLibraries(list);
+    } catch (const std::exception& error) {
+        const std::string reason = std::format("The plugins of the app could not load. {}", error.what());
+        core::Log::error("{}", reason);
+        reportFailure(core::AppError(reason).toJson());
+        process.end(1);
+        return false;
+    }
+
+    return true;
 }
 
 // The plugins of the process are those of the executable, which the first phase configures. A plugin that ends the process leaves its status for the exit of the process, and a plugin that cannot start ends it with the status 1, with its failure in the log and on the page, since no app runs without the plugins of its process.
