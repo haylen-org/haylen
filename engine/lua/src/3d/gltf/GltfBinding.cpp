@@ -25,6 +25,7 @@
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/io/Path.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -480,7 +481,8 @@ int GltfBinding::readUnsigned(lua_State* L) {
 int GltfBinding::decodeImage(lua_State* L) {
     const Document& document = lua::Userdata::check<Document>(L, 1);
     const std::size_t image = checkObject(L, 2, "images", document.images.size());
-    lua::graphics::ImageBinding::push(L, document.decodeImage(image, lua::graphics::ImageBinding::readMaxSide(L, 3)));
+    const auto& decoders = lua::Runtime::getEngine(L).getService<haylen::graphics::ImageDecoders>();
+    lua::graphics::ImageBinding::push(L, document.decodeImage(image, lua::graphics::ImageBinding::readMaxSide(L, 3), decoders));
     return 1;
 }
 
@@ -499,8 +501,8 @@ int GltfBinding::decodeImageAsync(lua_State* L) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
     // clang-format off
-    engine.getJobs().run([document, image, maxSide] {
-        return document->decodeImage(image, maxSide);
+    engine.getJobs().run([document, image, maxSide, &decoders = engine.getService<haylen::graphics::ImageDecoders>()] {
+        return document->decodeImage(image, maxSide, decoders);
     }, [promise](haylen::core::JobSystem::Result<haylen::graphics::Image> result) {
         if (!result.isOk()) {
             promise.reject(std::move(result.error));

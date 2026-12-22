@@ -39,6 +39,7 @@
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Math.hpp"
@@ -272,7 +273,7 @@ class GpuRenderer3DReferenceTest : public ::testing::TestWithParam<Api> {
         const std::size_t source = document.textures.at(info->index).source.value();
         graphics::Texture::Options options{.filter = graphics::Texture::Filter::Linear, .anisotropy = 1, .colorSpace = space};
         options.setWrap(graphics::Texture::Wrap::Repeat);
-        return fixture->engine().getGraphics().createTexture(document.decodeImage(source, graphics::Image::kMaxSide), options);
+        return fixture->engine().getGraphics().createTexture(document.decodeImage(source, graphics::Image::kMaxSide, fixture->engine().getService<graphics::ImageDecoders>()), options);
     }
 
     // Draws the world through the camera into the target in the frames of the count and in none after them, so the frames that wait for a read add no work to the GPU, and plays frames until the engine completed the last of them, since a device that compiles pipelines in the background shows a view only once they compiled.

@@ -26,17 +26,17 @@
 
 namespace haylen::graphics3d {
 
-ModelData3D ModelData3D::fromGltf(const gltf::Document& document, const gpu::Device::Capabilities& device) {
+ModelData3D ModelData3D::fromGltf(const gltf::Document& document, const gpu::Device::Capabilities& device, const graphics::ImageDecoders& decoders) {
     ModelData3D data;
     data.file = document.file;
     if (const core::Json* metadata = document.findXmpPacket(document.asset.extensions)) {
         data.metadata = *metadata;
     }
 
-    GltfMaterial3D::Result materials = GltfMaterial3D::read(document, device);
+    GltfMaterial3D::Result materials = GltfMaterial3D::read(document, device, decoders);
     data.textures = std::move(materials.textures);
     data.materials = std::move(materials.materials);
-    data.environment = GltfEnvironment3D::read(document, data.textures);
+    data.environment = GltfEnvironment3D::read(document, decoders, data.textures);
     data.readSkins(document);
     data.readNodes(document);
     data.readMeshes(document);

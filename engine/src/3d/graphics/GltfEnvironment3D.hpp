@@ -7,6 +7,7 @@
 
 #include "haylen/3d/gltf/Document.hpp"
 #include "haylen/3d/graphics/ModelData3D.hpp"
+#include "haylen/graphics/ImageDecoders.hpp"
 
 namespace haylen::graphics3d {
 
@@ -14,14 +15,14 @@ namespace haylen::graphics3d {
 class GltfEnvironment3D final {
   public:
     // Appends the six faces to the textures and returns the environment, or nothing for a scene without an image-based light. Throws `gltf::ReadError` for a face that is not a square of the size the light names, and `std::runtime_error` for a face that does not decode.
-    [[nodiscard]] static std::optional<ModelData3D::Environment> read(const gltf::Document& document, std::vector<ModelData3D::Texture>& textures);
+    [[nodiscard]] static std::optional<ModelData3D::Environment> read(const gltf::Document& document, const graphics::ImageDecoders& decoders, std::vector<ModelData3D::Texture>& textures);
 
   private:
     // Harmonics of irradiance hold the light of each band through the cosine lobe of that band, which the radiance of a light divides out.
     static constexpr std::array<float, 9> kCosineLobes{3.14159265F, 2.09439510F, 2.09439510F, 2.09439510F, 0.78539816F, 0.78539816F, 0.78539816F, 0.78539816F, 0.78539816F};
 
     [[nodiscard]] static std::optional<std::size_t> findLight(const gltf::Document& document);
-    [[nodiscard]] static ModelData3D::Texture readFace(const gltf::Document& document, std::size_t image, int side);
+    [[nodiscard]] static ModelData3D::Texture readFace(const gltf::Document& document, const graphics::ImageDecoders& decoders, std::size_t image, int side);
 };
 
 } // namespace haylen::graphics3d

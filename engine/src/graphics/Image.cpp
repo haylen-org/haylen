@@ -12,7 +12,6 @@
 #include <string>
 #include <utility>
 
-#include "graphics/HdrImage.hpp"
 #include "graphics/PixelMemory.hpp"
 #include "platform/BoundaryGuard.hpp"
 #include "webp/decode.h"
@@ -87,43 +86,19 @@ Image Image::decode(std::span<const std::uint8_t> encoded, int maxSide, std::str
         throw std::invalid_argument("The largest side of a decoded image is from 1 to " + std::to_string(kMaxSide) + " pixels.");
     }
 
-    if (encoded.size() > static_cast<std::size_t>(std::numeric_limits<int>::max())) {
-        throw std::runtime_error(describe(file) + " of " + std::to_string(encoded.size()) + " bytes is too large to decode. An encoded image holds at most " + std::to_string(std::numeric_limits<int>::max()) + " bytes.");
-    }
-
-    if (holds(encoded, 0, "RIFF") && holds(encoded, 8, "WEBP")) {
+    if (hasSignature(encoded, 0, "RIFF") && hasSignature(encoded, 8, "WEBP")) {
         return decodeWebp(encoded, maxSide, file);
     }
 
-    if (holds(encoded, 4, "ftypavif") || holds(encoded, 4, "ftypavis")) {
-        throw std::runtime_error(describe(file) + " is an AVIF image, a format that Haylen does not read. Save it as a PNG, JPEG or WebP image.");
-    }
-
-    if (HdrImage::isHdr(encoded)) {
-        throw std::runtime_error(describe(file) + " is a Radiance image of high dynamic range, whose light a texture keeps as half floats. Load it as a \"texture\" asset.");
-    }
-
-    // The build of an app converts each OpenEXR image of its content into a KTX2 texture beside it, so no device reads one.
-    if (holds(encoded, 0, "v/1\x01")) {
-        throw std::runtime_error(describe(file) + " is an OpenEXR image, which the build of the app converts into the KTX2 texture of the same name with the extension \".ktx2\". Load that texture.");
-    }
-
-    const int size = static_cast<int>(encoded.size());
-    int columns = 0;
-    int rows = 0;
+    const Area area = measure(encoded, file);
+    int columns = area.width;
+    int rows = area.height;
     int channels = 0;
-    if (stbi_info_from_memory(encoded.data(), size, &columns, &rows, &channels) == 0) {
-        throw std::runtime_error(describe(file) + " is damaged, or it is not a PNG, JPEG, WebP, TGA, BMP or GIF file.");
-    }
-
-    if (columns < 1 || rows < 1) {
-        throw std::runtime_error(describe(file) + " of " + std::to_string(columns) + " by " + std::to_string(rows) + " pixels has no pixels to decode.");
-    }
-
     if (columns > maxSide || rows > maxSide) {
         throw std::runtime_error(describe(file) + " of " + std::to_string(columns) + " by " + std::to_string(rows) + " pixels is too large to decode. The image may have at most " + std::to_string(maxSide) + " pixels on a side.");
     }
 
+    const int size = static_cast<int>(encoded.size());
     const PixelMemory::Cap cap(encoded.size() * 2U + static_cast<std::size_t>(rows) * (1U + static_cast<std::size_t>(columns) * 8U) + kDecodeSlack);
     stbi_uc* decoded = stbi_load_from_memory(encoded.data(), size, &columns, &rows, &channels, STBI_rgb_alpha);
     if (decoded == nullptr && cap.hasRefused()) {
@@ -179,13 +154,55 @@ Image Image::decodeWebp(std::span<const std::uint8_t> encoded, int maxSide, std:
     return {columns, rows, std::move(pixels)};
 }
 
-bool Image::holds(std::span<const std::uint8_t> bytes, std::size_t offset, std::string_view text) noexcept {
-    if (bytes.size() < offset + text.size()) {
+bool Image::recognizes(std::span<const std::uint8_t> encoded) noexcept {
+    if (hasSignature(encoded, 0, "RIFF") && hasSignature(encoded, 8, "WEBP")) {
+        return true;
+    }
+
+    int columns = 0;
+    int rows = 0;
+    int channels = 0;
+    return encoded.size() <= static_cast<std::size_t>(std::numeric_limits<int>::max()) && stbi_info_from_memory(encoded.data(), static_cast<int>(encoded.size()), &columns, &rows, &channels) != 0;
+}
+
+// A WebP file cut short still tells the size its header declares, which the decode checks before the file fails as damaged.
+Image::Area Image::measure(std::span<const std::uint8_t> encoded, std::string_view file) {
+    if (encoded.size() > static_cast<std::size_t>(std::numeric_limits<int>::max())) {
+        throw std::runtime_error(describe(file) + " of " + std::to_string(encoded.size()) + " bytes is too large to decode. An encoded image holds at most " + std::to_string(std::numeric_limits<int>::max()) + " bytes.");
+    }
+
+    int columns = 0;
+    int rows = 0;
+    if (hasSignature(encoded, 0, "RIFF") && hasSignature(encoded, 8, "WEBP")) {
+        WebPBitstreamFeatures features{};
+        const VP8StatusCode status = WebPGetFeatures(encoded.data(), encoded.size(), &features);
+        if (status != VP8_STATUS_OK && (status != VP8_STATUS_NOT_ENOUGH_DATA || features.width < 1 || features.height < 1)) {
+            throw std::runtime_error(describe(file) + " is damaged, or it is not a PNG, JPEG, WebP, TGA, BMP or GIF file.");
+        }
+
+        columns = features.width;
+        rows = features.height;
+    } else {
+        int channels = 0;
+        if (stbi_info_from_memory(encoded.data(), static_cast<int>(encoded.size()), &columns, &rows, &channels) == 0) {
+            throw std::runtime_error(describe(file) + " is damaged, or it is not a PNG, JPEG, WebP, TGA, BMP or GIF file.");
+        }
+    }
+
+    if (columns < 1 || rows < 1) {
+        throw std::runtime_error(describe(file) + " of " + std::to_string(columns) + " by " + std::to_string(rows) + " pixels has no pixels to decode.");
+    }
+
+    return {0, 0, columns, rows};
+}
+
+bool Image::hasSignature(std::span<const std::uint8_t> bytes, std::size_t offset, std::string_view signature) noexcept {
+    if (bytes.size() < offset + signature.size()) {
         return false;
     }
 
-    for (std::size_t index = 0; index < text.size(); ++index) {
-        if (bytes[offset + index] != static_cast<std::uint8_t>(text[index])) {
+    for (std::size_t index = 0; index < signature.size(); ++index) {
+        if (bytes[offset + index] != static_cast<std::uint8_t>(signature[index])) {
             return false;
         }
     }

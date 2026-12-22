@@ -22,6 +22,7 @@
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/graphics/ImagePalette.hpp"
 #include "haylen/graphics/ImagePlaceholder.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
@@ -109,7 +110,8 @@ int ImageBinding::readMaxSide(lua_State* L, int index, std::span<const std::stri
 
 int ImageBinding::decode(lua_State* L) {
     const auto bytes = lua::Stack::read<std::string_view>(L, 1);
-    push(L, haylen::graphics::Image::decode({reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()}, readMaxSide(L, 2)));
+    const auto& decoders = lua::Runtime::getEngine(L).getService<haylen::graphics::ImageDecoders>();
+    push(L, decoders.decode({reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()}, readMaxSide(L, 2)));
     return 1;
 }
 
@@ -121,8 +123,8 @@ int ImageBinding::decodeAsync(lua_State* L) {
     const lua::Promise promise(engine);
     const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
     // clang-format off
-    engine.getJobs().run([bytes = std::move(bytes), maxSide] {
-        return haylen::graphics::Image::decode({reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()}, maxSide);
+    engine.getJobs().run([bytes = std::move(bytes), maxSide, &decoders = engine.getService<haylen::graphics::ImageDecoders>()] {
+        return decoders.decode({reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()}, maxSide);
     }, [promise](haylen::core::JobSystem::Result<haylen::graphics::Image> result) {
         if (!result.isOk()) {
             promise.reject(result.error);

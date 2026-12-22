@@ -12,6 +12,7 @@
 #include "haylen/3d/graphics/Model3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/xr/Session.hpp"
 
@@ -28,7 +29,7 @@ namespace haylen::graphics3d {
 // The models of the controllers that the runtime of an XR session draws, for `XrControllers3D`. It asks the session for them with the extensions of glTF that the engine reads, loads the file of each model on the task pool and draws its meshes at the root of the model, moving and hiding the nodes that the runtime moves and hides in each frame, a hidden node with every node under it. A model whose file does not load stays out with a warning, so its controller shows the model of Haylen.
 class XrRuntimeModels3D final {
   public:
-    XrRuntimeModels3D(graphics::Device& graphics, core::JobSystem& jobs, std::shared_ptr<RenderWorld3D> target);
+    XrRuntimeModels3D(graphics::Device& graphics, core::JobSystem& jobs, const graphics::ImageDecoders& decoders, std::shared_ptr<RenderWorld3D> target);
     ~XrRuntimeModels3D();
 
     XrRuntimeModels3D(const XrRuntimeModels3D&) = delete;
@@ -75,6 +76,7 @@ class XrRuntimeModels3D final {
 
     graphics::Device& device;
     core::JobSystem& jobs;
+    const graphics::ImageDecoders& imageDecoders;
     std::shared_ptr<RenderWorld3D> world;
     std::vector<Entry> entries;
     std::vector<math::Mat4> palette;

@@ -11,6 +11,7 @@
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/ModelData3D.hpp"
 #include "haylen/gpu/Device.hpp"
+#include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/graphics/Texture.hpp"
 
 namespace haylen::graphics3d {
@@ -24,12 +25,12 @@ class GltfMaterial3D final {
     };
 
     // Throws as `ModelData3D::fromGltf` does.
-    [[nodiscard]] static Result read(const gltf::Document& document, const gpu::Device::Capabilities& device);
+    [[nodiscard]] static Result read(const gltf::Document& document, const gpu::Device::Capabilities& device, const graphics::ImageDecoders& decoders);
 
   private:
     using TextureKey = std::tuple<std::size_t, std::optional<std::size_t>, graphics::Texture::ColorSpace>;
 
-    GltfMaterial3D(const gltf::Document& source, const gpu::Device::Capabilities& gpu) noexcept : document(source), device(gpu) {}
+    GltfMaterial3D(const gltf::Document& source, const gpu::Device::Capabilities& gpu, const graphics::ImageDecoders& imageDecoders) noexcept : document(source), device(gpu), decoders(imageDecoders) {}
 
     [[nodiscard]] ModelData3D::Material readMaterial(std::size_t material);
     void readSurface(const gltf::Material& source, ModelData3D::Material& result, const std::string& owner);
@@ -45,6 +46,7 @@ class GltfMaterial3D final {
 
     const gltf::Document& document;
     const gpu::Device::Capabilities& device;
+    const graphics::ImageDecoders& decoders;
     Result result;
     std::map<TextureKey, std::size_t> textures;
 };

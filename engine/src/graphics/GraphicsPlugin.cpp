@@ -12,12 +12,14 @@
 #include "graphics/VectorImageResource.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Frames.hpp"
+#include "haylen/core/Kernel.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/graphics/ColorLut.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameSourcesClient.hpp"
 #include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/ImageDecodersClient.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/TextureAssetOptions.hpp"
 #include "haylen/graphics/TextureImage.hpp"
@@ -31,6 +33,8 @@ namespace haylen::graphics {
 void GraphicsPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.graphics");
     definition.setName("Graphics");
+    definition.provide(imageDecoders);
+    definition.provide(ImageDecodersClient::kName, imageDecodersService.getObject());
     definition.provide(externalTextures);
     definition.provide(gpu::DeviceClient::kName, deviceService.getObject());
     definition.provide(gpu::NativeInteropClient::kName, nativeInterop.getObject());
@@ -44,6 +48,7 @@ void GraphicsPlugin::define(core::PluginDefinition& definition) {
 void GraphicsPlugin::start(core::Engine& engine) {
     assets::Manager& assets = engine.getAssets();
     Device& device = engine.getGraphics();
+    imageDecodersService.start(engine.getKernel().getLifetimes());
     deviceService.start(device);
     nativeInterop.start(device);
     frameSources.start(core::LifetimesClient(lifetimesObject), engine.getFrameComposer());
@@ -62,6 +67,7 @@ void GraphicsPlugin::stop(core::Engine&) {
     frameSources.stop();
     nativeInterop.stop();
     deviceService.stop();
+    imageDecodersService.stop();
 }
 
 void GraphicsPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {
@@ -82,8 +88,8 @@ void GraphicsPlugin::addTextures(assets::Manager& assets, Device& device) {
         .extensions = {".png", ".jpg", ".jpeg", ".webp", ".tga", ".bmp", ".gif", ".hdr", ".ktx2"},
         .options = {TextureAssetOptions::kKeys.begin(), TextureAssetOptions::kKeys.end()},
         .normalize = [](const core::Json& options) { return TextureAssetOptions::write(TextureAssetOptions::read(options)); },
-        .decode = [capabilities = device.getGpu().getCapabilities()](assets::Manager::Request& request) {
-            return TextureImage::decode(request.bytes, TextureAssetOptions::read(request.options), capabilities, request.path);
+        .decode = [this, capabilities = device.getGpu().getCapabilities()](assets::Manager::Request& request) {
+            return TextureImage::decode(request.bytes, TextureAssetOptions::read(request.options), capabilities, imageDecoders, request.path);
         },
         .finalize = [&device](TextureImage image, const assets::Manager::Request& request) {
             const Texture texture = device.createTexture(image, TextureAssetOptions::read(request.options));
@@ -91,8 +97,8 @@ void GraphicsPlugin::addTextures(assets::Manager& assets, Device& device) {
             return texture.getResource();
         },
         .view = [](std::shared_ptr<TextureResource> resource) { return Texture(std::move(resource)); },
-        .reload = [&device](const std::shared_ptr<TextureResource>& resource, assets::Manager::Request& request) {
-            device.replaceTexture(Texture(resource), TextureImage::decode(request.bytes, TextureAssetOptions::read(request.options), device.getGpu().getCapabilities(), request.path));
+        .reload = [this, &device](const std::shared_ptr<TextureResource>& resource, assets::Manager::Request& request) {
+            device.replaceTexture(Texture(resource), TextureImage::decode(request.bytes, TextureAssetOptions::read(request.options), device.getGpu().getCapabilities(), imageDecoders, request.path));
         },
     }, getLifetime());
     // clang-format on
@@ -104,7 +110,7 @@ void GraphicsPlugin::addImages(assets::Manager& assets) {
     assets.addType<std::shared_ptr<Image>, Image, Image>({
         .name = "image",
         .normalize = [](const core::Json&) { return core::Json::object(); },
-        .decode = [](assets::Manager::Request& request) { return Image::decode(request.bytes, Image::kMaxSide, request.path); },
+        .decode = [this](assets::Manager::Request& request) { return imageDecoders.decode(request.bytes, Image::kMaxSide, request.path); },
         .finalize = [](Image image, const assets::Manager::Request&) { return std::make_shared<Image>(std::move(image)); },
     }, getLifetime());
     // clang-format on
@@ -117,7 +123,7 @@ void GraphicsPlugin::addColorLuts(assets::Manager& assets, Device& device) {
         .name = "colorLut",
         .extensions = {".cube", ".3dl"},
         .normalize = [](const core::Json&) { return core::Json::object(); },
-        .decode = [](assets::Manager::Request& request) { return decodeColorLut(request); },
+        .decode = [this](assets::Manager::Request& request) { return decodeColorLut(request, imageDecoders); },
         .finalize = [&device](ColorLut lut, const assets::Manager::Request& request) {
             const Texture texture = makeColorLutTexture(device, lut);
             device.setTextureLabel(texture, request.path);
@@ -163,7 +169,7 @@ void GraphicsPlugin::addVectorImages(assets::Manager& assets) {
     // clang-format on
 }
 
-ColorLut GraphicsPlugin::decodeColorLut(const assets::Manager::Request& request) {
+ColorLut GraphicsPlugin::decodeColorLut(const assets::Manager::Request& request, const ImageDecoders& decoders) {
     const std::string extension = io::Path::lowercaseExtension(request.path);
     if (extension == ".cube") {
         return ColorLut::parseCube(request.bytes, request.path);
@@ -173,7 +179,7 @@ ColorLut GraphicsPlugin::decodeColorLut(const assets::Manager::Request& request)
         return ColorLut::parse3dl(request.bytes, request.path);
     }
 
-    return ColorLut::fromStrip(Image::decode(request.bytes, Image::kMaxSide, request.path), request.path);
+    return ColorLut::fromStrip(decoders.decode(request.bytes, Image::kMaxSide, request.path), request.path);
 }
 
 Texture GraphicsPlugin::makeColorLutTexture(Device& device, const ColorLut& lut) {

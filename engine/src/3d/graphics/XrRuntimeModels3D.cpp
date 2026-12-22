@@ -16,7 +16,7 @@
 
 namespace haylen::graphics3d {
 
-XrRuntimeModels3D::XrRuntimeModels3D(graphics::Device& graphics, core::JobSystem& pool, std::shared_ptr<RenderWorld3D> target) : device(graphics), jobs(pool), world(std::move(target)) {}
+XrRuntimeModels3D::XrRuntimeModels3D(graphics::Device& graphics, core::JobSystem& pool, const graphics::ImageDecoders& decoders, std::shared_ptr<RenderWorld3D> target) : device(graphics), jobs(pool), imageDecoders(decoders), world(std::move(target)) {}
 
 XrRuntimeModels3D::~XrRuntimeModels3D() {
     lifetime.end();
@@ -81,9 +81,9 @@ void XrRuntimeModels3D::start(xr::Session& session, const xr::Session::Model& mo
 
     const std::uint64_t id = entry.id;
     // clang-format off
-    jobs.run([bytes, capabilities = device.getGpu().getCapabilities()] {
+    jobs.run([bytes, capabilities = device.getGpu().getCapabilities(), &decoders = imageDecoders] {
         const gltf::Document document = gltf::Reader::read(*bytes, "controller.glb");
-        return std::make_shared<const ModelData3D>(ModelData3D::fromGltf(document, capabilities));
+        return std::make_shared<const ModelData3D>(ModelData3D::fromGltf(document, capabilities, decoders));
     }, [this, id](core::JobSystem::Result<std::shared_ptr<const ModelData3D>> result) {
         Entry* loaded = find(id);
         if (loaded == nullptr) {

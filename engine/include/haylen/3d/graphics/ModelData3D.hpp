@@ -19,6 +19,7 @@
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/gpu/Device.hpp"
+#include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/TextureImage.hpp"
 #include "haylen/math/Mat4.hpp"
@@ -129,8 +130,8 @@ class ModelData3D final {
     // The image-based light of the scene of the file, or none.
     std::optional<Environment> environment{};
 
-    // Builds the model of a document, decoding its images and transcoding those of Basis Universal to the best format that the device samples, which takes long enough to belong on a worker. Throws `gltf::ReadError` with a sentence that names the file for what the document holds that a model cannot draw, such as a texture without an image that Haylen reads, texture coordinates past the second set or a skinned primitive without joints, and `std::runtime_error` for an image that does not decode.
-    [[nodiscard]] static ModelData3D fromGltf(const gltf::Document& document, const gpu::Device::Capabilities& device);
+    // Builds the model of a document, decoding its images through the decoders and transcoding those of Basis Universal to the best format that the device samples, which takes long enough to belong on a worker. Throws `gltf::ReadError` with a sentence that names the file for what the document holds that a model cannot draw, such as a texture without an image that Haylen reads, texture coordinates past the second set or a skinned primitive without joints, and `std::runtime_error` for an image that does not decode.
+    [[nodiscard]] static ModelData3D fromGltf(const gltf::Document& document, const gpu::Device::Capabilities& device, const graphics::ImageDecoders& decoders);
 
   private:
     // A light of the file without a range reaches as far as it lights a surface that faces it with this illuminance, in lux, the light of a dim night.

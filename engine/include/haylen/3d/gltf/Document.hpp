@@ -29,7 +29,8 @@
 
 namespace haylen::graphics {
 class Image;
-}
+class ImageDecoders;
+} // namespace haylen::graphics
 
 namespace haylen::gltf {
 
@@ -73,8 +74,8 @@ struct Document {
     // The text of a light profile of `EXT_lights_ies`, from its buffer view or from what the reader loaded. Throws `std::out_of_range` for a profile the document lacks.
     [[nodiscard]] std::span<const std::uint8_t> getLightProfileBytes(std::size_t profile) const;
 
-    // Decodes an image through the image decoder of the engine, which refuses an image longer than `maxSide` on a side before it allocates a pixel. Throws `std::out_of_range` for an image the document lacks and `std::runtime_error` for bytes that do not decode.
-    [[nodiscard]] graphics::Image decodeImage(std::size_t image, int maxSide) const;
+    // Decodes an image through the decoders of images, which refuse an image longer than `maxSide` on a side before they decode a pixel. Throws `std::out_of_range` for an image the document lacks and `std::runtime_error` for bytes that do not decode.
+    [[nodiscard]] graphics::Image decodeImage(std::size_t image, int maxSide, const graphics::ImageDecoders& decoders) const;
 
     // The packet of metadata that an object names in its `extensions`, such as those of the asset for the license of the file, or null for an object that names none.
     [[nodiscard]] const core::Json* findXmpPacket(const core::Json& objectExtensions) const;

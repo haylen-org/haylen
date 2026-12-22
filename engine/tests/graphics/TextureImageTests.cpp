@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/graphics/TextureImage.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/ColorSpace.hpp"
@@ -22,6 +23,7 @@ class TextureImageTest : public ::testing::Test {
   protected:
     // A device that samples no compressed format, so a texture of Basis Universal takes its pixels uncompressed.
     static inline const gpu::Device::Capabilities kDevice{};
+    static inline const ImageDecoders kDecoders{};
 
     // The byte of a channel of a color of linear light encoded with the curve of sRGB.
     [[nodiscard]] static std::uint8_t toByte(float linear) {
@@ -109,7 +111,7 @@ TEST_F(TextureImageTest, KeepsTheBytesOfAnImageOfSrgb) {
     EXPECT_EQ(prepared.getImage().getPixel(7, 3), math::Color::fromHex(0xFF336699U));
     EXPECT_TRUE(prepared.getHalfLevels().empty());
 
-    const TextureImage decoded = TextureImage::decode(test::TestFiles::pngImage(4, 4, 0xFF0000FFU), {.colorSpace = Texture::ColorSpace::Linear}, kDevice);
+    const TextureImage decoded = TextureImage::decode(test::TestFiles::pngImage(4, 4, 0xFF0000FFU), {.colorSpace = Texture::ColorSpace::Linear}, kDevice, kDecoders);
     EXPECT_EQ(decoded.getFormat(), gpu::Device::PixelFormat::Rgba8);
     EXPECT_EQ(decoded.getWidth(), 4);
 }
@@ -152,7 +154,7 @@ TEST_F(TextureImageTest, KeepsTheColorsOfDisplayP3ThatSrgbCannotShow) {
 TEST_F(TextureImageTest, KeepsTheLinearLightOfARadianceImage) {
     // The pixels hold 1, 0.5 and 0.25, then 8 in red, then 65536 in red, past every half float, then black.
     const std::vector<std::uint8_t> pixels{128, 64, 32, 129, 128, 0, 0, 132, 128, 0, 0, 145, 0, 0, 0, 0, 128, 64, 32, 129, 128, 64, 32, 129, 128, 64, 32, 129, 128, 64, 32, 129};
-    const TextureImage prepared = TextureImage::decode(radianceFile("-Y 2 +X 4", pixels), {.filter = Texture::Filter::Linear}, kDevice, "sky/studio.hdr");
+    const TextureImage prepared = TextureImage::decode(radianceFile("-Y 2 +X 4", pixels), {.filter = Texture::Filter::Linear}, kDevice, kDecoders, "sky/studio.hdr");
     ASSERT_EQ(prepared.getFormat(), gpu::Device::PixelFormat::Rgba16Float);
     EXPECT_EQ(prepared.getColorSpace(), Texture::ColorSpace::Linear);
     EXPECT_EQ(prepared.getWidth(), 4);
@@ -174,11 +176,11 @@ TEST_F(TextureImageTest, KeepsTheLinearLightOfARadianceImage) {
 // A Radiance file takes only linear values, declares a size it may hold and holds every pixel it declares, and the pixels of an image of bytes are no place for its light.
 TEST_F(TextureImageTest, RefusesRadianceImagesThatItCannotKeep) {
     const std::vector<std::uint8_t> pixel{128, 64, 32, 129};
-    EXPECT_EQ(refusal([&] { (void)TextureImage::decode(radianceFile("-Y 1 +X 1", pixel), {.colorSpace = Texture::ColorSpace::Srgb}, kDevice); }), "A texture of a Radiance \".hdr\" file holds linear light, so its color space is \"linear\".");
-    EXPECT_EQ(refusal([&] { (void)TextureImage::decode(radianceFile("-Y 1 +X 20000", pixel), {}, kDevice, "sky.hdr"); }), "The image \"sky.hdr\" of 20000 by 1 pixels cannot be decoded. The image may have from 1 to 16384 pixels on a side.");
-    EXPECT_EQ(refusal([&] { (void)TextureImage::decode(radianceFile("-Y 2 +X 2", pixel), {}, kDevice, "sky.hdr"); }), "The image \"sky.hdr\" is damaged: its pixels do not decode as the Radiance image of 2 by 2 pixels that its header declares.");
-    EXPECT_EQ(refusal([&] { (void)TextureImage::decode(radianceFile("2 by 2", pixel), {}, kDevice, "sky.hdr"); }), "The image \"sky.hdr\" is damaged, or it is not a Radiance \".hdr\" file.");
-    EXPECT_EQ(refusal([&] { (void)Image::decode(radianceFile("-Y 1 +X 1", pixel), Image::kMaxSide, "sky.hdr"); }), "The image \"sky.hdr\" is a Radiance image of high dynamic range, whose light a texture keeps as half floats. Load it as a \"texture\" asset.");
+    EXPECT_EQ(refusal([&] { (void)TextureImage::decode(radianceFile("-Y 1 +X 1", pixel), {.colorSpace = Texture::ColorSpace::Srgb}, kDevice, kDecoders); }), "A texture of an image of high dynamic range holds linear light, so its color space is \"linear\".");
+    EXPECT_EQ(refusal([&] { (void)TextureImage::decode(radianceFile("-Y 1 +X 20000", pixel), {}, kDevice, kDecoders, "sky.hdr"); }), "The image \"sky.hdr\" of 20000 by 1 pixels is too large to decode. The image may have at most 16384 pixels on a side.");
+    EXPECT_EQ(refusal([&] { (void)TextureImage::decode(radianceFile("-Y 2 +X 2", pixel), {}, kDevice, kDecoders, "sky.hdr"); }), "The image \"sky.hdr\" is damaged: its pixels do not decode as the Radiance image of 2 by 2 pixels that its header declares.");
+    EXPECT_EQ(refusal([&] { (void)TextureImage::decode(radianceFile("2 by 2", pixel), {}, kDevice, kDecoders, "sky.hdr"); }), "The image \"sky.hdr\" is damaged, or it is not a Radiance \".hdr\" file.");
+    EXPECT_EQ(refusal([&] { (void)kDecoders.decode(radianceFile("-Y 1 +X 1", pixel), Image::kMaxSide, "sky.hdr"); }), "The image \"sky.hdr\" is an image of high dynamic range, whose light a texture keeps as half floats. Load it as a \"texture\" asset.");
 }
 
 // Light that a caller decoded keeps its values past 1 as linear half floats, with mipmaps that average it, and only in linear light with four numbers for each pixel.
@@ -198,7 +200,7 @@ TEST_F(TextureImageTest, KeepsTheLinearLightThatItIsGiven) {
 // No device reads an OpenEXR image, so a texture of one sends the app to the KTX2 texture that its build writes beside it.
 TEST_F(TextureImageTest, SendsAnOpenExrImageToTheTextureThatTheBuildWrites) {
     const std::vector<std::uint8_t> image{0x76, 0x2F, 0x31, 0x01, 2, 0, 0, 0};
-    EXPECT_EQ(refusal([&] { (void)TextureImage::decode(image, {}, kDevice, "skies/studio.exr"); }), "The image \"skies/studio.exr\" is an OpenEXR image, which the build of the app converts into the KTX2 texture of the same name with the extension \".ktx2\". Load that texture.");
+    EXPECT_EQ(refusal([&] { (void)TextureImage::decode(image, {}, kDevice, kDecoders, "skies/studio.exr"); }), "The image \"skies/studio.exr\" is an OpenEXR image, which the build of the app converts into the KTX2 texture of the same name with the extension \".ktx2\". Load that texture.");
 }
 
 // A KTX2 file brings its kind of texture, its format and its levels as the GPU takes them, each with every face, and a level stored with Zstandard decompresses to the size the file names.
@@ -208,7 +210,7 @@ TEST_F(TextureImageTest, ReadsTheLevelsOfAKtx2File) {
         first[index] = static_cast<std::uint8_t>(index);
     }
     const std::vector<std::uint8_t> second(6U * 8U, 7);
-    const TextureImage cube = TextureImage::decode(ktxFile({.faces = 6, .levels = {first, second}}), {}, kDevice, "skies/studio.ktx2");
+    const TextureImage cube = TextureImage::decode(ktxFile({.faces = 6, .levels = {first, second}}), {}, kDevice, kDecoders, "skies/studio.ktx2");
     EXPECT_EQ(cube.getType(), gpu::Device::TextureType::Cube);
     EXPECT_EQ(cube.getFormat(), gpu::Device::PixelFormat::Rgba16Float);
     EXPECT_EQ(cube.getColorSpace(), Texture::ColorSpace::Linear);
@@ -222,7 +224,7 @@ TEST_F(TextureImageTest, ReadsTheLevelsOfAKtx2File) {
     const std::vector<std::uint8_t> plain(4U * 2U * 2U * 4U, 200);
     std::vector<std::uint8_t> packed(ZSTD_compressBound(plain.size()));
     packed.resize(ZSTD_compress(packed.data(), packed.size(), plain.data(), plain.size(), 3));
-    const TextureImage array = TextureImage::decode(ktxFile({.format = 43, .layers = 4, .supercompression = 2, .levels = {packed}, .plainLengths = {plain.size()}}), {}, kDevice);
+    const TextureImage array = TextureImage::decode(ktxFile({.format = 43, .layers = 4, .supercompression = 2, .levels = {packed}, .plainLengths = {plain.size()}}), {}, kDevice, kDecoders);
     EXPECT_EQ(array.getType(), gpu::Device::TextureType::Array);
     EXPECT_EQ(array.getFormat(), gpu::Device::PixelFormat::Rgba8Srgb);
     EXPECT_EQ(array.getColorSpace(), Texture::ColorSpace::Srgb);
@@ -234,7 +236,7 @@ TEST_F(TextureImageTest, ReadsTheLevelsOfAKtx2File) {
 // A KTX2 file names a format and a supercompression that Haylen reads, and holds every level at the size its format gives it inside the data.
 TEST_F(TextureImageTest, RefusesKtx2FilesThatItCannotRead) {
     const std::vector<std::uint8_t> level(2U * 2U * 8U);
-    const auto read = [](const std::vector<std::uint8_t>& bytes) { return refusal([&] { (void)TextureImage::decode(bytes, {}, kDevice, "sky.ktx2"); }); };
+    const auto read = [](const std::vector<std::uint8_t>& bytes) { return refusal([&] { (void)TextureImage::decode(bytes, {}, kDevice, kDecoders, "sky.ktx2"); }); };
     EXPECT_EQ(read(ktxFile({.format = 1000, .levels = {level}})), "The texture \"sky.ktx2\" holds the Vulkan format 1000, which no texture of Haylen takes. Save it in a format of 8, 16 or 32 bits for each channel, in a format of BC, ETC2, EAC or ASTC, or in Basis Universal.");
     EXPECT_EQ(read(ktxFile({.supercompression = 1, .levels = {level}})), "The texture \"sky.ktx2\" is supercompressed in a way that Haylen does not read. Save it without supercompression or with Zstandard.");
     EXPECT_EQ(read(ktxFile({.width = 20000, .levels = {level}})), "The texture \"sky.ktx2\" of 20000 by 2 pixels cannot be read. A texture of a KTX2 file has from 1 to 16384 pixels on a side.");

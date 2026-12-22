@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `9dd6301968869a5917c8a8fea435dfc572819cca33e83d57066ba561c448a349`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `f0ff420ac4e388f19da60235d292ffdb73ca8585234d3789110b764401a0bd5f`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -8,7 +8,7 @@
 extern "C" {
 #endif
 
-// The composition of each frame of an app, which the frame composer of the engine runs: the renderers that draw into the frame, such as the 2D renderer, the 3D renderer and the renderers of plugins, each a source whose entries the composer orders with the entries of every other source by their order, sends to the screen or to the captures that the app opens and renders through the passes it opens.
+// The composition of each frame of an app, which the frame composer of the engine runs: the renderers that draw into the frame, such as the 2D renderer, the 3D renderer and the renderers of plugins, each a source whose entries the composer orders with the entries of every other source by their order, sends to the screen or to the captures that the app opens and renders through the passes it opens, and the decoders of the image files that the textures and the images of the engine read.
 
 // What a pass of the frame draws into.
 enum HaylenGraphicsFrameSourcePassKind { HAYLEN_GRAPHICS_FRAME_SOURCE_PASS_KIND_IMAGE = 0, HAYLEN_GRAPHICS_FRAME_SOURCE_PASS_KIND_SWAPCHAIN = 1 };
@@ -46,6 +46,29 @@ typedef struct HaylenGraphicsFrameSourceStats {
 
 // The id of the type of `HaylenGraphicsFrameSourceStats`, the hash of `haylen.graphics.FrameSource.Stats`.
 static const uint64_t HAYLEN_GRAPHICS_FRAME_SOURCE_STATS_TYPE = 0x37EF5DDE860DA6B0ULL;
+
+// What the pixels of a decoded image hold.
+enum HaylenGraphicsImageDecoderPixels { HAYLEN_GRAPHICS_IMAGE_DECODER_PIXELS_RGBA8 = 0, HAYLEN_GRAPHICS_IMAGE_DECODER_PIXELS_RGBA_FLOAT = 1 };
+
+// One extension of the files of the format.
+typedef struct HaylenGraphicsImageDecoderExtension {
+    HaylenStruct header;
+    HaylenString text;
+} HaylenGraphicsImageDecoderExtension;
+
+// The id of the type of `HaylenGraphicsImageDecoderExtension`, the hash of `haylen.graphics.ImageDecoder.Extension`.
+static const uint64_t HAYLEN_GRAPHICS_IMAGE_DECODER_EXTENSION_TYPE = 0x31770C08C92FAA8BULL;
+
+// The size of the image that the header of a file declares.
+typedef struct HaylenGraphicsImageDecoderSize {
+    HaylenStruct header;
+    int32_t width;
+    int32_t height;
+    uint32_t pixels;
+} HaylenGraphicsImageDecoderSize;
+
+// The id of the type of `HaylenGraphicsImageDecoderSize`, the hash of `haylen.graphics.ImageDecoder.Size`.
+static const uint64_t HAYLEN_GRAPHICS_IMAGE_DECODER_SIZE_TYPE = 0xA94942AF31A855E3ULL;
 
 // The image of an output that the frame drew.
 typedef struct HaylenGraphicsOutputTapImage {
@@ -107,6 +130,18 @@ typedef struct HaylenGraphicsFrameSourceTable {
     void (*getStats)(void* self, HaylenGraphicsFrameSourceStats* result);
 } HaylenGraphicsFrameSourceTable;
 
+// Decodes the files of one image format, such as a format that a plugin adds or reads in its own way, which `ImageDecoders` holds. Any thread calls a decoder, so it keeps no state of a file.
+typedef struct HaylenGraphicsImageDecoderTable {
+    // Writes the extensions of the files of the format into the sink.
+    void (*listExtensions)(void* self, HaylenSink extensions);
+    // Tells from the first bytes of a file whether it belongs to the format.
+    HaylenResult (*recognizes)(void* self, HaylenBytes file, bool* result, HaylenError* error);
+    // Reads the size that the header of a file that the decoder recognized declares, without decoding a pixel, failing with `failed` for a header that does not read.
+    HaylenResult (*measure)(void* self, HaylenBytes file, HaylenGraphicsImageDecoderSize* result, HaylenError* error);
+    // Decodes a file whose size `measure` read into the view, from the top row and the left pixel, failing with `failed` for data that does not decode. The engine calls it only once it checked the size against the largest side that the caller of the decode allows.
+    HaylenResult (*decode)(void* self, HaylenBytes file, varn_dataview* target, HaylenError* error);
+} HaylenGraphicsImageDecoderTable;
+
 // A plugin that hears the image of every output of the app in every frame, such as an encoder of video that streams what a car display or a second screen shows. Every function runs on the frame thread, and a function that fails ends the frame as a draw that fails does.
 typedef struct HaylenGraphicsOutputTapTable {
     // Hears the image of an output once the frame drew it and before it reaches its surface, between the passes of the frame, so the tap records its own commands, such as a copy of the image, through a native scope of `haylen.gpu.NativeInterop`.
@@ -127,6 +162,21 @@ typedef struct HaylenGraphicsFrameSourcesTable {
     // Adds an entry of the source that renders only passes of its own, such as a view that draws into a render target, and reaches no destination. It fails with `invalid` once the frame renders.
     HaylenResult (*addOffscreenEntry)(void* self, HaylenHandle source, uint64_t entry, HaylenError* error);
 } HaylenGraphicsFrameSourcesTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenGraphicsImageDecodersTable`.
+static const char HAYLEN_GRAPHICS_IMAGE_DECODERS_SERVICE[] = "haylen.graphics.ImageDecoders";
+
+// The decoders of image files, which every image that the engine reads goes through, starting with the decoders of the engine, of PNG, JPEG, WebP, TGA, BMP and GIF files and of Radiance `.hdr` files. A file whose first bytes a decoder of a plugin recognizes decodes through it before the decoders of the engine, the decoder added last first, and every decode refuses a side longer than the largest side of its caller before a pixel is decoded.
+typedef struct HaylenGraphicsImageDecodersTable {
+    // Adds a decoder until its owner ends or it is removed.
+    HaylenResult (*add)(void* self, HaylenObject decoder, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a decoder.
+    HaylenResult (*remove)(void* self, HaylenHandle decoder, HaylenError* error);
+    // Reads the size that the header of a file declares through the decoder that recognizes it, failing with `unsupported` when none does.
+    HaylenResult (*measure)(void* self, HaylenBytes file, HaylenGraphicsImageDecoderSize* result, HaylenError* error);
+    // Decodes a file through the decoder that recognizes it into the view, from the top row and the left pixel, failing with `unsupported` when no decoder recognizes it and with `invalid` for a view of another size than the pixels of the size that `measure` reads.
+    HaylenResult (*decode)(void* self, HaylenBytes file, varn_dataview* target, HaylenError* error);
+} HaylenGraphicsImageDecodersTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenGraphicsOutputTapsTable`.
 static const char HAYLEN_GRAPHICS_OUTPUT_TAPS_SERVICE[] = "haylen.graphics.OutputTaps";

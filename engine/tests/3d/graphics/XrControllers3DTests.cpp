@@ -17,6 +17,7 @@
 #include "haylen/3d/graphics/XrControllers3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -85,7 +86,7 @@ class XrControllers3DTest : public ::testing::Test {
 
 // A controller in the right hand shows its model of eight parts, its beam and its dot where its ray meets the wall, and its pressed trigger lights up, while a tracked hand shows no model, the gaze shows its dot alone, and a frame without sources shows nothing.
 TEST_F(XrControllers3DTest, ShowsTheModelAndTheRayOfEachSourceThatItHas) {
-    XrControllers3D controllers(fixture.engine().getGraphics(), fixture.engine().getJobs(), world, {});
+    XrControllers3D controllers(fixture.engine().getGraphics(), fixture.engine().getJobs(), fixture.engine().getService<graphics::ImageDecoders>(), world, {});
     fixture.frames(1);
     controllers.update(*session, camera);
     EXPECT_TRUE(controllers.getRays().empty());
@@ -128,7 +129,7 @@ TEST_F(XrControllers3DTest, EndsItsRaysAtTheirLengthAndLeavesWithTheSession) {
     const xr::SessionClient::Location away{.tracked = true, .pose = {.position = {0.0F, 1.4F, -0.3F}, .orientation = math::Quat::fromAxisAngle(math::Vec3::up(), 3.0F)}};
     runtime.inputs = {{.state = {.id = 2, .handedness = xr::Session::Handedness::Left, .targetRayMode = xr::Session::TargetRayMode::TrackedPointer, .aim = away, .hasGrip = true, .grip = away}, .profile = ""}};
     {
-        XrControllers3D controllers(fixture.engine().getGraphics(), fixture.engine().getJobs(), world, {.rayLength = 3.0F});
+        XrControllers3D controllers(fixture.engine().getGraphics(), fixture.engine().getJobs(), fixture.engine().getService<graphics::ImageDecoders>(), world, {.rayLength = 3.0F});
         fixture.frames(1);
         controllers.update(*session, camera);
         ASSERT_EQ(controllers.getRays().size(), 1U);
@@ -143,12 +144,12 @@ TEST_F(XrControllers3DTest, EndsItsRaysAtTheirLengthAndLeavesWithTheSession) {
     }
 
     EXPECT_EQ(world->size(), 1U);
-    EXPECT_THROW(XrControllers3D(fixture.engine().getGraphics(), fixture.engine().getJobs(), world, {.rayLength = 0.0F}), std::invalid_argument);
+    EXPECT_THROW(XrControllers3D(fixture.engine().getGraphics(), fixture.engine().getJobs(), fixture.engine().getService<graphics::ImageDecoders>(), world, {.rayLength = 0.0F}), std::invalid_argument);
 }
 
 // The ray of a controller enters the wall, moves over it, presses it with the trigger, slides off it holding the press and releases it there, and a source that leaves lets go of its presses.
 TEST_F(XrControllers3DTest, TellsWhatEachRayPointsAtAndPresses) {
-    XrControllers3D controllers(fixture.engine().getGraphics(), fixture.engine().getJobs(), world, {});
+    XrControllers3D controllers(fixture.engine().getGraphics(), fixture.engine().getJobs(), fixture.engine().getService<graphics::ImageDecoders>(), world, {});
     std::vector<XrControllers3D::RayEvent> heard;
     core::LifetimeSource owner;
     static_cast<void>(controllers.onRay([&heard](const XrControllers3D::RayEvent& event) { heard.push_back(event); }, {.owner = owner.getLifetime()}));
@@ -220,7 +221,7 @@ TEST_F(XrControllers3DTest, ShowsTheModelsOfTheRuntimeWithTheNodesThatItMoves) {
     const xr::SessionClient::InputSource left{.id = 5, .handedness = xr::Session::Handedness::Left, .targetRayMode = xr::Session::TargetRayMode::TrackedPointer, .aim = away, .hasGrip = true, .grip = away};
     runtime.inputs = {{.state = right, .profile = ""}, {.state = left, .profile = ""}};
 
-    XrControllers3D controllers(fixture.engine().getGraphics(), fixture.engine().getJobs(), world, {});
+    XrControllers3D controllers(fixture.engine().getGraphics(), fixture.engine().getJobs(), fixture.engine().getService<graphics::ImageDecoders>(), world, {});
     fixture.frames(1);
     controllers.update(*session, camera);
     ASSERT_TRUE(runtime.modelExtensions.has_value());

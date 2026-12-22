@@ -39,8 +39,20 @@ class Image final {
     Image(int imageWidth, int imageHeight, math::Color fill = math::Color::transparent());
     Image(int imageWidth, int imageHeight, std::vector<std::uint8_t> data);
 
-    // Decodes PNG, JPEG, WebP, TGA, BMP and GIF data into the buffer the decoder fills, still WebP images lossy, lossless or with alpha, checking the size its header declares before it allocates a pixel, so data from anywhere, such as a downloaded picture, can name the longest side it accepts. Throws `std::runtime_error` when the data is not a supported image or declares an image with a side longer than the largest side, with the name of the file in the message when the data comes from one, and `std::invalid_argument` for a largest side under 1 or above `kMaxSide`.
+    // Decodes PNG, JPEG, WebP, TGA, BMP and GIF data into the buffer the decoder fills, still WebP images lossy, lossless or with alpha, as the decoder of the engine that `ImageDecoders` holds does, checking the size its header declares before it allocates a pixel, so data from anywhere, such as a downloaded picture, can name the longest side it accepts. Throws `std::runtime_error` when the data is not a supported image or declares an image with a side longer than the largest side, with the name of the file in the message when the data comes from one, and `std::invalid_argument` for a largest side under 1 or above `kMaxSide`.
     [[nodiscard]] static Image decode(std::span<const std::uint8_t> encoded, int maxSide = kMaxSide, std::string_view file = {});
+
+    // Tells from the header whether the data is a PNG, JPEG, WebP, TGA, BMP or GIF file that `decode` reads.
+    [[nodiscard]] static bool recognizes(std::span<const std::uint8_t> encoded) noexcept;
+
+    // Reads the size that the header of a PNG, JPEG, WebP, TGA, BMP or GIF file declares, without decoding a pixel. Throws `std::runtime_error` as `decode` does for data that is not such a file, with the name of the file in the message when the data comes from one.
+    [[nodiscard]] static Area measure(std::span<const std::uint8_t> encoded, std::string_view file = {});
+
+    // The subject of the failures of a decode, such as `The image "ui/icon.png"`, or `The image` for data that comes from no file.
+    [[nodiscard]] static std::string describe(std::string_view file);
+
+    // Tells whether the bytes of a file hold a signature at an offset, such as `RIFF` at the start of a WebP file.
+    [[nodiscard]] static bool hasSignature(std::span<const std::uint8_t> bytes, std::size_t offset, std::string_view signature) noexcept;
 
     // Turns the pixels a render target holds, premultiplied by alpha with the top row first, into an image of straight colors.
     [[nodiscard]] static Image fromRendered(std::vector<std::uint8_t> data, int columns, int rows);
@@ -169,13 +181,8 @@ class Image final {
     // Keeps a piece of the PNG file that the encoder writes, as the callback that it calls.
     static void appendPng(void* context, void* data, int size);
 
-    // Tells whether bytes hold a text at an offset, such as the signature of a format.
-    [[nodiscard]] static bool holds(std::span<const std::uint8_t> bytes, std::size_t offset, std::string_view text) noexcept;
-
     [[nodiscard]] static std::size_t byteCount(int columns, int rows);
 
-    // The subject of the failures of a decode, such as `The image "ui/icon.png"`, or `The image` for data that comes from no file.
-    [[nodiscard]] static std::string describe(std::string_view file);
     [[nodiscard]] static Area clip(const Area& area, int columns, int rows) noexcept;
 
     int width = 0;

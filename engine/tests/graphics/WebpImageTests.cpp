@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/ImageDecoders.hpp"
 #include "support/TestFiles.hpp"
 #include "support/TestPaths.hpp"
 
@@ -19,10 +20,11 @@ class WebpImageTest : public ::testing::Test {
         return test::TestFiles::read(test::TestPaths::getData() / "images" / name);
     }
 
-    // The sentence of the failure of a decode, or an empty text when the bytes decode.
+    // The sentence of the failure of a decode through the decoders of the engine, or an empty text when the bytes decode.
     [[nodiscard]] static std::string refusal(const std::vector<std::uint8_t>& bytes, int maxSide = Image::kMaxSide) {
         try {
-            (void)Image::decode(bytes, maxSide, "images/hero.webp");
+            const ImageDecoders decoders;
+            (void)decoders.decode(bytes, maxSide, "images/hero.webp");
         } catch (const std::runtime_error& error) {
             return error.what();
         }
@@ -75,7 +77,7 @@ TEST_F(WebpImageTest, RefusesAnimatedAvifAndDamagedImages) {
     EXPECT_EQ(refusal(test::TestFiles::bytes(std::string("\x00\x00\x00\x1C"
                                                          "ftypavif\x00\x00\x00\x00",
                                                          16))),
-              "The image \"images/hero.webp\" is an AVIF image, a format that Haylen does not read. Save it as a PNG, JPEG or WebP image.");
+              "The image \"images/hero.webp\" is an AVIF image, a format that neither Haylen nor a plugin of the app reads. Save it as a PNG, JPEG or WebP image.");
 
     std::vector<std::uint8_t> truncated = file("checker-lossless.webp");
     truncated.resize(truncated.size() / 2);

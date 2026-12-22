@@ -136,7 +136,7 @@ async.spawn(function()
     local _, failure = assets.loadAsync('broken.png', 'texture'):await()
     error(failure, 0)
 end)
-)", "The image \"broken.png\" is damaged, or it is not a PNG, JPEG, WebP, TGA, BMP or GIF file.", 5},
+)", "The image \"broken.png\" is damaged, or it is not a file of an image format that the engine or a plugin decodes, which are .hdr, .png, .jpg, .jpeg, .webp, .tga, .bmp, .gif.", 5},
     FailingCode{"socketListener", R"(local net = require('haylen.net')
 local socket = net.connectWebSocket('ws://127.0.0.1:1/')
 socket:on('error', function()

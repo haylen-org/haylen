@@ -2,6 +2,7 @@
 
 #include "graphics/DeviceService.hpp"
 #include "graphics/FrameSourcesService.hpp"
+#include "graphics/ImageDecodersService.hpp"
 #include "graphics/NativeInteropService.hpp"
 #include "graphics/OutputTapsService.hpp"
 #include "haylen/assets/Manager.hpp"
@@ -9,6 +10,7 @@
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/graphics/ExternalTextures.hpp"
+#include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/graphics/Texture.hpp"
 
 namespace haylen::graphics {
@@ -18,7 +20,7 @@ class Device;
 
 namespace haylen::graphics {
 
-// The built-in plugin `haylen.graphics`, which owns the asset types of the graphics that both dimensions draw: `texture`, `image`, `colorLut`, `shader`, `vectorImage` and `video`, whose typed loads hand out a `graphics::Texture`, a `graphics::Image`, a `graphics::Texture`, a `graphics::Shader`, a `graphics::VectorImage` and a `graphics::VideoFile`. It provides the external textures of the engine, which it uploads at the start of every frame before the update, `haylen.gpu.Device`, which tells plugins of every language what the GPU device draws through, runs and can do, `haylen.gpu.NativeInterop`, which hands them the native objects of the device and the scopes where they record native commands, `haylen.graphics.FrameSources`, whose sources of plugins draw into the frames of the composer of the engine, and `haylen.graphics.OutputTaps`, whose taps of plugins hear the image of every output of every frame.
+// The built-in plugin `haylen.graphics`, which owns the asset types of the graphics that both dimensions draw: `texture`, `image`, `colorLut`, `shader`, `vectorImage` and `video`, whose typed loads hand out a `graphics::Texture`, a `graphics::Image`, a `graphics::Texture`, a `graphics::Shader`, a `graphics::VectorImage` and a `graphics::VideoFile`. It provides the decoders of image files, which every image that the engine reads goes through, as the source-only service `haylen.graphics.ImageFormats` and to plugins of any language as `haylen.graphics.ImageDecoders`, the external textures of the engine, which it uploads at the start of every frame before the update, `haylen.gpu.Device`, which tells plugins of every language what the GPU device draws through, runs and can do, `haylen.gpu.NativeInterop`, which hands them the native objects of the device and the scopes where they record native commands, `haylen.graphics.FrameSources`, whose sources of plugins draw into the frames of the composer of the engine, and `haylen.graphics.OutputTaps`, whose taps of plugins hear the image of every output of every frame.
 class GraphicsPlugin final : public core::Plugin {
   public:
     void define(core::PluginDefinition& definition) override;
@@ -29,7 +31,7 @@ class GraphicsPlugin final : public core::Plugin {
 
   private:
     // The table of a color table asset by the extension of its file: a `.cube` file, a `.3dl` file, or an image that holds a strip of tiles.
-    [[nodiscard]] static ColorLut decodeColorLut(const assets::Manager::Request& request);
+    [[nodiscard]] static ColorLut decodeColorLut(const assets::Manager::Request& request, const ImageDecoders& decoders);
     [[nodiscard]] static Texture makeColorLutTexture(Device& device, const ColorLut& lut);
 
     void addTextures(assets::Manager& assets, Device& device);
@@ -39,6 +41,8 @@ class GraphicsPlugin final : public core::Plugin {
     void addVectorImages(assets::Manager& assets);
     void addVideos(assets::Manager& assets);
 
+    ImageDecoders imageDecoders;
+    ImageDecodersService imageDecodersService{imageDecoders};
     ExternalTextures externalTextures;
     DeviceService deviceService;
     NativeInteropService nativeInterop;

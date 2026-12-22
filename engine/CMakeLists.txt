@@ -503,7 +503,9 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/ContractFrameSource.cpp
   src/graphics/Device.cpp
   src/graphics/DeviceState.cpp
+  src/graphics/ContractImageDecoder.cpp
   src/graphics/DeviceService.cpp
+  src/graphics/EngineImageDecoder.cpp
   src/graphics/ExternalTexture.cpp
   src/graphics/ExternalTextures.cpp
   src/graphics/FrameComposer.cpp
@@ -516,6 +518,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/Gradient.cpp
   src/graphics/GraphicsPlugin.cpp
   src/graphics/HdrImage.cpp
+  src/graphics/ImageDecoders.cpp
+  src/graphics/ImageDecodersService.cpp
   src/graphics/ImageFilters.cpp
   src/graphics/ImagePalette.cpp
   src/graphics/ImagePlaceholder.cpp
@@ -526,6 +530,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/NativeInteropService.cpp
   src/graphics/OutputTapsService.cpp
   src/graphics/PresenterService.cpp
+  src/graphics/RadianceImageDecoder.cpp
   src/graphics/PixelMemory.cpp
   src/graphics/PlatformFrames.cpp
   src/graphics/Readbacks.cpp

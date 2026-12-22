@@ -127,7 +127,7 @@ for _, node in ipairs(document.nodes) do
 end
 ```
 
-Images are PNG and JPEG files as glTF 2.0 defines them. A file that uses `EXT_texture_webp` adds WebP images, which decode like the others through the image decoder of the engine. A file that uses `KHR_texture_basisu` adds KTX2 images of Basis Universal, which a model reads in place of the fallback and transcodes to the best compressed format that the device samples, as the [rendering guide](../graphics/rendering.md#textures-of-basis-universal) explains. A map of a layer of a material, such as a clearcoat map, packs the pixels of its images into one texture array, so its KTX2 image transcodes to its pixels.
+Images are PNG and JPEG files as glTF 2.0 defines them. A file that uses `EXT_texture_webp` adds WebP images, which decode like the others through the decoders of images, those of plugins included. A file that uses `KHR_texture_basisu` adds KTX2 images of Basis Universal, which a model reads in place of the fallback and transcodes to the best compressed format that the device samples, as the [rendering guide](../graphics/rendering.md#textures-of-basis-universal) explains. A map of a layer of a material, such as a clearcoat map, packs the pixels of its images into one texture array, so its KTX2 image transcodes to its pixels.
 
 ## Compressed meshes
 

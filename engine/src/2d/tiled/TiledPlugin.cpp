@@ -19,6 +19,7 @@
 #include "haylen/core/JsonValidator.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/TextureAssetOptions.hpp"
 #include "haylen/graphics/TextureImage.hpp"
@@ -80,13 +81,13 @@ std::vector<Map2D::Image> TiledPlugin::getDrawnImages(const Map2D& map) {
 }
 
 // Only the images with a color key decode with the map, since their pixels differ from the file, and the others load through the texture cache as dependencies.
-void TiledPlugin::decodeKeyedImages(const Map2D& map, const io::Package& package, const graphics::Texture::Options& options, std::map<std::string, graphics::TextureImage>& images) {
+void TiledPlugin::decodeKeyedImages(const Map2D& map, const io::Package& package, const graphics::ImageDecoders& decoders, const graphics::Texture::Options& options, std::map<std::string, graphics::TextureImage>& images) {
     for (const Map2D::Image& entry : getDrawnImages(map)) {
         if (!entry.transparentColor || images.contains(entry.path)) {
             continue;
         }
 
-        graphics::Image pixels = graphics::Image::decode(package.readAsset(entry.path), graphics::Image::kMaxSide, entry.path);
+        graphics::Image pixels = decoders.decode(package.readAsset(entry.path), graphics::Image::kMaxSide, entry.path);
         applyColorKey(pixels, *entry.transparentColor);
         if (options.filter == graphics::Texture::Filter::Linear) {
             pixels.bleed();
@@ -140,6 +141,7 @@ core::Json TiledPlugin::getTextureOptions(const core::Json& options) {
 
 void TiledPlugin::start(core::Engine& engine) {
     maps.start(engine);
+    const graphics::ImageDecoders& decoders = engine.getService<graphics::ImageDecoders>();
     // clang-format off
     engine.getAssets().addType<std::shared_ptr<Map2D>, std::shared_ptr<DecodedMap>, Map2D>({
         .name = "tiled",
@@ -158,7 +160,7 @@ void TiledPlugin::start(core::Engine& engine) {
 
             return normalized;
         },
-        .decode = [](assets::Manager::Request& request) {
+        .decode = [&decoders](assets::Manager::Request& request) {
             const io::Package& package = *request.package;
             const auto reader = [&package](const std::string& path) { return core::JsonValidator::parse(package.readAssetText(path), path); };
             auto decoded = std::make_shared<DecodedMap>();
@@ -168,7 +170,7 @@ void TiledPlugin::start(core::Engine& engine) {
                 decoded->map.applyPropertyTypes(PropertyTypes::parse(reader(request.options.at("project").get<std::string>())));
             }
 
-            decodeKeyedImages(decoded->map, package, options, decoded->keyed);
+            decodeKeyedImages(decoded->map, package, decoders, options, decoded->keyed);
             return decoded;
         },
         .finalize = [&manager = engine.getAssets(), &device = engine.getGraphics()](std::shared_ptr<DecodedMap> decoded, const assets::Manager::Request& request) {
@@ -185,7 +187,7 @@ void TiledPlugin::start(core::Engine& engine) {
         .name = "tiledRules",
         .options = {graphics::TextureAssetOptions::kKeys.begin(), graphics::TextureAssetOptions::kKeys.end()},
         .normalize = [&manager = engine.getAssets()](const core::Json& options) { return manager.normalizeOptions("texture", options); },
-        .decode = [](assets::Manager::Request& request) {
+        .decode = [&decoders](assets::Manager::Request& request) {
             const io::Package& package = *request.package;
             const auto readText = [&package](const std::string& path) { return package.readAssetText(path); };
             const auto readJson = [&package](const std::string& path) { return core::JsonValidator::parse(package.readAssetText(path), path); };
@@ -193,7 +195,7 @@ void TiledPlugin::start(core::Engine& engine) {
             decoded->mapper = std::make_shared<AutoMapper>(AutoMapper::load(request.path, readText, readJson));
             const graphics::Texture::Options options = graphics::TextureAssetOptions::read(request.options);
             for (const AutoMapper::RuleMap& ruleMap : decoded->mapper->getRuleMaps()) {
-                decodeKeyedImages(*ruleMap.map, package, options, decoded->keyed);
+                decodeKeyedImages(*ruleMap.map, package, decoders, options, decoded->keyed);
             }
 
             return decoded;

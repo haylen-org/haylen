@@ -123,8 +123,8 @@ bool Effect::isEmitterKey(std::string_view key) noexcept {
     return std::find(kKeys.begin(), kKeys.end(), key) != kKeys.end();
 }
 
-Effect Effect::parse(std::string_view text, std::string_view path, const Reader& read) {
-    Context context{.read = read, .reading = {std::string(path)}};
+Effect Effect::parse(std::string_view text, std::string_view path, const Reader& read, const graphics::ImageDecoders& decoders) {
+    Context context{.read = read, .decoders = decoders, .reading = {std::string(path)}};
     Effect effect;
 
     const core::Json document = core::JsonReader::parse(text, path);
@@ -526,7 +526,7 @@ void Effect::readShape(const std::string& key, const core::JsonReader& value, st
 
         const std::string imagePath = io::Path::join(io::Path::directory(path), image);
         const std::vector<std::uint8_t> bytes = context.read(imagePath);
-        config.shapeImage = std::make_shared<ImageShape>(graphics::Image::decode(bytes, graphics::Image::kMaxSide, imagePath), options);
+        config.shapeImage = std::make_shared<ImageShape>(context.decoders.decode(bytes, graphics::Image::kMaxSide, imagePath), options);
     }
 }
 

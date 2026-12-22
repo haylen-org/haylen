@@ -20,13 +20,13 @@ void XrControllers3D::Options::check() const {
     }
 }
 
-XrControllers3D::XrControllers3D(graphics::Device& graphics, core::JobSystem& jobs, std::shared_ptr<RenderWorld3D> target, const Options& value) : device(graphics), world(std::move(target)), options(value) {
+XrControllers3D::XrControllers3D(graphics::Device& graphics, core::JobSystem& jobs, const graphics::ImageDecoders& decoders, std::shared_ptr<RenderWorld3D> target, const Options& value) : device(graphics), world(std::move(target)), options(value) {
     if (world == nullptr) {
         throw std::invalid_argument("The controllers of XR need a world to draw into.");
     }
 
     options.check();
-    runtimeModels = std::make_unique<XrRuntimeModels3D>(device, jobs, world);
+    runtimeModels = std::make_unique<XrRuntimeModels3D>(device, jobs, decoders, world);
 }
 
 XrControllers3D::~XrControllers3D() {

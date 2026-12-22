@@ -311,7 +311,7 @@ A texture made with the `linear` filter samples the pixels around each point. So
 
 The texture option `mipmaps` keeps smaller copies of the image, down to one pixel, made when it decodes. A texture drawn smaller than its size samples those copies instead of skipping pixels. The copies average each block of pixels by alpha, so transparent pixels never darken them. A texture with the `linear` filter keeps them by default, because art painted in high definition is often drawn far below its size, such as a character sheet of 256 pixel cells drawn 50 pixels tall, a ship on a map or the thin end of a textured ribbon. Without the smaller copies, each pixel of the screen picks one texel of the full image, so edges turn jagged, thin lines break into dots and fine detail shimmers as it moves. The copies take a third more memory than the image and upload with it. A texture loaded with `assets.texture` makes them on the worker that decodes it, so they cost the frame nothing, while a texture made from an `Image` with `graphics.newTexture` makes them when it is made. A texture with mipmaps and the `linear` filter also filters anisotropically: a pixel that covers many texels along one side and few along the other takes up to the most samples that the device has along the longer side, 16 on almost every GPU, and reads the level of detail of the shorter one. So a texture drawn much smaller in one direction than the other, such as the middle of a nine-slice squeezed into a narrow button, keeps the detail of its other direction, where one sample would blur it to the level of the longer side. A driver whose anisotropic filtering is broken filters without it, as the [driver issues](rhi.md#driver-issues) list. Pixel art keeps the `nearest` filter and no mipmaps by default, so its pixels stay hard. The option `mipmaps = false` turns them off for a linear texture that never draws smaller than its size, such as a background drawn at its own size. Render targets have no mipmaps, and a texture that changes in place keeps them only with `mipmaps = true`, which the GPU generates from its new pixels after each update.
 
-An image file can come from anywhere, such as a picture that a person uploads or an avatar that the app downloads, so the engine treats its bytes as hostile. The function `graphics::Image::decode` reads the size in the header of the file before it allocates a pixel. It refuses a side longer than `Image::kMaxSide`, 16384 pixels, or than the smaller side the caller names, which is the option `maxSize` of `graphics.decodeImage` in Lua. A file of a few bytes that declares a huge image therefore fails at once, without taking the memory of one. The decoder also caps every buffer it allocates at what an image of the declared size needs, so a compressed stream that inflates past its image fails instead of growing a buffer until memory runs out. The decoder reads PNG, JPEG, WebP, TGA, BMP and GIF files and nothing else, and the image keeps the pixels the decoder wrote, without a copy. Fuzzers feed the decoders and the SVG reader with generated input, as the [testing guide](../tools/testing.md#fuzzing) describes.
+An image file can come from anywhere, such as a picture that a person uploads or an avatar that the app downloads, so the engine treats its bytes as hostile. Every image that the engine reads goes through the decoders of `graphics::ImageDecoders`: the `texture`, `image` and `colorLut` asset types, the images of Tiled maps, of particles and of glTF files, `graphics.decodeImage` and `graphics.newTexture`. The decoders read the size in the header of the file before a pixel is decoded. They refuse a side longer than `Image::kMaxSide`, 16384 pixels, or than the smaller side the caller names, which is the option `maxSize` of `graphics.decodeImage` in Lua. A file of a few bytes that declares a huge image therefore fails at once, without taking the memory of one. The decoder of the engine, `graphics::Image::decode`, reads PNG, JPEG, WebP, TGA, BMP and GIF files and caps every buffer it allocates at what an image of the declared size needs, so a compressed stream that inflates past its image fails instead of growing a buffer until memory runs out, and the image keeps the pixels the decoder wrote, without a copy. A second decoder of the engine reads the linear light of Radiance `.hdr` files, which only a texture keeps. Fuzzers feed the decoders and the SVG reader with generated input, as the [testing guide](../tools/testing.md#fuzzing) describes.
 
 WebP images decode through the decoder of libwebp on every platform, the web included, lossy, lossless and with alpha, with the same checks of their size before a pixel is allocated. Animated WebP images are not decoded: one fails with a sentence that says to save it as a still image or to play its frames as a sprite sheet, since an image of the engine holds one frame. AVIF images are not read either, and one fails with a sentence that names its format and says to save it as a PNG, JPEG or WebP image.
 
@@ -359,6 +359,32 @@ async.spawn(function()
     print(atlas.texture.width, atlas.texture.height)
 end)
 ```
+
+### Image formats of plugins
+
+A plugin adds an image format, such as JPEG XL, or reads a format of the engine in its own way, with a decoder. The decoders find the decoder of a file by its first bytes, never by its name, and a decoder that a plugin adds answers before the decoders of the engine, the one added last first, until its owner ends. A C++ plugin implements `haylen::graphics::ImageDecoder` of `haylen/graphics/ImageDecoder.hpp`:
+
+- The method `getExtensions` names the extensions of the files of the format, such as `.jxl`.
+- The method `recognizes` reads the first bytes of a file and tells whether the file belongs to the format.
+- The method `measure` reads the size that the header declares and what the pixels hold, `ImageDecoder::Pixels::Rgba8` for colors of sRGB with straight alpha or `RgbaFloat` for the linear light of an image of high dynamic range, which only a texture keeps.
+- The method `decode` decodes the pixels of that size, which the decoders call only once the size passed the largest side of the caller, and which they check against the size before the pixels reach a texture or an image. Worker threads call it, so a decoder keeps no state of a file.
+
+The decoders are the service `haylen.graphics.ImageFormats` in C++, whose method `add` adds a decoder with an owner. The method `assets::Manager::addExtensions` makes the files of its extensions load as `texture` when a load names no type, which [`assets.addExtensions`](../lua-api/assets.md#assetsaddextensionstype-extensions-options) does from Lua.
+
+```cpp
+#include <memory>
+
+#include "haylen/assets/Manager.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/graphics/ImageDecoders.hpp"
+
+void JpegXlPlugin::start(haylen::core::Engine& engine) {
+    engine.getService<haylen::graphics::ImageDecoders>().add(std::make_shared<JpegXlDecoder>(), getLifetime());
+    engine.getAssets().addExtensions("texture", {".jxl"}, getLifetime());
+}
+```
+
+A plugin of any language reaches the same decoders through the registry `haylen.graphics.ImageDecoders` of the [plugin contract](../tools/contract.md), whose interface `ImageDecoder` lists its extensions, recognizes a file, measures it and decodes it into a view of exactly the bytes of its pixels. The registry also measures and decodes any file through every decoder, so a plugin reads the images of the engine too.
 
 ## External textures
 

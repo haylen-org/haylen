@@ -22,6 +22,7 @@
 #include "haylen/3d/physics/GltfPhysics3D.hpp"
 #include "haylen/3d/physics/World.hpp"
 #include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/ImageDecoders.hpp"
 
 namespace haylen::gltf {
 
@@ -175,7 +176,8 @@ class GltfFuzzer final {
 
     static void decode(const haylen::gltf::Document& document, std::size_t image) {
         try {
-            (void)document.decodeImage(image, 64);
+            const haylen::graphics::ImageDecoders decoders;
+            (void)document.decodeImage(image, 64, decoders);
         } catch (const std::runtime_error&) {}
     }
 

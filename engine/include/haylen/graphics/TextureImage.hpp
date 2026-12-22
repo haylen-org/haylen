@@ -9,18 +9,19 @@
 
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Mat3.hpp"
 
 namespace haylen::graphics {
 
-// An image prepared off the frame thread for a texture with the options of the texture, which `Device::createTexture` takes as it is: the RGBA8 pixels of the image with the mipmaps that the options keep, for an image of the color space `DisplayP3` its colors brought to the primaries of sRGB as RGBA half floats whose curve of sRGB continues past 0 and 1, with their mipmaps, so the colors that sRGB cannot show keep their values, for a Radiance `.hdr` file its linear light as RGBA half floats, with mipmaps that average the light, or for a KTX2 file the data of its levels in its own format and kind of texture, which the GPU takes as it is.
+// An image prepared off the frame thread for a texture with the options of the texture, which `Device::createTexture` takes as it is: the RGBA8 pixels of the image with the mipmaps that the options keep, for an image of the color space `DisplayP3` its colors brought to the primaries of sRGB as RGBA half floats whose curve of sRGB continues past 0 and 1, with their mipmaps, so the colors that sRGB cannot show keep their values, for an image of high dynamic range, such as a Radiance `.hdr` file, its linear light as RGBA half floats, with mipmaps that average the light, or for a KTX2 file the data of its levels in its own format and kind of texture, which the GPU takes as it is.
 class TextureImage final {
   public:
     TextureImage() = default;
 
-    // Decodes an image as `Image::decode` does, bleeds its colors into its transparent pixels for a linear filter, and prepares it, decodes the linear light of a Radiance `.hdr` file, or reads the levels of a KTX2 file, transcoding a file of Basis Universal to the best format that the device samples. Throws as `Image::decode` does, `std::runtime_error` for a KTX2 file that is damaged or holds what Haylen does not read, and `std::invalid_argument` for a Radiance file whose options name another color space than `Linear`.
-    [[nodiscard]] static TextureImage decode(std::span<const std::uint8_t> encoded, Texture::Options options, const gpu::Device::Capabilities& device, std::string_view file = {});
+    // Reads the levels of a KTX2 file, transcoding a file of Basis Universal to the best format that the device samples, or decodes any other image through the decoders, bleeding the colors of an image of RGBA8 into its transparent pixels for a linear filter and keeping the linear light of an image of high dynamic range, such as a Radiance `.hdr` file, and prepares it. Throws as `ImageDecoders::decodePixels` does, `std::runtime_error` for a KTX2 file that is damaged or holds what Haylen does not read, and `std::invalid_argument` for an image of high dynamic range whose options name another color space than `Linear`.
+    [[nodiscard]] static TextureImage decode(std::span<const std::uint8_t> encoded, Texture::Options options, const gpu::Device::Capabilities& device, const ImageDecoders& decoders, std::string_view file = {});
 
     // Prepares a decoded image for the options, making its mipmaps when the options keep them and it lacks them.
     [[nodiscard]] static TextureImage prepare(Image image, Texture::Options options);
@@ -72,7 +73,7 @@ class TextureImage final {
     }
 
   private:
-    [[nodiscard]] static TextureImage prepareHdr(std::span<const std::uint8_t> encoded, Texture::Options options, std::string_view file);
+    [[nodiscard]] static TextureImage prepareLight(int width, int height, std::vector<float> light, Texture::Options options, std::string_view subject);
     [[nodiscard]] static TextureImage prepareKtx(std::span<const std::uint8_t> encoded, const gpu::Device::Capabilities& device, std::string_view file);
     [[nodiscard]] static std::vector<std::uint16_t> toExtendedSrgb(const Image& level);
     [[nodiscard]] static const std::array<float, 256>& getDecodedBytes();

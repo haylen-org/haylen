@@ -15,37 +15,21 @@
 
 namespace haylen::graphics {
 
-TextureImage TextureImage::decode(std::span<const std::uint8_t> encoded, Texture::Options options, const gpu::Device::Capabilities& device, std::string_view file) {
-    if (HdrImage::isHdr(encoded)) {
-        return prepareHdr(encoded, options, file);
-    }
-
+TextureImage TextureImage::decode(std::span<const std::uint8_t> encoded, Texture::Options options, const gpu::Device::Capabilities& device, const ImageDecoders& decoders, std::string_view file) {
     if (KtxTexture::isKtx(encoded)) {
         return prepareKtx(encoded, device, file);
     }
 
-    Image image = Image::decode(encoded, Image::kMaxSide, file);
+    ImageDecoder::Decoded decoded = decoders.decodePixels(encoded, Image::kMaxSide, file);
+    if (!decoded.light.empty()) {
+        return prepareLight(decoded.width, decoded.height, std::move(decoded.light), options, "A texture of an image of high dynamic range");
+    }
+
     if (options.filter == Texture::Filter::Linear) {
-        image.bleed();
+        decoded.image.bleed();
     }
 
-    return prepare(std::move(image), options);
-}
-
-// A Radiance file holds linear light, which no curve of sRGB encodes, so its texture holds `Linear` values.
-TextureImage TextureImage::prepareHdr(std::span<const std::uint8_t> encoded, Texture::Options options, std::string_view file) {
-    if (options.colorSpace.value_or(Texture::ColorSpace::Linear) != Texture::ColorSpace::Linear) {
-        throw std::invalid_argument("A texture of a Radiance \".hdr\" file holds linear light, so its color space is \"linear\".");
-    }
-
-    const HdrImage image = HdrImage::decode(encoded, Image::kMaxSide, file);
-    TextureImage prepared;
-    prepared.width = image.getWidth();
-    prepared.height = image.getHeight();
-    prepared.halves = image.toHalfLevels(options.hasMipmaps());
-    prepared.format = gpu::Device::PixelFormat::Rgba16Float;
-    prepared.colorSpace = Texture::ColorSpace::Linear;
-    return prepared;
+    return prepare(std::move(decoded.image), options);
 }
 
 TextureImage TextureImage::fromLight(int width, int height, std::vector<float> light, Texture::Options options) {
@@ -57,8 +41,13 @@ TextureImage TextureImage::fromLight(int width, int height, std::vector<float> l
         throw std::invalid_argument("A texture of light needs four numbers for each of its pixels, red, green, blue and alpha.");
     }
 
+    return prepareLight(width, height, std::move(light), options, "A texture of light");
+}
+
+// Linear light, which no curve of sRGB encodes, makes a texture of `Linear` values.
+TextureImage TextureImage::prepareLight(int width, int height, std::vector<float> light, Texture::Options options, std::string_view subject) {
     if (options.colorSpace.value_or(Texture::ColorSpace::Linear) != Texture::ColorSpace::Linear) {
-        throw std::invalid_argument("A texture of light holds linear light, so its color space is \"linear\".");
+        throw std::invalid_argument(std::format("{} holds linear light, so its color space is \"linear\".", subject));
     }
 
     const HdrImage image(width, height, std::move(light));

@@ -26,6 +26,7 @@
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/JsonConverter.hpp"
@@ -64,9 +65,9 @@ int Model3DBinding::createAsync(lua_State* L) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
     // clang-format off
-    engine.getJobs().run([bytes, name, capabilities = engine.getGraphics().getGpu().getCapabilities()] {
+    engine.getJobs().run([bytes, name, capabilities = engine.getGraphics().getGpu().getCapabilities(), &decoders = engine.getService<haylen::graphics::ImageDecoders>()] {
         const haylen::gltf::Document document = haylen::gltf::Reader::read(*bytes, name);
-        return std::make_shared<const ModelData3D>(ModelData3D::fromGltf(document, capabilities));
+        return std::make_shared<const ModelData3D>(ModelData3D::fromGltf(document, capabilities, decoders));
     }, [promise, &engine](haylen::core::JobSystem::Result<std::shared_ptr<const ModelData3D>> result) {
         if (!result.isOk()) {
             promise.reject(std::move(result.error));

@@ -31,6 +31,7 @@
 #include "haylen/assets/Handle.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/graphics/TextureImage.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/math/Color.hpp"
@@ -49,9 +50,11 @@ namespace haylen::graphics3d {
 // Reads the glTF test files as models, makes them on the GPU through the asset type `model3d` and places them in a tree of 3D nodes, whose render world the frames fill.
 class Model3DTest : public ::testing::Test {
   protected:
+    static inline const graphics::ImageDecoders kDecoders{};
+
     [[nodiscard]] static ModelData3D read(const std::string& path, const gpu::Device::Capabilities& device = {}) {
         const std::unique_ptr<io::Package> files = io::Package::openDirectory(test::GltfFiles::getFolder());
-        return ModelData3D::fromGltf(gltf::Reader::read(*files, path), device);
+        return ModelData3D::fromGltf(gltf::Reader::read(*files, path), device, kDecoders);
     }
 
     [[nodiscard]] static std::optional<std::size_t> findNode(const ModelData3D& data, const std::string& name) {
@@ -210,7 +213,7 @@ TEST_F(Model3DTest, RefusesAMaterialThatMasksAndTransmits) {
     file.document["meshes"][0]["primitives"][0]["material"] = 0;
     const gltf::Document document = gltf::Reader::read(test::GltfFiles::glb(file), "models/glass.glb");
     try {
-        static_cast<void>(ModelData3D::fromGltf(document, gpu::Device::Capabilities{}));
+        static_cast<void>(ModelData3D::fromGltf(document, gpu::Device::Capabilities{}, kDecoders));
         FAIL() << "A material that masks and transmits must be refused.";
     } catch (const gltf::ReadError& error) {
         EXPECT_EQ(error.getProblem(), gltf::ReadError::Problem::MaterialConflict);

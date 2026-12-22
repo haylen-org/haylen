@@ -11,6 +11,7 @@
 #include "graphics/BasisTexture.hpp"
 #include "graphics/KtxTexture.hpp"
 #include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/graphics/TextureImage.hpp"
 #include "math/HalfFloat.hpp"
 #include "support/TestFiles.hpp"
@@ -85,7 +86,7 @@ TEST_F(BasisTextureTest, ChoosesTheBestFormatThatTheDeviceSamples) {
 
 // A texture of ETC1S reaches a device that samples no compressed format as the pixels of its image, with every mip level that the file holds and the color space of sRGB that it names.
 TEST_F(BasisTextureTest, TranscodesAnOpaqueTextureWithItsMipmapsToItsPixels) {
-    const TextureImage image = TextureImage::decode(file("basis-opaque-etc1s.ktx2"), {}, sampling({}), "textures/crate.ktx2");
+    const TextureImage image = TextureImage::decode(file("basis-opaque-etc1s.ktx2"), {}, sampling({}), ImageDecoders{}, "textures/crate.ktx2");
     ASSERT_EQ(image.getFormat(), Format::Rgba8Srgb);
     EXPECT_EQ(image.getColorSpace(), Texture::ColorSpace::Srgb);
     EXPECT_EQ(image.getWidth(), 8);

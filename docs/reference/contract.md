@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 238 of the contract.
+The engine follows version 239 of the contract.
 
 ## The context ai
 
@@ -2972,7 +2972,7 @@ In Lua: A device starts before any script of the app runs, so only plugins of C 
 
 ## The context graphics
 
-The composition of each frame of an app, which the frame composer of the engine runs: the renderers that draw into the frame, such as the 2D renderer, the 3D renderer and the renderers of plugins, each a source whose entries the composer orders with the entries of every other source by their order, sends to the screen or to the captures that the app opens and renders through the passes it opens.
+The composition of each frame of an app, which the frame composer of the engine runs: the renderers that draw into the frame, such as the 2D renderer, the 3D renderer and the renderers of plugins, each a source whose entries the composer orders with the entries of every other source by their order, sends to the screen or to the captures that the app opens and renders through the passes it opens, and the decoders of the image files that the textures and the images of the engine read.
 
 ### `haylen.graphics.FrameSource`
 
@@ -3032,6 +3032,46 @@ What a source did on the GPU device in the last frame, which the statistics of t
 | `passes` | `u64` | The passes that the source opened itself. |
 | `drawCalls` | `u64` | The draw calls that the source made. |
 
+### `haylen.graphics.ImageDecoder`
+
+An interface. Decodes the files of one image format, such as a format that a plugin adds or reads in its own way, which `ImageDecoders` holds. Any thread calls a decoder, so it keeps no state of a file. The C++ layer calls it through `graphics::ImageDecoderClient` and implements it through `graphics::ImageDecoderProvider`.
+
+In Lua: Decoders read files on the threads of the workers, where Lua never runs, and scripts decode the images of every format through `graphics.decodeImage` and load them as `texture` and `image` assets through `haylen.assets`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `listExtensions(extensions: sink<Extension>)` | Nothing | `any` | None | Writes the extensions of the files of the format into the sink. |
+| `recognizes(file: bytes)` | `bool` | `any` | `failed` | Tells from the first bytes of a file whether it belongs to the format. |
+| `measure(file: bytes)` | `struct<Size>` | `any` | `failed` | Reads the size that the header of a file that the decoder recognized declares, without decoding a pixel, failing with `failed` for a header that does not read. |
+| `decode(file: bytes, target: view)` | Nothing | `any` | `failed` | Decodes a file whose size `measure` read into the view, from the top row and the left pixel, failing with `failed` for data that does not decode. The engine calls it only once it checked the size against the largest side that the caller of the decode allows. |
+
+#### The enum `ImageDecoder.Pixels` of graphics
+
+What the pixels of a decoded image hold.
+
+| Value | Description |
+| --- | --- |
+| `rgba8` | Colors of sRGB with straight alpha, four bytes for each pixel. |
+| `rgbaFloat` | The linear light of an image of high dynamic range, four 32-bit floats for each pixel, which only a texture keeps. |
+
+#### The struct `ImageDecoder.Extension` of graphics
+
+One extension of the files of the format.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `text` | `string` | The extension in lowercase with its dot, such as `.jxl`. |
+
+#### The struct `ImageDecoder.Size` of graphics
+
+The size of the image that the header of a file declares.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `width` | `i32` | The width in pixels. |
+| `height` | `i32` | The height in pixels. |
+| `pixels` | `enum<Pixels>` | What the pixels of the image hold. |
+
 ### `haylen.graphics.OutputTap`
 
 An interface. A plugin that hears the image of every output of the app in every frame, such as an encoder of video that streams what a car display or a second screen shows. Every function runs on the frame thread, and a function that fails ends the frame as a draw that fails does. The C++ layer calls it through `graphics::OutputTapClient` and implements it through `graphics::OutputTapProvider`.
@@ -3064,6 +3104,19 @@ In Lua: A frame source renders inside the passes of the GPU device, which no scr
 | `remove(source: handle<FrameSource>)` | Nothing | `frame` | `stale` | Removes a source, whose entries of the frame that renders draw no more. |
 | `addEntry(source: handle<FrameSource>, entry: u64, order: i32)` | `u64` | `frame` | `invalid`, `stale` | Adds an entry of the source to the frame, after the entries before it, which the composer draws among the entries of its destination by its order, as the layers of the canvases of 2D and the orders of the views of 3D do, and in the order the entries began for one order. It fails with `invalid` once the frame renders. |
 | `addOffscreenEntry(source: handle<FrameSource>, entry: u64)` | Nothing | `frame` | `invalid`, `stale` | Adds an entry of the source that renders only passes of its own, such as a view that draws into a render target, and reaches no destination. It fails with `invalid` once the frame renders. |
+
+### `haylen.graphics.ImageDecoders`
+
+A registry service. The decoders of image files, which every image that the engine reads goes through, starting with the decoders of the engine, of PNG, JPEG, WebP, TGA, BMP and GIF files and of Radiance `.hdr` files. A file whose first bytes a decoder of a plugin recognizes decodes through it before the decoders of the engine, the decoder added last first, and every decode refuses a side longer than the largest side of its caller before a pixel is decoded. The C++ layer calls it through `graphics::ImageDecodersClient` and implements it through `graphics::ImageDecodersProvider`.
+
+In Lua: Decoders read files on the threads of the workers, where Lua never runs, and scripts decode the images of every format through `graphics.decodeImage` and load them as `texture` and `image` assets through `haylen.assets`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(decoder: object<ImageDecoder>, owner: owner)` | `handle<ImageDecoder>` | `frame` | `invalid`, `stale` | Adds a decoder until its owner ends or it is removed. |
+| `remove(decoder: handle<ImageDecoder>)` | Nothing | `frame` | `stale` | Removes a decoder. |
+| `measure(file: bytes)` | `struct<ImageDecoder.Size>` | `any` | `failed`, `unsupported` | Reads the size that the header of a file declares through the decoder that recognizes it, failing with `unsupported` when none does. |
+| `decode(file: bytes, target: view)` | Nothing | `any` | `failed`, `invalid`, `unsupported` | Decodes a file through the decoder that recognizes it into the view, from the top row and the left pixel, failing with `unsupported` when no decoder recognizes it and with `invalid` for a view of another size than the pixels of the size that `measure` reads. |
 
 ### `haylen.graphics.OutputTaps`
 

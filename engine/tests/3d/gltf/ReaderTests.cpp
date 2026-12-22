@@ -14,6 +14,7 @@
 #include "haylen/3d/gltf/AccessorReader.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
 #include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "support/CountingPackage.hpp"
@@ -24,6 +25,8 @@ namespace haylen::gltf {
 
 class ReaderTest : public ::testing::Test {
   protected:
+    static inline const graphics::ImageDecoders kDecoders{};
+
     [[nodiscard]] static const io::Package& package() {
         static const std::unique_ptr<io::Package> files = io::Package::openDirectory(test::GltfFiles::getFolder());
         return *files;
@@ -96,7 +99,7 @@ TEST_F(ReaderTest, ReadsAGlbFileWithItsBinaryChunkAndImage) {
     EXPECT_EQ(sampler.wrapS, Sampler::Wrap::Repeat);
 
     EXPECT_EQ(document.images.at(0).mimeType, "image/png");
-    const graphics::Image image = document.decodeImage(0, 64);
+    const graphics::Image image = document.decodeImage(0, 64, kDecoders);
     EXPECT_EQ(image.getWidth(), 16);
     EXPECT_EQ(image.getPixel(0, 0).toRgba8(), math::Color::fromRgba8(230, 120, 40, 255).toRgba8());
 }
@@ -119,7 +122,7 @@ TEST_F(ReaderTest, ReadsTheSameModelFromFilesBesideItAndFromDataUris) {
     for (const Document* document : {&separate, &embedded}) {
         EXPECT_EQ(AccessorReader::readFloats(*document, 0), AccessorReader::readFloats(glb, 0));
         EXPECT_EQ(AccessorReader::readUnsigned(*document, 4), AccessorReader::readUnsigned(glb, 4));
-        EXPECT_EQ(document->decodeImage(0, 64).getPixels().size(), glb.decodeImage(0, 64).getPixels().size());
+        EXPECT_EQ(document->decodeImage(0, 64, kDecoders).getPixels().size(), glb.decodeImage(0, 64, kDecoders).getPixels().size());
     }
 }
 
@@ -445,10 +448,10 @@ TEST_F(ReaderTest, ReadsSamplersImagesAndAlphaModes) {
     EXPECT_EQ(document.samplers[0].wrapT, Sampler::Wrap::MirroredRepeat);
     EXPECT_EQ(document.images[0].mimeType, "image/jpeg");
     EXPECT_EQ(document.images[1].mimeType, "image/png");
-    const graphics::Image jpeg = document.decodeImage(0, 64);
+    const graphics::Image jpeg = document.decodeImage(0, 64, kDecoders);
     EXPECT_NEAR(jpeg.getPixel(0, 0).r * 255.0F, 192.0F, 2.0F);
     EXPECT_NEAR(jpeg.getPixel(8, 0).r * 255.0F, 64.0F, 2.0F);
-    EXPECT_EQ(document.decodeImage(1, 64).getWidth(), 4);
+    EXPECT_EQ(document.decodeImage(1, 64, kDecoders).getWidth(), 4);
 
     EXPECT_EQ(document.materials[0].alphaMode, Material::AlphaMode::Mask);
     EXPECT_EQ(document.materials[0].alphaCutoff, 0.25F);
@@ -466,7 +469,7 @@ TEST_F(ReaderTest, DecodesTheWebpImageOfItsExtension) {
     EXPECT_EQ(texture.source, 0U);
     EXPECT_EQ(texture.extensions.at("EXT_texture_webp").at("source"), 1);
     EXPECT_EQ(document.images.at(1).mimeType, "image/webp");
-    const graphics::Image image = document.decodeImage(1, 64);
+    const graphics::Image image = document.decodeImage(1, 64, kDecoders);
     EXPECT_EQ(image.getWidth(), 16);
     EXPECT_EQ(image.getPixel(0, 0).toRgba8(), math::Color::fromRgba8(220, 60, 40, 255).toRgba8());
 }
@@ -657,8 +660,8 @@ TEST_F(ReaderTest, ReadsTheChannelsOfAnimationPointers) {
 // A decode of an image names the image and the file, and refuses an image longer than the largest side that the caller names.
 TEST_F(ReaderTest, DecodesImagesWithinTheLargestSide) {
     const Document document = read("cube.glb");
-    EXPECT_THROW((void)document.decodeImage(0, 8), std::runtime_error);
-    EXPECT_THROW((void)document.decodeImage(3, 64), std::out_of_range);
+    EXPECT_THROW((void)document.decodeImage(0, 8, kDecoders), std::runtime_error);
+    EXPECT_THROW((void)document.decodeImage(3, 64, kDecoders), std::out_of_range);
 }
 
 } // namespace haylen::gltf

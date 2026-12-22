@@ -5,6 +5,7 @@
 #include <stdexcept>
 
 #include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/ImageDecoders.hpp"
 
 namespace haylen::gltf {
 
@@ -37,9 +38,9 @@ std::span<const std::uint8_t> Document::getLightProfileBytes(std::size_t profile
     return getResourceBytes(found.bufferView, found.data, "a light profile");
 }
 
-graphics::Image Document::decodeImage(std::size_t image, int maxSide) const {
+graphics::Image Document::decodeImage(std::size_t image, int maxSide, const graphics::ImageDecoders& decoders) const {
     const std::string name = "image " + std::to_string(image) + " of " + file;
-    return graphics::Image::decode(getImageBytes(image), maxSide, name);
+    return decoders.decode(getImageBytes(image), maxSide, name);
 }
 
 float Document::getDuration(std::size_t animation) const {

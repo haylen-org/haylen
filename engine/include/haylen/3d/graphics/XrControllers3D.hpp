@@ -17,6 +17,7 @@
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Signal.hpp"
+#include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Ray3D.hpp"
@@ -94,7 +95,7 @@ class XrControllers3D final {
     static constexpr float kButtonTravel = 0.0015F;
 
     // Throws as `Options::check` does.
-    XrControllers3D(graphics::Device& device, core::JobSystem& jobs, std::shared_ptr<RenderWorld3D> world, const Options& options);
+    XrControllers3D(graphics::Device& device, core::JobSystem& jobs, const graphics::ImageDecoders& decoders, std::shared_ptr<RenderWorld3D> world, const Options& options);
     ~XrControllers3D();
 
     XrControllers3D(const XrControllers3D&) = delete;

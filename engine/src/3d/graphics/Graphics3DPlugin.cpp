@@ -44,6 +44,7 @@
 #include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
+#include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/io/Path.hpp"
 #include "haylen/nodes/Component.hpp"
@@ -170,14 +171,15 @@ void Graphics3DPlugin::addModelViews(core::Engine& engine) {
 // A model decodes its images and builds its meshes on a worker and makes its textures, materials and meshes on the frame thread one at a time within the upload budget of each frame, so a large model loads over the frames that follow without a long frame, and its load finishes once the last of them is made. It reads the extensions that Haylen knows, since the extensions that an app adds are for its own code, which reads them from a document of `gltf::Reader`. A file that hot reload reads again changes the model and the copies of it that the app placed in place, through `ModelCopies3D`.
 void Graphics3DPlugin::addModelType(core::Engine& engine) {
     graphics::Device& device = engine.getGraphics();
+    const graphics::ImageDecoders& decoders = engine.getService<graphics::ImageDecoders>();
     // clang-format off
     engine.getAssets().addType<Model3D, ModelLoad, Model3D>({
         .name = "model3d",
         .extensions = {".glb", ".gltf"},
         .normalize = [](const core::Json&) { return core::Json::object(); },
-        .decode = [capabilities = device.getGpu().getCapabilities()](assets::Manager::Request& request) {
+        .decode = [capabilities = device.getGpu().getCapabilities(), &decoders](assets::Manager::Request& request) {
             const gltf::Document document = gltf::Reader::read(*request.package, request.path, request.bytes);
-            auto data = std::make_shared<const ModelData3D>(ModelData3D::fromGltf(document, capabilities));
+            auto data = std::make_shared<const ModelData3D>(ModelData3D::fromGltf(document, capabilities, decoders));
             Model3D::Upload upload(*data);
             return ModelLoad{.data = std::move(data), .upload = std::move(upload)};
         },
@@ -186,9 +188,9 @@ void Graphics3DPlugin::addModelType(core::Engine& engine) {
             return std::make_shared<Model3D>(load.upload.finish());
         },
         .view = [](std::shared_ptr<Model3D> model) { return Model3D::share(std::move(model)); },
-        .reload = [this, &engine, &device](const std::shared_ptr<Model3D>& model, assets::Manager::Request& request) {
+        .reload = [this, &engine, &device, &decoders](const std::shared_ptr<Model3D>& model, assets::Manager::Request& request) {
             const gltf::Document document = gltf::Reader::read(*request.package, request.path, request.bytes);
-            const ModelData3D data = ModelData3D::fromGltf(document, device.getGpu().getCapabilities());
+            const ModelData3D data = ModelData3D::fromGltf(document, device.getGpu().getCapabilities(), decoders);
             copies->reload(*model, createModel(device, data), engine.findService<nodes::NodesPlugin>());
         },
         .upload = [&device](ModelLoad& load, const assets::Manager::Request&) { return load.upload.step(device); },

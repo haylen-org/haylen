@@ -433,7 +433,7 @@ TEST_F(AssetsManagerTest, LoadsAsynchronouslyOnWorkers) {
     EXPECT_STREQ(brokenDocument.getError()->what(), "The asset \"data/broken.json\" is not valid JSON, since it ends before its last value is complete.");
 
     // An image that does not decode names its file, whether it loads at once or in the background.
-    const std::string brokenImage = "The image \"pictures/broken.png\" is damaged, or it is not a PNG, JPEG, WebP, TGA, BMP or GIF file.";
+    const std::string brokenImage = "The image \"pictures/broken.png\" is damaged, or it is not a file of an image format that the engine or a plugin decodes, which are .hdr, .png, .jpg, .jpeg, .webp, .tga, .bmp, .gif.";
     try {
         (void)assets.load<haylen::graphics::Texture>("texture", "pictures/broken.png");
         ADD_FAILURE() << "An image that does not decode loads.";

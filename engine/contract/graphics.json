@@ -1,6 +1,6 @@
 {
   "context": "graphics",
-  "documentation": "The composition of each frame of an app, which the frame composer of the engine runs: the renderers that draw into the frame, such as the 2D renderer, the 3D renderer and the renderers of plugins, each a source whose entries the composer orders with the entries of every other source by their order, sends to the screen or to the captures that the app opens and renders through the passes it opens.",
+  "documentation": "The composition of each frame of an app, which the frame composer of the engine runs: the renderers that draw into the frame, such as the 2D renderer, the 3D renderer and the renderers of plugins, each a source whose entries the composer orders with the entries of every other source by their order, sends to the screen or to the captures that the app opens and renders through the passes it opens, and the decoders of the image files that the textures and the images of the engine read.",
   "interfaces": [
     {
       "name": "FrameSource",
@@ -59,6 +59,45 @@
       ]
     },
     {
+      "name": "ImageDecoder",
+      "documentation": "Decodes the files of one image format, such as a format that a plugin adds or reads in its own way, which `ImageDecoders` holds. Any thread calls a decoder, so it keeps no state of a file.",
+      "lua": {"reason": "Decoders read files on the threads of the workers, where Lua never runs, and scripts decode the images of every format through `graphics.decodeImage` and load them as `texture` and `image` assets through `haylen.assets`."},
+      "enums": [
+        {
+          "name": "Pixels",
+          "documentation": "What the pixels of a decoded image hold.",
+          "values": [
+            {"name": "rgba8", "documentation": "Colors of sRGB with straight alpha, four bytes for each pixel."},
+            {"name": "rgbaFloat", "documentation": "The linear light of an image of high dynamic range, four 32-bit floats for each pixel, which only a texture keeps."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Extension",
+          "documentation": "One extension of the files of the format.",
+          "fields": [
+            {"name": "text", "type": "string", "documentation": "The extension in lowercase with its dot, such as `.jxl`."}
+          ]
+        },
+        {
+          "name": "Size",
+          "documentation": "The size of the image that the header of a file declares.",
+          "fields": [
+            {"name": "width", "type": "i32", "documentation": "The width in pixels."},
+            {"name": "height", "type": "i32", "documentation": "The height in pixels."},
+            {"name": "pixels", "type": "enum<Pixels>", "documentation": "What the pixels of the image hold."}
+          ]
+        }
+      ],
+      "functions": [
+        {"name": "listExtensions", "documentation": "Writes the extensions of the files of the format into the sink.", "thread": "any", "errors": [], "parameters": [{"name": "extensions", "type": "sink<Extension>", "documentation": "The sink of the extensions."}]},
+        {"name": "recognizes", "documentation": "Tells from the first bytes of a file whether it belongs to the format.", "thread": "any", "errors": ["failed"], "parameters": [{"name": "file", "type": "bytes", "documentation": "The bytes of the file, which stay valid during the call."}], "returns": {"type": "bool", "documentation": "Whether the file belongs to the format."}},
+        {"name": "measure", "documentation": "Reads the size that the header of a file that the decoder recognized declares, without decoding a pixel, failing with `failed` for a header that does not read.", "thread": "any", "errors": ["failed"], "parameters": [{"name": "file", "type": "bytes", "documentation": "The bytes of the file, which stay valid during the call."}], "returns": {"type": "struct<Size>", "documentation": "The size of the image."}},
+        {"name": "decode", "documentation": "Decodes a file whose size `measure` read into the view, from the top row and the left pixel, failing with `failed` for data that does not decode. The engine calls it only once it checked the size against the largest side that the caller of the decode allows.", "thread": "any", "errors": ["failed"], "parameters": [{"name": "file", "type": "bytes", "documentation": "The bytes of the file, which stay valid during the call."}, {"name": "target", "type": "view", "documentation": "The view that receives the pixels, exactly as many bytes as the pixels of the measured size hold."}]}
+      ]
+    },
+    {
       "name": "OutputTap",
       "documentation": "A plugin that hears the image of every output of the app in every frame, such as an encoder of video that streams what a car display or a second screen shows. Every function runs on the frame thread, and a function that fails ends the frame as a draw that fails does.",
       "lua": {"reason": "A tap reads the images of the outputs on the GPU through `haylen.gpu.NativeInterop`, which no script reaches."},
@@ -89,6 +128,18 @@
         {"name": "remove", "documentation": "Removes a source, whose entries of the frame that renders draw no more.", "thread": "frame", "errors": ["stale"], "parameters": [{"name": "source", "type": "handle<FrameSource>", "documentation": "The handle of the source."}]},
         {"name": "addEntry", "documentation": "Adds an entry of the source to the frame, after the entries before it, which the composer draws among the entries of its destination by its order, as the layers of the canvases of 2D and the orders of the views of 3D do, and in the order the entries began for one order. It fails with `invalid` once the frame renders.", "thread": "frame", "errors": ["invalid", "stale"], "parameters": [{"name": "source", "type": "handle<FrameSource>", "documentation": "The handle of the source."}, {"name": "entry", "type": "u64", "documentation": "The entry, which the source picks and the composer hands back to it."}, {"name": "order", "type": "i32", "documentation": "The order of the entry among the entries of its destination."}], "returns": {"type": "u64", "documentation": "The destination of the entry, 0 for the screen or the capture it goes to, counted from 1."}},
         {"name": "addOffscreenEntry", "documentation": "Adds an entry of the source that renders only passes of its own, such as a view that draws into a render target, and reaches no destination. It fails with `invalid` once the frame renders.", "thread": "frame", "errors": ["invalid", "stale"], "parameters": [{"name": "source", "type": "handle<FrameSource>", "documentation": "The handle of the source."}, {"name": "entry", "type": "u64", "documentation": "The entry, which the source picks and the composer hands back to it."}]}
+      ]
+    },
+    {
+      "name": "ImageDecoders",
+      "kind": "registry",
+      "documentation": "The decoders of image files, which every image that the engine reads goes through, starting with the decoders of the engine, of PNG, JPEG, WebP, TGA, BMP and GIF files and of Radiance `.hdr` files. A file whose first bytes a decoder of a plugin recognizes decodes through it before the decoders of the engine, the decoder added last first, and every decode refuses a side longer than the largest side of its caller before a pixel is decoded.",
+      "lua": {"reason": "Decoders read files on the threads of the workers, where Lua never runs, and scripts decode the images of every format through `graphics.decodeImage` and load them as `texture` and `image` assets through `haylen.assets`."},
+      "functions": [
+        {"name": "add", "documentation": "Adds a decoder until its owner ends or it is removed.", "thread": "frame", "errors": ["invalid", "stale"], "parameters": [{"name": "decoder", "type": "object<ImageDecoder>", "documentation": "The decoder, which stays valid while it is added and which lists at least one extension, each with its dot."}, {"name": "owner", "type": "owner", "documentation": "The owner of the decoder, or 0 for a decoder that stays until it is removed."}], "returns": {"type": "handle<ImageDecoder>", "documentation": "The handle of the decoder, which `remove` takes."}},
+        {"name": "remove", "documentation": "Removes a decoder.", "thread": "frame", "errors": ["stale"], "parameters": [{"name": "decoder", "type": "handle<ImageDecoder>", "documentation": "The handle of the decoder."}]},
+        {"name": "measure", "documentation": "Reads the size that the header of a file declares through the decoder that recognizes it, failing with `unsupported` when none does.", "thread": "any", "errors": ["failed", "unsupported"], "parameters": [{"name": "file", "type": "bytes", "documentation": "The bytes of the file."}], "returns": {"type": "struct<ImageDecoder.Size>", "documentation": "The size of the image."}},
+        {"name": "decode", "documentation": "Decodes a file through the decoder that recognizes it into the view, from the top row and the left pixel, failing with `unsupported` when no decoder recognizes it and with `invalid` for a view of another size than the pixels of the size that `measure` reads.", "thread": "any", "errors": ["failed", "invalid", "unsupported"], "parameters": [{"name": "file", "type": "bytes", "documentation": "The bytes of the file."}, {"name": "target", "type": "view", "documentation": "The view that receives the pixels."}]}
       ]
     },
     {

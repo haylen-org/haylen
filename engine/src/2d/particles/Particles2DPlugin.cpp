@@ -18,6 +18,7 @@
 #include "haylen/core/NamedRegistry.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/TextureAssetOptions.hpp"
 #include "haylen/io/Package.hpp"
@@ -75,18 +76,19 @@ ImageShape::Options Particles2DPlugin::shapeOptionsFromJson(const core::Json& op
 
 void Particles2DPlugin::start(core::Engine& engine) {
     modules->start(core::LifetimesClient(lifetimesObject));
+    const graphics::ImageDecoders& decoders = engine.getService<graphics::ImageDecoders>();
     // clang-format off
     engine.getAssets().addType<std::shared_ptr<Effect>, std::shared_ptr<Effect>, Effect>({
         .name = "particles2d",
         .extensions = {".particles"},
         .options = {graphics::TextureAssetOptions::kKeys.begin(), graphics::TextureAssetOptions::kKeys.end()},
         .normalize = [](const core::Json& options) { return normalizeEffectOptions(options); },
-        .decode = [](assets::Manager::Request& request) {
+        .decode = [&decoders](assets::Manager::Request& request) {
             const io::Package& package = *request.package;
             const std::string text(request.bytes.begin(), request.bytes.end());
             return std::make_shared<Effect>(Effect::parse(text, request.path, [&package](const std::string& path) {
                 return package.readAsset(path);
-            }));
+            }, decoders));
         },
         .finalize = [this, &manager = engine.getAssets()](std::shared_ptr<Effect> effect, const assets::Manager::Request& request) {
             effect->resolveModules([this](std::string_view name) { return findModule(name); });
@@ -111,8 +113,8 @@ void Particles2DPlugin::start(core::Engine& engine) {
             (void)shapeOptionsFromJson(options);
             return options;
         },
-        .decode = [](assets::Manager::Request& request) {
-            return std::make_shared<ImageShape>(graphics::Image::decode(request.bytes, graphics::Image::kMaxSide, request.path), shapeOptionsFromJson(request.options));
+        .decode = [&decoders](assets::Manager::Request& request) {
+            return std::make_shared<ImageShape>(decoders.decode(request.bytes, graphics::Image::kMaxSide, request.path), shapeOptionsFromJson(request.options));
         },
         .finalize = [](std::shared_ptr<ImageShape> shape, const assets::Manager::Request&) { return shape; },
     }, getLifetime());

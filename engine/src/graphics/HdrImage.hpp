@@ -19,6 +19,15 @@ class HdrImage final {
     // Tells whether the data starts with the signature of a Radiance file.
     [[nodiscard]] static bool isHdr(std::span<const std::uint8_t> encoded) noexcept;
 
+    // The size of the image that the header of a file declares.
+    struct Size {
+        int width = 0;
+        int height = 0;
+    };
+
+    // Reads the size that the header of a Radiance file declares, without decoding a pixel. Throws `std::runtime_error` for a header that does not read or declares no pixels, with the name of the file in the message when the data comes from one.
+    [[nodiscard]] static Size measure(std::span<const std::uint8_t> encoded, std::string_view file = {});
+
     // Decodes the data, checking the size its header declares and that the data holds at least the bytes of that many pixels before it allocates a pixel. Throws `std::runtime_error` for data that is damaged or declares a side longer than the largest side, with the name of the file in the message when the data comes from one.
     [[nodiscard]] static HdrImage decode(std::span<const std::uint8_t> encoded, int maxSide, std::string_view file = {});
 
@@ -27,6 +36,11 @@ class HdrImage final {
     }
     [[nodiscard]] int getHeight() const noexcept {
         return height;
+    }
+
+    // Hands over the light of the pixels, which the image no longer holds.
+    [[nodiscard]] std::vector<float> takeLight() && noexcept {
+        return std::move(pixels);
     }
 
     // The half floats of each mip level from the largest, four for each pixel, down to one pixel when the texture keeps mipmaps. Light past the largest half float, 65504, keeps that value, the brightest that the texture holds, as a value below its negative keeps the negative.
@@ -38,6 +52,9 @@ class HdrImage final {
         std::span<const std::uint8_t> bytes;
         std::size_t offset = 0;
     };
+
+    // Reads the header of a file up to its first row, which the reader then reaches.
+    [[nodiscard]] static Size readHeader(Reader& reader, std::span<const std::uint8_t> encoded, std::string_view file);
 
     [[nodiscard]] static std::string readLine(Reader& reader, const std::string& damaged);
     [[nodiscard]] static bool readRunLengthRow(Reader& reader, std::span<std::uint8_t> row, int columns, const std::string& damaged);

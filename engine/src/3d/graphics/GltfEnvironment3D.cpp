@@ -19,7 +19,7 @@
 namespace haylen::graphics3d {
 
 // The lower levels of the reflection of the file are left out, since the renderer filters the sharp level by roughness with its own filter.
-std::optional<ModelData3D::Environment> GltfEnvironment3D::read(const gltf::Document& document, std::vector<ModelData3D::Texture>& textures) {
+std::optional<ModelData3D::Environment> GltfEnvironment3D::read(const gltf::Document& document, const graphics::ImageDecoders& decoders, std::vector<ModelData3D::Texture>& textures) {
     const std::optional<std::size_t> found = findLight(document);
     if (!found) {
         return std::nullopt;
@@ -36,7 +36,7 @@ std::optional<ModelData3D::Environment> GltfEnvironment3D::read(const gltf::Docu
 
     for (std::size_t face = 0; face < environment.faces.size(); ++face) {
         environment.faces[face] = textures.size();
-        textures.push_back(readFace(document, light.specularImages.front()[face], light.specularImageSize));
+        textures.push_back(readFace(document, decoders, light.specularImages.front()[face], light.specularImageSize));
     }
 
     return environment;
@@ -51,8 +51,8 @@ std::optional<std::size_t> GltfEnvironment3D::findLight(const gltf::Document& do
 }
 
 // A face of a PNG with alpha holds light of high dynamic range as RGBD, its color in the curve of sRGB divided by its alpha, while a face without alpha, whose alpha is whole, holds its colors as they are.
-ModelData3D::Texture GltfEnvironment3D::readFace(const gltf::Document& document, std::size_t image, int side) {
-    const graphics::Image decoded = document.decodeImage(image, graphics::Image::kMaxSide);
+ModelData3D::Texture GltfEnvironment3D::readFace(const gltf::Document& document, const graphics::ImageDecoders& decoders, std::size_t image, int side) {
+    const graphics::Image decoded = document.decodeImage(image, graphics::Image::kMaxSide, decoders);
     if (decoded.getWidth() != side || decoded.getHeight() != side) {
         throw gltf::ReadError(gltf::ReadError::Problem::InvalidImage, std::format("The image {} of the glTF file \"{}\" is a face of an image-based light whose faces are squares of {} pixels, but it is {} by {} pixels. Make the faces of the light in the tool that made the file again.", image, document.file, side, decoded.getWidth(), decoded.getHeight()));
     }

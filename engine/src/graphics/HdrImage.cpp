@@ -16,33 +16,18 @@ bool HdrImage::isHdr(std::span<const std::uint8_t> encoded) noexcept {
     return starts("#?RADIANCE\n") || starts("#?RGBE\n");
 }
 
+HdrImage::Size HdrImage::measure(std::span<const std::uint8_t> encoded, std::string_view file) {
+    Reader reader{.bytes = encoded};
+    return readHeader(reader, encoded, file);
+}
+
 // A Radiance file is a header of lines up to an empty one, the line of its size, rows from the top with columns from the left, and the rows, each flat or run-length encoded one channel after another. Each pixel holds a mantissa for red, green and blue and the exponent they share.
 HdrImage HdrImage::decode(std::span<const std::uint8_t> encoded, int maxSide, std::string_view file) {
-    const std::string notRadiance = describe(file) + " is damaged, or it is not a Radiance \".hdr\" file.";
-    if (!isHdr(encoded)) {
-        throw std::runtime_error(notRadiance);
-    }
-
     Reader reader{.bytes = encoded};
-    for (std::string line = readLine(reader, notRadiance); !line.empty(); line = readLine(reader, notRadiance)) {
-        if (line.starts_with("FORMAT=") && line != "FORMAT=32-bit_rle_rgbe") {
-            throw std::runtime_error(describe(file) + " holds its colors as XYZ, while Haylen reads the RGB colors of Radiance files. Save it with RGB colors.");
-        }
-    }
-
-    // Only the size of rows from the top with columns from the left is read, the one that every tool writes.
-    const std::string size = readLine(reader, notRadiance);
-    int rows = 0;
-    int columns = 0;
-    const char* end = size.data() + size.size();
-    const std::from_chars_result readRows = size.starts_with("-Y ") ? std::from_chars(size.data() + 3, end, rows) : std::from_chars_result{nullptr, std::errc::invalid_argument};
-    const std::string_view rest = readRows.ec == std::errc() ? std::string_view(readRows.ptr, end) : std::string_view();
-    const std::from_chars_result readColumns = rest.starts_with(" +X ") ? std::from_chars(rest.data() + 4, end, columns) : std::from_chars_result{nullptr, std::errc::invalid_argument};
-    if (readColumns.ec != std::errc() || readColumns.ptr != end) {
-        throw std::runtime_error(notRadiance);
-    }
-
-    if (columns < 1 || rows < 1 || columns > maxSide || rows > maxSide) {
+    const Size header = readHeader(reader, encoded, file);
+    const int columns = header.width;
+    const int rows = header.height;
+    if (columns > maxSide || rows > maxSide) {
         throw std::runtime_error(describe(file) + " of " + std::to_string(columns) + " by " + std::to_string(rows) + " pixels cannot be decoded. The image may have from 1 to " + std::to_string(maxSide) + " pixels on a side.");
     }
 
@@ -79,6 +64,37 @@ HdrImage HdrImage::decode(std::span<const std::uint8_t> encoded, int maxSide, st
 }
 
 // A line ends at its newline, which it leaves out, and a line past the longest one or past the end of the data is damaged.
+// Only the size of rows from the top with columns from the left is read, the one that every tool writes.
+HdrImage::Size HdrImage::readHeader(Reader& reader, std::span<const std::uint8_t> encoded, std::string_view file) {
+    const std::string notRadiance = describe(file) + " is damaged, or it is not a Radiance \".hdr\" file.";
+    if (!isHdr(encoded)) {
+        throw std::runtime_error(notRadiance);
+    }
+
+    for (std::string line = readLine(reader, notRadiance); !line.empty(); line = readLine(reader, notRadiance)) {
+        if (line.starts_with("FORMAT=") && line != "FORMAT=32-bit_rle_rgbe") {
+            throw std::runtime_error(describe(file) + " holds its colors as XYZ, while Haylen reads the RGB colors of Radiance files. Save it with RGB colors.");
+        }
+    }
+
+    const std::string size = readLine(reader, notRadiance);
+    int rows = 0;
+    int columns = 0;
+    const char* end = size.data() + size.size();
+    const std::from_chars_result readRows = size.starts_with("-Y ") ? std::from_chars(size.data() + 3, end, rows) : std::from_chars_result{nullptr, std::errc::invalid_argument};
+    const std::string_view rest = readRows.ec == std::errc() ? std::string_view(readRows.ptr, end) : std::string_view();
+    const std::from_chars_result readColumns = rest.starts_with(" +X ") ? std::from_chars(rest.data() + 4, end, columns) : std::from_chars_result{nullptr, std::errc::invalid_argument};
+    if (readColumns.ec != std::errc() || readColumns.ptr != end) {
+        throw std::runtime_error(notRadiance);
+    }
+
+    if (columns < 1 || rows < 1) {
+        throw std::runtime_error(describe(file) + " of " + std::to_string(columns) + " by " + std::to_string(rows) + " pixels has no pixels to decode.");
+    }
+
+    return {.width = columns, .height = rows};
+}
+
 std::string HdrImage::readLine(Reader& reader, const std::string& damaged) {
     const std::span<const std::uint8_t> rest = reader.bytes.subspan(reader.offset, std::min(reader.bytes.size() - reader.offset, kMaxLine));
     const auto newline = std::ranges::find(rest, static_cast<std::uint8_t>('\n'));

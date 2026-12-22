@@ -13,6 +13,7 @@
 #include "haylen/2d/particles/EmitterConfig.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
+#include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/EasingCurve.hpp"
@@ -66,8 +67,8 @@ struct Effect {
         return !parts.empty();
     }
 
-    // Reads the text of an effect file, whose path names the files it refers to and every mistake of its values.
-    [[nodiscard]] static Effect parse(std::string_view text, std::string_view path, const Reader& read);
+    // Reads the text of an effect file, whose path names the files it refers to and every mistake of its values, decoding the images of its shapes through the decoders.
+    [[nodiscard]] static Effect parse(std::string_view text, std::string_view path, const Reader& read, const graphics::ImageDecoders& decoders);
 
     // Gives every emitter of the effect and of its sub-emitters the textures of the files they name.
     void applyTextures(const TextureMaker& make);
@@ -79,9 +80,10 @@ struct Effect {
     [[nodiscard]] std::vector<TextureFile> getTextureFiles() const;
 
   private:
-    // What reading a file needs: the reader and the files being read, which tells an effect that refers to itself apart.
+    // What reading a file needs: the reader, the decoders of its images and the files being read, which tells an effect that refers to itself apart.
     struct Context {
         const Reader& read;
+        const graphics::ImageDecoders& decoders;
         std::vector<std::string> reading;
     };
 
