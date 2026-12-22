@@ -888,7 +888,7 @@ TEST_F(Renderer3DTest, BakesTheEnvironmentOnceAndDrawsItsBackground) {
     // A change of the intensity of the reflection or of the rotation of the sky bakes nothing, and a change of the sky bakes the cubes again.
     lighting3d::Environment3D::Options options = environment.getOptions();
     options.reflectionIntensity = 0.5F;
-    options.rotation = 1.0F;
+    options.rotation = math::Quat::fromAxisAngle(math::Vec3::up(), 1.0F);
     lighting3d::Environment3D shared = environment;
     shared.setOptions(options);
     fixture.frames(1);
