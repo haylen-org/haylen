@@ -10,6 +10,7 @@ from haylen.model.configuration import Configuration
 from haylen.model.prepared_project import PreparedProject
 from haylen.model.product_component import ProductComponent
 from haylen.native.symbol_files import SymbolFiles
+from haylen.platforms.android.android_companion import AndroidCompanion
 from haylen.platforms.android.android_native_build import AndroidNativeBuild
 from haylen.platforms.android.android_plugin_parts import AndroidPluginParts
 from haylen.platforms.android.android_signing_key import AndroidSigningKey
@@ -18,7 +19,7 @@ from haylen.toolchains.gradle import Gradle
 
 
 class AndroidGradleBuild:
-    """Builds a prepared Android project with the pinned Gradle, whose outputs, project cache and native build trees go to the build folder of the product. A release whose shards went into install-time asset packs builds the universal APK of the bundle, which holds the asset packs that install with the app as Google Play installs them, and with asset packs that Play delivers after the install also the bundle, which holds them. The products folder receives the APK and the bundle under the identifier of the app."""
+    """Builds a prepared Android project with the pinned Gradle, whose outputs, project cache and native build trees go to the build folder of the product. A release whose shards went into install-time asset packs builds the universal APK of the bundle, which holds the asset packs that install with the app as Google Play installs them, and with asset packs that Play delivers after the install also the bundle, which holds them. The products folder receives the APK and the bundle under the identifier of the app, and the APK of the Wear OS app of a companion, which builds with the app, under the identifier followed by `-companion`."""
 
     # The preparation records the asset packs of the project in its state, by their delivery.
     INSTALL_PACKS = "installTimePacks"
@@ -46,7 +47,7 @@ class AndroidGradleBuild:
         try:
             self.context.process.run(command, env=environment)
         except BuildError as error:
-            refused = AndroidVerification.explain(error.details, AndroidPluginParts.of(product).modules)
+            refused = AndroidVerification.explain(error.details, AndroidCompanion.with_modules(product, AndroidPluginParts.of(product).modules))
             if refused is None:
                 raise
             raise refused from error
@@ -59,6 +60,9 @@ class AndroidGradleBuild:
         tasks = [f":app:package{variant}UniversalApk" if packed else f":app:assemble{variant}"]
         if delivered:
             tasks.append(f":app:bundle{variant}")
+        companion = AndroidCompanion.of(product)
+        if companion is not None:
+            tasks.append(f":{companion.name}:assemble{variant}")
         self.context.terminal.step(f'Building the Android app with Gradle in the "{variant}" configuration')
         self.gradle(prepared, tasks)
 
@@ -71,6 +75,9 @@ class AndroidGradleBuild:
         shutil.copy2(built, apk)
         if delivered:
             shutil.copy2(AndroidGradleBuild.newest(outputs / "bundle" / variant.lower(), "*.aab"), AndroidGradleBuild.bundle(prepared))
+        if companion is not None:
+            built_companion = AndroidGradleBuild.newest(AndroidGradleBuild.outputs(prepared, companion.name) / "apk" / variant.lower(), "*.apk")
+            shutil.copy2(built_companion, AndroidCompanion.apk(products, product.app.identifier))
 
         components = tuple(ProductComponent(target=project.target, path=apk, kind="abi") for project in product.projects)
         symbols = (AndroidGradleBuild.symbols(prepared),) if product.configuration is Configuration.RELEASE else ()
@@ -85,9 +92,19 @@ class AndroidGradleBuild:
         shutil.copy2(AndroidGradleBuild.newest(AndroidGradleBuild.outputs(prepared) / "bundle" / variant.lower(), "*.aab"), bundle)
         return bundle
 
+    def companion_bundle(self, prepared: PreparedProject, companion: AndroidCompanion) -> Path:
+        """Builds the bundle of the Wear OS app of a companion, which Google Play takes next to the bundle of the app, and returns it."""
+        variant = prepared.product.configuration.value
+        self.context.terminal.step(f'Building the bundle of the Wear OS app "{companion.name}" with Gradle in the "{variant}" configuration')
+        self.gradle(prepared, [f":{companion.name}:bundle{variant}"])
+        bundle = AndroidCompanion.bundle(prepared.folders.products, prepared.product.app.identifier)
+        shutil.copy2(AndroidGradleBuild.newest(AndroidGradleBuild.outputs(prepared, companion.name) / "bundle" / variant.lower(), "*.aab"), bundle)
+        return bundle
+
     @staticmethod
-    def outputs(prepared: PreparedProject) -> Path:
-        return prepared.folders.build / "gradle" / "app" / "outputs"
+    def outputs(prepared: PreparedProject, module: str = "app") -> Path:
+        """The outputs of a module of the project, which builds into the folder of its name in the build folder of Gradle."""
+        return prepared.folders.build / "gradle" / module / "outputs"
 
     @staticmethod
     def bundle(prepared: PreparedProject) -> Path:

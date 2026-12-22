@@ -123,6 +123,7 @@ Every backend of the platforms that open files with an app applies `fileType`: t
 
 | Type | Fields | Merge | Value |
 | --- | --- | --- | --- |
+| `companionApp` | `name` with `sources`, `minimumSystemVersion`, `widgets`, `frameworks`, `infoPlist` and `entitlements` on iPhones, or `name` with `module` on Android | `exclusive` | The app of a watch that comes with the app and runs without the engine, as [Companion apps](#companion-apps) describes. |
 | `developmentEnvironment` | One field for each variable | `dictionary` | The environment variables that the process of the app takes in its Debug runs, such as `STORE_APP_ID`, which no product carries, as the [guide of tool extensions](../tools/extensions.md#development-environment) describes. |
 | `fileType` | `identifier`, `name`, `extensions`, `mimeTypes`, `role`, `owned` | `unique` by `identifier` | A type of file that opens the app: its identifier in reverse domain order, such as `com.example.level`, the name that people read, the extensions without their dot, the MIME types, `viewer` or `editor` in `role`, `viewer` by default, and in `owned` whether the app owns the type, `false` by default. |
 | `languageRuntime` | `kind`, `folder`, `extensions`, `entry`, `modes` | `unique` by `kind` | The language runtime of the plugin, which runs the apps whose `kind` names its kind: the folder of the package with their sources, the suffixes of the sources, the entry that the runtime starts and its modes, `aheadOfTime`, `interpreted` and `justInTime`, as the [guide of language runtimes](../core/languages.md) describes. |
@@ -142,6 +143,31 @@ Every backend of the platforms that open files with an app applies `fileType`: t
 
 ```json
 {"type": "fileType", "platforms": ["ios", "macos", "android", "windows", "linux", "web"], "identifier": "com.example.level", "name": "Island level", "extensions": ["level"], "mimeTypes": ["application/x-island-level"], "role": "editor", "owned": true}
+```
+
+### Companion apps
+
+A `companionApp` brings the app of a watch, which comes with the app of the phone and runs without the engine. One plugin of an app alone gives it. The Apple backend reads it for `ios` and the Android backend for `android`, each with the fields of its platform, so a plugin with both gives two contributions:
+
+| Field | Platform | Value |
+| --- | --- | --- |
+| `name` | Both | The name of the companion, letters and digits that start with a capital letter, such as `Watch`, which names its target or its Gradle module. |
+| `sources` | `ios` | The folder of the SwiftUI sources of the watch app, relative to the plugin folder. |
+| `minimumSystemVersion` | `ios` | The oldest watchOS that the watch app runs on, such as `10.0`. |
+| `widgets` | `ios` | The folder of the sources of its WidgetKit extension, the complications and the widgets of the Smart Stack, optional. |
+| `frameworks` | `ios` | The system frameworks that the watch app links, optional. |
+| `infoPlist` | `ios` | Keys of the `Info.plist` of the watch app, optional. |
+| `entitlements` | `ios` | Entitlements of the watch app besides the app groups of the app, optional. |
+| `module` | `android` | The Wear OS application module, a Gradle module with `build.gradle.kts` and `src/main/AndroidManifest.xml`, relative to the plugin folder, whose `verification-metadata.xml` joins the project as the one of a plugin module does. |
+
+The [distribution guide](../tools/distribution.md#companion-apps) describes the products that the backends build from it and what the verification checks.
+
+```json
+{"type": "companionApp", "platforms": ["ios"], "name": "Watch", "sources": "watch/app", "minimumSystemVersion": "10.0", "widgets": "watch/widgets"}
+```
+
+```json
+{"type": "companionApp", "platforms": ["android"], "name": "Watch", "module": "wear"}
 ```
 
 ### Toolchain requirements

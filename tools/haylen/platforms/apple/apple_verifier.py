@@ -11,8 +11,10 @@ from haylen.content.release_tool import ReleaseTool
 from haylen.core.frozen import Frozen
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
+from haylen.model.app_manifest import AppManifest
 from haylen.model.build_product import BuildProduct
 from haylen.model.configuration import Configuration
+from haylen.model.core_contributions import CoreContributions
 from haylen.model.verification_check import VerificationCheck
 from haylen.model.verification_report import VerificationReport
 from haylen.native.machine_folders import MachineFolders
@@ -25,11 +27,12 @@ from haylen.platforms.apple.apple_sdk_files import AppleSdkFiles
 from haylen.platforms.apple.dsym_symbols import DsymSymbols
 from haylen.platforms.apple.info_plist_keys import InfoPlistKeys
 from haylen.platforms.apple.property_lists import PropertyLists
+from haylen.platforms.apple.watch_app import WatchApp
 from haylen.platforms.apple.xcode_target import XcodeTarget
 
 
 class AppleVerifier:
-    """Examines a built Apple app for what the engine and the plugins of its target need: the architectures of its code, the system frameworks it links, the Objective-C classes of the plugins, the Info.plist keys, the entitlements it is signed with, the privacy declarations and the resources of the plugins, and in Release that it ships only the protected release of the app and that its code and its symbols name no folder of this machine."""
+    """Examines a built Apple app for what the engine and the plugins of its target need: the architectures of its code, the system frameworks it links, the Objective-C classes of the plugins, the Info.plist keys, the entitlements it is signed with, the privacy declarations, the resources of the plugins and the watch app of a companion, and in Release that it ships only the protected release of the app and that its code and its symbols name no folder of this machine."""
 
     SOURCE = "apple"
     # The settings of the identity of an app that values of plugins name as `$(NAME)`, which Xcode replaces when it builds the Info.plist and the entitlements.
@@ -101,6 +104,10 @@ class AppleVerifier:
         for contribution in project.of_type(AppleContributions.PRIVACY):
             checks.append(self.holds("privacy", privacy, Frozen.thaw(contribution.fields["values"]), settings, "the privacy manifest"))
 
+        companions = project.of_type(CoreContributions.COMPANION_APP)
+        if companions:
+            checks.append(self.watch_app(bundle, str(companions[0].fields["name"]), app))
+
         absent_resources = [str(contribution.fields["path"]).rsplit("/", 1)[-1] for contribution in project.of_type(AppleContributions.RESOURCE)]
         absent_resources = [name for name in absent_resources if not (bundle.resources / name).exists()]
         checks.append(self.check("resources", not absent_resources, "The app holds the resources of its plugins.", f"The app lacks the resources {', '.join(absent_resources)} of its plugins."))
@@ -114,6 +121,25 @@ class AppleVerifier:
             checks += [SymbolResolution.verify(symbols.resolve(dsym, bundle.executable.name, architecture), dsym, AppleVerifier.SOURCE) for architecture in sorted(built)]
             checks.append(self.machine_folders(product, bundle))
         return VerificationReport(checks=tuple(checks))
+
+    def watch_app(self, bundle: AppBundle, name: str, app: AppManifest) -> VerificationCheck:
+        """Checks that the iPhone app embeds the watch app of its companion with the identity, the version and the build of the app, and that the signature of the watch app holds."""
+        path = bundle.path / WatchApp.FOLDER / f"{name}.app"
+        if not (path / "Info.plist").is_file():
+            return AppleVerifier.check("watchApp", False, "", f"The app does not embed the watch app `{WatchApp.FOLDER}/{name}.app` of its companion.")
+        info = PropertyLists.read(path / "Info.plist")
+        wanted = {
+            "CFBundleIdentifier": WatchApp.bundle_identifier(app),
+            "WKCompanionAppBundleIdentifier": app.identifier,
+            "CFBundleShortVersionString": app.version,
+            "CFBundleVersion": str(app.build),
+        }
+        different = [f'"{key}" is "{info.get(key)}" instead of "{value}"' for key, value in wanted.items() if info.get(key) != value]
+        signature = self.context.process.attempt(["codesign", "--verify", "--strict", path], seconds=AppBundle.TOOL_SECONDS)
+        if signature.code != 0:
+            different.append("its signature does not hold")
+        failure = f"In the watch app `{WatchApp.FOLDER}/{name}.app`, {', '.join(different)}."
+        return AppleVerifier.check("watchApp", not different, f"The app embeds the signed watch app `{WatchApp.FOLDER}/{name}.app` with its identity, version and build.", failure)
 
     def machine_folders(self, product: BuildProduct, bundle: AppBundle) -> VerificationCheck:
         """Checks that the Mach-O files of the app and the debug information of its dSYMs name no folder of this machine, apart from two outputs of the tools of Apple that no option maps. The field `binary-path` of the relocation map that `dsymutil` writes into a dSYM names the binary that Xcode handed it by its full path in the build folder of the product, so the check reads every other file of the dSYMs. The Swift module of the app, which the dSYM carries for the debugger, keeps the full path of the bridging header and its preprocessed contents, which name the headers of the engine in the derived data, so the check leaves out those two records."""

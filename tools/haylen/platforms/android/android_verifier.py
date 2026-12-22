@@ -20,6 +20,7 @@ from haylen.native.machine_folders import MachineFolders
 from haylen.native.symbol_resolution import SymbolResolution
 from haylen.platforms.android.android_apk import AndroidApk
 from haylen.platforms.android.android_asset_packs import AndroidAssetPacks
+from haylen.platforms.android.android_companion import AndroidCompanion
 from haylen.platforms.android.android_form_factor import AndroidFormFactor
 from haylen.platforms.android.android_gradle_build import AndroidGradleBuild
 from haylen.platforms.android.android_library_check import AndroidLibraryCheck
@@ -32,7 +33,7 @@ from haylen.toolchains.android_sdk import AndroidSdk
 
 
 class AndroidVerifier:
-    """Checks a built Android app against what the engine and every plugin need: the library that the activity loads and the native libraries for every ABI of the product, the JNI functions of every native method of the classes of the engine in the library that the activity loads, the system libraries that it needs, the merged manifest with the activity of the engine, the provider of plugins, what every plugin module declares and, in a build for watches or cars, the hardware of those devices that it requires with what their format adds, and in a release the protected release that the APK holds, its shards stored uncompressed and the asset packs of the bundle."""
+    """Checks a built Android app against what the engine and every plugin need: the library that the activity loads and the native libraries for every ABI of the product, the JNI functions of every native method of the classes of the engine in the library that the activity loads, the system libraries that it needs, the merged manifest with the activity of the engine, the provider of plugins, what every plugin module declares and, in a build for watches or cars, the hardware of those devices that it requires with what their format adds, the identity, the version, the watch and the key of the Wear OS app of a companion, and in a release the protected release that the APK holds, its shards stored uncompressed and the asset packs of the bundle."""
 
     SOURCE = "android"
     # The JNI entry that loads the runtime, which registers the natives of the data views of Varn.
@@ -54,6 +55,9 @@ class AndroidVerifier:
         form_factor = AndroidFormFactor.of(resolved)
         if form_factor.feature is not None:
             checks.append(self.devices(form_factor, apk))
+        companion = AndroidCompanion.of(resolved)
+        if companion is not None:
+            checks.append(self.companion(product, companion, apk))
         if resolved.configuration is Configuration.RELEASE:
             checks += self.release(product, apk, entries)
             checks += self.symbols(product, apk, entries)
@@ -199,6 +203,28 @@ class AndroidVerifier:
             detail = f'The merged manifest of the built app does not require "{form_factor.feature}", so Google Play would offer the bundle of the format "{form_factor.package_format}" to other devices than {form_factor.devices}. Prepare the app again.'
             return VerificationCheck.failed("devices", detail, AndroidVerifier.SOURCE)
         return VerificationCheck.passed("devices", f'The merged manifest requires "{form_factor.feature}", so Google Play offers the app to {form_factor.devices} alone.', AndroidVerifier.SOURCE)
+
+    def companion(self, product: BuildProduct, companion: AndroidCompanion, apk: AndroidApk) -> VerificationCheck:
+        """Checks that the Wear OS app of a companion has the application id, the version and the build of the app, requires a watch and is signed with the key of the app, so the watch takes it as the app of the phone."""
+        app = product.prepared.product.app
+        path = AndroidCompanion.apk(product.prepared.folders.products, app.identifier)
+        if not path.is_file():
+            return VerificationCheck.failed("companion", f'The build holds no Wear OS app `{Repository.shown(path)}` of the companion "{companion.name}". Build the app again.', AndroidVerifier.SOURCE)
+        watch = AndroidApk(path)
+        wanted = (app.identifier, str(app.build), app.version)
+        different = [
+            f'its {name} is "{built}" instead of "{value}"'
+            for name, built, value in zip(("application id", "version code", "version name"), watch.identity(self.context), wanted, strict=True)
+            if built != value
+        ]
+        if AndroidFormFactor.WEAR.feature not in watch.required_features(self.context):
+            different.append(f'its manifest does not require "{AndroidFormFactor.WEAR.feature}"')
+        signers = watch.certificates(self.context)
+        if not signers or signers != apk.certificates(self.context):
+            different.append("the key of the app does not sign it")
+        if different:
+            return VerificationCheck.failed("companion", f'In the Wear OS app of the companion "{companion.name}", {", ".join(different)}. Prepare and build the app again.', AndroidVerifier.SOURCE)
+        return VerificationCheck.passed("companion", f'The Wear OS app of the companion "{companion.name}" has the identity, the version and the key of the app.', AndroidVerifier.SOURCE)
 
     def release(self, product: BuildProduct, apk: AndroidApk, entries: set[str]) -> list[VerificationCheck]:
         """Inspects the protected release that the APK holds, and checks that the APK and the bundle hold every shard of the asset packs of the project."""

@@ -278,6 +278,35 @@ class AppleProjectTest:
         assert {"target": "Shelf", "embed": True} in spec["targets"]["App"]["dependencies"]
         assert AppleFixture.plist(prepared, "extensions/Shelf/Info.plist")["NSExtension"] == {"NSExtensionPointIdentifier": "com.apple.tv-top-shelf"}
 
+    def watch(self, apple: AppleFixture, app) -> None:
+        companion = {"type": "companionApp", "platforms": ["ios"], "name": "Watch", "sources": "watch", "minimumSystemVersion": "10.0", "widgets": "widgets"}
+        folder = apple.plugin(app, "watch", {"platforms": ["ios"], "contributions": [companion]})
+        (folder / "watch").mkdir()
+        (folder / "widgets").mkdir()
+
+    def test_a_watch_app_builds_with_its_widgets_as_targets_that_the_iphone_app_embeds(self, apple):
+        app = apple.app({"identifier": "com.haylen.app.notes", "plugins": {"watch": {}}, "storage": {"appGroups": ["group.com.haylen.app.notes"]}})
+        self.watch(apple, app)
+        prepared = apple.prepare(app)
+        targets = AppleFixture.spec(prepared)["targets"]
+        watch = targets["Watch"]
+        assert (watch["type"], watch["platform"], watch["deploymentTarget"]) == ("application", "watchOS", "10.0")
+        assert watch["settings"]["base"]["PRODUCT_BUNDLE_IDENTIFIER"] == "$(HAYLEN_BUNDLE_IDENTIFIER).watchkitapp"
+        assert targets["WatchWidgets"]["settings"]["base"]["PRODUCT_BUNDLE_IDENTIFIER"] == "$(HAYLEN_BUNDLE_IDENTIFIER).watchkitapp.widgets"
+        assert {"target": "Watch", "embed": True} in targets["App"]["dependencies"]
+        assert {"target": "WatchWidgets", "embed": True} not in targets["App"]["dependencies"]
+        assert {"target": "WatchWidgets", "embed": True} in watch["dependencies"]
+        info = AppleFixture.plist(prepared, "companions/Watch/Info.plist")
+        assert (info["WKApplication"], info["WKCompanionAppBundleIdentifier"]) == (True, "$(HAYLEN_BUNDLE_IDENTIFIER)")
+        assert AppleFixture.plist(prepared, "companions/Watch/Widgets/Info.plist")["NSExtension"] == {"NSExtensionPointIdentifier": "com.apple.widgetkit-extension"}
+        assert AppleFixture.plist(prepared, "companions/Watch/Watch.entitlements") == {"com.apple.security.application-groups": ["group.com.haylen.app.notes"]}
+
+    def test_a_watch_app_needs_an_app_for_iphones(self, apple):
+        app = apple.app({"plugins": {"watch": {}}, "platforms": {"ios": {"devices": ["ipad"]}}})
+        self.watch(apple, app)
+        with pytest.raises(InvalidContributionError, match="names iPads alone, which pair with no watch"):
+            apple.prepare(app)
+
     def test_the_url_schemes_of_plugins_join_the_url_types_of_the_info_plist(self, apple):
         app = apple.app({"plugins": {"links": {}}})
         schemes = [{"type": "urlScheme", "platforms": ["ios"], "scheme": "island"}, {"type": "urlScheme", "platforms": ["ios"], "scheme": "island-links"}]

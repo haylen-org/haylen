@@ -37,6 +37,7 @@ from haylen.pipeline.generated_tree import GeneratedTree
 from haylen.pipeline.preparation import Preparation
 from haylen.platforms.android.android_app_check import AndroidAppCheck
 from haylen.platforms.android.android_bundle_install import AndroidBundleInstall
+from haylen.platforms.android.android_companion import AndroidCompanion
 from haylen.platforms.android.android_contributions import AndroidContributions
 from haylen.platforms.android.android_form_factor import AndroidFormFactor
 from haylen.platforms.android.android_gradle_build import AndroidGradleBuild
@@ -152,7 +153,7 @@ class AndroidBackend(PlatformBackend):
         AndroidLauncher(self.context).run(product, launch)
 
     def package(self, product: BuildProduct, request: PackageRequest) -> tuple[str, ...]:
-        """Packages a built app: the formats `bundle`, `wear` and `automotive` copy the bundle of Google Play with its asset packs into the output folder, which the build makes when it has packs that Play delivers and which it builds now otherwise, each for the devices of its build, and the format `apks` builds the APK set of a connected device from the bundle in the local testing mode of Play and installs it, with the option `device` naming the device."""
+        """Packages a built app: the formats `bundle`, `wear` and `automotive` copy the bundle of Google Play with its asset packs into the output folder, which the build makes when it has packs that Play delivers and which it builds now otherwise, each for the devices of its build, with the bundle of the Wear OS app of a companion next to the bundle of phones, and the format `apks` builds the APK set of a connected device from the bundle in the local testing mode of Play and installs it, with the option `device` naming the device."""
         form_factor = AndroidFormFactor.of(product.prepared.product)
         bundles = [factor.package_format for factor in AndroidFormFactor]
         if request.format not in (*bundles, AndroidBackend.APKS):
@@ -177,10 +178,17 @@ class AndroidBackend(PlatformBackend):
         request.output.mkdir(parents=True, exist_ok=True)
         if request.format in bundles:
             # A bundle for other devices than phones takes the name of its format, so the bundles of every profile lie side by side.
-            copied = request.output / (bundle.name if form_factor is AndroidFormFactor.DEFAULT else f"{bundle.stem}-{request.format}{bundle.suffix}")
-            shutil.copy2(bundle, copied)
-            self.context.terminal.success(f"Wrote the bundle `{Repository.shown(copied)}`.")
-            return (str(copied),)
+            copied = [request.output / (bundle.name if form_factor is AndroidFormFactor.DEFAULT else f"{bundle.stem}-{request.format}{bundle.suffix}")]
+            shutil.copy2(bundle, copied[0])
+            # Google Play takes the bundle of the Wear OS app of a companion next to the bundle of the app.
+            companion = AndroidCompanion.of(product.prepared.product)
+            if companion is not None:
+                companion_bundle = AndroidGradleBuild(self.context).companion_bundle(product.prepared, companion)
+                copied.append(request.output / companion_bundle.name)
+                shutil.copy2(companion_bundle, copied[-1])
+            for path in copied:
+                self.context.terminal.success(f"Wrote the bundle `{Repository.shown(path)}`.")
+            return tuple(str(path) for path in copied)
 
         device = request.options.get("device")
         serial = AndroidDebugBridge(self.context, AndroidSdk(self.context.environment)).device(str(device) if device is not None else None)

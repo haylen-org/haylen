@@ -506,6 +506,19 @@ The command `haylen devices` lists the emulators of watches and cars that the De
 
 The resources are vector drawables of the Haylen brand. The adaptive launcher icon has the gradient symbol inside the safe zone of its foreground, over `ic_launcher_background`, the navy `#07112F` of the brand. Its monochrome layer has the silhouette of the symbol, which launchers tint for themed icons. The Android TV banner shows the horizontal logo with its white wordmark on the same navy.
 
+### Companion apps
+
+A companion is the app of a watch that comes with the app of the phone and runs without the engine, which a plugin brings with the contribution [`companionApp`](../reference/plugin-json.md#companion-apps). The engine runs on no Apple Watch, whose watchOS lacks Metal, Game Controller and AudioToolbox, so the watch app of iPhones is SwiftUI, and on Android the companion is a Wear OS app of its own next to the build of phones, while a build for watches of the profile `wear` runs the whole app on the watch instead. An app has one companion at most, from one plugin.
+
+| Platform | Product |
+| --- | --- |
+| iPhone | The Apple project adds a watchOS app target named after the companion, which builds the SwiftUI sources of the plugin with the bundle identifier of the app followed by `.watchkitapp`, the version and build of the app, the app groups of [`storage.appGroups`](../core/storage.md#app-groups) and the entitlements of the plugin, signed like the app, and the iPhone app embeds it in its folder `Watch`. Its optional WidgetKit extension, the complications and the widgets of the Smart Stack, builds with the identifier of the watch app followed by `.widgets`, and the watch app embeds it. The watch app takes the oldest watchOS of the contribution, and an app for iPads alone, which pair with no watch, stops the preparation. |
+| Android | The Gradle project holds the Wear OS application module of the plugin at `companions/<name>/` as the project `:<name>`, whose build script takes the application id, the version code and the version name of the app and the keys that sign the app, so Google Play and the watch take it as the watch app of the same app. It builds with the app into `<identifier>-companion.apk` of the products, and the format `bundle` packages its bundle `<identifier>-companion.aab` next to the bundle of the app. The build of the profile `wear` stops with a companion, and the build of `automotive` leaves it out, since a car pairs with no watch. |
+
+The verification checks the companion of each build. On iPhones it checks that the app embeds the watch app with the identifier `<identifier>.watchkitapp`, the companion identifier, the version and the build of the app, and that the signature of the watch app holds. On Android it checks that the Wear OS app has the application id, the version code and the version name of the app, requires `android.hardware.type.watch` and is signed with the key of the app.
+
+The command `haylen devices` lists the watch simulators that pair with an iPhone simulator and the Apple Watches paired with an iPhone of this Mac, without a target of their own, since the watch app installs with the iPhone app, and the Wear OS emulators among the Android emulators.
+
 ## The web site
 
 The web backend generates the project of the site into `project/` of the product:
@@ -868,7 +881,7 @@ The command `app package` builds an app in the Release configuration, verifies i
 | `windows` | `msix` | `<executable>-<version>-<architecture>.msix`, the MSIX package that Windows installs with a double click and the Microsoft Store takes, as the next paragraphs describe. |
 | `windows`, `linux` | `steam` | The depots and build scripts of SteamPipe, the upload system of Steam, as the next section describes. |
 | `server` | `container` | The container image `<executable>:<version>` of a Linux server, which Docker builds from the `Dockerfile` of the project of the server, with the build folder of the image in `<executable>-container/`, as the [dedicated server guide](../network/dedicated-server.md#building-and-publishing-the-server) describes. |
-| `android` | `bundle` | The Android App Bundle for the upload to Google Play, with its asset packs, for phones, tablets and Android TV. |
+| `android` | `bundle` | The Android App Bundle for the upload to Google Play, with its asset packs, for phones, tablets and Android TV, and the bundle `<identifier>-companion.aab` of the Wear OS app of a [companion](#companion-apps) next to it. |
 | `android` | `wear`, `automotive` | The Android App Bundle of a build for watches or cars, which a build profile of that format builds, as [watches and cars](#watches-and-cars) describe. |
 | `android` | `apks` | The APK set of a connected device, built from the bundle in the local testing mode of Google Play and installed on the device that the option `device` names. |
 

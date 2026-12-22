@@ -22,6 +22,8 @@ class AppleContributions:
     SCENE_PLATFORMS = frozenset({"ios", "catalyst", "tvos", "visionos"})
     # The Apple TV has no files that people open with an app.
     FILE_PLATFORMS = frozenset({"ios", "catalyst", "visionos", "macos"})
+    # Only an iPhone pairs with an Apple Watch.
+    WATCH_PLATFORMS = frozenset({"ios"})
     # App extensions build for every Apple platform but Mac Catalyst, whose apps take none.
     EXTENSION_PLATFORMS = frozenset({"ios", "tvos", "visionos", "macos"})
 
@@ -137,6 +139,18 @@ class AppleContributions:
         )
         types[CoreContributions.URL_SCHEME] = CoreContributions.url_scheme(platforms, "joins the URL types of the Info.plist")
         types[CoreContributions.FILE_TYPE] = CoreContributions.file_type(AppleContributions.FILE_PLATFORMS, "joins the document types and the type declarations of the Info.plist")
+        watch = {
+            "sources": {**CoreContributions.RELATIVE, "description": "The folder of the SwiftUI sources of the watch app, relative to the plugin folder."},
+            "minimumSystemVersion": {"type": "string", "pattern": "^\\d+(\\.\\d+){0,2}$", "description": 'The oldest watchOS that the watch app runs on, such as "10.0".'},
+            "widgets": {
+                **CoreContributions.RELATIVE,
+                "description": "The folder of the sources of the WidgetKit extension of the watch, its complications and the widgets of its Smart Stack, relative to the plugin folder.",
+            },
+            "frameworks": {"type": "array", "items": AppleContributions.SYSTEM_FRAMEWORK, "uniqueItems": True},
+            "infoPlist": {"type": "object", "description": "Keys of the Info.plist of the watch app."},
+            "entitlements": {"type": "object", "description": "Entitlements that the watch app is signed with, besides the app groups of the app."},
+        }
+        types[CoreContributions.COMPANION_APP] = CoreContributions.companion_app(AppleContributions.WATCH_PLATFORMS, watch, ("sources", "minimumSystemVersion"), "watchOS")
         types[CoreContributions.TOOLCHAIN_REQUIREMENT] = CoreContributions.toolchain_requirement(platforms, {"xcode": "Xcode"})
         # The system starts the executable of the bundle, so Apple apps take no launcher, and only a Mac app runs helper executables of its own.
         product = CoreContributions.product_types(platforms, "the app embeds and signs when it is dynamic and links when it is static")

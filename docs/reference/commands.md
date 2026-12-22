@@ -417,7 +417,7 @@ Result: `host` (`system`, `architecture`), `problems` (the backends and engine p
 haylen devices
 ```
 
-Lists the simulators, emulators and devices that the backends of this machine launch apps on, in the groups that the backends declare in their descriptions, Android, iOS and iPadOS, tvOS and visionOS for the backends of the repository, and then a group for each system that no backend groups. Each group holds a table of its devices with their name, their kind, their system with its version, their state and the identifier that `--device` takes. The devices come first, then the ones ready for a run, then the newest system. The Android group also lists the virtual devices of this machine that no emulator runs, such as the emulators of the watches of Wear OS and of the cars of Android Automotive OS, which it reads from the configuration of the Android SDK, and the desktop head unit of Android Auto, which shows the car display of a connected phone, all off, since a run reaches only what runs: their identifier with `--device` names the step that starts them. A filled dot marks a device that is ready, booted or connected, a hollow dot a simulator that is shut down or a virtual device that is off and a cross a device out of reach, such as one that is disconnected or waits for its authorization.
+Lists the simulators, emulators and devices that the backends of this machine launch apps on, in the groups that the backends declare in their descriptions, Android, iOS and iPadOS, tvOS, visionOS and watchOS for the backends of the repository, and then a group for each system that no backend groups. Each group holds a table of its devices with their name, their kind, their system with its version, their state and the identifier that `--device` takes. The devices come first, then the ones ready for a run, then the newest system. The Android group also lists the virtual devices of this machine that no emulator runs, such as the emulators of the watches of Wear OS and of the cars of Android Automotive OS, which it reads from the configuration of the Android SDK, and the desktop head unit of Android Auto, which shows the car display of a connected phone, all off, since a run reaches only what runs: their identifier with `--device` names the step that starts them. The watchOS group lists the watch simulators that pair with an iPhone simulator and the Apple Watches paired with an iPhone of this Mac, which take no target of their own, since the watch app of a [companion](../tools/distribution.md#companion-apps) installs with the iPhone app. A filled dot marks a device that is ready, booted or connected, a hollow dot a simulator that is shut down or a virtual device that is off and a cross a device out of reach, such as one that is disconnected or waits for its authorization.
 
 ```text
 Android  4
@@ -437,6 +437,10 @@ iOS and iPadOS  4
 visionOS  1
   Name                   Kind       System            State           Identifier
   Apple Vision Pro       Simulator  visionOS 27.0     ○ Shutdown      64216CA0-0915-41A2-B4BD-331C0317472C
+
+watchOS  1
+  Name                   Kind       System            State           Identifier
+  Apple Watch Series 11  Simulator  watchOS 27.0      ○ Shutdown      5C1F0E7A-3B52-4E4B-9C2B-0B7C1D2E3F40
 ```
 
 On a terminal narrower than the table, the identifier moves to a line of its own under each row, so it stays whole to copy:

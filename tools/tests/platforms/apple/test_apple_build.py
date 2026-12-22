@@ -118,6 +118,21 @@ class AppleBuildTest:
         assert '"NSCameraUsageDescription"' in failed["infoPlist"]
         assert '"UIApplicationSceneManifest"' in failed["infoPlist"]
 
+    def test_the_verification_checks_the_identity_of_the_watch_app_that_the_app_embeds(self, apple):
+        product = self.complete(apple)
+        app = product.prepared.product.app
+        bundle = AppBundle(apple.context, product.path, False)
+        verifier = AppleVerifier(apple.context)
+        assert "does not embed the watch app" in verifier.watch_app(bundle, "Watch", app).detail
+
+        watch = product.path / "Watch" / "Watch.app"
+        watch.mkdir(parents=True)
+        info = {"CFBundleIdentifier": f"{app.identifier}.watchkitapp", "WKCompanionAppBundleIdentifier": app.identifier, "CFBundleShortVersionString": app.version, "CFBundleVersion": "70"}
+        (watch / "Info.plist").write_bytes(plistlib.dumps(info))
+        assert f'"CFBundleVersion" is "70" instead of "{app.build}"' in verifier.watch_app(bundle, "Watch", app).detail
+        (watch / "Info.plist").write_bytes(plistlib.dumps(info | {"CFBundleVersion": str(app.build)}))
+        assert verifier.watch_app(bundle, "Watch", app).outcome is VerificationCheck.Outcome.PASSED
+
     def test_the_apps_of_uikit_choose_to_link_a_library_statically(self, apple):
         # Scripts see Mac Catalyst and visionOS as iOS, so a library that an iOS app links statically links into their apps the same way.
         files = {platform: "native/libvendor.a" for platform in ("ios", "tvos", "catalyst", "visionos", "macos")}
@@ -169,22 +184,29 @@ class AppleBuildTest:
         target = AppleFixture.spec(apple.prepare(app, "macos"))["targets"]["App"]
         assert {"framework": str(app / "native" / "libvendor.dylib"), "embed": True, "link": False, "codeSign": True} in target["dependencies"]
 
-    def test_simulators_list_with_their_system_version_and_targets(self, apple):
+    def test_simulators_and_paired_watches_list_with_their_system_version_and_targets(self, apple):
         kinds = "com.apple.CoreSimulator.SimDeviceType"
         simulators = {
             "devices": {
                 "com.apple.CoreSimulator.SimRuntime.iOS-26-0": [{"udid": "A", "name": "iPhone 17e", "state": "Booted", "deviceTypeIdentifier": f"{kinds}.iPhone-17e"}],
                 "com.apple.CoreSimulator.SimRuntime.iOS-27-2-iPhone19-4": [{"udid": "C", "name": "iPad (A16)", "state": "Shutdown", "deviceTypeIdentifier": f"{kinds}.iPad-A16"}],
                 "com.apple.CoreSimulator.SimRuntime.xrOS-26-0": [{"udid": "B", "name": "Apple Vision Pro", "state": "Shutdown", "deviceTypeIdentifier": f"{kinds}.Apple-Vision-Pro-4K"}],
+                "com.apple.CoreSimulator.SimRuntime.watchOS-26-0": [
+                    {"udid": "W", "name": "Apple Watch Series 11", "state": "Shutdown", "deviceTypeIdentifier": f"{kinds}.Apple-Watch-Series-11-46mm"},
+                    {"udid": "U", "name": "Apple Watch SE", "state": "Shutdown", "deviceTypeIdentifier": f"{kinds}.Apple-Watch-SE-44mm"},
+                ],
             }
         }
-        apple.recorded.answer = lambda command: json.dumps(simulators)
+        pairs = {"pairs": {"P": {"watch": {"udid": "W", "name": "Apple Watch Series 11", "state": "Shutdown"}, "phone": {"udid": "A", "name": "iPhone 17e", "state": "Booted"}}}}
+        apple.recorded.answer = lambda command: json.dumps(pairs if "pairs" in command else simulators)
         found = AppleDevices(apple.context).simulators()
         assert [(device.identifier, device.system, device.version, device.state, device.targets) for device in found] == [
             ("A", "iOS", "26.0", "booted", ("ios-simulator",)),
             ("C", "iPadOS", "27.2", "shutdown", ("ios-simulator",)),
             ("B", "visionOS", "26.0", "shutdown", ("visionos-simulator",)),
+            ("W", "watchOS", "26.0", "shutdown", ()),
         ]
+        assert [command[:4] for command in apple.recorded.commands] == [["xcrun", "simctl", "list", "devices"], ["xcrun", "simctl", "list", "pairs"]]
 
     def test_the_launcher_of_simulators_leaves_out_its_own_lines(self):
         assert AppleLauncher.simulator_line("com.haylen.app.tests", "com.haylen.app.tests: 4242") is None

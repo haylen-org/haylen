@@ -36,6 +36,7 @@ from haylen.platforms.apple.ios_devices import IosDevices
 from haylen.platforms.apple.privacy_manifest import PrivacyManifest
 from haylen.platforms.apple.property_lists import PropertyLists
 from haylen.platforms.apple.splash_catalog import SplashCatalog
+from haylen.platforms.apple.watch_app import WatchApp
 from haylen.platforms.apple.xcode_target import XcodeTarget
 from haylen.toolchains.xcodegen import XcodeGen
 
@@ -112,6 +113,9 @@ class AppleProject:
         self.tree.write_bytes(LinkedLibraryList.FILE, LinkedLibraryList.source(statics).encode("utf-8"))
         self.tree.write_bytes(EnginePartList.FILE, EnginePartList.source(self.project.engine_parts, self.project.built_in_plugins, self.project.app.runs_lua).encode("utf-8"))
         extensions = dict(AppExtension.target(self.tree, extension, self.target) for extension in self.project.of_type(AppleContributions.APP_EXTENSION))
+        companions = self.project.of_type(CoreContributions.COMPANION_APP)
+        if companions:
+            extensions |= WatchApp(self.tree, companions[0], self.product.app, self.app_groups(), self.signing(), self.in_project(AppleProject.CONFIG)).targets()
         self.tree.write_bytes(AppleProject.CONFIG, self.xcconfig().encode("utf-8"))
         spec = self.spec(entitlements, native, extensions)
         header = f"# Written by the Apple backend for XcodeGen {XcodeGen.VERSION} from `haylen.json`, the plugins of the app and the engine SDK.\n"
@@ -251,13 +255,16 @@ class AppleProject:
 
     def write_entitlements(self) -> bool:
         """Writes the entitlements that the plugins and the app contribute, with the application groups of `storage.appGroups`, and returns whether the app has any."""
-        groups = self.product.app.app_groups
-        layers = [(f'"storage.appGroups" at `{self.product.app.origin}`', {AppleProject.APPLICATION_GROUPS: list(groups)})] if groups else []
-        joined = PropertyLists.join([*layers, *self.contributed(AppleContributions.ENTITLEMENTS)], f'the entitlements of "{self.target.name}"')
+        joined = PropertyLists.join([*self.app_groups(), *self.contributed(AppleContributions.ENTITLEMENTS)], f'the entitlements of "{self.target.name}"')
         if not joined:
             return False
         self.tree.write_bytes(AppleProject.ENTITLEMENTS, PropertyLists.dumps(joined))
         return True
+
+    def app_groups(self) -> list[tuple[str, Mapping[str, object]]]:
+        """The layer of the entitlements of the app and its watch app with the application groups of `storage.appGroups`, none for an app without groups."""
+        groups = self.product.app.app_groups
+        return [(f'"storage.appGroups" at `{self.product.app.origin}`', {AppleProject.APPLICATION_GROUPS: list(groups)})] if groups else []
 
     def write_privacy(self) -> None:
         engine = (f"the engine SDK `{Repository.shown(self.sdk.manifest.folder)}`", PropertyLists.read(self.sdk.file(AppleSdkFiles.PRIVACY)))
@@ -330,12 +337,14 @@ class AppleProject:
             # The scripts of plugins read files of the build that the sandbox of scripts would need listed one by one.
             settings["ENABLE_USER_SCRIPT_SANDBOXING"] = "NO"
 
-        if target.device:
-            settings["CODE_SIGN_STYLE"] = "Automatic"
-            settings["DEVELOPMENT_TEAM"] = self.team()
-        else:
-            settings["CODE_SIGN_IDENTITY"] = "-"
+        settings |= self.signing()
         return AppleBuildSettings.join(settings, self.owned_settings(settings, entitlements), self.given_settings(), self.product.app.origin)
+
+    def signing(self) -> dict[str, str]:
+        """The settings that sign the app and its watch app: automatically with the team of the app on devices, and ad hoc on simulators and this Mac."""
+        if self.target.device:
+            return {"CODE_SIGN_STYLE": "Automatic", "DEVELOPMENT_TEAM": self.team()}
+        return {"CODE_SIGN_IDENTITY": "-"}
 
     def given_settings(self) -> dict[str, object]:
         return dict(Frozen.thaw(self.project.setting(AppleContributions.APPLE_SECTION, "buildSettings", {})))
@@ -463,7 +472,8 @@ class AppleProject:
         for contribution in self.project.of_type(AppleContributions.SWIFT_PACKAGE):
             dependencies += [{"package": str(contribution.fields["name"]), "product": str(product)} for product in contribution.fields["products"]]
         dependencies += [{"framework": str(path), "embed": True, "link": False, "codeSign": True} for path in native.embedded]
-        dependencies += [{"target": name, "embed": True} for name in extensions]
+        # The watch app embeds its own widgets, so the app embeds the watch app alone among the targets of the companion.
+        dependencies += [{"target": name, "embed": True} for name, spec in extensions.items() if spec["platform"] != "watchOS" or spec["type"] == "application"]
         return dependencies
 
     def packages(self) -> dict[str, dict]:

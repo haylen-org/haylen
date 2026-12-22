@@ -7,11 +7,17 @@ from haylen.toolchains.android_sdk import AndroidSdk
 
 
 class AndroidApk:
-    """An APK or a bundle that a build made, read for what the verification checks: the names of its entries, the bytes of an entry, the shards that it stores compressed and the elements and the required features of its merged manifest, which `aapt2` of the Android SDK reads from the binary XML."""
+    """An APK or a bundle that a build made, read for what the verification checks: the names of its entries, the bytes of an entry, the shards that it stores compressed, the elements and the required features of its merged manifest, which `aapt2` of the Android SDK reads from the binary XML, its identity and the certificates that sign it."""
 
     ELEMENT = re.compile(r"\s*E: (\S+)")
     NAME = re.compile(r'\s*A: http://schemas.android.com/apk/res/android:name\(0x[0-9a-f]+\)="([^"]*)"')
     OPTIONAL = re.compile(r"\s*A: http://schemas.android.com/apk/res/android:required\(0x[0-9a-f]+\)=false")
+    # The line of "aapt2 dump badging" that names the package with its version, and the line of "apksigner verify --print-certs" that gives the digest of a certificate.
+    PACKAGE = re.compile(r"^package: name='([^']*)' versionCode='([^']*)' versionName='([^']*)'", re.MULTILINE)
+    CERTIFICATE = re.compile(r"^Signer #\d+ certificate SHA-256 digest: ([0-9a-f]+)$", re.MULTILINE)
+
+    # The bound of the verification of a signature.
+    TOOL_SECONDS = 120
 
     def __init__(self, path: Path) -> None:
         self.path = path
@@ -63,6 +69,18 @@ class AndroidApk:
             elif AndroidApk.OPTIONAL.match(line) and name:
                 features[name] = False
         return {feature for feature, required in features.items() if required}
+
+    def identity(self, context: ToolingContext) -> tuple[str, str, str]:
+        """The application id, the version code and the version name of the APK, as `aapt2` of the Android SDK reads them."""
+        aapt = AndroidSdk(context.environment).build_tool("aapt2")
+        found = AndroidApk.PACKAGE.search(context.process.capture([aapt, "dump", "badging", self.path]))
+        return (found[1], found[2], found[3]) if found else ("", "", "")
+
+    def certificates(self, context: ToolingContext) -> tuple[str, ...]:
+        """The SHA-256 digests of the certificates that sign the APK, as `apksigner` of the Android SDK verifies them, none for an APK whose signature does not hold."""
+        apksigner = AndroidSdk(context.environment).build_tool("apksigner")
+        answer = context.process.attempt([apksigner, "verify", "--print-certs", self.path], seconds=AndroidApk.TOOL_SECONDS)
+        return tuple(AndroidApk.CERTIFICATE.findall(answer.text)) if answer.code == 0 else ()
 
     def dump(self, context: ToolingContext) -> str:
         """The merged manifest as `aapt2` of the Android SDK prints its binary XML."""

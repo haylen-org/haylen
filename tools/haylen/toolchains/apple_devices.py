@@ -14,7 +14,7 @@ from haylen.toolchains.apple_simulators import AppleSimulators
 
 
 class AppleDevices:
-    """The simulators of iOS, tvOS and visionOS that Xcode has on this Mac and the iPhones, iPads, Apple TVs and Apple Vision Pros paired with it, by the identifier that `--device` takes."""
+    """The simulators of iOS, tvOS and visionOS that Xcode has on this Mac and the iPhones, iPads, Apple TVs and Apple Vision Pros paired with it, by the identifier that `--device` takes. The watch simulators that pair with an iPhone simulator and the Apple Watches paired with an iPhone of this Mac show too, with no target of their own, since the watch app of a companion installs with the iPhone app."""
 
     # The simulator target of each family of simulator runtimes and the device target of each platform that devicectl reports.
     SIMULATOR_TARGETS: ClassVar[dict[str, str]] = {"iOS": "ios-simulator", "tvOS": "tvos-simulator", "xrOS": "visionos-simulator"}
@@ -22,8 +22,14 @@ class AppleDevices:
     # The system that people know each family of simulator runtimes by, and the one of an iPad, which runs iPadOS from the iOS runtime and the iOS platform.
     SYSTEMS: ClassVar[dict[str, str]] = {"iOS": "iOS", "tvOS": "tvOS", "xrOS": "visionOS", "visionOS": "visionOS"}
     IPAD = "iPadOS"
+    WATCH = "watchOS"
     # The groups of "haylen devices" that the devices of Apple platforms show in.
-    GROUPS = (DeviceGroup(title="iOS and iPadOS", systems=("iOS", IPAD)), DeviceGroup(title="tvOS", systems=("tvOS",)), DeviceGroup(title="visionOS", systems=("visionOS",)))
+    GROUPS = (
+        DeviceGroup(title="iOS and iPadOS", systems=("iOS", IPAD)),
+        DeviceGroup(title="tvOS", systems=("tvOS",)),
+        DeviceGroup(title="visionOS", systems=("visionOS",)),
+        DeviceGroup(title=WATCH, systems=(WATCH,)),
+    )
     # The bound of the uninstall of an app and of the copy of a folder of an app from a device.
     UNINSTALL_SECONDS = 120
     COPY_SECONDS = 300
@@ -38,17 +44,31 @@ class AppleDevices:
 
     def simulators(self) -> list[Device]:
         listing = json.loads(self.context.process.capture(["xcrun", "simctl", "list", "devices", "available", "--json"]))["devices"]
+        paired = self.paired_watches()
         found = []
         for runtime, entries in listing.items():
             match = AppleDevices.RUNTIME.search(runtime)
-            if match is None or match[1] not in AppleDevices.SIMULATOR_TARGETS:
+            if match is None:
+                continue
+            version = match[2].replace("-", ".")
+            if match[1] == AppleDevices.WATCH:
+                watches = [entry for entry in entries if entry["udid"] in paired]
+                found += [
+                    Device(identifier=entry["udid"], name=entry["name"], kind="simulator", system=AppleDevices.WATCH, version=version, state=entry["state"].lower(), targets=()) for entry in watches
+                ]
+                continue
+            if match[1] not in AppleDevices.SIMULATOR_TARGETS:
                 continue
             target = AppleDevices.SIMULATOR_TARGETS[match[1]]
-            version = match[2].replace("-", ".")
             for entry in entries:
                 system = AppleDevices.system(match[1], AppleSimulators.device_kind(entry) == AppleSimulators.IPAD)
                 found.append(Device(identifier=entry["udid"], name=entry["name"], kind="simulator", system=system, version=version, state=entry["state"].lower(), targets=(target,)))
         return found
+
+    def paired_watches(self) -> set[str]:
+        """The identifiers of the watch simulators that pair with an iPhone simulator."""
+        pairs = json.loads(self.context.process.capture(["xcrun", "simctl", "list", "pairs", "--json"]))["pairs"]
+        return {pair["watch"]["udid"] for pair in pairs.values()}
 
     @staticmethod
     def system(family: str, ipad: bool) -> str:
@@ -64,10 +84,11 @@ class AppleDevices:
         for device in devices:
             properties = device["properties"]
             hardware = properties["hardware"]
-            if hardware.get("reality") != "physical" or hardware.get("platform") not in AppleDevices.DEVICE_TARGETS:
+            platform = hardware.get("platform")
+            if hardware.get("reality") != "physical" or (platform not in AppleDevices.DEVICE_TARGETS and platform != AppleDevices.WATCH):
                 continue
             state = properties.get("connection", {}).get("state", "unavailable")
-            system = AppleDevices.system(hardware["platform"], hardware.get("deviceType") == "iPad")
+            system = AppleDevices.WATCH if platform == AppleDevices.WATCH else AppleDevices.system(platform, hardware.get("deviceType") == "iPad")
             version = properties.get("software", {}).get("osVersionNumber", {}).get("stringValue", "")
             found.append(
                 Device(
@@ -77,7 +98,7 @@ class AppleDevices:
                     system=system,
                     version=version,
                     state=state,
-                    targets=(AppleDevices.DEVICE_TARGETS[hardware["platform"]],),
+                    targets=(AppleDevices.DEVICE_TARGETS[platform],) if platform in AppleDevices.DEVICE_TARGETS else (),
                 )
             )
         return found

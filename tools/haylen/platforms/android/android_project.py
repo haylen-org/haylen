@@ -22,6 +22,7 @@ from haylen.native.prefix_maps import PrefixMaps
 from haylen.pipeline.generated_tree import GeneratedTree
 from haylen.pipeline.product_inputs import ProductInputs
 from haylen.platforms.android.android_asset_packs import AndroidAssetPacks
+from haylen.platforms.android.android_companion import AndroidCompanion
 from haylen.platforms.android.android_contributions import AndroidContributions
 from haylen.platforms.android.android_form_factor import AndroidFormFactor
 from haylen.platforms.android.android_manifest_file import AndroidManifestFile
@@ -38,7 +39,7 @@ from haylen.toolchains.gradle import Gradle
 
 
 class AndroidProject:
-    """The Gradle project of an Android app, which a preparation generates whole from the template, `haylen.json`, the plugins and the engine SDK, into the folder `project` of the product. The developer customizes it only through `platforms.android` of `haylen.json` and the files of the app that its `files` name, so the project is disposable and the same inputs give the same files. The build outputs of Gradle and of its native build go to the folder `build` of the product, outside the project."""
+    """The Gradle project of an Android app, which a preparation generates whole from the template, `haylen.json`, the plugins and the engine SDK, into the folder `project` of the product, with the Wear OS module of a companion next to the app module. The developer customizes it only through `platforms.android` of `haylen.json` and the files of the app that its `files` name, so the project is disposable and the same inputs give the same files. The build outputs of Gradle and of its native build go to the folder `build` of the product, outside the project."""
 
     # The application id of Android, which also names the package of the app, takes letters, digits and underscores in each part.
     APPLICATION_ID = re.compile(r"[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+")
@@ -62,6 +63,7 @@ class AndroidProject:
         self.cmake = cmake
         self.native = AndroidNativeBuild.of(product)
         self.plugins = AndroidPluginParts.of(product)
+        self.companion = AndroidCompanion.of(product)
 
     @staticmethod
     def release(context: ToolingContext, product: ResolvedProduct) -> AndroidProject.Release:
@@ -99,13 +101,14 @@ class AndroidProject:
         files[AndroidNativeBuild.CMAKE_LISTS] = self.native.cmake_lists(release is not None, PrefixMaps.of(self.product, self.folders)).encode()
         files[AndroidNativeBuild.PLUGINS] = EnginePartList.source(self.product.primary.engine_parts, self.product.primary.built_in_plugins, self.product.app.runs_lua).encode()
         files[AndroidNativeBuild.LINKED_LIBRARIES] = LinkedLibraryList.source({}).encode()
-        files[AndroidVerification.FILE] = AndroidVerification.of(self.plugins.modules).text().encode()
+        files[AndroidVerification.FILE] = AndroidVerification.of(AndroidCompanion.with_modules(self.product, self.plugins.modules)).text().encode()
         files |= self.native.prebuilt_files()
         for destination, source in AndroidProductFiles.files(self.product).items():
             if destination in files:
                 raise InvalidManifestError(f'A plugin places "{destination}" in the Android project, which a native library of the app or another plugin places too. Give one of them another name.')
             files[destination] = source
-        for destination, source in self.plugins.files().items():
+        companion = self.companion.files() if self.companion is not None else {}
+        for destination, source in (self.plugins.files() | companion).items():
             if destination in files:
                 raise InvalidContributionError(f'A plugin places "{destination}" in the Android project, which the project generates itself. Place the file at another path.')
             files[destination] = source
@@ -195,6 +198,8 @@ class AndroidProject:
         repositories = "\n".join(f"        maven {{ url = uri({kotlin(url)}) }}" for url in self.plugins.repositories)
         modules = [(identifier, f"{AndroidPluginParts.MODULES}/{identifier}") for identifier, _ in self.plugins.modules]
         modules += [(name, f"{AndroidAssetPacks.FOLDER}/{name}") for name in packs.deliveries]
+        if self.companion is not None:
+            modules.append((self.companion.name, self.companion.folder))
         included = "\n".join(f"include({kotlin(':' + name)})\nproject({kotlin(':' + name)}).projectDir = file({kotlin(folder)})" for name, folder in modules)
         return {
             "ENGINE_REPOSITORY": kotlin(self.maven.as_posix()),

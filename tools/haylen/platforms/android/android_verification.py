@@ -11,7 +11,7 @@ from haylen.platforms.android.android_template import AndroidTemplate
 
 @dataclass(frozen=True)
 class AndroidVerification:
-    """The dependency verification of the Gradle project of an app, which checks every artifact and every POM that Gradle downloads against its SHA-256. The template of the backend lists what the project of every app downloads, the libraries of Wear OS that the builds for watches take included, and the Android module of a plugin lists what its own dependencies download in a `verification-metadata.xml` next to its build script, which the preparation joins into `gradle/verification-metadata.xml` of the project. The Android libraries of the engine SDK come from the local repository of the SDK, which the developer built, so the template trusts the group `dev.haylen`."""
+    """The dependency verification of the Gradle project of an app, which checks every artifact and every POM that Gradle downloads against its SHA-256. The template of the backend lists what the project of every app downloads, the libraries of Wear OS that the builds for watches take included, and the Android module of a plugin and the Wear OS module of a companion list what their own dependencies download in a `verification-metadata.xml` next to their build scripts, which the preparation joins into `gradle/verification-metadata.xml` of the project. The Android libraries of the engine SDK come from the local repository of the SDK, which the developer built, so the template trusts the group `dev.haylen`."""
 
     TEMPLATE = AndroidTemplate.FOLDER / "verification-metadata.xml"
     FILE = "gradle/verification-metadata.xml"

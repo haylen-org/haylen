@@ -7,11 +7,12 @@ from haylen.model.merge_mode import MergeMode
 
 
 class CoreContributions:
-    """The contribution types that the core names, apart from the types of the backends, which take the name of their backend in front: the oldest system version that a plugin needs, which the core reads itself on every platform and which raises the minimum of the target only where the app allows it, the URL scheme of the links that open the app and the types of the files that open it, which each backend that declares them registers with its system, the language runtime of a plugin, which the tooling reads itself on every platform, the binaries and files that a plugin puts into the product, which each backend that declares them places where its platform finds them, the oldest version of a tool of the build that a plugin needs, which each backend checks against the tools that build its apps, and the tool extensions, package formats and development environment of a plugin, which the tooling reads itself on every platform."""
+    """The contribution types that the core names, apart from the types of the backends, which take the name of their backend in front: the oldest system version that a plugin needs, which the core reads itself on every platform and which raises the minimum of the target only where the app allows it, the URL scheme of the links that open the app and the types of the files that open it, which each backend that declares them registers with its system, the app of a watch that comes with the app, which each backend that declares it builds next to the app, the language runtime of a plugin, which the tooling reads itself on every platform, the binaries and files that a plugin puts into the product, which each backend that declares them places where its platform finds them, the oldest version of a tool of the build that a plugin needs, which each backend checks against the tools that build its apps, and the tool extensions, package formats and development environment of a plugin, which the tooling reads itself on every platform."""
 
     MINIMUM_SYSTEM_VERSION = "minimumSystemVersion"
     URL_SCHEME = "urlScheme"
     FILE_TYPE = "fileType"
+    COMPANION_APP = "companionApp"
     PRODUCT_LIBRARY = "productLibrary"
     PRODUCT_FILE = "productFile"
     HELPER_EXECUTABLE = "helperExecutable"
@@ -27,6 +28,7 @@ class CoreContributions:
             MINIMUM_SYSTEM_VERSION,
             URL_SCHEME,
             FILE_TYPE,
+            COMPANION_APP,
             PRODUCT_LIBRARY,
             PRODUCT_FILE,
             HELPER_EXECUTABLE,
@@ -130,6 +132,20 @@ class CoreContributions:
             identity=("identifier",),
             merge=MergeMode.UNIQUE,
             description=f"A type of file that opens the app, which {registration}.",
+        )
+
+    @staticmethod
+    def companion_app(platforms: frozenset[str], fields: Mapping[str, object], required: Collection[str], watch: str) -> ContributionType:
+        """The app of a watch that comes with the app and runs without the engine, which a backend declares for its platforms with the fields that name its sources and `watch` names the system of the watch."""
+        name = {"type": "string", "pattern": "^[A-Z][A-Za-z0-9]*$", "description": 'The name of the companion, letters and digits that start with a capital letter, such as "Watch".'}
+        schema = {"type": "object", "additionalProperties": False, "required": ["name", *required], "properties": {"name": name, **fields}}
+        return ContributionType(
+            name=CoreContributions.COMPANION_APP,
+            platforms=platforms,
+            schema=MappingProxyType(schema),
+            identity=(),
+            merge=MergeMode.EXCLUSIVE,
+            description=f"The app of {watch} that comes with the app, which runs without the engine.",
         )
 
     @staticmethod
