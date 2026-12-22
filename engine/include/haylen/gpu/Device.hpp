@@ -756,7 +756,7 @@ class Device {
         std::string_view name{};
     };
 
-    // A render program runs its vertex and fragment stages, and a compute program its compute stage alone, in workgroups of the size that its code declares and that the program repeats, whose bindings all lie in the compute stage. Only a compute program takes storage images and writable storage buffers. A render program whose vertex stage requires `multiview` draws `kMultiviewViews` views, on a device with `Capabilities::multiview`, and every other program one.
+    // A render program runs its vertex and fragment stages, and a compute program its compute stage alone, in workgroups of the size that its code declares and that the program repeats, whose bindings all lie in the compute stage. Only a compute program takes storage images and writable storage buffers. A render program whose vertex stage requires `multiview` draws `kMultiviewViews` views, on a device with `Capabilities::multiview`, and every other program one. The bits of `constants` are the ids of the boolean specialization constants that the program sets to true, which the code of Metal, WGSL and SPIR-V declares as function constants, overrides and specialization constants that are false unless a device sets them, so the programs that share one code each specialize it, while the code of the other languages holds the values already and their devices leave them.
     struct ProgramDesc {
         StageCode vertex{};
         StageCode fragment{};
@@ -771,6 +771,7 @@ class Device {
         std::span<const TexturePair> pairs{};
         std::span<const FrameBinding> frames{};
         int views = 1;
+        std::uint64_t constants = 0;
         std::string_view label{};
 
         [[nodiscard]] bool isCompute() const noexcept {

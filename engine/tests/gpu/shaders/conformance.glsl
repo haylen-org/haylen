@@ -385,6 +385,43 @@ void main() {
 }
 @end
 
+// The constants of the variants of the specialized programs, which the vertex stage reads for the green and the fragment and compute stages for the red, so each stage takes only the constants that its code declares.
+@constant green HAYLEN_GREEN
+@constant red HAYLEN_RED
+
+// One triangle that covers the viewport with a green that the constant of the vertex stage turns on.
+@vs specialized_vs
+out vec4 tint;
+
+void main() {
+    vec2 corner = vec2(float((gl_VertexIndex << 1) & 2), float(gl_VertexIndex & 2));
+    gl_Position = vec4(corner * 2.0 - 1.0, 0.0, 1.0);
+    tint = vec4(0.0, HAYLEN_GREEN ? 1.0 : 0.0, 0.0, 1.0);
+}
+@end
+
+// Adds the red that the constant of the fragment stage turns on, and the blue of a variant without it.
+@fs specialized_fs
+in vec4 tint;
+out vec4 frag_color;
+
+void main() {
+    frag_color = vec4(HAYLEN_RED ? 1.0 : 0.0, tint.g, HAYLEN_RED ? 0.0 : 1.0, 1.0);
+}
+@end
+
+// Writes 1 into the storage buffer where the constant of the compute stage is on and 2 where it is off.
+@cs marked_cs
+layout(local_size_x = 1) in;
+layout(binding=0) buffer marked {
+    uint mark;
+};
+
+void main() {
+    mark = HAYLEN_RED ? 1u : 2u;
+}
+@end
+
 @program color color_vs color_fs
 @program instanced instanced_vs color_fs
 @program stored stored_vs stored_fs
@@ -406,3 +443,7 @@ void main() {
 @program targets fullscreen_vs targets_fs
 @program fill fill_cs
 @program paint paint_cs
+@program specialized specialized_vs specialized_fs
+@program marked marked_cs
+@variants specialized [green] [red]
+@variants marked [red]

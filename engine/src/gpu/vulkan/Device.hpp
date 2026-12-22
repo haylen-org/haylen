@@ -304,6 +304,9 @@ class Device final : public gpu::Device {
         std::vector<SlotBinding> textures;
         std::vector<SlotBinding> samplers;
         std::vector<SlotBinding> storageImages;
+        // The specialization constants that the program sets to true, one 32-bit boolean each, which every pipeline of the program specializes its stages with.
+        std::vector<VkSpecializationMapEntry> constants;
+        std::vector<VkBool32> constantValues;
         ProgramSlots::Description slots{};
         int pipelines = 0;
         bool destroyed = false;
@@ -507,6 +510,7 @@ class Device final : public gpu::Device {
     void bindResources();
     [[nodiscard]] VkDescriptorSet getResourceSet(const ProgramRecord& program, const std::array<Buffer, kMaxStorageBuffers>& boundBuffers, const std::array<Image, kMaxTextures>& boundTextures, const std::array<Sampler, kMaxSamplers>& boundSamplers, std::span<const StorageImage> boundImages);
     [[nodiscard]] VkShaderModule makeModule(std::span<const std::byte> bytecode, std::string_view label);
+    [[nodiscard]] static VkSpecializationInfo getSpecialization(const ProgramRecord& program) noexcept;
     [[nodiscard]] const BufferRules::Description* findBuffer(Buffer buffer) const noexcept;
     [[nodiscard]] const SamplerRules::Description* findSampler(Sampler sampler) const noexcept;
     void feedUniformBlocks(const Bindings& bindings);

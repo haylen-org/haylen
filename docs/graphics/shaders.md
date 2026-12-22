@@ -126,6 +126,31 @@ local graphics = require("haylen.graphics")
 local heat = graphics.capabilities().subgroups and "shaders/heat-subgroups.shader" or "shaders/heat.shader"
 ```
 
+### Constants
+
+A feature of variants that only changes values or branches can be a constant instead of a define. The line `@constant <feature> <name>` outside the stages declares the feature and the boolean that the code reads, which is `true` in the variants that take the feature and `false` in the others, and `@variants` lists the feature like any other. The targets of Metal, WGSL and SPIR-V keep the boolean as a specialization constant, so the variants that differ only in constants share one code in the package, and the device of each graphics API sets the constants of a variant when it makes its program: Vulkan through the specialization info of its pipelines, Metal through the function constant values of its functions and WebGPU through the constants of the stages of its pipelines. The other targets compile the value of each variant into its code. Both branches cost nothing at run time, and a package with many variants of constants stays small.
+
+```glsl
+@constant fog HAYLEN_FOG
+
+@fs foggy_fs
+in vec2 uv;
+out vec4 frag_color;
+void main() {
+    vec3 color = vec3(uv, 1.0);
+    if (HAYLEN_FOG) {
+        color = mix(color, vec3(0.7), 0.5);
+    }
+    frag_color = vec4(color, 1.0);
+}
+@end
+
+@program foggy foggy_vs foggy_fs
+@variants foggy [fog]
+```
+
+A renderer draws the variant `foggy_fog` by its name, as it draws a variant of defines, and the engine hands the device the constants of its key in the `constants` of its `ProgramDesc`, which the [RHI guide](rhi.md#specialization-constants) describes.
+
 ## Compute programs
 
 A compute program runs one stage on the GPU, the compute stage, which draws nothing. It works on data instead: it reads and writes storage buffers and storage images, such as the particles of a simulation, a height map or the counts of a histogram, which later dispatches and the draws of the frame read. A stage starts at `@cs <name>` and ends at `@end`, and the line `@program <name> <compute stage>` makes a program of it, which names one stage instead of two. A compute stage runs in workgroups, groups of invocations that the GPU runs together, as many along each axis as its line `layout(local_size_x=X, local_size_y=Y, local_size_z=Z) in;` says, where a missing axis counts 1. A dispatch runs a number of workgroups along each axis, so a dispatch of 32 by 32 workgroups of 8 by 8 invocations runs once for each pixel of an image of 256 by 256. Each invocation finds its place in `gl_GlobalInvocationID`.

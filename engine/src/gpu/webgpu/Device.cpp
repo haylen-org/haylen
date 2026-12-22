@@ -416,7 +416,7 @@ WGPUShaderModule Device::acquireModule(std::string_view source, std::string_view
         descriptor.nextInChain = &code.chain;
         descriptor.label = Conversions::toText(label);
         retired.hold(1).keep();
-        found = modules.emplace(std::string(source), ShaderModule{.module = wgpuDeviceCreateShaderModule(device, &descriptor)}).first;
+        found = modules.emplace(std::string(source), ShaderModule{.module = wgpuDeviceCreateShaderModule(device, &descriptor), .overrides = StageConstants::findOverrides(source)}).first;
     }
 
     key = &found->first;
@@ -587,9 +587,12 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
     ProgramRecord record{.vertexEntry = std::string(desc.vertex.entry), .fragmentEntry = std::string(desc.fragment.entry), .computeEntry = std::string(desc.compute.entry), .storageBuffers = {desc.storageBuffers.begin(), desc.storageBuffers.end()}, .storageImages = {desc.storageImages.begin(), desc.storageImages.end()}, .textures = {desc.textures.begin(), desc.textures.end()}, .samplers = {desc.samplers.begin(), desc.samplers.end()}, .slots = slots};
     if (desc.isCompute()) {
         record.compute = takeModule(desc.compute.source, desc.label, record.computeSource);
+        record.computeConstants = desc.constants & modules.at(*record.computeSource).overrides;
     } else {
         record.vertex = takeModule(desc.vertex.source, desc.label, record.vertexSource);
         record.fragment = takeModule(desc.fragment.source, desc.label, record.fragmentSource);
+        record.vertexConstants = desc.constants & modules.at(*record.vertexSource).overrides;
+        record.fragmentConstants = desc.constants & modules.at(*record.fragmentSource).overrides;
     }
 
     record.blocks = &getBlockLayout(desc.blocks);
@@ -692,9 +695,16 @@ void Device::describePipeline(const PipelineDesc& desc, PipelineDescriptor& desc
         depthStencil.depthBiasSlopeScale = triangles ? tests.depthBiasSlope : 0.0F;
     }
 
+    described.vertexConstants.set(program.vertexConstants);
+    described.fragmentConstants.set(program.fragmentConstants);
+    const std::span<const WGPUConstantEntry> vertexConstants = described.vertexConstants.getEntries();
+    const std::span<const WGPUConstantEntry> fragmentConstants = described.fragmentConstants.getEntries();
+
     WGPUFragmentState& fragment = described.fragment;
     fragment.module = program.fragment;
     fragment.entryPoint = Conversions::toText(program.fragmentEntry);
+    fragment.constantCount = fragmentConstants.size();
+    fragment.constants = fragmentConstants.data();
     fragment.targetCount = desc.colors.size();
     fragment.targets = described.targets.data();
 
@@ -703,6 +713,8 @@ void Device::describePipeline(const PipelineDesc& desc, PipelineDescriptor& desc
     descriptor.layout = program.layout;
     descriptor.vertex.module = program.vertex;
     descriptor.vertex.entryPoint = Conversions::toText(program.vertexEntry);
+    descriptor.vertex.constantCount = vertexConstants.size();
+    descriptor.vertex.constants = vertexConstants.data();
     descriptor.vertex.bufferCount = desc.buffers.size();
     descriptor.vertex.buffers = described.layouts.data();
     descriptor.primitive.topology = Conversions::toTopology(desc.primitive);
@@ -820,6 +832,11 @@ gpu::Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& des
     descriptor.layout = program.layout;
     descriptor.compute.module = program.compute;
     descriptor.compute.entryPoint = Conversions::toText(program.computeEntry);
+    StageConstants constants;
+    constants.set(program.computeConstants);
+    const std::span<const WGPUConstantEntry> entries = constants.getEntries();
+    descriptor.compute.constantCount = entries.size();
+    descriptor.compute.constants = entries.data();
     retired.hold(1).keep();
     record.computePipeline = wgpuDeviceCreateComputePipeline(device, &descriptor);
     return {pipelines.add(std::move(record))};

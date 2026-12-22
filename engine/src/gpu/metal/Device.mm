@@ -253,6 +253,7 @@ struct Device::Native {
     void bindBlock(const BlockSlot& block, id<MTLBuffer> buffer, NSUInteger offset);
     [[nodiscard]] MTLTextureDescriptor* describeImage(const ImageDesc& desc) const;
     void releaseLibraries(const ProgramEntry& entry);
+    [[nodiscard]] static id<MTLFunction> loadFunction(id<MTLLibrary> library, std::string_view name, std::uint64_t constants, std::string& failure);
     void loadRenderStages(ProgramEntry& entry, const ProgramDesc& desc);
     void loadComputeStage(ProgramEntry& entry, const ProgramDesc& desc);
     [[nodiscard]] id<MTLRenderPipelineState> makePipelineState(MTLRenderPipelineDescriptor* described, std::string_view label);
@@ -815,6 +816,30 @@ void Device::Native::releaseLibraries(const ProgramEntry& entry) {
     }
 }
 
+// A function that declares function constants takes the values of the program, so the programs that share a library each specialize its function, and the constants that the program leaves out keep the false that the code gives them. A function without constants is used as the library holds it.
+id<MTLFunction> Device::Native::loadFunction(id<MTLLibrary> library, std::string_view name, std::uint64_t constants, std::string& failure) {
+    id<MTLFunction> function = [library newFunctionWithName:toText(name)];
+    if (function == nil || function.functionConstantsDictionary.count == 0) {
+        return function;
+    }
+
+    MTLFunctionConstantValues* values = [[MTLFunctionConstantValues alloc] init];
+    const BOOL enabled = YES;
+    for (NSUInteger index = 0; index < std::numeric_limits<std::uint64_t>::digits; ++index) {
+        if (((constants >> index) & 1U) != 0) {
+            [values setConstantValue:&enabled type:MTLDataTypeBool atIndex:index];
+        }
+    }
+
+    NSError* error = nil;
+    id<MTLFunction> specialized = [library newFunctionWithName:toText(name) constantValues:values error:&error];
+    if (specialized == nil) {
+        failure = error == nil ? "It gave no reason." : error.localizedDescription.UTF8String;
+    }
+
+    return specialized;
+}
+
 // The functions of a render program come from the libraries of its vertex and fragment stages, which the cache shares between programs.
 void Device::Native::loadRenderStages(ProgramEntry& entry, const ProgramDesc& desc) {
     std::string error;
@@ -829,9 +854,15 @@ void Device::Native::loadRenderStages(ProgramEntry& entry, const ProgramDesc& de
         throw std::runtime_error(std::format("The fragment stage of the program \"{}\" does not compile for Metal. {}", desc.label, error));
     }
 
+    std::string failure;
     @autoreleasepool {
-        entry.vertex = [entry.vertexLibrary newFunctionWithName:Native::toText(desc.vertex.entry)];
-        entry.fragment = [entry.fragmentLibrary newFunctionWithName:Native::toText(desc.fragment.entry)];
+        entry.vertex = loadFunction(entry.vertexLibrary, desc.vertex.entry, desc.constants, failure);
+        entry.fragment = loadFunction(entry.fragmentLibrary, desc.fragment.entry, desc.constants, failure);
+    }
+
+    if (!failure.empty()) {
+        releaseLibraries(entry);
+        throw std::runtime_error(std::format("The program \"{}\" does not take the values of its constants on Metal. {}", desc.label, failure));
     }
 
     if (entry.vertex == nil || entry.fragment == nil) {
@@ -853,8 +884,14 @@ void Device::Native::loadComputeStage(ProgramEntry& entry, const ProgramDesc& de
         throw std::runtime_error(std::format("The compute stage of the program \"{}\" does not compile for Metal. {}", desc.label, error));
     }
 
+    std::string failure;
     @autoreleasepool {
-        entry.compute = [entry.computeLibrary newFunctionWithName:toText(desc.compute.entry)];
+        entry.compute = loadFunction(entry.computeLibrary, desc.compute.entry, desc.constants, failure);
+    }
+
+    if (!failure.empty()) {
+        releaseLibraries(entry);
+        throw std::runtime_error(std::format("The program \"{}\" does not take the values of its constants on Metal. {}", desc.label, failure));
     }
 
     if (entry.compute == nil) {

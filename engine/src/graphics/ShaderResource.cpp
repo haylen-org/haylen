@@ -487,6 +487,13 @@ void ShaderResource::read(std::shared_ptr<const ShaderPackage> read) {
     const auto repeatedBindings = std::ranges::unique(library);
     library.erase(repeatedBindings.begin(), repeatedBindings.end());
 
+    const std::vector<ShaderPackage::Feature>& features = read->getFeatures();
+    for (std::size_t bit = 0; bit < features.size(); ++bit) {
+        if (!features[bit].constant.empty()) {
+            constantFeatures |= std::uint64_t{1} << bit;
+        }
+    }
+
     std::map<std::tuple<std::size_t, std::size_t, std::uint8_t>, std::size_t> places;
     programs.reserve(read->getPrograms().size());
     for (const ShaderPackage::Program& program : read->getPrograms()) {
@@ -593,6 +600,7 @@ void ShaderResource::describe(const ProgramInfo& program, const gpu::Device& dev
     described.desc.pairs = described.pairs;
     described.desc.frames = layout.frames;
     described.desc.views = (program.requirements & ShaderPackage::kMultiviewRequirement) != 0 ? gpu::Device::kMultiviewViews : 1;
+    described.desc.constants = program.key & constantFeatures;
     described.desc.label = label;
 
     // The device of the headless platform runs no code, so a compute program reaches it with the entry of its stage alone.

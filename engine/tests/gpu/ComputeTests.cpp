@@ -8,6 +8,7 @@
 #include <span>
 #include <stdexcept>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "gpu/support/GpuFixture.hpp"
@@ -181,6 +182,27 @@ TEST_P(GpuComputeTest, WritesStorageImagesThatDrawsSample) {
             const math::Color expected{static_cast<float>(x) / 3.0F, static_cast<float>(y) / 3.0F, 0.0F, 1.0F};
             EXPECT_TRUE(isNear(pixels.at(x, y), expected)) << "Pixel " << x << ", " << y;
         }
+    }
+}
+
+// The variants of a compute program that differ only in a constant share one code, which the device specializes with the constant of each variant.
+TEST_P(GpuComputeTest, SpecializesTheConstantsOfEachVariant) {
+    if (!capabilities().compute) {
+        GTEST_SKIP() << "The device runs no compute programs, as the test of storage buffers checks.";
+    }
+
+    for (const auto& [name, mark] : std::array<std::pair<std::string_view, std::uint32_t>, 2>{{{"marked", 2}, {"marked_red", 1}}}) {
+        const Device::Buffer marked = makeBuffer({.size = sizeof(std::uint32_t), .usage = {.storage = true, .copySource = true}, .label = "haylen-test-marked"});
+        Device::ComputeBindings bindings;
+        bindings.storageBuffers[0] = marked;
+        device().beginComputePass("haylen-test-marked");
+        device().applyComputePipeline(makeComputePipeline(name));
+        device().applyComputeBindings(bindings);
+        device().dispatch(1, 1, 1);
+        device().endComputePass();
+        device().commit();
+
+        EXPECT_EQ(readWords(marked, 1).front(), mark) << "The variant \"" << name << "\" wrote another mark.";
     }
 }
 

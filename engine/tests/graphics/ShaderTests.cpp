@@ -818,6 +818,27 @@ TEST_F(ShaderTest, ReadsTheSpirvModulesAndTheirDescriptorSets) {
     EXPECT_THROW((void)broken.getResource()->getProgram(vulkan, fixture.engine().getGraphics().getPreparations(), "sprite"), graphics::ShaderPackageError);
 }
 
+// The variants that differ only in features of "@constant" share one code, and the program of each takes the bits of its key that are constants, which the device sets as its specialization constants, while the features of defines stay out.
+TEST_F(ShaderTest, HandsTheDeviceTheConstantsOfTheKeyOfAVariant) {
+    const std::vector<graphics::ShaderPackage::Binding> bindings{{.slot = 1, .set = 0, .binding = 1}, {.slot = 1, .set = 1, .binding = 1}, {.slot = 1, .set = 1, .binding = 65}};
+    graphics::ShaderPackageWriter::Contents contents = test::ShaderPackages::withTarget(test::ShaderPackages::kSpirv, std::vector<std::byte>(8), bindings);
+    contents.features = {{.name = "fog", .defines = {"HAYLEN_FOG"}}, {.name = "tint", .constant = "HAYLEN_TINT"}, {.name = "glow", .constant = "HAYLEN_GLOW"}};
+    for (const auto& [name, key] : std::array<std::pair<std::string_view, std::uint64_t>, 2>{{{"sprite_fog_tint", 0b011}, {"sprite_tint_glow", 0b110}}}) {
+        graphics::ShaderPackage::Program variant = contents.programs[0];
+        variant.name = contents.names.emplace_back(name);
+        variant.key = key;
+        contents.programs.push_back(std::move(variant));
+    }
+
+    const graphics::Shader shader = graphics::Shader::parse(test::ShaderPackages::write(contents));
+    test::EngineFixture fixture;
+    gpu::NullDevice vulkan(gpu::Language::Spirv);
+    core::SerialQueue& preparations = fixture.engine().getGraphics().getPreparations();
+    EXPECT_EQ(vulkan.getProgramRecord(shader.getResource()->getProgram(vulkan, preparations, "sprite").program.get()).constants, 0U);
+    EXPECT_EQ(vulkan.getProgramRecord(shader.getResource()->getProgram(vulkan, preparations, "sprite_fog_tint").program.get()).constants, 0b010U);
+    EXPECT_EQ(vulkan.getProgramRecord(shader.getResource()->getProgram(vulkan, preparations, "sprite_tint_glow").program.get()).constants, 0b110U);
+}
+
 // A shader that reloads takes the code of its new package, so the next program runs the edited code.
 TEST_F(ShaderTest, ReplacesTheCodeWhenItReloads) {
     const std::vector<graphics::ShaderPackage::Binding> bindings{{.slot = 1, .set = 0, .binding = 1}, {.slot = 1, .set = 1, .binding = 1}, {.slot = 1, .set = 1, .binding = 65}};

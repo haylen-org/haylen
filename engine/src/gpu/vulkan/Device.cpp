@@ -1558,6 +1558,15 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
 
     std::ranges::sort(resourceBindings);
 
+    // The constants that the program leaves out keep the false that the code gives them.
+    for (std::uint32_t id = 0; id < std::numeric_limits<std::uint64_t>::digits; ++id) {
+        if (((desc.constants >> id) & 1U) != 0) {
+            record.constants.push_back({.constantID = id, .offset = static_cast<std::uint32_t>(record.constants.size() * sizeof(VkBool32)), .size = sizeof(VkBool32)});
+        }
+    }
+
+    record.constantValues.assign(record.constants.size(), VK_TRUE);
+
     if (record.uniformSet != kNoSet) {
         record.uniformLayout = layouts.getSetLayout(uniformBindings);
     }
@@ -1608,6 +1617,11 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
 }
 
 // The bytes of a module may lie anywhere, while Vulkan reads it as aligned words, and a module that the queue of preparations made ahead is taken as it is.
+// A constant that a stage does not declare leaves that stage as it is, so both stages of a render program take every constant of the program.
+VkSpecializationInfo Device::getSpecialization(const ProgramRecord& program) noexcept {
+    return {.mapEntryCount = static_cast<std::uint32_t>(program.constants.size()), .pMapEntries = program.constants.data(), .dataSize = program.constantValues.size() * sizeof(VkBool32), .pData = program.constantValues.data()};
+}
+
 VkShaderModule Device::makeModule(std::span<const std::byte> bytecode, std::string_view label) {
     std::vector<std::uint32_t> words(bytecode.size() / 4);
     std::memcpy(words.data(), bytecode.data(), bytecode.size());
@@ -1682,11 +1696,13 @@ gpu::Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& des
     ProgramRecord& program = ObjectRules::require(found != nullptr && !found->destroyed ? found : nullptr);
     PipelineRecord record{.program = desc.program.id, .layout = program.layout, .description = PipelineRules::checkCompute(program.slots)};
 
+    const VkSpecializationInfo specialization = getSpecialization(program);
+    const VkSpecializationInfo* specialized = program.constants.empty() ? nullptr : &specialization;
     const VkComputePipelineCreateInfo info{
         .sType = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO,
         .pNext = nullptr,
         .flags = 0,
-        .stage = {.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .pNext = nullptr, .flags = 0, .stage = VK_SHADER_STAGE_COMPUTE_BIT, .module = program.compute, .pName = program.computeEntry.c_str(), .pSpecializationInfo = nullptr},
+        .stage = {.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .pNext = nullptr, .flags = 0, .stage = VK_SHADER_STAGE_COMPUTE_BIT, .module = program.compute, .pName = program.computeEntry.c_str(), .pSpecializationInfo = specialized},
         .layout = program.layout,
         .basePipelineHandle = VK_NULL_HANDLE,
         .basePipelineIndex = -1,
@@ -1721,9 +1737,11 @@ std::unique_ptr<Device::StoredPipeline> Device::storePipeline(const PipelineDesc
 
 // A pipeline that draws into the swapchain takes its formats and sample count, and the others the formats and sample count that they name. The twin of a pipeline for passes that a map of density shades says so to dynamic rendering, and takes a render pass with a map of density otherwise, which Vulkan counts as incompatible with one without it.
 VkPipeline Device::buildPipeline(const PipelineDesc& desc, const ProgramRecord& program, bool foveated) {
+    const VkSpecializationInfo specialization = getSpecialization(program);
+    const VkSpecializationInfo* specialized = program.constants.empty() ? nullptr : &specialization;
     const std::array<VkPipelineShaderStageCreateInfo, 2> stages{{
-        {.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .pNext = nullptr, .flags = 0, .stage = VK_SHADER_STAGE_VERTEX_BIT, .module = program.vertex, .pName = program.vertexEntry.c_str(), .pSpecializationInfo = nullptr},
-        {.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .pNext = nullptr, .flags = 0, .stage = VK_SHADER_STAGE_FRAGMENT_BIT, .module = program.fragment, .pName = program.fragmentEntry.c_str(), .pSpecializationInfo = nullptr},
+        {.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .pNext = nullptr, .flags = 0, .stage = VK_SHADER_STAGE_VERTEX_BIT, .module = program.vertex, .pName = program.vertexEntry.c_str(), .pSpecializationInfo = specialized},
+        {.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .pNext = nullptr, .flags = 0, .stage = VK_SHADER_STAGE_FRAGMENT_BIT, .module = program.fragment, .pName = program.fragmentEntry.c_str(), .pSpecializationInfo = specialized},
     }};
 
     std::array<VkVertexInputBindingDescription, kMaxVertexBuffers> bindings{};

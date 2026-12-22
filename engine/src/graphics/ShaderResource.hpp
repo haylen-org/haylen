@@ -210,6 +210,8 @@ struct ShaderResource {
     std::vector<LayoutInfo> layouts;
     std::vector<InterfaceInfo> interfaces;
     std::unordered_map<std::string_view, ProgramInfo, NameHash, std::equal_to<>> programs;
+    // The bits of the features of "@constant", which the key of a program sets as the values of its specialization constants.
+    std::uint64_t constantFeatures = 0;
     std::uint32_t version = 1;
 
     // How a decode on the queue of preparations ended: whether it finished and the failure it hands back to the frame thread, which `getProgram` throws.

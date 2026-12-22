@@ -36,6 +36,7 @@
 #include "gpu/webgpu/DrawEncoder.hpp"
 #include "gpu/webgpu/GpuTimer.hpp"
 #include "gpu/webgpu/MipmapGenerator.hpp"
+#include "gpu/webgpu/StageConstants.hpp"
 #include "gpu/webgpu/Swapchain.hpp"
 #include "gpu/webgpu/UploadRing.hpp"
 #include "haylen/gpu/Device.hpp"
@@ -202,9 +203,10 @@ class Device final : public gpu::Device {
         std::map<BlockGroupKey, WGPUBindGroup> groups;
     };
 
-    // A shader module made from one source text, which the programs that run it share.
+    // A shader module made from one source text, which the programs that run it share, with the ids of the overrides it declares as bits.
     struct ShaderModule {
         WGPUShaderModule module = nullptr;
+        std::uint64_t overrides = 0;
         int programs = 0;
     };
 
@@ -228,6 +230,10 @@ class Device final : public gpu::Device {
         std::vector<StorageImageBinding> storageImages;
         std::vector<TextureBinding> textures;
         std::vector<SamplerBinding> samplers;
+        // The specialization constants of the program that the module of each stage declares, which its pipelines set to true.
+        std::uint64_t vertexConstants = 0;
+        std::uint64_t fragmentConstants = 0;
+        std::uint64_t computeConstants = 0;
         ProgramSlots::Description slots{};
     };
 
@@ -267,6 +273,8 @@ class Device final : public gpu::Device {
         std::array<WGPUBlendState, kMaxColorTargets> blends{};
         std::array<WGPUColorTargetState, kMaxColorTargets> targets{};
         WGPUDepthStencilState depthStencil = WGPU_DEPTH_STENCIL_STATE_INIT;
+        StageConstants vertexConstants;
+        StageConstants fragmentConstants;
         WGPUFragmentState fragment = WGPU_FRAGMENT_STATE_INIT;
         WGPURenderPipelineDescriptor descriptor = WGPU_RENDER_PIPELINE_DESCRIPTOR_INIT;
 

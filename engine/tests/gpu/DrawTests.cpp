@@ -6,6 +6,8 @@
 #include <cstring>
 #include <span>
 #include <stdexcept>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 #include "gpu/support/GpuFixture.hpp"
@@ -742,6 +744,28 @@ TEST_P(GpuDrawTest, RefusesStorageBuffersOutsideTheContract) {
     device().destroy(colored);
     device().destroy(vertices);
     device().destroy(pipeline);
+}
+
+// The variants of a program that differ only in constants share one code, which the device specializes with the constants of each variant, the green in the vertex stage and the red in the fragment stage, so each variant draws its own color.
+TEST_P(GpuDrawTest, SpecializesTheConstantsOfEachVariant) {
+    const std::array<std::pair<std::string_view, math::Color>, 4> variants{{
+        {"specialized", {0.0F, 0.0F, 1.0F, 1.0F}},
+        {"specialized_green", {0.0F, 1.0F, 1.0F, 1.0F}},
+        {"specialized_red", {1.0F, 0.0F, 0.0F, 1.0F}},
+        {"specialized_green_red", {1.0F, 1.0F, 0.0F, 1.0F}},
+    }};
+    const std::array<Device::ColorTarget, 1> colors{};
+    for (const auto& [name, color] : variants) {
+        const Device::Pipeline pipeline = device().makePipeline({.program = program(name), .colors = colors, .label = "haylen-test-specialized"});
+        beginPass();
+        device().applyPipeline(pipeline);
+        device().applyBindings({});
+        device().draw(0, 3, 1);
+        const Pixels pixels = finish();
+
+        EXPECT_TRUE(isNear(pixels.at(4, 4), color)) << "The variant \"" << name << "\" drew another color.";
+        device().destroy(pipeline);
+    }
 }
 
 INSTANTIATE_TEST_SUITE_P(Devices, GpuDrawTest, ::testing::ValuesIn(test::GpuFixture::getTestedApis()), test::GpuFixture::nameApi);

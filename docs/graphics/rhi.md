@@ -102,6 +102,19 @@ const gpu::Device::Buffer quad = device.makeBuffer({.data = std::as_bytes(std::s
 const gpu::Device::Image target = device.makeImage({.width = 256, .height = 256, .kind = gpu::Device::ImageKind::RenderTarget, .label = "minimap"});
 ```
 
+### Specialization constants
+
+The bits of `constants` of a `ProgramDesc` are the ids of the boolean specialization constants that the program sets to true, which the graphics context takes from the features of `@constant` in the key of each variant, as the [shader guide](shaders.md#constants) describes. The code of Metal, WGSL and SPIR-V declares each constant with the place of its feature as its id, false unless a device sets it, so every variant that differs only in constants runs the same code, and each device specializes it for the program:
+
+| Device | Specialization |
+| --- | --- |
+| Vulkan | The specialization info of every pipeline of the program, one 32-bit boolean for each constant that the program sets, at its id, while the shader modules hold the code once. |
+| Metal | The function constant values of the functions of the program, from the library of each stage that the library cache keeps once for all the programs that share it. A function without constants is used as the library holds it. |
+| WebGPU | The constants of each stage of every pipeline of the program, named by the decimal text of their ids, from the shader module of each stage that the programs that share its code share. WebGPU refuses a constant that a module does not declare, and the module of a stage keeps only the overrides that the stage reads, so a stage takes only the constants of its program that its module declares. |
+| Direct3D, OpenGL, OpenGL ES and WebGL2 | None, since the code of each variant holds its values. |
+
+A port whose code keeps specialization constants sets them the same way, and the null device keeps them in the record of each program, which tests read.
+
 ## Buffers
 
 A `BufferDesc` names the size of a buffer, or its first data, the usages it serves and how its contents change. The usages of `BufferUsage` are `vertex`, `index`, `uniform`, `storage`, `indirect`, `copySource` and `copyDestination`, and a buffer has at least one. A [storage buffer](#storage-buffers), which shaders read as an array of records, needs `hasStorageBuffers()` or `compute` of the capabilities, and the arguments of indirect draws and dispatches need `Capabilities::indirectBuffers`. The contract keeps to what the strictest graphics API allows, so every device refuses the same buffers and a renderer that runs on one runs on all of them:

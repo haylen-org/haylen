@@ -85,7 +85,7 @@ class NullDevice final : public Device {
         std::string groups;
     };
 
-    // The bindings a program was made with, the bytes of its SPIR-V modules and what the rules keep of its slots.
+    // The bindings a program was made with, the bytes of its SPIR-V modules, the specialization constants it sets to true and what the rules keep of its slots.
     struct ProgramRecord {
         std::vector<BlockBinding> blocks;
         std::vector<StorageBinding> storageBuffers;
@@ -95,6 +95,7 @@ class NullDevice final : public Device {
         std::size_t vertexBytes = 0;
         std::size_t fragmentBytes = 0;
         std::size_t computeBytes = 0;
+        std::uint64_t constants = 0;
         ProgramSlots::Description slots{};
     };
 
