@@ -10,8 +10,8 @@ buildscript {
 
 // The runner builds into the folder that the tooling names, outside the engine sources, with the reports of Gradle.
 plugins {
-    id("com.android.application") version "9.5.0" apply false
-    id("com.android.test") version "9.5.0" apply false
+    id("com.android.application") version "9.5.1" apply false
+    id("com.android.test") version "9.5.1" apply false
 }
 
 val buildDirectory = providers.gradleProperty("haylenBuildDirectory").orNull
