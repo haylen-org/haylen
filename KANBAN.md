@@ -4590,7 +4590,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Auditoria do código em 2026-12-22: faltavam a curva da transição, grupos de sincronia, mudança suave de velocidade, segurar a última pose, root motion, grupos de animadores, cache de pose e os testes. Na `main`: `Animator3D::fadeSpeed` e `animator:fadeSpeed`, guardados nos snapshots. Decidido: a curva da transição é um `curve` em cada transição de `animation::StateGraph`, que vale para os animadores 2D e 3D. Faltam a curva, grupos de sincronia, segurar a última pose, root motion, grupos de animadores, cache de pose e o projeto de testes.
+- **Progress:** Na `main`: transições do grafo de estados com `curve` e `sync` no 2D e no 3D, camadas com `sync` e `holding`, a propriedade `holding` dos animadores, `fadeSpeed`, root motion por `Animator3D::RootMotion` com `rootDelta` para um personagem da física, os animadores em jobs a partir de 16 que se movem, o cache de poses e `AnimatorGroup3D` com `animation3d.newAnimatorGroup()`, com testes de C++ e Lua. Falta a entrada A3D-008 do projeto de testes, cuja revisão por capturas fica para janeiro.
 
 #### Description
 
