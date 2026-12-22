@@ -1,0 +1,76 @@
+{
+  "context": "graphics",
+  "documentation": "The composition of each frame of an app, which the frame composer of the engine runs: the renderers that draw into the frame, such as the 2D renderer, the 3D renderer and the renderers of plugins, each a source whose entries the composer orders with the entries of every other source by their order, sends to the screen or to the captures that the app opens and renders through the passes it opens.",
+  "interfaces": [
+    {
+      "name": "FrameSource",
+      "documentation": "A renderer of a plugin that draws into the frames that the composer composes, as the 2D and the 3D renderers of the engine do. It adds entries while the app draws, such as the views of a renderer of its own, which the composer orders with the canvases of 2D and the views of 3D by their order, and it renders them when the composer asks, on the frame thread. Every function runs on the frame thread, and a function that fails ends the frame as a draw that fails does.",
+      "lua": {"reason": "A frame source renders inside the passes of the GPU device, which no script reaches, and scripts draw through the canvases of `haylen.graphics2d` and the views of `haylen.graphics3d`."},
+      "enums": [
+        {
+          "name": "PassKind",
+          "documentation": "What a pass of the frame draws into.",
+          "values": [
+            {"name": "image", "documentation": "An image, such as a capture that the app opened, or the image of the screen while an entry reads what lies under it."},
+            {"name": "swapchain", "documentation": "The swapchain of the window."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Frame",
+          "documentation": "The frame that begins.",
+          "fields": [
+            {"name": "framebuffer", "type": "vec2", "documentation": "The size of the framebuffer of the window in pixels."},
+            {"name": "area", "type": "rect", "documentation": "The pixels of the framebuffer that show the design area of the app."},
+            {"name": "clearColor", "type": "color", "documentation": "The color that clears the frame."}
+          ]
+        },
+        {
+          "name": "Pass",
+          "documentation": "The pass that the composer opened on a destination of the frame, which an entry draws into.",
+          "fields": [
+            {"name": "kind", "type": "enum<PassKind>", "documentation": "What the pass draws into."},
+            {"name": "destination", "type": "u64", "documentation": "The destination of the pass, 0 for the screen or the capture it goes to, counted from 1, as `addEntry` returned it."},
+            {"name": "transparent", "type": "bool", "documentation": "Whether the pass keeps the alpha that the entries write, which a transparent window and a capture do, while every other pass keeps alpha 1."},
+            {"name": "samples", "type": "u32", "documentation": "The samples of each pixel of the pass."},
+            {"name": "bounds", "type": "rect", "documentation": "The pixels of the destination, the whole image or the framebuffer of the window."}
+          ]
+        },
+        {
+          "name": "Stats",
+          "documentation": "What a source did on the GPU device in the last frame, which the statistics of the app add to the counters of the composer and of the other sources.",
+          "fields": [
+            {"name": "passes", "type": "u64", "documentation": "The passes that the source opened itself."},
+            {"name": "drawCalls", "type": "u64", "documentation": "The draw calls that the source made."}
+          ]
+        }
+      ],
+      "functions": [
+        {"name": "beginFrame", "documentation": "Starts a frame, before the app draws it.", "thread": "frame", "errors": ["failed", "unsupported"], "parameters": [{"name": "frame", "type": "struct<Frame>", "documentation": "The frame that begins."}]},
+        {"name": "closeEntry", "documentation": "Ends the entry that the source has open, as a capture begins or ends, so what the app draws next opens an entry in the new destination.", "thread": "frame", "errors": ["failed"], "parameters": []},
+        {"name": "prepare", "documentation": "Makes what the passes of the frame need, once the app drew the frame and before its textures upload.", "thread": "frame", "errors": ["failed"], "parameters": []},
+        {"name": "upload", "documentation": "Writes the buffers of the frame, once its textures uploaded.", "thread": "frame", "errors": ["failed"], "parameters": []},
+        {"name": "readsScreen", "documentation": "Returns whether an entry of the screen reads what lies under it in its destination, so the screen draws into an image of its own first.", "thread": "frame", "errors": [], "parameters": [], "returns": {"type": "bool", "documentation": "Whether an entry reads the screen."}},
+        {"name": "renderOffscreen", "documentation": "Renders the passes of its own that an entry needs before it reaches its destination, in the order the entries began, outside every pass of the composer.", "thread": "frame", "errors": ["failed"], "parameters": [{"name": "entry", "type": "u64", "documentation": "The entry, as the source added it."}]},
+        {"name": "composite", "documentation": "Draws an entry into the pass of its destination, which the composer opened.", "thread": "frame", "errors": ["failed", "unsupported"], "parameters": [{"name": "entry", "type": "u64", "documentation": "The entry, as the source added it."}, {"name": "pass", "type": "struct<Pass>", "documentation": "The pass of the destination."}]},
+        {"name": "endFrame", "documentation": "Drops what the frame recorded, after the frame was submitted or failed, so the next frame starts clean.", "thread": "frame", "errors": [], "parameters": []},
+        {"name": "getStats", "documentation": "Returns what the source did in the last frame.", "thread": "frame", "errors": [], "parameters": [], "returns": {"type": "struct<Stats>", "documentation": "The counts of the last frame."}}
+      ]
+    }
+  ],
+  "services": [
+    {
+      "name": "FrameSources",
+      "kind": "registry",
+      "documentation": "The sources that draw into the frames of an app besides the 2D and the 3D renderers of the engine, which take part in the frames that begin while they are added, in the order they were added. A source that leaves while a frame renders draws none of its entries from then on.",
+      "lua": {"reason": "A frame source renders inside the passes of the GPU device, which no script reaches, and scripts draw through the canvases of `haylen.graphics2d` and the views of `haylen.graphics3d`."},
+      "functions": [
+        {"name": "add", "documentation": "Adds a source until its owner ends or it is removed.", "thread": "frame", "errors": ["invalid", "stale"], "parameters": [{"name": "source", "type": "object<FrameSource>", "documentation": "The source, which stays valid while it is added."}, {"name": "owner", "type": "owner", "documentation": "The owner of the source, or 0 for a source that stays until it is removed."}], "returns": {"type": "handle<FrameSource>", "documentation": "The handle of the source, which `remove`, `addEntry` and `addOffscreenEntry` take."}},
+        {"name": "remove", "documentation": "Removes a source, whose entries of the frame that renders draw no more.", "thread": "frame", "errors": ["stale"], "parameters": [{"name": "source", "type": "handle<FrameSource>", "documentation": "The handle of the source."}]},
+        {"name": "addEntry", "documentation": "Adds an entry of the source to the frame, after the entries before it, which the composer draws among the entries of its destination by its order, as the layers of the canvases of 2D and the orders of the views of 3D do, and in the order the entries began for one order. It fails with `invalid` once the frame renders.", "thread": "frame", "errors": ["invalid", "stale"], "parameters": [{"name": "source", "type": "handle<FrameSource>", "documentation": "The handle of the source."}, {"name": "entry", "type": "u64", "documentation": "The entry, which the source picks and the composer hands back to it."}, {"name": "order", "type": "i32", "documentation": "The order of the entry among the entries of its destination."}], "returns": {"type": "u64", "documentation": "The destination of the entry, 0 for the screen or the capture it goes to, counted from 1."}},
+        {"name": "addOffscreenEntry", "documentation": "Adds an entry of the source that renders only passes of its own, such as a view that draws into a render target, and reaches no destination. It fails with `invalid` once the frame renders.", "thread": "frame", "errors": ["invalid", "stale"], "parameters": [{"name": "source", "type": "handle<FrameSource>", "documentation": "The handle of the source."}, {"name": "entry", "type": "u64", "documentation": "The entry, which the source picks and the composer hands back to it."}]}
+      ]
+    }
+  ]
+}

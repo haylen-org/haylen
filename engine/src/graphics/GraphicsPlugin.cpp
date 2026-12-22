@@ -12,9 +12,11 @@
 #include "graphics/VectorImageResource.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Frames.hpp"
+#include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/graphics/ColorLut.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/FrameSourcesClient.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/TextureAssetOptions.hpp"
@@ -31,6 +33,8 @@ void GraphicsPlugin::define(core::PluginDefinition& definition) {
     definition.setName("Graphics");
     definition.provide(externalTextures);
     definition.provide(gpu::DeviceClient::kName, deviceService.getObject());
+    definition.provide(FrameSourcesClient::kName, frameSources.getObject());
+    definition.require(core::LifetimesClient::kName, lifetimesObject);
     definition.hook<&GraphicsPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&GraphicsPlugin::uploadExternalTextures>(core::Stages::kPreUpdate);
 }
@@ -39,6 +43,7 @@ void GraphicsPlugin::start(core::Engine& engine) {
     assets::Manager& assets = engine.getAssets();
     Device& device = engine.getGraphics();
     deviceService.start(device);
+    frameSources.start(core::LifetimesClient(lifetimesObject), engine.getFrameComposer());
     addTextures(assets, device);
     addImages(assets);
     addColorLuts(assets, device);
@@ -49,6 +54,7 @@ void GraphicsPlugin::start(core::Engine& engine) {
 
 void GraphicsPlugin::stop(core::Engine&) {
     externalTextures.clear();
+    frameSources.stop();
     deviceService.stop();
 }
 
@@ -59,6 +65,7 @@ void GraphicsPlugin::requestFrames(core::Engine& engine, const core::Plugin::Sta
 }
 
 void GraphicsPlugin::uploadExternalTextures(core::Engine& engine, const core::Plugin::StageContext&) {
+    frameSources.releaseRetired();
     externalTextures.update(engine.getGraphics());
 }
 

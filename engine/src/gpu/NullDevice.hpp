@@ -270,6 +270,11 @@ class NullDevice final : public Device {
         return lastFrame;
     }
 
+    // What the frame that is open did so far, which a test reads between the draws of a pass.
+    [[nodiscard]] const FrameRecord& getCurrentFrame() const noexcept {
+        return currentFrame;
+    }
+
     // How many frames the device committed, which a frame that draws nothing leaves as it was.
     [[nodiscard]] std::uint64_t getCommittedFrames() const noexcept {
         return frame - 1;

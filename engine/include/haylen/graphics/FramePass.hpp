@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 
 #include "haylen/gpu/Device.hpp"
@@ -18,6 +19,9 @@ struct FramePass {
 
     Kind kind = Kind::Swapchain;
     bool transparent = false;
+
+    // The destination of the pass, 0 for the screen or a capture counted from 1, as `FrameComposer::addEntry` returns it.
+    std::size_t destination = 0;
 
     // The format and the sample count of the color of an image, which the pipelines of its draws take.
     gpu::Device::PixelFormat color = gpu::Device::PixelFormat::Rgba8;

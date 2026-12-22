@@ -42,7 +42,7 @@ class FrameComposer final : public debug::StatsSource {
     FrameComposer(const FrameComposer&) = delete;
     FrameComposer& operator=(const FrameComposer&) = delete;
 
-    // Sources take part in the frames that begin while they are added, in the order they were added.
+    // Sources take part in the frames that begin while they are added, in the order they were added. A source removed while the frame renders, such as a source of a plugin whose owner ended inside a call of the frame, gets no call and draws no entry from then on.
     void addSource(FrameSource& source);
     void removeSource(FrameSource& source) noexcept;
 
@@ -55,7 +55,7 @@ class FrameComposer final : public debug::StatsSource {
     [[nodiscard]] math::Color getClearColor() const noexcept;
     [[nodiscard]] Device& getDevice() const noexcept;
 
-    // Adds an entry of the source to the frame, after the entries before it, and returns its destination: 0 for the screen or the capture it goes to, counted from 1. An entry without an order renders only passes of its own, such as a canvas of a render target, and reaches no destination.
+    // Adds an entry of the source to the frame, after the entries before it, and returns its destination: 0 for the screen or the capture it goes to, counted from 1. An entry without an order renders only passes of its own, such as a canvas of a render target, and reaches no destination. Throws `std::logic_error` once the frame renders.
     std::size_t addEntry(FrameSource& source, std::size_t entry, std::optional<int> order);
 
     // The destination that an entry with an order reaches when it is added now: 0 for the screen, or the capture that is open, counted from 1.
@@ -104,6 +104,9 @@ class FrameComposer final : public debug::StatsSource {
 
   private:
     struct State;
+
+    // Calls the function with every source that the frame had as the call began and that is still added, so a source that a call adds or removes never changes the sources that the call goes through.
+    template <typename Visit> void visitSources(Visit visit);
 
     void renderOffscreen();
     void renderCapture(std::size_t index);

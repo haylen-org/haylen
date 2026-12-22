@@ -125,6 +125,47 @@ class Overlay final : public haylen::graphics::FrameSource, public haylen::core:
 };
 ```
 
+### Frame sources of plugins of any language
+
+A plugin of any language that calls C joins the frame through the service `haylen.graphics.FrameSources` of the [plugin contract](../tools/contract.md), which the built-in plugin `haylen.graphics` provides. The plugin implements the interface `haylen.graphics.FrameSource`, whose functions are those of `graphics::FrameSource`, and adds it with `add` under an owner, whose end removes it. While the app draws a frame, the plugin adds its entries with `addEntry`, which takes the order of the entry among the canvases of 2D and the views of 3D of its destination and returns that destination, or with `addOffscreenEntry` for an entry that renders only passes of its own. The composer then hands each entry back to `renderOffscreen` and to `composite`, with the pass of its destination, its kind, its samples and its bounds. A frame that renders takes no more entries, so `addEntry` fails with `invalid` from inside a call of the frame. A source that leaves while the frame renders, such as one whose owner ends inside its own `composite`, gets no other call and draws none of its other entries, and the engine destroys what it kept of the source at the start of the next frame. The counts that `getStats` returns add up with the counters `passes` and `drawCalls` of the composer and the renderers of the engine.
+
+```cpp
+#include "haylen/graphics/FrameSourceProvider.hpp"
+#include "haylen/graphics/FrameSourcesClient.hpp"
+
+// Adds one entry over the canvases of order 0 in every frame that the app draws.
+class Overlay final : public haylen::graphics::FrameSourceProvider {
+  public:
+    Overlay(haylen::graphics::FrameSourcesClient value, HaylenOwner owner) : sources(value), handle(sources.add(getClient(), owner)) {}
+
+    // The app calls it while it draws, such as from a hook of the stage "haylen.stage.render".
+    void draw() {
+        static_cast<void>(sources.addEntry(handle, 0, 1));
+    }
+
+    void beginFrame(const haylen::graphics::FrameSourceClient::Frame& frame) override {}
+    void closeEntry() override {}
+    void prepare() override {}
+    void upload() override {}
+    [[nodiscard]] bool readsScreen() noexcept override {
+        return false;
+    }
+    void renderOffscreen(std::uint64_t entry) override {}
+    void composite(std::uint64_t entry, const haylen::graphics::FrameSourceClient::Pass& pass) override {
+        ++drawCalls;
+    }
+    void endFrame() noexcept override {}
+    [[nodiscard]] haylen::graphics::FrameSourceClient::Stats getStats() noexcept override {
+        return {.drawCalls = drawCalls};
+    }
+
+  private:
+    haylen::graphics::FrameSourcesClient sources;
+    HaylenHandle handle = 0;
+    std::uint64_t drawCalls = 0;
+};
+```
+
 ## Pixel density
 
 A dense display draws many framebuffer pixels in each window point: 2 on a Retina Mac, 3 on many phones, and 2 or more on a 4K monitor. Every pixel costs fill rate, so a weak GPU, a phone that runs hot or a page in a browser may spend most of its frame filling pixels that the eye hardly tells apart. The cap of the pixel density, `window.maxPixelDensity` of `haylen.json` or [`window.setMaxPixelDensity`](../lua-api/window.md#windowsetmaxpixeldensitycap), limits the framebuffer pixels in each point. On a denser display the framebuffer shrinks to the cap and is stretched over the window with a linear filter, so the window keeps its size and every size in points and design units stays the same.

@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 152 of the contract.
+The engine follows version 153 of the contract.
 
 ## The context ai
 
@@ -2002,6 +2002,81 @@ What the device can do, from its GPU when it starts, so the values differ betwee
 | `multiview` | `bool` | Whether programs whose vertex stages require multiview run. |
 | `externalImages` | `bool` | Whether the device draws into images that an owner outside it made. |
 | `maxUniformBlockSize` | `u64` | The most bytes of one uniform block of a program. |
+
+## The context graphics
+
+The composition of each frame of an app, which the frame composer of the engine runs: the renderers that draw into the frame, such as the 2D renderer, the 3D renderer and the renderers of plugins, each a source whose entries the composer orders with the entries of every other source by their order, sends to the screen or to the captures that the app opens and renders through the passes it opens.
+
+### `haylen.graphics.FrameSource`
+
+An interface. A renderer of a plugin that draws into the frames that the composer composes, as the 2D and the 3D renderers of the engine do. It adds entries while the app draws, such as the views of a renderer of its own, which the composer orders with the canvases of 2D and the views of 3D by their order, and it renders them when the composer asks, on the frame thread. Every function runs on the frame thread, and a function that fails ends the frame as a draw that fails does. The C++ layer calls it through `graphics::FrameSourceClient` and implements it through `graphics::FrameSourceProvider`.
+
+In Lua: A frame source renders inside the passes of the GPU device, which no script reaches, and scripts draw through the canvases of `haylen.graphics2d` and the views of `haylen.graphics3d`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `beginFrame(frame: struct<Frame>)` | Nothing | `frame` | `failed`, `unsupported` | Starts a frame, before the app draws it. |
+| `closeEntry()` | Nothing | `frame` | `failed` | Ends the entry that the source has open, as a capture begins or ends, so what the app draws next opens an entry in the new destination. |
+| `prepare()` | Nothing | `frame` | `failed` | Makes what the passes of the frame need, once the app drew the frame and before its textures upload. |
+| `upload()` | Nothing | `frame` | `failed` | Writes the buffers of the frame, once its textures uploaded. |
+| `readsScreen()` | `bool` | `frame` | None | Returns whether an entry of the screen reads what lies under it in its destination, so the screen draws into an image of its own first. |
+| `renderOffscreen(entry: u64)` | Nothing | `frame` | `failed` | Renders the passes of its own that an entry needs before it reaches its destination, in the order the entries began, outside every pass of the composer. |
+| `composite(entry: u64, pass: struct<Pass>)` | Nothing | `frame` | `failed`, `unsupported` | Draws an entry into the pass of its destination, which the composer opened. |
+| `endFrame()` | Nothing | `frame` | None | Drops what the frame recorded, after the frame was submitted or failed, so the next frame starts clean. |
+| `getStats()` | `struct<Stats>` | `frame` | None | Returns what the source did in the last frame. |
+
+#### The enum `FrameSource.PassKind` of graphics
+
+What a pass of the frame draws into.
+
+| Value | Description |
+| --- | --- |
+| `image` | An image, such as a capture that the app opened, or the image of the screen while an entry reads what lies under it. |
+| `swapchain` | The swapchain of the window. |
+
+#### The struct `FrameSource.Frame` of graphics
+
+The frame that begins.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `framebuffer` | `vec2` | The size of the framebuffer of the window in pixels. |
+| `area` | `rect` | The pixels of the framebuffer that show the design area of the app. |
+| `clearColor` | `color` | The color that clears the frame. |
+
+#### The struct `FrameSource.Pass` of graphics
+
+The pass that the composer opened on a destination of the frame, which an entry draws into.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `kind` | `enum<PassKind>` | What the pass draws into. |
+| `destination` | `u64` | The destination of the pass, 0 for the screen or the capture it goes to, counted from 1, as `addEntry` returned it. |
+| `transparent` | `bool` | Whether the pass keeps the alpha that the entries write, which a transparent window and a capture do, while every other pass keeps alpha 1. |
+| `samples` | `u32` | The samples of each pixel of the pass. |
+| `bounds` | `rect` | The pixels of the destination, the whole image or the framebuffer of the window. |
+
+#### The struct `FrameSource.Stats` of graphics
+
+What a source did on the GPU device in the last frame, which the statistics of the app add to the counters of the composer and of the other sources.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `passes` | `u64` | The passes that the source opened itself. |
+| `drawCalls` | `u64` | The draw calls that the source made. |
+
+### `haylen.graphics.FrameSources`
+
+A registry service. The sources that draw into the frames of an app besides the 2D and the 3D renderers of the engine, which take part in the frames that begin while they are added, in the order they were added. A source that leaves while a frame renders draws none of its entries from then on. The C++ layer calls it through `graphics::FrameSourcesClient` and implements it through `graphics::FrameSourcesProvider`.
+
+In Lua: A frame source renders inside the passes of the GPU device, which no script reaches, and scripts draw through the canvases of `haylen.graphics2d` and the views of `haylen.graphics3d`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(source: object<FrameSource>, owner: owner)` | `handle<FrameSource>` | `frame` | `invalid`, `stale` | Adds a source until its owner ends or it is removed. |
+| `remove(source: handle<FrameSource>)` | Nothing | `frame` | `stale` | Removes a source, whose entries of the frame that renders draw no more. |
+| `addEntry(source: handle<FrameSource>, entry: u64, order: i32)` | `u64` | `frame` | `invalid`, `stale` | Adds an entry of the source to the frame, after the entries before it, which the composer draws among the entries of its destination by its order, as the layers of the canvases of 2D and the orders of the views of 3D do, and in the order the entries began for one order. It fails with `invalid` once the frame renders. |
+| `addOffscreenEntry(source: handle<FrameSource>, entry: u64)` | Nothing | `frame` | `invalid`, `stale` | Adds an entry of the source that renders only passes of its own, such as a view that draws into a render target, and reaches no destination. It fails with `invalid` once the frame renders. |
 
 ## The context input
 

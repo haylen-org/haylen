@@ -782,12 +782,14 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/BufferResource.cpp
   src/graphics/CaptureRequest.cpp
   src/graphics/ColorLut.cpp
+  src/graphics/ContractFrameSource.cpp
   src/graphics/Device.cpp
   src/graphics/DeviceState.cpp
   src/graphics/DeviceService.cpp
   src/graphics/ExternalTexture.cpp
   src/graphics/ExternalTextures.cpp
   src/graphics/FrameComposer.cpp
+  src/graphics/FrameSourcesService.cpp
   src/graphics/Gizmo.cpp
   src/graphics/GizmoDrag.cpp
   src/graphics/GizmoPointHandle.cpp

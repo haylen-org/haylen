@@ -107,8 +107,23 @@ void FrameComposer::addSource(FrameSource& source) {
     state->sources.push_back(&source);
 }
 
+// The place of a removed source stays empty until no call of the composer goes through the sources, and its entries keep their places without a source.
 void FrameComposer::removeSource(FrameSource& source) noexcept {
-    std::erase(state->sources, &source);
+    std::ranges::replace(state->sources, &source, nullptr);
+    for (State::Entry& entry : state->entries) {
+        if (entry.source == &source) {
+            entry.source = nullptr;
+        }
+    }
+}
+
+template <typename Visit> void FrameComposer::visitSources(Visit visit) {
+    const std::size_t count = state->sources.size();
+    for (std::size_t index = 0; index < count; ++index) {
+        if (FrameSource* source = state->sources[index]) {
+            visit(*source);
+        }
+    }
 }
 
 void FrameComposer::setScreenCanvas(ScreenCanvas* value) noexcept {
@@ -128,9 +143,8 @@ void FrameComposer::beginFrame(const Viewport& viewport, math::Color clearColor)
     state->viewport = viewport;
     state->clearColor = clearColor;
     state->stats = {};
-    for (FrameSource* source : state->sources) {
-        source->beginFrame(*this);
-    }
+    std::erase(state->sources, nullptr);
+    visitSources([this](FrameSource& source) { source.beginFrame(*this); });
 
     if (state->waitingReads.empty()) {
         return;
@@ -160,6 +174,10 @@ Device& FrameComposer::getDevice() const noexcept {
 }
 
 std::size_t FrameComposer::addEntry(FrameSource& source, std::size_t entry, std::optional<int> order) {
+    if (state->submitting) {
+        throw std::logic_error("The frame renders, so it takes no more entries. Add the entries of a frame while the app draws it.");
+    }
+
     const std::size_t destination = order ? getCurrentDestination() : 0;
     state->entries.push_back({.source = &source, .index = entry, .order = order, .destination = destination});
     return destination;
@@ -180,10 +198,7 @@ void FrameComposer::beginCapture(const RenderTarget& target, math::Color clear) 
         throw std::invalid_argument(std::format("A capture draws into the first color of a render target, of the format \"{}\", which the graphics API \"{}\" of this device does not blend into. Give the target a first color whose format support has \"blend\".", core::EnumNames<gpu::Device::PixelFormat>::name(format), state->device.getApiName()));
     }
 
-    for (FrameSource* source : state->sources) {
-        source->closeEntry();
-    }
-
+    visitSources([](FrameSource& source) { source.closeEntry(); });
     state->openCaptures.push_back(state->captures.size());
     state->captures.push_back({.target = target, .clear = clear});
 }
@@ -193,10 +208,7 @@ void FrameComposer::endCapture() {
         throw std::logic_error("The \"endCapture\" call has no matching \"beginCapture\".");
     }
 
-    for (FrameSource* source : state->sources) {
-        source->closeEntry();
-    }
-
+    visitSources([](FrameSource& source) { source.closeEntry(); });
     state->captures[state->openCaptures.back()].entryEnd = state->entries.size();
     state->closedCaptures.push_back(state->openCaptures.back());
     state->openCaptures.pop_back();
@@ -252,22 +264,14 @@ bool FrameComposer::isPassOpen() const noexcept {
 void FrameComposer::endFrame(bool transparent) {
     State& current = *state;
     try {
-        for (FrameSource* source : current.sources) {
-            source->closeEntry();
-        }
-
+        visitSources([](FrameSource& source) { source.closeEntry(); });
         while (!current.openCaptures.empty()) {
             endCapture();
         }
 
-        for (FrameSource* source : current.sources) {
-            source->prepare(*this);
-        }
-
+        visitSources([this](FrameSource& source) { source.prepare(*this); });
         current.stats.uploadedBytes += current.device.uploadTextures(current.imageWrites);
-        for (FrameSource* source : current.sources) {
-            source->upload(*this);
-        }
+        visitSources([this](FrameSource& source) { source.upload(*this); });
 
         current.submitting = true;
         renderOffscreen();
@@ -325,7 +329,9 @@ void FrameComposer::reportStats(debug::Counters& counters) const {
     counters.add("drawCalls", "Draw calls", current.stats.drawCalls);
     counters.add("uploadedBytes", "Uploaded bytes", current.stats.uploadedBytes);
     for (const FrameSource* source : current.sources) {
-        source->reportStats(counters);
+        if (source != nullptr) {
+            source->reportStats(counters);
+        }
     }
 }
 
@@ -339,7 +345,9 @@ void FrameComposer::renderOffscreen() {
         }
 
         const State::Entry& entry = current.entries[index];
-        entry.source->renderOffscreen(*this, entry.index);
+        if (entry.source != nullptr) {
+            entry.source->renderOffscreen(*this, entry.index);
+        }
     }
 
     while (nextCapture < current.closedCaptures.size()) {
@@ -350,7 +358,9 @@ void FrameComposer::renderOffscreen() {
 void FrameComposer::renderCapture(std::size_t index) {
     const State::Capture& capture = state->captures[index];
     beginImagePass(capture.target, capture.clear.getPremultiplied());
-    compositeEntries(index + 1, makeImagePass(capture.target, false));
+    FramePass pass = makeImagePass(capture.target, false);
+    pass.destination = index + 1;
+    compositeEntries(pass.destination, pass);
     endPass();
 }
 
@@ -359,7 +369,7 @@ void FrameComposer::renderScreen(bool transparent) {
     State& current = *state;
     const math::Color clear = transparent ? current.clearColor.getPremultiplied() : current.clearColor.withAlpha(1.0F);
     const bool writesAlpha = transparent || current.cutsWindow;
-    const bool reads = std::ranges::any_of(current.sources, [](const FrameSource* source) { return source->readsScreen(); });
+    const bool reads = std::ranges::any_of(current.sources, [](const FrameSource* source) { return source != nullptr && source->readsScreen(); });
     const bool imaged = reads || current.convertsToDisplayP3;
     if (imaged) {
         const math::Vec2 size = current.viewport.getFramebufferSize();
@@ -431,7 +441,9 @@ void FrameComposer::compositeEntries(std::size_t destination, const FramePass& p
     // clang-format on
 
     for (const State::Entry* entry : ordered) {
-        entry->source->composite(*this, entry->index, pass);
+        if (entry->source != nullptr) {
+            entry->source->composite(*this, entry->index, pass);
+        }
     }
 }
 
@@ -503,10 +515,8 @@ gpu::Device::Pipeline FrameComposer::getCopyPipeline(const FramePass& pass, bool
 // Every source drops the frame, and the composer keeps only what lives between frames.
 void FrameComposer::finishFrame() noexcept {
     State& current = *state;
-    for (FrameSource* source : current.sources) {
-        source->endFrame();
-    }
-
+    visitSources([](FrameSource& source) { source.endFrame(); });
+    std::erase(current.sources, nullptr);
     current.entries.clear();
     current.captures.clear();
     current.openCaptures.clear();

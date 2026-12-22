@@ -1,7 +1,9 @@
 #pragma once
 
 #include "graphics/DeviceService.hpp"
+#include "graphics/FrameSourcesService.hpp"
 #include "haylen/assets/Manager.hpp"
+#include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/graphics/ExternalTextures.hpp"
@@ -14,7 +16,7 @@ class Device;
 
 namespace haylen::graphics {
 
-// The built-in plugin `haylen.graphics`, which owns the asset types of the graphics that both dimensions draw: `texture`, `image`, `colorLut`, `shader`, `vectorImage` and `video`, whose typed loads hand out a `graphics::Texture`, a `graphics::Image`, a `graphics::Texture`, a `graphics::Shader`, a `graphics::VectorImage` and a `graphics::VideoFile`. It provides the external textures of the engine, which it uploads at the start of every frame before the update, and `haylen.gpu.Device`, which tells plugins of every language what the GPU device draws through, runs and can do.
+// The built-in plugin `haylen.graphics`, which owns the asset types of the graphics that both dimensions draw: `texture`, `image`, `colorLut`, `shader`, `vectorImage` and `video`, whose typed loads hand out a `graphics::Texture`, a `graphics::Image`, a `graphics::Texture`, a `graphics::Shader`, a `graphics::VectorImage` and a `graphics::VideoFile`. It provides the external textures of the engine, which it uploads at the start of every frame before the update, `haylen.gpu.Device`, which tells plugins of every language what the GPU device draws through, runs and can do, and `haylen.graphics.FrameSources`, whose sources of plugins draw into the frames of the composer of the engine.
 class GraphicsPlugin final : public core::Plugin {
   public:
     void define(core::PluginDefinition& definition) override;
@@ -37,6 +39,8 @@ class GraphicsPlugin final : public core::Plugin {
 
     ExternalTextures externalTextures;
     DeviceService deviceService;
+    FrameSourcesService frameSources;
+    HaylenObject lifetimesObject{};
 };
 
 } // namespace haylen::graphics
