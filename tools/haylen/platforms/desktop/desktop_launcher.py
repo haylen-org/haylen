@@ -30,4 +30,4 @@ class DesktopLauncher:
             links.register_linux(app, schemes, layout.folder)
         with RunningApp(self.context, product, launch, DevelopmentReach.LOOPBACK, layout.folder / layout.package) as run:
             run.show(DesktopLauncher.DEVICES[resolved.platform])
-            run.follow([layout.executable, *run.arguments], cwd=layout.executable.parent)
+            run.follow([layout.executable, *run.arguments, *run.launch_arguments], cwd=layout.executable.parent)

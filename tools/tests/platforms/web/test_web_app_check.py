@@ -31,6 +31,7 @@ class WebAppCheckTest:
             "drawsThrough": "webGpu",
             "firstFrame": True,
             "splashFailure": None,
+            "stopped": None,
             "exceptions": [],
             "log": [{"level": "info", "text": '[2026-11-16 10:00:00.000] [info] The app draws through "webGpu".'}],
             "splash": splash,
@@ -77,3 +78,22 @@ class WebAppCheckTest:
         pages = [command[3] for command in recorded.commands]
         assert pages == ["http://127.0.0.1:8000/?graphicsApi=webGpu", "http://127.0.0.1:8000/?graphicsApi=webGl2"]
         assert ended == [("browser", HeadlessBrowser.software_gpu()), ("browser", HeadlessBrowser.software_gpu()), "server"]
+
+    def test_hands_the_page_the_launch_arguments_and_follows_an_app_that_quits_by_itself(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(ServedSite, "__init__", lambda self, folder: None)
+        monkeypatch.setattr(ServedSite, "__enter__", lambda self: self)
+        monkeypatch.setattr(ServedSite, "__exit__", lambda self, *_: None)
+        monkeypatch.setattr(ServedSite, "page", lambda self, query="", path="": f"http://127.0.0.1:8000/{query}")
+        monkeypatch.setattr(HeadlessBrowser, "__enter__", lambda self: 9222)
+        monkeypatch.setattr(HeadlessBrowser, "__exit__", lambda self, *_: None)
+        monkeypatch.setattr(Emscripten, "node", staticmethod(lambda: Path("node")))
+        site = tmp_path / "site"
+        site.mkdir()
+        (site / "config.json").write_text(json.dumps({"splash": {"logo": "splash.svg"}}), encoding="utf-8")
+        product = SimpleNamespace(path=site, prepared=SimpleNamespace(product=SimpleNamespace(app=SimpleNamespace(name="Tests"))))
+        request = StartCheckRequest(ProductRequest(tmp_path, "web", Configuration.DEBUG, Configuration.RELEASE, None), None, "webGpu", ("--run-all", "--test", "PLG 030"), until_quit=True)
+
+        recorded = RecordedCommands(tmp_path, answer=lambda command: json.dumps(WebAppCheckTest.report(stopped={"status": 0})))
+        WebAppCheck(recorded.context).run(request, lambda architectures: product)
+
+        assert recorded.commands[0][3:] == ["http://127.0.0.1:8000/?graphicsApi=webGpu&argument=--run-all&argument=--test&argument=PLG%20030", "180", "untilQuit"]

@@ -1313,8 +1313,8 @@ class HaylenPageLink {
         this.callPage("reportStarted", [app]);
     }
 
-    reportStopped() {
-        this.callPage("reportStopped", []);
+    reportStopped(status) {
+        this.callPage("reportStopped", [status]);
     }
 
     reportSplashEnded(fadeOut) {

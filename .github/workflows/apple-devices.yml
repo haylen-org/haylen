@@ -128,7 +128,7 @@ jobs:
       - name: Package the demo plugin into a copy of the test project
         uses: ./.github/actions/prebuilt-plugin
         with:
-          target: ios-simulator
+          targets: ios-simulator
       - name: Build the copy for the iOS simulator
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app build build/tests-prebuilt --target ios-simulator
       - name: Make the folder of the lock of the simulators
@@ -222,12 +222,12 @@ jobs:
       - name: Save the caches
         uses: ./.github/actions/caches
 
-  # The Apple SDK joined from every slice, the starter apps for the iOS simulator against it, the quit of the starter app on macOS and Mac Catalyst, and the start of the protected web release of the test project on WebGPU, which Chrome draws through Metal.
+  # The Apple SDK joined from every slice, the starter apps for the iOS simulator against it, the quit of the starter app on macOS and Mac Catalyst, the binaries of the engine part of the demo plugin for every Apple target and for the player, whose symbols the packaging checks, and the start of the protected web release of the test project on WebGPU, which Chrome draws through Metal.
   apple-apps:
     name: Apple Apps
     needs: [apple-simulator-sdk, apple-sdk, macos-sdk, web-sdk]
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 70
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -261,6 +261,10 @@ jobs:
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app check build/starter --target macos
       - name: Quit the starter app on Mac Catalyst
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app check build/starter --target catalyst
+      - name: Package the demo plugin for every Apple target and the player
+        uses: ./.github/actions/prebuilt-plugin
+        with:
+          targets: ios tvos tvos-simulator visionos visionos-simulator macos catalyst player
       - name: Set up the browser
         uses: ./.github/actions/browser
       - name: Start the protected web release on WebGPU

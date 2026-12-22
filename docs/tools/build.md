@@ -1029,7 +1029,7 @@ The runtime reports back through callbacks that the page assigns to `Module.hayl
 | `onLog(level, message)` | The `level` is `'debug'`, `'info'`, `'warning'` or `'error'`. |
 | `onError(error)` | The [error record](#error-records) of the error that stopped the app. |
 | `onStarted(app)` | `{name, identifier, version, build}` from `haylen.json`. |
-| `onStopped()` | The app ended. |
+| `onStopped(stopped)` | `{status}`. The app ended, with the status of [`haylen.quit`](../lua-api/haylen.md#haylenquitoptions), 0 unless the quit named another. |
 | `onLoadProgress(progress)` | `{loaded, total}` in bytes while the runtime downloads what the app needs before it starts: the WebAssembly module, unless the page instantiates it with `Module.instantiateWasm`, the files that the build preloads and the package of `packageUrl`. The `total` is 0 while the size of a download is unknown, as for a compressed response, which tells only its compressed length. |
 | `onSplashEnded(splash)` | `{fadeOut}`, the seconds of the fade out of `haylen.json`. The runtime ended the splash screen, which the page then fades out over those seconds. |
 | `onTurnDevice(screen)` | `{turn, orientation}`. A phone or a tablet holds the page in an orientation that the app does not take, the one of `window.lockOrientationAsync` or else of `haylen.json`, while the browser keeps the screen from turning, so `turn` is `true` and the page shows its turn screen over the canvas with the `orientation` the app wants, `'landscape'` or `'portrait'`. It is called again with `turn` set to `false` as soon as the device turns. The app runs on under the screen. Desktop browsers never call it, since their windows do not turn. |

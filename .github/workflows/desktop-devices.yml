@@ -122,7 +122,7 @@ jobs:
       - name: Save the caches
         uses: ./.github/actions/caches
 
-  # A project that finds the desktop SDK of the run with "find_package", the same project built from the sources of the engine, whose C++ app without Lua runs on the headless platform, the starter app with a plugin from the plugin template, packaged as the installers of the system, the starter C++ app in Debug and in its protected Release, and the test of the engine part of the test project, PLG-030, on the headless player with the binaries of the part that "haylen plugin package" builds in place of its source.
+  # A project that finds the desktop SDK of the run with "find_package", the same project built from the sources of the engine, whose C++ app without Lua runs on the headless platform, the starter app with a plugin from the plugin template, packaged as the installers of the system, the starter C++ app in Debug and in its protected Release, and the test of the engine part of the test project, PLG-030, on the headless player with the binaries of the part that "haylen plugin package" builds in place of its source, for the player and as the static library of Linux apps, whose symbols the packaging checks.
   linux-apps:
     name: Linux Apps
     needs: linux-sdk
@@ -162,7 +162,7 @@ jobs:
       - name: Package the demo plugin into a copy of the test project
         uses: ./.github/actions/prebuilt-plugin
         with:
-          target: player
+          targets: player linux
       - name: Build the copy for the player
         run: uv run --locked haylen --json --jobs ${{ env.JOBS }} app build build/tests-prebuilt --target player > build/tests-prebuilt.json
       - name: Run the test of the engine part on its binaries
@@ -180,7 +180,7 @@ jobs:
     name: Windows Apps
     needs: windows-sdk
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -202,6 +202,10 @@ jobs:
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app build build/starter-cpp
       - name: Build the protected release of the C++ app
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app build build/starter-cpp --config Release
+      - name: Package the demo plugin as a DLL for the app and the player
+        uses: ./.github/actions/prebuilt-plugin
+        with:
+          targets: windows player
       - name: Report the compiler cache
         uses: ./.github/actions/compiler-cache
         if: always()

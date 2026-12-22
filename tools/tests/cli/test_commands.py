@@ -72,6 +72,7 @@ class CommandsTest:
         """The fake backend that runs apps on devices of one architecture, as Android runs a build for the ABI of the device alone, and keeps what it launched."""
 
         launched: ClassVar[list[object]] = []
+        launches: ClassVar[list[LaunchRequest]] = []
 
         def describe(self) -> PlatformDescription:
             description = super().describe()
@@ -82,6 +83,7 @@ class CommandsTest:
 
         def run(self, product: object, launch: LaunchRequest) -> None:
             CommandsTest.RunningBackend.launched.append(product)
+            CommandsTest.RunningBackend.launches.append(launch)
 
     class DeviceBackend(FakeBackend):
         """The fake backend with the devices of several platforms, in the order a backend reports them, and the groups it declares for them."""
@@ -201,8 +203,8 @@ class CommandsTest:
     @staticmethod
     def run(session: CommandSession, words: list[str]) -> object:
         parser, commands = Application.parser()
-        arguments = parser.parse_args(words)
-        return commands[arguments.command_path].run(arguments, session)
+        arguments, command = Application.parse(parser, commands, words)
+        return command.run(arguments, session)
 
     @pytest.mark.parametrize(
         ("words", "capability"),
@@ -264,6 +266,23 @@ class CommandsTest:
         for words in (["--device", "phone"], ["--device", "tablet"], ["--device", "phone", "--architecture", "arm64"]):
             CommandsTest.run(session, ["app", "run", str(app), "--target", "fake", *words])
         assert [product.request.architectures for product in CommandsTest.RunningBackend.launched] == [("x86_64",), None, ("arm64",)]
+
+    def test_hands_the_words_after_the_separator_to_the_app_and_refuses_them_where_no_app_starts(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+        fixture = ToolingFixture(tmp_path)
+        app = fixture.app({})
+        session = CommandsTest.session(fixture, monkeypatch)
+        session.registry = fixture.registry([CommandsTest.RunningBackend])
+        monkeypatch.setattr(AppPipeline, "resolve", lambda pipeline, request, build_sdk: request)
+        monkeypatch.setattr(AppPipeline, "require", lambda pipeline, resolved, operation: None)
+        monkeypatch.setattr(AppPipeline, "prepare", lambda pipeline, resolved: resolved)
+        monkeypatch.setattr(AppPipeline, "build", lambda pipeline, prepared: CommandsTest.Built(tmp_path, prepared))
+        monkeypatch.setattr(AppPipeline, "verify", lambda pipeline, product: VerificationReport(checks=()))
+        CommandsTest.RunningBackend.launches.clear()
+
+        CommandsTest.run(session, ["app", "run", str(app), "--target", "fake", "--", "--test", "PLG-030", "--"])
+        assert CommandsTest.RunningBackend.launches[0].arguments == ("--test", "PLG-030", "--")
+        with pytest.raises(SystemExit):
+            CommandsTest.run(session, ["app", "build", str(app), "--", "--test"])
 
     def test_the_release_that_a_build_follows_needs_the_release_configuration(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         fixture = ToolingFixture(tmp_path)

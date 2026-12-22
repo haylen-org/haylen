@@ -37,6 +37,8 @@ class AndroidAppCheck:
     def run(self, request: StartCheckRequest, build: Callable[[tuple[str, ...] | None], BuildProduct]) -> Mapping[str, object]:
         if request.graphics_api is not None:
             raise UnsupportedTargetError('An Android app draws through the first graphics API of its order that starts, so its start check takes no "--graphics-api".')
+        if request.until_quit:
+            raise UnsupportedTargetError('Android tells no one the status that an app quits with, so its start check takes no "--until-quit".')
         device = AndroidTestDevice(self.context, self.sdk, request.device)
         product = build((device.abi(),))
         package = product.prepared.product.app.identifier
@@ -49,7 +51,7 @@ class AndroidAppCheck:
             try:
                 self.context.process.run(self.bridge.command(serial, "logcat", "-b", "all", "-c"))
                 self.context.terminal.step(f'Starting "{package}" in the "{configuration}" configuration on "{name}"')
-                self.launcher.start(serial, package, None)
+                self.launcher.start(serial, package, None, request.arguments)
                 api = self.follow(serial, package)
             finally:
                 self.bridge.uninstall(serial, package)

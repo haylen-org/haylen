@@ -1,5 +1,5 @@
-// Opens the page of an app in a headless browser over its debugging protocol and follows its start, then prints what happened as JSON: the graphics API that the app logged it draws through, whether the splash ended, which it does only after the first complete frame of the app, the failure that the splash shows, the errors that the page threw, every line of its console with its level, every state that the splash went through, the variables of the splash with the style sheets that declare them and when each file of the page downloaded. The check ends at the first error, once the app drew its first frames for a few more seconds without one, or once the seconds pass.
-// Run it with Node: `node app-start-check.mjs <debugging port> <page address> <seconds>`.
+// Opens the page of an app in a headless browser over its debugging protocol and follows its start, then prints what happened as JSON: the graphics API that the app logged it draws through, whether the splash ended, which it does only after the first complete frame of the app, the failure that the splash shows, the errors that the page threw, every line of its console with its level, the status of an app that quit, every state that the splash went through, the variables of the splash with the style sheets that declare them and when each file of the page downloaded. The check ends at the first error, once the app quit, once the app drew its first frames for a few more seconds without one, or with "untilQuit" only once it quit, or once the seconds pass.
+// Run it with Node: `node app-start-check.mjs <debugging port> <page address> <seconds> [untilQuit]`.
 import { DevtoolsSession } from "./support/devtools-session.mjs";
 
 class AppStartCheck {
@@ -50,9 +50,27 @@ class AppStartCheck {
         resources: performance.getEntriesByType("resource").map((entry) => ({ url: entry.name, start: entry.startTime, end: entry.responseEnd })),
     })`;
 
+    // Once the page set up its options, this script records the status of the app that ends through the callback "onStopped", which keeps calling the callback of the page.
+    static kStopRecorder = `(() => {
+        const options = globalThis.Module?.haylen;
+        if (options === undefined || globalThis.stopRecorded) {
+            return globalThis.stopRecorded === true;
+        }
+        const page = options.onStopped;
+        options.onStopped = (stopped) => {
+            globalThis.appStopped = stopped;
+            if (typeof page === "function") {
+                page(stopped);
+            }
+        };
+        globalThis.stopRecorded = true;
+        return true;
+    })()`;
+    static kStopped = `JSON.stringify(globalThis.appStopped ?? null)`;
+
     constructor(session) {
         this.session = session;
-        this.result = { drawsThrough: null, firstFrame: false, splashFailure: null, exceptions: session.exceptions, log: [], splash: [], variables: [], resources: [], expired: false, stalled: null };
+        this.result = { drawsThrough: null, firstFrame: false, splashFailure: null, stopped: null, exceptions: session.exceptions, log: [], splash: [], variables: [], resources: [], expired: false, stalled: null };
         session.listen("console", (entry) => this.heard(entry));
         session.onStall = () => {
             this.result.stalled = session.stalled;
@@ -73,11 +91,18 @@ class AppStartCheck {
         return this.result.exceptions.length > 0 || this.result.log.some((entry) => entry.level === "error");
     }
 
-    async follow(seconds) {
+    async follow(seconds, untilQuit) {
         const result = this.result;
         const deadline = Date.now() + seconds * 1000;
+        let settled = null;
         for (;;) {
             if (this.failed()) {
+                return;
+            }
+
+            await this.session.evaluate(AppStartCheck.kStopRecorder);
+            result.stopped = JSON.parse((await this.session.evaluate(AppStartCheck.kStopped)) ?? "null");
+            if (result.stopped !== null || (settled !== null && Date.now() > settled)) {
                 return;
             }
 
@@ -92,10 +117,9 @@ class AppStartCheck {
                 return;
             }
 
-            if (state.ended && result.drawsThrough !== null) {
+            if (state.ended && result.drawsThrough !== null && !result.firstFrame) {
                 result.firstFrame = true;
-                await DevtoolsSession.pause(AppStartCheck.kSettleSeconds * 1000);
-                return;
+                settled = untilQuit ? null : Date.now() + AppStartCheck.kSettleSeconds * 1000;
             }
 
             await DevtoolsSession.pause(250);
@@ -107,12 +131,12 @@ class AppStartCheck {
         process.exit(0);
     }
 
-    static async run([port, url, seconds]) {
+    static async run([port, url, seconds, mode]) {
         const session = await DevtoolsSession.attach(port);
         const check = new AppStartCheck(session);
         await session.addScript(AppStartCheck.kSplashRecorder);
         await session.navigate(url);
-        await check.follow(Number(seconds));
+        await check.follow(Number(seconds), mode === "untilQuit");
         Object.assign(check.result, JSON.parse((await session.evaluate(AppStartCheck.kLoading)) ?? "{}"));
         check.report();
     }

@@ -15,7 +15,7 @@ from haylen.platforms.apple.app_bundle import AppBundle
 
 
 class AppleAppCheck:
-    """Checks that an app quits on this Mac in every way a person quits it, as a macOS or a Mac Catalyst app. The app builds for the processor of this Mac, through the build that the pipeline hands the backend, and starts once for each way. Once its window shows and the app ran `SETTLE_SECONDS` more, the check closes the window with its close button, or quits the app with the quit event that the Dock and logging out send. The process must then end with the status 0 within `QUIT_SECONDS`. The check fails when the process ends before it is asked to, ends with another status or a crash, or keeps running, and it stops a process that it left running. It reaches the window through the accessibility of macOS, which the app that runs the check, such as the terminal, needs in Privacy & Security. Its waits take their time from the clock of the context, and `start` starts the process of the app as a `Run`."""
+    """Checks that an app quits on this Mac in every way a person quits it, as a macOS or a Mac Catalyst app. The app builds for the processor of this Mac, through the build that the pipeline hands the backend, and starts once for each way. Once its window shows and the app ran `SETTLE_SECONDS` more, the check closes the window with its close button, or quits the app with the quit event that the Dock and logging out send. The process must then end with the status 0 within `QUIT_SECONDS`. The check fails when the process ends before it is asked to, ends with another status or a crash, or keeps running, and it stops a process that it left running. It reaches the window through the accessibility of macOS, which the app that runs the check, such as the terminal, needs in Privacy & Security. Its waits take their time from the clock of the context, and `start` starts the process of the app with the launch arguments of the request as a `Run`."""
 
     TARGETS = ("macos", "catalyst")
     # Each way of quitting, with how the steps and the failures of the check name it.
@@ -45,7 +45,7 @@ class AppleAppCheck:
     )
     QUIT_EVENT = 'ObjC.import("AppKit"); function run(argv) { return $.NSRunningApplication.runningApplicationWithProcessIdentifier(Number(argv[0])).terminate; }'
 
-    def __init__(self, context: ToolingContext, start: Callable[[Path], AppleAppCheck.Run]) -> None:
+    def __init__(self, context: ToolingContext, start: Callable[[Path, tuple[str, ...]], AppleAppCheck.Run]) -> None:
         self.context = context
         self.clock = context.clock
         self.start = start
@@ -60,13 +60,15 @@ class AppleAppCheck:
             raise UnsupportedTargetError(f'The start check of "{target}" runs on this Mac, so it takes no "--device".')
         if request.graphics_api is not None:
             raise UnsupportedTargetError(f'A Mac app draws through Metal, so the start check of "{target}" takes no "--graphics-api".')
+        if request.until_quit:
+            raise UnsupportedTargetError(f'The start check of "{target}" quits the app itself in every way a person quits it, so it takes no "--until-quit".')
 
         product = build(None)
         bundle = AppBundle(self.context, product.path, True)
         name = product.prepared.product.app.name
         for way, description in AppleAppCheck.WAYS.items():
             self.context.terminal.step(f'Starting "{name}" and {description}')
-            self.check(bundle.executable, way)
+            self.check(bundle.executable, way, request.arguments)
         self.context.terminal.success(f'The app "{name}" ended with the status 0 on "{target}" after each way of quitting it.')
         configuration = request.product.configuration.value
         return {"app": str(request.product.app_folder), "target": target, "configuration": configuration, "ways": list(AppleAppCheck.WAYS)}
@@ -77,9 +79,9 @@ class AppleAppCheck:
         # How long the output of an app that ended takes to reach the check at most.
         DRAIN_SECONDS = 1.0
 
-        def __init__(self, process: Process, executable: Path) -> None:
+        def __init__(self, process: Process, executable: Path, arguments: tuple[str, ...] = ()) -> None:
             self.output: deque[str] = deque(maxlen=AppleAppCheck.LOG_LINES)
-            self.process = process.spawn([executable])
+            self.process = process.spawn([executable, *(["--", *arguments] if arguments else [])])
             self.pid = self.process.pid
             self.reader = threading.Thread(target=self.keep, daemon=True)
             self.reader.start()
@@ -105,9 +107,9 @@ class AppleAppCheck:
             self.process.kill()
             self.process.wait(AppleAppCheck.QUIT_SECONDS)
 
-    def check(self, executable: Path, way: str) -> None:
-        """Starts the app, quits it in the way that `way` names once its window showed and it settled, and fails unless its process ends with the status 0. A process that is left running ends with the check."""
-        run = self.start(executable)
+    def check(self, executable: Path, way: str, arguments: tuple[str, ...] = ()) -> None:
+        """Starts the app with its launch arguments, quits it in the way that `way` names once its window showed and it settled, and fails unless its process ends with the status 0. A process that is left running ends with the check."""
+        run = self.start(executable, arguments)
         try:
             self.quit(run, way)
         finally:

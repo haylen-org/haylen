@@ -5906,9 +5906,10 @@ class HaylenPage {
         this.notify("onStarted", app);
     }
 
-    reportStopped() {
+    // The app ended, with the status that its quit named, 0 unless it named another.
+    reportStopped(status) {
         this.screenOrientation.forgetLock();
-        this.notify("onStopped");
+        this.notify("onStopped", { status });
     }
 
     // The splash of the page ends once the app drew its first frame and the splash of `haylen.json` lasted its duration, fading out over the seconds it gives.

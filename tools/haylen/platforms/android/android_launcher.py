@@ -23,6 +23,8 @@ class AndroidLauncher:
 
     ACTIVITY = "dev.haylen.HaylenActivity"
     DEVELOPMENT_EXTRA = "dev.haylen.developmentServer"
+    # The extra of the launch arguments of the app, which the activity of every app reads.
+    ARGUMENTS_EXTRA = "dev.haylen.arguments"
     # The log shows the lines of the engine as the engine writes them, the lines of the plugins, which log under their id, and the crashes of the Java code with their level and tag.
     LOG_TAG = "haylen"
     CRASH_TAG = "AndroidRuntime"
@@ -90,7 +92,7 @@ class AndroidLauncher:
             if forward is not None:
                 self.context.process.run(self.bridge.command(serial, "reverse", forward, forward))
             try:
-                self.start(serial, package, run.address)
+                self.start(serial, package, run.address, launch.arguments)
                 pid = self.pid(serial, package)
                 if not pid:
                     raise BuildError(f'The app "{package}" stopped as soon as it started. Its log stays on the device, which "adb -s {serial} logcat" shows.')
@@ -112,11 +114,20 @@ class AndroidLauncher:
         self.context.terminal.step(f'Installing the app on "{name}"')
         self.context.process.run(self.bridge.command(serial, "install", "-r", product.path))
 
-    def start(self, serial: str, package: str, address: str | None) -> None:
-        """Starts the task of the app with the launcher intent, so the launcher icon brings that task back as it is later. The shell of the device reads the command line, so the extra is quoted for it."""
+    def start(self, serial: str, package: str, address: str | None, arguments: tuple[str, ...]) -> None:
+        """Starts the task of the app with the launcher intent, so the launcher icon brings that task back as it is later, with the address of the development server and the launch arguments in its extras. The shell of the device reads the command line, so each extra is quoted for it."""
         extras = ["--es", AndroidLauncher.DEVELOPMENT_EXTRA, shlex.quote(address)] if address is not None else []
+        extras += AndroidLauncher.argument_extras(arguments)
         intent = ["-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", "-n", f"{package}/{AndroidLauncher.ACTIVITY}"]
         self.context.process.run(self.bridge.command(serial, "shell", "am", "start", "-W", *intent, *extras))
+
+    @staticmethod
+    def argument_extras(arguments: tuple[str, ...]) -> list[str]:
+        """The extra `dev.haylen.arguments` of the intent with the launch arguments, a list of texts that `am start --esa` reads separated by commas, with every comma of an argument escaped."""
+        if not arguments:
+            return []
+        joined = ",".join(argument.replace(",", "\\,") for argument in arguments)
+        return ["--esa", AndroidLauncher.ARGUMENTS_EXTRA, shlex.quote(joined)]
 
     def stop(self, run: RunningApp, serial: str, package: str) -> None:
         """Ends the app, which may have ended already, and the log that follows it."""

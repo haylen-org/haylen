@@ -87,10 +87,14 @@ Result: `product` and `verification`, as for `app build`.
 ### app run
 
 ```sh
-haylen app run [app] [--target] [--config] [--engine-config] [--architecture] [--previous-release <folder>] [--device <identifier>] [--host <address>] [--port <port>] [--debugger-port <port>] [--open]
+haylen app run [app] [--target] [--config] [--engine-config] [--architecture] [--previous-release <folder>] [--device <identifier>] [--host <address>] [--port <port>] [--debugger-port <port>] [--open] [-- <argument>...]
 ```
 
-Checks that the backend of the target runs apps, then builds the SDK that the target lacks, as for `app prepare`, prepares, builds and verifies the app for the device that it plays on, such as the ABI of a connected Android device, unless `--architecture` names the architectures, printing each step, launches it and follows its log until it ends or the key `q` stops it. The option `--previous-release` works as for `app prepare`. A Debug app plays in development with hot reload and the debugger, and a Release app plays as it ships.
+Checks that the backend of the target runs apps, then builds the SDK that the target lacks, as for `app prepare`, prepares, builds and verifies the app for the device that it plays on, such as the ABI of a connected Android device, unless `--architecture` names the architectures, printing each step, launches it and follows its log until it ends or the key `q` stops it. The option `--previous-release` works as for `app prepare`. A Debug app plays in development with hot reload and the debugger, and a Release app plays as it ships. The words after `--` reach the app as its launch arguments, which it reads with [`haylen.launchArguments`](../lua-api/haylen.md#haylenlauncharguments): after `--` on the command line of the player and of the apps of the desktops and of Apple platforms, in the extra `dev.haylen.arguments` of the intent on Android, and as the `argument` entries of the address of a web page. Any other command refuses words after `--`.
+
+```sh
+haylen app run samples/tests --target android -- --test PLG-030
+```
 
 | Option | Meaning |
 | --- | --- |
@@ -130,10 +134,10 @@ Result: `app`, `target`, `device` and `screenshots`, the folder of the screensho
 ### app check
 
 ```sh
-haylen app check [app] --target <name> [--config] [--engine-config] [--architecture] [--device <identifier>] [--graphics-api <api>]
+haylen app check [app] --target <name> [--config] [--engine-config] [--architecture] [--device <identifier>] [--graphics-api <api>] [--until-quit] [-- <argument>...]
 ```
 
-Checks that the backend of the target checks the start of apps, then builds and verifies the app as `app test` does and checks through the backend of the target that it starts and ends as it should. The [testing guide](../tools/testing.md#the-start-check-of-an-app-on-the-web) explains each check.
+Checks that the backend of the target checks the start of apps, then builds and verifies the app as `app test` does and checks through the backend of the target that it starts and ends as it should. The words after `--` reach the app as its launch arguments, as for `app run`. An app that quits with a status other than 0 during the check fails it. The [testing guide](../tools/testing.md#the-start-check-of-an-app-on-the-web) explains each check.
 
 | Target | Check |
 | --- | --- |
@@ -145,6 +149,7 @@ Checks that the backend of the target checks the start of apps, then builds and 
 | --- | --- |
 | `--device` | The emulator or device of Android, by an identifier that `haylen devices` lists. |
 | `--graphics-api` | The API that the pages of the web draw through alone, `webGpu` or `webGl2`. |
+| `--until-quit` | Follows the pages of the web until the app quits by itself, such as an app that runs its own tests from its launch arguments, and fails when it quits with a status other than 0 or does not quit within the bound of the check. A Mac app is quit by the check itself, and Android tells no one the status of an app, so their checks refuse it. |
 
 Result: on the web `app`, `configuration`, `graphicsApis` and `site`, on Android `app`, `target`, `configuration`, `device` and `graphicsApi`, and on a Mac `app`, `target`, `configuration` and `ways`.
 

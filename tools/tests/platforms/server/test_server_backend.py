@@ -25,6 +25,7 @@ class ServerBackendTest:
 
         def __init__(self, context: object, product: object, launch: LaunchRequest, reach: object, shipped: Path) -> None:
             self.arguments = ["--dev-server", "ws://127.0.0.1:8000/development"] if launch.development else []
+            self.launch_arguments = ["--", *launch.arguments] if launch.arguments else []
 
         def __enter__(self) -> ServerBackendTest.RecordedRun:
             return self

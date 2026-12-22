@@ -25,7 +25,7 @@ class RunningApp:
     ```python
     with RunningApp(self.context, product, launch, DevelopmentReach.LOOPBACK, package) as run:
         run.show("This Mac, in the player")
-        run.follow([player, *run.arguments, package])
+        run.follow([player, *run.arguments, package, *run.launch_arguments])
     ```
     """
 
@@ -93,6 +93,11 @@ class RunningApp:
     def arguments(self) -> list[str]:
         """The arguments that connect the app to the development server on its command line, or none without development."""
         return self.session.arguments
+
+    @property
+    def launch_arguments(self) -> list[str]:
+        """The launch arguments of the app that follow "--" at the end of its command line, which the app reads as `haylen.launchArguments`, or none without them."""
+        return ["--", *self.launch.arguments] if self.launch.arguments else []
 
     @property
     def port(self) -> int | None:

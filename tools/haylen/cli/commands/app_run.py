@@ -14,7 +14,8 @@ from haylen.pipeline.report_printer import ReportPrinter
 
 class AppRunCommand(Command):
     PATH = ("app", "run")
-    HELP = 'Prepare, build and verify an app for a target, saying each step as it goes, then launch it: a Debug app plays in development with hot reload and the debugger port, and a Release app plays as it ships. Without "--target" a Lua app plays in the player of this machine and a C++ app builds for this machine. The build of the app never compiles the engine, and the command builds the engine SDK first when no installed SDK of these engine sources holds the target. The app builds for the architecture of the device that it plays on alone, such as the ABI of an Android device, unless "--architecture" names others.'
+    LAUNCH_ARGUMENTS = True
+    HELP = 'Prepare, build and verify an app for a target, saying each step as it goes, then launch it: a Debug app plays in development with hot reload and the debugger port, and a Release app plays as it ships. The arguments after "--" reach the app as "haylen.launchArguments". Without "--target" a Lua app plays in the player of this machine and a C++ app builds for this machine. The build of the app never compiles the engine, and the command builds the engine SDK first when no installed SDK of these engine sources holds the target. The app builds for the architecture of the device that it plays on alone, such as the ABI of an Android device, unless "--architecture" names others.'
 
     def configure(self, parser: argparse.ArgumentParser) -> None:
         Arguments.add_product(parser)
@@ -34,7 +35,7 @@ class AppRunCommand(Command):
         ReportPrinter.verification(report, session.terminal, f"`{Repository.shown(product.path)}`")
 
         development = request.configuration is Configuration.DEBUG
-        launch = LaunchRequest(arguments.device, development, arguments.host, arguments.port, arguments.debugger_port, ServerArguments.page_options(arguments))
+        launch = LaunchRequest(arguments.device, development, arguments.host, arguments.port, arguments.debugger_port, ServerArguments.page_options(arguments), arguments.launch_arguments)
         session.terminal.step(f'Launching "{product.prepared.product.app.name}" on "{request.target}"')
         pipeline.run(product, launch)
         return {"product": product.describe(), "verification": report.describe()}

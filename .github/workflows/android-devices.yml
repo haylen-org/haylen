@@ -131,7 +131,7 @@ jobs:
       - name: Package the demo plugin into a copy of the test project
         uses: ./.github/actions/prebuilt-plugin
         with:
-          target: android
+          targets: android
       - name: UI test of the engine part on its binaries on the emulator
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app test build/tests-prebuilt --target android --ui-test EnginePartTests
       # A failed step keeps the output of the emulator, the log of the device and the records of the system about apps that stopped responding or crashed, which the start and the UI tests write into "build/logs", with the screenshots of the UI tests.

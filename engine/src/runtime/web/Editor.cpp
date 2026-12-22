@@ -52,8 +52,8 @@ EM_JS(void, haylen_js_complete_request, (double request, int ok, const char* jso
     Module.haylenRuntime.editor.completeRequest(request, ok !== 0, JSON.parse(UTF8ToString(json)));
 });
 
-EM_JS(void, haylen_js_stopped, (), {
-    Module.haylenRuntime.page.reportStopped();
+EM_JS(void, haylen_js_stopped, (int status), {
+    Module.haylenRuntime.page.reportStopped(status);
 });
 
 EM_JS(void, haylen_js_stats, (const char* json), {
@@ -123,7 +123,7 @@ void Editor::reportStartFailed(const core::Json& error) {
 }
 
 void Editor::reportStopped() noexcept {
-    haylen_js_stopped();
+    haylen_js_stopped(Process::getCurrent().getExitStatus());
 }
 
 void Editor::reportFrame(core::Engine& engine) {

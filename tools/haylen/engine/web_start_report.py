@@ -28,8 +28,8 @@ class WebStartReport:
     SPLASH_VARIABLE = re.compile(r"^\s*(--splash-[a-z-]+):", re.MULTILINE)
 
     @staticmethod
-    def check(report: dict, api: str, page: str) -> None:
-        """Fails with the first reason of a start that went wrong, in the order a person reads them, with the last lines of the console of the page."""
+    def check(report: dict, api: str, page: str, *, until_quit: bool = False) -> None:
+        """Fails with the first reason of a start that went wrong, in the order a person reads them, with the last lines of the console of the page: an app that quit with a status other than 0, and with `until_quit` an app that did not quit within the seconds of the driver, fail too."""
         log = report["log"]
         details = "\n".join(entry["text"] for entry in log[-WebStartReport.LOG_LINES :])
         errors = [entry["text"] for entry in log if entry["level"] == WebStartReport.ERROR]
@@ -52,12 +52,17 @@ class WebStartReport:
             raise BuildError(f"{page} could not start the app: {failure['status']} {failure['details']}".rstrip() + " The last lines of its console follow.", details=details)
         if errors:
             raise BuildError(f"{page} logged an error in its console: {errors[0]} The last lines of its console follow.", details=details)
+        stopped = report["stopped"]
+        if stopped is not None and stopped["status"] != 0:
+            raise BuildError(f"{page} ended the app with the status {stopped['status']}. The last lines of its console follow.", details=details)
         if report["drawsThrough"] is None:
             raise BuildError(f'{page} did not log "{expected}" within {seconds} seconds. The last lines of its console follow.', details=details)
         if report["drawsThrough"] != api:
             raise BuildError(f'{page} drew through "{report["drawsThrough"]}" instead of "{api}", which its address asks for. The last lines of its console follow.', details=details)
         if not report["firstFrame"]:
             raise BuildError(f"{page} did not draw the first complete frame of the app within {seconds} seconds, since its splash never ended. The last lines of its console follow.", details=details)
+        if until_quit and stopped is None:
+            raise BuildError(f"{page} did not end the app within {seconds} seconds, and the check follows it until it quits. The last lines of its console follow.", details=details)
 
     @staticmethod
     def check_loading(report: dict, config: Mapping[str, object] | None, page: str) -> None:

@@ -70,7 +70,7 @@ class AndroidLauncherTest:
         fixture.plugin(app, "camera", {})
         prepared = fixture.prepare(fixture.resolve(app, architectures=("x86_64",)))
         product = BuildProduct(prepared=prepared, path=tmp_path / "app.apk", kind="apk", components=(), auxiliary=())
-        launch = LaunchRequest("emulator-5554", False, "127.0.0.1", 8000, 4711, {})
+        launch = LaunchRequest("emulator-5554", False, "127.0.0.1", 8000, 4711, {}, ("--test", "PLG-030", "a,b"))
         ran: list[list[str]] = []
         followed: list[list[str]] = []
         stops = []
@@ -85,6 +85,7 @@ class AndroidLauncherTest:
 
         assert followed == [["-s", "emulator-5554", "logcat", "-v", "tag", "--pid=4242", "haylen:V", "camera:V", "AndroidRuntime:E", "*:S"]]
         assert ran[0] == ["-s", "emulator-5554", "install", "-r", str(tmp_path / "app.apk")]
+        assert ran[1][-2:] == ["dev.haylen.arguments", "'--test,PLG-030,a\\,b'"]
 
         stopped: list[list[str]] = []
         monkeypatch.setattr(fixture.context.process, "attempt", functools.partial(AndroidLauncherTest.record, stopped))

@@ -29,6 +29,7 @@ class PlayerBackendTest:
         def __init__(self, context: object, product: object, launch: LaunchRequest, reach: object, shipped: Path) -> None:
             self.developing = launch.development
             self.arguments = ["--dev-server", "ws://127.0.0.1:8000/development"] if launch.development else []
+            self.launch_arguments = ["--", *launch.arguments] if launch.arguments else []
 
         def __enter__(self) -> PlayerBackendTest.RecordedRun:
             return self
@@ -91,8 +92,10 @@ class PlayerBackendTest:
         assert PlayerBackendTest.built == [("haylen-plugin-camera-kit", 'the engine part of the plugin "camera-kit"')]
         assert json.loads(listed.read_text(encoding="utf-8")) == {"plugins": [{"id": "camera-kit", "library": library, "entry": "haylen_plugin_camera_kit"}]}
         assert (listed.parent / library).is_file()
-        backend.run(backend.build(prepared), LaunchRequest(None, True, "127.0.0.1", 8000, 4711, {}))
-        assert PlayerBackendTest.RecordedRun.commands[0][0][3:5] == ["--plugins", str(listed)]
+        backend.run(backend.build(prepared), LaunchRequest(None, True, "127.0.0.1", 8000, 4711, {}, ("--test", "PLG-030")))
+        command = PlayerBackendTest.RecordedRun.commands[0][0]
+        assert command[3:5] == ["--plugins", str(listed)]
+        assert command[-3:] == ["--", "--test", "PLG-030"]
 
     def test_the_player_has_no_release(self, fixture: DesktopFixture):
         product = fixture.resolve(self.app(fixture), "player", Configuration.RELEASE)

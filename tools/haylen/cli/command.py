@@ -10,6 +10,8 @@ class Command(ABC):
 
     PATH: tuple[str, ...] = ()
     HELP = ""
+    # Whether the command hands the app the launch arguments that follow "--" on its command line, which every other command refuses.
+    LAUNCH_ARGUMENTS = False
 
     @abstractmethod
     def configure(self, parser: argparse.ArgumentParser) -> None:

@@ -31,6 +31,7 @@ class WebStartReportTest:
             "drawsThrough": "webGpu",
             "firstFrame": True,
             "splashFailure": None,
+            "stopped": None,
             "exceptions": [],
             "log": [{"level": "info", "text": '[2026-11-16 10:00:00.000] [info] The app draws through "webGpu".'}],
             "splash": [state("0%", starting=True, logo=False, images=0), state("0%"), state("41%"), state("100%"), state("100%", ended=True)],
@@ -91,6 +92,13 @@ class WebStartReportTest:
         }
         for reason, report in cases.items():
             assert reason in WebStartReportTest.failure(report)
+
+    def test_an_app_that_quits_passes_with_the_status_0_and_fails_with_another_or_without_a_quit_that_the_check_waits_for(self):
+        WebStartReport.check(WebStartReportTest.report(stopped={"status": 0}), "webGpu", WebStartReportTest.PAGE, until_quit=True)
+
+        assert "ended the app with the status 1." in WebStartReportTest.failure(WebStartReportTest.report(stopped={"status": 1}))
+        with pytest.raises(BuildError, match="did not end the app within 180 seconds"):
+            WebStartReport.check(WebStartReportTest.report(expired=True), "webGpu", WebStartReportTest.PAGE, until_quit=True)
 
     def test_each_loading_out_of_order_names_its_reason(self):
         state = WebStartReportTest.state

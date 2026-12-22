@@ -42,7 +42,7 @@ class AppleLauncher:
     def run_on_mac(self, product: BuildProduct, launch: LaunchRequest, target: XcodeTarget, bundle: AppBundle) -> None:
         with RunningApp(self.context, product, launch, DevelopmentReach.LOOPBACK, bundle.package) as run:
             environment = AppleLauncher.CAPTURE if run.developing else None
-            command = [bundle.executable, *run.arguments]
+            command = [bundle.executable, *run.arguments, *run.launch_arguments]
             if target.name == "macos":
                 run.show("This Mac")
                 run.follow(command, environment=environment)
@@ -61,7 +61,7 @@ class AppleLauncher:
                 environment = {f"SIMCTL_CHILD_{name}": value for name, value in AppleLauncher.CAPTURE.items()} if run.developing else None
                 identifier = bundle.identifier
                 run.show(f"{simulator['name']}, simulator", lambda: self.terminate(udid, identifier))
-                command = ["xcrun", "simctl", "launch", "--console-pty", "--terminate-running-process", udid, identifier, *run.arguments]
+                command = ["xcrun", "simctl", "launch", "--console-pty", "--terminate-running-process", udid, identifier, *run.arguments, *run.launch_arguments]
                 run.follow(command, line=lambda line: AppleLauncher.simulator_line(identifier, line), environment=environment)
 
     def run_on_device(self, product: BuildProduct, launch: LaunchRequest, target: XcodeTarget, bundle: AppBundle) -> None:
@@ -80,7 +80,7 @@ class AppleLauncher:
             variables = ["--environment-variables", json.dumps(environment)]
             # The launch ends the app when it stops, as Ctrl+C does.
             run.show(f"{device.name}, device", lambda: run.process.interrupt())
-            command = ["xcrun", "devicectl", "device", "process", "launch", "--console", "--device", device.identifier, *variables, bundle.identifier, *run.arguments]
+            command = ["xcrun", "devicectl", "device", "process", "launch", "--console", "--device", device.identifier, *variables, bundle.identifier, *run.arguments, *run.launch_arguments]
             run.follow(command, line=AppleLauncher.device_line)
 
     def terminate(self, udid: str, identifier: str) -> None:

@@ -85,7 +85,7 @@ class AppleAppCheckTest:
         """Runs the check of one way of quitting on `app` and returns the ways that the check asked for."""
         mac = AppleAppCheckTest.Mac(app)
         recorded = RecordedCommands(tmp_path, answer=mac.answer)
-        AppleAppCheck(dataclasses.replace(recorded.context, clock=app.clock), lambda executable: app).check(AppleAppCheckTest.EXECUTABLE, way)
+        AppleAppCheck(dataclasses.replace(recorded.context, clock=app.clock), lambda executable, arguments: app).check(AppleAppCheckTest.EXECUTABLE, way)
         return mac.asked
 
     @staticmethod
@@ -138,7 +138,7 @@ class AppleAppCheckTest:
         recorded = RecordedCommands(tmp_path)
         recorded.context.process.attempt = lambda command, **options: Process.Answer(1, b"", b"")
         with pytest.raises(BuildError, match='Allow the app that runs the check, such as the terminal, in "Accessibility"'):
-            AppleAppCheck(dataclasses.replace(recorded.context, clock=app.clock), lambda executable: app).check(AppleAppCheckTest.EXECUTABLE, "closeButton")
+            AppleAppCheck(dataclasses.replace(recorded.context, clock=app.clock), lambda executable, arguments: app).check(AppleAppCheckTest.EXECUTABLE, "closeButton")
 
     def test_the_process_of_an_app_keeps_its_last_lines_and_ends_when_it_stops(self, tmp_path):
         ended = AppleAppCheck.Run(RecordedCommands(tmp_path).context.process, AppleAppCheckTest.script(tmp_path, "echo 'The app could not start.'\nexit 1"))
@@ -158,7 +158,7 @@ class AppleAppCheckTest:
 
     def test_a_request_that_the_check_cannot_serve_stops_it_before_anything_builds(self, tmp_path, monkeypatch):
         monkeypatch.setattr(Host, "system", staticmethod(lambda: "macos"))
-        check = AppleAppCheck(RecordedCommands(tmp_path).context, lambda executable: pytest.fail("The check started the app."))
+        check = AppleAppCheck(RecordedCommands(tmp_path).context, lambda executable, arguments: pytest.fail("The check started the app."))
         for target, device, api, problem in (
             ("ios-simulator", None, None, 'takes "--target macos" or "catalyst", not "ios-simulator"'),
             ("macos", "MAC", None, 'takes no "--device"'),

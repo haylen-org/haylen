@@ -26,8 +26,7 @@ class Application:
             stream.reconfigure(errors="replace")
         Terminated.install()
         parser, commands = Application.parser()
-        arguments = parser.parse_args()
-        command = commands[arguments.command_path]
+        arguments, command = Application.parse(parser, commands, sys.argv[1:])
 
         terminal = Terminal(sys.stdout, sys.stderr, os.environ, Repository.LOGS / f"{'-'.join(command.PATH)}.log", structured=arguments.json)
         terminal.verbose = arguments.verbose
@@ -47,6 +46,17 @@ class Application:
             raise SystemExit(128 + ended.number) from None
         if arguments.json:
             print(json.dumps({"ok": True, "result": result or {}}, indent=4, default=str))
+
+    @staticmethod
+    def parse(parser: argparse.ArgumentParser, commands: dict[tuple[str, ...], Command], words: list[str]) -> tuple[argparse.Namespace, Command]:
+        """Parses the words of a command line up to its first "--" and hands the command the words after it as `launch_arguments`, the launch arguments of the app, which only a command that hands them to an app takes."""
+        launch = words[words.index("--") + 1 :] if "--" in words else None
+        arguments = parser.parse_args(words if launch is None else words[: words.index("--")])
+        command = commands[arguments.command_path]
+        if launch is not None and not command.LAUNCH_ARGUMENTS:
+            parser.error(f'The command "haylen {" ".join(command.PATH)}" takes no launch arguments after "--". Only "haylen app run" and "haylen app check" hand them to the app.')
+        arguments.launch_arguments = tuple(launch or ())
+        return arguments, command
 
     @staticmethod
     def fail(error: HaylenError, terminal: Terminal, structured: bool) -> None:

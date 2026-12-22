@@ -143,4 +143,4 @@ class PlayerBackend(PlatformBackend):
         with RunningApp(self.context, product, launch, DevelopmentReach.LOOPBACK, package) as run:
             environment = PlayerBackend.METAL_CAPTURE if run.developing and Host.system() == "macos" else None
             run.show(f"{PlayerBackend.DEVICES[Host.system()]}, in the player")
-            run.follow([player, *run.arguments, *options, package], environment=environment)
+            run.follow([player, *run.arguments, *options, package, *run.launch_arguments], environment=environment)
