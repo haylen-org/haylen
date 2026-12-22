@@ -32,7 +32,7 @@
 
 namespace haylen::graphics3d {
 
-// Reads the glTF test files as models, makes them on the GPU through the asset type `model3d` and places them in a tree of 3D nodes.
+// Reads the glTF test files as models, makes them on the GPU through the asset type `model3d` and places them in a tree of 3D nodes, whose render world the frames fill.
 class Model3DTest : public ::testing::Test {
   protected:
     [[nodiscard]] static ModelData3D read(const std::string& path, const gpu::Device::Capabilities& device = {}) {
@@ -61,6 +61,7 @@ class Model3DTest : public ::testing::Test {
     test::EngineFixture app{test::GltfFiles::getPackageFiles()};
     std::shared_ptr<nodes::World> nodesWorld = app.engine().getService<nodes::NodesPlugin>().createWorld();
     std::shared_ptr<nodes3d::NodeTree3D> tree = nodesWorld->getTree<nodes3d::NodeTree3D>();
+    std::shared_ptr<RenderWorld3D> renderWorld = graphics().getRenderWorld(*nodesWorld);
 };
 
 // A skinned character keeps one skeleton of its joints and the nodes above them, its skin, its clip and the skinned mesh of its body.
@@ -223,7 +224,7 @@ TEST_F(Model3DTest, PlacesACharacterInATree) {
     EXPECT_TRUE(children[0].findComponent(graphics().getMeshType()).isValid());
 
     app.frames(1);
-    EXPECT_EQ(graphics().getRenderWorld(*nodesWorld)->size(), 1U);
+    EXPECT_EQ(renderWorld->size(), 1U);
 }
 
 // A mesh starts from the morph weights of its node, and the animation of the weights of the file moves them as the animator plays it, crossfading into the weights of a clip that keys the same node.
@@ -231,9 +232,8 @@ TEST_F(Model3DTest, AnimatesTheMorphWeightsOfAMesh) {
     const Model3D model = load("morph.glb");
     const nodes3d::Node3D root = graphics().instantiate(model, *tree, {}, {});
     app.frames(1);
-    const std::shared_ptr<RenderWorld3D> world = graphics().getRenderWorld(*nodesWorld);
-    ASSERT_EQ(world->size(), 1U);
-    EXPECT_EQ(world->getInstances().morphWeights[0], (std::vector<float>{0.25F, 0.75F}));
+    ASSERT_EQ(renderWorld->size(), 1U);
+    EXPECT_EQ(renderWorld->getInstances().morphWeights[0], (std::vector<float>{0.25F, 0.75F}));
 
     const animation3d::Animation3DPlugin& animation = app.engine().getService<animation3d::Animation3DPlugin>();
     animation3d::Animator3D animator(root.findComponent(animation.getAnimatorType()));
@@ -243,8 +243,8 @@ TEST_F(Model3DTest, AnimatesTheMorphWeightsOfAMesh) {
     app.frames(1);
     const nodes3d::Node3D quad = root.find("Quad");
     ASSERT_EQ(animator.getMorphWeights(quad).size(), 2U);
-    EXPECT_NEAR(world->getInstances().morphWeights[0][0], 0.5F, 1e-5F);
-    EXPECT_NEAR(world->getInstances().morphWeights[0][1], 0.5F, 1e-5F);
+    EXPECT_NEAR(renderWorld->getInstances().morphWeights[0][0], 0.5F, 1e-5F);
+    EXPECT_NEAR(renderWorld->getInstances().morphWeights[0][1], 0.5F, 1e-5F);
     EXPECT_TRUE(animator.getMorphWeights(root).empty());
 
     const animation3d::Track3D held({.target = "Quad", .property = "weights", .type = animation3d::Track3D::Type::Weights, .times = {0.0F, 1.0F}, .values = {1.0F, 1.0F, 1.0F, 1.0F}});
@@ -253,7 +253,7 @@ TEST_F(Model3DTest, AnimatesTheMorphWeightsOfAMesh) {
     states.play("Held", 0.0F, {.seconds = 1.0F});
     animator.setPaused(false);
     app.frames(1, 0.1);
-    const std::vector<float>& mixed = world->getInstances().morphWeights[0];
+    const std::vector<float>& mixed = renderWorld->getInstances().morphWeights[0];
     EXPECT_NEAR(mixed[0], 0.5F + (0.5F * 0.1F), 1e-4F);
     EXPECT_NEAR(mixed[1], 0.5F + (0.5F * 0.1F), 1e-4F);
 }
@@ -334,7 +334,7 @@ TEST_F(Model3DTest, PlacesTheHierarchyOfTheScene) {
     EXPECT_EQ(root.find("Root/Turned").getTransform(), model.getNodes()[3].transform);
 
     app.frames(1);
-    EXPECT_EQ(graphics().getRenderWorld(*nodesWorld)->size(), 4U);
+    EXPECT_EQ(renderWorld->size(), 4U);
 }
 
 } // namespace haylen::graphics3d
