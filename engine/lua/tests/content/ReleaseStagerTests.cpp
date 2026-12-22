@@ -37,10 +37,10 @@ class ReleaseStagerTest : public ::testing::Test {
         files.emplace("content/music/theme.ogg", test::TestFiles::randomBytes(400 * 1024, 3));
     }
 
-    [[nodiscard]] haylen::content::ReleaseStager::Layout stage(const std::filesystem::path& folder, haylen::content::ReleaseStager::Content content = haylen::content::ReleaseStager::Content::Required) const {
-        const haylen::content::ReleaseInspector inspector(release.getKeys(), {release.getSigningKey().getVerifyingKey()});
+    [[nodiscard]] tools::content::ReleaseStager::Layout stage(const std::filesystem::path& folder, tools::content::ReleaseStager::Content content = tools::content::ReleaseStager::Content::Required) const {
+        const tools::content::ReleaseInspector inspector(release.getKeys(), {release.getSigningKey().getVerifyingKey()});
         const haylen::core::AppConfig config = haylen::core::AppConfig::fromJson(haylen::core::Json::parse(kApp));
-        return haylen::content::ReleaseStager(inspector, config.content).stage(release.getFolder(), folder / "shipped", folder / "deferred", folder / "packs", content);
+        return tools::content::ReleaseStager(inspector, config.content).stage(release.getFolder(), folder / "shipped", folder / "deferred", folder / "packs", content);
     }
 
     test::ReleaseFixture release{std::make_shared<lua::content::BytecodeCompiler>()};
@@ -50,7 +50,7 @@ class ReleaseStagerTest : public ::testing::Test {
 
 TEST_F(ReleaseStagerTest, ShipsTheRequiredContentAndGivesEachPackItsOwnShards) {
     release.build(haylen::io::MemoryPackage("source", files));
-    const haylen::content::ReleaseStager::Layout layout = stage(work.getPath());
+    const tools::content::ReleaseStager::Layout layout = stage(work.getPath());
 
     ASSERT_EQ(layout.packs.size(), 1U);
     ASSERT_EQ(layout.packs.at("forest").size(), 1U);
@@ -62,13 +62,13 @@ TEST_F(ReleaseStagerTest, ShipsTheRequiredContentAndGivesEachPackItsOwnShards) {
 
     // An app without a server ships the later deliveries too, while a pack always goes to its store.
     test::TemporaryDirectory everything;
-    const haylen::content::ReleaseStager::Layout all = stage(everything.getPath(), haylen::content::ReleaseStager::Content::All);
+    const tools::content::ReleaseStager::Layout all = stage(everything.getPath(), tools::content::ReleaseStager::Content::All);
     EXPECT_TRUE(all.deferred.empty());
     EXPECT_EQ(all.shipped.size(), layout.shipped.size() + 1);
     EXPECT_EQ(all.packs.at("forest"), layout.packs.at("forest"));
 
     test::TemporaryDirectory web;
-    const haylen::content::ReleaseStager::Layout page = stage(web.getPath(), haylen::content::ReleaseStager::Content::None);
+    const tools::content::ReleaseStager::Layout page = stage(web.getPath(), tools::content::ReleaseStager::Content::None);
     EXPECT_EQ(page.shipped.size(), layout.shipped.size() - 1) << "A web page downloads the manifests and the app domain alone.";
 }
 

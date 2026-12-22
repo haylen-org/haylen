@@ -117,12 +117,12 @@ class UpdaterTest : public ::testing::Test {
         return files;
     }
 
-    haylen::content::ChannelPublisher::Publication publish(const Files& files, std::uint64_t appBuild = test::ReleaseFixture::kAppBuild) const {
+    tools::content::ChannelPublisher::Publication publish(const Files& files, std::uint64_t appBuild = test::ReleaseFixture::kAppBuild) const {
         return publish(files, release.getKeys(), release.getContentKeyId(), appBuild);
     }
 
-    haylen::content::ChannelPublisher::Publication publish(const Files& files, std::shared_ptr<const haylen::content::KeyRing> keys, const haylen::content::Digest& keyId, std::uint64_t appBuild = test::ReleaseFixture::kAppBuild) const {
-        const haylen::content::ChannelPublisher publisher(std::move(keys), keyId, release.getSharedSigningKey());
+    tools::content::ChannelPublisher::Publication publish(const Files& files, std::shared_ptr<const haylen::content::KeyRing> keys, const haylen::content::Digest& keyId, std::uint64_t appBuild = test::ReleaseFixture::kAppBuild) const {
+        const tools::content::ChannelPublisher publisher(std::move(keys), keyId, release.getSharedSigningKey());
         return publisher.publish(haylen::io::MemoryPackage("source", files), tree.getPath(), {.profile = std::string(test::ReleaseFixture::kProfile), .appBuild = appBuild, .channel = "stable", .release = release.getFolder()});
     }
 
@@ -890,7 +890,7 @@ TEST_F(UpdaterTest, SharesOneDownloadAmongRequestsAndKeepsItForTheOnesThatStay) 
 
 // A record whose bytes fail their checks fails its request and stops being wanted, so a request after the server serves it right downloads it again.
 TEST_F(UpdaterTest, DownloadsARecordAgainAfterItFailedItsChecks) {
-    const haylen::content::ChannelPublisher::Publication publication = publish(makeUpdate(2));
+    const tools::content::ChannelPublisher::Publication publication = publish(makeUpdate(2));
 
     // Every new pack serves records with a damaged byte in every block, while its header and its index stay whole.
     std::map<std::string, std::string> originals;

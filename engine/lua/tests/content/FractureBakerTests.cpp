@@ -41,7 +41,7 @@ class FractureBakerTest : public ::testing::Test {
     int run(const std::vector<std::string>& arguments) {
         output.str("");
         errors.str("");
-        return haylen::content::ContentTool(output, errors).run(arguments);
+        return tools::content::ContentTool(output, errors).run(arguments);
     }
 
     static constexpr std::array<std::uint16_t, 36> kBoxTriangles{0, 2, 1, 1, 2, 3, 4, 5, 6, 5, 7, 6, 0, 1, 4, 1, 5, 4, 2, 6, 3, 3, 6, 7, 0, 4, 2, 2, 4, 6, 1, 3, 5, 3, 7, 5};

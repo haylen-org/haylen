@@ -61,7 +61,7 @@ class CollisionBakerTest : public ::testing::Test {
     int run(const std::vector<std::string>& arguments) {
         output.str("");
         errors.str("");
-        return haylen::content::ContentTool(output, errors).run(arguments);
+        return tools::content::ContentTool(output, errors).run(arguments);
     }
 
     // The edge of a voxel of 100000 voxels in the box of 4 by 1 by 1 meters around the three boxes, about 3.4 centimeters, within which the faces of the hulls lie.

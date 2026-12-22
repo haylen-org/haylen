@@ -48,7 +48,7 @@ class ReleaseAcceptanceTest : public ::testing::Test {
         return std::search(file.begin(), file.end(), part.begin(), part.end()) != file.end();
     }
 
-    [[nodiscard]] haylen::content::ReleaseInspector makeInspector() const {
+    [[nodiscard]] tools::content::ReleaseInspector makeInspector() const {
         return {release.getKeys(), {release.getSigningKey().getVerifyingKey()}};
     }
 
@@ -87,14 +87,14 @@ TEST_F(ReleaseAcceptanceTest, SplitsALargeGameIntoShardsAndPatchesOnlyWhatChange
 
     const std::uint64_t target = 4 * kMegabyte;
     release.build(haylen::io::MemoryPackage("source", game), target);
-    const haylen::content::ReleaseInspector::Report base = makeInspector().inspect(release.getFolder());
+    const tools::content::ReleaseInspector::Report base = makeInspector().inspect(release.getFolder());
     ASSERT_GE(base.content.envelope.shards.size(), 6U);
     const auto before = test::ReleaseFiles::read(release.getFolder());
 
     game["content/world/region5.bin"][kMegabyte] ^= 1;
     release.build(haylen::io::MemoryPackage("source", game), target);
-    const haylen::content::ReleaseInspector::Report update = makeInspector().inspect(release.getFolder());
-    const haylen::content::ReleaseInspector::Difference difference = haylen::content::ReleaseInspector::compare(base.content, update.content);
+    const tools::content::ReleaseInspector::Report update = makeInspector().inspect(release.getFolder());
+    const tools::content::ReleaseInspector::Difference difference = tools::content::ReleaseInspector::compare(base.content, update.content);
     EXPECT_EQ(difference.newShards.size(), 1U);
     EXPECT_LE(difference.downloadBytes, 4 * kMegabyte) << "An update downloads the chunks around the change, never the game.";
     EXPECT_EQ(difference.changedFiles, std::vector<std::string>{"content/world/region5.bin"});

@@ -36,7 +36,7 @@ ContentAppFixture::Files ContentAppFixture::makeGame() const {
 }
 
 void ContentAppFixture::publish(const Files& files) const {
-    const content::ChannelPublisher publisher(release.getKeys(), release.getContentKeyId(), release.getSharedSigningKey());
+    const tools::content::ChannelPublisher publisher(release.getKeys(), release.getContentKeyId(), release.getSharedSigningKey());
     (void)publisher.publish(io::MemoryPackage("source", files), tree.getPath(), {.profile = std::string(ReleaseFixture::kProfile), .appBuild = ReleaseFixture::kAppBuild, .channel = "stable", .release = release.getFolder()});
 }
 
@@ -48,7 +48,7 @@ std::filesystem::path ContentAppFixture::shipWithoutContent() {
         std::filesystem::copy_file(release.getFolder() / manifest, folder / manifest);
     }
 
-    const content::ReleaseInspector inspector(release.getKeys(), {release.getSigningKey().getVerifyingKey()});
+    const tools::content::ReleaseInspector inspector(release.getKeys(), {release.getSigningKey().getVerifyingKey()});
     for (const content::ShardReference& shard : inspector.inspect(release.getFolder()).app.envelope.shards) {
         std::filesystem::copy_file(release.getFolder() / shard.getFileName(), folder / shard.getFileName());
     }
@@ -66,8 +66,8 @@ void ContentAppFixture::setPacksStatus(int status) {
 
 std::filesystem::path ContentAppFixture::ship() {
     const std::filesystem::path folder = shipped.getPath() / std::to_string(++ships);
-    const content::ReleaseInspector inspector(release.getKeys(), {release.getSigningKey().getVerifyingKey()});
-    (void)content::ReleaseStager(inspector, {}).stage(release.getFolder(), folder, std::nullopt, std::nullopt);
+    const tools::content::ReleaseInspector inspector(release.getKeys(), {release.getSigningKey().getVerifyingKey()});
+    (void)tools::content::ReleaseStager(inspector, {}).stage(release.getFolder(), folder, std::nullopt, std::nullopt);
     return folder;
 }
 

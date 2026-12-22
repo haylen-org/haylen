@@ -30,14 +30,14 @@ class KeyStoreTest : public ::testing::Test {
     }
 
     void writeIndex(const haylen::core::Json& index) const {
-        test::TestFiles::write(getFolder() / haylen::content::KeyStore::kIndexFile, index.dump());
+        test::TestFiles::write(getFolder() / tools::content::KeyStore::kIndexFile, index.dump());
     }
 
     test::TemporaryDirectory directory;
 };
 
 TEST_F(KeyStoreTest, CreatesKeysThatOnlyTheirOwnerReads) {
-    const haylen::content::KeyStore created = haylen::content::KeyStore::create(getFolder(), "com.haylen.app.tests");
+    const tools::content::KeyStore created = tools::content::KeyStore::create(getFolder(), "com.haylen.app.tests");
     ASSERT_EQ(created.getContentKeyIds().size(), 1U);
     EXPECT_TRUE(created.getContentKeys()->contains(created.getActiveKeyId()));
 
@@ -47,25 +47,25 @@ TEST_F(KeyStoreTest, CreatesKeysThatOnlyTheirOwnerReads) {
         test::PrivateFiles::expectOwnerOnly(entry.path());
     }
 
-    const haylen::content::KeyStore opened = haylen::content::KeyStore::open(getFolder());
+    const tools::content::KeyStore opened = tools::content::KeyStore::open(getFolder());
     EXPECT_EQ(opened.getIdentifier(), "com.haylen.app.tests");
     EXPECT_EQ(opened.getContentKeyIds(), created.getContentKeyIds());
     EXPECT_EQ(opened.getSigningKey()->getVerifyingKey().getId(), created.getSigningKey()->getVerifyingKey().getId());
-    EXPECT_THROW((void)haylen::content::KeyStore::create(getFolder(), "com.haylen.app.tests"), std::invalid_argument) << "Existing keys are never replaced.";
+    EXPECT_THROW((void)tools::content::KeyStore::create(getFolder(), "com.haylen.app.tests"), std::invalid_argument) << "Existing keys are never replaced.";
 
-    const haylen::content::KeyStore other = haylen::content::KeyStore::create(directory.getPath() / "other", "com.haylen.app.tests");
+    const tools::content::KeyStore other = tools::content::KeyStore::create(directory.getPath() / "other", "com.haylen.app.tests");
     EXPECT_NE(other.getActiveKeyId(), created.getActiveKeyId()) << "Every key folder holds keys of its own.";
-    expectError("The keys of an app need the identifier of the app.", [&] { (void)haylen::content::KeyStore::create(directory.getPath() / "unnamed", ""); });
+    expectError("The keys of an app need the identifier of the app.", [&] { (void)tools::content::KeyStore::create(directory.getPath() / "unnamed", ""); });
     EXPECT_FALSE(std::filesystem::exists(directory.getPath() / "unnamed"));
 }
 
 TEST_F(KeyStoreTest, RotatesContentKeysAndKeepsTheEarlierOnes) {
-    haylen::content::KeyStore store = haylen::content::KeyStore::create(getFolder(), "com.haylen.app.tests");
+    tools::content::KeyStore store = tools::content::KeyStore::create(getFolder(), "com.haylen.app.tests");
     const haylen::content::Digest first = store.getActiveKeyId();
     store.rotate();
     EXPECT_NE(store.getActiveKeyId(), first);
 
-    const haylen::content::KeyStore opened = haylen::content::KeyStore::open(getFolder());
+    const tools::content::KeyStore opened = tools::content::KeyStore::open(getFolder());
     ASSERT_EQ(opened.getContentKeyIds().size(), 2U);
     EXPECT_EQ(opened.getContentKeyIds().front(), first);
     EXPECT_EQ(opened.getActiveKeyId(), store.getActiveKeyId());
@@ -73,39 +73,39 @@ TEST_F(KeyStoreTest, RotatesContentKeysAndKeepsTheEarlierOnes) {
 }
 
 TEST_F(KeyStoreTest, RefusesDamagedKeyFolders) {
-    const haylen::content::KeyStore store = haylen::content::KeyStore::create(getFolder(), "com.haylen.app.tests");
+    const tools::content::KeyStore store = tools::content::KeyStore::create(getFolder(), "com.haylen.app.tests");
     const std::filesystem::path contentKey = getFolder() / ("content-" + store.getActiveKeyId().toHex() + ".key");
-    EXPECT_THROW((void)haylen::content::KeyStore::open(directory.getPath() / "missing"), std::runtime_error);
+    EXPECT_THROW((void)tools::content::KeyStore::open(directory.getPath() / "missing"), std::runtime_error);
 
     // An index that is no JSON, that names a content key by anything but its ID or that names another signing key than the folder holds is never used.
-    const haylen::core::Json valid = haylen::core::Json::parse(test::TestFiles::readText(getFolder() / haylen::content::KeyStore::kIndexFile));
+    const haylen::core::Json valid = haylen::core::Json::parse(test::TestFiles::readText(getFolder() / tools::content::KeyStore::kIndexFile));
     const std::string damaged = "The key folder \"" + getFolder().generic_string() + "\" is damaged or was not made by Haylen. Restore it from a backup, since every release of the app needs its keys.";
-    test::TestFiles::write(getFolder() / haylen::content::KeyStore::kIndexFile, "keys");
-    expectError(damaged, [&] { (void)haylen::content::KeyStore::open(getFolder()); });
+    test::TestFiles::write(getFolder() / tools::content::KeyStore::kIndexFile, "keys");
+    expectError(damaged, [&] { (void)tools::content::KeyStore::open(getFolder()); });
     haylen::core::Json changed = valid;
     changed["contentKeys"] = haylen::core::Json::array({"abc"});
     writeIndex(changed);
-    expectError(damaged, [&] { (void)haylen::content::KeyStore::open(getFolder()); });
+    expectError(damaged, [&] { (void)tools::content::KeyStore::open(getFolder()); });
     changed = valid;
     changed["signingKey"] = store.getActiveKeyId().toHex();
     writeIndex(changed);
-    expectError("The file \"" + (getFolder() / haylen::content::KeyStore::kSigningKeyFile).generic_string() + "\" holds another signing key than \"keys.json\" names.", [&] { (void)haylen::content::KeyStore::open(getFolder()); });
+    expectError("The file \"" + (getFolder() / tools::content::KeyStore::kSigningKeyFile).generic_string() + "\" holds another signing key than \"keys.json\" names.", [&] { (void)tools::content::KeyStore::open(getFolder()); });
     writeIndex(valid);
-    EXPECT_EQ(haylen::content::KeyStore::open(getFolder()).getContentKeyIds(), store.getContentKeyIds());
+    EXPECT_EQ(tools::content::KeyStore::open(getFolder()).getContentKeyIds(), store.getContentKeyIds());
 
     // A key file that holds another key than its name says is never used.
-    std::filesystem::copy_file(getFolder() / haylen::content::KeyStore::kSigningKeyFile, contentKey, std::filesystem::copy_options::overwrite_existing);
-    EXPECT_THROW((void)haylen::content::KeyStore::open(getFolder()), std::runtime_error);
+    std::filesystem::copy_file(getFolder() / tools::content::KeyStore::kSigningKeyFile, contentKey, std::filesystem::copy_options::overwrite_existing);
+    EXPECT_THROW((void)tools::content::KeyStore::open(getFolder()), std::runtime_error);
 
     // A key file shorter or longer than a key is never read as one.
     const std::string sizeError = "The key file \"" + contentKey.generic_string() + "\" is missing or does not hold the 32 bytes of a key.";
     std::filesystem::resize_file(contentKey, 33);
-    expectError(sizeError, [&] { (void)haylen::content::KeyStore::open(getFolder()); });
+    expectError(sizeError, [&] { (void)tools::content::KeyStore::open(getFolder()); });
     std::filesystem::resize_file(contentKey, 16);
-    expectError(sizeError, [&] { (void)haylen::content::KeyStore::open(getFolder()); });
+    expectError(sizeError, [&] { (void)tools::content::KeyStore::open(getFolder()); });
 
-    test::TestFiles::write(getFolder() / haylen::content::KeyStore::kIndexFile, R"({"identifier": "com.haylen.app.tests"})");
-    EXPECT_THROW((void)haylen::content::KeyStore::open(getFolder()), std::runtime_error);
+    test::TestFiles::write(getFolder() / tools::content::KeyStore::kIndexFile, R"({"identifier": "com.haylen.app.tests"})");
+    EXPECT_THROW((void)tools::content::KeyStore::open(getFolder()), std::runtime_error);
 }
 
 } // namespace haylen::lua::content

@@ -38,9 +38,9 @@ class ContentPackTest : public test::ContentAppFixture {
         game["haylen.json"] = test::TestFiles::bytes(manifest);
         game.emplace("content/expansion/island.json", test::TestFiles::bytes(R"({"palms": 7})"));
         release.build(haylen::io::MemoryPackage("source", game));
-        const haylen::content::ReleaseInspector inspector(release.getKeys(), {release.getSigningKey().getVerifyingKey()});
+        const tools::content::ReleaseInspector inspector(release.getKeys(), {release.getSigningKey().getVerifyingKey()});
         const haylen::core::AppConfig config = haylen::core::AppConfig::fromJson(haylen::core::Json::parse(manifest));
-        (void)haylen::content::ReleaseStager(inspector, config.content).stage(release.getFolder(), shipped.getPath() / "app", std::nullopt, shipped.getPath() / "packs", haylen::content::ReleaseStager::Content::All);
+        (void)tools::content::ReleaseStager(inspector, config.content).stage(release.getFolder(), shipped.getPath() / "app", std::nullopt, shipped.getPath() / "packs", tools::content::ReleaseStager::Content::All);
     }
 
     // Loads an asset of the expansion and returns the error of the load, empty once the asset loaded.

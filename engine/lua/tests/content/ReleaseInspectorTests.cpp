@@ -37,7 +37,7 @@ class ReleaseInspectorTest : public ::testing::Test {
         return files;
     }
 
-    [[nodiscard]] haylen::content::ReleaseInspector makeInspector() const {
+    [[nodiscard]] tools::content::ReleaseInspector makeInspector() const {
         return {release.getKeys(), {release.getSigningKey().getVerifyingKey()}};
     }
 
@@ -56,7 +56,7 @@ class ReleaseInspectorTest : public ::testing::Test {
 TEST_F(ReleaseInspectorTest, ShowsTheFilesChunksAndShardsOfARelease) {
     const Files files = makeFiles();
     release.build(haylen::io::MemoryPackage("source", files));
-    const haylen::content::ReleaseInspector::Report report = makeInspector().inspect(release.getFolder());
+    const tools::content::ReleaseInspector::Report report = makeInspector().inspect(release.getFolder());
 
     EXPECT_EQ(report.app.envelope.domain, haylen::content::Manifest::Domain::App);
     EXPECT_EQ(report.app.envelope.profile, test::ReleaseFixture::kProfile);
@@ -66,9 +66,9 @@ TEST_F(ReleaseInspectorTest, ShowsTheFilesChunksAndShardsOfARelease) {
 
     // The copy of the large file stores nothing, which the totals show as the saving of deduplication.
     const std::uint64_t large = files.at("content/world/terrain.bin").size();
-    EXPECT_EQ(haylen::content::ReleaseInspector::getFileBytes(report.content) - haylen::content::ReleaseInspector::getChunkBytes(report.content), large);
-    EXPECT_LT(haylen::content::ReleaseInspector::getStoredBytes(report.content), 2 * large);
-    const haylen::content::ReleaseInspector::File& terrain = report.content.files.back();
+    EXPECT_EQ(tools::content::ReleaseInspector::getFileBytes(report.content) - tools::content::ReleaseInspector::getChunkBytes(report.content), large);
+    EXPECT_LT(tools::content::ReleaseInspector::getStoredBytes(report.content), 2 * large);
+    const tools::content::ReleaseInspector::File& terrain = report.content.files.back();
     EXPECT_EQ(terrain.path, "content/world/terrain.bin");
     ASSERT_GT(terrain.chunks.size(), 1U);
     EXPECT_EQ(terrain.chunks.back().offset + terrain.chunks.back().plainSize, large);
@@ -77,15 +77,15 @@ TEST_F(ReleaseInspectorTest, ShowsTheFilesChunksAndShardsOfARelease) {
 TEST_F(ReleaseInspectorTest, ComparesTwoReleases) {
     Files files = makeFiles();
     release.build(haylen::io::MemoryPackage("source", files));
-    const haylen::content::ReleaseInspector::Report before = makeInspector().inspect(release.getFolder());
+    const tools::content::ReleaseInspector::Report before = makeInspector().inspect(release.getFolder());
 
     files["content/data/config.json"] = test::TestFiles::bytes(R"({"level": 4})");
     files.erase("content/data/removed.json");
     files["content/data/added.json"] = test::TestFiles::bytes(R"({"added": true})");
     release.build(haylen::io::MemoryPackage("source", files));
-    const haylen::content::ReleaseInspector::Report after = makeInspector().inspect(release.getFolder());
+    const tools::content::ReleaseInspector::Report after = makeInspector().inspect(release.getFolder());
 
-    const haylen::content::ReleaseInspector::Difference content = haylen::content::ReleaseInspector::compare(before.content, after.content);
+    const tools::content::ReleaseInspector::Difference content = tools::content::ReleaseInspector::compare(before.content, after.content);
     EXPECT_EQ(content.newChunks, 2U);
     EXPECT_EQ(content.removedChunks, 2U);
     EXPECT_EQ(content.addedFiles, std::vector<std::string>{"content/data/added.json"});
@@ -94,7 +94,7 @@ TEST_F(ReleaseInspectorTest, ComparesTwoReleases) {
     ASSERT_EQ(content.newShards.size(), 1U);
     EXPECT_LT(content.downloadBytes, 1024U) << "An app downloads only the records of the new chunks.";
 
-    const haylen::content::ReleaseInspector::Difference app = haylen::content::ReleaseInspector::compare(before.app, after.app);
+    const tools::content::ReleaseInspector::Difference app = tools::content::ReleaseInspector::compare(before.app, after.app);
     EXPECT_EQ(app.newChunks, 0U);
     EXPECT_TRUE(app.newShards.empty());
 }
@@ -103,13 +103,13 @@ TEST_F(ReleaseInspectorTest, ComparesTwoReleases) {
 TEST_F(ReleaseInspectorTest, NamesTheFilesWhoseDeliveryChanged) {
     Files files = makeFiles();
     release.build(haylen::io::MemoryPackage("source", files));
-    const haylen::content::ReleaseInspector::Report before = makeInspector().inspect(release.getFolder());
+    const tools::content::ReleaseInspector::Report before = makeInspector().inspect(release.getFolder());
 
     files["haylen.json"] = test::TestFiles::bytes(R"({"name": "Release Test", "identifier": "com.haylen.app.tests", "content": {"delivery": [{"match": "world/**", "mode": "onDemand"}]}})");
     release.build(haylen::io::MemoryPackage("source", files));
-    const haylen::content::ReleaseInspector::Report after = makeInspector().inspect(release.getFolder());
+    const tools::content::ReleaseInspector::Report after = makeInspector().inspect(release.getFolder());
 
-    const haylen::content::ReleaseInspector::Difference content = haylen::content::ReleaseInspector::compare(before.content, after.content);
+    const tools::content::ReleaseInspector::Difference content = tools::content::ReleaseInspector::compare(before.content, after.content);
     EXPECT_TRUE(content.changedFiles.empty());
     ASSERT_EQ(content.redeliveredFiles.size(), 2U);
     EXPECT_EQ(content.redeliveredFiles.front().path, "content/world/copy.bin");
@@ -122,17 +122,17 @@ TEST_F(ReleaseInspectorTest, DeliversTheFilesOfAPreloadGroupThatARuleNames) {
     files["haylen.json"] = test::TestFiles::bytes(R"({"name": "Release Test", "identifier": "com.haylen.app.tests", "content": {"groups": "groups.json", "delivery": [{"group": "world", "mode": "onDemand"}]}})");
     files["content/groups.json"] = test::TestFiles::bytes(R"({"groups": {"world": ["world/"]}})");
     release.build(haylen::io::MemoryPackage("source", files));
-    const haylen::content::ReleaseInspector::Report report = makeInspector().inspect(release.getFolder());
+    const tools::content::ReleaseInspector::Report report = makeInspector().inspect(release.getFolder());
 
-    for (const haylen::content::ReleaseInspector::File& file : report.content.files) {
+    for (const tools::content::ReleaseInspector::File& file : report.content.files) {
         EXPECT_EQ(file.delivery, file.path.starts_with("content/world/") ? haylen::content::Delivery::OnDemand : haylen::content::Delivery::Required) << file.path;
     }
 }
 
 TEST_F(ReleaseInspectorTest, VerifiesEveryByteOfARelease) {
     release.build(haylen::io::MemoryPackage("source", makeFiles()));
-    const haylen::content::ReleaseInspector inspector = makeInspector();
-    const haylen::content::ReleaseInspector::Verification verification = inspector.verify(release.getFolder());
+    const tools::content::ReleaseInspector inspector = makeInspector();
+    const tools::content::ReleaseInspector::Verification verification = inspector.verify(release.getFolder());
     EXPECT_EQ(verification.files, 6U);
     EXPECT_EQ(verification.shards, 2U);
 
@@ -169,10 +169,10 @@ TEST_F(ReleaseInspectorTest, CountsAShardThatBothDomainsNameOnce) {
     const std::string config = R"({"name": "Release Test", "identifier": "com.haylen.app.tests"})";
     const std::vector<std::uint8_t> module = lua::content::BytecodeCompiler().compile("loaded = true", "source/main.lua");
     release.build({{"haylen.json", config}, {"source/main.lua", "loaded = true"}, {"content/a.json", config}, {"content/b.bin", std::string(module.begin(), module.end())}});
-    const haylen::content::ReleaseInspector::Report report = makeInspector().inspect(release.getFolder());
+    const tools::content::ReleaseInspector::Report report = makeInspector().inspect(release.getFolder());
     ASSERT_EQ(report.app.envelope.shards, report.content.envelope.shards);
 
-    const haylen::content::ReleaseInspector::Verification verification = makeInspector().verify(release.getFolder());
+    const tools::content::ReleaseInspector::Verification verification = makeInspector().verify(release.getFolder());
     EXPECT_EQ(verification.shards, 1U);
     EXPECT_EQ(verification.files, 4U);
 }

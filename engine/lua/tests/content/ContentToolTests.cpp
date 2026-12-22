@@ -31,7 +31,7 @@ class ContentToolTest : public ::testing::Test {
     int run(std::vector<std::string> arguments) {
         output.str("");
         errors.str("");
-        return haylen::content::ContentTool(output, errors).run(arguments);
+        return tools::content::ContentTool(output, errors).run(arguments);
     }
 
     [[nodiscard]] std::string getPath(const std::string& name) const {

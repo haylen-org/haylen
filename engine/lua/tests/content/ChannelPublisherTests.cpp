@@ -40,7 +40,7 @@ class ChannelPublisherTest : public ::testing::Test {
         return files;
     }
 
-    haylen::content::ChannelPublisher::Publication publish(const std::string& level) const {
+    tools::content::ChannelPublisher::Publication publish(const std::string& level) const {
         return publisher.publish(haylen::io::MemoryPackage("source", makeFiles(level)), tree.getPath(), {.profile = "desktop", .appBuild = 7, .channel = "stable"});
     }
 
@@ -63,16 +63,16 @@ class ChannelPublisherTest : public ::testing::Test {
     test::ReleaseFixture fixture{std::make_shared<lua::content::BytecodeCompiler>()};
     test::TemporaryDirectory tree;
     std::shared_ptr<const haylen::content::SigningKey> signingKey;
-    haylen::content::ChannelPublisher publisher;
+    tools::content::ChannelPublisher publisher;
 };
 
 TEST_F(ChannelPublisherTest, PublishesGenerationsThatOnlyAddFiles) {
-    const haylen::content::ChannelPublisher::Publication first = publish("3");
+    const tools::content::ChannelPublisher::Publication first = publish("3");
     EXPECT_EQ(first.generation, 1U);
     ASSERT_EQ(first.newPacks.size(), 1U);
     const auto before = test::ReleaseFiles::read(tree.getPath());
 
-    const haylen::content::ChannelPublisher::Publication second = publish("4");
+    const tools::content::ChannelPublisher::Publication second = publish("4");
     EXPECT_EQ(second.generation, 2U);
     EXPECT_EQ(second.statistics.newChunks, 1U);
     ASSERT_EQ(second.newPacks.size(), 1U);
@@ -107,7 +107,7 @@ TEST_F(ChannelPublisherTest, LeavesTheChannelAsItWasWhenAPublishFails) {
     // A file under the name of the next pack with other bytes stops the publish, since a published file never changes. A copy of the tree tells the name of that pack.
     const test::TemporaryDirectory copy;
     std::filesystem::copy(tree.getPath(), copy.getPath(), std::filesystem::copy_options::recursive);
-    const haylen::content::ChannelPublisher::Publication probe = publisher.publish(haylen::io::MemoryPackage("source", makeFiles("4")), copy.getPath(), {.profile = "desktop", .appBuild = 7, .channel = "stable"});
+    const tools::content::ChannelPublisher::Publication probe = publisher.publish(haylen::io::MemoryPackage("source", makeFiles("4")), copy.getPath(), {.profile = "desktop", .appBuild = 7, .channel = "stable"});
     ASSERT_FALSE(probe.newPacks.empty());
     const std::filesystem::path taken = tree.getPath() / haylen::content::PublicationLayout::getPackPath(probe.newPacks.front());
     std::filesystem::create_directories(taken.parent_path());
@@ -120,7 +120,7 @@ TEST_F(ChannelPublisherTest, LeavesTheChannelAsItWasWhenAPublishFails) {
 }
 
 TEST_F(ChannelPublisherTest, VerifiesThePacksItKeepsBeforeTheChannelMoves) {
-    const haylen::content::ChannelPublisher::Publication first = publish("3");
+    const tools::content::ChannelPublisher::Publication first = publish("3");
     ASSERT_EQ(first.newPacks.size(), 1U);
     const haylen::content::ShardReference kept = first.newPacks.front();
     const std::filesystem::path keptFile = tree.getPath() / haylen::content::PublicationLayout::getPackPath(kept);
@@ -137,8 +137,8 @@ TEST_F(ChannelPublisherTest, VerifiesThePacksItKeepsBeforeTheChannelMoves) {
 }
 
 TEST_F(ChannelPublisherTest, RefusesTreesWhosePointersAndManifestsDisagree) {
-    const haylen::content::ChannelPublisher::Publication first = publish("3");
-    const haylen::content::ChannelPublisher::Publication second = publish("4");
+    const tools::content::ChannelPublisher::Publication first = publish("3");
+    const tools::content::ChannelPublisher::Publication second = publish("4");
     const std::filesystem::path channels = tree.getPath() / haylen::content::PublicationLayout::kChannelsFolder;
     const std::filesystem::path current = tree.getPath() / haylen::content::PublicationLayout::getManifestPath(second.manifest);
 
@@ -160,17 +160,17 @@ TEST_F(ChannelPublisherTest, RefusesTreesWhosePointersAndManifestsDisagree) {
 TEST_F(ChannelPublisherTest, CompactsWhatNoChannelReaches) {
     (void)publish("3");
     (void)publish("4");
-    const haylen::content::ChannelPublisher::Publication last = publish("5");
+    const tools::content::ChannelPublisher::Publication last = publish("5");
     EXPECT_THROW((void)publisher.compact(tree.getPath(), 0), std::invalid_argument);
     const test::TemporaryDirectory empty;
     EXPECT_THROW((void)publisher.compact(empty.getPath(), 1), std::invalid_argument) << "A folder without channels is no publication tree.";
     std::filesystem::create_directories(empty.getPath() / haylen::content::PublicationLayout::kChannelsFolder);
-    const haylen::content::ChannelPublisher::Compaction nothing = publisher.compact(empty.getPath(), 1);
+    const tools::content::ChannelPublisher::Compaction nothing = publisher.compact(empty.getPath(), 1);
     EXPECT_EQ(nothing.manifests + nothing.packs + nothing.bytes, 0U) << "A tree that has published nothing yet has nothing to remove.";
 
     // Files of the channels folder that are no channel pointers stay as they are.
     test::TestFiles::write(tree.getPath() / haylen::content::PublicationLayout::kChannelsFolder / "notes.txt", "notes");
-    const haylen::content::ChannelPublisher::Compaction compaction = publisher.compact(tree.getPath(), 1);
+    const tools::content::ChannelPublisher::Compaction compaction = publisher.compact(tree.getPath(), 1);
     EXPECT_EQ(compaction.manifests, 2U);
     EXPECT_EQ(compaction.packs, 1U) << "The pack of the second generation goes, while the first one still holds the large file of the last one.";
     EXPECT_TRUE(std::filesystem::exists(tree.getPath() / haylen::content::PublicationLayout::kChannelsFolder / "notes.txt"));

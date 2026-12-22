@@ -6,5 +6,5 @@
 
 // Entry point of `haylen-content`, which runs the command line it was given.
 int main(int argc, char* argv[]) {
-    return haylen::content::ContentTool(std::cout, std::cerr).run(std::vector<std::string>(argv + 1, argv + argc));
+    return haylen::tools::content::ContentTool(std::cout, std::cerr).run(std::vector<std::string>(argv + 1, argv + argc));
 }
