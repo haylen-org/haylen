@@ -27,7 +27,7 @@ class ShadowPlanner3D final {
     static constexpr std::size_t kMaxLocalTiles = 128;
     static constexpr std::size_t kMaxTiles = kCascades + kMaxLocalTiles;
 
-    // The bits of the pipeline of a caster, past those of its mesh: an alpha mask, a base color texture and colors of the vertices that its alpha reads, back faces that cast too, a skin that bends its mesh, morph targets that move it, the moments of the variance filters, which it writes as a color, the transmittance map, which a transparent caster writes the light it lets through into, the normals and tangents of a mesh that the hooks of a surface shader read, which a caster variant without them leaves out, and the extensions of a masked standard surface whose alpha comes through them.
+    // The bits of the pipeline of a caster, past those of its mesh: an alpha mask, a base color texture and colors of the vertices that its alpha reads, back faces that cast too, a skin that bends its mesh, morph targets that move it, the moments of the variance filters, which it writes as a color, the transmittance map, which a transparent caster writes the light it lets through into, the normals and tangents of a mesh that the hooks of a surface shader read, which a caster variant without them leaves out, the extensions of a masked standard surface whose alpha comes through them, and the projection of such a surface on a mesh without texture coordinates, which reads its base color texture along the projection.
     static constexpr std::uint32_t kMaskBit = 1;
     static constexpr std::uint32_t kTextureBit = 2;
     static constexpr std::uint32_t kColorBit = 4;
@@ -39,6 +39,7 @@ class ShadowPlanner3D final {
     static constexpr std::uint32_t kNormalBit = 1U << 16U;
     static constexpr std::uint32_t kTangentBit = 1U << 17U;
     static constexpr std::uint32_t kExtensionsBit = 1U << 18U;
+    static constexpr std::uint32_t kProjectedBit = 1U << 19U;
 
     // The numbers of the filters of the shadows in the first number of the filter of a tile, which the lit surfaces read.
     static constexpr float kPcfMode = 0.0F;

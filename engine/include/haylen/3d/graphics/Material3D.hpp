@@ -101,7 +101,7 @@ class Material3D final {
         TextureTransform occlusionTransform{};
         TextureTransform emissiveTransform{};
 
-        // The projection of the five textures, with the repeats of a texture in each meter of the projection and the sharpness of the blend between its planes, from 1 for a soft blend upward, whose coordinates the transform of each texture turns as it turns texture coordinates. Stochastic tiling reads each texture three times, shifted at random over a grid of triangles, so a texture that repeats over a large surface shows no grid. A projection and stochastic tiling draw on a mesh with texture coordinates, through the variants of the feature `materialExtensions`.
+        // The projection of the five textures, with the repeats of a texture in each meter of the projection and the sharpness of the blend between its planes, from 1 for a soft blend upward, whose coordinates the transform of each texture turns as it turns texture coordinates. Stochastic tiling reads each texture three times, shifted at random over a grid of triangles, so a texture that repeats over a large surface shows no grid. A projection draws on any mesh, and on a mesh without texture coordinates it reads its textures along the projection alone, while stochastic tiling without a projection draws on a mesh with texture coordinates, both through the variants of the feature `materialExtensions`.
         Projection projection = Projection::Uv;
         float projectionScale = 1.0F;
         float projectionSharpness = 4.0F;

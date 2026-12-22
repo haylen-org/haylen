@@ -36,7 +36,7 @@ std::uint32_t ShadowPlanner3D::getCasterBits(const Mesh3D& mesh, const Material3
         bits |= kMaskBit;
     }
 
-    // The hooks of a surface shader read the texture coordinates, the colors, the normals and the tangents of the vertices whatever the material, while the standard surface reads only the texture coordinates and the colors, for the alpha of a mask.
+    // The hooks of a surface shader read the texture coordinates, the colors, the normals and the tangents of the vertices whatever the material, while the standard surface reads only the texture coordinates and the colors, for the alpha of a mask, or its projection on a mesh without texture coordinates.
     const bool custom = material.hasShader();
     const bool extended = masked && !custom && material.hasExtendedAlpha();
     if ((custom || masked) && mesh.has(MeshData3D::Semantic::Uv0) && (custom || options.baseColorTexture.isValid() || extended)) {
@@ -45,6 +45,10 @@ std::uint32_t ShadowPlanner3D::getCasterBits(const Mesh3D& mesh, const Material3
 
     if (extended) {
         bits |= kExtensionsBit;
+    }
+
+    if (extended && !mesh.has(MeshData3D::Semantic::Uv0) && options.projection != Material3D::Projection::Uv) {
+        bits |= kProjectedBit;
     }
 
     if ((custom || masked) && mesh.has(MeshData3D::Semantic::Color)) {

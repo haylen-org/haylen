@@ -910,6 +910,9 @@ struct Renderer3D::State {
     // The extensions of a material pick programs of their own at a bit past every key of the pipelines but their own, which the views and the passes that read only the alpha of a material ask for, while the sort keys of the draws leave it out, since the material of a draw is part of its key.
     static constexpr std::uint64_t kExtensionsBit = 1ULL << 54U;
 
+    // A standard surface that projects its textures on a mesh without texture coordinates reads them along the projection through programs of their own, at a bit past the extensions, whose variants it always takes.
+    static constexpr std::uint64_t kProjectedBit = 1ULL << 55U;
+
     // The format of the transmittance map of the shadows, which a device draws into and blends for it, as half floats that keep the depth of the nearest transparent caster in their alpha.
     static constexpr gpu::Device::PixelFormat kTransmittanceFormat = gpu::Device::PixelFormat::Rgba16Float;
 
@@ -1004,7 +1007,7 @@ struct Renderer3D::State {
     static constexpr std::string_view kExtensionsFeature = "extensions";
 
     // The features of the surface program that the bits of a draw ask for, in no order, since a variant takes the features in the order that its shader declares them.
-    static constexpr std::array<std::pair<std::uint64_t, std::string_view>, 19> kFeatureBits{{{kSoftBit, "soft"}, {kLitBit, "lit"}, {kExtensionsBit, kExtensionsFeature}, {kNormalBit, "normal"}, {kTangentBit, "tangent"}, {kMapsBit, "maps"}, {kTextureBit, "uv"}, {kColorBit, "color"}, {kMaskBit, "mask"}, {kShadowBit, "shadows"}, {kPcssBit, "pcss"}, {kMomentsBit, "moments"}, {kOcclusionBit, "occlusion"}, {kTransmissionBit, "transmission"}, {kMotionBit, "motion"}, {kLogDepthBit, "logdepth"}, {kSkinBit, "skin"}, {kMorphBit, "morph"}, {kTransmittanceBit, "transmittance"}}};
+    static constexpr std::array<std::pair<std::uint64_t, std::string_view>, 20> kFeatureBits{{{kSoftBit, "soft"}, {kProjectedBit, "projected"}, {kLitBit, "lit"}, {kExtensionsBit, kExtensionsFeature}, {kNormalBit, "normal"}, {kTangentBit, "tangent"}, {kMapsBit, "maps"}, {kTextureBit, "uv"}, {kColorBit, "color"}, {kMaskBit, "mask"}, {kShadowBit, "shadows"}, {kPcssBit, "pcss"}, {kMomentsBit, "moments"}, {kOcclusionBit, "occlusion"}, {kTransmissionBit, "transmission"}, {kMotionBit, "motion"}, {kLogDepthBit, "logdepth"}, {kSkinBit, "skin"}, {kMorphBit, "morph"}, {kTransmittanceBit, "transmittance"}}};
     // The feature of a source whose hook moves the points it shows and writes their depth, which every draw of such a source asks for.
     static constexpr std::string_view kFragmentDepth = "fragdepth";
     static constexpr std::size_t kViewDepthSlot = 14;
@@ -1042,10 +1045,12 @@ struct Renderer3D::State {
     [[nodiscard]] static const Material3D& getDrawMaterial(const View& view, const RenderWorld3D::Instances& instances, const Draw& draw) noexcept;
 
     // The bits that pick the pipeline of a submesh: the variant of the program, whether back faces draw, how the mesh lays out its vertices, which attributes it has and the size of its indices.
-    [[nodiscard]] static std::uint32_t getPipelineBits(const Mesh3D& mesh, const Material3D& material, bool shadowed, bool transmits) noexcept;
+    [[nodiscard]] static std::uint64_t getPipelineBits(const Mesh3D& mesh, const Material3D& material, bool shadowed, bool transmits) noexcept;
     [[nodiscard]] static bool isTransmissive(const Material3D::Options& options) noexcept;
-    [[nodiscard]] static std::uint64_t getSurfaceBits(const Mesh3D& mesh, const Material3D& material, std::uint32_t pipelineBits) noexcept;
-    [[nodiscard]] static std::uint64_t getRevealBits(const Mesh3D& mesh, const Material3D& material, std::uint32_t pipelineBits) noexcept;
+    [[nodiscard]] static std::uint64_t getSurfaceBits(const Mesh3D& mesh, const Material3D& material, std::uint64_t pipelineBits) noexcept;
+    [[nodiscard]] static std::uint64_t getRevealBits(const Mesh3D& mesh, const Material3D& material, std::uint64_t pipelineBits) noexcept;
+    [[nodiscard]] static bool readsBaseColor(std::uint64_t bits) noexcept;
+    [[nodiscard]] static bool readsSurfaceTextures(std::uint64_t bits) noexcept;
     [[nodiscard]] static std::uint64_t getCasterVariant(std::uint32_t casterBits) noexcept;
     [[nodiscard]] static std::string getProgram(const graphics::Shader& shader);
     [[nodiscard]] static std::uint32_t getDeformBits(const Mesh3D& mesh) noexcept;
@@ -1072,7 +1077,7 @@ struct Renderer3D::State {
     // Binds the textures that the surface shader of a material declares, each with its sampler at its slot, and the white texture for a flat texture that the material lacks.
     void bindMaterialTextures(gpu::Device::Bindings& bindings, const Material3D& material) const;
     gpu::Device::Pipeline keepPipeline(const graphics::Shader& shader, std::uint64_t key, const graphics::Shader::Program& program, graphics::GpuObject<gpu::Device::Pipeline> made);
-    [[nodiscard]] static std::uint64_t makeKey(Queue queue, std::uint32_t pipeline, const Mesh3D& mesh, const Material3D& material, float distance) noexcept;
+    [[nodiscard]] static std::uint64_t makeKey(Queue queue, std::uint64_t pipeline, const Mesh3D& mesh, const Material3D& material, float distance) noexcept;
     [[nodiscard]] static bool writesDepth(const Material3D::Options& options) noexcept;
     [[nodiscard]] static AlphaDraw getAlphaDraw(const Material3D::Options& options, int samples) noexcept;
     [[nodiscard]] static std::uint32_t getOrderedBits(float distance) noexcept;
@@ -1464,15 +1469,16 @@ const Material3D& Renderer3D::State::getDrawMaterial(const View& view, const Ren
     return getMaterial(instances.materials[draw.place], instances.meshes[draw.place].getSubmeshes(draw.level)[draw.submesh].material);
 }
 
-// Textures reach the standard surface only from a mesh with texture coordinates, normals and the textures past the base color only a lit surface, and tangents only those textures and the layers that read texture coordinates. The textures past the base color read the base color texture too, a white one for a material without it. The maps and the flakes of the layers read the texture coordinates too. A surface that transmits in its view reads the shadows and the light of the screen of its view whatever they hold, and all its textures once it has one, so the programs of transmission stay few. A surface shader of its own takes every attribute that its mesh has, lit or unlit, since its hooks may read any of them, and tangents with normals.
-std::uint32_t Renderer3D::State::getPipelineBits(const Mesh3D& mesh, const Material3D& material, bool shadowed, bool transmits) noexcept {
+// Textures reach the standard surface only from a mesh with texture coordinates, or along the projection of a material that projects them, normals and the textures past the base color only a lit surface, and tangents only those textures and the layers that read texture coordinates. The textures past the base color read the base color texture too, a white one for a material without it. The maps and the flakes of the layers read the texture coordinates too. A lit surface that projects its textures on a mesh without texture coordinates reads every texture of its material, so its programs stay few. A surface that transmits in its view reads the shadows and the light of the screen of its view whatever they hold, and all its textures once it has one, so the programs of transmission stay few. A surface shader of its own takes every attribute that its mesh has, lit or unlit, since its hooks may read any of them, and tangents with normals.
+std::uint64_t Renderer3D::State::getPipelineBits(const Mesh3D& mesh, const Material3D& material, bool shadowed, bool transmits) noexcept {
     const Material3D::Options& options = material.getOptions();
     const bool coordinates = mesh.has(MeshData3D::Semantic::Uv0);
     const bool lit = options.model == Material3D::Model::Lit;
     const bool shaded = material.hasShader();
+    const bool projected = !shaded && !coordinates && options.projection != Material3D::Projection::Uv;
     const bool layered = !shaded && lit && coordinates && (options.mapTexture.isValid() || options.flakes > 0.0F);
     const bool maps = !shaded && lit && coordinates && (material.hasSurfaceTextures() || (transmits && (options.baseColorTexture.isValid() || layered)));
-    std::uint32_t variant = 0;
+    std::uint64_t variant = projected ? kProjectedBit : 0U;
     if (coordinates && (shaded || options.baseColorTexture.isValid() || maps || layered || material.hasExtendedAlpha())) {
         variant |= kTextureBit;
     }
@@ -1522,7 +1528,17 @@ std::uint32_t Renderer3D::State::getPipelineBits(const Mesh3D& mesh, const Mater
     const std::uint32_t sided = options.doubleSided ? 1U : 0U;
     const std::uint32_t layout = mesh.getLayout() == Mesh3D::Layout::SeparatePositions ? 1U : 0U;
     const std::uint32_t wide = mesh.getIndexType() == gpu::Device::IndexType::Uint32 ? 1U : 0U;
-    return variant | (sided << 8U) | (layout << 9U) | (attributes << 10U) | (wide << 16U) | getDeformBits(mesh);
+    const std::uint32_t meshBits = (sided << 8U) | (layout << 9U) | (attributes << 10U) | (wide << 16U) | getDeformBits(mesh);
+    return variant | meshBits;
+}
+
+// The base color texture reaches a surface along its texture coordinates or along its projection, and the textures past it reach a lit surface with the maps of its material or a lit surface that projects them.
+bool Renderer3D::State::readsBaseColor(std::uint64_t bits) noexcept {
+    return (bits & (kTextureBit | kProjectedBit)) != 0;
+}
+
+bool Renderer3D::State::readsSurfaceTextures(std::uint64_t bits) noexcept {
+    return (bits & kMapsBit) != 0 || ((bits & kProjectedBit) != 0 && (bits & kLitBit) != 0);
 }
 
 std::uint32_t Renderer3D::State::getDeformBits(const Mesh3D& mesh) noexcept {
@@ -1530,8 +1546,8 @@ std::uint32_t Renderer3D::State::getDeformBits(const Mesh3D& mesh) noexcept {
 }
 
 // A surface of the G-buffer takes the normals of its mesh, or the normal of each face, and only a masked standard surface reads the alpha of its texture and of its vertex colors, while a surface shader of its own takes every attribute of its mesh, since its hook may turn its normal by them.
-std::uint64_t Renderer3D::State::getSurfaceBits(const Mesh3D& mesh, const Material3D& material, std::uint32_t pipelineBits) noexcept {
-    std::uint32_t variant = mesh.has(MeshData3D::Semantic::Normal) ? kNormalBit : 0U;
+std::uint64_t Renderer3D::State::getSurfaceBits(const Mesh3D& mesh, const Material3D& material, std::uint64_t pipelineBits) noexcept {
+    std::uint64_t variant = mesh.has(MeshData3D::Semantic::Normal) ? kNormalBit : 0U;
     if (material.hasShader()) {
         if ((variant & kNormalBit) != 0 && mesh.has(MeshData3D::Semantic::Tangent)) {
             variant |= kTangentBit;
@@ -1541,15 +1557,15 @@ std::uint64_t Renderer3D::State::getSurfaceBits(const Mesh3D& mesh, const Materi
     }
 
     if ((pipelineBits & kMaskBit) != 0) {
-        variant |= kMaskBit | (pipelineBits & (kTextureBit | kColorBit)) | (material.hasExtendedAlpha() ? kExtensionsBit : 0U);
+        variant |= kMaskBit | (pipelineBits & (kTextureBit | kProjectedBit | kColorBit)) | (material.hasExtendedAlpha() ? kExtensionsBit : 0U);
     }
 
     return variant | (pipelineBits & (kLayoutBits | kDeformBits));
 }
 
 // The revealage of a standard surface reads the alpha of its texture and of its vertex colors, and a surface shader of its own takes every attribute of its mesh.
-std::uint64_t Renderer3D::State::getRevealBits(const Mesh3D& mesh, const Material3D& material, std::uint32_t pipelineBits) noexcept {
-    const std::uint64_t variant = pipelineBits & (kTextureBit | kColorBit | kLayoutBits | kDeformBits);
+std::uint64_t Renderer3D::State::getRevealBits(const Mesh3D& mesh, const Material3D& material, std::uint64_t pipelineBits) noexcept {
+    const std::uint64_t variant = pipelineBits & (kTextureBit | kProjectedBit | kColorBit | kLayoutBits | kDeformBits);
     if (!material.hasShader()) {
         return variant | (material.hasExtendedAlpha() ? kExtensionsBit : 0U);
     }
@@ -1578,6 +1594,10 @@ std::uint64_t Renderer3D::State::getCasterVariant(std::uint32_t casterBits) noex
 
     if ((casterBits & ShadowPlanner3D::kExtensionsBit) != 0) {
         variant |= kExtensionsBit;
+    }
+
+    if ((casterBits & ShadowPlanner3D::kProjectedBit) != 0) {
+        variant |= kProjectedBit;
     }
 
     if ((casterBits & ShadowPlanner3D::kSkinBit) != 0) {
@@ -1892,7 +1912,7 @@ bool Renderer3D::State::isMoments(RenderWorld3D::ShadowFilter filter) noexcept {
 }
 
 // Opaque and masked surfaces sort by pipeline, material and mesh, so the draws change state as seldom as they can, and then from front to back in coarse steps of distance, so near surfaces hide the work of far ones. Blended surfaces and those of the overlay queue sort from back to front by the distance of their instance alone, so every submesh of an instance draws together, in the order of its submeshes, and instances at the same distance keep one order while they live. Transmissive surfaces draw first among the blended ones, over the copy of the light behind them. The bits of a distance that is not negative leave the sign bit 0, so 31 bits hold it.
-std::uint64_t Renderer3D::State::makeKey(Queue queue, std::uint32_t pipeline, const Mesh3D& mesh, const Material3D& material, float distance) noexcept {
+std::uint64_t Renderer3D::State::makeKey(Queue queue, std::uint64_t pipeline, const Mesh3D& mesh, const Material3D& material, float distance) noexcept {
     const auto queueBits = static_cast<std::uint64_t>(queue) << 62U;
     const std::uint64_t distanceBits = getOrderedBits(distance);
     if (queue == Queue::Blend || queue == Queue::Overlay) {
@@ -2067,7 +2087,6 @@ Renderer3D::State::TransformRows Renderer3D::State::makeTransformRows(const Mate
     };
 }
 
-// A texture or a map that reads the second texture coordinates needs a mesh that has them, since a mesh without them gives the first ones in their place.
 // The maps of the material read their texture array through a sampler that repeats, and a material without maps reads the white texture array.
 void Renderer3D::State::bindMaps(gpu::Device::Bindings& bindings, const Material3D::Options& options) const {
     const graphics::Texture& mapTexture = options.mapTexture.isValid() ? options.mapTexture : device.getWhiteTexture(gpu::Device::TextureType::Array);
@@ -2077,14 +2096,27 @@ void Renderer3D::State::bindMaps(gpu::Device::Bindings& bindings, const Material
     bindings.samplers[kMapSamplerSlot] = device.getSampler(sampling);
 }
 
+// What reads texture coordinates needs a mesh that has them: stochastic tiling along them, the maps and the flakes, and a texture or a map that reads the second ones, since a mesh without them gives the first ones in their place. The textures of a projection read none.
 void Renderer3D::State::checkCoordinates(const Mesh3D& mesh, const Material3D& material) {
-    const Material3D::Options& options = material.getOptions();
-    const bool projects = options.projection != Material3D::Projection::Uv || options.stochasticTiling;
-    if (!material.hasShader() && projects && !mesh.has(MeshData3D::Semantic::Uv0)) {
-        throw std::invalid_argument("A material that projects its textures or tiles them at random draws on a mesh with texture coordinates, which the mesh it draws lacks. Give the mesh texture coordinates, or set the projection of the material to \"uv\" and turn off its stochastic tiling.");
+    if (material.hasShader()) {
+        return;
     }
 
-    if (material.hasShader() || mesh.has(MeshData3D::Semantic::Uv1) || !Material3D::readsSecondCoordinates(options)) {
+    const Material3D::Options& options = material.getOptions();
+    const bool projects = options.projection != Material3D::Projection::Uv;
+    if (!mesh.has(MeshData3D::Semantic::Uv0)) {
+        if (options.stochasticTiling && !projects) {
+            throw std::invalid_argument("A material that tiles its textures at random along their texture coordinates draws on a mesh with texture coordinates, which the mesh it draws lacks. Give the mesh texture coordinates, or project the textures of the material along the world or the mesh with its \"projection\".");
+        }
+
+        if (options.mapTexture.isValid() || options.flakes > 0.0F) {
+            throw std::invalid_argument("The maps and the flakes of a material read the texture coordinates of the mesh it draws, which the mesh lacks. Give the mesh texture coordinates, or leave the map texture and the flakes out of the material.");
+        }
+
+        return;
+    }
+
+    if (mesh.has(MeshData3D::Semantic::Uv1) || !Material3D::readsSecondCoordinates(options)) {
         return;
     }
 
@@ -4318,7 +4350,7 @@ void Renderer3D::State::drawCaster(CasterPass& pass, const Draw& caster) {
     const Material3D::Options& options = material.getOptions();
     if (material.hasShader()) {
         bindMaterialTextures(bindings, material);
-    } else if ((bits & ShadowPlanner3D::kTextureBit) != 0) {
+    } else if ((bits & (ShadowPlanner3D::kTextureBit | ShadowPlanner3D::kProjectedBit)) != 0) {
         bindTexture(bindings, 0, options.baseColorTexture);
     }
 
@@ -4513,7 +4545,7 @@ void Renderer3D::State::drawDepthSurface(const View& view, const Draw& draw, std
     bindings.uniformBuffers[kLightsBlock] = {.buffer = view.lightsBuffer.getGpuBuffer()};
     if (material.hasShader()) {
         bindMaterialTextures(bindings, material);
-    } else if ((bits & kTextureBit) != 0) {
+    } else if (readsBaseColor(bits)) {
         bindTexture(bindings, 0, material.getOptions().baseColorTexture);
     }
 
@@ -4678,7 +4710,7 @@ void Renderer3D::State::drawMaskSurface(const View& view, const ViewBlock& block
     bindings.samplers[kViewDepthSamplerSlot] = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
     if (material.hasShader()) {
         bindMaterialTextures(bindings, material);
-    } else if ((bits & kTextureBit) != 0) {
+    } else if (readsBaseColor(bits)) {
         bindTexture(bindings, 0, material.getOptions().baseColorTexture);
     }
 
@@ -5354,7 +5386,7 @@ void Renderer3D::State::drawRevealage(const View& view, const Draw& draw, Applie
         return;
     }
 
-    const std::uint32_t pipelineBits = getPipelineBits(mesh, material, false, false);
+    const std::uint64_t pipelineBits = getPipelineBits(mesh, material, false, false);
     const std::uint64_t bits = getRevealBits(mesh, material, pipelineBits) | (view.logarithmicDepth ? kLogDepthBit : 0U);
     const gpu::Device::Pipeline pipeline = getRevealPipeline(getSurfaceShader(material), bits, mesh, view);
     if (pipeline != applied.pipeline) {
@@ -5370,7 +5402,7 @@ void Renderer3D::State::drawRevealage(const View& view, const Draw& draw, Applie
     const Material3D::Options& options = material.getOptions();
     if (material.hasShader()) {
         bindMaterialTextures(bindings, material);
-    } else if ((bits & kTextureBit) != 0) {
+    } else if (readsBaseColor(bits)) {
         bindTexture(bindings, 0, options.baseColorTexture);
     }
 
@@ -5541,11 +5573,11 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Me
     const Material3D::Options& options = material.getOptions();
     if (material.hasShader()) {
         bindMaterialTextures(bindings, material);
-    } else if ((bits & kTextureBit) != 0) {
+    } else if (readsBaseColor(bits)) {
         bindTexture(bindings, 0, options.baseColorTexture);
     }
 
-    if ((bits & kMapsBit) != 0) {
+    if (readsSurfaceTextures(bits)) {
         const std::array<const graphics::Texture*, kSurfaceTextures> surfaceTextures{&options.metallicRoughnessTexture, &options.normalTexture, &options.occlusionTexture, &options.emissiveTexture};
         for (std::size_t index = 0; index < surfaceTextures.size(); ++index) {
             bindTexture(bindings, index + 1, *surfaceTextures[index]);
@@ -5674,7 +5706,7 @@ gpu::Device::Pipeline Renderer3D::State::getMeshPipeline(const graphics::Shader&
         return found;
     }
 
-    const std::string name = getVariant(shader, bits & (kVariantBits | kLogDepthBit | kOcclusionBit | kTransmissionBit | kSoftBit | kPcssBit | kMomentsBit | kDeformBits | kExtensionsBit), meshState.adds ? Pass::Additive : Pass::View);
+    const std::string name = getVariant(shader, bits & (kVariantBits | kLogDepthBit | kOcclusionBit | kTransmissionBit | kSoftBit | kPcssBit | kMomentsBit | kDeformBits | kExtensionsBit | kProjectedBit), meshState.adds ? Pass::Additive : Pass::View);
     const graphics::Shader::Program& program = shader.getProgram(device, name);
     const VertexInputs inputs = getVertexInputs(shader, name, mesh);
 

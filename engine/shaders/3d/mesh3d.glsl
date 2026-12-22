@@ -1,5 +1,6 @@
-// The standard surface of 3D, the surface shader of every material without a shader of its own, on the surface contract of `haylen/surface3d.glsl`: its base color times its base color texture and the colors of the vertices, and for a lit surface the metallic and roughness model of glTF with its textures, its emission and its transmission. Besides the features of the contract, the renderer compiles it with `HAYLEN_MAPS` for a lit surface with texture coordinates that reads the metallic and roughness, normal, occlusion and emissive textures of its material, while `HAYLEN_UV` means a base color texture, and with `HAYLEN_EXTENSIONS` for a surface whose material has extensions, which reads the layers of a lit surface, the maps of its map texture, the flakes of its base, its relief, its detail maps, its alpha map and its light map, and reads its textures along a projection or by stochastic tiling.
+// The standard surface of 3D, the surface shader of every material without a shader of its own, on the surface contract of `haylen/surface3d.glsl`: its base color times its base color texture and the colors of the vertices, and for a lit surface the metallic and roughness model of glTF with its textures, its emission and its transmission. Besides the features of the contract, the renderer compiles it with `HAYLEN_MAPS` for a lit surface with texture coordinates that reads the metallic and roughness, normal, occlusion and emissive textures of its material, while `HAYLEN_UV` means a base color texture, with `HAYLEN_PROJECTED` for a surface whose material projects its textures on a mesh without texture coordinates, which reads its base color texture along the projection and, for a lit surface, every texture of its material, and with `HAYLEN_EXTENSIONS` for a surface whose material has extensions, which reads the layers of a lit surface, the maps of its map texture, the flakes of its base, its relief, its detail maps, its alpha map and its light map, and reads its textures along a projection or by stochastic tiling.
 @feature maps HAYLEN_MAPS HAYLEN_UV
+@feature projected HAYLEN_PROJECTED
 @include haylen/surface3d.glsl
 
 @block surface_vertex
@@ -210,11 +211,11 @@ vec4 blend_reads(TextureReads reads) {
     return plane_sample(reads, 0);
 }
 
-#ifdef HAYLEN_UV
+#if defined(HAYLEN_UV) || defined(HAYLEN_PROJECTED)
 layout(binding=0) uniform texture2D base_color_texture;
 layout(binding=0) uniform sampler base_color_sampler;
 #endif
-#ifdef HAYLEN_MAPS
+#if defined(HAYLEN_MAPS) || (defined(HAYLEN_PROJECTED) && defined(HAYLEN_LIT))
 // The metallic share in the blue channel and the roughness in the green one, the normal in the space of the tangents, the occlusion in the red channel and the emission, each of which the renderer replaces with a white texture that changes nothing when the material has none.
 layout(binding=1) uniform texture2D metallic_roughness_texture;
 layout(binding=1) uniform sampler metallic_roughness_sampler;
@@ -237,7 +238,7 @@ vec3 untilt_normal(vec4 first, vec4 second, vec3 tangent_normal, float scale) {
     return vec3(tilt, tangent_normal.z);
 }
 
-#ifdef HAYLEN_MAPS
+#if defined(HAYLEN_MAPS) || (defined(HAYLEN_PROJECTED) && defined(HAYLEN_LIT))
 // The normal of the normal texture in the world from its reads. The tangents of the surface run along the texture coordinates that the texture reads, so a turned or mirrored texture turns its normals back into them, keeping their tilt. On the planes of a projection each plane tilts the normal in the frame that its own coordinates span on the surface in the world, which holds for a projection in the space of the mesh too, and the planes blend by their weights.
 vec3 read_normal(HaylenFragment f, TextureReads reads) {
     vec4 first = texture_rows[kTextureNormal * 2];
@@ -383,7 +384,7 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     f = apply_relief(f);
 #endif
     vec4 result = base_color;
-#ifdef HAYLEN_UV
+#if defined(HAYLEN_UV) || defined(HAYLEN_PROJECTED)
     TextureReads base_reads = texture_reads(kTextureBaseColor, f);
     for (int index = 0; index < base_reads.count; ++index) {
         base_reads.samples[index] = textureGrad(sampler2D(base_color_texture, base_color_sampler), base_reads.places[index], base_reads.across[index], base_reads.down[index]);
@@ -419,7 +420,7 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     s.attenuation_color = attenuation.rgb;
     s.refraction = int(attenuation.w + 0.5);
     s.dispersion = volume.x;
-#ifdef HAYLEN_MAPS
+#if defined(HAYLEN_MAPS) || (defined(HAYLEN_PROJECTED) && defined(HAYLEN_LIT))
     TextureReads metallic_reads = texture_reads(kTextureMetallicRoughness, f);
     for (int index = 0; index < metallic_reads.count; ++index) {
         metallic_reads.samples[index] = textureGrad(sampler2D(metallic_roughness_texture, metallic_roughness_sampler), metallic_reads.places[index], metallic_reads.across[index], metallic_reads.down[index]);
@@ -491,25 +492,25 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 }
 @end
 
-// Unlit surfaces take a texture, vertex colors and a mask, and lit ones also their normals, the textures of their materials, shadows with the soft filters of their lights and the light of the screen, each with and without the layers of their materials, whose maps read texture coordinates through the variants with `uv` or `maps`. Transmissive surfaces read the shadows, the light of the screen and every texture of their material whatever they hold, so they pick only their normals, tangents, textures and vertex colors, the G-buffer takes the normals, the alpha of a mask and the motion, the revealage of weighted transparency the texture and the vertex colors that its alpha reads, the shadow maps the alpha of a mask with the moments of the variance filters, the transmittance map of the shadows the texture and the vertex colors that the color and the alpha of a transparent surface read, and the mask of outlines what the G-buffer takes but the motion. The blended surfaces of a view whose camera clears only its depth draw with the variants of `additive`, which take what the other view variants take but a mask. The unlit and additive surfaces, the G-buffer, the revealage, the shadow maps and the mask of outlines also compile with the extensions, whose alpha map, projection, stochastic tiling and relief change the color and the alpha that they read. Each view variant compiles with and without logarithmic depth, and every variant with and without a skin and morph targets.
+// Unlit surfaces take a texture, vertex colors and a mask, and lit ones also their normals, the textures of their materials, shadows with the soft filters of their lights and the light of the screen, each with and without the layers of their materials, whose maps read texture coordinates through the variants with `uv` or `maps`. Transmissive surfaces read the shadows, the light of the screen and every texture of their material whatever they hold, so they pick only their normals, tangents, textures and vertex colors, the G-buffer takes the normals, the alpha of a mask and the motion, the revealage of weighted transparency the texture and the vertex colors that its alpha reads, the shadow maps the alpha of a mask with the moments of the variance filters, the transmittance map of the shadows the texture and the vertex colors that the color and the alpha of a transparent surface read, and the mask of outlines what the G-buffer takes but the motion. The blended surfaces of a view whose camera clears only its depth draw with the variants of `additive`, which take what the other view variants take but a mask. The unlit and additive surfaces, the G-buffer, the revealage, the shadow maps and the mask of outlines also compile with the extensions, whose alpha map, projection, stochastic tiling and relief change the color and the alpha that they read. Each variant of the extensions that reads texture coordinates also compiles with `projected` in their place, for a mesh without them whose textures the projection reads. Each view variant compiles with and without logarithmic depth, and every variant with and without a skin and morph targets.
 @variants surface3d [uv] [color] [mask] [logdepth] [skin] [morph]
-@variants surface3d (extensions) [uv] [color] [mask] [logdepth] [skin] [morph]
+@variants surface3d (extensions) [uv|projected] [color] [mask] [logdepth] [skin] [morph]
 @variants surface3d (lit) [uv|maps|normal|normal uv|normal maps|normal tangent maps] [color] [mask] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [morph]
 @variants surface3d (lit) [maps|normal|normal maps|normal tangent maps] [color] (shadows) [pcss] [moments] (occlusion) (transmission) [logdepth] [skin] [morph]
-@variants surface3d (lit) (extensions) [uv|maps|normal|normal uv|normal tangent uv|normal maps|normal tangent maps] [color] [mask] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [morph]
-@variants surface3d (lit) (extensions) [maps|normal|normal maps|normal tangent maps] [color] (shadows) [pcss] [moments] (occlusion) (transmission) [logdepth] [skin] [morph]
+@variants surface3d (lit) (extensions) [uv|maps|normal|normal uv|normal tangent uv|normal maps|normal tangent maps|projected|normal projected] [color] [mask] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [morph]
+@variants surface3d (lit) (extensions) [maps|normal|normal maps|normal tangent maps|projected|normal projected] [color] (shadows) [pcss] [moments] (occlusion) (transmission) [logdepth] [skin] [morph]
 @variants surface3d (additive) [uv] [color] [logdepth] [skin] [morph]
-@variants surface3d (additive) (extensions) [uv] [color] [logdepth] [skin] [morph]
+@variants surface3d (additive) (extensions) [uv|projected] [color] [logdepth] [skin] [morph]
 @variants surface3d (additive) (lit) [uv|maps|normal|normal uv|normal maps|normal tangent maps] [color] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [morph]
 @variants surface3d (additive) (lit) [maps|normal|normal maps|normal tangent maps] [color] (shadows) [pcss] [moments] (occlusion) (transmission) [logdepth] [skin] [morph]
-@variants surface3d (additive) (lit) (extensions) [uv|maps|normal|normal uv|normal tangent uv|normal maps|normal tangent maps] [color] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [morph]
-@variants surface3d (additive) (lit) (extensions) [maps|normal|normal maps|normal tangent maps] [color] (shadows) [pcss] [moments] (occlusion) (transmission) [logdepth] [skin] [morph]
+@variants surface3d (additive) (lit) (extensions) [uv|maps|normal|normal uv|normal tangent uv|normal maps|normal tangent maps|projected|normal projected] [color] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [morph]
+@variants surface3d (additive) (lit) (extensions) [maps|normal|normal maps|normal tangent maps|projected|normal projected] [color] (shadows) [pcss] [moments] (occlusion) (transmission) [logdepth] [skin] [morph]
 @variants surface3d (gbuffer) [normal] [mask|uv mask|color mask|uv color mask] [motion] [logdepth] [skin] [morph]
-@variants surface3d (gbuffer) (extensions) [normal] [mask|uv mask|color mask|uv color mask] [motion] [logdepth] [skin] [morph]
+@variants surface3d (gbuffer) (extensions) [normal] [mask|uv mask|color mask|uv color mask|projected mask|projected color mask] [motion] [logdepth] [skin] [morph]
 @variants surface3d (reveal) [uv] [color] [logdepth] [skin] [morph]
-@variants surface3d (reveal) (extensions) [uv] [color] [logdepth] [skin] [morph]
+@variants surface3d (reveal) (extensions) [uv|projected] [color] [logdepth] [skin] [morph]
 @variants surface3d (caster) [mask|uv mask|color mask|uv color mask] [skin] [morph] [moments]
-@variants surface3d (caster) (extensions) [mask|uv mask|color mask|uv color mask] [skin] [morph] [moments]
+@variants surface3d (caster) (extensions) [mask|uv mask|color mask|uv color mask|projected mask|projected color mask] [skin] [morph] [moments]
 @variants surface3d (caster) (transmittance) [uv] [color] [skin] [morph]
 @variants surface3d (outline) [normal] [mask|uv mask|color mask|uv color mask] [logdepth] [skin] [morph]
-@variants surface3d (outline) (extensions) [normal] [mask|uv mask|color mask|uv color mask] [logdepth] [skin] [morph]
+@variants surface3d (outline) (extensions) [normal] [mask|uv mask|color mask|uv color mask|projected mask|projected color mask] [logdepth] [skin] [morph]

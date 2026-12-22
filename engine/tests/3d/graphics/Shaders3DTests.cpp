@@ -181,6 +181,14 @@ TEST_F(Shaders3DTest, DrawsTheLayersOfMaterialsOnlyInAnAppThatDeclaresThem) {
     EXPECT_EQ(drawFirstFrames(R"(["shadows"])", false, {.dispersion = 0.5F}), "");
 }
 
+// A material that projects its textures draws on a mesh without texture coordinates through the variants of `projected`, which the feature `materialExtensions` keeps, masked or not, while stochastic tiling along the texture coordinates of such a mesh fails at its first draw.
+TEST_F(Shaders3DTest, ProjectsTheTexturesOfAMeshWithoutTextureCoordinates) {
+    EXPECT_EQ(drawFirstFrames(R"(["materialExtensions"])", false, {.projection = Material3D::Projection::World}), "");
+    EXPECT_EQ(drawFirstFrames(R"(["materialExtensions", "alphaMask"])", false, {.projection = Material3D::Projection::Object, .alphaMode = Material3D::AlphaMode::Mask}), "");
+    EXPECT_EQ(drawFirstFrames(R"(["shadows"])", false, {.projection = Material3D::Projection::World}), Features3D::describeMissing("materialExtensions"));
+    EXPECT_NE(drawFirstFrames(R"(["materialExtensions"])", false, {.stochasticTiling = true}).find("tiles its textures at random along their texture coordinates"), std::string::npos);
+}
+
 // An empty list leaves 3D out of the app: no package of 3D reads and a view of 3D fails with the sentence of the empty list.
 TEST_F(Shaders3DTest, LeavesThreeDOutOfAnAppWithAnEmptyList) {
     test::EngineFixture fixture({{"haylen.json", features("[]")}});
