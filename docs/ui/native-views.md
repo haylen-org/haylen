@@ -1,6 +1,6 @@
 # 🗺️ Native views
 
-This guide explains how a GUI shows a view of a plugin, such as a map or a web page, inside its layout: the `nativeView` node, the placeholder, how the view follows its node, which parts of the view the GUI keeps for the pointer, how the focus moves through it, how long a view lives and what a platform provides.
+This guide explains how a GUI shows a view of a plugin, such as a map or a web page, inside its layout: the `nativeView` node, the placeholder, a view at a rectangle of the screen, how the view follows its node, which parts of the view the GUI keeps for the pointer, how the focus moves through it, how long a view lives and what a platform provides.
 
 ## The node
 
@@ -44,6 +44,31 @@ print(answer.minutes)
 ```
 
 The view reports events of its own, which reach the node as `nativeEvent` with the `kind` that the plugin gives the event and its JSON in `data`.
+
+## A view at a rectangle
+
+A view that no layout of the app holds, such as the web page that a plugin opens over the app or a banner at the bottom of the screen, is a GUI of its own with the `nativeView` node alone. The node lies at its rectangle through `position = 'absolute'` with its `inset`, `width` and `height`, in units of the UI over the whole screen with the placement `screen`, and the layer of the GUI decides what lies over the view: the GUIs of higher layers cover it, and the GUIs of lower layers lie under it. The root of the GUI takes no pointer, so a press outside the view reaches what lies under it, and the plugin of the view mounts such a GUI from its Lua API as any app does.
+
+```lua
+local ui = require('haylen.ui')
+
+local page = ui.mount(ui.stack{
+    ui.nativeView{id = 'page', plugin = 'web', view = 'page', params = {address = 'https://example.com'},
+        position = 'absolute', inset = {left = 24, top = 80}, width = 640, height = 400},
+}, {placement = 'screen', layer = 10})
+
+page:set('page', {inset = {left = 24, top = 120}})
+page:close()
+```
+
+C++ mounts the same GUI through the UI of the engine.
+
+```cpp
+haylen::ui::Ui& ui = engine.getService<haylen::ui::Ui>();
+const haylen::core::Json view = {{"kind", "nativeView"}, {"id", "page"}, {"plugin", "web"}, {"view", "page"}, {"params", {{"address", "https://example.com"}}}, {"position", "absolute"}, {"inset", {{"left", 24}, {"top", 80}}}, {"width", 640}, {"height", 400}};
+const std::shared_ptr<haylen::ui::Gui> page = ui.createGui({{"kind", "stack"}, {"children", haylen::core::Json::array({view})}}, haylen::ui::Placement::Screen);
+ui.mount(page, 10);
+```
 
 ## How the view follows its node
 

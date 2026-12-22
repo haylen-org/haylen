@@ -173,6 +173,20 @@ TEST_F(NativeViewTest, ShowsThePlaceholderOfAViewThatFailsAndAsksAgainForAnother
     EXPECT_EQ(getViews().getViews().size(), 2U);
 }
 
+// A view at a rectangle of the screen is a GUI of its own that holds the view alone, whose layer puts it under the GUIs of higher layers.
+TEST_F(NativeViewTest, PlacesAViewThatAGuiOfItsOwnHoldsAtARectangleOfTheScreen) {
+    auto web = mount(R"({"kind": "stack", "children": [{"kind": "nativeView", "id": "map", "plugin": "maps", "view": "map", "position": "absolute", "inset": {"left": 30, "top": 40}, "width": 200, "height": 100}]})");
+    auto bar = mount(R"({"kind": "column", "children": [{"kind": "button", "id": "bar", "text": "Back", "width": 400, "height": 60}]})", Placement::Screen, 1);
+    frames(2);
+    EXPECT_EQ(getBounds(*web, "map"), math::Rect2D(30.0F, 40.0F, 200.0F, 100.0F));
+
+    const test::RecordingNativeViews::View& view = getViews().getLast();
+    EXPECT_EQ(view.getFrame().rect, toPixels(math::Rect2D(30.0F, 40.0F, 200.0F, 100.0F)));
+    ASSERT_EQ(view.getTouchRegions().size(), 1U);
+    const HaylenRect& region = view.getTouchRegions().front();
+    EXPECT_EQ(math::Rect2D(region.x, region.y, region.width, region.height), toPixels(getBounds(*bar, "bar").intersection(getBounds(*web, "map"))));
+}
+
 TEST_F(NativeViewTest, LeavesThePartsThatContentCoversToTheGuiUnlessTheViewIsExclusive) {
     // clang-format off
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "column", "width": 300, "height": 200, "children": [
