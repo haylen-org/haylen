@@ -20,6 +20,8 @@
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/platform/Accessibility.hpp"
 #include "haylen/platform/Bridge.hpp"
+#include "haylen/platform/BridgeHandlerClient.hpp"
+#include "haylen/platform/BridgeHandlersClient.hpp"
 #include "haylen/platform/Displays.hpp"
 #include "haylen/platform/Outputs.hpp"
 #include "haylen/platform/Screens.hpp"
@@ -27,7 +29,6 @@
 #include "haylen/platform/System.hpp"
 #include "haylen/platform/SystemStateClient.hpp"
 #include "haylen/platform/Window.hpp"
-#include "platform/BridgeHandlersService.hpp"
 #include "platform/ContractBuffers.hpp"
 #include "platform/FileUrl.hpp"
 #include "platform/NativeEventForwarder.hpp"
@@ -60,7 +61,7 @@ EnginePlatform::EnginePlatform(core::Engine& owner, core::EngineState& engineSta
     displays = std::make_unique<Displays>(RuntimeServices::require<SystemDisplaysClient>(kernel), state.providedDisplays, state.events);
     outputs = std::make_unique<Outputs>(platformOutputs, *displays, state.providedDisplays, *state.graphics, state.events);
     accessibility = std::make_unique<Accessibility>(state.events, RuntimeServices::find<AccessibilityClient>(state.services), RuntimeServices::require<SystemStateClient>(kernel));
-    screens = std::make_unique<Screens>(RuntimeServices::find<ScreensClient>(state.services), state.screenOpeners, state.nativeReplies.getScreenRelay(), *bridge, [this] { return appState; });
+    screens = std::make_unique<Screens>(RuntimeServices::find<ScreensClient>(state.services), engine, state.nativeReplies.getScreenRelay(), *bridge, [this] { return appState; });
     if (nativeCalls.isPresent()) {
         nativeEvents = std::make_unique<NativeEventForwarder>(state.nativeReplies.getNativeEvents(), state.events, state.types, state.frameQueue, nativeCalls);
     }
@@ -550,12 +551,14 @@ void EnginePlatform::reportToPlatform(const NativeCallsClient& calls, const core
     calls.reportError(text);
 }
 
-// The handlers that the engine parts of plugins add through the contract answer before the handlers of the platform, and a platform without native parts of plugins answers every other call as it is made.
+// The handlers that plugins add to `haylen.platform.BridgeHandlers`, or to the registry that a plugin provides in its place, answer before the handlers of the platform, and a platform without native parts of plugins answers every other call as it is made.
 void EnginePlatform::dispatchNative(std::uint64_t id, std::string_view method, std::string_view params, std::span<const std::vector<std::byte>> buffers, std::span<const varn::dataview::DataView> views) {
     const std::vector<HaylenBytes> callBuffers = ContractBuffers::toC(buffers);
     const std::vector<varn_dataview*> callViews = ContractBuffers::toC(views);
     const NativeCallsClient::Call call{.id = id, .method = method, .params = params, .buffers = callBuffers, .views = callViews};
-    if (state.bridgeHandlers.dispatch(call)) {
+    const BridgeHandlerClient handler = engine.findClient<BridgeHandlersClient>().find(method);
+    if (handler.isPresent()) {
+        handler.call(call);
         return;
     }
 
@@ -568,7 +571,9 @@ void EnginePlatform::dispatchNative(std::uint64_t id, std::string_view method, s
 }
 
 void EnginePlatform::cancelNative(std::uint64_t id, std::string_view method) {
-    if (state.bridgeHandlers.cancel(id, method)) {
+    const BridgeHandlerClient handler = engine.findClient<BridgeHandlersClient>().find(method);
+    if (handler.isPresent()) {
+        handler.cancel(id);
         return;
     }
 

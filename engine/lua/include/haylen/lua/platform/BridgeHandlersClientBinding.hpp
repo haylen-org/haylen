@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f78dd7439335caeebd4ef1397a53264cad50bb19421c05c2a9cdd47e256c4921`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4bf6921238d26174006f746c3d1473a0316794b8578871aab2ed6044a75cdea1`.
 #pragma once
 
 #include <array>
@@ -22,9 +22,10 @@ class BridgeHandlersClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 3> methods{{
+        static constexpr std::array<luaL_Reg, 4> methods{{
             {"add", &add},
             {"remove", &remove},
+            {"find", &find},
             {nullptr, nullptr},
         }};
         return methods.data();
@@ -54,6 +55,19 @@ class BridgeHandlersClientBinding final {
             const auto handler = haylen::lua::Stack::read<HaylenHandle>(L, 2);
             client.remove(handler);
             return 0;
+        });
+        // clang-format on
+    }
+
+    static int find(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::platform::BridgeHandlersClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
+            const auto method = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
+            const auto result = client.find(method);
+            haylen::lua::ContractValues::pushObject(L, result.getObject(), "haylen.platform.BridgeHandler");
+            return 1;
         });
         // clang-format on
     }

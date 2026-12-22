@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 197 of the contract.
+The engine follows version 198 of the contract.
 
 ## The context ai
 
@@ -8115,6 +8115,7 @@ In Lua: the module `haylen.bridge` reaches it.
 | --- | --- | --- | --- | --- |
 | `add(method: string, handler: object<BridgeHandler>, owner: owner)` | `handle<BridgeHandler>` | `frame` | `invalid`, `stale` | Answers the calls of the method with the handler until it is removed or its owner ends. Fails with `invalid` for an empty method or a method that another handler answers. |
 | `remove(handler: handle<BridgeHandler>)` | Nothing | `frame` | `stale` | Removes a handler. |
+| `find(method: string)` | `object<BridgeHandler>` | `frame` | None | Returns the handler that answers the calls of a method, which the engine hands every call of the app to before the native parts of the platform, or a null object for a method that no handler answers. |
 
 ### `haylen.platform.ReloadHandlers`
 
@@ -8137,6 +8138,7 @@ In Lua: the module `haylen.bridge` reaches it.
 | --- | --- | --- | --- | --- |
 | `add(plugin: string, screen: string, opener: object<ScreenOpener>, owner: owner)` | `handle<ScreenOpener>` | `frame` | `invalid`, `stale` | Opens the screen of the plugin with the opener until it is removed or its owner ends. Fails with `invalid` for an empty plugin or screen, or a screen that another opener opens. |
 | `remove(opener: handle<ScreenOpener>)` | Nothing | `frame` | `stale` | Removes an opener. |
+| `find(plugin: string, screen: string)` | `object<ScreenOpener>` | `frame` | None | Returns the opener of a screen of a plugin, which the engine hands every screen that the app opens to before the screens of the platform, or a null object for a screen that no opener opens. |
 
 ### `haylen.platform.Streams`
 

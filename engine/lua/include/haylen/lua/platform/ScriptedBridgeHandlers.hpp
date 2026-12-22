@@ -1,12 +1,16 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4db7d112f47b9d2c7267795645954a3bf18334cc8bcb89254c757104d88701c3`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4ddc7325b8dfb7bcffb729b5ab0a307f386fcc03956fa465c35073cc81dcf53c`.
 #pragma once
 
+#include <exception>
 #include <lua.hpp>
+#include <memory>
 #include <string_view>
 
 #include "haylen/lua/ContractValues.hpp"
+#include "haylen/lua/Reference.hpp"
 #include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/Stack.hpp"
+#include "haylen/lua/platform/ScriptedBridgeHandler.hpp"
 #include "haylen/platform/BridgeHandlerClient.hpp"
 #include "haylen/platform/BridgeHandlersProvider.hpp"
 
@@ -46,6 +50,41 @@ class ScriptedBridgeHandlers final : public haylen::platform::BridgeHandlersProv
         });
         // clang-format on
     }
+
+    [[nodiscard]] haylen::platform::BridgeHandlerClient find(std::string_view method) noexcept override {
+        haylen::platform::BridgeHandlerClient result{};
+        try {
+            // clang-format off
+            runMethod("find", [&](lua_State* L) {
+                haylen::lua::Stack::push(L, method);
+                callMethod(L, 1, 1);
+                result = readPlatformBridgeHandlerObject(L, -1, objects);
+            });
+            // clang-format on
+        } catch (const std::exception& failure) {
+            reportFailure(failure);
+        }
+        return result;
+    }
+
+  private:
+    [[nodiscard]] static haylen::platform::BridgeHandlerClient readPlatformBridgeHandlerObject(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
+        HaylenObject object{};
+        if (haylen::lua::ContractValues::testObject(L, index, "haylen.platform.BridgeHandler", object)) {
+            return haylen::platform::BridgeHandlerClient(object);
+        }
+        if (lua_istable(L, index)) {
+            auto provider = std::make_unique<haylen::lua::platform::ScriptedBridgeHandler>();
+            provider->bindTable(haylen::lua::Reference(L, index));
+            const HaylenObject made = provider->getProvidedObject();
+            storage.keepProvider(std::move(provider));
+            return haylen::platform::BridgeHandlerClient(made);
+        }
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.platform.BridgeHandler", true);
+        return haylen::platform::BridgeHandlerClient();
+    }
+
+    haylen::lua::ContractValues::Storage objects;
 };
 
 } // namespace haylen::lua::platform

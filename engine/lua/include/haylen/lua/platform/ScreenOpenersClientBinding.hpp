@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e018ce3ead3c58d453573a9c58d83a353a4999034b61e7f28fb634cd0ed6b22d`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c32351e2a6e0fa9ec76cd5842c3e11deba33a16efd6adc98a3d032e772a39cd3`.
 #pragma once
 
 #include <array>
@@ -22,9 +22,10 @@ class ScreenOpenersClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 3> methods{{
+        static constexpr std::array<luaL_Reg, 4> methods{{
             {"add", &add},
             {"remove", &remove},
+            {"find", &find},
             {nullptr, nullptr},
         }};
         return methods.data();
@@ -55,6 +56,20 @@ class ScreenOpenersClientBinding final {
             const auto opener = haylen::lua::Stack::read<HaylenHandle>(L, 2);
             client.remove(opener);
             return 0;
+        });
+        // clang-format on
+    }
+
+    static int find(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::platform::ScreenOpenersClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
+            const auto plugin = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
+            const auto screen = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 3));
+            const auto result = client.find(plugin, screen);
+            haylen::lua::ContractValues::pushObject(L, result.getObject(), "haylen.platform.ScreenOpener");
+            return 1;
         });
         // clang-format on
     }

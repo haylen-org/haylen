@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `9c0a185de7dafb56382c184eb8b97a0712a3bdc30ccba59c99c7f5f1f37e4971`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e3ac623e1441b712ac69fd31862f2a348f558546f376d00069f11211f9df1efa`.
 #pragma once
 
 #include <cstdint>
@@ -39,6 +39,10 @@ class ScreenOpenersClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->remove(self, opener, failure.getError());
         failure.check(code, kName, "remove");
+    }
+
+    [[nodiscard]] ScreenOpenerClient find(std::string_view plugin, std::string_view screen) const noexcept {
+        return ScreenOpenerClient(table->find(self, haylen::core::ContractValues::toC(plugin), haylen::core::ContractValues::toC(screen)));
     }
 
   private:

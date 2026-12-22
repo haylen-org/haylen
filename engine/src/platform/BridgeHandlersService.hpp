@@ -22,11 +22,7 @@ class BridgeHandlersService final : public BridgeHandlersProvider {
     [[nodiscard]] HaylenHandle add(std::string_view method, BridgeHandlerClient handler, HaylenOwner owner) override;
     void remove(HaylenHandle handler) override;
 
-    // Hands the call to the handler of its method and returns `true`, or returns `false` when no handler answers the method.
-    bool dispatch(const NativeCallsClient::Call& call);
-
-    // Tells the handler of the method that the app gave the call up, and returns `false` when no handler answers the method.
-    bool cancel(std::uint64_t id, std::string_view method);
+    [[nodiscard]] BridgeHandlerClient find(std::string_view method) noexcept override;
 
   private:
     core::ContractRegistry<BridgeHandlerClient> registry;

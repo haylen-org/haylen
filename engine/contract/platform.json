@@ -2795,6 +2795,16 @@
           "parameters": [
             {"name": "handler", "type": "handle<BridgeHandler>", "documentation": "The handle of the handler."}
           ]
+        },
+        {
+          "name": "find",
+          "documentation": "Returns the handler that answers the calls of a method, which the engine hands every call of the app to before the native parts of the platform, or a null object for a method that no handler answers.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "method", "type": "string", "documentation": "The method, such as `camera.scan`."}
+          ],
+          "returns": {"type": "object<BridgeHandler>", "documentation": "The handler, which stays valid while it is added and which the caller uses during the call alone."}
         }
       ]
     },
@@ -2855,6 +2865,17 @@
           "parameters": [
             {"name": "opener", "type": "handle<ScreenOpener>", "documentation": "The handle of the opener."}
           ]
+        },
+        {
+          "name": "find",
+          "documentation": "Returns the opener of a screen of a plugin, which the engine hands every screen that the app opens to before the screens of the platform, or a null object for a screen that no opener opens.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "plugin", "type": "string", "documentation": "The id of the plugin."},
+            {"name": "screen", "type": "string", "documentation": "The name of the screen."}
+          ],
+          "returns": {"type": "object<ScreenOpener>", "documentation": "The opener, which stays valid while it is added and which the caller uses during the call alone."}
         }
       ]
     },

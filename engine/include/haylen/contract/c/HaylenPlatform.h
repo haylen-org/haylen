@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `db1cdcadd7f85c3d4fcd03ce7648a22955f265805170f6c8db13b161380b8dec`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `40b87f45ad504ce5d15a7f4a9e3af5580a8441b01ea5435e07d0796db977ca11`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1785,6 +1785,8 @@ typedef struct HaylenPlatformBridgeHandlersTable {
     HaylenResult (*add)(void* self, HaylenString method, HaylenObject handler, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
     // Removes a handler.
     HaylenResult (*remove)(void* self, HaylenHandle handler, HaylenError* error);
+    // Returns the handler that answers the calls of a method, which the engine hands every call of the app to before the native parts of the platform, or a null object for a method that no handler answers.
+    HaylenObject (*find)(void* self, HaylenString method);
 } HaylenPlatformBridgeHandlersTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformReloadHandlersTable`.
@@ -1807,6 +1809,8 @@ typedef struct HaylenPlatformScreenOpenersTable {
     HaylenResult (*add)(void* self, HaylenString plugin, HaylenString screen, HaylenObject opener, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
     // Removes an opener.
     HaylenResult (*remove)(void* self, HaylenHandle opener, HaylenError* error);
+    // Returns the opener of a screen of a plugin, which the engine hands every screen that the app opens to before the screens of the platform, or a null object for a screen that no opener opens.
+    HaylenObject (*find)(void* self, HaylenString plugin, HaylenString screen);
 } HaylenPlatformScreenOpenersTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformStreamsTable`.

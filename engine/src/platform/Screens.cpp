@@ -6,13 +6,14 @@
 #include <vector>
 
 #include "haylen/core/JsonBytes.hpp"
+#include "haylen/platform/ScreenOpenerClient.hpp"
+#include "haylen/platform/ScreenOpenersClient.hpp"
 #include "platform/ContractBuffers.hpp"
-#include "platform/ScreenOpenersService.hpp"
 #include "platform/ScreenRelay.hpp"
 
 namespace haylen::platform {
 
-Screens::Screens(ScreensClient platform, ScreenOpenersService& openers, ScreenRelay& screenRelay, Bridge& channel, std::function<core::Engine::AppState()> state) : platformScreens(platform), screenOpeners(openers), relay(screenRelay), bridge(channel), appState(std::move(state)) {}
+Screens::Screens(ScreensClient platform, const core::Engine& owner, ScreenRelay& screenRelay, Bridge& channel, std::function<core::Engine::AppState()> state) : platformScreens(platform), engine(owner), relay(screenRelay), bridge(channel), appState(std::move(state)) {}
 
 Screens::~Screens() {
     if (requested) {
@@ -109,7 +110,9 @@ void Screens::present() {
     const std::vector<HaylenBytes> buffers = ContractBuffers::toC(request.params.buffers);
     const std::vector<varn_dataview*> views = ContractBuffers::toC(request.params.views);
     const ScreensClient::Request opened{.id = request.id, .plugin = request.plugin, .screen = request.screen, .params = params, .buffers = buffers, .views = views, .state = state, .opaque = request.opaque};
-    if (screenOpeners.open(opened)) {
+    const ScreenOpenerClient opener = engine.findClient<ScreenOpenersClient>().find(request.plugin, request.screen);
+    if (opener.isPresent()) {
+        opener.open(opened);
         return;
     }
 
@@ -150,7 +153,9 @@ void Screens::giveUp(std::uint64_t id, const Pending& entry) {
 
     relay.abandon(id);
 
-    if (screenOpeners.cancel(entry.plugin, entry.screen, id)) {
+    const ScreenOpenerClient opener = engine.findClient<ScreenOpenersClient>().find(entry.plugin, entry.screen);
+    if (opener.isPresent()) {
+        opener.cancel(id);
         return;
     }
 

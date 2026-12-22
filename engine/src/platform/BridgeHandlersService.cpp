@@ -33,24 +33,13 @@ void BridgeHandlersService::remove(HaylenHandle handler) {
     registry.remove(handler);
 }
 
-bool BridgeHandlersService::dispatch(const NativeCallsClient::Call& call) {
-    const auto found = methods.find(call.method);
-    if (found == methods.end()) {
-        return false;
-    }
-
-    registry.get(found->second).call(call);
-    return true;
-}
-
-bool BridgeHandlersService::cancel(std::uint64_t id, std::string_view method) {
+BridgeHandlerClient BridgeHandlersService::find(std::string_view method) noexcept {
     const auto found = methods.find(method);
     if (found == methods.end()) {
-        return false;
+        return {};
     }
 
-    registry.get(found->second).cancel(id);
-    return true;
+    return registry.find(found->second).value_or(BridgeHandlerClient());
 }
 
 } // namespace haylen::platform

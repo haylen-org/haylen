@@ -60,7 +60,7 @@ namespace haylen::core {
 
 // Everything one engine owns, kept out of the public header so apps do not compile every subsystem.
 struct EngineState {
-    EngineState(const Engine::Setup& setup, std::shared_ptr<io::Package> source, AppConfig settings, std::unique_ptr<Application> app) : kernel(setup.kernel), window(setup.window), launches(setup.launches), nativeOverlays(setup.nativeOverlays), systemState(setup.systemState), nativeReplies(setup.nativeReplies), bridgeHandlers(setup.bridgeHandlers), screenOpeners(setup.screenOpeners), pluginStreams(setup.pluginStreams), providedDisplays(setup.providedDisplays), launchReason(setup.launchReason), appVariant(setup.appVariant), embedded(setup.embedded), budget(setup.budget), services(&kernel.getServices()), package(std::move(source)), config(std::move(settings)), application(std::move(app)), clock(1.0 / config.fixedRate, config.maxFrameTime, config.maxFixedSteps), events(types, frameQueue) {}
+    EngineState(const Engine::Setup& setup, std::shared_ptr<io::Package> source, AppConfig settings, std::unique_ptr<Application> app) : kernel(setup.kernel), window(setup.window), launches(setup.launches), nativeOverlays(setup.nativeOverlays), systemState(setup.systemState), nativeReplies(setup.nativeReplies), pluginStreams(setup.pluginStreams), providedDisplays(setup.providedDisplays), launchReason(setup.launchReason), appVariant(setup.appVariant), embedded(setup.embedded), budget(setup.budget), services(&kernel.getServices()), package(std::move(source)), config(std::move(settings)), application(std::move(app)), clock(1.0 / config.fixedRate, config.maxFrameTime, config.maxFixedSteps), events(types, frameQueue) {}
 
     Kernel& kernel;
     platform::Window& window;
@@ -68,8 +68,6 @@ struct EngineState {
     const platform::NativeOverlays& nativeOverlays;
     platform::SystemStateService& systemState;
     platform::NativeRepliesService& nativeReplies;
-    platform::BridgeHandlersService& bridgeHandlers;
-    platform::ScreenOpenersService& screenOpeners;
     platform::PluginStreams& pluginStreams;
     platform::ProvidedDisplays& providedDisplays;
     const std::string launchReason;

@@ -1,12 +1,16 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0447187d9f04c73f24a90baf45b8065bd7737dd8fbbcf94c7bb7b611a561a299`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `443db4b0070a9e468490ea3654207ca6343abdfd5a854d99e10a496acf9d4b17`.
 #pragma once
 
+#include <exception>
 #include <lua.hpp>
+#include <memory>
 #include <string_view>
 
 #include "haylen/lua/ContractValues.hpp"
+#include "haylen/lua/Reference.hpp"
 #include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/Stack.hpp"
+#include "haylen/lua/platform/ScriptedScreenOpener.hpp"
 #include "haylen/platform/ScreenOpenerClient.hpp"
 #include "haylen/platform/ScreenOpenersProvider.hpp"
 
@@ -47,6 +51,42 @@ class ScriptedScreenOpeners final : public haylen::platform::ScreenOpenersProvid
         });
         // clang-format on
     }
+
+    [[nodiscard]] haylen::platform::ScreenOpenerClient find(std::string_view plugin, std::string_view screen) noexcept override {
+        haylen::platform::ScreenOpenerClient result{};
+        try {
+            // clang-format off
+            runMethod("find", [&](lua_State* L) {
+                haylen::lua::Stack::push(L, plugin);
+                haylen::lua::Stack::push(L, screen);
+                callMethod(L, 2, 1);
+                result = readPlatformScreenOpenerObject(L, -1, objects);
+            });
+            // clang-format on
+        } catch (const std::exception& failure) {
+            reportFailure(failure);
+        }
+        return result;
+    }
+
+  private:
+    [[nodiscard]] static haylen::platform::ScreenOpenerClient readPlatformScreenOpenerObject(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
+        HaylenObject object{};
+        if (haylen::lua::ContractValues::testObject(L, index, "haylen.platform.ScreenOpener", object)) {
+            return haylen::platform::ScreenOpenerClient(object);
+        }
+        if (lua_istable(L, index)) {
+            auto provider = std::make_unique<haylen::lua::platform::ScriptedScreenOpener>();
+            provider->bindTable(haylen::lua::Reference(L, index));
+            const HaylenObject made = provider->getProvidedObject();
+            storage.keepProvider(std::move(provider));
+            return haylen::platform::ScreenOpenerClient(made);
+        }
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.platform.ScreenOpener", true);
+        return haylen::platform::ScreenOpenerClient();
+    }
+
+    haylen::lua::ContractValues::Storage objects;
 };
 
 } // namespace haylen::lua::platform

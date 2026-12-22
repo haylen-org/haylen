@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `ea985da1b4d1f2ec4f9d2cbe1082d4c19990aea2e11d699e52848fe8296c6772`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `81ea59d429be8ea86dfd2fc8e12e4eb41bfa55812658518dfd158f9dc0986a88`.
 #pragma once
 
 #include <cstdint>
@@ -43,6 +43,7 @@ class ScreenOpenersProvider {
 
     [[nodiscard]] virtual HaylenHandle add(std::string_view plugin, std::string_view screen, ScreenOpenerClient opener, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle opener) = 0;
+    [[nodiscard]] virtual ScreenOpenerClient find(std::string_view plugin, std::string_view screen) noexcept = 0;
 
   protected:
     ScreenOpenersProvider() = default;
@@ -56,8 +57,12 @@ class ScreenOpenersProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ScreenOpenersClient::kName, "remove", {}}, [&] { static_cast<ScreenOpenersProvider*>(self)->remove(opener); });
     }
 
+    static HaylenObject findEntry(void* self, HaylenString plugin, HaylenString screen) noexcept {
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, ScreenOpenersClient::kName, "find", {}}, [&]() noexcept { return static_cast<ScreenOpenersProvider*>(self)->find(haylen::core::ContractValues::fromC(plugin), haylen::core::ContractValues::fromC(screen)).getObject(); });
+    }
+
     [[nodiscard]] static const HaylenPlatformScreenOpenersTable& getTable() noexcept {
-        static constexpr HaylenPlatformScreenOpenersTable table{.add = &ScreenOpenersProvider::addEntry, .remove = &ScreenOpenersProvider::removeEntry};
+        static constexpr HaylenPlatformScreenOpenersTable table{.add = &ScreenOpenersProvider::addEntry, .remove = &ScreenOpenersProvider::removeEntry, .find = &ScreenOpenersProvider::findEntry};
         return table;
     }
 };

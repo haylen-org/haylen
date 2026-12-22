@@ -3,9 +3,11 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -14,8 +16,12 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/LifetimesClient.hpp"
+#include "haylen/core/Plugin.hpp"
+#include "haylen/core/PluginDefinition.hpp"
+#include "haylen/core/PluginSet.hpp"
 #include "haylen/platform/BridgeHandlerProvider.hpp"
 #include "haylen/platform/BridgeHandlersClient.hpp"
+#include "haylen/platform/BridgeHandlersProvider.hpp"
 #include "haylen/platform/CoversClient.hpp"
 #include "haylen/platform/DataViewsClient.hpp"
 #include "haylen/platform/NativeRepliesClient.hpp"
@@ -27,6 +33,7 @@
 #include "haylen/platform/VideoStreamClient.hpp"
 #include "runtime/Process.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/TestApplication.hpp"
 #include "varn/dataview/DataView.h"
 #include "varn/dataview/DataViewJson.h"
 
@@ -62,6 +69,36 @@ class NativePartServicesTest : public ::testing::Test {
 
         std::vector<std::uint64_t> opened;
         std::vector<std::uint64_t> cancelled;
+    };
+
+    // A plugin that wraps `haylen.platform.BridgeHandlers` and answers the method `studio.ping` with a handler of its own, which no registry holds.
+    class Studio final : public core::Plugin, public BridgeHandlersProvider {
+      public:
+        void define(core::PluginDefinition& definition) override {
+            definition.setId("test.studio");
+            definition.wrap(BridgeHandlersClient::kName, BridgeHandlersProvider::getObject(), wrapped);
+        }
+
+        HaylenHandle add(std::string_view method, BridgeHandlerClient handler, HaylenOwner owner) override {
+            return BridgeHandlersClient(wrapped).add(method, handler, owner);
+        }
+
+        void remove(HaylenHandle handler) override {
+            BridgeHandlersClient(wrapped).remove(handler);
+        }
+
+        BridgeHandlerClient find(std::string_view method) noexcept override {
+            if (method == "studio.ping") {
+                return ping.getClient();
+            }
+
+            return BridgeHandlersClient(wrapped).find(method);
+        }
+
+        Handler ping;
+
+      private:
+        HaylenObject wrapped{};
     };
 
     // A callback of `pushGpuFrame` that keeps the time of every frame whose buffer the engine let go of.
@@ -128,6 +165,33 @@ TEST_F(NativePartServicesTest, KeepsOneNamedHandlerForEachMethodUntilItsOwnerEnd
     handlers.remove(added);
 }
 
+// The engine sends each call of the app to the handler that the resolved registry finds, so a plugin that stands in front of the registry answers methods of its own.
+TEST_F(NativePartServicesTest, SendsACallToTheHandlerThatTheResolvedRegistryFinds) {
+    Studio* studio = nullptr;
+    // clang-format off
+    test::EngineFixture fixture({}, std::make_unique<test::TestApplication>(nullptr, [&studio](core::PluginSet& set) {
+        auto plugin = std::make_unique<Studio>();
+        studio = plugin.get();
+        set.add(std::move(plugin));
+    }));
+    // clang-format on
+    ASSERT_NE(studio, nullptr);
+    Handler handler;
+    const BridgeHandlersClient handlers = fixture.engine().getClient<BridgeHandlersClient>();
+    const HaylenHandle added = handlers.add("maps.route", handler.getClient(), 0);
+
+    const std::uint64_t ping = fixture.engine().getPlatform().call("studio.ping", {.json = core::Json::object()}, {});
+    const std::uint64_t route = fixture.engine().getPlatform().call("maps.route", {.json = core::Json::object()}, {});
+    fixture.frames(1);
+
+    EXPECT_EQ(studio->ping.calls, std::vector<std::uint64_t>{ping});
+    EXPECT_EQ(handler.calls, std::vector<std::uint64_t>{route});
+    EXPECT_TRUE(handlers.find("maps.route").isPresent());
+    EXPECT_FALSE(handlers.find("maps.nowhere").isPresent());
+    handlers.remove(added);
+    EXPECT_FALSE(handlers.find("maps.route").isPresent());
+}
+
 // An opener of the contract opens its screen before the platform, and the end that it sends through the native replies answers the screen.
 TEST_F(NativePartServicesTest, OpensAScreenWithAnOpenerOfTheContract) {
     test::EngineFixture fixture;
@@ -145,7 +209,10 @@ TEST_F(NativePartServicesTest, OpensAScreenWithAnOpenerOfTheContract) {
     ASSERT_TRUE(result);
     ASSERT_TRUE(result->ok);
     EXPECT_EQ(result->value.json.at("bought"), true);
+    EXPECT_TRUE(openers.find("shop", "paywall").isPresent());
+    EXPECT_FALSE(openers.find("shop", "receipt").isPresent());
     openers.remove(added);
+    EXPECT_FALSE(openers.find("shop", "paywall").isPresent());
 }
 
 TEST_F(NativePartServicesTest, PushesTheFramesAndSamplesOfAPluginIntoItsStreams) {

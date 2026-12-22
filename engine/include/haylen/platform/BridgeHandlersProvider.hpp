@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `6e893bc20f21cf006d14fb244df25dd32cbdfd936628151c55772b5e9333c311`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `09d24d429455cfa9618cb452ee5e619d8ff62bff5be1f2405e37f35f68618339`.
 #pragma once
 
 #include <cstdint>
@@ -43,6 +43,7 @@ class BridgeHandlersProvider {
 
     [[nodiscard]] virtual HaylenHandle add(std::string_view method, BridgeHandlerClient handler, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle handler) = 0;
+    [[nodiscard]] virtual BridgeHandlerClient find(std::string_view method) noexcept = 0;
 
   protected:
     BridgeHandlersProvider() = default;
@@ -56,8 +57,12 @@ class BridgeHandlersProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, BridgeHandlersClient::kName, "remove", {}}, [&] { static_cast<BridgeHandlersProvider*>(self)->remove(handler); });
     }
 
+    static HaylenObject findEntry(void* self, HaylenString method) noexcept {
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, BridgeHandlersClient::kName, "find", {}}, [&]() noexcept { return static_cast<BridgeHandlersProvider*>(self)->find(haylen::core::ContractValues::fromC(method)).getObject(); });
+    }
+
     [[nodiscard]] static const HaylenPlatformBridgeHandlersTable& getTable() noexcept {
-        static constexpr HaylenPlatformBridgeHandlersTable table{.add = &BridgeHandlersProvider::addEntry, .remove = &BridgeHandlersProvider::removeEntry};
+        static constexpr HaylenPlatformBridgeHandlersTable table{.add = &BridgeHandlersProvider::addEntry, .remove = &BridgeHandlersProvider::removeEntry, .find = &BridgeHandlersProvider::findEntry};
         return table;
     }
 };

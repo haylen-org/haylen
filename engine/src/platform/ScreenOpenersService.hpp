@@ -22,18 +22,14 @@ class ScreenOpenersService final : public ScreenOpenersProvider {
     [[nodiscard]] HaylenHandle add(std::string_view plugin, std::string_view screen, ScreenOpenerClient opener, HaylenOwner owner) override;
     void remove(HaylenHandle opener) override;
 
-    // Opens the screen with the opener of its plugin and name and returns `true`, or returns `false` when no opener opens it.
-    bool open(const ScreensClient::Request& request);
-
-    // Tells the opener of the screen that the app gave it up, and returns `false` when no opener opens it.
-    bool cancel(std::string_view plugin, std::string_view screen, std::uint64_t id);
+    [[nodiscard]] ScreenOpenerClient find(std::string_view plugin, std::string_view screen) noexcept override;
 
   private:
-    // A screen is added under its plugin and its name, which a dot joins like the methods of plugins.
-    [[nodiscard]] static std::string makeKey(std::string_view plugin, std::string_view screen);
+    using ScreenHandles = std::map<std::string, HaylenHandle, std::less<>>;
 
     core::ContractRegistry<ScreenOpenerClient> registry;
-    std::map<std::string, HaylenHandle, std::less<>> screens;
+    // The openers of the screens of each plugin by the names of the screens, so a lookup allocates nothing.
+    std::map<std::string, ScreenHandles, std::less<>> plugins;
 };
 
 } // namespace haylen::platform
