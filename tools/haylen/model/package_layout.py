@@ -29,6 +29,8 @@ class PackageLayout:
     shaders: Path | None = None
     processed: Path | None = None
     converted: frozenset[str] = frozenset()
+    # The build profile whose plugins the package carries, which the development server reads the layout with again.
+    profile: str | None = None
 
     @staticmethod
     def of(folder: Path, plugins: Mapping[str, Path], lua: bool) -> PackageLayout:
@@ -37,7 +39,8 @@ class PackageLayout:
     @staticmethod
     def of_app(app: AppManifest, plugins: Mapping[str, Path], shaders: Path | None = None, processed: Path | None = None, converted: frozenset[str] = frozenset()) -> PackageLayout:
         """The layout of the package of an app, whose `haylen.json` carries the identity that the tooling resolved for it, with the folder that holds the shader packages of 3D of a built product and the folder of the files that tool extensions wrote for it with the suffixes of the files that they convert."""
-        return PackageLayout(app.folder, MappingProxyType(dict(plugins)), app.runs_lua, app.package_manifest(), shaders, processed, converted)
+        profile = app.profile.name if app.profile is not None else None
+        return PackageLayout(app.folder, MappingProxyType(dict(plugins)), app.runs_lua, app.package_manifest(), shaders, processed, converted, profile)
 
     @property
     def roots(self) -> list[tuple[str, Path]]:

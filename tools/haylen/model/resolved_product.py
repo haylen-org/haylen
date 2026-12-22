@@ -62,6 +62,7 @@ class ResolvedProduct:
                 "category": self.app.category.value if self.app.category is not None else None,
                 "kind": self.app.kind.value,
             },
+            "profile": {"name": self.app.profile.name, "formats": list(self.app.profile.formats)} if self.app.profile is not None else None,
             "backend": self.backend,
             "identity": self.identity,
             "targets": [project.describe() for project in self.projects],

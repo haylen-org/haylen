@@ -11,6 +11,7 @@ from haylen.model.app_category import AppCategory
 from haylen.model.app_identifier import AppIdentifier
 from haylen.model.app_kind import AppKind
 from haylen.model.asset_profiles import AssetProfiles
+from haylen.model.build_profile import BuildProfile
 from haylen.model.cpp_sources import CppSources
 from haylen.model.native_library import NativeLibrary
 from haylen.model.plugin_reference import PluginReference
@@ -19,7 +20,7 @@ from haylen.model.product_folders import ProductFolders
 
 @dataclass(frozen=True)
 class AppManifest:
-    """The `haylen.json` of an app, read and checked once against its schema: the identity of the app, its category, its kind, its C++ code, its native libraries, its plugins and the sections of its generated projects. The engine reads the same file from the package. An app without an identifier takes the one that `AppIdentifier` generates, which the package carries in a copy of `haylen.json` in the build folder of the app, so the engine reads the same identity as the tooling, and the tooling never writes into the app folder."""
+    """The `haylen.json` of an app, read and checked once against its schema: the identity of the app, its category, its kind, its C++ code, its native libraries, its plugins and the sections of its generated projects, with the plugins of the build profile that a command names. The engine reads the same file from the package. An app without an identifier takes the one that `AppIdentifier` generates, and a build of a profile takes the plugins of the profile, both of which the package carries in a copy of `haylen.json` in the build folder of the app, so the engine reads the same identity and plugins as the tooling, and the tooling never writes into the app folder."""
 
     FILE = "haylen.json"
     # The name and the version of an app that names none, the same ones that the engine reads from such a `haylen.json`, and the name in the one-word form of executables, files and packages.
@@ -42,6 +43,8 @@ class AppManifest:
     platforms: Mapping[str, Mapping[str, object]]
     # What the app may not mean, which the pipeline of a command shows once.
     warnings: tuple[str, ...]
+    # The build profile whose plugins the document holds, or none for the plugins of the app.
+    profile: BuildProfile | None = None
 
     @staticmethod
     def is_app(folder: Path) -> bool:
@@ -53,8 +56,8 @@ class AppManifest:
         (folder / AppManifest.FILE).write_text(json.dumps(document, indent=4, ensure_ascii=False) + "\n", encoding="utf-8")
 
     @staticmethod
-    def load(folder: Path) -> AppManifest:
-        """Reads `haylen.json` of an app folder and fails with every problem it has, each with its key."""
+    def load(folder: Path, profile: str | None = None) -> AppManifest:
+        """Reads `haylen.json` of an app folder with the plugins of the build profile that `profile` names, or with the plugins of the app without one, and fails with every problem it has, each with its key."""
         path = folder / AppManifest.FILE
         origin = Repository.shown(path)
         if not path.is_file():
@@ -66,6 +69,10 @@ class AppManifest:
 
         SchemaValidator.of("haylen.schema.json").require(document, origin)
         AssetProfiles.check(document, origin)
+        BuildProfile.check_all(document, origin)
+        built = None
+        if profile is not None:
+            document, built = BuildProfile.apply(document, profile, origin)
         kind = AppKind(document.get("kind", AppKind.LUA.value))
         if kind is AppKind.CPP and "cpp" not in document:
             raise InvalidManifestError(f'The file `{origin}` describes a C++ app, so it names its sources in the "cpp" section.', origin=origin)
@@ -84,7 +91,9 @@ class AppManifest:
         if kind is AppKind.CPP and not cpp.lua and (folder / "source").exists():
             warnings.append(f'The C++ app `{origin}` runs no Lua, so the Lua files of `{Repository.shown(folder / "source")}` do not run. Set "cpp.lua" to true in it to run them.')
         native = tuple(NativeLibrary.parse(name, entry, folder, "app", origin) for name, entry in document.get("native", {}).items())
-        plugins = tuple(PluginReference.parse(identifier, entry) for identifier, entry in document.get("plugins", {}).items())
+        plugins = tuple(
+            PluginReference.parse(identifier, entry, built.origin_of(identifier) if built is not None else PluginReference.APP_ORIGIN) for identifier, entry in document.get("plugins", {}).items()
+        )
         return AppManifest(
             folder=folder.resolve(),
             document=Frozen.freeze(document),
@@ -100,6 +109,7 @@ class AppManifest:
             plugins=plugins,
             platforms=Frozen.freeze(document.get("platforms", {})),
             warnings=tuple(warnings),
+            profile=built,
         )
 
     @property
@@ -121,15 +131,20 @@ class AppManifest:
         )
 
     def package_manifest(self) -> Path:
-        """Returns the `haylen.json` that the package of the app carries: the file of the app folder, or for an app without an identifier a copy in the build folder of the app with the generated identifier first, so every line keeps its number. The copy is written only when it changes, so its time tells the development server when the app changed it."""
-        if not self.identifier_generated:
+        """Returns the `haylen.json` that the package of the app carries: the file of the app folder, or for an app without an identifier a copy in the build folder of the app with the generated identifier first, so every line keeps its number, or for a build profile a copy in the folder of the profile with the plugins of the profile and the identifier of the app. The copy is written only when it changes, so its time tells the development server when the app changed it."""
+        if self.profile is not None:
+            identity = {"identifier": self.identifier} if self.identifier_generated else {}
+            copy = ProductFolders.app_folder(self.folder) / BuildProfile.SECTION / self.profile.name / AppManifest.FILE
+            written = json.dumps({**identity, **Frozen.thaw(self.document)}, indent=4, ensure_ascii=False) + "\n"
+        elif not self.identifier_generated:
             return self.path
-        text = self.path.read_text(encoding="utf-8")
-        start = text.index("{") + 1
-        entry = json.dumps({"identifier": self.identifier})[1:-1]
-        separator = ", " if self.document else ""
-        copy = ProductFolders.app_folder(self.folder) / AppManifest.FILE
-        written = f"{text[:start]}{entry}{separator}{text[start:]}"
+        else:
+            text = self.path.read_text(encoding="utf-8")
+            start = text.index("{") + 1
+            entry = json.dumps({"identifier": self.identifier})[1:-1]
+            separator = ", " if self.document else ""
+            copy = ProductFolders.app_folder(self.folder) / AppManifest.FILE
+            written = f"{text[:start]}{entry}{separator}{text[start:]}"
         if not copy.is_file() or copy.read_text(encoding="utf-8") != written:
             copy.parent.mkdir(parents=True, exist_ok=True)
             copy.write_text(written, encoding="utf-8")

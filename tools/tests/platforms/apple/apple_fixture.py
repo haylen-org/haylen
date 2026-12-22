@@ -148,11 +148,11 @@ class AppleFixture:
     def plugin(self, app: Path, identifier: str, document: dict) -> Path:
         return self.tooling.plugin(app, identifier, document)
 
-    def resolve(self, app: Path, target: str = "ios-simulator", configuration: str = "Debug") -> ResolvedProduct:
-        manifest = AppManifest.load(app)
+    def resolve(self, app: Path, target: str = "ios-simulator", configuration: str = "Debug", profile: str | None = None) -> ResolvedProduct:
+        manifest = AppManifest.load(app, profile)
         source = PluginSource(manifest.folder, PluginLock.load(manifest.folder), self.context.process, self.context.terminal)
         resolver = ProjectResolver(self.registry, PluginResolver(manifest, source), SdkSelector((self.sdk,), ToolingFixture.REVISION))
-        return resolver.resolve(ProductRequest(app, target, Configuration(configuration), Configuration.RELEASE, None))
+        return resolver.resolve(ProductRequest(app, target, Configuration(configuration), Configuration.RELEASE, None, profile=profile))
 
     def prepare(self, app: Path, target: str = "ios-simulator") -> PreparedProject:
         product = self.resolve(app, target)

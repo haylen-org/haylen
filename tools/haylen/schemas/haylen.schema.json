@@ -327,6 +327,12 @@
                 "lua": {"type": "boolean", "default": false, "description": "Whether the app runs Lua, with its Lua modules in \"source\": the app links the Lua layer of the engine, and its application runs Lua through a \"haylen::lua::Application\". Without it the app holds nothing of Lua."}
             }
         },
+        "profiles": {
+            "type": "object",
+            "description": "The build profiles of the app by their name in camelCase, such as \"steam\" or \"direct\", which every command that builds, runs, packages or inspects an app picks with \"--profile\": each one adds plugins to the plugins of the app, removes plugins, gives their parameters and names the package formats it ships.",
+            "propertyNames": {"pattern": "^[a-z][a-zA-Z0-9]*$"},
+            "additionalProperties": {"$ref": "#/$defs/buildProfile"}
+        },
         "platforms": {
             "type": "object",
             "description": "The settings and files of the generated projects that the app declares, by the name of a section that a backend reads, such as \"ios\" or \"android\".",
@@ -335,6 +341,27 @@
         }
     },
     "$defs": {
+        "buildProfile": {
+            "type": "object",
+            "description": "A build profile, which changes the plugins of the app for one channel of distribution, such as the SDK of a store that only the build of that store carries.",
+            "additionalProperties": false,
+            "properties": {
+                "plugins": {
+                    "type": "object",
+                    "description": "The plugins that the profile adds to the plugins of the app, by their id.",
+                    "propertyNames": {"pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"},
+                    "additionalProperties": {"$ref": "#/$defs/pluginEntry"}
+                },
+                "removePlugins": {"type": "array", "items": {"type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"}, "uniqueItems": true, "description": "The plugins of the app that the profile leaves out, by their id."},
+                "parameters": {
+                    "type": "object",
+                    "description": "The values that the profile gives the parameters of the plugins it builds with, by the id of the plugin, over the values of the plugins of the app.",
+                    "propertyNames": {"pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"},
+                    "additionalProperties": {"type": "object"}
+                },
+                "formats": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true, "minItems": 1, "description": "The package formats that the profile ships, which \"haylen app package\" makes when it names no format."}
+            }
+        },
         "color": {"type": "string", "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$", "description": "A color such as \"#RRGGBB\" or \"#AARRGGBB\"."},
         "nativeLibrary": {
             "type": "object",

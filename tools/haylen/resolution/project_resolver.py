@@ -88,7 +88,8 @@ class ProjectResolver:
         native = ProjectResolver.native_libraries(app, resolved.plugins, description.platform)
         prebuilt = self.prebuilt_engine_parts(resolved.plugins)
         architectures = ProjectResolver.architectures(description, request, app)
-        identity = f"{description.name}-{request.configuration.value.lower()}"
+        profile = f"-{app.profile.name}" if app.profile is not None else ""
+        identity = f"{description.name}{profile}-{request.configuration.value.lower()}"
         if tuple(architectures) != description.default_architectures:
             identity += "-" + "-".join(architectures)
         folders = ProductFolders.of(app.folder, identity)

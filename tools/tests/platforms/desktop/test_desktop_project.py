@@ -160,7 +160,7 @@ class DesktopProjectTest:
         folders = DesktopFixture.folders(product)
         (folders.project / "resources").mkdir(parents=True)
         (folders.project / LinuxEntries.ENTRY).write_text("[Desktop Entry]\nType=Application\nName=Notes\n", encoding="utf-8")
-        state = PreparationState("", DesktopBackend.NAME, "", "", "", "", "", MappingProxyType({}))
+        state = PreparationState("", DesktopBackend.NAME, "", "", "", None, "", "", MappingProxyType({}))
         built = BuildProduct(prepared=PreparedProject(product, folders, folders.project, DesktopBackend.NAME, state, False), path=folders.products, kind="app", components=(), auxiliary=())
         request = PackageRequest(DesktopInstaller.FORMAT, fixture.folder / "packages", {})
 
@@ -173,7 +173,7 @@ class DesktopProjectTest:
         DesktopInstaller.require_categories(built)
 
     def test_the_verification_asks_for_the_shaders_of_3d_unless_the_app_leaves_3d_out(self, fixture: DesktopFixture):
-        state = PreparationState("", DesktopBackend.NAME, "", "", "", "", "", MappingProxyType({}))
+        state = PreparationState("", DesktopBackend.NAME, "", "", "", None, "", "", MappingProxyType({}))
         for document, expected in (
             ({}, VerificationCheck.Outcome.FAILED),
             ({"graphics3d": {"features": ["shadows"]}}, VerificationCheck.Outcome.FAILED),

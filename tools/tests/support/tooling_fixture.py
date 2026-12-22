@@ -131,11 +131,11 @@ class ToolingFixture:
         (folder / SdkManifest.FILE).write_text(text, encoding="utf-8")
         return folder
 
-    def resolver(self, app: Path, registry: BackendRegistry | None = None) -> ProjectResolver:
-        manifest = AppManifest.load(app)
+    def resolver(self, app: Path, registry: BackendRegistry | None = None, profile: str | None = None) -> ProjectResolver:
+        manifest = AppManifest.load(app, profile)
         source = PluginSource(manifest.folder, PluginLock.load(manifest.folder), self.context.process, self.context.terminal)
         return ProjectResolver(registry or self.registry(), PluginResolver(manifest, source), SdkSelector(tuple(self.sdks), ToolingFixture.REVISION))
 
-    def resolve(self, app: Path, target: str = "fake", configuration: str = "Debug", architectures: tuple[str, ...] | None = None) -> ResolvedProduct:
-        request = ProductRequest(app, target, Configuration(configuration), Configuration.RELEASE, architectures)
-        return self.resolver(app).resolve(request)
+    def resolve(self, app: Path, target: str = "fake", configuration: str = "Debug", architectures: tuple[str, ...] | None = None, profile: str | None = None) -> ResolvedProduct:
+        request = ProductRequest(app, target, Configuration(configuration), Configuration.RELEASE, architectures, profile=profile)
+        return self.resolver(app, profile=profile).resolve(request)

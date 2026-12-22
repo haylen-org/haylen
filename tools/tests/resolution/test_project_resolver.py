@@ -34,6 +34,23 @@ class ProjectResolverTest:
         assert [project.target.abi for project in both.projects] == ["fake-arm64", "fake-x86_64"]
         assert both.backend == "fake"
 
+    def test_each_build_profile_resolves_its_plugins_in_a_folder_of_its_own(self, tmp_path):
+        fixture = ToolingFixture(tmp_path)
+        fixture.sdk()
+        profiles = {"steam": {"plugins": {"store": {}}, "formats": ["steam"]}, "direct": {"removePlugins": ["store-overlay"], "formats": ["installer"]}}
+        app = fixture.app({"plugins": {"store-overlay": {}}, "profiles": profiles})
+        for identifier in ("store", "store-overlay"):
+            fixture.plugin(app, identifier, {})
+
+        steam = fixture.resolve(app, profile="steam")
+        direct = fixture.resolve(app, profile="direct")
+
+        assert (steam.identity, direct.identity, fixture.resolve(app).identity) == ("fake-steam-debug", "fake-direct-debug", "fake-debug")
+        assert [plugin.id for plugin in steam.plugins] == ["store-overlay", "store"]
+        assert [plugin.id for plugin in direct.plugins] == []
+        assert steam.describe()["profile"] == {"name": "steam", "formats": ["steam"]}
+        assert [plugin["origin"] for plugin in steam.primary.describe()["plugins"]] == ['the "plugins" of the app', 'the profile "steam"']
+
     def test_lua_and_cpp_apps_get_the_same_resolution(self, tmp_path):
         fixture = ToolingFixture(tmp_path)
         fixture.sdk()

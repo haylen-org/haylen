@@ -15,10 +15,11 @@ class AppZipCommand(Command):
 
     def configure(self, parser: argparse.ArgumentParser) -> None:
         Arguments.add_app(parser)
+        Arguments.add_profile(parser)
         parser.add_argument("-o", "--output", default="app.zip", help='The zip file to write, "app.zip" in the current folder by default.')
 
     def run(self, arguments: argparse.Namespace, session: CommandSession) -> Mapping[str, object]:
-        layout = AppPackage.read(session.context, Arguments.app_folder(arguments))
+        layout = AppPackage.read(session.context, Arguments.app_folder(arguments), arguments.profile)
         output = Path(arguments.output).expanduser().resolve()
         layout.zip(output)
         session.terminal.success(f"Zipped the package of `{Repository.shown(layout.folder)}` into `{Repository.shown(output)}`.")

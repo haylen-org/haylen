@@ -14,6 +14,7 @@ class AppServeCommand(Command):
 
     def configure(self, parser: argparse.ArgumentParser) -> None:
         Arguments.add_app(parser)
+        Arguments.add_profile(parser)
         ServerArguments.add_address(
             parser,
             "Address that the server listens on, every address of this machine by default, while the address of the zip names the address of this machine on the local network.",
@@ -22,4 +23,4 @@ class AppServeCommand(Command):
 
     def run(self, arguments: argparse.Namespace, session: CommandSession) -> Mapping[str, object]:
         folder = Arguments.app_folder(arguments)
-        return PackageServer(session.context, folder, arguments.host, arguments.port, session.pipeline.content_tool()).serve()
+        return PackageServer(session.context, folder, arguments.profile, arguments.host, arguments.port, session.pipeline.content_tool()).serve()

@@ -31,6 +31,7 @@ The commands that resolve an app for a target share these options:
 | `--config Debug\|Release` | The configuration of the app, `Debug` by default and `Release` for `app package`. A Debug app ships its package as it is and plays in development. A Release app ships its protected release with its bootstrap. |
 | `--engine-config Debug\|Release` | The configuration of the engine SDK that the app links, `Release` by default. A Debug SDK is for debugging the engine itself. |
 | `--architecture <name>` | An architecture to build, such as `arm64` or `x86_64`. It repeats, and without it the `architectures` of the section of the platform in `haylen.json` apply, or else the default architectures of the target. An architecture outside those `architectures` stops with both owners named. |
+| `--profile <name>` | The build profile of the `profiles` of `haylen.json`, such as `steam`, whose plugins, parameters and package formats the app takes, as [build profiles](../tools/distribution.md#build-profiles) describes. Each profile builds in a folder of its own. Without it the app takes the plugins of its `plugins` alone. `app zip`, `app shaders` and `app serve` take it too. |
 
 The targets of each backend, with their architectures and the systems they build on, are listed in [targets](../tools/distribution.md#targets).
 
@@ -57,17 +58,17 @@ Result: `folder`, `name`, `identifier`, `kind` and `category`, where `identifier
 ### app prepare
 
 ```sh
-haylen app prepare [app] [--target] [--config] [--engine-config] [--architecture] [--previous-release <folder>]
+haylen app prepare [app] [--target] [--config] [--engine-config] [--architecture] [--profile <name>] [--previous-release <folder>]
 ```
 
 Resolves the app for a target and generates its native project in the build folder of the app, without building it. When no installed SDK of the current engine sources holds an architecture of the target in the configuration of `--engine-config`, it first builds that SDK as `sdk build` does, in a step that says so. Inputs that did not change write nothing. A Release preparation builds the protected release of the app, which follows the release that `--previous-release` names, such as the release that shipped last, which continuous integration keeps, or else the last release of the build folder that the same identifier and keys signed, so unchanged content keeps its shards. The option takes `--config Release`.
 
-Result: the prepared project, with `identity`, `backend`, `project` (the folder of the generated project), `changed` (whether a file changed) and `state`, the record of `haylen-preparation.json` with `generator`, `backend`, `backendVersion`, `template`, `sdk`, `inputs`, `output` and `extra`.
+Result: the prepared project, with `identity`, `backend`, `project` (the folder of the generated project), `changed` (whether a file changed) and `state`, the record of `haylen-preparation.json` with `generator`, `backend`, `backendVersion`, `template`, `sdk`, `profile`, `inputs`, `output` and `extra`.
 
 ### app build
 
 ```sh
-haylen app build [app] [--target] [--config] [--engine-config] [--architecture] [--previous-release <folder>]
+haylen app build [app] [--target] [--config] [--engine-config] [--architecture] [--profile <name>] [--previous-release <folder>]
 ```
 
 Prepares the project, builds it with the native tools of the target and verifies the product. The build of the app never compiles the engine. A target whose SDK is missing, was built from other engine sources or has another configuration gets its SDK first, as for `app prepare`, and an SDK that serves no app of the target, such as one that runs only on newer systems than the app, stops the command with the reason. The option `--previous-release` works as for `app prepare`.
@@ -77,7 +78,7 @@ Result: `product` and `verification`. The product holds `identity`, `path`, `kin
 ### app verify
 
 ```sh
-haylen app verify [app] [--target] [--config] [--engine-config] [--architecture]
+haylen app verify [app] [--target] [--config] [--engine-config] [--architecture] [--profile <name>]
 ```
 
 Examines the last build of the app for the target again, without building: the files it made, the architectures it serves, what the platform and the plugins need, and in Release everything that a release never holds. A failed check ends the command with the code 1.
@@ -87,7 +88,7 @@ Result: `product` and `verification`, as for `app build`.
 ### app run
 
 ```sh
-haylen app run [app] [--target] [--config] [--engine-config] [--architecture] [--previous-release <folder>] [--device <identifier>] [--host <address>] [--port <port>] [--debugger-port <port>] [--open] [-- <argument>...]
+haylen app run [app] [--target] [--config] [--engine-config] [--architecture] [--profile <name>] [--previous-release <folder>] [--device <identifier>] [--host <address>] [--port <port>] [--debugger-port <port>] [--open] [-- <argument>...]
 ```
 
 Checks that the backend of the target runs apps, then builds the SDK that the target lacks, as for `app prepare`, prepares, builds and verifies the app for the device that it plays on, such as the ABI of a connected Android device, unless `--architecture` names the architectures, printing each step, launches it and follows its log until it ends or the key `q` stops it. The option `--previous-release` works as for `app prepare`. A Debug app plays in development with hot reload and the debugger, and a Release app plays as it ships. While a Debug app plays, the command watches what the build compiles or packs into its native parts, every file of the folders of its plugins besides their `source`, `content` and `tooling`, the C++ sources of the app and its native libraries: once one changes, it stops the app, prepares, builds and verifies it again and starts it with its development session on the same ports, and on the web it serves the site again, which a page loads when it opens again, as `--open` does. The words after `--` reach the app as its launch arguments, which it reads with [`haylen.launchArguments`](../lua-api/haylen.md#haylenlauncharguments): after `--` on the command line of the player and of the apps of the desktops and of Apple platforms, in the extra `dev.haylen.arguments` of the intent on Android, and as the `argument` entries of the address of a web page. Any other command refuses words after `--`.
@@ -111,7 +112,7 @@ Result, once the app ends: `product` and `verification`, as for `app build`.
 ### app test
 
 ```sh
-haylen app test [app] --target <name> [--config] [--engine-config] [--architecture] [--device <identifier>] [--ui-test <class>] [--device-farm <devices>]
+haylen app test [app] --target <name> [--config] [--engine-config] [--architecture] [--profile <name>] [--device <identifier>] [--ui-test <class>] [--device-farm <devices>]
 ```
 
 Checks that the backend of the target runs UI tests, then builds the SDK that the target lacks, as for `app prepare`, prepares, builds and verifies the app for the device that the tests run on, unless `--architecture` names the architectures, and runs the UI tests of the app through the backend of the target. The [testing guide](../tools/testing.md#the-ui-tests) explains each runner.
@@ -134,7 +135,7 @@ Result: `app`, `target`, `device` and `screenshots`, the folder of the screensho
 ### app check
 
 ```sh
-haylen app check [app] --target <name> [--config] [--engine-config] [--architecture] [--device <identifier>] [--graphics-api <api>] [--until-quit] [-- <argument>...]
+haylen app check [app] --target <name> [--config] [--engine-config] [--architecture] [--profile <name>] [--device <identifier>] [--graphics-api <api>] [--until-quit] [-- <argument>...]
 ```
 
 Checks that the backend of the target checks the start of apps, then builds and verifies the app as `app test` does and checks through the backend of the target that it starts and ends as it should. The words after `--` reach the app as its launch arguments, as for `app run`. An app that quits with a status other than 0 during the check fails it. The [testing guide](../tools/testing.md#the-start-check-of-an-app-on-the-web) explains each check.
@@ -156,10 +157,10 @@ Result: on the web `app`, `configuration`, `graphicsApis` and `site`, on Android
 ### app package
 
 ```sh
-haylen app package [app] --target <name> --format <format> [--config] [--engine-config] [--architecture] [--previous-release <folder>] [-o <folder>] [--option <name>=<value>]
+haylen app package [app] --target <name> [--format <format>] [--config] [--engine-config] [--architecture] [--profile <name>] [--previous-release <folder>] [-o <folder>] [--option <name>=<value>]
 ```
 
-Checks that the backend of the target packages apps, or that a plugin of the app adds the format, and that no plugin of the app works only in other formats, then builds and verifies the app, in Release by default, and packages it in a format of the backend of its target or of a [tool extension](../tools/extensions.md#kinds) of a plugin. The package steps of the plugins run before the package and their signers after it. The packages go to `dist/` of the app folder unless `-o` names another folder. The release of the build follows the release that `--previous-release` names, as for `app prepare`, such as the depots of the live Steam build.
+Checks that the backend of the target packages apps, or that a plugin of the app adds the format, and that no plugin of the app works only in other formats, then builds and verifies the app, in Release by default, and packages it in a format of the backend of its target or of a [tool extension](../tools/extensions.md#kinds) of a plugin. The package steps of the plugins run before the package and their signers after it. The packages go to `dist/` of the app folder unless `-o` names another folder. The release of the build follows the release that `--previous-release` names, as for `app prepare`, such as the depots of the live Steam build. The format comes from `--format`, and a build profile without `--format` packages the app in every format of its `formats`, while `--format` with such a profile names one of them.
 
 | Target | Format | Options |
 | --- | --- | --- |
@@ -169,7 +170,7 @@ Checks that the backend of the target packages apps, or that a plugin of the app
 | `android` | `bundle`: the Android App Bundle with its asset packs. | None. |
 | `android` | `apks`: the APK set of a connected device, built from the bundle in the local testing mode of Google Play and installed. | `device`. |
 
-Result: `format`, `files` (the paths of the packages) and `build` (the build folder of the product).
+Result: `formats` (the formats it made), `files` (the paths of the packages) and `build` (the build folder of the product).
 
 ### app sign
 
@@ -192,7 +193,7 @@ Result: `files`, the paths that the command wrote.
 ### app zip
 
 ```sh
-haylen app zip [app] [-o <file>]
+haylen app zip [app] [--profile <name>] [-o <file>]
 ```
 
 Zips the package of the app: `haylen.json`, `content/` and the `plugin.json` of every plugin under `plugins/<id>/`, wherever the plugin comes from, with `source/` and the `source/` of every plugin for an app that runs Lua. The zip goes to `app.zip` in the current folder unless `-o` names another file. Any player and the web runtime run it as it is.
@@ -202,7 +203,7 @@ Result: `output`, the path of the zip, and `files`, the number of files it holds
 ### app shaders
 
 ```sh
-haylen app shaders [app] [--force]
+haylen app shaders [app] [--profile <name>] [--force]
 ```
 
 Compiles every shader under `content/shaders/` of the app and of every plugin that it lists into a `.shader` package with the code of every shader language of the engine. It compiles only the shaders whose package is out of date, or every one with `--force`. A surface or raw shader of 3D compiles without the variants of the [features of 3D](../3d/rendering.md#features-of-3d) that `graphics3d.features` of `haylen.json` leaves out, which the content tool of the SDK of this machine reads, and an app whose list is empty compiles none of its surface and raw shaders, removes their packages and says so in a note. A package is out of date when the digest of its inputs, the source, the other sources of the app, the shader library, the features of 3D for a shader of 3D, the compiler and the shader tool of a port, or the digest of the package itself differs from what `build/apps/<app>-<hash>/haylen-shaders.json` records, as the [shader guide](../graphics/shaders.md#compiling) explains, so the dates of the files never matter.
@@ -232,7 +233,7 @@ Result: `model`, `node`, `output`, the file it wrote, and `report`, the lines of
 ### app serve
 
 ```sh
-haylen app serve [app] [--host <address>] [--port <port>]
+haylen app serve [app] [--profile <name>] [--host <address>] [--port <port>]
 ```
 
 Serves the zipped package of a Lua app and its development server on the local network, until the key `q` or Ctrl+C. A player on another device downloads the package from the address that the command prints and plays it with hot reload. The server listens on every address of this machine unless `--host` names one, on the port `8000` unless `--port` names another.
@@ -336,7 +337,7 @@ Result: `id`, `folder`, `contract`, the version of the plugin contract that the 
 ### plugin run
 
 ```sh
-haylen plugin run <name> [app] [--target] [--config] [--engine-config] [--architecture] [--plugin <id>] [-- <argument> ...]
+haylen plugin run <name> [app] [--target] [--config] [--engine-config] [--architecture] [--profile <name>] [--plugin <id>] [-- <argument> ...]
 ```
 
 Runs the command `name` that a [tool extension](../tools/extensions.md) of a plugin of the app adds in its `commands`, in the folder of the app, with the words after `--` as its arguments. The plugins of the app resolve for the target, so the command receives the values of the parameters of its plugin there. When several plugins add a command of that name, `--plugin` names the plugin whose command runs.
@@ -346,10 +347,10 @@ Result: `plugin`, `extension`, `command` and `result`, the result that the comma
 ### project inspect
 
 ```sh
-haylen project inspect [app] [--target] [--config] [--engine-config] [--architecture]
+haylen project inspect [app] [--target] [--config] [--engine-config] [--architecture] [--profile <name>]
 ```
 
-Shows the resolved project of the app for a target without generating anything. It shows the target, the backend and the SDK slice of every architecture, and the oldest system version with where it comes from and why. It lists the plugins in load order with the parts that apply to the target and their parameters. It lists the settings of the sections of `platforms` that apply to the target, each with the key of `haylen.json` it comes from or, for a setting that the app leaves out, the default of the backend, such as `platforms.ios.devices`, with the `afterPrepare` scripts of the app, every key of the sections of the engine, `graphics3d`, `physics2d`, `physics3d`, `textures`, `models` and `xr`, with the key of `haylen.json` it comes from or, for a key that the app leaves out, the default of the engine, the [optional built-in plugins](../core/plugins.md#optional-built-in-plugins) that the program of the app links, and every merged contribution with its owners. It lists the shader packages of 3D with the variants and the bytes that the [features of 3D](../3d/rendering.md#features-of-3d) of the app keep against the full packages of the SDK, which the content tool of the desktop SDK of this machine measures without writing anything, so the command stops with the `haylen sdk build` command to run when no installed SDK holds that tool. It ends with the reports of the [tool extensions](../tools/extensions.md#kinds) of the plugins, each under its title. Each part is a group with a table.
+Shows the resolved project of the app for a target and a [build profile](../tools/distribution.md#build-profiles) without generating anything. It shows the target, the profile, the backend and the SDK slice of every architecture, and the oldest system version with where it comes from and why. It lists the plugins in load order with the parts that apply to the target, where `haylen.json` lists them, in `plugins` or in the profile, and their parameters. It lists the settings of the sections of `platforms` that apply to the target, each with the key of `haylen.json` it comes from or, for a setting that the app leaves out, the default of the backend, such as `platforms.ios.devices`, with the `afterPrepare` scripts of the app, every key of the sections of the engine, `graphics3d`, `physics2d`, `physics3d`, `textures`, `models` and `xr`, with the key of `haylen.json` it comes from or, for a key that the app leaves out, the default of the engine, the [optional built-in plugins](../core/plugins.md#optional-built-in-plugins) that the program of the app links, and every merged contribution with its owners. It lists the shader packages of 3D with the variants and the bytes that the [features of 3D](../3d/rendering.md#features-of-3d) of the app keep against the full packages of the SDK, which the content tool of the desktop SDK of this machine measures without writing anything, so the command stops with the `haylen sdk build` command to run when no installed SDK holds that tool. It ends with the reports of the [tool extensions](../tools/extensions.md#kinds) of the plugins, each under its title. Each part is a group with a table.
 
 ```text
 Haylen Tests for web, Debug, with the backend web
@@ -359,9 +360,9 @@ Projects  1
   web-wasm32-device-debug  build/sdk/web-release  0               From the SDK build/sdk/web-release. The SDK runs on no older system.
 
 Plugins  2
-  Plugin       Version  Parts     Folder                             Parameters
-  native-base  1.0.0    lua, web  samples/tests/plugins/native-base  {}
-  native-demo  1.0.0    lua, web  samples/tests/plugins/native-demo  {"greeting": "Hello from haylen.json", "tickInterval": 1}
+  Plugin       Version  Parts     Folder                             Origin                    Parameters
+  native-base  1.0.0    lua, web  samples/tests/plugins/native-base  The "plugins" of the app  {}
+  native-demo  1.0.0    lua, web  samples/tests/plugins/native-demo  The "plugins" of the app  {"greeting": "Hello from haylen.json", "tickInterval": 1}
 ```
 
 The group of the shader packages of 3D lists every package. On Linux, for an app whose `graphics3d.features` is `["shadows"]`, it starts like this:
@@ -375,7 +376,7 @@ Shaders of 3D  25
   exposure3d  3 of 3    4 KB of 4 KB
 ```
 
-Result: `app`, `backend`, `identity`, `targets`, `shaders` and `reports`, each report with its `title` and its `rows` of `name` and `value`. The `shaders` hold `declared`, which is `false` for an app without `graphics3d.features`, `bytes` and `fullBytes` of every package, and `packages`, each with `name`, `keptVariants`, `variants`, `bytes` and `fullBytes`. The `app` holds `folder`, `name`, `identifier`, `identifierGenerated`, which is `true` for an identifier that the tooling generated, `version`, `build`, `category`, which is `null` without one, and `kind`. The `targets` hold one entry per architecture, with `target`, `targetName`, `platform`, `kind`, `engineConfiguration`, `sdk`, `minimumSystemVersion`, `plugins`, `contributions`, `settings`, `nativeLibraries` and `permissions`. The `minimumSystemVersion` holds `value`, `origin` and `justification`, and each contribution holds `type`, `fields`, `owners` and `origins`. The `settings` hold each key of each section with its `value` and its `origin`, such as `haylen.json at platforms.apple.team`, or a sentence that names the default of the backend.
+Result: `app`, `profile`, which is `null` without one and otherwise holds its `name` and `formats`, `backend`, `identity`, `targets`, `shaders` and `reports`, each report with its `title` and its `rows` of `name` and `value`. The `shaders` hold `declared`, which is `false` for an app without `graphics3d.features`, `bytes` and `fullBytes` of every package, and `packages`, each with `name`, `keptVariants`, `variants`, `bytes` and `fullBytes`. The `app` holds `folder`, `name`, `identifier`, `identifierGenerated`, which is `true` for an identifier that the tooling generated, `version`, `build`, `category`, which is `null` without one, and `kind`. The `targets` hold one entry per architecture, with `target`, `targetName`, `platform`, `kind`, `engineConfiguration`, `sdk`, `minimumSystemVersion`, `plugins`, each with its `origin`, `contributions`, `settings`, `nativeLibraries` and `permissions`. The `minimumSystemVersion` holds `value`, `origin` and `justification`, and each contribution holds `type`, `fields`, `owners` and `origins`. The `settings` hold each key of each section with its `value` and its `origin`, such as `haylen.json at platforms.apple.team`, or a sentence that names the default of the backend.
 
 ## Machine and SDKs
 

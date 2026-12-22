@@ -96,11 +96,11 @@ class AndroidFixture:
         (module / "src" / "main" / "AndroidManifest.xml").write_text("<manifest />\n", encoding="utf-8")
         return folder
 
-    def resolve(self, app: Path, configuration: str = "Debug", architectures: tuple[str, ...] | None = None) -> ResolvedProduct:
-        manifest = AppManifest.load(app)
+    def resolve(self, app: Path, configuration: str = "Debug", architectures: tuple[str, ...] | None = None, profile: str | None = None) -> ResolvedProduct:
+        manifest = AppManifest.load(app, profile)
         source = PluginSource(manifest.folder, PluginLock.load(manifest.folder), self.context.process, self.context.terminal)
         resolver = ProjectResolver(self.registry, PluginResolver(manifest, source), SdkSelector((self.sdk,), ToolingFixture.REVISION))
-        return resolver.resolve(ProductRequest(app, "android", Configuration(configuration), Configuration.RELEASE, architectures))
+        return resolver.resolve(ProductRequest(app, "android", Configuration(configuration), Configuration.RELEASE, architectures, profile=profile))
 
     def prepare(self, product: ResolvedProduct, name: str = "product") -> PreparedProject:
         return self.backend.prepare(product, ProductFolders(self.tooling.folder / name))

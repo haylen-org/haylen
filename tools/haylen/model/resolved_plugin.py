@@ -37,6 +37,7 @@ class ResolvedPlugin:
     def describe(self) -> dict[str, object]:
         return {
             "id": self.id,
+            "origin": self.reference.origin,
             "version": self.manifest.version.text,
             "folder": str(self.folder),
             "parts": list(self.part_names),

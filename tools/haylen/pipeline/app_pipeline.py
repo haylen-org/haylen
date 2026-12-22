@@ -66,7 +66,7 @@ class AppPipeline:
         return dataclasses.replace(product, content_tool=self.content_tool().executable)
 
     def resolve_with_sdk(self, request: ProductRequest, build_sdk: bool) -> ResolvedProduct:
-        app = AppManifest.load(request.app_folder)
+        app = AppManifest.load(request.app_folder, request.profile)
         for warning in app.warnings:
             self.context.terminal.warning(warning)
         try:
@@ -104,7 +104,7 @@ class AppPipeline:
         """Returns the architectures of the request that no installed SDK of the current engine sources holds in the configuration of the engine, which only a build of the SDK makes."""
         description = self.registry.target(request.target)
         selector = SdkSelector(self.installed_sdks(), Repository.engine_revision())
-        app = AppManifest.load(request.app_folder)
+        app = AppManifest.load(request.app_folder, request.profile)
         return tuple(target.architecture for target in ProjectResolver.targets(description, request, app) if selector.lacks(target, request.engine_configuration))
 
     def backend(self, product: ResolvedProduct, operation: Operation) -> PlatformBackend:

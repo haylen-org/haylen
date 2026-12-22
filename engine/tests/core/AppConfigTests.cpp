@@ -398,9 +398,9 @@ TEST_F(AppConfigTest, ReadsThePluginsOfTheApp) {
     EXPECT_EQ(AppConfig::fromPackage(package).plugins.size(), 2U);
 }
 
-// The tooling builds the app from its category, its kind, its C++ sources and the sections of its platforms, so the engine takes them and checks only their values and types.
+// The tooling builds the app from its category, its kind, its C++ sources, the sections of its platforms and its build profiles, so the engine takes them and checks only their values and types.
 TEST_F(AppConfigTest, TakesTheSectionsOfTheToolingAndChecksTheirTypes) {
-    EXPECT_NO_THROW((void)core::AppConfig::fromJson(core::Json::parse(R"({"category": "game", "kind": "cpp", "cpp": {"sources": ["src"]}, "platforms": {"ios": {"infoPlist": {}}, "android": {}}})")));
+    EXPECT_NO_THROW((void)core::AppConfig::fromJson(core::Json::parse(R"({"category": "game", "kind": "cpp", "cpp": {"sources": ["src"]}, "platforms": {"ios": {"infoPlist": {}}, "android": {}}, "profiles": {"steam": {"formats": ["steam"]}}})")));
     EXPECT_NO_THROW((void)core::AppConfig::fromJson(core::Json::parse(R"({"kind": "lua"})")));
 
     // clang-format off
@@ -421,6 +421,7 @@ TEST_F(AppConfigTest, TakesTheSectionsOfTheToolingAndChecksTheirTypes) {
     EXPECT_EQ(failure(R"({"cpp": ["src"]})"), "The key \"cpp\" of \"haylen.json\" needs an object, not [\"src\"].");
     EXPECT_EQ(failure(R"({"platforms": []})"), "The key \"platforms\" of \"haylen.json\" needs an object, not [].");
     EXPECT_EQ(failure(R"({"platforms": {"ios": true}})"), "The key \"platforms.ios\" of \"haylen.json\" needs an object, not true.");
+    EXPECT_EQ(failure(R"({"profiles": {"steam": []}})"), "The key \"profiles.steam\" of \"haylen.json\" needs an object, not [].");
 }
 
 } // namespace haylen::core

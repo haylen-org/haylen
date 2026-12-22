@@ -191,7 +191,7 @@ class CommandsTest:
     @staticmethod
     def resolve(pipeline: AppPipeline, fixture: ToolingFixture, request: ProductRequest, *, build_sdk: bool) -> ResolvedProduct:
         """Resolves a product with the resolver of the fixture, which reads its SDKs and plugins."""
-        return fixture.resolver(request.app_folder, pipeline.registry).resolve(request)
+        return fixture.resolver(request.app_folder, pipeline.registry, request.profile).resolve(request)
 
     @pytest.fixture(autouse=True)
     def own_sdks(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):

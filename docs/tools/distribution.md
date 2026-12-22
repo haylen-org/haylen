@@ -93,7 +93,7 @@ The plugins of a C++ app without Lua work through their native parts and the [pl
 
 ## Platform projects
 
-The project of a platform is generated, deterministic and disposable. The developer never edits it, and nothing of it lives in the app folder. Each product of an app has a folder of its own under `build/apps/<app>-<hash>/<product>/`, where `<app>` is the name of the app folder, `<hash>` the start of the SHA-256 hash of its absolute path, so apps in folders with the same name never share builds, and `<product>` the target and the configuration, such as `ios-simulator-debug`, with the architectures added when a request names others than the default ones.
+The project of a platform is generated, deterministic and disposable. The developer never edits it, and nothing of it lives in the app folder. Each product of an app has a folder of its own under `build/apps/<app>-<hash>/<product>/`, where `<app>` is the name of the app folder, `<hash>` the start of the SHA-256 hash of its absolute path, so apps in folders with the same name never share builds, and `<product>` the target, the [build profile](#build-profiles) and the configuration, such as `ios-simulator-debug` or `windows-steam-release`, with the architectures added when a request names others than the default ones.
 
 | Folder | What it holds |
 | --- | --- |
@@ -102,7 +102,7 @@ The project of a platform is generated, deterministic and disposable. The develo
 | `products/` | What the build made, such as the installed desktop app, the site of the web or the APK. |
 | `package/` | The staged copy of the package, with every plugin at `plugins/<id>/`, for the targets that play it as it is. |
 
-The record of the preparation names the version of the tooling, the backend and its version, the digest of its template, the SDK and the digest of every input: the resolved product, the files of the package, the folders of the plugins, the C++ sources of the app and the files that the sections of `platforms` name. A preparation whose record matches writes nothing, and a preparation of the same inputs writes the same files, so deleting `project/` and preparing again gives the same project. A Release preparation builds the protected release again every time, since the keys of the app are no input of the record.
+The record of the preparation names the version of the tooling, the backend and its version, the digest of its template, the SDK, the build profile and the digest of every input: the resolved product, the files of the package, the folders of the plugins, the C++ sources of the app and the files that the sections of `platforms` name. A preparation whose record matches writes nothing, and a preparation of the same inputs writes the same files, so deleting `project/` and preparing again gives the same project. A Release preparation builds the protected release again every time, since the keys of the app are no input of the record.
 
 ### What an app customizes
 
@@ -829,6 +829,26 @@ Inno Setup makes the Windows installer for several reasons. It is free, it has h
 The `.deb` reaches Debian, Ubuntu and the distributions based on them through their package manager, which resolves the libraries of the system that the app links. The AppImage serves every other distribution with one file that needs no installation, no permission of the administrator and no runtime. The packages link the C library and the graphics libraries of the system that builds them. So they run on distributions as new as that one or newer, and a release that reaches older ones builds on the oldest distribution it supports.
 
 The Apple backend has no package format. An archive for App Store Connect comes from Xcode, from the `App.xcodeproj` that a Release preparation generates in the build folder of the product.
+
+### Build profiles
+
+An app often ships different plugins in each channel of distribution: the SDK of a store only in the build of that store, the sandbox of the Mac App Store only in the build for it and an updater only in the build that people download from the site of the app. The section `profiles` of `haylen.json` names a build profile for each channel. A profile adds plugins to the `plugins` of the app, removes plugins of them, gives the values of their parameters and names the package formats it ships, as [the reference](../reference/haylen-json.md#profiles) lists.
+
+```sh
+haylen app package ~/apps/my-game --target windows --profile steam --option appId=480 --option depots=windows=481
+haylen app package ~/apps/my-game --target windows --profile direct
+haylen project inspect ~/apps/my-game --target windows --profile steam
+```
+
+Every command that builds, runs, packages or inspects an app takes `--profile`, and a command without it builds the app with its `plugins` alone. A profile works like a list of plugins of its own:
+
+- The package of a profile carries a copy of `haylen.json` with the plugins of the profile and without `profiles`, which the tooling writes into the build folder of the app, so the engine plays the plugins of the profile alone.
+- Each profile builds in a folder of its own, `<target>-<profile>-<configuration>` in the build folder of the app, so switching between profiles builds nothing again, and `haylen-preparation.json` records the profile of the project.
+- `haylen app package` with a profile and no `--format` makes every format of the `formats` of the profile, and `--format` names one of them.
+- `haylen project inspect` shows the profile and, for every plugin, whether `plugins` lists it, the profile adds it or the profile gives its parameters.
+- A Debug and a Release build of one profile declare the same, as every pair of configurations does.
+
+A mistake in any profile, such as a plugin that it removes and that `plugins` does not list, stops every command, so a profile that a build rarely takes never breaks at the last moment.
 
 ### Steam
 

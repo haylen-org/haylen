@@ -22,7 +22,7 @@
 
 namespace haylen::core {
 
-const std::array<std::string_view, 33> AppConfig::kKeys{"name", "identifier", "version", "build", "description", "company", "copyright", "website", "window", "design", "orientation", "fixedRate", "maxFrameTime", "maxFixedSteps", "clearColor", "splash", "lifecycle", "audio", "input", "ui", "debug", "content", "localization", "native", "engine", "plugins", "category", "kind", "cpp", "platforms", "textures", "models", "xr"};
+const std::array<std::string_view, 34> AppConfig::kKeys{"name", "identifier", "version", "build", "description", "company", "copyright", "website", "window", "design", "orientation", "fixedRate", "maxFrameTime", "maxFixedSteps", "clearColor", "splash", "lifecycle", "audio", "input", "ui", "debug", "content", "localization", "native", "engine", "plugins", "category", "kind", "cpp", "platforms", "profiles", "textures", "models", "xr"};
 
 content::Delivery AppConfig::Content::getDelivery(std::string_view path) const noexcept {
     for (const Rule& rule : delivery) {
@@ -332,7 +332,7 @@ AppConfig::Plugin AppConfig::readPlugin(const JsonReader& entry, const std::stri
     return plugin;
 }
 
-// The tooling builds the app from `category`, `kind`, `cpp`, `platforms`, `textures` and `models`, so the engine checks only their values and types.
+// The tooling builds the app from `category`, `kind`, `cpp`, `platforms`, `profiles`, `textures` and `models`, so the engine checks only their values and types.
 void AppConfig::requireToolingSections(const JsonReader& file) {
     if (const std::optional<JsonReader> category = file.find("category")) {
         (void)category->readName<Category>();
@@ -348,14 +348,16 @@ void AppConfig::requireToolingSections(const JsonReader& file) {
         }
     }
 
-    const std::optional<JsonReader> platforms = file.find("platforms");
-    if (!platforms) {
-        return;
-    }
+    for (const std::string_view key : {"platforms", "profiles"}) {
+        const std::optional<JsonReader> sections = file.find(key);
+        if (!sections) {
+            continue;
+        }
 
-    platforms->requireObject();
-    for (const auto& [name, section] : platforms->getValue().items()) {
-        platforms->at(name).requireObject();
+        sections->requireObject();
+        for (const auto& [name, section] : sections->getValue().items()) {
+            sections->at(name).requireObject();
+        }
     }
 }
 

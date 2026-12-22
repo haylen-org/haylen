@@ -11,7 +11,7 @@ from haylen.model.product_request import ProductRequest
 
 
 class Arguments:
-    """The arguments that several commands share, with the same names and defaults everywhere: the app folder, the target, the configurations, the architectures and the device. Every command that acts on an app takes its folder as the positional `app`, and every command that builds names its configuration with `add_config`."""
+    """The arguments that several commands share, with the same names and defaults everywhere: the app folder, the target, the configurations, the architectures, the build profile and the device. Every command that acts on an app takes its folder as the positional `app`, and every command that builds names its configuration with `add_config`."""
 
     # The configurations of apps and SDKs.
     CONFIGURATIONS = Configuration.names()
@@ -35,6 +35,13 @@ class Arguments:
             action="append",
             dest="architectures",
             help="An architecture to build, which repeats. The default architectures of the target otherwise.",
+        )
+        Arguments.add_profile(parser)
+
+    @staticmethod
+    def add_profile(parser: argparse.ArgumentParser) -> None:
+        parser.add_argument(
+            "--profile", help='The build profile of the "profiles" of "haylen.json", whose plugins, parameters and package formats the app takes. The plugins of the app alone otherwise.'
         )
 
     @staticmethod
@@ -81,7 +88,7 @@ class Arguments:
     def request(arguments: argparse.Namespace, session: CommandSession, previous_release: str | None = None) -> ProductRequest:
         """The request of the product arguments, with the release that a Release build follows when a command takes `--previous-release`."""
         folder = Arguments.app_folder(arguments)
-        target = arguments.target or session.registry.default_target(AppManifest.load(folder).kind).name
+        target = arguments.target or session.registry.default_target(AppManifest.load(folder, arguments.profile).kind).name
         architectures = tuple(arguments.architectures) if arguments.architectures else None
         configuration = Configuration(arguments.config)
         previous = None
@@ -91,4 +98,4 @@ class Arguments:
             previous = Path(previous_release).expanduser().resolve()
             if not previous.is_dir():
                 raise InvalidOptionError(f'The option "--previous-release" names `{previous}`, which is no folder. Name the folder of the protected release that shipped last.')
-        return ProductRequest(folder, target, configuration, Configuration(arguments.engine_config), architectures, previous)
+        return ProductRequest(folder, target, configuration, Configuration(arguments.engine_config), architectures, previous, arguments.profile)

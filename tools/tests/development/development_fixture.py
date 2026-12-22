@@ -73,7 +73,7 @@ class DevelopmentFixture:
         if not self.tooling.sdks:
             self.tooling.sdk()
         resolved = self.tooling.resolve(self.folder, configuration=configuration)
-        state = PreparationState("", "fake", "", "", "", "", "", MappingProxyType({}))
+        state = PreparationState("", "fake", "", "", "", None, "", "", MappingProxyType({}))
         folders = ProductFolders(self.scratch / "product")
         prepared = PreparedProject(resolved, folders, folders.project, "fake", state, False)
         return BuildProduct(prepared=prepared, path=folders.products / "app", kind="app", components=(), auxiliary=())

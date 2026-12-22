@@ -9,7 +9,7 @@ from haylen.model.product_folders import ProductFolders
 
 @dataclass(frozen=True)
 class PreparationState:
-    """What a preparation records in `haylen-preparation.json` of the generated project of a product, `project/` of its folders, whatever folder the native tool opens: the version of the tooling that generated it, the backend and its version, the digest of its template, the identity of the SDK, the digest of the inputs and the digest of the generated files. A preparation whose record matches its inputs again writes nothing."""
+    """What a preparation records in `haylen-preparation.json` of the generated project of a product, `project/` of its folders, whatever folder the native tool opens: the version of the tooling that generated it, the backend and its version, the digest of its template, the identity of the SDK, the build profile, the digest of the inputs and the digest of the generated files. A preparation whose record matches its inputs again writes nothing."""
 
     FILE = "haylen-preparation.json"
 
@@ -18,6 +18,8 @@ class PreparationState:
     backend_version: str
     template: str
     sdk: str
+    # The build profile of the product, or none for the plugins of the app.
+    profile: str | None
     inputs: str
     output: str
     extra: Mapping[str, str]
@@ -42,6 +44,7 @@ class PreparationState:
             backend_version=document["backendVersion"],
             template=document["template"],
             sdk=document["sdk"],
+            profile=document["profile"],
             inputs=document["inputs"],
             output=document["output"],
             extra=MappingProxyType(document.get("extra", {})),
@@ -54,6 +57,7 @@ class PreparationState:
             "backendVersion": self.backend_version,
             "template": self.template,
             "sdk": self.sdk,
+            "profile": self.profile,
             "inputs": self.inputs,
             "output": self.output,
             "extra": dict(self.extra),
@@ -71,14 +75,15 @@ class PreparationState:
             path.write_text(text, encoding="utf-8")
 
     def same_inputs(self, other: PreparationState | None) -> bool:
-        """Tells whether another record names the same generator, backend, template, SDK and inputs."""
+        """Tells whether another record names the same generator, backend, template, SDK, profile and inputs."""
         if other is None:
             return False
-        return (self.generator, self.backend, self.backend_version, self.template, self.sdk, self.inputs) == (
+        return (self.generator, self.backend, self.backend_version, self.template, self.sdk, self.profile, self.inputs) == (
             other.generator,
             other.backend,
             other.backend_version,
             other.template,
             other.sdk,
+            other.profile,
             other.inputs,
         )

@@ -15,10 +15,11 @@ class AppShadersCommand(Command):
 
     def configure(self, parser: argparse.ArgumentParser) -> None:
         Arguments.add_app(parser)
+        Arguments.add_profile(parser)
         parser.add_argument("--force", action="store_true", help="Compile every shader, including the ones that are up to date.")
 
     def run(self, arguments: argparse.Namespace, session: CommandSession) -> Mapping[str, object]:
-        package = AppPackage.read(session.context, Arguments.app_folder(arguments))
+        package = AppPackage.read(session.context, Arguments.app_folder(arguments), arguments.profile)
         folder = package.folder
         sources = AppShaders.sources(package)
         features = session.pipeline.content_tool().shader_features(folder)

@@ -16,7 +16,7 @@ from haylen.pipeline.tool_steps import ToolSteps
 
 class ProjectInspectCommand(Command):
     PATH = ("project", "inspect")
-    HELP = "Show the resolved project of an app for a target: every value with its origin and why it has it, the plugins in load order with their parameters, every key of the sections of the engine with its origin, the merged contributions with their owners, the SDK slice of every architecture, the shader packages of 3D with the variants and the bytes that the app keeps, and the reports of the tool extensions of the plugins."
+    HELP = "Show the resolved project of an app for a target and a build profile: every value with its origin and why it has it, the plugins in load order with where haylen.json lists them and their parameters, every key of the sections of the engine with its origin, the merged contributions with their owners, the SDK slice of every architecture, the shader packages of 3D with the variants and the bytes that the app keeps, and the reports of the tool extensions of the plugins."
 
     PROJECT_COLUMNS = (
         Terminal.Column("Target", style=Terminal.EXPRESSION),
@@ -29,6 +29,7 @@ class ProjectInspectCommand(Command):
         Terminal.Column("Version"),
         Terminal.Column("Parts"),
         Terminal.Column("Folder", shrink=2, cut=True),
+        Terminal.Column("Origin", shrink=1),
         Terminal.Column("Parameters", shrink=1),
     )
     SETTING_COLUMNS = (
@@ -70,7 +71,8 @@ class ProjectInspectCommand(Command):
     @staticmethod
     def show(terminal: Terminal, product: ResolvedProduct, shaders: Mapping[str, object], reports: list[Mapping[str, object]]) -> None:
         """Prints the projects of every architecture, then the plugins in load order, the settings of the platform sections, the keys of the sections of the engine and the merged contributions of the primary project, the shader packages of 3D that the app keeps and the reports of the tool extensions of the plugins, each as a group with a table."""
-        terminal.group(f"{product.app.name} for {product.target_name}, {product.configuration.value}, with the backend {product.backend}")
+        profile = f", the profile {product.app.profile.name}" if product.app.profile is not None else ""
+        terminal.group(f"{product.app.name} for {product.target_name}, {product.configuration.value}{profile}, with the backend {product.backend}")
         terminal.group("Projects", len(product.projects))
         projects = []
         for project in product.projects:
@@ -79,7 +81,17 @@ class ProjectInspectCommand(Command):
         terminal.table(ProjectInspectCommand.PROJECT_COLUMNS, projects)
 
         primary = product.primary
-        plugins = [(plugin.id, plugin.manifest.version.text, ", ".join(plugin.part_names), Repository.shown(plugin.folder), json.dumps(Frozen.thaw(plugin.parameters))) for plugin in primary.plugins]
+        plugins = [
+            (
+                plugin.id,
+                plugin.manifest.version.text,
+                ", ".join(plugin.part_names),
+                Repository.shown(plugin.folder),
+                Terminal.plain(plugin.reference.origin[0].upper() + plugin.reference.origin[1:]),
+                json.dumps(Frozen.thaw(plugin.parameters)),
+            )
+            for plugin in primary.plugins
+        ]
         if plugins:
             terminal.group("Plugins", len(plugins))
             terminal.table(ProjectInspectCommand.PLUGIN_COLUMNS, plugins)

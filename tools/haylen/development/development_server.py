@@ -154,7 +154,7 @@ class DevelopmentServer:
 
         self.layout_stamp = stamp
         try:
-            layout = AppPackage.read(self.context, self.folder)
+            layout = AppPackage.read(self.context, self.folder, self.layout.profile)
         except HaylenError as error:
             if error.message != self.layout_problem:
                 self.terminal.error(error.message, error.details)

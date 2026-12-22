@@ -7,7 +7,7 @@ from haylen.core.repository import Repository
 
 @dataclass(frozen=True)
 class ProductFolders:
-    """The folders of one product of an app under `build/apps/<app>-<hash>/<product>/`, which no other app, target or configuration shares: the generated project, the trees and caches of the native tools and the built products. The app folder holds none of them, so they are disposable and a clean build makes them again."""
+    """The folders of one product of an app under `build/apps/<app>-<hash>/<product>/`, which no other app, target, build profile or configuration shares: the generated project, the trees and caches of the native tools and the built products. The app folder holds none of them, so they are disposable and a clean build makes them again."""
 
     root: Path
 

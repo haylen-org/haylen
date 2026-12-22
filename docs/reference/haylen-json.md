@@ -197,6 +197,27 @@ The key `plugins` maps the id of every plugin that the app uses to its entry, an
 | `archive` | A zip file that holds the plugin at its root, or in the folder that `path` names, which `haylen.lock` pins by its SHA-256. It is an `https` address, or a path absolute or relative to the app folder, and never comes with `git`. |
 | `parameters` | The values of the parameters of the plugin. |
 
+## Profiles
+
+The key `profiles` maps the name of every build profile of the app, in camelCase such as `steam` or `direct`, to what the profile changes in the plugins of the app. Every command that builds, runs, packages or inspects an app picks a profile with `--profile`, and a command without it builds the app with its `plugins` alone, as [build profiles](../tools/distribution.md#build-profiles) describe. Each profile is an object with four optional keys:
+
+| Key | Value |
+| --- | --- |
+| `plugins` | The plugins that the profile adds, by their id, each with the entry of a plugin of `plugins`. A plugin that `plugins` already lists stops the command, since the profile gives its parameters in `parameters`. |
+| `removePlugins` | The ids of the plugins of `plugins` that the profile leaves out. |
+| `parameters` | The values that the profile gives the parameters of its plugins, by the id of the plugin, over the values of `plugins`. |
+| `formats` | The package formats that the profile ships, such as `["steam"]`, which `haylen app package` makes when it names no format. |
+
+```json
+{
+    "plugins": {"achievements": {"path": "../plugins/achievements"}},
+    "profiles": {
+        "steam": {"plugins": {"steamworks": {"path": "../plugins/steamworks", "parameters": {"appId": "480"}}}, "formats": ["steam"]},
+        "direct": {"removePlugins": ["achievements"], "plugins": {"updater": {"path": "../plugins/updater"}}, "formats": ["installer"]}
+    }
+}
+```
+
 ## Errors of haylen.json
 
 The engine checks `haylen.json` before any Lua runs. A package whose `haylen.json` fails to load shows `The app could not be loaded.` and the reason on the screen. In development the app still runs, so saving a fixed `haylen.json` restarts it.
