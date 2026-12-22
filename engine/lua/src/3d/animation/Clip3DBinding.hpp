@@ -43,6 +43,7 @@ class Clip3DBinding final {
     static constexpr std::array<std::string_view, 3> kEventFields{"time", "name", "data"};
     static constexpr std::array<std::string_view, 3> kSequenceFields{"name", "framesPerSecond", "loop"};
     static constexpr std::array<std::string_view, 1> kAdditiveFields{"time"};
+    static constexpr std::array<std::string_view, 2> kRetargetFields{"framesPerSecond", "ignoredBones"};
 
     // The cursors of a sample from Lua, which every sample reuses.
     inline static std::vector<std::size_t> cursors;
@@ -65,6 +66,7 @@ class Clip3DBinding final {
     static int optimized(lua_State* L);
     static int compressed(lua_State* L);
     static int toAdditive(lua_State* L);
+    static int retargeted(lua_State* L);
 };
 
 } // namespace haylen::lua::animation3d

@@ -87,6 +87,7 @@ set(HAYLEN_TEST_SOURCES
   3d/animation/Animation3DRedrawTests.cpp
   3d/animation/Animator3DTests.cpp
   3d/animation/BoneAttachment3DTests.cpp
+  3d/animation/BoneMap3DTests.cpp
   3d/animation/Clip3DTests.cpp
   3d/animation/ClipPlayer3DTests.cpp
   3d/animation/MorphTargets3DTests.cpp

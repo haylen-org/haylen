@@ -22,6 +22,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`animation3d.newAnimatorGroup()`](#animation3dnewanimatorgroup) | An empty group of animators | [AnimatorGroup3D](#animatorgroup3d) |
 | [`animation3d.newSkeleton(bones)`](#animation3dnewskeletonbones) | A skeleton of a list of bones | [Skeleton3D](#skeleton3d) |
 | [`animation3d.skeletonFromGltf(document, skin)`](#animation3dskeletonfromgltfdocument-skin) | The skeleton of a glTF skin | [Skeleton3D](#skeleton3d) |
+| [`animation3d.newBoneMap(skeleton, bones)`](#animation3dnewbonemapskeleton-bones) | The bones of a skeleton that play the humanoid profile | [BoneMap3D](#bonemap3d) |
 | [`animation3d.newPose(skeleton)`](#animation3dnewposeskeleton) | A pose at the rest pose | [Pose3D](#pose3d) |
 | [`animation3d.newSkin(skeleton, joints)`](#animation3dnewskinskeleton-joints) | A skin of a list of joints | [Skin3D](#skin3d) |
 | [`animation3d.skinFromGltf(document, skin, skeleton)`](#animation3dskinfromgltfdocument-skin-skeleton) | The skin of a glTF skin | [Skin3D](#skin3d) |
@@ -30,7 +31,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`animation3d.newMorphTargets(vertexCount, targets)`](#animation3dnewmorphtargetsvertexcount-targets) | The morph targets of a mesh | [MorphTargets3D](#morphtargets3d) |
 | [`animation3d.morphTargetsFromGltf(document, mesh, options)`](#animation3dmorphtargetsfromgltfdocument-mesh-options) | The morph targets of a glTF primitive | [MorphTargets3D](#morphtargets3d) |
 
-The field [`animation3d.faceExpressions`](#animation3dfaceexpressions) lists the names of the face blend shapes, as the section [MorphTargets3D](#morphtargets3d) describes.
+The field [`animation3d.faceExpressions`](#animation3dfaceexpressions) lists the names of the face blend shapes, as the section [MorphTargets3D](#morphtargets3d) describes, and the field [`animation3d.humanoidBones`](#animation3dhumanoidbones) lists the bones of the humanoid profile, as the section [BoneMap3D](#bonemap3d) describes.
 
 ### The boneAttachment component
 
@@ -291,6 +292,29 @@ local gltf = require('haylen.gltf')
 local document = gltf.read('models/robot.glb')
 local idle = animation3d.clipFromGltf(document, document.animations[1])
 local wave = animation3d.clipFromGltf(document, document.animations[2]):toAdditive(idle)
+```
+
+### clip:retargeted(from, to, options)
+
+Returns the clip moved from the skeleton of the [`BoneMap3D`](#bonemap3d) `from` to the skeleton of the bone map `to`, as the guide [Retargeting](../3d/animation.md#retargeting) explains. Each bone of `to` turns in the space of the body as the bone of `from` of the same bone of the profile turns, measured from the pose of the profile, so skeletons whose rest poses, bone axes, sizes and facings differ move alike. The hips move by the change of their place, scaled by the height of the hips over the feet, the other bones keep the lengths of `to`, and scales carry over as a ratio to the rest scale. The new tracks hold keys at a fixed rate, the tracks that move no bone of the skeleton of `from`, such as a light, stay as they are, and the events carry over. The optional table `options` takes:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `framesPerSecond` | number | `30` | The keys of each bone in a second, above 0. |
+| `ignoredBones` | list of strings | `{}` | The bones of the skeleton of `from`, by name, whose motion stays behind, such as the fingers of a clip for a skeleton without them. |
+
+Other keys raise `Unknown option "<key>".`. A clip that moves a bone that the maps do not cover fails with a sentence that names the bone, so no motion is lost without a word: a bone of `from` that the map leaves out, other than a bone above the hips, whose motion reaches the hips, and a bone of the profile that `to` lacks with no mapped bone below it, which would carry its turn.
+
+```lua
+local animation3d = require('haylen.animation3d')
+local gltf = require('haylen.gltf')
+
+local hero = gltf.read('models/hero.glb')
+local robot = gltf.read('models/robot.glb')
+local heroMap = animation3d.newBoneMap(animation3d.skeletonFromGltf(hero, hero.skins[1]))
+local robotMap = animation3d.newBoneMap(animation3d.skeletonFromGltf(robot, robot.skins[1]), {hips = 'Pelvis', spine = 'Torso', head = 'Head', leftUpperArm = 'Arm.L', leftLowerArm = 'Forearm.L', leftHand = 'Hand.L', rightUpperArm = 'Arm.R', rightLowerArm = 'Forearm.R', rightHand = 'Hand.R', leftUpperLeg = 'Thigh.L', leftLowerLeg = 'Shin.L', leftFoot = 'Foot.L', rightUpperLeg = 'Thigh.R', rightLowerLeg = 'Shin.R', rightFoot = 'Foot.R'})
+local run = animation3d.clipFromGltf(hero, hero.animations[1])
+local robotRun = run:retargeted(heroMap, robotMap, {ignoredBones = {'leftThumbProximal', 'rightThumbProximal'}})
 ```
 
 ## ClipPlayer3D
@@ -579,6 +603,32 @@ Returns the [`Skeleton3D`](#skeleton3d) of a skin table of a `Document` of [`hay
 
 Returns the place of the bone of a name, counted from 1, or nil.
 
+## BoneMap3D
+
+A `BoneMap3D` gives the bones of a skeleton to the bones of the humanoid profile, which [`clip:retargeted`](#clipretargetedfrom-to-options) reads to move a clip from one humanoid skeleton to another. The profile has 55 bones: the `hips`, `spine`, `chest`, `upperChest`, `neck`, `head`, the eyes and the `jaw`, for each side the shoulder, the upper arm, the lower arm, the hand, the upper leg, the lower leg, the foot, the toes and three bones of each finger, such as `leftShoulder`, `rightLowerLeg` and `leftIndexIntermediate`, where the thumb has `leftThumbMetacarpal`, `leftThumbProximal` and `leftThumbDistal`. The fifteen bones of the hips, the spine, the head, the arms, the hands, the legs and the feet are required. A bone map never changes once made.
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `skeleton` | Skeleton3D | The skeleton it maps. |
+| `bones` | table | The name of the bone of the skeleton of each bone of the profile that the map gives, keyed by the name of the bone of the profile, such as `bones.leftHand`. |
+
+### animation3d.newBoneMap(skeleton, bones)
+
+Returns a [`BoneMap3D`](#bonemap3d) of a [`Skeleton3D`](#skeleton3d). The table `bones` pairs the name of each bone of the profile with the name of the bone of the skeleton that plays it, and without it every bone of the profile takes the bone of the skeleton named after it, such as a skeleton whose bones are `hips`, `spine` and `leftUpperArm`.
+
+```lua
+local animation3d = require('haylen.animation3d')
+
+local map = animation3d.newBoneMap(skeleton, {hips = 'Pelvis', spine = 'Spine1', chest = 'Spine2', head = 'Head', leftUpperArm = 'UpperArm.L', leftLowerArm = 'LowerArm.L', leftHand = 'Hand.L', rightUpperArm = 'UpperArm.R', rightLowerArm = 'LowerArm.R', rightHand = 'Hand.R', leftUpperLeg = 'Thigh.L', leftLowerLeg = 'Calf.L', leftFoot = 'Foot.L', rightUpperLeg = 'Thigh.R', rightLowerLeg = 'Calf.R', rightFoot = 'Foot.R'})
+print(map.bones.leftHand) -- Hand.L
+```
+
+### Properties
+
+#### animation3d.humanoidBones
+
+The list of the 55 bones of the profile in order, each `{name, parent, required}`, with the name of the bone of the profile above it in `parent`, nil for the hips, and whether every map needs it in `required`.
+
 ## Pose3D
 
 A `Pose3D` holds the local transform of each bone of one character, which clips write, and the matrix of each bone in the space of the skeleton, which skins read. Its methods name a bone by its name or by its place counted from 1, and a bone the skeleton lacks raises `The skeleton has no bone "<name>".` or `The skeleton has <count> bones, counted from 1, so it has no bone <place>.`.
@@ -819,6 +869,22 @@ Keys that break the rules of a track raise a sentence that names the track and t
 | Message | Cause |
 | --- | --- |
 | `Unknown option "<key>".` | A table holds a key that its function does not take. |
+| `The bones of a bone map name "<name>", which is not a bone of the humanoid profile.` | A key of the `bones` of `animation3d.newBoneMap` is no bone of the profile. |
+| `The bones of a bone map pair the name of a bone of the profile, such as "leftHand", with the name of a bone of the skeleton.` | A key or a value of the `bones` of `animation3d.newBoneMap` is not a string. |
+| `The bone map gives "<humanoid>" the bone "<bone>", which the skeleton lacks.` | A bone map names a bone that its skeleton lacks. |
+| `The bone map gives the bone "<bone>" to both "<humanoid>" and "<humanoid>". Give each bone of the profile a bone of its own.` | Two bones of the profile take one bone. |
+| `The bone map lacks "<humanoid>", which every humanoid skeleton needs.` | A required bone of the profile has no bone. |
+| `The bone map gives "<humanoid>" the bone "<bone>", which does not stand below the bone "<bone>" of "<humanoid>" in the skeleton.` | A bone stands outside the bone of the nearest bone of the profile above it, such as a left hand under the right arm. |
+| `The skeleton of a bone map has its head at its hips, so its body has no up to retarget by.` | `clip:retargeted` takes a skeleton whose head and hips meet. |
+| `The skeleton of a bone map has its legs in a line with its spine, so its body has no sides to retarget by.` | `clip:retargeted` takes a skeleton whose legs do not stand apart. |
+| `The skeleton of a bone map has its feet at or above its hips, so the motion of the hips has no height to scale by.` | `clip:retargeted` takes a skeleton whose feet are not below its hips. |
+| `Retargeting the clip "<name>" needs a number of frames per second above 0, not <rate>.` | The `framesPerSecond` of `clip:retargeted` is not above 0. |
+| `Retargeting the clip "<name>" at <rate> frames per second makes <count> keys, more than a track holds. Pick a lower rate.` | A long clip at a high rate. |
+| `The bone "<bone>" of "ignoredBones" is not a bone of the skeleton of the clip "<name>".` | An ignored bone is no bone of the skeleton of `from`. |
+| `The clip "<name>" moves the bone "<bone>", which the bone map of its skeleton leaves out. Map it to a bone of the profile, or leave it out with "ignoredBones".` | The clip moves a bone that the map of `from` leaves out. |
+| `The clip "<name>" moves "<humanoid>" with the bone "<bone>", which the bone map of the other skeleton lacks. Map it there, or leave the bone out with "ignoredBones".` | The clip moves a bone of the profile that the map of `to` lacks with no bone below it. |
+| `The clip "<name>" holds <track> as a "<type>" track, while a bone takes a "<type>" track there.` | A track of a bone has another type than a position, rotation or scale takes. |
+| `The clip "<name>" scales the bone "<bone>", whose rest scale is 0 on an axis, so its scale has no ratio to carry over.` | A scaled bone of `from` rests at a scale of zero. |
 | `A track needs the property it animates, such as "position".` | A track has no `property`. |
 | `The animator of "<path>" holds other layers than the state it restores. Restore a state into an animator with the same layers, added in the same order.` | `snapshots.restore` takes an animator to a step when it held other layers. |
 | `The animator of "<path>" holds no clip named "<name>", which plays in the state it restores. Add the clip to the animator first.` | `snapshots.restore` takes an animator to a step that played a clip it no longer holds. |

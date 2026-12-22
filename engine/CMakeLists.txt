@@ -1424,11 +1424,14 @@ haylen_add_plugin(haylen.animation3d CLASS haylen::animation3d::Animation3DPlugi
     src/3d/animation/AnimatorComponent3D.cpp
     src/3d/animation/AnimatorGroup3D.cpp
     src/3d/animation/BoneAttachmentComponent3D.cpp
+    src/3d/animation/BoneMap3D.cpp
     src/3d/animation/Clip3D.cpp
     src/3d/animation/ClipPlayer3D.cpp
+    src/3d/animation/ClipRetargeter3D.cpp
     src/3d/animation/GltfAccessors3D.cpp
     src/3d/animation/GltfClip3DReader.cpp
     src/3d/animation/GltfNodeNames3D.cpp
+    src/3d/animation/Humanoid3D.cpp
     src/3d/animation/MorphTargets3D.cpp
     src/3d/animation/Pose3D.cpp
     src/3d/animation/PoseBatch3D.cpp

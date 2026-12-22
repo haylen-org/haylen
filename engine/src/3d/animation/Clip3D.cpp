@@ -7,6 +7,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "3d/animation/ClipRetargeter3D.hpp"
 #include "3d/animation/GltfClip3DReader.hpp"
 
 namespace haylen::animation3d {
@@ -220,6 +221,11 @@ Clip3D Clip3D::toAdditive(const Clip3D& reference, float time) const {
     }
 
     return Clip3D({.name = name, .tracks = std::move(relative), .events = events, .duration = duration});
+}
+
+Clip3D Clip3D::retargeted(const BoneMap3D& from, const BoneMap3D& to, const Retargeting& options) const {
+    const ClipRetargeter3D retargeter(*this, from, to, options);
+    return retargeter.retarget();
 }
 
 } // namespace haylen::animation3d

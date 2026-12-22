@@ -8,6 +8,7 @@
 #include <string>
 #include <utility>
 
+#include "3d/animation/BoneMap3DBinding.hpp"
 #include "3d/animation/Track3DBinding.hpp"
 #include "3d/gltf/GltfBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
@@ -265,8 +266,25 @@ int Clip3DBinding::toAdditive(lua_State* L) {
     return 1;
 }
 
+// Moves the clip to another skeleton with `retargeted(from, to[, {framesPerSecond, ignoredBones}])`, where `from` maps the skeleton of the clip and `to` the other one.
+int Clip3DBinding::retargeted(lua_State* L) {
+    const Clip3D& clip = *check(L, 1);
+    const haylen::animation3d::BoneMap3D& from = BoneMap3DBinding::check(L, 2);
+    const haylen::animation3d::BoneMap3D& to = BoneMap3DBinding::check(L, 3);
+    Clip3D::Retargeting options;
+    if (!lua_isnoneornil(L, 4)) {
+        luaL_checktype(L, 4, LUA_TTABLE);
+        const lua::Options fields(L, 4, {kRetargetFields});
+        fields.read("framesPerSecond", options.framesPerSecond);
+        fields.read("ignoredBones", options.ignoredBones);
+    }
+
+    push(L, std::make_shared<const Clip3D>(clip.retargeted(from, to, options)));
+    return 1;
+}
+
 void Clip3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<Clip3D>(L).property("name", &lua::Binding::native<&name>).property("duration", &lua::Binding::native<&duration>).property("valueCount", &lua::Binding::native<&valueCount>).property("memorySize", &lua::Binding::native<&memorySize>).property("tracks", &lua::Binding::native<&tracks>).property("events", &lua::Binding::native<&events>).function("track", &lua::Binding::native<&track>).function("offset", &lua::Binding::native<&offset>).function("sample", &lua::Binding::native<&sample>).function("renamed", &lua::Binding::native<&renamed>).function("trimmed", &lua::Binding::native<&trimmed>).function("joined", &lua::Binding::native<&joined>).function("resampled", &lua::Binding::native<&resampled>).function("optimized", &lua::Binding::native<&optimized>).function("compressed", &lua::Binding::native<&compressed>).function("toAdditive", &lua::Binding::native<&toAdditive>).meta("__eq", &lua::Userdata::equal<Clip3D>).install();
+    lua::ClassBuilder<Clip3D>(L).property("name", &lua::Binding::native<&name>).property("duration", &lua::Binding::native<&duration>).property("valueCount", &lua::Binding::native<&valueCount>).property("memorySize", &lua::Binding::native<&memorySize>).property("tracks", &lua::Binding::native<&tracks>).property("events", &lua::Binding::native<&events>).function("track", &lua::Binding::native<&track>).function("offset", &lua::Binding::native<&offset>).function("sample", &lua::Binding::native<&sample>).function("renamed", &lua::Binding::native<&renamed>).function("trimmed", &lua::Binding::native<&trimmed>).function("joined", &lua::Binding::native<&joined>).function("resampled", &lua::Binding::native<&resampled>).function("optimized", &lua::Binding::native<&optimized>).function("compressed", &lua::Binding::native<&compressed>).function("toAdditive", &lua::Binding::native<&toAdditive>).function("retargeted", &lua::Binding::native<&retargeted>).meta("__eq", &lua::Userdata::equal<Clip3D>).install();
 }
 
 } // namespace haylen::lua::animation3d

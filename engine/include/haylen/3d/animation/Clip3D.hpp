@@ -17,6 +17,8 @@ struct Document;
 
 namespace haylen::animation3d {
 
+class BoneMap3D;
+
 // An animation of a model or a scene: tracks that move the properties of its nodes, bones and components over the same time, and named events at moments of it, such as a footstep. A clip is data that many players and characters share, and it never changes once made, so every edit returns a new clip.
 class Clip3D final {
   public:
@@ -37,6 +39,15 @@ class Clip3D final {
 
         // Fades the last target back into the first, so a looping player wraps without a jump.
         bool loop = true;
+    };
+
+    // How `retargeted` moves a clip to another skeleton.
+    struct Retargeting {
+        // The keys that each bone takes in a second.
+        float framesPerSecond = 30.0F;
+
+        // The bones of the skeleton of the clip, by name, whose motion stays behind, such as the fingers of a clip for a skeleton without them.
+        std::vector<std::string> ignoredBones{};
     };
 
     // Throws `std::invalid_argument` for two tracks of the same property of one target, an event at a time that is not finite or below zero or without a name, and a duration shorter than a track or an event.
@@ -97,6 +108,9 @@ class Clip3D final {
 
     // Returns the clip relative to the pose of `reference` at `time`, which `PoseSampler3D::sampleAdditive` adds over another pose as an additive layer: positions and other values less the reference, scales divided by it and rotations turned back by it. Tracks of booleans and strings stay as they are. Throws `std::invalid_argument` for a track that the reference lacks.
     [[nodiscard]] Clip3D toAdditive(const Clip3D& reference, float time) const;
+
+    // Returns the clip of the skeleton of `from` moved onto the skeleton of `to` by the bones of the humanoid profile that both maps give. Each bone of `to` turns in the space of the body as its bone of `from` turns, measured from the pose where every limb points as the profile stands, arms out to the sides and legs straight down, so skeletons whose rest poses, bone axes and proportions differ move alike. The hips move by the change of their place, scaled by the height of the hips over the feet, the other bones keep the lengths of `to`, and scales carry over as a ratio to the rest scale. The new tracks hold keys at the rate of `options`, the tracks of the clip that move no bone of `from` stay as they are, and the events carry over. Throws `std::invalid_argument` for a rate that is not positive, an ignored bone that the skeleton lacks, a bone that the clip moves and the map of `from` leaves out, unless it stands above the hips, a bone of the profile that the clip moves and the map of `to` lacks without a bone below it, a bone track of another type than `PoseSampler3D` takes, and a skeleton that does not stand with its head over its hips and its legs apart.
+    [[nodiscard]] Clip3D retargeted(const BoneMap3D& from, const BoneMap3D& to, const Retargeting& options) const;
 
   private:
     std::string name;

@@ -189,6 +189,29 @@ pose:sampleAdditive(wave, 0.4, {weight = 0.8, mask = {RightShoulder = 1, RightAr
 pose:computeModelMatrices()
 ```
 
+## Retargeting
+
+Retargeting plays the clip of one character on another, such as a run made for a hero on a robot with other bone names, other proportions and arms that rest lower. The bridge between the two is the humanoid profile, 55 standard bones of a human body, from the `hips` and the `spine` to the three bones of each finger, of which the fifteen bones of the hips, the spine, the head, the arms, the hands, the legs and the feet are required. A bone map, `animation3d.newBoneMap(skeleton, bones)`, says which bone of a skeleton plays each bone of the profile, and a skeleton whose bones carry the names of the profile maps itself without the table. The [reference](../lua-api/animation3d.md#bonemap3d) lists every bone of the profile.
+
+`clip:retargeted(from, to)` returns a new clip for the skeleton of the map `to`. Both skeletons first measure their body from the rest pose: up from the hips to the head, to the left from the right leg to the left leg, and the height of the hips over the feet. Each mapped bone then measures its rest pose against the pose of the profile, where the spine points up, the arms and the fingers point straight out to the sides, the legs point down and the feet point ahead. At each key, every bone of `to` turns in the space of its body as its bone of `from` turns in the space of the other body, both counted from the pose of the profile, so a skeleton that rests in a T-pose drives one that rests with its arms down, and bones whose axes point other ways, or a character that faces another way, still move alike. The hips also move: their change of place carries over in the space of the body, scaled by the ratio of the heights of the hips, so a character half as tall steps half as far. The other bones keep the lengths of `to`.
+
+A bone that only one skeleton has needs care. A bone of the profile that `to` lacks, such as an upper chest, passes its turn to the mapped bones below it, so the neck of `to` takes the turn of both. A bone that `from` lacks stays at its rest pose on `to`. A bone that the clip moves without a way to reach `to`, such as a bone of a tail that the map leaves out or a finger of a skeleton without fingers, makes the retarget fail with a sentence that names the bone, and the option `ignoredBones` leaves such bones behind on purpose.
+
+```lua
+local animation3d = require('haylen.animation3d')
+local gltf = require('haylen.gltf')
+
+local hero = gltf.read('models/hero.glb')
+local robot = gltf.read('models/robot.glb')
+local heroMap = animation3d.newBoneMap(animation3d.skeletonFromGltf(hero, hero.skins[1]))
+local robotMap = animation3d.newBoneMap(animation3d.skeletonFromGltf(robot, robot.skins[1]), {hips = 'Pelvis', spine = 'Torso', head = 'Head', leftUpperArm = 'Arm.L', leftLowerArm = 'Forearm.L', leftHand = 'Hand.L', rightUpperArm = 'Arm.R', rightLowerArm = 'Forearm.R', rightHand = 'Hand.R', leftUpperLeg = 'Thigh.L', leftLowerLeg = 'Shin.L', leftFoot = 'Foot.L', rightUpperLeg = 'Thigh.R', rightLowerLeg = 'Shin.R', rightFoot = 'Foot.R'})
+local run = animation3d.clipFromGltf(hero, hero.animations[1]):retargeted(heroMap, robotMap, {framesPerSecond = 30})
+local animator = animation3d.animator(robotNode:component('animator3d'))
+animator:addClip(run)
+```
+
+A retarget runs once, when a clip loads, and the clip it returns plays like any other, so a game retargets its clips at the start of a level or keeps the results, and nothing of it runs in a frame.
+
 ## Skins and palettes
 
 A skin names the joints that bend a mesh: bones of a skeleton, each with its inverse bind matrix, which brings a vertex of the mesh into the space of its bone at rest. The palette of a pose holds one matrix for each joint, the model matrix of its bone times its inverse bind matrix, so a joint at rest moves nothing and a joint that turns turns the vertices that follow it. A skin has no limit on its joints other than the bones of a skeleton.
@@ -497,7 +520,7 @@ Sampling, posing, palettes, skinning and morphing run in C++, and nothing alloca
 
 ## From C++
 
-The C++ types live in `haylen/3d/animation/`, in the namespace `haylen::animation3d`: `Track3D`, `Clip3D`, `ClipPlayer3D`, `Skeleton3D`, `Pose3D`, `PoseSampler3D`, which binds a clip to a skeleton once for many characters, `Skin3D`, `SkinWeights3D`, `Skinning3D`, `PoseBatch3D`, `MorphTargets3D` and the enum `FaceExpression3D`, while the loop modes, the interpolations, the events and the state graphs are the shared types `animation::Loop`, `animation::Interpolation`, `animation::Event` and `animation::StateGraph` of `haylen/animation/`. The handle `Animator3D` wraps the `nodes::Component` of an animator, whose type `animation3d::Animation3DPlugin::getAnimatorType()` returns, next to `getBoneAttachmentType()`, its `addLayer` takes an `Animator3D::Layer` with its `Mode`, its `setRootMotion` takes an `Animator3D::RootMotion` and its `getRootDelta` returns an `Animator3D::RootDelta`, its `onEvent` and `onComplete` connect slots to its events, and its nested `StateGraphTarget` is the target of a state graph player, while an `AnimatorGroup3D` controls many animators together. A clip is shared data, so players hold it as a `std::shared_ptr<const Clip3D>`, and its sample writes into a span of floats with a cursor for each track. Sampling allocates nothing, and an update of a player allocates nothing once its events of one update fit what earlier updates held. The functions that make clips, skeletons, skins, skin weights and morph targets of a glTF document refuse what the file gives wrong with the `gltf::ReadError` of the reader, whose `Problem` names the kind of mistake, and refuse a wrong call, such as an index that the document lacks or a skeleton of another skin, with `std::out_of_range` or `std::invalid_argument`.
+The C++ types live in `haylen/3d/animation/`, in the namespace `haylen::animation3d`: `Track3D`, `Clip3D`, `ClipPlayer3D`, `Skeleton3D`, `Pose3D`, `PoseSampler3D`, which binds a clip to a skeleton once for many characters, `Skin3D`, `SkinWeights3D`, `Skinning3D`, `PoseBatch3D`, `MorphTargets3D`, the enum `FaceExpression3D`, and `Humanoid3D` with `BoneMap3D` and the `Clip3D::Retargeting` options of `Clip3D::retargeted`, while the loop modes, the interpolations, the events and the state graphs are the shared types `animation::Loop`, `animation::Interpolation`, `animation::Event` and `animation::StateGraph` of `haylen/animation/`. The handle `Animator3D` wraps the `nodes::Component` of an animator, whose type `animation3d::Animation3DPlugin::getAnimatorType()` returns, next to `getBoneAttachmentType()`, its `addLayer` takes an `Animator3D::Layer` with its `Mode`, its `setRootMotion` takes an `Animator3D::RootMotion` and its `getRootDelta` returns an `Animator3D::RootDelta`, its `onEvent` and `onComplete` connect slots to its events, and its nested `StateGraphTarget` is the target of a state graph player, while an `AnimatorGroup3D` controls many animators together. A clip is shared data, so players hold it as a `std::shared_ptr<const Clip3D>`, and its sample writes into a span of floats with a cursor for each track. Sampling allocates nothing, and an update of a player allocates nothing once its events of one update fit what earlier updates held. The functions that make clips, skeletons, skins, skin weights and morph targets of a glTF document refuse what the file gives wrong with the `gltf::ReadError` of the reader, whose `Problem` names the kind of mistake, and refuse a wrong call, such as an index that the document lacks or a skeleton of another skin, with `std::out_of_range` or `std::invalid_argument`.
 
 ```cpp
 #include <memory>
