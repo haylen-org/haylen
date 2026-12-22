@@ -2859,6 +2859,39 @@
       ]
     },
     {
+      "name": "DebugChannel",
+      "kind": "singleton",
+      "documentation": "The way of the debugger of a language runtime to its client in development, the editor that `haylen app run --debugger-port` serves through the development server, whose messages reach the runtime through `haylen.core.Application`. Outside development nothing listens, and the frames never halt.",
+      "lua": {"reason": "The debugger of Lua belongs to the Lua layer, which reaches the development session through its C++ API."},
+      "functions": [
+        {
+          "name": "send",
+          "documentation": "Hands a message to the debugger client, the JSON text of a response or an event of the Debug Adapter Protocol, such as the event `stopped` of a breakpoint, while a client is connected.",
+          "thread": "frame",
+          "errors": ["invalid"],
+          "parameters": [
+            {"name": "message", "type": "string", "documentation": "The JSON text of the message, which fails with `invalid` when it is no JSON object."}
+          ]
+        },
+        {
+          "name": "canHalt",
+          "documentation": "Answers whether the frames of the app may halt, such as at a breakpoint, which a page, whose one thread delivers every message, and an app outside development never do.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "bool", "documentation": "Whether the frames may halt."}
+        },
+        {
+          "name": "pumpHalted",
+          "documentation": "Keeps the platform responsive while the runtime holds the code of the app halted and hands the runtime the messages of the client that arrived, and answers whether the halt must end, such as when the window closes. Each call waits a few milliseconds before it answers, so the runtime calls it in a loop until the client lets the app go on or the call answers true. A failure, such as one of the messages it hands over, ends the halt too.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [],
+          "returns": {"type": "bool", "documentation": "Whether the app must let the halt go and finish its frame."}
+        }
+      ]
+    },
+    {
       "name": "ScreenOpeners",
       "kind": "registry",
       "documentation": "The openers of the screens of plugins that plugins add in any language that calls C, which open their screens before the screens of the platform on every platform. A screen of a plugin holds one opener at a time.",

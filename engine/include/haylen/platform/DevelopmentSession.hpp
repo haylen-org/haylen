@@ -117,9 +117,20 @@ class DevelopmentSession final {
         return extension.get();
     }
 
-    // Whether the extension holds the code of the app halted.
+    // Lets the debugger of the language runtime of the app that plays take the messages of the client in the place of the extension, from the start of the app until it stops, which hands null.
+    void setAdapter(Extension* value) noexcept {
+        adapter = value;
+    }
+
+    // The part that takes the messages of the debugger client: the adapter of the app that plays, or else the extension.
+    [[nodiscard]] Extension* getDebugger() const noexcept {
+        return adapter != nullptr ? adapter : extension.get();
+    }
+
+    // Whether the debugger holds the code of the app halted.
     [[nodiscard]] bool isHalted() const noexcept {
-        return extension != nullptr && extension->isHalted();
+        const Extension* debugger = getDebugger();
+        return debugger != nullptr && debugger->isHalted();
     }
 
     // Hands a message of the debugger to its client through the development server, while one is connected.
@@ -161,6 +172,7 @@ class DevelopmentSession final {
 
     // The extension talks to its client through the connection, so it goes first.
     std::unique_ptr<Extension> extension;
+    Extension* adapter = nullptr;
 };
 
 } // namespace haylen::platform

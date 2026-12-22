@@ -396,7 +396,7 @@ class CppLayerWriter:
         return "" if any(ContractType.parse(field["type"]).kind == "variant" for field in struct["fields"]) else " noexcept"
 
     def initializer(self, parsed: ContractType) -> str:
-        if parsed.kind in ("view",):
+        if parsed.kind in ("view", "kernel"):
             return " = nullptr"
         return "{}"
 

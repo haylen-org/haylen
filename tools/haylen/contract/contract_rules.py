@@ -5,7 +5,7 @@ from haylen.contract.contract_type import ContractType
 
 
 class ContractRules:
-    """The rules that every entry of the description follows so the contract seldom changes, each broken one as a sentence that names the file and the entry: a creation or configuration function takes an options struct, a function that takes a struct fails with `unsupported` for a required struct that it does not know, a stage has one name, a service that answers without a provider lists `unsupported` in the errors of every function that can fail, a boolean is only the one switch of a function, an enum names its values, every function declares its thread and its errors, and every type names a kind of the contract and an entry that exists."""
+    """The rules that every entry of the description follows so the contract seldom changes, each broken one as a sentence that names the file and the entry: a creation or configuration function takes an options struct, a function that takes a struct fails with `unsupported` for a required struct that it does not know, a stage has one name, a service that answers without a provider lists `unsupported` in the errors of every function that can fail, a boolean is only the one switch of a function, a kernel is only a parameter of an entry that stays out of Lua, an enum names its values, every function declares its thread and its errors, and every type names a kind of the contract and an entry that exists."""
 
     # The categories that each kind with an argument names.
     TARGETS: ClassVar[dict[str, tuple[str, ...]]] = {
@@ -34,6 +34,7 @@ class ContractRules:
         found += self.unique_problems()
         for file, document in self.description.contexts:
             found += self.type_problems(file, document)
+            found += self.kernel_problems(file, document)
             found += self.enum_problems(file, document)
             found += self.member_problems(file, document)
             found += ContractRules.event_problems(file, document)
@@ -61,6 +62,22 @@ class ContractRules:
             if entry is None or entry.category not in targets:
                 wanted = " or ".join(targets)
                 found.append(f'The file `{file}` gives {place} the type "{text}", but "{named.argument}" names no {wanted} of the description. Describe it, or name one that exists.')
+        return found
+
+    def kernel_problems(self, file: str, document: dict[str, Any]) -> list[str]:
+        """A kernel reaches every service of a scope, which no script holds, so it is only a parameter of a function of an entry that stays out of Lua."""
+        found = []
+        allowed = set()
+        for _, holder in self.description.holders(document):
+            if holder.get("lua", {}).get("reason") is None:
+                continue
+            for function in holder.get("functions", []):
+                allowed.update(f'the parameter "{parameter["name"]}" of the function "{holder["name"]}.{function["name"]}"' for parameter in function["parameters"])
+        for parsed, _, _, place in self.description.types_of(document):
+            if parsed is not None and parsed.kind == "kernel" and place not in allowed:
+                found.append(
+                    f'The file `{file}` gives {place} the kind "kernel", which only a parameter of a function of an entry that stays out of Lua takes. Pass the kernel as such a parameter, and give the entry the reason it stays out of Lua.'
+                )
         return found
 
     def enum_problems(self, file: str, document: dict[str, Any]) -> list[str]:

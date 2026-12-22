@@ -936,6 +936,10 @@ Kernel& Engine::getKernel() noexcept {
     return state->kernel;
 }
 
+const HaylenKernel& Engine::getInterface() const noexcept {
+    return state->services.getInterface();
+}
+
 HaylenObject Engine::findObject(HaylenName service) const noexcept {
     return state->services.find(service).value_or(HaylenObject{});
 }

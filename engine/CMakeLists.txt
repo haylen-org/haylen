@@ -795,6 +795,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/platform/EmbeddedWindow.cpp
   src/platform/Touches.cpp
   src/platform/EnginePlatform.cpp
+  src/platform/DebugChannelService.cpp
   src/platform/HotReloadPlugin.cpp
   src/platform/ReloadHandlersService.cpp
   src/platform/Outputs.cpp

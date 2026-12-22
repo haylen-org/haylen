@@ -171,6 +171,18 @@ class ContractGeneratorTest:
         assert "result.painter = PainterClient(value.painter);" in client
         assert "result.corner = ShapesClient::Point::toC(value.corner);" in client
 
+    def test_a_kernel_is_a_parameter_of_an_entry_that_stays_out_of_lua(self, tmp_path):
+        start = {"name": "start", "documentation": "Starts.", "thread": "frame", "errors": [], "parameters": [{"name": "scope", "type": "kernel", "documentation": "The scope."}]}
+        runner = {"name": "Runner", "documentation": "Runs.", "lua": {"reason": "Scripts run inside a runner."}, "functions": [start]}
+        document = {"context": "test", "documentation": "A context of the tests.", "interfaces": [runner]}
+        description = ContractGeneratorTest.description(tmp_path, [document])
+        header = CHeaderWriter(description).header(description.contexts[0][1])
+        client = CppLayerWriter(description).files(description.contexts[0][1])["haylen/test/RunnerClient.hpp"]
+
+        assert ContractRules(description).problems() == []
+        assert "void (*start)(void* self, const HaylenKernel* scope);" in header
+        assert "void start(const HaylenKernel* scope) const" in client
+
     def test_each_kind_of_entry_has_its_forms(self, tmp_path):
         description = ContractGeneratorTest.description(tmp_path, [ContractGeneratorTest.document()])
         document = description.contexts[0][1]
@@ -430,6 +442,7 @@ class ContractGeneratorTest:
                         {**function, "name": "use", "thread": "frame", "errors": [], "parameters": [{"name": "thing", "type": "struct<Missing>", "documentation": "A thing."}]},
                         {**function, "name": "spin", "thread": "frame", "errors": [], "parameters": [{"name": "angle", "type": "angle", "documentation": "An angle."}]},
                         {**function, "name": "store", "thread": "frame", "errors": [], "parameters": [{"name": "value", "type": "variant", "documentation": "a value"}]},
+                        {**function, "name": "attach", "thread": "frame", "errors": [], "parameters": [{"name": "scope", "type": "kernel", "documentation": "The scope."}]},
                         {**function, "name": "getObject", "thread": "frame", "errors": [], "parameters": []},
                         {**function, "name": "close", "thread": "frame", "errors": ["failed"], "parameters": [{"name": "code", "type": "u32", "documentation": "The code."}]},
                     ],
@@ -440,6 +453,7 @@ class ContractGeneratorTest:
         assert problems == [
             'The file `broken.json` gives the parameter "thing" of the function "Things.use" the type "struct<Missing>", but "Missing" names no struct or event of the description. Describe it, or name one that exists.',
             'The file `broken.json` gives the parameter "angle" of the function "Things.spin" the type "angle", which is no kind of the contract. Use one of the kinds that `docs/tools/contract.md` lists.',
+            'The file `broken.json` gives the parameter "scope" of the function "Things.attach" the kind "kernel", which only a parameter of a function of an entry that stays out of Lua takes. Pass the kernel as such a parameter, and give the entry the reason it stays out of Lua.',
             'The file `broken.json` describes the enum "Empty" without the names of its values. Add "values" with the name and the documentation of each value.',
             'The file `broken.json` names a field of the struct "Things.Thing" "next", which the C form of every struct keeps for itself. Give the field another name.',
             'The file `broken.json` gives "broken.Things.store.value" the documentation "a value", which is no sentence. Start it with a capital letter and end it with a period.',

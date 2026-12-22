@@ -88,6 +88,7 @@ Every field, parameter and return names one kind. A type of the same holder or c
 | `view` | `varn_dataview*`, memory that every language shares | `varn_dataview*` |
 | `owner` | `HaylenOwner`, the lifetime that ends what a plugin registered | `HaylenOwner` |
 | `instance` | `HaylenInstance`, an object of a registered type that a call hands out for its duration | `HaylenInstance` |
+| `kernel` | `const HaylenKernel*`, the services of a scope, such as the engine of an app that a language runtime runs, which only a parameter of a function of an entry that stays out of Lua takes | `const HaylenKernel*` |
 | `handle<T>` | `HaylenHandle`, which detects a destroyed object | `HaylenHandle` |
 | `enum<E>` | `uint32_t` | The nested enum class of the client |
 | `struct<S>` | The struct of the C header, by pointer in parameters | The nested struct of the client |

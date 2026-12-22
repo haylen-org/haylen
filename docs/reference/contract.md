@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 209 of the contract.
+The engine follows version 210 of the contract.
 
 ## The context ai
 
@@ -1475,14 +1475,28 @@ In Lua: Scripts give a timer or a tween the mode of its owner through the `owner
 
 ### `haylen.core.Application`
 
-An interface. The application of the apps of one kind that a language runtime runs, which hears when the engine of such an app starts, with the entry of the app, and when it stops. The runtime runs the code of the app in between through the services of its plugin, such as the hooks of the stages of the frame. The C++ layer calls it through `core::ApplicationClient` and implements it through `core::ApplicationProvider`.
+An interface. The application of the apps of one kind that a language runtime runs, which hears when the engine of such an app starts, with the entry of the app and the kernel of its engine, and when it stops. The runtime runs the code of the app in between through the services of the engine, such as the hooks of the stages of the frame. In development it reloads the changed sources of the app and takes the messages of the debugger client of `haylen app run --debugger-port`, which it answers through `haylen.platform.DebugChannel`. The C++ layer calls it through `core::ApplicationClient` and implements it through `core::ApplicationProvider`.
 
 In Lua: A language runtime is a plugin of the process that adds its kind before any app starts, so scripts never implement one.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `start(entry: bytes)` | Nothing | `frame` | `failed` | Starts the app once the plugins of its engine started, such as by running its entry. A failure shows the error screen with its sentence. |
+| `start(entry: bytes, engine: kernel)` | Nothing | `frame` | `failed` | Starts the app once the plugins of its engine started, such as by running its entry. A failure shows the error screen with its sentence. |
+| `reload(path: string, source: bytes)` | `enum<Change>` | `frame` | `failed` | Reloads a changed file of the folder of the entry in development, such as a source that the developer saved, and answers what the reload did. A failure, such as a source that does not compile, rejects the change with its sentence and keeps the app as it was, and a removed file restarts the app without a call. |
+| `receiveDebugMessage(message: string)` | Nothing | `frame` | None | Takes a message of the debugger client in development, the JSON text of a request of the Debug Adapter Protocol, such as `setBreakpoints` or `continue`. The runtime answers through `haylen.platform.DebugChannel`, and while it halts the app it pumps the channel, which hands it the messages that arrive meanwhile. A runtime without a debugger answers every request with a failure. |
+| `disconnectDebugger()` | Nothing | `frame` | None | Tells the runtime that the debugger client left, so it forgets its breakpoints and lets a halt go. |
+| `isHalted()` | `bool` | `frame` | None | Answers whether the runtime holds the code of the app halted, such as at a breakpoint, while the window of the platform keeps the platform responsive. |
 | `stop()` | Nothing | `frame` | None | Stops the app before the plugins of its engine stop, such as before a restart. |
+
+#### The enum `Application.Change` of core
+
+What the reload of a changed source did.
+
+| Value | Description |
+| --- | --- |
+| `inPlace` | The runtime took the change while the app runs, keeping the state of the app. |
+| `nextLoad` | The app reads the source the next time it loads it, so nothing changes now. |
+| `restart` | The change needs the app to start again, which the whole batch of changes does. |
 
 ### `haylen.core.Plugins`
 
@@ -2120,7 +2134,7 @@ In Lua: A language runtime is a plugin of the process that adds its kind before 
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `add(description: struct<Description>, application: object<Application>, owner: owner)` | `handle<Application>` | `frame` | `invalid`, `stale`, `unsupported` | Adds the kind of the apps that a language runtime runs, under an owner whose end removes it, from the next app that the player starts on. Fails with `invalid` for a kind that is no name of lowercase letters and digits that starts with a letter, for `lua` and `cpp`, and for a kind that another runtime added, and for an entry that is no path of the package. |
+| `add(description: struct<Description>, application: object<Application>, owner: owner)` | `handle<Application>` | `frame` | `invalid`, `stale`, `unsupported` | Adds the kind of the apps that a language runtime runs, under an owner whose end removes it, from the next app that the player starts on. Fails with `invalid` for a kind that is no name of lowercase letters and digits that starts with a letter, for `lua` and `cpp`, for a kind that another runtime added, and for an entry that lies in no folder inside `source` of the package. |
 | `remove(application: handle<Application>)` | Nothing | `frame` | `stale` | Removes a kind of apps, so the apps of the kind that start from then on fail with a sentence that names it, while an app of the kind that runs keeps its application until it stops. |
 
 #### The struct `Applications.Description` of core
@@ -2130,7 +2144,7 @@ What a kind of apps is.
 | Field | Type | Description |
 | --- | --- | --- |
 | `kind` | `string` | The kind of the apps, as `kind` of their `haylen.json` names it, such as `csharp`. |
-| `entry` | `string` | The path of the entry of each app in its package, such as `source/tiny/main.tiny`, whose bytes `Application.start` receives. |
+| `entry` | `string` | The path of the entry of each app in its package, such as `source/tiny/main.tiny`, whose bytes `Application.start` receives. The changed files of the folder of the entry reach `Application.reload` in development. |
 
 ## The context debug
 
@@ -9126,6 +9140,18 @@ In Lua: Scripts add their handlers with `hotReload.addHandler`, which reaches ho
 | --- | --- | --- | --- | --- |
 | `add(folder: string, extension: string, handler: object<ReloadHandler>, owner: owner)` | `handle<ReloadHandler>` | `frame` | `invalid`, `stale` | Hands the changed files of the folder, of the extension or of both to the handler until it is removed or its owner ends. Fails with `invalid` for neither a folder nor an extension, a folder outside the source and the content of the app and its plugins and an extension without its dot. |
 | `remove(handler: handle<ReloadHandler>)` | Nothing | `frame` | `stale` | Removes a handler. |
+
+### `haylen.platform.DebugChannel`
+
+A singleton service. The way of the debugger of a language runtime to its client in development, the editor that `haylen app run --debugger-port` serves through the development server, whose messages reach the runtime through `haylen.core.Application`. Outside development nothing listens, and the frames never halt. The C++ layer calls it through `platform::DebugChannelClient` and implements it through `platform::DebugChannelProvider`.
+
+In Lua: The debugger of Lua belongs to the Lua layer, which reaches the development session through its C++ API.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `send(message: string)` | Nothing | `frame` | `invalid` | Hands a message to the debugger client, the JSON text of a response or an event of the Debug Adapter Protocol, such as the event `stopped` of a breakpoint, while a client is connected. |
+| `canHalt()` | `bool` | `frame` | None | Answers whether the frames of the app may halt, such as at a breakpoint, which a page, whose one thread delivers every message, and an app outside development never do. |
+| `pumpHalted()` | `bool` | `frame` | `failed` | Keeps the platform responsive while the runtime holds the code of the app halted and hands the runtime the messages of the client that arrived, and answers whether the halt must end, such as when the window closes. Each call waits a few milliseconds before it answers, so the runtime calls it in a loop until the client lets the app go on or the call answers true. A failure, such as one of the messages it hands over, ends the halt too. |
 
 ### `haylen.platform.ScreenOpeners`
 

@@ -1,28 +1,82 @@
 #include "core/kernel/ContractApplication.hpp"
 
 #include <cstdint>
+#include <format>
 #include <span>
 #include <stdexcept>
 #include <vector>
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/io/Package.hpp"
+#include "haylen/io/Path.hpp"
 
 namespace haylen::core {
 
-// The runtime reaches the engine through the services of its plugin, so the application hands it only the entry of the app.
+ContractApplication::~ContractApplication() {
+    detach();
+}
+
+// The debugger and the reloads join before the entry runs, so a breakpoint of the client stops the entry, and a save fixes an entry that failed.
 void ContractApplication::start(Engine& engine) {
+    session = engine.getDevelopmentSession();
+    if (session != nullptr) {
+        session->setAdapter(&debugger);
+        const io::PackageWatcher::Rule folder{.folder = std::string(io::Path::directory(entry)), .extension = {}};
+        reloads = engine.getService<platform::HotReloadPlugin>().addHandler(folder, std::make_shared<Sources>(runtime));
+    }
+
     const io::Package& package = engine.getPackage();
     if (!package.exists(entry)) {
         throw std::runtime_error("The app has no \"" + entry + "\", the entry of the apps of its kind. Add the file to the app.");
     }
 
     const std::vector<std::uint8_t> source = package.read(entry);
-    runtime.start(std::as_bytes(std::span(source)));
+    runtime.start(std::as_bytes(std::span(source)), &engine.getInterface());
 }
 
 void ContractApplication::stop(Engine&) {
+    detach();
     runtime.stop();
+}
+
+void ContractApplication::detach() noexcept {
+    reloads.disconnect();
+    if (session != nullptr) {
+        session->setAdapter(nullptr);
+        session = nullptr;
+    }
+}
+
+bool ContractApplication::Debugger::isHalted() const noexcept {
+    return runtime.isHalted();
+}
+
+void ContractApplication::Debugger::receive(Json message) {
+    runtime.receiveDebugMessage(message.dump());
+}
+
+void ContractApplication::Debugger::disconnect() {
+    runtime.disconnectDebugger();
+}
+
+// A removed source restarts the app, since the runtime cannot tell what the code of the app still needs from it.
+ContractApplication::Sources::Result ContractApplication::Sources::reload(Engine& engine, const std::string& path) {
+    const io::Package& package = engine.getPackage();
+    if (!package.exists(path)) {
+        return {.change = platform::HotReloadPlugin::Change::Restart, .reason = "The source was removed, so the app starts again."};
+    }
+
+    const std::vector<std::uint8_t> source = package.read(path);
+    switch (runtime.reload(path, std::as_bytes(std::span(source)))) {
+    case ApplicationClient::Change::InPlace:
+        return {.change = platform::HotReloadPlugin::Change::InPlace, .reason = "The runtime of the language of the app took the source in place."};
+    case ApplicationClient::Change::NextLoad:
+        return {.change = platform::HotReloadPlugin::Change::NextLoad, .reason = "The app reads the source the next time it loads it."};
+    case ApplicationClient::Change::Restart:
+        return {.change = platform::HotReloadPlugin::Change::Restart, .reason = "The runtime of the language of the app starts the app again for the source."};
+    }
+
+    throw std::runtime_error(std::format("The runtime of the language of the app answered a change that hot reload does not know for \"{}\". Answer \"inPlace\", \"nextLoad\" or \"restart\".", path));
 }
 
 } // namespace haylen::core

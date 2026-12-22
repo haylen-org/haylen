@@ -4,6 +4,7 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 
 #include "core/kernel/ContractApplication.hpp"
 #include "core/kernel/LifetimesService.hpp"
@@ -24,8 +25,9 @@ HaylenHandle ApplicationsService::add(const ApplicationsClient::Description& des
     const Lifetime lifetime = lifetimes.toLifetime(owner);
     try {
         std::string entry = io::Path::normalize(description.entry);
-        if (entry.empty()) {
-            throw std::invalid_argument(std::format("The kind \"{}\" of apps needs the path of the entry of its apps in their package, such as \"scripts/main.{}\".", description.kind, description.kind));
+        const std::string_view folder = io::Path::directory(entry);
+        if (!folder.starts_with(io::Path::kSourceDirectory) || !folder.substr(io::Path::kSourceDirectory.size()).starts_with('/')) {
+            throw std::invalid_argument(std::format("The kind \"{}\" of apps needs the path of the entry of its apps in a folder inside \"source\" of their package, such as \"source/{}/main.{}\".", description.kind, description.kind, description.kind));
         }
 
         // clang-format off

@@ -55,8 +55,8 @@ void DevelopmentConnection::open() {
     socket->failed.connect([](std::string_view message) { core::Log::warning("The development server is out of reach: {}", message); });
     // clang-format off
     socket->disconnected.connect([this](int, std::string_view) {
-        if (DevelopmentSession::Extension* extension = session.getExtension()) {
-            extension->disconnect();
+        if (DevelopmentSession::Extension* debugger = session.getDebugger()) {
+            debugger->disconnect();
         }
     });
     // clang-format on
@@ -131,8 +131,8 @@ void DevelopmentConnection::receive(std::string_view data, bool binary) {
     const core::JsonReader reader = core::JsonReader::fromSubject(message, "message of the development server");
     const std::string type = reader.readText("type", "");
     if (type == "debug" && message.contains("message")) {
-        if (DevelopmentSession::Extension* extension = session.getExtension()) {
-            extension->receive(message.at("message"));
+        if (DevelopmentSession::Extension* debugger = session.getDebugger()) {
+            debugger->receive(message.at("message"));
         }
 
         return;

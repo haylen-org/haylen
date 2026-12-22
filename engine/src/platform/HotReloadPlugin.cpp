@@ -17,13 +17,15 @@
 #include "haylen/io/Package.hpp"
 #include "haylen/io/PackageWatcher.hpp"
 #include "haylen/io/Path.hpp"
+#include "haylen/platform/DebugChannelClient.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
 #include "haylen/platform/ReloadHandlersClient.hpp"
+#include "platform/DebugChannelService.hpp"
 #include "platform/ReloadHandlersService.hpp"
 
 namespace haylen::platform {
 
-HotReloadPlugin::HotReloadPlugin(DevelopmentSession* developmentSession) : session(developmentSession), handlersService(std::make_unique<ReloadHandlersService>(*this)) {}
+HotReloadPlugin::HotReloadPlugin(DevelopmentSession* developmentSession) : session(developmentSession), handlersService(std::make_unique<ReloadHandlersService>(*this)), debugChannel(std::make_unique<DebugChannelService>(developmentSession)) {}
 
 HotReloadPlugin::~HotReloadPlugin() = default;
 
@@ -32,6 +34,7 @@ void HotReloadPlugin::define(core::PluginDefinition& definition) {
     definition.setName("Hot reload");
     definition.provide(*this);
     definition.provide(ReloadHandlersClient::kName, handlersService->getObject());
+    definition.provide(DebugChannelClient::kName, debugChannel->getObject());
     definition.hook<&HotReloadPlugin::beginFrame>(core::Stages::kPreUpdate);
 }
 

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `00411b4de33288c76a66bdcf336c5f17d1d1243a0620a0b9149a32107264caa2`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `7ec8f173d1b07c6cdba90e7da8b1a1aa52a159fa30079d6c20f3882880c751b8`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1812,6 +1812,19 @@ typedef struct HaylenPlatformReloadHandlersTable {
     // Removes a handler.
     HaylenResult (*remove)(void* self, HaylenHandle handler, HaylenError* error);
 } HaylenPlatformReloadHandlersTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenPlatformDebugChannelTable`.
+static const char HAYLEN_PLATFORM_DEBUG_CHANNEL_SERVICE[] = "haylen.platform.DebugChannel";
+
+// The way of the debugger of a language runtime to its client in development, the editor that `haylen app run --debugger-port` serves through the development server, whose messages reach the runtime through `haylen.core.Application`. Outside development nothing listens, and the frames never halt.
+typedef struct HaylenPlatformDebugChannelTable {
+    // Hands a message to the debugger client, the JSON text of a response or an event of the Debug Adapter Protocol, such as the event `stopped` of a breakpoint, while a client is connected.
+    HaylenResult (*send)(void* self, HaylenString message, HaylenError* error);
+    // Answers whether the frames of the app may halt, such as at a breakpoint, which a page, whose one thread delivers every message, and an app outside development never do.
+    bool (*canHalt)(void* self);
+    // Keeps the platform responsive while the runtime holds the code of the app halted and hands the runtime the messages of the client that arrived, and answers whether the halt must end, such as when the window closes. Each call waits a few milliseconds before it answers, so the runtime calls it in a loop until the client lets the app go on or the call answers true. A failure, such as one of the messages it hands over, ends the halt too.
+    HaylenResult (*pumpHalted)(void* self, bool* result, HaylenError* error);
+} HaylenPlatformDebugChannelTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformScreenOpenersTable`.
 static const char HAYLEN_PLATFORM_SCREEN_OPENERS_SERVICE[] = "haylen.platform.ScreenOpeners";

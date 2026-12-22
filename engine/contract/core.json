@@ -2283,7 +2283,7 @@
             {
               "name": "entry",
               "type": "string",
-              "documentation": "The path of the entry of each app in its package, such as `source/tiny/main.tiny`, whose bytes `Application.start` receives."
+              "documentation": "The path of the entry of each app in its package, such as `source/tiny/main.tiny`, whose bytes `Application.start` receives. The changed files of the folder of the entry reach `Application.reload` in development."
             }
           ]
         }
@@ -2291,7 +2291,7 @@
       "functions": [
         {
           "name": "add",
-          "documentation": "Adds the kind of the apps that a language runtime runs, under an owner whose end removes it, from the next app that the player starts on. Fails with `invalid` for a kind that is no name of lowercase letters and digits that starts with a letter, for `lua` and `cpp`, and for a kind that another runtime added, and for an entry that is no path of the package.",
+          "documentation": "Adds the kind of the apps that a language runtime runs, under an owner whose end removes it, from the next app that the player starts on. Fails with `invalid` for a kind that is no name of lowercase letters and digits that starts with a letter, for `lua` and `cpp`, for a kind that another runtime added, and for an entry that lies in no folder inside `source` of the package.",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -2700,8 +2700,19 @@
     },
     {
       "name": "Application",
-      "documentation": "The application of the apps of one kind that a language runtime runs, which hears when the engine of such an app starts, with the entry of the app, and when it stops. The runtime runs the code of the app in between through the services of its plugin, such as the hooks of the stages of the frame.",
+      "documentation": "The application of the apps of one kind that a language runtime runs, which hears when the engine of such an app starts, with the entry of the app and the kernel of its engine, and when it stops. The runtime runs the code of the app in between through the services of the engine, such as the hooks of the stages of the frame. In development it reloads the changed sources of the app and takes the messages of the debugger client of `haylen app run --debugger-port`, which it answers through `haylen.platform.DebugChannel`.",
       "lua": {"reason": "A language runtime is a plugin of the process that adds its kind before any app starts, so scripts never implement one."},
+      "enums": [
+        {
+          "name": "Change",
+          "documentation": "What the reload of a changed source did.",
+          "values": [
+            {"name": "inPlace", "documentation": "The runtime took the change while the app runs, keeping the state of the app."},
+            {"name": "nextLoad", "documentation": "The app reads the source the next time it loads it, so nothing changes now."},
+            {"name": "restart", "documentation": "The change needs the app to start again, which the whole batch of changes does."}
+          ]
+        }
+      ],
       "functions": [
         {
           "name": "start",
@@ -2715,8 +2726,62 @@
               "name": "entry",
               "type": "bytes",
               "documentation": "The bytes of the entry of the app, which stay valid during the call."
+            },
+            {
+              "name": "engine",
+              "type": "kernel",
+              "documentation": "The kernel of the engine of the app, whose services the runtime finds, such as `haylen.core.StageHooks` and `haylen.platform.DebugChannel`, which stays valid until `stop`."
             }
           ]
+        },
+        {
+          "name": "reload",
+          "documentation": "Reloads a changed file of the folder of the entry in development, such as a source that the developer saved, and answers what the reload did. A failure, such as a source that does not compile, rejects the change with its sentence and keeps the app as it was, and a removed file restarts the app without a call.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "path",
+              "type": "string",
+              "documentation": "The path of the file in the package, such as `source/tiny/main.tiny`."
+            },
+            {
+              "name": "source",
+              "type": "bytes",
+              "documentation": "The bytes of the file, which stay valid during the call."
+            }
+          ],
+          "returns": {"type": "enum<Change>", "documentation": "What the reload did."}
+        },
+        {
+          "name": "receiveDebugMessage",
+          "documentation": "Takes a message of the debugger client in development, the JSON text of a request of the Debug Adapter Protocol, such as `setBreakpoints` or `continue`. The runtime answers through `haylen.platform.DebugChannel`, and while it halts the app it pumps the channel, which hands it the messages that arrive meanwhile. A runtime without a debugger answers every request with a failure.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {
+              "name": "message",
+              "type": "string",
+              "documentation": "The JSON text of the message."
+            }
+          ]
+        },
+        {
+          "name": "disconnectDebugger",
+          "documentation": "Tells the runtime that the debugger client left, so it forgets its breakpoints and lets a halt go.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        },
+        {
+          "name": "isHalted",
+          "documentation": "Answers whether the runtime holds the code of the app halted, such as at a breakpoint, while the window of the platform keeps the platform responsive.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "bool", "documentation": "Whether the app is halted."}
         },
         {
           "name": "stop",

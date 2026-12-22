@@ -565,6 +565,9 @@ class Engine final {
     [[nodiscard]] Frames& getFrames() noexcept;
     [[nodiscard]] Kernel& getKernel() noexcept;
 
+    // The services of the engine and of the process as plugins of any language reach them, which the engine hands the language runtime of its app.
+    [[nodiscard]] const HaylenKernel& getInterface() const noexcept;
+
     // Returns the object of a service of the engine or of the process, or an empty object when no plugin provides it.
     [[nodiscard]] HaylenObject findObject(HaylenName service) const noexcept;
 
