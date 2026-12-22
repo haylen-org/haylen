@@ -211,7 +211,7 @@ The engine never generates mip levels on the CPU in the place of the GPU. A form
 | OpenGL, OpenGL ES and WebGL2 | The name of a texture, of an array of textures or of a framebuffer. | Takes textures and framebuffers, and draws them with their first row at the top, as it draws the swapchain. |
 | WebGPU | A `WGPUTexture`, which the device keeps a reference to while the image lives. | Takes textures, such as the images of `XRGPUBinding`. |
 | Metal | An `id<MTLTexture>`. | Refuses them until a runtime of an Apple platform hands the device its images. |
-| Vulkan | A `VkImage`. | Refuses them until a runtime of the platform hands the device its images. |
+| Vulkan | A `VkImage` that its owner made on the `VkDevice` of the device, such as an image of a swapchain of an OpenXR session, in the layout of a color or a depth attachment, where it rests between the passes that draw into it, since its owner hands it in that layout and takes it back in it. | Takes textures and the faces of cubes. |
 | Direct3D 12 and 11 | An `ID3D12Resource` or an `ID3D11Texture2D`. | Refuses them until a runtime of the platform hands the device its images. |
 
 `graphics::Device::importRenderTarget(RenderTarget::External)` gives the renderers a render target over a color image and an optional depth image of the same size, which a [capture of the frame](rendering.md#frame-composition) draws into like any render target. A device without `Capabilities::externalImages`, or without `externalFramebuffers` for a framebuffer, refuses the import with `gpu::ContractError`, and the renderers check the capability first and name the graphics API in their sentence.
@@ -596,7 +596,7 @@ The matrix lists what each device reports. "From the GPU" means that the device 
 | GPU timing | Yes | Yes | Where the queue writes timestamps | Yes | With `GL_EXT_disjoint_timer_query` | With `EXT_disjoint_timer_query_webgl2` | With the feature `timestamp-query` |
 | First row of a render target | Top | Top | Top | Top | Top | Top | Top |
 | Range of depth | 0 to 1 | 0 to 1 | 0 to 1 | 0 to 1 with `glClipControl` of OpenGL 4.5 or `GL_ARB_clip_control`, -1 to 1 without | 0 to 1 with `GL_EXT_clip_control`, -1 to 1 without | 0 to 1 with `EXT_clip_control`, -1 to 1 without | 0 to 1 |
-| Images of other owners | No | No | No | Textures and framebuffers | Textures and framebuffers | Textures and framebuffers | Textures |
+| Images of other owners | No | No | Textures | Textures and framebuffers | Textures and framebuffers | Textures and framebuffers | Textures |
 | Frame capture | The frame capture of Metal in the Debug runs of `haylen app run` | PIX or RenderDoc on Direct3D 12, RenderDoc on Direct3D 11, when one launched the app | RenderDoc when it launched the app | RenderDoc when it launched the app | RenderDoc when it launched the app | No | No |
 | Vertical sync off | On macOS and Mac Catalyst | Yes, with tearing where the display allows it | Mailbox or immediate where the surface offers them | Swap interval 0 | Swap interval 0 | The swap interval that SDL hands the page | No, the browser paces the canvas |
 

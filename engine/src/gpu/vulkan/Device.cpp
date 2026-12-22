@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <chrono>
 #include <cmath>
 #include <cstring>
@@ -139,6 +140,7 @@ void Device::fillCapabilities() {
     capabilities.depthLayers = true;
     capabilities.imageViews = true;
     capabilities.multisampledTextures = true;
+    capabilities.externalImages = true;
 
     // The resolves of depth take every depth format by the modes that the GPU reports for them, and transient images take no memory on a GPU with memory that it allocates only as the tiles of a pass need it.
     for (const auto& [name, mode] : core::EnumNames<DepthResolve>::kNames) {
@@ -1094,9 +1096,19 @@ gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
     }
 }
 
-// No runtime of this platform hands the device the images of its graphics API yet, so it draws into none, as `Capabilities::externalImages` tells.
-gpu::Device::Image Device::importImage(const ExternalImage&) {
-    ImageRules::refuseExternal();
+// An image of another owner is a `VkImage` that this device made through the runtime of an XR session, which hands it in the layout of an attachment and takes it back in that layout, so the image rests there between the passes that draw into it. A face of a cube is its own record, whose passes draw into the layer of that face.
+gpu::Device::Image Device::importImage(const ExternalImage& desc) {
+    if (isLost()) {
+        return {};
+    }
+
+    const ImageRules::Description description = ImageRules::checkExternal(desc, capabilities);
+    const bool depth = ImageInfo::isDepth(desc.format);
+    const VkFormat format = resolveFormat(desc.format);
+    ImageRecord record{.image = std::bit_cast<VkImage>(desc.handle), .format = format, .aspects = Conversions::getAspects(format), .description = description, .layer = desc.layer};
+    record.restLayout = depth ? VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL : VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+    context->setName(VK_OBJECT_TYPE_IMAGE, record.image, desc.label);
+    return {images.add(std::move(record))};
 }
 
 // A view samples its range of the image as an image of its own type. Array views of the faces of cubes need nothing of their image, and cube views of the cubes of a cube array need the cube compatible image that `makeImage` makes of every cube array.
@@ -1561,7 +1573,7 @@ void Device::releaseImage(ImageRecord& record, std::uint64_t serial) {
         releases.retire(Retired::ImageView{.view = record.sampleView}, serial);
     }
 
-    if (!record.description.isView()) {
+    if (!record.description.isView() && !record.description.external) {
         releases.retire(Retired::Image{.image = record.image, .allocation = record.allocation}, serial);
     }
 }
@@ -1988,7 +2000,7 @@ void Device::addTransition(const ImageRecord& record, int mipLevel, int layer, b
     const VkAccessFlags resolveAccesses = resolvesDepth ? ImageLayouts::kResolveAccesses : 0U;
     pass.transitions[pass.transitionCount++] = {
         .image = record.image,
-        .range = {.aspectMask = record.aspects, .baseMipLevel = static_cast<std::uint32_t>(mipLevel), .levelCount = 1, .baseArrayLayer = volume ? 0U : static_cast<std::uint32_t>(layer), .layerCount = ImageLayouts::getBarrierLayers(record.description.type, 1)},
+        .range = {.aspectMask = record.aspects, .baseMipLevel = static_cast<std::uint32_t>(mipLevel), .levelCount = 1, .baseArrayLayer = volume ? 0U : static_cast<std::uint32_t>(layer + record.layer), .layerCount = ImageLayouts::getBarrierLayers(record.description.type, 1)},
         .attachmentLayout = attachmentLayout,
         .fromLayout = keeps ? record.restLayout : VK_IMAGE_LAYOUT_UNDEFINED,
         .restLayout = record.restLayout,
@@ -2003,7 +2015,7 @@ VkImageView Device::getAttachmentView(ImageRecord& record, int mipLevel, int lay
         return found->view;
     }
 
-    const VkImageViewCreateInfo info{.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, .pNext = nullptr, .flags = 0, .image = record.image, .viewType = VK_IMAGE_VIEW_TYPE_2D, .format = record.format, .components = {}, .subresourceRange = {.aspectMask = record.aspects, .baseMipLevel = static_cast<std::uint32_t>(mipLevel), .levelCount = 1, .baseArrayLayer = static_cast<std::uint32_t>(layer), .layerCount = 1}};
+    const VkImageViewCreateInfo info{.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, .pNext = nullptr, .flags = 0, .image = record.image, .viewType = VK_IMAGE_VIEW_TYPE_2D, .format = record.format, .components = {}, .subresourceRange = {.aspectMask = record.aspects, .baseMipLevel = static_cast<std::uint32_t>(mipLevel), .levelCount = 1, .baseArrayLayer = static_cast<std::uint32_t>(layer + record.layer), .layerCount = 1}};
     VkImageView view = VK_NULL_HANDLE;
     record.attachmentViews.reserve(record.attachmentViews.size() + 1);
     Retired::Queue::Hold room = releases.hold();

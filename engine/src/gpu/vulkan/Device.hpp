@@ -201,7 +201,7 @@ class Device final : public gpu::Device {
         VkImageView view = VK_NULL_HANDLE;
     };
 
-    // An image or a view of one. Every mip level and layer of an image rests in one layout between the passes, copies and mip generations that move some of them out of it and back, so a pass that draws into some mip levels and layers samples the others in that layout. An image lists the ids of its views, which go with it, while a view holds no image and owns only the view that draws sample.
+    // An image or a view of one. Every mip level and layer of an image rests in one layout between the passes, copies and mip generations that move some of them out of it and back, so a pass that draws into some mip levels and layers samples the others in that layout. An image lists the ids of its views, which go with it, while a view holds no image and owns only the view that draws sample, and an image of another owner, such as the runtime of an XR session, keeps the image of its owner.
     struct ImageRecord {
         VkImage image = VK_NULL_HANDLE;
         VmaAllocation allocation = VK_NULL_HANDLE;
@@ -213,6 +213,9 @@ class Device final : public gpu::Device {
         ImageRules::Description description{};
         std::vector<AttachmentView> attachmentViews{};
         std::vector<std::uint64_t> views{};
+
+        // The layer of an image of another owner that the record draws into as its first layer, such as one face of a cube.
+        int layer = 0;
     };
 
     // Staged pixels that a copy moves into a part of an image.
