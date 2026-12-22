@@ -45,7 +45,7 @@ class DevelopmentServerTest:
         return app, sent
 
     def test_only_files_of_the_package_count(self):
-        for path in ("haylen.json", "source/scenes/level.lua", "content/hero.png", "plugins/ads/plugin.json", "plugins/ads/source/init.lua"):
+        for path in ("haylen.json", "source/scenes/level.lua", "content/hero.png", "plugins/ads/plugin.json", "plugins/ads/source/init.lua", "plugins/ads/content/banner.png"):
             assert DevelopmentServer.watched(path), path
         for path in (
             "source/.level.lua.swp",
@@ -55,6 +55,7 @@ class DevelopmentServerTest:
             "content/hero.png.tmp",
             "content/.cache",
             "plugins/ads/android/build.gradle",
+            "plugins/ads/content",
             "native/web/app.js",
             "README.md",
         ):

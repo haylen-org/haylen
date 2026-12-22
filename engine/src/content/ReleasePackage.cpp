@@ -273,12 +273,7 @@ std::shared_ptr<const ReleasePackage::Content> ReleasePackage::getContent() cons
 }
 
 std::shared_ptr<const io::Package> ReleasePackage::getDomain(std::string_view path) const {
-    const std::string normalized = io::Path::normalize(path);
-    if (normalized == io::Path::kContentDirectory || normalized.starts_with(std::string(io::Path::kContentDirectory) + "/")) {
-        return getContent()->package;
-    }
-
-    return app->package;
+    return io::Path::isContent(io::Path::normalize(path)) ? getContent()->package : app->package;
 }
 
 std::string_view ReleasePackage::getName() const noexcept {
@@ -302,7 +297,7 @@ bool ReleasePackage::isLuaBytecode(std::string_view path) const {
 }
 
 bool ReleasePackage::isLocal(std::string_view path) const {
-    const std::shared_ptr<const Content> shown = io::Path::isInside(io::Path::normalize(path), io::Path::kContentDirectory) ? getContent() : app;
+    const std::shared_ptr<const Content> shown = io::Path::isContent(io::Path::normalize(path)) ? getContent() : app;
     const std::optional<std::uint64_t> index = shown->catalog->findFile(io::Path::normalize(path));
     if (!index) {
         throw std::runtime_error("The package file \"" + io::Path::normalize(path) + "\" was not found.");
@@ -318,9 +313,10 @@ bool ReleasePackage::isLocal(std::string_view path) const {
     return true;
 }
 
+// A folder outside the content, such as the root or the folder of a plugin, may hold content folders, so both domains list it.
 std::vector<std::string> ReleasePackage::list(std::string_view directory) const {
-    if (!io::Path::normalize(directory).empty()) {
-        return getDomain(directory)->list(directory);
+    if (io::Path::isContent(io::Path::normalize(directory))) {
+        return getContent()->package->list(directory);
     }
 
     std::vector<std::string> paths = app->package->list(directory);

@@ -68,7 +68,8 @@ TEST_F(PackageWatcherTest, IgnoresHiddenBackupAndNonLuaSourceFiles) {
     directory.write("source/level.lua", "return {}");
     directory.write("content/hero.png", "png");
     directory.write("plugins/ads/source/banner.lua", "return {}");
-    EXPECT_EQ(watcher.scan(), (std::vector<std::string>{"content/hero.png", "plugins/ads/source/banner.lua", "source/level.lua"}));
+    directory.write("plugins/ads/content/banner.png", "png");
+    EXPECT_EQ(watcher.scan(), (std::vector<std::string>{"content/hero.png", "plugins/ads/content/banner.png", "plugins/ads/source/banner.lua", "source/level.lua"}));
 
     EXPECT_TRUE(haylen::io::PackageWatcher::isWatched("haylen.json"));
     EXPECT_TRUE(haylen::io::PackageWatcher::isWatched("plugins/ads/plugin.json"));

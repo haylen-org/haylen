@@ -1020,6 +1020,9 @@ end)
 | `The path "<path>" must be relative.` | A path starts with a slash or a drive letter. |
 | `The path "<path>" must stay inside its root folder.` | A path uses `..` to leave the content folder. |
 | `An asset path cannot be empty.` | The path is empty. |
+| `The asset path "<path>" names no plugin after "@", such as "@ocean-kit/models/buoy.glb".` | A path starts with `@` without the id of a plugin. |
+| `The asset path "<path>" names the plugin "<id>" and no file of its content, such as "@<id>/models/buoy.glb".` | A path names a plugin and no file in the content of the plugin. |
+| `The asset "<path>" is in the content of the plugin "<id>", which the app does not list. Add the plugin to "plugins" of "haylen.json".` | A path names the content of a plugin that the package does not carry. |
 | `The asset "<path>" is not on the device yet, since it downloads when the app asks for it. Load it with "loadAsync" or a preload group, which bring it first.` | A synchronous load names an asset that downloads later and has not arrived. |
 | `No asset type handles the file "<path>". Pass its type or use an extension that an asset type handles.` | The extension belongs to no asset type, and no type was given. |
 | `The asset type "<type>" does not exist.` | The type argument names no asset type. |

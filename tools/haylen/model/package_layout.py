@@ -11,7 +11,7 @@ from haylen.model.app_manifest import AppManifest
 
 @dataclass(frozen=True)
 class PackageLayout:
-    """Where the files of the package of an app lie on disk. The package holds `haylen.json` and `content` of the app folder and `plugins/<id>/plugin.json` of every plugin, wherever the plugin folder is, so the runtime never resolves a reference, the package of an app that runs Lua also holds `source` of the app and `plugins/<id>/source` of every plugin, and the package of a built product holds `haylen-shaders` with the shader packages of 3D that the content tool wrote into the folder of the product for the features of 3D of the app."""
+    """Where the files of the package of an app lie on disk. The package holds `haylen.json` and `content` of the app folder and `plugins/<id>/plugin.json` and `plugins/<id>/content` of every plugin, wherever the plugin folder is, so the runtime never resolves a reference, the package of an app that runs Lua also holds `source` of the app and `plugins/<id>/source` of every plugin, and the package of a built product holds `haylen-shaders` with the shader packages of 3D that the content tool wrote into the folder of the product for the features of 3D of the app."""
 
     MANIFEST = "haylen.json"
     CONTENT = "content"
@@ -45,6 +45,7 @@ class PackageLayout:
             roots.append((PackageLayout.SOURCE, self.folder / PackageLayout.SOURCE))
         for identifier, plugin in self.plugins.items():
             roots.append((f"plugins/{identifier}/{PackageLayout.PLUGIN_MANIFEST}", plugin / PackageLayout.PLUGIN_MANIFEST))
+            roots.append((f"plugins/{identifier}/{PackageLayout.CONTENT}", plugin / PackageLayout.CONTENT))
             if self.lua:
                 roots.append((f"plugins/{identifier}/{PackageLayout.SOURCE}", plugin / PackageLayout.SOURCE))
         return roots

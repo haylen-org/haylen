@@ -17,7 +17,7 @@ ReleaseStager::Layout ReleaseStager::plan(const std::filesystem::path& release, 
     std::set<std::uint32_t> required;
     std::map<std::uint32_t, std::set<std::string>> owners;
     for (const ReleaseInspector::File& file : report.content.files) {
-        const std::string pack(settings.getPack(std::string_view(file.path).substr(io::Path::kContentDirectory.size() + 1)));
+        const std::string pack(settings.getPack(io::Path::findAsset(file.path)));
         for (const ReleaseInspector::Chunk& chunk : file.chunks) {
             owners[chunk.shard].insert(pack);
 

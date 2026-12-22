@@ -242,25 +242,6 @@ std::uint32_t AppConfig::readBuild(const JsonReader& file) {
     return static_cast<std::uint32_t>(number);
 }
 
-// Plugin ids are `dash-case`, like the folders of the plugins: lowercase words of letters and digits joined by single dashes, starting with a letter.
-bool AppConfig::isPluginId(std::string_view text) noexcept {
-    if (text.empty() || text.front() < 'a' || text.front() > 'z' || text.back() == '-') {
-        return false;
-    }
-
-    char previous = '\0';
-    for (const char character : text) {
-        const bool word = (character >= 'a' && character <= 'z') || (character >= '0' && character <= '9');
-        if (!word && (character != '-' || previous == '-')) {
-            return false;
-        }
-
-        previous = character;
-    }
-
-    return true;
-}
-
 // The names are the ones of `EnumNames<gpu::Api>`, each once, and the name that means none draws nothing.
 std::vector<gpu::Api> AppConfig::readGraphicsApis(const JsonReader& list) {
     list.requireList();
@@ -286,7 +267,7 @@ std::vector<gpu::Api> AppConfig::readGraphicsApis(const JsonReader& list) {
 void AppConfig::readPlugins(const JsonReader& section, AppConfig& config) {
     section.requireObject();
     for (const auto& [id, entry] : section.getValue().items()) {
-        if (!isPluginId(id)) {
+        if (!io::Path::isPluginId(id)) {
             throw std::invalid_argument("The plugin id \"" + id + "\" in \"haylen.json\" is not in \"dash-case\", such as \"cloud-analytics\".");
         }
 

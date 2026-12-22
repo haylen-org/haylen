@@ -893,7 +893,7 @@ The class `io::Package`, in `haylen/io/Package.hpp`, is the view of a package. I
 
 Paths are relative and normalized, and a path that is absolute or leaves the root of the package throws.
 
-- The methods `readAsset`, `openAssetReader`, `assetExists` and `listAssets` take paths relative to `content/`, which is how every asset path in the engine works, or the address of a file of a [file system of a plugin](#file-systems-of-plugins), and `require` reads modules from `source/`.
+- The methods `readAsset`, `openAssetReader`, `assetExists` and `listAssets` take paths relative to `content/`, which is how every asset path in the engine works, paths under the prefix `@<id>/` of the content of a plugin, which `Path::asset` turns into `plugins/<id>/content/`, or the address of a file of a [file system of a plugin](#file-systems-of-plugins), and `require` reads modules from `source/`.
 - The method `getFileSize` returns the size of a file. `openReader` returns an `io::PackageReader` that reads any range of the file and that several threads may share, and `readRange` reads one range. So files of any size stream in bounded memory.
 - The method `read` returns a whole file of at most `Package::kMaxReadSize` bytes and throws for a larger one, and `readRange` throws for a longer range the same way.
 

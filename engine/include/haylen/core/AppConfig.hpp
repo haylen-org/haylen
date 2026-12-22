@@ -342,7 +342,6 @@ struct AppConfig {
     [[nodiscard]] static std::string readLanguageTag(const JsonReader& section, std::string_view key);
     static void readLocalization(const JsonReader& section, AppConfig& config);
     [[nodiscard]] static bool isServerAddress(std::string_view url) noexcept;
-    [[nodiscard]] static bool isPluginId(std::string_view text) noexcept;
 };
 
 template <> struct EnumNames<haylen::core::AppConfig::Lifecycle::Halt> : EnumTable<haylen::core::AppConfig::Lifecycle::Halt> {

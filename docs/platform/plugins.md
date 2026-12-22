@@ -4,10 +4,11 @@ This guide is for developers who make native plugins, and for app developers who
 
 ## What a plugin is
 
-A plugin is a folder with three kinds of content:
+A plugin is a folder with four kinds of content:
 
 - A manifest, `plugin.json`, which says what the plugin is, which parts it has and what each platform needs.
 - A Lua API under `source/`, which is the same on every platform.
+- Assets under `content/`, such as models, textures, sounds, fonts and data files, which the app and the plugin load through the prefix `@<id>/`, as [Content of a plugin](#content-of-a-plugin) shows.
 - A native part for each platform that it supports. Apple platforms take Swift or Objective-C sources with Swift packages, and Android takes a Gradle library module in Kotlin or Java. The web takes ES modules, and the desktops take the [engine part](#engine-parts), a CMake project of a plugin of the engine contract.
 
 ```text
@@ -15,6 +16,7 @@ A plugin is a folder with three kinds of content:
   plugin.json         The manifest.
   README.md           What the plugin does, its setup on each platform, its parameters and its complete Lua API with examples.
   source/             The Lua API: init.lua is require('<id>') and <name>.lua is require('<id>.<name>').
+  content/            The assets of the plugin, which every asset path reaches as @<id>/<path>.
   apple/              Swift and Objective-C sources, compiled into the app targets of the platforms of the plugin.
   android/            Gradle Android library module with build.gradle.kts, src/main/AndroidManifest.xml and its Java or Kotlin sources.
   web/                ES modules, among them the module that plugin.json names.
@@ -212,7 +214,7 @@ A pin counts only while its `git` and `ref` equal those of the entry in `haylen.
 
 ### The package
 
-For every plugin that `haylen.json` lists, the package carries `plugins/<id>/plugin.json` and `plugins/<id>/source/`, next to `haylen.json`, `source/` and `content/`, wherever the plugin comes from. So the runtime never resolves a reference. The staged package of every build, the zip of `haylen app zip`, the bundled package of the Apple apps, the assets of Android and the `app.zip` of the web all hold them. Nothing else of a plugin folder ships in the package: its native parts reach the generated projects, and its README stays behind.
+For every plugin that `haylen.json` lists, the package carries `plugins/<id>/plugin.json`, `plugins/<id>/source/` and `plugins/<id>/content/`, next to `haylen.json`, `source/` and `content/`, wherever the plugin comes from. So the runtime never resolves a reference. The staged package of every build, the zip of `haylen app zip`, the bundled package of the Apple apps, the assets of Android and the `app.zip` of the web all hold them. Nothing else of a plugin folder ships in the package: its native parts reach the generated projects, and its README stays behind.
 
 The target `player` runs the staged package in the build folder of the app, which every run brings up to date first. Its development server watches the folders of the referenced plugins too, and it pushes their saved files under `plugins/<id>/` as hot reload does for the files of the app. A player that runs an app folder directly, such as `haylen --dev <folder>`, finds no referenced plugin there and stops with a sentence that names the plugin and the missing `plugins/<id>/plugin.json`.
 
@@ -262,6 +264,22 @@ Every app of the plugin links its [engine part](#engine-parts) in on every platf
 #### C++ apps
 
 C++ apps take plugins the same way, through the same backends as Lua apps, since the kind of an app changes only what compiles into it. Their package holds `plugin.json` and `source/` of every plugin at `plugins/<id>/`, and their generated projects take the Apple, Android, web and desktop parts of the plugins as the projects of Lua apps do.
+
+### Content of a plugin
+
+The assets of a plugin live in its folder `content/`, and the package carries them in `plugins/<id>/content/`. Every asset path that starts with `@` and the id of a plugin names a file of that folder, so `@ocean-kit/models/buoy.glb` is the file `content/models/buoy.glb` of the plugin `ocean-kit`. The prefix works wherever an asset path works: the loads of `haylen.assets`, the textures, fonts, sounds, maps, shaders and models that the modules of the engine read, the paths that one asset names inside another, `assets.list`, preload groups and the delivery rules of `haylen.json`.
+
+```lua
+local assets = require('haylen.assets')
+
+-- Reads `plugins/ocean-kit/content/models/buoy.glb` from the package.
+local buoy = assets.model('@ocean-kit/models/buoy.glb')
+local waves = assets.list('@ocean-kit/sounds')
+```
+
+A plugin loads its own assets with its own id, so its Lua code works in every app that lists it. A path never leaves the content of its plugin, and the files of a plugin outside `content/`, such as its manifest and its Lua modules, are no assets. A path with the id of a plugin that the app does not list fails with `The asset "<path>" is in the content of the plugin "<id>", which the app does not list. Add the plugin to "plugins" of "haylen.json".`.
+
+The content of a plugin ships like the content of the app. A protected release keeps it in its content domain, encrypted with the content of the app, and the `delivery` rules of the `content` section of `haylen.json` decide when each file reaches the device, with patterns such as `@ocean-kit/**`. Hot reload reads a saved file of the content of a plugin again, and the development server pushes it from the folder of a referenced plugin.
 
 ## The Lua API of a plugin
 

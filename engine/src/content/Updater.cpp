@@ -58,9 +58,9 @@ std::vector<Catalog::Chunk> Updater::getChunks(const Catalog& catalog, Delivery 
     return chunks;
 }
 
-bool Updater::isPacked(std::string_view path, const core::AppConfig::Content& rules) noexcept {
-    const std::string_view folder = io::Path::kContentDirectory;
-    return path.size() > folder.size() && path.starts_with(folder) && path[folder.size()] == '/' && !rules.getPack(path.substr(folder.size() + 1)).empty();
+bool Updater::isPacked(std::string_view path, const core::AppConfig::Content& rules) {
+    const std::string asset = io::Path::findAsset(path);
+    return !asset.empty() && !rules.getPack(asset).empty();
 }
 
 void Updater::fetch(const std::string& url, std::uint64_t maximumSize, std::function<void(std::vector<std::uint8_t>, std::optional<Error>)> done) {

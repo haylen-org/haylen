@@ -8,9 +8,11 @@ class PackageLayoutTest:
         app = fixture.app({})
         plugin = fixture.plugin(app, "kit", {})
         (app / "content" / "data.json").write_text("{}", encoding="utf-8")
+        (plugin / "content").mkdir()
+        (plugin / "content" / "buoy.glb").write_bytes(b"glb")
 
         scripted = PackageLayout.of(app, {"kit": plugin}, True).files()
         plain = PackageLayout.of(app, {"kit": plugin}, False).files()
 
-        assert list(scripted) == ["content/data.json", "haylen.json", "plugins/kit/plugin.json", "plugins/kit/source/init.lua", "source/main.lua"]
-        assert list(plain) == ["content/data.json", "haylen.json", "plugins/kit/plugin.json"]
+        assert list(scripted) == ["content/data.json", "haylen.json", "plugins/kit/content/buoy.glb", "plugins/kit/plugin.json", "plugins/kit/source/init.lua", "source/main.lua"]
+        assert list(plain) == ["content/data.json", "haylen.json", "plugins/kit/content/buoy.glb", "plugins/kit/plugin.json"]

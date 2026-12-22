@@ -150,7 +150,7 @@ Varn's modules live in the same Lua state: `async`, `http`, `socket`, `json`, `f
 
 ## Asset paths
 
-Every asset path is relative to the `content/` folder of the package and never starts with `content/`.
+Every asset path is relative to the `content/` folder of the package and never starts with `content/`. A path that starts with `@` and the id of a plugin, such as `@ocean-kit/models/buoy.glb`, names a file of the `content/` folder of that plugin, as [the plugins guide](../platform/plugins.md#content-of-a-plugin) shows.
 
 ```lua
 local assets = require('haylen.assets')

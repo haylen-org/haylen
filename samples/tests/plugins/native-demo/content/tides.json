@@ -1,0 +1,9 @@
+{
+    "harbor": "Haylen Harbor",
+    "tides": [
+        {"time": "04:12", "kind": "low", "height": 0.4},
+        {"time": "10:31", "kind": "high", "height": 2.1},
+        {"time": "16:45", "kind": "low", "height": 0.6},
+        {"time": "22:58", "kind": "high", "height": 1.9}
+    ]
+}

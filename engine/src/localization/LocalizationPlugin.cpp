@@ -244,11 +244,11 @@ std::string LocalizationPlugin::getAssetPath(const assets::Manager& assets, std:
 // An editor may still be writing a file when it is seen, so a file that fails waits for the next save. A changed file that the catalog holds reloads as its asset.
 void LocalizationPlugin::loadNewFiles(std::span<const std::string> paths) {
     for (const std::string& path : paths) {
-        if (!io::Path::isInside(path, io::Path::kContentDirectory) || io::Path::extension(path) != ".json") {
+        const std::string file = io::Path::findAsset(path);
+        if (file.empty() || io::Path::extension(path) != ".json") {
             continue;
         }
 
-        const std::string file = path.substr(io::Path::kContentDirectory.size() + 1);
         const auto folder = std::ranges::find_if(folders, [&file](const std::string& loaded) { return io::Path::isInside(file, loaded); });
         if (folder == folders.end() || loadedFiles.contains(file) || !owner->getPackage().assetExists(file)) {
             continue;

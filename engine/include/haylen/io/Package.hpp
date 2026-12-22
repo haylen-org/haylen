@@ -13,7 +13,7 @@
 
 namespace haylen::io {
 
-// Read-only view of an app package: a folder or a zip archive holding `haylen.json`, the Lua modules under `source` with `source/main.lua` as the entry point, the assets under `content` and the manifest and Lua modules of every plugin under `plugins`. All methods are thread-safe and take normalized relative paths. Files of any size stream through `openReader`, which reads only the ranges it is asked for.
+// Read-only view of an app package: a folder or a zip archive holding `haylen.json`, the Lua modules under `source` with `source/main.lua` as the entry point, the assets under `content` and the manifest, the Lua modules and the assets of every plugin under `plugins`. All methods are thread-safe and take normalized relative paths. Files of any size stream through `openReader`, which reads only the ranges it is asked for.
 class Package {
   public:
     // Whole reads of larger files and range reads of longer ranges throw, because such files stream through a reader instead.
@@ -55,6 +55,8 @@ class Package {
     // Reads at most `size` bytes at an offset, fewer when the file ends first.
     [[nodiscard]] std::vector<std::uint8_t> readRange(std::string_view path, std::uint64_t offset, std::size_t size) const;
     [[nodiscard]] std::string readText(std::string_view path) const;
+
+    // The asset functions take the path of an asset, such as `models/boat.glb`, or of an asset of a plugin, such as `@ocean-kit/models/buoy.glb`. The ones that read fail with a sentence that names the plugin when the package holds no plugin of that id, which the app then does not list.
     [[nodiscard]] bool assetExists(std::string_view path) const;
     [[nodiscard]] std::uint64_t getAssetSize(std::string_view path) const;
     [[nodiscard]] std::unique_ptr<PackageReader> openAssetReader(std::string_view path) const;
@@ -64,6 +66,10 @@ class Package {
     [[nodiscard]] std::vector<std::string> listAssets(std::string_view directory) const;
 
   private:
+    // The package path of an asset that the functions read, and the check that the package holds the plugin whose content a path names.
+    [[nodiscard]] std::string locateAsset(std::string_view path) const;
+    void checkPlugin(std::string_view path) const;
+
     // The resolved path of a package on disk as UTF-8 text, which names its location.
     [[nodiscard]] static std::string resolvedText(const std::filesystem::path& resolved);
 };

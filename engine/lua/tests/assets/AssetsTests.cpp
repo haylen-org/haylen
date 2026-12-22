@@ -20,7 +20,7 @@ class AssetsTest : public ::testing::Test {
         const std::vector<std::uint8_t> image = test::TestFiles::pngImage(8, 4, 0xFFFFFFFFU);
         const std::span<const std::uint8_t> font = haylen::core::EmbeddedFiles::getDefaultFont();
         return {
-            {"content/images/hero.png", std::string(image.begin(), image.end())}, {"content/images/tree.png", std::string(image.begin(), image.end())}, {"content/fonts/ui.ttf", std::string(font.begin(), font.end())}, {"content/data/level.json", R"({"trees": [1, 2, 3]})"}, {"content/data/notes.txt", "notes"}, {"content/preload.json", R"({"groups": {"world": ["images/"], "broken": ["images/missing.png"]}})"}, {"content/levels/one.level", "3 trees"},
+            {"content/images/hero.png", std::string(image.begin(), image.end())}, {"content/images/tree.png", std::string(image.begin(), image.end())}, {"content/fonts/ui.ttf", std::string(font.begin(), font.end())}, {"content/data/level.json", R"({"trees": [1, 2, 3]})"}, {"content/data/notes.txt", "notes"}, {"content/preload.json", R"({"groups": {"world": ["images/"], "broken": ["images/missing.png"]}})"}, {"content/levels/one.level", "3 trees"}, {"plugins/ocean-kit/plugin.json", "{}"}, {"plugins/ocean-kit/content/tides.json", R"({"tides": [2, 4]})"},
         };
     }
 
@@ -52,6 +52,13 @@ TEST_F(AssetsTest, LoadsAssetsSynchronously) {
     EXPECT_NE(lua("return assets.load('data/notes.txt')").find("No asset type handles the file \"data/notes.txt\"."), std::string::npos);
     EXPECT_NE(lua("return assets.texture('images/missing.png')").find("The package file \"test/content/images/missing.png\" was not found."), std::string::npos);
     EXPECT_EQ(lua("return type(assets.releaseUnused())"), "number");
+}
+
+TEST_F(AssetsTest, ReachesTheContentOfAPluginThroughItsPrefix) {
+    EXPECT_EQ(lua("return #assets.json('@ocean-kit/tides.json').tides"), "2");
+    EXPECT_EQ(lua("return table.concat(assets.list('@ocean-kit'), ',')"), "@ocean-kit/tides.json");
+    EXPECT_EQ(lua("return assets.exists('@ocean-kit/tides.json') and not assets.exists('@ocean-kit/waves.json')"), "true");
+    EXPECT_NE(lua("return select(2, pcall(assets.json, '@sky-kit/clouds.json'))").find("The asset \"@sky-kit/clouds.json\" is in the content of the plugin \"sky-kit\", which the app does not list."), std::string::npos);
 }
 
 // A source of Lua answers on every load whether a file is on the device and brings the others through its done function, while a failure fails the load, and every file is on the device once its connection ends.

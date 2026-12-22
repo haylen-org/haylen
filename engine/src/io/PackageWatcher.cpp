@@ -44,7 +44,7 @@ bool PackageWatcher::isWatched(std::string_view path) {
         return false;
     }
 
-    // A plugin counts with its manifest and the Lua modules of its source folder, never with its native parts.
+    // A plugin counts with its manifest, the Lua modules of its source folder and its content, never with its native parts.
     const std::string_view inPlugin = path.substr(Path::kPluginsDirectory.size() + 1);
     const std::size_t slash = inPlugin.find('/');
     if (slash == std::string_view::npos) {
@@ -52,7 +52,7 @@ bool PackageWatcher::isWatched(std::string_view path) {
     }
 
     const std::string_view relative = inPlugin.substr(slash + 1);
-    return relative == Path::kPluginManifestFile || (Path::isInside(relative, Path::kSourceDirectory) && extension == ".lua");
+    return relative == Path::kPluginManifestFile || Path::isInside(relative, Path::kContentDirectory) || (Path::isInside(relative, Path::kSourceDirectory) && extension == ".lua");
 }
 
 PackageWatcher::Stamp PackageWatcher::stamp(const std::string& path) const {
@@ -113,6 +113,7 @@ std::map<std::string, PackageWatcher::Stamp> PackageWatcher::snapshot() const {
         const std::filesystem::path folder = plugin->path();
         record(std::filesystem::directory_entry(folder / Path::kPluginManifestFile, error));
         recordFolder(folder / Path::kSourceDirectory);
+        recordFolder(folder / Path::kContentDirectory);
     }
 
     return found;

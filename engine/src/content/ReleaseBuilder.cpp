@@ -139,6 +139,10 @@ std::vector<ContentBuilder::Input> ReleaseBuilder::listFiles(const io::Package& 
     std::vector<std::string> paths;
     if (domain == Manifest::Domain::Content) {
         paths = app.list(io::Path::kContentDirectory);
+        for (const auto& [id, plugin] : config.plugins) {
+            std::vector<std::string> assets = app.list(io::Path::plugin(id, io::Path::kContentDirectory));
+            paths.insert(paths.end(), std::make_move_iterator(assets.begin()), std::make_move_iterator(assets.end()));
+        }
     } else {
         paths = app.list(io::Path::kSourceDirectory);
         paths.emplace_back(io::Path::kAppConfigFile);
@@ -162,7 +166,7 @@ std::vector<ContentBuilder::Input> ReleaseBuilder::listFiles(const io::Package& 
             continue;
         }
 
-        const std::string_view asset = std::string_view(path).substr(io::Path::kContentDirectory.size() + 1);
+        const std::string asset = io::Path::findAsset(path);
         const Delivery delivery = config.content.getDelivery(asset);
         std::string pack(config.content.getPack(asset));
         inputs.push_back({.path = std::move(path), .delivery = delivery, .pack = std::move(pack)});

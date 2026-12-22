@@ -40,10 +40,11 @@ bool Manifest::isLuaModule(std::string_view path) noexcept {
 
 bool Manifest::belongsToDomain(std::string_view path, Domain domain) noexcept {
     if (domain == Domain::Content) {
-        return io::Path::isInside(path, io::Path::kContentDirectory);
+        return io::Path::isContent(path);
     }
 
-    return path == io::Path::kAppConfigFile || io::Path::isInside(path, io::Path::kSourceDirectory) || io::Path::isInside(path, io::Path::kShadersDirectory) || io::Path::isInside(path, io::Path::kPluginsDirectory);
+    const bool plugin = io::Path::isInside(path, io::Path::kPluginsDirectory) && !io::Path::isContent(path);
+    return path == io::Path::kAppConfigFile || io::Path::isInside(path, io::Path::kSourceDirectory) || io::Path::isInside(path, io::Path::kShadersDirectory) || plugin;
 }
 
 Manifest Manifest::read(std::vector<std::uint8_t> file, std::span<const VerifyingKey> trustedKeys) {

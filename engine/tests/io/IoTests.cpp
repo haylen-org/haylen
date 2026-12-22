@@ -68,6 +68,26 @@ TEST(PathTest, KeepsTheAddressesOfFileSystemsOfPlugins) {
     EXPECT_FALSE(Path::isScheme(""));
 }
 
+// The prefix of a plugin reaches only the content folder of that plugin, so no path of an asset climbs into its manifest, its Lua modules or another plugin.
+TEST(PathTest, NamesTheContentOfPlugins) {
+    EXPECT_EQ(Path::asset("@ocean-kit/models/buoy.glb"), "plugins/ocean-kit/content/models/buoy.glb");
+    EXPECT_EQ(Path::assetFolder("@ocean-kit"), "plugins/ocean-kit/content");
+    EXPECT_EQ(Path::normalizeAsset("@ocean-kit/models/./buoy.glb"), "@ocean-kit/models/buoy.glb");
+    EXPECT_EQ(Path::getAssetPlugin("@ocean-kit/models/buoy.glb"), "ocean-kit");
+    EXPECT_EQ(Path::getAssetPlugin("models/buoy.glb"), "");
+    EXPECT_EQ(Path::findAsset("plugins/ocean-kit/content/models/buoy.glb"), "@ocean-kit/models/buoy.glb");
+    EXPECT_EQ(Path::findAsset("content/models/boat.glb"), "models/boat.glb");
+    EXPECT_EQ(Path::findAsset("plugins/ocean-kit/source/init.lua"), "");
+    EXPECT_EQ(Path::findAsset("plugins/ocean-kit/content"), "");
+    EXPECT_TRUE(Path::isContent("plugins/ocean-kit/content"));
+    EXPECT_TRUE(Path::isContent("content/models/boat.glb"));
+    EXPECT_FALSE(Path::isContent("plugins/ocean-kit/plugin.json"));
+    EXPECT_THROW((void)Path::asset("@ocean-kit"), std::invalid_argument);
+    EXPECT_THROW((void)Path::asset("@ocean-kit/../plugin.json"), std::invalid_argument);
+    EXPECT_THROW((void)Path::asset("@../content/a.png"), std::invalid_argument);
+    EXPECT_THROW((void)Path::normalizeAsset("@Ocean/a.png"), std::invalid_argument);
+}
+
 TEST(PathTest, MatchesPatternsOfFoldersAndNames) {
     EXPECT_TRUE(Path::matches("world/asia/**", "world/asia/maps/tokyo.tmj"));
     EXPECT_TRUE(Path::matches("world/**/tokyo.tmj", "world/tokyo.tmj"));
@@ -405,6 +425,24 @@ TEST(CompositePackageTest, ShowsLaterLayersOverEarlierOnes) {
     EXPECT_EQ(package.listAssets(""), (std::vector<std::string>{"a.txt", "b.txt", "c.txt"}));
     EXPECT_FALSE(package.exists("content/d.txt"));
     EXPECT_THROW((void)package.read("content/d.txt"), std::runtime_error);
+}
+
+TEST(MemoryPackageTest, ReadsTheContentOfTheListedPluginsOnly) {
+    MemoryPackage package("ocean");
+    package.setFile("content/boat.png", test::TestFiles::bytes("boat"));
+    package.setFile("plugins/ocean-kit/plugin.json", test::TestFiles::bytes("{}"));
+    package.setFile("plugins/ocean-kit/content/models/buoy.glb", test::TestFiles::bytes("buoy"));
+    package.setFile("plugins/sky-kit/content/clouds.png", test::TestFiles::bytes("clouds"));
+    EXPECT_EQ(package.readAssetText("@ocean-kit/models/buoy.glb"), "buoy");
+    EXPECT_EQ(package.listAssets("@ocean-kit"), std::vector<std::string>{"@ocean-kit/models/buoy.glb"});
+    EXPECT_EQ(package.listAssets(""), std::vector<std::string>{"boat.png"});
+
+    try {
+        (void)package.readAsset("@sky-kit/clouds.png");
+        FAIL() << "The content of a plugin that the app does not list stays out of reach.";
+    } catch (const std::invalid_argument& error) {
+        EXPECT_EQ(std::string(error.what()), "The asset \"@sky-kit/clouds.png\" is in the content of the plugin \"sky-kit\", which the app does not list. Add the plugin to \"plugins\" of \"haylen.json\".");
+    }
 }
 
 TEST(MemoryPackageTest, ReplacesAndRemovesFiles) {

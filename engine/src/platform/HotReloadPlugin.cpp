@@ -91,8 +91,9 @@ HotReloadPlugin::Batch HotReloadPlugin::classify(core::Engine& engine, const std
             continue;
         }
 
-        if (io::Path::isInside(path, io::Path::kContentDirectory)) {
-            batch.assets.push_back(path.substr(io::Path::kContentDirectory.size() + 1));
+        std::string asset = io::Path::findAsset(path);
+        if (!asset.empty()) {
+            batch.assets.push_back(std::move(asset));
             batch.files.push_back(path);
             continue;
         }

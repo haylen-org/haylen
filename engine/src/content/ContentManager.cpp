@@ -69,7 +69,7 @@ bool ContentManager::isLocal(std::string_view path) const {
     }
 
     if (!release) {
-        return settings.getDelivery(io::Path::normalize(path)) == Delivery::Required || broughtInDevelopment.contains(io::Path::normalize(path));
+        return settings.getDelivery(io::Path::normalizeAsset(path)) == Delivery::Required || broughtInDevelopment.contains(io::Path::normalizeAsset(path));
     }
 
     return release->isLocal(toPackagePath(path));
@@ -564,7 +564,7 @@ void ContentManager::bringAssets(const std::vector<std::string>& paths, Progress
         }
 
         if (!isLocal(path)) {
-            wanted.push_back(io::Path::normalize(path));
+            wanted.push_back(io::Path::normalizeAsset(path));
         }
     }
 

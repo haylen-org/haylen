@@ -106,7 +106,7 @@ class DevelopmentServer:
 
     @staticmethod
     def watched(path: str) -> bool:
-        """Tells whether a package path is one that hot reload applies, by the same rule as the engine: `haylen.json`, a file under `content`, a Lua module under `source`, and the manifest and the Lua modules of a plugin, none of them hidden or a backup."""
+        """Tells whether a package path is one that hot reload applies, by the same rule as the engine: `haylen.json`, a file under `content`, a Lua module under `source`, and the manifest, the content and the Lua modules of a plugin, none of them hidden or a backup."""
         parts = path.split("/")
         if any(part.startswith((".", "#")) or part.endswith("~") for part in parts) or path.endswith(DevelopmentServer.BACKUP_SUFFIXES):
             return False
@@ -116,7 +116,9 @@ class DevelopmentServer:
             return path.endswith(".lua")
         if len(parts) < 3 or parts[0] != "plugins":
             return False
-        return parts[2:] == [PackageLayout.PLUGIN_MANIFEST] or (parts[2] == "source" and path.endswith(".lua"))
+        if parts[2:] == [PackageLayout.PLUGIN_MANIFEST]:
+            return True
+        return (parts[2] == PackageLayout.CONTENT and len(parts) > 3) or (parts[2] == PackageLayout.SOURCE and path.endswith(".lua"))
 
     @staticmethod
     def quoted(names: Iterable[str]) -> str:

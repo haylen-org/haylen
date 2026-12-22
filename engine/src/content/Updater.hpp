@@ -74,7 +74,7 @@ class Updater final {
     [[nodiscard]] static LocalStore::Retained retain(const ReleasePackage& releasePackage, const StoreState& state);
     static void retain(const ReleasePackage::Content& content, LocalStore::Retained& retained);
     [[nodiscard]] static std::uint64_t getRequiredSpace(const UpdateOffer& offer) noexcept;
-    [[nodiscard]] static bool isPacked(std::string_view path, const core::AppConfig::Content& rules) noexcept;
+    [[nodiscard]] static bool isPacked(std::string_view path, const core::AppConfig::Content& rules);
 
     std::shared_ptr<ReleasePackage> release;
     core::JobSystem& jobs;

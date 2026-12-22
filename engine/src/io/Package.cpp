@@ -126,34 +126,48 @@ bool Package::assetExists(std::string_view path) const {
 }
 
 std::uint64_t Package::getAssetSize(std::string_view path) const {
-    return getFileSize(Path::asset(path));
+    return getFileSize(locateAsset(path));
 }
 
 std::unique_ptr<PackageReader> Package::openAssetReader(std::string_view path) const {
-    return openReader(Path::asset(path));
+    return openReader(locateAsset(path));
 }
 
 std::vector<std::uint8_t> Package::readAsset(std::string_view path) const {
-    return read(Path::asset(path));
+    return read(locateAsset(path));
 }
 
 std::vector<std::uint8_t> Package::readAssetRange(std::string_view path, std::uint64_t offset, std::size_t size) const {
-    return readRange(Path::asset(path), offset, size);
+    return readRange(locateAsset(path), offset, size);
 }
 
 std::string Package::readAssetText(std::string_view path) const {
-    return readText(Path::asset(path));
+    return readText(locateAsset(path));
 }
 
+// The folder is normalized on its own like every asset path, so `..` never climbs out of the content folder, and the files of the content of a plugin keep the prefix of the plugin.
 std::vector<std::string> Package::listAssets(std::string_view directory) const {
-    // The folder is normalized on its own like every asset path, so `..` never climbs out of the content folder.
-    const std::string root = std::string(Path::kContentDirectory) + "/";
-    std::vector<std::string> assets = list(Path::join(Path::kContentDirectory, Path::normalize(directory)));
+    const std::string folder = Path::assetFolder(directory);
+    checkPlugin(directory);
+    std::vector<std::string> assets = list(folder);
     for (std::string& asset : assets) {
-        asset.erase(0, root.size());
+        asset = Path::findAsset(asset);
     }
 
     return assets;
+}
+
+std::string Package::locateAsset(std::string_view path) const {
+    std::string located = Path::asset(path);
+    checkPlugin(path);
+    return located;
+}
+
+void Package::checkPlugin(std::string_view path) const {
+    const std::string_view id = Path::getAssetPlugin(path);
+    if (!id.empty() && !exists(Path::plugin(id, Path::kPluginManifestFile))) {
+        throw std::invalid_argument(std::format("The asset \"{}\" is in the content of the plugin \"{}\", which the app does not list. Add the plugin to \"plugins\" of \"haylen.json\".", path, id));
+    }
 }
 
 } // namespace haylen::io

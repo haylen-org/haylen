@@ -358,7 +358,7 @@
             "additionalProperties": false,
             "required": ["match", "profile"],
             "properties": {
-                "match": {"type": "string", "minLength": 1, "description": "A pattern of paths relative to \"content\", such as \"ui/**\"."},
+                "match": {"type": "string", "minLength": 1, "description": "A pattern of asset paths, relative to \"content\" or under the prefix \"@<id>/\" of the content of a plugin, such as \"ui/**\" or \"@ocean-kit/**\"."},
                 "profile": {"$ref": "#/$defs/profileName"}
             }
         },

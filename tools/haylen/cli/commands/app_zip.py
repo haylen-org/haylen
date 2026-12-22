@@ -16,7 +16,7 @@ from haylen.resolution.plugin_source import PluginSource
 
 class AppZipCommand(Command):
     PATH = ("app", "zip")
-    HELP = 'Zip the package of an app: "haylen.json", "content" and the manifest of every plugin wherever it comes from, with "source" and the Lua modules of every plugin for an app that runs Lua, which a player or the web runtime runs as it is.'
+    HELP = 'Zip the package of an app: "haylen.json", "content" and the manifest and "content" of every plugin wherever it comes from, with "source" and the Lua modules of every plugin for an app that runs Lua, which a player or the web runtime runs as it is.'
 
     def configure(self, parser: argparse.ArgumentParser) -> None:
         Arguments.add_app(parser)

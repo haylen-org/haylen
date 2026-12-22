@@ -1109,11 +1109,10 @@ void Ui::reloadChangedFiles(std::span<const std::string> paths) {
     }
 
     for (const std::string& path : paths) {
-        if (!io::Path::isInside(path, io::Path::kContentDirectory)) {
-            continue;
+        const std::string asset = io::Path::findAsset(path);
+        if (!asset.empty()) {
+            sounds->reload(asset);
         }
-
-        sounds->reload(std::string_view(path).substr(io::Path::kContentDirectory.size() + 1));
     }
 }
 
