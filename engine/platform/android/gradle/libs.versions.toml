@@ -1,0 +1,12 @@
+# The versions of the Android Gradle plugin and of Kotlin that the Android projects of the engine and the Android projects that the tooling generates for apps build with, which the backend Android reads too.
+[versions]
+androidGradlePlugin = "9.5.1"
+kotlin = "2.4.21"
+
+[libraries]
+kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "androidGradlePlugin" }
+android-library = { id = "com.android.library", version.ref = "androidGradlePlugin" }
+android-test = { id = "com.android.test", version.ref = "androidGradlePlugin" }

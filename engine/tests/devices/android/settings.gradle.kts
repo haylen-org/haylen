@@ -13,6 +13,12 @@ dependencyResolutionManagement {
         google()
         mavenCentral()
     }
+    // The Android libraries of the engine hold the versions that every Android project of the repository builds with.
+    versionCatalogs {
+        create("libs") {
+            from(files("../../../platform/android/gradle/libs.versions.toml"))
+        }
+    }
 }
 
 rootProject.name = "haylen-ui-tests"

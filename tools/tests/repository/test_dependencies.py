@@ -1,5 +1,6 @@
 import json
 import re
+import tomllib
 from pathlib import PurePosixPath
 
 from haylen.core.repository import Repository
@@ -7,7 +8,7 @@ from tests.support.tracked_files import TrackedFiles
 
 
 class DependenciesTest:
-    """The dependencies of the engine are pinned and kept in one place: every package that CPM downloads carries the SHA-256 hash of its archive, nlohmann/json resolves before Varn so the build holds one copy of it, every patch of a dependency is documented and keys the source cache of its package, the convex decomposition stays in the content tool, the user interface of the engine depends on no library of immediate GUIs, the public headers include no header of a third party beyond the ones that the API of the engine is made of, and no sample, template or plugin of the repository brings a library, SDK or script of a third party besides the AndroidX libraries of Google, which are APIs of Android at an exact version."""
+    """The dependencies of the engine are pinned and kept in one place: every package that CPM downloads carries the SHA-256 hash of its archive, nlohmann/json resolves before Varn so the build holds one copy of it, every patch of a dependency is documented and keys the source cache of its package, the convex decomposition stays in the content tool, the user interface of the engine depends on no library of immediate GUIs, the public headers include no header of a third party beyond the ones that the API of the engine is made of, the Android projects take the versions of the Android Gradle plugin and of Kotlin from one catalog, and no sample, template or plugin of the repository brings a library, SDK or script of a third party besides the AndroidX libraries of Google, which are APIs of Android at an exact version."""
 
     DEPENDENCIES = Repository.ENGINE / "cmake" / "haylen-dependencies.cmake"
     PATCHES = Repository.ENGINE / "cmake" / "patches"
@@ -28,6 +29,9 @@ class DependenciesTest:
     PUBLIC_THIRD_PARTY = frozenset({"stdbool.h", "stddef.h", "stdint.h", "nlohmann/json.hpp", "varn/dataview/DataView.h"})
     # The headers of the native parts of plugins on Apple platforms also include the frameworks of Apple and the data view of Varn for Objective-C.
     APPLE_HEADERS = "engine/include/haylen/platform/apple/"
+    # The catalog that holds the versions of the Android Gradle plugin and of Kotlin, and the files that could write a copy of one.
+    ANDROID_CATALOG = "engine/platform/android/gradle/libs.versions.toml"
+    BUILD_SUFFIXES = (".kts", ".gradle", ".py", ".toml", ".yml", ".properties")
     APPLE_THIRD_PARTY = frozenset(
         {"AppKit/AppKit.h", "CompositorServices/CompositorServices.h", "CoreVideo/CoreVideo.h", "Foundation/Foundation.h", "simd/simd.h", "TargetConditionals.h", "UIKit/UIKit.h", "VarnDataView.h"}
     )
@@ -140,6 +144,18 @@ class DependenciesTest:
     def is_platform(coordinates: str) -> bool:
         """Whether a Gradle dependency of a plugin of the repository is a library of the engine or an AndroidX library of Google at an exact version."""
         return coordinates.startswith("dev.haylen:") or DependenciesTest.ANDROIDX.fullmatch(coordinates) is not None
+
+    def test_the_android_gradle_plugin_and_kotlin_have_their_versions_in_one_catalog(self):
+        versions = tomllib.loads((Repository.ROOT / DependenciesTest.ANDROID_CATALOG).read_text(encoding="utf-8"))["versions"]
+        pinned = [re.compile(rf"""["':]{re.escape(versions[name])}["']""") for name in ("androidGradlePlugin", "kotlin")]
+        assert pinned[1].search('classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:' + versions["kotlin"] + '")')
+        copies = []
+        for name in TrackedFiles.names():
+            if name == DependenciesTest.ANDROID_CATALOG or not name.endswith(DependenciesTest.BUILD_SUFFIXES):
+                continue
+            text = (Repository.ROOT / name).read_text(encoding="utf-8", errors="replace")
+            copies += [name for pattern in pinned if pattern.search(text)]
+        assert copies == []
 
     def test_androidx_libraries_count_as_android_only_at_an_exact_version(self):
         assert DependenciesTest.is_platform("androidx.car.app:app:1.7.0")

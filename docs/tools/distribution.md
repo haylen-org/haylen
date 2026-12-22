@@ -449,7 +449,7 @@ Some values of the project stay with the backend, because the engine SDK or the 
 | --- | --- |
 | `compileSdk` 37 | The `haylen` library is compiled against it and requires it of the app module. |
 | `ndkVersion` | The native libraries of the app link against the engine SDK, which this NDK built. |
-| The versions of the Android Gradle plugin, Kotlin and Gradle | The Android libraries of the engine are built and tested with them. |
+| The versions of the Android Gradle plugin, Kotlin and Gradle | The Android libraries of the engine are built and tested with them. The versions of the Android Gradle plugin and of Kotlin live once in the version catalog `engine/platform/android/gradle/libs.versions.toml`, which the Android projects of the engine and the backend read. |
 | Java 17 of `compileOptions` | The Android Gradle plugin compiles with it. |
 | `ANDROID_STL=c++_static` and flexible page sizes | The engine SDK links the C++ runtime statically, and Google Play requires libraries that load on devices with 16 KB pages. |
 | `noCompress` of `hpak` | The runtime reads the shards of a protected release in place in the APK. |

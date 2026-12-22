@@ -1,17 +1,17 @@
-// The Kotlin that the Android plugin builds Kotlin sources with, newer than the one the plugin brings by default.
+// The Kotlin that the Android plugin builds Kotlin sources with, newer than the one the plugin brings by default. The versions come from the catalog of the Android libraries of the engine.
 buildscript {
     repositories {
         mavenCentral()
     }
     dependencies {
-        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.21")
+        classpath(libs.kotlin.gradle.plugin)
     }
 }
 
 // The runner builds into the folder that the tooling names, outside the engine sources, with the reports of Gradle.
 plugins {
-    id("com.android.application") version "9.5.1" apply false
-    id("com.android.test") version "9.5.1" apply false
+    alias(libs.plugins.android.application) apply false
+    alias(libs.plugins.android.test) apply false
 }
 
 val buildDirectory = providers.gradleProperty("haylenBuildDirectory").orNull

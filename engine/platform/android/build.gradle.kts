@@ -1,16 +1,16 @@
-// The Kotlin that the Android plugin builds Kotlin sources with, newer than the one the plugin brings by default.
+// The Kotlin that the Android plugin builds Kotlin sources with, newer than the one the plugin brings by default. The versions come from `gradle/libs.versions.toml`.
 buildscript {
     repositories {
         mavenCentral()
     }
     dependencies {
-        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.21")
+        classpath(libs.kotlin.gradle.plugin)
     }
 }
 
 // Every module publishes its release variant as `dev.haylen:<module>` at the engine version to the Maven repository that `haylen sdk build --target android` names, and builds into the folder that it names, outside the engine sources.
 plugins {
-    id("com.android.library") version "9.5.1" apply false
+    alias(libs.plugins.android.library) apply false
 }
 
 val engineVersion = rootDir.resolve("../../VERSION").readText().trim()

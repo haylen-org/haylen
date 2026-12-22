@@ -1,7 +1,10 @@
+import functools
+import tomllib
 from collections.abc import Mapping
 from types import MappingProxyType
 from typing import ClassVar
 
+from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 from haylen.model.contribution_type import ContributionType
 from haylen.model.core_contributions import CoreContributions
@@ -28,9 +31,8 @@ class AndroidContributions:
     COMPILE_SDK = 37
     COMPILE_SDK_MINOR = 2
     TARGET_SDK = 37
-    # The Android Gradle plugin and the Kotlin that every generated project builds with.
-    ANDROID_GRADLE_PLUGIN = "9.5.1"
-    KOTLIN = "2.4.21"
+    # The catalog of the Android libraries of the engine, with the versions of the Android Gradle plugin and of Kotlin that every Android project builds with, the generated ones too.
+    CATALOG = Repository.ENGINE / "platform" / "android" / "gradle" / "libs.versions.toml"
     TOOLS: ClassVar[dict[str, str]] = {
         "androidGradlePlugin": "the Android Gradle plugin",
         "compileSdk": "the compile SDK",
@@ -111,13 +113,20 @@ class AndroidContributions:
         return types
 
     @staticmethod
+    @functools.cache
+    def version(name: str) -> str:
+        """A version of the catalog of the Android libraries of the engine, such as `androidGradlePlugin` or `kotlin`."""
+        with AndroidContributions.CATALOG.open("rb") as catalog:
+            return str(tomllib.load(catalog)["versions"][name])
+
+    @staticmethod
     def toolchain(context: ToolingContext) -> dict[str, ToolchainRequirements.Tool]:
         """The tools of the build that plugins name in their `toolchainRequirement`: the JDK of this machine and the tools that the generated project pins."""
         pins = {
-            "androidGradlePlugin": AndroidContributions.ANDROID_GRADLE_PLUGIN,
+            "androidGradlePlugin": AndroidContributions.version("androidGradlePlugin"),
             "compileSdk": f"{AndroidContributions.COMPILE_SDK}.{AndroidContributions.COMPILE_SDK_MINOR}",
             "gradle": Gradle.VERSION,
-            "kotlin": AndroidContributions.KOTLIN,
+            "kotlin": AndroidContributions.version("kotlin"),
             "ndk": AndroidNdk.VERSION,
         }
         tools = {name: ToolchainRequirements.Tool(AndroidContributions.TOOLS[name], lambda pin=pin: pin, True, "") for name, pin in pins.items()}
