@@ -222,11 +222,12 @@ TEST_F(Renderer3DViewsTest, DrawsTheViewsOfAnXrSessionIntoTheImageOfItsRuntime) 
     EXPECT_EQ(engine.getError(), nullptr);
 }
 
-// The views of a session of augmented reality show the image of the camera that its runtime publishes behind the world, one background for each eye, unless the app turns the image off.
+// The views of a session of augmented reality show the image of the camera that its runtime publishes behind the world, one background for each eye, which both eyes draw in one draw of a pass of two views, unless the app turns the image off.
 TEST_F(Renderer3DViewsTest, ShowsTheImageOfTheCameraOfAnArSessionBehindTheWorld) {
     static_cast<void>(addAt({0.0F, 1.6F, -2.0F}, Material3D::create()));
     core::Engine& engine = fixture.engine();
     test::TestXrRuntime runtime;
+    runtime.layered = true;
     runtime.grant(xr::Session::Mode::ImmersiveAr);
     const std::vector<std::byte> pixels(16, std::byte{0x80});
     // clang-format off
@@ -245,6 +246,7 @@ TEST_F(Renderer3DViewsTest, ShowsTheImageOfTheCameraOfAnArSessionBehindTheWorld)
     provided->report(xr::Session::State::Focused);
     ASSERT_NE(session, nullptr);
 
+    group.samples = 1;
     Renderer3D::SessionOptions options{.cameraImage = false};
     // clang-format off
     drawEachFrame([this, &session, &options](core::Engine&) {
@@ -257,7 +259,8 @@ TEST_F(Renderer3DViewsTest, ShowsTheImageOfTheCameraOfAnArSessionBehindTheWorld)
 
     options.cameraImage = true;
     fixture.frames(1);
-    EXPECT_EQ(getRenderer().getStats().drawCalls, plain + 2);
+    EXPECT_EQ(getRenderer().getStats().stereoViews, 1U);
+    EXPECT_EQ(getRenderer().getStats().drawCalls, plain + 1);
     EXPECT_EQ(engine.getError(), nullptr);
     provided->report(xr::Session::State::Ended);
     fixture.frames(1);

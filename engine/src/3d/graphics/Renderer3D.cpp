@@ -898,6 +898,22 @@ struct Renderer3D::State {
         std::array<float, 4> depthPlace{};
     };
 
+    // The blocks of the background image and of its depth in a pass of two views, with the rows, the settings and the terms of each eye.
+    struct SkyStereoBlock {
+        std::array<std::array<float, 4>, 2> across{};
+        std::array<std::array<float, 4>, 2> down{};
+        std::array<std::array<float, 4>, 2> settings{};
+        std::array<float, 4> pixels{};
+    };
+
+    struct BackgroundDepthStereoBlock {
+        SkyStereoBlock image{};
+        std::array<std::array<float, 4>, 2> depthAcross{};
+        std::array<std::array<float, 4>, 2> depthDown{};
+        std::array<std::array<float, 4>, 2> depthTerms{};
+        std::array<float, 4> depthPlace{};
+    };
+
     // The block of the vertex stage of the sky in a pass of two views, which also holds the matrix of each eye from the corners of its view to the near plane in the world, turned without the position of the eye.
     struct SkyStereoDepthBlock {
         std::array<float, 4> farDepth{};
@@ -1418,6 +1434,7 @@ struct Renderer3D::State {
     void drawBackgroundDepth(const View& view);
     [[nodiscard]] math::Mat3 getBackgroundPlace(const View& view, bool fitsImage) const;
     [[nodiscard]] SkyBlock getSkyBlock(const View& view, const math::Mat3& place) const;
+    [[nodiscard]] BackgroundDepthBlock getBackgroundDepthBlock(const View& view) const;
     void drawEnvironmentBackground(const View& view);
     void findEnvironment(View& view, const RenderWorld3D& world, const Camera3D& camera);
     [[nodiscard]] static std::array<float, 4> getBackgroundFit(const Camera3D::Background& background, float viewAspect) noexcept;
@@ -1447,7 +1464,7 @@ struct Renderer3D::State {
     [[nodiscard]] gpu::Device::Pipeline getMeshPipeline(const graphics::Shader& shader, const MeshState& meshState, std::uint64_t bits, const Mesh3D& mesh, const View& view);
     [[nodiscard]] gpu::Device::Pipeline getSurfacePipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, const View* prepass, bool adds);
     [[nodiscard]] gpu::Device::Pipeline getSkyPipeline(int samples, gpu::Device::PixelFormat format, bool environment, bool stereo);
-    [[nodiscard]] gpu::Device::Pipeline getBackgroundDepthPipeline(int samples, gpu::Device::PixelFormat format, bool showsImage);
+    [[nodiscard]] gpu::Device::Pipeline getBackgroundDepthPipeline(int samples, gpu::Device::PixelFormat format, bool showsImage, bool stereo);
     [[nodiscard]] math::Mat4 getSkyToWorld(const View& view) const;
     [[nodiscard]] SkyStereoDepthBlock makeSkyStereoBlock(const View& view) const;
     [[nodiscard]] bool drawsLight(gpu::Device::PixelFormat format) const noexcept;
@@ -5869,7 +5886,7 @@ void Renderer3D::State::drawView(const View& view) {
     }
 }
 
-// A pair of eyes draws in one pass of two views in a frame where the device draws two views at once into the layers of its images, the app keeps the variants of `stereoViews`, both eyes draw images of one sample of the same size and format behind the same background, neither eye needs what a pass of two views does not give and every shader of its surfaces draws two views. The first eye then lists its lights in the clusters of the group camera, which both eyes read, and otherwise each eye draws in a pass of its own as any view of a group camera does.
+// A pair of eyes draws in one pass of two views in a frame where the device draws two views at once into the layers of its images, the app keeps the variants of `stereoViews`, both eyes draw images of one sample of the same size and format, neither eye needs what a pass of two views does not give and every shader of its surfaces draws two views. The first eye then lists its lights in the clusters of the group camera, which both eyes read, and otherwise each eye draws in a pass of its own as any view of a group camera does.
 void Renderer3D::State::mergeEyes() {
     for (const auto& [first, second] : eyePairs) {
         if (!canMergeEyes(views[first], views[second])) {
@@ -5894,8 +5911,7 @@ bool Renderer3D::State::canMergeEyes(const View& first, const View& second) {
     }
 
     const bool alike = first.width == second.width && first.height == second.height && first.format == second.format && first.samples == 1 && second.samples == 1;
-    const bool sameBackground = first.camera.clear != Camera3D::Clear::Image || first.camera.background == second.camera.background;
-    if (!alike || !sameBackground || !fitsStereoPass(first) || !fitsStereoPass(second)) {
+    if (!alike || !fitsStereoPass(first) || !fitsStereoPass(second)) {
         return false;
     }
 
@@ -5909,11 +5925,10 @@ bool Renderer3D::State::canMergeEyes(const View& first, const View& second) {
     return true;
 }
 
-// A view fits a pass of two views when it takes no logarithmic depth and no background with a depth, which each eye measures on its own, and its surfaces draw in one pass, without weighted transparency, transmission or the light that blended surfaces add. Its G-buffer and everything that reads it, the effects of its screen, the volumes and planar shadows of its lights, its soft surfaces, its outlines, the masks of its effects and the depth that its debug drawing tests, and its antialiasing, effects of the lens and the display, automatic exposure and resolution scale then run on both eyes at once or read the layer of each eye.
+// A view fits a pass of two views when it takes no logarithmic depth and its surfaces draw in one pass, without weighted transparency, transmission or the light that blended surfaces add. Its background with its depth, its G-buffer and everything that reads it, the effects of its screen, the volumes and planar shadows of its lights, its soft surfaces, its outlines, the masks of its effects and the depth that its debug drawing tests, and its antialiasing, effects of the lens and the display, automatic exposure and resolution scale then run on both eyes at once or read the layer of each eye.
 bool Renderer3D::State::fitsStereoPass(const View& view) noexcept {
-    const bool plain = !view.logarithmicDepth && !view.camera.background.depth.isValid();
     const bool onePass = view.weightedDraws == 0 && view.transmissiveDraws == 0 && !view.keepsAdded;
-    return plain && onePass;
+    return !view.logarithmicDepth && onePass;
 }
 
 // A shader draws the surfaces of a pass of two views when its variants take `stereo` and none of them writes the depth of the points that its hook moves, which follows the matrix of one eye. The answer stays with the contents of the shader, so a frame that draws what the frame before drew asks no shader again.
@@ -6711,7 +6726,7 @@ void Renderer3D::State::loadSkyShader() {
     }
 }
 
-// The background image covers the pixels of the view that no opaque or masked surface covers, at the farthest depth, fitted to the aspect of its projection, and draws over the clear color by its alpha. The background of the environment covers them the same way, and a view whose device bakes no environment keeps the clear color there.
+// The background image covers the pixels of the view that no opaque or masked surface covers, at the farthest depth, fitted to the aspect of its projection, and draws over the clear color by its alpha, and each eye of a pass of two views shows its own image. The background of the environment covers them the same way, and a view whose device bakes no environment keeps the clear color there.
 void Renderer3D::State::drawBackground(const View& view) {
     loadSkyShader();
     if (view.camera.clear == Camera3D::Clear::Environment) {
@@ -6730,26 +6745,77 @@ void Renderer3D::State::drawBackground(const View& view) {
     gpu.applyPipeline(getSkyPipeline(view.samples, view.format, false, stereo));
     gpu::Device::Bindings bindings;
     bindTexture(bindings, 0, background.image);
-    gpu.applyBindings(bindings);
-    if (stereo) {
-        const SkyStereoDepthBlock eyes = makeSkyStereoBlock(view);
-        gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&eyes, 1)));
-    } else {
+    if (!stereo) {
+        gpu.applyBindings(bindings);
         gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&far, 1)));
+        gpu.applyUniforms(kOutputBlock, std::as_bytes(std::span(&block, 1)));
+        gpu.draw(0, 3, 1);
+        ++stats.drawCalls;
+        ++stats.pipelineChanges;
+        return;
     }
 
-    gpu.applyUniforms(kOutputBlock, std::as_bytes(std::span(&block, 1)));
+    const View& second = views[*view.partner];
+    const Camera3D::Background& secondBackground = second.camera.background;
+    const SkyBlock secondBlock = getSkyBlock(second, secondBackground.transform * getBackgroundPlace(second, true));
+    const SkyStereoBlock eyeBlock{.across = {block.across, secondBlock.across}, .down = {block.down, secondBlock.down}, .settings = {block.settings, secondBlock.settings}, .pixels = block.pixels};
+    bindTexture(bindings, 1, secondBackground.image);
+    gpu.applyBindings(bindings);
+    const SkyStereoDepthBlock eyes = makeSkyStereoBlock(view);
+    gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&eyes, 1)));
+    gpu.applyUniforms(kOutputBlock, std::as_bytes(std::span(&eyeBlock, 1)));
     gpu.draw(0, 3, 1);
     ++stats.drawCalls;
     ++stats.pipelineChanges;
 }
 
-// The depth of the background turns each distance along the view into the depth of the graphics API through the terms of the projection that hold the distance, which every projection of a camera without an oblique plane keeps apart from the place across the view. The draw comes first and covers every pixel, with the background image of a view that clears to it, so the surfaces that draw after it pass only where they stand nearer than what the image shows.
+// The depth of the background turns each distance along the view into the depth of the graphics API through the terms of the projection that hold the distance, which every projection of a camera without an oblique plane keeps apart from the place across the view. The draw comes first and covers every pixel, with the background image of a view that clears to it, so the surfaces that draw after it pass only where they stand nearer than what the image shows. Each eye of a pass of two views shows its own image and depth.
 void Renderer3D::State::drawBackgroundDepth(const View& view) {
     loadSkyShader();
     gpu::Device& gpu = device.getGpu();
     const Camera3D::Background& background = view.camera.background;
     const bool showsImage = view.camera.clear == Camera3D::Clear::Image;
+    const bool stereo = view.eyeLayer == 0;
+    const BackgroundDepthBlock block = getBackgroundDepthBlock(view);
+
+    gpu.applyPipeline(getBackgroundDepthPipeline(view.samples, view.format, showsImage, stereo));
+    gpu::Device::Bindings bindings;
+    bindTexture(bindings, 0, background.image);
+    bindTexture(bindings, 1, background.depth);
+    if (!stereo) {
+        const SkyDepthBlock far{.farDepth = {depth.reversedDepth ? 0.0F : 1.0F, 0.0F, 0.0F, 0.0F}};
+        gpu.applyBindings(bindings);
+        gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&far, 1)));
+        gpu.applyUniforms(kOutputBlock, std::as_bytes(std::span(&block, 1)));
+        gpu.draw(0, 3, 1);
+        ++stats.drawCalls;
+        ++stats.pipelineChanges;
+        return;
+    }
+
+    const View& second = views[*view.partner];
+    const BackgroundDepthBlock secondBlock = getBackgroundDepthBlock(second);
+    const BackgroundDepthStereoBlock eyeBlock{
+        .image = {.across = {block.image.across, secondBlock.image.across}, .down = {block.image.down, secondBlock.image.down}, .settings = {block.image.settings, secondBlock.image.settings}, .pixels = block.image.pixels},
+        .depthAcross = {block.depthAcross, secondBlock.depthAcross},
+        .depthDown = {block.depthDown, secondBlock.depthDown},
+        .depthTerms = {block.depthTerms, secondBlock.depthTerms},
+        .depthPlace = block.depthPlace,
+    };
+    bindTexture(bindings, 2, second.camera.background.image);
+    bindTexture(bindings, 3, second.camera.background.depth);
+    gpu.applyBindings(bindings);
+    const SkyStereoDepthBlock eyes = makeSkyStereoBlock(view);
+    gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&eyes, 1)));
+    gpu.applyUniforms(kOutputBlock, std::as_bytes(std::span(&eyeBlock, 1)));
+    gpu.draw(0, 3, 1);
+    ++stats.drawCalls;
+    ++stats.pipelineChanges;
+}
+
+// The block of the depth of the background of one view: its image, the rows that take a point of the view to the texture coordinates of its depth, the terms of its projection and the place of the depth.
+Renderer3D::State::BackgroundDepthBlock Renderer3D::State::getBackgroundDepthBlock(const View& view) const {
+    const Camera3D::Background& background = view.camera.background;
     const math::Mat3 depthPlace = background.depthTransform * getBackgroundPlace(view, false);
     const std::array<float, 16>& projection = view.projection.values;
     const float farDepth = depth.reversedDepth ? 0.0F : 1.0F;
@@ -6762,19 +6828,8 @@ void Renderer3D::State::drawBackgroundDepth(const View& view) {
         .depthTerms = {projection[10], projection[14], projection[11], projection[15]},
         .depthPlace = {farDepth, fromMinusOne ? 1.0F : 0.0F, 0.0F, 0.0F},
     };
-    block.image.pixels[2] = showsImage ? 1.0F : 0.0F;
-    const SkyDepthBlock far{.farDepth = {farDepth, 0.0F, 0.0F, 0.0F}};
-
-    gpu.applyPipeline(getBackgroundDepthPipeline(view.samples, view.format, showsImage));
-    gpu::Device::Bindings bindings;
-    bindTexture(bindings, 0, background.image);
-    bindTexture(bindings, 1, background.depth);
-    gpu.applyBindings(bindings);
-    gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&far, 1)));
-    gpu.applyUniforms(kOutputBlock, std::as_bytes(std::span(&block, 1)));
-    gpu.draw(0, 3, 1);
-    ++stats.drawCalls;
-    ++stats.pipelineChanges;
+    block.image.pixels[2] = view.camera.clear == Camera3D::Clear::Image ? 1.0F : 0.0F;
+    return block;
 }
 
 // The points of a tile move to their place in the whole image that it draws a part of, fitted to the background image or stretched over the view, and the transforms of the background then take them to where its image and its depth are read.
@@ -6913,9 +6968,9 @@ gpu::Device::Pipeline Renderer3D::State::getSkyPipeline(int samples, gpu::Device
     return skyShader->keepPipeline(key, std::move(made));
 }
 
-// The pipelines of the depth of the background write the depths that stand nearer than the depth of the view, every one after a clear, and the color of the background image only where the view clears to it. A device that loses the depth of a draw without color writes keeps the color of the view through a blend that takes none of the draw.
-gpu::Device::Pipeline Renderer3D::State::getBackgroundDepthPipeline(int samples, gpu::Device::PixelFormat format, bool showsImage) {
-    const std::uint64_t key = static_cast<std::uint64_t>(samples) | (static_cast<std::uint64_t>(format) << 8U) | (1ULL << 17U) | (showsImage ? 1ULL << 18U : 0U);
+// The pipelines of the depth of the background write the depths that stand nearer than the depth of the view, every one after a clear, and the color of the background image only where the view clears to it, one for each count of samples, format, whether it shows the image and count of views. A device that loses the depth of a draw without color writes keeps the color of the view through a blend that takes none of the draw.
+gpu::Device::Pipeline Renderer3D::State::getBackgroundDepthPipeline(int samples, gpu::Device::PixelFormat format, bool showsImage, bool stereo) {
+    const std::uint64_t key = static_cast<std::uint64_t>(samples) | (static_cast<std::uint64_t>(format) << 8U) | (1ULL << 19U) | (showsImage ? 1ULL << 18U : 0U) | (stereo ? 1ULL << 17U : 0U);
     if (const gpu::Device::Pipeline found = skyShader->findPipeline(key); found.isValid()) {
         return found;
     }
@@ -6931,7 +6986,7 @@ gpu::Device::Pipeline Renderer3D::State::getBackgroundDepthPipeline(int samples,
     }
 
     const gpu::Device::DepthStencil depthStencil{.format = depthFormat, .depthCompare = depth.reversedDepth ? gpu::Device::CompareFunction::GreaterEqual : gpu::Device::CompareFunction::LessEqual, .depthWrite = true};
-    const graphics::Shader::Program& program = skyShader->getProgram(device, "sky3d_depth");
+    const graphics::Shader::Program& program = skyShader->getProgram(device, stereo ? "sky3d_depth_stereo" : "sky3d_depth", stereo ? gpu::Device::kMultiviewViews : 1);
     graphics::GpuObject<gpu::Device::Pipeline> made = device.own(device.getGpu().makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .depthStencil = depthStencil, .sampleCount = samples, .label = "haylen-sky3d-depth"}));
     return skyShader->keepPipeline(key, std::move(made));
 }
