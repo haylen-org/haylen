@@ -462,7 +462,7 @@ bool EditableText::keepSelection(Context& context, math::Vec2 offset) {
     return true;
 }
 
-// The caret blinks with the time of the frames, which keep coming while it shows, and lights again at every change. The caret of an empty field stands before its placeholder with a caret width of room between them, so it never touches the first letter, and the platform shows its input method at it.
+// The caret blinks with the time of the frames, which come at every change of the blink while it shows, and lights again at every change. The caret of an empty field stands before its placeholder with a caret width of room between them, so it never touches the first letter, and the platform shows its input method at it.
 bool EditableText::keepCaret(Context& context, TextSession& session, math::Vec2 offset) {
     std::optional<math::Rect2D> shown;
     if (editingNow) {
@@ -472,7 +472,7 @@ bool EditableText::keepCaret(Context& context, TextSession& session, math::Vec2 
             caret.x = *placeholderEdge + (rightToLeft ? width * 1.5F : -width * 1.5F);
         }
 
-        context.requestFrame();
+        context.requestFrameAfter(getCaretWait(now, blinkStart));
         if (isCaretShown(now, blinkStart)) {
             shown = math::Rect2D{caret.x - width * 0.5F, caret.y, width, caret.height}.translated(math::Vec2{} - offset);
         }
@@ -806,6 +806,17 @@ void EditableText::paintCaret(Painter& painter, Context& context, const Look& sh
 bool EditableText::isCaretShown(double now, double moved) noexcept {
     const double lit = now - moved - kBlinkPause;
     return lit <= 0.0 || std::fmod(lit, kBlinkCycle) <= kBlinkShown;
+}
+
+// The caret lights through the pause and the shown part of the first cycle, so the pause ends with no change.
+double EditableText::getCaretWait(double now, double moved) noexcept {
+    const double lit = now - moved - kBlinkPause;
+    if (lit <= 0.0) {
+        return kBlinkShown - lit;
+    }
+
+    const double phase = std::fmod(lit, kBlinkCycle);
+    return phase <= kBlinkShown ? kBlinkShown - phase : kBlinkCycle - phase;
 }
 
 // The field measures a line of its font where `update` places its text in bounds of the size, without a scroll bar and before the text scrolls.

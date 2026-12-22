@@ -358,7 +358,7 @@ void Engine::frame(double frameSeconds) {
 
     debug::Profiler& profiler = current.profiler;
     profiler.beginFrame(frameSeconds);
-    current.frames.beginFrame();
+    current.frames.beginFrame(current.clock.getUnscaledDelta(), platform.canDraw());
     current.lifecycleFailed = false;
 
     try {

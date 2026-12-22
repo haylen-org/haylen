@@ -285,7 +285,7 @@ class Ui final {
     // Whether the UI takes the next press of the back button, while a popup is open or the navigation can go back.
     [[nodiscard]] bool isTakingBack() const;
 
-    // Whether the UI still moves or waits for time to pass, as `ui::Context::requestFrame` asks, a transition or a presentation of the navigation moves, the backend settles, or events of the GUIs and requests of the person wait for the next update.
+    // Whether the UI still moves, as `ui::Context::requestFrame` asks, a transition or a presentation of the navigation moves, the backend settles, or events of the GUIs and requests of the person wait for the next update.
     [[nodiscard]] bool isMoving() const;
 
     friend class ui::Navigation;

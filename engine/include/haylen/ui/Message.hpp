@@ -135,10 +135,12 @@ class Message final : public std::enable_shared_from_this<Message> {
     bool appearReported = false;
     bool leaveReported = false;
 
-    // The key of the message in the stacks, when it asked to show and, once it shows, when it came on screen, and how long it stayed.
+    // The key of the message in the stacks, when it asked to show and, once it shows, when it came on screen, how long it stayed, and the time of the UI that it last counted with whether its stack was held then.
     std::uint64_t key = 0;
     double since = -1.0;
     float elapsed = 0.0F;
+    double counted = 0.0;
+    bool countedHeld = false;
 
     // How far it came in, its distance from the edge of its stack, how many messages of a closed deck lie in front of it, and how far a swipe moved it.
     float appear = 0.0F;

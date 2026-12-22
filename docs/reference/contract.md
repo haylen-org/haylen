@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 151 of the contract.
+The engine follows version 152 of the contract.
 
 ## The context ai
 
@@ -1523,6 +1523,7 @@ In Lua: the module `haylen.window` reaches it.
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `requestFrame(target: owner)` | Nothing | `frame` | `stale` | Asks an app that redraws on change for the next frame for an owner whose drawing moves by itself. The owner asks again in every frame while what it shows moves, and a request whose owner ended before the next frame lapses. |
+| `requestFrameAfter(target: owner, seconds: f64)` | Nothing | `frame` | `invalid`, `stale` | Asks an app that redraws on change for the frame that comes once the seconds passed, for an owner whose drawing changes at a known moment, such as a caret that blinks, so the frames between draw nothing. An owner holds one such request, at the earliest moment it asked for, which lapses once the frame comes or the owner ends. The seconds count only while the app could draw. |
 | `markIncomplete()` | Nothing | `frame` | None | Marks the frame that draws as incomplete, from a hook of a stage that draws, so the platform keeps showing its splash screen and an app that redraws on change draws the next frame. |
 | `getMarker()` | `struct<Marker>` | `any` | None | Returns where the engine is in its frames. |
 

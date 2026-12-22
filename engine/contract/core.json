@@ -1300,6 +1300,27 @@
           ]
         },
         {
+          "name": "requestFrameAfter",
+          "documentation": "Asks an app that redraws on change for the frame that comes once the seconds passed, for an owner whose drawing changes at a known moment, such as a caret that blinks, so the frames between draw nothing. An owner holds one such request, at the earliest moment it asked for, which lapses once the frame comes or the owner ends. The seconds count only while the app could draw.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "target",
+              "type": "owner",
+              "documentation": "The owner of the request."
+            },
+            {
+              "name": "seconds",
+              "type": "f64",
+              "documentation": "The seconds to wait, zero or more."
+            }
+          ]
+        },
+        {
           "name": "markIncomplete",
           "documentation": "Marks the frame that draws as incomplete, from a hook of a stage that draws, so the platform keeps showing its splash screen and an app that redraws on change draws the next frame.",
           "thread": "frame",

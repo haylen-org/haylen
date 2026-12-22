@@ -164,6 +164,9 @@ class EditableText final : public LoupeSource {
     // Whether a caret that last moved at `moved` shows at `now`: it shows through a short pause after every change, then for a part of every cycle of its blink, the way the caret of every system blinks.
     [[nodiscard]] static bool isCaretShown(double now, double moved) noexcept;
 
+    // The seconds from `now` until a caret that last moved at `moved` shows or hides again, which is the next frame that the caret needs.
+    [[nodiscard]] static double getCaretWait(double now, double moved) noexcept;
+
   private:
     static constexpr double kBlinkCycle = 1.2;
     static constexpr double kBlinkShown = 0.8;

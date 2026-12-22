@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `d656ef9fc4491ccc9ae2202b1210e819361b90a5c87d9f096c08c71903020f9f`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `e2120ba6fd814cdb08fa75eb443e40fdfe08661f474431be4290123ab2e6de6b`.
 #pragma once
 
 #include <cstdint>
@@ -55,6 +55,12 @@ class FramesClient final {
         core::ContractGuard::Collector failure;
         const HaylenResult code = table->requestFrame(self, target, failure.getError());
         failure.check(code, kName, "requestFrame");
+    }
+
+    void requestFrameAfter(HaylenOwner target, double seconds) const {
+        core::ContractGuard::Collector failure;
+        const HaylenResult code = table->requestFrameAfter(self, target, seconds, failure.getError());
+        failure.check(code, kName, "requestFrameAfter");
     }
 
     void markIncomplete() const noexcept {

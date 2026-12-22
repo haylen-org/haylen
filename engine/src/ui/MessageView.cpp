@@ -93,6 +93,7 @@ void MessageView::drawMessage(Message& message, const math::Rect2D& area) {
         message.phase = Message::Phase::Shown;
         message.shownOnce = true;
         message.since = context.getTime();
+        message.counted = message.since;
         message.offset = target;
         message.depth = depth;
         describe(message);
@@ -102,9 +103,15 @@ void MessageView::drawMessage(Message& message, const math::Rect2D& area) {
         }
     }
 
-    if (message.phase == Message::Phase::Shown && !stack.isHeld(stacked)) {
-        message.elapsed += context.getDeltaSeconds();
+    // A message counts the time since the frame before, which an app that redraws on change skips until the message leaves, and nothing for the time that its stack was held then or is held now.
+    const double now = context.getTime();
+    const bool held = stack.isHeld(stacked);
+    if (message.phase == Message::Phase::Shown && !held && !message.countedHeld) {
+        message.elapsed += static_cast<float>(now - message.counted);
     }
+
+    message.counted = now;
+    message.countedHeld = held;
 
     const float duration = message.getDuration();
     if (message.phase == Message::Phase::Shown && duration > 0.0F && message.elapsed >= duration) {
@@ -123,10 +130,11 @@ void MessageView::drawMessage(Message& message, const math::Rect2D& area) {
         return;
     }
 
-    // A message that counts its time, comes in, leaves or moves to its place keeps the frames coming.
-    const bool counting = message.phase == Message::Phase::Shown && duration > 0.0F;
-    if (counting || going || message.appear < 1.0F || std::fabs(target - message.offset) > kSettled || std::fabs(depth - message.depth) > kSettledDepth) {
+    // A message that comes in, leaves or moves to its place keeps the frames coming, and one that rests asks for the frame that ends its time.
+    if (going || message.appear < 1.0F || std::fabs(target - message.offset) > kSettled || std::fabs(depth - message.depth) > kSettledDepth) {
         context.requestFrame();
+    } else if (message.phase == Message::Phase::Shown && duration > 0.0F && !held) {
+        context.requestFrameAfter(duration - message.elapsed);
     }
 
     // Start and end stacks line up with the sides of the area the UI starts and ends at. A toast comes in from the edge of its stack, and a snackbar and a banner travel their whole height, so a banner drops in under the status bar.

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `39d1153fafc6c6ba9d6a498b00505e4faf027c6bd57b3d31401e1215fa9a7811`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `2bb600f2cec36cadd1b3d8ba8decb74d4d5b8aff467c32bfb2f133f310916908`.
 #pragma once
 
 #include <cstdint>
@@ -39,6 +39,7 @@ class FramesProvider {
     }
 
     virtual void requestFrame(HaylenOwner target) = 0;
+    virtual void requestFrameAfter(HaylenOwner target, double seconds) = 0;
     virtual void markIncomplete() noexcept = 0;
     [[nodiscard]] virtual FramesClient::Marker getMarker() noexcept = 0;
 
@@ -50,6 +51,10 @@ class FramesProvider {
         return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, FramesClient::kName, "requestFrame", {}}, [&] { static_cast<FramesProvider*>(self)->requestFrame(target); });
     }
 
+    static HaylenResult requestFrameAfterEntry(void* self, HaylenOwner target, double seconds, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, FramesClient::kName, "requestFrameAfter", {}}, [&] { static_cast<FramesProvider*>(self)->requestFrameAfter(target, seconds); });
+    }
+
     static void markIncompleteEntry(void* self) noexcept {
         core::ContractGuard::call({core::ContractChecks::Thread::Frame, FramesClient::kName, "markIncomplete", {}}, [&]() noexcept { static_cast<FramesProvider*>(self)->markIncomplete(); });
     }
@@ -59,7 +64,7 @@ class FramesProvider {
     }
 
     [[nodiscard]] static const HaylenCoreFramesTable& getTable() noexcept {
-        static constexpr HaylenCoreFramesTable table{.requestFrame = &FramesProvider::requestFrameEntry, .markIncomplete = &FramesProvider::markIncompleteEntry, .getMarker = &FramesProvider::getMarkerEntry};
+        static constexpr HaylenCoreFramesTable table{.requestFrame = &FramesProvider::requestFrameEntry, .requestFrameAfter = &FramesProvider::requestFrameAfterEntry, .markIncomplete = &FramesProvider::markIncompleteEntry, .getMarker = &FramesProvider::getMarkerEntry};
         return table;
     }
 };

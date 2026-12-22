@@ -342,9 +342,9 @@ void Ui::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
 
     syncFonts(engine);
 
-    // The UI keeps real time, so menus still animate while the time scale pauses the world.
+    // The UI keeps real time, so menus still animate while the time scale pauses the world, and its time is the time of the frames that could draw, which passes while an app that redraws on change skips frames, so what waits for a moment finds it in the frame that comes then.
     const auto delta = static_cast<float>(engine.getClock().getUnscaledDelta());
-    elapsed += delta;
+    elapsed = engine.getFrames().getTime();
     drawBegun = false;
     currentDrawn = false;
     host->beginFrame();
@@ -1143,9 +1143,16 @@ bool Ui::isTakingBack() const {
     return !focus.getOverlays().isEmpty() || navigation->canGoBack();
 }
 
+// What rests until a known moment asks for the frame of that moment alone.
 void Ui::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {
+    core::Frames& frames = engine.getFrames();
     if (isMoving()) {
-        engine.getFrames().requestFrame(pluginLifetime);
+        frames.requestFrame(pluginLifetime);
+        return;
+    }
+
+    if (const std::optional<double> wake = backend ? context->getFrameWake() : std::nullopt) {
+        frames.requestFrameAfter(pluginLifetime, std::max(0.0, *wake - frames.getTime()));
     }
 }
 

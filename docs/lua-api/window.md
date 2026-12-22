@@ -672,7 +672,7 @@ Decides when the app updates and draws. An unknown name raises a bad argument er
 | `'always'` | Every frame runs the updates of the scenes, the autoloads and the plugins and draws the screen again. It suits games, whose world moves in every frame. |
 | `'onChange'` | Only the frames that something changed in update and draw, and the other frames leave the picture of the last one on the screen, which saves the GPU and the battery. It suits apps of forms, lists and pages, such as a shop, a reader or a settings screen. |
 
-An app that redraws on change still plays a frame at every refresh of the display, so input reaches it at once, and its timers, its event loop and the replies of the platform go on in every frame. A frame updates and draws when input or another event reaches the app, a timer fires, a tween plays, the scenes change, an asset or a reply arrives, the window changes, the UI or another part of the engine moves by itself, such as a list that glides, a video that plays or particles that live, or the app asks with [`window.requestRedraw`](#windowrequestredraw), and a couple of frames after each such frame draw too, so the UI settles. The [architecture guide](../core/architecture.md#redraw-on-change) lists every reason and what each platform does. Code that moves something by itself in an `update` hook draws only in those frames, so a game keeps `'always'`. The value ends with the app, and a restarted app starts with the value of `haylen.json` again.
+An app that redraws on change still plays a frame at every refresh of the display, so input reaches it at once, and its timers, its event loop and the replies of the platform go on in every frame. A frame updates and draws when input or another event reaches the app, a timer fires, a tween plays, the scenes change, an asset or a reply arrives, the window changes, the UI or another part of the engine moves by itself, such as a list that glides, a video that plays or particles that live, or the app asks with [`window.requestRedraw`](#windowrequestredrawoptions), and a couple of frames after each such frame draw too, so the UI settles. The [architecture guide](../core/architecture.md#redraw-on-change) lists every reason and what each platform does. Code that moves something by itself in an `update` hook draws only in those frames, so a game keeps `'always'`. The value ends with the app, and a restarted app starts with the value of `haylen.json` again.
 
 ```lua
 local window = require('haylen.window')
@@ -690,9 +690,16 @@ openShop()
 startLevel()
 ```
 
-#### window.requestRedraw()
+#### window.requestRedraw(options)
 
-Asks an app that redraws on change to update and draw the next frame, for a change that the engine cannot see, such as a value that code of the app moves by itself. An app that redraws always draws every frame anyway.
+Asks an app that redraws on change to update and draw the next frame, for a change that the engine cannot see, such as a value that code of the app moves by itself. An app that redraws always draws every frame anyway. The table `options` is optional, and asks for a later frame instead:
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `after` | number | `0` | The seconds to wait before the frame, zero or more. They count only while the app could draw, so they stop while the app is halted, in the background, covered or without area. |
+| `owner` | table or userdata | the default owner | The owner of the request. An owner holds one request at a time, at the earliest moment that it asked for, and the request lapses once its frame comes or the owner ends. |
+
+The frames before the moment draw nothing, so code whose picture changes at a known moment, such as a clock that shows the seconds, asks only for the frames that show a change. An `after` that is negative or not finite raises `A frame request waits for a finite number of seconds, zero or more.`, and an unknown key raises `Unknown option "<key>".`.
 
 ```lua
 local window = require('haylen.window')
@@ -706,6 +713,16 @@ local function tick(deltaSeconds)
 end
 
 tick(1 / 60)
+
+-- A clock that shows the seconds draws once each second.
+local wallClock = {}
+
+function wallClock.show()
+    print(os.date('%H:%M:%S'))
+    window.requestRedraw({after = 1, owner = wallClock})
+end
+
+wallClock.show()
 ```
 
 ### Dynamic range

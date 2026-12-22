@@ -124,16 +124,21 @@ void Carousel::render(Context& context, const math::Rect2D& bounds) {
         target = page + Widgets::getStep(context, *direction);
     }
 
-    // A carousel that turns by itself counts the time of the frames, which keep coming while it waits.
+    // A carousel that turns by itself counts the time since the frame before, which an app that redraws on change skips until the turn, and counts nothing for the time it was off screen.
     if (interval > 0.0F && !sliding && target == page) {
-        context.requestFrame();
-        waited += context.getDeltaSeconds();
+        const double now = context.getTime();
+        const bool counting = countedFrame != 0 && countedFrame + 1 == context.getFrame();
+        waited += counting ? static_cast<float>(now - countedTime) : 0.0F;
+        countedFrame = context.getFrame();
+        countedTime = now;
         if (waited >= interval) {
             const bool looped = std::exchange(loop, true);
             turn(context, page + 1, count);
             loop = looped;
             return;
         }
+
+        context.requestFrameAfter(interval - waited);
     }
 
     turn(context, target, count);

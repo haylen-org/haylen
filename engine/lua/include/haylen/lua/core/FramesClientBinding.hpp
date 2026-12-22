@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a5d5534c37212bf1f4dd0c9fd1c114297b23d4ae3024c1019af0613e6bd6222e`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0dd429df63876c30440c0f461b24e832579d135ba280c9a99eee22de690e2beb`.
 #pragma once
 
 #include <array>
@@ -18,8 +18,9 @@ class FramesClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 4> methods{{
+        static constexpr std::array<luaL_Reg, 5> methods{{
             {"requestFrame", &requestFrame},
+            {"requestFrameAfter", &requestFrameAfter},
             {"markIncomplete", &markIncomplete},
             {"getMarker", &getMarker},
             {nullptr, nullptr},
@@ -34,6 +35,18 @@ class FramesClientBinding final {
             const haylen::core::FramesClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             const auto target = haylen::lua::ContractValues::readOwner(L, 2);
             client.requestFrame(target);
+            return 0;
+        });
+        // clang-format on
+    }
+
+    static int requestFrameAfter(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::core::FramesClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto target = haylen::lua::ContractValues::readOwner(L, 2);
+            const auto seconds = haylen::lua::Stack::read<double>(L, 3);
+            client.requestFrameAfter(target, seconds);
             return 0;
         });
         // clang-format on

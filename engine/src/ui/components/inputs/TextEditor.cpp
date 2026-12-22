@@ -1103,7 +1103,7 @@ TextEditing::Result TextEditor::replaceMatches(std::string_view replacement) {
     return editing.replace(std::move(changes), after, text::Transaction::Kind::Command, now);
 }
 
-// Every caret blinks together with the time of the frames, which keep coming while they show, and lights again at every change. The platform shows its input method at the main caret.
+// Every caret blinks together with the time of the frames, which come at every change of the blink while they show, and lights again at every change. The platform shows its input method at the main caret.
 bool TextEditor::keepCarets(Context& context, math::Vec2 offset) {
     std::vector<math::Rect2D>& carets = context.getSelectionBoxes();
     carets.clear();
@@ -1111,7 +1111,7 @@ bool TextEditor::keepCarets(Context& context, math::Vec2 offset) {
         const float width = context.getMetric(Theme::Metric::CaretWidth);
         const math::Rect2D main = view.getCaretBox(toView(editing.getSelection().getMain().head)).translated(getOrigin());
         context.getBackend().getTextSession().setCaret({main.x, main.y, 1.0F, main.height});
-        context.requestFrame();
+        context.requestFrameAfter(EditableText::getCaretWait(now, blinkStart));
         if (EditableText::isCaretShown(now, blinkStart)) {
             for (const text::Selection::Range& range : editing.getSelection().getRanges()) {
                 const math::Rect2D caret = view.getCaretBox(toView(range.head)).translated(getOrigin() - offset);

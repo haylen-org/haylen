@@ -1507,9 +1507,11 @@ void Component::drawTooltip(Context& context) {
         hoverStarted = context.getTime();
     }
 
-    // The delay counts the time of the frames, which keep coming until the tooltip shows.
-    if (context.getTime() - hoverStarted < context.getMetric(Theme::Metric::TooltipDelay)) {
-        context.requestFrame();
+    // The delay counts the time of the frames, and the frame that ends it shows the tooltip.
+    const double waited = context.getTime() - hoverStarted;
+    const double delay = context.getMetric(Theme::Metric::TooltipDelay);
+    if (waited < delay) {
+        context.requestFrameAfter(delay - waited);
         return;
     }
 

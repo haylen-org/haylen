@@ -512,12 +512,18 @@ class Context final {
         return deltaSeconds;
     }
 
-    // Asks for the next frame, for a part of the UI that still moves or waits for time to pass, such as a list that glides, a message that counts its time or a tooltip that waits for its delay, so an app that redraws on change draws until the UI rests. Every frame starts without the request.
+    // Asks for the next frame, for a part of the UI that still moves, such as a list that glides, a message that comes in or a spinner, so an app that redraws on change draws until the UI rests. Every frame starts without the request.
     void requestFrame() noexcept {
         frameRequested = true;
     }
     [[nodiscard]] bool isFrameRequested() const noexcept {
         return frameRequested;
+    }
+
+    // Asks for the frame that comes once the seconds of the time of the UI passed, for a part of the UI that changes at a known moment and rests until then, such as a caret that blinks, a message that leaves after its time or a carousel that turns by itself, so an app that redraws on change draws nothing in the frames between. The earliest moment that the frame asks for wins, and every frame starts without one.
+    void requestFrameAfter(double seconds) noexcept;
+    [[nodiscard]] std::optional<double> getFrameWake() const noexcept {
+        return frameWake;
     }
 
     // Events go to the queue of the GUI being drawn.
@@ -844,6 +850,7 @@ class Context final {
     std::uint64_t classRevision = 0;
     std::uint64_t themeRevision = 0;
     bool frameRequested = false;
+    std::optional<double> frameWake;
     std::optional<core::Json> revealedNode;
     std::uint64_t revealFrame = 0;
     AccessibilityTree accessibility;

@@ -13,6 +13,7 @@ class FramesService final : public FramesProvider {
     FramesService(Frames& engineFrames, const LifetimesService& owners) noexcept : frames(engineFrames), lifetimes(owners) {}
 
     void requestFrame(HaylenOwner target) override;
+    void requestFrameAfter(HaylenOwner target, double seconds) override;
     void markIncomplete() noexcept override;
     [[nodiscard]] FramesClient::Marker getMarker() noexcept override;
 

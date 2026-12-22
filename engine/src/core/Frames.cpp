@@ -1,6 +1,8 @@
 #include "haylen/core/Frames.hpp"
 
 #include <algorithm>
+#include <cmath>
+#include <stdexcept>
 
 namespace haylen::core {
 
@@ -11,13 +13,43 @@ void Frames::requestFrame(const Lifetime& owner) {
     }
 }
 
+// The earlier of two moments of one owner wins, so a later request never delays a change that an earlier one waits for.
+void Frames::requestFrameAfter(const Lifetime& owner, double seconds) {
+    if (!std::isfinite(seconds) || seconds < 0.0) {
+        throw std::invalid_argument("A frame request waits for a finite number of seconds, zero or more.");
+    }
+
+    const double at = time + seconds;
+    const auto found = std::ranges::find(wakes, owner, &Wake::owner);
+    if (found == wakes.end()) {
+        wakes.push_back({.owner = owner, .time = at});
+        return;
+    }
+
+    found->time = std::min(found->time, at);
+}
+
 void Frames::markIncomplete() noexcept {
     incomplete = true;
 }
 
+// A timed request leaves once its moment came or its owner ended, and the others wait.
 bool Frames::takeRequests() noexcept {
-    const bool requested = std::ranges::any_of(requests, [](const Lifetime& owner) { return !owner.isEnded(); });
+    bool requested = std::ranges::any_of(requests, [](const Lifetime& owner) { return !owner.isEnded(); });
     requests.clear();
+
+    // clang-format off
+    const auto due = std::ranges::remove_if(wakes, [this, &requested](const Wake& wake) {
+        if (wake.owner.isEnded()) {
+            return true;
+        }
+
+        const bool came = wake.time <= time;
+        requested = requested || came;
+        return came;
+    });
+    // clang-format on
+    wakes.erase(due.begin(), due.end());
     return requested;
 }
 
@@ -25,7 +57,11 @@ void Frames::beginDrawing() noexcept {
     incomplete = false;
 }
 
-void Frames::beginFrame() noexcept {
+void Frames::beginFrame(double seconds, bool drawable) noexcept {
+    if (drawable) {
+        time += seconds;
+    }
+
     frame.fetch_add(1, std::memory_order_release);
 }
 

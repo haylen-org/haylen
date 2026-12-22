@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <string_view>
 
 #include "haylen/core/TypeBuilder.hpp"
@@ -78,8 +79,12 @@ class Carousel final : public Component {
     bool arrows = true;
     float interval = 0.0F;
     float shown = 0.0F;
-    float waited = 0.0F;
     float dragged = 0.0F;
+
+    // How long the carousel waited for its next turn by itself, and the frame and the time of the UI that it last counted.
+    float waited = 0.0F;
+    std::uint64_t countedFrame = 0;
+    double countedTime = 0.0;
 
     // The states of the back and forward arrows and the dot under the pointer, which the highlight paints.
     std::array<InteractionState, 2> arrowStates{};

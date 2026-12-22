@@ -491,6 +491,11 @@ void Context::releaseControls(input::VirtualInput& controls) {
     sticks.clear();
 }
 
+void Context::requestFrameAfter(double seconds) noexcept {
+    const double at = time + std::max(0.0, seconds);
+    frameWake = frameWake ? std::min(*frameWake, at) : at;
+}
+
 void Context::beginFrame(double now, float delta) noexcept {
     ++frame;
     const PointerFrame& pointer = backend.getPointer();
@@ -530,6 +535,7 @@ void Context::beginFrame(double now, float delta) noexcept {
     time = now;
     deltaSeconds = delta;
     frameRequested = false;
+    frameWake.reset();
     reading = nullptr;
     maxTextScale = std::numeric_limits<float>::infinity();
 }

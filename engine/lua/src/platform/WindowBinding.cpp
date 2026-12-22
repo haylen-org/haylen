@@ -10,6 +10,7 @@
 
 #include "core/EventsBinding.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Frames.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
 #include "haylen/core/Log.hpp"
@@ -499,8 +500,19 @@ int WindowBinding::setRedraw(lua_State* L) {
     return 0;
 }
 
+// Takes `requestRedraw()` for the next frame and `requestRedraw({after, owner})` for the frame once the seconds passed, which the owner holds one of.
 int WindowBinding::requestRedraw(lua_State* L) {
-    lua::Runtime::getEngine(L).requestRedraw();
+    haylen::core::Engine& engine = lua::Runtime::getEngine(L);
+    const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kRedrawOptions});
+    if (!fields) {
+        engine.requestRedraw();
+        return 0;
+    }
+
+    double after = 0.0;
+    fields->read("after", after);
+    const lua::Owners::Listener listener = lua::Owners::readOwner(L, fields);
+    engine.getFrames().requestFrameAfter(listener.lifetime, after);
     return 0;
 }
 

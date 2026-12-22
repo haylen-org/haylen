@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `3a37c2790bb067d8312385f2a61dee11a23f961658120d56cfedff78e2c87a14`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `d5ef1b53d4ea37a6212750e0caebdd24b550af50fd85017a0186bbcabdbecdfc`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -549,6 +549,8 @@ static const char HAYLEN_CORE_FRAMES_SERVICE[] = "haylen.core.Frames";
 typedef struct HaylenCoreFramesTable {
     // Asks an app that redraws on change for the next frame for an owner whose drawing moves by itself. The owner asks again in every frame while what it shows moves, and a request whose owner ended before the next frame lapses.
     HaylenResult (*requestFrame)(void* self, HaylenOwner target, HaylenError* error);
+    // Asks an app that redraws on change for the frame that comes once the seconds passed, for an owner whose drawing changes at a known moment, such as a caret that blinks, so the frames between draw nothing. An owner holds one such request, at the earliest moment it asked for, which lapses once the frame comes or the owner ends. The seconds count only while the app could draw.
+    HaylenResult (*requestFrameAfter)(void* self, HaylenOwner target, double seconds, HaylenError* error);
     // Marks the frame that draws as incomplete, from a hook of a stage that draws, so the platform keeps showing its splash screen and an app that redraws on change draws the next frame.
     void (*markIncomplete)(void* self);
     // Returns where the engine is in its frames.
