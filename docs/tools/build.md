@@ -334,6 +334,16 @@ The folder `engine/platform/android` is a Gradle project with five modules. The 
 
 Its Java and the Java of its tests compile with every warning of `javac` on, through `-Xlint:all`, and `-Werror` fails the build on any of them, apart from the [deprecated Android calls](#deprecated-android-calls) that the SDK offers no replacement for.
 
+#### Verified Gradle dependencies
+
+Every Gradle project of the repository checks each artifact and each POM that Gradle downloads against the SHA-256 in its `gradle/verification-metadata.xml`: the Android libraries of `engine/platform/android`, the runner of the UI tests of `engine/tests/devices/android` and the generated project of every app, whose hashes the template of the Android backend keeps in `tools/haylen/platforms/android/template/verification-metadata.xml` with those that the Android modules of plugins add, as the [guide of plugins](../platform/plugins.md#verified-dependencies) describes. A change of a version of the Android Gradle plugin, Kotlin or a library writes the file again from what Gradle downloads into an empty Gradle home, so every hash comes from the artifact that its repository publishes:
+
+```bash
+GRADLE_USER_HOME="$(mktemp -d)" gradle -p engine/platform/android --write-verification-metadata sha256 publish -PhaylenVarnSourceDir=<varn> -PhaylenMavenDir=<maven> -PhaylenBuildDirectory=<build>
+```
+
+The tool `aapt2` comes as one artifact for each system, and Gradle writes the hash of the one of the machine alone, so the files list the artifacts of Linux, macOS and Windows, which the Maven repository of Google publishes next to each other. The template trusts the group `dev.haylen`, whose libraries come from the Android SDK of the developer at the version of the engine.
+
 The manifest of `haylen` declares only the OpenGL ES 3 requirement, with no permission and no component. So the permissions, the back policy and the components that only some apps want never reach an app through it. The other modules stand beside it:
 
 - `haylen-plugin-api` holds the faces of the package `dev.haylen.plugin` that plugins compile against, `HaylenPlugin`, `HaylenPluginContext` and the types they take, with AppCompat and the activity library as APIs, and `haylen` depends on it as an API and implements it. Its Java compiles with the same warnings.

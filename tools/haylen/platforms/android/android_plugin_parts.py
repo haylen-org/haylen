@@ -22,6 +22,7 @@ class AndroidPluginParts:
     PLUGINS_FILE = f"app/src/main/assets/{PluginList.FILE}"
     MODULES = "plugins"
     BUILD_SCRIPT = "build.gradle.kts"
+    VERIFICATION = "verification-metadata.xml"
 
     modules: tuple[tuple[str, Path], ...]
     # The modules of the plugins that each module depends on, by the id of its plugin, in the order of the dependencies of its `plugin.json`.
@@ -111,7 +112,10 @@ class AndroidPluginParts:
         dependencies = dict(self.module_dependencies)
         for identifier, module in self.modules:
             for path in sorted(ProductInputs.folder("", module).values()):
-                files[f"{AndroidPluginParts.MODULES}/{identifier}/{path.relative_to(module).as_posix()}"] = path
+                relative = path.relative_to(module).as_posix()
+                # The hashes of the dependencies of the module join the verification metadata of the project instead.
+                if relative != AndroidPluginParts.VERIFICATION:
+                    files[f"{AndroidPluginParts.MODULES}/{identifier}/{relative}"] = path
             if dependencies[identifier]:
                 files[f"{AndroidPluginParts.MODULES}/{identifier}/{AndroidPluginParts.BUILD_SCRIPT}"] = AndroidPluginParts.build_script(module, dependencies[identifier])
         for destination, source in self.project_files:

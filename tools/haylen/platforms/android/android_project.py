@@ -30,6 +30,7 @@ from haylen.platforms.android.android_plugin_parts import AndroidPluginParts
 from haylen.platforms.android.android_product_files import AndroidProductFiles
 from haylen.platforms.android.android_splash import AndroidSplash
 from haylen.platforms.android.android_template import AndroidTemplate
+from haylen.platforms.android.android_verification import AndroidVerification
 from haylen.platforms.android.java_properties import JavaProperties
 from haylen.toolchains.android_ndk import AndroidNdk
 from haylen.toolchains.gradle import Gradle
@@ -97,6 +98,7 @@ class AndroidProject:
         files[AndroidNativeBuild.CMAKE_LISTS] = self.native.cmake_lists(release is not None, PrefixMaps.of(self.product, self.folders)).encode()
         files[AndroidNativeBuild.PLUGINS] = EnginePartList.source(self.product.primary.engine_parts, self.product.primary.built_in_plugins, self.product.app.runs_lua).encode()
         files[AndroidNativeBuild.LINKED_LIBRARIES] = LinkedLibraryList.source({}).encode()
+        files[AndroidVerification.FILE] = AndroidVerification.of(self.plugins.modules).text().encode()
         files |= self.native.prebuilt_files()
         for destination, source in AndroidProductFiles.files(self.product).items():
             if destination in files:

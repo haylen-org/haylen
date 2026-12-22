@@ -1528,6 +1528,29 @@ dependencies {
 }
 ```
 
+### Verified dependencies
+
+Gradle checks every artifact and every POM that the project of an app downloads against its SHA-256, so a dependency that a repository changes or that a network alters never reaches an app. The template of the Android backend lists the hashes of everything that the project of every app downloads, the Android Gradle plugin, Kotlin, the AndroidX libraries of the engine libraries and what they take, and trusts the engine libraries of the group `dev.haylen`, which come from the Android SDK that the developer built. A plugin module that depends on more, such as a library of AndroidX or the SDK of a service, lists the hashes of what it adds in `verification-metadata.xml` next to its build script, in the format of Gradle, and the backend joins it into `gradle/verification-metadata.xml` of the project. Two files that give one artifact different hashes stop the preparation with both owners named, and an artifact without a hash stops the build with a sentence that names the artifact and the plugin.
+
+Gradle writes the file from what it downloads. Build an app that uses the plugin once with the option `--write-verification-metadata sha256` and an empty Gradle home, and keep in the file of the plugin the components that the file of the template does not list:
+
+```bash
+GRADLE_USER_HOME="$(mktemp -d)" gradle -p build/apps/<app>-<hash>/project --write-verification-metadata sha256 :app:assembleDebug :app:assembleRelease
+```
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<verification-metadata xmlns="https://schema.gradle.org/dependency-verification">
+   <components>
+      <component group="androidx.car.app" name="app" version="1.8.0">
+         <artifact name="app-1.8.0.aar">
+            <sha256 value="<the SHA-256 that Gradle wrote>"/>
+         </artifact>
+      </component>
+   </components>
+</verification-metadata>
+```
+
 ### Engine libraries
 
 The engine library declares only what every app needs. The faces of plugins and the parts that only some apps want are libraries of their own, which the Android SDK of the engine holds next to it in its local Maven repository, at the engine version, and a plugin module depends on the ones it uses.

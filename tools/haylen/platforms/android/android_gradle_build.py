@@ -11,7 +11,9 @@ from haylen.model.prepared_project import PreparedProject
 from haylen.model.product_component import ProductComponent
 from haylen.native.symbol_files import SymbolFiles
 from haylen.platforms.android.android_native_build import AndroidNativeBuild
+from haylen.platforms.android.android_plugin_parts import AndroidPluginParts
 from haylen.platforms.android.android_signing_key import AndroidSigningKey
+from haylen.platforms.android.android_verification import AndroidVerification
 from haylen.toolchains.gradle import Gradle
 
 
@@ -41,7 +43,13 @@ class AndroidGradleBuild:
         for key in keys:
             environment |= key.environment()
         command: list[object] = [Gradle.path(self.context), "-p", prepared.project, *tasks, f"--max-workers={self.context.jobs}", "--project-cache-dir", prepared.folders.build / "gradle-cache"]
-        self.context.process.run(command, env=environment)
+        try:
+            self.context.process.run(command, env=environment)
+        except BuildError as error:
+            refused = AndroidVerification.explain(error.details, AndroidPluginParts.of(product).modules)
+            if refused is None:
+                raise
+            raise refused from error
 
     def run(self, prepared: PreparedProject) -> BuildProduct:
         product = prepared.product
