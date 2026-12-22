@@ -172,6 +172,8 @@ In development, the development server of `haylen app run` and `haylen app serve
 
 ## The shader library
 
+The library keeps the files of each dimension apart. The files whose names end with `3d`, such as `haylen/surface3d.glsl` and `haylen/view3d.glsl`, belong to the shaders of 3D, and a shader of 2D or a file of the library without a dimension, such as `haylen/screen.glsl`, includes none of them.
+
 The file `haylen/material.glsl` holds what every material shares:
 
 - The vertex shader `haylen_vs`, which places sprites, glyphs, mesh vertices and shapes exactly like the programs of the engine.

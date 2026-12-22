@@ -3,10 +3,11 @@ from pathlib import PurePosixPath
 
 from haylen.core.repository import Repository
 from tests.support.engine_sources import EngineSources
+from tests.support.tracked_files import TrackedFiles
 
 
 class LayerIsolationTest:
-    """The engine reaches SDL only through its platform layer and each graphics API only through its GPU device, so the Lua API never changes with the platform or the graphics API that draws, Recast and Detour stay behind the navigation of 3D, the 3D node tree reaches the other contexts of 3D only through component types, and 2D, 3D and the GPU layers under them stay apart, so each dimension builds on the GPU layers alone and never on the other, while the folders without a dimension reach none but through the plugins and Lua modules that wire a dimension in and the UI that draws through 2D graphics, and the storage includes no other subsystem, whose settings reach it as sections of the settings store, while the library of the engine compiles no code of a platform and includes no header of the runtime of the platforms, which reaches the engine only through the setup of each engine and the services of the contract. Only the QUIC of the engine reaches the headers of ngtcp2, which the engine builds only where Varn builds its TLS."""
+    """The engine reaches SDL only through its platform layer and each graphics API only through its GPU device, so the Lua API never changes with the platform or the graphics API that draws, Recast and Detour stay behind the navigation of 3D, the 3D node tree reaches the other contexts of 3D only through component types, and 2D, 3D and the GPU layers under them stay apart, in their shaders as in their code, so each dimension builds on the GPU layers alone and never on the other, while the folders without a dimension reach none but through the plugins and Lua modules that wire a dimension in and the UI that draws through 2D graphics, and the storage includes no other subsystem, whose settings reach it as sections of the settings store, while the library of the engine compiles no code of a platform and includes no header of the runtime of the platforms, which reaches the engine only through the setup of each engine and the services of the contract. Only the QUIC of the engine reaches the headers of ngtcp2, which the engine builds only where Varn builds its TLS."""
 
     BACKEND = re.compile(r"engine/(src|tests)/3d/physics/jolt/")
     JOLT = re.compile(r"#\s*include\s*<Jolt/")
@@ -22,6 +23,7 @@ class LayerIsolationTest:
     QUOTED_INCLUDE = re.compile(r'^\s*#\s*(?:include|import)\s*"([^"]+)"', re.MULTILINE)
     # The folders whose code only the runtime of one platform compiles, while the folders `posix`, `windows` and `web` of a context hold the code of the system interface that the build picks.
     PLATFORM_FOLDERS = frozenset({"android", "apple", "headless", "linux", "sdl", "worker"})
+    SHADER_INCLUDE = re.compile(r"^\s*@include\s+(\S+)", re.MULTILINE)
 
     def test_only_the_platform_layer_of_sdl_reaches_sdl(self):
         library = re.compile(r'#\s*(include|import)\s*[<"]SDL3/|\bSDL_\w+\s*\(')
@@ -52,6 +54,26 @@ class LayerIsolationTest:
             if re.search(rf'#\s*include\s*"(?:haylen/)?(?:lua/)?{other}/', text):
                 crossing.append(name)
         assert crossing == [], f"These files of one dimension include a header of the other: {sorted(crossing)}."
+
+    @staticmethod
+    def shader_crossings(name: str, text: str) -> list[str]:
+        """The libraries of 3D, whose names end with `3d`, that a shader source of the engine includes from a shader of 2D or a library without a dimension, which build on the libraries without a dimension alone."""
+        if name.startswith("engine/shaders/3d/") or PurePosixPath(name).stem.endswith("3d"):
+            return []
+
+        return [library for library in LayerIsolationTest.SHADER_INCLUDE.findall(text) if PurePosixPath(library).stem.endswith("3d")]
+
+    def test_the_shaders_of_2d_include_no_library_of_3d(self):
+        crossing = sorted(
+            f"{name} includes {library}" for name in TrackedFiles.names("engine/shaders") for library in LayerIsolationTest.shader_crossings(name, (Repository.ROOT / name).read_text(encoding="utf-8"))
+        )
+        assert crossing == [], f"These shaders of 2D or libraries without a dimension include a library of 3D: {crossing}."
+
+    def test_the_scan_finds_a_shader_of_2d_that_includes_a_library_of_3d(self):
+        assert LayerIsolationTest.shader_crossings("engine/shaders/2d/sprite.glsl", "@include haylen/screen.glsl\n@include haylen/view3d.glsl") == ["haylen/view3d.glsl"]
+        assert LayerIsolationTest.shader_crossings("engine/shaders/include/haylen/material.glsl", "@include haylen/tone3d.glsl") == ["haylen/tone3d.glsl"]
+        assert LayerIsolationTest.shader_crossings("engine/shaders/include/haylen/post3d.glsl", "@include haylen/view3d.glsl") == []
+        assert LayerIsolationTest.shader_crossings("engine/shaders/3d/bloom3d.glsl", "@include haylen/screen.glsl\n@include haylen/view3d.glsl") == []
 
     # The plugins, the Lua modules and the generated layers of the contract wire each dimension into the engine, so they are what reaches one from a folder without a dimension: the folders of the plugins and of the Lua modules, the plugin of a context, which lives in the folder of its context, and the generated headers that install the clients and the providers of every context in Lua.
     WIRING = re.compile(
