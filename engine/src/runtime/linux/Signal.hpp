@@ -2,7 +2,7 @@
 
 namespace haylen::platform::linux {
 
-// A signal of a GObject that an observer of the system hears, such as a change of a monitor of GIO, connected with the observer as the data of its callback. The signal arrives while the main context of GLib runs, once per frame on the frame thread, until the observer disconnects it.
+// A signal of a GObject that an observer hears, such as a change of a monitor of GIO or a stream that a decoder of GStreamer finds, connected with the observer as the data of its callback until the observer disconnects it. A signal of GIO arrives while the main context of GLib runs, once per frame on the frame thread, and a signal of GStreamer on the thread of the pipeline that emits it.
 class Signal final {
   public:
     using Callback = void (*)();

@@ -323,7 +323,7 @@ end})
 
 ### Video views
 
-A [`videoView`](../lua-api/ui.md#uivideoviewproperties) shows a video file of the package and plays it with its sound, as a file browser previews a clip or a menu plays a trailer. It plays through [`haylen.video`](../lua-api/video.md), so the decoder of the platform decodes the file ahead of the playback on worker threads and the frame only shows the picture of the current time. The bar along the bottom holds the button and the track of the playhead, and `controls = false` leaves the picture alone, which a press plays and pauses. A file that the platform cannot decode shows its reason inside the view and reports the event `fail`, so a preview on Linux, which has no decoder of video files, tells the person why instead of stopping the app. The video pauses when the view stops drawing and closes with its node.
+A [`videoView`](../lua-api/ui.md#uivideoviewproperties) shows a video file of the package and plays it with its sound, as a file browser previews a clip or a menu plays a trailer. It plays through [`haylen.video`](../lua-api/video.md), so the decoder of the platform decodes the file ahead of the playback on worker threads and the frame only shows the picture of the current time. The bar along the bottom holds the button and the track of the playhead, and `controls = false` leaves the picture alone, which a press plays and pauses. A file that the platform cannot decode shows its reason inside the view and reports the event `fail`, so a preview on a Linux system without the plugins of GStreamer for its format tells the person why instead of stopping the app. The video pauses when the view stops drawing and closes with its node.
 
 ```lua
 local ui = require('haylen.ui')

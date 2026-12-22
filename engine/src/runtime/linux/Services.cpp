@@ -26,6 +26,7 @@
 #include "platform/SystemDisplaysService.hpp"
 #include "platform/SystemService.hpp"
 #include "platform/TextInputService.hpp"
+#include "platform/VideoDecodersService.hpp"
 #include "runtime/AccessibilityService.hpp"
 #include "runtime/CrashReportsService.hpp"
 #include "runtime/NativeViewMakersService.hpp"
@@ -43,6 +44,7 @@
 #include "runtime/linux/Battery.hpp"
 #include "runtime/linux/Fonts.hpp"
 #include "runtime/linux/Glib.hpp"
+#include "runtime/linux/Gstreamer.hpp"
 #include "runtime/linux/Languages.hpp"
 #include "runtime/linux/Links.hpp"
 #include "runtime/linux/Memory.hpp"
@@ -51,6 +53,7 @@
 #include "runtime/linux/System.hpp"
 #include "runtime/linux/Theme.hpp"
 #include "runtime/linux/TimeZone.hpp"
+#include "runtime/linux/VideoDecoder.hpp"
 #include "runtime/linux/X11ChildWindows.hpp"
 #include "runtime/openxr/Runtime.hpp"
 #include "runtime/sdl/Clipboard.hpp"
@@ -126,6 +129,12 @@ void Services::provide(RuntimePlugin& runtime, const std::shared_ptr<Accessibili
     runtime.provide(port::Provision::of(std::make_shared<SystemFontsService>([fonts](char32_t codePoint) { return fonts->find(codePoint); }, &SystemFontReader::read)));
     runtime.provide(port::Provision::of(std::make_shared<Links>()));
     runtime.provide(port::Provision::of(std::make_shared<cldr::Formatter>()));
+    const auto gstreamer = std::make_shared<Gstreamer>();
+    // clang-format off
+    runtime.provide(port::Provision::of(std::make_shared<VideoDecodersService>([gstreamer](std::shared_ptr<io::PackageReader> file, std::string_view path) {
+        return std::make_unique<VideoDecoder>(gstreamer, std::move(file), path);
+    })));
+    // clang-format on
     const auto audioRoute = std::make_shared<AudioRoute>();
     runtime.provide(port::Provision::of(audioRoute));
     openxr::Runtime::provide(runtime, {});

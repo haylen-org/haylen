@@ -453,7 +453,7 @@ Video files decoded by the decoder of each platform into a texture that sprites 
 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
-| `VID-001` | Video playback | A clip that plays, pauses, seeks, loops and changes its rate and volume, drawn as sprites and as an image of the UI, with its sound on the music bus. | linux, headless |
+| `VID-001` | Video playback | A clip that plays, pauses, seeks, loops and changes its rate and volume, drawn as sprites and as an image of the UI, with its sound on the music bus. | headless |
 | `VID-002` | Frames without a copy | The video of the native part of the demo plugin in buffers of the GPU, shown at full resolution with its frame time and how many frames came without a copy. | headless |
 
 ### Graphics 3D
