@@ -41,6 +41,7 @@ class LuaReachTest:
             "haylen/3d/physics/PortableStateError3D.hpp": "A state that a 3D world refuses reaches Lua as the sentence of its error.",
             "haylen/animation/AnimationPlugin.hpp": "Lua names the tracks and the blend nodes that the plugin keeps in the clips of its skeletons and on its animators.",
             "haylen/audio/AudioPlugin.hpp": "Lua reaches the audio through the mixer and the decoders that the plugin provides.",
+            "haylen/audio/MixerValues.hpp": "It converts the values of the C++ mixer into the structs of the contract, which scripts never handle, since `haylen.audio` takes tables.",
             "haylen/audio/PanSpatializer.hpp": "It is the spatializer that the mixer starts with, which Lua tunes through the settings of the mixer.",
             "haylen/content/BundledPackage.hpp": "A platform opens the package that ships with an app before any Lua runs.",
             "haylen/content/StoreFiles.hpp": "A platform gives the content store its files before any Lua runs.",

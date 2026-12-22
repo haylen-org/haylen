@@ -1,6 +1,6 @@
 #include "audio/ContractSpatializer.hpp"
 
-#include "audio/MixerValues.hpp"
+#include "haylen/audio/MixerValues.hpp"
 
 namespace haylen::audio {
 
