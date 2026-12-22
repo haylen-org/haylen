@@ -104,6 +104,12 @@ template <typename T> class TypeBuilder final {
         return *this;
     }
 
+    // Takes the defaults from the object that `Make` returns, for a type whose default constructor makes no object to read, such as a handle that stays empty until a factory makes it.
+    template <auto Make> TypeBuilder& defaults() noexcept {
+        fillDefaults = &readMadeDefaults<Make>;
+        return *this;
+    }
+
     // Returns the definition, which the registry takes once.
     [[nodiscard]] TypeDescriptor::Definition take() {
         definition.type = &typeid(T);
@@ -214,6 +220,13 @@ template <typename T> class TypeBuilder final {
     }
     static void readDefaults(TypeDescriptor::Definition& described) {
         const T fresh{};
+        readDefaultsOf(described, fresh);
+    }
+    template <auto Make> static void readMadeDefaults(TypeDescriptor::Definition& described) {
+        const T fresh = std::invoke(Make);
+        readDefaultsOf(described, fresh);
+    }
+    static void readDefaultsOf(TypeDescriptor::Definition& described, const T& fresh) {
         for (TypeDescriptor::Property& property : described.properties) {
             if (property.getDefaultValue() || property.getKind() == Variant::Kind::Object) {
                 continue;

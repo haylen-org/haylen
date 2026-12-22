@@ -12,6 +12,7 @@
 #include "3d/graphics/RenderWorldPart3D.hpp"
 #include "haylen/3d/animation/Animation3DPlugin.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
+#include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/ModelData3D.hpp"
 #include "haylen/3d/graphics/SceneTransition3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
@@ -24,6 +25,7 @@
 #include "haylen/core/Log.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/core/Stages.hpp"
+#include "haylen/core/TypeRegistry.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -60,6 +62,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
         settings = RenderSettings3D::readSection(core::JsonReader::fromSection(section->second, io::Path::kAppConfigFile, kSection));
     }
 
+    engine.getTypes().add<Material3D>();
     shaders = std::make_unique<Shaders3D>(settings.features, engine.getPackage(), engine.getJobs());
     graphics::FrameComposer& composer = engine.getFrameComposer();
     renderer.start(engine.getGraphics(), engine.getJobs(), composer, *shaders, settings.lights);

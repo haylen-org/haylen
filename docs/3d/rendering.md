@@ -469,6 +469,20 @@ local wall = graphics3d.newMaterial({
 
 A mesh can also move its vertices by a height image ahead of time with [`data:displace`](../lua-api/graphics3d.md#datadisplaceimage-options), which changes its shape, its silhouette and its shadows, as the [meshes guide](meshes.md#displacement) explains.
 
+### Materials in the type registry
+
+The 3D graphics plugin registers `Material3D` in the [type registry](../core/types.md) of the engine as it starts, with the options that a person tunes: the numbers, colors, enums and switches of the surface, its emission, its alpha, its projection, its transmission and its layers. Each property carries the default of a new material, its group, such as `Surface`, `Transmission` or `Clear coat`, a hint, the range of a share from 0 to 1 and its unit, such as `meters` for a thickness or `candela per square meter` for the emissive strength. A write goes through the checks of the material, so a tool never sets a value that the material refuses, and tweens animate its numbers and colors by name. The textures, the map texture with its maps, the transforms of the textures and the shader are what the material holds, which the API sets. A script reads the same description with [`types.describe('Material3D')`](../lua-api/types.md#typesdescribename), and C++ changes one option with `getOption` and `setOption`:
+
+```cpp
+#include "haylen/3d/graphics/Material3D.hpp"
+
+using haylen::graphics3d::Material3D;
+
+Material3D paint = Material3D::create();
+paint.setOption<&Material3D::Options::clearcoat>(1.0F);
+const float roughness = paint.getOption<&Material3D::Options::roughness>();
+```
+
 ## Light and color
 
 Every color of an app is in sRGB, the colors that a person picks. A view turns them into linear light, the light the GPU mixes correctly, and draws into an image of its own in that light. The base color of a material, the tint of an instance, the colors of a light and the base color and emissive textures whose `colorSpace` is `srgb` go through that step, and the colors of the vertices of a mesh are linear already, as glTF gives them. A texture of an image of Display P3 reaches the view with the colors that sRGB cannot show as light with a channel below 0, as the [color guide](../graphics/color.md#the-color-space-of-a-texture) explains. A view of half floats keeps that light, and its output brings each such color into sRGB toward the gray of the same luminance, so it keeps its hue and loses only the saturation that the screen cannot show. Packed floats and 8 bits hold nothing below 0, so in those views each surface makes the same fit before it writes its light. Then the view multiplies its light by the exposure of its camera, and its image covers its area of the destination through the tone mapping of the camera, turned back into sRGB. A blended surface therefore mixes in linear light, which keeps the mix from turning dark.

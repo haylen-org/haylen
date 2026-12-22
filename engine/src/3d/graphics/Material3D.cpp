@@ -53,6 +53,75 @@ Material3D Material3D::create() {
     return create(Options{});
 }
 
+// A new material gives the defaults, and the ranges are the shares that `create` accepts from 0 to 1.
+void Material3D::describe(core::TypeBuilder<Material3D>& type) {
+    const core::TypeDescriptor::Range share{.min = 0.0, .max = 1.0};
+    type.name("Material3D").validity<&Material3D::isValid>();
+
+    describeOption<&Options::model>(type, "model", {.group = "Surface", .hint = "Whether the surface reflects the lights of its world or shows its color as it is."});
+    describeOption<&Options::baseColor>(type, "baseColor", {.group = "Surface", .hint = "The color of the surface, which tints the reflections of a metal."});
+    describeOption<&Options::metallic>(type, "metallic", {.range = share, .group = "Surface", .hint = "From 0 for a dielectric, such as plastic or wood, to 1 for a metal."});
+    describeOption<&Options::roughness>(type, "roughness", {.range = share, .group = "Surface", .hint = "From 0 for a mirror to 1 for a matte surface."});
+    describeOption<&Options::normalScale>(type, "normalScale", {.group = "Surface", .hint = "How much the normal texture tilts the surface."});
+    describeOption<&Options::occlusionStrength>(type, "occlusionStrength", {.range = share, .group = "Surface", .hint = "How much the occlusion texture darkens the light that comes from every side."});
+    describeOption<&Options::emissiveColor>(type, "emissiveColor", {.group = "Emission", .hint = "The color of the light that the surface gives off, which black turns off."});
+    describeOption<&Options::emissiveStrength>(type, "emissiveStrength", {.unit = "candela per square meter", .group = "Emission", .hint = "The strength of the light that the surface gives off."});
+
+    describeOption<&Options::alphaMode>(type, "alphaMode", {.group = "Alpha", .hint = "How the alpha of the surface draws, which also picks the queue it draws in."});
+    describeOption<&Options::alphaCutoff>(type, "alphaCutoff", {.range = share, .group = "Alpha", .hint = "The alpha that a masked surface draws from."});
+    describeOption<&Options::depthWrite>(type, "depthWrite", {.group = "Alpha", .hint = "Whether the surface writes its depth."});
+    describeOption<&Options::fadeStart>(type, "fadeStart", {.unit = "meters", .group = "Alpha", .hint = "The distance from the camera where the surface starts to fade out."});
+    describeOption<&Options::fadeEnd>(type, "fadeEnd", {.unit = "meters", .group = "Alpha", .hint = "The distance from the camera where the surface is gone."});
+    describeOption<&Options::softDistance>(type, "softDistance", {.unit = "meters", .group = "Alpha", .hint = "The distance over which a blended surface of a surface shader fades where it meets the surfaces behind it."});
+    describeOption<&Options::doubleSided>(type, "doubleSided", {.group = "Alpha", .hint = "Whether the back faces draw too."});
+    describeOption<&Options::overlay>(type, "overlay", {.group = "Alpha", .hint = "Whether the surface draws over everything in front of it."});
+
+    describeOption<&Options::projection>(type, "projection", {.group = "Projection", .hint = "Whether the textures read the texture coordinates of the mesh or the planes of the world or of the mesh."});
+    describeOption<&Options::projectionScale>(type, "projectionScale", {.unit = "repeats per meter", .group = "Projection", .hint = "How often a projected texture repeats."});
+    describeOption<&Options::projectionSharpness>(type, "projectionSharpness", {.group = "Projection", .hint = "How sharp the blend between the planes of the projection is, from 1 for a soft blend upward."});
+    describeOption<&Options::stochasticTiling>(type, "stochasticTiling", {.group = "Projection", .hint = "Whether a texture that repeats over a large surface hides its grid."});
+
+    describeOption<&Options::transmission>(type, "transmission", {.range = share, .group = "Transmission", .hint = "The share of the light behind the surface that passes through it."});
+    describeOption<&Options::ior>(type, "ior", {.group = "Transmission", .hint = "The index of refraction, from 1 upward, which bends the light and sets how much a dielectric reflects."});
+    describeOption<&Options::refraction>(type, "refraction", {.group = "Transmission", .hint = "The shape of the volume that the light crosses."});
+    describeOption<&Options::thickness>(type, "thickness", {.unit = "meters", .group = "Transmission", .hint = "The thickness of the volume that the light crosses."});
+    describeOption<&Options::attenuationColor>(type, "attenuationColor", {.group = "Transmission", .hint = "The color that the light takes inside the volume."});
+    describeOption<&Options::attenuationDistance>(type, "attenuationDistance", {.unit = "meters", .group = "Transmission", .hint = "The distance after which the light inside the volume takes the attenuation color."});
+    describeOption<&Options::dispersion>(type, "dispersion", {.group = "Transmission", .hint = "How far the index of refraction spreads over the colors, 20 over the Abbe number of the glass."});
+
+    describeOption<&Options::specular>(type, "specular", {.range = share, .group = "Specular", .hint = "The strength of the reflection of a dielectric."});
+    describeOption<&Options::specularColor>(type, "specularColor", {.group = "Specular", .hint = "The tint of the reflection of a dielectric."});
+    describeOption<&Options::clearcoat>(type, "clearcoat", {.range = share, .group = "Clear coat", .hint = "The share of a clear varnish over the surface, as car paint has."});
+    describeOption<&Options::clearcoatRoughness>(type, "clearcoatRoughness", {.range = share, .group = "Clear coat", .hint = "The roughness of the varnish."});
+    describeOption<&Options::clearcoatNormalScale>(type, "clearcoatNormalScale", {.group = "Clear coat", .hint = "How much the normal map of the varnish tilts it."});
+    describeOption<&Options::sheenColor>(type, "sheenColor", {.group = "Sheen", .hint = "The color of the glow of cloth at grazing angles, which black turns off."});
+    describeOption<&Options::sheenRoughness>(type, "sheenRoughness", {.range = share, .group = "Sheen", .hint = "The roughness of the glow of cloth."});
+    describeOption<&Options::iridescence>(type, "iridescence", {.range = share, .group = "Thin film", .hint = "The share of the colors of a thin film, as a soap bubble shows."});
+    describeOption<&Options::iridescenceIor>(type, "iridescenceIor", {.group = "Thin film", .hint = "The index of refraction of the film, from 1 upward."});
+    describeOption<&Options::iridescenceThicknessMinimum>(type, "iridescenceThicknessMinimum", {.unit = "nanometers", .group = "Thin film", .hint = "The thinnest the film gets."});
+    describeOption<&Options::iridescenceThicknessMaximum>(type, "iridescenceThicknessMaximum", {.unit = "nanometers", .group = "Thin film", .hint = "The thickest the film gets."});
+    describeOption<&Options::anisotropy>(type, "anisotropy", {.range = share, .group = "Anisotropy", .hint = "How far the highlight stretches along the tangents, as brushed metal shows."});
+    describeOption<&Options::anisotropyRotation>(type, "anisotropyRotation", {.unit = "radians", .group = "Anisotropy", .hint = "The turn of the direction of the stretch."});
+    describeOption<&Options::diffuseTransmission>(type, "diffuseTransmission", {.range = share, .group = "Diffuse transmission", .hint = "The share of the light on the back of a thin surface that glows through it, as a leaf or paper shows."});
+    describeOption<&Options::diffuseTransmissionColor>(type, "diffuseTransmissionColor", {.group = "Diffuse transmission", .hint = "The color of the light that glows through."});
+    describeOption<&Options::flakes>(type, "flakes", {.range = share, .group = "Flakes", .hint = "The share of the flecks of metal in the base, as metallic paint has."});
+    describeOption<&Options::flakeDensity>(type, "flakeDensity", {.unit = "cells per unit of the texture coordinates", .group = "Flakes", .hint = "How close the flecks sit."});
+    describeOption<&Options::flakeTilt>(type, "flakeTilt", {.range = share, .group = "Flakes", .hint = "How far the flecks tilt."});
+    describeOption<&Options::flakeRoughness>(type, "flakeRoughness", {.range = share, .group = "Flakes", .hint = "The roughness of the flecks."});
+    describeOption<&Options::flakeColor>(type, "flakeColor", {.group = "Flakes", .hint = "The color of the flecks."});
+
+    describeOption<&Options::subsurface>(type, "subsurface", {.range = share, .group = "Subsurface", .hint = "The share of the light that wanders under the surface, as in skin, wax and marble."});
+    describeOption<&Options::subsurfaceColor>(type, "subsurfaceColor", {.group = "Subsurface", .hint = "The color that the light takes under the surface."});
+    describeOption<&Options::subsurfaceRadius>(type, "subsurfaceRadius", {.unit = "meters", .group = "Subsurface", .hint = "How far the light wanders before it leaves."});
+    describeOption<&Options::subsurfaceRadiusScale>(type, "subsurfaceRadiusScale", {.group = "Subsurface", .hint = "The share of the radius for each color."});
+    describeOption<&Options::subsurfaceAnisotropy>(type, "subsurfaceAnisotropy", {.group = "Subsurface", .hint = "Between -1 for light that turns back and 1 for light that goes on, without either end."});
+
+    describeOption<&Options::heightScale>(type, "heightScale", {.unit = "units of the texture coordinates", .group = "Relief", .hint = "How deep the height map carves the surface."});
+    describeOption<&Options::detailNormalScale>(type, "detailNormalScale", {.group = "Relief", .hint = "How much the detail normal map tilts the surface."});
+    describeOption<&Options::lightMapRange>(type, "lightMapRange", {.group = "Light map", .hint = "The scale of the light that the light map holds."});
+    type.defaults<static_cast<Material3D (*)()>(&Material3D::create)>();
+}
+
 bool Material3D::hasSurfaceTextures() const noexcept {
     const Options& options = state->options;
     return options.metallicRoughnessTexture.isValid() || options.normalTexture.isValid() || options.occlusionTexture.isValid() || options.emissiveTexture.isValid();

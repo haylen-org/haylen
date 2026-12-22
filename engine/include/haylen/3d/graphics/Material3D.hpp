@@ -7,11 +7,15 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/core/TypeBuilder.hpp"
+#include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
@@ -199,6 +203,9 @@ class Material3D final {
         friend bool operator==(const Options&, const Options&) = default;
     };
 
+    // The type of the value of an option.
+    template <auto Member> using OptionValue = std::remove_cvref_t<decltype(std::declval<const Options&>().*Member)>;
+
     // The program that every surface shader holds, with a variant for each pass, mesh and material that `haylen/surface3d.glsl` declares, and the program of every raw shader, whose variants `haylen/raw3d.glsl` declares unless the source declares its own.
     static constexpr std::string_view kSurfaceProgram = "surface3d";
     static constexpr std::string_view kRawProgram = "raw3d";
@@ -217,6 +224,19 @@ class Material3D final {
 
     // Changes the options, checked as `create` checks them. Options equal to those the material holds change nothing, so a view where the app sets them in every frame holds still.
     void setOptions(const Options& value);
+
+    // The value of one option, such as `getOption<&Material3D::Options::roughness>()`, and a change of one option that keeps the others, checked as `setOptions` checks them.
+    template <auto Member> [[nodiscard]] const OptionValue<Member>& getOption() const noexcept {
+        return getOptions().*Member;
+    }
+    template <auto Member> void setOption(OptionValue<Member> value) {
+        Options changed = getOptions();
+        changed.*Member = std::move(value);
+        setOptions(changed);
+    }
+
+    // Describes the options that a person tunes, with their ranges, units, groups and hints, as the type `Material3D` of the type registry, so tools show and edit a material as they do any other object. The textures, the map texture with its maps, the transforms of the textures and the shader are what the material holds, which the API sets.
+    static void describe(core::TypeBuilder<Material3D>& type);
 
     // A number that no other material of the process takes, which sorts the draws of one material together.
     [[nodiscard]] std::uint32_t getId() const noexcept;
@@ -276,6 +296,13 @@ class Material3D final {
     struct State;
 
     explicit Material3D(std::shared_ptr<State> value) noexcept : state(std::move(value)) {}
+
+    // Declares one option as a property that tools read and change through `getOption` and `setOption`, kept and shown, and animated when it is a number or a color.
+    template <auto Member> static void describeOption(core::TypeBuilder<Material3D>& type, std::string name, core::TypeDescriptor::PropertyOptions options = {}) {
+        using Value = OptionValue<Member>;
+        options.flags = {.serialize = true, .animate = std::is_same_v<Value, float> || std::is_same_v<Value, math::Color>, .inspect = true};
+        type.template property<&Material3D::getOption<Member>, &Material3D::setOption<Member>>(std::move(name), std::move(options));
+    }
 
     static void check(const Options& options);
     static void checkShader(const graphics::Shader& shader);

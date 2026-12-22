@@ -9,6 +9,9 @@
 #include "haylen/3d/graphics/MapTexture3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/TypeDescriptor.hpp"
+#include "haylen/core/TypeRegistry.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
@@ -37,6 +40,30 @@ TEST_F(Material3DTest, SharesItsOptionsBetweenHandlesAndCountsItsChanges) {
     EXPECT_FLOAT_EQ(first.getOptions().alphaCutoff, 0.25F);
     EXPECT_TRUE(first.getOptions().doubleSided);
     EXPECT_EQ(first.getVersion(), 2U);
+}
+
+// The type registry describes the options that a person tunes with their defaults from a new material, and changes them through the checks of the material.
+TEST_F(Material3DTest, DescribesTheOptionsThatAPersonTunesInTheTypeRegistry) {
+    core::TypeRegistry types;
+    const core::TypeDescriptor& type = types.add<Material3D>();
+    const core::TypeDescriptor::Property* roughness = type.findProperty("roughness");
+    ASSERT_NE(roughness, nullptr);
+    EXPECT_EQ(roughness->getGroup(), "Surface");
+    EXPECT_EQ(roughness->getRange(), (core::TypeDescriptor::Range{.min = 0.0, .max = 1.0}));
+    ASSERT_TRUE(roughness->getDefaultValue().has_value());
+    EXPECT_DOUBLE_EQ(roughness->getDefaultValue()->getNumber(), 0.5);
+    EXPECT_EQ(type.findProperty("baseColorTexture"), nullptr);
+
+    const core::TypeDescriptor::Property* alphaMode = type.findProperty("alphaMode");
+    ASSERT_NE(alphaMode, nullptr);
+    EXPECT_EQ(alphaMode->getEnumNameAt(3), "blend");
+
+    Material3D material = Material3D::create();
+    type.write(&material, *roughness, core::Variant::fromNumber(0.25));
+    EXPECT_FLOAT_EQ(material.getOptions().roughness, 0.25F);
+    EXPECT_EQ(material.getVersion(), 2U);
+    EXPECT_THROW(type.write(&material, *roughness, core::Variant::fromNumber(2.0)), std::invalid_argument);
+    EXPECT_FLOAT_EQ(material.getOption<&Material3D::Options::roughness>(), 0.25F);
 }
 
 // Options, values and textures that the material already holds keep its version, so a view where the app sets them in every frame holds still.

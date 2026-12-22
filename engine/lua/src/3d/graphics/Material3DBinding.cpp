@@ -4,7 +4,6 @@
 
 #include <cstddef>
 #include <string_view>
-#include <type_traits>
 #include <vector>
 
 #include "3d/graphics/MapConverter.hpp"
@@ -143,23 +142,19 @@ int Material3DBinding::createMapTexture(lua_State* L) {
 }
 
 template <auto Field> int Material3DBinding::getOption(lua_State* L) {
-    const Material3D::Options& options = lua::Userdata::check<Material3D>(L, 1).getOptions();
-    lua::Stack::push(L, options.*Field);
+    lua::Stack::push(L, lua::Userdata::check<Material3D>(L, 1).getOption<Field>());
     return 1;
 }
 
 // The other options keep their values, and the new one takes the check of the options.
 template <auto Field> int Material3DBinding::setOption(lua_State* L) {
     Material3D& material = lua::Userdata::check<Material3D>(L, 1);
-    Material3D::Options options = material.getOptions();
-    using Value = std::remove_cvref_t<decltype(options.*Field)>;
-    options.*Field = lua::Stack::read<Value>(L, 3);
-    material.setOptions(options);
+    material.setOption<Field>(lua::Stack::read<Material3D::OptionValue<Field>>(L, 3));
     return 0;
 }
 
 template <auto Field> int Material3DBinding::getTexture(lua_State* L) {
-    const haylen::graphics::Texture& texture = lua::Userdata::check<Material3D>(L, 1).getOptions().*Field;
+    const haylen::graphics::Texture& texture = lua::Userdata::check<Material3D>(L, 1).getOption<Field>();
     if (!texture.isValid()) {
         lua_pushnil(L);
         return 1;
@@ -172,9 +167,7 @@ template <auto Field> int Material3DBinding::getTexture(lua_State* L) {
 // Setting `nil` takes the texture away, so the factor of the texture alone gives the surface its value, such as the base color and the vertex colors its color.
 template <auto Field> int Material3DBinding::setTexture(lua_State* L) {
     Material3D& material = lua::Userdata::check<Material3D>(L, 1);
-    Material3D::Options options = material.getOptions();
-    options.*Field = lua_isnil(L, 3) ? haylen::graphics::Texture() : lua::Stack::read<haylen::graphics::Texture>(L, 3);
-    material.setOptions(options);
+    material.setOption<Field>(lua_isnil(L, 3) ? haylen::graphics::Texture() : lua::Stack::read<haylen::graphics::Texture>(L, 3));
     return 0;
 }
 
