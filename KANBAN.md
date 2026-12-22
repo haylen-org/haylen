@@ -14423,6 +14423,7 @@ Portões: os de todo bloco do plano.
 - **Complexity:** 6
 - **Parent:** [KB-431](#kb-431)
 - **Dependencies:** [KB-505](#kb-505), [KB-510](#kb-510), [KB-514](#kb-514), [KB-515](#kb-515)
+- **Progress:** Os itens 1 e 2 estão no `main`: o `ui.addComponent` com `style` e `variants` entre os padrões do tipo e o tema, com caixas das partes nas listas de pintura, e o `ui.model(fields)` com a propriedade `bind` nos dois sentidos, `ui.mount{model}`, `gui.model` e o evento `change` no fim do quadro, e o `ui::Model` com `Gui::setModel` em C++. Falta o item 5, a passagem pelos exemplos dos docs, com a demonstração GUI-054. O item 4 mede em aparelhos em janeiro.
 
 #### Description
 
