@@ -269,6 +269,19 @@ TEST(CoreTest, ReadsThePluginsOfTheEngineThatTheAppRemovesAndChooses) {
     // clang-format on
 }
 
+// A script reads the section of `haylen.json` that the `plugin.json` of a plugin of the app describes, which the engine keeps for it.
+TEST(CoreTest, ReadsTheSectionsThatThePluginsOfTheAppRead) {
+    // clang-format off
+    test::LuaFixture fixture({
+        {"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "plugins": {"maps": {}}, "maps": {"style": "dark", "zoom": 12}})"},
+        {"plugins/maps/plugin.json", R"({"contract": 1, "id": "maps", "name": "Maps", "version": "1.0.0", "description": "Draws maps.", "platforms": ["macos"], "sections": {"maps": {"type": "object"}}})"},
+    });
+    // clang-format on
+    fixture.runLua("plugins = require('haylen.plugins')");
+    EXPECT_EQ(fixture.lua("return plugins.section('maps').style .. ' ' .. plugins.section('maps').zoom"), "dark 12");
+    EXPECT_EQ(fixture.lua("return tostring(plugins.section('weather'))"), "nil");
+}
+
 TEST(CoreTest, ReportsTheFixedStepClock) {
     test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "fixedRate": 30})"}});
     fixture.runLua("haylen = require('haylen')");

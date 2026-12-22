@@ -167,6 +167,31 @@
       ]
     },
     {
+      "name": "AppConfig",
+      "kind": "singleton",
+      "documentation": "The sections of `haylen.json` that the plugins of the app read, which the `sections` of their `plugin.json` and the sections that their definitions read name, as the engine read them when the app started.",
+      "lua": {"module": "haylen.plugins"},
+      "functions": [
+        {
+          "name": "getSection",
+          "documentation": "Returns the JSON text of a section of `haylen.json` that a plugin of the app reads, as `haylen.json` writes it, or an empty text when `haylen.json` has no section of that name.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the section, such as `maps`."
+            }
+          ],
+          "returns": {
+            "type": "string",
+            "documentation": "The JSON text of the section, which stays valid while the engine runs."
+          }
+        }
+      ]
+    },
+    {
       "name": "Log",
       "kind": "singleton",
       "documentation": "The log of the engine, which writes every record to the log of the platform, the recent log of the debug tools and the sinks that plugins add.",

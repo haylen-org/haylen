@@ -16,6 +16,7 @@
 
 #include "CounterPlugin.h"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/AppConfigClient.hpp"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
@@ -23,6 +24,7 @@
 #include "haylen/core/EventsClient.hpp"
 #include "haylen/core/FramesClient.hpp"
 #include "haylen/core/JobsClient.hpp"
+#include "haylen/core/Json.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Log.hpp"
@@ -427,6 +429,19 @@ TEST_F(ContractServicesTest, EndsEveryJobOnceOnTheFrameThread) {
     EXPECT_EQ(resultOf([&] { (void)jobs.schedule(ContractCallback::make<JobsClient::Run>([](const JobsClient::Run&) {}), {.pool = JobsClient::Pool::Task, .queue = 0, .after = unknown, .owner = 0, .completion = {}, .next = nullptr}); }), HAYLEN_RESULT_STALE);
     ASSERT_TRUE(fixture.frameUntil([&ended] { return ended.size() == 4; }));
     EXPECT_EQ(ended.back().job, later);
+}
+
+// The engine part of a plugin reads the section of `haylen.json` that the `sections` of its `plugin.json` describe, and an empty text for a section that the app leaves out.
+TEST_F(ContractServicesTest, HandsPluginsTheSectionsOfHaylenJsonThatTheyRead) {
+    // clang-format off
+    test::EngineFixture fixture({
+        {"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "plugins": {"maps": {}}, "maps": {"style": "dark"}})"},
+        {"plugins/maps/plugin.json", R"({"contract": 1, "id": "maps", "name": "Maps", "version": "1.0.0", "description": "Draws maps.", "platforms": ["macos"], "sections": {"maps": {"type": "object"}}})"},
+    });
+    // clang-format on
+    const AppConfigClient config = find<AppConfigClient>(fixture.engine());
+    EXPECT_EQ(Json::parse(config.getSection("maps")), Json::parse(R"({"style": "dark"})"));
+    EXPECT_TRUE(config.getSection("weather").empty());
 }
 
 TEST_F(ContractServicesTest, ReadsSkipsAndRefusesTheStructsThatACallChains) {

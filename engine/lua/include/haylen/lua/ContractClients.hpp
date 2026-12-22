@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2d5d446ddcd3c347a088bb4f87a8118f1283e3c536724784353c94b574dc64a8`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2ce8a0e51e74a0a812e01f25c014440a42cb532b05dcc91a17d1d0ae55a0bf14`.
 #pragma once
 
 #include <array>
@@ -31,6 +31,7 @@
 #include "haylen/lua/audio/SoundClientBinding.hpp"
 #include "haylen/lua/audio/TapClientBinding.hpp"
 #include "haylen/lua/conversation/ConversationsClientBinding.hpp"
+#include "haylen/lua/core/AppConfigClientBinding.hpp"
 #include "haylen/lua/core/BackgroundTaskClientBinding.hpp"
 #include "haylen/lua/core/BackgroundTasksClientBinding.hpp"
 #include "haylen/lua/core/EventsClientBinding.hpp"
@@ -187,6 +188,7 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::audio::SinkClientBinding::kMetatable, haylen::lua::audio::SinkClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::conversation::ConversationsClientBinding::kMetatable, haylen::lua::conversation::ConversationsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::core::PluginsClientBinding::kMetatable, haylen::lua::core::PluginsClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::core::AppConfigClientBinding::kMetatable, haylen::lua::core::AppConfigClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::core::LogClientBinding::kMetatable, haylen::lua::core::LogClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::core::TypesClientBinding::kMetatable, haylen::lua::core::TypesClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::core::EventsClientBinding::kMetatable, haylen::lua::core::EventsClientBinding::getMethods());

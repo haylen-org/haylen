@@ -41,6 +41,7 @@
 #include "platform/EnginePlatform.hpp"
 #include "platform/LaunchOptions.hpp"
 #include "platform/LaunchStack.hpp"
+#include "platform/PluginManifest.hpp"
 #include "platform/RuntimeServices.hpp"
 #include "platform/SdkShaders.hpp"
 #include "platform/SystemStateService.hpp"
@@ -395,7 +396,8 @@ Player::App Player::load(const std::function<std::shared_ptr<io::Package>()>& op
         const core::AppConfig::EnginePlugins enginePlugins = core::AppConfig::readEnginePlugins(*app.package);
         app.plugins.emplace(core::Engine::createPlugins(getEngineSetup(), *app.application, Process::getCurrent().getBuiltIns(), enginePlugins, Process::getCurrent().getAppPlugins(), app.package));
         app.plugins->check(core::PluginDefinition::Scope::Engine);
-        app.config = core::AppConfig::fromPackage(*app.package, app.plugins->getConfigSections());
+        const std::vector<std::string> sections = PluginManifest::readConfigSections(*app.plugins, *app.package);
+        app.config = core::AppConfig::fromPackage(*app.package, std::vector<std::string_view>(sections.begin(), sections.end()));
         app.application->configure(app.config);
     } catch (const std::exception& error) {
         if (app.package == nullptr) {

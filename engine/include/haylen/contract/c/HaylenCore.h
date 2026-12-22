@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `d5ef1b53d4ea37a6212750e0caebdd24b550af50fd85017a0186bbcabdbecdfc`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `1166c6b367f60529596abc95a23d04bad4309b9b4041027d2696fe7ac65e4687`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -438,6 +438,15 @@ typedef struct HaylenCorePluginsTable {
     // Describes the plugin at a place of the start order.
     HaylenResult (*describe)(void* self, uint32_t index, HaylenCorePluginsInfo* result, HaylenError* error);
 } HaylenCorePluginsTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenCoreAppConfigTable`.
+static const char HAYLEN_CORE_APP_CONFIG_SERVICE[] = "haylen.core.AppConfig";
+
+// The sections of `haylen.json` that the plugins of the app read, which the `sections` of their `plugin.json` and the sections that their definitions read name, as the engine read them when the app started.
+typedef struct HaylenCoreAppConfigTable {
+    // Returns the JSON text of a section of `haylen.json` that a plugin of the app reads, as `haylen.json` writes it, or an empty text when `haylen.json` has no section of that name.
+    HaylenString (*getSection)(void* self, HaylenString name);
+} HaylenCoreAppConfigTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenCoreLogTable`.
 static const char HAYLEN_CORE_LOG_SERVICE[] = "haylen.core.Log";

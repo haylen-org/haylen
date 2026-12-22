@@ -24,6 +24,7 @@
 #include "core/kernel/StageHooksService.hpp"
 #include "haylen/assets/AssetsClient.hpp"
 #include "haylen/assets/TypesClient.hpp"
+#include "haylen/core/AppConfigClient.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/EventsClient.hpp"
 #include "haylen/core/FramesClient.hpp"
@@ -144,6 +145,7 @@ Engine::Engine(const Setup& setup, std::unique_ptr<gpu::Device> device, std::sha
 
     // The engine, its plugin set and the services of the contract that belong to one engine are services of the engine, and the plugins of the process start their parts of the engine first.
     LifetimesService& lifetimes = current.kernel.getLifetimes();
+    current.appConfigService = std::make_unique<AppConfigService>(current.config);
     current.typesService = std::make_unique<TypesService>(current.types);
     current.eventsService = std::make_unique<EventsService>(current.events, current.types, lifetimes);
     current.jobsService = std::make_unique<JobsService>(*current.jobs, lifetimes);
@@ -157,6 +159,7 @@ Engine::Engine(const Setup& setup, std::unique_ptr<gpu::Device> device, std::sha
     current.assetsService = std::make_unique<assets::AssetsService>(*current.assets, lifetimes);
     current.services.set(kService, {nullptr, this});
     current.services.set(PluginsClient::kName, current.pluginsService.getObject());
+    current.services.set(AppConfigClient::kName, current.appConfigService->getObject());
     current.services.set(TypesClient::kName, current.typesService->getObject());
     current.services.set(EventsClient::kName, current.eventsService->getObject());
     current.services.set(JobsClient::kName, current.jobsService->getObject());

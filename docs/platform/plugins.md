@@ -148,6 +148,7 @@ The tooling loads every plugin that `haylen.json` lists from where its entry tak
 - A plugin written for a newer version of the plugin contract than the one of the engine.
 - A plugin whose dependency `haylen.json` does not list, or lists in an older version or another major version.
 - A permission that two plugins of the app declare.
+- A key of `haylen.json` that is no key of Haylen and no section of a plugin of the app, or a section whose value its schema refuses, as [sections of haylen.json](#sections-of-haylenjson) lists.
 - A value for a parameter that the plugin does not declare.
 - A value of the wrong type.
 - A required parameter without a value for the platform.
@@ -189,6 +190,24 @@ The key `plugins` maps the id of every plugin that the app uses to its entry, wh
 An entry without `path`, `git` and `archive` is the folder `plugins/<id>/` of the app. The `id` of the `plugin.json` equals the key of its entry. The values of `parameters` are plain JSON values, and a parameter that the app leaves out takes its default. The README of every plugin lists its parameters.
 
 A `file` parameter is a path relative to the app folder. Files such as `Services-Info.plist` and `services.json` belong outside `source/` and `content/`, for example under `config/`. So they never ship in the package, and the backends copy them into the generated projects that need them.
+
+### Sections of haylen.json
+
+A plugin takes settings that apply to the whole app, and not to one platform, from a section of `haylen.json` that bears a name of its own, such as `maps`. The `sections` of its [`plugin.json`](../reference/plugin-json.md#sections) name the section and give the JSON Schema of its value.
+
+```json
+{
+    "plugins": {"maps": {}},
+    "maps": {"style": "dark", "zoom": 12}
+}
+```
+
+When the app builds, the tooling first refuses a section that takes the name of a key of Haylen, a section that two plugins of the app declare and a schema that is no valid JSON Schema. Then it checks every key of `haylen.json` that is no key of Haylen against the sections of the plugins of the app, and fails with every problem at once:
+
+- A key that no plugin of the app reads, with the advice to remove it or to add the plugin that reads it.
+- A value that the schema of its section refuses, with the key as the app writes it, such as `maps.style`, and the plugin that reads the section.
+
+When the app runs, the engine keeps the sections of the plugins that `plugins/<id>/plugin.json` of the package describes, next to the sections that the definitions of plugins name in `configSections`. The engine part of a plugin reads a section as JSON text through `getSection` of the service `haylen.core.AppConfig`, which answers an empty text when `haylen.json` has no such section, and the Lua part reads it as a table with [`plugins.section`](../lua-api/plugins.md#pluginssectionname).
 
 ### References
 

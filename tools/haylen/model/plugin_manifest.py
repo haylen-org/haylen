@@ -37,6 +37,8 @@ class PluginManifest:
     permissions: tuple[str, ...]
     parameters: Mapping[str, PluginParameter]
     contributions: tuple[Contribution, ...]
+    # The sections of `haylen.json` that the plugin reads, each with the JSON Schema that the tooling checks it with.
+    sections: Mapping[str, Mapping[str, object]]
 
     @staticmethod
     def load(folder: Path) -> PluginManifest:
@@ -67,6 +69,7 @@ class PluginManifest:
             permissions=tuple(document.get("permissions", ())),
             parameters=Frozen.freeze(parameters),
             contributions=contributions,
+            sections=Frozen.freeze(document.get("sections", {})),
         )
         problems = manifest.problems()
         if problems:

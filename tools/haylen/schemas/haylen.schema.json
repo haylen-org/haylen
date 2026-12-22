@@ -4,6 +4,7 @@
     "description": "The manifest of a Haylen app, which the tooling and the engine read.",
     "type": "object",
     "additionalProperties": false,
+    "patternProperties": {"^[a-z][A-Za-z0-9]*$": {"description": "A section that a plugin of the app reads, which the sections of its plugin.json describe and check."}},
     "properties": {
         "name": {"type": ["string", "null"], "description": "The name that people read, \"Haylen App\" when it is missing, empty or null."},
         "identifier": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9-]*(\\.[A-Za-z][A-Za-z0-9-]*)+$", "description": "The reverse domain identifier, such as \"com.example.game\", which every Release build, app for a device and store package needs. An app without one takes an identifier that the tooling generates for its folder."},

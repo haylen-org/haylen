@@ -1,9 +1,12 @@
 #include "platform/PluginManifest.hpp"
 
 #include <cstdint>
+#include <ranges>
 #include <stdexcept>
 
+#include "haylen/core/AppConfig.hpp"
 #include "haylen/core/JsonValidator.hpp"
+#include "haylen/core/PluginSet.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/io/Path.hpp"
 
@@ -27,7 +30,22 @@ PluginManifest PluginManifest::read(const io::Package& package, std::string_view
     read.version = version->get<std::string>();
     read.dependencies = readDependencies(manifest, path);
     read.defaults = readDefaults(manifest, path);
+    read.sections = readSectionNames(manifest, path);
     return read;
+}
+
+std::vector<std::string> PluginManifest::readConfigSections(const core::PluginSet& plugins, const io::Package& package) {
+    std::vector<std::string> names;
+    for (const std::string_view name : plugins.getConfigSections()) {
+        names.emplace_back(name);
+    }
+
+    for (const std::string& id : core::AppConfig::readPlugins(package) | std::views::keys) {
+        const std::vector<std::string>& declared = read(package, id).getSections();
+        names.insert(names.end(), declared.begin(), declared.end());
+    }
+
+    return names;
 }
 
 const std::string& PluginManifest::getVersion() const noexcept {
@@ -40,6 +58,28 @@ const std::vector<std::string>& PluginManifest::getDependencies() const noexcept
 
 const core::Json& PluginManifest::getDefaults() const noexcept {
     return defaults;
+}
+
+const std::vector<std::string>& PluginManifest::getSections() const noexcept {
+    return sections;
+}
+
+std::vector<std::string> PluginManifest::readSectionNames(const core::Json& manifest, const std::string& path) {
+    const auto declared = manifest.find("sections");
+    if (declared == manifest.end()) {
+        return {};
+    }
+
+    if (!declared->is_object()) {
+        throw std::runtime_error("The \"sections\" of \"" + path + "\" in the package is not an object of the sections of \"haylen.json\" that the plugin reads, each with its JSON Schema.");
+    }
+
+    std::vector<std::string> names;
+    for (const auto& item : declared->items()) {
+        names.push_back(item.key());
+    }
+
+    return names;
 }
 
 // The contract is the version of the plugin contract of Haylen that the plugin was written for, a whole number from 1.

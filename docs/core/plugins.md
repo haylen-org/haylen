@@ -12,7 +12,7 @@ A plugin describes itself in a `HaylenPluginDefinition`:
 - `scope`, which says whether the plugin starts with each engine or once for the process, as [scopes](#scopes) describes.
 - `id`, `name` and `version`. The id names the plugin in every sentence of the engine, such as `haylen.ui` or `my-studio.leaderboards`, and follows the grammar of [ids](#ids).
 - `provisions`, the services that the plugin provides or wraps, and `requirements`, the services that it uses.
-- `configSections`, the sections of `haylen.json` that the plugin reads, which the engine keeps for it instead of refusing them.
+- `configSections`, the sections of `haylen.json` that the plugin reads, which the engine keeps for it instead of refusing them. The plugin reads each one as JSON text through `getSection` of the service `haylen.core.AppConfig`, and a plugin whose `plugin.json` describes its sections, as [sections of haylen.json](../platform/plugins.md#sections-of-haylenjson) explains, has them kept without naming them here.
 - `stages`, the hooks that run in the stages of each frame, and `launchHooks`, the hooks of the launch phases of the process.
 - `start` and `stop`, and for a plugin of the process `startProcess` and `stopProcess`.
 

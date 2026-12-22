@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 159 of the contract.
+The engine follows version 160 of the contract.
 
 ## The context ai
 
@@ -1184,6 +1184,16 @@ What the plugin set knows of a plugin, whose texts stay valid while the plugin i
 | `version` | `string` | The version of the plugin. |
 | `scope` | `enum<Scope>` | The scope of the plugin. |
 | `started` | `bool` | Whether the plugin runs now. |
+
+### `haylen.core.AppConfig`
+
+A singleton service. The sections of `haylen.json` that the plugins of the app read, which the `sections` of their `plugin.json` and the sections that their definitions read name, as the engine read them when the app started. The C++ layer calls it through `core::AppConfigClient` and implements it through `core::AppConfigProvider`.
+
+In Lua: the module `haylen.plugins` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getSection(name: string)` | `string` | `frame` | None | Returns the JSON text of a section of `haylen.json` that a plugin of the app reads, as `haylen.json` writes it, or an empty text when `haylen.json` has no section of that name. |
 
 ### `haylen.core.Log`
 

@@ -41,10 +41,22 @@ if geocoder then
 end
 ```
 
+### plugins.section(name)
+
+Returns a new table of the section of `haylen.json` under the string `name` that a plugin of the app reads, such as `'maps'`, or `nil` when `haylen.json` has no section of that name. A plugin reads a section when the `sections` of its [`plugin.json`](../reference/plugin-json.md#sections) describe it or its definition names it, and the [plugins guide](../platform/plugins.md#sections-of-haylenjson) explains how the tooling checks it. The Lua part of a plugin reads its settings this way.
+
+```lua
+local plugins = require('haylen.plugins')
+
+local settings = plugins.section('maps') or {}
+local style = settings.style or 'light'
+```
+
 ## Errors
 
 | Message | Cause |
 | --- | --- |
+| `bad argument #1 to 'section' (string expected, got <type>)` | The name of `plugins.section` is not a string. |
 | `bad argument #1 to 'service' (string expected, got <type>)` | The name of `plugins.service` is not a string. |
 | `The service "<name>" holds an object of a type that the app never registered.` | The plugin that published the service handed an object of a type that is not in the type registry. |
 | `The "<type>" is no longer usable, since whoever made it let go of it. Stop using it once it ends.` | A script used a service after its plugin let go of the object. |

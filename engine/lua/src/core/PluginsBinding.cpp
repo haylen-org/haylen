@@ -8,10 +8,12 @@
 #include <stdexcept>
 #include <string_view>
 
+#include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/PluginsClient.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/lua/Binding.hpp"
+#include "haylen/lua/JsonConverter.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
 #include "haylen/lua/ServiceClient.hpp"
@@ -70,9 +72,24 @@ int PluginsBinding::service(lua_State* L) {
     return 1;
 }
 
+// Returns a new table of a section of `haylen.json` that a plugin of the app reads with `section(name)`, or nil when `haylen.json` has no section of that name.
+int PluginsBinding::section(lua_State* L) {
+    const std::string_view name = Stack::read<std::string_view>(L, 1);
+    const haylen::core::AppConfig& config = Runtime::getEngine(L).getConfig();
+    const auto found = config.sections.find(name);
+    if (found == config.sections.end()) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    JsonConverter::push(L, found->second);
+    return 1;
+}
+
 int PluginsBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
         {"list", &Binding::native<&list>},
+        {"section", &Binding::native<&section>},
         {"service", &Binding::native<&service>},
         {nullptr, nullptr},
     };

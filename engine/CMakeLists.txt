@@ -372,6 +372,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/JsonReader.cpp
   src/core/JsonValidator.cpp
   src/core/Kernel.cpp
+  src/core/kernel/AppConfigService.cpp
   src/core/kernel/BackgroundTasksService.cpp
   src/core/kernel/EventsService.cpp
   src/core/kernel/FrameRunner.cpp

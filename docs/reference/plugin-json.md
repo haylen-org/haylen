@@ -18,6 +18,7 @@ This page lists every key of `plugin.json`, the manifest of a native plugin, wit
 | `permissions` | No | The names of the [permissions](../platform/plugins.md#permissions) that the plugin owns, in camelCase, such as `camera`, and no two plugins of an app declare the same name. |
 | `parameters` | No | The values that an app gives the plugin in `haylen.json`, by name in camelCase. |
 | `contributions` | No | What the plugin brings to the projects of its platforms, as a list of [contributions](#contributions). |
+| `sections` | No | The [sections](#sections) of `haylen.json` that the plugin reads, by name in camelCase, each with the JSON Schema of its value. |
 
 ## Parts
 
@@ -64,6 +65,27 @@ Each parameter is an object with these keys:
 | `default` | No | The value of an optional parameter that the app leaves out, of the type of the parameter. |
 
 A value that differs per platform uses one parameter per platform, such as `iosAppId` and `androidAppId`. So nothing resolves platform values while the app runs.
+
+## Sections
+
+The key `sections` maps the name of each section of `haylen.json` that the plugin reads to the JSON Schema of its value, so the tooling checks the section when the app builds and the engine keeps it for the plugin when the app runs, as [sections of haylen.json](../platform/plugins.md#sections-of-haylenjson) explains.
+
+```json
+{
+    "sections": {
+        "maps": {
+            "type": "object",
+            "properties": {
+                "style": {"enum": ["light", "dark"]},
+                "zoom": {"type": "number", "minimum": 1, "maximum": 20}
+            },
+            "additionalProperties": false
+        }
+    }
+}
+```
+
+A section is named in camelCase, never takes the name of a key of Haylen, such as `window` or `plugins`, and belongs to one plugin of the app. Its schema is any JSON Schema of the draft 2020-12.
 
 ## Placeholders
 

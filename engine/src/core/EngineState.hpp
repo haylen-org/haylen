@@ -12,6 +12,7 @@
 #include "assets/AssetsService.hpp"
 #include "assets/TypesService.hpp"
 #include "core/ErrorScreen.hpp"
+#include "core/kernel/AppConfigService.hpp"
 #include "core/kernel/EventsService.hpp"
 #include "core/kernel/FrameRunner.hpp"
 #include "core/kernel/FramesService.hpp"
@@ -78,6 +79,7 @@ struct EngineState {
     ServiceRegistry services;
     PluginsService pluginsService;
     // The services of the contract that belong to this engine, made once the parts they serve exist.
+    std::unique_ptr<AppConfigService> appConfigService;
     std::unique_ptr<TypesService> typesService;
     std::unique_ptr<EventsService> eventsService;
     std::unique_ptr<JobsService> jobsService;
