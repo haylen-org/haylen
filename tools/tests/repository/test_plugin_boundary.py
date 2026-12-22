@@ -5,9 +5,10 @@ from tests.support.engine_sources import EngineSources
 
 
 class PluginBoundaryTest:
-    """Each plugin lives in the folder of the subsystem that it wires into the engine, the folder `plugins` holds only the plugin set, which adds the built-in plugins to every engine, and a plugin whose header stays private to its folder is reached only from that folder and from the places that add plugins to a set, so every other folder reaches a plugin through its service and its public header."""
+    """Each plugin lives in the folder of the subsystem that it wires into the engine as a `final` class, so a plugin replaces a part of the engine through its service and never by deriving from it, the folder `plugins` holds only the plugin set, which adds the built-in plugins to every engine, and a plugin whose header stays private to its folder is reached only from that folder and from the places that add plugins to a set, so every other folder reaches a plugin through its service and its public header."""
 
     PLUGIN_CLASS = re.compile(r"^class (\w+)(?: final)? : public (?:haylen::)?(?:core::)?Plugin\b", re.MULTILINE)
+    OPEN_PLUGIN_CLASS = re.compile(r"^class (\w+) : public (?:haylen::)?(?:core::)?Plugin\b", re.MULTILINE)
     INCLUDE = re.compile(r'^\s*#\s*include\s*"([^"]+)"', re.MULTILINE)
     CODE = re.compile(r"engine/(?:include/haylen|src|lua/include/haylen/lua|lua/src)/")
     PRIVATE = re.compile(r"engine/(?:lua/)?src/")
@@ -30,6 +31,16 @@ class PluginBoundaryTest:
     def misplaced_plugins(sources: dict[str, str]) -> list[str]:
         """The plugins that live in the folder of the plugin set instead of the folder of their subsystem."""
         return sorted(f"{plugin} in {header}" for plugin, header in PluginBoundaryTest.plugins(sources).items() if header.startswith(PluginBoundaryTest.PLUGINS_FOLDERS))
+
+    @staticmethod
+    def open_plugins(sources: dict[str, str]) -> list[str]:
+        """The plugin classes of the engine and of its Lua layer that are not `final`."""
+        return sorted(
+            f"{match.group(1)} in {name}"
+            for name, text in sources.items()
+            if PluginBoundaryTest.CODE.match(name) and name.endswith(".hpp")
+            for match in PluginBoundaryTest.OPEN_PLUGIN_CLASS.finditer(text)
+        )
 
     @staticmethod
     def strays(names: list[str]) -> list[str]:
@@ -69,6 +80,10 @@ class PluginBoundaryTest:
         misplaced = PluginBoundaryTest.misplaced_plugins(EngineSources.read())
         assert misplaced == [], f"These plugins live in the folder of the plugin set. Move each one into the folder and namespace of its subsystem: {misplaced}."
 
+    def test_every_plugin_of_the_engine_is_final(self):
+        open_plugins = PluginBoundaryTest.open_plugins(EngineSources.read())
+        assert open_plugins == [], f"These plugins of the engine are not final. Mark each one final, so a plugin replaces it through its service: {open_plugins}."
+
     def test_the_folders_of_the_plugin_set_hold_only_the_plugin_set(self):
         strays = PluginBoundaryTest.strays(list(EngineSources.read()))
         assert strays == [], f"The folders of the plugin set hold only the plugin set. Move these files into the folder of their subsystem: {strays}."
@@ -89,8 +104,10 @@ class PluginBoundaryTest:
             "engine/src/score/LeaderPlugin.hpp": "namespace haylen::score {\nclass LeaderPlugin final : public core::Plugin {};\n}\n",
             "engine/src/score/Leaders.cpp": '#include "score/LeaderPlugin.hpp"\n',
             "engine/src/ui/Ranking.cpp": '#include "score/LeaderPlugin.hpp"\n',
+            "engine/include/haylen/score/BoardPlugin.hpp": "namespace haylen::score {\nclass BoardPlugin : public core::Plugin {};\n}\n",
         }
         assert PluginBoundaryTest.misplaced_plugins(sources) == ["ScorePlugin in engine/include/haylen/plugins/ScorePlugin.hpp"]
         assert PluginBoundaryTest.strays(list(sources)) == ["engine/include/haylen/plugins/ScorePlugin.hpp", "engine/src/plugins/ScorePlugin.cpp"]
         assert PluginBoundaryTest.includes_of_plugins(sources) == ["engine/src/ui/Board.cpp includes haylen/plugins/ScorePlugin.hpp"]
         assert PluginBoundaryTest.reaches_of_private_plugins(sources) == ["engine/src/ui/Ranking.cpp includes score/LeaderPlugin.hpp"]
+        assert PluginBoundaryTest.open_plugins(sources) == ["BoardPlugin in engine/include/haylen/score/BoardPlugin.hpp"]

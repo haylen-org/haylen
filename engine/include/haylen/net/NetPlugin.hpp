@@ -45,8 +45,8 @@ namespace haylen::net {
 // The plugin ends the connections of its WebSocket and WebTransport servers and its UDP sessions when the app stops, and an app that redraws on change updates once something reached one of them.
 // The plugin reads `haylen.platform.Network` where the platform provides it: the failures of every socket end with the sentence that the platform reports while the project of the app lacks what network access needs, and a socket that the platform blocked, such as one that Local Network Protection of Android drops, fails with the reason the platform gives. Its WebSockets connect through `haylen.platform.WebSockets` where the platform provides it, such as the page of a browser. Its WebRTC sessions connect through `haylen.platform.PeerConnections` and its WebTransport sessions through `haylen.platform.WebTransports`, and an app that redraws on change updates once something reached one of them.
 // The plugin provides `haylen.net.Transports`, `haylen.net.Matchmakers` and `haylen.net.Authenticators`, where plugins add their transports, matchmakers and authenticators by name, such as those of a store or a cloud service, which the app then reaches by those names.
-// A plugin that replaces the network of the engine derives from it and provides its service under an id of its own.
-class NetPlugin : public core::Plugin, public SocketsProvider {
+// A plugin that replaces a part of the network provides or wraps a service of the contract, such as `haylen.net.Sockets`, under an id of its own.
+class NetPlugin final : public core::Plugin, public SocketsProvider {
   public:
     static constexpr std::string_view kService = "haylen.net.Net";
 

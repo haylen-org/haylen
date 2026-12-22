@@ -29,6 +29,8 @@
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/graphics/VideoPlugin.hpp"
 #include "haylen/net/NetPlugin.hpp"
+#include "haylen/net/SocketsClient.hpp"
+#include "haylen/net/SocketsProvider.hpp"
 #include "runtime/Player.hpp"
 #include "support/DefinedPlugin.hpp"
 #include "support/EngineFixture.hpp"
@@ -37,7 +39,7 @@
 
 namespace haylen::core {
 
-// The plugins of an engine: a plugin of C that reaches the engine through the contract alone, an app that replaces a built-in, wrappers that stack in front of a service, and the order in which plugins start.
+// The plugins of an engine: a plugin of C that reaches the engine through the contract alone, an app that replaces a service of a built-in, wrappers that stack in front of a service, and the order in which plugins start.
 class EnginePluginsTest : public ::testing::Test {
   protected:
     // A fixture whose app adds its plugins at the start and at every restart.
@@ -46,13 +48,19 @@ class EnginePluginsTest : public ::testing::Test {
         explicit Fixture(std::function<void(PluginSet&)> configure) : EngineFixture({}, nullptr, {}, [configure = std::move(configure)] { return std::make_unique<test::TestApplication>(nullptr, configure); }) {}
     };
 
-    // The network of an app, which replaces the built-in one.
-    class Network final : public net::NetPlugin {
+    // The sockets of an app, which provide `haylen.net.Sockets` in place of the network of the engine.
+    class Sockets final : public Plugin, public net::SocketsProvider {
       public:
         void define(PluginDefinition& definition) override {
-            NetPlugin::define(definition);
-            definition.setId("test.net");
+            definition.setId("test.sockets");
+            definition.provide(net::SocketsClient::kName, SocketsProvider::getObject());
         }
+
+        std::uint64_t getOpenSocketCount() noexcept override {
+            return kOpenSockets;
+        }
+
+        static constexpr std::uint64_t kOpenSockets = 7;
     };
 
     // The table of the service `test.Adder`, which plugins provide and wrap through the layer of C.
@@ -193,7 +201,7 @@ TEST_F(EnginePluginsTest, RunsAPluginOfCThroughTheContract) {
 
 TEST_F(EnginePluginsTest, RefusesTwoProvidersOfAServiceWithoutAChoice) {
     test::EngineFixture fixture;
-    test::TestApplication application(nullptr, [](PluginSet& set) { set.add(std::make_unique<Network>()); });
+    test::TestApplication application(nullptr, [](PluginSet& set) { set.add(std::make_unique<Sockets>()); });
     const PluginSet set = Engine::createPlugins(platform::Player::getEngineSetup(), application, AppPlugins::getBuiltIns());
 
     try {
@@ -202,19 +210,20 @@ TEST_F(EnginePluginsTest, RefusesTwoProvidersOfAServiceWithoutAChoice) {
     } catch (const PluginSet::Error& error) {
         EXPECT_EQ(error.getProblem(), PluginSet::Error::Problem::TwoProviders);
         EXPECT_NE(std::string_view(error.what()).find("\"haylen.net\""), std::string_view::npos) << error.what();
-        EXPECT_NE(std::string_view(error.what()).find("\"test.net\""), std::string_view::npos) << error.what();
+        EXPECT_NE(std::string_view(error.what()).find("\"test.sockets\""), std::string_view::npos) << error.what();
     }
 }
 
-TEST_F(EnginePluginsTest, ReplacesABuiltInWithAPluginOfTheApp) {
+TEST_F(EnginePluginsTest, ReplacesAServiceOfABuiltInWithAPluginOfTheApp) {
     // clang-format off
     Fixture fixture([](PluginSet& set) {
-        set.remove("haylen.net");
-        set.add(std::make_unique<Network>());
+        set.add(std::make_unique<Sockets>());
+        set.choose(net::SocketsClient::kName, "test.sockets");
     });
     // clang-format on
 
-    EXPECT_NE(dynamic_cast<Network*>(fixture.engine().findService<net::NetPlugin>()), nullptr);
+    EXPECT_EQ(fixture.engine().getClient<net::SocketsClient>().getOpenSocketCount(), Sockets::kOpenSockets);
+    EXPECT_NE(fixture.engine().findService<net::NetPlugin>(), nullptr);
 }
 
 TEST_F(EnginePluginsTest, ChoosesTheProviderOfAServiceThatTwoPluginsProvide) {

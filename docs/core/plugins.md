@@ -496,25 +496,32 @@ class LogCounter final : public haylen::core::Plugin, public haylen::core::LogPr
 
 ## Replacing a built-in
 
-An app replaces a built-in part with a plugin of its own that provides the same service: it removes the built-in by its id and adds its plugin, or keeps both and chooses the provider of the service. The built-in plugins of C++ provide the source-only service of their class, so a replacement derives from the class of the built-in.
+An app replaces a part of the engine with a plugin of its own that provides or wraps the `haylen.` service of that part under an id of its own, since only the engine takes the prefix `haylen.` and the classes of the built-in plugins are `final`. The engine and the Lua bindings call every service of the contract through the client that the set resolves, so the provider or the wrapper of the app answers every call of the engine, of the scripts and of other plugins. A plugin that provides the service keeps the built-in in the set, and the app chooses which provider serves it.
 
 ```cpp
-// The network of the app, which provides the service of the built-in network under an id of its own.
-class StudioNetwork final : public haylen::net::NetPlugin {
+// The sockets of the app, which count the sockets of a network of its own.
+class StudioSockets final : public haylen::core::Plugin, public haylen::net::SocketsProvider {
   public:
     void define(haylen::core::PluginDefinition& definition) override {
-        NetPlugin::define(definition);
-        definition.setId("my-studio.net");
+        definition.setId("my-studio.sockets");
+        definition.provide(haylen::net::SocketsClient::kName, SocketsProvider::getObject());
     }
+
+    std::uint64_t getOpenSocketCount() noexcept override {
+        return studioNetwork.getOpenCount();
+    }
+
+  private:
+    StudioNetwork studioNetwork;
 };
 
 void App::configurePlugins(haylen::core::PluginSet& set) {
-    set.remove("haylen.net");
-    set.add(std::make_unique<StudioNetwork>());
+    set.add(std::make_unique<StudioSockets>());
+    set.choose(haylen::net::SocketsClient::kName, "my-studio.sockets");
 }
 ```
 
-Without the `remove`, the set holds two providers of each service of the network, `haylen.net.Net`, `haylen.net.Sockets`, `haylen.net.Transports`, `haylen.net.Matchmakers` and `haylen.net.Authenticators`, and the engine refuses it with the problem `TwoProviders` and both ids, unless the app chooses the plugin for each service, such as with `set.choose(haylen::net::NetPlugin::kService, "my-studio.net")` and `set.choose(haylen::net::SocketsClient::kName, "my-studio.net")`.
+Without the `choose`, the set holds two providers of `haylen.net.Sockets` and the engine refuses it with the problem `TwoProviders` and both ids. A plugin that changes one detail of a service wraps it instead, as [wrapping a service](#wrapping-a-service) shows, and needs no choice. An app that leaves a part of the engine out removes its plugin by id, such as `set.remove("haylen.video")`, or names it in `engine.remove` of `haylen.json`.
 
 A Lua app replaces a service of the contract without C++: the [plugin file](../platform/plugins.md#services-of-the-contract-in-lua) of a plugin gives the service from a table when `parts.lua.provides` of its `plugin.json` declares it, and `engine.choose` of `haylen.json` picks it over the provider of the engine.
 
