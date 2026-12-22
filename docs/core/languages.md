@@ -98,7 +98,7 @@ The tooling reads the contribution on every platform:
 - The verification of a Release build fails when the product or its protected release holds a file with one of the `extensions` of a runtime, since a release ships the code of a language only as its compiler writes it, as a Lua app ships bytecode.
 - A runtime whose `modes` hold only `justInTime` compiles the code of an app into machine code as it runs, so it needs the capability `executableMemory` of the system. A build for a target whose SDK lacks the capability, such as iOS, tvOS and visionOS, stops with the reason. A runtime that also interprets or compiles ahead of time runs there.
 
-An app of the kind of a runtime builds as a Lua app does, through the player of the engine, which asks the runtime of its kind for its application.
+An app of the kind of a runtime holds no Lua. The player of the engine asks the runtime of its kind for its application, so the binary of the app links the engine and the engine parts of its plugins without the Lua layer, on every target. The list of plugins that the tooling writes into every build, `HaylenAppPlugins.cpp`, defines the application of the program, which the player makes only for a Lua or a C++ app, such as one that the app launches, and which fails such an app with a sentence that names the kind of the runtime. The `player` target plays the app in the desktop player of the SDK, which loads the engine part of the runtime from the list of `--plugins`, and its verification looks for the entry or the code that the compiler wrote for it.
 
 ## Compiled code
 

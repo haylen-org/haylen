@@ -102,7 +102,7 @@ class AndroidProject:
         files |= AndroidSplash.files(self.product.app)
         files |= AndroidAutomotiveApp.files(self.product)
         files[AndroidNativeBuild.CMAKE_LISTS] = self.native.cmake_lists(release is not None, PrefixMaps.of(self.product, self.folders)).encode()
-        files[AndroidNativeBuild.PLUGINS] = EnginePartList.source(self.product.primary.engine_parts, self.product.primary.built_in_plugins, self.product.app.runs_lua).encode()
+        files[AndroidNativeBuild.PLUGINS] = EnginePartList.source(self.product.primary.engine_parts, self.product.primary.built_in_plugins, self.product.app).encode()
         files[AndroidNativeBuild.LINKED_LIBRARIES] = LinkedLibraryList.source({}).encode()
         files[AndroidVerification.FILE] = AndroidVerification.of(AndroidCompanion.with_modules(self.product, self.plugins.modules)).text().encode()
         files |= self.native.prebuilt_files()

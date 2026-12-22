@@ -81,7 +81,7 @@ class DesktopProject:
                 files[DesktopLinks.MIME_PACKAGE] = (package.encode(), None)
 
         files[DesktopProject.VALUES] = (self.values(app, platform, platform == "windows" and opens).encode(), None)
-        files[EnginePartList.FILE] = (EnginePartList.source(self.product.primary.engine_parts, self.product.primary.built_in_plugins, self.product.app.runs_lua).encode(), None)
+        files[EnginePartList.FILE] = (EnginePartList.source(self.product.primary.engine_parts, self.product.primary.built_in_plugins, self.product.app).encode(), None)
         files[LinkedLibraryList.FILE] = (LinkedLibraryList.source({}).encode(), None)
         if self.bootstrap is not None:
             files[ReleaseTool.BOOTSTRAP_FILE] = (self.bootstrap, ReleaseTool.BOOTSTRAP_MODE)

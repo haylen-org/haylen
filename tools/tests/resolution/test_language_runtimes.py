@@ -34,6 +34,7 @@ class LanguageRuntimesTest:
         resolved = fixture.resolve(app)
 
         assert (manifest.kind, manifest.runtime, manifest.kind_name) == (AppKind.LUA, "tiny", "tiny")
+        assert (manifest.runs_lua, manifest.serves_debugger) == (False, True)
         assert [contribution.field("kind") for contribution in resolved.primary.of_type("languageRuntime")] == ["tiny"]
         assert "source/tiny/main.tiny" in resolved.package.files()
         assert resolved.primary.describe()["kind"] == "tiny"
@@ -110,6 +111,8 @@ class LanguageRuntimesTest:
 
         assert LanguageRuntimes.compiled_code(resolved.primary.contributions) == (".tinyc",)
         assert "source/tiny/main.tiny" not in resolved.package.files()
+        (runtime,) = resolved.primary.of_type("languageRuntime")
+        assert LanguageRuntimes.entries(runtime) == ("source/tiny/main.tinyc", "source/tiny/main.tiny")
 
     def test_a_compiler_that_is_no_compiler_of_the_plugin_or_takes_not_every_source_fails(self, tmp_path):
         fixture = ToolingFixture(tmp_path)

@@ -1,18 +1,24 @@
+from haylen.model.app_manifest import AppManifest
 from haylen.model.built_in_plugins import BuiltInPlugins
 from haylen.model.engine_part import EnginePart
 
 
 class EnginePartList:
-    """Writes `HaylenAppPlugins.cpp`, which every app of every backend compiles once: the definition of `haylen::core::AppPlugins::getEntries` with the id and the entry of the plugin contract of every engine part that the app links, in load order, each declared with `HAYLEN_PLUGIN_EXPORT` as its definition is, which the engine adds to the plugin set of every engine after its built-in plugins, or, for a part of the process scope with the services that `haylen.json` chooses it for, to the plugins of the process after the plugin of the runtime, the definition of `haylen::core::AppPlugins::getBuiltIns` with the optional built-in plugins that the app keeps, and for an app that runs Lua the definition of `haylen::lua::AppModules::getEntries` with their Lua modules, so the link of the app takes the code of those plugins alone."""
+    """Writes `HaylenAppPlugins.cpp`, which every app of every backend compiles once: the definition of `haylen::core::AppPlugins::getEntries` with the id and the entry of the plugin contract of every engine part that the app links, in load order, each declared with `HAYLEN_PLUGIN_EXPORT` as its definition is, which the engine adds to the plugin set of every engine after its built-in plugins, or, for a part of the process scope with the services that `haylen.json` chooses it for, to the plugins of the process after the plugin of the runtime, the definition of `haylen::core::AppPlugins::getBuiltIns` with the optional built-in plugins that the app keeps, for an app that runs Lua the definition of `haylen::lua::AppModules::getEntries` with their Lua modules, so the link of the app takes the code of those plugins alone, and for the app of a language runtime the application of its program, which links no Lua and plays only the apps that the runtime of its kind makes."""
 
     FILE = "HaylenAppPlugins.cpp"
 
     @staticmethod
-    def source(parts: tuple[EnginePart, ...], built_ins: tuple[BuiltInPlugins.Plugin, ...], lua: bool) -> str:
+    def source(parts: tuple[EnginePart, ...], built_ins: tuple[BuiltInPlugins.Plugin, ...], app: AppManifest) -> str:
+        lua = app.runs_lua
         modules = tuple(module for plugin in built_ins for module in plugin.modules) if lua else ()
-        includes = ["#include <array>", "#include <span>", "#include <string_view>", "", "#include <haylen/core/AppPlugins.hpp>"]
+        kind = app.runtime
+        runtime = kind is not None
+        standard = ["array", "memory", "span", "stdexcept", "string_view"] if runtime else ["array", "span", "string_view"]
+        engine = ["haylen/core/AppPlugins.hpp", "haylen/core/Application.hpp", "haylen/core/PluginSet.hpp"] if runtime else ["haylen/core/AppPlugins.hpp"]
         if lua:
-            includes.append("#include <haylen/lua/AppModules.hpp>")
+            engine.append("haylen/lua/AppModules.hpp")
+        includes = [*(f"#include <{header}>" for header in standard), "", *(f"#include <{header}>" for header in engine)]
         includes += [f"#include <{plugin.header}>" for plugin in built_ins]
         includes += [f"#include <{module.header}>" for module in modules]
         lines = [
@@ -43,7 +49,22 @@ class EnginePartList:
                 "kEntries",
                 [f'{{"{module.name}", &create<{module.cpp_class}>}}' for module in modules],
             )
+        if kind is not None:
+            lines += EnginePartList.application(kind)
         return "\n".join(lines)
+
+    @staticmethod
+    def application(kind: str) -> list[str]:
+        """The application of the program of an app of a language runtime, which the player makes only for a Lua or a C++ app, such as one that the app launches, and which refuses it, since the program holds neither."""
+        message = f'This app plays only the apps of the kind \\"{kind}\\" of its language runtime, so it plays no Lua or C++ app. Run those apps with \\"haylen app run\\".'
+        return [
+            "std::unique_ptr<haylen::core::Application> haylen::core::Application::create() {",
+            f'    throw std::invalid_argument("{message}");',
+            "}",
+            "",
+            "void haylen::core::Application::configureProcess(haylen::core::PluginSet&) {}",
+            "",
+        ]
 
     @staticmethod
     def entry(part: EnginePart) -> str:

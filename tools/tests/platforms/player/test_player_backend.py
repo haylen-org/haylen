@@ -114,6 +114,30 @@ class PlayerBackendTest:
         assert [check.name for check in failures] == ["plugins"]
         assert failures[0].outcome is VerificationCheck.Outcome.FAILED
 
+    def test_the_verification_looks_for_the_entry_of_the_language_runtime_of_the_app(self, fixture: DesktopFixture):
+        app = fixture.app({"kind": "tiny", "plugins": {"tiny": {}}}, "tiny-app")
+        (app / "source" / "tiny").mkdir(parents=True)
+        (app / "source" / "tiny" / "main.tiny").write_text("log Hello\n", encoding="utf-8")
+        runtime = {
+            "type": "languageRuntime",
+            "platforms": ["macos", "windows", "linux"],
+            "kind": "tiny",
+            "folder": "source/tiny",
+            "extensions": [".tiny"],
+            "entry": "source/tiny/main.tiny",
+            "modes": ["interpreted"],
+        }
+        fixture.plugin(app, "tiny", ["macos", "windows", "linux"], [runtime])
+        backend = PlayerBackend(fixture.context)
+        product = fixture.resolve(app, "player")
+        built = backend.build(backend.prepare(product, DesktopFixture.folders(product)))
+        assert backend.verify(built).passed
+
+        (built.path / "source" / "tiny" / "main.tiny").unlink()
+        failures = backend.verify(built).failures
+        assert [check.name for check in failures] == ["package"]
+        assert 'lacks "source/tiny/main.tiny"' in failures[0].detail
+
     def test_the_run_starts_the_player_of_the_sdk_in_development(self, fixture: DesktopFixture, monkeypatch: pytest.MonkeyPatch):
         monkeypatch.setattr(player_backend, "RunningApp", PlayerBackendTest.RecordedRun)
         PlayerBackendTest.RecordedRun.commands = []

@@ -232,6 +232,21 @@ class DesktopProjectTest:
         with pytest.raises(InvalidManifestError, match="which compile only on Apple platforms"):
             self.prepare(fixture, app, "linux")
 
+    def test_the_app_of_a_language_runtime_compiles_its_lists_without_lua(self, fixture: DesktopFixture):
+        app = fixture.app({"kind": "tiny", "plugins": {"tiny": {}}}, "tiny-app")
+        (app / "source" / "tiny").mkdir(parents=True)
+        (app / "source" / "tiny" / "main.tiny").write_text("log Hello\n", encoding="utf-8")
+        runtime = {"type": "languageRuntime", "platforms": ["linux"], "kind": "tiny", "folder": "source/tiny", "extensions": [".tiny"], "entry": "source/tiny/main.tiny", "modes": ["interpreted"]}
+        fixture.plugin(app, "tiny", ["linux"], [runtime])
+
+        project = self.prepare(fixture, app, "linux")
+        values = (project / "app.cmake").read_text(encoding="utf-8")
+        lists = '"${CMAKE_CURRENT_LIST_DIR}/HaylenAppPlugins.cpp" "${CMAKE_CURRENT_LIST_DIR}/HaylenAppNativeLibraries.cpp"'
+        assert f'haylen_add_app(main CPP SOURCES {lists} CONTENT "${{HAYLEN_APP_CONTENT}}")' in values
+        assert "target_sources(main" not in values
+        plugins = (project / "HaylenAppPlugins.cpp").read_text(encoding="utf-8")
+        assert "haylen::core::Application::create()" in plugins and "AppModules" not in plugins
+
     @staticmethod
     def executable(manifest: bytes) -> bytes:
         """Builds the smallest PE file whose resource section holds one application manifest."""

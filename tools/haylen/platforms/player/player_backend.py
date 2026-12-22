@@ -37,15 +37,17 @@ from haylen.native.prefix_maps import PrefixMaps
 from haylen.pipeline.generated_tree import GeneratedTree
 from haylen.pipeline.preparation import Preparation
 from haylen.platforms.player.player_prebuild import PlayerPrebuild
+from haylen.resolution.language_runtimes import LanguageRuntimes
 
 
 class PlayerBackend(PlatformBackend):
-    """The backend of the target `player`, which runs a Lua app in the desktop player of the SDK of this machine in development, with hot reload of the app and its plugins, and compiles nothing of the engine or of the app. Its preparation stages the package with every plugin at `plugins/<id>/` places the native libraries of the app and its plugins for this machine in the folder that the player searches first, and builds the engine parts of the plugins as libraries that the player loads from the list that `--plugins` names. It is the default target of Lua apps on macOS, Windows and Linux, and it ships no release, which the targets of each platform build."""
+    """The backend of the target `player`, which runs a Lua app or the app of a language runtime in the desktop player of the SDK of this machine in development, with hot reload of the app and its plugins, and compiles nothing of the engine or of the app. Its preparation stages the package with every plugin at `plugins/<id>/` places the native libraries of the app and its plugins for this machine in the folder that the player searches first, and builds the engine parts of the plugins as libraries that the player loads from the list that `--plugins` names. It is the default target of Lua apps on macOS, Windows and Linux, and it ships no release, which the targets of each platform build."""
 
     NAME = "player"
     VERSION = Repository.engine_version()
     TARGET = "player"
     SOURCE = "player"
+    LUA_ENTRY = "source/main.lua"
     # The Metal device of macOS records a frame capture only with this variable set when the process starts.
     METAL_CAPTURE: ClassVar[dict[str, str]] = {"MTL_CAPTURE_ENABLED": "1"}
     DEVICES: ClassVar[dict[str, str]] = {"macos": "This Mac", "windows": "This PC", "linux": "This computer"}
@@ -117,13 +119,16 @@ class PlayerBackend(PlatformBackend):
         )
 
     def verify(self, product: BuildProduct) -> VerificationReport:
-        """Checks the staged package: its manifest, its entry point and every plugin at `plugins/<id>/` with its manifest and Lua modules."""
+        """Checks the staged package: its manifest, its entry point, which is the Lua entry or the entry of the language runtime of its kind as its source or as the code of its compiler, and every plugin at `plugins/<id>/` with its manifest and Lua modules."""
         package = product.path
         resolved = product.prepared.product
         checks = []
-        for required in (PackageLayout.MANIFEST, "source/main.lua"):
-            if not (package / required).is_file():
-                checks.append(VerificationCheck.failed("package", f'The staged package `{Repository.shown(package)}` lacks "{required}". Prepare the app again.', PlayerBackend.SOURCE))
+        runtime = LanguageRuntimes.of_app(resolved.app, resolved.primary.contributions)
+        entries = (PlayerBackend.LUA_ENTRY,) if runtime is None else LanguageRuntimes.entries(runtime)
+        if not (package / PackageLayout.MANIFEST).is_file():
+            checks.append(VerificationCheck.failed("package", f'The staged package `{Repository.shown(package)}` lacks "{PackageLayout.MANIFEST}". Prepare the app again.', PlayerBackend.SOURCE))
+        if not any((package / entry).is_file() for entry in entries):
+            checks.append(VerificationCheck.failed("package", f'The staged package `{Repository.shown(package)}` lacks "{entries[-1]}". Prepare the app again.', PlayerBackend.SOURCE))
         for plugin in resolved.plugins:
             if not (package / "plugins" / plugin.id / PackageLayout.PLUGIN_MANIFEST).is_file():
                 checks.append(VerificationCheck.failed("plugins", f'The staged package lacks the plugin "{plugin.id}" at "plugins/{plugin.id}". Prepare the app again.', PlayerBackend.SOURCE))

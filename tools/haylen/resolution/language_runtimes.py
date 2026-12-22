@@ -1,4 +1,5 @@
 from collections.abc import Iterable
+from pathlib import PurePosixPath
 
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
@@ -79,6 +80,15 @@ class LanguageRuntimes:
         """The kind of the language runtime of an app, whose package carries `source` of the app, or nothing for a Lua or a C++ app."""
         runtime = LanguageRuntimes.of_app(app, contributions)
         return None if runtime is None else str(runtime.field("kind"))
+
+    @staticmethod
+    def entries(runtime: MergedContribution) -> tuple[str, ...]:
+        """The files that start an app of a runtime, which the engine looks for in this order: the code that the compiler of the runtime writes for the entry, when the runtime has one, and the entry as the developer writes it."""
+        entry = str(runtime.field("entry"))
+        code = runtime.field("code")
+        if code is None:
+            return (entry,)
+        return (str(PurePosixPath(entry).with_suffix(str(code))), entry)
 
     @staticmethod
     def compiled_code(contributions: Iterable[MergedContribution]) -> tuple[str, ...]:

@@ -9,7 +9,7 @@ from haylen.model.prebuilt_engine_part import PrebuiltEnginePart
 
 
 class CMakeApp:
-    """Writes the CMake text that builds the binary of an app with `haylen_add_app` in the projects that backends generate: the folder of the app, which the binary names as `app/`, the kind of the app, the C++ sources of a C++ app with its include folders and definitions and the Lua layer for one that runs Lua, the content that the app ships, for a release its bootstrap, and the list of the engine parts of its plugins with their static libraries. Values reach CMake as bracket arguments, which keep every character as it is."""
+    """Writes the CMake text that builds the binary of an app with `haylen_add_app` in the projects that backends generate: the folder of the app, which the binary names as `app/`, the kind of the app, the C++ sources of a C++ app with its include folders and definitions and the Lua layer for one that runs Lua, the generated lists as the sources of the app of a language runtime, the content that the app ships, for a release its bootstrap, and the list of the engine parts of its plugins with their static libraries. Values reach CMake as bracket arguments, which keep every character as it is."""
 
     # Objective-C compiles only on Apple platforms, whose projects take it from the section `apple`.
     OBJECTIVE_C = frozenset({".m", ".mm"})
@@ -37,9 +37,11 @@ class CMakeApp:
         server: bool = False,
     ) -> list[str]:
         """The call of `haylen_add_app` for a target, with `content`, `bootstrap` and the generated `lists` of the engine parts and of the native libraries that the app links statically as CMake expressions, the console subsystem of Windows when `console` asks for it, the dedicated server of the desktops when `server` asks for it, the include folders and definitions of a C++ app, and the engine parts that the app links. The engine parts come by architecture: a tree that builds one architecture names one, and a tree that builds several, such as the external native build of Android, names the CMake expression of its architecture in `architecture`, which picks the prebuilt library of each one. Prebuilt parts link their library of `kind`."""
-        app_lines = CMakeApp.app_lines(app, target, content, bootstrap, console, server)
+        app_lines = CMakeApp.app_lines(app, target, content, bootstrap, lists, console, server)
         primary = next(iter(parts.values()))
-        engine_lines = [f"target_sources({target} PRIVATE {lists})", *CMakeApp.engine_parts(primary, shared=False)]
+        # The lists of the app of a language runtime are its sources, since they define its application.
+        listed = [] if app.runtime is not None else [f"target_sources({target} PRIVATE {lists})"]
+        engine_lines = [*listed, *CMakeApp.engine_parts(primary, shared=False)]
         engine_lines += CMakeApp.prebuilt_parts(parts, architecture, kind)
         engine_lines += [f"target_link_libraries({target} PRIVATE {part.target})" for part in primary]
         return [*app_lines, *engine_lines]
@@ -80,12 +82,15 @@ class CMakeApp:
         return lines
 
     @staticmethod
-    def app_lines(app: AppManifest, target: str, content: str, bootstrap: str | None, console: bool, server: bool = False) -> list[str]:
+    def app_lines(app: AppManifest, target: str, content: str, bootstrap: str | None, lists: str, console: bool, server: bool) -> list[str]:
+        """The call of `haylen_add_app` with the kind of the app: the Lua player for a Lua app, the sources of a C++ app, and for the app of a language runtime the generated `lists`, whose plugin list defines its application, so its binary links no Lua."""
         release = f" BOOTSTRAP {bootstrap}" if bootstrap is not None else ""
         subsystem = " CONSOLE" if console else ""
         subsystem += " SERVER" if server else ""
         # The binary names the folder of the app as `app/`, which `haylen_add_app` maps.
         folder = f"set(HAYLEN_APP_SOURCE_DIR {CMakeApp.text(app.folder.as_posix())})"
+        if app.runtime is not None:
+            return [folder, f"haylen_add_app({target} CPP{subsystem} SOURCES {lists} CONTENT {content}{release})"]
         if app.kind is AppKind.LUA:
             return [folder, f"haylen_add_app({target} LUA{subsystem} CONTENT {content}{release})"]
 

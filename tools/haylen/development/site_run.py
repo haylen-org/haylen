@@ -49,7 +49,7 @@ class SiteRun:
         server = SiteServer(self.site, self.launch.host, self.launch.port, development=development)
         try:
             # Only an app that runs Lua has a debugger, of its Lua.
-            development.start(self.launch.host, server.port, self.launch.debugger_port if self.product.prepared.product.app.runs_lua else None)
+            development.start(self.launch.host, server.port, self.launch.debugger_port if self.product.prepared.product.app.serves_debugger else None)
         except DevelopmentError:
             server.close()
             raise

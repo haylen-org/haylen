@@ -70,7 +70,7 @@ class RunningApp:
         threading.Thread(target=listener.serve_forever, daemon=True).start()
         try:
             # Only an app that runs Lua has a debugger, of its Lua.
-            development.start(address.listen, port, self.launch.debugger_port if resolved.app.runs_lua else None)
+            development.start(address.listen, port, self.launch.debugger_port if resolved.app.serves_debugger else None)
         except DevelopmentError:
             listener.shutdown()
             listener.server_close()

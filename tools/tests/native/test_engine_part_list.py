@@ -1,25 +1,38 @@
 from pathlib import Path
 
+from haylen.model.app_manifest import AppManifest
 from haylen.model.built_in_plugins import BuiltInPlugins
 from haylen.model.engine_part import EnginePart
 from haylen.native.engine_part_list import EnginePartList
+from tests.support.tooling_fixture import ToolingFixture
 
 
 class EnginePartListTest:
+    @staticmethod
+    def app(tmp_path: Path, document: dict) -> AppManifest:
+        return AppManifest.load(ToolingFixture(tmp_path).app(document))
+
+    @staticmethod
+    def cpp_app(tmp_path: Path) -> AppManifest:
+        """A C++ app without Lua, whose list holds the engine parts alone."""
+        folder = ToolingFixture(tmp_path).app({"kind": "cpp", "cpp": {"sources": ["src"]}})
+        (folder / "src").mkdir()
+        return AppManifest.load(folder)
+
     PARTS = (EnginePart("camera-kit", "haylen_plugin_camera_kit", Path("/plugins/camera-kit/engine"), None, ()), EnginePart("maps", "haylen_plugin_maps", Path("/plugins/maps/engine"), None, ()))
 
-    def test_lists_the_entries_of_the_engine_parts_in_load_order(self):
-        source = EnginePartList.source(EnginePartListTest.PARTS, (), False)
+    def test_lists_the_entries_of_the_engine_parts_in_load_order(self, tmp_path):
+        source = EnginePartList.source(EnginePartListTest.PARTS, (), EnginePartListTest.cpp_app(tmp_path))
 
         assert 'extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_camera_kit(const HaylenKernel* kernel, HaylenPluginDefinition* definition);' in source
         assert 'static constexpr std::array<Entry, 2> kEntries{{{"camera-kit", &haylen_plugin_camera_kit}, {"maps", &haylen_plugin_maps}}};' in source
         assert "std::span<const haylen::core::AppPlugins::Entry> haylen::core::AppPlugins::getEntries() {" in source
 
-    def test_lists_a_part_of_the_process_with_its_scope_and_the_services_chosen_for_it(self):
+    def test_lists_a_part_of_the_process_with_its_scope_and_the_services_chosen_for_it(self, tmp_path):
         studio = EnginePart("studio-clipboard", "haylen_plugin_studio_clipboard", Path("/plugins/studio-clipboard/engine"), None, (), "process", ("haylen.platform.Clipboard",))
         timer = EnginePart("timer", "haylen_plugin_timer", Path("/plugins/timer/engine"), None, (), "process")
 
-        source = EnginePartList.source((studio, timer), (), False)
+        source = EnginePartList.source((studio, timer), (), EnginePartListTest.cpp_app(tmp_path))
 
         assert '    static constexpr std::array<std::string_view, 1> kStudioClipboardChooses{"haylen.platform.Clipboard"};' in source
         assert (
@@ -27,22 +40,22 @@ class EnginePartListTest:
             in source
         )
 
-    def test_declares_every_entry_with_the_export_macro_of_the_contract(self):
-        declarations = [line for line in EnginePartList.source(EnginePartListTest.PARTS, (), False).splitlines() if line.startswith('extern "C"')]
+    def test_declares_every_entry_with_the_export_macro_of_the_contract(self, tmp_path):
+        declarations = [line for line in EnginePartList.source(EnginePartListTest.PARTS, (), EnginePartListTest.cpp_app(tmp_path)).splitlines() if line.startswith('extern "C"')]
 
         assert len(declarations) == 2
         assert all(line.startswith('extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_') for line in declarations)
 
-    def test_an_app_without_engine_parts_or_optional_plugins_lists_none(self):
-        source = EnginePartList.source((), (), False)
+    def test_an_app_without_engine_parts_or_optional_plugins_lists_none(self, tmp_path):
+        source = EnginePartList.source((), (), EnginePartListTest.cpp_app(tmp_path))
 
         assert source.count("    return {};") == 2
         assert "extern" not in source and "AppModules" not in source
 
-    def test_lists_the_optional_plugins_that_the_app_keeps_with_their_lua_modules(self):
+    def test_lists_the_optional_plugins_that_the_app_keeps_with_their_lua_modules(self, tmp_path):
         kept = tuple(plugin for plugin in BuiltInPlugins.ALL if plugin.id in ("haylen.physics2d", "haylen.physics2d.box2d"))
 
-        source = EnginePartList.source((), kept, True)
+        source = EnginePartList.source((), kept, EnginePartListTest.app(tmp_path, {}))
 
         assert "#include <haylen/2d/physics/box2d/Box2DPlugin.hpp>" in source
         assert (
@@ -51,3 +64,11 @@ class EnginePartListTest:
         )
         assert 'static constexpr std::array<Entry, 1> kEntries{{{"haylen.physics2d", &create<haylen::lua::modules::Physics2DModule>}}};' in source
         assert "Graphics3D" not in source
+
+    def test_the_app_of_a_language_runtime_defines_an_application_that_refuses_lua_and_cpp_apps(self, tmp_path):
+        source = EnginePartList.source(EnginePartListTest.PARTS, (), EnginePartListTest.app(tmp_path, {"kind": "tiny"}))
+
+        assert "std::unique_ptr<haylen::core::Application> haylen::core::Application::create() {" in source
+        assert 'throw std::invalid_argument("This app plays only the apps of the kind \\"tiny\\" of its language runtime, so it plays no Lua or C++ app.' in source
+        assert "void haylen::core::Application::configureProcess(haylen::core::PluginSet&) {}" in source
+        assert "#include <haylen/core/PluginSet.hpp>" in source and "AppModules" not in source

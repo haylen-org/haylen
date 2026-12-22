@@ -121,8 +121,15 @@ class AppManifest:
 
     @property
     def runs_lua(self) -> bool:
-        """Whether the app runs Lua and links the Lua layer: every Lua app, and a C++ app whose "cpp.lua" is true."""
+        """Whether the app runs Lua and links the Lua layer: every Lua app, and a C++ app whose "cpp.lua" is true, while the app of a language runtime holds no Lua."""
+        if self.runtime is not None:
+            return False
         return self.kind is AppKind.LUA or self.cpp.lua
+
+    @property
+    def serves_debugger(self) -> bool:
+        """Whether the development session of the app serves a debugger on the port of `--debugger-port`: the debugger of the Lua layer for an app that runs Lua, or the debugger of the language runtime of its kind."""
+        return self.runs_lua or self.runtime is not None
 
     @property
     def kind_name(self) -> str:

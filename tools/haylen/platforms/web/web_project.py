@@ -111,7 +111,7 @@ class WebProject:
 
         files[f"{WebProject.RUNTIME}/CMakeLists.txt"] = (self.cmake().encode(), None)
         files[f"{WebProject.RUNTIME}/{EnginePartList.FILE}"] = (
-            EnginePartList.source(self.product.primary.engine_parts, self.product.primary.built_in_plugins, self.product.app.runs_lua).encode(),
+            EnginePartList.source(self.product.primary.engine_parts, self.product.primary.built_in_plugins, self.product.app).encode(),
             None,
         )
         files[f"{WebProject.RUNTIME}/{LinkedLibraryList.FILE}"] = (LinkedLibraryList.source({}).encode(), None)
