@@ -24,7 +24,7 @@ class AppleProjectTest:
         "contributions": [
             {"type": "apple.framework", "platforms": ["ios", "macos"], "name": "AVFoundation.framework"},
             {"type": "apple.swiftPackage", "platforms": ["ios", "macos"], "name": "Lens", "url": "https://example.com/lens.git", "exactVersion": "2.1.0", "products": ["Lens"]},
-            {"type": "apple.binaryFramework", "platforms": ["ios"], "path": "apple/Vendor.xcframework", "embed": True},
+            {"type": "productLibrary", "platforms": ["ios"], "name": "Vendor.xcframework", "file": "apple/Vendor.xcframework"},
             {"type": "apple.infoPlist", "platforms": ["ios", "macos"], "values": {"NSCameraUsageDescription": "Scans codes."}},
             {"type": "apple.buildScript", "platforms": ["ios"], "name": "Stamp", "script": "echo stamp"},
         ],
@@ -36,7 +36,7 @@ class AppleProjectTest:
 
     def camera(self, apple: AppleFixture, app) -> None:
         folder = apple.plugin(app, "camera", AppleProjectTest.CAMERA)
-        (folder / "apple" / "Vendor.xcframework").mkdir(parents=True)
+        AppleFixture.xcframework(folder / "apple" / "Vendor.xcframework", True)
         (folder / "apple" / "CameraPlugin.swift").write_text("// The camera.\n", encoding="utf-8")
 
     def test_preparing_twice_writes_nothing(self, apple):

@@ -26,6 +26,7 @@ from haylen.platforms.apple.app_extension import AppExtension
 from haylen.platforms.apple.apple_build_settings import AppleBuildSettings
 from haylen.platforms.apple.apple_contributions import AppleContributions
 from haylen.platforms.apple.apple_native_libraries import AppleNativeLibraries
+from haylen.platforms.apple.apple_product_files import AppleProductFiles
 from haylen.platforms.apple.apple_scenes import AppleScenes
 from haylen.platforms.apple.apple_sdk_files import AppleSdkFiles
 from haylen.platforms.apple.info_plist_keys import InfoPlistKeys
@@ -78,6 +79,7 @@ class AppleProject:
         self.project = product.primary
         self.sdk = product.primary.sdk
         self.tree = GeneratedTree(folders.project)
+        self.product_files = AppleProductFiles(context, product, target, self.tree)
 
     @property
     def xcode_project(self) -> Path:
@@ -391,6 +393,8 @@ class AppleProject:
                 )
             bundled[path.name] = owner
             sources.append({"path": str(path), "buildPhase": "resources", "group": "Plugins"})
+        taken = {name: f'the plugin "{owner}"' for name, owner in bundled.items()} | {PluginList.FILE: "the app", AppleProject.PACKAGE: "the app"}
+        sources += self.product_files.sources(taken)
         if self.product.app.cpp is not None:
             sources += [AppleProject.source(path, "App", None) for path in self.product.app.cpp.sources]
         return sources
@@ -424,14 +428,7 @@ class AppleProject:
         plugin_frameworks = [str(contribution.fields["name"]) for contribution in self.project.of_type(AppleContributions.FRAMEWORK)]
         dependencies += [{"sdk": name} for name in dict.fromkeys([*engine, *plugin_frameworks])]
 
-        shipped: dict[str, str] = {}
-        for contribution in self.project.of_type(AppleContributions.BINARY_FRAMEWORK):
-            path = contribution.folders[0] / str(contribution.fields["path"])
-            owner = contribution.owners[0]
-            if path.name in shipped:
-                raise InvalidContributionError(f'The plugins "{shipped[path.name]}" and "{owner}" both ship the framework "{path.name}". Keep only one of them.')
-            shipped[path.name] = owner
-            dependencies.append({"framework": str(path), "embed": bool(contribution.fields["embed"])})
+        dependencies += self.product_files.dependencies()
 
         for contribution in self.project.of_type(AppleContributions.SWIFT_PACKAGE):
             dependencies += [{"package": str(contribution.fields["name"]), "product": str(product)} for product in contribution.fields["products"]]

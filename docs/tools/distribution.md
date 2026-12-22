@@ -594,6 +594,18 @@ A `launcher` names a helper executable of its plugin that starts the app, such a
 {"type": "launcher", "platforms": ["windows", "linux"], "executable": "vendor-launcher.exe"}
 ```
 
+### Files of plugins on Apple platforms
+
+A `productLibrary` of an Apple platform is a Mach-O library, a framework or an `.xcframework`, from whose slices the Apple backend takes the one of the platform, environment and architectures of the target. An Apple app links one file for all its architectures, so the library names one `file` that holds them all. The type of its Mach-O file decides what the app does with it: the app embeds a dynamic library and signs it with its own identity, and links a static library without embedding it. A dynamic library of iOS, iPadOS, tvOS or visionOS comes in a framework, the only form those systems load. The preparation checks that the slice holds every architecture of the product, was built for the platform of the target and for its oldest system or an older one, and holds no intermediate code of a compiler, and it verifies with `codesign` the signature of a framework that its vendor signed, so a framework that changed after its vendor signed it stops the preparation.
+
+```json
+{"type": "productLibrary", "platforms": ["ios", "macos"], "name": "Vendor.xcframework", "file": "apple/Vendor.xcframework"}
+```
+
+The files of `productFile` and the licenses of `license` join the resources of the bundle, the licenses in `licenses/`, and never take a name that the app or the system gives the root of the resources, such as `app`, `haylen-plugins.json` or `Info.plist`. A Mac app copies every `helperExecutable` into `Contents/Helpers`, the folder of the helper tools of a bundle, where Xcode signs it with the app and its hardened runtime, which every Mac app of Haylen runs with. The system starts the executable of the bundle, so Apple platforms take no `launcher`.
+
+The privacy manifests of the frameworks that a plugin ships stay in their frameworks, where Xcode reads them for the privacy report of the app. The tooling keeps no list of the SDKs whose privacy manifest and signature Apple requires, since that list names products of others, and App Store Connect checks it when the app is uploaded.
+
 ### Files of plugins on Android and the web
 
 The Android backend copies each `productLibrary` of an ABI into `jniLibs/<abi>/` of the generated project, so the APK carries it where `System.loadLibrary` finds it, and every `productFile` and `license` among the assets of the APK, the licenses in `licenses/`. A 64-bit library aligns its loaded segments to pages of 16 KB, which Google Play requires, or the resolution stops with the flag of the linker that aligns them. The web backend links each `productLibrary`, a static archive of WebAssembly objects, into the runtime of the page and copies every `productFile` and `license` into the site, the licenses in `licenses/`. Android and the web start no process of their own, so they declare no `helperExecutable` or `launcher`.

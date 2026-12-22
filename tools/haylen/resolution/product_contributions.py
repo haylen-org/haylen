@@ -30,7 +30,7 @@ class ProductContributions:
         for kind in (CoreContributions.PRODUCT_LIBRARY, CoreContributions.HELPER_EXECUTABLE):
             for binary in ProductContributions.binaries(project, kind):
                 if binary.source.suffix != ".xcframework":
-                    ProductBinary.check(binary.source, target.system, target.architecture, target.minimum_system_version, ProductContributions.title(kind, binary))
+                    ProductBinary.check(binary.source, target, ProductContributions.title(kind, binary))
         ProductContributions.files(project)
         ProductContributions.licenses(project)
         ProductContributions.launcher(project)

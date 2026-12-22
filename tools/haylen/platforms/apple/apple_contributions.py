@@ -23,7 +23,6 @@ class AppleContributions:
     SCENE = "apple.scene"
     SWIFT_PACKAGE = "apple.swiftPackage"
     FRAMEWORK = "apple.framework"
-    BINARY_FRAMEWORK = "apple.binaryFramework"
     INFO_PLIST = "apple.infoPlist"
     ENTITLEMENTS = "apple.entitlements"
     PRIVACY = "apple.privacy"
@@ -83,13 +82,6 @@ class AppleContributions:
         }
         kinds = (
             (AppleContributions.FRAMEWORK, schema(["name"], {"name": AppleContributions.SYSTEM_FRAMEWORK}), ("name",), MergeMode.UNIQUE, "A framework or library of the SDK that the app links."),
-            (
-                AppleContributions.BINARY_FRAMEWORK,
-                schema(["path", "embed"], {"path": {**path, "pattern": "^[^/].*\\.(xcframework|framework)$"}, "embed": {"type": "boolean"}}),
-                ("path",),
-                MergeMode.UNIQUE,
-                "A framework that the plugin ships, which the app embeds when it is dynamic.",
-            ),
             (AppleContributions.INFO_PLIST, AppleContributions.VALUES, (), MergeMode.DICTIONARY, "Keys of the Info.plist of the app."),
             (AppleContributions.ENTITLEMENTS, AppleContributions.VALUES, (), MergeMode.DICTIONARY, "Entitlements that the app is signed with."),
             (AppleContributions.PRIVACY, AppleContributions.VALUES, (), MergeMode.DICTIONARY, "Keys of the privacy manifest of the app."),
@@ -139,6 +131,11 @@ class AppleContributions:
             description="A scene of a role of the system that the plugin runs with its own delegate, which joins the scene manifest of the Info.plist.",
         )
         types[CoreContributions.URL_SCHEME] = CoreContributions.url_scheme(platforms, "joins the URL types of the Info.plist")
+        # The system starts the executable of the bundle, so Apple apps take no launcher, and only a Mac app runs helper executables of its own.
+        product = CoreContributions.product_types(platforms, "the app embeds and signs when it is dynamic and links when it is static")
+        types |= {name: product[name] for name in (CoreContributions.PRODUCT_LIBRARY, CoreContributions.PRODUCT_FILE, CoreContributions.LICENSE)}
+        helpers = CoreContributions.product_types(frozenset({"macos"}), "the app keeps in its folder Contents/Helpers, signed with its hardened runtime")
+        types[CoreContributions.HELPER_EXECUTABLE] = helpers[CoreContributions.HELPER_EXECUTABLE]
         return MappingProxyType(types)
 
     @staticmethod

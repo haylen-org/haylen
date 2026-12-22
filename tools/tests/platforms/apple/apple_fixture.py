@@ -27,6 +27,7 @@ from haylen.resolution.plugin_source import PluginSource
 from haylen.resolution.project_resolver import ProjectResolver
 from haylen.sdk.sdk_selector import SdkSelector
 from haylen.toolchains.xcodegen import XcodeGen
+from tests.support.native_binaries import NativeBinaries
 from tests.support.recorded_commands import RecordedCommands
 from tests.support.tooling_fixture import ToolingFixture
 
@@ -43,6 +44,26 @@ class AppleFixture:
     }
     XCODEGEN = Path("/tools/xcodegen")
     COMPILE_OPTIONS: ClassVar[list[str]] = ["-ffp-contract=off"]
+
+    ARM64 = 0x0100000C
+    X86_64 = 0x01000007
+    IOS_SIMULATOR = 7
+    # The file type of a Mach-O object, which a static archive holds.
+    OBJECT = 1
+
+    @staticmethod
+    def xcframework(folder: Path, dynamic: bool, platform: int = IOS_SIMULATOR) -> None:
+        """An xcframework with a framework of the iOS simulator, whose binary holds arm64 and x86_64 as a dynamic library or a static archive."""
+        slice_folder = folder / "ios-arm64_x86_64-simulator" / "Vendor.framework"
+        slice_folder.mkdir(parents=True)
+        cpus = [AppleFixture.ARM64, AppleFixture.X86_64]
+        if dynamic:
+            binary = NativeBinaries.macho(cpus, platform=platform)
+        else:
+            binary = NativeBinaries.archive([(f"{index}.o", NativeBinaries.macho([cpu], platform=platform, filetype=AppleFixture.OBJECT)) for index, cpu in enumerate(cpus)])
+        (slice_folder / "Vendor").write_bytes(binary)
+        library = {"SupportedPlatform": "ios", "SupportedPlatformVariant": "simulator", "LibraryIdentifier": "ios-arm64_x86_64-simulator", "LibraryPath": "Vendor.framework"}
+        (folder / "Info.plist").write_bytes(plistlib.dumps({"AvailableLibraries": [library]}))
 
     def __init__(self, folder: Path, monkeypatch: pytest.MonkeyPatch, environment: dict[str, str] | None = None) -> None:
         monkeypatch.setattr(Repository, "APPS", folder / "apps")

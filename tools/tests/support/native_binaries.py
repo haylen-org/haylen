@@ -125,13 +125,13 @@ class NativeBinaries:
         return b"MZ" + bytes(0x3A) + struct.pack("<I", 0x40) + b"PE\0\0" + struct.pack("<H", machine) + bytes(18)
 
     @staticmethod
-    def macho(cpus: Sequence[int], minimum: tuple[int, int, int] = (11, 0, 0), bitcode: bool = False) -> bytes:
-        """A 64-bit Mach-O file of one slice for each processor type, a fat file for several, whose slices record the oldest system version and hold the segment of intermediate code of LLVM when `bitcode` says so."""
+    def macho(cpus: Sequence[int], minimum: tuple[int, int, int] = (11, 0, 0), bitcode: bool = False, platform: int = 1, filetype: int = 6) -> bytes:
+        """A 64-bit Mach-O file of one slice for each processor type, a fat file for several, whose slices are of the file type, a dynamic library by default, record the oldest system version of the platform, macOS by default, and hold the segment of intermediate code of LLVM when `bitcode` says so."""
         version = (minimum[0] << 16) | (minimum[1] << 8) | minimum[2]
-        commands = struct.pack("<IIIIII", 0x32, 24, 1, version, version, 0)
+        commands = struct.pack("<IIIIII", 0x32, 24, platform, version, version, 0)
         if bitcode:
             commands += struct.pack("<II16sQQQQiiII", 0x19, 72, b"__LLVM", 0, 0, 0, 0, 0, 0, 0, 0)
-        thin = [struct.pack("<IiiIIIII", 0xFEEDFACF, cpu, 0, 6, 2 if bitcode else 1, len(commands), 0, 0) + commands for cpu in cpus]
+        thin = [struct.pack("<IiiIIIII", 0xFEEDFACF, cpu, 0, filetype, 2 if bitcode else 1, len(commands), 0, 0) + commands for cpu in cpus]
         if len(thin) == 1:
             return thin[0]
         offset = 8 + 20 * len(thin)

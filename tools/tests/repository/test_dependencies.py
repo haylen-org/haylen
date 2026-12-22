@@ -17,7 +17,7 @@ class DependenciesTest:
     # The files of the native parts of plugins that could fetch code while they build or run.
     PLUGIN_SUFFIXES = (".cmake", ".html", ".java", ".js", ".kt", ".mjs", ".swift")
     # The contributions that bring code from outside the repository into an app.
-    THIRD_PARTY_CONTRIBUTIONS = frozenset({"binaryFramework", "gradlePlugin", "mavenRepository", "swiftPackage"})
+    THIRD_PARTY_CONTRIBUTIONS = frozenset({"android.gradlePlugin", "android.mavenRepository", "apple.swiftPackage", "helperExecutable", "productLibrary"})
     # An AndroidX library of Google, which the Android module of a local plugin of a sample takes at an exact version, as every dependency is pinned.
     ANDROIDX = re.compile(r"androidx\.[a-z0-9.]+:[a-z0-9-]+:[0-9]+(?:\.[0-9]+)*(?:-[a-z]+[0-9]+)?")
     GRADLE_DEPENDENCY = re.compile(r"""\b(?:implementation|api|compileOnly|runtimeOnly|testImplementation|androidTestImplementation|ksp|kapt|classpath)\s*\(\s*["']([^"']+)["']""")
