@@ -15,6 +15,8 @@ import android.graphics.Rect;
 import android.hardware.input.InputManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.system.ErrnoException;
+import android.system.Os;
 import android.util.DisplayMetrics;
 import android.util.Log;
 import android.view.InputDevice;
@@ -48,6 +50,9 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
     private static final String DEVELOPMENT_SERVER_EXTRA = "dev.haylen.developmentServer";
     // The extra of the launch intent that holds the launch arguments of the app as a list of strings.
     private static final String ARGUMENTS_EXTRA = "dev.haylen.arguments";
+    // The extra of the variables of the development environment of the plugins, as "NAME=value" texts, which `haylen app run` hands a Debug run.
+    private static final String ENVIRONMENT_EXTRA = "dev.haylen.environment";
+    private static final String TAG = "haylen";
 
     // The names of the values of the status bar, in the order of `Window::StatusBar` in the engine.
     private static final String[] STATUS_BARS = {"hidden", "auto", "light", "dark"};
@@ -105,6 +110,7 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
         HaylenBridge.attach(this);
         String[] arguments = getIntent().getStringArrayExtra(ARGUMENTS_EXTRA);
         state().launchArguments = arguments == null ? new String[0] : arguments;
+        setDevelopmentEnvironment();
         // The engine of the process loads the native library first, which may run the app already for a hold of a plugin, and the class `GameActivity` attaches the activity to that app here.
         HaylenEngine.load(this);
         super.onCreate(savedInstanceState);
@@ -474,6 +480,29 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
 
         String address = activity.getIntent().getStringExtra(DEVELOPMENT_SERVER_EXTRA);
         return address == null ? new byte[0] : address.getBytes(StandardCharsets.UTF_8);
+    }
+
+    // Sets the variables of the development environment of the intent in the environment of the process before the engine loads, as the desktops start the process with them. Only a debuggable app reads them, as it reads the address of the development server.
+    private void setDevelopmentEnvironment() {
+        String[] variables = getIntent().getStringArrayExtra(ENVIRONMENT_EXTRA);
+        if (variables == null || (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) == 0) {
+            return;
+        }
+
+        for (String variable : variables) {
+            int equals = variable.indexOf('=');
+            if (equals <= 0) {
+                Log.e(TAG, "The variable \"" + variable + "\" of the development environment has no name, so the app runs without it.");
+                continue;
+            }
+
+            String name = variable.substring(0, equals);
+            try {
+                Os.setenv(name, variable.substring(equals + 1), true);
+            } catch (ErrnoException error) {
+                Log.e(TAG, "The variable \"" + name + "\" of the development environment could not be set, so the app runs without it: " + error.getMessage() + ".");
+            }
+        }
     }
 
     // Called from the frame thread of the engine when an app starts, with the launch arguments of the intent that started the activity, such as those of `adb shell am start --esa dev.haylen.arguments`.

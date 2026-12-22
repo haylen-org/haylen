@@ -90,6 +90,7 @@ class AndroidBackend(PlatformBackend):
             contribution_types=MappingProxyType(AndroidContributions.types()),
             plugin_parts=AndroidContributions.parts(),
             override_sections=MappingProxyType({AndroidContributions.SECTION: AndroidContributions.section()}),
+            development_environment=AndroidContributions.PLATFORMS,
             device_groups=(DeviceGroup(title=AndroidLauncher.SYSTEM, systems=(AndroidLauncher.SYSTEM,)),),
         )
 

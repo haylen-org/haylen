@@ -14,7 +14,6 @@ from haylen.development.development_server import DevelopmentServer
 from haylen.development.local_server import LocalServer
 from haylen.development.run_session import RunSession
 from haylen.model.build_product import BuildProduct
-from haylen.model.core_contributions import CoreContributions
 from haylen.model.launch_request import LaunchRequest
 from haylen.pipeline.tool_assets import ToolAssets
 
@@ -50,7 +49,13 @@ class RunningApp:
         resolved = self.product.prepared.product
         address = DevelopmentAddress.of(self.reach, self.launch.host, self.peer)
         development = DevelopmentServer(
-            self.context, resolved.package, DevelopmentServer.folder_manifest(self.shipped), ContentTool(self.context, resolved.content_tool), resolved.primary.sdk, ToolAssets(self.context, resolved)
+            self.context,
+            resolved.package,
+            DevelopmentServer.folder_manifest(self.shipped),
+            ContentTool(self.context, resolved.content_tool),
+            resolved.primary.sdk,
+            ToolAssets(self.context, resolved),
+            resolved.primary.development_environment(),
         )
         handler = functools.partial(DevelopmentHandler, development=development)
         try:
@@ -91,10 +96,7 @@ class RunningApp:
     @property
     def environment(self) -> dict[str, str]:
         """The variables that the `developmentEnvironment` contributions of the plugins give the process of the app in development, which the backend adds to its own, or none without development."""
-        if self.development is None:
-            return {}
-        merged = self.product.prepared.product.primary.of_type(CoreContributions.DEVELOPMENT_ENVIRONMENT)
-        return {name: str(value) for contribution in merged for name, value in contribution.fields.items()}
+        return self.development.environment if self.development is not None else {}
 
     @property
     def address(self) -> str | None:

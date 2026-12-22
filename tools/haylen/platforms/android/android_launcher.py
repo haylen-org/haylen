@@ -1,5 +1,6 @@
 import shlex
 import threading
+from collections.abc import Mapping
 
 from haylen.core.errors.build_error import BuildError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
@@ -19,12 +20,14 @@ from haylen.toolchains.android_sdk import AndroidSdk
 
 
 class AndroidLauncher:
-    """Lists the Android devices and emulators that adb reaches, and runs a built app on one of them: it installs the APK, or the bundle of a release whose asset packs Google Play delivers after the install, starts the app from its launcher intent and streams the log of its process, filtered to the lines of the engine, of the plugins of the app and the crashes of its Java code, until the app ends or the developer quits. Android starts apps without a command line, so the address of the development server travels as an extra of the intent, which only a debuggable app reads, and the port of the server reaches the device through `adb reverse`, which the run removes when it ends. The app stays installed, as the developer expects of a run."""
+    """Lists the Android devices and emulators that adb reaches, and runs a built app on one of them: it installs the APK, or the bundle of a release whose asset packs Google Play delivers after the install, starts the app from its launcher intent and streams the log of its process, filtered to the lines of the engine, of the plugins of the app and the crashes of its Java code, until the app ends or the developer quits. Android starts apps without a command line, so the address of the development server and the development environment of the plugins travel as extras of the intent, which only a debuggable app reads, and the port of the server reaches the device through `adb reverse`, which the run removes when it ends. The app stays installed, as the developer expects of a run."""
 
     ACTIVITY = "dev.haylen.HaylenActivity"
     DEVELOPMENT_EXTRA = "dev.haylen.developmentServer"
     # The extra of the launch arguments of the app, which the activity of every app reads.
     ARGUMENTS_EXTRA = "dev.haylen.arguments"
+    # The extra of the development environment, whose variables the activity of a debuggable app sets before the engine loads.
+    ENVIRONMENT_EXTRA = "dev.haylen.environment"
     # The log shows the lines of the engine as the engine writes them, the lines of the plugins, which log under their id, and the crashes of the Java code with their level and tag.
     LOG_TAG = "haylen"
     CRASH_TAG = "AndroidRuntime"
@@ -92,7 +95,7 @@ class AndroidLauncher:
             if forward is not None:
                 self.context.process.run(self.bridge.command(serial, "reverse", forward, forward))
             try:
-                self.start(serial, package, run.address, launch.arguments)
+                self.start(serial, package, run.address, launch.arguments, run.environment)
                 pid = self.pid(serial, package)
                 if not pid:
                     raise BuildError(f'The app "{package}" stopped as soon as it started. Its log stays on the device, which "adb -s {serial} logcat" shows.')
@@ -114,20 +117,21 @@ class AndroidLauncher:
         self.context.terminal.step(f'Installing the app on "{name}"')
         self.context.process.run(self.bridge.command(serial, "install", "-r", product.path))
 
-    def start(self, serial: str, package: str, address: str | None, arguments: tuple[str, ...]) -> None:
-        """Starts the task of the app with the launcher intent, so the launcher icon brings that task back as it is later, with the address of the development server and the launch arguments in its extras. The shell of the device reads the command line, so each extra is quoted for it."""
+    def start(self, serial: str, package: str, address: str | None, arguments: tuple[str, ...], environment: Mapping[str, str]) -> None:
+        """Starts the task of the app with the launcher intent, so the launcher icon brings that task back as it is later, with the address of the development server, the launch arguments and the development environment, as `NAME=value` texts, in its extras. The shell of the device reads the command line, so each extra is quoted for it."""
         extras = ["--es", AndroidLauncher.DEVELOPMENT_EXTRA, shlex.quote(address)] if address is not None else []
-        extras += AndroidLauncher.argument_extras(arguments)
+        extras += AndroidLauncher.list_extra(AndroidLauncher.ARGUMENTS_EXTRA, arguments)
+        extras += AndroidLauncher.list_extra(AndroidLauncher.ENVIRONMENT_EXTRA, tuple(f"{name}={value}" for name, value in environment.items()))
         intent = ["-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", "-n", f"{package}/{AndroidLauncher.ACTIVITY}"]
         self.context.process.run(self.bridge.command(serial, "shell", "am", "start", "-W", *intent, *extras))
 
     @staticmethod
-    def argument_extras(arguments: tuple[str, ...]) -> list[str]:
-        """The extra `dev.haylen.arguments` of the intent with the launch arguments, a list of texts that `am start --esa` reads separated by commas, with every comma of an argument escaped."""
-        if not arguments:
+    def list_extra(name: str, values: tuple[str, ...]) -> list[str]:
+        """An extra of the intent with a list of texts, which `am start --esa` reads separated by commas, with every comma of a text escaped, or none for an empty list."""
+        if not values:
             return []
-        joined = ",".join(argument.replace(",", "\\,") for argument in arguments)
-        return ["--esa", AndroidLauncher.ARGUMENTS_EXTRA, shlex.quote(joined)]
+        joined = ",".join(value.replace(",", "\\,") for value in values)
+        return ["--esa", name, shlex.quote(joined)]
 
     def stop(self, run: RunningApp, serial: str, package: str) -> None:
         """Ends the app, which may have ended already, and the log that follows it."""

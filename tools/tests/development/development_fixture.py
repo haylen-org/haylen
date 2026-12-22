@@ -15,6 +15,7 @@ from haylen.core.repository import Repository
 from haylen.core.terminal import Terminal
 from haylen.core.tooling_context import ToolingContext
 from haylen.development.development_server import DevelopmentServer
+from haylen.model.app_manifest import AppManifest
 from haylen.model.build_product import BuildProduct
 from haylen.model.launch_request import LaunchRequest
 from haylen.model.package_layout import PackageLayout
@@ -57,6 +58,12 @@ class DevelopmentFixture:
         """Moves the time of a file seconds ahead, so a scan sees it changed even within the resolution of the clock of the file system."""
         status = file.stat()
         os.utime(file, ns=(status.st_atime_ns, status.st_mtime_ns + 5_000_000_000))
+
+    def add_environment(self, variables: dict[str, str]) -> None:
+        """Gives the app a plugin whose `developmentEnvironment` contribution holds the variables."""
+        manifest = json.loads((self.folder / AppManifest.FILE).read_text(encoding="utf-8"))
+        (self.folder / AppManifest.FILE).write_text(json.dumps({**manifest, "plugins": {"kit": {}}}), encoding="utf-8")
+        self.tooling.plugin(self.folder, "kit", {"contributions": [{"type": "developmentEnvironment", "platforms": ["fake"], **variables}]})
 
     def server(self) -> DevelopmentServer:
         return DevelopmentServer(self.context, self.layout, self.manifest, RecordingContentTool(self.context))

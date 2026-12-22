@@ -50,7 +50,7 @@ function(haylen_link_runtime_platform target scope)
       -sALLOW_MEMORY_GROWTH=1
       -sSTACK_SIZE=1048576
       -lidbfs.js
-      "-sEXPORTED_RUNTIME_METHODS=[ccall,UTF8ToString,stringToNewUTF8,lengthBytesUTF8,stringToUTF8,HEAPU8,HEAPU32,HEAPF32,FS,IDBFS,addRunDependency,removeRunDependency]"
+      "-sEXPORTED_RUNTIME_METHODS=[ccall,UTF8ToString,stringToNewUTF8,lengthBytesUTF8,stringToUTF8,HEAPU8,HEAPU32,HEAPF32,FS,ENV,IDBFS,addRunDependency,removeRunDependency]"
       "-sEXPORTED_FUNCTIONS=@${exports}"
       "--pre-js=${HAYLEN_VARN_DATAVIEW_SCRIPT}"
       "--pre-js=${HAYLEN_ENGINE_DIR}/platform/web/haylen-runtime.js"

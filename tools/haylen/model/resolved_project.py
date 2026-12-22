@@ -5,6 +5,7 @@ from haylen.core.frozen import Frozen
 from haylen.model.app_manifest import AppManifest
 from haylen.model.built_in_plugins import BuiltInPlugins
 from haylen.model.configuration import Configuration
+from haylen.model.core_contributions import CoreContributions
 from haylen.model.engine_part import EnginePart
 from haylen.model.merged_contribution import MergedContribution
 from haylen.model.native_library import NativeLibrary
@@ -38,6 +39,11 @@ class ResolvedProject:
     def of_type(self, name: str) -> tuple[MergedContribution, ...]:
         """Returns the merged contributions of a type, in the order their first owner gave them."""
         return tuple(contribution for contribution in self.contributions if contribution.type == name)
+
+    def development_environment(self) -> dict[str, str]:
+        """The variables of the environment that the `developmentEnvironment` contributions of the plugins give the process of the app in its Debug runs, by name."""
+        merged = self.of_type(CoreContributions.DEVELOPMENT_ENVIRONMENT)
+        return {name: str(value) for contribution in merged for name, value in contribution.fields.items()}
 
     def setting(self, section: str, key: str, default: object = None) -> object:
         """Returns a setting of a section of `platforms` in `haylen.json` that applies to this target."""

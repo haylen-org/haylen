@@ -68,6 +68,7 @@ class WebBackend(PlatformBackend):
             contribution_types=WebContributions.types(),
             plugin_parts=WebContributions.parts(),
             override_sections=WebContributions.sections(),
+            development_environment=WebContributions.PLATFORMS,
         )
 
     def check_app(self, app: AppManifest, target: str) -> None:

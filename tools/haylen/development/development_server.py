@@ -44,9 +44,18 @@ class DevelopmentServer:
     BACKUP_SUFFIXES = (".swp", ".swo", ".swx", ".tmp", ".bak", ".orig")
 
     def __init__(
-        self, context: ToolingContext, layout: PackageLayout, manifest: Mapping[str, str], content_tool: ContentTool, sdk: SelectedSdk | None = None, assets: ToolAssets | None = None
+        self,
+        context: ToolingContext,
+        layout: PackageLayout,
+        manifest: Mapping[str, str],
+        content_tool: ContentTool,
+        sdk: SelectedSdk | None = None,
+        assets: ToolAssets | None = None,
+        environment: Mapping[str, str] | None = None,
     ) -> None:
         self.context = context
+        # The development environment of the plugins, whose variables the app of the run takes, or none for a player that downloads the package.
+        self.environment = dict(environment or {})
         # The importers, compilers and asset processors of the tool extensions of the plugins of the product, or none for a player that downloads the package.
         self.assets = assets
         # The content tool of this machine, which reads the features of 3D of the app that its shaders of 3D follow.

@@ -98,9 +98,7 @@ class RunningAppTest:
 
     def test_only_development_hands_the_app_the_environment_of_its_plugins(self, tmp_path, monkeypatch):
         fixture = DevelopmentFixture(tmp_path, monkeypatch)
-        manifest = json.loads((fixture.folder / "haylen.json").read_text(encoding="utf-8"))
-        (fixture.folder / "haylen.json").write_text(json.dumps({**manifest, "plugins": {"kit": {}}}), encoding="utf-8")
-        fixture.tooling.plugin(fixture.folder, "kit", {"contributions": [{"type": "developmentEnvironment", "platforms": ["fake"], "KIT_KEY": "abc"}]})
+        fixture.add_environment({"KIT_KEY": "abc"})
         product = fixture.product()
 
         with RunningApp(fixture.context, product, DevelopmentFixture.launch(development=False), DevelopmentReach.LOOPBACK, fixture.folder) as run:

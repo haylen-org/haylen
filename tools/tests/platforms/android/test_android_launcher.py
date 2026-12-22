@@ -87,6 +87,9 @@ class AndroidLauncherTest:
         assert ran[0] == ["-s", "emulator-5554", "install", "-r", str(tmp_path / "app.apk")]
         assert ran[1][-2:] == ["dev.haylen.arguments", "'--test,PLG-030,a\\,b'"]
 
+        AndroidLauncher(fixture.context).start("emulator-5554", "com.haylen.app.tests", None, (), {"KIT_KEY": "a,b", "KIT_MODE": "test"})
+        assert ran[2][-3:] == ["--esa", "dev.haylen.environment", "'KIT_KEY=a\\,b,KIT_MODE=test'"]
+
         stopped: list[list[str]] = []
         monkeypatch.setattr(fixture.context.process, "attempt", functools.partial(AndroidLauncherTest.record, stopped))
         stops[0]()

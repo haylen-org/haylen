@@ -1920,7 +1920,7 @@ class HaylenRuntime {
         return bytes instanceof ArrayBuffer ? new Uint8Array(bytes) : new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     }
 
-    // A page that runs the dynamic runtime of the web SDK, such as a web editor, names the side modules of the engine parts of plugins in `Module.haylen.pluginLibraries`, which the player loads before the app starts. A page that already holds the zipped package, such as a loader that downloaded it with a progress bar, hands its bytes over as `Module.haylen.packageData`, which become the file of the package without a copy, and a page can instead name a zipped package with `Module.haylen.packageUrl`, which downloads next to the module before the app starts. The runtime plays it instead of the bundled package. A page that sets `Module.haylen.development` runs the app in development, connected to the development server that `Module.haylen.developmentServer` names, if any, which a page outside development never connects to. The graphics API that `Module.haylen.graphicsApi` names, `webGpu` or `webGl2`, is the one the window tries first, and the list of strings `Module.haylen.arguments` holds the launch arguments of the app.
+    // A page that runs the dynamic runtime of the web SDK, such as a web editor, names the side modules of the engine parts of plugins in `Module.haylen.pluginLibraries`, which the player loads before the app starts. A page that already holds the zipped package, such as a loader that downloaded it with a progress bar, hands its bytes over as `Module.haylen.packageData`, which become the file of the package without a copy, and a page can instead name a zipped package with `Module.haylen.packageUrl`, which downloads next to the module before the app starts. The runtime plays it instead of the bundled package. A page that sets `Module.haylen.development` runs the app in development, connected to the development server that `Module.haylen.developmentServer` names, if any, which a page outside development never connects to. The graphics API that `Module.haylen.graphicsApi` names, `webGpu` or `webGl2`, is the one the window tries first, and the list of strings `Module.haylen.arguments` holds the launch arguments of the app, and in development the object `Module.haylen.environment` holds the variables of the environment of the module, such as those of the development environment of plugins.
     prepareLaunch() {
         const options = this.options;
         const launch = [];
@@ -1938,6 +1938,11 @@ class HaylenRuntime {
 
         if (this.development && options.developmentServer) {
             launch.push("--dev-server", options.developmentServer);
+        }
+
+        // The variables of the development environment reach the environment of the module before its program starts, as the desktops start the process with them.
+        if (this.development && options.environment) {
+            Module.preRun.push(() => Object.assign(ENV, options.environment));
         }
 
         if (options.pluginLibraries && options.pluginLibraries.length > 0) {

@@ -5968,6 +5968,7 @@ class HaylenWorkerBridge {
         const launch = {
             development: options.development,
             developmentServer: options.developmentServer,
+            environment: options.environment,
             graphicsApi: options.graphicsApi,
             arguments: options.arguments,
             storageNamespace: options.storageNamespace,

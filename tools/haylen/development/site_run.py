@@ -14,7 +14,7 @@ from haylen.pipeline.tool_assets import ToolAssets
 
 
 class SiteRun:
-    """The run of a built web site that the web backend serves from `PlatformBackend.run`. In development, the development server answers on the same port as the site, and the page connects to it, since the site server answers its `config.json` with the path and the token of the server, while the file of the site stays as the build wrote it. Its manifest holds the files of the `app.zip` of the site, so a page that loads late gets only what changed since. The server sends the headers of the policy that the site names in `headers.json`, and the option `open` opens the page in the default browser.
+    """The run of a built web site that the web backend serves from `PlatformBackend.run`. In development, the development server answers on the same port as the site, and the page connects to it, since the site server answers its `config.json` with the path and the token of the server and the development environment of the plugins, while the file of the site stays as the build wrote it. Its manifest holds the files of the `app.zip` of the site, so a page that loads late gets only what changed since. The server sends the headers of the policy that the site names in `headers.json`, and the option `open` opens the page in the default browser.
 
     ```python
     with SiteRun(self.context, product, launch, product.path) as run:
@@ -41,7 +41,10 @@ class SiteRun:
 
         manifest = DevelopmentServer.archive_manifest(self.site / SiteRun.ARCHIVE)
         resolved = self.product.prepared.product
-        development = DevelopmentServer(self.context, resolved.package, manifest, ContentTool(self.context, resolved.content_tool), resolved.primary.sdk, ToolAssets(self.context, resolved))
+        environment = resolved.primary.development_environment()
+        development = DevelopmentServer(
+            self.context, resolved.package, manifest, ContentTool(self.context, resolved.content_tool), resolved.primary.sdk, ToolAssets(self.context, resolved), environment
+        )
         server = SiteServer(self.site, self.launch.host, self.launch.port, development=development)
         try:
             # Only an app that runs Lua has a debugger, of its Lua.

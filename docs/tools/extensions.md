@@ -105,10 +105,10 @@ A plugin that works only in some package formats, such as a store plugin whose p
 
 ## Development environment
 
-A plugin whose SDK reads a variable of the environment while the app is developed, such as the id of the app that the SDK of a store needs outside the client of the store, gives it in a `developmentEnvironment` contribution, one field for each variable, whose name holds capital letters, digits and underscores. The Debug runs of `haylen app run` start the process of the app with those variables, on this machine, in the player, in the server, on the Apple simulators and on Apple devices, and no generated project, package or Release build carries them. Two plugins that give one variable different values stop the preparation with both names. Android and the web start no process of the app with variables, so no backend of theirs reads the type, and a contribution for them stops the resolution.
+A plugin whose SDK reads a variable of the environment while the app is developed, such as the id of the app that the SDK of a store needs outside the client of the store, gives it in a `developmentEnvironment` contribution, one field for each variable, whose name holds capital letters, digits and underscores. The Debug runs of `haylen app run` hand the app those variables on every platform, and no generated project, package or Release build carries them. On this machine, in the player, in the server, on the Apple simulators and on Apple devices the process of the app starts with them. On Android they travel as the extra `dev.haylen.environment` of the intent, next to the address of the development server, and the activity of a debuggable app sets them in the environment of its process before the engine loads. On the web the site server answers them in the `config.json` of the run, never in a file of the site, and the runtime sets them in the environment of the module before its program starts, where `getenv` reads them. Two plugins that give one variable different values stop the preparation with both names.
 
 ```json
-{"type": "developmentEnvironment", "platforms": ["macos", "windows", "linux"], "STORE_APP_ID": "${appId}"}
+{"type": "developmentEnvironment", "platforms": ["android", "ios", "macos", "web", "windows", "linux"], "STORE_APP_ID": "${appId}"}
 ```
 
 ## Secret parameters

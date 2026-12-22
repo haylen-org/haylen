@@ -205,10 +205,11 @@ class HaylenLoader {
         // Each `?argument=` of the address of the page is a launch argument of the app, in the order of the address.
         Module.haylen.arguments = this.address.getAll("argument");
 
-        // A run of the app serves the page in development, connected to the server that pushes every saved file, while a site that the tooling builds has no such entry.
+        // A run of the app serves the page in development, connected to the server that pushes every saved file, with the development environment of the plugins, while a site that the tooling builds has no such entry.
         if (config.development) {
             Module.haylen.development = true;
             Module.haylen.developmentServer = (location.protocol === "https:" ? "wss://" : "ws://") + location.host + config.development.path + "?token=" + encodeURIComponent(config.development.token);
+            Module.haylen.environment = config.development.environment;
         }
 
         // The page side of the runtime loads the web modules of the plugins of the list before the app starts, and registers the service worker of a site whose plugins add scripts to it.

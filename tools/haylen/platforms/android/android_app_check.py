@@ -51,7 +51,7 @@ class AndroidAppCheck:
             try:
                 self.context.process.run(self.bridge.command(serial, "logcat", "-b", "all", "-c"))
                 self.context.terminal.step(f'Starting "{package}" in the "{configuration}" configuration on "{name}"')
-                self.launcher.start(serial, package, None, request.arguments)
+                self.launcher.start(serial, package, None, request.arguments, {})
                 api = self.follow(serial, package)
             finally:
                 self.bridge.uninstall(serial, package)

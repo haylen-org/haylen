@@ -49,9 +49,9 @@ class WebHandler(http.server.SimpleHTTPRequestHandler):
         super().do_GET()
 
     def send_development_config(self) -> None:
-        """Answers the `config.json` of the site with the path and the token of the development server, which the page connects to, so the site of the build stays the same in Debug and Release and nothing of the run stays in it."""
+        """Answers the `config.json` of the site with the path and the token of the development server, which the page connects to, and the development environment of the plugins, which the runtime hands the module, so the site of the build stays the same in Debug and Release and nothing of the run stays in it."""
         config = json.loads(Path(self.translate_path(WebHandler.CONFIG)).read_text(encoding="utf-8"))
-        config["development"] = {"path": DevelopmentServer.PATH, "token": self.development.token}
+        config["development"] = {"path": DevelopmentServer.PATH, "token": self.development.token, "environment": self.development.environment}
         body = (json.dumps(config, indent=4) + "\n").encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
