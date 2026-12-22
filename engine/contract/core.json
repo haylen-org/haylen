@@ -2100,6 +2100,78 @@
           ]
         }
       ]
+    },
+    {
+      "name": "Applications",
+      "kind": "registry",
+      "documentation": "The kinds of apps that the language runtimes of the process run, such as an app of C# or of a small language of a plugin, which the kernel keeps. The `kind` of `haylen.json` names the kind of an app, and the player makes the application of an app whose kind a runtime added here, while the kinds `lua` and `cpp` are the applications that the program of the process makes itself.",
+      "lua": {"reason": "A language runtime is a plugin of the process that adds its kind before any app starts, so scripts, which run inside an app of a kind, never add one."},
+      "structs": [
+        {
+          "name": "Description",
+          "documentation": "What a kind of apps is.",
+          "fields": [
+            {
+              "name": "kind",
+              "type": "string",
+              "documentation": "The kind of the apps, as `kind` of their `haylen.json` names it, such as `csharp`."
+            },
+            {
+              "name": "entry",
+              "type": "string",
+              "documentation": "The path of the entry of each app in its package, such as `scripts/main.tiny`, whose bytes `Application.start` receives."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds the kind of the apps that a language runtime runs, under an owner whose end removes it, from the next app that the player starts on. Fails with `invalid` for a kind that is no name of lowercase letters and digits that starts with a letter, for `lua` and `cpp`, and for a kind that another runtime added, and for an entry that is no path of the package.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "description",
+              "type": "struct<Description>",
+              "documentation": "What the kind is."
+            },
+            {
+              "name": "application",
+              "type": "object<Application>",
+              "documentation": "The application of each app of the kind, which stays valid while the kind is added."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the kind, or 0 for a kind that stays until it is removed."
+            }
+          ],
+          "returns": {
+            "type": "handle<Application>",
+            "documentation": "The handle of the kind, which `remove` takes."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a kind of apps, so the apps of the kind that start from then on fail with a sentence that names it, while an app of the kind that runs keeps its application until it stops.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "application",
+              "type": "handle<Application>",
+              "documentation": "The handle of the kind."
+            }
+          ]
+        }
+      ]
     }
   ],
   "interfaces": [
@@ -2334,6 +2406,35 @@
               "documentation": "The stage, the frame and its time."
             }
           ]
+        }
+      ]
+    },
+    {
+      "name": "Application",
+      "documentation": "The application of the apps of one kind that a language runtime runs, which hears when the engine of such an app starts, with the entry of the app, and when it stops. The runtime runs the code of the app in between through the services of its plugin, such as the hooks of the stages of the frame.",
+      "lua": {"reason": "A language runtime is a plugin of the process that adds its kind before any app starts, so scripts never implement one."},
+      "functions": [
+        {
+          "name": "start",
+          "documentation": "Starts the app once the plugins of its engine started, such as by running its entry. A failure shows the error screen with its sentence.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "entry",
+              "type": "bytes",
+              "documentation": "The bytes of the entry of the app, which stay valid during the call."
+            }
+          ]
+        },
+        {
+          "name": "stop",
+          "documentation": "Stops the app before the plugins of its engine stop, such as before a restart.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
         }
       ]
     }

@@ -11,6 +11,7 @@ from haylen.model.package_layout import PackageLayout
 from haylen.model.resolved_plugin import ResolvedPlugin
 from haylen.model.resolved_product import ResolvedProduct
 from haylen.resolution.contribution_merger import ContributionMerger
+from haylen.resolution.language_runtimes import LanguageRuntimes
 from haylen.resolution.plugin_lock import PluginLock
 from haylen.resolution.plugin_resolver import PluginResolver
 from haylen.resolution.plugin_source import PluginSource
@@ -41,8 +42,9 @@ class ReleasePackage:
         reads = registry.entry(target.name).description.plugin_parts
         types = ProjectResolver.contribution_types(registry, platform)
         resolved = plugins.for_platform(loaded, platform, types, reads)
-        package = PackageLayout.of_app(app, {plugin.id: plugin.folder for plugin in resolved.plugins})
-        return ReleasePackage(app, package, resolved.plugins, ContributionMerger(types).merge(resolved.contributions))
+        merged = ContributionMerger(types).merge(resolved.contributions)
+        package = PackageLayout.of_app(app, {plugin.id: plugin.folder for plugin in resolved.plugins}, languages=LanguageRuntimes.folders(app, merged))
+        return ReleasePackage(app, package, resolved.plugins, merged)
 
     @property
     def content_server(self) -> str | None:

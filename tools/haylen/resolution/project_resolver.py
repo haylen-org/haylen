@@ -34,6 +34,7 @@ from haylen.model.resolved_project import ResolvedProject
 from haylen.model.resolved_value import ResolvedValue
 from haylen.model.target import Target
 from haylen.resolution.contribution_merger import ContributionMerger
+from haylen.resolution.language_runtimes import LanguageRuntimes
 from haylen.resolution.plugin_resolver import PluginResolver
 from haylen.resolution.plugin_sections import PluginSections
 from haylen.resolution.product_contributions import ProductContributions
@@ -55,7 +56,7 @@ class ProjectResolver:
     sdks: SdkSelector
 
     # The contribution types that the tooling reads itself on every platform, whatever the backend of the build declares.
-    TOOLING_TYPES = frozenset({CoreContributions.MINIMUM_SYSTEM_VERSION, CoreContributions.TOOL_EXTENSION, CoreContributions.PACKAGE_FORMATS})
+    TOOLING_TYPES = frozenset({CoreContributions.MINIMUM_SYSTEM_VERSION, CoreContributions.TOOL_EXTENSION, CoreContributions.PACKAGE_FORMATS, CoreContributions.LANGUAGE_RUNTIME})
     # Why a Release build needs the identifier that `haylen.json` names.
     RELEASE_IDENTIFIER = "A Release build ships the protected release of the app, whose content keys are kept per identifier"
 
@@ -66,7 +67,7 @@ class ProjectResolver:
         entry = self.registry.entry(request.target)
         description = self.registry.target(request.target)
         if app.kind not in description.kinds:
-            raise UnsupportedTargetError(f'The target "{description.name}" does not build apps of the kind "{app.kind.value}", and `{app.origin}` describes one.', origin=app.origin)
+            raise UnsupportedTargetError(f'The target "{description.name}" does not build apps of the kind "{app.kind_name}", and `{app.origin}` describes one.', origin=app.origin)
         sections = self.sections(app, description.platform)
         ProjectResolver.check_native_platforms(app, frozenset(known.platform for known in self.registry.targets()))
         entry.backend.check_app(app, description.name)
@@ -83,6 +84,7 @@ class ProjectResolver:
         if description.platform in entry.description.development_environment:
             delivered.add(CoreContributions.DEVELOPMENT_ENVIRONMENT)
         contributions = tuple(contribution for contribution in merged if contribution.type in delivered)
+        runtime = LanguageRuntimes.of_app(app, contributions)
         minimum = ProjectResolver.minimum_system_version(app, sections, resolved.contributions, description.platform)
         graphics = tuple(app.section("window").get("graphicsApis", ()))
         native = ProjectResolver.native_libraries(app, resolved.plugins, description.platform)
@@ -93,7 +95,8 @@ class ProjectResolver:
         if tuple(architectures) != description.default_architectures:
             identity += "-" + "-".join(architectures)
         folders = ProductFolders.of(app.folder, identity)
-        package = PackageLayout.of_app(app, {plugin.id: plugin.folder for plugin in resolved.plugins}, folders.shaders, folders.processed, ProjectResolver.converted(merged))
+        languages = LanguageRuntimes.folders(app, contributions)
+        package = PackageLayout.of_app(app, {plugin.id: plugin.folder for plugin in resolved.plugins}, folders.shaders, folders.processed, ProjectResolver.converted(merged), languages)
         permissions = Frozen.freeze({permission: plugin.id for plugin in resolved.plugins for permission in plugin.manifest.permissions})
         settings, defaulted = ProjectResolver.settings(sections, self.registry.override_sections(), description.platform)
 
@@ -108,6 +111,8 @@ class ProjectResolver:
             if missing:
                 raise UnsupportedTargetError(f'The SDK of "{description.name}" lacks the capabilities {SchemaValidator.choices(missing, "and")} that its backend needs.')
             StaticLinking.check(native, description.platform, description.name, sdk.slice.capabilities)
+            if runtime is not None:
+                LanguageRuntimes.check_target(app, runtime, description.name, sdk.slice.capabilities)
             built = target.of_architecture(target.architecture, str(effective.value))
             projects.append(
                 ResolvedProject(
@@ -176,12 +181,13 @@ class ProjectResolver:
 
     @staticmethod
     def contribution_types(registry: BackendRegistry, platform: str) -> Mapping[str, ContributionType]:
-        """Returns the contribution types that plugins may give for a platform: the ones its backends declare and the types that the tooling reads itself on every platform, the oldest system version, the tool extensions and the package formats, and the development environment where a backend starts the Debug runs of the platform with it."""
+        """Returns the contribution types that plugins may give for a platform: the ones its backends declare and the types that the tooling reads itself on every platform, the oldest system version, the tool extensions, the package formats and the language runtimes, and the development environment where a backend starts the Debug runs of the platform with it."""
         platforms = frozenset({platform})
         types = dict(registry.contribution_types(platform))
         types[CoreContributions.MINIMUM_SYSTEM_VERSION] = CoreContributions.minimum_system_version(platforms)
         types[CoreContributions.TOOL_EXTENSION] = CoreContributions.tool_extension(platforms, ToolProtocol.engine().kinds)
         types[CoreContributions.PACKAGE_FORMATS] = CoreContributions.package_formats(platforms)
+        types[CoreContributions.LANGUAGE_RUNTIME] = CoreContributions.language_runtime(platforms)
         if platform in registry.development_environment():
             types[CoreContributions.DEVELOPMENT_ENVIRONMENT] = CoreContributions.development_environment(platforms)
         return types

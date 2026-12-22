@@ -51,6 +51,7 @@ class LuaReachTest:
             "haylen/audio/VorbisPlugin.hpp": "The program of an app adds the plugin before any Lua runs, and Lua plays the Ogg Vorbis sounds that its decoder reads with `haylen.audio`.",
             "haylen/content/BundledPackage.hpp": "A platform opens the package that ships with an app before any Lua runs.",
             "haylen/content/StoreFiles.hpp": "A platform gives the content store its files before any Lua runs.",
+            "haylen/core/Applications.hpp": "A language runtime is a plugin of the process that adds the kind of its apps before any app runs, and a Lua app is of the kind of the program itself.",
             "haylen/core/EngineHolds.hpp": "The runtime of a platform keeps the engine of the process running with it, before and after the app that runs Lua.",
             "haylen/core/NamedRegistry.hpp": "The services of C++ keep the entries that plugins add by name with it, and Lua names those entries in the options of what uses them.",
             "haylen/core/ObjectPool.hpp": "Lua pools its own values with `collections.newPool`.",

@@ -14,6 +14,7 @@
 
 namespace haylen::core {
 
+class Applications;
 class BackgroundTasks;
 class EngineHolds;
 class LifetimesService;
@@ -68,6 +69,9 @@ class Kernel final {
 
     // The holds that keep the engine of the process running, also without a window, which `haylen.core.Process.holdEngine` makes.
     [[nodiscard]] EngineHolds& getEngineHolds() noexcept;
+
+    // The kinds of apps that the language runtimes of the process added, whose applications the player makes for their apps.
+    [[nodiscard]] Applications& getApplications() noexcept;
 
     // The tasks that the system runs the app for in the background, which `haylen.core.BackgroundTasks` starts and which hold the engine.
     [[nodiscard]] BackgroundTasks& getBackgroundTasks() noexcept;

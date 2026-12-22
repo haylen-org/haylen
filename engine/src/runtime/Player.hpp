@@ -196,6 +196,7 @@ class Player final {
     // The execution budget of the development session, which times every call of the player into the engine, or null for an app that plays as it ships.
     [[nodiscard]] App load(const std::function<std::shared_ptr<io::Package>()>& open);
     [[nodiscard]] App makeStopped(std::shared_ptr<io::Package> source);
+    [[nodiscard]] std::unique_ptr<core::Application> createApplication(std::string_view kind);
     void failLoad(App& app, const std::exception& error);
     [[nodiscard]] std::vector<gpu::Api> resolveGraphicsApis(std::string_view requested, std::span<const gpu::Api> configured);
     void pressBack();

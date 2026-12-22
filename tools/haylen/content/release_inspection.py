@@ -6,10 +6,11 @@ from haylen.content.protected_release import ProtectedRelease
 from haylen.content.release_entry import ReleaseEntry
 from haylen.content.release_package import ReleasePackage
 from haylen.model.verification_check import VerificationCheck
+from haylen.resolution.language_runtimes import LanguageRuntimes
 
 
 class ReleaseInspection:
-    """Examines a built release product for what a release never ships: Lua text, the index of a development package, a file of the package as it is, files in its release folder besides the manifests and the shards, symbol files and a key of the app in any form, and a missing protected release. A backend adds its checks to the report of the product. The splash logo is the one file of the package that platforms show on their own, so it may ship as it is."""
+    """Examines a built release product for what a release never ships: Lua text, the sources of the language runtimes of its plugins, the index of a development package, a file of the package as it is, files in its release folder besides the manifests and the shards, symbol files and a key of the app in any form, and a missing protected release. A backend adds its checks to the report of the product. The splash logo is the one file of the package that platforms show on their own, so it may ship as it is."""
 
     NAME = "release"
     SOURCE = "content"
@@ -37,6 +38,7 @@ class ReleaseInspection:
 
     def problems(self, entries: Iterable[ReleaseEntry], release: str) -> list[str]:
         package = self.package_files()
+        languages = LanguageRuntimes.sources(self.source.contributions)
         sizes = {size for size, _ in package}
         problems: list[str] = []
         released = False
@@ -49,6 +51,9 @@ class ReleaseInspection:
                     problems.append(f'The release holds "{entry.path}", while its folder "{release}" holds only manifests and shards.')
             if name.endswith(".lua"):
                 problems.append(f'The release holds the Lua text "{entry.path}".')
+            language = next((kind for extension, kind in languages.items() if name.endswith(extension)), None)
+            if language is not None:
+                problems.append(f'The release holds "{entry.path}", a source of the language runtime "{language}", which a release ships only as the code it compiles.')
             if name == ReleaseInspection.PACKAGE_INDEX:
                 problems.append(f'The release holds the index of a development package, "{entry.path}".')
             if any(part.lower().endswith(ReleaseInspection.SYMBOL_SUFFIXES) for part in entry.path.split("/")):

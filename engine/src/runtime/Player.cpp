@@ -19,6 +19,7 @@
 #include "haylen/assets/Manager.hpp"
 #include "haylen/content/Bootstrap.hpp"
 #include "haylen/core/AppError.hpp"
+#include "haylen/core/Applications.hpp"
 #include "haylen/core/EmbeddingClient.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EngineHolds.hpp"
@@ -394,7 +395,7 @@ Player::App Player::load(const std::function<std::shared_ptr<io::Package>()>& op
         }
 
         app.package = std::move(source);
-        app.application = Process::getCurrent().createApplication();
+        app.application = createApplication(core::AppConfig::readKind(*app.package));
         const core::AppConfig::EnginePlugins enginePlugins = core::AppConfig::readEnginePlugins(*app.package);
         app.plugins.emplace(core::Engine::createPlugins(getEngineSetup(), *app.application, getKernel().getProgram().builtIns, enginePlugins, getKernel().getProgram().appPlugins, app.package));
         app.plugins->check(core::PluginDefinition::Scope::Engine);
@@ -411,6 +412,15 @@ Player::App Player::load(const std::function<std::shared_ptr<io::Package>()>& op
     }
 
     return app;
+}
+
+// The program of the process makes the application of the kinds `lua` and `cpp` itself, and a language runtime of the process the application of its kind.
+std::unique_ptr<core::Application> Player::createApplication(std::string_view kind) {
+    if (kind == core::Applications::kLua || kind == core::Applications::kCpp) {
+        return Process::getCurrent().createApplication();
+    }
+
+    return getKernel().getApplications().create(kind);
 }
 
 // A package without files has nothing to play, such as the empty package of a page of the web editor before its first project, so the player shows the empty screen of a stopped app, which runs with the plugins of the engine alone.

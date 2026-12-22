@@ -60,7 +60,7 @@ class ResolvedProduct:
                 "version": self.app.version,
                 "build": self.app.build,
                 "category": self.app.category.value if self.app.category is not None else None,
-                "kind": self.app.kind.value,
+                "kind": self.app.kind_name,
             },
             "profile": {"name": self.app.profile.name, "formats": list(self.app.profile.formats)} if self.app.profile is not None else None,
             "backend": self.backend,

@@ -45,6 +45,8 @@ class AppManifest:
     warnings: tuple[str, ...]
     # The build profile whose plugins the document holds, or none for the plugins of the app.
     profile: BuildProfile | None = None
+    # The kind of the language runtime of a plugin that runs the app, such as `csharp`, or none for a Lua or a C++ app.
+    runtime: str | None = None
 
     @staticmethod
     def is_app(folder: Path) -> bool:
@@ -73,7 +75,11 @@ class AppManifest:
         built = None
         if profile is not None:
             document, built = BuildProfile.apply(document, profile, origin)
-        kind = AppKind(document.get("kind", AppKind.LUA.value))
+        written = document.get("kind", AppKind.LUA.value)
+        runtime = None if written in {kind.value for kind in AppKind} else written
+        kind = AppKind.LUA if runtime is not None else AppKind(written)
+        if runtime is not None and "cpp" in document:
+            raise InvalidManifestError(f'The file `{origin}` has a "cpp" section, which only C++ apps have. Set "kind" to "cpp", or remove the section.', origin=origin)
         if kind is AppKind.CPP and "cpp" not in document:
             raise InvalidManifestError(f'The file `{origin}` describes a C++ app, so it names its sources in the "cpp" section.', origin=origin)
         if kind is AppKind.LUA and "cpp" in document:
@@ -110,12 +116,18 @@ class AppManifest:
             platforms=Frozen.freeze(document.get("platforms", {})),
             warnings=tuple(warnings),
             profile=built,
+            runtime=runtime,
         )
 
     @property
     def runs_lua(self) -> bool:
         """Whether the app runs Lua and links the Lua layer: every Lua app, and a C++ app whose "cpp.lua" is true."""
         return self.kind is AppKind.LUA or self.cpp.lua
+
+    @property
+    def kind_name(self) -> str:
+        """The kind of the app as its `haylen.json` writes it: `lua`, `cpp` or the kind of a language runtime."""
+        return self.runtime if self.runtime is not None else self.kind.value
 
     @property
     def path(self) -> Path:

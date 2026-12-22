@@ -1,0 +1,46 @@
+#include "core/kernel/ApplicationsService.hpp"
+
+#include <format>
+#include <memory>
+#include <stdexcept>
+#include <string>
+
+#include "core/kernel/ContractApplication.hpp"
+#include "core/kernel/LifetimesService.hpp"
+#include "haylen/core/Applications.hpp"
+#include "haylen/core/ContractError.hpp"
+#include "haylen/io/Path.hpp"
+
+namespace haylen::core {
+
+// A kind leaves the kinds of the kernel once it is removed or its owner ends.
+ApplicationsService::ApplicationsService(Applications& target, const LifetimesService& owners) : applications(target), lifetimes(owners), entries([](Connection added) { added.disconnect(); }) {}
+
+HaylenHandle ApplicationsService::add(const ApplicationsClient::Description& description, ApplicationClient application, HaylenOwner owner) {
+    if (!application.isPresent()) {
+        throw ContractError(HAYLEN_RESULT_INVALID, std::format("The kind \"{}\" of apps needs the object of its application.", description.kind));
+    }
+
+    const Lifetime lifetime = lifetimes.toLifetime(owner);
+    try {
+        std::string entry = io::Path::normalize(description.entry);
+        if (entry.empty()) {
+            throw std::invalid_argument(std::format("The kind \"{}\" of apps needs the path of the entry of its apps in their package, such as \"scripts/main.{}\".", description.kind, description.kind));
+        }
+
+        // clang-format off
+        Connection added = applications.add(std::string(description.kind), [application, entry = std::move(entry)] {
+            return std::make_unique<ContractApplication>(application, entry);
+        }, Lifetime());
+        // clang-format on
+        return entries.add(std::move(added), lifetime);
+    } catch (const std::invalid_argument& failure) {
+        throw ContractError(HAYLEN_RESULT_INVALID, failure.what());
+    }
+}
+
+void ApplicationsService::remove(HaylenHandle application) {
+    entries.remove(application, std::format("The kind {} of apps", application));
+}
+
+} // namespace haylen::core

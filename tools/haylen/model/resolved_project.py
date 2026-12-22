@@ -63,7 +63,7 @@ class ResolvedProject:
         return {
             "target": self.target.describe(),
             "platform": self.platform,
-            "kind": self.app.kind.value,
+            "kind": self.app.kind_name,
             "engineConfiguration": self.engine_configuration.value,
             "sdk": self.sdk.describe(),
             "minimumSystemVersion": self.minimum_system_version.describe(),

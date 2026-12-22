@@ -54,12 +54,6 @@ struct AppConfig {
         Developer,
     };
 
-    // Whether the app runs Lua or is a C++ app, which the tooling builds from.
-    enum class Kind : std::uint8_t {
-        Lua,
-        Cpp,
-    };
-
     // A transparent window opens able to let the desktop show through its transparent pixels, which it keeps for the whole run, and clears to transparent unless `clearColor` says otherwise. The desktop options change at run time through the window, and `position` places the window when it opens. The status bar of phones and tablets launches as `statusBar` says, and the engine paints `statusBarColor` behind it while it shows. The system gestures at the edges of phones and tablets follow `systemGestures`.
     struct Window {
         std::string title = "Haylen";
@@ -292,6 +286,9 @@ struct AppConfig {
 
     // Reads only the `engine` section of `haylen.json` of the package, as `fromPackage` checks them, which the plugin set of the app follows before the plugins read their sections.
     [[nodiscard]] static EnginePlugins readEnginePlugins(const io::Package& package);
+
+    // Reads the `kind` of the `haylen.json` of a package before any plugin starts, `lua` for a package that names none, so the player makes the application of that kind. Throws `std::invalid_argument` for a kind that is no name of lowercase letters and digits that starts with a letter.
+    [[nodiscard]] static std::string readKind(const io::Package& package);
     [[nodiscard]] Json toJson() const;
 
     // The largest build number, the largest version code that Google Play takes.
@@ -325,6 +322,7 @@ struct AppConfig {
     [[nodiscard]] static Plugin readPlugin(const JsonReader& entry, const std::string& id);
     static void readPluginText(const JsonReader& entry, std::string_view key, std::string& target);
     static void requireToolingSections(const JsonReader& file);
+    [[nodiscard]] static std::string readKind(const JsonReader& kind);
     [[nodiscard]] static std::vector<gpu::Api> readGraphicsApis(const JsonReader& list);
     [[nodiscard]] static bool isContentPattern(std::string_view pattern) noexcept;
     static void readWindow(const JsonReader& section, AppConfig& config);
@@ -353,10 +351,6 @@ struct AppConfig {
 
 template <> struct EnumNames<haylen::core::AppConfig::Lifecycle::Halt> : EnumTable<haylen::core::AppConfig::Lifecycle::Halt> {
     static constexpr std::array<Entry, 3> kNames{{{"never", Value::Never}, {"background", Value::Background}, {"inactive", Value::Inactive}}};
-};
-
-template <> struct EnumNames<haylen::core::AppConfig::Kind> : EnumTable<haylen::core::AppConfig::Kind> {
-    static constexpr std::array<Entry, 2> kNames{{{"lua", Value::Lua}, {"cpp", Value::Cpp}}};
 };
 
 template <> struct EnumNames<haylen::core::AppConfig::Category> : EnumTable<haylen::core::AppConfig::Category> {

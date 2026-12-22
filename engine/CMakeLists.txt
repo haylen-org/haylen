@@ -356,6 +356,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/BackgroundTasks.cpp
   src/core/Base64.cpp
   src/core/Application.cpp
+  src/core/Applications.cpp
   src/core/ByteReader.cpp
   src/core/ByteWriter.cpp
   src/core/ConnectionHandles.cpp
@@ -377,7 +378,9 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/JsonValidator.cpp
   src/core/Kernel.cpp
   src/core/kernel/AppConfigService.cpp
+  src/core/kernel/ApplicationsService.cpp
   src/core/kernel/BackgroundTasksService.cpp
+  src/core/kernel/ContractApplication.cpp
   src/core/kernel/EventsService.cpp
   src/core/kernel/FrameRunner.cpp
   src/core/kernel/FramesService.cpp

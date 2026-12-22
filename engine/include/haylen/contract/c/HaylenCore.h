@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `c9a543d4e524b7aad9d021e30681c1c4132213a313f528f825bedb4c699127e1`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `6bc1d0cfcdc658f85ff3eb91fbb37a958f87ade7ba895e30a13e06a6b8d57c2d`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -394,6 +394,16 @@ typedef struct HaylenCoreStageHooksPlacement {
 // The id of the type of `HaylenCoreStageHooksPlacement`, the hash of `haylen.core.StageHooks.Placement`.
 static const uint64_t HAYLEN_CORE_STAGE_HOOKS_PLACEMENT_TYPE = 0x7BBA9657AA1C8242ULL;
 
+// What a kind of apps is.
+typedef struct HaylenCoreApplicationsDescription {
+    HaylenStruct header;
+    HaylenString kind;
+    HaylenString entry;
+} HaylenCoreApplicationsDescription;
+
+// The id of the type of `HaylenCoreApplicationsDescription`, the hash of `haylen.core.Applications.Description`.
+static const uint64_t HAYLEN_CORE_APPLICATIONS_DESCRIPTION_TYPE = 0xDA4639D824D4179AULL;
+
 // The accessors of the objects of a type that a plugin registers through `Types.add`, which the engine calls with the object in `target`, such as the inspector that lists a property or a tween that animates it. A property and a method are named by their place in the definition of the type.
 typedef struct HaylenCoreTypeAccessorsTable {
     // Reads a property of the object.
@@ -427,6 +437,14 @@ typedef struct HaylenCoreStageHookTable {
     // Runs the hook in a run of its stage.
     HaylenResult (*run)(void* self, const HaylenCoreStageHookContext* context, HaylenError* error);
 } HaylenCoreStageHookTable;
+
+// The application of the apps of one kind that a language runtime runs, which hears when the engine of such an app starts, with the entry of the app, and when it stops. The runtime runs the code of the app in between through the services of its plugin, such as the hooks of the stages of the frame.
+typedef struct HaylenCoreApplicationTable {
+    // Starts the app once the plugins of its engine started, such as by running its entry. A failure shows the error screen with its sentence.
+    HaylenResult (*start)(void* self, HaylenBytes entry, HaylenError* error);
+    // Stops the app before the plugins of its engine stop, such as before a restart.
+    void (*stop)(void* self);
+} HaylenCoreApplicationTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenCorePluginsTable`.
 static const char HAYLEN_CORE_PLUGINS_SERVICE[] = "haylen.core.Plugins";
@@ -665,6 +683,17 @@ typedef struct HaylenCoreStageHooksTable {
     // Removes a hook, which runs no more.
     HaylenResult (*remove)(void* self, HaylenHandle hook, HaylenError* error);
 } HaylenCoreStageHooksTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenCoreApplicationsTable`.
+static const char HAYLEN_CORE_APPLICATIONS_SERVICE[] = "haylen.core.Applications";
+
+// The kinds of apps that the language runtimes of the process run, such as an app of C# or of a small language of a plugin, which the kernel keeps. The `kind` of `haylen.json` names the kind of an app, and the player makes the application of an app whose kind a runtime added here, while the kinds `lua` and `cpp` are the applications that the program of the process makes itself.
+typedef struct HaylenCoreApplicationsTable {
+    // Adds the kind of the apps that a language runtime runs, under an owner whose end removes it, from the next app that the player starts on. Fails with `invalid` for a kind that is no name of lowercase letters and digits that starts with a letter, for `lua` and `cpp`, and for a kind that another runtime added, and for an entry that is no path of the package.
+    HaylenResult (*add)(void* self, const HaylenCoreApplicationsDescription* description, HaylenObject application, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a kind of apps, so the apps of the kind that start from then on fail with a sentence that names it, while an app of the kind that runs keeps its application until it stops.
+    HaylenResult (*remove)(void* self, HaylenHandle application, HaylenError* error);
+} HaylenCoreApplicationsTable;
 
 #ifdef __cplusplus
 }

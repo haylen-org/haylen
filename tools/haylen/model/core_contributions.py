@@ -7,7 +7,7 @@ from haylen.model.merge_mode import MergeMode
 
 
 class CoreContributions:
-    """The contribution types that the core names, apart from the types of the backends, which take the name of their backend in front: the oldest system version that a plugin needs, which the core reads itself on every platform and which raises the minimum of the target only where the app allows it, the URL scheme of the links that open the app, which each backend that declares it registers with its system, the binaries and files that a plugin puts into the product, which each backend that declares them places where its platform finds them, the oldest version of a tool of the build that a plugin needs, which each backend checks against the tools that build its apps, and the tool extensions, package formats and development environment of a plugin, which the tooling reads itself on every platform."""
+    """The contribution types that the core names, apart from the types of the backends, which take the name of their backend in front: the oldest system version that a plugin needs, which the core reads itself on every platform and which raises the minimum of the target only where the app allows it, the URL scheme of the links that open the app, the language runtime of a plugin, which the tooling reads itself on every platform, which each backend that declares it registers with its system, the binaries and files that a plugin puts into the product, which each backend that declares them places where its platform finds them, the oldest version of a tool of the build that a plugin needs, which each backend checks against the tools that build its apps, and the tool extensions, package formats and development environment of a plugin, which the tooling reads itself on every platform."""
 
     MINIMUM_SYSTEM_VERSION = "minimumSystemVersion"
     URL_SCHEME = "urlScheme"
@@ -20,9 +20,25 @@ class CoreContributions:
     TOOL_EXTENSION = "toolExtension"
     PACKAGE_FORMATS = "packageFormats"
     DEVELOPMENT_ENVIRONMENT = "developmentEnvironment"
+    LANGUAGE_RUNTIME = "languageRuntime"
     NAMES = frozenset(
-        {MINIMUM_SYSTEM_VERSION, URL_SCHEME, PRODUCT_LIBRARY, PRODUCT_FILE, HELPER_EXECUTABLE, LAUNCHER, LICENSE, TOOLCHAIN_REQUIREMENT, TOOL_EXTENSION, PACKAGE_FORMATS, DEVELOPMENT_ENVIRONMENT}
+        {
+            MINIMUM_SYSTEM_VERSION,
+            URL_SCHEME,
+            PRODUCT_LIBRARY,
+            PRODUCT_FILE,
+            HELPER_EXECUTABLE,
+            LAUNCHER,
+            LICENSE,
+            TOOLCHAIN_REQUIREMENT,
+            TOOL_EXTENSION,
+            PACKAGE_FORMATS,
+            DEVELOPMENT_ENVIRONMENT,
+            LANGUAGE_RUNTIME,
+        }
     )
+    # How a language runtime runs the code of an app: compiled before the app ships, read as it runs, or compiled into machine code as it runs, which needs the capability `executableMemory`.
+    LANGUAGE_MODES = ("aheadOfTime", "interpreted", "justInTime")
     # The machines that run the prebuilt executable of a tool extension, by system and architecture as `Host` names them.
     HOSTS: ClassVar[dict[str, tuple[str, str]]] = {
         "windows-x64": ("windows", "x86_64"),
@@ -171,6 +187,47 @@ class CoreContributions:
             identity=(),
             merge=MergeMode.ACCUMULATE,
             description="The package formats that the plugin works in.",
+        )
+
+    @staticmethod
+    def language_runtime(platforms: frozenset[str]) -> ContributionType:
+        """The language runtime of a plugin, which runs the apps whose `kind` names its kind: the folder of the package that holds their sources, the suffixes of those sources, the entry that the runtime starts and the ways it runs the code of an app."""
+        schema = {
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["kind", "folder", "extensions", "entry", "modes"],
+            "properties": {
+                "kind": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9]*$",
+                    "not": {"enum": ["lua", "cpp"]},
+                    "description": 'The kind of the apps that the runtime runs, which the "kind" of their "haylen.json" names, such as "csharp".',
+                },
+                "folder": {**CoreContributions.RELATIVE, "description": 'The folder of the package that holds the sources of an app of the kind, such as "scripts".'},
+                "extensions": {
+                    "type": "array",
+                    "minItems": 1,
+                    "uniqueItems": True,
+                    "items": {"type": "string", "pattern": "^\\.[A-Za-z0-9]+$"},
+                    "description": 'The suffixes of the sources of the language, such as ".cs", which a release never ships as text.',
+                },
+                "entry": {**CoreContributions.RELATIVE, "description": 'The package path of the file that the runtime starts, inside the folder, such as "scripts/main.cs".'},
+                "modes": {
+                    "type": "array",
+                    "minItems": 1,
+                    "uniqueItems": True,
+                    "items": {"enum": list(CoreContributions.LANGUAGE_MODES)},
+                    "description": 'How the runtime runs the code of an app: "aheadOfTime" compiled before the app ships, "interpreted" read as it runs and "justInTime" compiled into machine code as it runs.',
+                },
+            },
+        }
+        return ContributionType(
+            name=CoreContributions.LANGUAGE_RUNTIME,
+            platforms=platforms,
+            schema=MappingProxyType(schema),
+            identity=("kind",),
+            merge=MergeMode.UNIQUE,
+            description="The language runtime of the plugin, which runs the apps of its kind.",
         )
 
     @staticmethod

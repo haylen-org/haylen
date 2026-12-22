@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 172 of the contract.
+The engine follows version 173 of the contract.
 
 ## The context ai
 
@@ -1153,6 +1153,17 @@ What a run of a hook receives.
 | `delta` | `f64` | The seconds since the last frame. |
 | `step` | `f64` | The seconds of the fixed step of the app, by which the stage `haylen.stage.fixedUpdate` advances. |
 
+### `haylen.core.Application`
+
+An interface. The application of the apps of one kind that a language runtime runs, which hears when the engine of such an app starts, with the entry of the app, and when it stops. The runtime runs the code of the app in between through the services of its plugin, such as the hooks of the stages of the frame. The C++ layer calls it through `core::ApplicationClient` and implements it through `core::ApplicationProvider`.
+
+In Lua: A language runtime is a plugin of the process that adds its kind before any app starts, so scripts never implement one.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `start(entry: bytes)` | Nothing | `frame` | `failed` | Starts the app once the plugins of its engine started, such as by running its entry. A failure shows the error screen with its sentence. |
+| `stop()` | Nothing | `frame` | None | Stops the app before the plugins of its engine stop, such as before a restart. |
+
 ### `haylen.core.Plugins`
 
 A singleton service. The plugins of the plugin set of the process and of the engine, in the order they start. The C++ layer calls it through `core::PluginsClient` and implements it through `core::PluginsProvider`.
@@ -1737,6 +1748,26 @@ Where a hook runs among the other hooks of its stage.
 | `plugin` | `string` | The id of the plugin that the hook belongs to, which the `before` and `after` of other hooks name, such as `haylen.lua` for the hooks of scripts. |
 | `before` | `list<string>` | The ids of the plugins whose hooks of the stage run after this hook. |
 | `after` | `list<string>` | The ids of the plugins whose hooks of the stage run before this hook. |
+
+### `haylen.core.Applications`
+
+A registry service. The kinds of apps that the language runtimes of the process run, such as an app of C# or of a small language of a plugin, which the kernel keeps. The `kind` of `haylen.json` names the kind of an app, and the player makes the application of an app whose kind a runtime added here, while the kinds `lua` and `cpp` are the applications that the program of the process makes itself. The C++ layer calls it through `core::ApplicationsClient` and implements it through `core::ApplicationsProvider`.
+
+In Lua: A language runtime is a plugin of the process that adds its kind before any app starts, so scripts, which run inside an app of a kind, never add one.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(description: struct<Description>, application: object<Application>, owner: owner)` | `handle<Application>` | `frame` | `invalid`, `stale`, `unsupported` | Adds the kind of the apps that a language runtime runs, under an owner whose end removes it, from the next app that the player starts on. Fails with `invalid` for a kind that is no name of lowercase letters and digits that starts with a letter, for `lua` and `cpp`, and for a kind that another runtime added, and for an entry that is no path of the package. |
+| `remove(application: handle<Application>)` | Nothing | `frame` | `stale` | Removes a kind of apps, so the apps of the kind that start from then on fail with a sentence that names it, while an app of the kind that runs keeps its application until it stops. |
+
+#### The struct `Applications.Description` of core
+
+What a kind of apps is.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `kind` | `string` | The kind of the apps, as `kind` of their `haylen.json` names it, such as `csharp`. |
+| `entry` | `string` | The path of the entry of each app in its package, such as `scripts/main.tiny`, whose bytes `Application.start` receives. |
 
 ## The context debug
 

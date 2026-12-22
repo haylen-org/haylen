@@ -5,6 +5,7 @@ from haylen.content.release_entry import ReleaseEntry
 from haylen.content.release_inspection import ReleaseInspection
 from haylen.content.release_package import ReleasePackage
 from haylen.model.app_manifest import AppManifest
+from haylen.model.merged_contribution import MergedContribution
 from haylen.model.package_layout import PackageLayout
 from haylen.model.verification_check import VerificationCheck
 from tests.support.tooling_fixture import ToolingFixture
@@ -72,6 +73,16 @@ class ReleaseInspectionTest:
 
             assert 'The release holds the content key "1234" of the app in "garden".' in problems
             assert 'The release has no protected release in "app".' in problems
+
+    def test_a_source_of_the_language_runtime_of_a_plugin_fails(self, tmp_path):
+        app = ToolingFixture(tmp_path).app({})
+        fields = {"kind": "tiny", "folder": "scripts", "extensions": [".tiny"], "entry": "scripts/main.tiny", "modes": ["interpreted"]}
+        runtime = MergedContribution("languageRuntime", fields, ("tiny",), ("plugin.json",), (app,))
+        inspection = ReleaseInspection(ReleasePackage(AppManifest.load(app), PackageLayout.of(app, {}, True), (), (runtime,)), {})
+
+        problems = inspection.problems([ReleaseInspectionTest.entry("app/app.hmanifest", b"manifest"), ReleaseInspectionTest.entry("scripts/main.tiny", b"log Hello")], "app")
+
+        assert problems == ['The release holds "scripts/main.tiny", a source of the language runtime "tiny", which a release ships only as the code it compiles.']
 
     def test_the_entries_of_a_folder_and_an_archive_name_their_paths_inside_the_product(self, tmp_path):
         (tmp_path / "bundle" / "app").mkdir(parents=True)

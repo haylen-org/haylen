@@ -13,6 +13,7 @@
 #include "content/format/Manifest.hpp"
 #include "core/AppIdentifier.hpp"
 #include "haylen/assets/GroupManifest.hpp"
+#include "haylen/core/Applications.hpp"
 #include "haylen/core/JsonNumber.hpp"
 #include "haylen/core/JsonReader.hpp"
 #include "haylen/io/Package.hpp"
@@ -339,7 +340,7 @@ void AppConfig::requireToolingSections(const JsonReader& file) {
     }
 
     if (const std::optional<JsonReader> kind = file.find("kind")) {
-        (void)kind->readName<Kind>();
+        (void)readKind(*kind);
     }
 
     for (const std::string_view key : {"cpp", "textures", "models"}) {
@@ -467,6 +468,23 @@ AppConfig::EnginePlugins AppConfig::readEnginePlugins(const io::Package& package
     }
 
     return plugins;
+}
+
+std::string AppConfig::readKind(const io::Package& package) {
+    const Json document = JsonReader::parse(package.readText(io::Path::kAppConfigFile), io::Path::kAppConfigFile);
+    const JsonReader file(document, io::Path::kAppConfigFile);
+    const std::optional<JsonReader> kind = file.requireObject().find("kind");
+    return kind ? readKind(*kind) : std::string(Applications::kLua);
+}
+
+// The kind of an app is `lua`, `cpp` or the kind of a language runtime, which only the player knows once the runtimes of the process added theirs.
+std::string AppConfig::readKind(const JsonReader& kind) {
+    std::string name = kind.readText();
+    if (!Applications::isName(name)) {
+        kind.fail("\"lua\", \"cpp\" or the kind of a language runtime, a name of lowercase letters and digits that starts with a letter");
+    }
+
+    return name;
 }
 
 // The sections that the plugins read stay as `haylen.json` wrote them, and every other key is one that the engine reads.

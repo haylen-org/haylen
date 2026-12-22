@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "content/KeyProvidersService.hpp"
+#include "core/kernel/ApplicationsService.hpp"
 #include "core/kernel/BackgroundTasksService.hpp"
 #include "core/kernel/LaunchPhaseNames.hpp"
 #include "core/kernel/LifetimesService.hpp"
@@ -18,6 +19,8 @@
 #include "core/kernel/ProcessService.hpp"
 #include "core/kernel/ServiceRegistry.hpp"
 #include "haylen/content/KeyProvidersClient.hpp"
+#include "haylen/core/Applications.hpp"
+#include "haylen/core/ApplicationsClient.hpp"
 #include "haylen/core/BackgroundTasks.hpp"
 #include "haylen/core/BackgroundTasksClient.hpp"
 #include "haylen/core/ContractChecks.hpp"
@@ -54,11 +57,15 @@ struct Kernel::State {
     EngineHolds engineHolds;
     BackgroundTasks backgroundTasks{engineHolds};
     BackgroundTasksService backgroundTasksService{backgroundTasks, lifetimes};
+    Applications applications;
     std::unique_ptr<PluginScope> scope;
     Program program;
 
     // The providers of content keys leave before the plugins of the process go, so the engine releases each one while its plugin still holds it.
     content::KeyProvidersService keyProviders;
+
+    // The kinds of apps of the language runtimes leave before the plugins of the process go, so no app of a runtime that stopped starts.
+    ApplicationsService applicationsService{applications, lifetimes};
     std::array<bool, 3> launched{};
     bool launching = false;
     std::string refusal;
@@ -82,6 +89,7 @@ Kernel::Kernel() : state(std::make_unique<State>(*this)) {
     services.set(ProcessClient::kName, state->process.getObject());
     services.set(BackgroundTasksClient::kName, state->backgroundTasksService.getObject());
     services.set(content::KeyProvidersClient::kName, state->keyProviders.getObject());
+    services.set(ApplicationsClient::kName, state->applicationsService.getObject());
 }
 
 Kernel::~Kernel() {
@@ -155,6 +163,10 @@ const std::optional<Kernel::Exit>& Kernel::getExit() const noexcept {
 
 EngineHolds& Kernel::getEngineHolds() noexcept {
     return state->engineHolds;
+}
+
+Applications& Kernel::getApplications() noexcept {
+    return state->applications;
 }
 
 BackgroundTasks& Kernel::getBackgroundTasks() noexcept {

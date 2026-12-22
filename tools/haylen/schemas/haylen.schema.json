@@ -11,7 +11,7 @@
         "version": {"type": "string", "pattern": "^\\d+(\\.\\d+){0,2}$", "description": "The version that people see, one to three numbers separated by dots, \"1.0.0\" when it is missing."},
         "build": {"type": "integer", "minimum": 1, "maximum": 2100000000, "description": "The build number, which grows with every upload of the app."},
         "category": {"enum": ["game", "entertainment", "education", "productivity", "utility", "graphics", "music", "video", "social", "developer"], "description": "The category that the stores and the app menus of every platform show the app in, which an app without one leaves out of every generated project: \"game\", \"entertainment\", \"education\", \"productivity\", \"utility\", \"graphics\", \"music\", \"video\", \"social\" or \"developer\"."},
-        "kind": {"enum": ["lua", "cpp"], "description": "Whether the app runs its Lua modules in the player of the engine, or compiles the C++ sources of its \"cpp\" section against the engine SDK."},
+        "kind": {"type": "string", "pattern": "^[a-z][a-z0-9]*$", "description": "Whether the app runs its Lua modules in the player of the engine, as \"lua\" does, compiles the C++ sources of its \"cpp\" section against the engine SDK, as \"cpp\" does, or runs in the language runtime of a plugin of the app that declares the kind, such as \"csharp\"."},
         "description": {"type": "string"},
         "company": {"type": "string"},
         "copyright": {"type": "string"},

@@ -402,6 +402,7 @@ TEST_F(AppConfigTest, ReadsThePluginsOfTheApp) {
 TEST_F(AppConfigTest, TakesTheSectionsOfTheToolingAndChecksTheirTypes) {
     EXPECT_NO_THROW((void)core::AppConfig::fromJson(core::Json::parse(R"({"category": "game", "kind": "cpp", "cpp": {"sources": ["src"]}, "platforms": {"ios": {"infoPlist": {}}, "android": {}}, "profiles": {"steam": {"formats": ["steam"]}}})")));
     EXPECT_NO_THROW((void)core::AppConfig::fromJson(core::Json::parse(R"({"kind": "lua"})")));
+    EXPECT_NO_THROW((void)core::AppConfig::fromJson(core::Json::parse(R"({"kind": "rust"})")));
 
     // clang-format off
     const auto failure = [](const char* document) {
@@ -416,8 +417,9 @@ TEST_F(AppConfigTest, TakesTheSectionsOfTheToolingAndChecksTheirTypes) {
     const std::string categories = "\"game\", \"entertainment\", \"education\", \"productivity\", \"utility\", \"graphics\", \"music\", \"video\", \"social\" or \"developer\"";
     EXPECT_EQ(failure(R"({"category": "racing"})"), "The key \"category\" of \"haylen.json\" needs " + categories + ", not \"racing\".");
     EXPECT_EQ(failure(R"({"category": 1})"), "The key \"category\" of \"haylen.json\" needs a text, not 1.");
-    EXPECT_EQ(failure(R"({"kind": "rust"})"), "The key \"kind\" of \"haylen.json\" needs \"lua\" or \"cpp\", not \"rust\".");
-    EXPECT_EQ(failure(R"({"kind": 1})"), "The key \"kind\" of \"haylen.json\" needs \"lua\" or \"cpp\", not 1.");
+    const std::string kinds = "\"lua\", \"cpp\" or the kind of a language runtime, a name of lowercase letters and digits that starts with a letter";
+    EXPECT_EQ(failure(R"({"kind": "C#"})"), "The key \"kind\" of \"haylen.json\" needs " + kinds + ", not \"C#\".");
+    EXPECT_EQ(failure(R"({"kind": 1})"), "The key \"kind\" of \"haylen.json\" needs a text, not 1.");
     EXPECT_EQ(failure(R"({"cpp": ["src"]})"), "The key \"cpp\" of \"haylen.json\" needs an object, not [\"src\"].");
     EXPECT_EQ(failure(R"({"platforms": []})"), "The key \"platforms\" of \"haylen.json\" needs an object, not [].");
     EXPECT_EQ(failure(R"({"platforms": {"ios": true}})"), "The key \"platforms.ios\" of \"haylen.json\" needs an object, not true.");
