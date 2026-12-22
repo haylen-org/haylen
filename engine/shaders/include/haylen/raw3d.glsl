@@ -1,4 +1,4 @@
-// The raw shaders of 3D, which write their own vertex and fragment stages without the surface contract, for full control of what a mesh draws, such as a shape that a ray marches through, a hologram or a field of stars. A source includes this file, writes a vertex stage and a fragment stage with their own inputs, outputs, uniform blocks and textures, and pairs them into the program `raw3d`. The vertex stage pastes `haylen_raw3d_vertex`, which gives the block of the view, the data of the instance and the deformation of a skinned or morphed mesh, reads the attributes of the mesh it needs under their names, `position`, `normal`, `tangent`, `uv0` and `color`, and places each vertex with `haylen_raw_clip`. The fragment stage pastes `haylen_raw3d_fragment` and ends with `haylen_raw_write`, which draws its color as light of the view, unlit, in every pass the renderer draws it in: the passes of the view, the G-buffer and the depth prepass, the revealage of weighted transparency, the mask of outlines, the shadow maps of the lights and the depth of render targets. The renderer compiles it with `HAYLEN_MASK` for a material whose alpha is masked or hashed, `HAYLEN_LOG_DEPTH` for a view of logarithmic depth, `HAYLEN_SKIN` and `HAYLEN_MORPH` for a mesh that the joint palette and the morph weights of its instance deform, `HAYLEN_GBUFFER` with `HAYLEN_MOTION` for the G-buffer, `HAYLEN_REVEAL` for the revealage, `HAYLEN_OUTLINE` for the mask of outlines, `HAYLEN_CASTER` for the shadow maps, with `HAYLEN_MOMENTS` for the variance filters or `HAYLEN_TRANSMITTANCE` for a blended surface that lets light through, `HAYLEN_ADDITIVE` for a blended surface in a view whose camera clears only its depth, which covers the light that the view adds to what lies behind it, and `HAYLEN_FRAGMENT_DEPTH` for a source that declares `fragdepth` in its variants, whose fragment stage makes each pixel show a point of the world with `haylen_raw_depth`.
+// The raw shaders of 3D, which write their own vertex and fragment stages without the surface contract, for full control of what a mesh draws, such as a shape that a ray marches through, a hologram or a field of stars. A source includes this file, writes a vertex stage and a fragment stage with their own inputs, outputs, uniform blocks and textures, and pairs them into the program `raw3d`. The vertex stage pastes `haylen_raw3d_vertex`, which gives the block of the view, the data of the instance and the deformation of a skinned or morphed mesh, reads the attributes of the mesh it needs under their names, `position`, `normal`, `tangent`, `uv0` and `color`, and places each vertex with `haylen_raw_clip`. The fragment stage pastes `haylen_raw3d_fragment` and ends with `haylen_raw_write`, which draws its color as light of the view, unlit, in every pass the renderer draws it in: the passes of the view, the G-buffer and the depth prepass, the revealage of weighted transparency, the mask of outlines, the shadow maps of the lights and the depth of render targets. The renderer compiles it with `HAYLEN_MASK` for a material whose alpha is masked or hashed, `HAYLEN_LOG_DEPTH` for a view of logarithmic depth, `HAYLEN_SKIN` and `HAYLEN_MORPH` for a mesh that the joint palette and the morph weights of its instance deform, `HAYLEN_GBUFFER` with `HAYLEN_MOTION` for the G-buffer, `HAYLEN_REVEAL` for the revealage, `HAYLEN_OUTLINE` for the mask of outlines, `HAYLEN_CASTER` for the shadow maps, with `HAYLEN_MOMENTS` for the variance filters or `HAYLEN_TRANSMITTANCE` for a blended surface that lets light through, `HAYLEN_ADDITIVE` for a blended surface in a view whose camera clears only its depth, which covers the light that the view adds to what lies behind it, `HAYLEN_STEREO` for the views of two eyes that one pass of two views draws, where the block of the view gives each eye its own matrices, and `HAYLEN_FRAGMENT_DEPTH` for a source that declares `fragdepth` in its variants, whose fragment stage makes each pixel show a point of the world with `haylen_raw_depth`.
 @feature gbuffer HAYLEN_GBUFFER
 @feature caster HAYLEN_CASTER
 @feature reveal HAYLEN_REVEAL
@@ -12,6 +12,7 @@
 @feature transmittance HAYLEN_TRANSMITTANCE
 @feature fragdepth HAYLEN_FRAGMENT_DEPTH
 @feature additive HAYLEN_ADDITIVE
+@feature stereo HAYLEN_STEREO
 @include haylen/draw3d.glsl
 @include haylen/view3d.glsl
 @include haylen/tone3d.glsl
@@ -65,6 +66,9 @@ vec3 haylen_raw_eye() {
 vec4 haylen_raw_clip(vec3 world_position, vec3 previous_world_position) {
     vec4 world = vec4(world_position, 1.0);
     vec4 clip = haylen_view_projection * world;
+#ifdef HAYLEN_STEREO
+    haylen_stereo_eye = haylen_view_eye;
+#endif
 #ifdef HAYLEN_LOG_DEPTH
     clip.z = dot(haylen_view_depth_row, world) * haylen_clip_depth.x + haylen_clip_depth.y;
 #endif
@@ -121,9 +125,9 @@ vec3 haylen_raw_eye() {
     return haylen_draw_eye;
 }
 
-// The direction in which the pass sees a point of the world: from the camera of a view or the light of a spot or point light, or along the parallel rays of the shadow map of the sun, which a shape that a ray marches through follows.
+// The direction in which the pass sees a point of the world: from the camera of a view, the eye of a pass of two views or the light of a spot or point light, or along the parallel rays of the shadow map of the sun, which a shape that a ray marches through follows.
 vec3 haylen_raw_ray(vec3 world_position) {
-    return haylen_draw_ray.w > 0.5 ? normalize(world_position - haylen_draw_ray.xyz) : haylen_draw_ray.xyz;
+    return haylen_draw_ray_direction(world_position);
 }
 
 #ifdef HAYLEN_FRAGMENT_DEPTH
@@ -214,7 +218,7 @@ void haylen_raw_write(vec4 color, vec3 world_position, vec3 object_position) {
 }
 @end
 
-// The variants of a raw shader that declares none of its own, which take every pass that the renderer draws its surfaces in, with a mask, logarithmic depth, a skin and morph targets, and the blended surfaces of a view whose camera clears only its depth, which take no mask, with `additive`.
+// The variants of a raw shader that declares none of its own, which take every pass that the renderer draws its surfaces in, with a mask, logarithmic depth, a skin and morph targets, and the blended surfaces of a view whose camera clears only its depth, which take no mask, with `additive`. The views of two eyes that a pass of two views draws at once take the variants of the views and of the G-buffer of their depth prepass again with `stereo`, without logarithmic depth.
 @variants * [mask] [logdepth] [skin] [morph]
 @variants * (gbuffer) [mask] [motion] [logdepth] [skin] [morph]
 @variants * (reveal) [logdepth] [skin] [morph]
@@ -222,3 +226,5 @@ void haylen_raw_write(vec4 color, vec3 world_position, vec3 object_position) {
 @variants * (caster) [mask] [skin] [morph] [moments]
 @variants * (caster) (transmittance) [skin] [morph]
 @variants * (additive) [logdepth] [skin] [morph]
+@variants * (stereo) [mask] [skin] [morph]
+@variants * (stereo) (gbuffer) [mask] [skin] [morph]

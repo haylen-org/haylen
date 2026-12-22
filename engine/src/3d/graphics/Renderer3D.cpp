@@ -357,6 +357,28 @@ struct Renderer3D::State {
         std::array<float, 4> up{};
     };
 
+    // The view block of the surface program in a pass of two views, laid out under the std140 rules as `haylen/draw3d.glsl` declares it with `HAYLEN_STEREO`: for each eye the matrix from the world to clip space and its matrix in the frame before, the rows of the depth along the eye now and in the frame before, and its position, right axis and up axis, then the numbers of logarithmic depth, the size of each eye in pixels, the times of the world, and the matrix from the world to the clip space of the group camera, whose clusters of lights both eyes read.
+    struct StereoViewBlock {
+        std::array<std::array<float, 16>, 2> viewProjection{};
+        std::array<std::array<float, 16>, 2> previousViewProjection{};
+        std::array<std::array<float, 4>, 2> depthRow{};
+        std::array<std::array<float, 4>, 2> previousDepthRow{};
+        std::array<std::array<float, 4>, 2> eye{};
+        std::array<std::array<float, 4>, 2> right{};
+        std::array<std::array<float, 4>, 2> up{};
+        std::array<float, 4> clipDepth{};
+        std::array<float, 4> pixels{};
+        std::array<float, 4> times{};
+        std::array<float, 16> groupViewProjection{};
+    };
+
+    // Whether the contents of a shader draw the surfaces of a pass of two views, which a shader does when its variants take `stereo` and none of them writes the depth of the points that its hook moves, since that depth follows the matrix of one eye.
+    struct StereoShader {
+        std::weak_ptr<graphics::ShaderResource> resource;
+        std::uint32_t version = 0;
+        bool draws = false;
+    };
+
     // A drawer of a debug drawing of the views and the link of its connection, which joins the drawings of the debug plugin under the name of its drawing and draws only into the drawing of a view of its renderer, the one that `filling` names while the drawings fill it. It leaves the drawings once it disconnects or its owner ends, and a drawer that disconnects while it draws lives until its call returns.
     struct DebugDrawerEntry final : core::Connection::Link, debug::DrawerProvider, std::enable_shared_from_this<DebugDrawerEntry> {
         State* state = nullptr;
@@ -658,6 +680,16 @@ struct Renderer3D::State {
         math::Mat4 groupProjection;
         graphics::RenderTarget depthTarget;
 
+        // For a view of an eye of a pair whose images are the two layers of one image: the other view of the pair, and the layer of the light of the pair that the view shows while both eyes draw in one pass of two views, 0 for the first eye, which draws both into images of two layers of its own through the block of both eyes, and 1 for the second, which shows the second layer of the light of the first, or -1 while each eye draws in a pass of its own.
+        std::optional<std::size_t> partner;
+        int eyeLayer = -1;
+        graphics::GpuObject<gpu::Device::Image> stereoColor;
+        graphics::GpuObject<gpu::Device::Image> stereoDepth;
+        int stereoWidth = 0;
+        int stereoHeight = 0;
+        gpu::Device::PixelFormat stereoFormat = gpu::Device::PixelFormat::Rgba16Float;
+        StereoViewBlock stereoBlock;
+
         // The camera of the app whose anchors the view measures after its G-buffer in this frame, or null.
         const Camera3D* anchorCamera = nullptr;
 
@@ -850,6 +882,12 @@ struct Renderer3D::State {
         std::array<float, 4> depthPlace{};
     };
 
+    // The block of the vertex stage of the sky in a pass of two views, which also holds the matrix of each eye from the corners of its view to the near plane in the world, turned without the position of the eye.
+    struct SkyStereoDepthBlock {
+        std::array<float, 4> farDepth{};
+        std::array<std::array<float, 16>, 2> eyeToWorld{};
+    };
+
     struct SkyEnvironmentBlock {
         std::array<float, 16> toWorld{};
         std::array<float, 4> place{};
@@ -992,6 +1030,9 @@ struct Renderer3D::State {
     // A transparent caster that focuses the light it lets through into caustics reads the depths of its tile through programs of their own, at a bit past the projection, which only the casters take.
     static constexpr std::uint64_t kCausticsBit = 1ULL << 56U;
 
+    // The two eyes of a view that one pass of two views draws pick programs of their own, whose vertex stages place every vertex for each eye, at a bit past the caustics, which the sort keys of the draws leave out, since every draw of the view shares it.
+    static constexpr std::uint64_t kStereoBit = 1ULL << 57U;
+
     // The format of the transmittance map of the shadows, which a device draws into and blends for it, as half floats that keep the depth of the nearest transparent caster in their alpha.
     static constexpr gpu::Device::PixelFormat kTransmittanceFormat = gpu::Device::PixelFormat::Rgba16Float;
 
@@ -1078,8 +1119,9 @@ struct Renderer3D::State {
     // The step of the turn of the noise of hashed alpha from one frame to the next, in steps of 1 over `ViewEffect3D::kNoiseFrames`, an odd number near that count times the fraction of the golden ratio. The frames of a turn thus take each of that many evenly spaced turns once, so every pixel of a view whose antialiasing gathers those frames meets every threshold of its noise once and averages into its alpha, the first frames already spread over 0 to 1, and the frames of each offset of the jitter spread too.
     static constexpr std::uint64_t kAlphaNoiseStride = 39;
 
-    // The features of the variants of every tone mapping in the order of `haylen/output3d.glsl`: a color table, an automatic exposure and the light that the blended surfaces of a view that clears only its depth add to what lies behind it, which the bits of a variant pick in that order.
-    static constexpr std::array<std::string_view, 3> kOutputFeatures{"lut", "auto", "additive"};
+    // The features of the variants of every tone mapping in the order of `haylen/output3d.glsl`: a color table, an automatic exposure, the light that the blended surfaces of a view that clears only its depth add to what lies behind it, and the light of an eye of a view of two eyes, which a layer of an image of two layers holds, which the bits of a variant pick in that order.
+    static constexpr std::array<std::string_view, 4> kOutputFeatures{"lut", "auto", "additive", "stereo"};
+    static constexpr unsigned kStereoOutput = 8;
     static constexpr unsigned kOutputVariants = 1U << kOutputFeatures.size();
 
     // The tone mappings of the engine by their names, whose packages are the shader packages of 3D `tone3d-<name>`.
@@ -1099,7 +1141,7 @@ struct Renderer3D::State {
     static constexpr std::string_view kExtensionsFeature = "extensions";
 
     // The features of the surface program that the bits of a draw ask for, in no order, since a variant takes the features in the order that its shader declares them.
-    static constexpr std::array<std::pair<std::uint64_t, std::string_view>, 21> kFeatureBits{{{kSoftBit, "soft"}, {kProjectedBit, "projected"}, {kLitBit, "lit"}, {kExtensionsBit, kExtensionsFeature}, {kNormalBit, "normal"}, {kTangentBit, "tangent"}, {kMapsBit, "maps"}, {kTextureBit, "uv"}, {kColorBit, "color"}, {kMaskBit, "mask"}, {kShadowBit, "shadows"}, {kPcssBit, "pcss"}, {kMomentsBit, "moments"}, {kOcclusionBit, "occlusion"}, {kTransmissionBit, "transmission"}, {kMotionBit, "motion"}, {kLogDepthBit, "logdepth"}, {kSkinBit, "skin"}, {kMorphBit, "morph"}, {kTransmittanceBit, "transmittance"}, {kCausticsBit, "caustics"}}};
+    static constexpr std::array<std::pair<std::uint64_t, std::string_view>, 22> kFeatureBits{{{kSoftBit, "soft"}, {kProjectedBit, "projected"}, {kLitBit, "lit"}, {kExtensionsBit, kExtensionsFeature}, {kNormalBit, "normal"}, {kTangentBit, "tangent"}, {kMapsBit, "maps"}, {kTextureBit, "uv"}, {kColorBit, "color"}, {kMaskBit, "mask"}, {kShadowBit, "shadows"}, {kPcssBit, "pcss"}, {kMomentsBit, "moments"}, {kOcclusionBit, "occlusion"}, {kTransmissionBit, "transmission"}, {kMotionBit, "motion"}, {kLogDepthBit, "logdepth"}, {kSkinBit, "skin"}, {kMorphBit, "morph"}, {kTransmittanceBit, "transmittance"}, {kCausticsBit, "caustics"}, {kStereoBit, "stereo"}}};
     // The feature of a source whose hook moves the points it shows and writes their depth, which every draw of such a source asks for.
     static constexpr std::string_view kFragmentDepth = "fragdepth";
     static constexpr std::size_t kViewDepthSlot = 14;
@@ -1313,8 +1355,8 @@ struct Renderer3D::State {
     [[nodiscard]] gpu::Device::Pipeline getTilesPipeline(bool blur);
     [[nodiscard]] gpu::Device::Pipeline getWhitePipeline();
     void drawSurfaces(View& view);
-    void drawDepthSurfaces(const View& view, Queue last, std::uint32_t passBits, bool prepass);
-    void drawDepthSurface(const View& view, const Draw& draw, std::uint32_t passBits, bool prepass, bool adds, Applied& applied);
+    void drawDepthSurfaces(const View& view, Queue last, std::uint64_t passBits, bool prepass);
+    void drawDepthSurface(const View& view, const Draw& draw, std::uint64_t passBits, bool prepass, bool adds, Applied& applied);
     void drawSurface(const View& view, const Draw& draw, const MeshState& meshState, Applied& applied);
     void collectOutlines(View& view);
     [[nodiscard]] static math::Rect2D getPixelBounds(const math::Mat4& viewProjection, const math::Sphere3D& sphere, int width, int height) noexcept;
@@ -1370,11 +1412,21 @@ struct Renderer3D::State {
     void drawPlanarCasters(View& view, const RenderWorld3D::LightOptions& light);
     [[nodiscard]] ViewEffect3D::Reconstruction makeReconstruction(const View& view) const noexcept;
     void drawView(const View& view);
+    void mergeEyes();
+    [[nodiscard]] bool canMergeEyes(const View& first, const View& second);
+    [[nodiscard]] static bool fitsStereoPass(const View& view) noexcept;
+    [[nodiscard]] bool drawsStereo(const graphics::Shader& shader);
+    void prepareStereoImages(View& view);
+    static void writeStereoBlock(View& view, const View& second);
+    void applyViewBlock(const View& view);
+    [[nodiscard]] static std::uint64_t getViewBits(const View& view) noexcept;
     [[nodiscard]] VertexInputs getVertexInputs(const graphics::Shader& shader, std::string_view program, const Mesh3D& mesh) const;
     [[nodiscard]] gpu::Device::Pipeline getMeshPipeline(const graphics::Shader& shader, const MeshState& meshState, std::uint64_t bits, const Mesh3D& mesh, const View& view);
     [[nodiscard]] gpu::Device::Pipeline getSurfacePipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, const View* prepass, bool adds);
-    [[nodiscard]] gpu::Device::Pipeline getSkyPipeline(int samples, gpu::Device::PixelFormat format, bool environment);
+    [[nodiscard]] gpu::Device::Pipeline getSkyPipeline(int samples, gpu::Device::PixelFormat format, bool environment, bool stereo);
     [[nodiscard]] gpu::Device::Pipeline getBackgroundDepthPipeline(int samples, gpu::Device::PixelFormat format, bool showsImage);
+    [[nodiscard]] math::Mat4 getSkyToWorld(const View& view) const;
+    [[nodiscard]] SkyStereoDepthBlock makeSkyStereoBlock(const View& view) const;
     [[nodiscard]] bool drawsLight(gpu::Device::PixelFormat format) const noexcept;
     [[nodiscard]] gpu::Device::PixelFormat chooseFormat(const Camera3D& camera) const;
     [[nodiscard]] bool drawsSamples(int samples, gpu::Device::PixelFormat format) const noexcept;
@@ -1502,6 +1554,10 @@ struct Renderer3D::State {
 
     // The uniform block slots that the program of each pipeline of a surface shader declares, by the pipeline, since a compiler leaves out a block that a variant never reads.
     std::unordered_map<std::uint64_t, std::uint8_t> programBlocks;
+
+    // The pairs of eyes of the frame, the first eye before the second, and the shaders of surfaces that the views of two eyes met, whether each draws them.
+    std::vector<std::pair<std::size_t, std::size_t>> eyePairs;
+    std::vector<StereoShader> stereoShaders;
     bool drawing = false;
 
     // Whether the shader packages of 3D finished reading, and whether a view or a capture of this frame waited for them.
@@ -3750,7 +3806,10 @@ void Renderer3D::State::buildClusters(View& view, std::size_t globals, std::size
         view.clusterLights.push_back({.position = light.position, .range = light.range, .index = static_cast<std::uint16_t>(index)});
     }
 
-    const LightClusters3D::Frame sight{.view = view.viewMatrix, .projection = view.projection, .nearPlane = view.camera.nearPlane, .width = view.width, .height = view.height};
+    // The first eye of a pair that draws both eyes in one pass lists its lights in the clusters of the group camera, which both eyes read at the pixel of its image where a point lands, by the depth along it.
+    const bool stereo = view.eyeLayer == 0;
+    const math::Mat4 sightMatrix = stereo ? view.group.getViewMatrix() : view.viewMatrix;
+    const LightClusters3D::Frame sight{.view = sightMatrix, .projection = stereo ? view.groupProjection : view.projection, .nearPlane = stereo ? view.group.nearPlane : view.camera.nearPlane, .width = view.width, .height = view.height};
     if (computesClusters) {
         view.clusters.plan(sight, view.clusterLights);
     } else {
@@ -3758,7 +3817,8 @@ void Renderer3D::State::buildClusters(View& view, std::size_t globals, std::size
     }
 
     LightsBlock& block = view.lights;
-    block.depthRow = view.block.depthRow;
+    const std::array<float, 16>& rows = sightMatrix.values;
+    block.depthRow = stereo ? std::array<float, 4>{-rows[2], -rows[6], -rows[10], -rows[14]} : view.block.depthRow;
     block.logDepth = view.logDepth;
     block.fragmentDistance = view.fragmentDistance;
     block.clusterTiles = view.clusters.getTiles();
@@ -4860,7 +4920,7 @@ void Renderer3D::State::drawSurfaces(View& view) {
 }
 
 // Draws the surfaces of the draws of a view up to the last queue with the program of the G-buffer: into the G-buffer, or into the depth of the view for its depth prepass, whose pipelines write no color and which leaves out the surfaces that write no depth. The draws sort the queues in order, so the list stops at the first draw past the last queue.
-void Renderer3D::State::drawDepthSurfaces(const View& view, Queue last, std::uint32_t passBits, bool prepass) {
+void Renderer3D::State::drawDepthSurfaces(const View& view, Queue last, std::uint64_t passBits, bool prepass) {
     const RenderWorld3D::Instances instances = view.world->getInstances();
     Applied applied;
     for (const Draw& draw : view.draws) {
@@ -4877,7 +4937,7 @@ void Renderer3D::State::drawDepthSurfaces(const View& view, Queue last, std::uin
     }
 }
 
-void Renderer3D::State::drawDepthSurface(const View& view, const Draw& draw, std::uint32_t passBits, bool prepass, bool adds, Applied& applied) {
+void Renderer3D::State::drawDepthSurface(const View& view, const Draw& draw, std::uint64_t passBits, bool prepass, bool adds, Applied& applied) {
     gpu::Device& gpu = device.getGpu();
     const RenderWorld3D::Instances instances = view.world->getInstances();
     const Mesh3D& mesh = instances.meshes[draw.place];
@@ -4896,7 +4956,7 @@ void Renderer3D::State::drawDepthSurface(const View& view, const Draw& draw, std
         }
 
         gpu.applyPipeline(pipeline);
-        gpu.applyUniforms(kViewBlock, std::as_bytes(std::span(&view.block, 1)));
+        applyViewBlock(view);
         applied = {.pipeline = pipeline};
         ++stats.pipelineChanges;
     }
@@ -5570,7 +5630,8 @@ void Renderer3D::State::drawView(const View& view) {
     const bool weighing = view.weightedDraws > 0;
     gpu::Device::ColorAttachment color = getViewColor(view, true, !view.split, view.transmits);
     const gpu::Device::DepthStencilAttachment depthAttachment = getViewDepth(view, true, !view.split);
-    composer.beginPass({.colors = std::span(&color, 1), .depthStencil = depthAttachment, .label = "haylen-view3d-pass"});
+    const int passViews = view.eyeLayer == 0 ? gpu::Device::kMultiviewViews : 1;
+    composer.beginPass({.colors = std::span(&color, 1), .depthStencil = depthAttachment, .label = "haylen-view3d-pass", .views = passViews});
     ++stats.passes;
 
     const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
@@ -5583,7 +5644,7 @@ void Renderer3D::State::drawView(const View& view) {
 
     const bool prepassed = view.prepassed;
     if (prepassed) {
-        drawDepthSurfaces(view, Queue::Opaque, view.logarithmicDepth ? kLogDepthBit : 0U, true);
+        drawDepthSurfaces(view, Queue::Opaque, getViewBits(view), true);
     }
 
     // The weighted surfaces draw in passes of their own after the pass of the view, and the overlays after them in the pass that lays them over the view.
@@ -5635,7 +5696,7 @@ void Renderer3D::State::drawView(const View& view) {
 
         // A blended surface that draws its depth first draws its color only where that depth is its own, on its nearest layer, and a double-sided blended surface draws its back faces before its front faces.
         if (queue == Queue::Blend && options.depthWrite == Material3D::DepthWrite::Prepass && drawQueue != Queue::Overlay) {
-            drawDepthSurface(view, draw, view.logarithmicDepth ? kLogDepthBit : 0U, true, meshState.adds, applied);
+            drawDepthSurface(view, draw, getViewBits(view), true, meshState.adds, applied);
             meshState.depthTest = DepthTest::Equal;
             meshState.writesDepth = false;
         } else if (queue == Queue::Blend && options.doubleSided) {
@@ -5664,6 +5725,133 @@ void Renderer3D::State::drawView(const View& view) {
             resolveView(view, 1);
         }
     }
+}
+
+// A pair of eyes draws in one pass of two views in a frame where the device draws two views at once into the layers of its images, the app keeps the variants of `stereoViews`, both eyes draw images of one sample of the same size and format behind the same background, neither eye needs what a pass of two views does not give and every shader of its surfaces draws two views. The first eye then lists its lights in the clusters of the group camera, which both eyes read, and otherwise each eye draws in a pass of its own as any view of a group camera does.
+void Renderer3D::State::mergeEyes() {
+    for (const auto& [first, second] : eyePairs) {
+        if (!canMergeEyes(views[first], views[second])) {
+            continue;
+        }
+
+        View& left = views[first];
+        left.eyeLayer = 0;
+        views[second].eyeLayer = 1;
+        const auto globals = static_cast<std::size_t>(left.lights.counts[0]);
+        const std::size_t taken = left.lightCandidates.size() - left.lightsCut;
+        buildClusters(left, globals, taken);
+        ++stats.stereoViews;
+    }
+}
+
+bool Renderer3D::State::canMergeEyes(const View& first, const View& second) {
+    const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
+    if (!capabilities.multiview || !capabilities.depthLayers || !shaders.getFeatures().has("stereoViews")) {
+        return false;
+    }
+
+    const bool alike = first.width == second.width && first.height == second.height && first.format == second.format && first.samples == 1 && second.samples == 1;
+    const bool sameBackground = first.camera.clear != Camera3D::Clear::Image || first.camera.background == second.camera.background;
+    if (!alike || !sameBackground || !fitsStereoPass(first) || !fitsStereoPass(second)) {
+        return false;
+    }
+
+    const RenderWorld3D::Instances instances = first.world->getInstances();
+    for (const Draw& draw : first.draws) {
+        if (!drawsStereo(getSurfaceShader(getDrawMaterial(first, instances, draw)))) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+// A view fits a pass of two views when nothing reads its G-buffer or its light between its surfaces and its output, such as effects, antialiasing, an automatic exposure or a resolution scale, it takes no logarithmic depth and no background with a depth, which each eye measures on its own, and its surfaces draw in one pass, without weighted transparency, transmission or the light that blended surfaces add.
+bool Renderer3D::State::fitsStereoPass(const View& view) noexcept {
+    const bool plain = view.postEffects.empty() && view.antialiasing == nullptr && !view.adapts && !view.displays && view.width == view.areaWidth && view.height == view.areaHeight && !view.logarithmicDepth && !view.camera.background.depth.isValid();
+    const bool onePass = view.weightedDraws == 0 && view.transmissiveDraws == 0 && !view.keepsAdded;
+    return plain && onePass && !drawsGBuffer(view);
+}
+
+// A shader draws the surfaces of a pass of two views when its variants take `stereo` and none of them writes the depth of the points that its hook moves, which follows the matrix of one eye. The answer stays with the contents of the shader, so a frame that draws what the frame before drew asks no shader again.
+bool Renderer3D::State::drawsStereo(const graphics::Shader& shader) {
+    const std::shared_ptr<graphics::ShaderResource>& resource = shader.getResource();
+    const std::uint32_t version = shader.getVersion();
+    const auto found = std::ranges::find_if(stereoShaders, [&resource](const StereoShader& entry) { return entry.resource.lock() == resource; });
+    if (found != stereoShaders.end() && found->version == version) {
+        return found->draws;
+    }
+
+    const std::vector<std::string_view> features = shader.getFeatures();
+    const bool draws = std::ranges::find(features, "stereo") != features.end() && std::ranges::find(features, kFragmentDepth) == features.end();
+    if (found != stereoShaders.end()) {
+        found->version = version;
+        found->draws = draws;
+        return draws;
+    }
+
+    std::erase_if(stereoShaders, [](const StereoShader& entry) { return entry.resource.expired(); });
+    stereoShaders.push_back({.resource = resource, .version = version, .draws = draws});
+    return draws;
+}
+
+// The first eye of a pair that draws both eyes in one pass draws into a color and a depth of two layers, which it keeps while its size and format stay, and which go once the eyes draw apart.
+void Renderer3D::State::prepareStereoImages(View& view) {
+    if (view.eyeLayer != 0) {
+        view.stereoColor = {};
+        view.stereoDepth = {};
+        return;
+    }
+
+    const bool kept = view.stereoColor.isValid() && view.stereoWidth == view.width && view.stereoHeight == view.height && view.stereoFormat == view.format;
+    if (kept) {
+        return;
+    }
+
+    gpu::Device& gpu = device.getGpu();
+    constexpr auto kArray = gpu::Device::TextureType::Array;
+    view.stereoColor = device.own(gpu.makeImage({.type = kArray, .width = view.width, .height = view.height, .layers = gpu::Device::kMultiviewViews, .format = view.format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-view3d-stereo"}));
+    view.stereoDepth = device.own(gpu.makeImage({.type = kArray, .width = view.width, .height = view.height, .layers = gpu::Device::kMultiviewViews, .format = depthFormat, .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-view3d-stereo-depth"}));
+    view.stereoWidth = view.width;
+    view.stereoHeight = view.height;
+    view.stereoFormat = view.format;
+}
+
+// The block of both eyes takes the matrices, rows and axes of each eye from the block of its view, and what the eyes share from the first, with the sight of the group camera that the clusters of the first eye follow.
+void Renderer3D::State::writeStereoBlock(View& view, const View& second) {
+    StereoViewBlock& block = view.stereoBlock;
+    const std::array<const ViewBlock*, 2> eyes{&view.block, &second.block};
+    for (std::size_t eye = 0; eye < eyes.size(); ++eye) {
+        const ViewBlock& source = *eyes[eye];
+        block.viewProjection[eye] = source.viewProjection;
+        block.previousViewProjection[eye] = source.previousViewProjection;
+        block.depthRow[eye] = source.depthRow;
+        block.previousDepthRow[eye] = source.previousDepthRow;
+        block.eye[eye] = {source.eye[0], source.eye[1], source.eye[2], 0.0F};
+        block.right[eye] = {source.right[0], source.right[1], source.right[2], 0.0F};
+        block.up[eye] = source.up;
+    }
+
+    block.clipDepth = view.block.clipDepth;
+    block.pixels = view.block.pixels;
+    block.times = {view.block.time, view.block.previousTime, 0.0F, 0.0F};
+    block.groupViewProjection = (view.groupProjection * view.group.getViewMatrix()).values;
+}
+
+// The first eye of a pair that draws both eyes in one pass draws its surfaces through the block of both eyes, and every other view through its own.
+void Renderer3D::State::applyViewBlock(const View& view) {
+    gpu::Device& gpu = device.getGpu();
+    if (view.eyeLayer == 0) {
+        gpu.applyUniforms(kViewBlock, std::as_bytes(std::span(&view.stereoBlock, 1)));
+        return;
+    }
+
+    gpu.applyUniforms(kViewBlock, std::as_bytes(std::span(&view.block, 1)));
+}
+
+// The bits of the variants that every surface of a view takes: logarithmic depth, and the two eyes of a pass of two views.
+std::uint64_t Renderer3D::State::getViewBits(const View& view) noexcept {
+    return (view.logarithmicDepth ? kLogDepthBit : 0U) | (view.eyeLayer == 0 ? kStereoBit : 0U);
 }
 
 // The weighted surfaces of a view draw into their sums and their revealage, which a pass lays over the light of the view, and the overlays draw over them in that pass, or in passes of the light alone from an overlay cut by a mask on, in a view that keeps the light that its blended surfaces add.
@@ -5773,7 +5961,8 @@ gpu::Device::ColorAttachment Renderer3D::State::getViewColor(const View& view, b
     const Camera3D::Clear clear = view.camera.clear;
     const bool clearsColor = clear == Camera3D::Clear::Color || clear == Camera3D::Clear::Image || clear == Camera3D::Clear::Environment;
     const math::Color background = clearsColor ? getClearLight(view) : math::Color::transparent();
-    gpu::Device::ColorAttachment color{.image = view.target.getColorAttachment(0), .load = first && clear != Camera3D::Clear::None ? gpu::Device::Load::Clear : gpu::Device::Load::Keep, .clear = background};
+    const gpu::Device::Image image = view.eyeLayer == 0 ? view.stereoColor.get() : view.target.getColorAttachment(0);
+    gpu::Device::ColorAttachment color{.image = image, .load = first && clear != Camera3D::Clear::None ? gpu::Device::Load::Clear : gpu::Device::Load::Keep, .clear = background};
     if (view.samples > 1 && !view.weighted && (last || resolves)) {
         color.store = last && view.target.getOptions().memoryless ? gpu::Device::Store::Discard : gpu::Device::Store::Store;
         color.resolve = view.target.getTexture().getResource()->getImage();
@@ -5785,8 +5974,13 @@ gpu::Device::ColorAttachment Renderer3D::State::getViewColor(const View& view, b
 // The depth of the pass of a view: cleared in its first pass unless the camera keeps it, and kept for the passes after it and for a camera that clears nothing.
 gpu::Device::DepthStencilAttachment Renderer3D::State::getViewDepth(const View& view, bool first, bool last) const {
     const bool keeps = view.camera.clear == Camera3D::Clear::None;
+    gpu::Device::Image image = view.weighted ? view.sampleDepth.get() : view.target.getDepthAttachment();
+    if (view.eyeLayer == 0) {
+        image = view.stereoDepth.get();
+    }
+
     return {
-        .image = view.weighted ? view.sampleDepth.get() : view.target.getDepthAttachment(),
+        .image = image,
         .depthLoad = first && !keeps ? gpu::Device::Load::Clear : gpu::Device::Load::Keep,
         .depthStore = keeps || !last ? gpu::Device::Store::Store : gpu::Device::Store::Discard,
         .clearDepth = depth.reversedDepth ? 0.0F : 1.0F,
@@ -6049,7 +6243,7 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Me
     const bool shadowed = leader.shadows.hasTiles();
     const bool screen = view.outputs.reflections || view.outputs.indirect || view.outputs.occlusion != gpu::Device::ColorMask::None || view.screenShadowCount > 0;
     const bool transmits = view.transmits && isTransmissive(material.getOptions());
-    std::uint64_t bits = getPipelineBits(mesh, material, shadowed, transmits) | (view.logarithmicDepth ? kLogDepthBit : 0U);
+    std::uint64_t bits = getPipelineBits(mesh, material, shadowed, transmits) | getViewBits(view);
     if ((bits & kLitBit) != 0 && screen) {
         bits |= kOcclusionBit;
     }
@@ -6076,7 +6270,7 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Me
         }
 
         gpu.applyPipeline(pipeline);
-        gpu.applyUniforms(kViewBlock, std::as_bytes(std::span(&view.block, 1)));
+        applyViewBlock(view);
         if (transmits) {
             const TransmissionBlock block{.viewProjection = view.viewProjection.values, .pixels = {static_cast<float>(view.width), static_cast<float>(view.height), 0.0F, static_cast<float>(view.copyLevels)}};
             gpu.applyUniforms(kTransmissionBlock, std::as_bytes(std::span(&block, 1)));
@@ -6241,8 +6435,8 @@ gpu::Device::Pipeline Renderer3D::State::getMeshPipeline(const graphics::Shader&
         return found;
     }
 
-    const std::string name = getVariant(shader, bits & (kVariantBits | kLogDepthBit | kOcclusionBit | kTransmissionBit | kSoftBit | kPcssBit | kMomentsBit | kDeformBits | kExtensionsBit | kProjectedBit), meshState.adds ? Pass::Additive : Pass::View);
-    const graphics::Shader::Program& program = shader.getProgram(device, name);
+    const std::string name = getVariant(shader, bits & (kVariantBits | kLogDepthBit | kOcclusionBit | kTransmissionBit | kSoftBit | kPcssBit | kMomentsBit | kDeformBits | kExtensionsBit | kProjectedBit | kStereoBit), meshState.adds ? Pass::Additive : Pass::View);
+    const graphics::Shader::Program& program = shader.getProgram(device, name, (bits & kStereoBit) != 0 ? gpu::Device::kMultiviewViews : 1);
     const VertexInputs inputs = getVertexInputs(shader, name, mesh);
 
     // A blended surface draws premultiplied over what lies behind it, or adds its weighted light and alpha to the sums of weighted transparency. A masked surface with several samples writes its color to the samples that its alpha covers, which the device picks by the alpha, and the alpha of those samples takes it over what they held. The light that a blended surface adds takes the same blending in the second color of a pass that keeps it, so a device without blending of its own for each color draws it too.
@@ -6293,7 +6487,7 @@ gpu::Device::Pipeline Renderer3D::State::getSurfacePipeline(const graphics::Shad
     }
 
     const std::string name = getVariant(shader, bits & ~kLayoutBits, Pass::Surfaces);
-    const graphics::Shader::Program& program = shader.getProgram(device, name);
+    const graphics::Shader::Program& program = shader.getProgram(device, name, (bits & kStereoBit) != 0 ? gpu::Device::kMultiviewViews : 1);
     const VertexInputs inputs = getVertexInputs(shader, name, mesh);
     std::array<gpu::Device::ColorTarget, 2> colors{{{.format = ViewEffect3D::kNormalsFormat}, {.format = ViewEffect3D::kMotionFormat}}};
     std::size_t count = (bits & kMotionBit) != 0 ? 2 : 1;
@@ -6388,11 +6582,18 @@ void Renderer3D::State::drawBackground(const View& view) {
     const SkyBlock block = getSkyBlock(view, background.transform * getBackgroundPlace(view, true));
     const SkyDepthBlock far{.farDepth = {depth.reversedDepth ? 0.0F : 1.0F, 0.0F, 0.0F, 0.0F}};
 
-    gpu.applyPipeline(getSkyPipeline(view.samples, view.format, false));
+    const bool stereo = view.eyeLayer == 0;
+    gpu.applyPipeline(getSkyPipeline(view.samples, view.format, false, stereo));
     gpu::Device::Bindings bindings;
     bindTexture(bindings, 0, background.image);
     gpu.applyBindings(bindings);
-    gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&far, 1)));
+    if (stereo) {
+        const SkyStereoDepthBlock eyes = makeSkyStereoBlock(view);
+        gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&eyes, 1)));
+    } else {
+        gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&far, 1)));
+    }
+
     gpu.applyUniforms(kOutputBlock, std::as_bytes(std::span(&block, 1)));
     gpu.draw(0, 3, 1);
     ++stats.drawCalls;
@@ -6462,15 +6663,7 @@ void Renderer3D::State::drawEnvironmentBackground(const View& view) {
     const lighting3d::Environment3D::Background& background = options.background;
     const float rotation = view.environmentRotation + background.rotation;
     const EnvironmentBaker3D::Bake& bake = *view.environment;
-
-    math::Mat4 turn = view.viewMatrix;
-    turn.values[12] = 0.0F;
-    turn.values[13] = 0.0F;
-    turn.values[14] = 0.0F;
-    const float nearDepth = depth.reversedDepth ? 1.0F : depth.depthRange == math::Mat4::DepthRange::ZeroToOne ? 0.0F : -1.0F;
-    math::Mat4 nearPlane = math::Mat4::identity();
-    nearPlane.values[10] = nearDepth;
-    const math::Mat4 toWorld = (view.projection * turn).getInverse() * nearPlane;
+    const math::Mat4 toWorld = getSkyToWorld(view);
 
     const auto tileWidth = static_cast<float>(view.tile.width);
     const auto tileHeight = static_cast<float>(view.tile.height);
@@ -6482,12 +6675,19 @@ void Renderer3D::State::drawEnvironmentBackground(const View& view) {
     std::ranges::copy(toWorld.values, block.toWorld.begin());
     const SkyDepthBlock far{.farDepth = {depth.reversedDepth ? 0.0F : 1.0F, 0.0F, 0.0F, 0.0F}};
 
-    gpu.applyPipeline(getSkyPipeline(view.samples, view.format, true));
+    const bool stereo = view.eyeLayer == 0;
+    gpu.applyPipeline(getSkyPipeline(view.samples, view.format, true, stereo));
     gpu::Device::Bindings bindings;
     bindings.textures[0] = bake.cube;
     bindings.samplers[0] = linearSampler;
     gpu.applyBindings(bindings);
-    gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&far, 1)));
+    if (stereo) {
+        const SkyStereoDepthBlock eyes = makeSkyStereoBlock(view);
+        gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&eyes, 1)));
+    } else {
+        gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&far, 1)));
+    }
+
     gpu.applyUniforms(kOutputBlock, std::as_bytes(std::span(&block, 1)));
     gpu.draw(0, 3, 1);
     ++stats.drawCalls;
@@ -6532,9 +6732,29 @@ std::array<float, 4> Renderer3D::State::getBackgroundFit(const Camera3D::Backgro
     return {scale, 1.0F, (1.0F - scale) * 0.5F, 0.0F};
 }
 
-// The pipelines of the background image and of the background of the environment live with the sky program, one for each program, count of samples and format, and pass only at the farthest depth, which they do not write.
-gpu::Device::Pipeline Renderer3D::State::getSkyPipeline(int samples, gpu::Device::PixelFormat format, bool environment) {
-    const std::uint64_t key = static_cast<std::uint64_t>(samples) | (static_cast<std::uint64_t>(format) << 8U) | (environment ? 1ULL << 16U : 0U);
+// The matrix from the corners of the view to the near plane in the world, through the projection and the turn of the view without its position, so the camera of the matrix stands at the origin.
+math::Mat4 Renderer3D::State::getSkyToWorld(const View& view) const {
+    math::Mat4 turn = view.viewMatrix;
+    turn.values[12] = 0.0F;
+    turn.values[13] = 0.0F;
+    turn.values[14] = 0.0F;
+    const float nearDepth = depth.reversedDepth ? 1.0F : depth.depthRange == math::Mat4::DepthRange::ZeroToOne ? 0.0F : -1.0F;
+    math::Mat4 nearPlane = math::Mat4::identity();
+    nearPlane.values[10] = nearDepth;
+    return (view.projection * turn).getInverse() * nearPlane;
+}
+
+// The sky of a pass of two views takes the matrix of each eye in its vertex stage, the first eye from its view and the second from the view of the other eye.
+Renderer3D::State::SkyStereoDepthBlock Renderer3D::State::makeSkyStereoBlock(const View& view) const {
+    SkyStereoDepthBlock block{.farDepth = {depth.reversedDepth ? 0.0F : 1.0F, 0.0F, 0.0F, 0.0F}};
+    block.eyeToWorld[0] = getSkyToWorld(view).values;
+    block.eyeToWorld[1] = getSkyToWorld(views[*view.partner]).values;
+    return block;
+}
+
+// The pipelines of the background image and of the background of the environment live with the sky program, one for each program, count of samples, format and count of views, and pass only at the farthest depth, which they do not write.
+gpu::Device::Pipeline Renderer3D::State::getSkyPipeline(int samples, gpu::Device::PixelFormat format, bool environment, bool stereo) {
+    const std::uint64_t key = static_cast<std::uint64_t>(samples) | (static_cast<std::uint64_t>(format) << 8U) | (environment ? 1ULL << 16U : 0U) | (stereo ? 1ULL << 17U : 0U);
     if (const gpu::Device::Pipeline found = skyShader->findPipeline(key); found.isValid()) {
         return found;
     }
@@ -6543,7 +6763,8 @@ gpu::Device::Pipeline Renderer3D::State::getSkyPipeline(int samples, gpu::Device
     gpu::Device::ColorTarget color{.format = format};
     color.blend = {.enabled = true, .sourceColor = Factor::One, .destinationColor = Factor::OneMinusSourceAlpha, .sourceAlpha = Factor::One, .destinationAlpha = Factor::OneMinusSourceAlpha};
     const gpu::Device::DepthStencil depthStencil{.format = depthFormat, .depthCompare = depth.reversedDepth ? gpu::Device::CompareFunction::GreaterEqual : gpu::Device::CompareFunction::LessEqual, .depthWrite = false};
-    const graphics::Shader::Program& program = skyShader->getProgram(device, environment ? "sky3d_environment" : "sky3d_image");
+    const std::string_view name = environment ? (stereo ? "sky3d_environment_stereo" : "sky3d_environment") : (stereo ? "sky3d_image_stereo" : "sky3d_image");
+    const graphics::Shader::Program& program = skyShader->getProgram(device, name, stereo ? gpu::Device::kMultiviewViews : 1);
     graphics::GpuObject<gpu::Device::Pipeline> made = device.own(device.getGpu().makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .depthStencil = depthStencil, .sampleCount = samples, .label = "haylen-sky3d"}));
     return skyShader->keepPipeline(key, std::move(made));
 }
@@ -6609,6 +6830,8 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     view.measuresWhole = sight.measuresWhole;
     view.grouped = sight.group != nullptr;
     view.leader = sight.leader.value_or(viewCount);
+    view.partner.reset();
+    view.eyeLayer = -1;
     if (sight.group != nullptr) {
         view.group = *sight.group;
         view.groupProjection = sight.groupProjection;
@@ -6914,7 +7137,7 @@ Renderer3D::State::OutputBlock Renderer3D::State::makeOutputBlock(const View& vi
     const float encoding = view.wideGamut ? 2.0F : 1.0F;
     block.outputSpace = {space.luminance.x, space.luminance.y, space.luminance.z, encodes ? encoding : 0.0F};
     block.toneSettings = {camera.post.toneSettings.x, camera.post.toneSettings.y, camera.post.toneSettings.z, camera.post.toneSettings.w};
-    block.display = {view.peak, view.wideGamut ? 1.0F : 0.0F, 0.0F, 0.0F};
+    block.display = {view.peak, view.wideGamut ? 1.0F : 0.0F, static_cast<float>(std::max(view.eyeLayer, 0)), 0.0F};
     if (!graded) {
         return block;
     }
@@ -7002,9 +7225,9 @@ std::span<const std::string_view> Renderer3D::State::getOutputFeatures(unsigned 
     return std::span<const std::string_view>(features.data(), count);
 }
 
-// The variant of the tone mapping of a view: the bits of its color table, its automatic exposure and the added light that it keeps, in the order of `kOutputFeatures`.
+// The variant of the tone mapping of a view: the bits of its color table, its automatic exposure, the added light that it keeps and the layer of the light of a pair of eyes that it shows, in the order of `kOutputFeatures`.
 unsigned Renderer3D::State::getOutputVariant(const View& view) noexcept {
-    return (view.camera.post.grading.lut.isValid() ? 1U : 0U) | (view.adapts ? 2U : 0U) | (view.additive.isValid() ? 4U : 0U);
+    return (view.camera.post.grading.lut.isValid() ? 1U : 0U) | (view.adapts ? 2U : 0U) | (view.additive.isValid() ? 4U : 0U) | (view.eyeLayer >= 0 ? kStereoOutput : 0U);
 }
 
 // The copy into a destination keeps its pipelines in the present shader past those of the encoding, which `ScreenPass3D` keys by their format and channels alone.
@@ -7554,8 +7777,12 @@ void Renderer3D::drawTransition(const Transition& transition) {
     current.composer.addEntry(*this, State::kTransitionEntry + current.transitions.size() - 1, 0);
 }
 
-// Every subcamera is checked before the first one draws, so a group that cannot draw adds no view, and the first subcamera that shows in the destination leads the others.
 void Renderer3D::renderGroup(std::shared_ptr<RenderWorld3D> world, const Camera3D& group, std::span<const Camera3D* const> subcameras, const ViewOptions& options) {
+    addGroup(world, group, subcameras, options);
+}
+
+// Every subcamera is checked before the first one draws, so a group that cannot draw adds no view, and the first subcamera that shows in the destination leads the others.
+std::optional<std::size_t> Renderer3D::addGroup(const std::shared_ptr<RenderWorld3D>& world, const Camera3D& group, std::span<const Camera3D* const> subcameras, const ViewOptions& options) {
     requireRunning();
     State& current = *state;
     if (!current.drawing) {
@@ -7593,7 +7820,7 @@ void Renderer3D::renderGroup(std::shared_ptr<RenderWorld3D> world, const Camera3
     }
 
     if (current.waitsForShaders()) {
-        return;
+        return std::nullopt;
     }
 
     std::optional<std::size_t> leader;
@@ -7610,6 +7837,17 @@ void Renderer3D::renderGroup(std::shared_ptr<RenderWorld3D> world, const Camera3
         current.composer.addEntry(*this, view, options.order);
         leader = leader.value_or(view);
     }
+
+    return leader;
+}
+
+// The second eye follows what the first eye culled, the lights it chose and the shadows planned for it, as a view of its group, while its own camera lights its surfaces from its eye.
+void Renderer3D::pairEyes(std::size_t first, std::size_t second) {
+    State& current = *state;
+    current.views[first].partner = second;
+    current.views[second].partner = first;
+    current.views[second].leader = first;
+    current.eyePairs.emplace_back(first, second);
 }
 
 void Renderer3D::renderGroup(std::shared_ptr<RenderWorld3D> world, const Camera3D& group, std::span<const Camera3D* const> subcameras) {
@@ -7643,7 +7881,6 @@ core::Connection Renderer3D::addEffect(std::string name, std::shared_ptr<ViewEff
     return State::connect<std::shared_ptr<ViewEffect3D>>(state->effects, std::move(name), std::move(effect), std::move(owner), "effect");
 }
 
-// A tone mapping holds the eight programs of the output of a view, which every source of `haylen/output3d.glsl` compiles into.
 core::Connection Renderer3D::addAntialiasing(std::string name, std::shared_ptr<Antialiasing3D> antialiasing, core::Lifetime owner) {
     requireRunning();
     if (name.empty()) {
@@ -7679,6 +7916,7 @@ std::shared_ptr<PostEffect3D> Renderer3D::findPostEffect(std::string_view name) 
     return found->second->value;
 }
 
+// A tone mapping holds the sixteen programs of the output of a view, which every source of `haylen/output3d.glsl` compiles into, and an app that leaves out `stereoViews` carries only the eight of them that show no layer of a pair of eyes.
 core::Connection Renderer3D::addToneMapping(std::string name, graphics::Shader shader, core::Lifetime owner) {
     requireRunning();
     if (name.empty()) {
@@ -7686,10 +7924,15 @@ core::Connection Renderer3D::addToneMapping(std::string name, graphics::Shader s
     }
 
     const std::vector<std::string> programs = shader.isValid() ? shader.getSourcePrograms() : std::vector<std::string>();
+    const bool stereo = state->shaders.getFeatures().has("stereoViews");
     std::array<std::string_view, State::kOutputFeatures.size()> features{};
     for (unsigned variant = 0; variant < State::kOutputVariants; ++variant) {
+        if (!stereo && (variant & State::kStereoOutput) != 0) {
+            continue;
+        }
+
         if (programs.size() != 1 || !shader.findVariant(programs.front(), State::getOutputFeatures(variant, features))) {
-            throw std::invalid_argument(std::format("The shader of the tone mapping of 3D views \"{}\" holds no variant of one program with the features of a color table, an automatic exposure and added light. Compile a source that includes \"haylen/output3d.glsl\", which makes the eight variants of a tone mapping.", name));
+            throw std::invalid_argument(std::format("The shader of the tone mapping of 3D views \"{}\" holds no variant of one program with the features of a color table, an automatic exposure, added light and a layer of a pair of eyes. Compile a source that includes \"haylen/output3d.glsl\", which makes the sixteen variants of a tone mapping.", name));
         }
     }
 
@@ -7830,6 +8073,7 @@ void Renderer3D::reportStats(debug::Counters& counters) const {
     counters.add("pipelineChanges3D", "3D pipeline changes", stats.pipelineChanges);
     counters.add("waitingDraws3D", "3D draws waiting for their pipelines", stats.waitingDraws);
     counters.add("uploadedBytes", "Uploaded bytes", stats.uploadedBytes);
+    counters.add("stereoViews3D", "3D views of two eyes in one pass", stats.stereoViews);
 }
 
 void Renderer3D::beginFrame(graphics::FrameComposer&) {
@@ -7900,8 +8144,18 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
         current.prepareSurfaces(current.views[index]);
         current.prepareOutlines(current.views[index]);
         current.preparePostMasks(current.views[index]);
-        current.prepareTarget(current.views[index]);
-        current.prepareTransparency(current.views[index]);
+    }
+
+    // The pairs of eyes choose whether they draw in one pass of two views once each eye knows what it draws, and only the views that draw on their own make images of one view.
+    current.mergeEyes();
+    for (std::size_t index = 0; index < current.viewCount; ++index) {
+        State::View& view = current.views[index];
+        current.prepareStereoImages(view);
+        if (view.eyeLayer == -1) {
+            current.prepareTarget(view);
+        }
+
+        current.prepareTransparency(view);
     }
 
     for (std::size_t index = 0; index < current.viewCount; ++index) {
@@ -7915,7 +8169,9 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
     }
 
     for (std::size_t index = 0; index < current.viewCount; ++index) {
-        current.prepareClusters(current.views[index]);
+        if (current.views[index].eyeLayer != 1) {
+            current.prepareClusters(current.views[index]);
+        }
     }
 
     current.prepareShadows();
@@ -7967,12 +8223,22 @@ void Renderer3D::upload(graphics::FrameComposer&) {
         const State::WorldBuffer& buffer = current.buffers[view.buffer];
         view.block.time = static_cast<float>(buffer.time);
         view.block.previousTime = static_cast<float>(buffer.previousTime);
+        if (view.eyeLayer == 0) {
+            State::writeStereoBlock(view, current.views[*view.partner]);
+        }
+
         const bool reflectionsKept = current.writeReflectionEnvironments(view);
         const bool lightsKept = view.writtenLights == view.lights && !view.recordsChanged && reflectionsKept;
         const bool timeKept = !view.readsTime || buffer.time == buffer.previousTime;
         const bool drawsKept = view.digest == view.previousDigest && !view.readsTargets;
         const bool still = view.history && view.cameraKept && lightsKept && timeKept && drawsKept && view.steadyProjection == view.previousSteadyProjection && view.viewMatrix == view.previousViewMatrix && !buffer.changed && !buffer.deformations.hasChanged();
         view.stillFrames = still ? view.stillFrames + 1 : 0;
+
+        // The second eye of a pair that draws in one pass of two views reads the lights and the shadows of the first.
+        if (view.eyeLayer == 1) {
+            continue;
+        }
+
         if (view.writtenLights != view.lights) {
             current.device.writeBuffer(view.lightsBuffer, 0, std::as_bytes(std::span(&view.lights, 1)));
             view.writtenLights = view.lights;
@@ -8003,7 +8269,18 @@ void Renderer3D::renderOffscreen(graphics::FrameComposer& composer, std::size_t 
     state->environments.bake(state->frame);
     composer.popDebugGroup();
 
+    // The second eye of a pair that the first eye drew in one pass of two views shows the second layer of the light of the first, and draws only the depth of its target.
     composer.pushDebugGroup("haylen-view3d");
+    if (view.eyeLayer == 1) {
+        const State::View& first = state->views[*view.partner];
+        view.light = first.light;
+        view.additive = {};
+        state->drawTargetDepth(view);
+        composer.popDebugGroup();
+        view.waiting = first.waiting || state->stats.waitingDraws > 0;
+        return;
+    }
+
     composer.pushDebugGroup("haylen-shadows3d");
     state->drawShadows(view);
     composer.popDebugGroup();
@@ -8036,7 +8313,7 @@ void Renderer3D::renderOffscreen(graphics::FrameComposer& composer, std::size_t 
     }
 
     composer.pushDebugGroup("haylen-post3d");
-    view.light = view.target.getTexture().getResource()->getImage();
+    view.light = view.eyeLayer == 0 ? view.stereoColor.get() : view.target.getTexture().getResource()->getImage();
     view.additive = state->getAdded(view);
     state->runPostEffects(view, PostEffect3D::Stage::Scene);
     state->antialias(view);
@@ -8459,6 +8736,7 @@ void Renderer3D::endFrame() noexcept {
     }
 
     current.viewCount = 0;
+    current.eyePairs.clear();
     current.depthTargets.clear();
     current.shadowsHeld = 0;
     for (State::WorldBuffer& buffer : current.buffers) {

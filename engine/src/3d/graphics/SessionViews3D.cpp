@@ -4,6 +4,7 @@
 #include <cmath>
 #include <functional>
 #include <numbers>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -25,7 +26,7 @@
 
 namespace haylen::graphics3d {
 
-// The views that share one image draw into it as one group, and a frame that nobody sees draws nothing.
+// The views that share one image draw into it as one group, two views whose images are the two layers of one image draw as a pair of eyes, and a frame that nobody sees draws nothing.
 void SessionViews3D::render(Renderer3D& renderer, const std::shared_ptr<RenderWorld3D>& world, const xr::Session& session, const Camera3D& camera, const Renderer3D::SessionOptions& options, std::uint64_t frame) {
     if (camera.stereo) {
         throw std::invalid_argument("The camera of an XR session draws the eyes that the runtime gives, so it takes no stereo.");
@@ -57,12 +58,17 @@ void SessionViews3D::render(Renderer3D& renderer, const std::shared_ptr<RenderWo
     placeGroup(camera);
     session.setDepthRange(camera.nearPlane, camera.farPlane);
     followLayers(session, camera);
+    std::array<std::optional<std::size_t>, kMaxViews> leaders{};
     for (std::size_t index = 0; index < targets.size(); ++index) {
         const auto earlier = targets.begin() + static_cast<std::ptrdiff_t>(index);
         const bool first = std::none_of(targets.begin(), earlier, [&](const xr::Session::Target& other) { return xr::RuntimeImages::isSameImage(other, targets[index]); });
         if (first) {
-            drawImage(renderer, world, session, index, options, frame);
+            leaders[index] = drawImage(renderer, world, session, index, options, frame);
         }
+    }
+
+    if (targets.size() == 2 && leaders[0] && leaders[1] && isLayerPair(targets[0], targets[1])) {
+        renderer.pairEyes(*leaders[0], *leaders[1]);
     }
 
     if (options.mirror) {
@@ -226,8 +232,8 @@ void SessionViews3D::placeGroup(const Camera3D& camera) {
     group.scissor.reset();
 }
 
-// The window takes the views of an inline session as the destination of the frame, and every other image is a capture of its own, into which each eye then draws the layers that the runtime does not compose.
-void SessionViews3D::drawImage(Renderer3D& renderer, const std::shared_ptr<RenderWorld3D>& world, const xr::Session& session, std::size_t first, const Renderer3D::SessionOptions& options, std::uint64_t frame) {
+// The window takes the views of an inline session as the destination of the frame, and every other image is a capture of its own, into which each eye then draws the layers that the runtime does not compose. Returns the view of the first eye that shows, which leads the others.
+std::optional<std::size_t> SessionViews3D::drawImage(Renderer3D& renderer, const std::shared_ptr<RenderWorld3D>& world, const xr::Session& session, std::size_t first, const Renderer3D::SessionOptions& options, std::uint64_t frame) {
     const std::span<const xr::Session::Target> targets = session.getTargets();
     const xr::Session::Target& image = targets[first];
     std::size_t count = 0;
@@ -246,7 +252,7 @@ void SessionViews3D::drawImage(Renderer3D& renderer, const std::shared_ptr<Rende
         composer.beginCapture(images.find(image, frame));
     }
 
-    renderer.renderGroup(world, group, subcameras, viewOptions);
+    const std::optional<std::size_t> leader = renderer.addGroup(world, group, subcameras, viewOptions);
     for (std::size_t index = 0; index < count; ++index) {
         drawLayers(renderer, *drawn[index], drawnIndices[index], options.order);
     }
@@ -254,6 +260,8 @@ void SessionViews3D::drawImage(Renderer3D& renderer, const std::shared_ptr<Rende
     if (!window) {
         composer.endCapture();
     }
+
+    return leader;
 }
 
 // The mirror shows the first eye with its vertical field of view in the shape of the viewport of the camera, so the window never stretches it, with the layers that the eye sees.
@@ -454,6 +462,13 @@ MeshData3D SessionViews3D::makeMesh(const xr::Layer::Shape& shape, float far, st
     }
 
     return mesh;
+}
+
+// Two images of a runtime are the two layers of one image, the first eye in the first layer, when they name the same images of the graphics API of two layers, in the same size, formats and foveation.
+bool SessionViews3D::isLayerPair(const xr::Session::Target& first, const xr::Session::Target& second) noexcept {
+    const bool sameImage = first.kind == second.kind && first.color == second.color && first.depth == second.depth && first.layers == 2 && second.layers == 2;
+    const bool sameShape = first.width == second.width && first.height == second.height && first.colorFormat == second.colorFormat && first.depthFormat == second.depthFormat && first.foveation == second.foveation;
+    return sameImage && sameShape && first.layer == 0 && second.layer == 1;
 }
 
 bool SessionViews3D::isFar(const xr::Layer::Shape& shape) noexcept {

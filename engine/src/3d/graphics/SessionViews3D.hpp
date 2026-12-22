@@ -67,7 +67,7 @@ class SessionViews3D final {
 
     [[nodiscard]] static float getYaw(const math::Quat& rotation) noexcept;
     void placeGroup(const Camera3D& camera);
-    void drawImage(Renderer3D& renderer, const std::shared_ptr<RenderWorld3D>& world, const xr::Session& session, std::size_t first, const Renderer3D::SessionOptions& options, std::uint64_t frame);
+    std::optional<std::size_t> drawImage(Renderer3D& renderer, const std::shared_ptr<RenderWorld3D>& world, const xr::Session& session, std::size_t first, const Renderer3D::SessionOptions& options, std::uint64_t frame);
     void mirror(Renderer3D& renderer, const std::shared_ptr<RenderWorld3D>& world, const Camera3D& camera, const Renderer3D::SessionOptions& options);
     void followLayers(const xr::Session& session, const Camera3D& camera);
     void buildLayer(DrawnLayer& entry, const xr::Layer& layer, float far);
@@ -77,6 +77,7 @@ class SessionViews3D final {
     [[nodiscard]] static float getFarDistance(const Camera3D& camera) noexcept;
 
     [[nodiscard]] static MeshData3D makeMesh(const xr::Layer::Shape& shape, float far, std::size_t face);
+    [[nodiscard]] static bool isLayerPair(const xr::Session::Target& first, const xr::Session::Target& second) noexcept;
     [[nodiscard]] static bool isFar(const xr::Layer::Shape& shape) noexcept;
     [[nodiscard]] static bool isSameShape(const xr::Layer::Shape& first, const xr::Layer::Shape& second) noexcept;
     [[nodiscard]] static std::uint32_t getEyeBit(std::size_t layer, std::size_t eye) noexcept;

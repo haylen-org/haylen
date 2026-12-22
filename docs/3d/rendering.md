@@ -55,6 +55,7 @@ The shaders of 3D compile into many variants, one for each mix of what a surface
 | `shadows` | The shadows of lights, with the [shadows of transparent surfaces](#shadows-of-transparent-surfaces), and with `screenEffects` the [stencil volumes](#shadow-volumes) and [planar shadows](#planar-shadows). |
 | `skinning` | Meshes whose joints bend their vertices on the GPU by the palettes of their instances. |
 | `softShadows` | The `pcss`, `vsm` and `evsm` shadow filters of lights, with the `shadows` feature. |
+| `stereoViews` | The views of the two eyes of an [XR session](../xr/xr.md) drawn in one pass of two views, on a device that draws several views at once. Without it each eye draws in a pass of its own. |
 | `transmission` | Surfaces that let the light behind them through, with the depth of the thin G-buffer that they read, and the [caustics](#caustics) of their shadows. |
 | `transparentViews` | The light that the blended surfaces of a view whose camera clears only its depth add to what lies behind the view, as [views over 2D](#views-and-2d-canvases) describe. |
 | `vertexColors` | The colors of the vertices of meshes. |
@@ -650,7 +651,7 @@ vec3 haylen_tone_map(vec3 light) {
 @program soft haylen_output3d_vs soft_fs
 ```
 
-The tooling compiles such a source into the eight programs of a tone mapping, as the [shader guide](../graphics/shaders.md#compiling) explains, and the app adds it before a camera names it:
+The tooling compiles such a source into the sixteen programs of a tone mapping, eight of them for the layers of a pair of eyes that an app without `stereoViews` leaves out, as the [shader guide](../graphics/shaders.md#compiling) explains, and the app adds it before a camera names it:
 
 ```lua
 local assets = require('haylen.assets')

@@ -24,6 +24,7 @@
 @feature caustics HAYLEN_CAUSTICS
 @feature fragdepth HAYLEN_FRAGMENT_DEPTH
 @feature additive HAYLEN_ADDITIVE
+@feature stereo HAYLEN_STEREO
 @include haylen/draw3d.glsl
 @include haylen/view3d.glsl
 @include haylen/tone3d.glsl
@@ -90,6 +91,10 @@ out vec3 haylen_object_normal;
 #endif
 #if defined(HAYLEN_TRANSMISSION) || defined(HAYLEN_TRANSMITTANCE) || (defined(HAYLEN_EXTENSIONS) && defined(HAYLEN_LIT))
 flat out float haylen_model_scale;
+#endif
+#if defined(HAYLEN_STEREO) && defined(HAYLEN_LIT)
+// The pixel of the image of the group camera where the vertex lands, before the division by its w, which a pass of two views reads the clusters of its lights by.
+out vec3 haylen_stereo_cluster_point;
 #endif
 
 // A vertex of the mesh as the hook of a surface shader takes it: its position in the space of its mesh as the mesh was made, before its skin and morph targets move it, its position, normal and tangent in the world after them, which the hook may change, its two sets of texture coordinates and its color, two values of its own that reach the fragment stage, the world matrix and the tint of its instance, the time of the world in seconds, the position and the axes of the camera, and whether the vertex is the one of the frame before, which the motion of the G-buffer moves through the hook too, so a surface that the hook moves shows its motion.
@@ -200,6 +205,14 @@ void main() {
     haylen_custom1 = v.custom1;
     haylen_camera_depth = view_depth;
     haylen_tint = v.tint;
+#ifdef HAYLEN_STEREO
+    haylen_stereo_eye = haylen_view_eye;
+#endif
+#if defined(HAYLEN_STEREO) && defined(HAYLEN_LIT)
+    // The pixel of the group camera is affine in clip space, so its parts reach each fragment exact and the fragment divides them there.
+    vec4 group_clip = haylen_group_view_projection * world;
+    haylen_stereo_cluster_point = vec3((group_clip.x + group_clip.w) * 0.5 * haylen_view_pixels.x, (group_clip.w - group_clip.y) * 0.5 * haylen_view_pixels.y, group_clip.w);
+#endif
 #ifdef HAYLEN_MOTION
     // The point where the vertex lay in the frame before, through the world matrix of its instance, the time of the world and the matrices of the view in that frame, and its distance along the camera then.
     mat4 previous_model = haylen_rows_matrix(haylen_previous_row0, haylen_previous_row1, haylen_previous_row2);
@@ -265,6 +278,9 @@ in vec3 haylen_object_normal;
 #endif
 #if defined(HAYLEN_TRANSMISSION) || defined(HAYLEN_TRANSMITTANCE) || (defined(HAYLEN_EXTENSIONS) && defined(HAYLEN_LIT))
 flat in float haylen_model_scale;
+#endif
+#if defined(HAYLEN_STEREO) && defined(HAYLEN_LIT)
+in vec3 haylen_stereo_cluster_point;
 #endif
 
 #ifndef HAYLEN_CASTER
@@ -366,7 +382,7 @@ HaylenFragment haylen_fragment() {
     HaylenFragment f;
     f.world_position = haylen_world_position;
     f.view_direction = normalize(haylen_draw_eye - haylen_world_position);
-    f.ray_direction = haylen_draw_ray.w > 0.5 ? normalize(haylen_world_position - haylen_draw_ray.xyz) : haylen_draw_ray.xyz;
+    f.ray_direction = haylen_draw_ray_direction(haylen_world_position);
 #ifdef HAYLEN_NORMAL
     // The back face of a surface drawn from both sides faces the other way.
     f.face_normal = normalize(haylen_world_normal);
@@ -627,7 +643,7 @@ void main() {
 
 @program surface3d haylen_surface3d_vs haylen_surface3d_fs
 
-// The variants of a surface shader that declares none of its own. Unlit surfaces take texture coordinates, vertex colors and a mask, lit ones also normals with or without tangents, shadows and the light of the screen, transmissive ones read the shadows and the light of the screen always, the G-buffer takes what the hook reads with the motion, the revealage of weighted transparency what its alpha reads, and the shadow maps what the alpha of a mask reads with the moments of the variance filters, or what the color and alpha of a transparent surface read for the transmittance map, with the normals for its caustics, soft surfaces, which blend, take no mask, the blended surfaces of a view whose camera clears only its depth take what the other view variants take but a mask, with `additive`, and the mask of outlines takes what the G-buffer takes but the motion. Lit surfaces that read shadows take the soft filters of their lights, and every variant compiles with and without a skin and morph targets.
+// The variants of a surface shader that declares none of its own. Unlit surfaces take texture coordinates, vertex colors and a mask, lit ones also normals with or without tangents, shadows and the light of the screen, transmissive ones read the shadows and the light of the screen always, the G-buffer takes what the hook reads with the motion, the revealage of weighted transparency what its alpha reads, and the shadow maps what the alpha of a mask reads with the moments of the variance filters, or what the color and alpha of a transparent surface read for the transmittance map, with the normals for its caustics, soft surfaces, which blend, take no mask, the blended surfaces of a view whose camera clears only its depth take what the other view variants take but a mask, with `additive`, and the mask of outlines takes what the G-buffer takes but the motion. Lit surfaces that read shadows take the soft filters of their lights, and every variant compiles with and without a skin and morph targets. The views of two eyes that a pass of two views draws at once take the unlit and lit variants and the G-buffer of their depth prepass again with `stereo`, without the light of the screen, transmission, soft surfaces and logarithmic depth.
 @variants * [uv] [color] [mask] [logdepth] [skin] [morph]
 @variants * (lit) [normal|normal tangent] [uv] [color] [mask] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [morph]
 @variants * (lit) [normal|normal tangent] [uv] [color] (shadows) [pcss] [moments] (occlusion) (transmission) [logdepth] [skin] [morph]
@@ -644,3 +660,6 @@ void main() {
 @variants * (additive) (lit) [normal|normal tangent] [uv] [color] (shadows) [pcss] [moments] (occlusion) (transmission) [logdepth] [skin] [morph]
 @variants * (additive) (lit) [normal|normal tangent] [uv] [color] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] (soft) [logdepth] [skin] [morph]
 @variants * (additive) [uv] [color] (soft) [logdepth] [skin] [morph]
+@variants * (stereo) [uv] [color] [mask] [skin] [morph]
+@variants * (stereo) (lit) [normal|normal tangent] [uv] [color] [mask] [shadows|shadows pcss|shadows moments|shadows pcss moments] [skin] [morph]
+@variants * (stereo) (gbuffer) [normal|normal tangent] [uv] [color] [mask] [skin] [morph]

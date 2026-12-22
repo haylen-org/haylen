@@ -53,7 +53,7 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 }
 @end
 
-// An impostor takes texture coordinates and normals, and cuts its outline by its mask in the views with the soft filters of the shadows of their lights, the G-buffer, the mask of outlines and the shadow maps with the moments of the variance filters, and casts into the transmittance map of the shadows when it blends, and a blended impostor draws with the variants of `additive` in a view whose camera clears only its depth.
+// An impostor takes texture coordinates and normals, and cuts its outline by its mask in the views with the soft filters of the shadows of their lights, the G-buffer, the mask of outlines and the shadow maps with the moments of the variance filters, and casts into the transmittance map of the shadows when it blends, and a blended impostor draws with the variants of `additive` in a view whose camera clears only its depth. An impostor in the views of two eyes that a pass of two views draws at once takes the variants of the views and of the G-buffer of their depth prepass again with `stereo`, without the light of the screen and logarithmic depth.
 @variants surface3d (lit) (normal) (uv) [mask] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth]
 @variants surface3d (uv) [mask] [logdepth]
 @variants surface3d (additive) (lit) (normal) (uv) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth]
@@ -62,3 +62,6 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 @variants surface3d (caster) (uv) [mask] [moments]
 @variants surface3d (caster) (transmittance) (uv)
 @variants surface3d (outline) (normal) (uv) [mask] [logdepth]
+@variants surface3d (stereo) (lit) (normal) (uv) [mask] [shadows|shadows pcss|shadows moments|shadows pcss moments]
+@variants surface3d (stereo) (uv) [mask]
+@variants surface3d (stereo) (gbuffer) (normal) (uv) [mask]

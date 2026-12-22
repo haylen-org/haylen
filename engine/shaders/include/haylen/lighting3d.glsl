@@ -786,7 +786,7 @@ int haylen_sun_cascade(float depth) {
 
 // The share of the light of the sun that reaches the point, from the cascade that holds its distance along the camera, blended into the next cascade near its far end and faded to full light near the end of the shadows.
 vec3 haylen_sample_sun_shadow(int first, vec3 p, vec3 surface_normal, vec3 l) {
-    float depth = dot(p - haylen_eye.xyz, haylen_shadow_forward.xyz);
+    float depth = dot(p - haylen_lights_eye(), haylen_shadow_forward.xyz);
     int cascades = int(haylen_shadow_forward.w + 0.5);
     if (depth >= haylen_shadow_fade.x) {
         return vec3(1.0);
@@ -819,7 +819,7 @@ float haylen_shadow_thickness(int tile, vec3 p) {
 
 // The distance that the light of the sun crosses inside its casters before it reaches a point, in the cascade that holds the point, or 0 past the end of the shadows.
 float haylen_sun_shadow_thickness(int first, vec3 p) {
-    float depth = dot(p - haylen_eye.xyz, haylen_shadow_forward.xyz);
+    float depth = dot(p - haylen_lights_eye(), haylen_shadow_forward.xyz);
     if (depth >= haylen_shadow_fade.x) {
         return 0.0;
     }
@@ -1002,7 +1002,12 @@ int haylen_find_cluster(float depth) {
         return -1;
     }
 
+#ifdef HAYLEN_STEREO
+    // Both eyes of a pass of two views read the clusters of the group camera that spans them, at the pixel of its image where the point lands.
+    vec2 pixel = haylen_stereo_cluster_point.xy / haylen_stereo_cluster_point.z;
+#else
     vec2 pixel = gl_FragCoord.xy;
+#endif
     int column = min(int(pixel.x / haylen_cluster_tiles.x), 15);
     int row = min(int(pixel.y / haylen_cluster_tiles.y), 8);
     int slice = depth <= haylen_cluster_slices.x ? 0 : clamp(int(floor(log(depth / haylen_cluster_slices.x) * haylen_cluster_slices.y)), 0, 23);

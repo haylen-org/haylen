@@ -699,7 +699,7 @@ end
 
 #### graphics3d.features()
 
-Returns the features of 3D that `graphics3d.features` of `haylen.json` lists, in the order of their names, or `nil` for an app without the key, which keeps every feature. The app carries only the variants of the shaders of 3D that these features need, and a draw that needs a feature the list leaves out fails at its first draw with `The draw needs the feature of 3D "<feature>", which "graphics3d.features" in "haylen.json" does not list, so the app holds no shaders for it. Add "<feature>" to "graphics3d.features", or remove the key so the app keeps every feature.`, as the [rendering guide](../3d/rendering.md#features-of-3d) explains. The features are `'alphaMask'`, `'logarithmicDepth'`, `'materialExtensions'`, `'materialTextures'`, `'morphTargets'`, `'outlines'`, `'screenEffects'`, `'shadows'`, `'skinning'`, `'softShadows'`, `'transmission'`, `'transparentViews'`, `'vertexColors'` and `'weightedTransparency'`.
+Returns the features of 3D that `graphics3d.features` of `haylen.json` lists, in the order of their names, or `nil` for an app without the key, which keeps every feature. The app carries only the variants of the shaders of 3D that these features need, and a draw that needs a feature the list leaves out fails at its first draw with `The draw needs the feature of 3D "<feature>", which "graphics3d.features" in "haylen.json" does not list, so the app holds no shaders for it. Add "<feature>" to "graphics3d.features", or remove the key so the app keeps every feature.`, as the [rendering guide](../3d/rendering.md#features-of-3d) explains. The features are `'alphaMask'`, `'logarithmicDepth'`, `'materialExtensions'`, `'materialTextures'`, `'morphTargets'`, `'outlines'`, `'screenEffects'`, `'shadows'`, `'skinning'`, `'softShadows'`, `'stereoViews'`, `'transmission'`, `'transparentViews'`, `'vertexColors'` and `'weightedTransparency'`.
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
@@ -915,7 +915,7 @@ Offers the tone mapping of the `Shader`, which the tooling compiled from a sourc
 | --- | --- | --- | --- |
 | `owner` | table or userdata | the default owner | The owner that the tone mapping ends with. |
 
-An empty name raises `A tone mapping of 3D views needs a name.`, a name that a connected tone mapping holds, such as `'agx'`, raises `Another tone mapping of 3D views already has the name "<name>". Give the tone mapping another name.`, a shader that is no tone mapping raises `The shader of the tone mapping of 3D views "<name>" holds no variant of one program with the features of a color table, an automatic exposure and added light. Compile a source that includes "haylen/output3d.glsl", which makes the eight variants of a tone mapping.`, and an unknown option raises `Unknown option "<key>".`
+An empty name raises `A tone mapping of 3D views needs a name.`, a name that a connected tone mapping holds, such as `'agx'`, raises `Another tone mapping of 3D views already has the name "<name>". Give the tone mapping another name.`, a shader that is no tone mapping raises `The shader of the tone mapping of 3D views "<name>" holds no variant of one program with the features of a color table, an automatic exposure, added light and a layer of a pair of eyes. Compile a source that includes "haylen/output3d.glsl", which makes the sixteen variants of a tone mapping.`, and an unknown option raises `Unknown option "<key>".`
 
 ```lua
 local assets = require('haylen.assets')
@@ -3700,7 +3700,7 @@ camera.effects = {'ambientOcclusion', 'wideBounce'}
 | `The option "size" of a label of a debug drawing of 3D must be a number of points above 0.` | Raised by [DebugDraw3D](#debugdraw3d), as its section explains. |
 | `A tone mapping of 3D views needs a name.` | Raised by `graphics3d.addToneMapping`, as its section explains. |
 | `Another tone mapping of 3D views already has the name "<name>". Give the tone mapping another name.` | Raised by `graphics3d.addToneMapping`, as its section explains. |
-| `The shader of the tone mapping of 3D views "<name>" holds no variant of one program with the features of a color table, an automatic exposure and added light. Compile a source that includes "haylen/output3d.glsl", which makes the eight variants of a tone mapping.` | Raised by `graphics3d.addToneMapping`, as its section explains. |
+| `The shader of the tone mapping of 3D views "<name>" holds no variant of one program with the features of a color table, an automatic exposure, added light and a layer of a pair of eyes. Compile a source that includes "haylen/output3d.glsl", which makes the sixteen variants of a tone mapping.` | Raised by `graphics3d.addToneMapping`, as its section explains. |
 | `An antialiasing of 3D views needs a name.` | Raised by `graphics3d.addAntialiasing`, as its section explains. |
 | `Another antialiasing of 3D views already has the name "<name>". Give the antialiasing another name.` | Raised by `graphics3d.addAntialiasing`, as its section explains. |
 | `An effect of the lens of 3D views needs a name.` | Raised by `graphics3d.addPostEffect`, as its section explains. |

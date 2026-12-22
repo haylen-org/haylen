@@ -1,5 +1,35 @@
 // The blocks that every program that draws the meshes of 3D views shares, the surface contract of `haylen/surface3d.glsl` and the raw shaders of `haylen/raw3d.glsl` alike, which a program pastes in with `@include_block`: the block of the view and the data of each instance in its vertex stage, and the block of the draw and the header of the lights of the view in its fragment stage, at the slots where the 3D renderer binds them.
 @block haylen_view_block3d
+@requires multiview feature=stereo
+#ifdef HAYLEN_STEREO
+// The block of a view of two eyes, which a pass of two views draws at once into the two layers of its images: for each eye the matrix from the world to clip space and its matrix in the frame before, the rows that give the depth of a point along that eye now and in the frame before, and its position, right axis and up axis, then what both eyes share, the two numbers of logarithmic depth, the size of each eye in pixels, the time of the world and its time in the frame before, and the matrix from the world to the clip space of the group camera that spans both eyes, whose clusters of lights both eyes read. The names of the block of one view read the values of the eye that the view index of the pass picks, so the hook of a surface shader reads the eye that it draws for.
+layout(binding=0) uniform haylen_surface_view {
+    mat4 haylen_eye_view_projection[2];
+    mat4 haylen_eye_previous_view_projection[2];
+    vec4 haylen_eye_depth_row[2];
+    vec4 haylen_eye_previous_depth_row[2];
+    vec4 haylen_eye_position[2];
+    vec4 haylen_eye_right[2];
+    vec4 haylen_eye_up[2];
+    vec4 haylen_clip_depth;
+    vec4 haylen_view_pixels;
+    vec4 haylen_view_times;
+    mat4 haylen_group_view_projection;
+};
+
+#define haylen_view_projection haylen_eye_view_projection[gl_ViewIndex]
+#define haylen_previous_view_projection haylen_eye_previous_view_projection[gl_ViewIndex]
+#define haylen_view_depth_row haylen_eye_depth_row[gl_ViewIndex]
+#define haylen_previous_depth_row haylen_eye_previous_depth_row[gl_ViewIndex]
+#define haylen_view_eye haylen_eye_position[gl_ViewIndex].xyz
+#define haylen_view_right haylen_eye_right[gl_ViewIndex].xyz
+#define haylen_view_up haylen_eye_up[gl_ViewIndex]
+#define haylen_view_time haylen_view_times.x
+#define haylen_view_previous_time haylen_view_times.y
+
+// The position of the eye that draws the vertex, which the fragment stage reads in the place of the eye of the draw.
+flat out vec3 haylen_stereo_eye;
+#else
 // The block of the view: the matrix from the world to clip space, the row that gives the depth of a point along the camera, for logarithmic depth the two numbers that turn that depth into the depth of clip space, the matrix and the row of the frame before, the size of the view in pixels, the position of the camera, the time of the world in seconds, the right axis of the camera, the time of the world in the frame before and the up axis of the camera, which a shadow map of a light takes from the view it draws for, so a surface that faces the camera casts the shadow of what the camera sees.
 layout(binding=0) uniform haylen_surface_view {
     mat4 haylen_view_projection;
@@ -14,6 +44,7 @@ layout(binding=0) uniform haylen_surface_view {
     float haylen_view_previous_time;
     vec4 haylen_view_up;
 };
+#endif
 @end
 
 @block haylen_instance3d
@@ -98,6 +129,21 @@ layout(binding=2) uniform haylen_surface_draw {
     vec4 haylen_draw_clip_w;
     vec4 haylen_draw_ray;
 };
+
+#ifdef HAYLEN_STEREO
+// The position of the eye of a pass of two views that draws the fragment, which the vertex stage hands over and which every read of the eye of the draw takes in its place.
+flat in vec3 haylen_stereo_eye;
+#define haylen_draw_eye haylen_stereo_eye
+#endif
+
+// The direction in which the pass sees a point of the world: from the camera of a view, the eye of a pass of two views or the light of a spot or point light, or along the parallel rays of the shadow map of the sun.
+vec3 haylen_draw_ray_direction(vec3 world_position) {
+#ifdef HAYLEN_STEREO
+    return normalize(world_position - haylen_stereo_eye);
+#else
+    return haylen_draw_ray.w > 0.5 ? normalize(world_position - haylen_draw_ray.xyz) : haylen_draw_ray.xyz;
+#endif
+}
 
 #if defined(HAYLEN_MOMENTS) || defined(HAYLEN_CAUSTICS)
 // The exponent that warps the depths of the exponential variance filter, the largest whose squares half floats hold, which the casters that write the moments, the caustics that read their first moment and the surfaces that read them share.
@@ -201,6 +247,15 @@ layout(binding=3) uniform haylen_surface_lights {
     vec4 haylen_environment_turn;
     vec4 haylen_irradiance[9];
 };
+
+// The position of the eye that sees the fragment, which the distances of the cascades of the sun are measured from: the camera of the view, or the eye of a pass of two views that draws it.
+vec3 haylen_lights_eye() {
+#ifdef HAYLEN_STEREO
+    return haylen_stereo_eye;
+#else
+    return haylen_eye.xyz;
+#endif
+}
 
 // The light of a point as the image of the view keeps it: times the exposure of the view, brought into the gamut of sRGB with its hue kept for a view whose format holds no light below 0, such as a color of a texture of Display P3, and compressed as x / (1 + x) for a view of 8 bits, which its output expands, so light above white survives the bytes of its image. The stage pastes `haylen_gamut3d` of `haylen/tone3d.glsl` before it.
 vec3 haylen_view_light(vec3 light) {

@@ -1,5 +1,7 @@
-// The sky queue of a 3D view, which draws behind its surfaces at the farthest depth, so only the pixels that no surface covers take it. The program `sky3d_image` shows the background image of the camera as light, fitted to the view, over the clear color, and the program `sky3d_environment` shows the background of the environment of the view, its sky blurred by the roughness levels of its reflection cube. The program `sky3d_depth` draws first in a view whose background has a depth, which it writes into the depth of the view with the background image, so the surfaces behind what the image shows hide behind it.
+// The sky queue of a 3D view, which draws behind its surfaces at the farthest depth, so only the pixels that no surface covers take it. The program `sky3d_image` shows the background image of the camera as light, fitted to the view, over the clear color, and the program `sky3d_environment` shows the background of the environment of the view, its sky blurred by the roughness levels of its reflection cube. The program `sky3d_depth` draws first in a view whose background has a depth, which it writes into the depth of the view with the background image, so the surfaces behind what the image shows hide behind it. The programs `sky3d_image` and `sky3d_environment` also compile with `stereo` for a view of two eyes that a pass of two views draws at once, where each eye looks at the environment through its own matrix.
 @include haylen/tone3d.glsl
+
+@feature stereo HAYLEN_STEREO
 
 @block sky3d_show
 // The light of a texel of the background image. The settings: the factor of the light, which holds the intensity and the exposure, 1 for a view of 8 bits, which keeps its light compressed, 1 for an image that the fit contains, and 1 for an image of sRGB values that the sampler does not decode. The fourth number of the pixels is 1 for a view whose format holds no light below 0. The image draws premultiplied by its alpha over the clear color.
@@ -25,16 +27,44 @@ bool sky3d_outside(vec2 uv) {
 }
 @end
 
-@vs sky3d_vs
+@block sky3d_vertex
+@requires multiview feature=stereo
 layout(binding=1) uniform sky3d_vs_params {
-    // The farthest depth of the graphics API in its first number.
+    // The farthest depth of the graphics API in its first number, and for a view of two eyes the matrix of each eye that the vertex stage of the environment reads in the place of `to_world` of the block of its fragment stage.
     vec4 far_depth;
+#ifdef HAYLEN_STEREO
+    mat4 eye_to_world[2];
+#endif
 };
 
-void main() {
-    // A single triangle covers the view at the farthest depth.
+// A single triangle covers the view at the farthest depth.
+vec4 sky3d_corner() {
     vec2 corner = vec2(float((gl_VertexIndex << 1) & 2), float(gl_VertexIndex & 2));
-    gl_Position = vec4(corner * 2.0 - 1.0, far_depth.x, 1.0);
+    return vec4(corner * 2.0 - 1.0, far_depth.x, 1.0);
+}
+@end
+
+@vs sky3d_vs
+@include_block sky3d_vertex
+
+void main() {
+    gl_Position = sky3d_corner();
+}
+@end
+
+@vs sky3d_environment_vs
+@include_block sky3d_vertex
+
+#ifdef HAYLEN_STEREO
+// The point of the world on the near plane of the eye that each corner of the triangle shows, before the division by its w, which reaches each pixel exact, since the triangle lies at a w of 1.
+out vec4 sky_near;
+#endif
+
+void main() {
+    gl_Position = sky3d_corner();
+#ifdef HAYLEN_STEREO
+    sky_near = eye_to_world[gl_ViewIndex] * vec4(gl_Position.xy, 1.0, 1.0);
+#endif
 }
 @end
 
@@ -123,14 +153,22 @@ layout(binding=0) uniform sky3d_environment_params {
 layout(binding=0) uniform textureCube environment_cube;
 layout(binding=0) uniform sampler environment_sampler;
 
+#ifdef HAYLEN_STEREO
+in vec4 sky_near;
+#endif
+
 out vec4 frag_color;
 
 @include_block haylen_gamut3d
 
 void main() {
-    vec2 point = gl_FragCoord.xy * place.xy + place.zw;
     // The camera of the matrix stands at the origin, so the point on the near plane gives the direction of the pixel.
+#ifdef HAYLEN_STEREO
+    vec4 near = sky_near;
+#else
+    vec2 point = gl_FragCoord.xy * place.xy + place.zw;
     vec4 near = to_world * vec4(point, 1.0, 1.0);
+#endif
     vec3 direction = normalize(near.xyz / near.w);
     vec3 turned = vec3(turn.x * direction.x + turn.y * direction.z, direction.y, -turn.y * direction.x + turn.x * direction.z);
     vec3 light = textureLod(samplerCube(environment_cube, environment_sampler), turned, settings.z).rgb * settings.x;
@@ -145,5 +183,7 @@ void main() {
 @end
 
 @program sky3d_image sky3d_vs sky3d_image_fs
-@program sky3d_environment sky3d_vs sky3d_environment_fs
+@program sky3d_environment sky3d_environment_vs sky3d_environment_fs
 @program sky3d_depth sky3d_vs sky3d_depth_fs
+@variants sky3d_image [stereo]
+@variants sky3d_environment [stereo]

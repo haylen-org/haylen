@@ -65,7 +65,7 @@ class Renderer3D final : public graphics::FrameSource {
         int order = 0;
     };
 
-    // What the last frame drew: its views, those of them that held still since the frame before, whose camera, instances, lights, meshes, materials and textures stayed the same, and those of them that settled, which hold still and draw without jitter the image that their effects and antialiasing gathered, so the next frame draws the same image while nothing changes but the exposure that a camera adapts, the passes and draw calls of the views, of their G-buffers and of their images on their destinations, the effects that the views ran, the instances drawn, those that the cameras could not see, those past their draw distances, those that occluders hid and those drawn at a coarser level of detail, the lights that the views took and those they cut past the light budget, the tiles of the shadow atlas they drew and those of spot and point lights that the atlas kept from the frame before without a draw, the changes of pipeline between draws, the draws skipped while their pipelines compiled, and the bytes of the instances and of the lights sent to the GPU.
+    // What the last frame drew: its views, those of them that held still since the frame before, whose camera, instances, lights, meshes, materials and textures stayed the same, and those of them that settled, which hold still and draw without jitter the image that their effects and antialiasing gathered, so the next frame draws the same image while nothing changes but the exposure that a camera adapts, the passes and draw calls of the views, of their G-buffers and of their images on their destinations, the effects that the views ran, the instances drawn, those that the cameras could not see, those past their draw distances, those that occluders hid and those drawn at a coarser level of detail, the lights that the views took and those they cut past the light budget, the tiles of the shadow atlas they drew and those of spot and point lights that the atlas kept from the frame before without a draw, the changes of pipeline between draws, the draws skipped while their pipelines compiled, the bytes of the instances and of the lights sent to the GPU, and the views of two eyes that drew both eyes in one pass of two views.
     struct Stats {
         std::size_t views = 0;
         std::size_t stillViews = 0;
@@ -85,6 +85,7 @@ class Renderer3D final : public graphics::FrameSource {
         std::size_t pipelineChanges = 0;
         std::size_t waitingDraws = 0;
         std::size_t uploadedBytes = 0;
+        std::size_t stereoViews = 0;
     };
 
     // The record of one instance that its programs read from the vertex stream of the instances of its world, or of one copy of a batch from the stream of its batch, which steps once for each instance: the three rows of its world matrix, its tint in linear light, the three rows of its world matrix in the frame before, which the motion of the G-buffer reads, and the texel of the directory of its joint palette and morph weights, which a skinned or morphed mesh reads.
@@ -326,9 +327,16 @@ class Renderer3D final : public graphics::FrameSource {
     void endFrame() noexcept override;
 
   private:
+    friend class SessionViews3D;
     struct State;
 
     void requireRunning() const;
+
+    // Adds the views of a group camera as `renderGroup` describes and returns the view of the first subcamera that shows, which leads the others, or nothing when none shows.
+    std::optional<std::size_t> addGroup(const std::shared_ptr<RenderWorld3D>& world, const Camera3D& group, std::span<const Camera3D* const> subcameras, const ViewOptions& options);
+
+    // Makes two views of the frame the eyes of one image of two layers, the first eye in the first layer, so the second follows the preparation of the first and both draw in one pass of two views in each frame where the device and the views allow it.
+    void pairEyes(std::size_t first, std::size_t second);
 
     std::unique_ptr<State> state;
 };

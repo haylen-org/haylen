@@ -87,6 +87,15 @@ class Renderer3DViewsTest : public ::testing::Test {
         return count;
     }
 
+    [[nodiscard]] int countStereoPasses() {
+        int count = 0;
+        for (const gpu::NullDevice::PassRecord& pass : getGpu().getLastFrame().passes) {
+            count += pass.views == gpu::Device::kMultiviewViews ? 1 : 0;
+        }
+
+        return count;
+    }
+
     // Returns the sentence of the refusal of the call, or an empty one when it draws.
     [[nodiscard]] static std::string refusal(const std::function<void()>& call) {
         try {
@@ -329,6 +338,42 @@ TEST_F(Renderer3DViewsTest, HidesTheWorldBehindTheRoomThatAnArSessionMeasures) {
     EXPECT_EQ(engine.getError(), nullptr);
     provided->report(xr::Session::State::Ended);
     fixture.frames(1);
+}
+
+// The eyes of a runtime that hands them out as the two layers of one image draw the world in one pass of two views, which the first eye draws and both eyes tone into their layers, while a camera whose view needs more than a pass of two views gives draws each eye in a pass of its own.
+TEST_F(Renderer3DViewsTest, DrawsBothEyesOfAnXrSessionInOnePassOfTwoViews) {
+    static_cast<void>(addAt({0.0F, 1.6F, -2.0F}, Material3D::create()));
+    static_cast<void>(world->addLight({.direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true}));
+    core::Engine& engine = fixture.engine();
+    test::TestXrRuntime runtime;
+    runtime.layered = true;
+    runtime.grant(xr::Session::Mode::ImmersiveVr);
+    static_cast<void>(engine.getClient<xr::RuntimesClient>().add(runtime.getClient(), 0));
+    std::shared_ptr<xr::Session> session;
+    engine.getService<xr::Xr>().requestSession({.mode = xr::Session::Mode::ImmersiveVr}, {}, [&session](xr::Xr::Opening opening) { session = opening.session; });
+    test::TestXrRuntime::Session* provided = runtime.getSession();
+    ASSERT_NE(provided, nullptr);
+    provided->report(xr::Session::State::Ready);
+    provided->report(xr::Session::State::Focused);
+    ASSERT_NE(session, nullptr);
+
+    group.samples = 1;
+    // clang-format off
+    drawEachFrame([this, &session](core::Engine&) {
+        getRenderer().renderSession(world, *session, group);
+    });
+    // clang-format on
+    fixture.frames(2);
+    EXPECT_EQ(getRenderer().getStats().views, 2U);
+    EXPECT_EQ(getRenderer().getStats().stereoViews, 1U);
+    EXPECT_EQ(countStereoPasses(), 1);
+
+    group.logarithmicDepth = true;
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().views, 2U);
+    EXPECT_EQ(getRenderer().getStats().stereoViews, 0U);
+    EXPECT_EQ(countStereoPasses(), 0);
+    EXPECT_EQ(engine.getError(), nullptr);
 }
 
 // A runtime that composes no layers leaves them to the renderer, which draws each layer for each eye in a view of its own after the world, while a runtime that composes them hands out their images, one for a quad and one for each face of a cube, and the views draw only the world.
