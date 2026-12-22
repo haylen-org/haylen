@@ -74,6 +74,7 @@ class Device final : public gpu::Device {
     [[nodiscard]] Image makeView(const ViewDesc& desc) override;
     [[nodiscard]] Image importImage(const ExternalImage& desc) override;
     void prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) override;
+    [[nodiscard]] bool isPipelineCompiling(Pipeline pipeline) const override;
 
     void destroy(Buffer buffer) noexcept override;
     void destroy(Image image) noexcept override;
@@ -227,6 +228,36 @@ class Device final : public gpu::Device {
         WGPUIndexFormat indexFormat = WGPUIndexFormat_Undefined;
         PipelineRules::Description description{};
         std::optional<SwapchainPipeline> swapchain{};
+        PipelineRules::Compile compile = PipelineRules::Compile::Done;
+    };
+
+    // The descriptor of a render pipeline with the states it points at, which stays in place while WebGPU reads it.
+    struct PipelineDescriptor {
+        std::array<std::vector<WGPUVertexAttribute>, kMaxVertexBuffers> attributes;
+        std::array<WGPUVertexBufferLayout, kMaxVertexBuffers> layouts{};
+        std::array<WGPUBlendState, kMaxColorTargets> blends{};
+        std::array<WGPUColorTargetState, kMaxColorTargets> targets{};
+        WGPUDepthStencilState depthStencil = WGPU_DEPTH_STENCIL_STATE_INIT;
+        WGPUFragmentState fragment = WGPU_FRAGMENT_STATE_INIT;
+        WGPURenderPipelineDescriptor descriptor = WGPU_RENDER_PIPELINE_DESCRIPTOR_INIT;
+
+        PipelineDescriptor() = default;
+        PipelineDescriptor(const PipelineDescriptor&) = delete;
+        PipelineDescriptor& operator=(const PipelineDescriptor&) = delete;
+    };
+
+    // A pipeline that the browser compiled in the background, or the error of its compilation, which waits for the next pass of its device to reach its record.
+    struct CompiledPipeline {
+        std::uint64_t id = 0;
+        WGPURenderPipeline pipeline = nullptr;
+        bool compiled = false;
+        std::string error;
+    };
+
+    // What the callback of a compilation needs, which outlives its device: where the pipeline lands while the device lives, and its record there.
+    struct Compilation {
+        std::weak_ptr<std::vector<CompiledPipeline>> landing;
+        std::uint64_t id = 0;
     };
 
     // The bytes of the uniform block at a bind slot in the uniform ring, which a slot the frame did not fill leaves empty.
@@ -278,7 +309,11 @@ class Device final : public gpu::Device {
     [[nodiscard]] WGPUBindGroup getBlockGroup(BlockLayout& layout, const BlockGroupKey& key);
     template <typename Matches> void releaseBlockGroups(Matches&& matches) noexcept;
     [[nodiscard]] WGPUBindGroup makeImageGroup(const ProgramRecord& program, const BindGroupCache::Key& key);
+    void describePipeline(const PipelineDesc& desc, PipelineDescriptor& described) const;
     [[nodiscard]] WGPURenderPipeline createPipeline(const PipelineDesc& desc);
+    void compilePipeline(const PipelineDesc& desc, std::uint64_t id);
+    static void receivePipeline(WGPUCreatePipelineAsyncStatus status, WGPURenderPipeline pipeline, WGPUStringView message, void* first, void* second);
+    void landPipelines();
     void rebuildSwapchainPipelines();
 
     void openEncoder();
@@ -332,6 +367,8 @@ class Device final : public gpu::Device {
     HandleTable<SamplerRecord> samplers{"sampler"};
     HandleTable<ProgramRecord> programs{"program"};
     HandleTable<PipelineRecord> pipelines{"pipeline"};
+    // The asynchronous pipelines that the browser compiled since the last pass, which their callbacks reach only while the device lives.
+    std::shared_ptr<std::vector<CompiledPipeline>> compiledPipelines = std::make_shared<std::vector<CompiledPipeline>>();
     std::unordered_map<std::string, ShaderModule> modules;
     std::map<std::vector<std::uint64_t>, std::unique_ptr<BlockLayout>> blockLayouts;
     std::map<std::vector<std::uint64_t>, WGPUBindGroupLayout> imageLayouts;

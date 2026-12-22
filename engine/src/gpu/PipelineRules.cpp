@@ -11,6 +11,9 @@ PipelineRules::Description PipelineRules::check(const Device::PipelineDesc& desc
     checkDepthStencil(desc);
     checkVertexLayout(desc);
     checkSamples(desc, capabilities);
+    if (desc.swapchain && desc.asynchronous) {
+        throw ContractError(ContractError::Rule::Pipeline);
+    }
 
     Description description{.program = program, .bufferCount = desc.buffers.size(), .indexType = desc.indexType};
     for (std::size_t index = 0; index < desc.buffers.size(); ++index) {
@@ -30,6 +33,12 @@ PipelineRules::Description PipelineRules::check(const Device::PipelineDesc& desc
     targets.depthStencil = desc.depthStencil.format;
     targets.sampleCount = desc.sampleCount;
     return description;
+}
+
+void PipelineRules::requireCompiled(Compile compile) {
+    if (compile != Compile::Done) {
+        throw ContractError(ContractError::Rule::PipelineCompile);
+    }
 }
 
 // A device without independent blending applies the blend and the write mask of the first color to every color, so the engine never asks it for different ones.

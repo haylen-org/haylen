@@ -1303,6 +1303,35 @@ TEST_F(Renderer3DTest, KeepsTheTilesOfStillLightsAndDrawsOnlyWhatChanged) {
     EXPECT_EQ(getRenderer().getStats().shadowTilesCached, 1U);
 }
 
+// The pipelines of the surfaces compile in the background on a device that compiles them so, and a view of a frame that skipped a draw whose pipeline still compiled shows nothing, draws the tiles of its shadows again in the next frame and leaves the frame incomplete, until every pipeline it needs is ready.
+TEST_F(Renderer3DTest, ShowsNothingWhileThePipelinesOfItsSurfacesCompile) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Spot, .position = {0.0F, 3.0F, 0.0F}, .range = 10.0F, .castsShadows = true}));
+    getGpu().holdPipelines(true);
+    renderWorldEachFrame();
+    ASSERT_TRUE(fixture.frameUntil([this] { return getRenderer().isCompilingPipelines(); }));
+    fixture.frames(1);
+    EXPECT_TRUE(getRenderer().isCompilingPipelines());
+    EXPECT_GT(getRenderer().getStats().waitingDraws, 0U);
+    EXPECT_EQ(getRenderer().getStats().shadowTiles, 1U);
+    EXPECT_FALSE(fixture.engine().isFrameComplete());
+    const gpu::NullDevice::FrameRecord& waiting = getGpu().getLastFrame();
+    ASSERT_FALSE(waiting.passes.empty());
+    EXPECT_TRUE(waiting.passes.back().swapchain);
+    EXPECT_EQ(waiting.passes.back().draws, 0);
+
+    getGpu().holdPipelines(false);
+    fixture.frames(1);
+    EXPECT_FALSE(getRenderer().isCompilingPipelines());
+    EXPECT_EQ(getRenderer().getStats().shadowTiles, 1U);
+    EXPECT_TRUE(fixture.engine().isFrameComplete());
+    EXPECT_EQ(getGpu().getLastFrame().passes.back().draws, 1);
+
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().shadowTilesCached, 1U);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 // The percentage-closer soft shadows and the variance filters draw the lit surfaces through programs of their own, whose blocks and images match what the view binds, and the tiles of the variance filters draw their moments, blur them across and blur them down into the atlas of the moments, three passes each, which the atlas keeps too.
 TEST_F(Renderer3DTest, DrawsSoftShadowsThroughProgramsOfTheirOwn) {
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));

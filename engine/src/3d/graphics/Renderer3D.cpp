@@ -605,6 +605,9 @@ struct Renderer3D::State {
         bool jittered = false;
         bool settling = false;
 
+        // Whether the frame skipped a draw by the time the view drew, whose pipeline the device still compiled, so the view shows nothing and starts its history over.
+        bool waiting = false;
+
         // What the view draws besides its matrices: the camera as the app gave it and whether it stayed from the frame before, a digest of the lights of its world, its draws and casters with their meshes, materials and textures and its effects in this frame and the frame before, and whether it reads a texture that the GPU may draw into in any frame, which keeps the view from holding still.
         Camera3D givenCamera;
         bool cameraKept = false;
@@ -1132,6 +1135,7 @@ struct Renderer3D::State {
     void bindMaps(gpu::Device::Bindings& bindings, const Material3D::Options& options) const;
 
     [[nodiscard]] bool waitsForShaders();
+    [[nodiscard]] bool waitsForPipeline(gpu::Device::Pipeline pipeline);
     void loadShaders();
     void loadLtcTable();
     [[nodiscard]] math::Rect2D getDestination(std::size_t destination) const;
@@ -2237,6 +2241,16 @@ bool Renderer3D::State::waitsForShaders() {
     }
 
     return !shadersRead;
+}
+
+// The pipelines of the surfaces compile asynchronously on a device that compiles them in the background, so the draws of a view start them side by side, and a draw whose pipeline still compiles is skipped and counted.
+bool Renderer3D::State::waitsForPipeline(gpu::Device::Pipeline pipeline) {
+    if (!device.getGpu().isPipelineCompiling(pipeline)) {
+        return false;
+    }
+
+    ++stats.waitingDraws;
+    return true;
 }
 
 // The programs are made the first time a view needs them, and their stages start compiling on the queue of preparations where the device compiles a program when it is made.
@@ -4268,7 +4282,8 @@ void Renderer3D::State::drawLocalShadows() {
     localDrawn = true;
     const std::span<const ShadowCache3D::Entry> entries = shadowCache.getEntries();
 
-    // The tiles with transparent casters draw their parts of the transmittance map before the cache marks them drawn.
+    // The tiles with transparent casters draw their parts of the transmittance map before the cache marks them drawn, and a tile whose casters waited for their pipelines, there or in the atlas, stays as it was, so the next frame draws it again.
+    const std::size_t waited = stats.waitingDraws;
     const bool transparent = std::ranges::any_of(entries, [](const ShadowCache3D::Entry& entry) { return entry.isDirty() && !entry.tile.transparent.empty(); });
     if (transparent) {
         const gpu::Device::ColorAttachment color{.image = shadowLayers.get(), .layer = kTransmittanceLayer, .load = gpu::Device::Load::Keep, .store = gpu::Device::Store::Store};
@@ -4284,6 +4299,7 @@ void Renderer3D::State::drawLocalShadows() {
         composer.endPass();
     }
 
+    const bool transmitted = stats.waitingDraws == waited;
     const bool depths = std::ranges::any_of(entries, [](const ShadowCache3D::Entry& entry) { return entry.isDirty() && !isMoments(entry.tile.filter); });
     if (depths) {
         const gpu::Device::DepthStencilAttachment atlas{.image = shadowAtlas.get(), .depthLoad = gpu::Device::Load::Keep, .depthStore = gpu::Device::Store::Store};
@@ -4295,9 +4311,13 @@ void Renderer3D::State::drawLocalShadows() {
                 continue;
             }
 
+            const std::size_t before = stats.waitingDraws;
             clearTile(entry.tile.pixels);
             drawCasters(entry.tile, localCasters[index], views[localViews[index]], buffers[entry.buffer].shadowStream, false);
-            shadowCache.markDrawn(index);
+            if (transmitted && stats.waitingDraws == before) {
+                shadowCache.markDrawn(index);
+            }
+
             ++stats.shadowTiles;
         }
 
@@ -4307,8 +4327,12 @@ void Renderer3D::State::drawLocalShadows() {
     for (std::size_t index = 0; index < entries.size(); ++index) {
         const ShadowCache3D::Entry& entry = entries[index];
         if (entry.isDirty() && isMoments(entry.tile.filter)) {
+            const std::size_t before = stats.waitingDraws;
             drawMoments(entry.tile, localCasters[index], views[localViews[index]], buffers[entry.buffer].shadowStream);
-            shadowCache.markDrawn(index);
+            if (transmitted && stats.waitingDraws == before) {
+                shadowCache.markDrawn(index);
+            }
+
             ++stats.shadowTiles;
         }
     }
@@ -4381,6 +4405,10 @@ void Renderer3D::State::drawCaster(CasterPass& pass, const Draw& caster) {
 
     const gpu::Device::Pipeline pipeline = getCasterPipeline(getSurfaceShader(material), bits, mesh, pass.format, pass.samples, pass.label);
     if (pipeline != pass.applied.pipeline) {
+        if (waitsForPipeline(pipeline)) {
+            return;
+        }
+
         gpu.applyPipeline(pipeline);
         gpu.applyUniforms(kViewBlock, std::as_bytes(std::span(&pass.viewBlock, 1)));
         if (pass.moments) {
@@ -4579,6 +4607,10 @@ void Renderer3D::State::drawDepthSurface(const View& view, const Draw& draw, std
     const std::uint64_t bits = getSurfaceBits(mesh, material, getPipelineBits(mesh, material, false, false)) | passBits;
     const gpu::Device::Pipeline pipeline = getSurfacePipeline(getSurfaceShader(material), bits, mesh, prepass ? &view : nullptr, adds);
     if (pipeline != applied.pipeline) {
+        if (waitsForPipeline(pipeline)) {
+            return;
+        }
+
         gpu.applyPipeline(pipeline);
         gpu.applyUniforms(kViewBlock, std::as_bytes(std::span(&view.block, 1)));
         applied = {.pipeline = pipeline};
@@ -4742,6 +4774,10 @@ void Renderer3D::State::drawMaskSurface(const View& view, const ViewBlock& block
     const std::uint64_t bits = getSurfaceBits(mesh, material, getPipelineBits(mesh, material, false, false)) | (view.logarithmicDepth ? kLogDepthBit : 0U);
     const gpu::Device::Pipeline pipeline = getOutlinePipeline(getSurfaceShader(material), bits, mesh, samples);
     if (pipeline != applied.pipeline) {
+        if (waitsForPipeline(pipeline)) {
+            return;
+        }
+
         gpu.applyPipeline(pipeline);
         gpu.applyUniforms(kViewBlock, std::as_bytes(std::span(&block, 1)));
         applied = {.pipeline = pipeline};
@@ -4803,6 +4839,7 @@ gpu::Device::Pipeline Renderer3D::State::getOutlinePipeline(const graphics::Shad
         .cullMode = doubleSided ? gpu::Device::CullMode::None : gpu::Device::CullMode::Back,
         .frontFace = gpu::Device::FrontFace::CounterClockwise,
         .sampleCount = samples,
+        .asynchronous = true,
         .label = "haylen-outline3d-mask",
     }));
     return keepPipeline(shader, key, program, std::move(made));
@@ -5435,6 +5472,10 @@ void Renderer3D::State::drawRevealage(const View& view, const Draw& draw, Applie
     const std::uint64_t bits = getRevealBits(mesh, material, pipelineBits) | (view.logarithmicDepth ? kLogDepthBit : 0U);
     const gpu::Device::Pipeline pipeline = getRevealPipeline(getSurfaceShader(material), bits, mesh, view);
     if (pipeline != applied.pipeline) {
+        if (waitsForPipeline(pipeline)) {
+            return;
+        }
+
         gpu.applyPipeline(pipeline);
         gpu.applyUniforms(kViewBlock, std::as_bytes(std::span(&view.block, 1)));
         applied = {.pipeline = pipeline};
@@ -5494,6 +5535,7 @@ gpu::Device::Pipeline Renderer3D::State::getRevealPipeline(const graphics::Shade
         .cullMode = doubleSided ? gpu::Device::CullMode::None : gpu::Device::CullMode::Back,
         .frontFace = gpu::Device::FrontFace::CounterClockwise,
         .sampleCount = view.samples,
+        .asynchronous = true,
         .label = "haylen-reveal3d",
     }));
     return keepPipeline(shader, key, program, std::move(made));
@@ -5587,6 +5629,10 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Me
     // The blocks of the view and the material and the bindings go again with every pipeline, since a device may lose them with the pipeline before.
     const gpu::Device::Pipeline pipeline = getMeshPipeline(getSurfaceShader(material), meshState, bits, mesh, view);
     if (pipeline != applied.pipeline) {
+        if (waitsForPipeline(pipeline)) {
+            return;
+        }
+
         gpu.applyPipeline(pipeline);
         gpu.applyUniforms(kViewBlock, std::as_bytes(std::span(&view.block, 1)));
         if (transmits) {
@@ -5786,6 +5832,7 @@ gpu::Device::Pipeline Renderer3D::State::getMeshPipeline(const graphics::Shader&
         .frontFace = gpu::Device::FrontFace::CounterClockwise,
         .sampleCount = samples,
         .alphaToCoverage = meshState.alpha == AlphaDraw::Coverage,
+        .asynchronous = true,
         .label = "haylen-mesh3d",
     }));
     return keepPipeline(shader, key, program, std::move(made));
@@ -5821,6 +5868,7 @@ gpu::Device::Pipeline Renderer3D::State::getSurfacePipeline(const graphics::Shad
         .cullMode = doubleSided ? gpu::Device::CullMode::None : gpu::Device::CullMode::Back,
         .frontFace = gpu::Device::FrontFace::CounterClockwise,
         .sampleCount = prepass != nullptr ? prepass->samples : 1,
+        .asynchronous = true,
         .label = prepass != nullptr ? "haylen-prepass3d" : "haylen-gbuffer3d",
     }));
     return keepPipeline(shader, key, program, std::move(made));
@@ -5857,6 +5905,7 @@ gpu::Device::Pipeline Renderer3D::State::getCasterPipeline(const graphics::Shade
         .cullMode = doubleSided ? gpu::Device::CullMode::None : gpu::Device::CullMode::Back,
         .frontFace = gpu::Device::FrontFace::CounterClockwise,
         .sampleCount = samples,
+        .asynchronous = true,
         .label = label,
     }));
     return keepPipeline(shader, key, program, std::move(made));
@@ -6049,6 +6098,7 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     view.cameraKept = view.history && view.givenCamera == camera;
     view.givenCamera = camera;
     view.drawnFrame = frame;
+    view.waiting = false;
     view.world = world;
     view.camera = camera;
     view.camera.position = sight.position;
@@ -6869,6 +6919,10 @@ bool Renderer3D::isReadingShaders() const noexcept {
     return state->waitedForShaders;
 }
 
+bool Renderer3D::isCompilingPipelines() const noexcept {
+    return state->stats.waitingDraws > 0;
+}
+
 bool Renderer3D::isBakingEnvironments() const noexcept {
     return state->environments.isWaiting(state->frame);
 }
@@ -7250,6 +7304,7 @@ void Renderer3D::reportStats(debug::Counters& counters) const {
     counters.add("shadowTiles3D", "3D shadow tiles drawn", stats.shadowTiles);
     counters.add("shadowTilesCached3D", "3D shadow tiles kept", stats.shadowTilesCached);
     counters.add("pipelineChanges3D", "3D pipeline changes", stats.pipelineChanges);
+    counters.add("waitingDraws3D", "3D draws waiting for their pipelines", stats.waitingDraws);
     counters.add("uploadedBytes", "Uploaded bytes", stats.uploadedBytes);
 }
 
@@ -7420,7 +7475,7 @@ void Renderer3D::renderOffscreen(graphics::FrameComposer&, std::size_t entry) {
     state->environments.bake(state->frame);
     state->drawShadows(view);
     state->drawSurfaces(view);
-    if (view.anchorCamera != nullptr) {
+    if (view.anchorCamera != nullptr && state->stats.waitingDraws == 0) {
         state->anchors.measure({.composer = state->composer, .shaders = state->shaders, .camera = *view.anchorCamera, .depth = view.surfaceDepths[view.depthIndex].get(), .farDepth = state->depth.reversedDepth ? 0.0F : 1.0F, .viewMatrix = view.viewMatrix, .reconstruction = state->makeReconstruction(view)});
     }
 
@@ -7428,6 +7483,14 @@ void Renderer3D::renderOffscreen(graphics::FrameComposer&, std::size_t entry) {
     state->drawPostMasks(view);
     state->runEffects(view);
     state->drawView(view);
+
+    // A view of a frame that skipped draws whose pipelines still compile shows nothing, keeps no light, exposure or depth of its target from the frame and starts its history over, so the frame shows no surface missing.
+    if (state->stats.waitingDraws > 0) {
+        view.waiting = true;
+        view.drawnFrame = 0;
+        return;
+    }
+
     view.light = view.target.getTexture().getResource()->getImage();
     view.additive = state->getAdded(view);
     state->runPostEffects(view, PostEffect3D::Stage::Scene);
@@ -7441,6 +7504,9 @@ void Renderer3D::renderOffscreen(graphics::FrameComposer&, std::size_t entry) {
     state->rescale(view);
     state->drawDisplay(view);
     state->drawTargetDepth(view);
+
+    // A view whose casters of the depth of its target waited keeps its light and its history, and lands nothing in its target.
+    view.waiting = state->stats.waitingDraws > 0;
 }
 
 void Renderer3D::setFrameSeconds(float seconds) noexcept {
@@ -7552,7 +7618,7 @@ void Renderer3D::composite(graphics::FrameComposer&, std::size_t entry, const gr
 
     const State::View& view = current.views[entry];
     const math::Rect2D clip = view.scissor.intersection(pass.bounds);
-    if (clip.isEmpty()) {
+    if (view.waiting || clip.isEmpty()) {
         return;
     }
 
@@ -7819,7 +7885,7 @@ void Renderer3D::endFrame() noexcept {
     current.settling = false;
     for (std::size_t index = 0; index < current.viewCount; ++index) {
         State::View& view = current.views[index];
-        if (view.capture != 0 && !current.captures.empty()) {
+        if (view.capture != 0 && !current.captures.empty() && !view.waiting) {
             current.finishCaptureFrame(view);
         }
 

@@ -65,6 +65,9 @@ class Graphics3DPlugin final : public core::Plugin {
     // The captures of the renderer draw their next frame once the app drew, over everything else of the frame, and a frame whose views or captures waited for the shader packages of 3D is incomplete.
     void renderOverlay(core::Engine& engine, const core::Plugin::StageContext& context);
 
+    // A frame whose views skipped draws while their pipelines compiled is incomplete, which the frame learns only as it submits.
+    void finishFrame(core::Engine& engine, const core::Plugin::StageContext& context);
+
     // Asks an app that redraws on change for the next frame in the stage `haylen.stage.platform` while what the plugin shows moves.
     void requestFrames(core::Engine& engine, const core::Plugin::StageContext& context);
 

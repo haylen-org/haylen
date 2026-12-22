@@ -279,6 +279,35 @@ TEST_F(NullDeviceTest, ChecksTheAttachmentsOfPassesAndThePipelinesDrawnInThem) {
     device.commit();
 }
 
+// An asynchronous pipeline that the device still compiles draws nothing, a pass applies it once it compiled, and the swapchain takes no asynchronous pipeline.
+TEST_F(NullDeviceTest, AppliesAnAsynchronousPipelineOnlyOnceItCompiled) {
+    NullDevice device;
+    const Device::Program program = device.makeProgram({.label = "empty"});
+    const std::array<Device::ColorTarget, 1> targets{};
+    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makePipeline({.program = program, .colors = targets, .swapchain = true, .asynchronous = true, .label = "swapchain"}); }), gpu::ContractError::Rule::Pipeline);
+
+    device.holdPipelines(true);
+    const Device::Pipeline made = device.makePipeline({.program = program, .colors = targets, .label = "made"});
+    const Device::Pipeline later = device.makePipeline({.program = program, .colors = targets, .asynchronous = true, .label = "later"});
+    EXPECT_FALSE(device.isPipelineCompiling(made));
+    EXPECT_TRUE(device.isPipelineCompiling(later));
+
+    const Device::Image color = device.makeImage({.width = 8, .height = 8, .kind = Device::ImageKind::RenderTarget, .label = "color"});
+    const std::array<Device::ColorAttachment, 1> colors{{{.image = color}}};
+    device.beginPass({.colors = colors});
+    EXPECT_NO_THROW(device.applyPipeline(made));
+    EXPECT_EQ(test::ContractRule::of([&] { (void)device.applyPipeline(later); }), gpu::ContractError::Rule::PipelineCompile);
+    device.endPass();
+    device.commit();
+
+    device.holdPipelines(false);
+    EXPECT_FALSE(device.isPipelineCompiling(later));
+    device.beginPass({.colors = colors});
+    EXPECT_NO_THROW(device.applyPipeline(later));
+    device.endPass();
+    device.commit();
+}
+
 // A draw samples no attachment of its own pass, takes images of the type and kind of its texture slots, and reads the bindings and every uniform block that came after its pipeline.
 TEST_F(NullDeviceTest, RequiresTheBindingsAndUniformsOfEveryDraw) {
     NullDevice device;

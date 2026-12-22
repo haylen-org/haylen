@@ -178,7 +178,7 @@ Device::Pipeline NullDevice::makePipeline(const PipelineDesc& desc) {
     }
 
     const ProgramRecord& program = programs.get(desc.program.id);
-    PipelineState state{.description = PipelineRules::check(desc, program.slots, features), .firstMask = desc.colors.empty() ? ColorMask::None : desc.colors.front().writeMask};
+    PipelineState state{.description = PipelineRules::check(desc, program.slots, features), .firstMask = desc.colors.empty() ? ColorMask::None : desc.colors.front().writeMask, .asynchronous = desc.asynchronous};
 
     requireRoom(pipelines.size(), kPipelinePoolSize, "The graphics device has no room for another pipeline. At most {} pipelines can exist at once.");
     return {pipelines.add(std::move(state))};
@@ -190,6 +190,14 @@ void NullDevice::prepareProgram(const ProgramDesc&, core::SerialQueue&) {
     }
 
     ++preparedPrograms;
+}
+
+bool NullDevice::isPipelineCompiling(Pipeline pipeline) const {
+    if (isLost()) {
+        return false;
+    }
+
+    return pipelinesHeld && pipelines.get(pipeline.id).asynchronous;
 }
 
 void NullDevice::destroy(Buffer buffer) noexcept {
@@ -383,6 +391,7 @@ void NullDevice::applyPipeline(Pipeline pipeline) {
 
     rules.requirePass();
     const PipelineState& state = pipelines.get(pipeline.id);
+    PipelineRules::requireCompiled(isPipelineCompiling(pipeline) ? PipelineRules::Compile::Running : PipelineRules::Compile::Done);
     rules.applyPipeline(pipeline, state.description);
     currentFrame.passes[recordedPasses - 1].masks.push_back(state.firstMask);
 }

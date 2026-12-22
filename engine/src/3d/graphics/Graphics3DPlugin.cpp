@@ -67,6 +67,7 @@ void Graphics3DPlugin::define(core::PluginDefinition& definition) {
     definition.hook<&Graphics3DPlugin::beginFrame>(core::Stages::kPreUpdate, {.before = {"haylen.text", "haylen.video"}, .after = {}});
     definition.hook<&Graphics3DPlugin::syncMeshes>(core::Stages::kPrepareRender);
     definition.hook<&Graphics3DPlugin::renderOverlay>(core::Stages::kOverlay, {.before = {"haylen.content", "haylen.debug"}, .after = {}});
+    definition.hook<&Graphics3DPlugin::finishFrame>(core::Stages::kEndFrame);
 }
 
 // The shader packages of 3D start reading once the app uses 3D, so an app that never draws 3D reads none.
@@ -192,6 +193,12 @@ void Graphics3DPlugin::renderOverlay(core::Engine& engine, const core::Plugin::S
     }
 }
 
+void Graphics3DPlugin::finishFrame(core::Engine& engine, const core::Plugin::StageContext&) {
+    if (renderer.isCompilingPipelines()) {
+        engine.getFrames().markIncomplete();
+    }
+}
+
 void Graphics3DPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {
     if (isMoving()) {
         engine.getFrames().requestFrame(getLifetime());
@@ -199,7 +206,7 @@ void Graphics3DPlugin::requestFrames(core::Engine& engine, const core::Plugin::S
 }
 
 bool Graphics3DPlugin::isMoving() const {
-    return renderer.isRunning() && (renderer.isSettling() || renderer.isCapturing() || renderer.isReadingShaders() || renderer.isBakingEnvironments());
+    return renderer.isRunning() && (renderer.isSettling() || renderer.isCapturing() || renderer.isReadingShaders() || renderer.isCompilingPipelines() || renderer.isBakingEnvironments());
 }
 
 const Shaders3D& Graphics3DPlugin::getShaders() const {

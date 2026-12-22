@@ -171,6 +171,18 @@ scene.replace(nextLevel, {effect = 'depthBlend', duration = 1.5, ease = 'cubicIn
 
 In C++, `graphics3d::SceneTransition3D` is the effect, which `core::TransitionEffect::getDepthFormat` lets ask the scene manager for images with depth, and `Renderer3D::drawTransition` draws a frame of it over the destination that is open, so a plugin that keeps its own images draws the same transitions between them.
 
+## Pipelines that compile in the background
+
+A graphics API makes a pipeline for every combination of a surface shader, its variant and the state of its draw, such as the faces it draws, its blending and the samples of the view. The pipelines of the surfaces of the views, of their depth, of their shadows, of their outlines and of their transparency are [asynchronous](../graphics/rhi.md#objects). On a device that compiles pipelines in the background, such as [WebGPU](../graphics/webgpu.md#shaders), the first frame of a scene starts every pipeline that its views need at once, so they compile side by side instead of holding the frame one after another. A draw whose pipeline still compiles is skipped, and a view of a frame that skipped one shows nothing on its destination, keeps no light, exposure or depth from that frame and starts the history of its effects and its antialiasing over, so no frame shows a scene with a surface missing. A tile of the shadows whose casters waited draws again in the next frame, and a capture draws its step again. The 3D plugin marks such a frame incomplete and asks for the next one, so the splash screen stays until every pipeline is ready, and `isCompilingPipelines` of `graphics3d::Renderer3D` tells whether the last frame waited, from its end until the next frame draws. The statistics count the skipped draws as `waitingDraws3D`.
+
+```cpp
+// In the update of a scene, the views of the frame before still waited for their pipelines.
+const graphics3d::Renderer3D& renderer = engine.getService<graphics3d::Renderer3D>();
+if (renderer.isCompilingPipelines()) {
+    core::Log::info("The 3D views wait for {} draws whose pipelines compile.", renderer.getStats().waitingDraws);
+}
+```
+
 ## What a view skips
 
 A view draws only the instances that its camera can see. It skips the instances whose `visible` is `false` and those whose `layers` share no bit with the `layers` of the camera. Then it skips every instance whose sphere lies outside the frustum of the camera, the space between its near and far planes inside its edges. The [statistics](../tools/developer-tools.md#statistics) count the instances that a frame drew and those that the cameras could not see.

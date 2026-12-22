@@ -84,6 +84,10 @@ void OffscreenSwapchain::prepareProgram(const ProgramDesc& desc, core::SerialQue
     device->prepareProgram(desc, preparations);
 }
 
+bool OffscreenSwapchain::isPipelineCompiling(Pipeline pipeline) const {
+    return device->isPipelineCompiling(pipeline);
+}
+
 void OffscreenSwapchain::destroy(Buffer buffer) noexcept {
     device->destroy(buffer);
 }

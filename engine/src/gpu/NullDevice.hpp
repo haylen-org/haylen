@@ -29,7 +29,7 @@
 
 namespace haylen::gpu {
 
-// The device of the headless platform, which draws nothing and checks every call against the contract of `Device` through the rules that every device follows, `FrameRules` among them, and against the rules that only it checks: programs come in the language it runs, a frame writes each part of a stream buffer once before a pass binds the buffer, and the surface comes and goes in turn. A broken call throws `std::logic_error`, so the tests of the engine fail on it. It keeps what the last committed frame did for tests to read. It holds the memory of the buffers and images it destroyed for later, the way a device keeps its empty memory blocks, until a trim gives it back, which happens only outside a pass.
+// The device of the headless platform, which draws nothing and checks every call against the contract of `Device` through the rules that every device follows, `FrameRules` among them, and against the rules that only it checks: programs come in the language it runs, a frame writes each part of a stream buffer once before a pass binds the buffer, and the surface comes and goes in turn. A broken call throws `std::logic_error`, so the tests of the engine fail on it. Its asynchronous pipelines compile at once unless a test holds them. It keeps what the last committed frame did for tests to read. It holds the memory of the buffers and images it destroyed for later, the way a device keeps its empty memory blocks, until a trim gives it back, which happens only outside a pass.
 class NullDevice final : public Device {
   public:
     static constexpr int kMaxImageSize = 16 * 1024;
@@ -125,6 +125,7 @@ class NullDevice final : public Device {
     [[nodiscard]] Image makeView(const ViewDesc& desc) override;
     [[nodiscard]] Image importImage(const ExternalImage& desc) override;
     void prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) override;
+    [[nodiscard]] bool isPipelineCompiling(Pipeline pipeline) const override;
 
     void destroy(Buffer buffer) noexcept override;
     void destroy(Image image) noexcept override;
@@ -302,6 +303,11 @@ class NullDevice final : public Device {
         framesHeld = value;
     }
 
+    // Holds the asynchronous pipelines in their compilation or lets them finish, as a device of a page compiles them in the background, so `isPipelineCompiling` answers `true` for them while they are held.
+    void holdPipelines(bool value) noexcept {
+        pipelinesHeld = value;
+    }
+
   private:
     // The capture tool that a test names, which counts the frames between a start and a finish and returns the path with the extension `.capture` without writing it.
     class Recorder final : public FrameCapture::Tool {
@@ -332,6 +338,7 @@ class NullDevice final : public Device {
     struct PipelineState {
         PipelineRules::Description description{};
         ColorMask firstMask = ColorMask::All;
+        bool asynchronous = false;
     };
 
     struct SamplerState {
@@ -382,6 +389,7 @@ class NullDevice final : public Device {
 
     bool lost = false;
     bool framesHeld = false;
+    bool pipelinesHeld = false;
     std::optional<double> inputAge;
 
     // Whether a frame presented since the last wait for the display, and the waits so far.

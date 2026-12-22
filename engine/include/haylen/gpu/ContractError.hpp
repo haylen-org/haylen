@@ -20,6 +20,7 @@ class ContractError final : public std::logic_error {
         PassOrder,
         PassAttachments,
         PipelineState,
+        PipelineCompile,
         Bindings,
         Uniforms,
         Draw,

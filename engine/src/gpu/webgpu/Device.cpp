@@ -14,6 +14,7 @@
 #include "gpu/SurfaceRules.hpp"
 #include "gpu/webgpu/Conversions.hpp"
 #include "gpu/webgpu/Staging.hpp"
+#include "haylen/core/Log.hpp"
 #include "haylen/gpu/ContractError.hpp"
 #include "platform/BoundaryGuard.hpp"
 
@@ -56,7 +57,19 @@ Device::~Device() {
     swapchain.reset();
     surfaces.clear();
 
-    pipelines.forEach([](PipelineRecord& record) { wgpuRenderPipelineRelease(record.pipeline); });
+    // clang-format off
+    pipelines.forEach([](PipelineRecord& record) {
+        if (record.pipeline != nullptr) {
+            wgpuRenderPipelineRelease(record.pipeline);
+        }
+    });
+    // clang-format on
+    for (const CompiledPipeline& compiled : *compiledPipelines) {
+        if (compiled.pipeline != nullptr) {
+            wgpuRenderPipelineRelease(compiled.pipeline);
+        }
+    }
+
     // clang-format off
     programs.forEach([](ProgramRecord& record) {
         wgpuShaderModuleRelease(record.vertex);
@@ -528,37 +541,35 @@ gpu::Device::PipelineDesc Device::SwapchainPipeline::describe() const noexcept {
 }
 
 // A pipeline of the swapchain draws into its color format, its depth and stencil format and its sample count, keeping the depth and stencil tests the description asks for, or none.
-WGPURenderPipeline Device::createPipeline(const PipelineDesc& desc) {
+void Device::describePipeline(const PipelineDesc& desc, PipelineDescriptor& described) const {
     const ProgramRecord& program = programs.get(desc.program.id);
-    std::array<std::vector<WGPUVertexAttribute>, kMaxVertexBuffers> attributes;
     for (const VertexAttribute& attribute : desc.attributes) {
-        attributes.at(static_cast<std::size_t>(attribute.buffer)).push_back({.nextInChain = nullptr, .format = Conversions::toVertexFormat(attribute.format), .offset = static_cast<std::uint64_t>(attribute.offset), .shaderLocation = static_cast<std::uint32_t>(attribute.location)});
+        described.attributes.at(static_cast<std::size_t>(attribute.buffer)).push_back({.nextInChain = nullptr, .format = Conversions::toVertexFormat(attribute.format), .offset = static_cast<std::uint64_t>(attribute.offset), .shaderLocation = static_cast<std::uint32_t>(attribute.location)});
     }
 
-    std::array<WGPUVertexBufferLayout, kMaxVertexBuffers> layouts{};
     for (std::size_t index = 0; index < desc.buffers.size(); ++index) {
-        layouts[index] = WGPU_VERTEX_BUFFER_LAYOUT_INIT;
-        layouts[index].stepMode = desc.buffers[index].perInstance ? WGPUVertexStepMode_Instance : WGPUVertexStepMode_Vertex;
-        layouts[index].arrayStride = static_cast<std::uint64_t>(desc.buffers[index].stride);
-        layouts[index].attributeCount = attributes[index].size();
-        layouts[index].attributes = attributes[index].data();
+        WGPUVertexBufferLayout& layout = described.layouts[index];
+        layout = WGPU_VERTEX_BUFFER_LAYOUT_INIT;
+        layout.stepMode = desc.buffers[index].perInstance ? WGPUVertexStepMode_Instance : WGPUVertexStepMode_Vertex;
+        layout.arrayStride = static_cast<std::uint64_t>(desc.buffers[index].stride);
+        layout.attributeCount = described.attributes[index].size();
+        layout.attributes = described.attributes[index].data();
     }
 
-    std::array<WGPUBlendState, kMaxColorTargets> blends{};
-    std::array<WGPUColorTargetState, kMaxColorTargets> targets{};
     for (std::size_t index = 0; index < desc.colors.size(); ++index) {
         const ColorTarget& color = desc.colors[index];
-        blends[index] = {.color = Conversions::toBlendComponent(color.blend.sourceColor, color.blend.destinationColor, color.blend.colorOperation), .alpha = Conversions::toBlendComponent(color.blend.sourceAlpha, color.blend.destinationAlpha, color.blend.alphaOperation)};
-        targets[index] = WGPU_COLOR_TARGET_STATE_INIT;
-        targets[index].format = Conversions::toTextureFormat(desc.swapchain ? swapchainFormat : color.format);
-        targets[index].blend = color.blend.enabled ? &blends[index] : nullptr;
-        targets[index].writeMask = Conversions::toWriteMask(color.writeMask);
+        described.blends[index] = {.color = Conversions::toBlendComponent(color.blend.sourceColor, color.blend.destinationColor, color.blend.colorOperation), .alpha = Conversions::toBlendComponent(color.blend.sourceAlpha, color.blend.destinationAlpha, color.blend.alphaOperation)};
+        WGPUColorTargetState& target = described.targets[index];
+        target = WGPU_COLOR_TARGET_STATE_INIT;
+        target.format = Conversions::toTextureFormat(desc.swapchain ? swapchainFormat : color.format);
+        target.blend = color.blend.enabled ? &described.blends[index] : nullptr;
+        target.writeMask = Conversions::toWriteMask(color.writeMask);
     }
 
     const DepthStencil& tests = desc.depthStencil;
     const std::optional<PixelFormat> depthFormat = desc.swapchain ? std::optional(Swapchain::kDepthFormat) : tests.format;
     const bool triangles = desc.primitive == Primitive::Triangles || desc.primitive == Primitive::TriangleStrip;
-    WGPUDepthStencilState depthStencil = WGPU_DEPTH_STENCIL_STATE_INIT;
+    WGPUDepthStencilState& depthStencil = described.depthStencil;
     if (depthFormat) {
         depthStencil.format = Conversions::toTextureFormat(*depthFormat);
         depthStencil.depthWriteEnabled = tests.format && tests.depthWrite ? WGPUOptionalBool_True : WGPUOptionalBool_False;
@@ -574,19 +585,19 @@ WGPURenderPipeline Device::createPipeline(const PipelineDesc& desc) {
         depthStencil.depthBiasSlopeScale = triangles ? tests.depthBiasSlope : 0.0F;
     }
 
-    WGPUFragmentState fragment = WGPU_FRAGMENT_STATE_INIT;
+    WGPUFragmentState& fragment = described.fragment;
     fragment.module = program.fragment;
     fragment.entryPoint = Conversions::toText(program.fragmentEntry);
     fragment.targetCount = desc.colors.size();
-    fragment.targets = targets.data();
+    fragment.targets = described.targets.data();
 
-    WGPURenderPipelineDescriptor descriptor = WGPU_RENDER_PIPELINE_DESCRIPTOR_INIT;
+    WGPURenderPipelineDescriptor& descriptor = described.descriptor;
     descriptor.label = Conversions::toText(desc.label);
     descriptor.layout = program.layout;
     descriptor.vertex.module = program.vertex;
     descriptor.vertex.entryPoint = Conversions::toText(program.vertexEntry);
     descriptor.vertex.bufferCount = desc.buffers.size();
-    descriptor.vertex.buffers = layouts.data();
+    descriptor.vertex.buffers = described.layouts.data();
     descriptor.primitive.topology = Conversions::toTopology(desc.primitive);
     descriptor.primitive.stripIndexFormat = desc.primitive == Primitive::TriangleStrip || desc.primitive == Primitive::LineStrip ? Conversions::toIndexFormat(desc.indexType) : WGPUIndexFormat_Undefined;
     descriptor.primitive.frontFace = Conversions::toFrontFace(desc.frontFace);
@@ -595,8 +606,76 @@ WGPURenderPipeline Device::createPipeline(const PipelineDesc& desc) {
     descriptor.multisample.count = static_cast<std::uint32_t>(desc.swapchain ? swapchainSamples : desc.sampleCount);
     descriptor.multisample.alphaToCoverageEnabled = desc.alphaToCoverage ? 1U : 0U;
     descriptor.fragment = &fragment;
+}
+
+WGPURenderPipeline Device::createPipeline(const PipelineDesc& desc) {
+    PipelineDescriptor described;
+    describePipeline(desc, described);
     retired.hold(1).keep();
-    return wgpuDeviceCreateRenderPipeline(device, &descriptor);
+    return wgpuDeviceCreateRenderPipeline(device, &described.descriptor);
+}
+
+// The browser compiles the pipelines that it creates asynchronously on threads of its GPU process side by side, and the callback hands each one to the device, or releases it once the device went away.
+void Device::compilePipeline(const PipelineDesc& desc, std::uint64_t id) {
+    PipelineDescriptor described;
+    describePipeline(desc, described);
+    retired.hold(1).keep();
+    auto compilation = std::make_unique<Compilation>(Compilation{.landing = compiledPipelines, .id = id});
+    WGPUCreateRenderPipelineAsyncCallbackInfo callback = WGPU_CREATE_RENDER_PIPELINE_ASYNC_CALLBACK_INFO_INIT;
+    callback.mode = WGPUCallbackMode_AllowSpontaneous;
+    callback.callback = &Device::receivePipeline;
+    callback.userdata1 = compilation.release();
+    static_cast<void>(wgpuDeviceCreateRenderPipelineAsync(device, &described.descriptor, callback));
+}
+
+void Device::receivePipeline(WGPUCreatePipelineAsyncStatus status, WGPURenderPipeline pipeline, WGPUStringView message, void* first, void*) {
+    // clang-format off
+    platform::BoundaryGuard::run(__func__, [&] {
+        const std::unique_ptr<Compilation> compilation(static_cast<Compilation*>(first));
+        const std::shared_ptr<std::vector<CompiledPipeline>> landing = compilation->landing.lock();
+        if (!landing) {
+            if (pipeline != nullptr) {
+                wgpuRenderPipelineRelease(pipeline);
+            }
+
+            return;
+        }
+
+        const bool compiled = status == WGPUCreatePipelineAsyncStatus_Success;
+        landing->push_back({.id = compilation->id, .pipeline = pipeline, .compiled = compiled, .error = compiled ? std::string() : std::string(Conversions::fromText(message))});
+    });
+    // clang-format on
+}
+
+// A pipeline whose record went while it compiled leaves once its frame is submitted, and one that failed says why.
+void Device::landPipelines() {
+    for (CompiledPipeline& compiled : *compiledPipelines) {
+        PipelineRecord* record = pipelines.find(compiled.id);
+        if (record == nullptr) {
+            if (compiled.pipeline != nullptr) {
+                retire(Retired::Kind::Pipeline, compiled.pipeline);
+            }
+
+            continue;
+        }
+
+        record->pipeline = compiled.pipeline;
+        record->compile = compiled.compiled ? PipelineRules::Compile::Done : PipelineRules::Compile::Failed;
+        if (!compiled.compiled) {
+            core::Log::error("WebGPU reported an error: {}", compiled.error);
+        }
+    }
+
+    compiledPipelines->clear();
+}
+
+// A lost device makes empty pipelines, which compile nothing.
+bool Device::isPipelineCompiling(Pipeline pipeline) const {
+    if (isLost()) {
+        return false;
+    }
+
+    return pipelines.get(pipeline.id).compile == PipelineRules::Compile::Running;
 }
 
 gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
@@ -605,7 +684,15 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
     }
 
     const PipelineRules::Description description = PipelineRules::check(desc, programs.get(desc.program.id).slots, capabilities);
-    PipelineRecord record{.pipeline = createPipeline(desc), .program = desc.program.id, .indexFormat = Conversions::toIndexFormat(desc.indexType), .description = description};
+    PipelineRecord record{.program = desc.program.id, .indexFormat = Conversions::toIndexFormat(desc.indexType), .description = description};
+    if (desc.asynchronous) {
+        record.compile = PipelineRules::Compile::Running;
+        const std::uint64_t id = pipelines.add(std::move(record));
+        compilePipeline(desc, id);
+        return {id};
+    }
+
+    record.pipeline = createPipeline(desc);
     if (desc.swapchain) {
         record.swapchain = SwapchainPipeline::from(desc);
     }
@@ -744,7 +831,10 @@ void Device::destroy(Program program) noexcept {
 void Device::destroy(Pipeline pipeline) noexcept {
     rules.destroy(pipeline);
     if (std::optional<PipelineRecord> record = pipelines.remove(pipeline.id)) {
-        retire(Retired::Kind::Pipeline, record->pipeline);
+        if (record->pipeline != nullptr) {
+            retire(Retired::Kind::Pipeline, record->pipeline);
+        }
+
         bound = {};
     }
 }
@@ -919,11 +1009,13 @@ WGPUTextureView Device::getAttachmentView(ImageRecord& image, int mipLevel, int 
     return view;
 }
 
-// Every canvas draws with the samples of the canvas of the window.
+// Every canvas draws with the samples of the canvas of the window, and the pipelines that the browser compiled since the last pass reach their records before it, so the pass draws with every one that is ready.
 void Device::beginPass(const PassDesc& desc) {
     if (isLost()) {
         return;
     }
+
+    landPipelines();
 
     const bool known = desc.surface == 0 || (desc.surface > 0 && static_cast<std::size_t>(desc.surface) <= surfaces.size() && surfaces[static_cast<std::size_t>(desc.surface - 1)] != nullptr);
     const std::optional<int> samples = known ? std::optional<int>(swapchainSamples) : std::nullopt;
@@ -1058,6 +1150,7 @@ void Device::applyPipeline(Pipeline pipeline) {
 
     rules.requirePass();
     const PipelineRecord& record = pipelines.get(pipeline.id);
+    PipelineRules::requireCompiled(record.compile);
     rules.applyPipeline(pipeline, record.description);
     if (pass == nullptr) {
         return;

@@ -25,7 +25,7 @@ class Frames final {
     // Asks an app that redraws on change for the frame that comes once the seconds of `getTime` passed, for an owner whose drawing changes at a known moment, such as a caret that blinks or a message that leaves after its time, so the frames between draw nothing. An owner holds one such request, at the earliest moment it asked for, which lapses once the frame comes or the owner ends. Asking allocates nothing once the owners of the requests were seen. Throws std::invalid_argument for seconds that are negative or not finite.
     void requestFrameAfter(const Lifetime& owner, double seconds);
 
-    // Marks the frame that draws as incomplete, from a hook of a stage that draws, such as the UI while a picture it shows has not arrived, so the platform keeps showing its splash screen and an app that redraws on change draws the next frame.
+    // Marks the frame that draws as incomplete, from a hook of a stage that draws or of the stage `haylen.stage.endFrame`, such as the UI while a picture it shows has not arrived or the 3D graphics while the pipelines of its views compile, so the platform keeps showing its splash screen and an app that redraws on change draws the next frame.
     void markIncomplete() noexcept;
 
     // Takes the requests that owners made since the last call and the timed requests whose moment came, and returns whether one of their owners lives.
