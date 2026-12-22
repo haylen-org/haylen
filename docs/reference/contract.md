@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 203 of the contract.
+The engine follows version 204 of the contract.
 
 ## The context ai
 
@@ -7818,6 +7818,7 @@ In Lua: the module `haylen.accessibility` reaches it.
 | `isWanted(output: u32)` | `bool` | `frame` | None | Answers whether the platform wants the tree of the window of the app or of an output now, such as while a screen reader runs and the window of the output holds elements, which the engine reads once per frame for the window and for every output that shows a GUI. |
 | `update(update: struct<Update>)` | Nothing | `frame` | `invalid`, `unsupported` | Hands the platform the elements that changed since the last update, which the engine sends only while the platform wants the tree and only when something changed. It fails with `invalid` for an element without an id or under an element that the tree lacks, and with `unsupported` for what the screen reader of the platform does not take. |
 | `announce(text: string, live: enum<Live>)` | Nothing | `frame` | None | Asks the screen reader to say a text that no element holds, such as a message of the app. |
+| `setOutputMirror(mirror: struct<OutputMirror>)` | Nothing | `frame` | `unsupported` | Tells a platform whose screen reader reaches no element in the windows of outputs, such as iOS and iPadOS, whether it reads the GUIs on each output in the window of the app, as one group for each output after the elements of the window, with the label of those groups in the language of the app. While the mirror is on, such a platform wants the tree of every output while it wants the tree of the window. A platform that holds the elements of outputs in their windows ignores it. The engine calls it as it starts and whenever the mirror or its label changes. |
 
 #### The enum `Accessibility.Role` of platform
 
@@ -7927,6 +7928,15 @@ The elements of the tree of the window of the app or of an output that changed s
 | `removed` | `list<u64>` | The ids of the elements that went away, with every element under them. |
 | `replaces` | `bool` | Whether the update holds every element of the tree, so the platform drops each element that it does not name. |
 | `focused` | `u64` | The id of the element that holds the focus, or 0. |
+
+#### The struct `Accessibility.OutputMirror` of platform
+
+The mirror of the elements of the outputs in the window of the app.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `enabled` | `bool` | Whether the window of the app mirrors the elements of the outputs. |
+| `label` | `string` | The label of the group of each output, such as "On the external display". |
 
 ### `haylen.platform.BackgroundAudio`
 

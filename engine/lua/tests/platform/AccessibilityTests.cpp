@@ -124,4 +124,26 @@ TEST(AccessibilityTest, ReadsTheTextOfAnElementAndSelectsOrReplacesIt) {
     EXPECT_NE(fixture.lua("accessibility.perform(4, 'setSelection', {caret = 1})").find("Unknown option \"caret\"."), std::string::npos);
 }
 
+// The mirror of the outputs starts as "haylen.json" says, the app turns it on and off, and its groups take the text of the app for their key in the current language.
+TEST(AccessibilityTest, TurnsTheMirrorOfTheOutputsOnAndOffAndLabelsItInTheLanguageOfTheApp) {
+    test::LuaFixture fixture({{"haylen.json", R"({"name": "Mirror", "accessibility": {"outputMirror": false}})"}});
+    fixture.runLua("accessibility = require('haylen.accessibility')");
+    EXPECT_EQ(fixture.lua("return tostring(accessibility.outputMirrorEnabled())"), "false");
+
+    fixture.runLua("accessibility.setOutputMirrorEnabled(true)");
+    EXPECT_EQ(fixture.lua("return tostring(accessibility.outputMirrorEnabled())"), "true");
+    fixture.frames(1);
+    EXPECT_EQ(fixture.engine().getAccessibility().getOutputMirrorLabel(), haylen::platform::Accessibility::kOutputMirrorLabel);
+
+    // clang-format off
+    fixture.runLua(R"(
+        localization = require('haylen.localization')
+        localization.add('pt-BR', {haylen = {accessibility = {outputMirror = 'Na tela externa'}}})
+        localization.setLanguage('pt-BR')
+    )");
+    // clang-format on
+    fixture.frames(1);
+    EXPECT_EQ(fixture.engine().getAccessibility().getOutputMirrorLabel(), "Na tela externa");
+}
+
 } // namespace haylen::lua::platform

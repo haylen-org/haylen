@@ -39,7 +39,8 @@ class AccessibilityServiceTest : public ::testing::Test {
             lastTold.assign(changes.told.begin(), changes.told.end());
         },
         [this](std::string_view text, bool interrupt) { spoken.push_back({.text = std::string(text), .interrupt = interrupt}); },
-        AccessibilityService::LiveRegions::Said
+        AccessibilityService::LiveRegions::Said,
+        {}
     };
     // clang-format on
     AccessibilityClient reader{service.getObject()};
@@ -86,12 +87,17 @@ class AccessibilityServiceTest : public ::testing::Test {
         }
     };
 
-    void update(std::span<const AccessibilityClient::Element> elements, std::span<const std::uint64_t> removed, bool replaces, std::uint64_t focused = 0) {
+    [[nodiscard]] static std::vector<HaylenPlatformAccessibilityElement> toValues(std::span<const AccessibilityClient::Element> elements) {
         std::vector<HaylenPlatformAccessibilityElement> values;
         for (const AccessibilityClient::Element& element : elements) {
             values.push_back(AccessibilityClient::Element::toC(element));
         }
 
+        return values;
+    }
+
+    void update(std::span<const AccessibilityClient::Element> elements, std::span<const std::uint64_t> removed, bool replaces, std::uint64_t focused = 0) {
+        const std::vector<HaylenPlatformAccessibilityElement> values = toValues(elements);
         reader.update({.elements = values, .removed = removed, .replaces = replaces, .focused = focused});
     }
 
@@ -146,6 +152,60 @@ TEST_F(AccessibilityServiceTest, RefusesTheTreeOfAnOutputOnAPlatformWithoutThem)
     }
 
     EXPECT_EQ(shows, 0U);
+}
+
+// A platform whose screen reader reaches no window of an output reads the tree of each output in the tree of the window while the mirror is on, as one group after the elements of the window that holds the elements at the root of the output, without area, so touch exploration over the window never lands on them.
+TEST_F(AccessibilityServiceTest, MirrorsTheTreesOfOutputsInTheTreeOfTheWindow) {
+    bool screenReader = true;
+    // clang-format off
+    AccessibilityService mirroring{
+        [&screenReader] { return screenReader; },
+        [this](const std::shared_ptr<const AccessibilityElements>& elements, const AccessibilityElements::Changes& changes) {
+            shownElements = elements;
+            shownFocus = changes.focused;
+        },
+        [this](std::string_view text, bool interrupt) { spoken.push_back({.text = std::string(text), .interrupt = interrupt}); },
+        AccessibilityService::LiveRegions::Said,
+        {.mirrored = true}
+    };
+    // clang-format on
+    const AccessibilityClient mirror{mirroring.getObject()};
+    mirror.setOutputMirror({.enabled = true, .label = "On the external display"});
+    EXPECT_TRUE(mirror.isWanted(2));
+
+    const std::vector<HaylenPlatformAccessibilityElement> window = toValues(std::vector<AccessibilityClient::Element>{{.id = 1, .bounds = {0.0F, 0.0F, 100.0F, 40.0F}, .role = AccessibilityClient::Role::Button, .label = "Menu"}});
+    mirror.update({.elements = window, .replaces = true, .focused = 1});
+    const std::vector<HaylenPlatformAccessibilityElement> output = toValues(std::vector<AccessibilityClient::Element>{{.id = 10, .bounds = {0.0F, 0.0F, 400.0F, 300.0F}, .label = "Score"}, {.id = 11, .parent = 10, .bounds = {20.0F, 20.0F, 80.0F, 30.0F}, .role = AccessibilityClient::Role::Button, .label = "Pause"}});
+    mirror.update({.output = 2, .elements = output, .replaces = true});
+    EXPECT_EQ(getLabels(), (std::vector<std::string>{"Menu", "On the external display", "Score", "Pause"}));
+    EXPECT_EQ(shownElements->find(AccessibilityService::getMirrorGroup(2)).value().element.role, AccessibilityElement::Role::Group);
+    EXPECT_EQ(shownElements->find(10).value().element.parent, AccessibilityService::getMirrorGroup(2));
+    EXPECT_EQ(shownElements->getScreenBounds(11).value().getArea(), 0.0F);
+    EXPECT_EQ(shownElements->findAt({50.0F, 20.0F}), 1U);
+    EXPECT_EQ(shownFocus, 1U);
+
+    const std::vector<HaylenPlatformAccessibilityElement> changed = toValues(std::vector<AccessibilityClient::Element>{{.id = 12, .parent = 10, .label = "Resume"}});
+    const std::vector<std::uint64_t> removed{11};
+    mirror.update({.output = 2, .elements = changed, .removed = removed});
+    mirror.update({.elements = window, .focused = 1});
+    EXPECT_EQ(getLabels(), (std::vector<std::string>{"Menu", "On the external display", "Score", "Resume"}));
+
+    mirror.setOutputMirror({.enabled = true, .label = "Na tela externa"});
+    EXPECT_EQ(getLabels(), (std::vector<std::string>{"Menu", "Na tela externa", "Score", "Resume"}));
+
+    // Turning the mirror off takes the groups out, and the engine hands the whole tree of the output again once it turns back on.
+    mirror.setOutputMirror({.enabled = false, .label = "Na tela externa"});
+    EXPECT_FALSE(mirror.isWanted(2));
+    EXPECT_EQ(getLabels(), (std::vector<std::string>{"Menu"}));
+    mirror.setOutputMirror({.enabled = true, .label = "Na tela externa"});
+    mirror.update({.output = 2, .elements = output, .replaces = true});
+    EXPECT_EQ(getLabels(), (std::vector<std::string>{"Menu", "Na tela externa", "Score", "Pause"}));
+
+    // An output that shows nothing leaves no group, and no output is wanted while no screen reader reads the window.
+    mirror.update({.output = 2, .replaces = true});
+    EXPECT_EQ(getLabels(), (std::vector<std::string>{"Menu"}));
+    screenReader = false;
+    EXPECT_FALSE(mirror.isWanted(2));
 }
 
 TEST_F(AccessibilityServiceTest, PlacesEveryElementByTheContentOfItsParent) {

@@ -10,7 +10,9 @@
 
 namespace haylen::platform {
 
-Accessibility::Accessibility(core::EventBus& bus, AccessibilityClient reader, SystemStateClient state) : events(bus), screenReader(reader), reports(state), revision(state.getRevision()), settings(SystemStateService::fromContract(state.getAccessibilitySettings())), treeWanted(reader.isWanted(0)) {}
+Accessibility::Accessibility(core::EventBus& bus, AccessibilityClient reader, SystemStateClient state, bool outputMirror) : events(bus), screenReader(reader), reports(state), revision(state.getRevision()), settings(SystemStateService::fromContract(state.getAccessibilitySettings())), treeWanted(reader.isWanted(0)), mirrorEnabled(outputMirror) {
+    sendMirror();
+}
 
 void Accessibility::publish(std::span<const AccessibilityElement> tree, std::uint64_t focusedElement) {
     take(window, tree, focusedElement);
@@ -43,6 +45,38 @@ void Accessibility::endOutput(std::uint32_t output) {
     }
 
     std::erase_if(outputs, [found](const std::unique_ptr<Tree>& tree) { return tree.get() == found; });
+}
+
+// The trees of the outputs go to the screen reader whole once the mirror turns on or off, and the frame that follows builds them as the screen reader now wants them.
+void Accessibility::setOutputMirrorEnabled(bool value) {
+    if (value == mirrorEnabled) {
+        return;
+    }
+
+    mirrorEnabled = value;
+    mirrorChanged = true;
+    for (const std::unique_ptr<Tree>& tree : outputs) {
+        tree->elements.clear();
+        tree->delivered.clear();
+        tree->replacing = true;
+    }
+
+    sendMirror();
+}
+
+void Accessibility::setOutputMirrorLabel(std::string_view value) {
+    if (value == mirrorLabel) {
+        return;
+    }
+
+    mirrorLabel.assign(value);
+    sendMirror();
+}
+
+void Accessibility::sendMirror() {
+    if (screenReader.isPresent()) {
+        screenReader.setOutputMirror({.enabled = mirrorEnabled, .label = mirrorLabel});
+    }
 }
 
 std::span<const AccessibilityElement> Accessibility::getOutputElements(std::uint32_t output) const noexcept {
@@ -100,7 +134,7 @@ bool Accessibility::pump() {
     }
 
     const bool wanted = screenReader.isWanted(0);
-    const bool wish = wanted != treeWanted;
+    const bool wish = wanted != treeWanted || std::exchange(mirrorChanged, false);
     treeWanted = wanted;
 
     const std::scoped_lock lock(mutex);

@@ -133,6 +133,11 @@ struct AppConfig {
         ReturnHold returnHold{};
     };
 
+    // Whether a platform whose screen reader reaches no window of an output, such as iOS and iPadOS, reads the GUIs on each output in the window of the app, which changes at run time through `platform::Accessibility`.
+    struct Accessibility {
+        bool outputMirror = true;
+    };
+
     // The debug statistics and the debug drawings the app starts with, whether counted objects publish `objectCreated` and `objectDestroyed`, whether the developer console works outside development, the safe area to simulate instead of the one of the device and whether the safe area shows over the app.
     struct Debug {
         debug::StatsDisplay::Mode stats = debug::StatsDisplay::Mode::Off;
@@ -233,6 +238,7 @@ struct AppConfig {
     // How large the interface draws, from the `ui` object with `scaleMode` and `scale`.
     ui::Scaling uiScaling{};
 
+    Accessibility accessibility{};
     Debug debug{};
     Xr xr{};
     Content content{};
@@ -301,7 +307,7 @@ struct AppConfig {
         Every,
     };
 
-    static const std::array<std::string_view, 34> kKeys;
+    static const std::array<std::string_view, 35> kKeys;
 
     // Reads a key that holds a number above 0, or a whole number of at least 1, into the target, which keeps its value without the key.
     template <typename Value> static void readPositive(const JsonReader& section, std::string_view key, Value& target);
@@ -339,6 +345,7 @@ struct AppConfig {
     static void readChoice(const JsonReader& section, std::string_view key, std::optional<bool>& target);
     [[nodiscard]] Json getReturnHoldJson() const;
     static void readUi(const JsonReader& section, AppConfig& config);
+    static void readAccessibility(const JsonReader& section, AppConfig& config);
     static void readDebug(const JsonReader& section, AppConfig& config);
     static void readXr(const JsonReader& section, AppConfig& config);
     [[nodiscard]] static Content::Updates readUpdates(const JsonReader& section);

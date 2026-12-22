@@ -121,6 +121,13 @@
                 "scale": {"type": "number", "minimum": 0.25, "maximum": 4}
             }
         },
+        "accessibility": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "outputMirror": {"type": "boolean", "description": "Whether a platform whose screen reader reaches no window of an output, such as iOS and iPadOS, reads the GUIs on each output in the window of the app."}
+            }
+        },
         "debug": {
             "type": "object",
             "additionalProperties": false,

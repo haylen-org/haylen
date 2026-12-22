@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `fc7fc5bdc70560d54b3ec9600048e953012d37da6a793855d7b41c78f9092d6a`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a6564d6da162d92a01655ad33d14f800e6e33f2d8c94659b722fef6a7a54a987`.
 #pragma once
 
 #include <array>
@@ -21,10 +21,11 @@ class AccessibilityClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 4> methods{{
+        static constexpr std::array<luaL_Reg, 5> methods{{
             {"isWanted", &isWanted},
             {"update", &update},
             {"announce", &announce},
+            {"setOutputMirror", &setOutputMirror},
             {nullptr, nullptr},
         }};
         return methods.data();
@@ -63,6 +64,18 @@ class AccessibilityClientBinding final {
             const auto text = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
             const auto live = haylen::lua::Stack::read<haylen::platform::AccessibilityClient::Live>(L, 3);
             client.announce(text, live);
+            return 0;
+        });
+        // clang-format on
+    }
+
+    static int setOutputMirror(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::platform::AccessibilityClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
+            const auto mirror = readPlatformAccessibilityOutputMirror(L, 2, storage);
+            client.setOutputMirror(mirror);
             return 0;
         });
         // clang-format on
@@ -178,6 +191,23 @@ class AccessibilityClientBinding final {
             lua_pop(L, 1);
         }
         return items;
+    }
+
+    [[nodiscard]] static haylen::platform::AccessibilityClient::OutputMirror readPlatformAccessibilityOutputMirror(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
+        luaL_checktype(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        haylen::platform::AccessibilityClient::OutputMirror result;
+        lua_getfield(L, table, "enabled");
+        if (!lua_isnil(L, -1)) {
+            result.enabled = haylen::lua::Stack::read<bool>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "label");
+        if (!lua_isnil(L, -1)) {
+            result.label = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
+        }
+        lua_pop(L, 1);
+        return result;
     }
 
     [[nodiscard]] static haylen::platform::AccessibilityClient::Update readPlatformAccessibilityUpdate(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {

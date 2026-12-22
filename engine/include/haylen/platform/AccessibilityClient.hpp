@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `c74ec94f76d4e6dae788d6956fc86d409366de855ecefed68ad98d9b08b4e544`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `20d081fd065769b36beb06147957db562f534d0c4a260ecd6826ee483df8b939`.
 #pragma once
 
 #include <array>
@@ -189,6 +189,29 @@ class AccessibilityClient final {
         }
     };
 
+    // The mirror of the elements of the outputs in the window of the app.
+    struct OutputMirror {
+        bool enabled{};
+        std::string_view label{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenPlatformAccessibilityOutputMirror toC(const OutputMirror& value) noexcept {
+            HaylenPlatformAccessibilityOutputMirror result{};
+            result.header.type = HAYLEN_PLATFORM_ACCESSIBILITY_OUTPUT_MIRROR_TYPE;
+            result.header.next = value.next;
+            result.enabled = value.enabled;
+            result.label = haylen::core::ContractValues::toC(value.label);
+            return result;
+        }
+        [[nodiscard]] static OutputMirror fromC(const HaylenPlatformAccessibilityOutputMirror& value) noexcept {
+            OutputMirror result;
+            result.enabled = value.enabled;
+            result.label = haylen::core::ContractValues::fromC(value.label);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
     static constexpr std::string_view kName = "haylen.platform.Accessibility";
     static constexpr std::string_view kAbsent = "This platform has no screen reader that apps reach, so the engine builds no tree of accessible elements.";
 
@@ -224,6 +247,16 @@ class AccessibilityClient final {
             return;
         }
         table->announce(self, haylen::core::ContractValues::toC(text), static_cast<std::uint32_t>(live));
+    }
+
+    void setOutputMirror(const AccessibilityClient::OutputMirror& mirror) const {
+        if (table == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
+        }
+        const HaylenPlatformAccessibilityOutputMirror mirrorValue = AccessibilityClient::OutputMirror::toC(mirror);
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setOutputMirror(self, &mirrorValue, failure.getError());
+        failure.check(code, kName, "setOutputMirror");
     }
 
   private:

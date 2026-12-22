@@ -57,8 +57,11 @@ class Accessibility final {
 
     static void registerEvents(core::TypeRegistry& types);
 
-    // Reads the tree and the announcements through the screen reader of the platform, which an absent client answers for a platform without one, and the settings through what the system reported.
-    Accessibility(core::EventBus& events, AccessibilityClient reader, SystemStateClient reports);
+    // The label of the group of the mirror of each output until the UI gives the one of the language of the app.
+    static constexpr std::string_view kOutputMirrorLabel = "On the external display";
+
+    // Reads the tree and the announcements through the screen reader of the platform, which an absent client answers for a platform without one, and the settings through what the system reported. The mirror of the outputs starts on or off as `accessibility.outputMirror` of `haylen.json` says.
+    Accessibility(core::EventBus& events, AccessibilityClient reader, SystemStateClient reports, bool outputMirror);
 
     Accessibility(const Accessibility&) = delete;
     Accessibility& operator=(const Accessibility&) = delete;
@@ -92,6 +95,18 @@ class Accessibility final {
 
     // Takes the tree of the GUIs on an output, in the pixels of the target of the output, as `publish` takes the tree of the window, and empties it once no GUI shows there. The elements of an output that has no tree are empty.
     void publishOutput(std::uint32_t output, std::span<const AccessibilityElement> tree, std::uint64_t focused);
+
+    // Whether a platform whose screen reader reaches no window of an output, such as iOS and iPadOS, reads the GUIs on each output in the window of the app, as one group for each output after the elements of the window, which the screen reader moves to and acts on as it does on the elements of the window. A platform that holds the elements of outputs in their windows ignores it. Turning it on or off hands the screen reader the whole tree of every output again.
+    void setOutputMirrorEnabled(bool value);
+    [[nodiscard]] bool isOutputMirrorEnabled() const noexcept {
+        return mirrorEnabled;
+    }
+
+    // The label of the group of each output in the mirror, which the UI gives in the language of the app.
+    void setOutputMirrorLabel(std::string_view value);
+    [[nodiscard]] const std::string& getOutputMirrorLabel() const noexcept {
+        return mirrorLabel;
+    }
     void endOutput(std::uint32_t output);
     [[nodiscard]] std::span<const AccessibilityElement> getOutputElements(std::uint32_t output) const noexcept;
 
@@ -139,6 +154,7 @@ class Accessibility final {
     };
 
     void take(Tree& tree, std::span<const AccessibilityElement> elements, std::uint64_t focusedElement);
+    void sendMirror();
     void send(Tree& tree);
     [[nodiscard]] Tree* findOutput(std::uint32_t output) const noexcept;
     [[nodiscard]] static std::optional<std::size_t> findIndex(const Tree& tree, std::uint64_t id) noexcept;
@@ -153,6 +169,9 @@ class Accessibility final {
     std::vector<std::unique_ptr<Tree>> outputs;
     bool treeWanted = false;
     bool treeEnabled = false;
+    bool mirrorEnabled = true;
+    bool mirrorChanged = false;
+    std::string mirrorLabel{kOutputMirrorLabel};
     std::mutex mutex;
     std::vector<Request> requests;
 };

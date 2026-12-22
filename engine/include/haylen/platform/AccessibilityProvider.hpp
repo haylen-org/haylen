@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `15fb0c647fd2b8ca2153deca617699eaf6392c6cfc6fe4bed99a1f07869d0a54`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `93579ac42d29c79097ff3b4bb3841285d11b81e8a7e633aca4da7d9ae5635190`.
 #pragma once
 
 #include <cstdint>
@@ -44,6 +44,7 @@ class AccessibilityProvider {
     [[nodiscard]] virtual bool isWanted(std::uint32_t output) noexcept = 0;
     virtual void update(const AccessibilityClient::Update& update) = 0;
     virtual void announce(std::string_view text, AccessibilityClient::Live live) noexcept = 0;
+    virtual void setOutputMirror(const AccessibilityClient::OutputMirror& mirror) = 0;
 
   protected:
     AccessibilityProvider() = default;
@@ -66,8 +67,17 @@ class AccessibilityProvider {
         haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, AccessibilityClient::kName, "announce", {}}, [&]() noexcept { static_cast<AccessibilityProvider*>(self)->announce(haylen::core::ContractValues::fromC(text), static_cast<AccessibilityClient::Live>(live)); });
     }
 
+    static HaylenResult setOutputMirrorEntry(void* self, const HaylenPlatformAccessibilityOutputMirror* mirror, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, AccessibilityClient::kName, "setOutputMirror", {{mirror == nullptr ? nullptr : &mirror->header, HAYLEN_PLATFORM_ACCESSIBILITY_OUTPUT_MIRROR_TYPE, "haylen.platform.Accessibility.OutputMirror"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(mirror->header.next, static_cast<AccessibilityProvider*>(self)->getKnownChains(), AccessibilityClient::kName, "setOutputMirror");
+            static_cast<AccessibilityProvider*>(self)->setOutputMirror(AccessibilityClient::OutputMirror::fromC(*mirror));
+        });
+        // clang-format on
+    }
+
     [[nodiscard]] static const HaylenPlatformAccessibilityTable& getTable() noexcept {
-        static constexpr HaylenPlatformAccessibilityTable table{.isWanted = &AccessibilityProvider::isWantedEntry, .update = &AccessibilityProvider::updateEntry, .announce = &AccessibilityProvider::announceEntry};
+        static constexpr HaylenPlatformAccessibilityTable table{.isWanted = &AccessibilityProvider::isWantedEntry, .update = &AccessibilityProvider::updateEntry, .announce = &AccessibilityProvider::announceEntry, .setOutputMirror = &AccessibilityProvider::setOutputMirrorEntry};
         return table;
     }
 };

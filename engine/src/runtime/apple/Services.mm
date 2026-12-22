@@ -170,6 +170,8 @@ void Services::provide(RuntimePlugin& runtime) {
         AccessibilityService::OutputTrees{
             .wanted = [accessibility](std::uint32_t output) { return accessibility->isOutputWanted(output); },
             .show = [accessibility](std::uint32_t output, const std::shared_ptr<const AccessibilityElements>& elements, const AccessibilityElements::Changes& changes) { accessibility->showOutput(output, elements, changes); }})));
+#elif TARGET_OS_IOS
+        AccessibilityService::OutputTrees{.mirrored = true})));
 #else
         AccessibilityService::OutputTrees{})));
 #endif

@@ -31,6 +31,8 @@ class AccessibilityBinding final {
     static int perform(lua_State* L);
     static int setTreeEnabled(lua_State* L);
     static int treeEnabled(lua_State* L);
+    static int setOutputMirrorEnabled(lua_State* L);
+    static int outputMirrorEnabled(lua_State* L);
     static int open(lua_State* L);
 };
 

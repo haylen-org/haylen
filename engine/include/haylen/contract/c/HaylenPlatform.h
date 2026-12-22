@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `daab22d3ed7f492873daf472deaaf1efe7b4e3c25524748d4abfcd8e07c5b8e7`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `00411b4de33288c76a66bdcf336c5f17d1d1243a0620a0b9149a32107264caa2`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -358,6 +358,16 @@ typedef struct HaylenPlatformAccessibilityUpdate {
 
 // The id of the type of `HaylenPlatformAccessibilityUpdate`, the hash of `haylen.platform.Accessibility.Update`.
 static const uint64_t HAYLEN_PLATFORM_ACCESSIBILITY_UPDATE_TYPE = 0x76284821FFEB12C2ULL;
+
+// The mirror of the elements of the outputs in the window of the app.
+typedef struct HaylenPlatformAccessibilityOutputMirror {
+    HaylenStruct header;
+    bool enabled;
+    HaylenString label;
+} HaylenPlatformAccessibilityOutputMirror;
+
+// The id of the type of `HaylenPlatformAccessibilityOutputMirror`, the hash of `haylen.platform.Accessibility.OutputMirror`.
+static const uint64_t HAYLEN_PLATFORM_ACCESSIBILITY_OUTPUT_MIRROR_TYPE = 0xA5197F091FE54D51ULL;
 
 // What the expiry of a hold receives when the system ends the time in the background before the hold ends.
 typedef struct HaylenPlatformBackgroundHoldsExpired {
@@ -1434,6 +1444,8 @@ typedef struct HaylenPlatformAccessibilityTable {
     HaylenResult (*update)(void* self, const HaylenPlatformAccessibilityUpdate* update, HaylenError* error);
     // Asks the screen reader to say a text that no element holds, such as a message of the app.
     void (*announce)(void* self, HaylenString text, uint32_t live);
+    // Tells a platform whose screen reader reaches no element in the windows of outputs, such as iOS and iPadOS, whether it reads the GUIs on each output in the window of the app, as one group for each output after the elements of the window, with the label of those groups in the language of the app. While the mirror is on, such a platform wants the tree of every output while it wants the tree of the window. A platform that holds the elements of outputs in their windows ignores it. The engine calls it as it starts and whenever the mirror or its label changes.
+    HaylenResult (*setOutputMirror)(void* self, const HaylenPlatformAccessibilityOutputMirror* mirror, HaylenError* error);
 } HaylenPlatformAccessibilityTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformBackgroundAudioTable`.

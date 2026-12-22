@@ -211,9 +211,19 @@ int AccessibilityBinding::treeEnabled(lua_State* L) {
     return 1;
 }
 
+int AccessibilityBinding::setOutputMirrorEnabled(lua_State* L) {
+    lua::Runtime::getEngine(L).getAccessibility().setOutputMirrorEnabled(lua::Stack::read<bool>(L, 1));
+    return 0;
+}
+
+int AccessibilityBinding::outputMirrorEnabled(lua_State* L) {
+    lua::Stack::push(L, lua::Runtime::getEngine(L).getAccessibility().isOutputMirrorEnabled());
+    return 1;
+}
+
 int AccessibilityBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"settings", &settings}, {"scaleText", &lua::Binding::native<&scaleText>}, {"announce", &lua::Binding::native<&announce>}, {"elements", &elements}, {"focused", &focused}, {"perform", &lua::Binding::native<&perform>}, {"setTreeEnabled", &lua::Binding::native<&setTreeEnabled>}, {"treeEnabled", &treeEnabled}, {nullptr, nullptr},
+        {"settings", &settings}, {"scaleText", &lua::Binding::native<&scaleText>}, {"announce", &lua::Binding::native<&announce>}, {"elements", &elements}, {"focused", &focused}, {"perform", &lua::Binding::native<&perform>}, {"setTreeEnabled", &lua::Binding::native<&setTreeEnabled>}, {"treeEnabled", &treeEnabled}, {"setOutputMirrorEnabled", &lua::Binding::native<&setOutputMirrorEnabled>}, {"outputMirrorEnabled", &outputMirrorEnabled}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
     return 1;

@@ -21,6 +21,7 @@
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/core/SceneView.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/debug/ProfileScope.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -442,6 +443,13 @@ void Ui::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
 
     for (const platform::Accessibility::Request& request : accessibilityRequests) {
         perform(request);
+    }
+
+    // The groups of the mirror of the outputs take their label from the texts of the app, as the language changes.
+    const std::uint64_t texts = catalogs.getRevision();
+    if (mirrorTexts != texts) {
+        mirrorTexts = texts;
+        accessibility.setOutputMirrorLabel(catalogs.has(kOutputMirrorKey) ? catalogs.getText(kOutputMirrorKey, core::Variant{}) : platform::Accessibility::kOutputMirrorLabel);
     }
 
     tree.setEnabled(accessibility.isTreeWanted());

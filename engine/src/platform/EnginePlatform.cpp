@@ -60,7 +60,7 @@ EnginePlatform::EnginePlatform(core::Engine& owner, core::EngineState& engineSta
     system = std::make_unique<System>(kernel, state.events, state.graphics->getAdapterName());
     displays = std::make_unique<Displays>(RuntimeServices::require<SystemDisplaysClient>(kernel), state.providedDisplays, state.events);
     outputs = std::make_unique<Outputs>(platformOutputs, *displays, state.providedDisplays, *state.graphics, state.events);
-    accessibility = std::make_unique<Accessibility>(state.events, RuntimeServices::find<AccessibilityClient>(state.services), RuntimeServices::require<SystemStateClient>(kernel));
+    accessibility = std::make_unique<Accessibility>(state.events, RuntimeServices::find<AccessibilityClient>(state.services), RuntimeServices::require<SystemStateClient>(kernel), state.config.accessibility.outputMirror);
     screens = std::make_unique<Screens>(RuntimeServices::find<ScreensClient>(state.services), engine, state.nativeReplies.getScreenRelay(), *bridge, [this] { return appState; });
     if (nativeCalls.isPresent()) {
         nativeEvents = std::make_unique<NativeEventForwarder>(state.nativeReplies.getNativeEvents(), state.events, state.types, state.frameQueue, nativeCalls);

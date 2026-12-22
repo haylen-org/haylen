@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `38a0049c143a30a66cc51c2cfe727c25f784b9d08cbe78f24b4c47b7507ffdc2`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `5d55c72245fac8b251d4ae4eb8880d3db62d1fc6e6c645764785cdb46af0c101`.
 #pragma once
 
 #include <cstddef>
@@ -66,6 +66,15 @@ class ScriptedAccessibility final : public haylen::platform::AccessibilityProvid
         }
     }
 
+    void setOutputMirror(const haylen::platform::AccessibilityClient::OutputMirror& mirror) override {
+        // clang-format off
+        runMethod("setOutputMirror", [&](lua_State* L) {
+            pushPlatformAccessibilityOutputMirror(L, mirror);
+            callMethod(L, 1, 0);
+        });
+        // clang-format on
+    }
+
   private:
     static void pushPlatformAccessibilityElement(lua_State* L, const haylen::platform::AccessibilityClient::Element& value) {
         lua_createtable(L, 0, 18);
@@ -113,6 +122,14 @@ class ScriptedAccessibility final : public haylen::platform::AccessibilityProvid
             pushPlatformAccessibilityElement(L, haylen::platform::AccessibilityClient::Element::fromC(items[position]));
             lua_rawseti(L, -2, static_cast<lua_Integer>(position + 1));
         }
+    }
+
+    static void pushPlatformAccessibilityOutputMirror(lua_State* L, const haylen::platform::AccessibilityClient::OutputMirror& value) {
+        lua_createtable(L, 0, 2);
+        haylen::lua::Stack::push(L, value.enabled);
+        lua_setfield(L, -2, "enabled");
+        haylen::lua::Stack::push(L, value.label);
+        lua_setfield(L, -2, "label");
     }
 
     static void pushPlatformAccessibilityUpdate(lua_State* L, const haylen::platform::AccessibilityClient::Update& value) {

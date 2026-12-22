@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -26,21 +27,36 @@ class AccessibilityService final : public AccessibilityProvider {
         Said,
     };
 
-    // The trees of the GUIs on outputs, which a platform that holds elements in the windows of its outputs reads: whether it wants the tree of an output, and the changes of that tree.
+    // The trees of the GUIs on outputs, which a platform that holds elements in the windows of its outputs reads: whether it wants the tree of an output, and the changes of that tree. A platform whose screen reader reaches no window of an output, such as iOS and iPadOS, mirrors them instead, and then reads the tree of each output in the tree of the window, as one group after the elements of the window, while the mirror of `setOutputMirror` is on.
     struct OutputTrees {
         std::function<bool(std::uint32_t output)> wanted;
         std::function<void(std::uint32_t output, const std::shared_ptr<const AccessibilityElements>& elements, const AccessibilityElements::Changes& changes)> show;
+        bool mirrored = false;
     };
 
-    // Serves the tree of the window through the functions of the screen reader, and the trees of outputs through `outputTrees` where the platform holds elements in their windows, so a platform without them never wants the tree of an output.
-    AccessibilityService(Wanted wanted, Show show, Say say, LiveRegions liveRegions, OutputTrees outputTrees = {});
+    // Serves the tree of the window through the functions of the screen reader, and the trees of outputs through `outputTrees` where the platform holds elements in their windows or mirrors them, so a platform without either never wants the tree of an output.
+    AccessibilityService(Wanted wanted, Show show, Say say, LiveRegions liveRegions, OutputTrees outputTrees);
 
     [[nodiscard]] bool isWanted(std::uint32_t output) noexcept override;
     void update(const AccessibilityClient::Update& update) override;
     void announce(std::string_view text, AccessibilityClient::Live live) noexcept override;
+    void setOutputMirror(const AccessibilityClient::OutputMirror& mirror) override;
+
+    // The id of the group that holds the mirror of the tree of an output in the tree of the window.
+    [[nodiscard]] static std::uint64_t getMirrorGroup(std::uint32_t output) noexcept {
+        return kMirrorGroups | output;
+    }
 
   private:
+    // The ids of the groups of the mirror, which no element of a GUI takes, and their order after every element at the root of the window.
+    static constexpr std::uint64_t kMirrorGroups = 0x6d6972726f720000ULL;
+    static constexpr std::uint32_t kMirrorOrder = 0x80000000U;
+
+    void showWindow(const AccessibilityElements::Changes& changes);
     void sayTold(const AccessibilityElements& tree, const AccessibilityElements::Changes& changes);
+    void mirror(const AccessibilityClient::Update& update, const AccessibilityElements& tree);
+    void applyMirror(std::span<const std::uint64_t> removed);
+    [[nodiscard]] HaylenPlatformAccessibilityElement describeGroup(std::uint32_t output) const;
     [[nodiscard]] std::shared_ptr<AccessibilityElements>& getOutput(std::uint32_t output);
 
     Wanted wantsTree;
@@ -51,6 +67,11 @@ class AccessibilityService final : public AccessibilityProvider {
     std::string told;
     std::shared_ptr<AccessibilityElements> elements = std::make_shared<AccessibilityElements>();
     std::vector<std::pair<std::uint32_t, std::shared_ptr<AccessibilityElements>>> outputElements;
+    bool mirrorEnabled = true;
+    std::string mirrorLabel;
+    // The elements and the removed ids of the update of the window that mirrors an output, which the next mirror reuses.
+    std::vector<HaylenPlatformAccessibilityElement> mirrored;
+    std::vector<std::uint64_t> mirrorRemoved;
 };
 
 } // namespace haylen::platform

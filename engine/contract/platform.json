@@ -1041,6 +1041,14 @@
             {"name": "replaces", "type": "bool", "documentation": "Whether the update holds every element of the tree, so the platform drops each element that it does not name."},
             {"name": "focused", "type": "u64", "documentation": "The id of the element that holds the focus, or 0."}
           ]
+        },
+        {
+          "name": "OutputMirror",
+          "documentation": "The mirror of the elements of the outputs in the window of the app.",
+          "fields": [
+            {"name": "enabled", "type": "bool", "documentation": "Whether the window of the app mirrors the elements of the outputs."},
+            {"name": "label", "type": "string", "documentation": "The label of the group of each output, such as \"On the external display\"."}
+          ]
         }
       ],
       "functions": [
@@ -1071,6 +1079,15 @@
           "parameters": [
             {"name": "text", "type": "string", "documentation": "The text to say."},
             {"name": "live", "type": "enum<Live>", "documentation": "Whether the reader says it after what it says now or at once, where `off` says nothing."}
+          ]
+        },
+        {
+          "name": "setOutputMirror",
+          "documentation": "Tells a platform whose screen reader reaches no element in the windows of outputs, such as iOS and iPadOS, whether it reads the GUIs on each output in the window of the app, as one group for each output after the elements of the window, with the label of those groups in the language of the app. While the mirror is on, such a platform wants the tree of every output while it wants the tree of the window. A platform that holds the elements of outputs in their windows ignores it. The engine calls it as it starts and whenever the mirror or its label changes.",
+          "thread": "frame",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "mirror", "type": "struct<OutputMirror>", "documentation": "Whether the window mirrors the outputs and the label of their groups."}
           ]
         }
       ]
