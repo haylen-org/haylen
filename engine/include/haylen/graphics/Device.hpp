@@ -141,8 +141,8 @@ class Device final {
     void replaceTexture(const Texture& texture, gpu::Device::ExternalFrame&& frame);
 
     // The sentence that refuses a frame of a kind of buffer that a graphics API does not import or of a format that it does not draw, which names the kind or the format and the API.
-    [[nodiscard]] static std::string getFrameRefusal(gpu::Api api, gpu::Device::ExternalFrame::Kind kind);
-    [[nodiscard]] static std::string getFrameRefusal(gpu::Api api, gpu::Device::ExternalFrame::Format format);
+    [[nodiscard]] static std::string getFrameRefusal(gpu::Api api, gpu::FrameKind kind);
+    [[nodiscard]] static std::string getFrameRefusal(gpu::Api api, gpu::FrameFormat format);
 
     // The formats of the frames that a device with the capabilities shows, as the bits of `gpu::Device::Capabilities::frameFormats`: those that it imports and whose images it draws the conversion into, which leaves out 10-bit video on a device that draws no half floats.
     [[nodiscard]] static std::uint8_t getFrameFormats(const gpu::Device::Capabilities& capabilities) noexcept;
@@ -282,10 +282,10 @@ class Device final {
     // Runs the release of a frame that the device refuses, which the frame then no longer holds, and throws `std::invalid_argument` with the message.
     [[noreturn]] static void refuseFrame(gpu::Device::ExternalFrame& frame, const std::string& message);
 
-    // The words for each kind of buffer of `gpu::Device::ExternalFrame::Kind`, in its order, which the refusals of frames name.
-    static constexpr std::array<std::string_view, 5> kFrameKindPhrases{"the pixel buffers of Apple platforms", "the hardware buffers of Android", "the video frames of a web page", "the shared textures of Direct3D", "the DMA-BUFs of Linux"};
+    // The words for each kind of buffer of `gpu::FrameKind`, in its order, which the refusals of frames name.
+    static constexpr std::array<std::string_view, 6> kFrameKindPhrases{"the pixel buffers of Apple platforms", "the IOSurfaces of Apple platforms", "the hardware buffers of Android", "the video frames of a web page", "the shared textures of Direct3D", "the DMA-BUFs of Linux"};
 
-    // The words for each format of `gpu::Device::ExternalFrame::Format`, in its order, which the refusals of frames name.
+    // The words for each format of `gpu::FrameFormat`, in its order, which the refusals of frames name.
     static constexpr std::array<std::string_view, 4> kFrameFormatPhrases{"frames of RGBA pixels", "frames of BGRA pixels", "frames of 8-bit video in two planes", "frames of 10-bit video in two planes"};
 
     std::unique_ptr<DeviceState> state;

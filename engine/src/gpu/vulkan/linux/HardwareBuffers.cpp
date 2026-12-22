@@ -25,12 +25,12 @@ bool HardwareBuffers::needsTimelines() noexcept {
 }
 
 std::uint8_t HardwareBuffers::getFrameImports() noexcept {
-    return static_cast<std::uint8_t>(1U << static_cast<unsigned>(gpu::Device::ExternalFrame::Kind::DmaBuf));
+    return static_cast<std::uint8_t>(1U << static_cast<unsigned>(gpu::FrameKind::DmaBuf));
 }
 
 std::uint8_t HardwareBuffers::getFrameFormats(bool) noexcept {
-    const unsigned rgba = 1U << static_cast<unsigned>(gpu::Device::ExternalFrame::Format::Rgba8);
-    const unsigned bgra = 1U << static_cast<unsigned>(gpu::Device::ExternalFrame::Format::Bgra8);
+    const unsigned rgba = 1U << static_cast<unsigned>(gpu::FrameFormat::Rgba8);
+    const unsigned bgra = 1U << static_cast<unsigned>(gpu::FrameFormat::Bgra8);
     return static_cast<std::uint8_t>(rgba | bgra);
 }
 
@@ -74,7 +74,7 @@ std::optional<HardwareBuffers::Image> HardwareBuffers::make(const Context&, VkEx
 std::optional<HardwareBuffers::Image> HardwareBuffers::importFrame(const Context& context, const gpu::Device::ExternalFrame& frame, YcbcrConversions&) {
     constexpr std::size_t kMaxModifiers = 64;
     constexpr VkExternalMemoryHandleTypeFlagBits kHandleType = VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT;
-    const VkFormat format = frame.format == gpu::Device::ExternalFrame::Format::Bgra8 ? VK_FORMAT_B8G8R8A8_UNORM : VK_FORMAT_R8G8B8A8_UNORM;
+    const VkFormat format = frame.format == gpu::FrameFormat::Bgra8 ? VK_FORMAT_B8G8R8A8_UNORM : VK_FORMAT_R8G8B8A8_UNORM;
     const VkExtent2D extent{static_cast<std::uint32_t>(frame.width), static_cast<std::uint32_t>(frame.height)};
     const VkPhysicalDevice physicalDevice = context.getPhysicalDevice();
 

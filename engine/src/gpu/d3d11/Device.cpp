@@ -174,13 +174,13 @@ void Device::readCapabilities() {
     capabilities.maxUniformBlockSize = kMaxBlockSize;
 
     // The device opens the shared textures of Direct3D 11 that other devices and processes make, such as those of a video decoder, with their shared fences.
-    capabilities.frameImports = static_cast<std::uint8_t>(1U << static_cast<unsigned>(ExternalFrame::Kind::SharedHandle));
-    capabilities.frameFormats = static_cast<std::uint8_t>((1U << static_cast<unsigned>(ExternalFrame::Format::Rgba8)) | (1U << static_cast<unsigned>(ExternalFrame::Format::Bgra8)));
+    capabilities.frameImports = static_cast<std::uint8_t>(1U << static_cast<unsigned>(FrameKind::SharedHandle));
+    capabilities.frameFormats = static_cast<std::uint8_t>((1U << static_cast<unsigned>(FrameFormat::Rgba8)) | (1U << static_cast<unsigned>(FrameFormat::Bgra8)));
     if (samplesPlanes(DXGI_FORMAT_NV12)) {
-        capabilities.frameFormats |= static_cast<std::uint8_t>(1U << static_cast<unsigned>(ExternalFrame::Format::Nv12));
+        capabilities.frameFormats |= static_cast<std::uint8_t>(1U << static_cast<unsigned>(FrameFormat::Nv12));
     }
     if (samplesPlanes(DXGI_FORMAT_P010)) {
-        capabilities.frameFormats |= static_cast<std::uint8_t>(1U << static_cast<unsigned>(ExternalFrame::Format::P010));
+        capabilities.frameFormats |= static_cast<std::uint8_t>(1U << static_cast<unsigned>(FrameFormat::P010));
     }
 
     // Feature level 11_0 brings compute shaders, which write raw buffers and typed images through the unordered access views of its 8 registers and load the typed images of one 32-bit float channel, in workgroups and dispatches as large as Direct3D 11 allows.

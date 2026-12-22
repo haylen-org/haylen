@@ -62,11 +62,11 @@ class Streams final {
     template <typename Sample> [[nodiscard]] static jint pushSamples(JNIEnv& env, jlong stream, jarray samples, jint frames);
 
     // The format of the frames that a hardware buffer of the format of Android holds, or nothing for a format that no frame takes.
-    [[nodiscard]] static std::optional<gpu::Device::ExternalFrame::Format> getFrameFormat(std::uint32_t format) noexcept;
+    [[nodiscard]] static std::optional<gpu::FrameFormat> getFrameFormat(std::uint32_t format) noexcept;
 
     // The color matrix and the range of video that the standard and the range of a `DataSpace` name, or nothing for a standard or a range that no conversion of a frame takes, which the driver then suggests.
-    [[nodiscard]] static std::optional<gpu::Device::ExternalFrame::Matrix> getFrameMatrix(std::int32_t dataSpace) noexcept;
-    [[nodiscard]] static std::optional<gpu::Device::ExternalFrame::Range> getFrameRange(std::int32_t dataSpace) noexcept;
+    [[nodiscard]] static std::optional<gpu::ColorMatrix> getFrameMatrix(std::int32_t dataSpace) noexcept;
+    [[nodiscard]] static std::optional<gpu::ColorRange> getFrameRange(std::int32_t dataSpace) noexcept;
     [[nodiscard]] static VideoStream& getVideo(jlong stream);
     [[nodiscard]] static AudioStream& getAudio(jlong stream);
 

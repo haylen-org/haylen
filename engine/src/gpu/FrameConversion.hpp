@@ -24,7 +24,7 @@ class FrameConversion final {
         double blue = 0.0;
     };
 
-    [[nodiscard]] static Weights getWeights(Device::ExternalFrame::Matrix matrix) noexcept;
+    [[nodiscard]] static Weights getWeights(ColorMatrix matrix) noexcept;
 };
 
 } // namespace haylen::gpu

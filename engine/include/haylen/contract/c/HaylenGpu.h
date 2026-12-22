@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `dce670b1e0e9ce60a5b1c58e3563ab77a703b9a7966676263ecf2935995675d0`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `76e8b9cb28bbaf025edd949b3e9c67f5804e5fb1515d1488ad7f70cce0409a06`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -24,6 +24,41 @@ enum HaylenGpuCaptureTool { HAYLEN_GPU_CAPTURE_TOOL_NONE = 0, HAYLEN_GPU_CAPTURE
 
 // The window system that a context of OpenGL or OpenGL ES of a GPU device belongs to, whose handles a runtime that shares the context takes.
 enum HaylenGpuWindowing { HAYLEN_GPU_WINDOWING_NONE = 0, HAYLEN_GPU_WINDOWING_WGL = 1, HAYLEN_GPU_WINDOWING_GLX = 2, HAYLEN_GPU_WINDOWING_EGL = 3 };
+
+// The buffers of the platforms that hold frames on the GPU, which a device samples without a copy of their pixels, such as the frames of a camera, a decoder of video or a renderer of a plugin.
+enum HaylenGpuFrameKind { HAYLEN_GPU_FRAME_KIND_PIXEL_BUFFER = 0, HAYLEN_GPU_FRAME_KIND_IO_SURFACE = 1, HAYLEN_GPU_FRAME_KIND_HARDWARE_BUFFER = 2, HAYLEN_GPU_FRAME_KIND_VIDEO_FRAME = 3, HAYLEN_GPU_FRAME_KIND_SHARED_HANDLE = 4, HAYLEN_GPU_FRAME_KIND_DMA_BUF = 5 };
+
+// The pixel formats of the frames in buffers of the platform: colors of four bytes per pixel in one plane, or video in a luma plane and a chroma plane of half the width and height.
+enum HaylenGpuFrameFormat { HAYLEN_GPU_FRAME_FORMAT_RGBA8 = 0, HAYLEN_GPU_FRAME_FORMAT_BGRA8 = 1, HAYLEN_GPU_FRAME_FORMAT_NV12 = 2, HAYLEN_GPU_FRAME_FORMAT_P010 = 3 };
+
+// The colors of the primaries that the luma and chroma of a frame of video encode.
+enum HaylenGpuColorMatrix { HAYLEN_GPU_COLOR_MATRIX_BT601 = 0, HAYLEN_GPU_COLOR_MATRIX_BT709 = 1, HAYLEN_GPU_COLOR_MATRIX_BT2020 = 2 };
+
+// The span of the values of the luma and chroma of a frame of video.
+enum HaylenGpuColorRange { HAYLEN_GPU_COLOR_RANGE_VIDEO = 0, HAYLEN_GPU_COLOR_RANGE_FULL = 1 };
+
+// A frame in a buffer of the platform on the GPU, which the device samples without a copy of its pixels. The producer keeps the buffer as it is, and its fence open, until the engine tells that it let go of the frame.
+typedef struct HaylenGpuPlatformFrame {
+    HaylenStruct header;
+    uint32_t kind;
+    uint64_t handle;
+    uint32_t width;
+    uint32_t height;
+    uint32_t format;
+    uint32_t matrix;
+    uint32_t range;
+    uint32_t stride;
+    uint32_t offset;
+    int64_t chromaHandle;
+    uint32_t chromaStride;
+    uint32_t chromaOffset;
+    uint64_t modifier;
+    int64_t fence;
+    uint64_t fenceValue;
+} HaylenGpuPlatformFrame;
+
+// The id of the type of `HaylenGpuPlatformFrame`, the hash of `haylen.gpu.PlatformFrame`.
+static const uint64_t HAYLEN_GPU_PLATFORM_FRAME_TYPE = 0x0E5C3ED685293B5AULL;
 
 // The objects of the graphics API that a GPU device draws with, as the API of the system takes them, such as a pointer or a handle, which a runtime that draws with the same GPU takes, such as the XR runtime of the system when it opens a session. A field that the graphics API of the device does not have is 0.
 typedef struct HaylenGpuNativeHandles {
@@ -149,6 +184,8 @@ typedef struct HaylenGpuDeviceCapabilities {
     bool subgroups;
     bool multiview;
     bool externalImages;
+    uint32_t frameImports;
+    uint32_t frameFormats;
     uint64_t maxUniformBlockSize;
 } HaylenGpuDeviceCapabilities;
 

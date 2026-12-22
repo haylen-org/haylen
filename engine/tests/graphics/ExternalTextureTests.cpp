@@ -28,7 +28,7 @@ class ExternalTextureTest : public ::testing::Test {
     }
 
     // A frame of a buffer of the platform of `width` by 2 pixels, whose release counts in `releases`.
-    [[nodiscard]] static ExternalTexture::BufferFrame makeBuffer(gpu::Device::ExternalFrame::Kind kind, int width, std::atomic<int>& releases, double timestamp) {
+    [[nodiscard]] static ExternalTexture::BufferFrame makeBuffer(gpu::FrameKind kind, int width, std::atomic<int>& releases, double timestamp) {
         return {.frame = {.kind = kind, .handle = 1, .width = width, .height = 2, .release = [&releases]() { ++releases; }}, .timestamp = timestamp};
     }
 
@@ -106,7 +106,7 @@ TEST_F(ExternalTextureTest, ConvertsTheBufferOfEachFrameAndGivesItBack) {
     const gpu::NullDevice& gpu = fixture.device().getGpu();
     const Texture& texture = picture->getTexture(fixture.engine().getGraphics());
 
-    picture->push(makeBuffer(gpu::Device::ExternalFrame::Kind::HardwareBuffer, 4, releases, 0.5));
+    picture->push(makeBuffer(gpu::FrameKind::HardwareBuffer, 4, releases, 0.5));
     fixture.frames(1);
     const gpu::NullDevice::FrameRecord& converted = gpu.getLastFrame();
     ASSERT_FALSE(converted.passes.empty());
@@ -120,8 +120,8 @@ TEST_F(ExternalTextureTest, ConvertsTheBufferOfEachFrameAndGivesItBack) {
     EXPECT_EQ(gpu.getFrameImageCount(), 0U);
     EXPECT_EQ(releases.load(), 1) << "The buffer goes back to its producer once the conversion read it.";
 
-    picture->push(makeBuffer(gpu::Device::ExternalFrame::Kind::HardwareBuffer, 6, releases, 1.0));
-    picture->push(makeBuffer(gpu::Device::ExternalFrame::Kind::HardwareBuffer, 8, releases, 1.5));
+    picture->push(makeBuffer(gpu::FrameKind::HardwareBuffer, 6, releases, 1.0));
+    picture->push(makeBuffer(gpu::FrameKind::HardwareBuffer, 8, releases, 1.5));
     EXPECT_EQ(releases.load(), 2) << "The frame that the app never received goes back to its producer at the push that replaces it.";
     fixture.frames(1);
     EXPECT_EQ(texture.getWidth(), 8);
@@ -130,13 +130,13 @@ TEST_F(ExternalTextureTest, ConvertsTheBufferOfEachFrameAndGivesItBack) {
     EXPECT_EQ(releases.load(), 3);
 
     const gpu::Device::Image image = texture.getResource()->getImage();
-    picture->push(makeBuffer(gpu::Device::ExternalFrame::Kind::HardwareBuffer, 8, releases, 2.0));
+    picture->push(makeBuffer(gpu::FrameKind::HardwareBuffer, 8, releases, 2.0));
     fixture.frames(1);
     EXPECT_EQ(texture.getResource()->getImage(), image) << "A frame of the size of the image converts into the same image.";
     EXPECT_EQ(releases.load(), 4);
 
-    ExternalTexture::BufferFrame deep = makeBuffer(gpu::Device::ExternalFrame::Kind::HardwareBuffer, 8, releases, 2.5);
-    deep.frame.format = gpu::Device::ExternalFrame::Format::P010;
+    ExternalTexture::BufferFrame deep = makeBuffer(gpu::FrameKind::HardwareBuffer, 8, releases, 2.5);
+    deep.frame.format = gpu::FrameFormat::P010;
     picture->push(std::move(deep));
     fixture.frames(1);
     EXPECT_EQ(texture.getResource()->getFormat(), gpu::Device::PixelFormat::Rgba16Float);
@@ -152,7 +152,7 @@ TEST_F(ExternalTextureTest, ConvertsTheBufferOfEachFrameAndGivesItBack) {
 
     {
         ExternalTexture pending(0, 0);
-        pending.push(makeBuffer(gpu::Device::ExternalFrame::Kind::HardwareBuffer, 4, releases, 4.0));
+        pending.push(makeBuffer(gpu::FrameKind::HardwareBuffer, 4, releases, 4.0));
     }
 
     EXPECT_EQ(releases.load(), 6) << "A texture that ends lets go of the buffer that no update received.";
@@ -162,14 +162,14 @@ TEST_F(ExternalTextureTest, ConvertsTheBufferOfEachFrameAndGivesItBack) {
 TEST_F(ExternalTextureTest, RefusesAKindOfBufferThatTheGraphicsApiDoesNotImport) {
     std::atomic<int> releases = 0;
     gpu::Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();
-    capabilities.frameImports = static_cast<std::uint8_t>(1U << static_cast<unsigned>(gpu::Device::ExternalFrame::Kind::PixelBuffer));
+    capabilities.frameImports = static_cast<std::uint8_t>(1U << static_cast<unsigned>(gpu::FrameKind::PixelBuffer));
     core::JobSystem jobs([](const std::string& error) { ADD_FAILURE() << error; });
     Device device(std::make_unique<gpu::NullDevice>(gpu::Language::None, capabilities, gpu::Api::Vulkan), jobs);
     ExternalTexture picture(0, 0);
     const std::string refusal = "The graphics API \"vulkan\" of this device does not show the hardware buffers of Android, so it cannot show the frame without a copy. Push the pixels of the frame instead.";
 
-    EXPECT_FALSE(picture.importsFrames(gpu::Device::ExternalFrame::Kind::PixelBuffer, gpu::Device::ExternalFrame::Format::Rgba8)) << "No engine drew the texture yet.";
-    picture.push(makeBuffer(gpu::Device::ExternalFrame::Kind::HardwareBuffer, 4, releases, 0.0));
+    EXPECT_FALSE(picture.importsFrames(gpu::FrameKind::PixelBuffer, gpu::FrameFormat::Rgba8)) << "No engine drew the texture yet.";
+    picture.push(makeBuffer(gpu::FrameKind::HardwareBuffer, 4, releases, 0.0));
     try {
         (void)picture.update(device);
         ADD_FAILURE() << "The update shows a buffer that the device does not import.";
@@ -178,11 +178,11 @@ TEST_F(ExternalTextureTest, RefusesAKindOfBufferThatTheGraphicsApiDoesNotImport)
     }
 
     EXPECT_EQ(releases.load(), 1);
-    EXPECT_TRUE(picture.importsFrames(gpu::Device::ExternalFrame::Kind::PixelBuffer, gpu::Device::ExternalFrame::Format::Rgba8));
-    EXPECT_FALSE(picture.importsFrames(gpu::Device::ExternalFrame::Kind::HardwareBuffer, gpu::Device::ExternalFrame::Format::Rgba8));
+    EXPECT_TRUE(picture.importsFrames(gpu::FrameKind::PixelBuffer, gpu::FrameFormat::Rgba8));
+    EXPECT_FALSE(picture.importsFrames(gpu::FrameKind::HardwareBuffer, gpu::FrameFormat::Rgba8));
 
     try {
-        picture.push(makeBuffer(gpu::Device::ExternalFrame::Kind::HardwareBuffer, 4, releases, 1.0));
+        picture.push(makeBuffer(gpu::FrameKind::HardwareBuffer, 4, releases, 1.0));
         ADD_FAILURE() << "The push takes a buffer that the device of the last update does not import.";
     } catch (const std::invalid_argument& error) {
         EXPECT_EQ(error.what(), refusal);
@@ -190,7 +190,7 @@ TEST_F(ExternalTextureTest, RefusesAKindOfBufferThatTheGraphicsApiDoesNotImport)
 
     EXPECT_EQ(releases.load(), 2);
 
-    picture.push(makeBuffer(gpu::Device::ExternalFrame::Kind::PixelBuffer, 4, releases, 2.0));
+    picture.push(makeBuffer(gpu::FrameKind::PixelBuffer, 4, releases, 2.0));
     EXPECT_TRUE(picture.update(device));
     EXPECT_TRUE(picture.getTexture(device).getResource()->isFrame());
     EXPECT_EQ(releases.load(), 2);
@@ -206,8 +206,8 @@ TEST_F(ExternalTextureTest, RefusesTenBitVideoOnADeviceThatDrawsNoHalfFloats) {
     ExternalTexture picture(0, 0);
     const std::string refusal = "The graphics API \"direct3D11\" of this device does not draw frames of 10-bit video in two planes, so it cannot show the frame without a copy. Push the frame in a format that it draws, or its pixels.";
 
-    ExternalTexture::BufferFrame deep = makeBuffer(gpu::Device::ExternalFrame::Kind::SharedHandle, 4, releases, 0.0);
-    deep.frame.format = gpu::Device::ExternalFrame::Format::P010;
+    ExternalTexture::BufferFrame deep = makeBuffer(gpu::FrameKind::SharedHandle, 4, releases, 0.0);
+    deep.frame.format = gpu::FrameFormat::P010;
     picture.push(std::move(deep));
     try {
         (void)picture.update(device);
@@ -218,8 +218,8 @@ TEST_F(ExternalTextureTest, RefusesTenBitVideoOnADeviceThatDrawsNoHalfFloats) {
 
     EXPECT_EQ(releases.load(), 1);
 
-    ExternalTexture::BufferFrame again = makeBuffer(gpu::Device::ExternalFrame::Kind::SharedHandle, 4, releases, 1.0);
-    again.frame.format = gpu::Device::ExternalFrame::Format::P010;
+    ExternalTexture::BufferFrame again = makeBuffer(gpu::FrameKind::SharedHandle, 4, releases, 1.0);
+    again.frame.format = gpu::FrameFormat::P010;
     try {
         picture.push(std::move(again));
         ADD_FAILURE() << "The push takes a format that the device of the last update does not draw.";
@@ -229,8 +229,8 @@ TEST_F(ExternalTextureTest, RefusesTenBitVideoOnADeviceThatDrawsNoHalfFloats) {
 
     EXPECT_EQ(releases.load(), 2);
 
-    ExternalTexture::BufferFrame colors = makeBuffer(gpu::Device::ExternalFrame::Kind::SharedHandle, 4, releases, 2.0);
-    colors.frame.format = gpu::Device::ExternalFrame::Format::Bgra8;
+    ExternalTexture::BufferFrame colors = makeBuffer(gpu::FrameKind::SharedHandle, 4, releases, 2.0);
+    colors.frame.format = gpu::FrameFormat::Bgra8;
     picture.push(std::move(colors));
     EXPECT_TRUE(picture.update(device));
     EXPECT_EQ(picture.getTexture(device).getResource()->getFormat(), gpu::Device::PixelFormat::Rgba8);

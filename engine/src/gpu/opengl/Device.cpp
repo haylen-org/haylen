@@ -229,13 +229,13 @@ void Device::readCapabilities() {
 
     // A context with the extensions of EGL for the buffers of the platform samples the video frames of producers in those buffers, and WebGL2 copies the video frames of the page on the GPU.
     if (frameBuffers->isSupported()) {
-        capabilities.frameImports = static_cast<std::uint8_t>(1U << static_cast<unsigned>(ExternalFrame::Kind::HardwareBuffer));
-        capabilities.frameFormats = static_cast<std::uint8_t>(1U << static_cast<unsigned>(ExternalFrame::Format::Rgba8));
+        capabilities.frameImports = static_cast<std::uint8_t>(1U << static_cast<unsigned>(FrameKind::HardwareBuffer));
+        capabilities.frameFormats = static_cast<std::uint8_t>(1U << static_cast<unsigned>(FrameFormat::Rgba8));
     }
 
     if (gl.texImageVideoFrame != nullptr) {
-        capabilities.frameImports = static_cast<std::uint8_t>(1U << static_cast<unsigned>(ExternalFrame::Kind::VideoFrame));
-        capabilities.frameFormats = static_cast<std::uint8_t>(1U << static_cast<unsigned>(ExternalFrame::Format::Rgba8));
+        capabilities.frameImports = static_cast<std::uint8_t>(1U << static_cast<unsigned>(FrameKind::VideoFrame));
+        capabilities.frameFormats = static_cast<std::uint8_t>(1U << static_cast<unsigned>(FrameFormat::Rgba8));
     }
 
     capabilities.gpuTiming = timer.isAvailable();
@@ -769,7 +769,7 @@ Device::Image Device::importFrame(ExternalFrame&& desc) {
         return {};
     }
 
-    if (desc.kind == ExternalFrame::Kind::VideoFrame) {
+    if (desc.kind == FrameKind::VideoFrame) {
         return importPageFrame(desc, description);
     }
 

@@ -969,7 +969,8 @@
           "errors": ["invalid", "unsupported"],
           "parameters": [
             {"name": "image", "type": "struct<CameraImage>", "documentation": "Where the image lies in the view."},
-            {"name": "frame", "type": "struct<platform.VideoStream.GpuFrame>", "documentation": "The image."},
+            {"name": "frame", "type": "struct<gpu.PlatformFrame>", "documentation": "The image."},
+            {"name": "timestamp", "type": "f64", "documentation": "The time of the image in seconds, on the clock of the runtime."},
             {"name": "released", "type": "callback<CameraReleased>", "documentation": "The callback that hears when the engine lets go of the buffer."}
           ]
         },

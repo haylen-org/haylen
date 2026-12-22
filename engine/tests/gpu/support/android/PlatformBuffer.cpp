@@ -31,8 +31,8 @@ class PlatformBuffer::Native final {
 };
 
 // The buffer is one that the GPU samples and the CPU writes, as the buffers that a plugin draws or decodes into are.
-PlatformBuffer::PlatformBuffer(const gpu::Device&, gpu::Device::ExternalFrame::Kind kind, int width, int height, math::Color color) : native(std::make_unique<Native>()), bufferKind(kind), bufferWidth(width), bufferHeight(height) {
-    if (kind != gpu::Device::ExternalFrame::Kind::HardwareBuffer) {
+PlatformBuffer::PlatformBuffer(const gpu::Device&, gpu::FrameKind kind, int width, int height, math::Color color) : native(std::make_unique<Native>()), bufferKind(kind), bufferWidth(width), bufferHeight(height) {
+    if (kind != gpu::FrameKind::HardwareBuffer) {
         throw std::runtime_error("The GPU tests make only hardware buffers on Android.");
     }
 
@@ -69,7 +69,7 @@ gpu::Device::ExternalFrame PlatformBuffer::makeFrame() {
     AHardwareBuffer* buffer = native->buffer;
     AHardwareBuffer_acquire(buffer);
     // clang-format off
-    return {.kind = bufferKind, .handle = reinterpret_cast<std::uintptr_t>(buffer), .width = bufferWidth, .height = bufferHeight, .format = gpu::Device::ExternalFrame::Format::Rgba8, .release = [this, buffer]() {
+    return {.kind = bufferKind, .handle = reinterpret_cast<std::uintptr_t>(buffer), .width = bufferWidth, .height = bufferHeight, .format = gpu::FrameFormat::Rgba8, .release = [this, buffer]() {
         AHardwareBuffer_release(buffer);
         ++releases;
     }};

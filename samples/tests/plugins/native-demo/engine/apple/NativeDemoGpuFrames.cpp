@@ -28,7 +28,7 @@ struct NativeDemoGpuFrames::Native {
 };
 
 std::uint32_t NativeDemoGpuFrames::getKind() const noexcept {
-    return HAYLEN_PLATFORM_VIDEO_STREAM_BUFFER_KIND_PIXEL_BUFFER;
+    return HAYLEN_GPU_FRAME_KIND_PIXEL_BUFFER;
 }
 
 std::shared_ptr<NativeDemoGpuFrames::Native> NativeDemoGpuFrames::open(std::uint64_t, std::uint32_t width, std::uint32_t height) {
@@ -52,7 +52,7 @@ std::shared_ptr<NativeDemoGpuFrames::Native> NativeDemoGpuFrames::open(std::uint
 }
 
 // The processor writes the rows into the locked buffer, whose writes are done once it unlocks, so the frame needs no fence.
-void NativeDemoGpuFrames::fill(Native& native, std::size_t index, std::span<const std::uint8_t> pixels, HaylenPlatformVideoStreamGpuFrame& frame) {
+void NativeDemoGpuFrames::fill(Native& native, std::size_t index, std::span<const std::uint8_t> pixels, HaylenGpuPlatformFrame& frame) {
     CVPixelBufferRef buffer = native.buffers[index];
     if (CVPixelBufferLockBaseAddress(buffer, 0) != kCVReturnSuccess) {
         throw std::runtime_error("CoreVideo locked no pixel buffer of the video.");

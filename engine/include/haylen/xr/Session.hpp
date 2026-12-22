@@ -413,7 +413,7 @@ class Session final {
     void trackAnchor(std::uint32_t source, const TrackingClient::Anchor& anchor);
     void loseAnchor(std::uint32_t source, std::uint64_t key);
     void trackHits(std::uint32_t source, std::uint64_t key, std::span<const HaylenXrTrackingHit> published);
-    void trackCamera(std::uint32_t source, const TrackingClient::CameraImage& image, const platform::VideoStreamClient::GpuFrame& frame, HaylenCallback released);
+    void trackCamera(std::uint32_t source, const TrackingClient::CameraImage& image, const gpu::PlatformFrame& frame, double timestamp, HaylenCallback released);
     void trackCameraPixels(std::uint32_t source, const TrackingClient::CameraImage& image, const TrackingClient::CameraPixels& pixels);
     [[nodiscard]] platform::VideoStream& findCamera(std::uint32_t source, const TrackingClient::CameraImage& image);
     void loseCamera(std::uint32_t source, std::uint32_t view);

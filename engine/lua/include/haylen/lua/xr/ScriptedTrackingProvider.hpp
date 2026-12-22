@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `fd1e94be7c1980e8aea7de52b0f5664623e8feb981a5061bd21cf5a84eabb353`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `13b3afbaa3214a3ed3173c6c7f1a0939638a33aece261518fd1a861931468168`.
 #pragma once
 
 #include <cstddef>
@@ -8,11 +8,11 @@
 #include <string_view>
 
 #include "haylen/core/ContractValues.hpp"
+#include "haylen/gpu/PlatformFrame.hpp"
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
-#include "haylen/platform/VideoStreamClient.hpp"
 #include "haylen/xr/SessionClient.hpp"
 #include "haylen/xr/TrackingClient.hpp"
 #include "haylen/xr/TrackingProvider.hpp"
@@ -120,13 +120,14 @@ class ScriptedTrackingProvider final : public haylen::xr::TrackingProvider, publ
         // clang-format on
     }
 
-    void setCamera(const haylen::xr::TrackingClient::CameraImage& image, const haylen::platform::VideoStreamClient::GpuFrame& frame, HaylenCallback released) override {
+    void setCamera(const haylen::xr::TrackingClient::CameraImage& image, const haylen::gpu::PlatformFrame& frame, double timestamp, HaylenCallback released) override {
         // clang-format off
         runMethod("setCamera", [&](lua_State* L) {
             pushXrTrackingCameraImage(L, image);
-            pushPlatformVideoStreamGpuFrame(L, frame);
+            pushGpuPlatformFrame(L, frame);
+            haylen::lua::Stack::push(L, timestamp);
             haylen::lua::ContractValues::pushCallback(L, released, &callXrTrackingCameraReleased);
-            callCompleting(L, 3);
+            callCompleting(L, 4);
         });
         // clang-format on
     }
@@ -193,8 +194,8 @@ class ScriptedTrackingProvider final : public haylen::xr::TrackingProvider, publ
         callback.invoke(converted.header);
     }
 
-    static void pushPlatformVideoStreamGpuFrame(lua_State* L, const haylen::platform::VideoStreamClient::GpuFrame& value) {
-        lua_createtable(L, 0, 16);
+    static void pushGpuPlatformFrame(lua_State* L, const haylen::gpu::PlatformFrame& value) {
+        lua_createtable(L, 0, 15);
         haylen::lua::Stack::push(L, value.kind);
         lua_setfield(L, -2, "kind");
         haylen::lua::Stack::push(L, value.handle);
@@ -225,8 +226,6 @@ class ScriptedTrackingProvider final : public haylen::xr::TrackingProvider, publ
         lua_setfield(L, -2, "fence");
         haylen::lua::Stack::push(L, value.fenceValue);
         lua_setfield(L, -2, "fenceValue");
-        haylen::lua::Stack::push(L, value.timestamp);
-        lua_setfield(L, -2, "timestamp");
     }
 
     static void pushU32List(lua_State* L, std::span<const uint32_t> items) {

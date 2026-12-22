@@ -65,29 +65,29 @@ using ExternalFrame = haylen::gpu::Device::ExternalFrame;
 
 // The format and the range of a pixel buffer come from its pixel format, and the matrix of its video from its attachment, which the camera and the decoders of the system set, or BT.709 without one.
 + (std::optional<ExternalFrame>)describePixelBuffer:(CVPixelBufferRef)pixelBuffer {
-    ExternalFrame frame{.kind = ExternalFrame::Kind::PixelBuffer};
+    ExternalFrame frame{.kind = haylen::gpu::FrameKind::PixelBuffer};
     switch (CVPixelBufferGetPixelFormatType(pixelBuffer)) {
     case kCVPixelFormatType_32RGBA:
-        frame.format = ExternalFrame::Format::Rgba8;
+        frame.format = haylen::gpu::FrameFormat::Rgba8;
         break;
     case kCVPixelFormatType_32BGRA:
-        frame.format = ExternalFrame::Format::Bgra8;
+        frame.format = haylen::gpu::FrameFormat::Bgra8;
         break;
     case kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange:
-        frame.format = ExternalFrame::Format::Nv12;
-        frame.range = ExternalFrame::Range::Video;
+        frame.format = haylen::gpu::FrameFormat::Nv12;
+        frame.range = haylen::gpu::ColorRange::Video;
         break;
     case kCVPixelFormatType_420YpCbCr8BiPlanarFullRange:
-        frame.format = ExternalFrame::Format::Nv12;
-        frame.range = ExternalFrame::Range::Full;
+        frame.format = haylen::gpu::FrameFormat::Nv12;
+        frame.range = haylen::gpu::ColorRange::Full;
         break;
     case kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange:
-        frame.format = ExternalFrame::Format::P010;
-        frame.range = ExternalFrame::Range::Video;
+        frame.format = haylen::gpu::FrameFormat::P010;
+        frame.range = haylen::gpu::ColorRange::Video;
         break;
     case kCVPixelFormatType_420YpCbCr10BiPlanarFullRange:
-        frame.format = ExternalFrame::Format::P010;
-        frame.range = ExternalFrame::Range::Full;
+        frame.format = haylen::gpu::FrameFormat::P010;
+        frame.range = haylen::gpu::ColorRange::Full;
         break;
     default:
         return std::nullopt;
@@ -97,16 +97,16 @@ using ExternalFrame = haylen::gpu::Device::ExternalFrame;
         return frame;
     }
 
-    frame.matrix = ExternalFrame::Matrix::Bt709;
+    frame.matrix = haylen::gpu::ColorMatrix::Bt709;
     const CFTypeRef matrix = CVBufferCopyAttachment(pixelBuffer, kCVImageBufferYCbCrMatrixKey, nullptr);
     if (matrix == nullptr) {
         return frame;
     }
 
     if (CFEqual(matrix, kCVImageBufferYCbCrMatrix_ITU_R_601_4)) {
-        frame.matrix = ExternalFrame::Matrix::Bt601;
+        frame.matrix = haylen::gpu::ColorMatrix::Bt601;
     } else if (CFEqual(matrix, kCVImageBufferYCbCrMatrix_ITU_R_2020)) {
-        frame.matrix = ExternalFrame::Matrix::Bt2020;
+        frame.matrix = haylen::gpu::ColorMatrix::Bt2020;
     }
 
     CFRelease(matrix);

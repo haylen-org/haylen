@@ -12,6 +12,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "graphics/PlatformFrames.hpp"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -539,11 +540,10 @@ void Session::trackHits(std::uint32_t source, std::uint64_t key, std::span<const
 }
 
 // The camera of a view keeps one stream while a source publishes it, whose texture the device made at once, so the stream refuses a buffer that the graphics API does not import while the runtime still hears it.
-void Session::trackCamera(std::uint32_t source, const TrackingClient::CameraImage& image, const platform::VideoStreamClient::GpuFrame& frame, HaylenCallback released) {
+void Session::trackCamera(std::uint32_t source, const TrackingClient::CameraImage& image, const gpu::PlatformFrame& frame, double timestamp, HaylenCallback released) {
     const std::uint32_t view = image.view;
-    const double timestamp = frame.timestamp;
     // clang-format off
-    gpu::Device::ExternalFrame made = platform::PushedFrames::make(frame, [callback = core::ContractCallback(released), view, timestamp]() {
+    gpu::Device::ExternalFrame made = graphics::PlatformFrames::make(frame, [callback = core::ContractCallback(released), view, timestamp]() {
         const HaylenXrTrackingCameraReleased arguments = TrackingClient::CameraReleased::toC({.view = view, .timestamp = timestamp});
         callback.invoke(arguments.header);
     });

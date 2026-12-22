@@ -1021,9 +1021,9 @@ TEST_P(GpuTextureTest, SamplesFramesOfEveryBufferThatTheDeviceImports) {
         GTEST_SKIP() << "The graphics API of this device imports no buffer of the platform.";
     }
 
-    constexpr std::array<Device::ExternalFrame::Kind, 5> kinds{Device::ExternalFrame::Kind::PixelBuffer, Device::ExternalFrame::Kind::HardwareBuffer, Device::ExternalFrame::Kind::VideoFrame, Device::ExternalFrame::Kind::SharedHandle, Device::ExternalFrame::Kind::DmaBuf};
+    constexpr std::array<FrameKind, 6> kinds{FrameKind::PixelBuffer, FrameKind::IoSurface, FrameKind::HardwareBuffer, FrameKind::VideoFrame, FrameKind::SharedHandle, FrameKind::DmaBuf};
     const Device::Sampler sampler = makeSampler(kNearest);
-    for (const Device::ExternalFrame::Kind kind : kinds) {
+    for (const FrameKind kind : kinds) {
         if (!capabilities().hasFrameImport(kind)) {
             continue;
         }

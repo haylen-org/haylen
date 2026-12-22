@@ -773,11 +773,11 @@ void Device::replaceTexture(const Texture& texture, gpu::Device::ExternalFrame&&
     ++resource->revision;
 }
 
-std::string Device::getFrameRefusal(gpu::Api api, gpu::Device::ExternalFrame::Kind kind) {
+std::string Device::getFrameRefusal(gpu::Api api, gpu::FrameKind kind) {
     return std::format("The graphics API \"{}\" of this device does not show {}, so it cannot show the frame without a copy. Push the pixels of the frame instead.", core::EnumNames<gpu::Api>::name(api), kFrameKindPhrases[static_cast<std::size_t>(kind)]);
 }
 
-std::string Device::getFrameRefusal(gpu::Api api, gpu::Device::ExternalFrame::Format format) {
+std::string Device::getFrameRefusal(gpu::Api api, gpu::FrameFormat format) {
     return std::format("The graphics API \"{}\" of this device does not draw {}, so it cannot show the frame without a copy. Push the frame in a format that it draws, or its pixels.", core::EnumNames<gpu::Api>::name(api), kFrameFormatPhrases[static_cast<std::size_t>(format)]);
 }
 
@@ -787,7 +787,7 @@ std::uint8_t Device::getFrameFormats(const gpu::Device::Capabilities& capabiliti
         return capabilities.frameFormats;
     }
 
-    return capabilities.frameFormats & static_cast<std::uint8_t>(~(1U << static_cast<unsigned>(gpu::Device::ExternalFrame::Format::P010)));
+    return capabilities.frameFormats & static_cast<std::uint8_t>(~(1U << static_cast<unsigned>(gpu::FrameFormat::P010)));
 }
 
 void Device::refuseFrame(gpu::Device::ExternalFrame& frame, const std::string& message) {

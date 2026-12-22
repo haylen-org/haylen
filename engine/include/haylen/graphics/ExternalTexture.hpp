@@ -47,7 +47,7 @@ class ExternalTexture final {
     void push(BufferFrame&& frame);
 
     // Whether the graphics API of the last engine that drew the texture imports frames of the kind and the format, from any thread, which is `false` until an engine drew it, so a producer that can hand over pixels instead, such as a web page, picks the buffer only where it shows.
-    [[nodiscard]] bool importsFrames(gpu::Device::ExternalFrame::Kind kind, gpu::Device::ExternalFrame::Format format) const noexcept;
+    [[nodiscard]] bool importsFrames(gpu::FrameKind kind, gpu::FrameFormat format) const noexcept;
 
     // Whether a frame arrived that the next update uploads.
     [[nodiscard]] bool hasNewFrame();

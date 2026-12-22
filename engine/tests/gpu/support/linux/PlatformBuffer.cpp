@@ -68,9 +68,9 @@ class PlatformBuffer::Native final {
 };
 
 // The DMA-BUF is the memory of a linear image that the device of the test exports and the processor fills, as a decoder of video hands its frames over, without a fence, since the processor wrote it before the frame exists.
-PlatformBuffer::PlatformBuffer(const gpu::Device& importer, gpu::Device::ExternalFrame::Kind kind, int width, int height, math::Color color) : bufferKind(kind), bufferWidth(width), bufferHeight(height) {
+PlatformBuffer::PlatformBuffer(const gpu::Device& importer, gpu::FrameKind kind, int width, int height, math::Color color) : bufferKind(kind), bufferWidth(width), bufferHeight(height) {
     const gpu::NativeHandles handles = importer.getNativeHandles();
-    if (kind != gpu::Device::ExternalFrame::Kind::DmaBuf || handles.api != gpu::Api::Vulkan) {
+    if (kind != gpu::FrameKind::DmaBuf || handles.api != gpu::Api::Vulkan) {
         throw std::runtime_error("The GPU tests make only DMA-BUFs of Vulkan on Linux.");
     }
 
@@ -115,7 +115,7 @@ PlatformBuffer::~PlatformBuffer() = default;
 
 // The test keeps its descriptor open while the frame lives, as a producer that hands its DMA-BUFs to the engine does.
 gpu::Device::ExternalFrame PlatformBuffer::makeFrame() {
-    return {.kind = bufferKind, .handle = static_cast<std::uint64_t>(native->descriptor), .width = bufferWidth, .height = bufferHeight, .format = gpu::Device::ExternalFrame::Format::Rgba8, .stride = static_cast<std::uint32_t>(native->plane.rowPitch), .offset = static_cast<std::uint32_t>(native->plane.offset), .modifier = Native::kLinear, .release = [this]() { ++releases; }};
+    return {.kind = bufferKind, .handle = static_cast<std::uint64_t>(native->descriptor), .width = bufferWidth, .height = bufferHeight, .format = gpu::FrameFormat::Rgba8, .stride = static_cast<std::uint32_t>(native->plane.rowPitch), .offset = static_cast<std::uint32_t>(native->plane.offset), .modifier = Native::kLinear, .release = [this]() { ++releases; }};
 }
 
 } // namespace haylen::test

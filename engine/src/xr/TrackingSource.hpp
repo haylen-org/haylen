@@ -29,7 +29,7 @@ class TrackingSource final : public TrackingProvider {
     void setAnchor(const TrackingClient::Anchor& anchor) override;
     void removeAnchor(std::uint64_t id) override;
     void setHits(std::uint64_t test, std::span<const HaylenXrTrackingHit> hits) override;
-    void setCamera(const TrackingClient::CameraImage& image, const platform::VideoStreamClient::GpuFrame& frame, HaylenCallback released) override;
+    void setCamera(const TrackingClient::CameraImage& image, const gpu::PlatformFrame& frame, double timestamp, HaylenCallback released) override;
     void setCameraPixels(const TrackingClient::CameraImage& image, const TrackingClient::CameraPixels& pixels) override;
     void removeCamera(std::uint32_t view) override;
     void setLight(const TrackingClient::Light& light, std::span<const HaylenVec3> harmonics) override;

@@ -40,8 +40,8 @@ void TrackingSource::setHits(std::uint64_t test, std::span<const HaylenXrTrackin
     session.trackHits(source, test, hits);
 }
 
-void TrackingSource::setCamera(const TrackingClient::CameraImage& image, const platform::VideoStreamClient::GpuFrame& frame, HaylenCallback released) {
-    session.trackCamera(source, image, frame, released);
+void TrackingSource::setCamera(const TrackingClient::CameraImage& image, const gpu::PlatformFrame& frame, double timestamp, HaylenCallback released) {
+    session.trackCamera(source, image, frame, timestamp, released);
 }
 
 void TrackingSource::setCameraPixels(const TrackingClient::CameraImage& image, const TrackingClient::CameraPixels& pixels) {

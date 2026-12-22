@@ -37,8 +37,8 @@ class YcbcrConversions final {
     };
 
     // The model and the range of Vulkan that convert the colors of a frame of the matrix and the range of the contract.
-    [[nodiscard]] static VkSamplerYcbcrModelConversion toModel(gpu::Device::ExternalFrame::Matrix matrix) noexcept;
-    [[nodiscard]] static VkSamplerYcbcrRange toRange(gpu::Device::ExternalFrame::Range range) noexcept;
+    [[nodiscard]] static VkSamplerYcbcrModelConversion toModel(gpu::ColorMatrix matrix) noexcept;
+    [[nodiscard]] static VkSamplerYcbcrRange toRange(gpu::ColorRange range) noexcept;
 
     explicit YcbcrConversions(const Context& owner) noexcept : context(owner) {}
     ~YcbcrConversions();

@@ -64,8 +64,8 @@ class NativeDemoDesktop final {
 #endif
     static constexpr std::size_t kMaxWaits = 32;
 
-    // The names of the kinds of buffers of the video, in the order of `HaylenPlatformVideoStreamBufferKind`.
-    static constexpr std::array<std::string_view, 5> kBufferKinds{"pixelBuffer", "hardwareBuffer", "videoFrame", "sharedHandle", "dmaBuf"};
+    // The names of the kinds of buffers of the video, in the order of `HaylenGpuFrameKind`.
+    static constexpr std::array<std::string_view, 6> kBufferKinds{"pixelBuffer", "ioSurface", "hardwareBuffer", "videoFrame", "sharedHandle", "dmaBuf"};
     static constexpr int kMaxFrameSide = 2048;
 
     // The tone of the audio stream, 16-bit mono samples a tenth of a second ahead of the clock.

@@ -214,7 +214,7 @@ void NativeDemoServices::pushVideo(HaylenObject stream, std::span<const std::uin
 }
 
 bool NativeDemoServices::importsGpuFrames(HaylenObject stream, std::uint32_t kind) {
-    return static_cast<const HaylenPlatformVideoStreamTable*>(stream.table)->importsGpuFrames(stream.self, kind, HAYLEN_PLATFORM_VIDEO_STREAM_BUFFER_FORMAT_BGRA8);
+    return static_cast<const HaylenPlatformVideoStreamTable*>(stream.table)->importsGpuFrames(stream.self, kind, HAYLEN_GPU_FRAME_FORMAT_BGRA8);
 }
 
 void NativeDemoServices::pushAudio(HaylenObject stream, std::span<const std::int16_t> samples) {

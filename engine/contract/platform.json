@@ -753,69 +753,7 @@
       "name": "VideoStream",
       "documentation": "A video stream of a plugin, which the app draws through `videoStream` of the handle of the plugin and which keeps only the newest frame. It lives as long as the process, so the plugin keeps it for good.",
       "lua": {"module": "haylen.bridge"},
-      "enums": [
-        {
-          "name": "BufferKind",
-          "documentation": "The buffers of the platforms that hold frames on the GPU.",
-          "values": [
-            {"name": "pixelBuffer", "documentation": "A `CVPixelBufferRef` over an IOSurface of an Apple platform."},
-            {"name": "hardwareBuffer", "documentation": "An `AHardwareBuffer*` of Android."},
-            {"name": "videoFrame", "documentation": "The id of a `VideoFrame` of a web page that the web runtime of the engine holds."},
-            {"name": "sharedHandle", "documentation": "The NT handle of a shared texture of Direct3D 11 on Windows."},
-            {"name": "dmaBuf", "documentation": "The file descriptor of a DMA-BUF of one plane on Linux."}
-          ]
-        },
-        {
-          "name": "BufferFormat",
-          "documentation": "The pixel formats of the buffers of frames on the GPU: colors of four bytes per pixel in one plane, or video in a luma plane and a chroma plane of half the width and height.",
-          "values": [
-            {"name": "rgba8", "documentation": "Red, green, blue and alpha, one byte each."},
-            {"name": "bgra8", "documentation": "Blue, green, red and alpha, one byte each."},
-            {"name": "nv12", "documentation": "Video of 8 bits, a byte of luma per pixel and the two bytes of the blue and red chroma of each block of two by two pixels."},
-            {"name": "p010", "documentation": "Video of 10 bits in the high bits of 16, as `nv12` lays them out with two bytes for each value."}
-          ]
-        },
-        {
-          "name": "ColorMatrix",
-          "documentation": "The colors of the primaries that the luma and chroma of a video frame encode.",
-          "values": [
-            {"name": "bt601", "documentation": "The matrix of standard definition video, ITU-R BT.601."},
-            {"name": "bt709", "documentation": "The matrix of high definition video, ITU-R BT.709."},
-            {"name": "bt2020", "documentation": "The matrix of ultra high definition video, ITU-R BT.2020."}
-          ]
-        },
-        {
-          "name": "ColorRange",
-          "documentation": "The span of the values of the luma and chroma of a video frame.",
-          "values": [
-            {"name": "video", "documentation": "Luma from 16 to 235 and chroma from 16 to 240 in 8 bits, as video carries them."},
-            {"name": "full", "documentation": "Every value of their bits, as cameras often write them."}
-          ]
-        }
-      ],
       "structs": [
-        {
-          "name": "GpuFrame",
-          "documentation": "A frame of the stream in a buffer of the platform, which the GPU converts into the image of the stream without a copy of its pixels on the CPU. The producer keeps the buffer as it is until the callback of `pushGpuFrame` hears that the engine let go of it.",
-          "fields": [
-            {"name": "kind", "type": "enum<BufferKind>", "documentation": "The kind of the buffer."},
-            {"name": "handle", "type": "u64", "documentation": "The buffer, as its kind says."},
-            {"name": "width", "type": "u32", "documentation": "The width in pixels."},
-            {"name": "height", "type": "u32", "documentation": "The height in pixels."},
-            {"name": "format", "type": "enum<BufferFormat>", "documentation": "The pixel format of the buffer, whatever the format of the stream."},
-            {"name": "matrix", "type": "enum<ColorMatrix>", "documentation": "The matrix of the colors of a frame of video, and `bt601` for the colors of the other formats, which ignore it."},
-            {"name": "range", "type": "enum<ColorRange>", "documentation": "The range of the values of a frame of video, and `video` for the colors of the other formats, which ignore it."},
-            {"name": "stride", "type": "u32", "documentation": "The bytes from the start of one row of the first plane of a DMA-BUF to the start of the next, and 0 for the other kinds."},
-            {"name": "offset", "type": "u32", "documentation": "The bytes before the first pixel of the first plane of a DMA-BUF, and 0 for the other kinds."},
-            {"name": "chromaHandle", "type": "i64", "documentation": "The file descriptor of the chroma plane of a DMA-BUF of video, and -1 where it shares the file descriptor of `handle` and for the other kinds."},
-            {"name": "chromaStride", "type": "u32", "documentation": "The bytes from the start of one row of the chroma plane of a DMA-BUF of video to the start of the next, and 0 for the other kinds."},
-            {"name": "chromaOffset", "type": "u32", "documentation": "The bytes before the chroma plane of a DMA-BUF of video in its file, and 0 for the other kinds."},
-            {"name": "modifier", "type": "u64", "documentation": "The format modifier of the layout of a DMA-BUF, and 0 for linear rows and the other kinds."},
-            {"name": "fence", "type": "i64", "documentation": "What the GPU waits for before it reads the frame, -1 for a frame that its producer finished: a sync file descriptor of Android or Linux or the NT handle of a shared fence of Direct3D, which the producer closes once the callback of `pushGpuFrame` runs."},
-            {"name": "fenceValue", "type": "u64", "documentation": "The value that a shared fence of Direct3D reaches once the frame is done, and 0 for the other fences."},
-            {"name": "timestamp", "type": "f64", "documentation": "The time of the frame in seconds, on a clock of the plugin's choice."}
-          ]
-        },
         {
           "name": "Released",
           "documentation": "A frame of a buffer that the engine let go of, which `pushGpuFrame` reports.",
@@ -851,7 +789,8 @@
           "thread": "any",
           "errors": ["invalid", "unsupported"],
           "parameters": [
-            {"name": "frame", "type": "struct<GpuFrame>", "documentation": "The frame."},
+            {"name": "frame", "type": "struct<gpu.PlatformFrame>", "documentation": "The frame."},
+            {"name": "timestamp", "type": "f64", "documentation": "The time of the frame in seconds, on a clock of the plugin's choice."},
             {"name": "released", "type": "callback<Released>", "documentation": "The callback that hears when the engine lets go of the buffer."}
           ]
         },
@@ -861,8 +800,8 @@
           "thread": "any",
           "errors": [],
           "parameters": [
-            {"name": "kind", "type": "enum<BufferKind>", "documentation": "The kind of the buffers."},
-            {"name": "format", "type": "enum<BufferFormat>", "documentation": "The pixel format of the buffers."}
+            {"name": "kind", "type": "enum<gpu.FrameKind>", "documentation": "The kind of the buffers."},
+            {"name": "format", "type": "enum<gpu.FrameFormat>", "documentation": "The pixel format of the buffers."}
           ],
           "returns": {"type": "bool", "documentation": "Whether `pushGpuFrame` takes such frames."}
         }

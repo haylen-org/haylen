@@ -18,7 +18,7 @@ class TextureResource;
 class StreamFrames final {
   public:
     // The format of the image that a frame of the format converts into: RGBA of 8 bits, or half floats for 10-bit video.
-    [[nodiscard]] static gpu::Device::PixelFormat getImageFormat(gpu::Device::ExternalFrame::Format format) noexcept;
+    [[nodiscard]] static gpu::Device::PixelFormat getImageFormat(gpu::FrameFormat format) noexcept;
 
     // Keeps the frame that the device imported for the image of the texture until the next conversion, in place of a frame of the texture that still waits.
     void queue(Device& device, const std::shared_ptr<TextureResource>& resource, GpuObject<gpu::Device::Image> frame);

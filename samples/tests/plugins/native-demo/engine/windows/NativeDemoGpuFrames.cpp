@@ -48,7 +48,7 @@ struct NativeDemoGpuFrames::Native {
 };
 
 std::uint32_t NativeDemoGpuFrames::getKind() const noexcept {
-    return HAYLEN_PLATFORM_VIDEO_STREAM_BUFFER_KIND_SHARED_HANDLE;
+    return HAYLEN_GPU_FRAME_KIND_SHARED_HANDLE;
 }
 
 // The textures share the GPU of the app, whose LUID the adapter holds, since Windows shares textures only between devices of one GPU.
@@ -95,7 +95,7 @@ std::shared_ptr<NativeDemoGpuFrames::Native> NativeDemoGpuFrames::open(std::uint
 }
 
 // The context copies the pixels into the texture on the GPU and signals the next value of the fence once the copy is done.
-void NativeDemoGpuFrames::fill(Native& native, std::size_t index, std::span<const std::uint8_t> pixels, HaylenPlatformVideoStreamGpuFrame& frame) {
+void NativeDemoGpuFrames::fill(Native& native, std::size_t index, std::span<const std::uint8_t> pixels, HaylenGpuPlatformFrame& frame) {
     const Native::Buffer& buffer = native.buffers[index];
     native.context->UpdateSubresource(buffer.texture.Get(), 0, nullptr, pixels.data(), native.width * 4, 0);
     ++native.fenceValue;

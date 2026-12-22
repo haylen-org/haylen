@@ -4,6 +4,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "graphics/PlatformFrames.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "platform/BoundaryGuard.hpp"
 #include "platform/PushedFrames.hpp"
@@ -52,10 +53,9 @@ void StreamsService::Video::push(const VideoStreamClient::Frame& frame) {
 }
 
 // The callback of the plugin hears the release through the guard of the boundary, so its failure becomes an error of the engine on the frame thread, and a frame that the stream refuses releases it before the error reaches the plugin.
-void StreamsService::Video::pushGpuFrame(const VideoStreamClient::GpuFrame& frame, HaylenCallback released) {
-    const double timestamp = frame.timestamp;
+void StreamsService::Video::pushGpuFrame(const gpu::PlatformFrame& frame, double timestamp, HaylenCallback released) {
     // clang-format off
-    gpu::Device::ExternalFrame made = PushedFrames::make(frame, [callback = core::ContractCallback(released), timestamp]() {
+    gpu::Device::ExternalFrame made = graphics::PlatformFrames::make(frame, [callback = core::ContractCallback(released), timestamp]() {
         Video::release(callback, timestamp);
     });
     // clang-format on
@@ -67,8 +67,8 @@ void StreamsService::Video::pushGpuFrame(const VideoStreamClient::GpuFrame& fram
     }
 }
 
-bool StreamsService::Video::importsGpuFrames(VideoStreamClient::BufferKind kind, VideoStreamClient::BufferFormat format) noexcept {
-    return PushedFrames::imports(*stream->getExternalTexture(), kind, format);
+bool StreamsService::Video::importsGpuFrames(gpu::FrameKind kind, gpu::FrameFormat format) noexcept {
+    return graphics::PlatformFrames::imports(*stream->getExternalTexture(), kind, format);
 }
 
 void StreamsService::Video::release(const core::ContractCallback& callback, double timestamp) noexcept {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `f3fc87ed8094d46265883f5b307c168380a815c529328e81eae1d75316e48520`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `5d3f707422d18348da62ad53f7b24711568df0062aa9c1f51086e54330d77501`.
 #pragma once
 
 #include <array>
@@ -12,10 +12,10 @@
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/gpu/PlatformFrame.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
-#include "haylen/platform/VideoStreamClient.hpp"
 #include "haylen/xr/SessionClient.hpp"
 
 namespace haylen::xr {
@@ -420,11 +420,11 @@ class TrackingClient final {
         failure.check(code, kName, "setHits");
     }
 
-    void setCamera(const TrackingClient::CameraImage& image, const haylen::platform::VideoStreamClient::GpuFrame& frame, HaylenCallback released) const {
+    void setCamera(const TrackingClient::CameraImage& image, const haylen::gpu::PlatformFrame& frame, double timestamp, HaylenCallback released) const {
         const HaylenXrTrackingCameraImage imageValue = TrackingClient::CameraImage::toC(image);
-        const HaylenPlatformVideoStreamGpuFrame frameValue = haylen::platform::VideoStreamClient::GpuFrame::toC(frame);
+        const HaylenGpuPlatformFrame frameValue = haylen::gpu::PlatformFrame::toC(frame);
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->setCamera(self, &imageValue, &frameValue, released, failure.getError());
+        const HaylenResult code = table->setCamera(self, &imageValue, &frameValue, timestamp, released, failure.getError());
         failure.check(code, kName, "setCamera");
     }
 

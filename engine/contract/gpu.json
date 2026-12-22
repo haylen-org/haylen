@@ -70,9 +70,69 @@
         {"name": "glx", "documentation": "GLX of X11."},
         {"name": "egl", "documentation": "EGL, as on Android and Wayland."}
       ]
+    },
+    {
+      "name": "FrameKind",
+      "documentation": "The buffers of the platforms that hold frames on the GPU, which a device samples without a copy of their pixels, such as the frames of a camera, a decoder of video or a renderer of a plugin.",
+      "values": [
+        {"name": "pixelBuffer", "documentation": "A `CVPixelBufferRef` over an IOSurface of an Apple platform."},
+        {"name": "ioSurface", "documentation": "An `IOSurfaceRef` of an Apple platform, such as a surface that another process shares."},
+        {"name": "hardwareBuffer", "documentation": "An `AHardwareBuffer*` of Android."},
+        {"name": "videoFrame", "documentation": "The id of a `VideoFrame` of a web page that the web runtime of the engine holds."},
+        {"name": "sharedHandle", "documentation": "The NT handle of a shared texture of Direct3D 11 on Windows."},
+        {"name": "dmaBuf", "documentation": "The file descriptor of the first plane of a DMA-BUF on Linux."}
+      ]
+    },
+    {
+      "name": "FrameFormat",
+      "documentation": "The pixel formats of the frames in buffers of the platform: colors of four bytes per pixel in one plane, or video in a luma plane and a chroma plane of half the width and height.",
+      "values": [
+        {"name": "rgba8", "documentation": "Red, green, blue and alpha, one byte each."},
+        {"name": "bgra8", "documentation": "Blue, green, red and alpha, one byte each."},
+        {"name": "nv12", "documentation": "Video of 8 bits, a byte of luma per pixel and the two bytes of the blue and red chroma of each block of two by two pixels."},
+        {"name": "p010", "documentation": "Video of 10 bits in the high bits of 16, as `nv12` lays them out with two bytes for each value."}
+      ]
+    },
+    {
+      "name": "ColorMatrix",
+      "documentation": "The colors of the primaries that the luma and chroma of a frame of video encode.",
+      "values": [
+        {"name": "bt601", "documentation": "The matrix of standard definition video, ITU-R BT.601."},
+        {"name": "bt709", "documentation": "The matrix of high definition video, ITU-R BT.709."},
+        {"name": "bt2020", "documentation": "The matrix of ultra high definition video, ITU-R BT.2020."}
+      ]
+    },
+    {
+      "name": "ColorRange",
+      "documentation": "The span of the values of the luma and chroma of a frame of video.",
+      "values": [
+        {"name": "video", "documentation": "Luma from 16 to 235 and chroma from 16 to 240 in 8 bits, as video carries them."},
+        {"name": "full", "documentation": "Every value of their bits, as cameras often write them."}
+      ]
     }
   ],
   "structs": [
+    {
+      "name": "PlatformFrame",
+      "documentation": "A frame in a buffer of the platform on the GPU, which the device samples without a copy of its pixels. The producer keeps the buffer as it is, and its fence open, until the engine tells that it let go of the frame.",
+      "fields": [
+        {"name": "kind", "type": "enum<FrameKind>", "documentation": "The kind of the buffer."},
+        {"name": "handle", "type": "u64", "documentation": "The buffer, as its kind says."},
+        {"name": "width", "type": "u32", "documentation": "The width in pixels."},
+        {"name": "height", "type": "u32", "documentation": "The height in pixels."},
+        {"name": "format", "type": "enum<FrameFormat>", "documentation": "The pixel format of the buffer."},
+        {"name": "matrix", "type": "enum<ColorMatrix>", "documentation": "The matrix of the colors of a frame of video, and `bt601` for the colors of the other formats, which ignore it."},
+        {"name": "range", "type": "enum<ColorRange>", "documentation": "The range of the values of a frame of video, and `video` for the colors of the other formats, which ignore it."},
+        {"name": "stride", "type": "u32", "documentation": "The bytes from the start of one row of the first plane of a DMA-BUF to the start of the next, and 0 for the other kinds."},
+        {"name": "offset", "type": "u32", "documentation": "The bytes before the first pixel of the first plane of a DMA-BUF, and 0 for the other kinds."},
+        {"name": "chromaHandle", "type": "i64", "documentation": "The file descriptor of the chroma plane of a DMA-BUF of video, and -1 where it shares the file descriptor of `handle` and for the other kinds."},
+        {"name": "chromaStride", "type": "u32", "documentation": "The bytes from the start of one row of the chroma plane of a DMA-BUF of video to the start of the next, and 0 for the other kinds."},
+        {"name": "chromaOffset", "type": "u32", "documentation": "The bytes before the chroma plane of a DMA-BUF of video in its file, and 0 for the other kinds."},
+        {"name": "modifier", "type": "u64", "documentation": "The format modifier of the layout of a DMA-BUF, and 0 for linear rows and the other kinds."},
+        {"name": "fence", "type": "i64", "documentation": "What the GPU waits for before it reads the frame, -1 for a frame that its producer finished: a sync file descriptor of Android or Linux or the NT handle of a shared fence of Direct3D, which the producer closes once the engine let go of the frame."},
+        {"name": "fenceValue", "type": "u64", "documentation": "The value that a shared fence of Direct3D reaches once the frame is done, and 0 for the other fences."}
+      ]
+    },
     {
       "name": "NativeHandles",
       "documentation": "The objects of the graphics API that a GPU device draws with, as the API of the system takes them, such as a pointer or a handle, which a runtime that draws with the same GPU takes, such as the XR runtime of the system when it opens a session. A field that the graphics API of the device does not have is 0.",
@@ -408,6 +468,8 @@
             {"name": "subgroups", "type": "bool", "documentation": "Whether programs whose fragment stages require subgroups run."},
             {"name": "multiview", "type": "bool", "documentation": "Whether programs whose vertex stages require multiview run."},
             {"name": "externalImages", "type": "bool", "documentation": "Whether the device draws into images that an owner outside it made."},
+            {"name": "frameImports", "type": "u32", "documentation": "The kinds of buffers of the platform whose frames the device samples without a copy, as bits whose values are 1 shifted left by the value of each `FrameKind`, 0 on a device that imports none."},
+            {"name": "frameFormats", "type": "u32", "documentation": "The formats of the frames that the device imports, as bits whose values are 1 shifted left by the value of each `FrameFormat`."},
             {"name": "maxUniformBlockSize", "type": "u64", "documentation": "The most bytes of one uniform block of a program."}
           ]
         }

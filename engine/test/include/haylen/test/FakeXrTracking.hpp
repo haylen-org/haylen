@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `177ff023d1ba296a97b48d21ccc6656da310c63feb745443ae091ada02b8d80e`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `0b5a02b783f1aba3dcd9f74f2f5c59ef3ea44274b46bbb0c74e15f98d1f59708`.
 #pragma once
 
 #include <functional>
@@ -23,7 +23,7 @@ class FakeXrTracking final : public haylen::xr::TrackingProvider {
         std::function<void(const haylen::xr::TrackingClient::Anchor& anchor)> setAnchor;
         std::function<void(std::uint64_t id)> removeAnchor;
         std::function<void(std::uint64_t test, std::span<const HaylenXrTrackingHit> hits)> setHits;
-        std::function<void(const haylen::xr::TrackingClient::CameraImage& image, const haylen::platform::VideoStreamClient::GpuFrame& frame, HaylenCallback released)> setCamera;
+        std::function<void(const haylen::xr::TrackingClient::CameraImage& image, const haylen::gpu::PlatformFrame& frame, double timestamp, HaylenCallback released)> setCamera;
         std::function<void(const haylen::xr::TrackingClient::CameraImage& image, const haylen::xr::TrackingClient::CameraPixels& pixels)> setCameraPixels;
         std::function<void(std::uint32_t view)> removeCamera;
         std::function<void(const haylen::xr::TrackingClient::Light& light, std::span<const HaylenVec3> harmonics)> setLight;
@@ -98,10 +98,10 @@ class FakeXrTracking final : public haylen::xr::TrackingProvider {
         }
     }
 
-    void setCamera(const haylen::xr::TrackingClient::CameraImage& image, const haylen::platform::VideoStreamClient::GpuFrame& frame, HaylenCallback released) override {
+    void setCamera(const haylen::xr::TrackingClient::CameraImage& image, const haylen::gpu::PlatformFrame& frame, double timestamp, HaylenCallback released) override {
         calls.emplace_back("setCamera");
         if (answers.setCamera) {
-            answers.setCamera(image, frame, released);
+            answers.setCamera(image, frame, timestamp, released);
             return;
         }
         haylen::core::ContractCallback(released).release();

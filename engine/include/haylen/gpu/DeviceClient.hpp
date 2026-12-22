@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `982709822061c3a64dd7245c4c1032577adfe5888421726afe666117cf9ea891`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `603b09e97c6ba3a3a30e25e63b01b053d86534eea0dc0969e4abc3833424ffb1`.
 #pragma once
 
 #include <cstdint>
@@ -56,6 +56,8 @@ class DeviceClient final {
         bool subgroups{};
         bool multiview{};
         bool externalImages{};
+        std::uint32_t frameImports{};
+        std::uint32_t frameFormats{};
         std::uint64_t maxUniformBlockSize{};
         const HaylenStruct* next = nullptr;
 
@@ -99,6 +101,8 @@ class DeviceClient final {
             result.subgroups = value.subgroups;
             result.multiview = value.multiview;
             result.externalImages = value.externalImages;
+            result.frameImports = value.frameImports;
+            result.frameFormats = value.frameFormats;
             result.maxUniformBlockSize = value.maxUniformBlockSize;
             return result;
         }
@@ -140,6 +144,8 @@ class DeviceClient final {
             result.subgroups = value.subgroups;
             result.multiview = value.multiview;
             result.externalImages = value.externalImages;
+            result.frameImports = value.frameImports;
+            result.frameFormats = value.frameFormats;
             result.maxUniformBlockSize = value.maxUniformBlockSize;
             result.next = value.header.next;
             return result;

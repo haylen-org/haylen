@@ -12,8 +12,8 @@
 
 namespace haylen::graphics {
 
-gpu::Device::PixelFormat StreamFrames::getImageFormat(gpu::Device::ExternalFrame::Format format) noexcept {
-    return format == gpu::Device::ExternalFrame::Format::P010 ? gpu::Device::PixelFormat::Rgba16Float : gpu::Device::PixelFormat::Rgba8;
+gpu::Device::PixelFormat StreamFrames::getImageFormat(gpu::FrameFormat format) noexcept {
+    return format == gpu::FrameFormat::P010 ? gpu::Device::PixelFormat::Rgba16Float : gpu::Device::PixelFormat::Rgba8;
 }
 
 // A newer frame of a texture replaces the one that waited, whose buffer goes back to its producer once the device destroys it, and the program starts preparing with the first frame.

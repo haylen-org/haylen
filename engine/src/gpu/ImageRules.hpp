@@ -27,9 +27,9 @@ class ImageRules final {
         bool external = false;
         bool framebuffer = false;
         bool frame = false;
-        Device::ExternalFrame::Format frameFormat = Device::ExternalFrame::Format::Rgba8;
-        std::optional<Device::ExternalFrame::Matrix> frameMatrix{};
-        std::optional<Device::ExternalFrame::Range> frameRange{};
+        FrameFormat frameFormat = FrameFormat::Rgba8;
+        std::optional<ColorMatrix> frameMatrix{};
+        std::optional<ColorRange> frameRange{};
         Device::Image viewed{};
         int baseMipLevel = 0;
         int baseLayer = 0;

@@ -19,6 +19,10 @@
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/PluginSet.hpp"
+#include "haylen/gpu/ColorMatrix.hpp"
+#include "haylen/gpu/FrameFormat.hpp"
+#include "haylen/gpu/FrameKind.hpp"
+#include "haylen/gpu/PlatformFrame.hpp"
 #include "haylen/platform/BridgeHandlerProvider.hpp"
 #include "haylen/platform/BridgeHandlersClient.hpp"
 #include "haylen/platform/BridgeHandlersProvider.hpp"
@@ -238,34 +242,30 @@ TEST_F(NativePartServicesTest, HandsTheBuffersOfGpuFramesBackToThePlugin) {
     std::vector<double> released;
     test::EngineFixture fixture;
     const VideoStreamClient video = fixture.engine().getClient<StreamsClient>().openVideo({.plugin = "camera", .name = "buffers", .format = StreamsClient::PixelFormat::Bgra8});
-    EXPECT_FALSE(video.importsGpuFrames(VideoStreamClient::BufferKind::HardwareBuffer, VideoStreamClient::BufferFormat::Rgba8)) << "No engine drew the stream yet.";
-    EXPECT_FALSE(video.importsGpuFrames(static_cast<VideoStreamClient::BufferKind>(9), VideoStreamClient::BufferFormat::Rgba8));
+    EXPECT_FALSE(video.importsGpuFrames(gpu::FrameKind::HardwareBuffer, gpu::FrameFormat::Rgba8)) << "No engine drew the stream yet.";
+    EXPECT_FALSE(video.importsGpuFrames(static_cast<gpu::FrameKind>(9), gpu::FrameFormat::Rgba8));
 
-    VideoStreamClient::GpuFrame frame{.kind = VideoStreamClient::BufferKind::HardwareBuffer, .handle = 1, .width = 4, .height = 2, .format = VideoStreamClient::BufferFormat::Rgba8, .fence = -1, .timestamp = 1.0};
-    video.pushGpuFrame(frame, hearReleases(released));
-    frame.timestamp = 2.0;
-    video.pushGpuFrame(frame, hearReleases(released));
+    gpu::PlatformFrame frame{.kind = gpu::FrameKind::HardwareBuffer, .handle = 1, .width = 4, .height = 2, .format = gpu::FrameFormat::Rgba8, .chromaHandle = -1, .fence = -1};
+    video.pushGpuFrame(frame, 1.0, hearReleases(released));
+    video.pushGpuFrame(frame, 2.0, hearReleases(released));
     EXPECT_EQ(released, std::vector<double>{1.0});
 
     frame.width = 0;
-    frame.timestamp = 3.0;
     try {
-        video.pushGpuFrame(frame, hearReleases(released));
+        video.pushGpuFrame(frame, 3.0, hearReleases(released));
         ADD_FAILURE() << "The stream takes a frame without a width.";
     } catch (const core::ContractError& error) {
         EXPECT_EQ(error.getResult(), HAYLEN_RESULT_INVALID);
     }
 
     frame.width = 4;
-    frame.kind = static_cast<VideoStreamClient::BufferKind>(9);
-    frame.timestamp = 4.0;
-    EXPECT_THROW(video.pushGpuFrame(frame, hearReleases(released)), core::ContractError);
+    frame.kind = static_cast<gpu::FrameKind>(9);
+    EXPECT_THROW(video.pushGpuFrame(frame, 4.0, hearReleases(released)), core::ContractError);
 
-    frame.kind = VideoStreamClient::BufferKind::HardwareBuffer;
-    frame.format = VideoStreamClient::BufferFormat::Nv12;
-    frame.matrix = static_cast<VideoStreamClient::ColorMatrix>(7);
-    frame.timestamp = 5.0;
-    EXPECT_THROW(video.pushGpuFrame(frame, hearReleases(released)), core::ContractError);
+    frame.kind = gpu::FrameKind::HardwareBuffer;
+    frame.format = gpu::FrameFormat::Nv12;
+    frame.matrix = static_cast<gpu::ColorMatrix>(7);
+    EXPECT_THROW(video.pushGpuFrame(frame, 5.0, hearReleases(released)), core::ContractError);
     EXPECT_EQ(released, (std::vector<double>{1.0, 3.0, 4.0, 5.0}));
 }
 

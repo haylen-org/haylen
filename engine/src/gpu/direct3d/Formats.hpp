@@ -25,10 +25,10 @@ class Formats final {
     [[nodiscard]] static DXGI_FORMAT getDepthFormat(PixelFormat format) noexcept;
 
     // Whether the shared texture of a producer in the resource format holds the pixels of a frame of the format: `DXGI_FORMAT_NV12` or `DXGI_FORMAT_P010` for video, and for colors the format of their view itself or its typeless family.
-    [[nodiscard]] static bool isFrameFormat(DXGI_FORMAT resource, Device::ExternalFrame::Format format) noexcept;
+    [[nodiscard]] static bool isFrameFormat(DXGI_FORMAT resource, FrameFormat format) noexcept;
 
     // The formats of the views of the luma and the chroma of a frame of video, through which Direct3D reads each plane of a texture of `DXGI_FORMAT_NV12` or `DXGI_FORMAT_P010`.
-    [[nodiscard]] static std::array<DXGI_FORMAT, 2> getPlaneFormats(Device::ExternalFrame::Format format) noexcept;
+    [[nodiscard]] static std::array<DXGI_FORMAT, 2> getPlaneFormats(FrameFormat format) noexcept;
     [[nodiscard]] static DXGI_FORMAT getVertexFormat(Device::VertexFormat format) noexcept;
 
     // The border color of a sampler as the four floats of its description.

@@ -38,8 +38,8 @@ class NullDevice final : public Device {
   public:
     static constexpr int kMaxImageSize = 16 * 1024;
 
-    // The bits of every kind of `ExternalFrame::Kind` and every format of `ExternalFrame::Format`, which the null device imports.
-    static constexpr std::uint8_t kFrameImports = 0x1F;
+    // The bits of every kind of `FrameKind` and every format of `FrameFormat`, which the null device imports.
+    static constexpr std::uint8_t kFrameImports = 0x3F;
     static constexpr std::uint8_t kFrameFormats = 0x0F;
     static constexpr int kMaxArrayLayers = 2048;
     static constexpr int kMaxVolumeSize = 2048;

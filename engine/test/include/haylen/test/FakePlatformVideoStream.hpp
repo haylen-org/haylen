@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `a7a3140872ecbf6a7d515c96daa8bf62b284e100151041638f883e4cac5f2fd5`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `789201f7aa080ba0845d49824b3017fdebd4e83c046f8a21ae05aa56d78bc13d`.
 #pragma once
 
 #include <functional>
@@ -15,8 +15,8 @@ class FakePlatformVideoStream final : public haylen::platform::VideoStreamProvid
   public:
     struct Answers {
         std::function<void(const haylen::platform::VideoStreamClient::Frame& frame)> push;
-        std::function<void(const haylen::platform::VideoStreamClient::GpuFrame& frame, HaylenCallback released)> pushGpuFrame;
-        std::function<bool(haylen::platform::VideoStreamClient::BufferKind kind, haylen::platform::VideoStreamClient::BufferFormat format)> importsGpuFrames;
+        std::function<void(const haylen::gpu::PlatformFrame& frame, double timestamp, HaylenCallback released)> pushGpuFrame;
+        std::function<bool(haylen::gpu::FrameKind kind, haylen::gpu::FrameFormat format)> importsGpuFrames;
     };
 
     Answers answers;
@@ -29,16 +29,16 @@ class FakePlatformVideoStream final : public haylen::platform::VideoStreamProvid
         }
     }
 
-    void pushGpuFrame(const haylen::platform::VideoStreamClient::GpuFrame& frame, HaylenCallback released) override {
+    void pushGpuFrame(const haylen::gpu::PlatformFrame& frame, double timestamp, HaylenCallback released) override {
         calls.emplace_back("pushGpuFrame");
         if (answers.pushGpuFrame) {
-            answers.pushGpuFrame(frame, released);
+            answers.pushGpuFrame(frame, timestamp, released);
             return;
         }
         haylen::core::ContractCallback(released).release();
     }
 
-    [[nodiscard]] bool importsGpuFrames(haylen::platform::VideoStreamClient::BufferKind kind, haylen::platform::VideoStreamClient::BufferFormat format) noexcept override {
+    [[nodiscard]] bool importsGpuFrames(haylen::gpu::FrameKind kind, haylen::gpu::FrameFormat format) noexcept override {
         calls.emplace_back("importsGpuFrames");
         if (answers.importsGpuFrames) {
             return answers.importsGpuFrames(kind, format);

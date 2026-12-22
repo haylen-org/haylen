@@ -8,6 +8,9 @@
 #include <utility>
 
 #include "haylen/core/ContractCallback.hpp"
+#include "haylen/gpu/FrameFormat.hpp"
+#include "haylen/gpu/FrameKind.hpp"
+#include "haylen/gpu/PlatformFrame.hpp"
 #include "haylen/platform/AudioStream.hpp"
 #include "haylen/platform/AudioStreamProvider.hpp"
 #include "haylen/platform/PluginStreams.hpp"
@@ -31,8 +34,8 @@ class StreamsService final : public StreamsProvider {
         explicit Video(std::shared_ptr<VideoStream> value) noexcept : stream(std::move(value)) {}
 
         void push(const VideoStreamClient::Frame& frame) override;
-        void pushGpuFrame(const VideoStreamClient::GpuFrame& frame, HaylenCallback released) override;
-        [[nodiscard]] bool importsGpuFrames(VideoStreamClient::BufferKind kind, VideoStreamClient::BufferFormat format) noexcept override;
+        void pushGpuFrame(const gpu::PlatformFrame& frame, double timestamp, HaylenCallback released) override;
+        [[nodiscard]] bool importsGpuFrames(gpu::FrameKind kind, gpu::FrameFormat format) noexcept override;
 
       private:
         // Tells the plugin that the engine let go of the buffer of a frame.

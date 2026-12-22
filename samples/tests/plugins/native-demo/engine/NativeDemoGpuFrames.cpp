@@ -16,13 +16,12 @@ bool NativeDemoGpuFrames::push(HaylenObject stream, std::span<const std::uint8_t
         return false;
     }
 
-    HaylenPlatformVideoStreamGpuFrame frame{};
-    frame.header.type = HAYLEN_PLATFORM_VIDEO_STREAM_GPU_FRAME_TYPE;
+    HaylenGpuPlatformFrame frame{};
+    frame.header.type = HAYLEN_GPU_PLATFORM_FRAME_TYPE;
     frame.kind = getKind();
-    frame.format = HAYLEN_PLATFORM_VIDEO_STREAM_BUFFER_FORMAT_BGRA8;
+    frame.format = HAYLEN_GPU_FRAME_FORMAT_BGRA8;
     frame.chromaHandle = -1;
     frame.fence = -1;
-    frame.timestamp = timestamp;
     try {
         fill(*pool->native, index, pixels, frame);
     } catch (...) {
@@ -33,7 +32,7 @@ bool NativeDemoGpuFrames::push(HaylenObject stream, std::span<const std::uint8_t
     // The engine runs the callback once it let go of the buffer, or at once when it refuses the frame, and then releases it.
     auto* hold = new Hold{.pool = pool, .index = index};
     const HaylenCallback callback{.invoke = &NativeDemoGpuFrames::released, .user = hold, .release = &NativeDemoGpuFrames::forget};
-    return static_cast<const HaylenPlatformVideoStreamTable*>(stream.table)->pushGpuFrame(stream.self, &frame, callback, nullptr) == HAYLEN_RESULT_OK;
+    return static_cast<const HaylenPlatformVideoStreamTable*>(stream.table)->pushGpuFrame(stream.self, &frame, timestamp, callback, nullptr) == HAYLEN_RESULT_OK;
 }
 
 void NativeDemoGpuFrames::released(void* user, const HaylenStruct*) {

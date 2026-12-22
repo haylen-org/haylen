@@ -18,6 +18,10 @@
 #include "haylen/core/InplaceFunction.hpp"
 #include "haylen/gpu/Api.hpp"
 #include "haylen/gpu/CaptureTool.hpp"
+#include "haylen/gpu/ColorMatrix.hpp"
+#include "haylen/gpu/ColorRange.hpp"
+#include "haylen/gpu/FrameFormat.hpp"
+#include "haylen/gpu/FrameKind.hpp"
 #include "haylen/gpu/Language.hpp"
 #include "haylen/gpu/NativeHandles.hpp"
 #include "haylen/gpu/Surface.hpp"
@@ -430,48 +434,20 @@ class Device {
         std::uint8_t sampledCounts = 0;
     };
 
-    // A frame of a video that a producer outside the device made in a buffer of the platform, such as a frame of a camera, a decoder or a renderer of a plugin, which programs sample at the slots of stream frames without a copy of its pixels. The handle is a `CVPixelBufferRef` over an IOSurface for `PixelBuffer`, an `AHardwareBuffer*` for `HardwareBuffer`, the id of a `VideoFrame` of the page for `VideoFrame` and the NT handle of a shared Direct3D 11 texture for `SharedHandle`, while a `DmaBuf` names the file descriptor of its first plane in `handle`, with its `stride`, `offset` and format `modifier`, and of its chroma plane in `chromaHandle`, -1 where both planes share one. The pixels are `Rgba8` or `Bgra8` in one plane, or video in a luma plane and a chroma plane of half the width and height, 8 bits for `Nv12` and the high 10 of 16 bits for `P010`, whose colors follow its `matrix` and `range`, which the slot of a frame converts as a program samples it. A producer names both for every frame of video, except that a buffer of Android may leave either one empty where its producer does not know it, and the device then takes the one that the driver suggests for the buffer. The `fence` is what the device waits for before it samples the frame, -1 for a frame that its producer finished: a sync file descriptor on Android and Linux or the NT handle of a shared fence of Direct3D, which reaches `fenceValue` once the frame is done, and the device duplicates what it hands its graphics API. The producer keeps the buffer as it is, and the fence open, until the device runs `release`, once on the frame thread when the GPU no longer reads the buffer, or at once when the import fails, so a producer that recycles its buffers, such as a pool of a camera, takes a buffer back only then.
+    // A frame of a video that a producer outside the device made in a buffer of the platform, such as a frame of a camera, a decoder or a renderer of a plugin, which programs sample at the slots of stream frames without a copy of its pixels. The handle is a `CVPixelBufferRef` over an IOSurface for `PixelBuffer`, an `IOSurfaceRef` for `IoSurface`, an `AHardwareBuffer*` for `HardwareBuffer`, the id of a `VideoFrame` of the page for `VideoFrame` and the NT handle of a shared Direct3D 11 texture for `SharedHandle`, while a `DmaBuf` names the file descriptor of its first plane in `handle`, with its `stride`, `offset` and format `modifier`, and of its chroma plane in `chromaHandle`, -1 where both planes share one. The pixels are `Rgba8` or `Bgra8` in one plane, or video in a luma plane and a chroma plane of half the width and height, 8 bits for `Nv12` and the high 10 of 16 bits for `P010`, whose colors follow its `matrix` and `range`, which the slot of a frame converts as a program samples it. A producer names both for every frame of video, except that a buffer of Android may leave either one empty where its producer does not know it, and the device then takes the one that the driver suggests for the buffer. The `fence` is what the device waits for before it samples the frame, -1 for a frame that its producer finished: a sync file descriptor on Android and Linux or the NT handle of a shared fence of Direct3D, which reaches `fenceValue` once the frame is done, and the device duplicates what it hands its graphics API. The producer keeps the buffer as it is, and the fence open, until the device runs `release`, once on the frame thread when the GPU no longer reads the buffer, or at once when the import fails, so a producer that recycles its buffers, such as a pool of a camera, takes a buffer back only then.
     struct ExternalFrame {
-        enum class Kind : std::uint8_t {
-            PixelBuffer,
-            HardwareBuffer,
-            VideoFrame,
-            SharedHandle,
-            DmaBuf,
-        };
-
-        enum class Format : std::uint8_t {
-            Rgba8,
-            Bgra8,
-            Nv12,
-            P010,
-        };
-
-        // The colors of the primaries that the luma and chroma of a video frame encode.
-        enum class Matrix : std::uint8_t {
-            Bt601,
-            Bt709,
-            Bt2020,
-        };
-
-        // Whether the luma and chroma of a video frame span the video range, from 16 to 235 and 240 in 8 bits, or the full range of their bits.
-        enum class Range : std::uint8_t {
-            Video,
-            Full,
-        };
-
         // Whether the format holds video in a luma and a chroma plane.
-        [[nodiscard]] static constexpr bool isVideo(Format value) noexcept {
-            return value == Format::Nv12 || value == Format::P010;
+        [[nodiscard]] static constexpr bool isVideo(FrameFormat value) noexcept {
+            return value == FrameFormat::Nv12 || value == FrameFormat::P010;
         }
 
-        Kind kind = Kind::PixelBuffer;
+        FrameKind kind = FrameKind::PixelBuffer;
         std::uint64_t handle = 0;
         int width = 0;
         int height = 0;
-        Format format = Format::Rgba8;
-        std::optional<Matrix> matrix{};
-        std::optional<Range> range{};
+        FrameFormat format = FrameFormat::Rgba8;
+        std::optional<ColorMatrix> matrix{};
+        std::optional<ColorRange> range{};
         std::uint32_t stride = 0;
         std::uint32_t offset = 0;
         std::int64_t chromaHandle = -1;
@@ -568,7 +544,7 @@ class Device {
         bool externalImages = false;
         bool externalFramebuffers = false;
 
-        // The kinds and the formats of the frames that `importFrame` takes, as bits whose values are 1 shifted left by the value of each `ExternalFrame::Kind` and `ExternalFrame::Format`, 0 on a device that imports none.
+        // The kinds and the formats of the frames that `importFrame` takes, as bits whose values are 1 shifted left by the value of each `FrameKind` and `FrameFormat`, 0 on a device that imports none.
         std::uint8_t frameImports = 0;
         std::uint8_t frameFormats = 0;
 
@@ -587,10 +563,10 @@ class Device {
         [[nodiscard]] constexpr bool hasStorageBuffers() const noexcept {
             return maxVertexStorageBuffers > 0 && maxFragmentStorageBuffers > 0;
         }
-        [[nodiscard]] constexpr bool hasFrameImport(ExternalFrame::Kind kind) const noexcept {
+        [[nodiscard]] constexpr bool hasFrameImport(FrameKind kind) const noexcept {
             return (frameImports & (1U << static_cast<unsigned>(kind))) != 0;
         }
-        [[nodiscard]] constexpr bool hasFrameFormat(ExternalFrame::Format format) const noexcept {
+        [[nodiscard]] constexpr bool hasFrameFormat(FrameFormat format) const noexcept {
             return (frameFormats & (1U << static_cast<unsigned>(format))) != 0;
         }
         [[nodiscard]] constexpr bool hasDepthResolve(DepthResolve mode) const noexcept {

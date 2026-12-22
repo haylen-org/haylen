@@ -43,7 +43,7 @@ int Streams::pushVideoFrame(void* stream, const std::uint8_t* pixels, int width,
 }
 
 int Streams::pushGpuVideoFrame(void* stream, std::uint32_t frame, int width, int height, double timestamp) {
-    gpu::Device::ExternalFrame buffer{.kind = gpu::Device::ExternalFrame::Kind::VideoFrame, .handle = frame, .width = width, .height = height, .release = [frame] { closeVideoFrame(frame); }, .label = "Video frame of a plugin"};
+    gpu::Device::ExternalFrame buffer{.kind = gpu::FrameKind::VideoFrame, .handle = frame, .width = width, .height = height, .release = [frame] { closeVideoFrame(frame); }, .label = "Video frame of a plugin"};
 
     // clang-format off
     return Call::answer(lastError, [&] {
@@ -55,7 +55,7 @@ int Streams::pushGpuVideoFrame(void* stream, std::uint32_t frame, int width, int
 
 int Streams::takesVideoFrames(void* stream) noexcept {
     const VideoStream& target = *static_cast<VideoStream*>(stream);
-    return target.getExternalTexture()->importsFrames(gpu::Device::ExternalFrame::Kind::VideoFrame, gpu::Device::ExternalFrame::Format::Rgba8) ? 1 : 0;
+    return target.getExternalTexture()->importsFrames(gpu::FrameKind::VideoFrame, gpu::FrameFormat::Rgba8) ? 1 : 0;
 }
 
 void Streams::closeVideoFrame(std::uint32_t frame) noexcept {

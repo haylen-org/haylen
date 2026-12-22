@@ -20,7 +20,7 @@ class NativeDemoGpuFrames final {
     // Makes the buffers of `width` by `height` pixels on the GPU that `adapter` of the native handles of the app names. Throws `std::runtime_error` with the reason when the system makes none.
     NativeDemoGpuFrames(std::uint64_t adapter, std::uint32_t width, std::uint32_t height);
 
-    // The kind of the buffers, as `HaylenPlatformVideoStreamBufferKind` names it, whose pixels are BGRA8.
+    // The kind of the buffers, as `HaylenGpuFrameKind` names it, whose pixels are BGRA8.
     [[nodiscard]] std::uint32_t getKind() const noexcept;
 
     // Fills a free buffer with rows of BGRA8 pixels without padding and pushes it into the stream, and returns `false` while the engine holds every buffer or when the stream refuses the frame.
@@ -44,7 +44,7 @@ class NativeDemoGpuFrames final {
 
     // Makes the buffers as the system of the file does it, and writes the pixels into buffer `index` and describes it in the frame.
     [[nodiscard]] static std::shared_ptr<Native> open(std::uint64_t adapter, std::uint32_t width, std::uint32_t height);
-    static void fill(Native& native, std::size_t index, std::span<const std::uint8_t> pixels, HaylenPlatformVideoStreamGpuFrame& frame);
+    static void fill(Native& native, std::size_t index, std::span<const std::uint8_t> pixels, HaylenGpuPlatformFrame& frame);
 
     static void released(void* user, const HaylenStruct* arguments);
     static void forget(void* user);

@@ -59,8 +59,8 @@ class PlatformBuffer::Native final {
 };
 
 // The texture is one that shaders sample, shared by an NT handle, and the fence, shared the same way, reaches 1 once the device of the producer finished writing it, as the textures that a video decoder hands over are.
-PlatformBuffer::PlatformBuffer(const gpu::Device& importer, gpu::Device::ExternalFrame::Kind kind, int width, int height, math::Color color) : native(std::make_unique<Native>()), bufferKind(kind), bufferWidth(width), bufferHeight(height) {
-    if (kind != gpu::Device::ExternalFrame::Kind::SharedHandle) {
+PlatformBuffer::PlatformBuffer(const gpu::Device& importer, gpu::FrameKind kind, int width, int height, math::Color color) : native(std::make_unique<Native>()), bufferKind(kind), bufferWidth(width), bufferHeight(height) {
+    if (kind != gpu::FrameKind::SharedHandle) {
         throw std::runtime_error("The GPU tests make only shared textures of Direct3D 11 on Windows.");
     }
 
@@ -110,7 +110,7 @@ PlatformBuffer::~PlatformBuffer() = default;
 gpu::Device::ExternalFrame PlatformBuffer::makeFrame() {
     const auto texture = static_cast<std::uint64_t>(reinterpret_cast<std::uintptr_t>(native->textureHandle));
     const auto fence = static_cast<std::int64_t>(reinterpret_cast<std::uintptr_t>(native->fenceHandle));
-    return {.kind = bufferKind, .handle = texture, .width = bufferWidth, .height = bufferHeight, .format = gpu::Device::ExternalFrame::Format::Rgba8, .fence = fence, .fenceValue = 1, .release = [this]() { ++releases; }};
+    return {.kind = bufferKind, .handle = texture, .width = bufferWidth, .height = bufferHeight, .format = gpu::FrameFormat::Rgba8, .fence = fence, .fenceValue = 1, .release = [this]() { ++releases; }};
 }
 
 } // namespace haylen::test

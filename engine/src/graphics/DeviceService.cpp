@@ -65,6 +65,8 @@ gpu::DeviceClient::Capabilities DeviceService::getCapabilities() noexcept {
         .subgroups = capabilities.subgroups,
         .multiview = capabilities.multiview,
         .externalImages = capabilities.externalImages,
+        .frameImports = capabilities.frameImports,
+        .frameFormats = Device::getFrameFormats(capabilities),
         .maxUniformBlockSize = capabilities.maxUniformBlockSize,
     };
 }

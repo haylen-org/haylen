@@ -144,8 +144,8 @@ gpu::Device::Capabilities Device::describeCapabilities(const Connection& connect
     result.memorylessAttachments = false;
     result.externalImages = true;
     if (haylen_js_webgpu_has_video_frames() != 0) {
-        result.frameImports = static_cast<std::uint8_t>(1U << static_cast<unsigned>(ExternalFrame::Kind::VideoFrame));
-        result.frameFormats = static_cast<std::uint8_t>(1U << static_cast<unsigned>(ExternalFrame::Format::Rgba8));
+        result.frameImports = static_cast<std::uint8_t>(1U << static_cast<unsigned>(FrameKind::VideoFrame));
+        result.frameFormats = static_cast<std::uint8_t>(1U << static_cast<unsigned>(FrameFormat::Rgba8));
     }
 
     result.gpuTiming = connection.hasFeature(WGPUFeatureName_TimestampQuery);

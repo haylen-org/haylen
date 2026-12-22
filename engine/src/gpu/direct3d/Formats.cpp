@@ -101,23 +101,23 @@ DXGI_FORMAT Formats::getDepthFormat(PixelFormat format) noexcept {
     }
 }
 
-bool Formats::isFrameFormat(DXGI_FORMAT resource, Device::ExternalFrame::Format format) noexcept {
+bool Formats::isFrameFormat(DXGI_FORMAT resource, FrameFormat format) noexcept {
     switch (format) {
-    case Device::ExternalFrame::Format::Rgba8:
+    case FrameFormat::Rgba8:
         return resource == getViewFormat(PixelFormat::Rgba8) || resource == DXGI_FORMAT_R8G8B8A8_TYPELESS;
-    case Device::ExternalFrame::Format::Bgra8:
+    case FrameFormat::Bgra8:
         return resource == getViewFormat(PixelFormat::Bgra8) || resource == DXGI_FORMAT_B8G8R8A8_TYPELESS;
-    case Device::ExternalFrame::Format::Nv12:
+    case FrameFormat::Nv12:
         return resource == DXGI_FORMAT_NV12;
-    case Device::ExternalFrame::Format::P010:
+    case FrameFormat::P010:
         return resource == DXGI_FORMAT_P010;
     }
 
     return false;
 }
 
-std::array<DXGI_FORMAT, 2> Formats::getPlaneFormats(Device::ExternalFrame::Format format) noexcept {
-    if (format == Device::ExternalFrame::Format::P010) {
+std::array<DXGI_FORMAT, 2> Formats::getPlaneFormats(FrameFormat format) noexcept {
+    if (format == FrameFormat::P010) {
         return {DXGI_FORMAT_R16_UNORM, DXGI_FORMAT_R16G16_UNORM};
     }
 

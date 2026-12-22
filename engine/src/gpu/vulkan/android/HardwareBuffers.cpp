@@ -23,12 +23,12 @@ bool HardwareBuffers::needsTimelines() noexcept {
 }
 
 std::uint8_t HardwareBuffers::getFrameImports() noexcept {
-    return static_cast<std::uint8_t>(1U << static_cast<unsigned>(gpu::Device::ExternalFrame::Kind::HardwareBuffer));
+    return static_cast<std::uint8_t>(1U << static_cast<unsigned>(gpu::FrameKind::HardwareBuffer));
 }
 
 std::uint8_t HardwareBuffers::getFrameFormats(bool conversions) noexcept {
-    const unsigned colors = 1U << static_cast<unsigned>(gpu::Device::ExternalFrame::Format::Rgba8);
-    const unsigned video = (1U << static_cast<unsigned>(gpu::Device::ExternalFrame::Format::Nv12)) | (1U << static_cast<unsigned>(gpu::Device::ExternalFrame::Format::P010));
+    const unsigned colors = 1U << static_cast<unsigned>(gpu::FrameFormat::Rgba8);
+    const unsigned video = (1U << static_cast<unsigned>(gpu::FrameFormat::Nv12)) | (1U << static_cast<unsigned>(gpu::FrameFormat::P010));
     return static_cast<std::uint8_t>(conversions ? colors | video : colors);
 }
 
@@ -100,8 +100,8 @@ std::optional<HardwareBuffers::Image> HardwareBuffers::importFrame(const Context
         return std::nullopt;
     }
 
-    const bool video = frame.format == gpu::Device::ExternalFrame::Format::Nv12 || frame.format == gpu::Device::ExternalFrame::Format::P010;
-    const std::uint32_t videoFormat = frame.format == gpu::Device::ExternalFrame::Format::P010 ? AHARDWAREBUFFER_FORMAT_YCbCr_P010 : AHARDWAREBUFFER_FORMAT_Y8Cb8Cr8_420;
+    const bool video = frame.format == gpu::FrameFormat::Nv12 || frame.format == gpu::FrameFormat::P010;
+    const std::uint32_t videoFormat = frame.format == gpu::FrameFormat::P010 ? AHARDWAREBUFFER_FORMAT_YCbCr_P010 : AHARDWAREBUFFER_FORMAT_Y8Cb8Cr8_420;
     if (video && held.format != videoFormat) {
         return std::nullopt;
     }

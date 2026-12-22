@@ -76,7 +76,7 @@ void ImageRules::refuseFrame() {
 // The planes of video hold their chroma at half the width and height of their luma, so a frame of video has an even size. Only a buffer of Android, whose device converts it with the colors that the driver suggests where its producer names none, leaves the matrix or the range of its video empty.
 ImageRules::Description ImageRules::checkFrame(const Device::ExternalFrame& frame, const Device::Capabilities& capabilities) {
     using Frame = Device::ExternalFrame;
-    const bool dmaBuf = frame.kind == Frame::Kind::DmaBuf;
+    const bool dmaBuf = frame.kind == FrameKind::DmaBuf;
     const bool video = Frame::isVideo(frame.format);
     if (!capabilities.hasFrameImport(frame.kind) || !capabilities.hasFrameFormat(frame.format) || frame.handle == 0) {
         throw ContractError(ContractError::Rule::Image);
@@ -86,27 +86,27 @@ ImageRules::Description ImageRules::checkFrame(const Device::ExternalFrame& fram
         throw ContractError(ContractError::Rule::Image);
     }
 
-    if ((video && (frame.width % 2 != 0 || frame.height % 2 != 0)) || (frame.kind == Frame::Kind::HardwareBuffer && frame.format == Frame::Format::Bgra8)) {
+    if ((video && (frame.width % 2 != 0 || frame.height % 2 != 0)) || (frame.kind == FrameKind::HardwareBuffer && frame.format == FrameFormat::Bgra8)) {
         throw ContractError(ContractError::Rule::Image);
     }
 
-    if (video && frame.kind != Frame::Kind::HardwareBuffer && (!frame.matrix || !frame.range)) {
+    if (video && frame.kind != FrameKind::HardwareBuffer && (!frame.matrix || !frame.range)) {
         throw ContractError(ContractError::Rule::Image);
     }
 
-    const bool fenced = frame.kind == Frame::Kind::HardwareBuffer || frame.kind == Frame::Kind::SharedHandle || dmaBuf;
+    const bool fenced = frame.kind == FrameKind::HardwareBuffer || frame.kind == FrameKind::SharedHandle || dmaBuf;
     if (frame.fence < -1 || (!fenced && frame.fence != -1) || frame.chromaHandle < -1 || (frame.chromaHandle != -1 && (!dmaBuf || !video))) {
         throw ContractError(ContractError::Rule::Image);
     }
 
     // The rows of a DMA-BUF hold four bytes a pixel of color, one or two bytes a pixel of luma and as many bytes a pixel of chroma at half the width.
-    const std::uint32_t texel = frame.format == Frame::Format::P010 ? 2U : (video ? 1U : 4U);
+    const std::uint32_t texel = frame.format == FrameFormat::P010 ? 2U : (video ? 1U : 4U);
     const std::uint32_t rowBytes = static_cast<std::uint32_t>(frame.width) * texel;
     if (dmaBuf && (frame.stride < rowBytes || (video && frame.chromaStride < rowBytes))) {
         throw ContractError(ContractError::Rule::Image);
     }
 
-    const Device::PixelFormat format = frame.format == Frame::Format::Bgra8 ? Device::PixelFormat::Bgra8 : Device::PixelFormat::Rgba8;
+    const Device::PixelFormat format = frame.format == FrameFormat::Bgra8 ? Device::PixelFormat::Bgra8 : Device::PixelFormat::Rgba8;
     return {.width = frame.width, .height = frame.height, .format = format, .kind = Device::ImageKind::Texture, .frame = true, .frameFormat = frame.format, .frameMatrix = frame.matrix, .frameRange = frame.range};
 }
 

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3745d41b8647eacabc7f385b332d2d95f1ba0a55264e4bb9150845abe36fa9c7`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `89b29874fd5bc3fc837f788fb542e0f89e57c8429fca0f4694e4f441786e861e`.
 #pragma once
 
 #include <array>
@@ -7,11 +7,15 @@
 #include <span>
 
 #include "haylen/core/ContractValues.hpp"
+#include "haylen/gpu/ColorMatrix.hpp"
+#include "haylen/gpu/ColorRange.hpp"
+#include "haylen/gpu/FrameFormat.hpp"
+#include "haylen/gpu/FrameKind.hpp"
+#include "haylen/gpu/PlatformFrame.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
-#include "haylen/platform/VideoStreamClient.hpp"
 #include "haylen/xr/SessionClient.hpp"
 #include "haylen/xr/TrackingClient.hpp"
 
@@ -161,9 +165,10 @@ class TrackingClientBinding final {
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::xr::TrackingClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             const auto image = readXrTrackingCameraImage(L, 2);
-            const auto frame = readPlatformVideoStreamGpuFrame(L, 3);
-            const auto released = haylen::lua::ContractValues::readCallback(L, 4, &pushCXrTrackingCameraReleased);
-            client.setCamera(image, frame, released);
+            const auto frame = readGpuPlatformFrame(L, 3);
+            const auto timestamp = haylen::lua::Stack::read<double>(L, 4);
+            const auto released = haylen::lua::ContractValues::readCallback(L, 5, &pushCXrTrackingCameraReleased);
+            client.setCamera(image, frame, timestamp, released);
             return 0;
         });
         // clang-format on
@@ -251,13 +256,13 @@ class TrackingClientBinding final {
         lua_setfield(L, -2, "timestamp");
     }
 
-    [[nodiscard]] static haylen::platform::VideoStreamClient::GpuFrame readPlatformVideoStreamGpuFrame(lua_State* L, int index) {
+    [[nodiscard]] static haylen::gpu::PlatformFrame readGpuPlatformFrame(lua_State* L, int index) {
         luaL_checktype(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
-        haylen::platform::VideoStreamClient::GpuFrame result;
+        haylen::gpu::PlatformFrame result;
         lua_getfield(L, table, "kind");
         if (!lua_isnil(L, -1)) {
-            result.kind = haylen::lua::Stack::read<haylen::platform::VideoStreamClient::BufferKind>(L, -1);
+            result.kind = haylen::lua::Stack::read<haylen::gpu::FrameKind>(L, -1);
         }
         lua_pop(L, 1);
         lua_getfield(L, table, "handle");
@@ -277,17 +282,17 @@ class TrackingClientBinding final {
         lua_pop(L, 1);
         lua_getfield(L, table, "format");
         if (!lua_isnil(L, -1)) {
-            result.format = haylen::lua::Stack::read<haylen::platform::VideoStreamClient::BufferFormat>(L, -1);
+            result.format = haylen::lua::Stack::read<haylen::gpu::FrameFormat>(L, -1);
         }
         lua_pop(L, 1);
         lua_getfield(L, table, "matrix");
         if (!lua_isnil(L, -1)) {
-            result.matrix = haylen::lua::Stack::read<haylen::platform::VideoStreamClient::ColorMatrix>(L, -1);
+            result.matrix = haylen::lua::Stack::read<haylen::gpu::ColorMatrix>(L, -1);
         }
         lua_pop(L, 1);
         lua_getfield(L, table, "range");
         if (!lua_isnil(L, -1)) {
-            result.range = haylen::lua::Stack::read<haylen::platform::VideoStreamClient::ColorRange>(L, -1);
+            result.range = haylen::lua::Stack::read<haylen::gpu::ColorRange>(L, -1);
         }
         lua_pop(L, 1);
         lua_getfield(L, table, "stride");
@@ -328,11 +333,6 @@ class TrackingClientBinding final {
         lua_getfield(L, table, "fenceValue");
         if (!lua_isnil(L, -1)) {
             result.fenceValue = haylen::lua::Stack::read<std::uint64_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "timestamp");
-        if (!lua_isnil(L, -1)) {
-            result.timestamp = haylen::lua::Stack::read<double>(L, -1);
         }
         lua_pop(L, 1);
         return result;

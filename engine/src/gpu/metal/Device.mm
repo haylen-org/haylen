@@ -216,7 +216,7 @@ struct Device::Native {
     [[nodiscard]] static NSString* toText(std::string_view text);
     [[nodiscard]] static OSType toPixelBufferFormat(const ExternalFrame& frame) noexcept;
 
-    // The pixel formats of Core Video of each format of `ExternalFrame::Format`, in the video range and in the full range.
+    // The pixel formats of Core Video of each format of `FrameFormat`, in the video range and in the full range.
     static constexpr std::array<std::array<OSType, 2>, 4> kPixelBufferFormats{{
         {kCVPixelFormatType_32RGBA, kCVPixelFormatType_32RGBA},
         {kCVPixelFormatType_32BGRA, kCVPixelFormatType_32BGRA},
@@ -426,9 +426,9 @@ gpu::Device::Capabilities Device::Native::describe(id<MTLDevice> metal) {
     // The views of a pass draw as instances that write the layer of their view, which needs layered rendering, of the families Apple 5 and Mac 2.
     made.multiview = [metal supportsFamily:MTLGPUFamilyApple5] || [metal supportsFamily:MTLGPUFamilyMac2];
 
-    // The textures of other owners are those of the compositor of visionOS, whose foveation is a rate map of one layer, and the frames of plugins come in pixel buffers over IOSurfaces.
+    // The textures of other owners are those of the compositor of visionOS, whose foveation is a rate map of one layer, and the frames of plugins come in pixel buffers over IOSurfaces or in IOSurfaces.
     made.externalImages = true;
-    made.frameImports = static_cast<std::uint8_t>(1U << static_cast<unsigned>(ExternalFrame::Kind::PixelBuffer));
+    made.frameImports = static_cast<std::uint8_t>((1U << static_cast<unsigned>(FrameKind::PixelBuffer)) | (1U << static_cast<unsigned>(FrameKind::IoSurface)));
     made.frameFormats = 0x0F;
     made.foveatedImages = [metal supportsRasterizationRateMapWithLayerCount:1];
 
@@ -1284,7 +1284,7 @@ gpu::Device::Image Device::importImage(const ExternalImage& desc) {
     return Image{native->images.add(std::move(entry))};
 }
 
-// Core Video makes a texture over each plane of the IOSurface of the pixel buffer, which holds the buffer while the device keeps the textures, so the GPU samples the pixels of the producer without a copy. Video keeps its luma and its chroma in two textures, which the programs that sample a frame convert.
+// Core Video makes a texture over each plane of the IOSurface of the pixel buffer, which holds the buffer while the device keeps the textures, so the GPU samples the pixels of the producer without a copy. An IOSurface of a producer reaches Core Video through a pixel buffer over it, which the frame keeps with its textures. Video keeps its luma and its chroma in two textures, which the programs that sample a frame convert.
 gpu::Device::Image Device::importFrame(ExternalFrame&& desc) {
     FrameHold hold(std::move(desc.release));
     if (isLost()) {
@@ -1292,17 +1292,30 @@ gpu::Device::Image Device::importFrame(ExternalFrame&& desc) {
     }
 
     const ImageRules::Description description = ImageRules::checkFrame(desc, native->capabilities);
+    NSMutableArray* planes = [NSMutableArray arrayWithCapacity:3];
     auto* buffer = static_cast<CVPixelBufferRef>(reinterpret_cast<void*>(static_cast<std::uintptr_t>(desc.handle)));
+    if (desc.kind == FrameKind::IoSurface) {
+        auto* surface = static_cast<IOSurfaceRef>(reinterpret_cast<void*>(static_cast<std::uintptr_t>(desc.handle)));
+        CVPixelBufferRef wrapped = nullptr;
+        const CVReturn result = CVPixelBufferCreateWithIOSurface(kCFAllocatorDefault, surface, nil, &wrapped);
+        if (result != kCVReturnSuccess || wrapped == nullptr) {
+            ImageRules::refuseFrame();
+        }
+
+        [planes addObject:(__bridge_transfer id)wrapped];
+        buffer = wrapped;
+    }
+
     const bool sized = std::cmp_equal(CVPixelBufferGetWidth(buffer), desc.width) && std::cmp_equal(CVPixelBufferGetHeight(buffer), desc.height);
     if (CVPixelBufferGetIOSurface(buffer) == nullptr || !sized || CVPixelBufferGetPixelFormatType(buffer) != Native::toPixelBufferFormat(desc)) {
         ImageRules::refuseFrame();
     }
 
     const bool video = ExternalFrame::isVideo(desc.format);
-    const bool deep = desc.format == ExternalFrame::Format::P010;
+    const bool deep = desc.format == FrameFormat::P010;
     const std::array<MTLPixelFormat, 2> formats = video ? std::array{deep ? MTLPixelFormatR16Unorm : MTLPixelFormatR8Unorm, deep ? MTLPixelFormatRG16Unorm : MTLPixelFormatRG8Unorm} : std::array{Formats::toPixelFormat(description.format), MTLPixelFormatInvalid};
     CVMetalTextureCacheRef cache = native->getTextureCache();
-    NSMutableArray* planes = [NSMutableArray arrayWithCapacity:2];
+    const NSUInteger first = planes.count;
     for (std::size_t plane = 0; plane < (video ? 2U : 1U); ++plane) {
         const std::size_t width = plane == 0 ? static_cast<std::size_t>(desc.width) : static_cast<std::size_t>(desc.width / 2);
         const std::size_t height = plane == 0 ? static_cast<std::size_t>(desc.height) : static_cast<std::size_t>(desc.height / 2);
@@ -1315,8 +1328,8 @@ gpu::Device::Image Device::importFrame(ExternalFrame&& desc) {
         [planes addObject:(__bridge_transfer id)made];
     }
 
-    Native::ImageEntry entry{.texture = CVMetalTextureGetTexture((__bridge CVMetalTextureRef)planes[0]), .description = description, .views = {}};
-    entry.chroma = video ? CVMetalTextureGetTexture((__bridge CVMetalTextureRef)planes[1]) : nil;
+    Native::ImageEntry entry{.texture = CVMetalTextureGetTexture((__bridge CVMetalTextureRef)planes[first]), .description = description, .views = {}};
+    entry.chroma = video ? CVMetalTextureGetTexture((__bridge CVMetalTextureRef)planes[first + 1]) : nil;
     entry.frame = [[HaylenFrameHold alloc] initWithTextures:planes hold:std::move(hold)];
     if (native->labels && !desc.label.empty()) {
         entry.texture.label = Native::toText(desc.label);
@@ -1330,7 +1343,7 @@ gpu::Device::Image Device::importFrame(ExternalFrame&& desc) {
 
 // The pixel buffers of video name their range in their format, and their matrix in an attachment that the programs read from the frame.
 OSType Device::Native::toPixelBufferFormat(const ExternalFrame& frame) noexcept {
-    const std::size_t range = frame.range == ExternalFrame::Range::Full ? 1U : 0U;
+    const std::size_t range = frame.range == ColorRange::Full ? 1U : 0U;
     return kPixelBufferFormats[static_cast<std::size_t>(frame.format)][range];
 }
 

@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 230 of the contract.
+The engine follows version 231 of the contract.
 
 ## The context ai
 
@@ -2652,6 +2652,71 @@ The window system that a context of OpenGL or OpenGL ES of a GPU device belongs 
 | `glx` | GLX of X11. |
 | `egl` | EGL, as on Android and Wayland. |
 
+#### The enum `FrameKind` of gpu
+
+The buffers of the platforms that hold frames on the GPU, which a device samples without a copy of their pixels, such as the frames of a camera, a decoder of video or a renderer of a plugin.
+
+| Value | Description |
+| --- | --- |
+| `pixelBuffer` | A `CVPixelBufferRef` over an IOSurface of an Apple platform. |
+| `ioSurface` | An `IOSurfaceRef` of an Apple platform, such as a surface that another process shares. |
+| `hardwareBuffer` | An `AHardwareBuffer*` of Android. |
+| `videoFrame` | The id of a `VideoFrame` of a web page that the web runtime of the engine holds. |
+| `sharedHandle` | The NT handle of a shared texture of Direct3D 11 on Windows. |
+| `dmaBuf` | The file descriptor of the first plane of a DMA-BUF on Linux. |
+
+#### The enum `FrameFormat` of gpu
+
+The pixel formats of the frames in buffers of the platform: colors of four bytes per pixel in one plane, or video in a luma plane and a chroma plane of half the width and height.
+
+| Value | Description |
+| --- | --- |
+| `rgba8` | Red, green, blue and alpha, one byte each. |
+| `bgra8` | Blue, green, red and alpha, one byte each. |
+| `nv12` | Video of 8 bits, a byte of luma per pixel and the two bytes of the blue and red chroma of each block of two by two pixels. |
+| `p010` | Video of 10 bits in the high bits of 16, as `nv12` lays them out with two bytes for each value. |
+
+#### The enum `ColorMatrix` of gpu
+
+The colors of the primaries that the luma and chroma of a frame of video encode.
+
+| Value | Description |
+| --- | --- |
+| `bt601` | The matrix of standard definition video, ITU-R BT.601. |
+| `bt709` | The matrix of high definition video, ITU-R BT.709. |
+| `bt2020` | The matrix of ultra high definition video, ITU-R BT.2020. |
+
+#### The enum `ColorRange` of gpu
+
+The span of the values of the luma and chroma of a frame of video.
+
+| Value | Description |
+| --- | --- |
+| `video` | Luma from 16 to 235 and chroma from 16 to 240 in 8 bits, as video carries them. |
+| `full` | Every value of their bits, as cameras often write them. |
+
+#### The struct `PlatformFrame` of gpu
+
+A frame in a buffer of the platform on the GPU, which the device samples without a copy of its pixels. The producer keeps the buffer as it is, and its fence open, until the engine tells that it let go of the frame.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `kind` | `enum<FrameKind>` | The kind of the buffer. |
+| `handle` | `u64` | The buffer, as its kind says. |
+| `width` | `u32` | The width in pixels. |
+| `height` | `u32` | The height in pixels. |
+| `format` | `enum<FrameFormat>` | The pixel format of the buffer. |
+| `matrix` | `enum<ColorMatrix>` | The matrix of the colors of a frame of video, and `bt601` for the colors of the other formats, which ignore it. |
+| `range` | `enum<ColorRange>` | The range of the values of a frame of video, and `video` for the colors of the other formats, which ignore it. |
+| `stride` | `u32` | The bytes from the start of one row of the first plane of a DMA-BUF to the start of the next, and 0 for the other kinds. |
+| `offset` | `u32` | The bytes before the first pixel of the first plane of a DMA-BUF, and 0 for the other kinds. |
+| `chromaHandle` | `i64` | The file descriptor of the chroma plane of a DMA-BUF of video, and -1 where it shares the file descriptor of `handle` and for the other kinds. |
+| `chromaStride` | `u32` | The bytes from the start of one row of the chroma plane of a DMA-BUF of video to the start of the next, and 0 for the other kinds. |
+| `chromaOffset` | `u32` | The bytes before the chroma plane of a DMA-BUF of video in its file, and 0 for the other kinds. |
+| `modifier` | `u64` | The format modifier of the layout of a DMA-BUF, and 0 for linear rows and the other kinds. |
+| `fence` | `i64` | What the GPU waits for before it reads the frame, -1 for a frame that its producer finished: a sync file descriptor of Android or Linux or the NT handle of a shared fence of Direct3D, which the producer closes once the engine let go of the frame. |
+| `fenceValue` | `u64` | The value that a shared fence of Direct3D reaches once the frame is done, and 0 for the other fences. |
+
 #### The struct `NativeHandles` of gpu
 
 The objects of the graphics API that a GPU device draws with, as the API of the system takes them, such as a pointer or a handle, which a runtime that draws with the same GPU takes, such as the XR runtime of the system when it opens a session. A field that the graphics API of the device does not have is 0.
@@ -2820,6 +2885,8 @@ What the device can do, from its GPU when it starts, so the values differ betwee
 | `subgroups` | `bool` | Whether programs whose fragment stages require subgroups run. |
 | `multiview` | `bool` | Whether programs whose vertex stages require multiview run. |
 | `externalImages` | `bool` | Whether the device draws into images that an owner outside it made. |
+| `frameImports` | `u32` | The kinds of buffers of the platform whose frames the device samples without a copy, as bits whose values are 1 shifted left by the value of each `FrameKind`, 0 on a device that imports none. |
+| `frameFormats` | `u32` | The formats of the frames that the device imports, as bits whose values are 1 shifted left by the value of each `FrameFormat`. |
 | `maxUniformBlockSize` | `u64` | The most bytes of one uniform block of a program. |
 
 ### `haylen.gpu.NativeInterop`
@@ -8514,73 +8581,8 @@ In Lua: the module `haylen.bridge` reaches it.
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `push(frame: struct<Frame>)` | Nothing | `any` | `invalid`, `unsupported` | Copies a frame into the stream, which the app shows from its next frame. A frame of another size resizes the stream. Fails with `invalid` for a stride shorter than a row or pixels that end before the last row. |
-| `pushGpuFrame(frame: struct<GpuFrame>, released: callback<Released>)` | Nothing | `any` | `invalid`, `unsupported` | Hands the stream a frame in a buffer of the platform, which the GPU converts into the image of the stream in the next frame of the app without a copy of its pixels on the CPU. A newer frame replaces one that the app has not received yet. The callback runs once on the frame thread when the GPU read the buffer for the conversion, or at once when the engine refuses the frame, so a producer that recycles its buffers, such as a pool of a camera, takes a buffer back only then. Fails with `invalid` for a size that is not positive, and with `unsupported` for a kind of buffer that the graphics API of the app does not import, with a message that names the kind and the API. |
-| `importsGpuFrames(kind: enum<BufferKind>, format: enum<BufferFormat>)` | `bool` | `any` | None | Tells whether the graphics API of the app converts frames in buffers of the kind and the format without a copy on the CPU, which stays `false` until the app drew the stream once, so a producer that can hand over pixels instead pushes them until then. |
-
-#### The enum `VideoStream.BufferKind` of platform
-
-The buffers of the platforms that hold frames on the GPU.
-
-| Value | Description |
-| --- | --- |
-| `pixelBuffer` | A `CVPixelBufferRef` over an IOSurface of an Apple platform. |
-| `hardwareBuffer` | An `AHardwareBuffer*` of Android. |
-| `videoFrame` | The id of a `VideoFrame` of a web page that the web runtime of the engine holds. |
-| `sharedHandle` | The NT handle of a shared texture of Direct3D 11 on Windows. |
-| `dmaBuf` | The file descriptor of a DMA-BUF of one plane on Linux. |
-
-#### The enum `VideoStream.BufferFormat` of platform
-
-The pixel formats of the buffers of frames on the GPU: colors of four bytes per pixel in one plane, or video in a luma plane and a chroma plane of half the width and height.
-
-| Value | Description |
-| --- | --- |
-| `rgba8` | Red, green, blue and alpha, one byte each. |
-| `bgra8` | Blue, green, red and alpha, one byte each. |
-| `nv12` | Video of 8 bits, a byte of luma per pixel and the two bytes of the blue and red chroma of each block of two by two pixels. |
-| `p010` | Video of 10 bits in the high bits of 16, as `nv12` lays them out with two bytes for each value. |
-
-#### The enum `VideoStream.ColorMatrix` of platform
-
-The colors of the primaries that the luma and chroma of a video frame encode.
-
-| Value | Description |
-| --- | --- |
-| `bt601` | The matrix of standard definition video, ITU-R BT.601. |
-| `bt709` | The matrix of high definition video, ITU-R BT.709. |
-| `bt2020` | The matrix of ultra high definition video, ITU-R BT.2020. |
-
-#### The enum `VideoStream.ColorRange` of platform
-
-The span of the values of the luma and chroma of a video frame.
-
-| Value | Description |
-| --- | --- |
-| `video` | Luma from 16 to 235 and chroma from 16 to 240 in 8 bits, as video carries them. |
-| `full` | Every value of their bits, as cameras often write them. |
-
-#### The struct `VideoStream.GpuFrame` of platform
-
-A frame of the stream in a buffer of the platform, which the GPU converts into the image of the stream without a copy of its pixels on the CPU. The producer keeps the buffer as it is until the callback of `pushGpuFrame` hears that the engine let go of it.
-
-| Field | Type | Description |
-| --- | --- | --- |
-| `kind` | `enum<BufferKind>` | The kind of the buffer. |
-| `handle` | `u64` | The buffer, as its kind says. |
-| `width` | `u32` | The width in pixels. |
-| `height` | `u32` | The height in pixels. |
-| `format` | `enum<BufferFormat>` | The pixel format of the buffer, whatever the format of the stream. |
-| `matrix` | `enum<ColorMatrix>` | The matrix of the colors of a frame of video, and `bt601` for the colors of the other formats, which ignore it. |
-| `range` | `enum<ColorRange>` | The range of the values of a frame of video, and `video` for the colors of the other formats, which ignore it. |
-| `stride` | `u32` | The bytes from the start of one row of the first plane of a DMA-BUF to the start of the next, and 0 for the other kinds. |
-| `offset` | `u32` | The bytes before the first pixel of the first plane of a DMA-BUF, and 0 for the other kinds. |
-| `chromaHandle` | `i64` | The file descriptor of the chroma plane of a DMA-BUF of video, and -1 where it shares the file descriptor of `handle` and for the other kinds. |
-| `chromaStride` | `u32` | The bytes from the start of one row of the chroma plane of a DMA-BUF of video to the start of the next, and 0 for the other kinds. |
-| `chromaOffset` | `u32` | The bytes before the chroma plane of a DMA-BUF of video in its file, and 0 for the other kinds. |
-| `modifier` | `u64` | The format modifier of the layout of a DMA-BUF, and 0 for linear rows and the other kinds. |
-| `fence` | `i64` | What the GPU waits for before it reads the frame, -1 for a frame that its producer finished: a sync file descriptor of Android or Linux or the NT handle of a shared fence of Direct3D, which the producer closes once the callback of `pushGpuFrame` runs. |
-| `fenceValue` | `u64` | The value that a shared fence of Direct3D reaches once the frame is done, and 0 for the other fences. |
-| `timestamp` | `f64` | The time of the frame in seconds, on a clock of the plugin's choice. |
+| `pushGpuFrame(frame: struct<gpu.PlatformFrame>, timestamp: f64, released: callback<Released>)` | Nothing | `any` | `invalid`, `unsupported` | Hands the stream a frame in a buffer of the platform, which the GPU converts into the image of the stream in the next frame of the app without a copy of its pixels on the CPU. A newer frame replaces one that the app has not received yet. The callback runs once on the frame thread when the GPU read the buffer for the conversion, or at once when the engine refuses the frame, so a producer that recycles its buffers, such as a pool of a camera, takes a buffer back only then. Fails with `invalid` for a size that is not positive, and with `unsupported` for a kind of buffer that the graphics API of the app does not import, with a message that names the kind and the API. |
+| `importsGpuFrames(kind: enum<gpu.FrameKind>, format: enum<gpu.FrameFormat>)` | `bool` | `any` | None | Tells whether the graphics API of the app converts frames in buffers of the kind and the format without a copy on the CPU, which stays `false` until the app drew the stream once, so a producer that can hand over pixels instead pushes them until then. |
 
 #### The struct `VideoStream.Released` of platform
 
@@ -13061,7 +13063,7 @@ In Lua: the module `haylen.xr` reaches it.
 | `setAnchor(anchor: struct<Anchor>)` | Nothing | `frame` | `invalid`, `unsupported` | Publishes where an anchor is in the frame. |
 | `removeAnchor(id: u64)` | Nothing | `frame` | `notFound` | Tells that an anchor is gone, such as a persistent anchor that the person erased. |
 | `setHits(test: u64, hits: list<struct<Hit>>)` | Nothing | `frame` | `invalid`, `notFound` | Publishes where the ray of a hit test of the app meets the world in the frame, nearest first, which the hits of the frame before give way to. |
-| `setCamera(image: struct<CameraImage>, frame: struct<platform.VideoStream.GpuFrame>, released: callback<CameraReleased>)` | Nothing | `frame` | `invalid`, `unsupported` | Publishes the image of the camera of a view in a buffer of the platform, which the GPU converts into the image of the camera without a copy of its pixels on the CPU and which the view shows from the next frame of the engine on, until the image of the next frame of the camera replaces it. The callback runs once on the frame thread when the GPU read the buffer for the conversion, or at once when the engine refuses the image, so a camera that recycles its buffers takes a buffer back only then. Fails with `invalid` for a size that is not positive, and with `unsupported` for a kind of buffer or a format that the graphics API of the app does not import, with a message that names it. |
+| `setCamera(image: struct<CameraImage>, frame: struct<gpu.PlatformFrame>, timestamp: f64, released: callback<CameraReleased>)` | Nothing | `frame` | `invalid`, `unsupported` | Publishes the image of the camera of a view in a buffer of the platform, which the GPU converts into the image of the camera without a copy of its pixels on the CPU and which the view shows from the next frame of the engine on, until the image of the next frame of the camera replaces it. The callback runs once on the frame thread when the GPU read the buffer for the conversion, or at once when the engine refuses the image, so a camera that recycles its buffers takes a buffer back only then. Fails with `invalid` for a size that is not positive, and with `unsupported` for a kind of buffer or a format that the graphics API of the app does not import, with a message that names it. |
 | `setCameraPixels(image: struct<CameraImage>, pixels: struct<CameraPixels>)` | Nothing | `frame` | `invalid`, `unsupported` | Publishes the image of the camera of a view in pixels, which the engine copies and the view shows from the next frame of the engine on, until another image replaces it. Fails with `invalid` for a size that is not positive, a stride shorter than a row or pixels that end before the last row. |
 | `removeCamera(view: u32)` | Nothing | `frame` | `notFound` | Tells that the camera of a view shows nothing more, such as while the runtime lost its camera, so the view shows the clear color of the app behind what it draws. |
 | `setLight(light: struct<Light>, harmonics: list<vec3>)` | Nothing | `frame` | `invalid`, `unsupported` | Publishes the light around the person in the frame. Fails with `invalid` for an intensity that is not a finite number of at least 0, a main direction without a length or harmonics that are neither none nor nine. |

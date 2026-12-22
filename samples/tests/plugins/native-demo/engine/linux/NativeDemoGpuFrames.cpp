@@ -107,7 +107,7 @@ struct NativeDemoGpuFrames::Native {
 };
 
 std::uint32_t NativeDemoGpuFrames::getKind() const noexcept {
-    return HAYLEN_PLATFORM_VIDEO_STREAM_BUFFER_KIND_DMA_BUF;
+    return HAYLEN_GPU_FRAME_KIND_DMA_BUF;
 }
 
 std::shared_ptr<NativeDemoGpuFrames::Native> NativeDemoGpuFrames::open(std::uint64_t adapter, std::uint32_t width, std::uint32_t height) {
@@ -160,7 +160,7 @@ std::shared_ptr<NativeDemoGpuFrames::Native> NativeDemoGpuFrames::open(std::uint
 }
 
 // The processor writes the rows into the mapped buffer, whose writes are done once it unmaps, so the frame needs no fence.
-void NativeDemoGpuFrames::fill(Native& native, std::size_t index, std::span<const std::uint8_t> pixels, HaylenPlatformVideoStreamGpuFrame& frame) {
+void NativeDemoGpuFrames::fill(Native& native, std::size_t index, std::span<const std::uint8_t> pixels, HaylenGpuPlatformFrame& frame) {
     const Native::Buffer& buffer = native.buffers[index];
     std::uint32_t stride = 0;
     void* mapping = nullptr;

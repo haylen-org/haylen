@@ -7,6 +7,7 @@
 #include <cstring>
 #include <stdexcept>
 
+#import <CoreFoundation/CoreFoundation.h>
 #import <CoreVideo/CoreVideo.h>
 #import <Foundation/Foundation.h>
 
@@ -31,10 +32,10 @@ class PlatformBuffer::Native final {
     }
 };
 
-// The buffer lives over an IOSurface that Metal reads, as the buffers of a camera do.
-PlatformBuffer::PlatformBuffer(const gpu::Device&, gpu::Device::ExternalFrame::Kind kind, int width, int height, math::Color color) : native(std::make_unique<Native>()), bufferKind(kind), bufferWidth(width), bufferHeight(height) {
-    if (kind != gpu::Device::ExternalFrame::Kind::PixelBuffer) {
-        throw std::runtime_error("The GPU tests make only pixel buffers on Apple platforms.");
+// The buffer lives over an IOSurface that Metal reads, as the buffers of a camera do, and a frame of an IOSurface hands that surface.
+PlatformBuffer::PlatformBuffer(const gpu::Device&, gpu::FrameKind kind, int width, int height, math::Color color) : native(std::make_unique<Native>()), bufferKind(kind), bufferWidth(width), bufferHeight(height) {
+    if (kind != gpu::FrameKind::PixelBuffer && kind != gpu::FrameKind::IoSurface) {
+        throw std::runtime_error("The GPU tests make only pixel buffers and IOSurfaces on Apple platforms.");
     }
 
     NSDictionary* attributes = @{(__bridge NSString*)kCVPixelBufferIOSurfacePropertiesKey : @{}, (__bridge NSString*)kCVPixelBufferMetalCompatibilityKey : @YES};
@@ -59,10 +60,10 @@ PlatformBuffer::PlatformBuffer(const gpu::Device&, gpu::Device::ExternalFrame::K
 PlatformBuffer::~PlatformBuffer() = default;
 
 gpu::Device::ExternalFrame PlatformBuffer::makeFrame() {
-    CVPixelBufferRef buffer = CVPixelBufferRetain(native->buffer);
+    CFTypeRef held = bufferKind == gpu::FrameKind::IoSurface ? CFRetain(CVPixelBufferGetIOSurface(native->buffer)) : CFRetain(native->buffer);
     // clang-format off
-    return {.kind = bufferKind, .handle = reinterpret_cast<std::uintptr_t>(buffer), .width = bufferWidth, .height = bufferHeight, .format = gpu::Device::ExternalFrame::Format::Bgra8, .release = [this, buffer]() {
-        CVPixelBufferRelease(buffer);
+    return {.kind = bufferKind, .handle = reinterpret_cast<std::uintptr_t>(held), .width = bufferWidth, .height = bufferHeight, .format = gpu::FrameFormat::Bgra8, .release = [this, held]() {
+        CFRelease(held);
         ++releases;
     }};
     // clang-format on

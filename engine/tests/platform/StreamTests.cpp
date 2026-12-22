@@ -49,7 +49,7 @@ class VideoStreamTest : public ::testing::Test {
 
     // A frame of a buffer of the platform of the size, whose release counts in `releases`.
     [[nodiscard]] static gpu::Device::ExternalFrame makeBuffer(int width, int height, std::atomic<int>& releases) {
-        return {.kind = gpu::Device::ExternalFrame::Kind::HardwareBuffer, .handle = 1, .width = width, .height = height, .release = [&releases]() { ++releases; }};
+        return {.kind = gpu::FrameKind::HardwareBuffer, .handle = 1, .width = width, .height = height, .release = [&releases]() { ++releases; }};
     }
 
     [[nodiscard]] static std::size_t getStride(int width) {

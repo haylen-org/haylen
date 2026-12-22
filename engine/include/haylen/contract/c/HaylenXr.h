@@ -1,10 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `3d369422bb9abdbb91b09636dc602eaa334c19f59856ea67cc0f6f59bf3294ee`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `4145b3eeddfeaf179c5551581a49b7cc7ade9d20c1c95c7298534f54d6be751b`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenContractVersion.h"
 #include "haylen/contract/c/HaylenGpu.h"
-#include "haylen/contract/c/HaylenPlatform.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -531,7 +530,7 @@ typedef struct HaylenXrTrackingTable {
     // Publishes where the ray of a hit test of the app meets the world in the frame, nearest first, which the hits of the frame before give way to.
     HaylenResult (*setHits)(void* self, uint64_t test, const HaylenXrTrackingHit* hits, size_t hitsCount, HaylenError* error);
     // Publishes the image of the camera of a view in a buffer of the platform, which the GPU converts into the image of the camera without a copy of its pixels on the CPU and which the view shows from the next frame of the engine on, until the image of the next frame of the camera replaces it. The callback runs once on the frame thread when the GPU read the buffer for the conversion, or at once when the engine refuses the image, so a camera that recycles its buffers takes a buffer back only then. Fails with `invalid` for a size that is not positive, and with `unsupported` for a kind of buffer or a format that the graphics API of the app does not import, with a message that names it.
-    HaylenResult (*setCamera)(void* self, const HaylenXrTrackingCameraImage* image, const HaylenPlatformVideoStreamGpuFrame* frame, HaylenCallback released, HaylenError* error);
+    HaylenResult (*setCamera)(void* self, const HaylenXrTrackingCameraImage* image, const HaylenGpuPlatformFrame* frame, double timestamp, HaylenCallback released, HaylenError* error);
     // Publishes the image of the camera of a view in pixels, which the engine copies and the view shows from the next frame of the engine on, until another image replaces it. Fails with `invalid` for a size that is not positive, a stride shorter than a row or pixels that end before the last row.
     HaylenResult (*setCameraPixels)(void* self, const HaylenXrTrackingCameraImage* image, const HaylenXrTrackingCameraPixels* pixels, HaylenError* error);
     // Tells that the camera of a view shows nothing more, such as while the runtime lost its camera, so the view shows the clear color of the app behind what it draws.
