@@ -102,6 +102,20 @@ async.spawn(function()
 end)
 ```
 
+### demo.engineInfoAsync()
+
+Asks the engine part of the plugin, a plugin of the engine contract in C++, which answers `{part, language}` with `'engine'` and `'C++'` on every platform. The handlers that the engine part adds answer before the native parts of the platform, so the answer shows that the app reaches the engine part through the bridge, whether it built the part from its source or linked the binaries of `haylen plugin package`.
+
+```lua
+local async = require('async')
+local demo = require('native-demo')
+
+async.spawn(function()
+    local answer = demo.engineInfoAsync():await()
+    print(answer.part, answer.language)
+end)
+```
+
 ### demo.echoAsync(value)
 
 Sends any JSON value to the native part, which answers on the main thread with `{echo, thread, language}`, where `thread` is `'main'`, or `'frame'` for the desktop half of the engine part, whose handlers run on the frame thread.

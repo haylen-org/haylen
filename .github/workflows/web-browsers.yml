@@ -1,6 +1,6 @@
 name: Web Browsers
 
-# The start of the protected web release of the test project in the headless Chrome of the runner, which shows whether a change broke a case of one browser, the clipboard check of the web in the headless Firefox of the runner, and the dynamic runtime of web editors with the side module of a plugin, while the workflow "CI" tests the web engine itself. The workflow runs only by hand, when a change touches what it covers.
+# The start of the protected web release of the test project in the headless Chrome of the runner, which shows whether a change broke a case of one browser, the start of a copy whose demo plugin links the binaries of its engine part, the clipboard check of the web in the headless Firefox of the runner, and the dynamic runtime of web editors with the side module of a plugin, while the workflow "CI" tests the web engine itself. The workflow runs only by hand, when a change touches what it covers.
 on:
   workflow_dispatch:
 
@@ -55,7 +55,7 @@ jobs:
         with:
           platform: web
 
-  # The dynamic runtime of the web SDK, the player of a web editor, which joins the web SDK as a slice of its own, and the side module of the engine part of the demo plugin of the test project, whose imports the packaging checks against what the runtime exports.
+  # The dynamic runtime of the web SDK, the player of a web editor, which joins the web SDK as a slice of its own, so the packaging of an engine part for the web, which builds its side module and checks its imports against what the runtime exports, takes this SDK.
   web-dynamic-sdk:
     name: Web Dynamic Runtime
     needs: [web-sdk]
@@ -74,20 +74,24 @@ jobs:
           name: web-sdk
       - name: Build the dynamic runtime
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} sdk build --target web --dynamic-runtime
-      - name: Package the engine part of the demo plugin for the web
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} plugin package samples/tests/plugins/native-demo --target web --output build/plugin-packages/native-demo
+      - name: Hand the SDK with the dynamic runtime to the other jobs
+        uses: ./.github/actions/sdk
+        with:
+          name: web-dynamic-sdk
+          folder: build/sdk/web-release
+          upload: "true"
       - name: Report the compiler cache
         uses: ./.github/actions/compiler-cache
         if: always()
       - name: Save the caches
         uses: ./.github/actions/caches
 
-  # The start of the protected web release of the test project in the headless Chrome of the runner.
+  # The start of the protected web release of the test project in the headless Chrome of the runner, and the start of a copy of the test project whose demo plugin links the binaries of its engine part that "haylen plugin package" builds in place of its source, which the engine starts before the app. The packaging builds the side module of the part too, so the job takes the web SDK with the dynamic runtime.
   web-apps:
     name: Web Apps
-    needs: [linux-sdk, web-sdk]
+    needs: [linux-sdk, web-dynamic-sdk]
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 70
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -100,14 +104,20 @@ jobs:
         uses: ./.github/actions/sdk
         with:
           name: linux-sdk
-      - name: Take the web SDK
+      - name: Take the web SDK with the dynamic runtime
         uses: ./.github/actions/sdk
         with:
-          name: web-sdk
+          name: web-dynamic-sdk
       - name: Set up the browser
         uses: ./.github/actions/browser
       - name: Start the protected release of the test project
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app check samples/tests --target web --config Release
+      - name: Package the demo plugin into a copy of the test project
+        uses: ./.github/actions/prebuilt-plugin
+        with:
+          target: web
+      - name: Start the copy with the binaries of the engine part
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app check build/tests-prebuilt --target web
       - name: Keep the logs of the failed pages
         if: failure()
         uses: actions/upload-artifact@v7

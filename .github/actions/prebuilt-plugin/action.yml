@@ -1,0 +1,22 @@
+name: Prebuilt plugin
+description: Builds the engine part of the demo plugin of the test project for the target with "haylen plugin package" and puts the packaged plugin, whose engine part names the binaries instead of its source, in a copy of the test project in "build/tests-prebuilt", so the jobs of each family build and run the app with the binaries that a closed plugin ships.
+
+inputs:
+  target:
+    description: The target that the engine part is built for, such as "player", "ios-simulator", "android" or "web".
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Package the engine part of the demo plugin
+      shell: bash
+      run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} plugin package samples/tests/plugins/native-demo --target ${{ inputs.target }} --output build/prebuilt/native-demo
+
+    - name: Put the packaged plugin in a copy of the test project
+      shell: bash
+      run: |
+        rm -r -f build/tests-prebuilt
+        cp -R samples/tests build/tests-prebuilt
+        rm -r build/tests-prebuilt/plugins/native-demo
+        cp -R build/prebuilt/native-demo build/tests-prebuilt/plugins/native-demo

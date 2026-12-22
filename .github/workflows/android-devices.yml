@@ -1,6 +1,6 @@
 name: Android Devices
 
-# The tests of the Android devices, which show whether a change broke a case of one device or system rather than prove a feature of the engine: the GPU tests and the tests of the Android libraries on the emulator, the UI tests of the test project on the emulator and the starter apps against the Android SDK of the run. The workflow runs only by hand, when a change touches what it covers.
+# The tests of the Android devices, which show whether a change broke a case of one device or system rather than prove a feature of the engine: the GPU tests and the tests of the Android libraries on the emulator, the UI tests of the test project on the emulator, the UI test of the engine part of the demo plugin on its binaries and the starter apps against the Android SDK of the run. The workflow runs only by hand, when a change touches what it covers.
 on:
   workflow_dispatch:
 
@@ -87,12 +87,12 @@ jobs:
       - name: Save the caches
         uses: ./.github/actions/caches
 
-  # The start of the protected release of the test project and its UI tests on the Android emulator, which answer the permission dialogs, tap the notifications from the app, the home screen and the recent apps, and press the back button.
+  # The start of the protected release of the test project and its UI tests on the Android emulator, which answer the permission dialogs, tap the notifications from the app, the home screen and the recent apps, and press the back button, and the UI test of the engine part of the test project, PLG-030, on the binaries of the part that "haylen plugin package" builds in place of its source.
   android-ui:
     name: Android UI Tests
     needs: [linux-sdk, android-sdk]
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 100
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -128,6 +128,12 @@ jobs:
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app check samples/tests --target android --config Release
       - name: UI tests on the emulator
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app test samples/tests --target android
+      - name: Package the demo plugin into a copy of the test project
+        uses: ./.github/actions/prebuilt-plugin
+        with:
+          target: android
+      - name: UI test of the engine part on its binaries on the emulator
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app test build/tests-prebuilt --target android --ui-test EnginePartTests
       # A failed step keeps the output of the emulator, the log of the device and the records of the system about apps that stopped responding or crashed, which the start and the UI tests write into "build/logs", with the screenshots of the UI tests.
       - name: Keep the logs and the results
         if: failure()

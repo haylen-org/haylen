@@ -16,6 +16,7 @@ extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_native_demo(const Hay
 namespace native_demo {
 
 const HaylenCoreTypeAccessorsTable NativeDemoEngine::kAccessors{nullptr, nullptr, nullptr, &NativeDemoEngine::isValid};
+const HaylenPlatformBridgeHandlerTable NativeDemoEngine::kHandlerTable{&NativeDemoEngine::handleCall, &NativeDemoEngine::cancelCall};
 
 HaylenResult NativeDemoEngine::define(HaylenPluginDefinition* definition) {
     NativeDemoEngine& instance = getInstance();
@@ -63,6 +64,11 @@ HaylenResult NativeDemoEngine::start(void* self, const HaylenKernel* kernel, Hay
         return started;
     }
 
+    const HaylenResult handled = plugin->addHandler(error);
+    if (handled != HAYLEN_RESULT_OK) {
+        return handled;
+    }
+
     return plugin->desktop.start(error);
 }
 
@@ -99,6 +105,24 @@ HaylenResult NativeDemoEngine::addNetwork(HaylenError* error) {
 
     const auto* matchmakerTable = static_cast<const HaylenNetMatchmakersTable*>(matchmakers.table);
     return matchmakerTable->add(matchmakers.self, Contract::text("native-demo.Lobbies"), lobbies.getObject(), 0, &handle, error);
+}
+
+// The handlers of the engine answer before the native parts of the platform, so the part answers this method on every platform.
+HaylenResult NativeDemoEngine::addHandler(HaylenError* error) {
+    const NativeDemoServices::Parts parts{.handler = {&kHandlerTable, this}, .opener = {}};
+    return services.add(kMethods, {}, parts, error);
+}
+
+HaylenResult NativeDemoEngine::handleCall(void* self, const HaylenPlatformNativeCallsCall* call, HaylenError* error) {
+    static_cast<void>(error);
+    static_cast<NativeDemoEngine*>(self)->services.resolve(call->id, true, R"({"part": "engine", "language": "C++"})");
+    return HAYLEN_RESULT_OK;
+}
+
+// The call answers as it arrives, so no cancel reaches it in time to matter.
+void NativeDemoEngine::cancelCall(void* self, std::uint64_t id) {
+    static_cast<void>(self);
+    static_cast<void>(id);
 }
 
 } // namespace native_demo

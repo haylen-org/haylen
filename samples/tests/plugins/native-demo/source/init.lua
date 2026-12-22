@@ -39,6 +39,11 @@ function demo.echoAsync(value)
     return handle:callAsync('echo', {value = value})
 end
 
+-- Asks the engine part of the plugin, which answers on every platform before any native part of the platform with `{part, language}`.
+function demo.engineInfoAsync()
+    return handle:callAsync('engineInfo')
+end
+
 -- Sends the bytes of a string to the native part as a byte buffer, and the native part answers with `{data, size, thread, language}`, where `data` holds the same bytes.
 function demo.echoBytesAsync(data)
     return handle:callAsync('echoBytes', {data = bridge.bytes(data)})

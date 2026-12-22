@@ -1,7 +1,8 @@
--- The engine part of "native-demo", a plugin of the engine contract that every app of the plugin links in and the desktop player and the headless player load from the list of "--plugins". It registers the type "native-demo.Engine" as the engine starts it, so the type registry of the engine shows that the part runs wherever the plugin does.
+-- The engine part of "native-demo", a plugin of the engine contract that every app of the plugin links in and the desktop player and the headless player load from the list of "--plugins". It registers the type "native-demo.Engine" as the engine starts it, so the type registry of the engine shows that the part runs wherever the plugin does, and answers the method "native-demo.engineInfo" through the bridge on every platform, built from its source or from the binaries of "haylen plugin package".
 local haylen = require('haylen')
 local types = require('haylen.types')
 local ui = require('haylen.ui')
+local demo = require('native-demo')
 
 local Results = require('harness.results')
 local Test = require('harness.test')
@@ -12,8 +13,12 @@ EnginePart.typeName = 'native-demo.Engine'
 
 EnginePart.code = [[
 local types = require('haylen.types')
+local demo = require('native-demo')
+
 local engine = types.describe('native-demo.Engine')
-print(engine.name, engine.category, #engine.properties, #engine.methods)]]
+print(engine.name, engine.category, #engine.properties, #engine.methods)
+local answer = demo.engineInfoAsync():await()
+print(answer.part, answer.language)]]
 
 function EnginePart:init(entry)
     EnginePart.super.init(self, entry)
@@ -57,6 +62,22 @@ function EnginePart:enter()
     self.results:set('registered', 'pass', name, string.format('The engine part registered the type "%s" as the engine started it.', described.name))
     local plain = described.category == 'object' and #described.properties == 0 and #described.methods == 0
     self.results:set('fields', plain and 'pass' or 'fail', 'The type holds what the engine part declares', string.format('The type is an "%s" with %d properties and %d methods.', described.category, #described.properties, #described.methods))
+    self:answer()
+end
+
+-- The handlers of the engine part answer before the native parts of the platform, so the answer comes from the C++ of the part on every platform.
+function EnginePart:answer()
+    local name = 'The engine part answers through the bridge'
+    self.results:set('answered', 'waiting', name, 'Calling "native-demo.engineInfo".')
+    haylen.spawn(function()
+        local answer, _, failure = demo.engineInfoAsync():await()
+        if failure then
+            self.results:failure('answered', name, failure)
+            return
+        end
+        local fromPart = answer.part == 'engine' and answer.language == 'C++'
+        self.results:set('answered', fromPart and 'pass' or 'fail', name, string.format('The part "%s" in %s answered "native-demo.engineInfo".', tostring(answer.part), tostring(answer.language)))
+    end, {owner = self})
 end
 
 return EnginePart

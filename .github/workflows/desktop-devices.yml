@@ -1,6 +1,6 @@
 name: Desktop Devices
 
-# The tests of the apps on the desktops, which show whether a change broke a case of one system rather than prove a feature of the engine: the test project on the headless player and on Metal, the starter apps of Linux, Windows and macOS with their installers and protected releases, and the UI tests of the Mac. The workflow runs only by hand, when a change touches what it covers.
+# The tests of the apps on the desktops, which show whether a change broke a case of one system rather than prove a feature of the engine: the test project on the headless player and on Metal, the starter apps of Linux, Windows and macOS with their installers and protected releases, the engine part of the demo plugin from its binaries, and the UI tests of the Mac. The workflow runs only by hand, when a change touches what it covers.
 on:
   workflow_dispatch:
 
@@ -122,12 +122,12 @@ jobs:
       - name: Save the caches
         uses: ./.github/actions/caches
 
-  # A project that finds the desktop SDK of the run with "find_package", the same project built from the sources of the engine, whose C++ app without Lua runs on the headless platform, the starter app with a plugin from the plugin template, packaged as the installers of the system, and the starter C++ app in Debug and in its protected Release.
+  # A project that finds the desktop SDK of the run with "find_package", the same project built from the sources of the engine, whose C++ app without Lua runs on the headless platform, the starter app with a plugin from the plugin template, packaged as the installers of the system, the starter C++ app in Debug and in its protected Release, and the test of the engine part of the test project, PLG-030, on the headless player with the binaries of the part that "haylen plugin package" builds in place of its source.
   linux-apps:
     name: Linux Apps
     needs: linux-sdk
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -159,6 +159,17 @@ jobs:
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app build build/starter-cpp
       - name: Build the protected release of the C++ app
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app build build/starter-cpp --config Release
+      - name: Package the demo plugin into a copy of the test project
+        uses: ./.github/actions/prebuilt-plugin
+        with:
+          target: player
+      - name: Build the copy for the player
+        run: uv run --locked haylen --json --jobs ${{ env.JOBS }} app build build/tests-prebuilt --target player > build/tests-prebuilt.json
+      - name: Run the test of the engine part on its binaries
+        run: |
+          product=$(uv run --locked python -c 'import json, sys; product = json.load(sys.stdin)["result"]["product"]; print(*product["auxiliary"], product["path"])' < build/tests-prebuilt.json)
+          read -r player native plugins package <<< "$product"
+          "$(dirname "$player")/haylen-headless" --native "$native" --plugins "$plugins" "$package" --frames 6000 -- --test PLG-030
       - name: Report the compiler cache
         uses: ./.github/actions/compiler-cache
         if: always()
