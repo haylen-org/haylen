@@ -5,6 +5,7 @@
 #include <mutex>
 #include <new>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -15,6 +16,7 @@
 #include "haylen/debug/TraceSpan.hpp"
 #include "haylen/io/MemoryReader.hpp"
 #include "haylen/io/Package.hpp"
+#include "haylen/io/PackageReader.hpp"
 #include "haylen/io/Path.hpp"
 
 namespace haylen::assets {
@@ -375,11 +377,14 @@ void Manager::readAndDecode(const std::shared_ptr<Request>& loading, const std::
             }
         });
     };
-    const auto decodeFile = [loading, source, deliver] {
+    const auto decodeFile = [this, key, loading, source, deliver] {
         std::shared_ptr<void> decoded;
         std::optional<LoadError> error;
         try {
             decoded = decode(*loading, source->type);
+        } catch (const io::PackageReader::Waiting& waiting) {
+            park(loading, key, source, waiting.getOffset());
+            return;
         } catch (const LoadError& failure) {
             error = failure;
         }
@@ -387,11 +392,14 @@ void Manager::readAndDecode(const std::shared_ptr<Request>& loading, const std::
         deliver(std::move(decoded), std::move(error));
     };
 
-    jobs.schedule([this, loading, decodeFile, deliver, streamed = isStreamed(*loading, source->type)] {
+    jobs.schedule([this, key, loading, source, decodeFile, deliver, streamed = isStreamed(*loading, source->type)] {
         try {
             if (!loading->inMemory) {
-                readFile(*loading, streamed);
+                readArrived(*loading, streamed);
             }
+        } catch (const io::PackageReader::Waiting& waiting) {
+            park(loading, key, source, waiting.getOffset());
+            return;
         } catch (const LoadError& failure) {
             deliver(nullptr, failure);
             return;
@@ -466,6 +474,8 @@ std::shared_ptr<void> Manager::decode(Request& request, const Loader& loader) {
         return loader.decode(request);
     } catch (const LoadError&) {
         throw;
+    } catch (const io::PackageReader::Waiting&) {
+        throw;
     } catch (const core::Json::exception& failure) {
         throw LoadError(LoadError::Problem::Unreadable, describeJson(failure, request));
     } catch (const std::bad_alloc&) {
@@ -497,6 +507,7 @@ bool Manager::isStreamed(const Request& request, const Loader& assetType) {
     return assetType.streams && assetType.streams(request.options);
 }
 
+// A load that returns the asset at once never waits for bytes that a reader cannot wait for, such as those of a file of the network on a page.
 void Manager::readFile(Request& request, bool streamed) const {
     try {
         if (streamed) {
@@ -505,9 +516,105 @@ void Manager::readFile(Request& request, bool streamed) const {
         }
 
         request.bytes = package.readAsset(request.path);
+    } catch (const io::PackageReader::Waiting&) {
+        throw LoadError(LoadError::Problem::Unreadable, "The asset \"" + request.path + "\" comes from a source whose bytes this platform cannot wait for. Load it with \"loadAsync\" or a preload group, which go on once its bytes arrived.");
     } catch (const std::exception& failure) {
-        throw LoadError(package.assetExists(request.path) ? LoadError::Problem::Unreadable : LoadError::Problem::Missing, failure.what());
+        throw LoadError(findReadProblem(request.path), failure.what());
     }
+}
+
+// The bytes that a read wrote before it stopped at bytes that had not arrived stay, so the next read starts where it stopped.
+void Manager::readArrived(Request& request, bool streamed) const {
+    try {
+        if (!request.reader) {
+            request.reader = package.openAssetReader(request.path);
+        }
+
+        if (streamed) {
+            return;
+        }
+
+        const debug::TraceSpan span("read", request.path);
+        const std::uint64_t size = request.reader->getSize();
+        if (size > io::Package::kMaxReadSize) {
+            throw std::runtime_error("The asset \"" + request.path + "\" holds " + std::to_string(size) + " bytes, more than a whole read allows. Load it as a stream or read it in ranges instead.");
+        }
+
+        request.bytes.reserve(static_cast<std::size_t>(size));
+        while (request.bytes.size() < size) {
+            const std::size_t start = request.bytes.size();
+            request.bytes.resize(static_cast<std::size_t>(size));
+            std::size_t count = 0;
+            try {
+                count = request.reader->read(start, std::span(request.bytes).subspan(start));
+            } catch (const io::PackageReader::Waiting& waiting) {
+                request.bytes.resize(static_cast<std::size_t>(std::clamp<std::uint64_t>(waiting.getOffset(), start, size)));
+                throw;
+            }
+
+            request.bytes.resize(start + count);
+            if (count == 0) {
+                throw std::runtime_error("The file of the asset \"" + request.path + "\" ended before its size, so it changed while the app read it.");
+            }
+        }
+
+        request.reader.reset();
+    } catch (const io::PackageReader::Waiting&) {
+        throw;
+    } catch (const std::exception& failure) {
+        throw LoadError(findReadProblem(request.path), failure.what());
+    }
+}
+
+// A file system that knows whether a file exists only once it opens, such as one of the network, answers no question of it, so its failures read as a file that did not read.
+LoadError::Problem Manager::findReadProblem(std::string_view path) const {
+    try {
+        return package.assetExists(path) ? LoadError::Problem::Unreadable : LoadError::Problem::Missing;
+    } catch (const std::exception&) {
+        return LoadError::Problem::Unreadable;
+    }
+}
+
+void Manager::park(const std::shared_ptr<Request>& loading, const std::string& key, const std::shared_ptr<const TypeEntry>& source, std::uint64_t offset) {
+    // clang-format off
+    jobs.postToFrame([this, owner = lifetime.getLifetime(), loading, key, source, offset] {
+        if (!owner.isEnded()) {
+            parked.push_back({.key = key, .request = loading, .source = source, .offset = offset, .deadline = std::chrono::steady_clock::now() + kArrivalWait});
+        }
+    });
+    // clang-format on
+}
+
+// A load that nothing waits for anymore ends here, and one whose bytes did not arrive in time fails.
+void Manager::resumeParked() {
+    if (parked.empty()) {
+        return;
+    }
+
+    resuming.swap(parked);
+    const auto now = std::chrono::steady_clock::now();
+    for (Parked& load : resuming) {
+        if (!isWanted(load.key)) {
+            pending.erase(load.key);
+            continue;
+        }
+
+        const bool arrived = load.request->reader == nullptr || !load.request->reader->isWaiting(load.offset);
+        if (arrived) {
+            readAndDecode(load.request, load.key, load.source);
+            continue;
+        }
+
+        if (now >= load.deadline) {
+            const std::string message = "The bytes of the asset \"" + load.request->path + "\" did not arrive in " + std::to_string(kArrivalWait.count()) + " seconds.";
+            queueUpload({.key = load.key, .request = load.request, .source = load.source, .error = LoadError(LoadError::Problem::Unreadable, message)});
+            continue;
+        }
+
+        parked.push_back(std::move(load));
+    }
+
+    resuming.clear();
 }
 
 void Manager::acquireAsync(std::vector<std::string> paths, std::function<void(std::string)> callback, core::Lifetime owner) {
@@ -946,6 +1053,7 @@ std::size_t Manager::releaseUnused() {
 }
 
 bool Manager::finalizePending() {
+    resumeParked();
     const auto start = std::chrono::steady_clock::now();
     const auto budget = std::chrono::duration<double>(uploadBudget);
     bool finished = false;

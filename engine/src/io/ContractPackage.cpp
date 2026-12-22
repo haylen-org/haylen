@@ -2,6 +2,8 @@
 
 #include <utility>
 
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractError.hpp"
 #include "io/ContractPackageReader.hpp"
 #include "platform/BoundaryGuard.hpp"
 
@@ -18,11 +20,28 @@ bool ContractPackage::exists(std::string_view path) const {
 }
 
 std::uint64_t ContractPackage::getFileSize(std::string_view path) const {
-    return client.getSize(path);
+    try {
+        return client.getSize(path);
+    } catch (const core::ContractError& failure) {
+        throwWaiting(failure);
+        throw;
+    }
 }
 
 std::unique_ptr<PackageReader> ContractPackage::openReader(std::string_view path) const {
-    return std::make_unique<ContractPackageReader>(client.open(path));
+    try {
+        return std::make_unique<ContractPackageReader>(client.open(path));
+    } catch (const core::ContractError& failure) {
+        throwWaiting(failure);
+        throw;
+    }
+}
+
+// A file system that cannot wait for the answer of its source answers `waiting`, which becomes the failure of a read at the start of the file, so the caller opens it again in a later frame.
+void ContractPackage::throwWaiting(const core::ContractError& failure) {
+    if (failure.getResult() == HAYLEN_RESULT_WAITING) {
+        throw PackageReader::Waiting(failure.what(), 0);
+    }
 }
 
 std::vector<std::string> ContractPackage::list(std::string_view directory) const {

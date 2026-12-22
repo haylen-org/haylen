@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `410a59e75f7d0950962b10cd6988668e772e748e767635a361d71d8be671c028`.
+// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `a1ca7e5e1185d207d34dabe515f6ea8292a3f66e8ce7610e720a02e6b23e721f`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -25,9 +25,9 @@ typedef struct HaylenIoPackageTable {
     HaylenResult (*list)(void* self, HaylenString directory, HaylenSink files, HaylenError* error);
     // Answers whether the package holds a file at the path.
     HaylenResult (*exists)(void* self, HaylenString path, bool* result, HaylenError* error);
-    // Answers the size of a file.
+    // Answers the size of a file. A file system that cannot wait for the answer of its source, such as a server seen from a page, fails with `waiting` until the answer arrived.
     HaylenResult (*getSize)(void* self, HaylenString path, uint64_t* result, HaylenError* error);
-    // Opens a file for reads in ranges, so a file of any size streams in bounded memory.
+    // Opens a file for reads in ranges, so a file of any size streams in bounded memory. A file system that cannot wait for the answer of its source, such as a server seen from a page, fails with `waiting` until the answer arrived, and the caller opens the file again in a later frame.
     HaylenResult (*open)(void* self, HaylenString path, HaylenObject* result, HaylenError* error);
     // Lets the package go once its mount ended and no read reaches it anymore. The readers that it opened stay valid until each one is released.
     void (*release)(void* self);
@@ -37,7 +37,7 @@ typedef struct HaylenIoPackageTable {
 typedef struct HaylenIoPackageReaderTable {
     // Answers the size of the file.
     uint64_t (*getSize)(void* self);
-    // Reads the bytes of the file at an offset into the memory of a data view, as many as the view holds, and fewer only at the end of the file.
+    // Reads the bytes of the file at an offset into the memory of a data view, as many as the view holds, and fewer only at the end of the file. A reader that cannot wait for its bytes, such as a file of the network on a page, fails with `waiting` for bytes that have not arrived, and the caller reads again once `isWaiting` answers false for the offset.
     HaylenResult (*read)(void* self, uint64_t offset, varn_dataview* target, uint64_t* result, HaylenError* error);
     // Answers whether some of the 64 KiB after an offset, up to the end of the file, have not arrived yet, such as the bytes of a file of the network, and starts bringing them, so a reader that must never wait, such as the decoder of a voice, reads at most that much at once and only once it is there. A file whose bytes are always there answers false.
     bool (*isWaiting)(void* self, uint64_t offset);

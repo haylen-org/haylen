@@ -14,7 +14,7 @@ class PackageReader {
     // The bytes after an offset that `isWaiting` asks about.
     static constexpr std::uint64_t kReadyBytes = std::uint64_t{64} * 1024;
 
-    // The failure of a read whose bytes have not arrived, from a reader on a platform where reads cannot wait, such as a file of the network on a page, with the offset that the read stopped at. A reader that meets it stops its work and does it again once `isWaiting` answers false for the offset.
+    // The failure of a read whose bytes have not arrived, from a reader on a platform where reads cannot wait, such as a file of the network on a page, with the offset that the read stopped at. A reader that meets it stops its work and does it again once `isWaiting` answers false for the offset. An open of a file whose source has not answered yet fails the same way at the offset 0, and the caller opens the file again in a later frame.
     class Waiting final : public std::runtime_error {
       public:
         Waiting(const std::string& message, std::uint64_t at) : std::runtime_error(message), offset(at) {}

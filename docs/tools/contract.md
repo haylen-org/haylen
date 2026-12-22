@@ -70,7 +70,7 @@ A service whose provider a platform may lack, such as the fonts of the system, s
 }
 ```
 
-The threads are `frame`, the thread of the frames, `any`, `worker`, a thread of the task pool, and `realtime`, a thread that neither allocates nor locks, such as the one of the audio device. The errors are the results of `HaylenContract.h` by their names: `invalid`, `notFound`, `unsupported`, `denied`, `cancelled`, `timeout`, `stale`, `wrongThread`, `outOfMemory` and `failed`.
+The threads are `frame`, the thread of the frames, `any`, `worker`, a thread of the task pool, and `realtime`, a thread that neither allocates nor locks, such as the one of the audio device. The errors are the results of `HaylenContract.h` by their names: `invalid`, `notFound`, `unsupported`, `denied`, `cancelled`, `timeout`, `stale`, `wrongThread`, `outOfMemory`, `failed` and `waiting`, which a call answers where the platform cannot wait for what it needs, such as the bytes of a file of the network on a page, so the caller tries again once they arrived.
 
 ## Value kinds
 

@@ -1,5 +1,6 @@
 #include "haylen/net/RemoteFiles.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <format>
 #include <stdexcept>
@@ -9,6 +10,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/io/PackageReader.hpp"
 
 namespace haylen::net {
 
@@ -71,7 +73,7 @@ std::shared_ptr<RemoteFile> RemoteFiles::start(const std::string& address, const
 
 std::shared_ptr<RemoteFile> RemoteFiles::open(const std::string& address, const RemoteFile::Options& options) {
     if (!setup.waits) {
-        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::format("The file \"{}\" comes from the network, and this platform cannot wait for its bytes while it loads, so it plays only as a remote sound of \"audio.openStreamAsync\". Download other files with the module \"http\".", address));
+        return openArrived(address, options);
     }
 
     if (setup.jobs.isFrameThread()) {
@@ -83,9 +85,38 @@ std::shared_ptr<RemoteFile> RemoteFiles::open(const std::string& address, const 
     return file;
 }
 
+// The file that an open started waits for the answer of its server between the opens that ask for it, up to the timeout of its options.
+std::shared_ptr<RemoteFile> RemoteFiles::openArrived(const std::string& address, const RemoteFile::Options& options) {
+    std::shared_ptr<RemoteFile> file;
+    {
+        const std::scoped_lock lock(mutex);
+        const auto found = std::ranges::find(arriving, address, &Arriving::address);
+        if (found != arriving.end()) {
+            file = found->file;
+            arriving.erase(found);
+        }
+    }
+
+    if (!file) {
+        file = start(address, options);
+    }
+
+    try {
+        file->awaitAnswer();
+    } catch (const io::PackageReader::Waiting&) {
+        const std::scoped_lock lock(mutex);
+        arriving.push_back({.address = address, .file = file, .deadline = std::chrono::steady_clock::now() + options.timeout});
+        throw;
+    }
+
+    return file;
+}
+
 void RemoteFiles::update() {
     {
         const std::scoped_lock lock(mutex);
+        const auto now = std::chrono::steady_clock::now();
+        std::erase_if(arriving, [now](const Arriving& entry) { return entry.deadline <= now; });
         for (const std::weak_ptr<RemoteFile>& weak : files) {
             if (std::shared_ptr<RemoteFile> file = weak.lock()) {
                 serving.push_back(std::move(file));

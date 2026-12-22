@@ -10,6 +10,10 @@
 #include "haylen/io/PackageClient.hpp"
 #include "haylen/io/PackageReader.hpp"
 
+namespace haylen::core {
+class ContractError;
+}
+
 namespace haylen::io {
 
 // A package that reaches its files through `haylen.io.Package`, such as a package that a plugin of any language mounts, whose name names it in messages. It releases the package of the plugin as it ends.
@@ -32,6 +36,7 @@ class ContractPackage final : public Package {
   private:
     // Takes each file that the provider writes into the sink of a listing.
     static void collect(void* user, const void* item);
+    static void throwWaiting(const core::ContractError& failure);
 
     PackageClient client;
     std::string name;

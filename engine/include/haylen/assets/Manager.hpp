@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <deque>
@@ -383,6 +384,15 @@ class Manager final {
         std::vector<std::shared_ptr<void>> held{};
     };
 
+    // An asynchronous load whose file has not answered or whose bytes have not arrived, where reads cannot wait, which goes on once the reader has the bytes at the offset, or opens the file again in a later frame while it has no reader.
+    struct Parked {
+        std::string key;
+        std::shared_ptr<Request> request;
+        std::shared_ptr<const TypeEntry> source;
+        std::uint64_t offset = 0;
+        std::chrono::steady_clock::time_point deadline;
+    };
+
     struct Group {
         std::vector<GroupManifest::Entry> entries;
         std::vector<std::shared_ptr<void>> held;
@@ -449,6 +459,9 @@ class Manager final {
 
     // The key of the loads from memory starts with a mark that no type name holds, so they never meet a load of a file in the cache or among the pending loads.
     static constexpr std::string_view kMemoryKey = "#memory|";
+
+    // How long an asynchronous load waits for bytes of its file that a reader cannot wait for, such as a file of the network on a page, before it fails.
+    static constexpr std::chrono::seconds kArrivalWait{30};
 
     // Starts a load in the background, from the package or from the bytes that the request holds, and settles its handle on the frame thread with the value that the view makes of the asset.
     template <typename T> [[nodiscard]] Handle<T> follow(Request request, core::Lifetime cancellation, std::shared_ptr<const View<T>> view) {
@@ -550,6 +563,14 @@ class Manager final {
 
     // Gives the request the bytes of its file, or a reader of it for an asset that streams.
     void readFile(Request& request, bool streamed) const;
+
+    // Gives the request of an asynchronous load what `readFile` gives, keeping the reader and the bytes it read, so a reader that cannot wait throws `io::PackageReader::Waiting` and the load goes on from there.
+    void readArrived(Request& request, bool streamed) const;
+    [[nodiscard]] LoadError::Problem findReadProblem(std::string_view path) const;
+
+    // Parks a load until its bytes arrived, and goes on with the loads whose bytes arrived, once in each frame.
+    void park(const std::shared_ptr<Request>& loading, const std::string& key, const std::shared_ptr<const TypeEntry>& source, std::uint64_t offset);
+    void resumeParked();
     [[nodiscard]] static bool isStreamed(const Request& request, const Loader& assetType);
 
     // Run the decoder and the finalizer of an asset inside the trace spans that name them by the path of the asset, and turn a failure of the JSON reader into a sentence that names the asset.
@@ -586,6 +607,8 @@ class Manager final {
     std::unordered_map<std::string, Group> groups;
     std::vector<std::shared_ptr<SourceLink>> sources;
     std::deque<Upload> uploads;
+    std::vector<Parked> parked;
+    std::vector<Parked> resuming;
     std::uint64_t memoryLoads = 0;
     double uploadBudget = kDefaultUploadBudget;
     core::LifetimeSource lifetime;

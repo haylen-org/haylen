@@ -68,7 +68,7 @@
         "name": {"$ref": "#/$defs/memberName"},
         "documentation": {"$ref": "#/$defs/documentation"},
         "thread": {"enum": ["frame", "any", "worker", "realtime"]},
-        "errors": {"type": "array", "items": {"enum": ["invalid", "notFound", "unsupported", "denied", "cancelled", "timeout", "stale", "wrongThread", "outOfMemory", "failed"]}, "uniqueItems": true},
+        "errors": {"type": "array", "items": {"enum": ["invalid", "notFound", "unsupported", "denied", "cancelled", "timeout", "stale", "wrongThread", "outOfMemory", "failed", "waiting"]}, "uniqueItems": true},
         "parameters": {"type": "array", "items": {"$ref": "#/$defs/field"}},
         "returns": {
           "type": "object",

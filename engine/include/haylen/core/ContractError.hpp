@@ -14,7 +14,7 @@ namespace haylen::core {
 // A failure of a call across the plugin contract, which the C++ layer throws on the side of the caller with the result of the call, its sentence and the detailed code that a plugin may add, such as `maps.offline`.
 class ContractError final : public std::runtime_error {
   public:
-    static constexpr std::array<std::pair<HaylenResult, std::string_view>, 11> kResultNames{{
+    static constexpr std::array<std::pair<HaylenResult, std::string_view>, 12> kResultNames{{
         {HAYLEN_RESULT_OK, "ok"},
         {HAYLEN_RESULT_INVALID, "invalid"},
         {HAYLEN_RESULT_NOT_FOUND, "notFound"},
@@ -26,6 +26,7 @@ class ContractError final : public std::runtime_error {
         {HAYLEN_RESULT_WRONG_THREAD, "wrongThread"},
         {HAYLEN_RESULT_OUT_OF_MEMORY, "outOfMemory"},
         {HAYLEN_RESULT_FAILED, "failed"},
+        {HAYLEN_RESULT_WAITING, "waiting"},
     }};
 
     ContractError(HaylenResult value, const std::string& message, std::string detail = {}) : std::runtime_error(message), result(value), code(std::move(detail)) {}

@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 183 of the contract.
+The engine follows version 184 of the contract.
 
 ## The context ai
 
@@ -3087,8 +3087,8 @@ In Lua: A package lists and opens its files from any thread, where Lua never run
 | --- | --- | --- | --- | --- |
 | `list(directory: string, files: sink<File>)` | Nothing | `any` | `failed` | Writes every file under a folder, at any depth, in the order of their paths, or none for a folder that the package does not hold. |
 | `exists(path: string)` | `bool` | `any` | `failed` | Answers whether the package holds a file at the path. |
-| `getSize(path: string)` | `u64` | `any` | `failed` | Answers the size of a file. |
-| `open(path: string)` | `object<PackageReader>` | `any` | `failed` | Opens a file for reads in ranges, so a file of any size streams in bounded memory. |
+| `getSize(path: string)` | `u64` | `any` | `failed`, `waiting` | Answers the size of a file. A file system that cannot wait for the answer of its source, such as a server seen from a page, fails with `waiting` until the answer arrived. |
+| `open(path: string)` | `object<PackageReader>` | `any` | `failed`, `waiting` | Opens a file for reads in ranges, so a file of any size streams in bounded memory. A file system that cannot wait for the answer of its source, such as a server seen from a page, fails with `waiting` until the answer arrived, and the caller opens the file again in a later frame. |
 | `release()` | Nothing | `any` | None | Lets the package go once its mount ended and no read reaches it anymore. The readers that it opened stay valid until each one is released. |
 
 #### The struct `Package.File` of io
@@ -3108,7 +3108,7 @@ In Lua: A reader of a file reads its ranges from any thread, where Lua never run
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `getSize()` | `u64` | `any` | None | Answers the size of the file. |
-| `read(offset: u64, target: view)` | `u64` | `any` | `invalid`, `failed` | Reads the bytes of the file at an offset into the memory of a data view, as many as the view holds, and fewer only at the end of the file. |
+| `read(offset: u64, target: view)` | `u64` | `any` | `invalid`, `failed`, `waiting` | Reads the bytes of the file at an offset into the memory of a data view, as many as the view holds, and fewer only at the end of the file. A reader that cannot wait for its bytes, such as a file of the network on a page, fails with `waiting` for bytes that have not arrived, and the caller reads again once `isWaiting` answers false for the offset. |
 | `isWaiting(offset: u64)` | `bool` | `any` | None | Answers whether some of the 64 KiB after an offset, up to the end of the file, have not arrived yet, such as the bytes of a file of the network, and starts bringing them, so a reader that must never wait, such as the decoder of a voice, reads at most that much at once and only once it is there. A file whose bytes are always there answers false. |
 | `release()` | Nothing | `any` | None | Lets the reader go, which closes the file once nothing else reads it. |
 

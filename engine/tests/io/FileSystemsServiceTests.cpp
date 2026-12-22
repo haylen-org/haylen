@@ -1,12 +1,19 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <atomic>
+#include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <memory>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "haylen/assets/Handle.hpp"
+#include "haylen/assets/LoadState.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
@@ -16,6 +23,7 @@
 #include "haylen/io/MemoryReader.hpp"
 #include "haylen/io/PackageClient.hpp"
 #include "haylen/io/PackageProvider.hpp"
+#include "haylen/io/PackageReader.hpp"
 #include "haylen/io/PackageReaderClient.hpp"
 #include "io/LentPackageReader.hpp"
 #include "support/EngineFixture.hpp"
@@ -61,8 +69,70 @@ class FileSystemsServiceTest : public ::testing::Test {
         std::shared_ptr<const std::vector<std::uint8_t>> photo = std::make_shared<const std::vector<std::uint8_t>>(test::TestFiles::pngImage(64, 32, 0xFFFFFFFFU));
     };
 
-    // The file system outlives the engine, as a plugin keeps its file system until the engine releases it.
+    // A file system that cannot wait for its source, as a server seen from a page, whose answer and bytes arrive when the test lets them.
+    class ArrivingFiles final : public PackageProvider {
+      public:
+        static constexpr std::string_view kPhoto = "arriving://photos/3";
+
+        // The reader of the file, which reads only the bytes that arrived.
+        class Reader final : public PackageReader {
+          public:
+            explicit Reader(ArrivingFiles& value) noexcept : files(value) {}
+
+            [[nodiscard]] std::uint64_t getSize() const noexcept override {
+                return files.photo.size();
+            }
+
+            [[nodiscard]] std::size_t read(std::uint64_t offset, std::span<std::uint8_t> target) override {
+                const std::uint64_t size = files.photo.size();
+                const std::uint64_t there = files.arrived.load();
+                if (offset < size && offset >= there) {
+                    throw Waiting("The bytes of the photo have not arrived.", offset);
+                }
+
+                const std::size_t count = static_cast<std::size_t>(std::min<std::uint64_t>(target.size(), std::min(size, there) - std::min(offset, size)));
+                std::memcpy(target.data(), files.photo.data() + offset, count);
+                return count;
+            }
+
+            [[nodiscard]] bool isWaiting(std::uint64_t offset) noexcept override {
+                const std::uint64_t size = files.photo.size();
+                return offset < size && std::min(size, offset + kReadyBytes) > files.arrived.load();
+            }
+
+          private:
+            ArrivingFiles& files;
+        };
+
+        void list(std::string_view, HaylenSink) override {}
+        [[nodiscard]] bool exists(std::string_view path) override {
+            return path == kPhoto;
+        }
+        [[nodiscard]] std::uint64_t getSize(std::string_view) override {
+            requireAnswer();
+            return photo.size();
+        }
+        [[nodiscard]] PackageReaderClient open(std::string_view) override {
+            requireAnswer();
+            return LentPackageReader::lend(std::make_shared<Reader>(*this));
+        }
+        void release() noexcept override {}
+
+        std::vector<std::uint8_t> photo = test::TestFiles::pngImage(64, 32, 0xFFFFFFFFU);
+        std::atomic<bool> answered{false};
+        std::atomic<std::uint64_t> arrived{0};
+
+      private:
+        void requireAnswer() const {
+            if (!answered.load()) {
+                throw core::ContractError(HAYLEN_RESULT_WAITING, "The source of the photo has not answered yet.");
+            }
+        }
+    };
+
+    // The file systems outlive the engine, as a plugin keeps its file system until the engine releases it.
     PickedFiles picked;
+    ArrivingFiles arriving;
     test::EngineFixture fixture;
 };
 
@@ -85,6 +155,36 @@ TEST_F(FileSystemsServiceTest, AFileOfAFileSystemLoadsAsATextureByItsAddress) {
     EXPECT_EQ(picked.releases, 1);
     EXPECT_FALSE(engine.getPackage().assetExists(PickedFiles::kPhoto));
     EXPECT_THROW(static_cast<void>(engine.getPackage().readAsset(PickedFiles::kPhoto)), std::runtime_error);
+}
+
+// A load that returns the asset at once never waits, while an asynchronous load opens the file again until its source answered and goes on from the bytes it read once more of them arrived.
+TEST_F(FileSystemsServiceTest, AnAsynchronousLoadGoesOnOnceTheBytesOfItsFileArrived) {
+    fixture.frames(1);
+    core::Engine& engine = fixture.engine();
+    const auto fileSystems = engine.getClient<FileSystemsClient>();
+    const HaylenHandle mounted = fileSystems.add("arriving", arriving.getClient(), 0);
+
+    try {
+        static_cast<void>(engine.getAssets().load<graphics::Texture>("texture", ArrivingFiles::kPhoto));
+        FAIL() << "A load that returns the asset at once waited for bytes that had not arrived.";
+    } catch (const std::exception& error) {
+        EXPECT_NE(std::string(error.what()).find("\"loadAsync\""), std::string::npos) << error.what();
+    }
+
+    const assets::Handle<graphics::Texture> photo = engine.getAssets().loadAsync<graphics::Texture>("texture", ArrivingFiles::kPhoto);
+    fixture.frames(5);
+    EXPECT_EQ(photo.getState(), assets::LoadState::Loading);
+
+    arriving.answered = true;
+    arriving.arrived = arriving.photo.size() / 2;
+    fixture.frames(5);
+    EXPECT_EQ(photo.getState(), assets::LoadState::Loading);
+
+    arriving.arrived = arriving.photo.size();
+    ASSERT_TRUE(fixture.frameUntil([&photo] { return photo.getState() != assets::LoadState::Loading; }));
+    ASSERT_EQ(photo.getError(), nullptr) << photo.getError()->what();
+    EXPECT_EQ(photo.get().getWidth(), 64);
+    fileSystems.remove(mounted);
 }
 
 } // namespace haylen::io

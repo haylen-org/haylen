@@ -38,9 +38,9 @@
         },
         {
           "name": "getSize",
-          "documentation": "Answers the size of a file.",
+          "documentation": "Answers the size of a file. A file system that cannot wait for the answer of its source, such as a server seen from a page, fails with `waiting` until the answer arrived.",
           "thread": "any",
-          "errors": ["failed"],
+          "errors": ["failed", "waiting"],
           "parameters": [
             {"name": "path", "type": "string", "documentation": "The path of the file."}
           ],
@@ -48,9 +48,9 @@
         },
         {
           "name": "open",
-          "documentation": "Opens a file for reads in ranges, so a file of any size streams in bounded memory.",
+          "documentation": "Opens a file for reads in ranges, so a file of any size streams in bounded memory. A file system that cannot wait for the answer of its source, such as a server seen from a page, fails with `waiting` until the answer arrived, and the caller opens the file again in a later frame.",
           "thread": "any",
-          "errors": ["failed"],
+          "errors": ["failed", "waiting"],
           "parameters": [
             {"name": "path", "type": "string", "documentation": "The path of the file."}
           ],
@@ -80,9 +80,9 @@
         },
         {
           "name": "read",
-          "documentation": "Reads the bytes of the file at an offset into the memory of a data view, as many as the view holds, and fewer only at the end of the file.",
+          "documentation": "Reads the bytes of the file at an offset into the memory of a data view, as many as the view holds, and fewer only at the end of the file. A reader that cannot wait for its bytes, such as a file of the network on a page, fails with `waiting` for bytes that have not arrived, and the caller reads again once `isWaiting` answers false for the offset.",
           "thread": "any",
-          "errors": ["invalid", "failed"],
+          "errors": ["invalid", "failed", "waiting"],
           "parameters": [
             {"name": "offset", "type": "u64", "documentation": "The offset of the first byte in the file."},
             {"name": "target", "type": "view", "documentation": "The memory that the read fills."}

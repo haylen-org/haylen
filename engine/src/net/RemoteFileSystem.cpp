@@ -6,6 +6,7 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/io/PackageReader.hpp"
 #include "haylen/net/RemoteFiles.hpp"
 #include "io/LentPackageReader.hpp"
 
@@ -27,11 +28,20 @@ bool RemoteFileSystem::exists(std::string_view path) {
 }
 
 std::uint64_t RemoteFileSystem::getSize(std::string_view path) {
-    return remote->open(std::string(path), {})->getSize();
+    return openFile(path)->getSize();
 }
 
 io::PackageReaderClient RemoteFileSystem::open(std::string_view path) {
-    return io::LentPackageReader::lend(remote->open(std::string(path), {}));
+    return io::LentPackageReader::lend(openFile(path));
+}
+
+// A file whose server has not answered where opens cannot wait crosses the contract as its result `waiting`.
+std::shared_ptr<RemoteFile> RemoteFileSystem::openFile(std::string_view path) const {
+    try {
+        return remote->open(std::string(path), {});
+    } catch (const io::PackageReader::Waiting& waiting) {
+        throw core::ContractError(HAYLEN_RESULT_WAITING, waiting.what());
+    }
 }
 
 void RemoteFileSystem::release() noexcept {

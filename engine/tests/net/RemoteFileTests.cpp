@@ -13,7 +13,6 @@
 #include <utility>
 #include <vector>
 
-#include "haylen/core/ContractError.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/io/PackageReader.hpp"
@@ -234,8 +233,27 @@ TEST_F(RemoteFileTest, ReadsWithoutWaitingWhereThePlatformCannotWait) {
     EXPECT_TRUE(errors.empty());
 }
 
-TEST_F(RemoteFileTest, RefusesToOpenAndWaitWhereThePlatformCannotWait) {
-    EXPECT_THROW(static_cast<void>(pageFiles->open(url(), kSmallCache)), core::ContractError);
+// An open that cannot wait starts the file and returns it once its server answered, so the caller opens it again in a later frame.
+TEST_F(RemoteFileTest, OpensOnceTheServerAnsweredWhereThePlatformCannotWait) {
+    server.setDelay(100);
+    EXPECT_THROW(static_cast<void>(pageFiles->open(url(), kSmallCache)), io::PackageReader::Waiting);
+
+    std::shared_ptr<RemoteFile> remote;
+    // clang-format off
+    ASSERT_TRUE(pumpUntil([this, &remote] {
+        try {
+            remote = pageFiles->open(url(), kSmallCache);
+        } catch (const io::PackageReader::Waiting&) {
+            return false;
+        }
+
+        return true;
+    }));
+    // clang-format on
+    EXPECT_EQ(remote->getSize(), kFileSize);
+
+    // The opens that came before the answer shared one request.
+    EXPECT_LE(server.getExchanges().size(), 1U);
 }
 
 TEST_F(RemoteFileTest, AsksAgainForARangeThatEndedEarly) {
