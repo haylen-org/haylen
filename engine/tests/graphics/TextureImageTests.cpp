@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include <zstd.h>
 
 #include <array>
 #include <cmath>
@@ -40,6 +41,48 @@ class TextureImageTest : public ::testing::Test {
         const std::string header = "#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n" + size + "\n";
         std::vector<std::uint8_t> bytes(header.begin(), header.end());
         bytes.insert(bytes.end(), pixels.begin(), pixels.end());
+        return bytes;
+    }
+
+    // The shape of a KTX2 file: its Vulkan format, size, layers, faces, supercompression and the bytes of each level as it stores them, with the size of each level before supercompression.
+    struct Ktx {
+        std::uint32_t format = 97;
+        std::uint32_t width = 2;
+        std::uint32_t height = 2;
+        std::uint32_t depth = 0;
+        std::uint32_t layers = 0;
+        std::uint32_t faces = 1;
+        std::uint32_t supercompression = 0;
+        std::vector<std::vector<std::uint8_t>> levels;
+        std::vector<std::uint64_t> plainLengths;
+    };
+
+    // The little-endian bytes of a number of the size.
+    static void appendWord(std::vector<std::uint8_t>& bytes, std::uint64_t value, std::size_t size) {
+        for (std::size_t index = 0; index < size; ++index) {
+            bytes.push_back(static_cast<std::uint8_t>(value >> (8U * index)));
+        }
+    }
+
+    // A KTX2 file of the shape, its levels after the header and the level index in the order of the index.
+    [[nodiscard]] static std::vector<std::uint8_t> ktxFile(const Ktx& shape) {
+        std::vector<std::uint8_t> bytes{0xAB, 'K', 'T', 'X', ' ', '2', '0', 0xBB, '\r', '\n', 0x1A, '\n'};
+        for (const std::uint32_t value : {shape.format, 1U, shape.width, shape.height, shape.depth, shape.layers, shape.faces, static_cast<std::uint32_t>(shape.levels.size()), shape.supercompression, 0U, 0U, 0U, 0U}) {
+            appendWord(bytes, value, 4);
+        }
+        appendWord(bytes, 0, 8);
+        appendWord(bytes, 0, 8);
+
+        std::uint64_t offset = bytes.size() + shape.levels.size() * 24U;
+        for (std::size_t level = 0; level < shape.levels.size(); ++level) {
+            appendWord(bytes, offset, 8);
+            appendWord(bytes, shape.levels[level].size(), 8);
+            appendWord(bytes, shape.plainLengths.empty() ? shape.levels[level].size() : shape.plainLengths[level], 8);
+            offset += shape.levels[level].size();
+        }
+        for (const std::vector<std::uint8_t>& level : shape.levels) {
+            bytes.insert(bytes.end(), level.begin(), level.end());
+        }
         return bytes;
     }
 
@@ -108,7 +151,7 @@ TEST_F(TextureImageTest, KeepsTheLinearLightOfARadianceImage) {
     const std::vector<std::uint8_t> pixels{128, 64, 32, 129, 128, 0, 0, 132, 128, 0, 0, 145, 0, 0, 0, 0, 128, 64, 32, 129, 128, 64, 32, 129, 128, 64, 32, 129, 128, 64, 32, 129};
     const TextureImage prepared = TextureImage::decode(radianceFile("-Y 2 +X 4", pixels), {.filter = Texture::Filter::Linear}, "sky/studio.hdr");
     ASSERT_EQ(prepared.getFormat(), gpu::Device::PixelFormat::Rgba16Float);
-    EXPECT_EQ(prepared.getHalfColorSpace(), Texture::ColorSpace::Linear);
+    EXPECT_EQ(prepared.getColorSpace(), Texture::ColorSpace::Linear);
     EXPECT_EQ(prepared.getWidth(), 4);
     EXPECT_EQ(prepared.getHeight(), 2);
     EXPECT_FLOAT_EQ(readHalf(prepared, 0), 1.0F);
@@ -133,6 +176,55 @@ TEST_F(TextureImageTest, RefusesRadianceImagesThatItCannotKeep) {
     EXPECT_EQ(refusal([&] { (void)TextureImage::decode(radianceFile("-Y 2 +X 2", pixel), {}, "sky.hdr"); }), "The image \"sky.hdr\" is damaged: its pixels do not decode as the Radiance image of 2 by 2 pixels that its header declares.");
     EXPECT_EQ(refusal([&] { (void)TextureImage::decode(radianceFile("2 by 2", pixel), {}, "sky.hdr"); }), "The image \"sky.hdr\" is damaged, or it is not a Radiance \".hdr\" file.");
     EXPECT_EQ(refusal([&] { (void)Image::decode(radianceFile("-Y 1 +X 1", pixel), Image::kMaxSide, "sky.hdr"); }), "The image \"sky.hdr\" is a Radiance image of high dynamic range, whose light a texture keeps as half floats. Load it as a \"texture\" asset.");
+}
+
+// A KTX2 file brings its kind of texture, its format and its levels as the GPU takes them, each with every face, and a level stored with Zstandard decompresses to the size the file names.
+TEST_F(TextureImageTest, ReadsTheLevelsOfAKtx2File) {
+    std::vector<std::uint8_t> first(6U * 2U * 2U * 8U);
+    for (std::size_t index = 0; index < first.size(); ++index) {
+        first[index] = static_cast<std::uint8_t>(index);
+    }
+    const std::vector<std::uint8_t> second(6U * 8U, 7);
+    const TextureImage cube = TextureImage::decode(ktxFile({.faces = 6, .levels = {first, second}}), {}, "skies/studio.ktx2");
+    EXPECT_EQ(cube.getType(), gpu::Device::TextureType::Cube);
+    EXPECT_EQ(cube.getFormat(), gpu::Device::PixelFormat::Rgba16Float);
+    EXPECT_EQ(cube.getColorSpace(), Texture::ColorSpace::Linear);
+    EXPECT_EQ(cube.getLayers(), 6);
+    ASSERT_EQ(cube.getFileLevels().size(), 2U);
+    EXPECT_EQ(cube.getFileLevels()[0].size(), first.size());
+    EXPECT_EQ(std::to_integer<int>(cube.getFileLevels()[0][95]), 95);
+    EXPECT_EQ(std::to_integer<int>(cube.getFileLevels()[1][0]), 7);
+
+    // An array of four layers of a format of sRGB, whose one level a supercompression of Zstandard holds.
+    const std::vector<std::uint8_t> plain(4U * 2U * 2U * 4U, 200);
+    std::vector<std::uint8_t> packed(ZSTD_compressBound(plain.size()));
+    packed.resize(ZSTD_compress(packed.data(), packed.size(), plain.data(), plain.size(), 3));
+    const TextureImage array = TextureImage::decode(ktxFile({.format = 43, .layers = 4, .supercompression = 2, .levels = {packed}, .plainLengths = {plain.size()}}), {});
+    EXPECT_EQ(array.getType(), gpu::Device::TextureType::Array);
+    EXPECT_EQ(array.getFormat(), gpu::Device::PixelFormat::Rgba8Srgb);
+    EXPECT_EQ(array.getColorSpace(), Texture::ColorSpace::Srgb);
+    EXPECT_EQ(array.getLayers(), 4);
+    ASSERT_EQ(array.getFileLevels().size(), 1U);
+    EXPECT_EQ(std::to_integer<int>(array.getFileLevels()[0].back()), 200);
+}
+
+// A KTX2 file names a format and a supercompression that Haylen reads, and holds every level at the size its format gives it inside the data.
+TEST_F(TextureImageTest, RefusesKtx2FilesThatItCannotRead) {
+    const std::vector<std::uint8_t> level(2U * 2U * 8U);
+    const auto read = [](const std::vector<std::uint8_t>& bytes) { return refusal([&] { (void)TextureImage::decode(bytes, {}, "sky.ktx2"); }); };
+    EXPECT_EQ(read(ktxFile({.format = 1000, .levels = {level}})), "The texture \"sky.ktx2\" holds the Vulkan format 1000, which no texture of Haylen takes. Save it in a format of 8, 16 or 32 bits for each channel, or in a format of BC, ETC2, EAC or ASTC.");
+    EXPECT_EQ(read(ktxFile({.supercompression = 1, .levels = {level}})), "The texture \"sky.ktx2\" is supercompressed in a way that Haylen does not read. Save it without supercompression or with Zstandard.");
+    EXPECT_EQ(read(ktxFile({.width = 20000, .levels = {level}})), "The texture \"sky.ktx2\" of 20000 by 2 pixels cannot be read. A texture of a KTX2 file has from 1 to 16384 pixels on a side.");
+    EXPECT_EQ(read(ktxFile({.levels = {std::vector<std::uint8_t>(16)}})), "The texture \"sky.ktx2\" is damaged, or it is not a KTX2 file.");
+    EXPECT_EQ(read(ktxFile({.height = 4, .faces = 6, .levels = {level}})), "The texture \"sky.ktx2\" is damaged, or it is not a KTX2 file.");
+
+    // A level whose offset reaches past the data, and a Zstandard level that names another size than its level holds.
+    std::vector<std::uint8_t> cut = ktxFile({.levels = {level}});
+    cut.resize(cut.size() - 1);
+    EXPECT_EQ(read(cut), "The texture \"sky.ktx2\" is damaged, or it is not a KTX2 file.");
+    std::vector<std::uint8_t> packed(ZSTD_compressBound(8));
+    packed.resize(ZSTD_compress(packed.data(), packed.size(), level.data(), 8, 3));
+    EXPECT_EQ(read(ktxFile({.supercompression = 2, .levels = {packed}, .plainLengths = {level.size()}})), "The texture \"sky.ktx2\" is damaged, or it is not a KTX2 file.");
 }
 
 } // namespace haylen::graphics

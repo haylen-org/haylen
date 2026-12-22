@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <string_view>
@@ -13,12 +14,12 @@
 
 namespace haylen::graphics {
 
-// An image prepared off the frame thread for a texture with the options of the texture, which `Device::createTexture` takes as it is: the RGBA8 pixels of the image with the mipmaps that the options keep, for an image of the color space `DisplayP3` its colors brought to the primaries of sRGB as RGBA half floats whose curve of sRGB continues past 0 and 1, with their mipmaps, so the colors that sRGB cannot show keep their values, or for a Radiance `.hdr` file its linear light as RGBA half floats, with mipmaps that average the light.
+// An image prepared off the frame thread for a texture with the options of the texture, which `Device::createTexture` takes as it is: the RGBA8 pixels of the image with the mipmaps that the options keep, for an image of the color space `DisplayP3` its colors brought to the primaries of sRGB as RGBA half floats whose curve of sRGB continues past 0 and 1, with their mipmaps, so the colors that sRGB cannot show keep their values, for a Radiance `.hdr` file its linear light as RGBA half floats, with mipmaps that average the light, or for a KTX2 file the data of its levels in its own format and kind of texture, which the GPU takes as it is.
 class TextureImage final {
   public:
     TextureImage() = default;
 
-    // Decodes an image as `Image::decode` does, bleeds its colors into its transparent pixels for a linear filter, and prepares it, or decodes the linear light of a Radiance `.hdr` file. Throws as `Image::decode` does, and `std::invalid_argument` for a Radiance file whose options name another color space than `Linear`.
+    // Decodes an image as `Image::decode` does, bleeds its colors into its transparent pixels for a linear filter, and prepares it, decodes the linear light of a Radiance `.hdr` file, or reads the levels of a KTX2 file. Throws as `Image::decode` does, `std::runtime_error` for a KTX2 file that is damaged or holds what Haylen does not read, and `std::invalid_argument` for a Radiance file whose options name another color space than `Linear`.
     [[nodiscard]] static TextureImage decode(std::span<const std::uint8_t> encoded, Texture::Options options, std::string_view file = {});
 
     // Prepares a decoded image for the options, making its mipmaps when the options keep them and it lacks them.
@@ -31,9 +32,20 @@ class TextureImage final {
         return height;
     }
 
-    // The format the pixels reach the GPU in: `Rgba8` for the pixels of the image, and `Rgba16Float` for the half floats of an image of Display P3 or of high dynamic range.
+    // The format the pixels reach the GPU in: `Rgba8` for the pixels of the image, `Rgba16Float` for the half floats of an image of Display P3 or of high dynamic range, and the format of a KTX2 file for its levels.
     [[nodiscard]] gpu::Device::PixelFormat getFormat() const noexcept {
-        return halves.empty() ? gpu::Device::PixelFormat::Rgba8 : gpu::Device::PixelFormat::Rgba16Float;
+        return format;
+    }
+
+    // The kind of texture, the layers, which are the faces of a cube, and the slices of a volume that the levels of a KTX2 file hold, which are flat and 1 for an image.
+    [[nodiscard]] gpu::Device::TextureType getType() const noexcept {
+        return type;
+    }
+    [[nodiscard]] int getLayers() const noexcept {
+        return layers;
+    }
+    [[nodiscard]] int getDepth() const noexcept {
+        return depth;
     }
 
     // The image with its mipmaps, which is empty when the image holds half floats.
@@ -46,13 +58,19 @@ class TextureImage final {
         return halves;
     }
 
-    // The color space of the half floats: `Srgb` for the colors of an image of Display P3, and `Linear` for the light of an image of high dynamic range.
-    [[nodiscard]] Texture::ColorSpace getHalfColorSpace() const noexcept {
-        return halfColorSpace;
+    // The levels of a KTX2 file from the largest, each with every layer, face and slice of it, which are empty for an image.
+    [[nodiscard]] std::span<const std::vector<std::byte>> getFileLevels() const noexcept {
+        return fileLevels;
+    }
+
+    // The color space of the half floats or of the levels of a file: `Srgb` for the colors of an image of Display P3 and of a KTX2 file in a format of sRGB, and `Linear` for the light of an image of high dynamic range and every other KTX2 file.
+    [[nodiscard]] Texture::ColorSpace getColorSpace() const noexcept {
+        return colorSpace;
     }
 
   private:
     [[nodiscard]] static TextureImage prepareHdr(std::span<const std::uint8_t> encoded, Texture::Options options, std::string_view file);
+    [[nodiscard]] static TextureImage prepareKtx(std::span<const std::uint8_t> encoded, std::string_view file);
     [[nodiscard]] static std::vector<std::uint16_t> toExtendedSrgb(const Image& level);
     [[nodiscard]] static const std::array<float, 256>& getDecodedBytes();
     [[nodiscard]] static std::array<float, 256> decodeBytes();
@@ -60,7 +78,12 @@ class TextureImage final {
 
     Image image;
     std::vector<std::vector<std::uint16_t>> halves;
-    Texture::ColorSpace halfColorSpace = Texture::ColorSpace::Srgb;
+    std::vector<std::vector<std::byte>> fileLevels;
+    gpu::Device::PixelFormat format = gpu::Device::PixelFormat::Rgba8;
+    gpu::Device::TextureType type = gpu::Device::TextureType::Flat;
+    Texture::ColorSpace colorSpace = Texture::ColorSpace::Srgb;
+    int layers = 1;
+    int depth = 1;
     int width = 0;
     int height = 0;
 };

@@ -258,10 +258,21 @@ Texture Device::createTexture(const TextureData& data, Texture::Options options)
     return Texture(std::move(resource));
 }
 
-// The half floats of a prepared image hold the colors of sRGB of an image of Display P3 or the linear light of an image of high dynamic range, with every mip level they were prepared with.
+// The half floats of a prepared image hold the colors of sRGB of an image of Display P3 or the linear light of an image of high dynamic range, with every mip level they were prepared with, and the levels of a KTX2 file hold its kind of texture in its format, whose color space the options may name.
 Texture Device::createTexture(const TextureImage& image, Texture::Options options) {
-    if (image.getFormat() == gpu::Device::PixelFormat::Rgba8) {
+    if (image.getFormat() == gpu::Device::PixelFormat::Rgba8 && image.getFileLevels().empty()) {
         return createTexture(image.getImage(), options);
+    }
+
+    if (!image.getFileLevels().empty()) {
+        std::vector<std::span<const std::byte>> levels;
+        levels.reserve(image.getFileLevels().size());
+        for (const std::vector<std::byte>& level : image.getFileLevels()) {
+            levels.emplace_back(level);
+        }
+
+        options.colorSpace = options.colorSpace.value_or(image.getColorSpace());
+        return createTexture(TextureData{.type = image.getType(), .width = image.getWidth(), .height = image.getHeight(), .layers = image.getLayers(), .depth = image.getDepth(), .format = image.getFormat(), .levels = levels}, options);
     }
 
     std::vector<std::span<const std::byte>> levels;
@@ -271,7 +282,7 @@ Texture Device::createTexture(const TextureImage& image, Texture::Options option
     }
 
     options.mipmaps = options.hasMipmaps();
-    options.colorSpace = image.getHalfColorSpace();
+    options.colorSpace = image.getColorSpace();
     return createTexture(TextureData{.width = image.getWidth(), .height = image.getHeight(), .format = gpu::Device::PixelFormat::Rgba16Float, .levels = levels}, options);
 }
 
@@ -657,14 +668,14 @@ void Device::replaceTexture(const Texture& texture, const Image& image) {
 
 // A prepared image of bytes replaces the pixels as an image does, and one of half floats takes the place of the image of a texture that keeps its pixels.
 void Device::replaceTexture(const Texture& texture, const TextureImage& image) {
-    if (image.getFormat() == gpu::Device::PixelFormat::Rgba8) {
+    if (image.getFormat() == gpu::Device::PixelFormat::Rgba8 && image.getFileLevels().empty()) {
         replaceTexture(texture, image.getImage());
         return;
     }
 
     const std::shared_ptr<TextureResource>& resource = texture.getResource();
-    if (resource->type != gpu::Device::TextureType::Flat || resource->viewed != nullptr) {
-        throw std::invalid_argument("Only a flat texture that is no view takes the pixels of an image in place of its own.");
+    if (resource->type != image.getType() || resource->viewed != nullptr) {
+        throw std::invalid_argument(std::format("Only a texture of the kind \"{}\" that is no view takes the levels of a file of that kind in place of its own.", Texture::typeName(image.getType())));
     }
 
     if (resource->dynamic) {
@@ -672,7 +683,7 @@ void Device::replaceTexture(const Texture& texture, const TextureImage& image) {
     }
 
     const gpu::Device::ImageDesc shape{.width = image.getWidth(), .height = image.getHeight(), .format = gpu::Device::PixelFormat::Rgba16Float};
-    if (resource->options.hasMipmaps() && image.getHalfLevels().size() != static_cast<std::size_t>(gpu::ImageInfo::getMaxMipLevels(shape))) {
+    if (image.getFileLevels().empty() && resource->options.hasMipmaps() && image.getHalfLevels().size() != static_cast<std::size_t>(gpu::ImageInfo::getMaxMipLevels(shape))) {
         throw std::invalid_argument("The image of half floats was prepared without the mipmaps that the texture keeps. Prepare it with the options of the texture.");
     }
 
@@ -683,6 +694,7 @@ void Device::replaceTexture(const Texture& texture, const TextureImage& image) {
     resource->width = replacement->width;
     resource->height = replacement->height;
     resource->mipLevels = replacement->mipLevels;
+    resource->layers = replacement->layers;
     resource->tracked.setBytes(replacement->tracked.getBytes());
     ++resource->revision;
 }

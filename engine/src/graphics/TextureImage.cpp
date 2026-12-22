@@ -7,6 +7,7 @@
 #include <stdexcept>
 
 #include "graphics/HdrImage.hpp"
+#include "graphics/KtxTexture.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/ColorSpace.hpp"
 #include "math/HalfFloat.hpp"
@@ -16,6 +17,10 @@ namespace haylen::graphics {
 TextureImage TextureImage::decode(std::span<const std::uint8_t> encoded, Texture::Options options, std::string_view file) {
     if (HdrImage::isHdr(encoded)) {
         return prepareHdr(encoded, options, file);
+    }
+
+    if (KtxTexture::isKtx(encoded)) {
+        return prepareKtx(encoded, file);
     }
 
     Image image = Image::decode(encoded, Image::kMaxSide, file);
@@ -37,7 +42,23 @@ TextureImage TextureImage::prepareHdr(std::span<const std::uint8_t> encoded, Tex
     prepared.width = image.getWidth();
     prepared.height = image.getHeight();
     prepared.halves = image.toHalfLevels(options.hasMipmaps());
-    prepared.halfColorSpace = Texture::ColorSpace::Linear;
+    prepared.format = gpu::Device::PixelFormat::Rgba16Float;
+    prepared.colorSpace = Texture::ColorSpace::Linear;
+    return prepared;
+}
+
+// A KTX2 file holds what the GPU takes, so its levels reach the texture as they are, and a texture whose options keep mipmaps and whose file holds one level takes the others from the GPU.
+TextureImage TextureImage::prepareKtx(std::span<const std::uint8_t> encoded, std::string_view file) {
+    KtxTexture texture = KtxTexture::read(encoded, Image::kMaxSide, file);
+    TextureImage prepared;
+    prepared.width = texture.width;
+    prepared.height = texture.height;
+    prepared.type = texture.type;
+    prepared.layers = texture.layers;
+    prepared.depth = texture.depth;
+    prepared.format = texture.format;
+    prepared.colorSpace = texture.colorSpace;
+    prepared.fileLevels = std::move(texture.levels);
     return prepared;
 }
 
@@ -55,6 +76,7 @@ TextureImage TextureImage::prepare(Image image, Texture::Options options) {
         return prepared;
     }
 
+    prepared.format = gpu::Device::PixelFormat::Rgba16Float;
     prepared.halves.reserve(image.getMipmaps().size() + 1);
     prepared.halves.push_back(toExtendedSrgb(image));
     for (const Image& level : image.getMipmaps()) {

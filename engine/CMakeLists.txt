@@ -802,6 +802,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/ImagePalette.cpp
   src/graphics/ImagePlaceholder.cpp
   src/graphics/Image.cpp
+  src/graphics/KtxTexture.cpp
   src/graphics/PixelMemory.cpp
   src/graphics/Readbacks.cpp
   src/graphics/RenderTarget.cpp

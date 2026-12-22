@@ -50,6 +50,13 @@ local harbor = assets.texture('skies/harbor.hdr', {filter = 'linear'})
 world.environment = lighting3d.newEnvironment({sky = 'panorama', texture = harbor})
 ```
 
+A cube sky comes from a KTX2 file of six faces, such as one that a tool of textures saved in half floats, which the asset `texture` loads as a cube with the levels it holds.
+
+```lua
+local courtyard = assets.texture('skies/courtyard.ktx2', {filter = 'linear'})
+world.environment = lighting3d.newEnvironment({sky = 'cube', texture = courtyard})
+```
+
 ## Ambient light
 
 The option `ambient` picks where the soft light from every side comes from:
