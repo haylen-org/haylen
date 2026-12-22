@@ -130,6 +130,23 @@ void ModelCopies3D::showVariant(const Copy& copy, const Model3D& model, std::opt
 }
 
 Material3D ModelCopies3D::getAnimatedMaterial(std::uint64_t root, std::size_t material) {
+    Copy& copy = findAnimatedCopy(root);
+    if (const auto animated = std::ranges::find(copy.animated, material, &std::pair<std::size_t, Material3D>::first); animated != copy.animated.end()) {
+        return animated->second;
+    }
+
+    const Material3D original = getFileMaterial(copy, material);
+    Material3D own = Material3D::create(original.getOptions());
+    replaceMaterial(copy, original, own);
+    copy.animated.emplace_back(material, own);
+    return own;
+}
+
+Material3D ModelCopies3D::getFileMaterial(std::uint64_t root, std::size_t material) {
+    return getFileMaterial(findAnimatedCopy(root), material);
+}
+
+ModelCopies3D::Copy& ModelCopies3D::findAnimatedCopy(std::uint64_t root) {
     if (!rootsCurrent) {
         roots.clear();
         for (std::size_t index = 0; index < copies.size(); ++index) {
@@ -144,21 +161,16 @@ Material3D ModelCopies3D::getAnimatedMaterial(std::uint64_t root, std::size_t ma
         throw std::invalid_argument("A clip animates a material of a model on a node that is no root of a copy of a model that lives. Play the clips of a model on the animator of the copy that \"instantiate\" places.");
     }
 
-    Copy& copy = copies[found->second];
-    if (const auto animated = std::ranges::find(copy.animated, material, &std::pair<std::size_t, Material3D>::first); animated != copy.animated.end()) {
-        return animated->second;
-    }
+    return copies[found->second];
+}
 
+Material3D ModelCopies3D::getFileMaterial(const Copy& copy, std::size_t material) {
     const Model3D model(copy.alive.lock());
     if (material >= model.getMaterials().size()) {
         throw std::invalid_argument(std::format("A clip animates material {} of the model \"{}\", which has {} materials. Export the model again from the tool that made it, so its animations name its own materials.", material, model.getFile(), model.getMaterials().size()));
     }
 
-    const Material3D& original = model.getMaterials()[material];
-    Material3D own = Material3D::create(original.getOptions());
-    replaceMaterial(copy, original, own);
-    copy.animated.emplace_back(material, own);
-    return own;
+    return model.getMaterials()[material];
 }
 
 void ModelCopies3D::restoreMaterials(Copy& copy) const {

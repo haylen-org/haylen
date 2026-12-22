@@ -81,6 +81,11 @@ int Pose2DBinding::channel(lua_State* L) {
     return 1;
 }
 
+int Pose2DBinding::setChannelRest(lua_State* L) {
+    check(L).setChannelRest(lua::Stack::read<std::string_view>(L, 2), lua::Stack::read<std::string_view>(L, 3), lua::Stack::read<haylen::math::Vec4>(L, 4));
+    return 0;
+}
+
 // Describes a bone with its local pose and its place, rotation and scale in the world, as of the last world transforms.
 int Pose2DBinding::bone(lua_State* L) {
     haylen::animation2d::Pose2D& pose = check(L);
@@ -163,7 +168,7 @@ int Pose2DBinding::draw(lua_State* L) {
 
 void Pose2DBinding::install(lua_State* L) {
     using Pose = haylen::animation2d::Pose2D;
-    lua::ClassBuilder<Pose>(L).nestedField<&Pose::position, &haylen::math::Vec2::x>("x").nestedField<&Pose::position, &haylen::math::Vec2::y>("y").field<&Pose::rotation>("rotation").nestedField<&Pose::scale, &haylen::math::Vec2::x>("scaleX").nestedField<&Pose::scale, &haylen::math::Vec2::y>("scaleY").field<&Pose::color>("color").property("skin", &lua::Binding::native<&getSkin>, &lua::Binding::native<&setSkin>).property("skeleton", &lua::Binding::native<&skeleton>).function("setAttachment", &lua::Binding::native<&setAttachment>).function("bone", &lua::Binding::native<&bone>).function("setIkTarget", &lua::Binding::native<&setIkTarget>).function("clearIkTarget", &lua::Binding::native<&clearIkTarget>).function("setIkMix", &lua::Binding::native<&setIkMix>).function("setRest", &lua::Binding::native<&setRest>).function("computeWorldTransforms", &lua::Binding::native<&computeWorldTransforms>).function("point", &lua::Binding::native<&point>).function("channel", &lua::Binding::native<&channel>).function("bounds", &lua::Binding::native<&bounds>).function("draw", &lua::Binding::native<&draw>).meta("__eq", &lua::Userdata::equal<Pose>).install();
+    lua::ClassBuilder<Pose>(L).nestedField<&Pose::position, &haylen::math::Vec2::x>("x").nestedField<&Pose::position, &haylen::math::Vec2::y>("y").field<&Pose::rotation>("rotation").nestedField<&Pose::scale, &haylen::math::Vec2::x>("scaleX").nestedField<&Pose::scale, &haylen::math::Vec2::y>("scaleY").field<&Pose::color>("color").property("skin", &lua::Binding::native<&getSkin>, &lua::Binding::native<&setSkin>).property("skeleton", &lua::Binding::native<&skeleton>).function("setAttachment", &lua::Binding::native<&setAttachment>).function("bone", &lua::Binding::native<&bone>).function("setIkTarget", &lua::Binding::native<&setIkTarget>).function("clearIkTarget", &lua::Binding::native<&clearIkTarget>).function("setIkMix", &lua::Binding::native<&setIkMix>).function("setRest", &lua::Binding::native<&setRest>).function("computeWorldTransforms", &lua::Binding::native<&computeWorldTransforms>).function("point", &lua::Binding::native<&point>).function("channel", &lua::Binding::native<&channel>).function("setChannelRest", &lua::Binding::native<&setChannelRest>).function("bounds", &lua::Binding::native<&bounds>).function("draw", &lua::Binding::native<&draw>).meta("__eq", &lua::Userdata::equal<Pose>).install();
 }
 
 } // namespace haylen::lua::animation2d

@@ -41,6 +41,9 @@ class ModelCopies3D final {
     // The material of the copy whose root has the key `root` that takes the place of a material of its file, which a clip of the file animates in that copy alone: the first call makes it from the material of the file and puts it in every slot of the meshes of the copy that shows that material, and it keeps the last values the clip gave it until the copy shows another variant or hot reload reads the file again. Throws `std::invalid_argument` for a key that is no root of a copy of a model that lives and for a material that the file lacks.
     [[nodiscard]] Material3D getAnimatedMaterial(std::uint64_t root, std::size_t material);
 
+    // The material of the file that a material of `getAnimatedMaterial` takes the place of in a copy, whose values are the rest of what clips animate, and which this call never makes. Throws as `getAnimatedMaterial` does.
+    [[nodiscard]] Material3D getFileMaterial(std::uint64_t root, std::size_t material);
+
   private:
     struct Copy {
         const void* state = nullptr;
@@ -86,6 +89,10 @@ class ModelCopies3D final {
         std::unordered_map<std::string, std::size_t> previousNodes;
         std::unordered_map<std::string, std::size_t> currentNodes;
     };
+
+    // The copy whose root has a key, for the clips that animate its materials. Throws as `getAnimatedMaterial` does.
+    [[nodiscard]] Copy& findAnimatedCopy(std::uint64_t root);
+    [[nodiscard]] static Material3D getFileMaterial(const Copy& copy, std::size_t material);
 
     // The place of the copy of a root among the copies. Throws as `setVariant` does.
     [[nodiscard]] std::size_t findCopy(const nodes3d::Node3D& root) const;

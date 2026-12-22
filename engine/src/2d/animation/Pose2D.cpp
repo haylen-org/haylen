@@ -28,6 +28,7 @@ Pose2D::Pose2D(std::shared_ptr<const Skeleton2D> poseSkeleton) : skeleton(std::m
     ikBends.resize(ikMixes.size());
     ikTargets.resize(ikMixes.size());
     channels.resize(skeleton->getChannels().size());
+    channelRests.resize(channels.size());
     setRest();
     composeWorlds();
 }
@@ -109,7 +110,7 @@ void Pose2D::setRest() {
         ikBends[constraint] = skeleton->getIkConstraints()[constraint].bendPositive;
     }
 
-    std::ranges::fill(channels, math::Vec4{});
+    std::ranges::copy(channelRests, channels.begin());
 }
 
 void Pose2D::save(Snapshot& snapshot) const {
@@ -179,12 +180,20 @@ void Pose2D::blend(const Snapshot& base, const Snapshot& from, float mix, float 
 }
 
 math::Vec4 Pose2D::getChannel(std::string_view track, std::string_view target) const {
+    return channels[findChannel(track, target)];
+}
+
+void Pose2D::setChannelRest(std::string_view track, std::string_view target, math::Vec4 value) {
+    channelRests[findChannel(track, target)] = value;
+}
+
+std::size_t Pose2D::findChannel(std::string_view track, std::string_view target) const {
     const std::optional<std::size_t> channel = skeleton->findChannel(track, target);
     if (!channel) {
         throw std::invalid_argument(std::format("No clip of the skeleton keys the target \"{}\" of the track \"{}\".", target, track));
     }
 
-    return channels[*channel];
+    return *channel;
 }
 
 // Bones come after their parents in the skeleton, so one pass in order composes every world transform.

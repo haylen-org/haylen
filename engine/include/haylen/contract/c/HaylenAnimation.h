@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `3cc66c70b66c960da9575ad919d2e7f7c3cc61ca320ecf6a4fa362f59d9554ab`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `13d77ac4b61d862d6c2c2945cdef9f84d65e82bee4ecd8c2cb8a761eeb348de7`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -34,10 +34,12 @@ typedef struct HaylenAnimationBlendNodeStep {
 // The id of the type of `HaylenAnimationBlendNodeStep`, the hash of `haylen.animation.BlendNode.Step`.
 static const uint64_t HAYLEN_ANIMATION_BLEND_NODE_STEP_TYPE = 0x905C4658AC01B67FULL;
 
-// A track that a plugin adds by name, whose keys the clips of characters carry for the targets that the plugin reads, such as the glow of an aura or the volume of a sound. An animator hands the track the value of each of its targets once in every update, mixed from its clips, its layers and its crossfades as the engine mixes the values of the bones.
+// A track that a plugin adds by name, whose keys the clips of characters carry for the targets that the plugin reads, such as the glow of an aura or the volume of a sound. An animator hands the track the value of each of its targets once in every update, mixed from its clips, its layers and its crossfades and blended toward the rest of the target where they leave it unkeyed, as the engine mixes the bones toward their bind pose.
 typedef struct HaylenAnimationTrackTable {
     // Applies the value of a target of the track for one update of an animator.
     HaylenResult (*apply)(void* self, const HaylenAnimationTrackSample* sample, HaylenError* error);
+    // Returns the rest of a target for an animator, the value that the target had before any clip moved it, such as the color that a material has of its own, which the animator blends toward where its clips leave the target unkeyed and applies once no clip keys it. An animator asks it once, when a clip that keys the target starts to play.
+    HaylenResult (*getRest)(void* self, uint64_t node, HaylenString target, HaylenVec4* result, HaylenError* error);
 } HaylenAnimationTrackTable;
 
 // A blend node that a plugin adds by name, which an animator asks in every update for the weights of the layers that it blends, from the parameter that the app moves, such as a blend of walking and running by the speed of a character.

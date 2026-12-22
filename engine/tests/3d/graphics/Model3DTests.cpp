@@ -624,6 +624,21 @@ TEST_F(Model3DTest, AnimatesThePointersOfItsFile) {
     app.frames(1);
     EXPECT_FALSE(played.find("Sign").isVisible());
     EXPECT_TRUE(still.find("Sign").isVisible());
+
+    // A crossfade into a clip that keys no property of the material takes the material of the copy back to the values of the material of the file.
+    const animation3d::Track3D raised({.target = "Sign", .property = "position", .type = animation3d::Track3D::Type::Vec3, .times = {0.0F, 1.0F}, .values = {0.0F, 1.0F, 0.0F, 0.0F, 1.0F, 0.0F}});
+    animator.addClip(std::make_shared<const animation3d::Clip3D>(animation3d::Clip3D({.name = "Raised", .tracks = {raised}})));
+    animation3d::Animator3D::StateGraphTarget states(animator);
+    states.play("Raised", 0.0F, {.seconds = 1.0F});
+    animator.setPaused(false);
+    app.frames(12, 0.1);
+    const Material3D::Options& file = model.getMaterials()[0].getOptions();
+    const auto rested = std::ranges::find_if(renderWorld->getInstances().materials, [&model](const std::vector<Material3D>& slots) { return !(slots.at(0) == model.getMaterials()[0]); });
+    ASSERT_NE(rested, renderWorld->getInstances().materials.end());
+    const Material3D::Options& restedOptions = rested->at(0).getOptions();
+    EXPECT_NEAR(restedOptions.baseColor.getLinear().r, file.baseColor.getLinear().r, 1e-3F);
+    EXPECT_NEAR(restedOptions.baseColor.getLinear().b, file.baseColor.getLinear().b, 1e-3F);
+    EXPECT_NEAR(restedOptions.baseColorTransform.offset.x, file.baseColorTransform.offset.x, 1e-5F);
 }
 
 // The nodes of the scene keep their hierarchy and transforms under the root, which takes the name that the app gives it.

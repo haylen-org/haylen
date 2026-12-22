@@ -94,10 +94,15 @@ class Animator2DTest : public ::testing::Test {
             value = sample.value;
         }
 
+        [[nodiscard]] math::Vec4 getRest(std::uint64_t, std::string_view) override {
+            return rest;
+        }
+
         int samples = 0;
         std::uint64_t node = 0;
         std::string target;
         math::Vec4 value{};
+        math::Vec4 rest{};
     };
 
     // A blend node of a plugin that moves from the first layer to the second as the first number of the parameter goes from 0 to 1, or gives a weight past 1 once it is told to.
@@ -485,7 +490,7 @@ TEST_F(Animator2DTest, RefusesWhatItCannotPlay) {
     EXPECT_THROW(animator.setTime(2.0F), std::invalid_argument);
 }
 
-// A track of a plugin receives the value of its target that the clips and the layers of an animator mixed, once in every update, and a blend node of a plugin sets the weights of the layers it blends from the parameter of the animator, without allocating.
+// A track of a plugin receives the value of its target that the clips and the layers of an animator mixed over its rest, once in every update, and a blend node of a plugin sets the weights of the layers it blends from the parameter of the animator, without allocating.
 TEST_F(Animator2DTest, HandsTheTracksOfPluginsTheirValuesAndBlendsLayersThroughTheBlendNodesOfPlugins) {
     const animation::TracksClient tracks = app.engine().getClient<animation::TracksClient>();
     const animation::BlendNodesClient blendNodes = app.engine().getClient<animation::BlendNodesClient>();
@@ -513,6 +518,17 @@ TEST_F(Animator2DTest, HandsTheTracksOfPluginsTheirValuesAndBlendsLayersThroughT
     EXPECT_NEAR(glow.value.y, 0.25F, 1e-5F);
     EXPECT_NEAR(animator.getPose()->getChannel("test.glow", "aura").x, 0.5F, 1e-5F);
     EXPECT_THROW((void)animator.getPose()->getChannel("test.glow", "halo"), std::invalid_argument);
+
+    // A clip that leaves the target unkeyed hands the track the rest that the track reported when the skeleton joined the animator.
+    glow.rest = {3.0F, 0.0F, 0.0F, 0.0F};
+    animator.setSkeleton(glowing);
+    animator.setClip("still");
+    tree->getComponents().run(nodes::Phase::Update, 0.1F);
+    EXPECT_FLOAT_EQ(glow.value.x, 3.0F);
+    glow.rest = {};
+    animator.setSkeleton(glowing);
+    animator.setClip("idle");
+    animator.setTime(0.5F);
 
     // The blend node sets the weights of its layers, so the walk shows three quarters over the idle and the run a quarter over both.
     animator.addLayer("walk", {.clip = "walk", .weight = 0.0F});

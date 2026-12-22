@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstddef>
 #include <format>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -371,7 +372,7 @@ void AnimatorComponent3D::Animator::start() {
     player.reset();
     boneTracks.clear();
     nodeTracks.clear();
-    pluginTracks.clear();
+    leaveTracks(pluginTracks);
     weightsTracks.clear();
     propertyTracks.clear();
     visibilityTracks.clear();
@@ -379,10 +380,11 @@ void AnimatorComponent3D::Animator::start() {
     fading.reset();
     fadingBoneTracks.clear();
     fadingNodeTracks.clear();
-    fadingPluginTracks.clear();
+    leaveTracks(fadingPluginTracks);
     fadingWeightsTracks.clear();
     fadingPropertyTracks.clear();
     if (!playing) {
+        restTracks();
         return;
     }
 
@@ -700,7 +702,7 @@ void AnimatorComponent3D::Animator::advanceFade(float deltaSeconds) {
         fading.reset();
         fadingBoneTracks.clear();
         fadingNodeTracks.clear();
-        fadingPluginTracks.clear();
+        leaveTracks(fadingPluginTracks);
         fadingWeightsTracks.clear();
         fadingPropertyTracks.clear();
         matchFading();
@@ -874,7 +876,7 @@ void AnimatorComponent3D::Animator::restoreFade(const Animator3D::State& state) 
         fading.reset();
         fadingBoneTracks.clear();
         fadingNodeTracks.clear();
-        fadingPluginTracks.clear();
+        leaveTracks(fadingPluginTracks);
         fadingWeightsTracks.clear();
         fadingPropertyTracks.clear();
         matchFading();
@@ -884,6 +886,7 @@ void AnimatorComponent3D::Animator::restoreFade(const Animator3D::State& state) 
 
     if (!fading || fading->getClip().getName() != state.fading) {
         fading = std::make_unique<ClipPlayer3D>(findClip(state.fading), ClipPlayer3D::Options{});
+        leaveTracks(fadingPluginTracks);
         bindTracks(fading->getClip(), fadingBoneTracks, fadingNodeTracks, fadingPluginTracks, fadingWeightsTracks, fadingPropertyTracks);
         matchFading();
         bindRoot();
@@ -972,7 +975,9 @@ void AnimatorComponent3D::Animator::bindTracks(const Clip3D& played, std::vector
         const std::optional<Part> part = partOf(track);
         if (!part) {
             if (animation->hasTrack(track.getProperty())) {
-                plugins.push_back({.offset = offset, .components = componentsOf(played, track), .target = track.getTarget(), .track = animation->findTrack(track.getProperty())});
+                animation::AnimationPlugin::Track plugin = animation->findTrack(track.getProperty());
+                const math::Vec4 rest = plugin.client.getRest(node.getKey(), track.getTarget());
+                plugins.push_back({.offset = offset, .components = componentsOf(played, track), .target = track.getTarget(), .track = std::move(plugin), .rest = rest});
             } else if (std::optional<PropertyTrack> bound = bindProperty(played, track, offset)) {
                 properties.push_back(std::move(*bound));
             }
@@ -1167,26 +1172,46 @@ void AnimatorComponent3D::Animator::runBlend(float deltaSeconds) {
     }
 }
 
-// The clip that fades out moves the value of each target that it keys from the value of the playing clip toward its own by the share of the fade that is left, as it does for the nodes, and a target that only it keys rises from zero.
-void AnimatorComponent3D::Animator::applyTracks() const {
+// The clip that fades out moves the value of each target that it keys from the value of the playing clip toward its own by the share of the fade that is left, as it does for the nodes, and a target that only one of the two clips keys blends with its rest in the place of the clip that leaves it unkeyed, as a node blends with its bind pose.
+void AnimatorComponent3D::Animator::applyTracks() {
+    restTracks();
     const std::span<const float> values = player->getValues();
     const float share = getFadingShare();
     const std::span<const float> fadingValues = fading ? fading->getValues() : std::span<const float>();
     for (const PluginTrack& track : pluginTracks) {
-        math::Vec4 value = valueOf(track, values);
-        if (track.fadingMatch) {
-            value = math::Vec4::lerp(value, valueOf(fadingPluginTracks[*track.fadingMatch], fadingValues), share);
-        }
-        apply(node, track, value);
+        const math::Vec4 value = valueOf(track, values);
+        const math::Vec4 leaving = track.fadingMatch ? valueOf(fadingPluginTracks[*track.fadingMatch], fadingValues) : track.rest;
+        apply(node, track, fading ? math::Vec4::lerp(value, leaving, share) : value);
     }
 
     for (std::size_t index = 0; index < fadingPluginTracks.size(); ++index) {
         const bool matched = std::ranges::any_of(pluginTracks, [index](const PluginTrack& track) { return track.fadingMatch == index; });
         if (!matched) {
             const PluginTrack& track = fadingPluginTracks[index];
-            apply(node, track, valueOf(track, fadingValues) * share);
+            apply(node, track, math::Vec4::lerp(track.rest, valueOf(track, fadingValues), share));
         }
     }
+}
+
+void AnimatorComponent3D::Animator::restTracks() {
+    for (const PluginTrack& resting : restingPluginTracks) {
+        // clang-format off
+        const auto keys = [&resting](const PluginTrack& track) {
+            return track.track.name == resting.track.name && track.target == resting.target;
+        };
+        // clang-format on
+        const bool keyed = std::ranges::any_of(pluginTracks, keys) || std::ranges::any_of(fadingPluginTracks, keys);
+        if (!keyed && !resting.track.lifetime.isEnded()) {
+            resting.track.client.apply({.node = node.getKey(), .target = resting.target, .value = resting.rest});
+        }
+    }
+
+    restingPluginTracks.clear();
+}
+
+void AnimatorComponent3D::Animator::leaveTracks(std::vector<PluginTrack>& tracks) {
+    std::ranges::move(tracks, std::back_inserter(restingPluginTracks));
+    tracks.clear();
 }
 
 math::Vec4 AnimatorComponent3D::Animator::valueOf(const PluginTrack& track, std::span<const float> values) noexcept {

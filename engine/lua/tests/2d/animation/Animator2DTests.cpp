@@ -4,6 +4,7 @@
 #include <map>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "haylen/animation/BlendNodeProvider.hpp"
@@ -11,6 +12,7 @@
 #include "haylen/animation/TrackProvider.hpp"
 #include "haylen/animation/TracksClient.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/math/Vec4.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/SkeletonFiles.hpp"
 #include "support/TestFiles.hpp"
@@ -178,6 +180,10 @@ class Animator2DPluginsTest : public ::testing::Test {
             value = sample.value.x;
         }
 
+        [[nodiscard]] haylen::math::Vec4 getRest(std::uint64_t, std::string_view) override {
+            return {};
+        }
+
         int samples = 0;
         float value = 0.0F;
     };
@@ -230,6 +236,9 @@ TEST_F(Animator2DPluginsTest, BlendsLayersAndHandsTracksTheirValuesFromLua) {
     EXPECT_NEAR(glow.value, 2.125F, 1e-5F);
     EXPECT_EQ(fixture.lua("return string.format('%.2f %.2f %.3f', animator:layerWeight('walk'), animator:layerWeight('run'), animator.pose:channel('test.glow', 'aura').x)"), "0.75 0.25 2.125");
     EXPECT_EQ(fixture.lua("local blend = animator.blend return blend.node .. ' ' .. table.concat(blend.layers, ',') .. ' ' .. animator.blendParameter.x"), "test.stride walk,run 0.25");
+
+    // A pose starts every channel at the rest that it is given.
+    EXPECT_EQ(fixture.lua("local pose = animation2d.newPose(animator.skeleton) pose:setChannelRest('test.glow', 'aura', require('haylen.math').vec4(3, 1, 0, 0)) pose:setRest() return pose:channel('test.glow', 'aura').x .. ' ' .. pose:channel('test.glow', 'aura').y"), "3.0 1.0");
 
     EXPECT_NE(fixture.lua("animator.blend = {node = 'test.hop', layers = {'walk'}}").find(R"(No blend node is named "test.hop". Add the plugin that provides it to the app.)"), std::string::npos);
     EXPECT_NE(fixture.lua("animator.blend = {node = 'test.stride', layer = {'walk'}}").find(R"(Unknown option "layer".)"), std::string::npos);

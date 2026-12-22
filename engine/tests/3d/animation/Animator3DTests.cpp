@@ -8,6 +8,7 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -119,10 +120,15 @@ class Animator3DTest : public ::testing::Test {
             value = sample.value;
         }
 
+        [[nodiscard]] math::Vec4 getRest(std::uint64_t, std::string_view) override {
+            return rest;
+        }
+
         int samples = 0;
         std::uint64_t node = 0;
         std::string target;
         math::Vec4 value{};
+        math::Vec4 rest{};
     };
 
     // A blend node of a plugin that moves from the first layer to the second as the first number of the parameter goes from 0 to 1, or gives a weight past 1 once it is told to.
@@ -854,7 +860,7 @@ TEST_F(Animator3DTest, RefusesWhatItCannotPlay) {
     EXPECT_THROW((void)Animator3D(wheel.addComponent(std::make_shared<test::SpinnerComponent3D>(app.engine().getTypes()))), std::invalid_argument);
 }
 
-// A track of a plugin receives the value of its target that the clip of an animator keys, once in every update, and a blend node of a plugin sets the weights of the layers it blends from the parameter of the animator, without allocating.
+// A track of a plugin receives the value of its target that the clip of an animator keys, once in every update, blended toward its rest in a crossfade, and a blend node of a plugin sets the weights of the layers it blends from the parameter of the animator, without allocating.
 TEST_F(Animator3DTest, HandsTheTracksOfPluginsTheirValuesAndBlendsLayersThroughTheBlendNodesOfPlugins) {
     const animation::TracksClient tracks = app.engine().getClient<animation::TracksClient>();
     const animation::BlendNodesClient blendNodes = app.engine().getClient<animation::BlendNodesClient>();
@@ -878,6 +884,24 @@ TEST_F(Animator3DTest, HandsTheTracksOfPluginsTheirValuesAndBlendsLayersThroughT
     EXPECT_EQ(glow.target, "Aura");
     EXPECT_NEAR(glow.value.x, 0.5F, 1e-5F);
     EXPECT_EQ(glow.value.y, 0.0F);
+
+    // A crossfade into a clip that leaves the target unkeyed blends it toward the rest that the track reports, and hands the track the rest once the fade ends.
+    glow.rest = {2.0F, 0.0F, 0.0F, 0.0F};
+    animator.setClip("glowing");
+    for (int frame = 0; frame < 5; ++frame) {
+        tree->getComponents().run(nodes::Phase::Update, 0.1F);
+    }
+    Animator3D::StateGraphTarget states(animator);
+    states.play("walk", 0.0F, {.seconds = 1.0F});
+    for (int frame = 0; frame < 2; ++frame) {
+        tree->getComponents().run(nodes::Phase::Update, 0.1F);
+    }
+    EXPECT_NEAR(glow.value.x, 0.96F, 1e-4F);
+    for (int frame = 0; frame < 9; ++frame) {
+        tree->getComponents().run(nodes::Phase::Update, 0.1F);
+    }
+    EXPECT_FLOAT_EQ(glow.value.x, 2.0F);
+    animator.setClip("glowing");
 
     // A clip that keys the track with words instead of numbers is refused.
     EXPECT_THROW(animator.addClip(glowing("glowingWords", Track3D::Type::String)), std::invalid_argument);

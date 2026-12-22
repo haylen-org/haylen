@@ -792,7 +792,15 @@ Returns the `x` and `y` in the world of the point attachment that a slot shows, 
 
 ### pose:channel(track, target)
 
-Returns the value of a target of a [track of a plugin](../2d/animation.md#tracks-and-blend-nodes-of-plugins) as a `Vec4`, as the clips that played on the pose mixed it, which is zero where no clip keys it. A target that no clip of the skeleton keys raises `No clip of the skeleton keys the target "<target>" of the track "<track>".`.
+Returns the value of a target of a [track of a plugin](../2d/animation.md#tracks-and-blend-nodes-of-plugins) as a `Vec4`, as the clips that played on the pose mixed it, which is the rest of the target where no clip keys it. A target that no clip of the skeleton keys raises `No clip of the skeleton keys the target "<target>" of the track "<track>".`.
+
+### pose:setChannelRest(track, target, value)
+
+Sets the rest of a target of a [track of a plugin](../2d/animation.md#tracks-and-blend-nodes-of-plugins), a `Vec4` that is zero until then, which every pose starts with and the clips change, so a crossfade and a layer blend a target that a clip leaves unkeyed toward it and an additive clip adds its difference from it. The pose of an animator takes the rest that the track reports. A target that no clip of the skeleton keys raises the error of `pose:channel`.
+
+```lua
+pose:setChannelRest('effects.glow', 'aura', m.vec4(0, 0, 0, 1))
+```
 
 ### pose:bounds()
 
@@ -1456,7 +1464,7 @@ scene.push({
 | `A chain needs from 1 to 4096 segments in "segments".` | Raised by `animation2d.newChain`, as its section explains. |
 | `Every segment of a chain needs a finite length greater than zero.` | Raised by `animation2d.newChain`, as its section explains. |
 | `The buffer holds <n> values, and the <n> points of the chain need <n> from value <n> on.` | Raised by `chain:writePoints`, as its section explains. |
-| `No clip of the skeleton keys the target "<target>" of the track "<track>".` | Raised by `pose:channel`, as its section explains. |
+| `No clip of the skeleton keys the target "<target>" of the track "<track>".` | Raised by `pose:channel` and `pose:setChannelRest`, as their sections explain. |
 | `No animation track is named "<name>". Add the plugin that provides it to the app.` | Raised by the `skeleton` of an animator, as its section explains. |
 | `No blend node is named "<name>". Add the plugin that provides it to the app.` | Raised by the `blend` of an animator, as its section explains. |
 | `The blend of the animator of "<path>" needs at least one layer for the blend node "<name>".` | Raised by the `blend` of an animator, as its section explains. |

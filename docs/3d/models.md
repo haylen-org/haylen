@@ -133,7 +133,7 @@ local animator = animation3d.animator(sign:component('animator3d'))
 animator.clip = 'flicker'
 ```
 
-A crossfade into a clip that does not animate a property of a material moves it toward zero by the share of the fade that is left, as every [track of a plugin](animation.md#tracks-and-blend-nodes-of-plugins) does, so a clip that hands a material to another clip keys its properties too.
+A crossfade into a clip that does not animate a property of a material blends it back toward its value in the material of the file, which the track of materials reports as the rest of the property, as every [track of a plugin](animation.md#tracks-and-blend-nodes-of-plugins) blends toward its rest.
 
 ## Levels of detail of glTF
 

@@ -319,7 +319,7 @@ scene.push({
 
 A plugin carries values of its own in the clips of characters through tracks, and blends the layers of an animator by a rule of its own through blend nodes. Both are entries that a plugin adds by name in C++ through the services `haylen.animation.Tracks` and `haylen.animation.BlendNodes` of the [plugin contract](../tools/contract.md), and the name starts with the id of the plugin and a dot, such as `effects.glow` or `locomotion.walk`. The interfaces have no dimension, so the animators of 3D can play the same tracks and blend nodes.
 
-A track is a value that animates with the bones, such as the glow of an aura, the volume of a sound or a parameter of a material. A clip of a `.skeleton` file keys it under `tracks`, by the name of the track and then by a target, with keys whose `value` is a number or a list of up to four numbers. The pose keeps the value of every target, and crossfades and layers mix it like the turn of a bone. Once in every update, after the bones moved, the animator hands the track the value of each of its targets, so the plugin applies it in one call for each target and character.
+A track is a value that animates with the bones, such as the glow of an aura, the volume of a sound or a parameter of a material. A clip of a `.skeleton` file keys it under `tracks`, by the name of the track and then by a target, with keys whose `value` is a number or a list of up to four numbers. The pose keeps the value of every target, and crossfades and layers mix it like the turn of a bone. A target that a clip leaves unkeyed holds its rest, the value that the track reports through `getRest` when the skeleton joins the animator, such as the color that a material has of its own, so a crossfade and a layer blend it toward that value as a bone blends toward its rest pose. Once in every update, after the bones moved, the animator hands the track the value of each of its targets, so the plugin applies it in one call for each target and character.
 
 ```json
 {
@@ -341,7 +341,9 @@ A script names tracks and blend nodes and never runs one, since a call across th
 
 ```cpp
 #include <algorithm>
+#include <cstdint>
 #include <span>
+#include <string_view>
 
 #include "haylen/animation/BlendNodeProvider.hpp"
 #include "haylen/animation/BlendNodesClient.hpp"
@@ -358,6 +360,10 @@ class Glow final : public haylen::animation::TrackProvider {
         if (sample.target == "aura") {
             aura = sample.value;
         }
+    }
+
+    haylen::math::Vec4 getRest(std::uint64_t, std::string_view) override {
+        return {0.0F, 0.0F, 0.0F, 1.0F};
     }
 
     haylen::math::Vec4 aura{};

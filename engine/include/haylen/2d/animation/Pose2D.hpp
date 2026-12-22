@@ -97,13 +97,16 @@ class Pose2D final {
         return slots[slot];
     }
 
-    // The values of the channels of the skeleton, in the order of `Skeleton2D::getChannels`, which are zero where no clip keys them.
+    // The values of the channels of the skeleton, in the order of `Skeleton2D::getChannels`, which are the rest of each channel where no clip keys it.
     [[nodiscard]] std::span<const math::Vec4> getChannels() const noexcept {
         return channels;
     }
 
     // The value of the target of a track of a plugin. Throws `std::invalid_argument` for a target that no clip of the skeleton keys.
     [[nodiscard]] math::Vec4 getChannel(std::string_view track, std::string_view target) const;
+
+    // Sets the rest of the target of a track of a plugin, zero until then, which every pose starts with and the clips change, so a crossfade and a layer blend a target that a clip leaves unkeyed toward it. An animator sets the rest that the track reports. Throws as `getChannel` does.
+    void setChannelRest(std::string_view track, std::string_view target, math::Vec4 value);
 
     // The place of the root of the skeleton in the world, and a color that multiplies every slot.
     math::Vec2 position{};
@@ -115,6 +118,7 @@ class Pose2D final {
     friend class Clip2D;
 
     [[nodiscard]] std::size_t findIkConstraint(std::string_view name) const;
+    [[nodiscard]] std::size_t findChannel(std::string_view track, std::string_view target) const;
     void composeWorlds();
     void solveIk(std::size_t constraint);
     void solveTransform(const Skeleton2D::TransformConstraint& constraint);
@@ -131,6 +135,7 @@ class Pose2D final {
     std::vector<std::size_t> drawOrder;
     std::vector<float> ikMixes;
     std::vector<math::Vec4> channels;
+    std::vector<math::Vec4> channelRests;
     std::vector<float> ikRestMixes;
     std::vector<bool> ikBends;
     std::vector<std::optional<math::Vec2>> ikTargets;

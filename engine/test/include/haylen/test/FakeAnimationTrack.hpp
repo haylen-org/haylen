@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `373eec9ec51a1a50fb863ba581040ca312a811579c7826af6b06fb8823a4e0ee`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `ace3519447e1d1e2143e56bbee4b70bba08cecb47e8fa13c9fc993a767a29e89`.
 #pragma once
 
 #include <functional>
@@ -14,6 +14,7 @@ class FakeAnimationTrack final : public haylen::animation::TrackProvider {
   public:
     struct Answers {
         std::function<void(const haylen::animation::TrackClient::Sample& sample)> apply;
+        std::function<haylen::math::Vec4(std::uint64_t node, std::string_view target)> getRest;
     };
 
     Answers answers;
@@ -24,6 +25,14 @@ class FakeAnimationTrack final : public haylen::animation::TrackProvider {
         if (answers.apply) {
             answers.apply(sample);
         }
+    }
+
+    [[nodiscard]] haylen::math::Vec4 getRest(std::uint64_t node, std::string_view target) override {
+        calls.emplace_back("getRest");
+        if (answers.getRest) {
+            return answers.getRest(node, target);
+        }
+        return {};
     }
 };
 

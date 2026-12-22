@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `d932d3f0983be999143ea55a763eae79021bc8821ddbb31f0ad37ca70814a24e`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `9c43b0fb60f375be9f9707c916cf520e6c286fc4762b79ae2c8b7fe15b25dd3b`.
 #pragma once
 
 #include <cstdint>
@@ -12,7 +12,7 @@
 
 namespace haylen::animation {
 
-// The client of the interface `haylen.animation.Track`, which calls the table of its provider. A track that a plugin adds by name, whose keys the clips of characters carry for the targets that the plugin reads, such as the glow of an aura or the volume of a sound. An animator hands the track the value of each of its targets once in every update, mixed from its clips, its layers and its crossfades as the engine mixes the values of the bones.
+// The client of the interface `haylen.animation.Track`, which calls the table of its provider. A track that a plugin adds by name, whose keys the clips of characters carry for the targets that the plugin reads, such as the glow of an aura or the volume of a sound. An animator hands the track the value of each of its targets once in every update, mixed from its clips, its layers and its crossfades and blended toward the rest of the target where they leave it unkeyed, as the engine mixes the bones toward their bind pose.
 class TrackClient final {
   public:
     // The value of one target of the track that an animator reached in an update, which stays valid for the call alone.
@@ -58,6 +58,14 @@ class TrackClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->apply(self, &sampleValue, failure.getError());
         failure.check(code, kName, "apply");
+    }
+
+    [[nodiscard]] haylen::math::Vec4 getRest(std::uint64_t node, std::string_view target) const {
+        HaylenVec4 result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getRest(self, node, haylen::core::ContractValues::toC(target), &result, failure.getError());
+        failure.check(code, kName, "getRest");
+        return haylen::core::ContractValues::fromC(result);
     }
 
   private:

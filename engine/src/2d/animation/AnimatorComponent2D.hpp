@@ -188,6 +188,9 @@ class AnimatorComponent2D final : public nodes::ComponentType {
         // Hands every track the value of each of its targets in the pose. Throws `std::logic_error` for a track that left its registry.
         void applyTracks();
 
+        // Gives the pose the rest of each of its channels, which its track reports for the node of the animator.
+        void restChannels();
+
         // Adds a layer and starts its clip, with the errors of `Animator2D::addLayer`.
         void addLayer(std::string_view name, const Animator2D::Layer& settings);
 

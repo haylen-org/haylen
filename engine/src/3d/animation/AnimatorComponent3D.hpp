@@ -101,12 +101,13 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         std::optional<std::size_t> writtenString{};
     };
 
-    // A track of a clip whose property names a track of a plugin, with the count of its numbers and the track of the clip that fades out for the same target, whose value the crossfade mixes in.
+    // A track of a clip whose property names a track of a plugin, with the count of its numbers, the rest of its target that the plugin reported when the clip started and the track of the clip that fades out for the same target, whose value the crossfade mixes in.
     struct PluginTrack {
         std::size_t offset = 0;
         std::size_t components = 0;
         std::string target{};
         animation::AnimationPlugin::Track track{};
+        math::Vec4 rest{};
         std::optional<std::size_t> fadingMatch{};
     };
 
@@ -190,6 +191,9 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         std::vector<BoneTrack> fadingBoneTracks{};
         std::vector<NodeTrack> fadingNodeTracks{};
         std::vector<PluginTrack> fadingPluginTracks{};
+
+        // The tracks of plugins of the clips that stopped playing, whose targets go back to their rest in the next update unless a clip that plays keys them.
+        std::vector<PluginTrack> restingPluginTracks{};
         std::vector<WeightsTrack> fadingWeightsTracks{};
         std::vector<PropertyTrack> fadingPropertyTracks{};
         float fade = 0.0F;
@@ -287,8 +291,14 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         // Asks the blend node for the weights of the layers of the blend. Throws `std::logic_error` for a blend node that left its registry and for a weight outside 0 to 1.
         void runBlend(float deltaSeconds);
 
-        // Hands every track of a plugin the value of each of its targets, from the playing clip and the clip that fades out. Throws `std::logic_error` for a track that left its registry.
-        void applyTracks() const;
+        // Hands every track of a plugin the value of each of its targets, from the playing clip and the clip that fades out, blended toward the rest of a target that only one of them keys, after it handed the targets of the clips that stopped their rest. Throws `std::logic_error` for a track that left its registry.
+        void applyTracks();
+
+        // Hands the targets of the tracks of the clips that stopped their rest, except the targets that a clip that plays keys and the tracks that left their registry, which no clip plays anymore.
+        void restTracks();
+
+        // Moves the tracks of plugins of a clip that stops playing to the tracks that go back to their rest.
+        void leaveTracks(std::vector<PluginTrack>& tracks);
 
         // Takes the leaves of the blend trees of a state graph player for the next updates, playing each clip of a leaf that did not show in the update before from its start or from where the leaf seeks, and lets go of the clip of the animator once the leaves take the whole weight. Throws `std::invalid_argument` for a clip that the animator lacks and a mask that names a bone that the skeleton lacks.
         void blendLeaves(std::span<const animation::BlendTree::Leaf> leaves, float weight);

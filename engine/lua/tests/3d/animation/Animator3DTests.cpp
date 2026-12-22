@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <span>
 #include <string>
+#include <string_view>
 
 #include "haylen/animation/BlendNodeProvider.hpp"
 #include "haylen/animation/BlendNodesClient.hpp"
@@ -10,6 +11,7 @@
 #include "haylen/animation/TracksClient.hpp"
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/math/Vec4.hpp"
 
 #include "support/LuaFixture.hpp"
 #include "varn/dataview/DataView.h"
@@ -311,6 +313,10 @@ class Animator3DPluginsTest : public ::testing::Test {
             ++samples;
             target = sample.target;
             value = sample.value.x;
+        }
+
+        [[nodiscard]] haylen::math::Vec4 getRest(std::uint64_t, std::string_view) override {
+            return {};
         }
 
         int samples = 0;

@@ -172,7 +172,7 @@ void Clip2D::sample(Pose2D& pose, float time, float weight, const BoneMask2D& ma
     }
 }
 
-// The turns, moves and scales of a 2D clip are differences from the rest pose already, and so are the offsets of its deforms, so only the mixes of inverse kinematics take their rest away, while the values of channels rest at zero.
+// The turns, moves and scales of a 2D clip are differences from the rest pose already, and so are the offsets of its deforms, so only the mixes of inverse kinematics and the values of channels take their rest away.
 void Clip2D::sampleAdditive(Pose2D& pose, float time, float weight, const BoneMask2D& mask) const {
     requireMask(pose, mask);
     const float at = duration > 0.0F ? std::clamp(time, 0.0F, duration) : 0.0F;
@@ -217,7 +217,7 @@ void Clip2D::sampleAdditive(Pose2D& pose, float time, float weight, const BoneMa
             break;
         }
         case Property::Channel:
-            pose.channels[track.target] = pose.channels[track.target] + (math::Vec4{value(0), value(1), value(2), value(3)} * trackWeight);
+            pose.channels[track.target] = pose.channels[track.target] + ((math::Vec4{value(0), value(1), value(2), value(3)} - pose.channelRests[track.target]) * trackWeight);
             break;
         case Property::IkMix:
             pose.ikMixes[track.target] += (value(0) - pose.ikRestMixes[track.target]) * trackWeight;

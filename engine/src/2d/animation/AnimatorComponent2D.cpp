@@ -360,6 +360,7 @@ void AnimatorComponent2D::Entry::setSkeleton(std::shared_ptr<const Skeleton2D> v
     tracks = std::move(found);
     skeleton = std::move(value);
     pose = skeleton ? std::make_shared<Pose2D>(skeleton) : nullptr;
+    restChannels();
     start();
     for (std::size_t index = 0; index < layers.size(); ++index) {
         layers[index].mask = std::move(masks[index]);
@@ -429,6 +430,20 @@ void AnimatorComponent2D::Entry::applyTracks() {
 
         track.client.apply({.node = node.getKey(), .target = channels[index].target, .value = values[index]});
     }
+}
+
+void AnimatorComponent2D::Entry::restChannels() {
+    if (!pose) {
+        return;
+    }
+
+    const std::vector<Skeleton2D::Channel>& channels = skeleton->getChannels();
+    for (std::size_t index = 0; index < tracks.size(); ++index) {
+        const math::Vec4 rest = tracks[index].client.getRest(node.getKey(), channels[index].target);
+        pose->setChannelRest(channels[index].track, channels[index].target, rest);
+    }
+
+    pose->setRest();
 }
 
 void AnimatorComponent2D::Entry::addLayer(std::string_view name, const Animator2D::Layer& settings) {

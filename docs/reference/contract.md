@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 234 of the contract.
+The engine follows version 235 of the contract.
 
 ## The context ai
 
@@ -338,13 +338,14 @@ The Lua modules that bind the context through its clients, whose names follow th
 
 ### `haylen.animation.Track`
 
-An interface. A track that a plugin adds by name, whose keys the clips of characters carry for the targets that the plugin reads, such as the glow of an aura or the volume of a sound. An animator hands the track the value of each of its targets once in every update, mixed from its clips, its layers and its crossfades as the engine mixes the values of the bones. The C++ layer calls it through `animation::TrackClient` and implements it through `animation::TrackProvider`.
+An interface. A track that a plugin adds by name, whose keys the clips of characters carry for the targets that the plugin reads, such as the glow of an aura or the volume of a sound. An animator hands the track the value of each of its targets once in every update, mixed from its clips, its layers and its crossfades and blended toward the rest of the target where they leave it unkeyed, as the engine mixes the bones toward their bind pose. The C++ layer calls it through `animation::TrackClient` and implements it through `animation::TrackProvider`.
 
 In Lua: Every animator hands its tracks their values in every update, which a call across the Lua boundary would make a call for each animator and each target of every frame, so scripts name the tracks of plugins in the clips of their characters.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `apply(sample: struct<Sample>)` | Nothing | `frame` | `failed`, `unsupported` | Applies the value of a target of the track for one update of an animator. |
+| `getRest(node: u64, target: string)` | `vec4` | `frame` | `failed`, `unsupported` | Returns the rest of a target for an animator, the value that the target had before any clip moved it, such as the color that a material has of its own, which the animator blends toward where its clips leave the target unkeyed and applies once no clip keys it. An animator asks it once, when a clip that keys the target starts to play. |
 
 #### The struct `Track.Sample` of animation
 
@@ -354,7 +355,7 @@ The value of one target of the track that an animator reached in an update, whic
 | --- | --- | --- |
 | `node` | `u64` | The key of the node of the animator, which tells the characters that play the track apart. |
 | `target` | `string` | The target of the track that the clips key, such as `aura`. |
-| `value` | `vec4` | The value of the target, whose four numbers the plugin reads as it needs, which is zero where no clip keys the target. |
+| `value` | `vec4` | The value of the target, whose four numbers the plugin reads as it needs, which blends toward the rest of the target that `getRest` returns where a clip, a layer or a crossfade leaves it unkeyed. |
 
 ### `haylen.animation.BlendNode`
 

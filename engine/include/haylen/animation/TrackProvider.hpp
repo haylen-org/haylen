@@ -1,14 +1,17 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `b7d24b30dec9efb0293ac04e0edb1239ecd77a2721d9ed6965dbedfdd4cde8b2`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `ecd2134390328d1e3d8cc7c3a1e2ad4dc5e7ecbe60078547f11453a8446568c5`.
 #pragma once
 
 #include <cstdint>
 #include <span>
+#include <string_view>
 
 #include "haylen/animation/TrackClient.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/math/Vec4.hpp"
 
 namespace haylen::animation {
 
@@ -40,6 +43,7 @@ class TrackProvider {
     }
 
     virtual void apply(const TrackClient::Sample& sample) = 0;
+    [[nodiscard]] virtual haylen::math::Vec4 getRest(std::uint64_t node, std::string_view target) = 0;
 
   protected:
     TrackProvider() = default;
@@ -54,8 +58,12 @@ class TrackProvider {
         // clang-format on
     }
 
+    static HaylenResult getRestEntry(void* self, uint64_t node, HaylenString target, HaylenVec4* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TrackClient::kName, "getRest", {}}, [&] { *result = haylen::core::ContractValues::toC(static_cast<TrackProvider*>(self)->getRest(node, haylen::core::ContractValues::fromC(target))); });
+    }
+
     [[nodiscard]] static const HaylenAnimationTrackTable& getTable() noexcept {
-        static constexpr HaylenAnimationTrackTable table{.apply = &TrackProvider::applyEntry};
+        static constexpr HaylenAnimationTrackTable table{.apply = &TrackProvider::applyEntry, .getRest = &TrackProvider::getRestEntry};
         return table;
     }
 };

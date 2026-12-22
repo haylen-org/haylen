@@ -5,7 +5,7 @@
   "interfaces": [
     {
       "name": "Track",
-      "documentation": "A track that a plugin adds by name, whose keys the clips of characters carry for the targets that the plugin reads, such as the glow of an aura or the volume of a sound. An animator hands the track the value of each of its targets once in every update, mixed from its clips, its layers and its crossfades as the engine mixes the values of the bones.",
+      "documentation": "A track that a plugin adds by name, whose keys the clips of characters carry for the targets that the plugin reads, such as the glow of an aura or the volume of a sound. An animator hands the track the value of each of its targets once in every update, mixed from its clips, its layers and its crossfades and blended toward the rest of the target where they leave it unkeyed, as the engine mixes the bones toward their bind pose.",
       "lua": {"reason": "Every animator hands its tracks their values in every update, which a call across the Lua boundary would make a call for each animator and each target of every frame, so scripts name the tracks of plugins in the clips of their characters."},
       "structs": [
         {
@@ -14,7 +14,7 @@
           "fields": [
             {"name": "node", "type": "u64", "documentation": "The key of the node of the animator, which tells the characters that play the track apart."},
             {"name": "target", "type": "string", "documentation": "The target of the track that the clips key, such as `aura`."},
-            {"name": "value", "type": "vec4", "documentation": "The value of the target, whose four numbers the plugin reads as it needs, which is zero where no clip keys the target."}
+            {"name": "value", "type": "vec4", "documentation": "The value of the target, whose four numbers the plugin reads as it needs, which blends toward the rest of the target that `getRest` returns where a clip, a layer or a crossfade leaves it unkeyed."}
           ]
         }
       ],
@@ -27,6 +27,17 @@
           "parameters": [
             {"name": "sample", "type": "struct<Sample>", "documentation": "The animator, the target and its value."}
           ]
+        },
+        {
+          "name": "getRest",
+          "documentation": "Returns the rest of a target for an animator, the value that the target had before any clip moved it, such as the color that a material has of its own, which the animator blends toward where its clips leave the target unkeyed and applies once no clip keys it. An animator asks it once, when a clip that keys the target starts to play.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "node", "type": "u64", "documentation": "The key of the node of the animator."},
+            {"name": "target", "type": "string", "documentation": "The target of the track that the clips key."}
+          ],
+          "returns": {"type": "vec4", "documentation": "The rest of the target."}
         }
       ]
     },

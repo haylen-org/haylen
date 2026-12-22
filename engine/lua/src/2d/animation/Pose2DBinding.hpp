@@ -51,6 +51,7 @@ class Pose2DBinding final {
     static int computeWorldTransforms(lua_State* L);
     static int point(lua_State* L);
     static int channel(lua_State* L);
+    static int setChannelRest(lua_State* L);
     static int bounds(lua_State* L);
     static int draw(lua_State* L);
 };
