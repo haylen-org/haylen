@@ -39,7 +39,7 @@ function demo.echoAsync(value)
     return handle:callAsync('echo', {value = value})
 end
 
--- Asks the engine part of the plugin, which answers on every platform before any native part of the platform with `{part, language}`.
+-- Asks the engine part of the plugin, which answers on every platform before any native part of the platform with `{part, language, engine}`, where `engine` is the number of the engine of the app among the engines that started in the process, which the process part of the plugin counts.
 function demo.engineInfoAsync()
     return handle:callAsync('engineInfo')
 end

@@ -1,6 +1,6 @@
 # 🔌 Native Demo
 
-A Haylen plugin that exercises every capability of native plugins with the APIs of each platform alone: calls on the main thread and on a background thread, typed failures, timeouts and cancellation, bytes both ways and an image drawn natively, video and audio streams, events, retained events and batched events, parameters with defaults, a native banner over the app that reserves its edge, a native screen that covers the app, screens of the plugin whose end reaches the next app after a restart, the file picker of the platform, the prompts of the system before the capabilities they guard, local notifications, the native code of the plugin `native-base` that it depends on, URLs that open the app and the errors that stop it. It also simulates the SDKs that real plugins bring, with the same APIs alone: a camera with photos and a microphone, the location and a map, the share sheet and other apps, and a fake store, fake ads and a fake sign-in, whose sheets are screens of the plugin. It is a plugin of the [test project](../../README.md), whose Plugins category, the tests from `PLG-001` to `PLG-025`, exercises every capability, and [the plugin guide](../../../../docs/platform/plugins.md#demo-plugin) walks through it as the reference for writing a plugin on each platform. Its Lua API is the same on every platform.
+A Haylen plugin that exercises every capability of native plugins with the APIs of each platform alone: calls on the main thread and on a background thread, typed failures, timeouts and cancellation, bytes both ways and an image drawn natively, video and audio streams, events, retained events and batched events, parameters with defaults, a native banner over the app that reserves its edge, a native screen that covers the app, screens of the plugin whose end reaches the next app after a restart, the file picker of the platform, the prompts of the system before the capabilities they guard, local notifications, the native code of the plugin `native-base` that it depends on, URLs that open the app and the errors that stop it, an engine part in C++ with a process part from the same library, tests of the process part, an editor module and a tool extension. It also simulates the SDKs that real plugins bring, with the same APIs alone: a camera with photos and a microphone, the location and a map, the share sheet and other apps, and a fake store, fake ads and a fake sign-in, whose sheets are screens of the plugin. It is a plugin of the [test project](../../README.md), whose Plugins category, the tests from `PLG-001` to `PLG-035`, exercises every capability, and [the plugin guide](../../../../docs/platform/plugins.md#demo-plugin) walks through it as the reference for writing a plugin on each platform. Its Lua API is the same on every platform.
 
 ## Installation
 
@@ -58,6 +58,30 @@ ui.mount(ui.nativeView{plugin = 'native-demo', view = 'video', height = 240,
 })
 ```
 
+## Process part
+
+The `engine` part of `plugin.json` names two entries of one library: `entry`, `haylen_plugin_native_demo`, the plugin of the engine scope of `engine/NativeDemoEngine.cpp`, and `processEntry`, `haylen_plugin_native_demo_process`, the plugin of the process scope of `engine/NativeDemoProcess.cpp`. The process part starts once with the process before its first app and provides the service `native-demo.Engines`, which counts the engines that start in the process. The engine part requires that service and reports the number of its engine in the answer of [`demo.engineInfoAsync()`](#demoengineinfoasync).
+
+## Tests
+
+The CMake project of `tests/` runs the process part through its entry with the harness of the test kit `haylen::test` of the SDK. The command `plugin test` builds the tests against the desktop SDK of this machine and runs them:
+
+```sh
+haylen plugin test samples/tests/plugins/native-demo
+```
+
+## Editor module
+
+The `web.editorModule` contribution names `web/native-demo-editor.js`, which a web editor starts through the request `plugins` of the editor contract and the site of an app leaves out. It shows the type `native-demo.Engine` in the inspector, adds the panel `native-demo.tides` with the tides of `content/tides.json` and the command `native-demo.engineType`, which asks the running app for the category of that type.
+
+## Tool extension
+
+The `toolExtension` contribution declares the extension `nativeDemo`, the package `extensions` of the folder `tooling` with its `uv.lock`. Its command `nativeDemoTides` reads `content/tides.json` of the plugin, logs each tide and answers the highest one:
+
+```sh
+haylen plugin run nativeDemoTides samples/tests
+```
+
 ## Lua API
 
 ```lua
@@ -104,7 +128,7 @@ end)
 
 ### demo.engineInfoAsync()
 
-Asks the engine part of the plugin, a plugin of the engine contract in C++, which answers `{part, language}` with `'engine'` and `'C++'` on every platform. The handlers that the engine part adds answer before the native parts of the platform, so the answer shows that the app reaches the engine part through the bridge, whether it built the part from its source or linked the binaries of `haylen plugin package`.
+Asks the engine part of the plugin, a plugin of the engine contract in C++, which answers `{part, language, engine}` with `'engine'`, `'C++'` and the number of the engine of the app among the engines that started in the process, on every platform. The process part of the plugin, a plugin of the process scope that the `processEntry` of its `engine` part names in the same library, starts once with the process and counts the engines through its service `native-demo.Engines`, so the number grows each time the app restarts in the same process. The handlers that the engine part adds answer before the native parts of the platform, so the answer shows that the app reaches the engine part through the bridge, whether it built the part from its source or linked the binaries of `haylen plugin package`.
 
 ```lua
 local async = require('async')
@@ -112,7 +136,7 @@ local demo = require('native-demo')
 
 async.spawn(function()
     local answer = demo.engineInfoAsync():await()
-    print(answer.part, answer.language)
+    print(answer.part, answer.language, answer.engine)
 end)
 ```
 

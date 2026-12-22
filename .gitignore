@@ -2,7 +2,7 @@
 /.cache/
 /build/
 /dist/
-/.venv/
+.venv/
 /.idea/
 /.vscode/
 .DS_Store

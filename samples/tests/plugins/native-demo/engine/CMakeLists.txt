@@ -4,7 +4,7 @@ project(native-demo-engine LANGUAGES CXX)
 
 find_package(haylen CONFIG REQUIRED)
 
-add_library(haylen-plugin-native-demo ArPose.cpp ArRoom.cpp ArRuntime.cpp ArSession.cpp NativeDemoEngine.cpp NativeDemoServices.cpp Contract.cpp HeldCallback.cpp LobbyData.cpp LoopbackPeer.cpp LoopbackTransport.cpp MemoryLobby.cpp MemoryMatchmaker.cpp)
+add_library(haylen-plugin-native-demo ArPose.cpp ArRoom.cpp ArRuntime.cpp ArSession.cpp NativeDemoEngine.cpp NativeDemoProcess.cpp NativeDemoServices.cpp Contract.cpp HeldCallback.cpp LobbyData.cpp LoopbackPeer.cpp LoopbackTransport.cpp MemoryLobby.cpp MemoryMatchmaker.cpp)
 target_include_directories(haylen-plugin-native-demo PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(haylen-plugin-native-demo PRIVATE haylen::native)
 target_compile_features(haylen-plugin-native-demo PRIVATE cxx_std_20)

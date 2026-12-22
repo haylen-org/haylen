@@ -7,7 +7,7 @@
     "platforms": ["ios", "catalyst", "tvos", "visionos", "macos", "android", "web", "windows", "linux"],
     "parts": {
         "lua": {},
-        "engine": {"cmake": "engine", "entry": "haylen_plugin_native_demo"},
+        "engine": {"cmake": "engine", "entry": "haylen_plugin_native_demo", "processEntry": "haylen_plugin_native_demo_process"},
         "apple": {"class": "NativeDemoPlugin", "sources": "apple"},
         "android": {"module": "android", "class": "com.haylen.plugins.nativedemo.NativeDemoPlugin"},
         "web": {"module": "web/native-demo.js"}
@@ -48,6 +48,15 @@
                 "com.apple.security.personal-information.location": "${macDevices}"
             }
         },
-        {"type": "urlScheme", "platforms": ["ios", "catalyst", "tvos", "visionos", "macos", "android", "windows", "linux"], "scheme": "${urlScheme}"}
+        {"type": "urlScheme", "platforms": ["ios", "catalyst", "tvos", "visionos", "macos", "android", "windows", "linux"], "scheme": "${urlScheme}"},
+        {"type": "web.editorModule", "platforms": ["web"], "file": "web/native-demo-editor.js"},
+        {
+            "type": "toolExtension",
+            "platforms": ["ios", "catalyst", "tvos", "visionos", "macos", "android", "web", "windows", "linux"],
+            "name": "nativeDemo",
+            "kinds": ["command"],
+            "commands": ["nativeDemoTides"],
+            "python": {"module": "extensions.tides"}
+        }
     ]
 }
