@@ -555,7 +555,7 @@ void AnimatorComponent3D::Animator::moveRoot(float deltaSeconds) {
     for (const Layer& layer : layers) {
         const float share = layer.settings.weight * layer.rootShare;
         const bool shows = layer.player && share > 0.0F && (layer.settings.holding || !layer.player->isFinished());
-        if (shows && layer.settings.mode == Animator3D::Layer::Mode::Override) {
+        if (shows && layer.settings.mode == animation::LayerMode::Override) {
             step = RootMotion3D::mix(step, root->measure(layer.root, *layer.player), share);
         }
     }
@@ -1318,7 +1318,7 @@ void AnimatorComponent3D::Animator::writeLayers() {
             continue;
         }
 
-        const bool additive = layer.settings.mode == Animator3D::Layer::Mode::Additive;
+        const bool additive = layer.settings.mode == animation::LayerMode::Additive;
         const std::span<const float> values = layer.player->getValues();
         for (const BoneTrack& track : layer.boneTracks) {
             const float share = layer.settings.weight * track.share;

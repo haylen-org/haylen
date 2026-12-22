@@ -254,9 +254,9 @@ float Animator2D::StateGraphTarget::getCycleDuration() const {
     return played.playback.player ? played.playback.player->getClip().duration : 0.0F;
 }
 
-// Only the clip of the animator blends trees, so the layers keep their clips, and a 2D pose holds the values of its parts, so no clip adds to it.
-bool Animator2D::StateGraphTarget::canBlend(bool additive) const {
-    return layer.empty() && !additive;
+// Only the clip of the animator blends trees, so the layers keep their clips.
+bool Animator2D::StateGraphTarget::canBlend() const {
+    return layer.empty();
 }
 
 float Animator2D::StateGraphTarget::getDuration(std::string_view clip) const {

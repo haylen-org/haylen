@@ -122,9 +122,6 @@ class BlendTree final {
     // Every clip of the tree, once each.
     [[nodiscard]] std::vector<std::string> getClipNames() const;
 
-    // Whether a node of the tree adds a clip to the pose.
-    [[nodiscard]] bool hasAdditive() const noexcept;
-
     // A playback of the tree from its start.
     [[nodiscard]] Playback makePlayback() const;
 

@@ -200,7 +200,7 @@ bool SpriteAnimator2D::StateGraphTarget::hasClip(std::string_view name) const {
     return animator->has(name);
 }
 
-bool SpriteAnimator2D::StateGraphTarget::canBlend(bool) const {
+bool SpriteAnimator2D::StateGraphTarget::canBlend() const {
     return false;
 }
 

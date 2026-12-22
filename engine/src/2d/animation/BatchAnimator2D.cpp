@@ -211,7 +211,7 @@ bool BatchAnimator2D::StateGraphTarget::hasClip(std::string_view name) const {
     return animator->hasAnimation(name);
 }
 
-bool BatchAnimator2D::StateGraphTarget::canBlend(bool) const {
+bool BatchAnimator2D::StateGraphTarget::canBlend() const {
     return false;
 }
 

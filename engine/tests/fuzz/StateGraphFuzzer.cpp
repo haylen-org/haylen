@@ -33,7 +33,7 @@ class StateGraphFuzzer final {
         [[nodiscard]] bool hasClip(std::string_view) const override {
             return true;
         }
-        [[nodiscard]] bool canBlend(bool) const override {
+        [[nodiscard]] bool canBlend() const override {
             return true;
         }
         [[nodiscard]] float getDuration(std::string_view clip) const override {

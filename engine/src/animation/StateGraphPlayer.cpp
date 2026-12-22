@@ -27,11 +27,8 @@ StateGraphPlayer::StateGraphPlayer(std::shared_ptr<const StateGraph> stateGraph,
         }
 
         const BlendTree& tree = graph->getTrees()[*state.tree];
-        if (!target->canBlend(false)) {
+        if (!target->canBlend()) {
             throw std::invalid_argument("The state \"" + state.name + "\" plays a blend tree, which its target cannot blend, since it shows one clip at a time. Play the tree on a 2D or a 3D animator.");
-        }
-        if (tree.hasAdditive() && !target->canBlend(true)) {
-            throw std::invalid_argument("The state \"" + state.name + "\" plays a blend tree that adds clips to the pose, which its target cannot add. Play the tree on a 3D animator, or blend its clips without \"add\".");
         }
 
         clips += tree.getNodes().size();

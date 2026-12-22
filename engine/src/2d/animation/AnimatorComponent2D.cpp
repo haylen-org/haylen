@@ -589,6 +589,7 @@ void AnimatorComponent2D::Entry::blendLeaves(std::span<const animation::BlendTre
         ClipPlayer2D& played = *leaf.player;
         leaf.shows = true;
         leaf.weight = given.weight;
+        leaf.additive = given.additive;
         leaf.group = given.group;
         if (played.getSpeed() != given.speed) {
             played.setSpeed(given.speed);
@@ -683,7 +684,7 @@ void AnimatorComponent2D::Entry::advanceTree(float step) {
     }
 }
 
-// The clip under the trees keeps the share that the trees leave it, so the first clip of a tree that covers a part takes all of it from the clips before it, and each clip after it takes its weight over the weights summed so far.
+// The clip under the trees keeps the share that the trees leave it, so the first clip of a tree that covers a part takes all of it from the clips before it, and each clip after it takes its weight over the weights summed so far, while the clips that add go over them by their weights alone.
 void AnimatorComponent2D::Entry::sampleTree() {
     if (treeWeight <= 0.0F || !showsTree()) {
         return;
@@ -693,7 +694,7 @@ void AnimatorComponent2D::Entry::sampleTree() {
     treeTotals.assign(boneCount + 1, 1.0F - treeWeight);
     treeShares.resize(boneCount);
     for (const std::unique_ptr<TreeLeaf>& leaf : treeLeaves) {
-        if (!leaf->shows || leaf->weight <= 0.0F) {
+        if (!leaf->shows || leaf->additive || leaf->weight <= 0.0F) {
             continue;
         }
 
@@ -710,15 +711,21 @@ void AnimatorComponent2D::Entry::sampleTree() {
         leaf->shares.setShares(skeleton, treeShares, channelShare);
         leaf->player->sample(*pose, 1.0F, leaf->shares);
     }
+
+    for (const std::unique_ptr<TreeLeaf>& leaf : treeLeaves) {
+        if (leaf->shows && leaf->additive && leaf->weight > 0.0F) {
+            leaf->player->sampleAdditive(*pose, leaf->weight, leaf->mask);
+        }
+    }
 }
 
 void AnimatorComponent2D::Entry::sample() {
     pose->setRest();
-    samplePlayback(playback, 1.0F, {}, holding);
+    samplePlayback(playback, 1.0F, {}, holding, animation::LayerMode::Override);
     sampleTree();
     for (const Layer& layer : layers) {
         if (layer.settings.weight > 0.0F) {
-            samplePlayback(layer.playback, layer.settings.weight, layer.mask, layer.settings.holding);
+            samplePlayback(layer.playback, layer.settings.weight, layer.mask, layer.settings.holding, layer.settings.mode);
         }
     }
 
@@ -726,13 +733,22 @@ void AnimatorComponent2D::Entry::sample() {
     applyTracks();
 }
 
-// A clip that crossfades samples both clips over the pose before it, and the pose becomes their blend by the share of the fade, mixed in by the weight and the mask of the layer.
-void AnimatorComponent2D::Entry::samplePlayback(const Playback& played, float weight, const BoneMask2D& mask, bool holds) {
+// A clip that crossfades samples both clips over the pose before it, and the pose becomes their blend by the share of the fade, mixed in by the weight and the mask of the layer. The clips of an additive layer add to the pose instead, each by its share of the fade.
+void AnimatorComponent2D::Entry::samplePlayback(const Playback& played, float weight, const BoneMask2D& mask, bool holds, animation::LayerMode mode) {
     if (!played.player || (!holds && played.player->isFinished())) {
         return;
     }
 
     const float mix = played.getMix();
+    if (mode == animation::LayerMode::Additive) {
+        played.player->sampleAdditive(*pose, weight * mix, mask);
+        if (mix < 1.0F) {
+            played.fading->sampleAdditive(*pose, weight * (1.0F - mix), mask);
+        }
+
+        return;
+    }
+
     if (mix >= 1.0F) {
         played.player->sample(*pose, weight, mask);
         return;
@@ -766,7 +782,7 @@ void AnimatorComponent2D::Entry::save(Animator2D::State& state) const {
 
     state.leaves.clear();
     for (const std::unique_ptr<TreeLeaf>& leaf : treeLeaves) {
-        state.leaves.push_back({.key = leaf->key, .clip = leaf->player->getClip().name, .mask = leaf->names, .weight = leaf->weight, .shows = leaf->shows, .group = leaf->group, .player = leaf->player->save()});
+        state.leaves.push_back({.key = leaf->key, .clip = leaf->player->getClip().name, .mask = leaf->names, .weight = leaf->weight, .additive = leaf->additive, .shows = leaf->shows, .group = leaf->group, .player = leaf->player->save()});
     }
     state.treeWeight = treeWeight;
 }
@@ -833,6 +849,7 @@ void AnimatorComponent2D::Entry::restoreTree(const Animator2D::State& state) {
 
         TreeLeaf& leaf = found != nullptr ? *found : addTreeLeaf(saved.key, saved.clip, &saved.mask);
         leaf.weight = saved.weight;
+        leaf.additive = saved.additive;
         leaf.shows = saved.shows;
         leaf.showed = saved.shows;
         leaf.group = saved.group;
@@ -870,6 +887,7 @@ std::uint64_t AnimatorComponent2D::Entry::computeStateHash() const noexcept {
     for (const std::unique_ptr<TreeLeaf>& leaf : treeLeaves) {
         hash.mix(leaf->key);
         hash.mix(std::bit_cast<std::uint32_t>(leaf->weight));
+        hash.mix(leaf->additive ? 1U : 0U);
         hash.mix(leaf->shows ? 1U : 0U);
         hash.mix(static_cast<std::uint64_t>(leaf->group.value_or(std::numeric_limits<std::size_t>::max())));
         leaf->player->save().mix(hash);
@@ -881,6 +899,7 @@ std::uint64_t AnimatorComponent2D::Entry::computeStateHash() const noexcept {
         hash.mix(std::bit_cast<std::uint32_t>(layer.settings.weight));
         hash.mix(std::bit_cast<std::uint32_t>(layer.target));
         hash.mix(std::bit_cast<std::uint32_t>(layer.rate));
+        hash.mix(static_cast<std::uint64_t>(layer.settings.mode));
         hash.mix(layer.settings.sync ? 1U : 0U);
         hash.mix(layer.settings.holding ? 1U : 0U);
         layer.playback.mix(hash);

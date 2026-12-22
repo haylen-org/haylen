@@ -72,11 +72,20 @@ float Clip2D::mixAngle(float from, float to, float alpha) noexcept {
     return from + delta * alpha;
 }
 
-void Clip2D::sample(Pose2D& pose, float time, float weight, const BoneMask2D& mask) const {
+// A ratio raised to the share grows a scale evenly, and a mirrored axis, a ratio below zero, flips from half the share on, since no scale lies between a side and its mirror.
+float Clip2D::growScale(float ratio, float share) noexcept {
+    const float grown = std::pow(std::abs(ratio), share);
+    return ratio < 0.0F && share >= 0.5F ? -grown : grown;
+}
+
+void Clip2D::requireMask(const Pose2D& pose, const BoneMask2D& mask) const {
     if (!mask.isEmpty() && mask.getSkeleton() != pose.skeleton) {
         throw std::invalid_argument(std::format("The bone mask that samples the clip \"{}\" weighs the bones of another skeleton than the pose. Make the mask for the skeleton of the pose.", name));
     }
+}
 
+void Clip2D::sample(Pose2D& pose, float time, float weight, const BoneMask2D& mask) const {
+    requireMask(pose, mask);
     const float at = duration > 0.0F ? std::clamp(time, 0.0F, duration) : 0.0F;
     const Skeleton2D& skeleton = *pose.skeleton;
 
@@ -159,6 +168,63 @@ void Clip2D::sample(Pose2D& pose, float time, float weight, const BoneMask2D& ma
         const auto next = std::ranges::upper_bound(drawOrder, at, {}, &DrawOrderKey::time);
         if (next != drawOrder.begin()) {
             pose.drawOrder = (next - 1)->order;
+        }
+    }
+}
+
+// The turns, moves and scales of a 2D clip are differences from the rest pose already, and so are the offsets of its deforms, so only the mixes of inverse kinematics take their rest away, while the values of channels rest at zero.
+void Clip2D::sampleAdditive(Pose2D& pose, float time, float weight, const BoneMask2D& mask) const {
+    requireMask(pose, mask);
+    const float at = duration > 0.0F ? std::clamp(time, 0.0F, duration) : 0.0F;
+
+    for (const Track& track : tracks) {
+        const float trackWeight = weight * getShare(track, mask);
+        if (track.keys.empty() || trackWeight <= 0.0F) {
+            continue;
+        }
+
+        const auto [index, share] = locate(track.keys, at);
+        const Key& key = track.keys[index];
+        const Key& next = track.keys[std::min(index + 1, track.keys.size() - 1)];
+        const auto value = [&key, &next, share](std::size_t component) { return key.values[component] + (next.values[component] - key.values[component]) * share; };
+
+        switch (track.property) {
+        case Property::Rotate:
+            pose.bones[track.target].rotation += value(0) * trackWeight;
+            break;
+        case Property::Translate:
+            pose.bones[track.target].position += math::Vec2{value(0), value(1)} * trackWeight;
+            break;
+        case Property::Scale: {
+            math::Vec2& scale = pose.bones[track.target].scale;
+            scale *= math::Vec2{growScale(value(0), trackWeight), growScale(value(1), trackWeight)};
+            break;
+        }
+        case Property::Deform: {
+            Pose2D::SlotPose& slot = pose.slots[track.target];
+            if (slot.attachment == nullptr || slot.attachment->name != track.attachment) {
+                break;
+            }
+
+            const std::vector<float>& from = track.offsets[index];
+            const std::vector<float>& to = track.offsets[std::min(index + 1, track.offsets.size() - 1)];
+            slot.deform.resize(from.size(), 0.0F);
+
+            for (std::size_t place = 0; place < from.size(); ++place) {
+                slot.deform[place] += (from[place] + (to[place] - from[place]) * share) * trackWeight;
+            }
+
+            break;
+        }
+        case Property::Channel:
+            pose.channels[track.target] = pose.channels[track.target] + (math::Vec4{value(0), value(1), value(2), value(3)} * trackWeight);
+            break;
+        case Property::IkMix:
+            pose.ikMixes[track.target] += (value(0) - pose.ikRestMixes[track.target]) * trackWeight;
+            break;
+        case Property::Color:
+        case Property::Attachment:
+            break;
         }
     }
 }

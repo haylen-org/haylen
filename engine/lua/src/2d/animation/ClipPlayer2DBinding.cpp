@@ -107,14 +107,26 @@ int ClipPlayer2DBinding::update(lua_State* L) {
 
 // Samples the clip at the time of the player into a pose with `sample(pose[, weight[, mask]])`, mixed over it by the share, one without it, and the shares of the bone mask, and computes the world transforms of the pose.
 int ClipPlayer2DBinding::sample(lua_State* L) {
-    haylen::animation2d::ClipPlayer2D& player = check(L);
+    return samplePose(L, haylen::animation::LayerMode::Override);
+}
+
+// Adds the clip at the time of the player over a pose with `sampleAdditive(pose[, weight[, mask]])`, as its difference from the rest pose by the share, one without it, and the shares of the bone mask, and computes the world transforms of the pose.
+int ClipPlayer2DBinding::sampleAdditive(lua_State* L) {
+    return samplePose(L, haylen::animation::LayerMode::Additive);
+}
+
+int ClipPlayer2DBinding::samplePose(lua_State* L, haylen::animation::LayerMode mode) {
+    const haylen::animation2d::ClipPlayer2D& player = check(L);
     haylen::animation2d::Pose2D& pose = lua::Userdata::check<haylen::animation2d::Pose2D>(L, 2);
     const float weight = lua_isnoneornil(L, 3) ? 1.0F : lua::Stack::read<float>(L, 3);
-    if (lua_isnoneornil(L, 4)) {
-        player.sample(pose, weight);
+    const haylen::animation2d::BoneMask2D unmasked;
+    const haylen::animation2d::BoneMask2D& mask = lua_isnoneornil(L, 4) ? unmasked : lua::Userdata::check<haylen::animation2d::BoneMask2D>(L, 4);
+    if (mode == haylen::animation::LayerMode::Additive) {
+        player.sampleAdditive(pose, weight, mask);
     } else {
-        player.sample(pose, weight, lua::Userdata::check<haylen::animation2d::BoneMask2D>(L, 4));
+        player.sample(pose, weight, mask);
     }
+
     pose.computeWorldTransforms();
     return 0;
 }
@@ -139,7 +151,7 @@ int ClipPlayer2DBinding::on(lua_State* L) {
 }
 
 void ClipPlayer2DBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::animation2d::ClipPlayer2D>(L).property("clip", &lua::Binding::native<&getClip>, &lua::Binding::native<&setClip>).property("time", &lua::Binding::native<&getTime>, &lua::Binding::native<&setTime>).property("speed", &lua::Binding::native<&getSpeed>, &lua::Binding::native<&setSpeed>).property("paused", &lua::Binding::native<&isPaused>, &lua::Binding::native<&setPaused>).property("loop", &lua::Binding::native<&getLoop>, &lua::Binding::native<&setLoop>).property("finished", &lua::Binding::native<&finished>).function("update", &lua::Binding::native<&update>).function("sample", &lua::Binding::native<&sample>).function("on", &lua::Binding::native<&on>).install();
+    lua::ClassBuilder<haylen::animation2d::ClipPlayer2D>(L).property("clip", &lua::Binding::native<&getClip>, &lua::Binding::native<&setClip>).property("time", &lua::Binding::native<&getTime>, &lua::Binding::native<&setTime>).property("speed", &lua::Binding::native<&getSpeed>, &lua::Binding::native<&setSpeed>).property("paused", &lua::Binding::native<&isPaused>, &lua::Binding::native<&setPaused>).property("loop", &lua::Binding::native<&getLoop>, &lua::Binding::native<&setLoop>).property("finished", &lua::Binding::native<&finished>).function("update", &lua::Binding::native<&update>).function("sample", &lua::Binding::native<&sample>).function("sampleAdditive", &lua::Binding::native<&sampleAdditive>).function("on", &lua::Binding::native<&on>).install();
 }
 
 } // namespace haylen::lua::animation2d

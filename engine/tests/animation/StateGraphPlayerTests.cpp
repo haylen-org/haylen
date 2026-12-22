@@ -17,7 +17,7 @@ namespace haylen::animation {
 
 class StateGraphPlayerTest : public ::testing::Test {
   protected:
-    // A target that plays clips of one second each and records what the player asked of it, which blends trees and adds clips when it is told to.
+    // A target that plays clips of one second each and records what the player asked of it, which blends trees when it is told to.
     class RecordingTarget final : public StateGraphPlayer::Target {
       public:
         struct Play {
@@ -33,13 +33,13 @@ class StateGraphPlayerTest : public ::testing::Test {
             bool additive = false;
         };
 
-        explicit RecordingTarget(bool blends = true, bool adds = true) : blendsTrees(blends), addsClips(adds) {}
+        explicit RecordingTarget(bool blends = true) : blendsTrees(blends) {}
 
         [[nodiscard]] bool hasClip(std::string_view name) const override {
             return name != "missing";
         }
-        [[nodiscard]] bool canBlend(bool additive) const override {
-            return blendsTrees && (!additive || addsClips);
+        [[nodiscard]] bool canBlend() const override {
+            return blendsTrees;
         }
         [[nodiscard]] float getDuration(std::string_view) const override {
             return 1.0F;
@@ -89,7 +89,6 @@ class StateGraphPlayerTest : public ::testing::Test {
 
       private:
         bool blendsTrees;
-        bool addsClips;
     };
 
     [[nodiscard]] static std::shared_ptr<const StateGraph> parse(const char* description) {
@@ -188,11 +187,9 @@ TEST_F(StateGraphPlayerTest, ExplainsBadGraphsAndTargets) {
     EXPECT_THROW(StateGraphPlayer(graph, std::make_shared<RecordingTarget>()), std::invalid_argument);
     EXPECT_THROW(StateGraphPlayer(graph, nullptr), std::invalid_argument);
 
-    // A target that shows one clip at a time plays no tree, and a target that blends without adding plays no tree that adds.
+    // A target that shows one clip at a time plays no tree.
     const std::shared_ptr<const StateGraph> blended = parse(R"({"parameters": {"speed": 0}, "states": {"move": {"tree": {"node": "blend2", "inputs": ["walk", "run"], "by": "speed"}}}})");
     EXPECT_THROW(StateGraphPlayer(blended, std::make_shared<RecordingTarget>(false)), std::invalid_argument);
-    const std::shared_ptr<const StateGraph> added = parse(R"({"states": {"move": {"tree": {"node": "add", "base": "walk", "additive": "lean", "weight": 0.5}}}})");
-    EXPECT_THROW(StateGraphPlayer(added, std::make_shared<RecordingTarget>(true, false)), std::invalid_argument);
 }
 
 TEST_F(StateGraphPlayerTest, BlendsTheTreeOfAStateAndCrossfadesItWithTheClipOfTheStateBefore) {

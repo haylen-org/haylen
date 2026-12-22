@@ -21,6 +21,7 @@
 #include "haylen/2d/nodes/NodeTree2D.hpp"
 #include "haylen/animation/BlendNodeProvider.hpp"
 #include "haylen/animation/BlendNodesClient.hpp"
+#include "haylen/animation/LayerMode.hpp"
 #include "haylen/animation/StateGraph.hpp"
 #include "haylen/animation/StateGraphPlayer.hpp"
 #include "haylen/animation/TrackProvider.hpp"
@@ -354,7 +355,7 @@ TEST_F(Animator2DTest, PlaysTheStatesOfAGraphOnALayer) {
     EXPECT_THROW((void)animation::StateGraphPlayer(graph, std::make_shared<Animator2D::StateGraphTarget>(animator, "legs")), std::invalid_argument);
 }
 
-// The clip of the animator blends trees, while a layer keeps one clip and no 2D animator adds clips to its pose.
+// The clip of the animator blends trees, while a layer keeps one clip.
 TEST_F(Animator2DTest, BlendsTheTreeOfAStateOnTheClipOfTheAnimatorAlone) {
     const std::shared_ptr<nodes2d::NodeTree2D> tree = getTree();
     Animator2D animator = addAnimator(tree->add({.name = "Hero"}), {{"clip", "lift"}});
@@ -369,8 +370,28 @@ TEST_F(Animator2DTest, BlendsTheTreeOfAStateOnTheClipOfTheAnimatorAlone) {
     EXPECT_NEAR(boneOf(animator, "upper").rotation, kQuarterTurn * 0.75F, 1e-3F);
 
     EXPECT_THROW((void)animation::StateGraphPlayer(graph, std::make_shared<Animator2D::StateGraphTarget>(animator, "body")), std::invalid_argument);
-    const auto added = std::make_shared<animation::StateGraph>(animation::StateGraph::parse(core::JsonReader(core::Json::parse(R"({"states": {"stand": {"tree": {"node": "add", "base": "wave", "additive": "lift", "weight": 1}}}})"), "graph.animgraph")));
-    EXPECT_THROW((void)animation::StateGraphPlayer(added, std::make_shared<Animator2D::StateGraphTarget>(animator)), std::invalid_argument);
+}
+
+// A 2D clip differs from the rest pose, so an additive layer adds its turn over the clip under it, and the add node of a tree adds its clip by the weight of the node over the clip it blends.
+TEST_F(Animator2DTest, AddsTheClipsOfAdditiveLayersAndTreesOverThePose) {
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = getTree();
+    Animator2D layered = addAnimator(tree->add({.name = "Layered"}), {{"clip", "wave"}});
+    layered.setSkeleton(hero());
+    layered.addLayer("again", {.clip = "wave", .mode = animation::LayerMode::Additive});
+
+    Animator2D blended = addAnimator(tree->add({.name = "Blended"}));
+    blended.setSkeleton(hero());
+    const auto graph = std::make_shared<animation::StateGraph>(animation::StateGraph::parse(core::JsonReader(core::Json::parse(R"({"states": {"stand": {"tree": {"node": "add", "base": "wave", "additive": "lift", "weight": 0.5}}}})"), "graph.animgraph")));
+    const animation::StateGraphPlayer player(graph, std::make_shared<Animator2D::StateGraphTarget>(blended));
+    app.frames(30, 1.0 / 60.0);
+
+    // Half a second turns the arm an eighth of a turn from its rest, which the layer adds once more, so it points along the body.
+    EXPECT_NEAR(boneOf(layered, "upper").rotation, 0.0F, 1e-3F);
+    EXPECT_NEAR(boneOf(layered, "body").position.y, -32.0F, 1e-3F);
+
+    // The lift moves the body up by five at half a second, which the node adds by half.
+    EXPECT_NEAR(boneOf(blended, "upper").rotation, kQuarterTurn * 0.5F, 1e-3F);
+    EXPECT_NEAR(boneOf(blended, "body").position.y, -34.5F, 1e-3F);
 }
 
 TEST_F(Animator2DTest, UpdatesItsCrossfadesAndLayersWithoutAllocating) {

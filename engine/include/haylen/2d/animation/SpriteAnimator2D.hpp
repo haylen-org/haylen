@@ -105,7 +105,7 @@ class SpriteAnimator2D::StateGraphTarget final : public animation::StateGraphPla
     explicit StateGraphTarget(std::shared_ptr<SpriteAnimator2D> target) : animator(std::move(target)) {}
 
     [[nodiscard]] bool hasClip(std::string_view name) const override;
-    [[nodiscard]] bool canBlend(bool additive) const override;
+    [[nodiscard]] bool canBlend() const override;
     [[nodiscard]] float getDuration(std::string_view clip) const override;
     [[nodiscard]] float getTime() const override;
     [[nodiscard]] float getElapsed() const override;

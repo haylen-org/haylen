@@ -17,6 +17,7 @@
 #include "haylen/2d/animation/Skeleton2D.hpp"
 #include "haylen/animation/BlendTree.hpp"
 #include "haylen/animation/Event.hpp"
+#include "haylen/animation/LayerMode.hpp"
 #include "haylen/animation/Loop.hpp"
 #include "haylen/animation/StateGraphPlayer.hpp"
 #include "haylen/core/Connection.hpp"
@@ -35,6 +36,9 @@ class Animator2D final {
     struct Layer {
         // The name of a clip of the skeleton.
         std::string clip{};
+
+        // How the layer puts its clip over the layers under it, where an additive layer adds what `Clip2D::sampleAdditive` adds.
+        animation::LayerMode mode = animation::LayerMode::Override;
 
         // How much of the layer shows, from 0 to 1.
         float weight = 1.0F;
@@ -82,12 +86,13 @@ class Animator2D final {
         ClipPlayer2D::Options options{};
         bool holding = true;
         Playback playback{};
-        // A clip of a blend tree by the key of its leaf, with its mask by bone names, its weight, whether it shows, its group and the place of its player.
+        // A clip of a blend tree by the key of its leaf, with its mask by bone names, its weight, whether it adds and shows, its group and the place of its player.
         struct Leaf {
             std::uint64_t key = 0;
             std::string clip{};
             animation::BlendTree::Mask mask{};
             float weight = 0.0F;
+            bool additive = false;
             bool shows = false;
             std::optional<std::size_t> group{};
             ClipPlayer2D::State player{};
@@ -196,14 +201,14 @@ class Animator2D final {
     nodes::Component component;
 };
 
-// The target of a state graph player that plays the clips of the states on an animator, or on one of its layers, each in a loop, which crossfades from the clip of the state before over the fade of each transition: that clip plays on without reporting its events and gives way to the new clip. Players on several layers of one animator make layers of states. The clips of the blend trees of states blend on the clip of the animator, over its clip and under its layers: each part of each bone takes the weights of the clips that override it, which the animator sums up for each bone, so a part that a mask leaves out keeps the clip under the trees, while the draw order and the targets of the tracks of plugins follow the clips without a mask. The heaviest clip of a group that keeps step leads it and reports its events, and the other clips of the group follow its share of a pass and report none. A target on a layer blends no tree, and no 2D target adds clips to the pose, since a 2D pose holds the values of its parts and no offsets from a rest.
+// The target of a state graph player that plays the clips of the states on an animator, or on one of its layers, each in a loop, which crossfades from the clip of the state before over the fade of each transition: that clip plays on without reporting its events and gives way to the new clip. Players on several layers of one animator make layers of states. The clips of the blend trees of states blend on the clip of the animator, over its clip and under its layers: each part of each bone takes the weights of the clips that override it, which the animator sums up for each bone, so a part that a mask leaves out keeps the clip under the trees, while the draw order and the targets of the tracks of plugins follow the clips without a mask. The heaviest clip of a group that keeps step leads it and reports its events, and the other clips of the group follow its share of a pass and report none. The clips that a tree adds go over them by their weights, as an additive layer adds its clip. A target on a layer blends no tree.
 class Animator2D::StateGraphTarget final : public animation::StateGraphPlayer::Target {
   public:
     // Plays on the clip of the animator for an empty layer name, or on the layer of the name, which the animator must hold whenever the player plays a state.
     explicit StateGraphTarget(Animator2D target, std::string layerName = {}) : animator(std::move(target)), layer(std::move(layerName)) {}
 
     [[nodiscard]] bool hasClip(std::string_view name) const override;
-    [[nodiscard]] bool canBlend(bool additive) const override;
+    [[nodiscard]] bool canBlend() const override;
     [[nodiscard]] float getDuration(std::string_view clip) const override;
     [[nodiscard]] float getTime() const override;
     [[nodiscard]] float getElapsed() const override;

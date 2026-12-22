@@ -1,6 +1,5 @@
 #pragma once
 
-#include <array>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -18,10 +17,10 @@
 #include "haylen/3d/animation/Skeleton3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/animation/Event.hpp"
+#include "haylen/animation/LayerMode.hpp"
 #include "haylen/animation/Loop.hpp"
 #include "haylen/animation/StateGraphPlayer.hpp"
 #include "haylen/core/Connection.hpp"
-#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Signal.hpp"
 #include "haylen/math/Easing.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -35,15 +34,11 @@ class Animator3D final {
   public:
     // A layer over the clip of the animator, which plays a clip of its own and puts it over the bones of the skeleton by its weight, after the clip of the animator and the layers added before it. Layers move bones alone, while the tracks of nodes follow the clip of the animator.
     struct Layer {
-        // How the layer puts its clip over the layers under it: it moves each bone toward the clip, or adds an additive clip that `Clip3D::toAdditive` made, as a wave over a walk.
-        enum class Mode : std::uint8_t {
-            Override,
-            Additive,
-        };
-
         // The name of a clip of the animator.
         std::string clip{};
-        Mode mode = Mode::Override;
+
+        // How the layer puts its clip over the layers under it, where an additive layer adds a clip that `Clip3D::toAdditive` made.
+        animation::LayerMode mode = animation::LayerMode::Override;
 
         // How much of the layer shows, from 0 to 1.
         float weight = 1.0F;
@@ -252,7 +247,7 @@ class Animator3D::StateGraphTarget final : public animation::StateGraphPlayer::T
     explicit StateGraphTarget(Animator3D target) : animator(std::move(target)) {}
 
     [[nodiscard]] bool hasClip(std::string_view name) const override;
-    [[nodiscard]] bool canBlend(bool additive) const override;
+    [[nodiscard]] bool canBlend() const override;
     [[nodiscard]] float getDuration(std::string_view clip) const override;
     [[nodiscard]] float getTime() const override;
     [[nodiscard]] float getElapsed() const override;
@@ -265,11 +260,3 @@ class Animator3D::StateGraphTarget final : public animation::StateGraphPlayer::T
 };
 
 } // namespace haylen::animation3d
-
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::animation3d::Animator3D::Layer::Mode> : EnumTable<haylen::animation3d::Animator3D::Layer::Mode> {
-    static constexpr std::array<Entry, 2> kNames{{{"override", Value::Override}, {"additive", Value::Additive}}};
-};
-
-} // namespace haylen::core

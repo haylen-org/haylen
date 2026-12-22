@@ -91,7 +91,7 @@ A condition compares parameters and numbers with `==`, `~=` (or `!=`), `<`, `<=`
 
 ### Blend tree nodes
 
-A blend tree is a node, which is the name of a clip, or a table with `node`, the kind of the node, and its keys. Every node takes `mask`, the weights from 0 to 1 of the bones that the clips under it move by their names, which multiply the masks of the nodes above it, so a bone that one of them leaves out moves with none. A key that reads a number takes `by`, the name of a number parameter, or a constant, one of the two. A tree plays on an [`Animator2D`](animation2d.md#animator2d) or an [`Animator3D`](animation3d.md#animator3d), and only an `Animator3D` plays a tree with `add`.
+A blend tree is a node, which is the name of a clip, or a table with `node`, the kind of the node, and its keys. Every node takes `mask`, the weights from 0 to 1 of the bones that the clips under it move by their names, which multiply the masks of the nodes above it, so a bone that one of them leaves out moves with none. A key that reads a number takes `by`, the name of a number parameter, or a constant, one of the two. A tree plays on an [`Animator2D`](animation2d.md#animator2d) or an [`Animator3D`](animation3d.md#animator3d).
 
 | Node | Keys | What it plays |
 | --- | --- | --- |
@@ -164,10 +164,10 @@ Returns a [`StateGraphPlayer`](#stategraphplayer) that runs the graph on a targe
 | --- | --- | --- |
 | A [`SpriteAnimator2D`](animation2d.md#spriteanimator2d) | None. | Its sprite animations, which change at once. |
 | An [`AnimatedBatch`](animation2d.md#animatedbatch) | `sprite`, the number of one of its sprites. | The animations of that sprite, which change at once. |
-| An [`Animator2D`](animation2d.md#animator2d) | `layer`, the name of one of its layers, or none for its clip. | Its clip or the clip of that layer, which crossfade by the `fade` of each transition, and on its clip the [blend trees](#blend-tree-nodes) without `add`. |
+| An [`Animator2D`](animation2d.md#animator2d) | `layer`, the name of one of its layers, or none for its clip. | Its clip or the clip of that layer, which crossfade by the `fade` of each transition, and on its clip the [blend trees](#blend-tree-nodes). |
 | An [`Animator3D`](animation3d.md#animator3d) | None. | Its clips, which crossfade by the `fade` of each transition, and every [blend tree](#blend-tree-nodes). |
 
-Another target raises `A state graph plays on a sprite animator, an animated batch, a 2D animator or a 3D animator.`, a target without a clip that a state plays raises `The state graph plays the clip "<name>", which its target lacks.`, a target that shows one clip at a time, such as a sprite animator or a layer of an `Animator2D`, raises `The state "<name>" plays a blend tree, which its target cannot blend, since it shows one clip at a time. Play the tree on a 2D or a 3D animator.` for a state with a tree, and an `Animator2D` raises `The state "<name>" plays a blend tree that adds clips to the pose, which its target cannot add. Play the tree on a 3D animator, or blend its clips without "add".` for a tree with `add`.
+Another target raises `A state graph plays on a sprite animator, an animated batch, a 2D animator or a 3D animator.`, a target without a clip that a state plays raises `The state graph plays the clip "<name>", which its target lacks.`, a target that shows one clip at a time, such as a sprite animator or a layer of an `Animator2D`, raises `The state "<name>" plays a blend tree, which its target cannot blend, since it shows one clip at a time. Play the tree on a 2D or a 3D animator.` for a state with a tree.
 
 ```lua
 local animation = require('haylen.animation')
@@ -301,7 +301,6 @@ A description with a mistake raises a sentence that names the key at fault, such
 | `A state graph plays on a sprite animator, an animated batch, a 2D animator or a 3D animator.` | Raised by `graph:newPlayer`, as its section explains. |
 | `The state graph plays the clip "<name>", which its target lacks.` | Raised by `graph:newPlayer`, as its section explains. |
 | `The state "<name>" plays a blend tree, which its target cannot blend, since it shows one clip at a time. Play the tree on a 2D or a 3D animator.` | Raised by `graph:newPlayer`, as its section explains. |
-| `The state "<name>" plays a blend tree that adds clips to the pose, which its target cannot add. Play the tree on a 3D animator, or blend its clips without "add".` | Raised by `graph:newPlayer`, as its section explains. |
 | `The state graph has no parameter "<name>".` | Raised by `player:set` and `player:get`, as their sections explain. |
 | `The parameter "<name>" is a <kind>, not a trigger.` | Raised by `player:trigger`, as its section explains. |
 | `The state graph has no state "<name>".` | Raised by `player:enter` and `player:travel`, as their sections explain. |

@@ -450,7 +450,7 @@ float Animator3D::StateGraphTarget::getCycleDuration() const {
     return playing ? playing->getDuration() : 0.0F;
 }
 
-bool Animator3D::StateGraphTarget::canBlend(bool) const {
+bool Animator3D::StateGraphTarget::canBlend() const {
     return true;
 }
 

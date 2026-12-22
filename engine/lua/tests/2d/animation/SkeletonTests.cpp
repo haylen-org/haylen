@@ -74,6 +74,23 @@ TEST_F(Skeleton2DTest, PlaysOneClipIntoAPose) {
     // clang-format on
 }
 
+// A clip player adds its clip to a pose as its difference from the rest pose, by the share it is given.
+TEST_F(Skeleton2DTest, AddsAClipToAPose) {
+    test::LuaFixture fixture = makeFixture();
+    // clang-format off
+    EXPECT_EQ(fixture.lua(R"(
+        local animation2d = require('haylen.animation2d')
+        local skeleton = require('haylen.assets').load('hero.skeleton')
+        local player = animation2d.newClipPlayer(skeleton, 'wave')
+        player:update(0.5)
+        local pose = animation2d.newPose(skeleton)
+        player:sample(pose)
+        player:sampleAdditive(pose, 0.5)
+        return string.format('%.1f', math.deg(pose:bone('upper').rotation))
+    )"), "22.5");
+    // clang-format on
+}
+
 // A bone mask weighs the bones of one skeleton, and a clip player samples a clip through it into a pose of that skeleton alone.
 TEST_F(Skeleton2DTest, SamplesAClipThroughABoneMask) {
     test::LuaFixture fixture = makeFixture();

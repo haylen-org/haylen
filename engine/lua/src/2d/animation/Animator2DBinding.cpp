@@ -157,7 +157,7 @@ int Animator2DBinding::pose(lua_State* L) {
     return 1;
 }
 
-// Adds a layer with `addLayer(name, {clip, weight, mask, loop, speed, sync, holding})`, whose mask holds the weights of bones by their names.
+// Adds a layer with `addLayer(name, {clip, mode, weight, mask, loop, speed, sync, holding})`, whose mask holds the weights of bones by their names.
 int Animator2DBinding::addLayer(lua_State* L) {
     Animator2D& animator = check(L);
     const std::string_view name = lua::Stack::read<std::string_view>(L, 2);
@@ -171,6 +171,7 @@ int Animator2DBinding::addLayer(lua_State* L) {
     layer.clip = lua::Stack::read<std::string>(L, -1);
     lua_pop(L, 1);
 
+    fields.read("mode", layer.mode);
     fields.read("weight", layer.weight);
     fields.read("loop", layer.loop);
     fields.read("speed", layer.speed);

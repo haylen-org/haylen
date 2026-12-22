@@ -320,7 +320,7 @@ TEST_F(Animator3DTest, PutsItsLayersOverItsClipByWeightAndMask) {
     animator.addClip(hold("wave", {0.0F, 0.0F, 1.0F}));
     animator.setClip("reach");
     animator.addLayer("lift", {.clip = "lift", .weight = 0.5F, .mask = {{"Hand", 1.0F}}});
-    animator.addLayer("wave", {.clip = "wave", .mode = Animator3D::Layer::Mode::Additive, .mask = {{"Hand", 0.5F}}});
+    animator.addLayer("wave", {.clip = "wave", .mode = animation::LayerMode::Additive, .mask = {{"Hand", 0.5F}}});
     EXPECT_EQ(animator.getLayers(), (std::vector<std::string>{"lift", "wave"}));
     app.frames(30, 1.0 / 60.0);
 
@@ -392,7 +392,7 @@ TEST_F(Animator3DTest, UpdatesItsLayersWithoutAllocating) {
     animator.addClip(reach());
     animator.addClip(hold("wave", {0.0F, 0.0F, 1.0F}));
     animator.setClip("reach");
-    animator.addLayer("wave", {.clip = "wave", .mode = Animator3D::Layer::Mode::Additive});
+    animator.addLayer("wave", {.clip = "wave", .mode = animation::LayerMode::Additive});
     animator.fadeLayer("wave", 0.0F, 1.0F);
     tree->getComponents().run(nodes::Phase::Update, 1.0F / 60.0F);
 
@@ -536,7 +536,7 @@ TEST_F(Animator3DTest, RefusesScriptNodesAndWeightsItCannotUse) {
     animator.addClip(rise());
     animator.addLayer("open", {.clip = "open"});
     animator.addLayer("shut", {.clip = "open"});
-    animator.addLayer("swing", {.clip = "open", .mode = Animator3D::Layer::Mode::Additive});
+    animator.addLayer("swing", {.clip = "open", .mode = animation::LayerMode::Additive});
     // clang-format off
     const auto even = [](float, std::span<float> weights) {
         weights[0] = 1.0F;

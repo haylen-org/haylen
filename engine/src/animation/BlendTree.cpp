@@ -337,10 +337,6 @@ std::vector<std::string> BlendTree::getClipNames() const {
     return names;
 }
 
-bool BlendTree::hasAdditive() const noexcept {
-    return std::ranges::any_of(nodes, [](const Node& node) { return node.kind == Kind::Add; });
-}
-
 BlendTree::Playback BlendTree::makePlayback() const {
     return {.entries = std::vector<Playback::Entry>(nodes.size())};
 }

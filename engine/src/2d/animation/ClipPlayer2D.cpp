@@ -100,4 +100,8 @@ void ClipPlayer2D::sample(Pose2D& pose, float weight, const BoneMask2D& mask) co
     clip->sample(pose, playhead.getTime(), weight, mask);
 }
 
+void ClipPlayer2D::sampleAdditive(Pose2D& pose, float weight, const BoneMask2D& mask) const {
+    clip->sampleAdditive(pose, playhead.getTime(), weight, mask);
+}
+
 } // namespace haylen::animation2d

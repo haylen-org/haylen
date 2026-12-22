@@ -127,6 +127,9 @@ class ClipPlayer2D final {
     // Samples the clip at the time of the player into a pose, mixed over it by the share `weight` and the shares of the mask, with the errors of `Clip2D::sample`.
     void sample(Pose2D& pose, float weight, const BoneMask2D& mask = {}) const;
 
+    // Adds the clip at the time of the player over a pose as `Clip2D::sampleAdditive` does, with its errors.
+    void sampleAdditive(Pose2D& pose, float weight, const BoneMask2D& mask = {}) const;
+
     // Reports each event the player passes.
     core::Signal<const animation::Event&> eventFired;
 

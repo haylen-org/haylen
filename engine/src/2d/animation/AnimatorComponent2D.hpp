@@ -19,6 +19,7 @@
 #include "haylen/2d/animation/Skeleton2D.hpp"
 #include "haylen/animation/AnimationPlugin.hpp"
 #include "haylen/animation/BlendTree.hpp"
+#include "haylen/animation/LayerMode.hpp"
 #include "haylen/animation/StateGraph.hpp"
 #include "haylen/core/Fnv1a.hpp"
 #include "haylen/core/Signal.hpp"
@@ -92,7 +93,7 @@ class AnimatorComponent2D final : public nodes::ComponentType {
         Playback playback{};
     };
 
-    // A clip of a blend tree that a state graph player blends on the animator by the key of its leaf: its player, the mask of its tree by bone names with the mask for the skeleton, the shares of an update, its weight, whether it shows in the update and showed in the one before, whether it reports its events, and its group with the clip that leads it, or null for a clip that leads or keeps no step.
+    // A clip of a blend tree that a state graph player blends on the animator by the key of its leaf: its player, the mask of its tree by bone names with the mask for the skeleton, the shares of an update, its weight, whether it adds to the pose, whether it shows in the update and showed in the one before, whether it reports its events, and its group with the clip that leads it, or null for a clip that leads or keeps no step.
     struct TreeLeaf {
         std::uint64_t key = 0;
         std::unique_ptr<ClipPlayer2D> player{};
@@ -100,6 +101,7 @@ class AnimatorComponent2D final : public nodes::ComponentType {
         BoneMask2D mask{};
         BoneMask2D shares{};
         float weight = 0.0F;
+        bool additive = false;
         bool shows = false;
         bool showed = false;
         bool reports = false;
@@ -225,8 +227,8 @@ class AnimatorComponent2D final : public nodes::ComponentType {
         // Moves a clip and its crossfade by the time, or to the share of a pass of the leader for a layer that syncs, queuing the events that the playing clip passed.
         void advancePlayback(Playback& played, float step, const ClipPlayer2D* leader);
 
-        // Mixes a clip with its crossfade over the pose, unless it played once to its end without holding its last pose.
-        void samplePlayback(const Playback& played, float weight, const BoneMask2D& mask, bool holds);
+        // Mixes a clip with its crossfade over the pose, or adds both by their shares of the fade for an additive layer, unless it played once to its end without holding its last pose.
+        void samplePlayback(const Playback& played, float weight, const BoneMask2D& mask, bool holds, animation::LayerMode mode);
 
         // Shows the clips of blend trees on the animator by the weights of the leaves, which take the share `weight` of the pose together, as `animation::StateGraphPlayer::Target::blend` says. A clip that shows again after an update without it plays from its start, or from its end at a negative speed. Throws `std::invalid_argument` for a clip that the skeleton lacks, an animator without a skeleton and a mask that names a bone the skeleton lacks.
         void blendLeaves(std::span<const animation::BlendTree::Leaf> leaves, float weight);
@@ -249,7 +251,7 @@ class AnimatorComponent2D final : public nodes::ComponentType {
         // Moves the clips of the blend trees that show by the time, each clip that follows another to the share of a pass of that clip, and queues the events of the clips that report them.
         void advanceTree(float step);
 
-        // Mixes the clips of the blend trees that show over the pose, each part by its weight over the sum of the weights of the clips before it and of the clip under the trees.
+        // Mixes the clips of the blend trees that show over the pose, each part by its weight over the sum of the weights of the clips before it and of the clip under the trees, then adds the clips that add by their weights.
         void sampleTree();
 
         // The state of the animator for the snapshots, with the errors of `Animator2D::restore`.

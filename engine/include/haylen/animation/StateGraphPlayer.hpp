@@ -25,8 +25,8 @@ class StateGraphPlayer final {
 
         [[nodiscard]] virtual bool hasClip(std::string_view name) const = 0;
 
-        // Whether the target blends the leaves of blend trees, and with `additive` the leaves that add to the pose too, which a target that shows one frame at a time does not.
-        [[nodiscard]] virtual bool canBlend(bool additive) const = 0;
+        // Whether the target blends the leaves of blend trees, the leaves that add to the pose among them, which a target that shows one frame at a time does not.
+        [[nodiscard]] virtual bool canBlend() const = 0;
 
         // The seconds of one pass of a clip of the target.
         [[nodiscard]] virtual float getDuration(std::string_view clip) const = 0;

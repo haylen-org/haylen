@@ -71,11 +71,18 @@ class Clip2D final {
     // Poses a pose at a time of the clip, from 0 to its duration, mixed over its current state by the share `weight`, which each part takes times its share of the mask. Attachments and the draw order change only from a share of one half on. Throws `std::invalid_argument` for a mask of another skeleton than the pose.
     void sample(Pose2D& pose, float time, float weight, const BoneMask2D& mask = {}) const;
 
+    // Adds the clip at a time over a pose as its difference from the rest pose of the skeleton, by the share `weight` and the shares of the mask, as an additive layer adds a wave over a walk: each bone turns by the turn of the clip and moves by its move times the share, and its scale grows by the scale of the clip raised to the share, where a mirrored axis flips from half the share on, while the deforms add their offsets and the mixes of inverse kinematics and the values of channels their differences from the rest. Colors, attachments, the bends of inverse kinematics and the draw order have no difference to add, so they stay with the clips under it. Throws `std::invalid_argument` for a mask of another skeleton than the pose.
+    void sampleAdditive(Pose2D& pose, float time, float weight, const BoneMask2D& mask = {}) const;
+
   private:
     // Returns the key before the time and the eased share of the way to the next one, which is 0 before the first key and after the last.
     [[nodiscard]] static std::pair<std::size_t, float> locate(const std::vector<Key>& keys, float time) noexcept;
     [[nodiscard]] static float mixAngle(float from, float to, float alpha) noexcept;
     [[nodiscard]] static float getShare(const Track& track, const BoneMask2D& mask) noexcept;
+    [[nodiscard]] static float growScale(float ratio, float share) noexcept;
+
+    // Throws `std::invalid_argument` for a mask of another skeleton than the pose.
+    void requireMask(const Pose2D& pose, const BoneMask2D& mask) const;
 };
 
 } // namespace haylen::animation2d

@@ -141,7 +141,7 @@ player:travel('ground/wave')
 
 ## Targets of a state graph
 
-A state graph plays on the animation objects of both dimensions, which each give the player what it needs: whether a clip exists, whether it blends trees and adds clips, the length of a clip, the time of the clip that plays, the seconds that played and the length of one pass, a way to play a clip from a share of its pass with a fade, and a way to blend the leaves of trees. A target that shows one clip at a time, such as a sprite animator, plays no tree, and a 2D animator adds no clip, since a 2D pose holds the values of its parts and no offsets from a rest.
+A state graph plays on the animation objects of both dimensions, which each give the player what it needs: whether a clip exists, whether it blends trees, the length of a clip, the time of the clip that plays, the seconds that played and the length of one pass, a way to play a clip from a share of its pass with a fade, and a way to blend the leaves of trees. A target that shows one clip at a time, such as a sprite animator, plays no tree, while the animators of both dimensions blend trees and add their clips.
 
 | Target | What the states play | Fade |
 | --- | --- | --- |

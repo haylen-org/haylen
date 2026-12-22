@@ -5,6 +5,7 @@
 #include <string_view>
 
 #include "haylen/2d/animation/ClipPlayer2D.hpp"
+#include "haylen/animation/LayerMode.hpp"
 #include "haylen/lua/Type.hpp"
 
 struct lua_State;
@@ -46,7 +47,11 @@ class ClipPlayer2DBinding final {
     static int finished(lua_State* L);
     static int update(lua_State* L);
     static int sample(lua_State* L);
+    static int sampleAdditive(lua_State* L);
     static int on(lua_State* L);
+
+    // Samples the clip into the pose of the arguments, mixed or added as the mode says.
+    static int samplePose(lua_State* L, haylen::animation::LayerMode mode);
 };
 
 } // namespace haylen::lua::animation2d

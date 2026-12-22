@@ -878,6 +878,7 @@ Adds a layer over the clip of the animator and the layers it holds, which plays 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `clip` | string | required | The name of a clip of the skeleton. |
+| `mode` | string | `'override'` | `'override'` moves each part toward the clip by the weight, and `'additive'` adds the difference of the clip from the rest pose, as [`player:sampleAdditive`](#playersampleadditivepose-weight-mask) does, such as a breath over any pose. |
 | `weight` | number | `1` | How much of the layer shows, from 0 to 1. |
 | `mask` | table | every bone | The bones that the layer moves by their names, each with a weight from 0 to 1 that multiplies `weight`, such as `{upperArm = 1, forearm = 0.5}`. The slots on a bone and the inverse kinematics constraints whose chains start at it take its weight, while a bone that the mask leaves out, the draw order and the targets of the tracks of plugins keep what the layers under it wrote. |
 | `loop` | string | `'loop'` | `'loop'`, `'once'` or `'pingPong'`. |
@@ -891,6 +892,7 @@ A missing `clip` raises `A layer of an animator plays a clip, so its option "cli
 animator:addLayer('wave', {clip = 'wave', weight = 0})
 animator:fadeLayer('wave', 1, 0.3)
 animator:addLayer('aim', {clip = 'aim', mask = {upperArm = 1, forearm = 1, head = 0.5}})
+animator:addLayer('breath', {clip = 'breath', mode = 'additive', weight = 0.6})
 ```
 
 ### animator:removeLayer(name)
@@ -977,6 +979,16 @@ Advances the clip by `dt` seconds times `speed` and reports the events it passed
 ### player:sample(pose, weight, mask)
 
 Poses `pose` at the time of the clip, mixed over its current state by the share `weight` from 0 to 1, 1 by default, and computes its world transforms. The optional [`BoneMask2D`](#bonemask2d) `mask` multiplies the share of each bone, so the clip moves only the bones it weighs. Attachments and the draw order change only from a share of one half on. A mask of another skeleton than the pose raises `The bone mask that samples the clip "<clip>" weighs the bones of another skeleton than the pose. Make the mask for the skeleton of the pose.`
+
+### player:sampleAdditive(pose, weight, mask)
+
+Adds the clip at its time over `pose` as its difference from the rest pose, by the share `weight` from 0 to 1, 1 by default, and the optional `mask`, and computes the world transforms of the pose, as an [additive layer](../2d/animation.md#skeletons) does. Each bone turns by the turn of the clip and moves by its move times the share, and its scale grows by the scale of the clip raised to the share, while the deforms add their offsets, and the mixes of inverse kinematics and the targets of the tracks of plugins add their difference from the rest. Colors, attachments and the draw order have no difference to add, so they keep what the pose held. It raises the error of `player:sample` for a mask of another skeleton.
+
+```lua
+puppet:setRest()
+walk:sample(puppet)
+breath:sampleAdditive(puppet, 0.6)
+```
 
 ## BoneMask2D
 

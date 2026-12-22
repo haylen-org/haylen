@@ -120,6 +120,13 @@ TEST_F(Animator2DTest, MixesLayersOverItsClip) {
     EXPECT_NE(lua("animator:addLayer('lift', {weight = 1})").find("its option \"clip\" names a clip of the skeleton of the animator."), std::string::npos);
 }
 
+// An additive layer adds the difference of its clip from the rest pose over the clip of the animator, so a wave over a wave turns the arm twice as far.
+TEST_F(Animator2DTest, AddsTheClipOfAnAdditiveLayer) {
+    fixture.runLua("animator.skeleton = skeleton animator:addLayer('again', {clip = 'wave', mode = 'additive'})");
+    fixture.frames(30);
+    EXPECT_EQ(lua("return string.format('%.1f', math.deg(animator.pose:bone('upper').rotation))"), "0.0");
+}
+
 // The mask of a layer names the bones it moves with their weights, so a layer of a lift on the arm leaves the body alone.
 TEST_F(Animator2DTest, MovesOnlyTheBonesOfTheMaskOfALayer) {
     fixture.runLua("animator.skeleton = skeleton animator:addLayer('arm', {clip = 'lift', mask = {upper = 1}, loop = 'once'}) animator:addLayer('half', {clip = 'lift', mask = {body = 0.5}, loop = 'once'})");

@@ -53,7 +53,7 @@ core::Connection ScriptNodes3D::add(const Animator3D& animator, std::string name
             throw std::invalid_argument(std::format("The script node \"{}\" weighs the layer \"{}\", which its animator lacks. Add the layer before the node.", name, input));
         }
 
-        if (layer->settings.mode != Animator3D::Layer::Mode::Override) {
+        if (layer->settings.mode != animation::LayerMode::Override) {
             throw std::invalid_argument(std::format("The script node \"{}\" blends the layer \"{}\", which adds to the pose. A script node blends only layers that override it.", name, input));
         }
 
