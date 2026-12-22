@@ -21,6 +21,7 @@ AnimatorComponent2D::AnimatorComponent2D(core::TypeRegistry& types, const animat
 void AnimatorComponent2D::Entry::describe(core::TypeBuilder<Entry>& type) {
     const core::TypeDescriptor::PropertyOptions saved{.flags = {.serialize = true, .inspect = true}};
     type.name("AnimatorComponent2D");
+    type.defaults();
     type.property<&Entry::getClip, &Entry::setClip>("clip", saved);
     type.property<&Entry::getTime, &Entry::setTime>("time", {.flags = saved.flags, .unit = "seconds"});
     type.property<&Entry::getSpeed, &Entry::setSpeed>("speed", saved);

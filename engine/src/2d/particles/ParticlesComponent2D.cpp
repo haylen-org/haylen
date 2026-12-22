@@ -16,6 +16,7 @@ ParticlesComponent2D::ParticlesComponent2D(core::TypeRegistry& types, assets::Ma
 
 void ParticlesComponent2D::Settings::describe(core::TypeBuilder<Settings>& type) {
     type.name("ParticlesComponent2D");
+    type.defaults();
     type.field<&Settings::effect>("effect", {.flags = {.serialize = true, .inspect = true}});
 }
 

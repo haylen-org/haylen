@@ -97,13 +97,26 @@ template <typename T> class TypeBuilder final {
         return *this;
     }
 
+    // Takes the values of the properties of a new object of the type, which its default constructor makes, as the defaults of the properties that declare none and refer to no object, such as the settings that a new component starts with.
+    TypeBuilder& defaults() noexcept {
+        static_assert(std::is_default_constructible_v<T>, "A type takes the defaults of a new object only when its default constructor makes one.");
+        fillDefaults = &readDefaults;
+        return *this;
+    }
+
     // Returns the definition, which the registry takes once.
     [[nodiscard]] TypeDescriptor::Definition take() {
         definition.type = &typeid(T);
+        if (fillDefaults != nullptr) {
+            fillDefaults(definition);
+        }
+
         return std::move(definition);
     }
 
   private:
+    using DefaultsReader = void (*)(TypeDescriptor::Definition& described);
+
     template <auto Getter> using GetterValue = std::remove_cvref_t<std::invoke_result_t<decltype(Getter), const T&>>;
     template <auto Setter> using SetterValue = std::remove_cvref_t<std::tuple_element_t<0, typename FunctionTraits<decltype(Setter)>::Arguments>>;
 
@@ -199,6 +212,17 @@ template <typename T> class TypeBuilder final {
     template <typename Enum> [[nodiscard]] static std::string_view enumNameOf(std::int64_t value) {
         return EnumNames<Enum>::name(static_cast<Enum>(value));
     }
+    static void readDefaults(TypeDescriptor::Definition& described) {
+        const T fresh{};
+        for (TypeDescriptor::Property& property : described.properties) {
+            if (property.getDefaultValue() || property.getKind() == Variant::Kind::Object) {
+                continue;
+            }
+
+            property.setDefaultValue(property.read(&fresh));
+        }
+    }
+
     template <typename Enum> [[nodiscard]] static std::string_view enumNameAtOf(std::size_t index) {
         return index < EnumNames<Enum>::kNames.size() ? EnumNames<Enum>::kNames[index].first : std::string_view();
     }
@@ -208,6 +232,7 @@ template <typename T> class TypeBuilder final {
     }
 
     TypeDescriptor::Definition definition;
+    DefaultsReader fillDefaults = nullptr;
 };
 
 } // namespace haylen::core

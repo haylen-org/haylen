@@ -21,6 +21,7 @@ BodyComponent2D::BodyComponent2D(core::TypeRegistry& types, std::shared_ptr<cons
 void BodyComponent2D::Settings::describe(core::TypeBuilder<Settings>& type) {
     const core::TypeDescriptor::Flags saved{.serialize = true, .inspect = true};
     type.name("BodyComponent2D");
+    type.defaults();
     type.field<&Settings::type>("type", {.flags = saved});
     type.field<&Settings::shape>("shape", {.flags = saved});
     type.field<&Settings::size>("size", {.flags = saved});

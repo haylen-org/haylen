@@ -20,6 +20,7 @@ void TextComponent2D::Settings::describe(core::TypeBuilder<Settings>& type) {
     const core::TypeDescriptor::Flags saved{.serialize = true, .inspect = true};
     const core::TypeDescriptor::Flags animated{.serialize = true, .animate = true, .inspect = true};
     type.name("TextComponent2D");
+    type.defaults();
     type.field<&Settings::font>("font", {.flags = saved});
     type.field<&Settings::text>("text", {.flags = saved});
     type.field<&Settings::size>("size", {.flags = animated});

@@ -18,6 +18,7 @@ MeshComponent3D::MeshComponent3D(core::TypeRegistry& types, std::shared_ptr<cons
 void MeshComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) {
     const core::TypeDescriptor::Flags saved{.serialize = true, .inspect = true};
     type.name("MeshComponent3D");
+    type.defaults();
     type.field<&Settings::tint>("tint", {.flags = {.serialize = true, .animate = true, .inspect = true}});
     type.field<&Settings::layers>("layers", {.flags = saved});
     type.field<&Settings::castsShadows>("castsShadows", {.flags = saved});

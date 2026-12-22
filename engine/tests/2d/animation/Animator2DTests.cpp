@@ -225,7 +225,7 @@ TEST_F(Animator2DTest, SavesTheNameOfItsClipAndCopiesItsPoseToAClone) {
     animator.setSkeleton(hero());
     animator.setTime(0.25F);
     const core::Json saved = tree->getComponents().save(character);
-    EXPECT_EQ(saved, (core::Json{{"animator2d", {{"clip", "wave"}, {"time", 0.25F}, {"speed", 0.5F}, {"loop", "pingPong"}, {"paused", false}}}}));
+    EXPECT_EQ(saved, (core::Json{{"animator2d", {{"clip", "wave"}, {"time", 0.25F}, {"speed", 0.5F}, {"loop", "pingPong"}}}}));
 
     // A loaded animator gets its skeleton from the app again and starts at the saved time.
     const nodes2d::Node2D loadedNode = tree->add({.name = "Loaded"});

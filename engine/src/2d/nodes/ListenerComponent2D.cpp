@@ -14,6 +14,7 @@ ListenerComponent2D::ListenerComponent2D(core::TypeRegistry& types, audio::Audio
 
 void ListenerComponent2D::Settings::describe(core::TypeBuilder<Settings>& type) {
     type.name("ListenerComponent2D");
+    type.defaults();
     type.field<&Settings::doppler>("doppler", {.flags = {.serialize = true, .inspect = true}});
 }
 

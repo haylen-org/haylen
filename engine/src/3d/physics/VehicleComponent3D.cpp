@@ -23,6 +23,7 @@ VehicleComponent3D::VehicleComponent3D(core::TypeRegistry& types, std::shared_pt
 void VehicleComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) {
     const core::TypeDescriptor::Flags saved{.serialize = true, .inspect = true};
     type.name("VehicleComponent3D");
+    type.defaults();
     type.field<&Settings::drive>("drive", {.flags = saved});
     type.field<&Settings::size>("size", {.flags = saved, .unit = "meters"});
     type.field<&Settings::mass>("mass", {.flags = saved, .unit = "kilograms"});

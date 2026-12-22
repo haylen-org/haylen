@@ -13,6 +13,7 @@ SkeletonComponent2D::SkeletonComponent2D(core::TypeRegistry& types) : ComponentT
 
 void SkeletonComponent2D::Settings::describe(core::TypeBuilder<Settings>& type) {
     type.name("SkeletonComponent2D");
+    type.defaults();
     type.field<&Settings::color>("color", {.flags = {.serialize = true, .animate = true, .inspect = true}});
     type.field<&Settings::layer>("layer", {.flags = {.serialize = true, .inspect = true}});
 }

@@ -20,6 +20,7 @@ BoneAttachmentComponent3D::BoneAttachmentComponent3D(core::TypeRegistry& types, 
 void BoneAttachmentComponent3D::Attachment::describe(core::TypeBuilder<Attachment>& type) {
     const core::TypeDescriptor::PropertyOptions saved{.flags = {.serialize = true, .inspect = true}};
     type.name("BoneAttachmentComponent3D");
+    type.defaults();
     type.field<&Attachment::bone>("bone", saved);
     type.field<&Attachment::offsetPosition>("offsetPosition", {.flags = saved.flags, .unit = "meters"});
     type.field<&Attachment::offsetRotation>("offsetRotation", saved);

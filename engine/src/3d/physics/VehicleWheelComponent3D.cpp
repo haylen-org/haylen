@@ -12,6 +12,7 @@ VehicleWheelComponent3D::VehicleWheelComponent3D(core::TypeRegistry& types) : Co
 void VehicleWheelComponent3D::Wheel::describe(core::TypeBuilder<Wheel>& type) {
     const core::TypeDescriptor::Flags saved{.serialize = true, .inspect = true};
     type.name("VehicleWheelComponent3D");
+    type.defaults();
     type.field<&Wheel::radius>("radius", {.flags = saved, .unit = "meters"});
     type.field<&Wheel::width>("width", {.flags = saved, .unit = "meters"});
     type.field<&Wheel::suspensionMinLength>("suspensionMinLength", {.flags = saved, .unit = "meters"});

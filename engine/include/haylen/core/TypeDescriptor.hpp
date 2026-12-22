@@ -118,6 +118,8 @@ class TypeDescriptor final {
         [[nodiscard]] const std::optional<Variant>& getDefaultValue() const noexcept {
             return options.defaultValue;
         }
+        // Takes the value that a new object of the type starts with, which follows the rules of the default of the options, and throws `std::invalid_argument` for a value that the property cannot hold.
+        void setDefaultValue(const Variant& value);
         [[nodiscard]] const std::string& getGroup() const noexcept {
             return options.group;
         }

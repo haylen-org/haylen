@@ -121,6 +121,17 @@ class TypeRegistryTest : public ::testing::Test {
         }
     };
 
+    // A type whose new objects hold the defaults of its properties, besides the limit, which declares its own.
+    struct Gauge {
+        float level = 0.25F;
+        Mode mode = Mode::Running;
+        std::string label = "fuel";
+        const Label* source = nullptr;
+        std::int64_t limit = 3;
+
+        static void describe(TypeBuilder<Gauge>& type);
+    };
+
     void SetUp() override {
         registry.add<Label>();
         registry.add<Marker>();
@@ -137,6 +148,15 @@ class TypeRegistryTest : public ::testing::Test {
         }
 
         return *found;
+    }
+
+    [[nodiscard]] static std::optional<Variant> defaultOf(const TypeDescriptor& type, std::string_view name) {
+        const TypeDescriptor::Property* found = type.findProperty(name);
+        if (found == nullptr) {
+            throw std::logic_error("The test type has no such property.");
+        }
+
+        return found->getDefaultValue();
     }
 
     [[nodiscard]] static std::string messageOf(const auto& action) {
@@ -173,6 +193,10 @@ void TypeRegistryTest::Marker::describe(TypeBuilder<Marker>& type) {
         .method<&Marker::scaled>("scaled")
         .method<&Marker::kill>("kill");
     // clang-format on
+}
+
+void TypeRegistryTest::Gauge::describe(TypeBuilder<Gauge>& type) {
+    type.name("TestGauge").defaults().field<&Gauge::level>("level").field<&Gauge::mode>("mode").field<&Gauge::label>("label").field<&Gauge::source>("source").field<&Gauge::limit>("limit", {.defaultValue = Variant::fromInteger(5)});
 }
 
 TEST_F(TypeRegistryTest, DescribesFieldsPropertiesAndMethods) {
@@ -215,6 +239,16 @@ TEST_F(TypeRegistryTest, DescribesFieldsPropertiesAndMethods) {
     EXPECT_TRUE(property("alive").isReadOnly());
     EXPECT_FALSE(property("zoom").isReadOnly());
     EXPECT_EQ(&property("text").getOwner(), &registry.get<Label>());
+}
+
+TEST_F(TypeRegistryTest, TakesTheDefaultsOfTheValuesOfANewObject) {
+    registry.add<Gauge>();
+    const TypeDescriptor& gauge = registry.get<Gauge>();
+    EXPECT_EQ(defaultOf(gauge, "level"), Variant::fromNumber(0.25));
+    EXPECT_EQ(defaultOf(gauge, "mode"), Variant::fromInteger(1));
+    EXPECT_EQ(defaultOf(gauge, "label"), Variant::fromString("fuel"));
+    EXPECT_EQ(defaultOf(gauge, "limit"), Variant::fromInteger(5));
+    EXPECT_FALSE(defaultOf(gauge, "source").has_value());
 }
 
 TEST_F(TypeRegistryTest, ReadsAndWritesThroughTheDescriptor) {

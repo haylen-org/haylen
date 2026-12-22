@@ -13,6 +13,7 @@ ListenerComponent3D::ListenerComponent3D(core::TypeRegistry& types, audio::Audio
 
 void ListenerComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) {
     type.name("ListenerComponent3D");
+    type.defaults();
     type.field<&Settings::doppler>("doppler", {.flags = {.serialize = true, .inspect = true}});
 }
 

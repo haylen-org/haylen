@@ -78,7 +78,7 @@ class ComponentStore final {
     [[nodiscard]] core::Variant get(const Node& node, const ComponentType& type, std::string_view property) const;
     void set(const Node& node, const ComponentType& type, std::string_view property, const core::Variant& value);
 
-    // Returns the components of the node as an object of the options of each component by the name of its type, or the options of its component of one type.
+    // Returns the components of the node as an object of the options of each component by the name of its type, or the options of its component of one type, leaving out the options that hold the default of their property.
     [[nodiscard]] core::Json save(const Node& node) const;
     [[nodiscard]] core::Json save(const Node& node, const ComponentType& type) const;
 

@@ -24,6 +24,7 @@ AnimatorComponent3D::AnimatorComponent3D(core::TypeRegistry& types) : ComponentT
 void AnimatorComponent3D::Animator::describe(core::TypeBuilder<Animator>& type) {
     const core::TypeDescriptor::PropertyOptions saved{.flags = {.serialize = true, .inspect = true}};
     type.name("AnimatorComponent3D");
+    type.defaults();
     type.property<&Animator::getClip, &Animator::setClip>("clip", saved);
     type.property<&Animator::getTime, &Animator::setTime>("time", {.flags = saved.flags, .unit = "seconds"});
     type.property<&Animator::getSpeed, &Animator::setSpeed>("speed", saved);

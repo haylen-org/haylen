@@ -153,12 +153,20 @@ core::Json ComponentStore::save(const Node& node) const {
     return saved;
 }
 
+// A new component starts from the defaults of its type, so the options that hold their default stay out of what a node saves.
 core::Json ComponentStore::save(const Node& node, const ComponentType& type) const {
     const Pool& pool = requirePool(node, type);
     const void* object = pool.components->getValues(place(pool, node));
     const core::TypeDescriptor& values = type.getValues();
     core::Json saved = core::Json::object();
-    visitOptions(values, [&](const core::TypeDescriptor::Property& property) { saved[property.getName()] = PropertyJson::write(property, values.read(object, property)); });
+    // clang-format off
+    visitOptions(values, [&](const core::TypeDescriptor::Property& property) {
+        const core::Variant value = values.read(object, property);
+        if (property.getDefaultValue() != value) {
+            saved[property.getName()] = PropertyJson::write(property, value);
+        }
+    });
+    // clang-format on
     return saved;
 }
 

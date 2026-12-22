@@ -74,6 +74,10 @@ std::optional<std::int64_t> TypeDescriptor::Property::findEnumValue(std::string_
     return access.enumValue != nullptr ? access.enumValue(value) : std::nullopt;
 }
 
+void TypeDescriptor::Property::setDefaultValue(const Variant& value) {
+    options.defaultValue = checkDefault(value);
+}
+
 std::vector<std::string_view> TypeDescriptor::Property::getEnumNames() const {
     std::vector<std::string_view> names;
     if (access.enumNameAt == nullptr) {

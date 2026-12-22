@@ -17,6 +17,7 @@ SoundComponent3D::SoundComponent3D(core::TypeRegistry& types, audio::Audio& soun
 void SoundComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) {
     const core::TypeDescriptor::Flags saved{.serialize = true, .inspect = true};
     type.name("SoundComponent3D");
+    type.defaults();
     type.field<&Settings::sound>("sound", {.flags = saved});
     type.field<&Settings::bus>("bus", {.flags = saved});
     type.field<&Settings::volume>("volume", {.flags = saved});
