@@ -62,6 +62,47 @@ class PluginManifestTest:
         assert 'The part "engine" of "parts" names the entry "haylen_plugin_scanner", and the entry of the plugin "camera" is "haylen_plugin_camera".' in message
         assert 'The native library "camera" of "native" names "android", which "platforms" does not list.' in message
 
+    def test_a_condition_names_a_parameter_with_a_value_on_the_platforms_of_its_contribution_and_values_of_its_type(self, tmp_path):
+        package = {"type": "fake.package", "platforms": ["fake"], "url": "https://example.com/kit", "version": "1"}
+        folder = ToolingFixture(tmp_path).plugin(
+            tmp_path,
+            "camera",
+            {
+                "platforms": ["fake", "web"],
+                "parameters": {
+                    "size": {"type": "integer", "default": 1, "description": "A size."},
+                    "token": {"type": "string", "secret": True, "environment": "CAMERA_TOKEN", "description": "A token."},
+                    "page": {"type": "string", "platforms": ["web"], "description": "A page."},
+                },
+                "contributions": [
+                    {**package, "when": {"parameter": "missing"}},
+                    {**package, "when": {"parameter": "token"}},
+                    {**package, "when": {"parameter": "page"}},
+                    {**package, "when": {"parameter": "size", "in": [1, "big"]}},
+                    {**package, "when": {"parameter": "size", "equals": 2}},
+                ],
+            },
+        )
+
+        with pytest.raises(InvalidManifestError) as raised:
+            PluginManifest.load(folder)
+
+        message = raised.value.message
+        assert 'Contribution 1 of "contributions" names the parameter "missing" in "when", which "parameters" does not declare.' in message
+        assert 'Contribution 2 of "contributions" names the secret parameter "token" in "when", whose value reaches only the tool extensions of the plugin.' in message
+        assert 'Contribution 3 of "contributions" names the parameter "page" in "when", which does not apply to "fake". Name the same platforms in both.' in message
+        assert 'Contribution 4 of "contributions" compares the parameter "size" in "when" with a value that is not a whole number.' in message
+        assert "Contribution 5" not in message
+
+    def test_a_condition_compares_with_one_value_or_a_list(self, tmp_path):
+        when = {"parameter": "size", "equals": 1, "in": [1]}
+        contribution = {"type": "fake.package", "platforms": ["fake"], "url": "https://example.com/kit", "version": "1", "when": when}
+        parameters = {"size": {"type": "integer", "default": 1, "description": "A size."}}
+        folder = ToolingFixture(tmp_path).plugin(tmp_path, "camera", {"parameters": parameters, "contributions": [contribution]})
+        with pytest.raises(InvalidManifestError) as raised:
+            PluginManifest.load(folder)
+        assert 'The key "when" of item 1 of "contributions" does not have a form that it takes. The condition on a parameter' in raised.value.message
+
     def test_a_lua_part_needs_the_lua_api(self, tmp_path):
         folder = ToolingFixture(tmp_path).plugin(tmp_path, "camera", {})
         (folder / "source" / "init.lua").unlink()

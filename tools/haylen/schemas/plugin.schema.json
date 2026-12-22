@@ -171,7 +171,19 @@
             "required": ["type", "platforms"],
             "properties": {
                 "type": {"type": "string", "pattern": "^([a-z][A-Za-z0-9]*\\.)?[a-z][A-Za-z0-9]*$", "description": "The type: a type of the core, such as urlScheme, or a type of a backend with the name of the backend in front, such as apple.infoPlist."},
-                "platforms": {"$ref": "#/$defs/platforms"}
+                "platforms": {"$ref": "#/$defs/platforms"},
+                "when": {
+                    "type": "object",
+                    "description": "The condition on a parameter of the plugin that the contribution needs: the parameter has a value, its value equals the value of equals, or its value is one of the values of in. The resolution takes the contribution only where the condition holds with the values of the app.",
+                    "additionalProperties": false,
+                    "required": ["parameter"],
+                    "properties": {
+                        "parameter": {"type": "string", "pattern": "^[a-z][A-Za-z0-9]*$", "description": "The parameter that the condition reads."},
+                        "equals": {"description": "The value that the parameter must have."},
+                        "in": {"type": "array", "minItems": 1, "uniqueItems": true, "description": "The values of which the parameter must have one."}
+                    },
+                    "not": {"required": ["equals", "in"]}
+                }
             }
         }
     }

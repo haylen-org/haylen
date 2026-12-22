@@ -125,6 +125,7 @@ class ProjectResolver:
                     sdk=sdk,
                     plugins=resolved.plugins,
                     contributions=contributions,
+                    conditions=resolved.conditions,
                     settings=settings,
                     defaulted_settings=defaulted,
                     native_libraries=native,
@@ -269,7 +270,7 @@ class ProjectResolver:
             for key, kind in known[name].contribution_keys.items():
                 if key in section:
                     origin = f"{app.origin} at platforms.{name}.{key}"
-                    contributions.append(Contribution(kind, (platform,), Frozen.freeze({"values": section[key]}), "app", origin, app.folder))
+                    contributions.append(Contribution(kind, (platform,), Frozen.freeze({"values": section[key]}), "app", origin, app.folder, None))
         return tuple(contributions)
 
     @staticmethod

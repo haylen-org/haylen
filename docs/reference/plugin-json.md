@@ -102,7 +102,7 @@ The placeholder `${name}` in a string of a contribution becomes the value of the
 
 ## Contributions
 
-Every contribution is an object with its `type`, the `platforms` it applies to and the fields of its type. A type is a type of the core, such as `urlScheme`, or a type of one backend, whose name starts with the name of the backend and a dot, such as `apple.infoPlist` or `android.gradlePlugin`. The backend of each platform declares the types it reads, the types of the core that it applies among them, with the JSON Schema of their fields, the identity that tells two contributions of one type apart and the way contributions of several owners merge. The tooling checks every contribution against its type when it resolves the plugins, so a field that the type refuses fails before a project exists, with the plugin and the key named. A type that no installed backend declares for a platform of the contribution fails the same way. A build takes only the contributions of the types of the backend that builds it, so the desktop player of a Mac never receives the `apple.` contributions that the Apple backend reads for `macos`.
+Every contribution is an object with its `type`, the `platforms` it applies to, the fields of its type and, optionally, the [condition](#conditions) `when` on a parameter of the plugin. A type is a type of the core, such as `urlScheme`, or a type of one backend, whose name starts with the name of the backend and a dot, such as `apple.infoPlist` or `android.gradlePlugin`. The backend of each platform declares the types it reads, the types of the core that it applies among them, with the JSON Schema of their fields, the identity that tells two contributions of one type apart and the way contributions of several owners merge. The tooling checks every contribution against its type when it resolves the plugins, so a field that the type refuses fails before a project exists, with the plugin and the key named. A type that no installed backend declares for a platform of the contribution fails the same way. A build takes only the contributions of the types of the backend that builds it, so the desktop player of a Mac never receives the `apple.` contributions that the Apple backend reads for `macos`.
 
 Each type merges in one of four modes. The owners of a contribution are the plugins and, for the keys that the sections of `haylen.json` turn into contributions, the app. No owner wins by the order in which the files were read: every conflict stops the resolution with both owners and both files named.
 
@@ -114,6 +114,30 @@ Each type merges in one of four modes. The owners of a contribution are the plug
 | `exclusive` | One owner of an app alone may give the type, such as the delivery of the packs of the content. A type with an identity takes one owner for each identity instead, such as one plugin for each scene role of `apple.scene`. |
 
 The app gives contributions of its own through the sections of `platforms` in `haylen.json`, of the types `apple.infoPlist`, `apple.entitlements` and `apple.privacy`: `infoPlist` and `entitlements` of the sections `ios`, `catalyst`, `tvos`, `visionos` and `macos`, and `privacy` of the section `apple`. They merge with those of the plugins under the owner `app`, by the rules of their type, so the app never replaces a key that a plugin needs. The command `haylen project inspect` shows every merged contribution with its owners. The [distribution guide](../tools/distribution.md) describes the sections of `platforms`.
+
+### Conditions
+
+A contribution of a plugin may take `when`, a condition on one parameter of the plugin, so the plugin gives it only to the apps whose values need it. The resolution evaluates the condition with the values of the app for the target, the defaults of the parameters included, and leaves out a contribution whose condition does not hold, while it still checks that its type is a type of the platform. The command `haylen project inspect` shows every condition with its result.
+
+| Key | Required | Value |
+| --- | --- | --- |
+| `parameter` | Yes | The parameter that the condition reads, which `parameters` declares. A secret parameter has no value here, and the parameter applies to every platform of the contribution. |
+| `equals` | No | The value that the parameter must have, of the type of the parameter. |
+| `in` | No | The values of which the parameter must have one, each of the type of the parameter. |
+
+A condition with `parameter` alone holds when the parameter has a value, and a condition takes `equals` or `in`, never both. So a plugin that serves several kinds of app declares each part for the apps that need it:
+
+```json
+{
+    "parameters": {
+        "carKind": {"type": "string", "description": "What the app shows in a car: media or template."}
+    },
+    "contributions": [
+        {"type": "android.automotiveUses", "platforms": ["android"], "uses": ["template"], "when": {"parameter": "carKind", "equals": "template"}},
+        {"type": "apple.entitlements", "platforms": ["ios"], "values": {"com.apple.developer.carplay-audio": true}, "when": {"parameter": "carKind", "in": ["media"]}}
+    ]
+}
+```
 
 ### Types of the core
 

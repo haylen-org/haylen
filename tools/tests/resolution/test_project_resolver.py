@@ -145,6 +145,50 @@ class ProjectResolverTest:
         assert project.plugins[0].parameters == {"version": "2.1", "flag": False}
         assert dict(project.of_type("fake.package")[0].fields) == {"url": "https://example.com/kit/2.1", "version": "2.1"}
 
+    def test_takes_a_contribution_only_where_its_condition_holds_with_the_values_of_the_app(self, tmp_path):
+        fixture = ToolingFixture(tmp_path)
+        fixture.sdk()
+        plugin = {
+            "platforms": ["fake"],
+            "parameters": {
+                "mode": {"type": "string", "default": "phone", "description": "Where the kit runs."},
+                "region": {"type": "string", "description": "The region of the service."},
+            },
+            "contributions": [
+                {"type": "fake.package", "platforms": ["fake"], "url": "https://example.com/${region}", "version": "1", "when": {"parameter": "region"}},
+                {"type": "fake.package", "platforms": ["fake"], "url": "https://example.com/car", "version": "1", "when": {"parameter": "mode", "equals": "car"}},
+                {"type": "fake.package", "platforms": ["fake"], "url": "https://example.com/screen", "version": "1", "when": {"parameter": "mode", "in": ["phone", "car"]}},
+                {"type": "fake.package", "platforms": ["fake"], "url": "https://example.com/kit", "version": "1"},
+            ],
+        }
+        defaults = fixture.app({"plugins": {"kit": {}}}, "defaults")
+        fixture.plugin(defaults, "kit", plugin)
+        project = fixture.resolve(defaults).primary
+        assert [contribution.field("url") for contribution in project.of_type("fake.package")] == ["https://example.com/screen", "https://example.com/kit"]
+        assert [(condition.condition.describe(), condition.holds) for condition in project.conditions] == [
+            ('The parameter "region" has a value.', False),
+            ('The parameter "mode" is "car".', False),
+            ('The parameter "mode" is one of "phone" or "car".', True),
+        ]
+
+        given = fixture.app({"plugins": {"kit": {"parameters": {"mode": "car", "region": "eu"}}}}, "given")
+        fixture.plugin(given, "kit", plugin)
+        project = fixture.resolve(given).primary
+        urls = [contribution.field("url") for contribution in project.of_type("fake.package")]
+        assert urls == ["https://example.com/eu", "https://example.com/car", "https://example.com/screen", "https://example.com/kit"]
+        assert all(condition.holds for condition in project.conditions)
+        assert project.describe()["conditions"][1] == {"type": "fake.package", "owner": "kit", "origin": project.conditions[1].origin, "when": 'The parameter "mode" is "car".', "holds": True}
+
+    def test_a_contribution_whose_condition_does_not_hold_still_names_a_type_of_the_platform(self, tmp_path):
+        fixture = ToolingFixture(tmp_path)
+        fixture.sdk()
+        app = fixture.app({"plugins": {"kit": {}}})
+        contribution = {"type": "fake.unknown", "platforms": ["fake"], "when": {"parameter": "region"}}
+        fixture.plugin(app, "kit", {"platforms": ["fake"], "parameters": {"region": {"type": "string", "description": "A region."}}, "contributions": [contribution]})
+        with pytest.raises(UnsupportedTargetError) as raised:
+            fixture.resolve(app)
+        assert 'The contribution "fake.unknown" at' in raised.value.message
+
     def test_refuses_contributions_that_no_backend_reads(self, tmp_path):
         fixture = ToolingFixture(tmp_path)
         fixture.sdk()

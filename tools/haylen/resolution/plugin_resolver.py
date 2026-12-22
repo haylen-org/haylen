@@ -13,6 +13,7 @@ from haylen.model.app_manifest import AppManifest
 from haylen.model.configuration import Configuration
 from haylen.model.contribution import Contribution
 from haylen.model.contribution_type import ContributionType
+from haylen.model.evaluated_condition import EvaluatedCondition
 from haylen.model.plugin_manifest import PluginManifest
 from haylen.model.plugin_reference import PluginReference
 from haylen.model.resolved_plugin import ResolvedPlugin
@@ -21,14 +22,15 @@ from haylen.resolution.plugin_source import PluginSource
 
 
 class PluginResolver:
-    """Resolves the plugins of an app once: it loads every plugin that `haylen.json` lists, checks their ids, the version of the plugin contract they were written for, their dependencies with their versions and their permissions, and orders them so every plugin follows the plugins it depends on and otherwise keeps the order of `haylen.json`. For each platform it then checks that every plugin supports it, applies the parameters and checks every contribution against the type that a backend declares for the platform."""
+    """Resolves the plugins of an app once: it loads every plugin that `haylen.json` lists, checks their ids, the version of the plugin contract they were written for, their dependencies with their versions and their permissions, and orders them so every plugin follows the plugins it depends on and otherwise keeps the order of `haylen.json`. For each platform it then checks that every plugin supports it, applies the parameters, keeps the contributions whose conditions hold and checks every contribution against the type that a backend declares for the platform."""
 
     @dataclass(frozen=True)
     class Platform:
-        """The plugins of an app for one platform, in load order, with their contributions for it and the parameters substituted."""
+        """The plugins of an app for one platform, in load order, with their contributions for it and the parameters substituted, and the conditions of the contributions with their results."""
 
         plugins: tuple[ResolvedPlugin, ...]
         contributions: tuple[Contribution, ...]
+        conditions: tuple[EvaluatedCondition, ...]
 
     def __init__(self, app: AppManifest, source: PluginSource) -> None:
         self.app = app
@@ -104,10 +106,11 @@ class PluginResolver:
     def for_platform(
         self, loaded: tuple[tuple[PluginReference, PluginManifest], ...], platform: str, types: Mapping[str, ContributionType], reads: Mapping[str, frozenset[str]]
     ) -> PluginResolver.Platform:
-        """Resolves the plugins for one platform, where the backend of the build reads the parts of plugins that `reads` names with their platforms, or fails with every problem: a plugin that does not support it, a parameter value that is missing or of the wrong type, and a contribution of a type that no backend of the platform reads or whose fields its type refuses."""
+        """Resolves the plugins for one platform, where the backend of the build reads the parts of plugins that `reads` names with their platforms, or fails with every problem: a plugin that does not support it, a parameter value that is missing or of the wrong type, and a contribution of a type that no backend of the platform reads or whose fields its type refuses. A contribution whose condition does not hold stays out, while its type is still checked."""
         problems: list[str] = []
         plugins: list[ResolvedPlugin] = []
         contributions: list[Contribution] = []
+        conditions: list[EvaluatedCondition] = []
         for reference, manifest in loaded:
             if not manifest.supports(platform):
                 supported = SchemaValidator.choices(sorted(manifest.platforms), "and")
@@ -120,14 +123,20 @@ class PluginResolver:
             for contribution in manifest.contributions:
                 if not contribution.applies_to(platform):
                     continue
-                resolved = self.contribution(contribution, values, manifest, platform, types, problems)
-                if resolved is not None:
-                    contributions.append(resolved)
+                kind = PluginResolver.type_of(contribution, platform, types, problems)
+                if kind is None:
+                    continue
+                if contribution.when is not None:
+                    holds = contribution.when.holds(values)
+                    conditions.append(EvaluatedCondition(contribution.type, manifest.id, contribution.origin, contribution.when, holds))
+                    if not holds:
+                        continue
+                contributions.append(self.contribution(contribution, kind, values, manifest, platform, problems))
 
         if problems:
             lines = "\n".join(f"  {line}" for problem in problems for line in problem.splitlines())
             raise UnsupportedTargetError(f'The plugins of `{self.app.origin}` cannot build for "{platform}":\n{lines}', origin=self.app.origin)
-        return PluginResolver.Platform(tuple(plugins), tuple(contributions))
+        return PluginResolver.Platform(tuple(plugins), tuple(contributions), tuple(conditions))
 
     def parameter_values(self, reference: PluginReference, manifest: PluginManifest, platform: str) -> tuple[dict[str, object], list[str]]:
         """Checks the values that `haylen.json` gives a plugin and returns the ones that apply to a platform with the defaults applied."""
@@ -155,22 +164,18 @@ class PluginResolver:
                 values[name] = value
         return values, problems
 
-    def contribution(
-        self,
-        contribution: Contribution,
-        values: Mapping[str, object],
-        manifest: PluginManifest,
-        platform: str,
-        types: Mapping[str, ContributionType],
-        problems: list[str],
-    ) -> Contribution | None:
+    @staticmethod
+    def type_of(contribution: Contribution, platform: str, types: Mapping[str, ContributionType], problems: list[str]) -> ContributionType | None:
+        """Returns the type that a backend of the platform declares for a contribution, or nothing with the problem that names the types of the platform."""
         kind = types.get(contribution.type)
         if kind is None:
             known = SchemaValidator.choices(sorted(types)) if types else "none"
             problems.append(f'The contribution "{contribution.type}" at `{contribution.origin}` is of a type that no backend of "{platform}" reads. The types of "{platform}" are {known}.')
-            return None
+        return kind
+
+    def contribution(self, contribution: Contribution, kind: ContributionType, values: Mapping[str, object], manifest: PluginManifest, platform: str, problems: list[str]) -> Contribution:
         fields = ParameterSubstitution.apply(contribution.fields, values)
         validator = self.validators.setdefault(kind.name, SchemaValidator(kind.schema))
         for problem in validator.problems(Frozen.thaw(fields)):
             problems.append(f"The contribution at `{contribution.origin}` has a problem: {problem}")
-        return Contribution(contribution.type, (platform,), fields, manifest.id, contribution.origin, contribution.folder)
+        return Contribution(contribution.type, (platform,), fields, manifest.id, contribution.origin, contribution.folder, None)

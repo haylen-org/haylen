@@ -6,6 +6,8 @@ from haylen.model.configuration import Configuration
 from haylen.model.core_contributions import CoreContributions
 from haylen.model.merged_contribution import MergedContribution
 from haylen.model.package_layout import PackageLayout
+from haylen.model.plugin_manifest import PluginManifest
+from haylen.model.plugin_reference import PluginReference
 from haylen.resolution.language_runtimes import LanguageRuntimes
 from haylen.resolution.plugin_lock import PluginLock
 from haylen.resolution.plugin_resolver import PluginResolver
@@ -23,8 +25,15 @@ class AppPackage:
         loaded = PluginResolver(app, source).load(Configuration.DEBUG)
         runtimes = tuple(
             MergedContribution(contribution.type, contribution.fields, (contribution.owner,), (contribution.origin,), (contribution.folder,))
-            for _, manifest in loaded
+            for reference, manifest in loaded
             for contribution in manifest.contributions
-            if contribution.type == CoreContributions.LANGUAGE_RUNTIME
+            if contribution.type == CoreContributions.LANGUAGE_RUNTIME and (contribution.when is None or contribution.when.holds(AppPackage.values(reference, manifest)))
         )
         return PackageLayout.of_app(app, {manifest.id: manifest.folder for _, manifest in loaded}, runtime=LanguageRuntimes.kind(app, runtimes))
+
+    @staticmethod
+    def values(reference: PluginReference, manifest: PluginManifest) -> dict[str, object]:
+        """The values of the parameters of a plugin that the conditions of its contributions read without a target: those that `haylen.json` gives and the defaults of the others, where a null value is no value."""
+        defaults = {name: parameter.default for name, parameter in manifest.parameters.items() if parameter.has_default and not parameter.secret}
+        given = {**defaults, **reference.parameters}
+        return {name: value for name, value in given.items() if value is not None}

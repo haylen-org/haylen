@@ -11,6 +11,7 @@ from haylen.core.repository import Repository
 from haylen.core.schema_validator import SchemaValidator
 from haylen.core.version import Version
 from haylen.model.contribution import Contribution
+from haylen.model.contribution_condition import ContributionCondition
 from haylen.model.native_library import NativeLibrary
 from haylen.model.plugin_parameter import PluginParameter
 from haylen.model.plugin_part import PluginPart
@@ -85,8 +86,10 @@ class PluginManifest:
 
     @staticmethod
     def contribution(owner: str, entry: Mapping[str, object], origin: str, folder: Path) -> Contribution:
-        fields = {key: value for key, value in entry.items() if key not in ("type", "platforms")}
-        return Contribution(str(entry["type"]), tuple(entry["platforms"]), Frozen.freeze(fields), owner, origin, folder.resolve())
+        fields = {key: value for key, value in entry.items() if key not in ("type", "platforms", "when")}
+        condition = entry.get("when")
+        when = None if condition is None else ContributionCondition.parse(condition)
+        return Contribution(str(entry["type"]), tuple(entry["platforms"]), Frozen.freeze(fields), owner, origin, folder.resolve(), when)
 
     @property
     def entry(self) -> str:
@@ -106,7 +109,7 @@ class PluginManifest:
         return Repository.shown(self.folder / PluginManifest.FILE)
 
     def problems(self) -> list[str]:
-        """Checks what the schema cannot: the platforms of parameters, parts and contributions, the defaults, the placeholders, the Lua API of the Lua part and the dependencies."""
+        """Checks what the schema cannot: the platforms of parameters, parts and contributions, the defaults, the placeholders, the conditions of contributions, the Lua API of the Lua part and the dependencies."""
         problems: list[str] = []
         for parameter in self.parameters.values():
             problems += self.outside(f'The parameter "{parameter.name}"', parameter.platforms or ())
@@ -135,6 +138,8 @@ class PluginManifest:
 
         for index, contribution in enumerate(self.contributions):
             problems += self.outside(f'Contribution {index + 1} of "contributions", of the type "{contribution.type}",', contribution.platforms)
+            if contribution.when is not None:
+                problems += contribution.when.problems(f'Contribution {index + 1} of "contributions"', self.parameters, contribution.platforms)
             for name in sorted(PluginManifest.placeholders(contribution.fields)):
                 if name not in self.parameters:
                     problems.append(f'Contribution {index + 1} of "contributions" names the parameter "{name}" in "${{{name}}}", which "parameters" does not declare.')

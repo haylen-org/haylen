@@ -94,7 +94,7 @@ haylen project inspect ~/apps/my-game --target ios-simulator
 | `plugin remove <id> [app]` | Deletes the entry of the plugin in `haylen.json`, its pin in `haylen.lock` and its copy in `plugins/<id>/` of the app, while a folder or a repository that the app references stays as it is. |
 | `plugin list [app]` | Lists the plugins that `haylen.json` names with their version, their platforms, where each one comes from and what keeps it from building, such as a required parameter without a value or a folder without `plugin.json`. |
 | `plugin new <folder> [--id]` | Makes a plugin, as [create it](#create-it) describes. The option `--id` defaults to the folder name. |
-| `project inspect [app] [--target] [--config]` | Shows what the plugins give one target: the plugins in load order with their parameters, and every merged contribution with its owners. |
+| `project inspect [app] [--target] [--config]` | Shows what the plugins give one target: the plugins in load order with their parameters, every merged contribution with its owners, and every condition of a contribution with its result. |
 
 The argument `app` after the plugin is the app folder, the current folder by default. The options `--ref` and `--path` belong to a git repository, so with a plugin folder they fail with a sentence that says to leave them out. A `--path` that leads outside the repository, as an absolute path, through `..` or through a symbolic link, fails too. The [command reference](../reference/commands.md) lists every option and the JSON result of each command.
 

@@ -9,6 +9,7 @@ from haylen.model.built_in_plugins import BuiltInPlugins
 from haylen.model.configuration import Configuration
 from haylen.model.core_contributions import CoreContributions
 from haylen.model.engine_part import EnginePart
+from haylen.model.evaluated_condition import EvaluatedCondition
 from haylen.model.merged_contribution import MergedContribution
 from haylen.model.native_library import NativeLibrary
 from haylen.model.package_layout import PackageLayout
@@ -20,7 +21,7 @@ from haylen.model.target import Target
 
 @dataclass(frozen=True)
 class ResolvedProject:
-    """Everything one effective target builds, resolved once from `haylen.json` and the plugins and never changed: the app, the target of its one architecture with the oldest system version that the resolution settled, the SDK slice, the plugins in load order with their parameters, the merged contributions, the settings of the app for the platform, the native libraries, the engine parts of the plugins, the optional built-in plugins of the engine that the program links, the permissions and the oldest system version. Backends consume it and never resolve plugins again. Its paths name inputs that may change, so a backend detects changes before it reuses a preparation."""
+    """Everything one effective target builds, resolved once from `haylen.json` and the plugins and never changed: the app, the target of its one architecture with the oldest system version that the resolution settled, the SDK slice, the plugins in load order with their parameters, the merged contributions, the conditions of the contributions of the plugins with their results, the settings of the app for the platform, the native libraries, the engine parts of the plugins, the optional built-in plugins of the engine that the program links, the permissions and the oldest system version. Backends consume it and never resolve plugins again. Its paths name inputs that may change, so a backend detects changes before it reuses a preparation."""
 
     app: AppManifest
     package: PackageLayout
@@ -30,6 +31,7 @@ class ResolvedProject:
     sdk: SelectedSdk
     plugins: tuple[ResolvedPlugin, ...]
     contributions: tuple[MergedContribution, ...]
+    conditions: tuple[EvaluatedCondition, ...]
     settings: Mapping[str, Mapping[str, object]]
     defaulted_settings: Mapping[str, frozenset[str]]
     native_libraries: tuple[NativeLibrary, ...]
@@ -81,6 +83,7 @@ class ResolvedProject:
             "minimumSystemVersion": self.minimum_system_version.describe(),
             "plugins": [plugin.describe() for plugin in self.plugins],
             "contributions": [contribution.describe() for contribution in self.contributions],
+            "conditions": [condition.describe() for condition in self.conditions],
             "settings": self.setting_origins(),
             "nativeLibraries": [{"name": library.name, "owner": library.owner, "static": library.static} for library in self.native_libraries],
             "engineParts": [

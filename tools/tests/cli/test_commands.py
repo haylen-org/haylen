@@ -427,6 +427,25 @@ class CommandsTest:
         default = f"the default of the backend, since {fixture.resolve(app).app.origin} sets no platforms.fake.screens"
         assert described["targets"][0]["settings"] == {"fake": {"screens": {"value": ["small", "large"], "origin": default}, "signing": {"value": "team", "origin": origin}}}
 
+    def test_inspect_shows_the_conditions_of_the_contributions_with_their_results(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+        fixture = ToolingFixture(tmp_path)
+        fixture.sdk()
+        CommandsTest.shader_tool(fixture, monkeypatch)
+        app = fixture.app({"plugins": {"kit": {"parameters": {"mode": "car"}}}})
+        package = {"type": "fake.package", "platforms": ["fake"], "version": "1"}
+        contributions = [
+            {**package, "url": "https://example.com/car", "when": {"parameter": "mode", "equals": "car"}},
+            {**package, "url": "https://example.com/tv", "when": {"parameter": "mode", "in": ["tv"]}},
+        ]
+        fixture.plugin(app, "kit", {"parameters": {"mode": {"type": "string", "description": "Where the kit runs."}}, "contributions": contributions})
+
+        CommandsTest.run(CommandsTest.session(fixture, monkeypatch), ["project", "inspect", str(app), "--target", "fake"])
+        lines = fixture.output.getvalue().splitlines()
+        conditions = lines.index("Conditions  2")
+        assert re.fullmatch(r"  Type +Owner +Condition +Result", lines[conditions + 1])
+        assert re.fullmatch(r'  fake\.package +kit +The parameter "mode" is "car"\. +Holds', lines[conditions + 2])
+        assert re.fullmatch(r'  fake\.package +kit +The parameter "mode" is "tv"\. +Does not hold', lines[conditions + 3])
+
     def test_inspect_shows_the_variants_and_the_bytes_of_the_shader_packages_of_3d_that_the_app_keeps_without_writing_them(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         fixture = ToolingFixture(tmp_path)
         sdk = fixture.sdk()

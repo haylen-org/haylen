@@ -16,7 +16,7 @@ from haylen.pipeline.tool_steps import ToolSteps
 
 class ProjectInspectCommand(Command):
     PATH = ("project", "inspect")
-    HELP = "Show the resolved project of an app for a target and a build profile: every value with its origin and why it has it, the plugins in load order with where haylen.json lists them and their parameters, every key of the sections of the engine with its origin, the merged contributions with their owners, the SDK slice of every architecture, the shader packages of 3D with the variants and the bytes that the app keeps, and the reports of the tool extensions of the plugins."
+    HELP = "Show the resolved project of an app for a target and a build profile: every value with its origin and why it has it, the plugins in load order with where haylen.json lists them and their parameters, every key of the sections of the engine with its origin, the merged contributions with their owners, the conditions of the contributions of the plugins with their results, the SDK slice of every architecture, the shader packages of 3D with the variants and the bytes that the app keeps, and the reports of the tool extensions of the plugins."
 
     PROJECT_COLUMNS = (
         Terminal.Column("Target", style=Terminal.EXPRESSION),
@@ -47,6 +47,12 @@ class ProjectInspectCommand(Command):
         Terminal.Column("Owners", shrink=2),
         Terminal.Column("Fields", shrink=1),
     )
+    CONDITION_COLUMNS = (
+        Terminal.Column("Type", style=Terminal.EXPRESSION),
+        Terminal.Column("Owner"),
+        Terminal.Column("Condition", shrink=1),
+        Terminal.Column("Result"),
+    )
     REPORT_COLUMNS = (
         Terminal.Column("Name", style=Terminal.EXPRESSION),
         Terminal.Column("Value", shrink=1),
@@ -70,7 +76,7 @@ class ProjectInspectCommand(Command):
 
     @staticmethod
     def show(terminal: Terminal, product: ResolvedProduct, shaders: Mapping[str, object], reports: list[Mapping[str, object]]) -> None:
-        """Prints the projects of every architecture, then the plugins in load order, the settings of the platform sections, the keys of the sections of the engine and the merged contributions of the primary project, the shader packages of 3D that the app keeps and the reports of the tool extensions of the plugins, each as a group with a table."""
+        """Prints the projects of every architecture, then the plugins in load order, the settings of the platform sections, the keys of the sections of the engine, the merged contributions and the conditions of the contributions of the plugins of the primary project, the shader packages of 3D that the app keeps and the reports of the tool extensions of the plugins, each as a group with a table."""
         profile = f", the profile {product.app.profile.name}" if product.app.profile is not None else ""
         terminal.group(f"{product.app.name} for {product.target_name}, {product.configuration.value}{profile}, with the backend {product.backend}")
         terminal.group("Projects", len(product.projects))
@@ -116,6 +122,11 @@ class ProjectInspectCommand(Command):
         if contributions:
             terminal.group("Contributions", len(contributions))
             terminal.table(ProjectInspectCommand.CONTRIBUTION_COLUMNS, contributions)
+
+        conditions = [(condition.type, condition.owner, condition.condition.describe(), "Holds" if condition.holds else "Does not hold") for condition in primary.conditions]
+        if conditions:
+            terminal.group("Conditions", len(conditions))
+            terminal.table(ProjectInspectCommand.CONDITION_COLUMNS, conditions)
 
         packages = []
         for package in shaders["packages"]:
