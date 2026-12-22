@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <numbers>
+#include <string_view>
 
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Surfaces.hpp"
@@ -28,10 +29,32 @@ void CircularProgress::describe(KindBuilder<CircularProgress>& builder) {
     builder.property<&CircularProgress::image>("image", {.invalidation = measured, .flags = inspected});
 }
 
+// The circle grows past its side to hold its text inside the ring, so a larger text size of the system never cuts the text in the middle.
 math::Vec2 CircularProgress::measureContent(LayoutContext& layout, const Constraints&) {
     Context& context = layout.getContext();
-    const float side = size > 0.0F ? size : context.getMetric(Theme::Metric::CircularProgressSize);
-    return {side, side};
+    const float side = getSide(context);
+    const std::string_view shown = context.getText(text);
+    if (shown.empty()) {
+        return {side, side};
+    }
+
+    const math::Vec2 label = Typography::measure(context, getFont(side), shown);
+    const float inset = getVariant() != "cooldown" ? getThickness(context) : 0.0F;
+    const float holding = 2.0F * (std::hypot(label.x * 0.5F, label.y * 0.5F) + inset);
+    const float grown = std::max(side, holding);
+    return {grown, grown};
+}
+
+float CircularProgress::getSide(Context& context) const {
+    return size > 0.0F ? size : context.getMetric(Theme::Metric::CircularProgressSize);
+}
+
+float CircularProgress::getThickness(Context& context) const {
+    return thickness > 0.0F ? thickness : context.getMetric(Theme::Metric::CircularProgressThickness);
+}
+
+Theme::Font CircularProgress::getFont(float side) noexcept {
+    return side < 80.0F ? Theme::Font::Caption : Theme::Font::Body;
 }
 
 void CircularProgress::render(Context&, const math::Rect2D&) {}
@@ -53,7 +76,7 @@ void CircularProgress::paint(PaintContext& paintContext, Painter& painter) {
         return;
     }
 
-    const Theme::Font font = radius < 40.0F ? Theme::Font::Caption : Theme::Font::Body;
+    const Theme::Font font = getFont(getSide(context));
     const float line = Typography::getLineHeight(context, font);
     const math::Rect2D label{center.x - radius, center.y - line * 0.5F, radius * 2.0F, line};
     if (ring) {
@@ -65,7 +88,7 @@ void CircularProgress::paint(PaintContext& paintContext, Painter& painter) {
 
 // The track and the fill are bands along the edge of the circle, the fill cut to the share of the value.
 void CircularProgress::paintRing(Painter& painter, Context& context, math::Vec2 center, float radius) const {
-    const float width = thickness > 0.0F ? thickness : context.getMetric(Theme::Metric::CircularProgressThickness);
+    const float width = getThickness(context);
     const math::Rect2D circle = math::Rect2D::fromCenter(center, {radius * 2.0F, radius * 2.0F});
     const std::array<float, 4> round{radius, radius, radius, radius};
     painter.drawShape({.bounds = circle, .radii = round, .color = math::Color::transparent(), .borderWidth = width, .borderColor = context.getColor(Theme::Color::Border)});

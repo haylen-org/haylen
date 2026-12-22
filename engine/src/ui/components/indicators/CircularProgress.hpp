@@ -7,6 +7,7 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/KindBuilder.hpp"
+#include "haylen/ui/Theme.hpp"
 #include "haylen/ui/editing/TextValue.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
 #include "ui/Widgets.hpp"
@@ -30,6 +31,11 @@ class CircularProgress final : public Component {
     void paint(PaintContext& paintContext, Painter& painter) override;
 
   private:
+    // The side that the properties and the theme give the circle, and the font of its text, which follows that side and not the side that the text grew the circle to.
+    [[nodiscard]] float getSide(Context& context) const;
+    [[nodiscard]] float getThickness(Context& context) const;
+    [[nodiscard]] static Theme::Font getFont(float side) noexcept;
+
     void paintRing(Painter& painter, Context& context, math::Vec2 center, float radius) const;
     void paintCooldown(Painter& painter, Context& context, math::Vec2 center, float radius) const;
 

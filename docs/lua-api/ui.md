@@ -1459,7 +1459,7 @@ A circular progress shows a value between 0 and 1 around a circle. The variant `
 | --- | --- | --- | --- |
 | `value` | number from 0 to 1 | `0` | The filled share of the ring, or the share of the picture still shaded. |
 | `variant` | string | none | The value `'cooldown'` draws the shade over the picture, and any other value the ring. |
-| `size` | number from 0 to 2048 | `0` | The width and height. The value `0` uses the theme `circularProgressSize` metric. |
+| `size` | number from 0 to 2048 | `0` | The width and height. The value `0` uses the theme `circularProgressSize` metric. The circle grows past it to hold its `text` inside the ring, such as at a large text size of the system, so the text is never cut. |
 | `thickness` | number from 0 to 512 | `0` | The width of the ring. The value `0` uses the theme `circularProgressThickness` metric. |
 | `tone` | tone | `'accent'` | The color of the ring, and of the circle behind a cooldown without a picture. |
 | `text` | text | none | Text in the middle, such as the seconds left. A cooldown outlines it with the `window` color, so it reads over any picture. |

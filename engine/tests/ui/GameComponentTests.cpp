@@ -69,6 +69,19 @@ TEST_F(GameComponentTest, DrawsRingsAndCooldowns) {
     EXPECT_EQ(getBounds(*gui, "ring").getSize(), math::Vec2(72.0F, 72.0F));
 }
 
+// A ring grows past its size to hold its text at a large text size of the system, so the text in its middle is never cut, and keeps its size while the text fits.
+TEST_F(GameComponentTest, GrowsARingToHoldItsTextAtALargeTextSize) {
+    auto gui = mount(R"({"kind": "row", "children": [{"kind": "circularProgress", "id": "level", "value": 0.5, "thickness": 6, "text": "Lv 4"}]})");
+    frames(2);
+    EXPECT_EQ(getBounds(*gui, "level").getSize(), math::Vec2(72.0F, 72.0F));
+
+    getUi().setTextScale(3.0F);
+    frames(2);
+    const math::Vec2 grown = getBounds(*gui, "level").getSize();
+    EXPECT_GT(grown.x, 72.0F);
+    EXPECT_EQ(grown.x, grown.y);
+}
+
 TEST_F(GameComponentTest, StepsNumbersAndOptions) {
     // clang-format off
     auto gui = mount(R"({"kind": "column", "padding": 20, "children": [
