@@ -44,7 +44,7 @@ int InspectorBinding::inspect(lua_State* L) {
     lua_createtable(L, static_cast<int>(entries.size()), 0);
     for (std::size_t index = 0; index < entries.size(); ++index) {
         const haylen::debug::Inspector::Entry& entry = entries[index];
-        lua_createtable(L, 0, 9);
+        lua_createtable(L, 0, 12);
         lua::Stack::push(L, entry.key);
         lua_setfield(L, -2, "key");
         lua::Stack::push(L, entry.type);
@@ -72,6 +72,15 @@ void InspectorBinding::pushMetadata(lua_State* L, const haylen::debug::Inspector
     if (!metadata.hint.empty()) {
         lua::Stack::push(L, metadata.hint);
         lua_setfield(L, -2, "hint");
+    }
+
+    if (metadata.range) {
+        lua::Stack::push(L, metadata.range->min);
+        lua_setfield(L, -2, "min");
+        lua::Stack::push(L, metadata.range->max);
+        lua_setfield(L, -2, "max");
+        lua::Stack::push(L, metadata.range->step);
+        lua_setfield(L, -2, "step");
     }
 
     if (!metadata.unit.empty()) {

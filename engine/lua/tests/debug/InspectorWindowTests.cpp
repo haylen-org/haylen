@@ -11,6 +11,11 @@
 #include "debug/WindowFrame.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/ProcessMode.hpp"
+#include "haylen/core/TypeBuilder.hpp"
+#include "haylen/core/TypeDescriptor.hpp"
+#include "haylen/core/TypeRegistry.hpp"
 #include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/math/Rect2D.hpp"
@@ -27,6 +32,24 @@ namespace haylen::lua::debug {
 
 class InspectorWindowTest : public ::testing::Test, public test::LuaUiFixture {
   protected:
+    // A native object whose type gives its properties groups, a hint, a range, a unit and the names of an enum.
+    class Probe final {
+      public:
+        static void describe(haylen::core::TypeBuilder<Probe>& type) {
+            type.name("TestProbe");
+            type.field<&Probe::mode>("mode", {.flags = {.inspect = true}});
+            type.field<&Probe::speed>("speed", {.flags = {.inspect = true}, .range = haylen::core::TypeDescriptor::Range{.min = 0.0, .max = 10.0, .step = 0.5}, .unit = "meters per second", .group = "Motion", .hint = "How fast the probe moves."});
+            type.field<&Probe::title>("title", {.flags = {.inspect = true}, .group = "Look"});
+            type.field<&Probe::turn>("turn", {.flags = {.inspect = true}, .group = "Motion"});
+        }
+
+        haylen::core::ProcessMode mode = haylen::core::ProcessMode::Pausable;
+        double speed = 2.5;
+        std::string title = "Scout";
+        double turn = 1.0;
+        haylen::core::LifetimeSource lifetime;
+    };
+
     InspectorWindowTest() : test::LuaUiFixture({{"haylen.json", R"({"name": "Inspector", "identifier": "com.haylen.app.inspector", "debug": {"console": true}})"}}) {}
 
     [[nodiscard]] haylen::ui::Gui& getWindow() {
@@ -167,6 +190,39 @@ TEST_F(InspectorWindowTest, SetsTheFieldsOfTheSelectedValueAndSaysWhatAnEditChan
     edit("1", U"5");
     EXPECT_EQ(readStatus(), "Set \"watched.values.speed\" to 25.");
     EXPECT_EQ(getFixture().lua("return values.speed"), "25");
+}
+
+// The editor shows the fields of a native object without a group first and then under the title of each group, with the hint, the range and the unit of each property, and an enum as a choice of the names of its values.
+TEST_F(InspectorWindowTest, ShowsTheGroupsHintsRangesAndChoicesOfTheFieldsOfNativeObjects) {
+    Probe probe;
+    getEngine().getTypes().add<Probe>();
+    getEngine().getService<haylen::debug::DebugPlugin>().watch("probe", probe, probe.lifetime.getLifetime());
+    getFixture().runLua("require('haylen.scene').push({}) require('haylen.debug').setInspectorVisible(true)");
+    frames(2);
+
+    open("objects", 0);
+    open("objects.probe", 1);
+    const haylen::math::Rect2D speed = getRow("objects.probe.speed");
+    click({speed.getRight() - 20.0F, speed.getCenter().y});
+    frames(2);
+    const std::optional<haylen::core::Json> fields = getWindow().getProperties("fields");
+    ASSERT_TRUE(fields.has_value());
+
+    // clang-format off
+    const haylen::core::Json expected = haylen::core::Json::parse(R"([
+        {"name": "0", "type": "choice", "label": "mode", "readOnly": false, "choices": ["inherit", "pausable", "whenPaused", "always", "disabled"]},
+        {"name": "1", "type": "number", "label": "speed", "readOnly": false, "group": "Motion", "hint": "How fast the probe moves.", "min": 0.0, "max": 10.0, "step": 0.5, "unit": "meters per second"},
+        {"name": "2", "type": "number", "label": "turn", "readOnly": false, "group": "Motion"},
+        {"name": "3", "type": "string", "label": "title", "readOnly": false, "group": "Look"}
+    ])");
+    // clang-format on
+    EXPECT_EQ(fields->at("properties"), expected);
+    EXPECT_EQ(fields->at("values").at("0"), "pausable");
+
+    const haylen::ui::Collection& editor = getWindow().getCollection("fields");
+    ASSERT_EQ(editor.getCount(), 6U) << "The title of each group stands before its fields.";
+    EXPECT_EQ(editor.getSource()->getId(1), "#group/Motion");
+    EXPECT_EQ(editor.getSource()->getId(4), "#group/Look");
 }
 
 } // namespace haylen::lua::debug

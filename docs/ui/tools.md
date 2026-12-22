@@ -224,7 +224,7 @@ end})
 
 ## Inspectors
 
-An [`inspector`](../lua-api/ui.md#uiinspectorproperties) shows the properties of one object in rows, as the panel of an editor that shows what the person picked. The app describes each property with a `name`, a `type`, such as `number`, `color` or `choice`, and optionally a `label`, a `group`, a range, a `unit`, `readOnly` and the `choices` of a choice, and gives the values by name in `values`. Properties of one group follow a section title of the group, and every row holds its label, the editor of its type and its unit.
+An [`inspector`](../lua-api/ui.md#uiinspectorproperties) shows the properties of one object in rows, as the panel of an editor that shows what the person picked. The app describes each property with a `name`, a `type`, such as `number`, `color` or `choice`, and optionally a `label`, a `group`, a `hint`, a range, a `unit`, `readOnly` and the `choices` of a choice, and gives the values by name in `values`. Properties of one group follow a section title of the group, and every row holds its label, which shows the hint as its tooltip, the editor of its type and its unit.
 
 The editor of each row comes from the property editors of the engine, which the inspector picks the same way for every row:
 

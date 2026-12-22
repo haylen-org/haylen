@@ -115,7 +115,7 @@ Inspector::Property Inspector::readProperty(const PropertyReader& reader, std::s
         reader.fail(name, "must hold objects with a non-empty string name");
     }
 
-    core::JsonValidator::requireKnownKeys(entry, {"name", "type", "label", "group", "readOnly", "min", "max", "step", "unit", "choices"}, "\"inspector.properties\"");
+    core::JsonValidator::requireKnownKeys(entry, {"name", "type", "label", "group", "hint", "readOnly", "min", "max", "step", "unit", "choices"}, "\"inspector.properties\"");
     Property property{.name = entry.at("name").get<std::string>()};
     if (property.name.starts_with('#')) {
         reader.fail(name, "names the property \"" + property.name + "\", but names that start with \"#\" belong to the engine");
@@ -131,6 +131,10 @@ Inspector::Property Inspector::readProperty(const PropertyReader& reader, std::s
     property.label = entry.contains("label") ? TextValue::fromJson(entry.at("label"), context) : TextValue{.literal = property.name};
     if (const auto group = entry.find("group"); group != entry.end()) {
         property.group = TextValue::fromJson(*group, context);
+    }
+
+    if (const auto hint = entry.find("hint"); hint != entry.end()) {
+        property.hint = TextValue::fromJson(*hint, context);
     }
 
     if (const auto readOnly = entry.find("readOnly"); readOnly != entry.end()) {
@@ -201,6 +205,10 @@ core::Json Inspector::writeProperties(std::string_view) const {
         core::Json entry{{"name", property.name}, {"type", property.type}, {"label", PropertyWriter::toJson(property.label)}, {"readOnly", property.readOnly}};
         if (!property.group.isEmpty()) {
             entry["group"] = PropertyWriter::toJson(property.group);
+        }
+
+        if (!property.hint.isEmpty()) {
+            entry["hint"] = PropertyWriter::toJson(property.hint);
         }
 
         if (property.range) {
@@ -291,14 +299,14 @@ void Inspector::prepare(Context& context) {
     Collection::prepare(context);
 }
 
-// Every row holds its label in a column as wide as `labelWidth`, then its editor, which the row turns off for a read-only property, and then its unit.
+// Every row holds its label in a column as wide as `labelWidth`, whose tooltip is the hint of the property, then its editor, which the row turns off for a read-only property, and then its unit.
 void Inspector::refreshTypes() {
     core::Json types = core::Json::object();
     types[std::string(kGroupType)] = {{"template", {{"kind", "sectionTitle"}, {"bind", {{"text", "label"}}}}}, {"interactive", false}};
 
     // clang-format off
     editors->forEach([&](std::string_view cellType, const core::Json& cell) {
-        const core::Json label{{"kind", "label"}, {"width", labelWidth}, {"wrap", false}, {"bind", {{"text", "label"}}}};
+        const core::Json label{{"kind", "label"}, {"width", labelWidth}, {"wrap", false}, {"bind", {{"text", "label"}, {"tooltip", "hint"}}}};
         const core::Json editor{{"kind", "row"}, {"gap", 0}, {"width", 0}, {"grow", 1}, {"bind", {{"enabled", "editable"}}}, {"children", core::Json::array({cell})}};
         const core::Json unit{{"kind", "label"}, {"wrap", false}, {"bind", {{"text", "unit"}, {"visible", "hasUnit"}}}};
         const core::Json row{{"kind", "row"}, {"gap", "space.medium"}, {"style", {{"padding", {"space.small", "space.medium"}}}}, {"children", {label, editor, unit}}};
@@ -326,6 +334,7 @@ void Inspector::refreshRows() {
         core::Json fields = core::Json::object();
         found.editor->show(field, value, fields);
         fields["label"] = PropertyWriter::toJson(property.label);
+        fields["hint"] = PropertyWriter::toJson(property.hint);
         fields["unit"] = property.unit;
         fields["hasUnit"] = !property.unit.empty();
         fields["editable"] = !property.readOnly;

@@ -230,6 +230,7 @@ void TypeInspector::describe(const core::TypeDescriptor::Property& property, con
 void TypeInspector::describeMetadata(const core::TypeDescriptor::Property& property, Inspector::Metadata& metadata) {
     metadata.group.assign(property.getGroup());
     metadata.hint.assign(property.getHint());
+    metadata.range = property.getRange();
     metadata.unit.assign(property.getUnit());
     std::size_t count = 0;
     for (std::string_view name = property.getEnumNameAt(0); !name.empty(); name = property.getEnumNameAt(++count)) {

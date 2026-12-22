@@ -18,6 +18,7 @@
 #include "haylen/ui/Collection.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/NodeEvent.hpp"
+#include "haylen/ui/tools/PropertyEditors.hpp"
 #include "ui/components/choices/Toggle.hpp"
 #include "ui/components/collections/TreeTable.hpp"
 #include "ui/components/tools/Inspector.hpp"
@@ -193,18 +194,14 @@ void InspectorWindow::showEditor(ui::Gui& gui) {
     core::Json values = core::Json::object();
     const auto branch = found != rows.end() ? branches.find(fieldsBranch) : branches.end();
     if (branch != branches.end()) {
-        for (const Inspector::Entry& entry : branch->second.listing.entries) {
-            const std::string_view type = getFieldType(entry.type);
-            if (type.empty()) {
-                continue;
-            }
-
+        for (const Inspector::Entry* entry : listFields(branch->second.listing.entries)) {
+            const std::string_view type = getFieldType(*entry);
             const std::string name = std::to_string(fieldKeys.size());
-            fields.push_back({{"name", name}, {"type", type}, {"label", entry.key}, {"readOnly", !entry.editable}});
-            if (std::optional<core::Json> value = readField(entry, type)) {
+            fields.push_back(describeField(*entry, name, type));
+            if (std::optional<core::Json> value = readField(*entry, type)) {
                 values[name] = std::move(*value);
             }
-            fieldKeys.push_back(entry.key);
+            fieldKeys.push_back(entry->key);
         }
     }
 
@@ -219,13 +216,72 @@ void InspectorWindow::showEditor(ui::Gui& gui) {
     gui.set("fields", {{"values", std::move(values)}});
 }
 
-std::string_view InspectorWindow::getFieldType(std::string_view type) noexcept {
-    if (type == "boolean") {
+// The fields without a group come first, and then the fields of each group in the order that the first field of the group comes in, so the fields of a group follow each other under its title.
+std::vector<const Inspector::Entry*> InspectorWindow::listFields(const std::vector<Inspector::Entry>& entries) {
+    std::vector<std::string_view> groups{std::string_view()};
+    for (const Inspector::Entry& entry : entries) {
+        const std::string_view group = entry.metadata.group;
+        if (!getFieldType(entry).empty() && std::ranges::find(groups, group) == groups.end()) {
+            groups.push_back(group);
+        }
+    }
+
+    std::vector<const Inspector::Entry*> fields;
+    for (const std::string_view group : groups) {
+        for (const Inspector::Entry& entry : entries) {
+            if (!getFieldType(entry).empty() && entry.metadata.group == group) {
+                fields.push_back(&entry);
+            }
+        }
+    }
+
+    return fields;
+}
+
+// A field shows the group, the hint, the range and the unit that the type of its value gives it, and an enum offers the names of its values.
+core::Json InspectorWindow::describeField(const Inspector::Entry& entry, const std::string& name, std::string_view type) {
+    core::Json field{{"name", name}, {"type", type}, {"label", entry.key}, {"readOnly", !entry.editable}};
+    const Inspector::Metadata& metadata = entry.metadata;
+    if (!metadata.group.empty()) {
+        field["group"] = metadata.group;
+    }
+
+    if (!metadata.hint.empty()) {
+        field["hint"] = metadata.hint;
+    }
+
+    if (metadata.range) {
+        field["min"] = metadata.range->min;
+        field["max"] = metadata.range->max;
+        field["step"] = metadata.range->step;
+    }
+
+    if (!metadata.unit.empty()) {
+        field["unit"] = metadata.unit;
+    }
+
+    if (type == ui::PropertyEditors::kChoice) {
+        field["choices"] = metadata.options;
+    }
+
+    return field;
+}
+
+std::string_view InspectorWindow::getFieldType(const Inspector::Entry& entry) noexcept {
+    if (entry.type == "boolean") {
         return "bool";
     }
 
-    if (type == "number" || type == "string") {
-        return type;
+    if (entry.type == "number" || entry.type == "integer") {
+        return "number";
+    }
+
+    if (entry.type == "string") {
+        return "string";
+    }
+
+    if (entry.type == "enum" && !entry.metadata.options.empty()) {
+        return ui::PropertyEditors::kChoice;
     }
 
     return {};
@@ -237,7 +293,7 @@ std::optional<core::Json> InspectorWindow::readField(const Inspector::Entry& ent
         return core::Json(entry.value == "true");
     }
 
-    if (type == "string") {
+    if (type == "string" || type == ui::PropertyEditors::kChoice) {
         return core::Json(entry.value);
     }
 

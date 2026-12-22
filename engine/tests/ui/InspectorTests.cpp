@@ -22,10 +22,10 @@ namespace haylen::ui {
 
 class InspectorTest : public ::testing::Test, public test::UiFixture {
   protected:
-    // A number with a range and a unit, a color and a read-only text, in two groups.
+    // A number with a range, a unit and a hint, a color and a read-only text, in two groups.
     // clang-format off
     static constexpr const char* kInspector = R"({"kind": "inspector", "id": "inspector", "height": 400, "properties": [
-        {"name": "speed", "type": "number", "group": "Motion", "min": 0, "max": 10, "unit": "m/s"},
+        {"name": "speed", "type": "number", "group": "Motion", "min": 0, "max": 10, "unit": "m/s", "hint": "How fast the boat sails."},
         {"name": "tint", "type": "color", "group": "Look"},
         {"name": "title", "type": "string", "group": "Look", "readOnly": true}
     ], "values": {"speed": 2, "tint": "#ff8800", "title": "Boat"}})";
@@ -60,7 +60,7 @@ class InspectorTest : public ::testing::Test, public test::UiFixture {
     }
 };
 
-// Every group starts with a row of its name, and each property shows in the editor of its type.
+// Every group starts with a row of its name, and each property shows in the editor of its type with its hint.
 TEST_F(InspectorTest, ShowsTheRowsOfGroupsAndProperties) {
     auto gui = mountInspector();
     const auto& source = *gui->getCollection("inspector").getSource();
@@ -76,6 +76,10 @@ TEST_F(InspectorTest, ShowsTheRowsOfGroupsAndProperties) {
     EXPECT_EQ(value, "m/s");
     source.readValue(1, "max", value);
     EXPECT_EQ(value, 10.0);
+    source.readValue(1, "hint", value);
+    EXPECT_EQ(value, "How fast the boat sails.");
+    source.readValue(3, "hint", value);
+    EXPECT_EQ(value, "");
     source.readValue(4, "editable", value);
     EXPECT_EQ(value, false);
 }

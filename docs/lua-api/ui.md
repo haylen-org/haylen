@@ -2203,7 +2203,7 @@ A change of an editor writes the new value into `values` and reports `edit`, onc
 | `values` | table | empty | The value of each property by its name, which must fit its type. A property without a value shows its editor empty. The person changes it through the editors. |
 | `labelWidth` | number from 0 to 10000 | `160` | The width of the labels of the rows, in design units. |
 
-A property is a table with a `name` unique in the inspector, which does not start with `#`, a `type`, an optional `label` text, which is the name without it, an optional `group` text, `readOnly`, `true` for a value that its editor shows and the person cannot change, an optional range of `min` and `max` with an optional `step`, an optional `unit` string and, for a property of the type `choice`, its `choices`, a list of strings.
+A property is a table with a `name` unique in the inspector, which does not start with `#`, a `type`, an optional `label` text, which is the name without it, an optional `group` text, an optional `hint` text, which the label of the row shows as its tooltip, `readOnly`, `true` for a value that its editor shows and the person cannot change, an optional range of `min` and `max` with an optional `step`, an optional `unit` string and, for a property of the type `choice`, its `choices`, a list of strings.
 
 | Event | Fields | When |
 | --- | --- | --- |
@@ -2247,7 +2247,7 @@ The definition takes these keys:
 | --- | --- | --- |
 | `type` | string | The type whose values the editor shows, such as `'number'` or a type of the app, such as `'percent'`. Give either `type` or `property`. |
 | `property` | string | The name of the properties whose values the editor shows, whatever their type. |
-| `cell` | node table | The template of the cell of the editor, whose nodes bind the fields that `show` returns with `bind`. It binds none of the fields of the row around it, `label`, `unit`, `hasUnit` and `editable`. |
+| `cell` | node table | The template of the cell of the editor, whose nodes bind the fields that `show` returns with `bind`. It binds none of the fields of the row around it, `label`, `hint`, `unit`, `hasUnit` and `editable`. |
 | `show` | function | Called as `show(field, value)` with the field and the value of a row, and returns the table of the fields that the cell binds. |
 | `read` | function | Called as `read(field, current, changed, value)` when the person changed the field `changed` of the cell to `value`, and returns the new value of the property. A return of `nil` and a sentence refuses the change, and the row shows the current value again. |
 | `accepts` | function | Optional. Called as `accepts(field, value)`, and returns whether the editor shows the value, so the editor before it shows the values it leaves. |

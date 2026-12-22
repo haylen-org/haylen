@@ -22,7 +22,7 @@
 
 namespace haylen::ui {
 
-// The properties of an object in rows of a label and an editor, on the core of a collection, such as the panel of an editor that shows the values of what the person selected. The app describes each property in `properties`, with its type, its group, whether it is read-only and its range, unit or choices, and gives the values in `values`. Each row shows its value with the editor that `PropertyEditors` finds for its property or its type, so plugins and apps show their own values with their own editors. An edit changes `values` at once and reports `edit`, and the edits of one property that follow each other quickly, such as the steps of a drag of a slider, merge into one step that the commands `undo` and `redo` take back and apply again.
+// The properties of an object in rows of a label and an editor, on the core of a collection, such as the panel of an editor that shows the values of what the person selected. The app describes each property in `properties`, with its type, its group, a hint that its label shows as a tooltip, whether it is read-only and its range, unit or choices, and gives the values in `values`. Each row shows its value with the editor that `PropertyEditors` finds for its property or its type, so plugins and apps show their own values with their own editors. An edit changes `values` at once and reports `edit`, and the edits of one property that follow each other quickly, such as the steps of a drag of a slider, merge into one step that the commands `undo` and `redo` take back and apply again.
 class Inspector final : public Collection {
   public:
     // The property whose value changed, by the person (`edit`) or by the commands `undo` and `redo`, and whether there is an edit to take back or to apply again. The app reads the new value from `values`.
@@ -72,6 +72,7 @@ class Inspector final : public Collection {
         std::string type;
         TextValue label;
         TextValue group;
+        TextValue hint;
         bool readOnly = false;
         std::optional<core::TypeDescriptor::Range> range;
         std::string unit;

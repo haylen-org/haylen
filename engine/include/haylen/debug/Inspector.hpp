@@ -1,12 +1,14 @@
 #pragma once
 
 #include <cstddef>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "haylen/core/Json.hpp"
+#include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/debug/Picking.hpp"
 
 namespace haylen::debug {
@@ -17,10 +19,11 @@ class Inspector final {
     static constexpr std::size_t kMaxEntries = 200;
     static constexpr std::size_t kMaxValueText = 120;
 
-    // What the type registry tells of a property, its group, its hint, its unit and the names of the values of an enum, which an entry of another value leaves empty.
+    // What the type registry tells of a property, its group, its hint, its range, its unit and the names of the values of an enum, which an entry of another value leaves empty.
     struct Metadata {
         std::string group;
         std::string hint;
+        std::optional<core::TypeDescriptor::Range> range;
         std::string unit;
         std::vector<std::string> options;
 
@@ -66,7 +69,7 @@ class Inspector final {
     // Splits a path such as `watched.player.speed` into its keys.
     [[nodiscard]] static std::vector<std::string> splitPath(std::string_view path);
 
-    // Describes an entry as the object `{key, type, value, editable, expandable}` that tools read, with the `group`, `hint`, `unit` and `options` of a property that has them.
+    // Describes an entry as the object `{key, type, value, editable, expandable}` that tools read, with the `group`, `hint`, `min`, `max` and `step` of its range, `unit` and `options` of a property that has them.
     [[nodiscard]] static core::Json describeEntry(const Entry& entry);
 
     // Joins keys into a path such as `watched.player.speed`, or adds one key to the end of a path in the storage it holds.

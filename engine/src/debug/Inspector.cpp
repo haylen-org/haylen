@@ -9,6 +9,7 @@ namespace haylen::debug {
 void Inspector::Metadata::clear() noexcept {
     group.clear();
     hint.clear();
+    range.reset();
     unit.clear();
     options.clear();
 }
@@ -22,6 +23,12 @@ core::Json Inspector::describeEntry(const Entry& entry) {
 
     if (!metadata.hint.empty()) {
         described["hint"] = metadata.hint;
+    }
+
+    if (metadata.range) {
+        described["min"] = metadata.range->min;
+        described["max"] = metadata.range->max;
+        described["step"] = metadata.range->step;
     }
 
     if (!metadata.unit.empty()) {

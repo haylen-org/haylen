@@ -440,7 +440,7 @@
           "parameters": [
             {"name": "path", "type": "string", "documentation": "The path, such as `scenes.1`."}
           ],
-          "returns": {"type": "string", "documentation": "The JSON text of the array of the entries, each with its `key`, `type`, `value`, whether it is `editable` and `expandable` and the `group`, `hint`, `unit` and `options` of a property whose type gives them, which stays valid until the next call."}
+          "returns": {"type": "string", "documentation": "The JSON text of the array of the entries, each with its `key`, `type`, `value`, whether it is `editable` and `expandable` and the `group`, `hint`, `min`, `max`, `step`, `unit` and `options` of a property whose type gives them, which stays valid until the next call."}
         },
         {
           "name": "set",

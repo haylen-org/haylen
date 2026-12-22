@@ -951,6 +951,7 @@ Returns the values at a path of the inspector, such as `'watched.player'`, or it
 | `expandable` | Whether the value holds values to list. |
 | `group` | The group of a property of a native object that its type gives, such as `Motion`, or `nil`. |
 | `hint` | The sentence that the type of a native object gives a property, or `nil`. |
+| `min`, `max`, `step` | The range of a number property of a native object, or `nil`. |
 | `unit` | The unit of a property of a native object, such as `meters`, or `nil`. |
 | `options` | The names of the values of an enum property of a native object, in order, or `nil`. |
 
