@@ -86,6 +86,9 @@ class AccessibilityTree final {
     // Returns whether a screen reader pressed the button of `addButton` with this item since the last frame, once.
     [[nodiscard]] bool takePress(ItemStack::Id item) noexcept;
 
+    // Adds an element that another tree built, such as an element of a GUI on a surface that a panel of a 3D world shows, at the box and the bounds where it shows in the UI coordinates of this tree, while the tree is enabled. Its box already lies where it shows, so it keeps no scroll offset, and the actions of screen readers on it reach the tree that built it. An element that holds the focus there holds it in this tree.
+    void adopt(const platform::AccessibilityElement& element, const math::Rect2D& box, const math::Rect2D& bounds);
+
     // Leave the elements of what draws in between out of the tree, such as the GUIs under a modal presentation, which screen readers do not reach.
     void beginHidden();
     void endHidden();
@@ -134,6 +137,9 @@ class AccessibilityTree final {
 
     // Takes the next element of the frame with its final id, reusing the one an earlier frame kept in that place.
     platform::AccessibilityElement& add(const Context& context, std::uint64_t id, const math::Rect2D& bounds);
+
+    // Takes the next element of the frame without a target, a button or a provider, growing the storage only past the elements of earlier frames.
+    platform::AccessibilityElement& next();
     [[nodiscard]] std::uint64_t getParent() const noexcept;
     [[nodiscard]] std::uint64_t getNode() const noexcept;
     [[nodiscard]] std::uint64_t getNodeId(const Context& context, const Component& component, ItemStack::Id drawId) const noexcept;

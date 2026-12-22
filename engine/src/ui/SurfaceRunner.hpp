@@ -8,6 +8,7 @@
 
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/graphics/Viewport.hpp"
+#include "haylen/platform/Accessibility.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/TextCurve.hpp"
 #include "haylen/text/Direction.hpp"
@@ -38,6 +39,7 @@ class Renderer2D;
 
 namespace haylen::ui {
 
+class AccessibilityTree;
 class ComponentRegistry;
 class DragSession;
 
@@ -84,11 +86,17 @@ class SurfaceRunner final {
     // Hands the surface the input that arrived since the last frame: the queued events and the pointers that the app handed it.
     void handleInput();
 
-    // Starts the frame of the surface, whose focus follows the navigation of the player while the surface holds the keys.
-    void beginFrame(core::Engine& engine, const Frame& frame, bool holdsKeys);
+    // Starts the frame of the surface, whose focus follows the navigation of the player while the surface holds the keys and which builds the elements of screen readers while `describing` and the surface of a render target is no decoration.
+    void beginFrame(core::Engine& engine, const Frame& frame, bool holdsKeys, bool describing);
 
     // Lays out and draws the GUIs of the surface in the order of their layers into its target. A surface of an output that does not show draws nothing.
     void draw(std::span<const GuiHost::Mounted> guis, graphics2d::Renderer2D& renderer);
+
+    // Performs an action of a screen reader on an element of the last frame of the surface, and returns whether the surface holds the element.
+    bool perform(const platform::Accessibility::Request& request);
+
+    // Adds the elements of the last frame of a surface of a render target to the tree of the screen, at the places where the app shows the target on the screen, while it shows there.
+    void showOnScreen(AccessibilityTree& screen, const Backend& screenBackend) const;
 
     void showTheme(const Theme& theme, const Theme::Changes& changes, ComponentRegistry& components);
 
@@ -125,6 +133,7 @@ class SurfaceRunner final {
     std::vector<const GuiHost::Mounted*> drawn;
     double elapsed = 0.0;
     bool drawing = false;
+    bool keys = false;
 };
 
 } // namespace haylen::ui

@@ -1,5 +1,6 @@
 #include "haylen/ui/Surface.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <stdexcept>
 #include <utility>
@@ -87,6 +88,18 @@ void Surface::reshape(const Options& value) {
     }
 
     options = value;
+}
+
+void Surface::setScreenCorners(const std::optional<std::array<math::Vec2, 4>>& value) {
+    if (output) {
+        throw std::logic_error("The surface of an output shows on its own display, so it has no corners on the screen.");
+    }
+
+    if (value && std::ranges::any_of(*value, [](math::Vec2 corner) { return !std::isfinite(corner.x) || !std::isfinite(corner.y); })) {
+        throw std::invalid_argument("The corners of a surface of the UI on the screen must be finite.");
+    }
+
+    screenCorners = value;
 }
 
 void Surface::pointer(const PointerEvent& event) {

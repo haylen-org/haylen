@@ -852,6 +852,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/accessibility/AccessibilityProviders.cpp
   src/ui/accessibility/AccessibilityTree.cpp
   src/ui/accessibility/DrawnElements.cpp
+  src/ui/AccessibilityActions.cpp
   src/ui/AccessibilityProvidersService.cpp
   src/ui/AlertScreen.cpp
   src/ui/Anchor.cpp
@@ -1073,6 +1074,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/style/StyleWriter.cpp
   src/ui/style/TextStyle.cpp
   src/ui/Surface.cpp
+  src/ui/SurfaceProjection.cpp
   src/ui/SurfaceRunner.cpp
   src/ui/Surfaces.cpp
   src/ui/TextInputSessionsService.cpp

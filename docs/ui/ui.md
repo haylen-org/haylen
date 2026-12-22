@@ -477,7 +477,7 @@ A GUI can draw somewhere other than the screen, on a surface. A surface is a pla
 
 The GUIs of a surface lay out in its area in UI units, where the scale of the surface says how many pixels one unit covers, and draw into its target in every frame before any view draws, so a 3D panel that shows the target shows what they drew in that frame. The UI hands a surface of an output the pointer over the window of the output, in its points. The app hands a surface of a render target its pointer with [`surface:pointer`](../lua-api/ui.md#surfacepointerkind-x-y-options), at the place in UI units where the pointer meets the picture, such as where a ray from the camera meets a panel, so the UI never guesses how the app shows the texture. Every surface keeps a focus of its own. The keys, the text and the navigation of the player go to the screen, or to the one surface that [`surface.focused`](../lua-api/ui.md#surfacefocused) names, such as a terminal that the player walked up to, while the focus of the screen waits where it was. The bounds and the hit tests of a GUI on a surface are in the UI units of the surface, the same places that `surface:pointer` takes.
 
-A surface shares the themes, the pictures, the fonts and the drag and drop of the UI. It draws no native views, whose nodes draw their placeholders there, since only the system puts a native view on its window, and screen readers read the GUIs of the screen alone. A surface ends when its owner ends, when the app closes it or when its output closes, and its GUIs unmount in the next update.
+A surface shares the themes, the pictures, the fonts and the drag and drop of the UI. It draws no native views, whose nodes draw their placeholders there, since only the system puts a native view on its window. Screen readers read the GUIs of a surface of a render target where the app shows its target on the screen, which the app tells with [`surface.screenCorners`](../lua-api/ui.md#surfacescreencorners), such as the corners of a panel that the camera projects, so a person who listens finds the buttons of a terminal on a wall where they show and presses them through the focus of the surface. A surface that only decorates, such as a poster, says so with its [`decorative`](../lua-api/ui.md#surfacedecorative) option and gives screen readers nothing. A surface ends when its owner ends, when the app closes it or when its output closes, and its GUIs unmount in the next update.
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
@@ -507,9 +507,23 @@ function Door.press(ray, kind)
         screen:pointer(kind, hit.uv.x * screen.width / screen.scale, hit.uv.y * screen.height / screen.scale)
     end
 end
+
+-- Screen readers find the buttons of the panel where its corners land on the screen, which follow the camera in every frame.
+function Door.place(camera)
+    local corners = {}
+    for index, corner in ipairs({m.vec3(-0.8, 2, -2), m.vec3(0.8, 2, -2), m.vec3(0.8, 1, -2), m.vec3(-0.8, 1, -2)}) do
+        local x, y, depth = camera:project(corner)
+        if depth <= 0 then
+            screen.screenCorners = nil
+            return
+        end
+        corners[index] = m.vec2(x, y)
+    end
+    screen.screenCorners = corners
+end
 ```
 
-C++ code makes a surface with `ui::Ui::createSurface`, from `ui::Surface::Options` or from a `std::shared_ptr<platform::Output>`, mounts a GUI on it with the `mount` that takes a `ui::Surface&`, hands it a pointer with `ui::Surface::pointer` and gives it the keys with `ui::Ui::setFocusedSurface`.
+C++ code makes a surface with `ui::Ui::createSurface`, from `ui::Surface::Options` or from a `std::shared_ptr<platform::Output>`, mounts a GUI on it with the `mount` that takes a `ui::Surface&`, hands it a pointer with `ui::Surface::pointer`, gives it the keys with `ui::Ui::setFocusedSurface` and tells screen readers where it shows with `ui::Surface::setScreenCorners` or that it decorates with `ui::Surface::setDecorative`.
 
 ### Layers and drawing order
 

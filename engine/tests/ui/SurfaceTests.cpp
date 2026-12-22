@@ -1,18 +1,25 @@
 #include <gtest/gtest.h>
 
+#include <array>
 #include <cstdint>
+#include <limits>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/gpu/Surface.hpp"
+#include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/platform/Accessibility.hpp"
+#include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/platform/Display.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Output.hpp"
@@ -45,6 +52,23 @@ class SurfaceTest : public ::testing::Test, public test::UiFixture {
 
     [[nodiscard]] static bool hasFocus(const Gui& gui, std::string_view id) {
         return getComponent(gui, id).getInteraction().has(InteractionState::State::Focused);
+    }
+
+    // The button of the tree of screen readers with the label, as the platform received it.
+    [[nodiscard]] std::optional<platform::AccessibilityElement> findButton(std::string_view label) {
+        for (const platform::AccessibilityElement& element : getEngine().getAccessibility().getElements()) {
+            if (element.role == platform::AccessibilityElement::Role::Button && element.label == label) {
+                return element;
+            }
+        }
+
+        return std::nullopt;
+    }
+
+    // Where a rectangle in design coordinates of the screen lands in framebuffer pixels of the window.
+    [[nodiscard]] math::Rect2D toScreen(const math::Rect2D& rect) {
+        const graphics::Viewport& viewport = getEngine().getService<graphics::Viewport>();
+        return math::Rect2D::fromMinMax(viewport.toFramebuffer(rect.getMin()), viewport.toFramebuffer(rect.getMax()));
     }
 
     static constexpr std::string_view kTwoButtons = R"({"kind": "column", "children": [{"kind": "button", "id": "one", "text": "One", "autofocus": true}, {"kind": "button", "id": "two", "text": "Two"}]})";
@@ -136,6 +160,52 @@ TEST_F(SurfaceTest, ShowsAGuiOnAnOutputWithTheInputOfItsWindow) {
 }
 
 // A surface checks its shape before it makes its target.
+// Screen readers find the elements of a surface of a render target where the app shows its target on the screen, act on them through the focus of the surface, and leave out a surface that shows nowhere or only decorates.
+TEST_F(SurfaceTest, GivesScreenReadersTheElementsOfASurfaceWhereItShowsOnTheScreen) {
+    static_cast<void>(mount(R"({"kind": "label", "text": "Screen"})"));
+    const std::shared_ptr<Surface> surface = getUi().createSurface({.width = 400, .height = 200, .scale = 2.0F});
+    const std::shared_ptr<Gui> panel = mountOn(*surface, std::string(kTwoButtons));
+    getEngine().getAccessibility().setTreeEnabled(true);
+    frames(2);
+    EXPECT_FALSE(findButton("Two").has_value());
+
+    // The surface of 200 by 100 units shows on the screen at twice its size, from the design point 100, 50.
+    surface->setScreenCorners(std::array<math::Vec2, 4>{math::Vec2{100.0F, 50.0F}, math::Vec2{500.0F, 50.0F}, math::Vec2{500.0F, 250.0F}, math::Vec2{100.0F, 250.0F}});
+    frames(2);
+    const std::optional<platform::AccessibilityElement> two = findButton("Two");
+    ASSERT_TRUE(two.has_value());
+    const math::Rect2D bounds = getBounds(*panel, "two");
+    const math::Rect2D expected = toScreen({100.0F + bounds.x * 2.0F, 50.0F + bounds.y * 2.0F, bounds.width * 2.0F, bounds.height * 2.0F});
+    EXPECT_NEAR(two->box.x, expected.x, 0.01F);
+    EXPECT_NEAR(two->box.y, expected.y, 0.01F);
+    EXPECT_NEAR(two->box.width, expected.width, 0.01F);
+    EXPECT_NEAR(two->box.height, expected.height, 0.01F);
+
+    getEngine().getAccessibility().perform({.element = two->id});
+    frames(2);
+    EXPECT_EQ(getLastEvent().id + ":" + getLastEvent().name, "two:click");
+
+    // The keys of the surface put the focus of the screen reader on the element that holds the focus of the surface.
+    getUi().setFocusedSurface(surface.get());
+    frames(2);
+    const std::optional<platform::AccessibilityElement> focused = findButton(hasFocus(*panel, "one") ? "One" : "Two");
+    ASSERT_TRUE(focused.has_value());
+    EXPECT_EQ(getEngine().getAccessibility().getFocused(), focused->id);
+
+    // Corners that cross each other make no shape on the screen, and a decoration gives no elements.
+    surface->setScreenCorners(std::array<math::Vec2, 4>{math::Vec2{100.0F, 50.0F}, math::Vec2{500.0F, 250.0F}, math::Vec2{500.0F, 50.0F}, math::Vec2{100.0F, 250.0F}});
+    frames(2);
+    EXPECT_FALSE(findButton("Two").has_value());
+
+    surface->setScreenCorners(std::array<math::Vec2, 4>{math::Vec2{100.0F, 50.0F}, math::Vec2{500.0F, 50.0F}, math::Vec2{500.0F, 250.0F}, math::Vec2{100.0F, 250.0F}});
+    surface->setDecorative(true);
+    frames(2);
+    EXPECT_FALSE(findButton("Two").has_value());
+
+    const float nan = std::numeric_limits<float>::quiet_NaN();
+    EXPECT_THROW(surface->setScreenCorners(std::array<math::Vec2, 4>{math::Vec2{nan, 0.0F}, math::Vec2{}, math::Vec2{}, math::Vec2{}}), std::invalid_argument);
+}
+
 TEST_F(SurfaceTest, RefusesAShapeWithoutRoom) {
     EXPECT_THROW(static_cast<void>(getUi().createSurface({.width = 0, .height = 100})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(getUi().createSurface({.width = Surface::kMaxSide + 1, .height = 100})), std::invalid_argument);

@@ -74,6 +74,25 @@ TEST_F(SurfaceTest, HandsTheKeysToTheSurfaceThatHoldsThem) {
     EXPECT_EQ(fixture.lua("return tostring(screen:states('second').focused) .. ' ' .. tostring(panel:states('two').focused) .. ' ' .. tostring(surface.focused)"), "true true false");
 }
 
+TEST_F(SurfaceTest, KeepsWhereTheTargetShowsOnTheScreenAndWhetherItDecorates) {
+    // clang-format off
+    fixture.runLua(R"(
+        ui = require('haylen.ui')
+        m = require('haylen.math')
+        surface = ui.newSurface({width = 400, height = 200, decorative = true})
+        before = tostring(surface.screenCorners)
+        surface.screenCorners = {m.vec2(10, 20), m.vec2(410, 20), {x = 410, y = 220}, m.vec2(10, 220)}
+        corners = surface.screenCorners
+    )");
+    // clang-format on
+    EXPECT_EQ(fixture.lua("return tostring(surface.decorative) .. ' ' .. before"), "true nil");
+    EXPECT_EQ(fixture.lua("return #corners .. ' ' .. corners[1].x .. ' ' .. corners[3].y .. ' ' .. corners[4].x"), "4 10.0 220.0 10.0");
+    fixture.runLua("surface.decorative = false surface.screenCorners = nil");
+    EXPECT_EQ(fixture.lua("return tostring(surface.decorative) .. ' ' .. tostring(surface.screenCorners)"), "false nil");
+    EXPECT_EQ(fixture.lua("return select(2, pcall(function() surface.screenCorners = {m.vec2(0, 0)} end))"), "The \"screenCorners\" of a surface are four points, the corners of its target on the screen from the top left one clockwise, or nil.");
+    EXPECT_EQ(fixture.lua("return select(2, pcall(function() surface.screenCorners = {m.vec2(0 / 0, 0), m.vec2(0, 0), m.vec2(0, 0), m.vec2(0, 0)} end))"), "The corners of a surface of the UI on the screen must be finite.");
+}
+
 TEST_F(SurfaceTest, RefusesWrongShapesAndValues) {
     fixture.runLua("ui = require('haylen.ui')");
     EXPECT_EQ(fixture.lua("return select(2, pcall(ui.newSurface))"), "Give \"ui.newSurface\" a \"width\" and a \"height\" in pixels, or an \"output\".");

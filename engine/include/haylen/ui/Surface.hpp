@@ -1,6 +1,8 @@
 #pragma once
 
+#include <array>
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "haylen/graphics/RenderTarget.hpp"
@@ -65,6 +67,20 @@ class Surface final {
         options.clear = value;
     }
 
+    // Whether screen readers leave the GUIs of the surface out, such as a picture that only decorates a wall of a 3D world, which a surface is not by default.
+    [[nodiscard]] bool isDecorative() const noexcept {
+        return decorative;
+    }
+    void setDecorative(bool value) noexcept {
+        decorative = value;
+    }
+
+    // The corners of the place where the app shows the target of a surface of a render target on the screen, in the design coordinates of the screen from the top left corner of the target clockwise, such as where a camera projects the corners of a panel of a 3D world, or empty while the target shows nowhere on the screen. Screen readers find the elements of the GUIs of the surface there. Throws `std::invalid_argument` for a corner that is not finite, and `std::logic_error` for the surface of an output, which shows on its own display.
+    [[nodiscard]] const std::optional<std::array<math::Vec2, 4>>& getScreenCorners() const noexcept {
+        return screenCorners;
+    }
+    void setScreenCorners(const std::optional<std::array<math::Vec2, 4>>& value);
+
     // Gives a surface of a render target a new size in pixels, scale and safe area, with a new target. Throws `std::invalid_argument` as the constructor does, and `std::logic_error` for the surface of an output, whose output sets them.
     void reshape(const Options& value);
 
@@ -88,6 +104,8 @@ class Surface final {
     std::shared_ptr<platform::Output> output;
     graphics::RenderTarget target;
     std::vector<PointerEvent> pointers;
+    std::optional<std::array<math::Vec2, 4>> screenCorners;
+    bool decorative = false;
     bool closed = false;
 };
 

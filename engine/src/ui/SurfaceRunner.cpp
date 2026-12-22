@@ -1,6 +1,8 @@
 #include "ui/SurfaceRunner.hpp"
 
 #include <algorithm>
+#include <array>
+#include <optional>
 #include <tuple>
 #include <utility>
 
@@ -15,7 +17,10 @@
 #include "haylen/text/TextPlugin.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/GuiHandover.hpp"
+#include "haylen/ui/accessibility/AccessibilityTree.hpp"
 #include "haylen/viewport/ScalingPolicy.hpp"
+#include "ui/AccessibilityActions.hpp"
+#include "ui/SurfaceProjection.hpp"
 #include "ui/editing/TextSession.hpp"
 
 namespace haylen::ui {
@@ -72,9 +77,13 @@ void SurfaceRunner::handleInput() {
     guiLayer->advance(elapsed);
 }
 
-// A surface that does not hold the keys reads the navigation of the player as idle, so only its pointers move its focus.
-void SurfaceRunner::beginFrame(core::Engine& engine, const Frame& frame, bool holdsKeys) {
+// A surface that does not hold the keys reads the navigation of the player as idle, so only its pointers move its focus. Only a surface of a render target, which the app shows on the screen, builds elements for the tree of the screen.
+void SurfaceRunner::beginFrame(core::Engine& engine, const Frame& frame, bool holdsKeys, bool describing) {
     drawing = surface->getTarget().isValid();
+    keys = holdsKeys;
+    AccessibilityTree& tree = context->getAccessibility();
+    tree.setEnabled(drawing && describing && !surface->isDecorative() && !surface->getOutput());
+    tree.beginFrame();
     if (!drawing) {
         return;
     }
@@ -137,7 +146,34 @@ void SurfaceRunner::draw(std::span<const GuiHost::Mounted> guis, graphics2d::Ren
     context->endPane();
     focus.endDraw();
     guiLayer->endShowing(context->getFrame());
+    if (context->getAccessibility().isEnabled()) {
+        context->getAccessibility().endFrame(keys ? focus.getFocusedTarget() : 0);
+    }
+
     backend.renderInto(renderer, surface->getTarget(), surface->getClearColor());
+}
+
+bool SurfaceRunner::perform(const platform::Accessibility::Request& request) {
+    return AccessibilityActions::perform(request, context->getAccessibility(), focus, backend.getTextSession(), context->isRightToLeft());
+}
+
+// The corners come in the design coordinates of the screen, and the elements of the surface lie in its UI units, so each box goes through the perspective of the corners into the UI coordinates of the screen.
+void SurfaceRunner::showOnScreen(AccessibilityTree& screen, const Backend& screenBackend) const {
+    const std::optional<std::array<math::Vec2, 4>>& corners = surface->getScreenCorners();
+    AccessibilityTree& tree = context->getAccessibility();
+    if (!corners || !tree.isEnabled()) {
+        return;
+    }
+
+    const std::array<math::Vec2, 4> shown{screenBackend.toUi((*corners)[0]), screenBackend.toUi((*corners)[1]), screenBackend.toUi((*corners)[2]), screenBackend.toUi((*corners)[3])};
+    const std::optional<SurfaceProjection> projection = SurfaceProjection::make(surface->getSize(), shown);
+    if (!projection) {
+        return;
+    }
+
+    for (const platform::AccessibilityElement& element : tree.getElements()) {
+        screen.adopt(element, projection->map(element.box), projection->map(element.bounds));
+    }
 }
 
 void SurfaceRunner::showTheme(const Theme& theme, const Theme::Changes& changes, ComponentRegistry& components) {

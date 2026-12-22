@@ -335,6 +335,32 @@ void AccessibilityTree::endHidden() {
     levels.pop_back();
 }
 
+void AccessibilityTree::adopt(const Element& element, const math::Rect2D& box, const math::Rect2D& bounds) {
+    if (!enabled) {
+        return;
+    }
+
+    // The strings and the runs of text take the new values into the room they already hold, so a frame like the last allocates nothing.
+    Element& adopted = next();
+    adopted.id = element.id;
+    adopted.parent = element.parent;
+    adopted.bounds = bounds;
+    adopted.box = box;
+    adopted.offset = {};
+    adopted.role = element.role;
+    adopted.label.assign(element.label);
+    adopted.value.assign(element.value);
+    adopted.hint.assign(element.hint);
+    adopted.states = element.states;
+    adopted.actions = element.actions;
+    adopted.live = element.live;
+    adopted.nativeView = element.nativeView;
+    adopted.text = element.text;
+    if ((element.states & Element::Focused) != 0) {
+        focused = element.id;
+    }
+}
+
 void AccessibilityTree::endFrame(ItemStack::Id focusedItem) {
     pressed = 0;
     if (focusedItem == 0) {
@@ -378,19 +404,12 @@ std::optional<ItemStack::Id> AccessibilityTree::findTarget(std::uint64_t element
 // The bounds clamp into the clip of the window, which keeps the part that shows and turns bounds wholly outside it into a line on its nearest edge. Nodes that the transforms of the window scale to nothing show nowhere, so their element has no area.
 // The box of an element inside the content of an element that clips its children stays whole, since the screen reader cuts it there, so a scroll leaves it as it was. Any other clip cuts the box as it cuts the bounds.
 Element& AccessibilityTree::add(const Context& context, std::uint64_t id, const math::Rect2D& bounds) {
-    if (count == elements.size()) {
-        elements.emplace_back();
-        targets.push_back(0);
-        buttons.push_back(0);
-        provided.emplace_back();
-    }
-
     const std::optional<math::Rect2D> clip = context.getClip();
     const math::Rect2D shown = clip ? math::Rect2D::fromMinMax(clip->clamp(bounds.getMin()), clip->clamp(bounds.getMax())) : math::Rect2D{bounds.getCenter().x, bounds.getCenter().y, 0.0F, 0.0F};
     const Level* clipping = findClipping();
     const bool whole = clip && clipping != nullptr && clipping->contentClip && isSameClip(*clip, *clipping->contentClip);
 
-    Element& element = elements[count];
+    Element& element = next();
     element.id = id;
     element.parent = getParent();
     element.bounds = shown;
@@ -403,16 +422,27 @@ Element& AccessibilityTree::add(const Context& context, std::uint64_t id, const 
     element.states = 0;
     element.actions = 0;
     element.live = Element::Live::Off;
+    element.nativeView = 0;
     element.text.graphemes.clear();
     element.text.wordStarts.clear();
     element.text.lineStarts.clear();
     element.text.selectionStart = 0;
     element.text.selectionEnd = 0;
+    return element;
+}
+
+Element& AccessibilityTree::next() {
+    if (count == elements.size()) {
+        elements.emplace_back();
+        targets.push_back(0);
+        buttons.push_back(0);
+        provided.emplace_back();
+    }
+
     targets[count] = 0;
     buttons[count] = 0;
     provided[count].reset();
-    ++count;
-    return element;
+    return elements[count++];
 }
 
 std::uint64_t AccessibilityTree::getNode() const noexcept {

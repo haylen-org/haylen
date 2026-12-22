@@ -4632,10 +4632,11 @@ Returns a [`Surface`](#surface), a place besides the screen where GUIs draw, wit
 | `scale` | number | `1` | The pixels of one UI unit, so a surface of 400 by 200 pixels at the scale 2 lays its GUIs out in 200 by 100 units. |
 | `safeInsets` | number or table | `0` | The insets of the safe area in UI units, one number for every side or a table with `left`, `top`, `right` and `bottom`, where the GUIs of the `'safe'` placement lay out. |
 | `clearColor` | color | transparent, or the clear color of the output | The color that the target clears to before the GUIs draw. |
+| `decorative` | boolean | `false` | Whether screen readers leave the GUIs of the surface out, as [`surface.decorative`](#surfacedecorative) describes. |
 | `output` | [`Output`](display.md#output) | none | The output that the surface shows, which takes no `width`, `height`, `scale` or `safeInsets`. |
 | `owner` | table or userdata | the default owner | Closes the surface when the owner is released, like the other [owners of `haylen.events`](events.md#owners). |
 
-A surface ends when its owner ends, when `surface:close()` closes it or when its output closes, and its GUIs then unmount in the next update. A surface shows no native views, whose nodes draw their placeholders there, and a field that edits on a surface takes the keys of the surface that holds them, with the handles and the edit menu of the UI. An output shows one surface at a time.
+A surface ends when its owner ends, when `surface:close()` closes it or when its output closes, and its GUIs then unmount in the next update. Screen readers find the GUIs of a surface of a render target where [`surface.screenCorners`](#surfacescreencorners) says the target shows on the screen. A surface shows no native views, whose nodes draw their placeholders there, and a field that edits on a surface takes the keys of the surface that holds them, with the handles and the edit menu of the UI. An output shows one surface at a time.
 
 ```lua
 local ui = require('haylen.ui')
@@ -6890,6 +6891,23 @@ terminal.focused = true
 
 A readable and writable color that the target clears to before the GUIs draw.
 
+#### surface.decorative
+
+A readable and writable boolean, `false` at first, or the `decorative` option of `ui.newSurface`. A decorative surface gives [screen readers](accessibility.md#screen-readers) no elements, such as a picture that only decorates a wall of a 3D world.
+
+#### surface.screenCorners
+
+A readable and writable list of four `Vec2`, or `nil` at first: the corners of the place where the app shows the target of a surface of a render target on the screen, in the design coordinates of the screen, from the top left corner of the target clockwise. [Screen readers](accessibility.md#screen-readers) find the elements of the GUIs of the surface there, each one in the box on the screen that holds its corners through the perspective of the four corners. A panel of a 3D world gives the corners that its camera projects in every frame that it moves, and `nil` while it shows nowhere, such as behind the camera. Corners that make no convex shape, such as those of a panel seen edge on, give no elements. A list that is not four points raises `The "screenCorners" of a surface are four points, the corners of its target on the screen from the top left one clockwise, or nil.`, a corner that is not finite raises `The corners of a surface of the UI on the screen must be finite.`, and a surface of an output, which shows on its own display, raises `The surface of an output shows on its own display, so it has no corners on the screen.`.
+
+```lua
+local m = require('haylen.math')
+local ui = require('haylen.ui')
+
+local terminal = ui.newSurface({width = 640, height = 400})
+-- The panel shows the target over the design area from the point 200, 100 at a size of 640 by 400.
+terminal.screenCorners = {m.vec2(200, 100), m.vec2(840, 100), m.vec2(840, 500), m.vec2(200, 500)}
+```
+
 ## UiModel
 
 A `UiModel`, named `haylen.UiModel` in messages, holds the fields that [`ui.model`](#uimodelfields) gives it for the GUIs that bind them. Its fields read and write by their names, such as `settings.volume`, and a field that the model does not hold reads as `nil`. Writing a field changes every node that binds it before the next drawing of its GUI, and writing the value that the field already holds changes nothing. A field holds a boolean, a number, a string or a table of them, and any other value, such as a function, raises `The field "<field>" of a model of the UI takes a boolean, a number, a string or a table of them, not a <type>.`. Writing a field named `on` raises the error of `ui.model`. One model serves any number of GUIs, such as a form and the summary of its values.
@@ -6988,6 +7006,9 @@ tween.to(menu:transform('play'), 0.4, {scale = math2d.vec2(1.1, 1.1)}, {repeatCo
 | `The safe insets of a surface of the UI are numbers of 0 or more that leave room inside the surface.` | Raised by `ui.newSurface` and `surface:reshape` for wrong `safeInsets`. |
 | `A surface of an output takes its size, scale and safe area from the output, so leave out "width", "height", "scale" and "safeInsets".` | Raised by `ui.newSurface` for an `output` with a shape. |
 | `The output shows another surface of the UI. Close that surface first.` | Raised by `ui.newSurface` for an output that another surface shows. |
+| `The "screenCorners" of a surface are four points, the corners of its target on the screen from the top left one clockwise, or nil.` | Raised by `surface.screenCorners` for any other value. |
+| `The corners of a surface of the UI on the screen must be finite.` | Raised by `surface.screenCorners` for a corner that is not finite. |
+| `The surface of an output shows on its own display, so it has no corners on the screen.` | Raised by `surface.screenCorners` for a surface of an output. |
 | `The surface is not open in the UI. Make it with "ui.newSurface" and mount before it closes.` | Raised by `ui.mount` and `surface.focused` for a surface that closed. |
 | `The "surface" option must be a surface that "ui.newSurface" made.` | Raised by `ui.mount` for any other value. |
 | `The position of a pointer on a surface of the UI must be finite.` | Raised by `surface:pointer`. |

@@ -31,7 +31,7 @@ class SurfaceBinding final {
     [[nodiscard]] static std::shared_ptr<haylen::ui::Surface> toSurface(lua_State* L, int index);
 
   private:
-    static constexpr std::array<std::string_view, 7> kOptions{"width", "height", "scale", "safeInsets", "clearColor", "output", "owner"};
+    static constexpr std::array<std::string_view, 8> kOptions{"width", "height", "scale", "safeInsets", "clearColor", "decorative", "output", "owner"};
     static constexpr std::array<std::string_view, 4> kShapeOptions{"width", "height", "scale", "safeInsets"};
     static constexpr std::array<std::string_view, 5> kPointerOptions{"id", "device", "button", "scrollX", "scrollY"};
 
@@ -48,6 +48,10 @@ class SurfaceBinding final {
     static int setFocused(lua_State* L);
     static int clearColor(lua_State* L);
     static int setClearColor(lua_State* L);
+    static int decorative(lua_State* L);
+    static int setDecorative(lua_State* L);
+    static int screenCorners(lua_State* L);
+    static int setScreenCorners(lua_State* L);
     static int pointer(lua_State* L);
     static int reshape(lua_State* L);
     static int close(lua_State* L);

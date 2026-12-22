@@ -64,6 +64,7 @@
 #include "haylen/ui/style/Effects.hpp"
 #include "haylen/ui/style/Shadow.hpp"
 #include "haylen/ui/style/TextStyle.hpp"
+#include "ui/AccessibilityActions.hpp"
 #include "ui/GuiHost.hpp"
 #include "ui/MessageView.hpp"
 #include "ui/PixelReads.hpp"
@@ -446,48 +447,20 @@ void Ui::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
 
     const ui::SurfaceRunner::Frame frame{.delta = delta, .elapsed = elapsed, .navigation = navigationInput, .textCurve = textCurve, .conditions = conditions, .direction = resolved, .language = language, .longPressDuration = longPressDuration};
     for (const std::unique_ptr<ui::SurfaceRunner>& runner : surfaces) {
-        runner->beginFrame(engine, frame, runner.get() == focusedSurface);
+        runner->beginFrame(engine, frame, runner.get() == focusedSurface, tree.isEnabled());
     }
 }
 
-// A button that takes no focus hears its press while it draws, and the actions on the other elements reach their focus targets. A selection and a new text reach a field as it draws next, as a value that the system filled into it does.
+// An action reaches the element of the screen or of the surface whose tree holds it.
 void Ui::perform(const platform::Accessibility::Request& request) {
-    using Element = platform::AccessibilityElement;
-    ui::AccessibilityTree& tree = context->getAccessibility();
-    if (tree.performProvided(request.element, request.action)) {
+    if (ui::AccessibilityActions::perform(request, context->getAccessibility(), focus, backend->getTextSession(), context->isRightToLeft())) {
         return;
     }
 
-    if (request.action == Element::Activate && tree.press(request.element)) {
-        return;
-    }
-
-    const std::optional<ItemStack::Id> target = tree.findTarget(request.element);
-    if (!target) {
-        return;
-    }
-
-    const ui::FocusDirection increase = context->isRightToLeft() ? ui::FocusDirection::Left : ui::FocusDirection::Right;
-    const ui::FocusDirection decrease = context->isRightToLeft() ? ui::FocusDirection::Right : ui::FocusDirection::Left;
-    switch (request.action) {
-    case Element::Focus:
-        (void)focus.focusTarget(*target);
-        break;
-    case Element::Activate:
-        (void)focus.pressTarget(*target);
-        break;
-    case Element::Increment:
-        (void)focus.stepTarget(*target, increase);
-        break;
-    case Element::Decrement:
-        (void)focus.stepTarget(*target, decrease);
-        break;
-    case Element::SetSelection:
-        backend->getTextSession().requestSelection(*target, request.selectionStart, request.selectionEnd);
-        break;
-    case Element::ReplaceText:
-        backend->getTextSession().requestReplacement({.field = *target, .start = request.selectionStart, .end = request.selectionEnd, .text = request.text});
-        break;
+    for (const std::unique_ptr<ui::SurfaceRunner>& runner : surfaces) {
+        if (runner->perform(request)) {
+            return;
+        }
     }
 }
 
@@ -502,14 +475,18 @@ void Ui::endFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     }
 }
 
-// The tree goes to the platform in framebuffer pixels, which screen readers outline on the screen, and the offsets of the areas that scroll take the same scale without the move of the origin.
+// The tree goes to the platform in framebuffer pixels, which screen readers outline on the screen, and the offsets of the areas that scroll take the same scale without the move of the origin. The elements of the surfaces that the app shows on the screen join it where they show, and the focus of the surface that holds the keys is the focus of the tree.
 void Ui::publishAccessibility(core::Engine& engine) {
     ui::AccessibilityTree& tree = context->getAccessibility();
     if (!tree.isEnabled()) {
         return;
     }
 
-    tree.endFrame(focus.getFocusedTarget());
+    tree.endFrame(focusedSurface != nullptr ? 0 : focus.getFocusedTarget());
+    for (const std::unique_ptr<ui::SurfaceRunner>& runner : surfaces) {
+        runner->showOnScreen(tree, *backend);
+    }
+
     const graphics::Viewport& viewport = engine.getService<graphics::Viewport>();
     const math::Vec2 origin = viewport.toFramebuffer(backend->toDesign({}));
     for (platform::AccessibilityElement& element : tree.getElements()) {

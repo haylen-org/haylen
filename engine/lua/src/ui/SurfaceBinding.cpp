@@ -2,6 +2,8 @@
 
 #include <lua.hpp>
 
+#include <array>
+#include <cstddef>
 #include <optional>
 
 #include "haylen/core/Lifetime.hpp"
@@ -18,7 +20,7 @@
 
 namespace haylen::lua::ui {
 
-// Makes a surface with `ui.newSurface({width, height[, scale, safeInsets, clearColor, owner]})` for a render target of that many pixels, or `ui.newSurface({output[, clearColor, owner]})` for an output that `display.open` opened. The surface ends with its owner, or with the default owner without one.
+// Makes a surface with `ui.newSurface({width, height[, scale, safeInsets, clearColor, decorative, owner]})` for a render target of that many pixels, or `ui.newSurface({output[, clearColor, decorative, owner]})` for an output that `display.open` opened. The surface ends with its owner, or with the default owner without one.
 int SurfaceBinding::create(lua_State* L) {
     const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kOptions});
     if (!fields) {
@@ -50,6 +52,9 @@ int SurfaceBinding::create(lua_State* L) {
         lua_pop(L, 1);
     }
 
+    bool decorative = false;
+    fields->read("decorative", decorative);
+    surface->setDecorative(decorative);
     lua::Userdata::emplace<haylen::ui::Surface>(L, std::move(surface));
     return 1;
 }
@@ -150,6 +155,55 @@ int SurfaceBinding::setClearColor(lua_State* L) {
     return 0;
 }
 
+int SurfaceBinding::decorative(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<haylen::ui::Surface>(L, 1).isDecorative());
+    return 1;
+}
+
+int SurfaceBinding::setDecorative(lua_State* L) {
+    lua::Userdata::check<haylen::ui::Surface>(L, 1).setDecorative(lua::Stack::read<bool>(L, 3));
+    return 0;
+}
+
+// The corners are a list of four points from the top left corner of the target clockwise, or `nil` while the target shows nowhere on the screen.
+int SurfaceBinding::screenCorners(lua_State* L) {
+    const std::optional<std::array<haylen::math::Vec2, 4>>& corners = lua::Userdata::check<haylen::ui::Surface>(L, 1).getScreenCorners();
+    if (!corners) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    lua_createtable(L, 4, 0);
+    for (std::size_t index = 0; index < corners->size(); ++index) {
+        lua::Stack::push(L, (*corners)[index]);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    return 1;
+}
+
+int SurfaceBinding::setScreenCorners(lua_State* L) {
+    haylen::ui::Surface& surface = lua::Userdata::check<haylen::ui::Surface>(L, 1);
+    if (lua_isnil(L, 3)) {
+        surface.setScreenCorners(std::nullopt);
+        return 0;
+    }
+
+    if (!lua_istable(L, 3) || lua_rawlen(L, 3) != 4) {
+        return luaL_error(L, "The \"screenCorners\" of a surface are four points, the corners of its target on the screen from the top left one clockwise, or nil.");
+    }
+
+    std::array<haylen::math::Vec2, 4> corners{};
+    for (std::size_t index = 0; index < corners.size(); ++index) {
+        lua_rawgeti(L, 3, static_cast<lua_Integer>(index + 1));
+        corners[index] = lua::Stack::read<haylen::math::Vec2>(L, -1);
+        lua_pop(L, 1);
+    }
+
+    surface.setScreenCorners(corners);
+    return 0;
+}
+
 // Hands the surface a pointer with `surface:pointer(kind, x, y[, {id, device, button, scrollX, scrollY}])` at a place in its UI units, such as where a ray from the camera meets a panel that shows the surface.
 int SurfaceBinding::pointer(lua_State* L) {
     haylen::ui::Surface& surface = lua::Userdata::check<haylen::ui::Surface>(L, 1);
@@ -207,6 +261,8 @@ void SurfaceBinding::install(lua_State* L) {
         .property("closed", &closed)
         .property("focused", &focused, &lua::Binding::native<&setFocused>)
         .property("clearColor", &clearColor, &lua::Binding::native<&setClearColor>)
+        .property("decorative", &decorative, &lua::Binding::native<&setDecorative>)
+        .property("screenCorners", &screenCorners, &lua::Binding::native<&setScreenCorners>)
         .function("pointer", &lua::Binding::native<&pointer>)
         .function("reshape", &lua::Binding::native<&reshape>)
         .function("close", &lua::Binding::native<&close>)
