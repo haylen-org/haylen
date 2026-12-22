@@ -1,0 +1,341 @@
+#include "3d/graphics/ModelCopies3D.hpp"
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <span>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "3d/graphics/MeshComponent3D.hpp"
+#include "haylen/core/Log.hpp"
+#include "haylen/nodes/Component.hpp"
+#include "haylen/nodes/ComponentStore.hpp"
+#include "haylen/nodes/Node.hpp"
+#include "haylen/nodes/NodeTree.hpp"
+
+namespace haylen::graphics3d {
+
+// The copies that went leave the list as copies join it, so it never holds more than twice the copies that live.
+nodes3d::Node3D ModelCopies3D::instantiate(const Model3D& model, nodes3d::NodeTree3D& tree, const nodes3d::Node3D& parent, nodes3d::NodeProperties3D properties) {
+    std::vector<nodes3d::Node3D> placed;
+    const nodes3d::Node3D root = ModelInstancer3D::instantiate(model, tree, parent, std::move(properties), types, placed);
+    if (copies.size() == copies.capacity()) {
+        std::erase_if(copies, [](const Copy& copy) { return copy.alive.expired() || !copy.root.isValid(); });
+    }
+
+    copies.push_back({.state = model.state.get(), .alive = model.state, .root = root, .nodes = std::move(placed)});
+    return root;
+}
+
+// The content that the model had stays only in `previous` while its copies and the trees move to the new one.
+void ModelCopies3D::reload(Model3D& model, Model3D fresh, nodes::NodesPlugin* nodes) {
+    const Model3D previous = model.take(std::move(fresh));
+    const Change change(previous, model, types);
+    std::erase_if(copies, [](const Copy& copy) { return copy.alive.expired() || !copy.root.isValid(); });
+    for (Copy& copy : copies) {
+        if (copy.state == model.state.get()) {
+            change.refreshCopy(copy);
+        }
+    }
+
+    if (nodes != nullptr) {
+        nodes->forEachTree(false, [&change](nodes::NodeTree& tree) { change.refreshTree(tree); });
+    }
+}
+
+ModelCopies3D::Change::Change(const Model3D& previous, const Model3D& current, const ModelInstancer3D::Types& kinds) : before(previous), after(current), types(kinds), previousKeys(getKeys(previous)), currentKeys(getKeys(current)) {
+    for (std::size_t node = 0; node < previousKeys.size(); ++node) {
+        previousNodes.emplace(previousKeys[node], node);
+    }
+
+    for (std::size_t node = 0; node < currentKeys.size(); ++node) {
+        currentNodes.emplace(currentKeys[node], node);
+    }
+}
+
+// The nodes that the file lost go first, then the nodes that stay take their parts of the new file, and the nodes that the file gained join last, under the nodes of their parents.
+void ModelCopies3D::Change::refreshCopy(Copy& copy) const {
+    std::vector<nodes3d::Node3D> placed(after.getNodes().size());
+    removeNodes(copy, placed);
+    placeNodes(copy, placed);
+    copy.nodes = std::move(placed);
+    if (types.animator && (after.getSkeleton() || !after.getClips().empty()) && !copy.root.findComponent(types.animator).isValid()) {
+        addAnimator(copy.root);
+    }
+}
+
+// A node that turned into a bone or stopped being one keeps what it was, since its place in the copy changes with it.
+void ModelCopies3D::Change::removeNodes(Copy& copy, std::vector<nodes3d::Node3D>& placed) const {
+    for (std::size_t from = 0; from < copy.nodes.size() && from < previousKeys.size(); ++from) {
+        nodes3d::Node3D& node = copy.nodes[from];
+        const auto found = currentNodes.find(previousKeys[from]);
+        if (found == currentNodes.end()) {
+            if (node.isValid()) {
+                node.destroy();
+            }
+
+            continue;
+        }
+
+        const std::size_t to = found->second;
+        if (before.getNodes()[from].bone != after.getNodes()[to].bone) {
+            core::Log::warning("The node \"{}\" of the model \"{}\" turned into a bone or stopped being one, so the copies of the model keep it as it was. Place the model again to show it.", previousKeys[from], after.getFile());
+            continue;
+        }
+
+        if (node.isValid()) {
+            placed[to] = node;
+            refreshNode(from, to, node);
+        }
+    }
+}
+
+// The nodes join in the order of a walk from the roots of the file, so a node that the file gained joins under the node of its parent, and its new descendants join with it. A bone that gained a mesh, a camera or a light gains the node that follows it.
+void ModelCopies3D::Change::placeNodes(const Copy& copy, std::vector<nodes3d::Node3D>& placed) const {
+    const std::span<const ModelData3D::Node> nodes = after.getNodes();
+    std::vector<std::size_t> walk(after.getRoots().rbegin(), after.getRoots().rend());
+    while (!walk.empty()) {
+        const std::size_t node = walk.back();
+        walk.pop_back();
+        walk.insert(walk.end(), nodes[node].children.rbegin(), nodes[node].children.rend());
+        const auto known = previousNodes.find(currentKeys[node]);
+        const bool hasParts = nodes[node].mesh || nodes[node].camera || nodes[node].light;
+        const bool gainedFollower = known != previousNodes.end() && nodes[node].bone && before.getNodes()[known->second].bone && hasParts;
+        if (placed[node].isValid() || (known != previousNodes.end() && !gainedFollower)) {
+            continue;
+        }
+
+        const std::optional<std::size_t> parent = nodes[node].parent;
+        if (parent && !nodes[*parent].bone && !placed[*parent].isValid()) {
+            core::Log::warning("The node \"{}\" that the model \"{}\" gained hangs from a node that the app took out of a copy of the model, so that copy shows it once the app places the model again.", currentKeys[node], after.getFile());
+            continue;
+        }
+
+        ModelInstancer3D::placeNode(after, node, copy.root, types, placed);
+    }
+}
+
+// A node that stays keeps its transform and the components that the app gave it, and takes the parts of the new file: its mesh, and its camera and light once the file gains them, which the app may have changed since and so keep their values.
+void ModelCopies3D::Change::refreshNode(std::size_t from, std::size_t to, const nodes3d::Node3D& node) const {
+    const ModelData3D::Node& was = before.getNodes()[from];
+    const ModelData3D::Node& is = after.getNodes()[to];
+    refreshMesh(from, to, node);
+
+    nodes::Component camera = node.findComponent(types.camera);
+    if (is.camera && !camera.isValid()) {
+        ModelInstancer3D::addCamera(after, to, node, types);
+    } else if (!is.camera && was.camera && camera.isValid()) {
+        camera.remove();
+    }
+
+    nodes::Component light = node.findComponent(types.light);
+    if (is.light && !light.isValid()) {
+        ModelInstancer3D::addLight(after, to, node, types);
+    } else if (!is.light && was.light && light.isValid()) {
+        light.remove();
+    }
+}
+
+// The weights of the morph targets start again from those of the new file, unless the app changed them and the count of the targets stays.
+void ModelCopies3D::Change::refreshMesh(std::size_t from, std::size_t to, const nodes3d::Node3D& node) const {
+    const ModelData3D::Node& was = before.getNodes()[from];
+    const ModelData3D::Node& is = after.getNodes()[to];
+    nodes::Component component = node.findComponent(types.mesh);
+    if (!is.mesh) {
+        if (was.mesh && component.isValid()) {
+            component.remove();
+        }
+
+        return;
+    }
+
+    if (!component.isValid()) {
+        ModelInstancer3D::addMesh(after, to, node, types);
+        return;
+    }
+
+    const nodes::ComponentStore::Place place = node.getTree().getComponents().locate(node, *types.mesh);
+    const MeshComponent3D::Entry& entry = static_cast<const MeshComponent3D::Pool&>(place.pool).at(place.index);
+    const std::vector<float> held = entry.weights;
+    const std::vector<float> starts = getStartWeights(after, to);
+    const bool weightsKept = was.mesh && held != getStartWeights(before, from) && held.size() == starts.size();
+    const std::shared_ptr<const animation3d::Skin3D> skin = is.skin ? after.getSkins()[*is.skin] : nullptr;
+    const bool skinChanged = skin != entry.skin;
+    MeshComponent3D::setMesh(component, after.getMeshes()[*is.mesh], getMaterials(*is.mesh, entry.materials));
+    if (skinChanged) {
+        MeshComponent3D::setSkin(component, skin);
+    }
+
+    MeshComponent3D::setMorphWeights(component, weightsKept ? held : starts);
+}
+
+void ModelCopies3D::Change::refreshTree(nodes::NodeTree& tree) const {
+    nodes::ComponentStore& components = tree.getComponents();
+    for (std::size_t place = 0; place < components.getColumnCount(); ++place) {
+        const nodes::ComponentStore::Column column = components.getColumn(place);
+        const nodes::ComponentType* type = &column.pool.getType();
+        if (type == types.mesh.get()) {
+            refreshMeshes(column.pool);
+            continue;
+        }
+
+        if (type != types.animator.get()) {
+            continue;
+        }
+
+        for (std::size_t slot = 0; slot < column.indices.size(); ++slot) {
+            if (column.indices[slot] != nodes::ComponentStore::kAbsent) {
+                const nodes::Node node = tree.getNodeAt(static_cast<std::uint32_t>(slot));
+                refreshAnimator(animation3d::Animator3D(nodes::Component(node, types.animator)));
+            }
+        }
+    }
+}
+
+// A component outside the copies that shows a mesh of the model, which the app gave it, takes the mesh of the same place in the new file, and keeps it when the new file has fewer meshes.
+void ModelCopies3D::Change::refreshMeshes(nodes::ComponentPool& components) const {
+    auto& pool = static_cast<MeshComponent3D::Pool&>(components);
+    const std::span<const Mesh3D> previous = before.getMeshes();
+    const std::span<const Mesh3D> meshes = after.getMeshes();
+    for (std::size_t index = 0; index < pool.size(); ++index) {
+        const MeshComponent3D::Entry& entry = pool.at(index);
+        const auto found = std::ranges::find(previous, entry.mesh);
+        const auto mesh = static_cast<std::size_t>(found - previous.begin());
+        if (found == previous.end() || mesh >= meshes.size()) {
+            continue;
+        }
+
+        const bool targetsChanged = previous[mesh].getMorphReaches().size() != meshes[mesh].getMorphReaches().size();
+        std::shared_ptr<const animation3d::Skin3D> skin = getSkin(entry.skin);
+        const bool skinChanged = skin != entry.skin;
+        pool.setMesh(index, meshes[mesh], getMaterials(mesh, entry.materials));
+        if (skinChanged) {
+            pool.setSkin(index, std::move(skin));
+        }
+
+        if (targetsChanged) {
+            const std::span<const float> weights = after.getMeshWeights(mesh);
+            pool.setMorphWeights(index, std::vector<float>(weights.begin(), weights.end()));
+        }
+    }
+}
+
+// An animator that holds the skeleton of the model takes the new skeleton, and each clip of the model that it holds gives way to the clip of the same name in the new file, or goes when the file lost it.
+void ModelCopies3D::Change::refreshAnimator(animation3d::Animator3D animator) const {
+    if (before.getSkeleton() != nullptr && animator.getSkeleton() == before.getSkeleton()) {
+        animator.setSkeleton(after.getSkeleton());
+    }
+
+    const std::span<const std::shared_ptr<const animation3d::Clip3D>> previous = before.getClips();
+    const std::vector<std::shared_ptr<const animation3d::Clip3D>> held = animator.getClips();
+    for (const std::shared_ptr<const animation3d::Clip3D>& clip : held) {
+        if (std::ranges::find(previous, clip) == previous.end()) {
+            continue;
+        }
+
+        animator.removeClip(clip->getName());
+        if (std::shared_ptr<const animation3d::Clip3D> replacement = findClip(clip->getName())) {
+            animator.addClip(std::move(replacement));
+        }
+    }
+}
+
+// A copy of a file that gained its first skeleton or clips takes an animator on its root, as a copy placed from the new file has.
+void ModelCopies3D::Change::addAnimator(const nodes3d::Node3D& root) const {
+    animation3d::Animator3D animator(root.addComponent(types.animator));
+    if (after.getSkeleton()) {
+        animator.setSkeleton(after.getSkeleton());
+    }
+
+    for (const std::shared_ptr<const animation3d::Clip3D>& clip : after.getClips()) {
+        animator.addClip(clip);
+    }
+}
+
+// Each slot takes the material of the new file, unless the component holds a material there that the app gave it.
+std::vector<Material3D> ModelCopies3D::Change::getMaterials(std::size_t mesh, const std::vector<Material3D>& held) const {
+    const std::span<const Material3D> slots = after.getMeshMaterials(mesh);
+    std::vector<Material3D> materials(slots.begin(), slots.end());
+    for (std::size_t slot = 0; slot < materials.size() && slot < held.size(); ++slot) {
+        if (!ownsMaterial(held[slot])) {
+            materials[slot] = held[slot];
+        }
+    }
+
+    return materials;
+}
+
+std::vector<float> ModelCopies3D::Change::getStartWeights(const Model3D& model, std::size_t node) const {
+    const ModelData3D::Node& source = model.getNodes()[node];
+    if (!source.weights.empty() || !source.mesh) {
+        return source.weights;
+    }
+
+    const std::span<const float> weights = model.getMeshWeights(*source.mesh);
+    return {weights.begin(), weights.end()};
+}
+
+std::shared_ptr<const animation3d::Skin3D> ModelCopies3D::Change::getSkin(const std::shared_ptr<const animation3d::Skin3D>& held) const {
+    const std::span<const std::shared_ptr<const animation3d::Skin3D>> previous = before.getSkins();
+    const auto found = std::ranges::find(previous, held);
+    if (held == nullptr || found == previous.end()) {
+        return held;
+    }
+
+    const auto skin = static_cast<std::size_t>(found - previous.begin());
+    return skin < after.getSkins().size() ? after.getSkins()[skin] : nullptr;
+}
+
+std::shared_ptr<const animation3d::Clip3D> ModelCopies3D::Change::findClip(const std::string& name) const {
+    for (const std::shared_ptr<const animation3d::Clip3D>& clip : after.getClips()) {
+        if (clip->getName() == name) {
+            return clip;
+        }
+    }
+
+    return nullptr;
+}
+
+// The materials of the model are those of the file and the default material of glTF that its slots without a material share.
+bool ModelCopies3D::Change::ownsMaterial(const Material3D& material) const {
+    if (std::ranges::find(before.getMaterials(), material) != before.getMaterials().end()) {
+        return true;
+    }
+
+    for (std::size_t mesh = 0; mesh < before.getMeshes().size(); ++mesh) {
+        const std::span<const Material3D> slots = before.getMeshMaterials(mesh);
+        if (std::ranges::find(slots, material) != slots.end()) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+std::vector<std::string> ModelCopies3D::Change::getKeys(const Model3D& model) {
+    std::vector<std::string> keys;
+    std::unordered_map<std::string, std::size_t> counts;
+    for (std::size_t node = 0; node < model.getNodes().size(); ++node) {
+        const std::string path = getPath(model, node);
+        const std::size_t count = counts[path]++;
+        keys.push_back(count == 0 ? path : path + "#" + std::to_string(count));
+    }
+
+    return keys;
+}
+
+std::string ModelCopies3D::Change::getPath(const Model3D& model, std::size_t node) {
+    const std::span<const ModelData3D::Node> nodes = model.getNodes();
+    std::string path = nodes[node].name;
+    for (std::optional<std::size_t> parent = nodes[node].parent; parent; parent = nodes[*parent].parent) {
+        path = nodes[*parent].name + "/" + path;
+    }
+
+    return path;
+}
+
+} // namespace haylen::graphics3d

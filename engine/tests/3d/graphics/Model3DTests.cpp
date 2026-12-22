@@ -258,6 +258,38 @@ TEST_F(Model3DTest, ChangesInPlaceWhenItsFileReloads) {
     EXPECT_EQ(std::ranges::count(instances.materials, std::vector<Material3D>{own}), 1);
 }
 
+// The nodes of each copy match the nodes of the reloaded file by their paths of names, so a node that stays keeps the transform and the children that the app gave it, a node that the file lost goes and a node that the file gained joins the copy.
+TEST_F(Model3DTest, MatchesTheNodesOfItsCopiesWhenItsFileReloads) {
+    test::GltfFiles::File file = test::GltfFiles::triangle();
+    file.document["nodes"] = core::Json::array({core::Json{{"name", "Kept"}, {"mesh", 0}}, core::Json{{"name", "Gone"}, {"mesh", 0}}});
+    file.document["scenes"][0]["nodes"] = core::Json::array({0, 1});
+    app.package().setFile("content/pair.glb", test::GltfFiles::glb(file));
+    const Model3D model = load("pair.glb");
+    const nodes3d::Node3D root = graphics().instantiate(model, *tree, {}, {});
+    nodes3d::Node3D kept = root.find("Kept");
+    const nodes3d::Node3D gone = root.find("Gone");
+    ASSERT_TRUE(kept.isValid());
+    ASSERT_TRUE(gone.isValid());
+    kept.setPosition({0.0F, 2.0F, 0.0F});
+    const nodes3d::Node3D tag = kept.add({.name = "Tag"});
+
+    file.document["nodes"][1]["name"] = "Added";
+    app.package().setFile("content/pair.glb", test::GltfFiles::glb(file));
+    EXPECT_EQ(app.engine().getAssets().reload("pair.glb"), (assets::Manager::Reload{.inPlace = 1}));
+    EXPECT_FALSE(gone.isValid());
+    EXPECT_EQ(root.find("Kept"), kept);
+    EXPECT_EQ(kept.getPosition().y, 2.0F);
+    EXPECT_TRUE(tag.isValid());
+    EXPECT_EQ(tag.getParent(), kept);
+
+    const nodes3d::Node3D added = root.find("Added");
+    ASSERT_TRUE(added.isValid());
+    EXPECT_EQ(added.getParent(), root);
+    EXPECT_TRUE(added.findComponent(graphics().getMeshType()).isValid());
+    app.frames(1);
+    EXPECT_EQ(renderWorld->size(), 2U);
+}
+
 // A mesh component of a model starts from the morph weights of its node, which the app replaces through it, and refuses weights that its mesh cannot take.
 TEST_F(Model3DTest, SetsTheMorphWeightsOfAMeshComponent) {
     const nodes3d::Node3D root = graphics().instantiate(load("morph.glb"), *tree, {}, {});

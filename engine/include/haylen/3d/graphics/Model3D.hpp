@@ -91,7 +91,7 @@ class Model3D final {
     }
 
   private:
-    friend class ModelReload3D;
+    friend class ModelCopies3D;
 
     explicit Model3D(std::shared_ptr<State> value) noexcept : state(std::move(value)) {}
 

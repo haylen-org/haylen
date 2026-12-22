@@ -12,8 +12,8 @@
 #include "3d/graphics/LightComponent3D.hpp"
 #include "3d/graphics/Materials3DService.hpp"
 #include "3d/graphics/MeshComponent3D.hpp"
+#include "3d/graphics/ModelCopies3D.hpp"
 #include "3d/graphics/ModelInstancer3D.hpp"
-#include "3d/graphics/ModelReload3D.hpp"
 #include "3d/graphics/ModelView3D.hpp"
 #include "3d/graphics/Passes3DService.hpp"
 #include "3d/graphics/PostEffects3DService.hpp"
@@ -133,6 +133,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
         plugin->getComponentTypes().add(camera);
     }
 
+    copies = std::make_unique<ModelCopies3D>(ModelInstancer3D::Types{.mesh = mesh, .animator = animators, .boneAttachment = boneAttachments, .camera = camera, .light = light});
     addModelType(engine);
     addModelViews(engine);
 }
@@ -150,7 +151,7 @@ void Graphics3DPlugin::addModelViews(core::Engine& engine) {
     modelPreviews = components.getFilePreviews().add("model3d", {.kind = kind, .property = "model"}, getLifetime());
 }
 
-// A model decodes its images and builds its meshes on a worker and makes its textures, materials and meshes on the frame thread one at a time within the upload budget of each frame, so a large model loads over the frames that follow without a long frame, and its load finishes once the last of them is made. It reads the extensions that Haylen knows, since the extensions that an app adds are for its own code, which reads them from a document of `gltf::Reader`. A file that hot reload reads again changes the model in place, through `ModelReload3D`.
+// A model decodes its images and builds its meshes on a worker and makes its textures, materials and meshes on the frame thread one at a time within the upload budget of each frame, so a large model loads over the frames that follow without a long frame, and its load finishes once the last of them is made. It reads the extensions that Haylen knows, since the extensions that an app adds are for its own code, which reads them from a document of `gltf::Reader`. A file that hot reload reads again changes the model and the copies of it that the app placed in place, through `ModelCopies3D`.
 void Graphics3DPlugin::addModelType(core::Engine& engine) {
     graphics::Device& device = engine.getGraphics();
     // clang-format off
@@ -172,7 +173,7 @@ void Graphics3DPlugin::addModelType(core::Engine& engine) {
         .reload = [this, &engine, &device](const std::shared_ptr<Model3D>& model, assets::Manager::Request& request) {
             const gltf::Document document = gltf::Reader::read(*request.package, request.path, request.bytes);
             const ModelData3D data = ModelData3D::fromGltf(document, device.getGpu().getCapabilities());
-            ModelReload3D::apply(*model, createModel(device, data), engine.findService<nodes::NodesPlugin>(), {.mesh = mesh, .animator = animators});
+            copies->reload(*model, createModel(device, data), engine.findService<nodes::NodesPlugin>());
         },
         .upload = [&device](ModelLoad& load, const assets::Manager::Request&) { return load.upload.step(device); },
     }, getLifetime());
@@ -190,8 +191,8 @@ void Graphics3DPlugin::warnOfSkippedPrimitives(const ModelData3D& data) {
     }
 }
 
-nodes3d::Node3D Graphics3DPlugin::instantiate(const Model3D& model, nodes3d::NodeTree3D& tree, const nodes3d::Node3D& parent, nodes3d::NodeProperties3D properties) const {
-    return ModelInstancer3D::instantiate(model, tree, parent, std::move(properties), {.mesh = mesh, .animator = animators, .boneAttachment = boneAttachments, .camera = camera, .light = light});
+nodes3d::Node3D Graphics3DPlugin::instantiate(const Model3D& model, nodes3d::NodeTree3D& tree, const nodes3d::Node3D& parent, nodes3d::NodeProperties3D properties) {
+    return copies->instantiate(model, tree, parent, std::move(properties));
 }
 
 void Graphics3DPlugin::stop(core::Engine& engine) {
@@ -200,6 +201,7 @@ void Graphics3DPlugin::stop(core::Engine& engine) {
     }
 
     transitions.clear();
+    copies.reset();
     meshPicks.disconnect();
     passesService->stop();
     postEffectsService->stop();

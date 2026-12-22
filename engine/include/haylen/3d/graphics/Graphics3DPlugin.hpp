@@ -41,6 +41,7 @@ class NodeTree3D;
 namespace haylen::graphics3d {
 
 class Materials3DService;
+class ModelCopies3D;
 class Passes3DService;
 class PostEffects3DService;
 class ToneMappings3DService;
@@ -122,8 +123,8 @@ class Graphics3DPlugin final : public core::Plugin {
     void setCamera(const nodes::Component& component, Camera3D camera) const;
     [[nodiscard]] Camera3D getCamera(const nodes::Component& component) const;
 
-    // Places a model in a tree under a root node of the properties, a child of the parent or a root of the tree for an invalid parent, named after the file of the model when the properties name nothing, as `ModelInstancer3D` describes, and returns the root. Every instance shares the meshes, materials and clips of the model. Throws `std::logic_error` for a model with a skeleton or animations when the app leaves out the plugin `haylen.animation3d`, and as `nodes3d::NodeTree3D::add` does, leaving the tree as it was.
-    nodes3d::Node3D instantiate(const Model3D& model, nodes3d::NodeTree3D& tree, const nodes3d::Node3D& parent, nodes3d::NodeProperties3D properties) const;
+    // Places a model in a tree under a root node of the properties, a child of the parent or a root of the tree for an invalid parent, named after the file of the model when the properties name nothing, as `ModelInstancer3D` describes, and returns the root. Every instance shares the meshes, materials and clips of the model, and follows its file when hot reload reads it again, as `ModelCopies3D` describes. Throws `std::logic_error` for a model with a skeleton or animations when the app leaves out the plugin `haylen.animation3d`, and as `nodes3d::NodeTree3D::add` does, leaving the tree as it was.
+    nodes3d::Node3D instantiate(const Model3D& model, nodes3d::NodeTree3D& tree, const nodes3d::Node3D& parent, nodes3d::NodeProperties3D properties);
 
     // The node of 3D whose `mesh3d` component shows as the instance of the world, or nothing when no node holds it, such as for the inspector of the debug tools, which edits a node that a pick of its instance selects.
     [[nodiscard]] std::optional<nodes3d::Node3D> findNode(const RenderWorld3D& world, MeshInstance3D instance) const;
@@ -153,6 +154,7 @@ class Graphics3DPlugin final : public core::Plugin {
     std::unique_ptr<Shaders3D> shaders;
     Renderer3D renderer;
     std::unique_ptr<Materials3DService> materialsService;
+    std::unique_ptr<ModelCopies3D> copies;
     std::unique_ptr<Passes3DService> passesService;
     std::unique_ptr<PostEffects3DService> postEffectsService;
     std::unique_ptr<ToneMappings3DService> toneMappingsService;

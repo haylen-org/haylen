@@ -66,7 +66,7 @@ The morph weights of a mesh start from the weights of its node, or of its mesh w
 
 ## Changing a model while the app runs
 
-In development, a saved `.glb` or `.gltf` file changes its model in place. Every value of the model that the app holds shows the new file, and every copy of it in a tree takes the new meshes, materials and skins, while a material that the app gave a mesh stays. An animator that holds the skeleton or the clips of the model takes the new skeleton and the new clips of the same names. The nodes keep their transforms, cameras and lights, which the app may have changed, so a file whose nodes changed shows its new nodes once the app places the model again, and the log says so.
+In development, a saved `.glb` or `.gltf` file changes its model in place. Every value of the model that the app holds shows the new file, and every copy of it in a tree takes the new meshes, materials and skins, while a material that the app gave a mesh stays. An animator that holds the skeleton or the clips of the model takes the new skeleton and the new clips of the same names. Each copy matches its nodes to the nodes of the new file by their paths of names from the root of the file, such as `Body/Wheel`. A node that stays keeps its transform, the components and children that the app gave it and its camera and light, which the app may have changed, and takes its new mesh. A node that the file lost goes with everything under it, and a node that the file gained joins the copy where the file puts it. The log names the few changes that a copy cannot follow, such as a node that turned into a bone or a new node under a node that the app removed.
 
 ```lua
 local assets = require('haylen.assets')

@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <filesystem>
 #include <format>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -19,14 +20,15 @@
 
 namespace haylen::graphics3d {
 
-nodes3d::Node3D ModelInstancer3D::instantiate(const Model3D& model, nodes3d::NodeTree3D& tree, const nodes3d::Node3D& parent, nodes3d::NodeProperties3D properties, const Types& types) {
+nodes3d::Node3D ModelInstancer3D::instantiate(const Model3D& model, nodes3d::NodeTree3D& tree, const nodes3d::Node3D& parent, nodes3d::NodeProperties3D properties, const Types& types, std::vector<nodes3d::Node3D>& placed) {
     const bool animated = model.getSkeleton() != nullptr || !model.getClips().empty();
     if (animated && (!types.animator || !types.boneAttachment)) {
         throw std::logic_error(std::format("The model \"{}\" has a skeleton or animations, which play through an animator of the plugin \"haylen.animation3d\". Keep that plugin in the \"engine\" section of \"haylen.json\".", model.getFile()));
     }
 
     // A failure takes away the root with everything under it, so the tree stays as it was.
-    ModelInstancer3D instancer(model, tree, types);
+    placed.assign(model.getNodes().size(), {});
+    ModelInstancer3D instancer(model, tree, types, placed);
     try {
         instancer.build(parent, std::move(properties));
     } catch (...) {
@@ -34,10 +36,38 @@ nodes3d::Node3D ModelInstancer3D::instantiate(const Model3D& model, nodes3d::Nod
             instancer.root.destroy();
         }
 
+        placed.clear();
         throw;
     }
 
     return instancer.root;
+}
+
+// A node under a bone follows that bone from the root, a node under another node sits under the node of the tree of its parent, and a root of the file sits under the root of the copy. A failure takes away the nodes that the call made.
+void ModelInstancer3D::placeNode(const Model3D& model, std::size_t node, const nodes3d::Node3D& root, const Types& types, std::vector<nodes3d::Node3D>& placed) {
+    const std::vector<nodes3d::Node3D> before = placed;
+    ModelInstancer3D instancer(model, root.getTree(), types, placed);
+    instancer.root = root;
+    try {
+        const std::optional<std::size_t> parent = model.getNodes()[node].parent;
+        if (!parent) {
+            instancer.place(node, root, {});
+        } else if (model.getNodes()[*parent].bone) {
+            instancer.place(node, root, model.getNodes()[*parent].name);
+        } else {
+            instancer.place(node, placed[*parent], {});
+        }
+    } catch (...) {
+        for (std::size_t index = 0; index < placed.size(); ++index) {
+            const bool made = placed[index].isValid() && !(index < before.size() && before[index] == placed[index]);
+            if (made) {
+                placed[index].destroy();
+            }
+        }
+
+        placed = before;
+        throw;
+    }
 }
 
 void ModelInstancer3D::build(const nodes3d::Node3D& parent, nodes3d::NodeProperties3D properties) {
@@ -62,7 +92,7 @@ void ModelInstancer3D::build(const nodes3d::Node3D& parent, nodes3d::NodePropert
     }
 }
 
-// A bone stays in the animator, and the nodes of the file under it follow it from the root, so `bone` names the bone that the nodes under the node follow, or is empty under a node of the tree.
+// A bone stays in the animator, and the nodes of the file under it follow it from the root, so `bone` names the bone that the nodes under the node follow, or is empty under a node of the tree. A child that a copy holds already keeps its place, such as the nodes under a bone that gains a mesh when hot reload reads its file again.
 void ModelInstancer3D::place(std::size_t node, const nodes3d::Node3D& parent, const std::string& bone) {
     const ModelData3D::Node& source = model.getNodes()[node];
     nodes3d::Node3D made;
@@ -74,11 +104,14 @@ void ModelInstancer3D::place(std::size_t node, const nodes3d::Node3D& parent, co
         made = tree.add(root, properties);
     } else if (source.bone) {
         if (source.mesh || source.camera || source.light) {
-            addParts(node, addBoneFollower(node, source.name));
+            placed[node] = addBoneFollower(node, source.name);
+            addParts(node, placed[node]);
         }
 
         for (const std::size_t child : source.children) {
-            place(child, root, source.name);
+            if (!placed[child].isValid()) {
+                place(child, root, source.name);
+            }
         }
 
         return;
@@ -88,9 +121,12 @@ void ModelInstancer3D::place(std::size_t node, const nodes3d::Node3D& parent, co
         made = tree.add(parent, getProperties(node));
     }
 
+    placed[node] = made;
     addParts(node, made);
     for (const std::size_t child : source.children) {
-        place(child, made, {});
+        if (!placed[child].isValid()) {
+            place(child, made, {});
+        }
     }
 }
 
@@ -113,32 +149,23 @@ nodes3d::Node3D ModelInstancer3D::addBoneFollower(std::size_t node, const std::s
     return follower;
 }
 
-// A camera of the file takes over the projection of the camera that the app starts its cameras from, and keeps how that camera draws.
 void ModelInstancer3D::addParts(std::size_t node, const nodes3d::Node3D& holder) {
     const ModelData3D::Node& source = model.getNodes()[node];
     if (source.mesh) {
-        addMesh(node, holder);
+        addMesh(model, node, holder, types);
     }
 
     if (source.camera) {
-        const nodes::Component component = holder.addComponent(types.camera);
-        Camera3D camera = CameraComponent3D::getCamera(component);
-        camera.projection = source.camera->projection;
-        camera.fovAxis = Camera3D::FovAxis::Vertical;
-        camera.fieldOfView = source.camera->fieldOfView;
-        camera.orthographicSize = source.camera->orthographicSize;
-        camera.nearPlane = source.camera->nearPlane;
-        camera.farPlane = source.camera->farPlane;
-        CameraComponent3D::setCamera(component, std::move(camera));
+        addCamera(model, node, holder, types);
     }
 
     if (source.light) {
-        LightComponent3D::setLight(holder.addComponent(types.light), *source.light);
+        addLight(model, node, holder, types);
     }
 }
 
 // The morph weights of a node start from its own, or from those of its mesh.
-void ModelInstancer3D::addMesh(std::size_t node, const nodes3d::Node3D& holder) {
+void ModelInstancer3D::addMesh(const Model3D& model, std::size_t node, const nodes3d::Node3D& holder, const Types& types) {
     const ModelData3D::Node& source = model.getNodes()[node];
     const std::size_t mesh = *source.mesh;
     const std::span<const Material3D> slots = model.getMeshMaterials(mesh);
@@ -157,6 +184,24 @@ void ModelInstancer3D::addMesh(std::size_t node, const nodes3d::Node3D& holder) 
     if (!weights.empty()) {
         MeshComponent3D::setMorphWeights(component, std::move(weights));
     }
+}
+
+// A camera of the file takes over the projection of the camera that the app starts its cameras from, and keeps how that camera draws.
+void ModelInstancer3D::addCamera(const Model3D& model, std::size_t node, const nodes3d::Node3D& holder, const Types& types) {
+    const ModelData3D::Camera& source = *model.getNodes()[node].camera;
+    const nodes::Component component = holder.addComponent(types.camera);
+    Camera3D camera = CameraComponent3D::getCamera(component);
+    camera.projection = source.projection;
+    camera.fovAxis = Camera3D::FovAxis::Vertical;
+    camera.fieldOfView = source.fieldOfView;
+    camera.orthographicSize = source.orthographicSize;
+    camera.nearPlane = source.nearPlane;
+    camera.farPlane = source.farPlane;
+    CameraComponent3D::setCamera(component, std::move(camera));
+}
+
+void ModelInstancer3D::addLight(const Model3D& model, std::size_t node, const nodes3d::Node3D& holder, const Types& types) {
+    LightComponent3D::setLight(holder.addComponent(types.light), *model.getNodes()[node].light);
 }
 
 nodes3d::NodeProperties3D ModelInstancer3D::getProperties(std::size_t node) const {

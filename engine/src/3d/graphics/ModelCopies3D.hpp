@@ -1,0 +1,79 @@
+#pragma once
+
+#include <cstddef>
+#include <memory>
+#include <string>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+
+#include "3d/graphics/ModelInstancer3D.hpp"
+#include "haylen/3d/animation/Animator3D.hpp"
+#include "haylen/3d/graphics/Model3D.hpp"
+#include "haylen/3d/nodes/Node3D.hpp"
+#include "haylen/3d/nodes/NodeProperties3D.hpp"
+#include "haylen/3d/nodes/NodeTree3D.hpp"
+#include "haylen/nodes/ComponentPool.hpp"
+#include "haylen/nodes/NodesPlugin.hpp"
+
+namespace haylen::graphics3d {
+
+// The copies of models that the app placed in trees, which a file that hot reload reads again changes in place. Every handle of the model shows the new file. In each copy, the nodes of the file match the nodes of the new file by their paths of names: a node that stays keeps its transform and the components and children that the app gave it and takes the mesh, the materials, the skin and the morph weights of the new file, while a material that the app gave its mesh stays, a node that the file lost goes with its subtree, and a node that the file gained is placed where the file puts it. Every `animator3d` component that holds the skeleton or the clips of the model takes the new skeleton and the clips of the same names, and every other `mesh3d` component that shows a mesh of the model takes the mesh of the same place in the new file.
+class ModelCopies3D final {
+  public:
+    explicit ModelCopies3D(ModelInstancer3D::Types kinds) noexcept : types(std::move(kinds)) {}
+
+    // Places a copy of a model as `ModelInstancer3D::instantiate` does, and keeps it with the node of the tree of each node of the file while its root and its model live.
+    [[nodiscard]] nodes3d::Node3D instantiate(const Model3D& model, nodes3d::NodeTree3D& tree, const nodes3d::Node3D& parent, nodes3d::NodeProperties3D properties);
+
+    // Puts the content of `fresh` into `model`, into its copies and into the components of every tree of `nodes`, or of no tree when the app leaves out the nodes.
+    void reload(Model3D& model, Model3D fresh, nodes::NodesPlugin* nodes);
+
+  private:
+    struct Copy {
+        const void* state = nullptr;
+        std::weak_ptr<const void> alive;
+        nodes3d::Node3D root;
+        std::vector<nodes3d::Node3D> nodes;
+    };
+
+    // One reload: the content that the model had, the content it takes and the component types of the copies.
+    class Change final {
+      public:
+        Change(const Model3D& previous, const Model3D& current, const ModelInstancer3D::Types& kinds);
+
+        void refreshCopy(Copy& copy) const;
+        void refreshTree(nodes::NodeTree& tree) const;
+
+      private:
+        void removeNodes(Copy& copy, std::vector<nodes3d::Node3D>& placed) const;
+        void placeNodes(const Copy& copy, std::vector<nodes3d::Node3D>& placed) const;
+        void refreshNode(std::size_t from, std::size_t to, const nodes3d::Node3D& node) const;
+        void refreshMesh(std::size_t from, std::size_t to, const nodes3d::Node3D& node) const;
+        void refreshMeshes(nodes::ComponentPool& pool) const;
+        void refreshAnimator(animation3d::Animator3D animator) const;
+        void addAnimator(const nodes3d::Node3D& root) const;
+        [[nodiscard]] std::vector<Material3D> getMaterials(std::size_t mesh, const std::vector<Material3D>& held) const;
+        [[nodiscard]] std::vector<float> getStartWeights(const Model3D& model, std::size_t node) const;
+        [[nodiscard]] std::shared_ptr<const animation3d::Skin3D> getSkin(const std::shared_ptr<const animation3d::Skin3D>& held) const;
+        [[nodiscard]] std::shared_ptr<const animation3d::Clip3D> findClip(const std::string& name) const;
+        [[nodiscard]] bool ownsMaterial(const Material3D& material) const;
+
+        // The key of each node of a model: its path of names from the root of the file, with the count of the nodes before it of the same path, so two siblings of one name each keep their own.
+        [[nodiscard]] static std::vector<std::string> getKeys(const Model3D& model);
+        [[nodiscard]] static std::string getPath(const Model3D& model, std::size_t node);
+
+        const Model3D& before;
+        const Model3D& after;
+        const ModelInstancer3D::Types& types;
+        std::vector<std::string> previousKeys;
+        std::vector<std::string> currentKeys;
+        std::unordered_map<std::string, std::size_t> previousNodes;
+        std::unordered_map<std::string, std::size_t> currentNodes;
+    };
+
+    ModelInstancer3D::Types types;
+    std::vector<Copy> copies;
+};
+
+} // namespace haylen::graphics3d
