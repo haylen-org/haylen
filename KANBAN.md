@@ -19357,7 +19357,7 @@ Os plugins já levam conteúdo próprio em `plugins/<id>/content/`, que os camin
 - **Priority:** high
 - **Complexity:** 6
 - **Parent:** [KB-280 · Plugins sem limite em toda a engine](#kb-280)
-- **Progress:** As estatísticas, a UI, `haylen.localization` e as conversas leem pelos clientes de catálogos, cenas, tweens e timers, e um plugin que provê os catálogos troca todo texto do app. Faltam o armazenamento, os bindings do áudio, dos timers, dos tweens e das cenas, o despacho da ponte, os docs e as classes finais dos plugins.
+- **Progress:** As estatísticas, a UI, `haylen.localization` e as conversas leem pelos clientes de catálogos, cenas, tweens e timers, e um plugin que provê os catálogos troca todo texto do app. O `haylen.audio` toca pelo serviço do contrato, e o `haylen.timer` inicia seus timers e o `waitAsync` pelo cliente dos timers, com a interface `haylen.core.ProcessModeSource`, que faz um timer `inherit` seguir o modo da cena dona. Faltam o armazenamento, os bindings dos tweens e das cenas, o despacho da ponte, os docs e as classes finais dos plugins.
 
 #### Description
 
