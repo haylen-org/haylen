@@ -1,4 +1,5 @@
 import argparse
+import threading
 from collections.abc import Mapping
 
 from haylen.cli.arguments import Arguments
@@ -15,7 +16,7 @@ from haylen.pipeline.report_printer import ReportPrinter
 class AppRunCommand(Command):
     PATH = ("app", "run")
     LAUNCH_ARGUMENTS = True
-    HELP = 'Prepare, build and verify an app for a target, saying each step as it goes, then launch it: a Debug app plays in development with hot reload and the debugger port, and a Release app plays as it ships. The arguments after "--" reach the app as "haylen.launchArguments". Without "--target" a Lua app plays in the player of this machine and a C++ app builds for this machine. The build of the app never compiles the engine, and the command builds the engine SDK first when no installed SDK of these engine sources holds the target. The app builds for the architecture of the device that it plays on alone, such as the ABI of an Android device, unless "--architecture" names others.'
+    HELP = 'Prepare, build and verify an app for a target, saying each step as it goes, then launch it: a Debug app plays in development with hot reload and the debugger port, and builds and starts again when a native part of a plugin or the C++ of the app changes, and a Release app plays as it ships. The arguments after "--" reach the app as "haylen.launchArguments". Without "--target" a Lua app plays in the player of this machine and a C++ app builds for this machine. The build of the app never compiles the engine, and the command builds the engine SDK first when no installed SDK of these engine sources holds the target. The app builds for the architecture of the device that it plays on alone, such as the ABI of an Android device, unless "--architecture" names others.'
 
     def configure(self, parser: argparse.ArgumentParser) -> None:
         Arguments.add_product(parser)
@@ -28,14 +29,20 @@ class AppRunCommand(Command):
     def run(self, arguments: argparse.Namespace, session: CommandSession) -> Mapping[str, object]:
         pipeline = session.pipeline
         request = pipeline.run_request(Arguments.request(arguments, session, arguments.previous_release), arguments.device)
-        resolved = pipeline.resolve(request, build_sdk=True)
-        pipeline.require(resolved, Operation.RUN)
-        product = pipeline.build(pipeline.prepare(resolved))
-        report = pipeline.verify(product)
-        ReportPrinter.verification(report, session.terminal, f"`{Repository.shown(product.path)}`")
-
         development = request.configuration is Configuration.DEBUG
-        launch = LaunchRequest(arguments.device, development, arguments.host, arguments.port, arguments.debugger_port, ServerArguments.page_options(arguments), arguments.launch_arguments)
-        session.terminal.step(f'Launching "{product.prepared.product.app.name}" on "{request.target}"')
-        pipeline.run(product, launch)
-        return {"product": product.describe(), "verification": report.describe()}
+        restart = threading.Event() if development else None
+        launch = LaunchRequest(arguments.device, development, arguments.host, arguments.port, arguments.debugger_port, ServerArguments.page_options(arguments), arguments.launch_arguments, restart)
+        while True:
+            resolved = pipeline.resolve(request, build_sdk=True)
+            pipeline.require(resolved, Operation.RUN)
+            product = pipeline.build(pipeline.prepare(resolved))
+            report = pipeline.verify(product)
+            ReportPrinter.verification(report, session.terminal, f"`{Repository.shown(product.path)}`")
+
+            session.terminal.step(f'Launching "{product.prepared.product.app.name}" on "{request.target}"')
+            pipeline.run(product, launch)
+            if restart is None or not restart.is_set():
+                return {"product": product.describe(), "verification": report.describe()}
+            # A native part changed while the app ran, so the run stopped it, and the app builds and starts again.
+            restart.clear()
+            session.terminal.step("A native part of the app changed, so the app builds and starts again")

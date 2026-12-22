@@ -73,6 +73,7 @@ class CommandsTest:
 
         launched: ClassVar[list[object]] = []
         launches: ClassVar[list[LaunchRequest]] = []
+        restarts: ClassVar[int] = 0
 
         def describe(self) -> PlatformDescription:
             description = super().describe()
@@ -84,6 +85,10 @@ class CommandsTest:
         def run(self, product: object, launch: LaunchRequest) -> None:
             CommandsTest.RunningBackend.launched.append(product)
             CommandsTest.RunningBackend.launches.append(launch)
+            # A launch stands for one whose native part changed while it played, as often as the test asks.
+            if launch.restart is not None and CommandsTest.RunningBackend.restarts > 0:
+                CommandsTest.RunningBackend.restarts -= 1
+                launch.restart.set()
 
     class DeviceBackend(FakeBackend):
         """The fake backend with the devices of several platforms, in the order a backend reports them, and the groups it declares for them."""
@@ -277,10 +282,14 @@ class CommandsTest:
         monkeypatch.setattr(AppPipeline, "prepare", lambda pipeline, resolved: resolved)
         monkeypatch.setattr(AppPipeline, "build", lambda pipeline, prepared: CommandsTest.Built(tmp_path, prepared))
         monkeypatch.setattr(AppPipeline, "verify", lambda pipeline, product: VerificationReport(checks=()))
+        CommandsTest.RunningBackend.launched.clear()
         CommandsTest.RunningBackend.launches.clear()
+        CommandsTest.RunningBackend.restarts = 1
 
         CommandsTest.run(session, ["app", "run", str(app), "--target", "fake", "--", "--test", "PLG-030", "--"])
-        assert CommandsTest.RunningBackend.launches[0].arguments == ("--test", "PLG-030", "--")
+        assert [launch.arguments for launch in CommandsTest.RunningBackend.launches] == [("--test", "PLG-030", "--")] * 2
+        assert len(CommandsTest.RunningBackend.launched) == 2
+        assert "A native part of the app changed, so the app builds and starts again" in fixture.output.getvalue()
         with pytest.raises(SystemExit):
             CommandsTest.run(session, ["app", "build", str(app), "--", "--test"])
 

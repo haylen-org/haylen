@@ -3,6 +3,8 @@ import json
 from pathlib import Path
 
 from haylen.core.frozen import Frozen
+from haylen.extensions.tool_extension import ToolExtension
+from haylen.model.package_layout import PackageLayout
 from haylen.model.resolved_product import ResolvedProduct
 
 
@@ -10,6 +12,8 @@ class ProductInputs:
     """Hashes everything a preparation reads from the app and its plugins: the resolved product, the files of the package, the folders of the plugins, the C++ sources of the app and the files and the `afterPrepare` scripts that the sections of `platforms` name. Two preparations with the same digest, the same tooling, backend, template and SDK write the same project."""
 
     IGNORED = frozenset({".DS_Store", ".git", "build", ".gradle", ".cxx", ".kotlin"})
+    # The folders of a plugin that a development run reloads or runs itself: its Lua API, its content and its tool extensions.
+    DEVELOPED = frozenset({PackageLayout.SOURCE, PackageLayout.CONTENT, ToolExtension.TOOLING})
 
     @staticmethod
     def digest(product: ResolvedProduct) -> str:
@@ -18,19 +22,29 @@ class ProductInputs:
         files = dict(product.package.files())
         for plugin in product.plugins:
             files |= ProductInputs.folder(f"plugin:{plugin.id}", plugin.folder)
-        if product.app.cpp is not None:
-            files |= {f"cpp:{path}": path for path in (*product.app.cpp.files(), *product.app.cpp.headers())}
+        files |= ProductInputs.native(product)
         for section in product.primary.settings.values():
             for destination, source in Frozen.thaw(section.get("files", {})).items():
                 files |= ProductInputs.folder(f"files:{destination}", product.app.folder / source)
             if "afterPrepare" in section:
                 files |= ProductInputs.folder(f"afterPrepare:{section['afterPrepare']}", product.app.folder / str(section["afterPrepare"]))
-        for library in product.primary.native_libraries:
-            if library.cmake is not None:
-                files |= ProductInputs.folder(f"native:{library.name}", library.cmake)
         for name in sorted(files):
             hashed.update(name.encode() + b"\0" + files[name].read_bytes())
         return hashed.hexdigest()
+
+    @staticmethod
+    def native(product: ResolvedProduct) -> dict[str, Path]:
+        """The files that a build compiles or packs into the native parts of an app: every file of the folders of its plugins besides their Lua API, their content and their tool extensions, the C++ sources of the app and the projects of its native libraries."""
+        files = {}
+        for plugin in product.plugins:
+            found = ProductInputs.folder(f"plugin:{plugin.id}", plugin.folder)
+            files |= {name: path for name, path in found.items() if path.relative_to(plugin.folder).parts[0] not in ProductInputs.DEVELOPED}
+        if product.app.cpp is not None:
+            files |= {f"cpp:{path}": path for path in (*product.app.cpp.files(), *product.app.cpp.headers())}
+        for library in product.primary.native_libraries:
+            if library.cmake is not None:
+                files |= ProductInputs.folder(f"native:{library.name}", library.cmake)
+        return files
 
     @staticmethod
     def folder(prefix: str, root: Path) -> dict[str, Path]:

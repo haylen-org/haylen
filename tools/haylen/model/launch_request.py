@@ -1,3 +1,4 @@
+import threading
 import urllib.parse
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -5,7 +6,7 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class LaunchRequest:
-    """How `app run` asks a backend to launch a built product: the device by the identifier that `haylen devices` lists, or the default one, whether the app plays in development with the development server, the address and port it listens on, the port of the debugger, the launch arguments that the app reads as `haylen.launchArguments` and the options of the command that only some backends read, such as whether a web page opens in the default browser."""
+    """How `app run` asks a backend to launch a built product: the device by the identifier that `haylen devices` lists, or the default one, whether the app plays in development with the development server, the address and port it listens on, the port of the debugger, the launch arguments that the app reads as `haylen.launchArguments`, the options of the command that only some backends read, such as whether a web page opens in the default browser, and in development the event that the run sets when a native part of the app changed, after it stopped, so the command builds the app again and starts it."""
 
     # The key of the option of a web page that opens it in the default browser.
     OPEN = "open"
@@ -17,6 +18,7 @@ class LaunchRequest:
     debugger_port: int
     options: Mapping[str, object]
     arguments: tuple[str, ...] = ()
+    restart: threading.Event | None = None
 
     @staticmethod
     def address_parameters(arguments: tuple[str, ...]) -> tuple[str, ...]:
