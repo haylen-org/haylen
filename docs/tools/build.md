@@ -803,13 +803,26 @@ The engine builds without warnings. The code of a dependency is an exception, si
 
 ### Deprecated Android calls
 
-The Java of the Android library builds with every warning of `javac` and fails on any of them. A call or a constant of the Android SDK that `javac` marks deprecated stays only where the SDK that the engine compiles against offers no replacement on the Android versions that reach it. It sits below the check of the version that brings the replacement, in one declaration of its own with `@SuppressWarnings("deprecation")`, so the rest of its method keeps the warning, and a comment names the version. These are the only ones:
+The Java of the Android library builds with every warning of `javac` and fails on any of them. A call or a constant of the Android SDK that `javac` or the Kotlin compiler marks deprecated stays only where the SDK that the engine compiles against offers no replacement on the Android versions that reach it. It sits below the check of the version that brings the replacement, in one declaration of its own with `@SuppressWarnings("deprecation")` in Java or `@Suppress("DEPRECATION")` in Kotlin, so the rest of its method keeps the warning, and a comment names the version. These are the only ones:
 
 | Call | Where | Why it stays |
 | --- | --- | --- |
 | `PackageManager.getPackageInfo` and `queryIntentActivities` with integer flags | `HaylenRequirements` | Android 13 brings `PackageInfoFlags` and `ResolveInfoFlags`, so Android 12L and older take the integer flags alone. |
 | `InputDevice.getVibrator` | `HaylenGamepads`, for the rumble of controllers | Android 12 brings `getVibratorManager`, so Android 11 and older reach the motors of a controller only as one vibrator. |
 | The trim levels `TRIM_MEMORY_RUNNING_CRITICAL` and `TRIM_MEMORY_COMPLETE` | `HaylenActivity`, for the low-memory warnings | The SDK of API level 37 deprecates every level but the hidden interface and the background with no replacement, which the SDK of API level 38 brings. |
+| `CameraDevice.createCaptureSession` with a list of surfaces | `NativeDemoDevice` of the demo plugin of the test project, for the camera | Android 9 brings `SessionConfiguration`, so Android 8.1 opens a capture session only from a list of surfaces. |
+
+### Lint findings that a platform requires
+
+A finding of Android lint stays only where it contradicts a configuration that the documentation of the platform requires. The one element that holds it ignores it with `tools:ignore`, below a comment that names the requirement and links the page of the platform that sets it. These are the only ones:
+
+| Finding | Where | Why it stays |
+| --- | --- | --- |
+| `ExportedService` | The media browser service of the plugin `music-car` of the sample `music-streaming` and the car app service of the plugin `rides-car` of the sample `ride-hailing` | The hosts of Android Auto and Android Automotive OS bind to these services, which the pages of the platform require to be exported without a permission. |
+
+### Unused names and values
+
+The code of the engine, the samples and the templates gives no name to a parameter without use, and a branch of one platform that does not use a parameter is a definition of its own under the condition of that platform. No `[[maybe_unused]]` and no cast of a plain name to `void` hides a name, and a result that a call marks `[[nodiscard]]` is dropped on purpose only through `static_cast<void>`. The C plugins of the tests compile as C11, which names every parameter of a definition, so they cast a parameter without use to `void`. The tests `SilencedWarningsTest` of `tools/tests/repository/test_silenced_warnings.py` fail on any mark that silences a warning or a lint outside the tables of this page, in C, C++, Objective-C, Java, Kotlin, Swift, JavaScript, shell and XML.
 
 ### Patches
 

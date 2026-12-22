@@ -65,10 +65,10 @@ TEST_F(MapQueryTest, CastsRaysOverTileLayers) {
     EXPECT_EQ(fromBelow->row, 5);
     EXPECT_EQ(fromBelow->normal, (haylen::math::Vec2{0.0F, 1.0F}));
 
-    EXPECT_THROW((void)query.castTiles("rocks", haylen::math::Ray2D::between({}, {1.0F, 0.0F})), std::invalid_argument);
-    EXPECT_THROW((void)query.castTiles("missing", haylen::math::Ray2D::between({}, {1.0F, 0.0F})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(query.castTiles("rocks", haylen::math::Ray2D::between({}, {1.0F, 0.0F}))), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(query.castTiles("missing", haylen::math::Ray2D::between({}, {1.0F, 0.0F}))), std::invalid_argument);
     const Map2D staggered = queryMap(Map2D::Orientation::Staggered);
-    EXPECT_THROW((void)MapQuery(staggered).castTiles("walls", haylen::math::Ray2D::between({}, {1.0F, 0.0F})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(MapQuery(staggered).castTiles("walls", haylen::math::Ray2D::between({}, {1.0F, 0.0F}))), std::invalid_argument);
 }
 
 TEST_F(MapQueryTest, CastsTileRaysOnlyOverTheCellsOfTheLayer) {
@@ -173,7 +173,7 @@ TEST_F(MapQueryTest, OutlinesObjectsAndCastsRaysAgainstThem) {
     ASSERT_TRUE(fromInside.has_value());
     EXPECT_EQ(fromInside->distance, 0.0F);
     EXPECT_FALSE(query.castObjects("rocks", haylen::math::Ray2D::between({0.0F, 100.0F}, {200.0F, 100.0F})).has_value());
-    EXPECT_THROW((void)query.castObjects("walls", haylen::math::Ray2D::between({}, {1.0F, 0.0F})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(query.castObjects("walls", haylen::math::Ray2D::between({}, {1.0F, 0.0F}))), std::invalid_argument);
 }
 
 TEST_F(MapQueryTest, OutlinesTileObjectsWhereTheirImagesDraw) {

@@ -139,25 +139,25 @@ TEST_F(ReleaseInspectorTest, VerifiesEveryByteOfARelease) {
     // A file the manifests do not name never belongs in a release.
     const std::filesystem::path stray = release.getFolder() / "main.lua";
     test::TestFiles::write(stray, "loaded = true");
-    EXPECT_THROW((void)inspector.verify(release.getFolder()), std::runtime_error);
+    EXPECT_THROW(static_cast<void>(inspector.verify(release.getFolder())), std::runtime_error);
     ASSERT_TRUE(std::filesystem::remove(stray));
 
     const std::vector<haylen::content::ShardReference> shards = inspector.inspect(release.getFolder()).content.envelope.shards;
     ASSERT_FALSE(shards.empty());
     const haylen::content::ShardReference shard = shards.front();
     test::TestFiles::damage(release.getFolder() / shard.getFileName(), shard.fileSize / 2);
-    expectCode(haylen::content::Error::Code::CorruptHeader, [&] { (void)inspector.verify(release.getFolder()); });
+    expectCode(haylen::content::Error::Code::CorruptHeader, [&] { static_cast<void>(inspector.verify(release.getFolder())); });
 
     ASSERT_TRUE(std::filesystem::remove(release.getFolder() / shard.getFileName()));
-    expectCode(haylen::content::Error::Code::MissingShard, [&] { (void)inspector.verify(release.getFolder()); });
+    expectCode(haylen::content::Error::Code::MissingShard, [&] { static_cast<void>(inspector.verify(release.getFolder())); });
 
     // Each manifest must be the one of its domain.
     std::filesystem::copy_file(release.getFolder() / haylen::content::ReleasePackage::kAppManifestFile, release.getFolder() / haylen::content::ReleasePackage::kContentManifestFile, std::filesystem::copy_options::overwrite_existing);
-    expectCode(haylen::content::Error::Code::CorruptManifest, [&] { (void)inspector.inspect(release.getFolder()); });
+    expectCode(haylen::content::Error::Code::CorruptManifest, [&] { static_cast<void>(inspector.inspect(release.getFolder())); });
     ASSERT_TRUE(std::filesystem::remove(release.getFolder() / haylen::content::ReleasePackage::kAppManifestFile));
 
     try {
-        (void)inspector.inspect(release.getFolder());
+        static_cast<void>(inspector.inspect(release.getFolder()));
         FAIL() << "A folder without its manifests is no release.";
     } catch (const std::runtime_error& error) {
         EXPECT_EQ(std::string(error.what()), "The release folder \"" + release.getFolder().generic_string() + "\" has no \"app.hmanifest\".");

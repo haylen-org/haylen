@@ -242,7 +242,7 @@ void SynthPlugin::play(haylen::core::Engine& engine) {
     voice = mixer.play(synth.getClient(), options);
 
     const haylen::audio::SoundObject chime(chimeSound);
-    (void)mixer.play(chime.getClient(), options);
+    static_cast<void>(mixer.play(chime.getClient(), options));
 
     const haylen::audio::MixerClient::PlayOptions callOptions = haylen::audio::MixerValues::makePlayOptions(mixer.findBus("ambience"));
     callVoice = mixer.playStream(haylen::audio::LiveStream::lend(callStream), callOptions);

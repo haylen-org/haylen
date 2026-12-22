@@ -75,7 +75,7 @@ void ReadyQueue::close() {
     while (waiting != nullptr) {
         ScheduledTask* const next = std::exchange(waiting->nextReady, nullptr);
         waiting->previousReady = nullptr;
-        (void)waiting->cancel();
+        static_cast<void>(waiting->cancel());
         waiting->release();
         waiting = next;
     }
@@ -157,7 +157,7 @@ void ReadyQueue::endTurn() noexcept {
     turnsEnded.notify_all();
 }
 
-void ReadyQueue::invokeTurn(void* user, [[maybe_unused]] const HaylenStruct* arguments) noexcept {
+void ReadyQueue::invokeTurn(void* user, const HaylenStruct*) noexcept {
     ContractGuard::call([user]() noexcept { static_cast<ReadyQueue*>(user)->takeTurn(); });
 }
 

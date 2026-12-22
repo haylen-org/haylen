@@ -27,7 +27,7 @@ TEST(ObjectPoolTest, ReusesSlotsAndDetectsReleasedHandles) {
 
     // Growing the pool keeps live objects where they are.
     for (int index = 0; index < 100; ++index) {
-        (void)pool.acquire("filler");
+        static_cast<void>(pool.acquire("filler"));
     }
 
     EXPECT_EQ(pool.get(first), address);
@@ -83,12 +83,12 @@ TEST(RingBufferTest, DropsTheOldestElementWhenFull) {
     EXPECT_EQ(buffer.size(), 2U);
     buffer[0] = 30;
     EXPECT_EQ(buffer.at(0), 30);
-    EXPECT_THROW((void)buffer.at(2), std::out_of_range);
+    EXPECT_THROW(static_cast<void>(buffer.at(2)), std::out_of_range);
 
     buffer.clear();
     EXPECT_TRUE(buffer.empty());
     EXPECT_EQ(buffer.capacity(), 3U);
-    EXPECT_THROW((void)buffer.pop(), std::out_of_range);
+    EXPECT_THROW(static_cast<void>(buffer.pop()), std::out_of_range);
     EXPECT_THROW(RingBuffer<int>(0), std::invalid_argument);
 }
 

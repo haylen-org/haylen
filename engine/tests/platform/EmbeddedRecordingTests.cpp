@@ -128,7 +128,7 @@ TEST_F(EmbeddedRecordingTest, RefusesWhatIsNoRecording) {
     };
     // clang-format on
     for (const std::string_view bytes : damaged) {
-        EXPECT_THROW((void)EmbeddedRecording::fromBytes(bytes), std::invalid_argument) << bytes;
+        EXPECT_THROW(static_cast<void>(EmbeddedRecording::fromBytes(bytes)), std::invalid_argument) << bytes;
     }
 }
 

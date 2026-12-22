@@ -60,10 +60,20 @@ save() {
 
   local archive="$RUNNER_TEMP/haylen-cache.tar.zst"
   while read -r key paths; do
-    local start=$SECONDS answer
-    # The paths may be patterns, such as ".tools/haylen-shaderc-*", which the shell expands here.
-    # shellcheck disable=SC2086
-    tar $links -cf - $paths | zstd -q -T0 -3 -f -o "$archive"
+    local start=$SECONDS answer pattern file patterns files=()
+    # The paths may be patterns, such as ".tools/haylen-shaderc-*", and a pattern that matches nothing stops the job, as a path that does not exist does.
+    read -r -a patterns <<< "$paths"
+    for pattern in "${patterns[@]}"; do
+      local count=${#files[@]}
+      while IFS= read -r file; do
+        files+=("$file")
+      done < <(compgen -G "$pattern")
+      if [ "${#files[@]}" -eq "$count" ]; then
+        echo "::error::The cache \"$key\" names the path \"$pattern\", which matches no file of the job."
+        exit 1
+      fi
+    done
+    tar ${links:+"$links"} -cf - "${files[@]}" | zstd -q -T0 -3 -f -o "$archive"
     # The bucket only creates a key that it does not hold, so a save never replaces the copy that another job stored first.
     if answer=$(aws s3api put-object --bucket "$SCCACHE_BUCKET" --key "$(object "$key")" --body "$archive" --if-none-match "*" --endpoint-url "$SCCACHE_ENDPOINT" 2>&1); then
       echo "Saved the cache \"$key\" in $((SECONDS - start)) seconds."

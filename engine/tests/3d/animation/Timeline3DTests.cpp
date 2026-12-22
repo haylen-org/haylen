@@ -24,7 +24,7 @@ class Timeline3DTest : public ::testing::Test {
     // Expects the description to fail with a sentence that holds the text.
     static void expectRefused(std::string_view text, std::string_view expected) {
         try {
-            (void)read(text);
+            static_cast<void>(read(text));
             ADD_FAILURE() << "The timeline read: " << text;
         } catch (const std::invalid_argument& error) {
             EXPECT_NE(std::string(error.what()).find(expected), std::string::npos) << error.what();

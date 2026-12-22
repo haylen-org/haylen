@@ -52,9 +52,9 @@ TEST_F(ConsoleTest, RunsCommandsWithCheckedArguments) {
     EXPECT_EQ(said, std::vector<std::string>{"1.5 Hello   \"there\" you"});
     EXPECT_EQ(console.run("say inf words").output, "The command \"say\" needs a number as its first argument, not \"inf\". Type it as \"say <number> <text>\".");
 
-    EXPECT_THROW((void)console.addCommand({.name = "two words", .help = {}, .parameters = {}, .handler = {}}), std::invalid_argument);
-    EXPECT_THROW((void)console.addCommand({.name = "late", .help = {}, .parameters = {{.kind = Console::Kind::Integer, .optional = true}, {.kind = Console::Kind::Integer}}, .handler = {}}), std::invalid_argument);
-    EXPECT_THROW((void)console.addCommand({.name = "early", .help = {}, .parameters = {{.kind = Console::Kind::Text}, {.kind = Console::Kind::Integer}}, .handler = {}}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(console.addCommand({.name = "two words", .help = {}, .parameters = {}, .handler = {}})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(console.addCommand({.name = "late", .help = {}, .parameters = {{.kind = Console::Kind::Integer, .optional = true}, {.kind = Console::Kind::Integer}}, .handler = {}})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(console.addCommand({.name = "early", .help = {}, .parameters = {{.kind = Console::Kind::Text}, {.kind = Console::Kind::Integer}}, .handler = {}})), std::invalid_argument);
 }
 
 TEST_F(ConsoleTest, FailsWithTheErrorOfAHandlerAndRemovesCommandsWithTheirConnection) {

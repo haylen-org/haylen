@@ -118,7 +118,7 @@ TEST_F(ThemeTest, RejectsBrokenThemes) {
     EXPECT_THROW(read(R"({"name": "x", "shadows": {}})"), std::invalid_argument);
 
     try {
-        (void)read(R"({"name": "x", "imageFilter": "blurry"})");
+        static_cast<void>(read(R"({"name": "x", "imageFilter": "blurry"})"));
         ADD_FAILURE() << "An unknown image filter was accepted.";
     } catch (const std::invalid_argument& error) {
         EXPECT_STREQ(error.what(), "The key \"imageFilter\" of \"themes/broken.json\" needs \"nearest\" or \"linear\", not \"blurry\".");
@@ -142,11 +142,11 @@ TEST_F(ThemeTest, RejectsBrokenThemes) {
     EXPECT_THROW(read(R"({"name": "x", "surfaces": {"panel": {"image": "a.png", "fill": "repeat"}}})"), std::invalid_argument);
     EXPECT_THROW(read(R"({"name": "x", "surfaces": {"panel": {"image": "a.png", "colorize": "yes"}}})"), std::invalid_argument);
     EXPECT_THROW(read(R"({"name": "x", "surfaces": {"panel": {"image": "a.png", "source": [0, 0, 1]}}})"), std::invalid_argument);
-    EXPECT_THROW((void)Theme::fromJson(core::JsonReader(core::Json::parse(R"({"name": "x", "surfaces": {"panel": {"image": "a.png"}}})"), "themes/broken.json"), Theme::dark(), {}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Theme::fromJson(core::JsonReader(core::Json::parse(R"({"name": "x", "surfaces": {"panel": {"image": "a.png"}}})"), "themes/broken.json"), Theme::dark(), {})), std::invalid_argument);
 
     // Tiles smaller than a unit would repeat without end, while a piece without area draws nothing.
     try {
-        (void)read(R"({"name": "x", "surfaces": {"panel": {"image": "a.png", "slice": 4, "fill": "tile", "scale": 0.0001}}})");
+        static_cast<void>(read(R"({"name": "x", "surfaces": {"panel": {"image": "a.png", "slice": 4, "fill": "tile", "scale": 0.0001}}})"));
         ADD_FAILURE() << "Tiny tiles were accepted.";
     } catch (const std::invalid_argument& error) {
         EXPECT_STREQ(error.what(), "The key \"surfaces.panel\" of \"themes/broken.json\" tiles an edge or the center at less than 1 unit at its scale. Each tiled piece must be at least 1 unit wide and tall.");

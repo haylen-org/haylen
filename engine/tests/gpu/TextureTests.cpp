@@ -411,13 +411,13 @@ TEST_P(GpuTextureTest, RefusesCompressedImagesOutsideTheContract) {
         }
 
         const ImageInfo::Block block = ImageInfo::getBlock(format);
-        EXPECT_EQ(test::ContractRule::of([&] { (void)device().makeImage({.width = block.width, .height = block.height, .format = format, .kind = Device::ImageKind::RenderTarget}); }), gpu::ContractError::Rule::Image) << index;
-        EXPECT_EQ(test::ContractRule::of([&] { (void)device().makeImage({.type = Device::TextureType::Volume, .width = block.width, .height = block.height, .format = format, .levels = levels}); }), gpu::ContractError::Rule::Image) << index;
-        EXPECT_EQ(test::ContractRule::of([&] { (void)device().makeImage({.width = block.width + 1, .height = block.height, .format = format, .levels = levels}); }), gpu::ContractError::Rule::Image) << index;
+        EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device().makeImage({.width = block.width, .height = block.height, .format = format, .kind = Device::ImageKind::RenderTarget})); }), gpu::ContractError::Rule::Image) << index;
+        EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device().makeImage({.type = Device::TextureType::Volume, .width = block.width, .height = block.height, .format = format, .levels = levels})); }), gpu::ContractError::Rule::Image) << index;
+        EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device().makeImage({.width = block.width + 1, .height = block.height, .format = format, .levels = levels})); }), gpu::ContractError::Rule::Image) << index;
         if (!capabilities().getFormat(format).sample) {
             const std::span<const std::byte> one(blocks.data(), ImageInfo::getRegionBytes(format, block.width, block.height));
             const std::array<std::span<const std::byte>, 1> level{one};
-            EXPECT_EQ(test::ContractRule::of([&] { (void)device().makeImage({.width = block.width, .height = block.height, .format = format, .levels = level}); }), gpu::ContractError::Rule::Image) << index;
+            EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device().makeImage({.width = block.width, .height = block.height, .format = format, .levels = level})); }), gpu::ContractError::Rule::Image) << index;
         }
     }
 }
@@ -537,10 +537,10 @@ TEST_P(GpuTextureTest, RefusesImagesBeyondTheCapabilities) {
     const Device::Capabilities& limits = capabilities();
     const int volume = limits.maxVolumeSize + 1;
     const int cube = limits.maxCubeSize + 1;
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device().makeImage({.type = Device::TextureType::Volume, .width = volume, .height = 1, .layers = 1, .kind = Device::ImageKind::RenderTarget}); }), gpu::ContractError::Rule::Image);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device().makeImage({.type = Device::TextureType::Volume, .width = 1, .height = 1, .layers = volume, .kind = Device::ImageKind::RenderTarget}); }), gpu::ContractError::Rule::Image);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device().makeImage({.type = Device::TextureType::Cube, .width = cube, .height = cube, .layers = 6, .kind = Device::ImageKind::RenderTarget}); }), gpu::ContractError::Rule::Image);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device().makeImage({.type = Device::TextureType::Cube, .width = 4, .height = 8, .layers = 6, .kind = Device::ImageKind::RenderTarget}); }), gpu::ContractError::Rule::Image);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device().makeImage({.type = Device::TextureType::Volume, .width = volume, .height = 1, .layers = 1, .kind = Device::ImageKind::RenderTarget})); }), gpu::ContractError::Rule::Image);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device().makeImage({.type = Device::TextureType::Volume, .width = 1, .height = 1, .layers = volume, .kind = Device::ImageKind::RenderTarget})); }), gpu::ContractError::Rule::Image);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device().makeImage({.type = Device::TextureType::Cube, .width = cube, .height = cube, .layers = 6, .kind = Device::ImageKind::RenderTarget})); }), gpu::ContractError::Rule::Image);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device().makeImage({.type = Device::TextureType::Cube, .width = 4, .height = 8, .layers = 6, .kind = Device::ImageKind::RenderTarget})); }), gpu::ContractError::Rule::Image);
 
     for (std::size_t index = 0; index < limits.formats.size(); ++index) {
         const auto format = static_cast<Device::PixelFormat>(index);
@@ -550,7 +550,7 @@ TEST_P(GpuTextureTest, RefusesImagesBeyondTheCapabilities) {
                 continue;
             }
 
-            EXPECT_EQ(test::ContractRule::of([&] { (void)device().makeImage({.width = 4, .height = 4, .sampleCount = samples, .format = format, .kind = kind}); }), gpu::ContractError::Rule::Image) << index << " with " << samples << " samples";
+            EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device().makeImage({.width = 4, .height = 4, .sampleCount = samples, .format = format, .kind = kind})); }), gpu::ContractError::Rule::Image) << index << " with " << samples << " samples";
         }
     }
 }
@@ -711,12 +711,12 @@ TEST_P(GpuTextureTest, WrapsEachAxisApart) {
 // The rules of samplers refuse anisotropy beyond the device or with a nearest filter, levels of detail out of order, a bias beyond the device and border colors on a device without them.
 TEST_P(GpuTextureTest, RefusesSamplersBeyondTheCapabilities) {
     const Device::Capabilities& limits = capabilities();
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device().makeSampler({.mipmap = Device::Filter::Linear, .maxAnisotropy = limits.maxAnisotropy + 1}); }), gpu::ContractError::Rule::Sampler);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device().makeSampler({.minification = Device::Filter::Nearest, .mipmap = Device::Filter::Linear, .maxAnisotropy = 2}); }), gpu::ContractError::Rule::Sampler);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device().makeSampler({.minLod = 2.0F, .maxLod = 1.0F}); }), gpu::ContractError::Rule::Sampler);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device().makeSampler({.lodBias = limits.maxLodBias + 1.0F}); }), gpu::ContractError::Rule::Sampler);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device().makeSampler({.mipmap = Device::Filter::Linear, .maxAnisotropy = limits.maxAnisotropy + 1})); }), gpu::ContractError::Rule::Sampler);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device().makeSampler({.minification = Device::Filter::Nearest, .mipmap = Device::Filter::Linear, .maxAnisotropy = 2})); }), gpu::ContractError::Rule::Sampler);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device().makeSampler({.minLod = 2.0F, .maxLod = 1.0F})); }), gpu::ContractError::Rule::Sampler);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device().makeSampler({.lodBias = limits.maxLodBias + 1.0F})); }), gpu::ContractError::Rule::Sampler);
     if (!limits.borderColors) {
-        EXPECT_EQ(test::ContractRule::of([&] { (void)device().makeSampler({.wrapU = Device::Wrap::ClampToBorder}); }), gpu::ContractError::Rule::Sampler);
+        EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device().makeSampler({.wrapU = Device::Wrap::ClampToBorder})); }), gpu::ContractError::Rule::Sampler);
     }
 }
 
@@ -758,7 +758,7 @@ TEST_P(GpuTextureTest, RefusesNewPixelsForImagesThatAreNotDynamic) {
     const Device::Image target = makeTarget(2, 2);
     const std::array<std::byte, 16> texels{};
     const std::array<Device::ImageWrite, 1> writes{{{.image = target, .region = {0, 0, 2, 2}, .pixels = texels}}};
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device().writeImages(writes); }), gpu::ContractError::Rule::ImageWrite);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device().writeImages(writes)); }), gpu::ContractError::Rule::ImageWrite);
 }
 
 // Every color format that the device samples reads back the color that a write of a dynamic image of the format gave it, which reaches the image the way the glyph atlases of text do.
@@ -791,7 +791,7 @@ TEST_P(GpuTextureTest, SamplesEveryFormatThatDynamicImagesWrite) {
 // Each cube of a cube array reads the face that a draw asks for, on a device with cube arrays, and a device without them refuses one.
 TEST_P(GpuTextureTest, SamplesTheFacesOfEachCubeOfACubeArray) {
     if (!capabilities().cubeArrays) {
-        EXPECT_EQ(test::ContractRule::of([&] { (void)device().makeImage({.type = Device::TextureType::CubeArray, .width = 2, .height = 2, .layers = 6, .kind = Device::ImageKind::RenderTarget}); }), gpu::ContractError::Rule::Image);
+        EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device().makeImage({.type = Device::TextureType::CubeArray, .width = 2, .height = 2, .layers = 6, .kind = Device::ImageKind::RenderTarget})); }), gpu::ContractError::Rule::Image);
         GTEST_SKIP() << "The device has no cube arrays, which OpenGL ES before 3.2 and WebGL2 lack.";
     }
 
@@ -1036,8 +1036,8 @@ TEST_P(GpuTextureTest, SamplesFramesOfEveryBufferThatTheDeviceImports) {
 
         // The first read finishes the frame that ended the image on the GPU, and the next frame runs its release.
         device().destroy(image);
-        (void)clearAndRead(math::Color::black(), 1, 1);
-        (void)clearAndRead(math::Color::black(), 1, 1);
+        static_cast<void>(clearAndRead(math::Color::black(), 1, 1));
+        static_cast<void>(clearAndRead(math::Color::black(), 1, 1));
         EXPECT_EQ(buffer.getReleases(), 1) << static_cast<int>(kind);
     }
 }

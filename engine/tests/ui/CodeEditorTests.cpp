@@ -155,18 +155,18 @@ TEST_F(CodeEditorTest, FoldsABlockByItsIndentation) {
     auto gui = mountEditor({{"value", "function f()\n    a()\n    b()\nend\nlast"}});
     run(*gui, "focus");
     run(*gui, "fold", {{"line", 1}});
-    EXPECT_THROW((void)findDrawnText(getUi(), "    a()"), std::exception);
-    EXPECT_NO_THROW((void)findDrawnText(getUi(), "end"));
-    EXPECT_NO_THROW((void)findDrawnText(getUi(), "\u2026"));
+    EXPECT_THROW(static_cast<void>(findDrawnText(getUi(), "    a()")), std::exception);
+    EXPECT_NO_THROW(static_cast<void>(findDrawnText(getUi(), "end")));
+    EXPECT_NO_THROW(static_cast<void>(findDrawnText(getUi(), "\u2026")));
 
     key(input::Key::Down);
     type(U"X");
     EXPECT_EQ(getValue(*gui), "function f()\n    a()\n    b()\nXend\nlast");
     frames(2);
-    EXPECT_THROW((void)findDrawnText(getUi(), "    b()"), std::exception);
+    EXPECT_THROW(static_cast<void>(findDrawnText(getUi(), "    b()")), std::exception);
 
     run(*gui, "unfold", {{"line", 1}});
-    EXPECT_NO_THROW((void)findDrawnText(getUi(), "    b()"));
+    EXPECT_NO_THROW(static_cast<void>(findDrawnText(getUi(), "    b()")));
 }
 
 // A region of the rules folds through the line that closes it, and a caret that lands inside a fold shows its lines again.
@@ -174,12 +174,12 @@ TEST_F(CodeEditorTest, FoldsARegionAndOpensItForTheCaret) {
     auto gui = mountEditor({{"document", "main.lua"}, {"value", "--[[\none\ntwo\n]]\nx = 1"}});
     run(*gui, "focus");
     run(*gui, "fold", {{"line", 1}});
-    EXPECT_THROW((void)findDrawnText(getUi(), "two"), std::exception);
-    EXPECT_THROW((void)findDrawnText(getUi(), "]]"), std::exception);
-    EXPECT_NO_THROW((void)findDrawnText(getUi(), "x = 1"));
+    EXPECT_THROW(static_cast<void>(findDrawnText(getUi(), "two")), std::exception);
+    EXPECT_THROW(static_cast<void>(findDrawnText(getUi(), "]]")), std::exception);
+    EXPECT_NO_THROW(static_cast<void>(findDrawnText(getUi(), "x = 1")));
 
     run(*gui, "goToLine", {{"line", 3}});
-    EXPECT_NO_THROW((void)findDrawnText(getUi(), "two"));
+    EXPECT_NO_THROW(static_cast<void>(findDrawnText(getUi(), "two")));
 }
 
 // Folding every block keeps the lines at the outermost level, and unfolding every block shows them all.
@@ -187,15 +187,15 @@ TEST_F(CodeEditorTest, FoldsEveryBlock) {
     auto gui = mountEditor({{"value", "a\n  b\n    c\n  d\ne\n  f"}});
     run(*gui, "foldAll");
     for (const std::string_view shown : {"a", "e"}) {
-        EXPECT_NO_THROW((void)findDrawnText(getUi(), shown));
+        EXPECT_NO_THROW(static_cast<void>(findDrawnText(getUi(), shown)));
     }
 
     for (const std::string_view folded : {"  b", "    c", "  d", "  f"}) {
-        EXPECT_THROW((void)findDrawnText(getUi(), folded), std::exception);
+        EXPECT_THROW(static_cast<void>(findDrawnText(getUi(), folded)), std::exception);
     }
 
     run(*gui, "unfoldAll");
-    EXPECT_NO_THROW((void)findDrawnText(getUi(), "    c"));
+    EXPECT_NO_THROW(static_cast<void>(findDrawnText(getUi(), "    c")));
 }
 
 // A diagnostic underlines its columns with a wave in the color of its severity, and its message follows the end of its line.
@@ -224,14 +224,14 @@ TEST_F(CodeEditorTest, ShowsAMinimapThatScrolls) {
     const std::optional<math::Rect2D> shown = findShownBox();
     ASSERT_TRUE(shown.has_value());
     EXPECT_GT(inspect(getUi()).shapes.size(), 200U);
-    EXPECT_NO_THROW((void)findDrawnText(getUi(), "local v1 = 1"));
+    EXPECT_NO_THROW(static_cast<void>(findDrawnText(getUi(), "local v1 = 1")));
 
     click({shown->x + shown->width * 0.5F, shown->y + shown->height * 6.0F});
     frames(2);
     const std::optional<math::Rect2D> scrolled = findShownBox();
     ASSERT_TRUE(scrolled.has_value());
     EXPECT_GT(scrolled->y, shown->y);
-    EXPECT_THROW((void)findDrawnText(getUi(), "local v1 = 1"), std::exception);
+    EXPECT_THROW(static_cast<void>(findDrawnText(getUi(), "local v1 = 1")), std::exception);
 }
 
 // Inline, the lines that only the document compared holds show in a gap above the lines that replace them on bands of the danger color, and the lines that the text adds or changes show on bands of the success color.
@@ -248,7 +248,7 @@ TEST_F(CodeEditorTest, ComparesInline) {
 
     gui->set("editor", {{"compare", false}});
     frames(2);
-    EXPECT_THROW((void)findDrawnText(getUi(), "b"), std::exception);
+    EXPECT_THROW(static_cast<void>(findDrawnText(getUi(), "b")), std::exception);
     EXPECT_EQ(countShapes(getColor(Theme::Color::SuccessBackground), false), 0U);
 }
 

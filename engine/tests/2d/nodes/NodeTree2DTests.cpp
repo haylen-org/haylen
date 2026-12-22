@@ -130,7 +130,7 @@ TEST_F(NodeTree2DTest, PlacesTheListenerOfTheAudioAtItsNode) {
     const std::shared_ptr<NodeTree2D> tree = world->getTree<NodeTree2D>();
     const Node2D parent = tree->add({.position = {100.0F, 0.0F}, .rotation = 1.5707964F});
     Node2D ear = parent.add({.position = {10.0F, 0.0F}, .rotation = -1.5707964F});
-    (void)ear.addComponent(plugin.getComponentTypes().find("listener2d"));
+    static_cast<void>(ear.addComponent(plugin.getComponentTypes().find("listener2d")));
     fixture.frames(1);
 
     const audio::Listener& placed = engine.getService<audio::Audio>().getMixer().getListener();

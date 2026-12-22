@@ -51,7 +51,7 @@ TEST(ImageComparisonTest, NeverMatchesAnImageOfAnotherSize) {
     const ImageComparison::Result result = ImageComparison::compare(actual, reference, {.channel = 255, .share = 1.0F});
     EXPECT_FALSE(result.matches);
     EXPECT_FLOAT_EQ(result.share, 1.0F);
-    EXPECT_THROW((void)ImageComparison::makeDifference(actual, reference), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(ImageComparison::makeDifference(actual, reference)), std::invalid_argument);
 }
 
 TEST(ImageComparisonTest, ShowsTheDifferenceOfEachPixelInGray) {
@@ -66,9 +66,9 @@ TEST(ImageComparisonTest, ShowsTheDifferenceOfEachPixelInGray) {
 
 TEST(ImageComparisonTest, RefusesAToleranceThatNoPixelHas) {
     const Image image(1, 1);
-    EXPECT_THROW((void)ImageComparison::compare(image, image, {.channel = -1}), std::invalid_argument);
-    EXPECT_THROW((void)ImageComparison::compare(image, image, {.channel = 256}), std::invalid_argument);
-    EXPECT_THROW((void)ImageComparison::compare(image, image, {.share = 1.5F}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(ImageComparison::compare(image, image, {.channel = -1})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(ImageComparison::compare(image, image, {.channel = 256})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(ImageComparison::compare(image, image, {.share = 1.5F})), std::invalid_argument);
 }
 
 } // namespace haylen::graphics

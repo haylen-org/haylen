@@ -55,7 +55,7 @@ class BasisTextureTest : public ::testing::Test {
     // The sentence of the failure of a read, or an empty text when the file reads.
     [[nodiscard]] static std::string refusal(const std::vector<std::uint8_t>& bytes) {
         try {
-            (void)KtxTexture::read(bytes, Image::kMaxSide, {}, "textures/crate.ktx2");
+            static_cast<void>(KtxTexture::read(bytes, Image::kMaxSide, {}, "textures/crate.ktx2"));
         } catch (const std::runtime_error& error) {
             return error.what();
         }

@@ -109,7 +109,7 @@ TEST_F(Destruction2DTest, CarvingRebuildsOnlyTheChunksItTouches) {
     EXPECT_EQ(terrain.update(), 2U);
     EXPECT_TRUE(terrain.isSolid({128.0F, 90.0F}));
     EXPECT_THROW(terrain.setSamples(std::vector<std::uint8_t>(3)), std::invalid_argument);
-    EXPECT_THROW((void)terrain.getSample(200, 0), std::out_of_range);
+    EXPECT_THROW(static_cast<void>(terrain.getSample(200, 0)), std::out_of_range);
     EXPECT_THROW(Terrain2D(world, {.columns = 1}), std::invalid_argument);
     EXPECT_THROW(Terrain2D(world, {.material = {.friction = -1.0F}}), std::invalid_argument);
 }
@@ -166,7 +166,7 @@ TEST_F(Destruction2DTest, ExplosionsFadeWithDistanceAndHideBehindWalls) {
     Body2D close = crate({40.0F, 0.0F});
     Body2D far = crate({100.0F, -60.0F});
     Body2D behind = crate({0.0F, 80.0F});
-    (void)world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{{100.0F, 10.0F}}), .position = {0.0F, 40.0F}});
+    static_cast<void>(world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{{100.0F, 10.0F}}), .position = {0.0F, 40.0F}}));
 
     const std::vector<Explosion2D::Hit> hits = Explosion2D::apply(world, {.center = {0.0F, 0.0F}, .radius = 200.0F, .impulse = 100.0F, .occlusion = true});
     ASSERT_EQ(hits.size(), 2U);
@@ -190,7 +190,7 @@ TEST_F(Destruction2DTest, ExplosionsFadeWithDistanceAndHideBehindWalls) {
 
     EXPECT_EQ(core::EnumNames<Explosion2D::Falloff>::fromName("quadratic"), Explosion2D::Falloff::Quadratic);
     EXPECT_EQ(core::EnumNames<Explosion2D::Falloff>::name(Explosion2D::Falloff::None), "none");
-    EXPECT_THROW((void)Explosion2D::apply(world, {.radius = 0.0F}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Explosion2D::apply(world, {.radius = 0.0F})), std::invalid_argument);
 }
 
 TEST_F(Destruction2DTest, ExplosionsSeeThroughSensorsAndBodiesTheirFilterSkips) {
@@ -198,8 +198,8 @@ TEST_F(Destruction2DTest, ExplosionsSeeThroughSensorsAndBodiesTheirFilterSkips) 
     const Body2D belowSensor = crate({0.0F, 80.0F});
     const Body2D aboveGlass = crate({0.0F, -80.0F});
     const std::shared_ptr<const CollisionShape2D> pane = CollisionShape2D::make(CollisionShape2D::Box{{100.0F, 10.0F}});
-    (void)world.addBody({.type = Body2D::Type::Static, .shape = pane, .sensor = true, .position = {0.0F, 40.0F}});
-    (void)world.addBody({.type = Body2D::Type::Static, .shape = pane, .filter = {.category = 2}, .position = {0.0F, -40.0F}});
+    static_cast<void>(world.addBody({.type = Body2D::Type::Static, .shape = pane, .sensor = true, .position = {0.0F, 40.0F}}));
+    static_cast<void>(world.addBody({.type = Body2D::Type::Static, .shape = pane, .filter = {.category = 2}, .position = {0.0F, -40.0F}}));
 
     const std::vector<Explosion2D::Hit> hits = Explosion2D::apply(world, {.center = {0.0F, 0.0F}, .radius = 200.0F, .impulse = 100.0F, .occlusion = true, .mask = 1});
     EXPECT_EQ(hits.size(), 2U);
@@ -217,7 +217,7 @@ TEST_F(Destruction2DTest, FracturesSplitShapesIntoCoveringPieces) {
     }
 
     EXPECT_NEAR(area, 10000.0F, 1.0F);
-    EXPECT_THROW((void)Fracture2D::split(square, {.pieces = 0}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Fracture2D::split(square, {.pieces = 0})), std::invalid_argument);
 }
 
 TEST_F(Destruction2DTest, ShatteringReplacesABodyWithMovingPieces) {
@@ -241,7 +241,7 @@ TEST_F(Destruction2DTest, ShatteringReplacesABodyWithMovingPieces) {
     Body2D round = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Circle{10.0F})});
     EXPECT_TRUE(Fracture2D::shatter(round, {}).empty());
     EXPECT_TRUE(round.isValid());
-    EXPECT_THROW((void)Fracture2D::shatter(box, {}), std::logic_error);
+    EXPECT_THROW(static_cast<void>(Fracture2D::shatter(box, {})), std::logic_error);
 
     // Pieces of a sliver are thinner than the simulation of the world holds, so the fracture gives none and leaves the sliver whole.
     Body2D sliver = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{100.0F, 0.5F}}), .position = {0.0F, 300.0F}});

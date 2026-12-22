@@ -34,7 +34,7 @@ std::shared_ptr<Capture> Capture::open(core::Engine& engine, const Options& opti
         const Session::Request recording{.category = voice ? Session::Category::SoloAmbient : Session::Category::Ambient, .mixWithOthers = false, .record = true, .voice = voice, .yield = Session::Yield::None};
         capture->lifetimes = engine.getClient<core::LifetimesClient>();
         capture->request = capture->lifetimes.create({});
-        (void)session.addRequest(recording, capture->request);
+        static_cast<void>(session.addRequest(recording, capture->request));
     }
 
     try {

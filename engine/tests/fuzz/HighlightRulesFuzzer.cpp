@@ -16,9 +16,9 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         auto rules = std::make_shared<haylen::text::HighlightRules>(haylen::text::HighlightRules::parse(input, "fuzz.json"));
         haylen::text::Buffer buffer{haylen::text::Document(input)};
         haylen::text::RuleHighlighter highlighter(std::move(rules), buffer);
-        (void)highlighter.update(std::chrono::seconds(1));
+        static_cast<void>(highlighter.update(std::chrono::seconds(1)));
         buffer.replace(0, 0, "\n/*[[\"");
-        (void)highlighter.update(std::chrono::seconds(1));
+        static_cast<void>(highlighter.update(std::chrono::seconds(1)));
     } catch (const std::invalid_argument&) {}
     return 0;
 }

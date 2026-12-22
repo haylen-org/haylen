@@ -156,8 +156,8 @@ TEST_F(Avoidance2DTest, FlocksAndManagesAgents) {
     EXPECT_EQ(crowd.getPosition(next), (math::Vec2{5.0F, 6.0F}));
     crowd.clearTarget(next);
 
-    EXPECT_THROW((void)crowd.getPosition(99), std::out_of_range);
-    EXPECT_THROW((void)crowd.addAgent({.radius = -1.0F}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(crowd.getPosition(99)), std::out_of_range);
+    EXPECT_THROW(static_cast<void>(crowd.addAgent({.radius = -1.0F})), std::invalid_argument);
     EXPECT_THROW(crowd.addObstacle(std::vector<math::Vec2>{{0.0F, 0.0F}}), std::invalid_argument);
     EXPECT_THROW(crowd.step(0.0F), std::invalid_argument);
 }

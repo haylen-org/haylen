@@ -215,7 +215,7 @@ Peer::Stats WebTransportServer::getStats(std::uint32_t player) {
 }
 
 void WebTransportServer::disconnect(std::uint32_t player) {
-    (void)getClient(player);
+    static_cast<void>(getClient(player));
     drop(player, "The server disconnected the player.");
 }
 

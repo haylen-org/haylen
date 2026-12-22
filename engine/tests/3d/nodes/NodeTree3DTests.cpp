@@ -53,7 +53,7 @@ class NodeTree3DTest : public ::testing::Test {
         for (int root = 0; root < roots; ++root) {
             made.push_back(tree.add({.position = {static_cast<float>(root), 0.0F, 0.0F}}));
             for (int child = 0; child < children; ++child) {
-                (void)made.back().add({.position = {0.0F, static_cast<float>(child), 0.0F}, .rotation = turn(math::Vec3::up(), 0.1F)});
+                static_cast<void>(made.back().add({.position = {0.0F, static_cast<float>(child), 0.0F}, .rotation = turn(math::Vec3::up(), 0.1F)}));
             }
         }
 
@@ -80,9 +80,9 @@ class NodeTree3DTest : public ::testing::Test {
         explicit Simulation(std::shared_ptr<const nodes::ComponentType> spinnerType) : spinner(std::move(spinnerType)) {
             base = tree->add({.name = "base", .tags = {"ground"}});
             arm = base.add({.name = "arm", .position = {0.0F, 1.0F, 0.0F}});
-            (void)arm.addComponent(spinner, {{"speed", 2.0}});
+            static_cast<void>(arm.addComponent(spinner, {{"speed", 2.0}}));
             crate = tree->add({.name = "crate", .data = {{"coins", 3}}});
-            (void)crate.addComponent(spinner, {{"speed", 0.5}});
+            static_cast<void>(crate.addComponent(spinner, {{"speed", 0.5}}));
         }
 
         void play(std::uint64_t step, bool command) {
@@ -92,7 +92,7 @@ class NodeTree3DTest : public ::testing::Test {
 
             if (step == 4) {
                 const Node3D node = base.add({.name = "made", .tags = {"spawned"}});
-                (void)node.addComponent(spinner, {{"speed", 3.0}});
+                static_cast<void>(node.addComponent(spinner, {{"speed", 3.0}}));
                 made = node.getKey();
             }
 
@@ -180,14 +180,14 @@ TEST_F(NodeTree3DTest, RefusesAStaleHandleAfterItsSlotIsReused) {
     EXPECT_FALSE(tree->findByKey(key).isValid());
     EXPECT_EQ(tree->findByKey(fresh.getKey()), fresh);
     try {
-        (void)old.getName();
+        static_cast<void>(old.getName());
         FAIL() << "A stale handle must throw.";
     } catch (const std::logic_error& error) {
         EXPECT_STREQ(error.what(), "The node was destroyed.");
     }
 
     const std::shared_ptr<NodeTree3D> other = NodeTree3D::create();
-    EXPECT_THROW((void)other->add(fresh, {}), std::logic_error);
+    EXPECT_THROW(static_cast<void>(other->add(fresh, {})), std::logic_error);
     EXPECT_THROW(old.setPosition({1.0F, 0.0F, 0.0F}), std::logic_error);
 }
 
@@ -200,7 +200,7 @@ TEST_F(NodeTree3DTest, RecomputesOnlyTheSubtreeOfADeepChange) {
         Node3D parent = tree->add({.position = {static_cast<float>(root) * 10.0F, 0.0F, 0.0F}});
         for (int depth = 0; depth < 9; ++depth) {
             for (int leaf = 0; leaf < 9; ++leaf) {
-                (void)parent.add({.position = {0.0F, 0.0F, static_cast<float>(leaf)}});
+                static_cast<void>(parent.add({.position = {0.0F, 0.0F, static_cast<float>(leaf)}}));
             }
 
             parent = parent.add({.position = {0.0F, 1.0F, 0.0F}});
@@ -208,7 +208,7 @@ TEST_F(NodeTree3DTest, RecomputesOnlyTheSubtreeOfADeepChange) {
         }
 
         for (int leaf = 0; leaf < 9; ++leaf) {
-            (void)parent.add({.position = {0.0F, 0.0F, static_cast<float>(leaf)}});
+            static_cast<void>(parent.add({.position = {0.0F, 0.0F, static_cast<float>(leaf)}}));
         }
     }
 
@@ -265,11 +265,11 @@ TEST_F(NodeTree3DTest, UpdatesOnTheJobSystemLikeOneThread) {
         for (int branch = 0; branch < 20; ++branch) {
             Node3D part = big.add({.position = {static_cast<float>(branch), 0.0F, 0.0F}, .rotation = turn(math::Vec3::up(), 0.2F), .scale = {1.0F, 2.0F, 1.0F}});
             for (int leaf = 0; leaf < 500; ++leaf) {
-                (void)part.add({.position = {0.0F, static_cast<float>(leaf) * 0.01F, 1.0F}, .rotation = turn(math::Vec3::right(), 0.1F)});
+                static_cast<void>(part.add({.position = {0.0F, static_cast<float>(leaf) * 0.01F, 1.0F}, .rotation = turn(math::Vec3::right(), 0.1F)}));
             }
         }
 
-        (void)grow(*tree, 200, 20);
+        static_cast<void>(grow(*tree, 200, 20));
     }
 
     serial->update();
@@ -383,9 +383,9 @@ TEST_F(NodeTree3DTest, TellsTheListenersOfANodeUntilTheirOwnerGoes) {
     for (const nodes::NodeEvent event : {nodes::NodeEvent::ParentChanged, nodes::NodeEvent::ChildAdded, nodes::NodeEvent::ChildRemoved, nodes::NodeEvent::EnabledChanged, nodes::NodeEvent::Destroyed}) {
         for (const Node3D& node : {root, other, child, off, leaf}) {
             // clang-format off
-            (void)node.on(event, [&heard, event, name = node.getName()](const nodes::Node& subject) {
+            static_cast<void>(node.on(event, [&heard, event, name = node.getName()](const nodes::Node& subject) {
                 heard.push_back(name + " " + std::string(core::EnumNames<nodes::NodeEvent>::name(event)) + " " + subject.getName());
-            }, {.owner = owner.getLifetime()});
+            }, {.owner = owner.getLifetime()}));
             // clang-format on
         }
     }
@@ -413,7 +413,7 @@ TEST_F(NodeTree3DTest, TellsTheListenersOfANodeUntilTheirOwnerGoes) {
     // Listeners end with their owner.
     heard.clear();
     owner.end();
-    (void)root.add({.name = "late"});
+    static_cast<void>(root.add({.name = "late"}));
     other.setEnabled(true);
     EXPECT_TRUE(heard.empty());
 }
@@ -530,7 +530,7 @@ TEST_F(NodeTree3DTest, ReplaysALateCommandFromTheSnapshotsToTheHashAndKeysOfATre
     Simulation late(spinner);
     core::StatePart<NodeTree3D> part(*late.tree);
     for (std::uint64_t step = 0; step < 10; ++step) {
-        (void)part.save(step);
+        static_cast<void>(part.save(step));
         late.play(step, false);
     }
 

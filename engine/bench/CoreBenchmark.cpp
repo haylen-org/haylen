@@ -134,7 +134,7 @@ class CoreBenchmark final {
         // clang-format off
         BenchmarkTable::measure("emit to 100 C++ listeners, 1000 times", 20, [&bus] {
             for (int emit = 0; emit < 1000; ++emit) {
-                (void)bus.emit(BenchmarkPulse{.amount = 1});
+                static_cast<void>(bus.emit(BenchmarkPulse{.amount = 1}));
             }
         });
         // clang-format on
@@ -155,7 +155,7 @@ class CoreBenchmark final {
         // clang-format off
         BenchmarkTable::measure("emit from C++ to 100 Lua listeners, 1000 times", 20, [&bus] {
             for (int emit = 0; emit < 1000; ++emit) {
-                (void)bus.emit(BenchmarkPulse{.amount = 1});
+                static_cast<void>(bus.emit(BenchmarkPulse{.amount = 1}));
             }
         });
         // clang-format on
@@ -196,7 +196,7 @@ class CoreBenchmark final {
         core::TimerScheduler timers;
         std::uint64_t fired = 0;
         for (int index = 0; index < kTimers; ++index) {
-            (void)timers.every(10.0F + static_cast<float>(index), [&fired] { ++fired; });
+            static_cast<void>(timers.every(10.0F + static_cast<float>(index), [&fired] { ++fired; }));
         }
 
         // clang-format off
@@ -209,7 +209,7 @@ class CoreBenchmark final {
 
         core::TimerScheduler due;
         for (int index = 0; index < kTimers; ++index) {
-            (void)due.every(0.0F, [&fired] { ++fired; });
+            static_cast<void>(due.every(0.0F, [&fired] { ++fired; }));
         }
 
         // clang-format off
@@ -333,7 +333,7 @@ class CoreBenchmark final {
             }
 
             held.clear();
-            (void)assets.releaseUnused();
+            static_cast<void>(assets.releaseUnused());
         });
         // clang-format on
         // clang-format off
@@ -345,7 +345,7 @@ class CoreBenchmark final {
             }
 
             held.clear();
-            (void)assets.releaseUnused();
+            static_cast<void>(assets.releaseUnused());
         });
         // clang-format on
     }

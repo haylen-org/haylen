@@ -33,14 +33,14 @@ class PhysicsWorldState2DTest : public ::testing::Test {
     struct Scene {
         explicit Scene(box2d::Backend2D& physics) : world({}, physics) {
             const auto box = [](math::Vec2 size) { return CollisionShape2D::make(CollisionShape2D::Box{size}); };
-            (void)world.addBody({.type = Body2D::Type::Static, .shape = box({2000.0F, 40.0F}), .position = {0.0F, 420.0F}});
+            static_cast<void>(world.addBody({.type = Body2D::Type::Static, .shape = box({2000.0F, 40.0F}), .position = {0.0F, 420.0F}}));
             for (int index = 0; index < 6; ++index) {
                 crates.push_back(world.addBody({.shape = box({32.0F, 32.0F}), .position = {6.0F * static_cast<float>(index % 2), 380.0F - 40.0F * static_cast<float>(index)}}));
             }
 
             const Body2D plank = world.addBody({.shape = box({80.0F, 10.0F}), .position = {240.0F, 200.0F}, .angularVelocity = 2.0F});
-            (void)world.addJoint(Joint2D::Type::Hinge, plank, std::nullopt, {.point = {200.0F, 200.0F}});
-            (void)world.addBody({.type = Body2D::Type::Static, .shape = box({120.0F, 8.0F}), .material = {.oneWay = math::Vec2{0.0F, -1.0F}}, .position = {-300.0F, 300.0F}});
+            static_cast<void>(world.addJoint(Joint2D::Type::Hinge, plank, std::nullopt, {.point = {200.0F, 200.0F}}));
+            static_cast<void>(world.addBody({.type = Body2D::Type::Static, .shape = box({120.0F, 8.0F}), .material = {.oneWay = math::Vec2{0.0F, -1.0F}}, .position = {-300.0F, 300.0F}}));
             hero = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Capsule{{0.0F, -10.0F}, {0.0F, 10.0F}, 8.0F}), .position = {-300.0F, 270.0F}, .locks = {.rotation = true}});
         }
 
@@ -162,7 +162,7 @@ TEST_F(PhysicsWorldState2DTest, RefusesTheStateOfAWorldThatHoldsOtherBodiesAndSt
     Scene scene(backend);
     World2D::State state;
     scene.world.save(state);
-    (void)scene.world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Circle{10.0F}), .position = {500.0F, 0.0F}});
+    static_cast<void>(scene.world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Circle{10.0F}), .position = {500.0F, 0.0F}}));
     scene.run(5);
     const std::uint64_t now = scene.world.computeStateHash();
 
@@ -282,8 +282,8 @@ TEST_F(PhysicsWorldState2DTest, AlternatesRestoresBetweenStatesOfOtherSizesWitho
     // clang-format on
 
     for (int round = 0; round < 3; ++round) {
-        (void)restore(falling);
-        (void)restore(settled);
+        static_cast<void>(restore(falling));
+        static_cast<void>(restore(settled));
     }
 
     for (int round = 0; round < 3; ++round) {

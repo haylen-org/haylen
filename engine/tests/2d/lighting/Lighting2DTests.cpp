@@ -203,7 +203,7 @@ TEST_F(ShadowMap2DTest, ShadowsWhatLiesBehindOccludersOfPointLights) {
 
     // An occluder with too few points is rejected before it could cast anything.
     const std::vector<Occluder> empty{{.closed = false}};
-    EXPECT_THROW((void)light.isShadowedAt({400.0F, 100.0F}, empty), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(light.isShadowedAt({400.0F, 100.0F}, empty)), std::invalid_argument);
 }
 
 // A light on a corner or on an edge of an occluder sees the edges through it from the side, so they shadow no direction, while the other edges still cast.
@@ -317,7 +317,7 @@ TEST(Occluder2DTest, PlacesPointsAndBuildsFromMaps) {
     EXPECT_EQ(objects[0].points.front(), (haylen::math::Vec2{14.0F, 12.0F}));
     EXPECT_FALSE(objects[1].closed);
     EXPECT_EQ(objects[1].points.back(), (haylen::math::Vec2{44.0F, 32.0F}));
-    EXPECT_THROW((void)Occluder::fromMap(map, "missing"), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Occluder::fromMap(map, "missing")), std::invalid_argument);
 }
 
 } // namespace haylen::lighting2d

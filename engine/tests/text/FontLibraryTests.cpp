@@ -81,8 +81,8 @@ TEST_F(FontLibraryTest, AnswersANameWithTheFamilyAddedLastWhileItsOwnerLives) {
     EXPECT_EQ(library().findFamily("title"), nullptr);
     EXPECT_EQ(library().getFamilyNames(), (std::vector<std::string>{"default", "monospace"}));
 
-    EXPECT_THROW((void)library().addFamily("", first, {}), std::invalid_argument);
-    EXPECT_THROW((void)library().addFamily("empty", std::make_shared<FontFamily>(FontFamily::Faces{}), {}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(library().addFamily("", first, {})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(library().addFamily("empty", std::make_shared<FontFamily>(FontFamily::Faces{}), {})), std::invalid_argument);
 }
 
 // The `[font]` tags of drawn rich text name the families of the library, and a text lays out again once the family of its name changes.

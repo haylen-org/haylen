@@ -20,7 +20,7 @@ class AppConfigTest : public ::testing::Test {
     // Returns the message that refuses the document, or an empty text when the document is valid.
     [[nodiscard]] static std::string refusal(const std::string& document) {
         try {
-            (void)AppConfig::fromJson(Json::parse(document));
+            static_cast<void>(AppConfig::fromJson(Json::parse(document)));
         } catch (const std::invalid_argument& error) {
             return error.what();
         }
@@ -89,13 +89,13 @@ TEST_F(AppConfigTest, ReadsEveryField) {
     EXPECT_EQ(config.input.returnHold.escape, false);
     EXPECT_EQ(config.input.returnHold.back, true);
     EXPECT_FALSE(config.input.returnHold.fingers.has_value());
-    EXPECT_THROW((void)AppConfig::fromJson(Json{{"input", {{"returnHold", {{"home", false}}}}}}), std::invalid_argument);
-    EXPECT_THROW((void)AppConfig::fromJson(Json{{"input", {{"scrollSpeed", 0}}}}), std::invalid_argument);
-    EXPECT_THROW((void)AppConfig::fromJson(Json{{"input", {{"mouseAsFinger", true}}}}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(AppConfig::fromJson(Json{{"input", {{"returnHold", {{"home", false}}}}}})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(AppConfig::fromJson(Json{{"input", {{"scrollSpeed", 0}}}})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(AppConfig::fromJson(Json{{"input", {{"mouseAsFinger", true}}}})), std::invalid_argument);
     EXPECT_EQ(config.uiScaling.mode, ui::Scaling::Mode::Physical);
     EXPECT_EQ(config.uiScaling.factor, 1.25F);
-    EXPECT_THROW((void)AppConfig::fromJson(Json{{"ui", {{"scaleMode", "huge"}}}}), std::invalid_argument);
-    EXPECT_THROW((void)AppConfig::fromJson(Json{{"ui", {{"scale", 9}}}}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(AppConfig::fromJson(Json{{"ui", {{"scaleMode", "huge"}}}})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(AppConfig::fromJson(Json{{"ui", {{"scale", 9}}}})), std::invalid_argument);
     EXPECT_EQ(AppConfig::fromJson(Json{{"clearColor", "#102030"}}).splash.background, math::Color::fromHex(0x102030FFU));
 
     // Without a splash section the launch screen keeps no dark background, lasts until the first frame and fades out over a quarter of a second.
@@ -104,7 +104,7 @@ TEST_F(AppConfigTest, ReadsEveryField) {
     EXPECT_EQ(plain.duration, 0.0F);
     EXPECT_EQ(plain.fadeOut, 0.25F);
     EXPECT_EQ(config.native.at("game_platform").at("files").at("macos"), "platform/apple/libgame_platform.dylib");
-    EXPECT_THROW((void)AppConfig::fromJson(Json{{"native", Json::array()}}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(AppConfig::fromJson(Json{{"native", Json::array()}})), std::invalid_argument);
 
     const AppConfig roundTrip = AppConfig::fromJson(config.toJson());
     EXPECT_EQ(roundTrip.toJson(), config.toJson());
@@ -153,13 +153,13 @@ TEST_F(AppConfigTest, KeepsEverySectionForAReaderThatRunsNoPlugin) {
 
     EXPECT_EQ(config.sections.at("lua"), document.at("lua"));
     EXPECT_EQ(config.sections.at("physics3d"), document.at("physics3d"));
-    EXPECT_THROW((void)AppConfig::fromJsonKeepingSections(Json{{"window", {{"width", 0}}}}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(AppConfig::fromJsonKeepingSections(Json{{"window", {{"width", 0}}}})), std::invalid_argument);
     EXPECT_EQ(refusal(document.dump()), "The file \"haylen.json\" has the unknown key \"lua\".");
 }
 
 // The sections that only the tooling reads hold objects, which the engine keeps out of its configuration.
 TEST_F(AppConfigTest, ChecksOnlyTheTypesOfTheSectionsOfTheTooling) {
-    EXPECT_NO_THROW((void)AppConfig::fromJson(Json::parse(R"({"textures": {"profiles": {}}, "models": {"rules": []}, "xr": {"modes": ["immersiveVr"]}})")));
+    EXPECT_NO_THROW(static_cast<void>(AppConfig::fromJson(Json::parse(R"({"textures": {"profiles": {}}, "models": {"rules": []}, "xr": {"modes": ["immersiveVr"]}})"))));
     EXPECT_EQ(refusal(R"({"textures": []})"), "The key \"textures\" of \"haylen.json\" needs an object, not [].");
     EXPECT_EQ(refusal(R"({"xr": "immersiveVr"})"), "The key \"xr\" of \"haylen.json\" needs an object, not \"immersiveVr\".");
 }
@@ -174,8 +174,8 @@ TEST_F(AppConfigTest, ReadsWhetherTheAppReachesTheXrRuntimeOfTheSystemThroughOpe
     EXPECT_EQ(config.xr.openXrExtensions, std::vector<std::string>{"XR_FB_passthrough"});
     EXPECT_EQ(AppConfig::fromJson(config.toJson()).xr.openXrExtensions, config.xr.openXrExtensions);
     EXPECT_EQ(refusal(R"({"xr": {"openXr": "yes"}})"), "The key \"xr.openXr\" of \"haylen.json\" needs true or false, not \"yes\".");
-    EXPECT_THROW((void)AppConfig::fromJson(Json::parse(R"({"xr": {"openXrExtensions": [""]}})")), std::invalid_argument);
-    EXPECT_THROW((void)AppConfig::fromJson(Json::parse(R"({"xr": {"runtime": "openXr"}})")), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(AppConfig::fromJson(Json::parse(R"({"xr": {"openXrExtensions": [""]}})"))), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(AppConfig::fromJson(Json::parse(R"({"xr": {"runtime": "openXr"}})"))), std::invalid_argument);
 }
 
 // The description, the company and the copyright that desktops and installers show follow the name of the app until it gives its own, and the website stays empty.
@@ -201,11 +201,11 @@ TEST_F(AppConfigTest, TheBuildNumberIsAWholeNumberFromOne) {
     EXPECT_EQ(AppConfig::fromJson(Json{{"build", AppConfig::kMaxBuild}}).toJson().at("build"), AppConfig::kMaxBuild);
 
     for (const char* document : {R"({"build": 0})", R"({"build": -3})", R"({"build": 2.5})", R"({"build": "7"})", R"({"build": 2100000001})", R"({"build": 18446744073709551615})"}) {
-        EXPECT_THROW((void)AppConfig::fromJson(Json::parse(document)), std::invalid_argument) << document;
+        EXPECT_THROW(static_cast<void>(AppConfig::fromJson(Json::parse(document))), std::invalid_argument) << document;
     }
 
     try {
-        (void)AppConfig::fromJson(Json{{"build", "7"}});
+        static_cast<void>(AppConfig::fromJson(Json{{"build", "7"}}));
         FAIL() << "A build number in a string must be refused.";
     } catch (const std::invalid_argument& error) {
         EXPECT_STREQ(error.what(), "The \"build\" value \"7\" in \"haylen.json\" is not a build number. It is a whole number from 1 to 2100000000 that grows with every upload of the app.");
@@ -219,12 +219,12 @@ TEST_F(AppConfigTest, NamesTheLineOfAMistakeOfSyntax) {
 
 TEST_F(AppConfigTest, RejectsInvalidValues) {
     for (const char* document : {R"([])", R"({"name": 3})", R"({"company": 3})", R"({"description": false})", R"({"window": {"width": 0}})", R"({"design": {"scaling": "zoom"}})", R"({"design": {"height": -1}})", R"({"orientation": "sideways"})", R"({"fixedRate": 0})", R"({"clearColor": "blue"})", R"({"title": "typo"})", R"({"window": {"fullScreen": true}})", R"({"design": {"widht": 10}})", R"({"splash": {"background": "blue"}})", R"({"splash": {"image": "logo.png"}})", R"({"splash": {"darkBackground": ""}})", R"({"splash": {"duration": -1}})", R"({"splash": {"fadeOut": "slow"}})"}) {
-        EXPECT_THROW((void)AppConfig::fromJson(Json::parse(document)), std::invalid_argument) << document;
+        EXPECT_THROW(static_cast<void>(AppConfig::fromJson(Json::parse(document))), std::invalid_argument) << document;
     }
 
     // An empty text is a value like any other, never a way to ask for the default.
     for (const char* document : {R"({"window": {"statusBar": ""}})", R"({"window": {"statusBarColor": ""}})", R"({"design": {"scaling": ""}})", R"({"ui": {"scaleMode": ""}})", R"({"debug": {"stats": ""}})", R"({"orientation": ""})", R"({"clearColor": ""})"}) {
-        EXPECT_THROW((void)AppConfig::fromJson(Json::parse(document)), std::invalid_argument) << document;
+        EXPECT_THROW(static_cast<void>(AppConfig::fromJson(Json::parse(document))), std::invalid_argument) << document;
     }
 }
 
@@ -294,10 +294,10 @@ TEST_F(AppConfigTest, ReadsHowTheContentReachesTheDevice) {
     EXPECT_FALSE(AppConfig::fromJson(Json::object()).content.updates);
 
     // A content server is an `https` address that ends with a slash, or an `http` address of this machine while a release is tested.
-    EXPECT_NO_THROW((void)AppConfig::fromJson(Json::parse(R"({"content": {"updates": {"baseUrl": "http://127.0.0.1:8080/tree/"}}})")));
+    EXPECT_NO_THROW(static_cast<void>(AppConfig::fromJson(Json::parse(R"({"content": {"updates": {"baseUrl": "http://127.0.0.1:8080/tree/"}}})"))));
 
     for (const char* document : {R"({"content": {"updates": {"baseUrl": "http://cdn.example.com/"}}})", R"({"content": {"updates": {"baseUrl": "https://cdn.example.com"}}})", R"({"content": {"updates": {}}})", R"({"content": {"updates": {"baseUrl": "https://a.com/", "channel": "Stable"}}})", R"({"content": {"delivery": [{"match": "../x", "mode": "onDemand"}]}})", R"({"content": {"delivery": [{"match": "x/**", "mode": "later"}]}})", R"({"content": {"delivery": {"match": "x"}}})", R"({"content": {"delivery": [{"match": "x/**"}]}})", R"({"content": {"delivery": [{"match": "x/**", "mode": "onDemand", "pack": "x"}]}})", R"({"content": {"delivery": [{"match": "x/**", "pack": "Expansion"}]}})", R"({"content": {"cdn": true}})"}) {
-        EXPECT_THROW((void)AppConfig::fromJson(Json::parse(document)), std::invalid_argument) << document;
+        EXPECT_THROW(static_cast<void>(AppConfig::fromJson(Json::parse(document))), std::invalid_argument) << document;
     }
 }
 
@@ -357,7 +357,7 @@ TEST_F(AppConfigTest, ReadsThePluginsOfTheApp) {
 
     // The section is an object of plugin entries, keyed by ids in `dash-case`, which also keeps every id inside the plugins folder of the package.
     for (const char* document : {R"({"plugins": ["ads"]})", R"({"plugins": {"ads": true}})", R"({"plugins": {"Ads": {}}})", R"({"plugins": {"a--ds": {}}})", R"({"plugins": {"ads-": {}}})", R"({"plugins": {"2d-kit": {}}})", R"({"plugins": {"../ads": {}}})", R"({"plugins": {"": {}}})"}) {
-        EXPECT_THROW((void)AppConfig::fromJson(Json::parse(document)), std::invalid_argument) << document;
+        EXPECT_THROW(static_cast<void>(AppConfig::fromJson(Json::parse(document))), std::invalid_argument) << document;
     }
 
     EXPECT_EQ(refusal(R"({"plugins": {"ads": []}})"), "The key \"plugins.ads\" of \"haylen.json\" needs an object, not [].");
@@ -377,7 +377,7 @@ TEST_F(AppConfigTest, ReadsThePluginsOfTheApp) {
     // Every plugin of `haylen.json` has its manifest in the package, which only the tooling stages for a plugin that `haylen.json` references elsewhere.
     io::MemoryPackage package("app", {{"haylen.json", test::TestFiles::bytes(R"({"plugins": {"ads": {}}})")}}, kLocation);
     try {
-        (void)AppConfig::fromPackage(package);
+        static_cast<void>(AppConfig::fromPackage(package));
         FAIL() << "The package has no manifest for the plugin.";
     } catch (const std::invalid_argument& error) {
         EXPECT_STREQ(error.what(), "The plugin \"ads\" in \"haylen.json\" has no \"plugins/ads/plugin.json\" in the package.");
@@ -388,7 +388,7 @@ TEST_F(AppConfigTest, ReadsThePluginsOfTheApp) {
 
     package.setFile("haylen.json", test::TestFiles::bytes(R"({"plugins": {"ads": {}, "camera": {"path": "../plugins/camera"}}})"));
     try {
-        (void)AppConfig::fromPackage(package);
+        static_cast<void>(AppConfig::fromPackage(package));
         FAIL() << "A folder package lacks a referenced plugin.";
     } catch (const std::invalid_argument& error) {
         EXPECT_STREQ(error.what(), "The plugin \"camera\" in \"haylen.json\" comes from a \"path\" or a \"git\" repository, so the package has no \"plugins/camera/plugin.json\". Run the app with \"haylen app run\", which places every plugin in the package wherever it comes from.");
@@ -400,14 +400,14 @@ TEST_F(AppConfigTest, ReadsThePluginsOfTheApp) {
 
 // The tooling builds the app from its category, its kind, its C++ sources, the sections of its platforms and its build profiles, so the engine takes them and checks only their values and types.
 TEST_F(AppConfigTest, TakesTheSectionsOfTheToolingAndChecksTheirTypes) {
-    EXPECT_NO_THROW((void)core::AppConfig::fromJson(core::Json::parse(R"({"category": "game", "kind": "cpp", "cpp": {"sources": ["src"]}, "platforms": {"ios": {"infoPlist": {}}, "android": {}}, "profiles": {"steam": {"formats": ["steam"]}}})")));
-    EXPECT_NO_THROW((void)core::AppConfig::fromJson(core::Json::parse(R"({"kind": "lua"})")));
-    EXPECT_NO_THROW((void)core::AppConfig::fromJson(core::Json::parse(R"({"kind": "rust"})")));
+    EXPECT_NO_THROW(static_cast<void>(core::AppConfig::fromJson(core::Json::parse(R"({"category": "game", "kind": "cpp", "cpp": {"sources": ["src"]}, "platforms": {"ios": {"infoPlist": {}}, "android": {}}, "profiles": {"steam": {"formats": ["steam"]}}})"))));
+    EXPECT_NO_THROW(static_cast<void>(core::AppConfig::fromJson(core::Json::parse(R"({"kind": "lua"})"))));
+    EXPECT_NO_THROW(static_cast<void>(core::AppConfig::fromJson(core::Json::parse(R"({"kind": "rust"})"))));
 
     // clang-format off
     const auto failure = [](const char* document) {
         try {
-            (void)core::AppConfig::fromJson(core::Json::parse(document));
+            static_cast<void>(core::AppConfig::fromJson(core::Json::parse(document)));
         } catch (const std::invalid_argument& error) {
             return std::string(error.what());
         }

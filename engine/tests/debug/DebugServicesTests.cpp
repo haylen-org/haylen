@@ -204,7 +204,7 @@ TEST_F(DebugServicesTest, RefusesADrawerWithoutTheNameOfItsDrawing) {
     const auto drawings = fixture.engine().getClient<DrawingsClient>();
     Recorder recorder;
     try {
-        (void)drawings.add("", recorder.getClient(), 0);
+        static_cast<void>(drawings.add("", recorder.getClient(), 0));
         FAIL() << "A drawer without a name must be refused.";
     } catch (const core::ContractError& error) {
         EXPECT_EQ(error.getResult(), HAYLEN_RESULT_INVALID);
@@ -256,7 +256,7 @@ TEST_F(DebugServicesTest, RefusesAConsoleCommandWithAnUnknownKindOfArgument) {
     Command command;
     const std::array parameters{core::ContractValues::toC("vector")};
     try {
-        (void)commands.add("spawn", "Spawns enemies.", parameters, command.getClient(), 0);
+        static_cast<void>(commands.add("spawn", "Spawns enemies.", parameters, command.getClient(), 0));
         FAIL() << "A command with an unknown kind of argument must be refused.";
     } catch (const core::ContractError& error) {
         EXPECT_EQ(error.getResult(), HAYLEN_RESULT_INVALID);
@@ -268,7 +268,7 @@ TEST_F(DebugServicesTest, RefusesTheInspectorWhileItIsOff) {
     fixture.frames(1);
     const auto inspector = fixture.engine().getClient<InspectorClient>();
     try {
-        (void)inspector.list("");
+        static_cast<void>(inspector.list(""));
         FAIL() << "The inspector must be off.";
     } catch (const core::ContractError& error) {
         EXPECT_EQ(error.getResult(), HAYLEN_RESULT_UNSUPPORTED);
@@ -308,8 +308,8 @@ TEST_F(DebugServicesTest, ListsAndEditsTheRootOfAPluginInTheInspectorUntilItsOwn
     inspector.set(Inspector::splitPath("tiny.speed"), "4");
     EXPECT_EQ(values.speed, "4");
     EXPECT_THROW(inspector.list(Inspector::splitPath("tiny.nowhere"), listing), std::invalid_argument);
-    EXPECT_THROW((void)roots.add("tiny", values.getClient(), 0), core::ContractError);
-    EXPECT_THROW((void)roots.add("objects", values.getClient(), 0), core::ContractError);
+    EXPECT_THROW(static_cast<void>(roots.add("tiny", values.getClient(), 0)), core::ContractError);
+    EXPECT_THROW(static_cast<void>(roots.add("objects", values.getClient(), 0)), core::ContractError);
 
     lifetimes.end(owner);
     inspector.list({}, listing);
@@ -325,7 +325,7 @@ TEST_F(DebugServicesTest, ShowsTheWindowOfAPluginUntilItsOwnerEnds) {
     const auto windows = fixture.engine().getClient<WindowsClient>();
     const HaylenOwner owner = lifetimes.create({});
     Panel panel;
-    (void)windows.add(panel.getClient(), owner);
+    static_cast<void>(windows.add(panel.getClient(), owner));
     fixture.frames(2);
 
     const DebugPlugin& plugin = fixture.engine().getService<DebugPlugin>();

@@ -108,23 +108,23 @@ class AlgorithmBenchmark final {
         navigation2d::GridSearch search;
         // clang-format off
         BenchmarkTable::measure("A* 512x512, 5% walls, one path across", kPathPairs, [&, pair = std::size_t{0}]() mutable {
-            (void)search.findPath(sparse, sparsePairs[pair].first, sparsePairs[pair].second);
+            static_cast<void>(search.findPath(sparse, sparsePairs[pair].first, sparsePairs[pair].second));
             pair = (pair + 1) % sparsePairs.size();
         });
         BenchmarkTable::measure("Jump point search 512x512, 5% walls", kPathPairs, [&, pair = std::size_t{0}]() mutable {
-            (void)search.findPath(sparse, sparsePairs[pair].first, sparsePairs[pair].second, {.jumpPoint = true});
+            static_cast<void>(search.findPath(sparse, sparsePairs[pair].first, sparsePairs[pair].second, {.jumpPoint = true}));
             pair = (pair + 1) % sparsePairs.size();
         });
         BenchmarkTable::measure("A* 512x512, 25% walls, one path across", kPathPairs, [&, pair = std::size_t{0}]() mutable {
-            (void)search.findPath(grid, pairs[pair].first, pairs[pair].second);
+            static_cast<void>(search.findPath(grid, pairs[pair].first, pairs[pair].second));
             pair = (pair + 1) % pairs.size();
         });
         BenchmarkTable::measure("Weighted A* 512x512, weight 2", kPathPairs, [&, pair = std::size_t{0}]() mutable {
-            (void)search.findPath(grid, pairs[pair].first, pairs[pair].second, {.weight = 2.0F});
+            static_cast<void>(search.findPath(grid, pairs[pair].first, pairs[pair].second, {.weight = 2.0F}));
             pair = (pair + 1) % pairs.size();
         });
         BenchmarkTable::measure("Jump point search 512x512, one path across", kPathPairs, [&, pair = std::size_t{0}]() mutable {
-            (void)search.findPath(grid, pairs[pair].first, pairs[pair].second, {.jumpPoint = true});
+            static_cast<void>(search.findPath(grid, pairs[pair].first, pairs[pair].second, {.jumpPoint = true}));
             pair = (pair + 1) % pairs.size();
         });
         BenchmarkTable::measure("Flow field 512x512, 4 goals", 10, [&grid, &pairs] {
@@ -137,7 +137,7 @@ class AlgorithmBenchmark final {
         navigation2d::HierarchicalPathfinder hierarchy(grid, {.clusterSize = 16});
         // clang-format off
         BenchmarkTable::measure("HPA* 512x512, one path across", kPathPairs, [&, pair = std::size_t{0}]() mutable {
-            (void)hierarchy.findPath(grid, pairs[pair].first, pairs[pair].second);
+            static_cast<void>(hierarchy.findPath(grid, pairs[pair].first, pairs[pair].second));
             pair = (pair + 1) % pairs.size();
         });
         // clang-format on
@@ -161,10 +161,10 @@ class AlgorithmBenchmark final {
         const navigation2d::SourceGeometry2D yard = obstacleYard(random);
         const navigation2d::NavMeshSettings2D settings;
         const navigation2d::delaunay::Backend2D backend;
-        BenchmarkTable::measure("Navmesh build 4096x4096, 400 obstacles", 5, [&] { (void)navigation2d::NavMesh2D::build(backend, yard, settings); });
+        BenchmarkTable::measure("Navmesh build 4096x4096, 400 obstacles", 5, [&] { static_cast<void>(navigation2d::NavMesh2D::build(backend, yard, settings)); });
         navigation2d::NavMesh2D mesh = navigation2d::NavMesh2D::build(backend, yard, settings);
         const std::vector<std::uint8_t> file = mesh.encode();
-        BenchmarkTable::measure("Navmesh read 4096x4096, 400 obstacles", 20, [&backend, &file] { (void)navigation2d::NavMesh2D::decode(backend, file, "yard.navmesh2d"); });
+        BenchmarkTable::measure("Navmesh read 4096x4096, 400 obstacles", 20, [&backend, &file] { static_cast<void>(navigation2d::NavMesh2D::decode(backend, file, "yard.navmesh2d")); });
 
         std::vector<std::pair<math::Vec2, math::Vec2>> trips;
         while (trips.size() < 200) {
@@ -177,7 +177,7 @@ class AlgorithmBenchmark final {
 
         // clang-format off
         BenchmarkTable::measure("Navmesh path with the funnel, radius 8", 1000, [&, trip = std::size_t{0}]() mutable {
-            (void)mesh.findPath(trips[trip].first, trips[trip].second, {.radius = 8.0F});
+            static_cast<void>(mesh.findPath(trips[trip].first, trips[trip].second, {.radius = 8.0F}));
             trip = (trip + 1) % trips.size();
         });
         // clang-format on
@@ -226,7 +226,7 @@ class AlgorithmBenchmark final {
             // clang-format off
             jobs.schedule([yard, &building] {
                 const navigation2d::delaunay::Backend2D backend;
-                (void)navigation2d::NavMesh2D::build(backend, *yard, navigation2d::NavMeshSettings2D{});
+                static_cast<void>(navigation2d::NavMesh2D::build(backend, *yard, navigation2d::NavMeshSettings2D{}));
                 --building;
             });
             // clang-format on
@@ -447,13 +447,13 @@ class AlgorithmBenchmark final {
         });
         BenchmarkTable::measure("Mesh BVH, 10000 closest points", 5, [&] {
             for (const math::Ray3D& ray : rays) {
-                (void)mesh->closestPoint(ray.origin);
+                static_cast<void>(mesh->closestPoint(ray.origin));
             }
         });
         BenchmarkTable::measure("Every triangle, 10 rays", 3, [&] {
             for (std::size_t ray = 0; ray < 10; ++ray) {
                 for (std::uint32_t triangle = 0; triangle < mesh->getTriangleCount(); ++triangle) {
-                    (void)math::Geometry3D::raycast(rays[ray], mesh->getTriangle(triangle));
+                    static_cast<void>(math::Geometry3D::raycast(rays[ray], mesh->getTriangle(triangle)));
                 }
             }
         });
@@ -470,8 +470,8 @@ class AlgorithmBenchmark final {
             const math::Vec2 position{random.range(0.0F, 4000.0F), random.range(0.0F, 4000.0F)};
             const math::Vec2 size{random.range(10.0F, 60.0F), random.range(10.0F, 60.0F)};
             const std::shared_ptr<const physics2d::CollisionShape2D> shape = physics2d::CollisionShape2D::make(physics2d::CollisionShape2D::Box{size});
-            (void)alone.addBody({.type = physics2d::Body2D::Type::Static, .shape = shape, .position = position});
-            (void)shared.addBody({.type = physics2d::Body2D::Type::Static, .shape = shape, .position = position});
+            static_cast<void>(alone.addBody({.type = physics2d::Body2D::Type::Static, .shape = shape, .position = position}));
+            static_cast<void>(shared.addBody({.type = physics2d::Body2D::Type::Static, .shape = shape, .position = position}));
         }
 
         physics2d::RayBatch2D batch;

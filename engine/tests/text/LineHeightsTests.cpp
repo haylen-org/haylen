@@ -67,7 +67,7 @@ TEST_F(LineHeightsTest, KeepsMeasuredLinesWhenTheEstimateChanges) {
     EXPECT_THROW(heights.set(4, 1.0F), std::out_of_range);
     EXPECT_THROW(heights.splice(3, 2, 0), std::out_of_range);
     EXPECT_THROW(heights.set(0, -1.0F), std::invalid_argument);
-    EXPECT_THROW((void)LineHeights().findLine(0.0), std::out_of_range);
+    EXPECT_THROW(static_cast<void>(LineHeights().findLine(0.0)), std::out_of_range);
 }
 
 } // namespace haylen::text

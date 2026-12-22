@@ -19,7 +19,7 @@ class Filter2DTest : public ::testing::Test {
     // Returns the message of what folding the functions throws, or an empty message when it throws nothing.
     [[nodiscard]] static std::string getProblem(std::initializer_list<Filter2D::Function> functions) {
         try {
-            (void)Filter2D::fold(std::span<const Filter2D::Function>(functions.begin(), functions.size()));
+            static_cast<void>(Filter2D::fold(std::span<const Filter2D::Function>(functions.begin(), functions.size())));
             return {};
         } catch (const std::invalid_argument& error) {
             return error.what();

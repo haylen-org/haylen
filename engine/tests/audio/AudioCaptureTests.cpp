@@ -94,14 +94,14 @@ TEST_F(AudioCaptureTest, RecordsTheInputOfAPluginWhileItsOwnerLives) {
     core::LifetimeSource owner;
 
     try {
-        (void)Capture::open(engine, {}, owner.getLifetime());
+        static_cast<void>(Capture::open(engine, {}, owner.getLifetime()));
         ADD_FAILURE() << "A microphone that the person did not grant opened.";
     } catch (const core::ContractError& failure) {
         EXPECT_EQ(failure.getResult(), HAYLEN_RESULT_DENIED);
     }
 
     EXPECT_FALSE(session.getState().active);
-    EXPECT_THROW((void)Capture::open(engine, {.seconds = 0.0F}, owner.getLifetime()), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Capture::open(engine, {.seconds = 0.0F}, owner.getLifetime())), std::invalid_argument);
 
     microphone->granted = true;
     const std::shared_ptr<Capture> capture = Capture::open(engine, {.processing = Capture::Processing::Voice}, owner.getLifetime());

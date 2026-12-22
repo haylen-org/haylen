@@ -87,8 +87,8 @@ TEST_F(Procedural2DTest, ScatterMethodsExclusionsAndWeights) {
     const auto rocks = std::count_if(typed.begin(), typed.end(), [](const Scatter::Point& point) { return point.type == 1; });
     EXPECT_NEAR(static_cast<float>(rocks) / static_cast<float>(typed.size()), 0.25F, 0.03F);
 
-    EXPECT_THROW((void)Scatter::generate(area, {.spacing = 0.0F}, random), std::invalid_argument);
-    EXPECT_THROW((void)Scatter::generate(area, {.layers = {{}}}, random), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Scatter::generate(area, {.spacing = 0.0F}, random)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Scatter::generate(area, {.layers = {{}}}, random)), std::invalid_argument);
 }
 
 TEST_F(Procedural2DTest, ScatterRefusesSettingsThatNeverFinish) {
@@ -97,18 +97,18 @@ TEST_F(Procedural2DTest, ScatterRefusesSettingsThatNeverFinish) {
     math::Random random(3);
 
     // Values that are not numbers slip past plain comparisons, and counts beyond 16777216 points would run for ages.
-    EXPECT_THROW((void)Scatter::generate(area, {.density = nan}, random), std::invalid_argument);
-    EXPECT_THROW((void)Scatter::generate(area, {.method = Scatter::Method::Grid, .spacing = nan}, random), std::invalid_argument);
-    EXPECT_THROW((void)Scatter::generate(area, {.density = 1000.0F}, random), std::invalid_argument);
-    EXPECT_THROW((void)Scatter::generate(area, {.method = Scatter::Method::Grid, .spacing = 1e-4F}, random), std::invalid_argument);
-    EXPECT_THROW((void)Scatter::generate(Region::rect({0.0F, 0.0F, 3e38F, 3e38F}), {.method = Scatter::Method::Grid}, random), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Scatter::generate(area, {.density = nan}, random)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Scatter::generate(area, {.method = Scatter::Method::Grid, .spacing = nan}, random)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Scatter::generate(area, {.density = 1000.0F}, random)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Scatter::generate(area, {.method = Scatter::Method::Grid, .spacing = 1e-4F}, random)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Scatter::generate(Region::rect({0.0F, 0.0F, 3e38F, 3e38F}), {.method = Scatter::Method::Grid}, random)), std::invalid_argument);
     EXPECT_TRUE(Scatter::generate(Region::rect({0.0F, 0.0F, 0.0F, 3e38F}), {.method = Scatter::Method::Grid}, random).empty());
 
     // Poisson spacing that follows a density map needs the far end of its range.
     Scatter::Options poisson{.method = Scatter::Method::Poisson, .spacing = 10.0F};
     poisson.densityMap = [](math::Vec2) { return 0.5F; };
     try {
-        (void)Scatter::generate(area, poisson, random);
+        static_cast<void>(Scatter::generate(area, poisson, random));
         FAIL() << "A density map without \"maximumSpacing\" was accepted.";
     } catch (const std::invalid_argument& error) {
         EXPECT_STREQ(error.what(), "Poisson scattering with a density map needs a finite \"maximumSpacing\" of at least the spacing.");
@@ -169,7 +169,7 @@ TEST_F(Procedural2DTest, RegionsComeFromTiledObjects) {
     EXPECT_TRUE(Region::fromObject(triangle).contains({102.0F, 102.0F}));
 
     const tiled::Object point{.shape = tiled::Object::Shape::Point};
-    EXPECT_THROW((void)Region::fromObject(point), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Region::fromObject(point)), std::invalid_argument);
 }
 
 TEST_F(Procedural2DTest, CavesAreDeterministicWithSolidBorders) {
@@ -205,7 +205,7 @@ TEST_F(Procedural2DTest, DrunkardWalkOpensTheRequestedShare) {
         EXPECT_EQ((map[{39, y}]), DrunkardWalk::kWall);
     }
 
-    EXPECT_THROW((void)DrunkardWalk::generate({.width = 2}, random), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(DrunkardWalk::generate({.width = 2}, random)), std::invalid_argument);
 }
 
 TEST_F(Procedural2DTest, DungeonsJoinEveryRoom) {
@@ -228,8 +228,8 @@ TEST_F(Procedural2DTest, DungeonsJoinEveryRoom) {
     }
 
     math::Random random(1);
-    EXPECT_THROW((void)Dungeon::generate({.minimumRoomSize = 6, .maximumRoomSize = 4}, random), std::invalid_argument);
-    EXPECT_THROW((void)Dungeon::generate({.minimumRoomSize = 9, .minimumLeafSize = 10}, random), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Dungeon::generate({.minimumRoomSize = 6, .maximumRoomSize = 4}, random)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Dungeon::generate({.minimumRoomSize = 9, .minimumLeafSize = 10}, random)), std::invalid_argument);
 }
 
 TEST_F(Procedural2DTest, MazesArePerfect) {
@@ -249,13 +249,13 @@ TEST_F(Procedural2DTest, MazesArePerfect) {
     maze.open(0, 0, Maze::kEast);
     EXPECT_EQ(maze.getOpenings(1, 0), Maze::kWest);
     EXPECT_THROW(maze.open(0, 0, Maze::kNorth), std::invalid_argument);
-    EXPECT_THROW((void)maze.getOpenings(2, 0), std::out_of_range);
+    EXPECT_THROW(static_cast<void>(maze.getOpenings(2, 0)), std::out_of_range);
     EXPECT_EQ(core::EnumNames<MazeAlgorithm>::fromName("kruskal"), MazeAlgorithm::Kruskal);
 
     // The tile grid of a maze is a `CellGrid`, so the maze refuses a size whose grid would hold more cells than one does.
-    EXPECT_NO_THROW((void)Maze(2047, 2047).toGrid());
+    EXPECT_NO_THROW(static_cast<void>(Maze(2047, 2047).toGrid()));
     try {
-        (void)Maze(2048, 2048);
+        static_cast<void>(Maze(2048, 2048));
         FAIL() << "A maze whose tile grid holds more cells than a cell grid was accepted.";
     } catch (const std::invalid_argument& error) {
         EXPECT_EQ(std::string(error.what()), "A maze needs at least one cell on each side and a tile grid of at most 16777216 cells.");

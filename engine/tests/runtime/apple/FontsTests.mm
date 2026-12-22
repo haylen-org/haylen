@@ -29,7 +29,7 @@ TEST(AppleFontsTest, AnswersNoneForCharactersNoFontDraws) {
     Fonts fonts;
     EXPECT_FALSE(fonts.find(U'\U0010FFFD').has_value());
     EXPECT_FALSE(fonts.find(U'\U0001F600').has_value());
-    EXPECT_THROW((void)fonts.read({.name = "HaylenNoSuchFont"}), std::runtime_error);
+    EXPECT_THROW(static_cast<void>(fonts.read({.name = "HaylenNoSuchFont"})), std::runtime_error);
 }
 
 } // namespace haylen::platform::apple

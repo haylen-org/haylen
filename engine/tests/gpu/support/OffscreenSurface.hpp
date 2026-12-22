@@ -32,6 +32,8 @@ class OffscreenSurface final {
     [[nodiscard]] std::unique_ptr<gpu::GlContext> makeWindowDrawable(void* window);
 
   private:
+    static constexpr const char* kNoGlContext = "Only the APIs that draw through an OpenGL context draw into other drawables of it.";
+
     std::unique_ptr<gpu::GlContext> context;
     std::optional<gpu::Surface> surface;
 };

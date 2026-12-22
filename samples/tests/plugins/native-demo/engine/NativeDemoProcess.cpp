@@ -4,8 +4,7 @@
 
 #include "Contract.hpp"
 
-extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_native_demo_process(const HaylenKernel* kernel, HaylenPluginDefinition* definition) {
-    static_cast<void>(kernel);
+extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_native_demo_process(const HaylenKernel*, HaylenPluginDefinition* definition) {
     return native_demo::NativeDemoProcess::define(definition);
 }
 
@@ -38,9 +37,7 @@ NativeDemoProcess& NativeDemoProcess::getInstance() {
 }
 
 // The count starts with the process, so a process that the system ended and started again counts from the first engine.
-HaylenResult NativeDemoProcess::startProcess(void* self, const HaylenKernel* kernel, HaylenError* error) {
-    static_cast<void>(kernel);
-    static_cast<void>(error);
+HaylenResult NativeDemoProcess::startProcess(void* self, const HaylenKernel*, HaylenError*) {
     static_cast<NativeDemoProcess*>(self)->starts = 0;
     return HAYLEN_RESULT_OK;
 }

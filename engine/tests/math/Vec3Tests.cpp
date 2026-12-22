@@ -61,17 +61,17 @@ TEST(Vec3Test, RefusesToNormalizeAVectorWithoutDirection) {
     EXPECT_THROW(
         {
             try {
-                (void)Vec3{}.getNormalized();
+                static_cast<void>(Vec3{}.getNormalized());
             } catch (const std::invalid_argument& error) {
                 EXPECT_STREQ(error.what(), "The vector has no direction, because its length is zero.");
                 throw;
             }
         },
         std::invalid_argument);
-    EXPECT_THROW((void)Vec3(std::numeric_limits<float>::infinity(), 0.0F, 0.0F).getNormalized(), std::invalid_argument);
-    EXPECT_THROW((void)Vec3(-std::numeric_limits<float>::infinity(), 1.0F, 0.0F).getNormalized(), std::invalid_argument);
-    EXPECT_THROW((void)Vec3(std::numeric_limits<float>::quiet_NaN(), 1.0F, 0.0F).getNormalized(), std::invalid_argument);
-    EXPECT_THROW((void)Vec3::project({1.0F, 2.0F, 3.0F}, {}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Vec3(std::numeric_limits<float>::infinity(), 0.0F, 0.0F).getNormalized()), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Vec3(-std::numeric_limits<float>::infinity(), 1.0F, 0.0F).getNormalized()), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Vec3(std::numeric_limits<float>::quiet_NaN(), 1.0F, 0.0F).getNormalized()), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Vec3::project({1.0F, 2.0F, 3.0F}, {})), std::invalid_argument);
 }
 
 TEST(Vec3Test, ProjectsReflectsAndRefracts) {
@@ -119,8 +119,8 @@ TEST(Vec4Test, ArithmeticNormalizationAndHomogeneousParts) {
     EXPECT_EQ(Vec4::max({1.0F, 5.0F, 0.0F, 9.0F}, {2.0F, 3.0F, 1.0F, -9.0F}), Vec4(2.0F, 5.0F, 1.0F, 9.0F));
     EXPECT_FLOAT_EQ(Vec4::distance({}, {1.0F, 1.0F, 1.0F, 1.0F}), 2.0F);
     EXPECT_TRUE(Vec4::approximately({1.0F, 2.0F, 3.0F, 4.0F}, {1.0F, 2.0F, 3.0F, 4.000001F}));
-    EXPECT_THROW((void)Vec4{}.getNormalized(), std::invalid_argument);
-    EXPECT_THROW((void)Vec4(0.0F, 0.0F, 0.0F, std::numeric_limits<float>::quiet_NaN()).getNormalized(), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Vec4{}.getNormalized()), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Vec4(0.0F, 0.0F, 0.0F, std::numeric_limits<float>::quiet_NaN()).getNormalized()), std::invalid_argument);
 }
 
 } // namespace haylen::math

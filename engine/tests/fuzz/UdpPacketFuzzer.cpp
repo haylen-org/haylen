@@ -15,16 +15,16 @@
 extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size) {
     using haylen::net::UdpProtocol;
     const std::span<const std::byte> bytes = std::as_bytes(std::span(data, size));
-    (void)UdpProtocol::readKind(bytes);
+    static_cast<void>(UdpProtocol::readKind(bytes));
     const std::optional<UdpProtocol::Hello> hello = UdpProtocol::readHello(bytes);
     if (hello && hello->token.size() > UdpProtocol::kMaxTokenSize) {
         std::abort();
     }
 
-    (void)UdpProtocol::readChallenge(bytes);
-    (void)UdpProtocol::readAccept(bytes);
-    (void)UdpProtocol::readRefuse(bytes);
-    (void)UdpProtocol::readWelcome(bytes);
+    static_cast<void>(UdpProtocol::readChallenge(bytes));
+    static_cast<void>(UdpProtocol::readAccept(bytes));
+    static_cast<void>(UdpProtocol::readRefuse(bytes));
+    static_cast<void>(UdpProtocol::readWelcome(bytes));
 
     const haylen::net::ConnectToken::Key tokenKey{};
     const std::optional<haylen::net::ConnectToken::Claims> claims = haylen::net::ConnectToken::verify(bytes, tokenKey);
@@ -35,7 +35,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     // The cipher opens what carries the tag of its keys alone, so the connection reads the input as it is, as the server reads the packet that a cipher opened.
     haylen::net::UdpCipher cipher(UdpProtocol::Key{}, UdpProtocol::Key{});
     if (const std::optional<UdpProtocol::Sealed> header = UdpProtocol::readSealedHeader(bytes)) {
-        (void)cipher.open(*header, bytes);
+        static_cast<void>(cipher.open(*header, bytes));
     }
 
     haylen::net::UdpConnection connection(1, haylen::net::UdpConnection::kMaxMessageSize, 0.0);

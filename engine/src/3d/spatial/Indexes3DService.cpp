@@ -26,7 +26,7 @@ HaylenHandle Indexes3DService::create(HaylenOwner owner, const Indexes3DClient::
 }
 
 void Indexes3DService::release(HaylenHandle index) {
-    (void)find(index);
+    static_cast<void>(find(index));
     indexes.erase(index);
 }
 

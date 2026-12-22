@@ -63,11 +63,11 @@ TEST_F(NodeDrawer2DTest, DrawsVisibleNodesInOneBatchAndCullsTheOthers) {
     const std::shared_ptr<nodes2d::NodeTree2D> tree = world->getTree<nodes2d::NodeTree2D>();
     const nodes2d::Node2D row = tree->add({});
     for (int index = 0; index < 10; ++index) {
-        (void)add(row.add({.position = {static_cast<float>(index) * 400.0F, 0.0F}}), "sprite2d", {{"texture", "units/tank.png"}});
+        static_cast<void>(add(row.add({.position = {static_cast<float>(index) * 400.0F, 0.0F}}), "sprite2d", {{"texture", "units/tank.png"}}));
     }
 
     const nodes2d::Node2D hidden = tree->add({.visible = false});
-    (void)add(hidden.add({}), "sprite2d", {{"texture", "units/tank.png"}});
+    static_cast<void>(add(hidden.add({}), "sprite2d", {{"texture", "units/tank.png"}}));
 
     Camera camera;
     camera.anchor = Camera::Anchor::TopLeft;
@@ -126,8 +126,8 @@ TEST_F(NodeDrawer2DTest, RefusesFramesThatTheirTextureCannotCut) {
     const std::shared_ptr<nodes::World> world = getNodes().createWorld();
     const std::shared_ptr<nodes2d::NodeTree2D> tree = world->getTree<nodes2d::NodeTree2D>();
     const nodes2d::Node2D node = tree->add({});
-    EXPECT_THROW((void)add(node, "frame2d", {{"texture", "units/tank.png"}, {"size", {-1.0F, 4.0F}}}), std::invalid_argument);
-    EXPECT_THROW((void)add(node, "frame2d", {{"texture", "units/tank.png"}, {"borders", {10.0F, 10.0F, 10.0F, 10.0F}}}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(add(node, "frame2d", {{"texture", "units/tank.png"}, {"size", {-1.0F, 4.0F}}})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(add(node, "frame2d", {{"texture", "units/tank.png"}, {"borders", {10.0F, 10.0F, 10.0F, 10.0F}}})), std::invalid_argument);
     EXPECT_TRUE(node.getComponents().empty());
 
     const nodes::Component frame = add(node, "frame2d", {{"texture", "units/tank.png"}, {"borders", {4.0F, 4.0F, 4.0F, 4.0F}}, {"size", {64.0F, 32.0F}}});
@@ -148,14 +148,14 @@ TEST_F(NodeDrawer2DTest, CutsFramesFromNinePieces) {
 
     core::Json eight = pieces;
     eight.erase(eight.size() - 1);
-    EXPECT_THROW((void)add(node, "frame2d", {{"texture", "units/tank.png"}, {"pieces", eight}}), std::invalid_argument);
-    (void)add(node, "frame2d", {{"texture", "units/tank.png"}, {"pieces", pieces}, {"size", {64.0F, 32.0F}}});
+    EXPECT_THROW(static_cast<void>(add(node, "frame2d", {{"texture", "units/tank.png"}, {"pieces", eight}})), std::invalid_argument);
+    static_cast<void>(add(node, "frame2d", {{"texture", "units/tank.png"}, {"pieces", pieces}, {"size", {64.0F, 32.0F}}}));
 
     Camera camera;
     // clang-format off
     const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine&) {
         fixture.engine().getService<Renderer2D>().beginWorld(camera);
-        (void)getGraphics().drawTree(*tree);
+        static_cast<void>(getGraphics().drawTree(*tree));
     });
     // clang-format on
     EXPECT_EQ(stats.sprites, 9U);
@@ -167,19 +167,19 @@ TEST_F(NodeDrawer2DTest, DrawsThePoseOfTheAnimatorOfItsNode) {
     const std::shared_ptr<nodes::World> world = getNodes().createWorld();
     const std::shared_ptr<nodes2d::NodeTree2D> tree = world->getTree<nodes2d::NodeTree2D>();
     const nodes2d::Node2D hero = tree->add({.name = "Hero", .position = {100.0F, 100.0F}});
-    (void)add(hero, "skeleton2d", {{"layer", 2}});
+    static_cast<void>(add(hero, "skeleton2d", {{"layer", 2}}));
     const nodes2d::Node2D statue = tree->add({.name = "Statue"});
-    (void)add(statue, "skeleton2d");
-    (void)add(statue, "animator2d");
+    static_cast<void>(add(statue, "skeleton2d"));
+    static_cast<void>(add(statue, "animator2d"));
     animation2d::Animator2D animator(add(hero, "animator2d"));
     animator.setSkeleton(test::SkeletonFiles::load(fixture.engine().getGraphics()));
-    EXPECT_THROW((void)add(hero, "sprite2d", {{"texture", "units/tank.png"}}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(add(hero, "sprite2d", {{"texture", "units/tank.png"}})), std::invalid_argument);
 
     // The body, the cape and the fist of the pose draw as one mesh of 4, 4 and 4 vertices.
     // clang-format off
     const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine&) {
         fixture.engine().getService<Renderer2D>().beginScreen();
-        (void)getGraphics().drawTree(*tree);
+        static_cast<void>(getGraphics().drawTree(*tree));
     });
     // clang-format on
     EXPECT_EQ(stats.drawCalls, 1U);

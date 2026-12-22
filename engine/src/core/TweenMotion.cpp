@@ -116,8 +116,8 @@ std::shared_ptr<TweenMotion> TweenMotion::custom(std::shared_ptr<Shape> shape) {
 
 void TweenMotion::prepare(const Variant& from, const Variant& to) {
     if (kind == Kind::Jump || kind == Kind::Bezier) {
-        (void)vector(from);
-        (void)vector(to);
+        static_cast<void>(vector(from));
+        static_cast<void>(vector(to));
         return;
     }
 

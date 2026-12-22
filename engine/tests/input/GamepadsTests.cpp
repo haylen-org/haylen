@@ -124,7 +124,7 @@ TEST_F(GamepadsTest, ReadsAVirtualGamepadNextToTheGamepadsOfThePlatform) {
     EXPECT_FALSE(input().getGamepad(1).connected);
     EXPECT_EQ(input().getGamepad(2).name, "Second");
     EXPECT_EQ(virtualGamepads.getGamepad(another), 4U);
-    EXPECT_EQ(resultOf([&] { (void)virtualGamepads.getGamepad(id); }), HAYLEN_RESULT_STALE);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(virtualGamepads.getGamepad(id)); }), HAYLEN_RESULT_STALE);
 }
 
 // A gamepad leaves with its owner, and a state with an axis outside its range, more buttons than a gamepad has or a gamepad that left is refused.
@@ -134,7 +134,7 @@ TEST_F(GamepadsTest, RefusesAStateOutsideTheGamepadAndLeavesWithItsOwner) {
     EXPECT_EQ(resultOf([&] { virtualGamepads.write(id, {.buttons = {}, .axes = outside}); }), HAYLEN_RESULT_INVALID);
     const std::array<bool, 16> buttons{};
     EXPECT_EQ(resultOf([&] { virtualGamepads.write(id, {.buttons = buttons, .axes = {}}); }), HAYLEN_RESULT_INVALID);
-    EXPECT_EQ(resultOf([&] { (void)virtualGamepads.add(remote.getClient(), {.name = "Odd", .labels = static_cast<GamepadLabels>(9)}, owner); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(virtualGamepads.add(remote.getClient(), {.name = "Odd", .labels = static_cast<GamepadLabels>(9)}, owner)); }), HAYLEN_RESULT_INVALID);
 
     fixture.frames(1);
     EXPECT_EQ(input().getGamepad(0).name, "Remote");

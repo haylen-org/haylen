@@ -58,7 +58,7 @@ TEST_F(Geometry3DTest, HitsTrianglesFromBothSidesWithTheirNormal) {
     EXPECT_FALSE(Geometry3D::raycast(Ray3D::between({0.0F, 10.0F, 0.0F}, {0.0F, 5.0F, 0.0F}), floor).has_value());
     EXPECT_FALSE(Geometry3D::raycast(Ray3D{{0.0F, 1.0F, 0.0F}, {1.0F, 0.0F, 0.0F}}, floor).has_value());
     EXPECT_EQ(floor.getNormal(), Vec3::up());
-    EXPECT_THROW((void)Triangle3D{}.getNormal(), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Triangle3D{}.getNormal()), std::invalid_argument);
 }
 
 TEST_F(Geometry3DTest, LetsNoRaySlipBetweenTrianglesThatShareAnEdge) {
@@ -205,7 +205,7 @@ TEST_F(Geometry3DTest, BoxesMergeTransformAndStayStableAtAnyScale) {
     const Box3D turned = Box3D{{0.0F, 0.0F, 0.0F}, {2.0F, 1.0F, 1.0F}}.transformed(turn);
     EXPECT_TRUE(Vec3::approximately(turned.min, {10.0F, 0.0F, -2.0F}, 1e-5F));
     EXPECT_TRUE(Vec3::approximately(turned.max, {11.0F, 1.0F, 0.0F}, 1e-5F));
-    EXPECT_THROW((void)box.transformed(Mat4::perspective({})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(box.transformed(Mat4::perspective({}))), std::invalid_argument);
 
     const std::vector<Vec3> huge{{1e30F, -1e30F, 3e29F}, {-2e30F, 5e29F, -1e30F}};
     const Box3D hugeBounds = Box3D::bounds(huge);
@@ -214,7 +214,7 @@ TEST_F(Geometry3DTest, BoxesMergeTransformAndStayStableAtAnyScale) {
     EXPECT_TRUE(hugeBounds.getCenter().isFinite());
     const std::vector<Vec3> tiny{{1e-30F, 0.0F, -1e-30F}, {-1e-30F, 2e-30F, 1e-30F}};
     EXPECT_TRUE(Box3D::bounds(tiny).contains(Vec3{0.0F, 1e-30F, 0.0F}));
-    EXPECT_THROW((void)Box3D::bounds({}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Box3D::bounds({})), std::invalid_argument);
 }
 
 TEST_F(Geometry3DTest, CullsNothingThatTheViewSees) {
@@ -294,14 +294,14 @@ TEST_F(Geometry3DTest, SeesThroughEveryPointOfTheViewInEveryRangeOfDepth) {
 
 TEST_F(Geometry3DTest, RefusesViewsThatNoCameraHas) {
     const Mat4 viewProjection = Mat4::perspective({}) * Mat4::lookAt({0.0F, 0.0F, 5.0F}, {});
-    EXPECT_THROW((void)Ray3D::fromView(viewProjection, {std::nanf(""), 0.0F}, Mat4::DepthRange::ZeroToOne, true), std::invalid_argument);
-    EXPECT_THROW((void)Ray3D::fromView(Mat4::compose({}, Quat::identity(), {1.0F, 0.0F, 1.0F}), {0.0F, 0.0F}, Mat4::DepthRange::ZeroToOne, true), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Ray3D::fromView(viewProjection, {std::nanf(""), 0.0F}, Mat4::DepthRange::ZeroToOne, true)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Ray3D::fromView(Mat4::compose({}, Quat::identity(), {1.0F, 0.0F, 1.0F}), {0.0F, 0.0F}, Mat4::DepthRange::ZeroToOne, true)), std::invalid_argument);
 
     // The inverse of this matrix puts every point of the left edge of the view at infinity.
     Mat4 inverse;
     inverse.values[3] = 1.0F;
     try {
-        (void)Ray3D::fromView(inverse.getInverse(), {-1.0F, 0.0F}, Mat4::DepthRange::ZeroToOne, true);
+        static_cast<void>(Ray3D::fromView(inverse.getInverse(), {-1.0F, 0.0F}, Mat4::DepthRange::ZeroToOne, true));
         ADD_FAILURE() << "The view ray of a point at infinity was made.";
     } catch (const std::invalid_argument& error) {
         EXPECT_STREQ(error.what(), "The matrix is not the projection and view of a camera, because it puts the point of the view at no place on the near plane.");

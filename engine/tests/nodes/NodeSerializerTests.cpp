@@ -38,7 +38,7 @@ class NodeSerializerTest : public ::testing::Test {
         const std::shared_ptr<nodes::World> world = getNodes().createWorld();
         const std::shared_ptr<nodes2d::NodeTree2D> tree = world->getTree<nodes2d::NodeTree2D>();
         try {
-            (void)NodeSerializer::load(*tree, {}, core::Json::parse(text), getNodes().getComponentTypes());
+            static_cast<void>(NodeSerializer::load(*tree, {}, core::Json::parse(text), getNodes().getComponentTypes()));
         } catch (const std::invalid_argument& error) {
             EXPECT_EQ(tree->size(), 0U);
             return error.what();
@@ -108,7 +108,7 @@ TEST_F(NodeSerializerTest, SavesAndLoadsTheNodesOf3D) {
     const std::shared_ptr<nodes::World> world = getNodes().createWorld();
     const std::shared_ptr<nodes3d::NodeTree3D> tree = world->getTree<nodes3d::NodeTree3D>();
     const nodes3d::Node3D lamp = tree->add({.name = "lamp", .position = {1.0F, 2.0F, 3.0F}, .layers = 5U, .isStatic = true});
-    (void)lamp.add({.name = "bulb", .scale = {2.0F, 2.0F, 2.0F}});
+    static_cast<void>(lamp.add({.name = "bulb", .scale = {2.0F, 2.0F, 2.0F}}));
 
     const core::Json saved = NodeSerializer::save(lamp);
     EXPECT_EQ(saved["dimension"], 3);
@@ -149,7 +149,7 @@ TEST_F(NodeSerializerTest, NamesTheNodeAndTheKeyOfBadDescriptions) {
     }
 
     try {
-        (void)NodeSerializer::save(tree->getRoots().front());
+        static_cast<void>(NodeSerializer::save(tree->getRoots().front()));
         FAIL() << "A tree deeper than a description was saved.";
     } catch (const std::invalid_argument& error) {
         EXPECT_EQ(std::string(error.what()), "The description of the node \"" + path + "/n\" nests deeper than 64 levels.");

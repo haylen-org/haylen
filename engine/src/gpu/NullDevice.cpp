@@ -102,7 +102,7 @@ Device::NativeImage NullDevice::getNativeImage(Image image) const {
 }
 
 Device::NativeBuffer NullDevice::getNativeBuffer(Buffer buffer) const {
-    (void)ObjectRules::require(findBuffer(buffer));
+    static_cast<void>(ObjectRules::require(findBuffer(buffer)));
     return {.handle = buffer.id};
 }
 
@@ -533,7 +533,7 @@ void NullDevice::beginPass(const PassDesc& desc) {
 
     const bool added = desc.surface == 0 || addedSurfaces.contains(desc.surface);
     const std::optional<int> samples = added ? std::optional<int>(surfaceSamples) : std::nullopt;
-    (void)rules.beginPass(desc, features, samples, [this](Image image) { return findImage(image); });
+    static_cast<void>(rules.beginPass(desc, features, samples, [this](Image image) { return findImage(image); }));
     appliedScissor = {};
     appliedUniforms.clear();
     recordPass(desc);
@@ -947,7 +947,7 @@ void NullDevice::removeSurface(int surface) {
     rules.requireNoPass();
 
     const auto found = addedSurfaces.find(surface);
-    (void)SurfaceRules::require(found == addedSurfaces.end() ? nullptr : &found->second);
+    static_cast<void>(SurfaceRules::require(found == addedSurfaces.end() ? nullptr : &found->second));
     addedSurfaces.erase(found);
 }
 

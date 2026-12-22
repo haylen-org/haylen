@@ -13,7 +13,7 @@ class JsonValidatorTest : public ::testing::Test {
     // Returns the sentence that refuses the text of a file, or an empty text when it parses.
     [[nodiscard]] static std::string refusal(std::string_view text) {
         try {
-            (void)JsonValidator::parse(text, "maps/cave.json");
+            static_cast<void>(JsonValidator::parse(text, "maps/cave.json"));
         } catch (const std::invalid_argument& error) {
             return error.what();
         }
@@ -24,7 +24,7 @@ class JsonValidatorTest : public ::testing::Test {
     // Returns the sentence that refuses the text of a file read with a bound of nesting, or an empty text when it parses.
     [[nodiscard]] static std::string refusalWithin(std::string_view text, std::size_t maxDepth) {
         try {
-            (void)JsonValidator::parse(text, "models/ship.gltf", maxDepth);
+            static_cast<void>(JsonValidator::parse(text, "models/ship.gltf", maxDepth));
         } catch (const std::invalid_argument& error) {
             return error.what();
         }
@@ -61,10 +61,10 @@ TEST_F(JsonValidatorTest, NamesTheLineAndColumnOfANumberTooLargeToRead) {
 // A missing key and a value of the wrong type keep only the key and the types from the words of the reader.
 TEST_F(JsonValidatorTest, DescribesAMissingKeyAndAValueOfTheWrongType) {
     const Json map = Json::parse(R"({"width": "wide", "layers": {}})");
-    EXPECT_EQ(description([&map] { (void)map.at("height"); }), "The asset \"maps/cave.json\" lacks the key \"height\".");
-    EXPECT_EQ(description([&map] { (void)map.at("width").get<int>(); }), "The asset \"maps/cave.json\" holds a string where a number belongs.");
-    EXPECT_EQ(description([&map] { (void)map.at("layers").get<std::string>(); }), "The asset \"maps/cave.json\" holds an object where a string belongs.");
-    EXPECT_EQ(description([&map] { (void)map.at("width").at(2); }), "The asset \"maps/cave.json\" holds a value that is out of range or of another kind than it needs.");
+    EXPECT_EQ(description([&map] { static_cast<void>(map.at("height")); }), "The asset \"maps/cave.json\" lacks the key \"height\".");
+    EXPECT_EQ(description([&map] { static_cast<void>(map.at("width").get<int>()); }), "The asset \"maps/cave.json\" holds a string where a number belongs.");
+    EXPECT_EQ(description([&map] { static_cast<void>(map.at("layers").get<std::string>()); }), "The asset \"maps/cave.json\" holds an object where a string belongs.");
+    EXPECT_EQ(description([&map] { static_cast<void>(map.at("width").at(2)); }), "The asset \"maps/cave.json\" holds a value that is out of range or of another kind than it needs.");
 }
 
 // A document from a file of anywhere nests at most the levels its reader names, so nothing that walks it recurses without bound, and one that nests deeper names the line and column of the bracket too deep, while brackets inside strings never count.

@@ -30,14 +30,11 @@ void ArRuntime::forget(const ArSession& session) noexcept {
     std::erase_if(sessions, [&session](const std::unique_ptr<ArSession>& entry) { return entry.get() == &session; });
 }
 
-HaylenString ArRuntime::getName(void* self) noexcept {
-    static_cast<void>(self);
+HaylenString ArRuntime::getName(void*) noexcept {
     return Contract::text(kName);
 }
 
-HaylenResult ArRuntime::getSupport(void* self, std::uint32_t mode, HaylenCallback done, HaylenError* error) noexcept {
-    static_cast<void>(self);
-    static_cast<void>(error);
+HaylenResult ArRuntime::getSupport(void*, std::uint32_t mode, HaylenCallback done, HaylenError*) noexcept {
     const HeldCallback answer(done);
     HaylenXrRuntimeSupport support{};
     support.header.type = HAYLEN_XR_RUNTIME_SUPPORT_TYPE;

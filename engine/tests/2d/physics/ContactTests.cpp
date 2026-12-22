@@ -22,7 +22,7 @@ class Contact2DTest : public ::testing::Test {
     static constexpr float kSpeed = 640.0F;
 
     Contact2DTest() {
-        (void)world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{{400.0F, 20.0F}}), .position = {0.0F, 200.0F}});
+        static_cast<void>(world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{{400.0F, 20.0F}}), .position = {0.0F, 200.0F}}));
     }
 
     // Steps until a contact begins, and returns the step it began in.
@@ -101,7 +101,7 @@ TEST_F(Contact2DTest, LetsAContactListenerChangeTheMaterialOfAContact) {
 // A listener that refuses a pair lets its bodies pass through each other, and a crate already at rest falls through the floor once a listener that refuses it joins the world, until the listener leaves.
 TEST_F(Contact2DTest, RefusesThePairsOfABodyAtRestOnceTheListenerJoins) {
     World2D resting({.gravity = {0.0F, 980.0F}, .pixelsPerMeter = 64.0F}, backend);
-    (void)resting.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{{400.0F, 20.0F}}), .position = {0.0F, 100.0F}});
+    static_cast<void>(resting.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{{400.0F, 20.0F}}), .position = {0.0F, 100.0F}}));
     const Body2D box = resting.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{40.0F, 40.0F}}), .position = {0.0F, 70.0F}, .sleepEnabled = false});
     for (int step = 0; step < 60; ++step) {
         resting.step(kStep);

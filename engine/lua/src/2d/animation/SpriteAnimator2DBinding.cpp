@@ -27,7 +27,7 @@ namespace haylen::lua::animation2d {
 
 int SpriteAnimator2DBinding::create(lua_State* L) {
     if (lua::Userdata::test<haylen::nodes::Component>(L, 1) == nullptr) {
-        (void)lua::Userdata::check<haylen::graphics2d::Sprite>(L, 1);
+        static_cast<void>(lua::Userdata::check<haylen::graphics2d::Sprite>(L, 1));
     }
 
     const auto animator = std::make_shared<haylen::animation2d::SpriteAnimator2D>();
@@ -169,7 +169,7 @@ int SpriteAnimator2DBinding::point(lua_State* L) {
 }
 
 int SpriteAnimator2DBinding::sprite(lua_State* L) {
-    (void)check(L);
+    static_cast<void>(check(L));
     lua::Userdata::pushField(L, 1, "sprite");
     return 1;
 }

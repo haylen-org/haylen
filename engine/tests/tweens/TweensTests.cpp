@@ -269,7 +269,7 @@ class TweensTest : public ::testing::Test {
 TEST_F(TweensTest, AnimatesAPropertyAndReleasesItsCallbackOnce) {
     ASSERT_TRUE(tweens.isPresent());
     Lamp lamp;
-    (void)tweens.animate(instanceOf(lamp), "brightness", record(), optionsTo(8.0));
+    static_cast<void>(tweens.animate(instanceOf(lamp), "brightness", record(), optionsTo(8.0)));
     EXPECT_EQ(tweens.getCount(), 1U);
 
     fixture.frames(4, 0.125);
@@ -305,7 +305,7 @@ TEST_F(TweensTest, ScalesAndCancelsTheTweensOfATag) {
     Lamp lamp;
     TweensClient::Options options = optionsTo(8.0);
     options.tag = "lights";
-    (void)tweens.animate(instanceOf(lamp), "brightness", {}, options);
+    static_cast<void>(tweens.animate(instanceOf(lamp), "brightness", {}, options));
     tweens.setTimeScale("lights", 0.5F);
     EXPECT_FLOAT_EQ(tweens.getTimeScale("lights"), 0.5F);
     EXPECT_FLOAT_EQ(tweens.getTimeScale("other"), 1.0F);
@@ -322,7 +322,7 @@ TEST_F(TweensTest, ScalesAndCancelsTheTweensOfATag) {
 // The end of the owner of the object stops the tween before it writes again, as an object that is no longer usable does.
 TEST_F(TweensTest, EndsATweenWithItsObjectAndRefusesWhatItCannotPlay) {
     Lamp lamp;
-    (void)tweens.animate(instanceOf(lamp), "brightness", record(), optionsTo(8.0));
+    static_cast<void>(tweens.animate(instanceOf(lamp), "brightness", record(), optionsTo(8.0)));
     fixture.frames(4, 0.125);
     lifetimes.end(target);
     fixture.frames(4, 0.125);
@@ -332,22 +332,22 @@ TEST_F(TweensTest, EndsATweenWithItsObjectAndRefusesWhatItCannotPlay) {
 
     target = lifetimes.create({.parent = 0, .next = nullptr});
     TweensClient::Options options = optionsTo(8.0);
-    EXPECT_EQ(resultOf([&] { (void)tweens.animate(instanceOf(lamp), "missing", record(), options); }), HAYLEN_RESULT_INVALID);
-    EXPECT_EQ(resultOf([&] { (void)tweens.animate({.type = lamps->getId(), .pointer = nullptr}, "brightness", record(), options); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(tweens.animate(instanceOf(lamp), "missing", record(), options)); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(tweens.animate({.type = lamps->getId(), .pointer = nullptr}, "brightness", record(), options)); }), HAYLEN_RESULT_INVALID);
 
     options.to = core::Variant();
-    EXPECT_EQ(resultOf([&] { (void)tweens.animate(instanceOf(lamp), "brightness", record(), options); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(tweens.animate(instanceOf(lamp), "brightness", record(), options)); }), HAYLEN_RESULT_INVALID);
 
     options = optionsTo(8.0);
     options.target = 0;
-    EXPECT_EQ(resultOf([&] { (void)tweens.animate(instanceOf(lamp), "brightness", record(), options); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(tweens.animate(instanceOf(lamp), "brightness", record(), options)); }), HAYLEN_RESULT_INVALID);
 
     options = optionsTo(8.0);
     options.ease = "wobble";
-    EXPECT_EQ(resultOf([&] { (void)tweens.animate(instanceOf(lamp), "brightness", record(), options); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(tweens.animate(instanceOf(lamp), "brightness", record(), options)); }), HAYLEN_RESULT_INVALID);
 
     lamp.lit = false;
-    EXPECT_EQ(resultOf([&] { (void)tweens.animate(instanceOf(lamp), "brightness", record(), optionsTo(8.0)); }), HAYLEN_RESULT_STALE);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(tweens.animate(instanceOf(lamp), "brightness", record(), optionsTo(8.0))); }), HAYLEN_RESULT_STALE);
     EXPECT_EQ(releases, 7);
 }
 
@@ -355,7 +355,7 @@ TEST_F(TweensTest, EndsATweenWithItsObjectAndRefusesWhatItCannotPlay) {
 TEST_F(TweensTest, PlaysTheTweensOfTheEngineAndActsOnTheirTags) {
     Lamp lamp;
     const std::shared_ptr<core::PropertyTween> older = makeTween(lamp, 8.0);
-    (void)tweens.play(TweenObject::lend(older));
+    static_cast<void>(tweens.play(TweenObject::lend(older)));
     const HaylenHandle newer = tweens.play(TweenObject::lend(makeTween(lamp, 16.0)));
     tweens.overwrite(newer);
     EXPECT_FALSE(older->isAlive());
@@ -371,14 +371,14 @@ TEST_F(TweensTest, PlaysTheTweensOfTheEngineAndActsOnTheirTags) {
     EXPECT_DOUBLE_EQ(lamp.brightness, 16.0);
 
     const std::shared_ptr<core::PropertyTween> cancelled = makeTween(lamp, 0.0);
-    (void)tweens.play(TweenObject::lend(cancelled));
+    static_cast<void>(tweens.play(TweenObject::lend(cancelled)));
     tweens.cancelAll();
     EXPECT_FALSE(cancelled->isAlive());
 
     const HaylenHandle timeline = tweens.play(TweenObject::lend(std::make_shared<core::Timeline>()));
     EXPECT_EQ(resultOf([&] { tweens.overwrite(timeline); }), HAYLEN_RESULT_UNSUPPORTED);
     Foreign foreign;
-    EXPECT_EQ(resultOf([&] { (void)tweens.play(foreign.getClient()); }), HAYLEN_RESULT_UNSUPPORTED);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(tweens.play(foreign.getClient())); }), HAYLEN_RESULT_UNSUPPORTED);
     EXPECT_EQ(foreign.releases, 1);
 }
 
@@ -388,7 +388,7 @@ TEST_F(TweensTest, FollowsTheModeOfItsParent) {
     ParentSource parent;
     TweensClient::Options options = optionsTo(8.0);
     options.parent = parent.getClient();
-    (void)tweens.animate(instanceOf(lamp), "brightness", {}, options);
+    static_cast<void>(tweens.animate(instanceOf(lamp), "brightness", {}, options));
     engine->setPaused(true);
     fixture.frames(4, 0.125);
     EXPECT_DOUBLE_EQ(lamp.brightness, 4.0);
@@ -413,18 +413,18 @@ TEST_F(TweensTest, EasesWithTheCurvesThatPluginsAdd) {
     Lamp lamp;
     TweensClient::Options options = optionsTo(8.0);
     options.ease = "test.square";
-    (void)tweens.animate(instanceOf(lamp), "brightness", {}, options);
+    static_cast<void>(tweens.animate(instanceOf(lamp), "brightness", {}, options));
     fixture.frames(4, 0.125);
     EXPECT_DOUBLE_EQ(lamp.brightness, 2.0);
     fixture.frames(4, 0.125);
 
-    EXPECT_EQ(resultOf([&] { (void)easings.add("test.square", square.getClient(), owner); }), HAYLEN_RESULT_INVALID);
-    EXPECT_EQ(resultOf([&] { (void)easings.add("quadOut", square.getClient(), owner); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(easings.add("test.square", square.getClient(), owner)); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(easings.add("quadOut", square.getClient(), owner)); }), HAYLEN_RESULT_INVALID);
     easings.remove(curve);
     EXPECT_EQ(engine->getService<core::EasingRegistry>().find("test.square"), nullptr);
     EXPECT_EQ(resultOf([&] { easings.remove(curve); }), HAYLEN_RESULT_STALE);
 
-    (void)easings.add("test.square", square.getClient(), owner);
+    static_cast<void>(easings.add("test.square", square.getClient(), owner));
     lifetimes.end(owner);
     EXPECT_EQ(engine->getService<core::EasingRegistry>().find("test.square"), nullptr);
 }
@@ -440,20 +440,20 @@ TEST_F(TweensTest, BlendsWithTheInterpolatorsThatPluginsAdd) {
     Lamp lamp;
     TweensClient::Options options = optionsTo(8.0);
     options.interpolator = "test.step";
-    (void)tweens.animate(instanceOf(lamp), "brightness", {}, options);
+    static_cast<void>(tweens.animate(instanceOf(lamp), "brightness", {}, options));
     fixture.frames(3, 0.125);
     EXPECT_DOUBLE_EQ(lamp.brightness, 0.0);
     fixture.frames(1, 0.125);
     EXPECT_DOUBLE_EQ(lamp.brightness, 8.0);
 
-    EXPECT_EQ(resultOf([&] { (void)interpolators.add("test.step", step.getClient(), owner); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(interpolators.add("test.step", step.getClient(), owner)); }), HAYLEN_RESULT_INVALID);
     interpolators.remove(added);
-    EXPECT_THROW((void)engine->getService<core::InterpolatorRegistry>().resolve("test.step"), std::invalid_argument);
-    EXPECT_EQ(resultOf([&] { (void)tweens.animate(instanceOf(lamp), "brightness", {}, options); }), HAYLEN_RESULT_INVALID);
+    EXPECT_THROW(static_cast<void>(engine->getService<core::InterpolatorRegistry>().resolve("test.step")), std::invalid_argument);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(tweens.animate(instanceOf(lamp), "brightness", {}, options)); }), HAYLEN_RESULT_INVALID);
 
-    (void)interpolators.add("test.step", step.getClient(), owner);
+    static_cast<void>(interpolators.add("test.step", step.getClient(), owner));
     lifetimes.end(owner);
-    EXPECT_THROW((void)engine->getService<core::InterpolatorRegistry>().resolve("test.step"), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(engine->getService<core::InterpolatorRegistry>().resolve("test.step")), std::invalid_argument);
 }
 
 // A motion that a plugin adds moves the values of the tweens that name it with the parameters of each tween, and every value releases the motion that the plugin made for it once its tween ends.
@@ -468,7 +468,7 @@ TEST_F(TweensTest, MovesAlongTheMotionsThatPluginsAdd) {
     TweensClient::Options options = optionsTo(8.0);
     options.motion = "test.scaled";
     options.motionParameters = core::Variant::fromNumber(0.5);
-    (void)tweens.animate(instanceOf(lamp), "brightness", record(), options);
+    static_cast<void>(tweens.animate(instanceOf(lamp), "brightness", record(), options));
     ASSERT_EQ(factory.made.size(), 1U);
     fixture.frames(4, 0.125);
     EXPECT_DOUBLE_EQ(lamp.brightness, 2.0);
@@ -478,7 +478,7 @@ TEST_F(TweensTest, MovesAlongTheMotionsThatPluginsAdd) {
     EXPECT_EQ(factory.releases, 1);
 
     motions.remove(added);
-    EXPECT_THROW((void)engine->getService<core::MotionRegistry>().make("test.scaled", core::Variant::fromNumber(1.0)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(engine->getService<core::MotionRegistry>().make("test.scaled", core::Variant::fromNumber(1.0))), std::invalid_argument);
     lifetimes.end(owner);
 }
 
@@ -487,7 +487,7 @@ TEST_F(TweensTest, AnimatesTheTracksOfPlugins) {
     Meter meter;
     TweensClient::Options options = optionsTo(8.0);
     options.to = core::Variant();
-    (void)tweens.animateTrack(meter.getClient(), record(), options);
+    static_cast<void>(tweens.animateTrack(meter.getClient(), record(), options));
     fixture.frames(4, 0.125);
     EXPECT_EQ(meter.begins, 1);
     EXPECT_FLOAT_EQ(meter.progress, 0.5F);
@@ -498,10 +498,10 @@ TEST_F(TweensTest, AnimatesTheTracksOfPlugins) {
 
     Meter refused;
     options.motion = "test.scaled";
-    EXPECT_EQ(resultOf([&] { (void)tweens.animateTrack(refused.getClient(), {}, options); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(tweens.animateTrack(refused.getClient(), {}, options)); }), HAYLEN_RESULT_INVALID);
     options.motion = "";
     options.target = 0;
-    EXPECT_EQ(resultOf([&] { (void)tweens.animateTrack(refused.getClient(), {}, options); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(tweens.animateTrack(refused.getClient(), {}, options)); }), HAYLEN_RESULT_INVALID);
     EXPECT_EQ(refused.releases, 2);
 }
 

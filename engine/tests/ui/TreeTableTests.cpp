@@ -58,7 +58,7 @@ class TreeTableTest : public ::testing::Test, public test::UiFixture {
 
     [[nodiscard]] std::string problem(const std::string& tree) {
         try {
-            (void)getUi().createGui(core::Json::parse(tree));
+            static_cast<void>(getUi().createGui(core::Json::parse(tree)));
         } catch (const std::invalid_argument& error) {
             return error.what();
         }

@@ -31,7 +31,7 @@ class ReaderRulesTest : public ::testing::Test {
 
     [[nodiscard]] static std::optional<Failure> failure(const std::vector<std::uint8_t>& bytes, std::string_view name, Limits limits = {}) {
         try {
-            (void)Reader::read(bytes, name, limits);
+            static_cast<void>(Reader::read(bytes, name, limits));
         } catch (const ReadError& error) {
             return Failure{error.getProblem(), error.what()};
         }
@@ -57,7 +57,7 @@ class ReaderRulesTest : public ::testing::Test {
     [[nodiscard]] static std::optional<Failure> readPackaged(std::string_view path, Limits limits = {}) {
         static const std::unique_ptr<io::Package> files = io::Package::openDirectory(test::GltfFiles::getFolder());
         try {
-            (void)Reader::read(*files, path, limits);
+            static_cast<void>(Reader::read(*files, path, limits));
         } catch (const ReadError& error) {
             return Failure{error.getProblem(), error.what()};
         }

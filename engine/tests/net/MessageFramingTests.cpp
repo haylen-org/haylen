@@ -85,7 +85,7 @@ TEST_F(MessageFramingTest, RefusesBrokenLengthsLargeMessagesAndUnknownChannelsOf
     reader.append(fromValues({0xC1, 0x00}));
     MessageFraming::Message message;
     try {
-        (void)reader.next(message);
+        static_cast<void>(reader.next(message));
         ADD_FAILURE() << "A length of 65 bytes read.";
     } catch (const MessageFraming::Error& error) {
         EXPECT_STREQ(error.what(), "The connection carried a message of 65 bytes, larger than the 64 bytes that it takes.");
@@ -99,11 +99,11 @@ TEST_F(MessageFramingTest, ReadsAPacketAsAChannelByteAndItsMessage) {
     EXPECT_EQ(message.channel, Peer::Channel::Unreliable);
     EXPECT_EQ(toText(message.data), "State.");
 
-    EXPECT_THROW((void)MessageFraming::readPacket(packet, 5), MessageFraming::Error);
-    EXPECT_THROW((void)MessageFraming::readPacket({}, 6), MessageFraming::Error);
-    EXPECT_THROW((void)MessageFraming::readPacket(fromValues({0x07, 0x41}), 6), MessageFraming::Error);
+    EXPECT_THROW(static_cast<void>(MessageFraming::readPacket(packet, 5)), MessageFraming::Error);
+    EXPECT_THROW(static_cast<void>(MessageFraming::readPacket({}, 6)), MessageFraming::Error);
+    EXPECT_THROW(static_cast<void>(MessageFraming::readPacket(fromValues({0x07, 0x41}), 6)), MessageFraming::Error);
     try {
-        (void)MessageFraming::readPacket(fromValues({0x07}), 6);
+        static_cast<void>(MessageFraming::readPacket(fromValues({0x07}), 6));
         ADD_FAILURE() << "A packet of an unknown channel read.";
     } catch (const MessageFraming::Error& error) {
         EXPECT_EQ(error.getProblem(), MessageFraming::Error::Problem::Channel);

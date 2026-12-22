@@ -69,7 +69,7 @@ HaylenHandle DevicesService::add(input::DeviceClient device, const input::Device
 }
 
 void DevicesService::remove(HaylenHandle device) {
-    (void)require(device);
+    static_cast<void>(require(device));
     devices.erase(device);
     leaving.push_back(device);
 

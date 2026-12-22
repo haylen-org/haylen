@@ -11,7 +11,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     try {
         const haylen::graphics::VectorImage image = haylen::graphics::VectorImage::parse(std::span(data, size));
         const haylen::math::Vec2 extent = image.getSize();
-        (void)image.rasterize(64.0F / std::max(extent.x, extent.y));
+        static_cast<void>(image.rasterize(64.0F / std::max(extent.x, extent.y)));
     } catch (const std::invalid_argument&) {}
     return 0;
 }

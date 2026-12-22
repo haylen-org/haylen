@@ -133,7 +133,7 @@ TEST_F(Indexes3DServiceTest, EveryStructureOfBoxesAnswersTheSameQueries) {
         indexes.clear(index);
         EXPECT_EQ(indexes.getCount(index), 0U);
         indexes.release(index);
-        EXPECT_EQ(resultOf([&] { (void)indexes.getCount(index); }), HAYLEN_RESULT_STALE);
+        EXPECT_EQ(resultOf([&] { static_cast<void>(indexes.getCount(index)); }), HAYLEN_RESULT_STALE);
     }
 }
 
@@ -141,7 +141,7 @@ TEST_F(Indexes3DServiceTest, AKdTreeOfSpheresAnswersOnceItIsBuilt) {
     const HaylenHandle tree = indexes.create(0, optionsOf(Indexes3DClient::Structure::KdTree));
     indexes.setSphere(tree, 1, {0.0F, 0.0F, -10.0F}, 2.0F);
     indexes.setSphere(tree, 2, {30.0F, 0.0F, 0.0F}, 0.0F);
-    EXPECT_EQ(resultOf([&] { (void)entriesAt(tree, {0.0F, 0.0F, -10.0F}); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(entriesAt(tree, {0.0F, 0.0F, -10.0F})); }), HAYLEN_RESULT_INVALID);
     EXPECT_EQ(resultOf([&] { indexes.set(tree, 3, {.min = {0.0F, 0.0F, 0.0F}, .max = {1.0F, 1.0F, 1.0F}}); }), HAYLEN_RESULT_INVALID);
 
     indexes.build(tree);
@@ -153,15 +153,15 @@ TEST_F(Indexes3DServiceTest, AKdTreeOfSpheresAnswersOnceItIsBuilt) {
 TEST_F(Indexes3DServiceTest, RefusesWrongOptionsAndEndsAnIndexWithItsOwner) {
     Indexes3DClient::Options grid = optionsOf(Indexes3DClient::Structure::HashGrid);
     grid.cellSize = 0.0F;
-    EXPECT_EQ(resultOf([&] { (void)indexes.create(0, grid); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(indexes.create(0, grid)); }), HAYLEN_RESULT_INVALID);
     Indexes3DClient::Options octree = optionsOf(Indexes3DClient::Structure::Octree);
     octree.looseness = 5.0F;
-    EXPECT_EQ(resultOf([&] { (void)indexes.create(0, octree); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(indexes.create(0, octree)); }), HAYLEN_RESULT_INVALID);
 
     const HaylenOwner owner = lifetimes.create({});
     const HaylenHandle index = indexes.create(owner, optionsOf(Indexes3DClient::Structure::AabbTree));
     lifetimes.end(owner);
-    EXPECT_EQ(resultOf([&] { (void)indexes.getCount(index); }), HAYLEN_RESULT_STALE);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(indexes.getCount(index)); }), HAYLEN_RESULT_STALE);
 }
 
 } // namespace haylen::spatial3d

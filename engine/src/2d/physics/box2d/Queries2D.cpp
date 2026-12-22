@@ -83,7 +83,7 @@ bool Queries2D::collectNearby(b2ShapeId shape, void* context) {
 }
 
 // The closest part of a body that the line does not skip clips the line there, so the cast ends at the first blocker.
-float Queries2D::clipLine(b2ShapeId shape, [[maybe_unused]] b2Pos point, [[maybe_unused]] b2Vec2 normal, float fraction, void* context) {
+float Queries2D::clipLine(b2ShapeId shape, b2Pos, b2Vec2, float fraction, void* context) {
     // clang-format off
     return platform::BoundaryGuard::run(__func__, 0.0F, [&]() -> float {
         Line& line = *static_cast<Line*>(context);

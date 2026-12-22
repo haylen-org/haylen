@@ -22,7 +22,7 @@ class RenderSettings3DTest : public ::testing::Test {
     // Returns the message that refuses the section, or an empty text when the section is valid.
     [[nodiscard]] static std::string refusal(const char* section) {
         try {
-            (void)read(section);
+            static_cast<void>(read(section));
         } catch (const std::invalid_argument& error) {
             return error.what();
         }

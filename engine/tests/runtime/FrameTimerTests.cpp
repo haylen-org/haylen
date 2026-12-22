@@ -29,16 +29,16 @@ TEST_F(FrameTimerTest, SmoothsFramesThatTheDisplayPaces) {
 TEST_F(FrameTimerTest, StartsAgainFromAFrameThatTakesClearlyLonger) {
     FrameTimer timer;
     std::uint64_t now = kMillisecond;
-    (void)timer.next(now);
+    static_cast<void>(timer.next(now));
     now += 16 * kMillisecond;
-    (void)timer.next(now);
+    static_cast<void>(timer.next(now));
     now += 33 * kMillisecond;
     EXPECT_DOUBLE_EQ(timer.next(now), 0.033);
 }
 
 TEST_F(FrameTimerTest, LimitsAFrameThatTookVeryLong) {
     FrameTimer timer;
-    (void)timer.next(kMillisecond);
+    static_cast<void>(timer.next(kMillisecond));
     EXPECT_DOUBLE_EQ(timer.next(kMillisecond + 2000 * kMillisecond), 0.1);
 }
 

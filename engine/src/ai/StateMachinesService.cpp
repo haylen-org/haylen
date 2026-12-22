@@ -20,7 +20,7 @@ HaylenHandle StateMachinesService::create(HaylenOwner owner, const StateMachines
 }
 
 void StateMachinesService::release(HaylenHandle machine) {
-    (void)find(machine);
+    static_cast<void>(find(machine));
     machines.erase(machine);
 }
 

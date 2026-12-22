@@ -233,7 +233,7 @@ INSTANTIATE_TEST_SUITE_P(WebRtcSession, PeerMembersContractTest, ::testing::Valu
 
 TEST_F(WebRtcSessionTest, IsUnsupportedWhereThePlatformHasNoConnections) {
     try {
-        (void)WebRtcSession::create(platform::PeerConnectionsClient(), {});
+        static_cast<void>(WebRtcSession::create(platform::PeerConnectionsClient(), {}));
         FAIL() << "A session without the service of the platform was made.";
     } catch (const core::ContractError& error) {
         EXPECT_EQ(error.getResult(), HAYLEN_RESULT_UNSUPPORTED);
@@ -249,7 +249,7 @@ TEST_F(WebRtcSessionTest, HandsThePlatformTheIceServersAsTheConfigurationOfTheBr
     EXPECT_EQ(connections.getConfiguration(), R"({"iceServers":[{"urls":["stun:stun.example.com"]},{"credential":"secret","urls":["turn:turn.example.com"],"username":"player"}]})");
 
     const WebRtcSession::Options missing{.iceServers = {{.username = "player"}}};
-    EXPECT_THROW((void)WebRtcSession::create(connections.getClient(), missing), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(WebRtcSession::create(connections.getClient(), missing)), std::invalid_argument);
 }
 
 TEST_F(WebRtcSessionTest, HandsTheAppTheFailureOfAConnectionAndConnectsAgainAfterIt) {

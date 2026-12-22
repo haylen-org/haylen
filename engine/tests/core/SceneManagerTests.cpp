@@ -196,7 +196,7 @@ TEST_F(SceneManagerTest, FinishesOnceTheHookAndEveryDeferralReleasedIt) {
     fixture.frames(1);
     EXPECT_EQ(scene->getState(), Scene::State::Loaded);
     EXPECT_EQ(scene->getLoadProgress().value, 1.0F);
-    EXPECT_THROW((void)context->defer(), std::logic_error);
+    EXPECT_THROW(static_cast<void>(context->defer()), std::logic_error);
 
     // A load that is over keeps the progress it ended with.
     context->setProgress(0.5F, "late");
@@ -1315,7 +1315,7 @@ TEST_F(SceneManagerTest, PopsToLevelsAndListsTheStack) {
     EXPECT_EQ(scenes.size(), 4U);
     EXPECT_EQ(&scenes.at(0), root.get());
     EXPECT_EQ(scenes.find(*root), 0U);
-    EXPECT_THROW((void)scenes.at(4), std::out_of_range);
+    EXPECT_THROW(static_cast<void>(scenes.at(4)), std::out_of_range);
     std::size_t visited = 0;
     for (const std::shared_ptr<Scene>& scene : scenes) {
         visited += scene ? 1U : 0U;

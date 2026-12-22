@@ -70,7 +70,7 @@ class PlanarCamera3DTest : public ::testing::Test {
 
     [[nodiscard]] static std::string refusal(const auto& call) {
         try {
-            (void)call();
+            static_cast<void>(call());
         } catch (const std::invalid_argument& error) {
             return error.what();
         }

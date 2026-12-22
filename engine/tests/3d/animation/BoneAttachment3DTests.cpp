@@ -42,7 +42,7 @@ class BoneAttachment3DTest : public ::testing::Test {
         animator.setSkeleton(skeleton);
         animator.addClip(reach());
         nodes3d::Node3D sword = root.add({.name = "Sword"});
-        (void)sword.addComponent(plugin().getBoneAttachmentType(), {{"bone", "Hand"}, {"offsetPosition", {0.0F, 0.5F, 0.0F}}});
+        static_cast<void>(sword.addComponent(plugin().getBoneAttachmentType(), {{"bone", "Hand"}, {"offsetPosition", {0.0F, 0.5F, 0.0F}}}));
         return {.root = std::move(root), .sword = std::move(sword), .animator = std::move(animator)};
     }
 
@@ -74,7 +74,7 @@ TEST_F(BoneAttachment3DTest, FollowsItsBoneInTheWorldWithItsOffset) {
     // A node deeper under the animator lands at the same place through the space of its parent.
     nodes3d::Node3D holder = character.root.add({.name = "Holder", .position = {0.0F, 3.0F, 0.0F}, .scale = {2.0F, 2.0F, 2.0F}});
     nodes3d::Node3D shield = holder.add({.name = "Shield"});
-    (void)shield.addComponent(plugin().getBoneAttachmentType(), {{"bone", "Hand"}, {"offsetRotation", {0.0F, 0.0F, std::numbers::sqrt2_v<float> / 2.0F, std::numbers::sqrt2_v<float> / 2.0F}}});
+    static_cast<void>(shield.addComponent(plugin().getBoneAttachmentType(), {{"bone", "Hand"}, {"offsetRotation", {0.0F, 0.0F, std::numbers::sqrt2_v<float> / 2.0F, std::numbers::sqrt2_v<float> / 2.0F}}}));
     app.frames(1, 1.0 / 60.0);
     expectNear(shield.getWorldPosition(), character.root.toWorld({1.0F + 31.0F / 60.0F, 0.0F, 0.0F}));
     EXPECT_TRUE(math::Quat::approximately(shield.getWorldRotation(), math::Quat::fromAxisAngle({0.0F, 0.0F, 1.0F}, std::numbers::pi_v<float> / 2.0F), 1e-4F));
@@ -98,7 +98,7 @@ TEST_F(BoneAttachment3DTest, StaysWhereItIsWithoutTheBone) {
 
     // A node with no animator above it stays too, and the attachment follows once the bone is there.
     nodes3d::Node3D loose = tree->add({.name = "Loose", .position = {1.0F, 2.0F, 3.0F}});
-    (void)loose.addComponent(plugin().getBoneAttachmentType(), {{"bone", "Hand"}});
+    static_cast<void>(loose.addComponent(plugin().getBoneAttachmentType(), {{"bone", "Hand"}}));
     app.frames(1, 1.0 / 60.0);
     expectNear(loose.getPosition(), {1.0F, 2.0F, 3.0F});
     attachment.set("bone", core::Variant::fromString("Hand"));

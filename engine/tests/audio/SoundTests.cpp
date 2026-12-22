@@ -36,10 +36,10 @@ TEST_F(SoundTest, DecodesAndStreamsAudioFiles) {
     EXPECT_FALSE(empty.isValid());
     EXPECT_EQ(empty.getDuration(), 0.0F);
     EXPECT_EQ(empty.getChannels(), 0U);
-    EXPECT_THROW((void)decode(test::TestFiles::bytes("not audio")), std::runtime_error);
-    EXPECT_THROW((void)stream(makeReader({})), std::runtime_error);
-    EXPECT_THROW((void)stream(nullptr), std::invalid_argument);
-    EXPECT_THROW((void)decode(test::TestFiles::wav(kRate, 1, {})), std::runtime_error);
+    EXPECT_THROW(static_cast<void>(decode(test::TestFiles::bytes("not audio"))), std::runtime_error);
+    EXPECT_THROW(static_cast<void>(stream(makeReader({}))), std::runtime_error);
+    EXPECT_THROW(static_cast<void>(stream(nullptr)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(decode(test::TestFiles::wav(kRate, 1, {}))), std::runtime_error);
 }
 
 TEST_F(SoundTest, MakesSoundsFromRawSamples) {
@@ -54,9 +54,9 @@ TEST_F(SoundTest, MakesSoundsFromRawSamples) {
     EXPECT_EQ(shorts.getData()->getContent()->samples, (std::vector<float>{0.5F, -1.0F, 0.0F}));
     EXPECT_NEAR(shorts.getDuration(), 3.0F / 8000.0F, 1e-7F);
 
-    EXPECT_THROW((void)Sound::fromSamples(std::vector<float>{0.5F, 0.5F, 0.5F}, 2, 8000), std::invalid_argument);
-    EXPECT_THROW((void)Sound::fromSamples(std::vector<float>{0.5F}, 1, 0), std::invalid_argument);
-    EXPECT_THROW((void)Sound::fromSamples(std::vector<float>{}, 1, 8000), std::runtime_error);
+    EXPECT_THROW(static_cast<void>(Sound::fromSamples(std::vector<float>{0.5F, 0.5F, 0.5F}, 2, 8000)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Sound::fromSamples(std::vector<float>{0.5F}, 1, 0)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Sound::fromSamples(std::vector<float>{}, 1, 8000)), std::runtime_error);
 }
 
 TEST_F(SoundTest, ReadsTheSessionFromHaylenJson) {
@@ -67,20 +67,20 @@ TEST_F(SoundTest, ReadsTheSessionFromHaylenJson) {
     const core::AppConfig output = core::AppConfig::fromJson(core::Json::parse(R"({"audio": {"latency": "powerSaving", "limiter": false}})"));
     EXPECT_EQ(output.audioOutput.latency, OutputSettings::Latency::PowerSaving);
     EXPECT_FALSE(output.audioOutput.limiter);
-    EXPECT_THROW((void)core::AppConfig::fromJson(core::Json::parse(R"({"audio": {"latency": "fast"}})")), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(core::AppConfig::fromJson(core::Json::parse(R"({"audio": {"latency": "fast"}})"))), std::invalid_argument);
     EXPECT_EQ(config.audioOutput.channels, std::nullopt);
     const core::AppConfig surround = core::AppConfig::fromJson(core::Json::parse(R"({"audio": {"channels": "surround71"}})"));
     EXPECT_EQ(surround.audioOutput.channels, ChannelLayout::Kind::Surround71);
     EXPECT_EQ(surround.toJson().at("audio").at("channels"), "surround71");
-    EXPECT_THROW((void)core::AppConfig::fromJson(core::Json::parse(R"({"audio": {"channels": "atmos"}})")), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(core::AppConfig::fromJson(core::Json::parse(R"({"audio": {"channels": "atmos"}})"))), std::invalid_argument);
     EXPECT_EQ(core::AppConfig::fromJson(core::Json::parse(R"({"audio": {"session": "soloAmbient"}})")).toJson().at("audio").at("session"), "soloAmbient");
     EXPECT_EQ(core::AppConfig{}.audioSession.category, Session::Category::Ambient);
 
-    EXPECT_THROW((void)core::AppConfig::fromJson(core::Json::parse(R"({"audio": {"session": "record"}})")), std::invalid_argument);
-    EXPECT_THROW((void)core::AppConfig::fromJson(core::Json::parse(R"({"audio": {"session": ""}})")), std::invalid_argument);
-    EXPECT_THROW((void)core::AppConfig::fromJson(core::Json::parse(R"({"audio": {"focus": true}})")), std::invalid_argument);
-    EXPECT_THROW((void)core::AppConfig::fromJson(core::Json::parse(R"({"audio": {"mixWithOthers": true}})")), std::invalid_argument);
-    EXPECT_THROW((void)core::AppConfig::fromJson(core::Json::parse(R"({"audio": {"background": true}})")), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(core::AppConfig::fromJson(core::Json::parse(R"({"audio": {"session": "record"}})"))), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(core::AppConfig::fromJson(core::Json::parse(R"({"audio": {"session": ""}})"))), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(core::AppConfig::fromJson(core::Json::parse(R"({"audio": {"focus": true}})"))), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(core::AppConfig::fromJson(core::Json::parse(R"({"audio": {"mixWithOthers": true}})"))), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(core::AppConfig::fromJson(core::Json::parse(R"({"audio": {"background": true}})"))), std::invalid_argument);
 }
 
 } // namespace haylen::audio

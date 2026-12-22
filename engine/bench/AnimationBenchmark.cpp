@@ -76,7 +76,7 @@ class AnimationBenchmark final {
         batch.addAnimation("walk", animation2d::SpriteAnimation2D::fromGrid(texture, {.frameSize = {32.0F, 32.0F}, .framesPerSecond = 12.0F}));
         batch.reserve(100000);
         for (int index = 0; index < 100000; ++index) {
-            (void)batch.add({.position = {static_cast<float>(index % 400) * 4.0F, static_cast<float>(index / 400) * 4.0F}}, "walk", 0.8F + static_cast<float>(index % 5) * 0.1F);
+            static_cast<void>(batch.add({.position = {static_cast<float>(index % 400) * 4.0F, static_cast<float>(index / 400) * 4.0F}}, "walk", 0.8F + static_cast<float>(index % 5) * 0.1F));
         }
     }
 
@@ -156,7 +156,7 @@ class AnimationBenchmark final {
             return;
         }
 
-        (void)BenchmarkLua::run(L, "benchmarkUnits = nil benchmarkCrowd = nil collectgarbage()");
+        static_cast<void>(BenchmarkLua::run(L, "benchmarkUnits = nil benchmarkCrowd = nil collectgarbage()"));
     }
 };
 

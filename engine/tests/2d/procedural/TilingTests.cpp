@@ -49,7 +49,7 @@ TEST(Tiling2DTest, WaveFunctionCollapseFollowsTheRules) {
     // Land fixed right next to sea can never work.
     fixed.set({1, 0}, 0);
     EXPECT_FALSE(WaveFunctionCollapse::generate(rules, {.width = 10, .height = 10, .fixed = fixed}, random).has_value());
-    EXPECT_THROW((void)WaveFunctionCollapse::generate(rules, {.width = 5, .height = 10, .fixed = fixed}, random), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(WaveFunctionCollapse::generate(rules, {.width = 5, .height = 10, .fixed = fixed}, random)), std::invalid_argument);
     EXPECT_THROW(rules.allow(0, 3, WaveFunctionCollapse::Direction::Right), std::out_of_range);
 }
 
@@ -80,7 +80,7 @@ TEST(Tiling2DTest, WaveFunctionCollapseLearnsFromASample) {
     EXPECT_FALSE(WaveFunctionCollapse::isValid(sample, WaveFunctionCollapse::Rules(2)));
 
     spatial2d::CellGrid negative(1, 1, -1);
-    EXPECT_THROW((void)WaveFunctionCollapse::Rules::fromSample(negative), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(WaveFunctionCollapse::Rules::fromSample(negative)), std::invalid_argument);
 }
 
 TEST(Tiling2DTest, AutotileMasksFollowTheNeighbors) {
@@ -143,7 +143,7 @@ TEST(Tiling2DTest, WangSetsPickTilesByCornersAndEdges) {
     EXPECT_EQ((roadTiles[{2, 0}]), -1);
 
     const tiled::WangSet unknown{.kind = "diagonal"};
-    EXPECT_THROW((void)Autotile::applyWang(map, unknown), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Autotile::applyWang(map, unknown)), std::invalid_argument);
 }
 
 } // namespace haylen::procedural2d

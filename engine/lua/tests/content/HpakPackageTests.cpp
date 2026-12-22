@@ -118,8 +118,8 @@ TEST_F(HpakPackageTest, ServesTheFilesOfTheApp) {
     EXPECT_EQ(package->readAssetText("data/config.json"), R"({"level": 3})");
     EXPECT_TRUE(package->read("content/empty.txt").empty());
     EXPECT_FALSE(package->exists("content/missing.png"));
-    EXPECT_THROW((void)package->read("content/missing.png"), std::runtime_error);
-    EXPECT_THROW((void)package->read("../outside"), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(package->read("content/missing.png")), std::runtime_error);
+    EXPECT_THROW(static_cast<void>(package->read("../outside")), std::invalid_argument);
     EXPECT_EQ(haylen::core::AppConfig::fromPackage(*package).name, "Release Test");
 
     for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(release.getFolder())) {
@@ -220,7 +220,7 @@ TEST_F(HpakPackageTest, MountsHundredsOfGigabytesInBoundedMemory) {
         EXPECT_LT(tracker.getTotal(), 3 * haylen::content::Chunker::kMaximumSize) << "A read decrypts one chunk, whatever the size of its file.";
     }
     try {
-        (void)package->read("content/world.bin");
+        static_cast<void>(package->read("content/world.bin"));
         FAIL() << "A whole read of a huge file must fail.";
     } catch (const std::runtime_error& error) {
         EXPECT_NE(std::string(error.what()).find("Read it in ranges instead."), std::string::npos);
@@ -231,7 +231,7 @@ TEST_F(HpakPackageTest, MountsHundredsOfGigabytesInBoundedMemory) {
         const test::AllocationTracker tracker;
 
         try {
-            (void)package->readRange("content/world.bin", size - haylen::io::Package::kMaxReadSize - 1, std::numeric_limits<std::size_t>::max());
+            static_cast<void>(package->readRange("content/world.bin", size - haylen::io::Package::kMaxReadSize - 1, std::numeric_limits<std::size_t>::max()));
             ADD_FAILURE() << "A range read longer than the limit must fail.";
         } catch (const std::runtime_error& error) {
             EXPECT_NE(std::string(error.what()).find("Read it in smaller ranges instead."), std::string::npos);
@@ -262,8 +262,8 @@ TEST_F(HpakPackageTest, RefusesChunksOfAnotherSizeThanTheCatalogNames) {
     // clang-format on
 
     EXPECT_EQ(package.getFileSize("content/data.bin"), 2 * plain.size());
-    expectCode(haylen::content::Error::Code::CorruptChunk, [&] { (void)package.readRange("content/data.bin", plain.size() + 500, 100); });
-    expectCode(haylen::content::Error::Code::CorruptChunk, [&] { (void)package.readRange("content/data.bin", 0, 100); });
+    expectCode(haylen::content::Error::Code::CorruptChunk, [&] { static_cast<void>(package.readRange("content/data.bin", plain.size() + 500, 100)); });
+    expectCode(haylen::content::Error::Code::CorruptChunk, [&] { static_cast<void>(package.readRange("content/data.bin", 0, 100)); });
 }
 
 TEST_F(HpakPackageTest, NamesAMissingFileByItsPathInThePackage) {
@@ -273,7 +273,7 @@ TEST_F(HpakPackageTest, NamesAMissingFileByItsPathInThePackage) {
     }));
     // clang-format on
     const std::string message = "The package file \"app.hmanifest/content/missing.png\" was not found.";
-    for (const std::function<void()>& action : std::vector<std::function<void()>>{[&] { (void)package.getFileSize("content/missing.png"); }, [&] { (void)package.openReader("./content/missing.png"); }, [&] { (void)package.isLuaBytecode("content/missing.png"); }}) {
+    for (const std::function<void()>& action : std::vector<std::function<void()>>{[&] { static_cast<void>(package.getFileSize("content/missing.png")); }, [&] { static_cast<void>(package.openReader("./content/missing.png")); }, [&] { static_cast<void>(package.isLuaBytecode("content/missing.png")); }}) {
         try {
             action();
             ADD_FAILURE() << "A missing file must fail.";
@@ -315,9 +315,9 @@ TEST_F(HpakPackageTest, ReadsTheChunksOfAShardItLacksFromTheLocalStore) {
             EXPECT_EQ(error.getCode(), code) << error.what();
         }
     };
-    expectCode(haylen::content::Error::Code::MissingShard, [&] { (void)bundled.read("content/level.bin"); });
+    expectCode(haylen::content::Error::Code::MissingShard, [&] { static_cast<void>(bundled.read("content/level.bin")); });
     store->addRecord(release.getContentKey()->getId(), records[0]);
-    expectCode(haylen::content::Error::Code::MissingChunk, [&] { (void)package.read("content/level.bin"); });
+    expectCode(haylen::content::Error::Code::MissingChunk, [&] { static_cast<void>(package.read("content/level.bin")); });
 
     store->addRecord(release.getContentKey()->getId(), records[1]);
     std::vector<std::uint8_t> whole = first;
@@ -331,7 +331,7 @@ TEST_F(HpakPackageTest, ReadsTheChunksOfAShardItLacksFromTheLocalStore) {
         test::TestFiles::damage(segment.path(), segment.file_size() - 10);
     }
 
-    expectCode(haylen::content::Error::Code::CacheCorrupt, [&] { (void)package.readRange("content/level.bin", 5000, 10); });
+    expectCode(haylen::content::Error::Code::CacheCorrupt, [&] { static_cast<void>(package.readRange("content/level.bin", 5000, 10)); });
     EXPECT_FALSE(store->contains(parts[1]));
     EXPECT_TRUE(store->contains(parts[0]));
 }
@@ -416,7 +416,7 @@ TEST_F(HpakPackageTest, ReportsMissingAndDamagedContent) {
     {
         const std::shared_ptr<haylen::io::Package> damaged = open();
         EXPECT_EQ(damaged->readAssetText("data/config.json"), R"({"level": 3})");
-        expectCode(haylen::content::Error::Code::ChunkAuthenticationFailed, [&] { (void)damaged->readAsset("world/terrain.bin"); });
+        expectCode(haylen::content::Error::Code::ChunkAuthenticationFailed, [&] { static_cast<void>(damaged->readAsset("world/terrain.bin")); });
     }
 
     // A missing shard keeps the package listing its files and fails the reads of them. The damaged package closed its shards first, since Windows deletes no file that is open.
@@ -426,23 +426,23 @@ TEST_F(HpakPackageTest, ReportsMissingAndDamagedContent) {
 
     const std::shared_ptr<haylen::io::Package> missing = open();
     EXPECT_TRUE(missing->exists("source/main.lua"));
-    expectCode(haylen::content::Error::Code::MissingShard, [&] { (void)missing->read("source/main.lua"); });
+    expectCode(haylen::content::Error::Code::MissingShard, [&] { static_cast<void>(missing->read("source/main.lua")); });
 }
 
 TEST_F(HpakPackageTest, RejectsReleasesThatAreNotForThisApp) {
     build(makeFiles());
     test::TestFiles::damage(release.getFolder() / "app.hmanifest", 100);
-    expectCode(haylen::content::Error::Code::ManifestSignatureInvalid, [&] { (void)open(); });
+    expectCode(haylen::content::Error::Code::ManifestSignatureInvalid, [&] { static_cast<void>(open()); });
     test::TestFiles::damage(release.getFolder() / "app.hmanifest", 100);
-    (void)open();
+    static_cast<void>(open());
 
     haylen::content::Compatibility newer = release.getCompatibility();
     newer.appBuild = test::ReleaseFixture::kAppBuild + 1;
     const haylen::content::VerifyingKey trusted = release.getSigningKey().getVerifyingKey();
-    expectCode(haylen::content::Error::Code::ManifestIncompatible, [&] { (void)haylen::content::ReleasePackage::open(release.getFiles(), release.getKeys(), std::span(&trusted, 1), newer); });
+    expectCode(haylen::content::Error::Code::ManifestIncompatible, [&] { static_cast<void>(haylen::content::ReleasePackage::open(release.getFiles(), release.getKeys(), std::span(&trusted, 1), newer)); });
 
     std::filesystem::copy_file(release.getFolder() / "app.hmanifest", release.getFolder() / "content.hmanifest", std::filesystem::copy_options::overwrite_existing);
-    expectCode(haylen::content::Error::Code::CorruptManifest, [&] { (void)open(); });
+    expectCode(haylen::content::Error::Code::CorruptManifest, [&] { static_cast<void>(open()); });
 }
 
 TEST_F(HpakPackageTest, AppliesUpdatesOverTheBase) {

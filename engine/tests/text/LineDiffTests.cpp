@@ -110,7 +110,7 @@ TEST_F(LineDiffTest, ComparesAgainWithoutAllocating) {
     diff.setBefore(first);
     const Document edited = first.replace(100, 101, "X");
     const Document other = first.replace(2000, 2001, "Y");
-    (void)diff.compare(edited);
+    static_cast<void>(diff.compare(edited));
 
     const test::AllocationTracker tracker;
     const std::size_t hunks = diff.compare(other).size();

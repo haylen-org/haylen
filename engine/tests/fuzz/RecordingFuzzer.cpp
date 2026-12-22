@@ -9,7 +9,7 @@
 extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size) {
     try {
         const haylen::input::Recording recording = haylen::input::Recording::fromBytes(std::as_bytes(std::span(data, size)));
-        (void)recording.toBytes();
+        static_cast<void>(recording.toBytes());
     } catch (const std::invalid_argument&) {}
     return 0;
 }

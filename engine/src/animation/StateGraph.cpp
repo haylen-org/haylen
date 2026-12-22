@@ -290,7 +290,7 @@ class StateGraph::Reader final {
 
         if (const std::optional<core::JsonReader> machine = reader.find("machine")) {
             machine->requireObject({"states", "initial", "transitions"});
-            (void)readMachine(*machine, prefix + name, depth + 1);
+            static_cast<void>(readMachine(*machine, prefix + name, depth + 1));
             return;
         }
 
@@ -401,7 +401,7 @@ StateGraph StateGraph::parse(const core::JsonReader& description) {
         reader.readParameters(*parameters);
     }
 
-    (void)reader.readMachine(description, std::string(), 0);
+    static_cast<void>(reader.readMachine(description, std::string(), 0));
     reader.finish();
     graph.initial = graph.machines.front().initial;
     return graph;

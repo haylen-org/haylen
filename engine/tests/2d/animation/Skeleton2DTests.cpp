@@ -18,7 +18,7 @@ class Skeleton2DTest : public ::testing::Test {
     // Returns the message of the error that reading the document raises, or nothing when it reads.
     [[nodiscard]] static std::string readError(test::EngineFixture& fixture, const char* document) {
         try {
-            (void)test::SkeletonFiles::load(fixture.engine().getGraphics(), document);
+            static_cast<void>(test::SkeletonFiles::load(fixture.engine().getGraphics(), document));
         } catch (const std::invalid_argument& failure) {
             return failure.what();
         }
@@ -64,7 +64,7 @@ TEST_F(Skeleton2DTest, ExplainsBadFiles) {
     EXPECT_EQ(readError(fixture, R"({"bones": [{"name": "root"}], "clips": {"walk": {"bones": {"root": {"rotate": [{"curve": "wobbly"}]}}}}})"), "The key \"clips.walk.bones.root.rotate[0].curve\" of \"hero.skeleton\" needs \"linear\", \"step\", the name of an easing or four numbers of a Bezier curve, not \"wobbly\".");
 
     try {
-        (void)Skeleton2D::atlasPath(core::Json::parse(R"({"bones": []})"), "hero.skeleton");
+        static_cast<void>(Skeleton2D::atlasPath(core::Json::parse(R"({"bones": []})"), "hero.skeleton"));
         ADD_FAILURE() << "A skeleton file without an atlas was read.";
     } catch (const std::invalid_argument& failure) {
         EXPECT_STREQ(failure.what(), "The file \"hero.skeleton\" lacks the key \"atlas\".");

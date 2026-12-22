@@ -42,7 +42,7 @@ TEST(UserStorageTest, WritesReadsListsAndRemoves) {
 
     EXPECT_TRUE(storage.remove("raw.bin"));
     EXPECT_FALSE(storage.remove("raw.bin"));
-    EXPECT_THROW((void)storage.read("raw.bin"), std::runtime_error);
+    EXPECT_THROW(static_cast<void>(storage.read("raw.bin")), std::runtime_error);
     EXPECT_THROW(storage.writeText("", "x"), std::invalid_argument);
     EXPECT_THROW(storage.writeText("../escape", "x"), std::invalid_argument);
     // The extension of the temporary files of writes is the storage's own, so a file named with it would vanish when the storage opens.
@@ -76,12 +76,12 @@ TEST(UserStorageTest, RefusesEveryCallWhileThePlatformKeepsTheUserData) {
     };
     // clang-format on
     attempt([&] { storage.writeText("note.txt", "kept"); });
-    attempt([&] { (void)storage.readText("note.txt"); });
-    attempt([&] { (void)storage.exists("note.txt"); });
-    attempt([&] { (void)storage.list(""); });
-    attempt([&] { (void)storage.remove("note.txt"); });
+    attempt([&] { static_cast<void>(storage.readText("note.txt")); });
+    attempt([&] { static_cast<void>(storage.exists("note.txt")); });
+    attempt([&] { static_cast<void>(storage.list("")); });
+    attempt([&] { static_cast<void>(storage.remove("note.txt")); });
     attempt([&] { storage.flush(); });
-    attempt([&] { (void)storage.getRoot(); });
+    attempt([&] { static_cast<void>(storage.getRoot()); });
     EXPECT_EQ(failures, std::vector<std::string>(7, refusal));
     EXPECT_EQ(persisted, 0);
     EXPECT_FALSE(std::filesystem::exists(directory.getPath() / "saves"));
@@ -163,7 +163,7 @@ TEST(UserStorageTest, RefusesToListAFolderPartly) {
 
     std::string message;
     try {
-        (void)storage.list("saves");
+        static_cast<void>(storage.list("saves"));
     } catch (const std::runtime_error& error) {
         message = error.what();
     }
@@ -227,10 +227,10 @@ TEST(SaveSlotsTest, RejectsBadNamesAndDamagedFiles) {
     storage.writeText("saves/partial.json", R"({"data": 1})");
     storage.writeText("saves/dated.json", R"({"data": 1, "summary": {}, "savedAt": "yesterday"})");
     storage.writeText("saves/summed.json", R"({"data": 1, "summary": [1], "savedAt": 5})");
-    EXPECT_THROW((void)saves.read("broken"), std::runtime_error);
-    EXPECT_THROW((void)saves.getInfo("partial"), std::runtime_error);
-    EXPECT_THROW((void)saves.getInfo("dated"), std::runtime_error);
-    EXPECT_THROW((void)saves.read("summed"), std::runtime_error);
+    EXPECT_THROW(static_cast<void>(saves.read("broken")), std::runtime_error);
+    EXPECT_THROW(static_cast<void>(saves.getInfo("partial")), std::runtime_error);
+    EXPECT_THROW(static_cast<void>(saves.getInfo("dated")), std::runtime_error);
+    EXPECT_THROW(static_cast<void>(saves.read("summed")), std::runtime_error);
 
     saves.write("real", {{"ok", true}});
     const std::optional<SaveSlots::Info> real = saves.getInfo("real");
@@ -279,7 +279,7 @@ TEST(SaveSlotsTest, MigratesOldSavesOnRead) {
     saves.setVersion(4);
     std::string missing;
     try {
-        (void)saves.read("slot-1");
+        static_cast<void>(saves.read("slot-1"));
     } catch (const std::runtime_error& error) {
         missing = error.what();
     }
@@ -288,7 +288,7 @@ TEST(SaveSlotsTest, MigratesOldSavesOnRead) {
     saves.setVersion(2);
     std::string newer;
     try {
-        (void)saves.read("slot-2");
+        static_cast<void>(saves.read("slot-2"));
     } catch (const std::runtime_error& error) {
         newer = error.what();
     }
@@ -329,7 +329,7 @@ TEST(SaveSlotsTest, FallsBackToTheBackupWhenDamaged) {
     storage.writeText("saves/slot-1.json", "{");
     EXPECT_EQ(saves.read("slot-1"), (haylen::core::Json{{"day", 1}}));
     storage.writeText("saves/slot-1.backup.json", "{");
-    EXPECT_THROW((void)saves.read("slot-1"), std::runtime_error);
+    EXPECT_THROW(static_cast<void>(saves.read("slot-1")), std::runtime_error);
     EXPECT_TRUE(saves.remove("slot-1"));
     EXPECT_FALSE(storage.exists("saves/slot-1.backup.json"));
 }
@@ -361,7 +361,7 @@ TEST(SaveSlotsTest, ImportsOnlyNewerRevisionsUnlessAskedToReplace) {
     EXPECT_EQ(imported->revision, 1U);
     EXPECT_TRUE(phone.importSlot("fresh", *older, SaveSlots::ImportPolicy::KeepNewer));
     EXPECT_FALSE(phone.exportSlot("none").has_value());
-    EXPECT_THROW((void)phone.importSlot("slot", "{}", SaveSlots::ImportPolicy::Replace), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(phone.importSlot("slot", "{}", SaveSlots::ImportPolicy::Replace)), std::invalid_argument);
     EXPECT_EQ(core::EnumNames<SaveSlots::ImportPolicy>::fromName("keepNewer"), SaveSlots::ImportPolicy::KeepNewer);
     EXPECT_EQ(core::EnumNames<SaveSlots::ImportPolicy>::name(SaveSlots::ImportPolicy::Replace), "replace");
 }
@@ -392,7 +392,7 @@ TEST_F(SaveSlotsForgeryTest, RefusesRevisionsAndVersionsThatNoWriteStores) {
     huge["version"] = std::int64_t{1} << 40;
     for (const haylen::core::Json& forged : {negative, huge}) {
         try {
-            (void)saves.importSlot("slot", sign(forged), SaveSlots::ImportPolicy::Replace);
+            static_cast<void>(saves.importSlot("slot", sign(forged), SaveSlots::ImportPolicy::Replace));
             ADD_FAILURE() << "A slot of " << forged.dump() << " must be refused.";
         } catch (const std::invalid_argument& error) {
             EXPECT_STREQ(error.what(), "The imported save slot \"slot\" is damaged.");
@@ -447,7 +447,7 @@ TEST(SaveSlotsTest, FailsForSlotsThatCannotBeRead) {
         GTEST_SKIP() << "This platform reads files without read permission.";
     }
 
-    EXPECT_THROW((void)saves.read("locked"), std::runtime_error);
+    EXPECT_THROW(static_cast<void>(saves.read("locked")), std::runtime_error);
     std::filesystem::permissions(file, std::filesystem::perms::owner_read | std::filesystem::perms::owner_write);
     EXPECT_EQ(saves.read("locked"), (haylen::core::Json{{"day", 1}}));
 }
@@ -471,7 +471,7 @@ TEST(PreferencesTest, StoresDottedKeysAndPersists) {
     EXPECT_EQ(preferences.get("language.code"), nullptr);
     EXPECT_THROW(preferences.set("language.code", "pt"), std::invalid_argument);
     EXPECT_THROW(preferences.set("audio..music", 1), std::invalid_argument);
-    EXPECT_THROW((void)preferences.has(".audio"), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(preferences.has(".audio")), std::invalid_argument);
 
     EXPECT_TRUE(preferences.remove("audio.volume.sfx"));
     EXPECT_FALSE(preferences.remove("audio.volume.sfx"));

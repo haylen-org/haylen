@@ -130,7 +130,7 @@ TEST_F(Polygon2DTest, DecompositionCoversTheShapeWithConvexPieces) {
     EXPECT_LT(pieces.size(), Polygon2D::decompose(shape, 3).size());
 
     EXPECT_EQ(Polygon2D::decompose(std::vector<Polygon2D::Outline>{square(0.0F, 0.0F, 4.0F)}).size(), 1U);
-    EXPECT_THROW((void)Polygon2D::decompose(shape, 2), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Polygon2D::decompose(shape, 2)), std::invalid_argument);
 }
 
 TEST(MarchingSquaresTest, TracesClosedOutlinesAroundAField) {
@@ -151,7 +151,7 @@ TEST(MarchingSquaresTest, TracesClosedOutlinesAroundAField) {
     EXPECT_FLOAT_EQ(bounds.x, 13.0F);
     EXPECT_FLOAT_EQ(bounds.width, 6.0F);
 
-    EXPECT_THROW((void)MarchingSquares::trace(field, 6, 7), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(MarchingSquares::trace(field, 6, 7)), std::invalid_argument);
 
     // An empty grid traces nothing, however long its other side is.
     EXPECT_TRUE(MarchingSquares::trace({}, 0, 100000000).empty());
@@ -182,7 +182,7 @@ TEST(MarchingSquaresTest, TracesHolesAndSeparateIslandsOfABitmap) {
     EXPECT_EQ(holes, 1);
     // Outlines cut an eighth of a pixel from every outer corner, so the ring covers 9 - 0.5 around a hole of 0.5, and the lone pixel covers 0.5.
     EXPECT_NEAR(total, 8.5F, 1e-4F);
-    EXPECT_THROW((void)MarchingSquares::traceBitmap(pixels, 4, 3), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(MarchingSquares::traceBitmap(pixels, 4, 3)), std::invalid_argument);
 }
 
 // A cell with only two diagonal corners inside joins them when the average of its four samples is inside, and keeps them apart otherwise.
@@ -308,14 +308,14 @@ TEST(SplineTest, RejectsWrongPointCounts) {
     EXPECT_THROW(Spline2D({{0.0F, 0.0F}}), std::invalid_argument);
     EXPECT_THROW(Spline2D({{0.0F, 0.0F}, {1.0F, 0.0F}, {2.0F, 0.0F}}, Spline2D::Kind::Bezier), std::invalid_argument);
     EXPECT_THROW(Spline2D({{0.0F, 0.0F}, {1.0F, 0.0F}}, Spline2D::Kind::BSpline, true), std::invalid_argument);
-    EXPECT_THROW((void)Spline2D({{0.0F, 0.0F}, {1.0F, 0.0F}}).sampleByDistance(0.0F), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Spline2D({{0.0F, 0.0F}, {1.0F, 0.0F}}).sampleByDistance(0.0F)), std::invalid_argument);
     EXPECT_EQ(core::EnumNames<Spline2D::Kind>::fromName("bSpline"), Spline2D::Kind::BSpline);
     EXPECT_EQ(core::EnumNames<Spline2D::Kind>::name(Spline2D::Kind::CatmullRom), "catmullRom");
 }
 
 TEST(SplineTest, RefusesToSampleMorePointsThanItsBound) {
     const Spline2D line({{0.0F, 0.0F}, {1.0F, 0.0F}});
-    EXPECT_THROW((void)line.sample(16777217), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(line.sample(16777217)), std::invalid_argument);
 }
 
 } // namespace haylen::math

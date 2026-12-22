@@ -509,7 +509,7 @@ TEST_F(EngineTest, ReportsLowMemoryToTheApp) {
     test::LuaFixture fixture({{"content/kept.json", "{}"}, {"content/dropped.json", "[]"}});
     haylen::assets::Manager& assets = fixture.engine().getAssets();
     const auto kept = assets.load<std::shared_ptr<const haylen::core::Json>>("json", "kept.json");
-    (void)assets.load<std::shared_ptr<const haylen::core::Json>>("json", "dropped.json");
+    static_cast<void>(assets.load<std::shared_ptr<const haylen::core::Json>>("json", "dropped.json"));
     EXPECT_EQ(assets.getCachedCount(), 1U);
 
     std::vector<haylen::platform::Event::MemoryLevel> warnings;

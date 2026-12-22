@@ -35,7 +35,7 @@ TEST(VariantTest, HoldsOneValueOfEachKind) {
     const Variant object = Variant::of(&target);
     EXPECT_EQ(object.getKind(), Variant::Kind::Object);
     EXPECT_EQ(object.to<const math::Vec3*>(), &target);
-    EXPECT_THROW((void)object.to<const math::Vec4*>(), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(object.to<const math::Vec4*>()), std::invalid_argument);
 
     EXPECT_TRUE(Variant::of(std::optional<float>()).isNil());
     EXPECT_EQ(Variant::of(std::optional<float>(2.0F)).getNumber(), 2.0);
@@ -48,15 +48,15 @@ TEST(VariantTest, ReadsIntegersAndNumbersAsEachOther) {
     EXPECT_EQ(Variant::fromInteger(3).getNumber(), 3.0);
     EXPECT_EQ(Variant::fromNumber(4.0).getInteger(), 4);
     EXPECT_EQ(Variant::fromNumber(4.0).to<std::uint8_t>(), 4U);
-    EXPECT_THROW((void)Variant::fromNumber(4.5).getInteger(), std::invalid_argument);
-    EXPECT_THROW((void)Variant::fromNumber(1e30).getInteger(), std::invalid_argument);
-    EXPECT_THROW((void)Variant::fromInteger(300).to<std::uint8_t>(), std::invalid_argument);
-    EXPECT_THROW((void)Variant::of(std::numeric_limits<std::uint64_t>::max()), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Variant::fromNumber(4.5).getInteger()), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Variant::fromNumber(1e30).getInteger()), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Variant::fromInteger(300).to<std::uint8_t>()), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Variant::of(std::numeric_limits<std::uint64_t>::max())), std::invalid_argument);
 }
 
 TEST(VariantTest, NamesTheKindItHoldsWhenReadAsAnother) {
     try {
-        (void)Variant::fromString("wide").getNumber();
+        static_cast<void>(Variant::fromString("wide").getNumber());
         FAIL() << "A string reads as a number.";
     } catch (const std::invalid_argument& error) {
         EXPECT_STREQ(error.what(), "Expected a value of the kind \"number\", but got one of the kind \"string\".");
@@ -88,10 +88,10 @@ TEST(VariantTest, HoldsListsAndMapsOfValues) {
     EXPECT_NE(map, Variant::fromMap({{"level", Variant::fromInteger(4)}}));
     EXPECT_TRUE(Variant::fromList({}).getList().empty());
 
-    EXPECT_THROW((void)list.getKeys(), std::invalid_argument);
-    EXPECT_THROW((void)map.getList(), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(list.getKeys()), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(map.getList()), std::invalid_argument);
     try {
-        (void)Variant::fromMap({{"level", Variant::fromInteger(1)}, {"level", Variant::fromInteger(2)}});
+        static_cast<void>(Variant::fromMap({{"level", Variant::fromInteger(1)}, {"level", Variant::fromInteger(2)}}));
         FAIL() << "A map holds a key twice.";
     } catch (const std::invalid_argument& error) {
         EXPECT_STREQ(error.what(), "A map holds the key \"level\" twice.");
@@ -116,12 +116,12 @@ TEST(VariantTest, HoldsVectorsAsLists) {
     EXPECT_EQ(Variant::fromList({Variant::fromInteger(2), Variant::fromNumber(0.5)}).to<std::vector<double>>(), (std::vector<double>{2.0, 0.5}));
 
     try {
-        (void)Variant::fromList({Variant::fromVec2({0.0F, 1.0F}), Variant::fromString("flat")}).to<std::vector<math::Vec2>>();
+        static_cast<void>(Variant::fromList({Variant::fromVec2({0.0F, 1.0F}), Variant::fromString("flat")}).to<std::vector<math::Vec2>>());
         FAIL() << "A list with a string reads as a list of points.";
     } catch (const std::invalid_argument& error) {
         EXPECT_STREQ(error.what(), "Every item of the list must be a value of the kind \"vec2\", and item 2 is not. Expected a value of the kind \"vec2\", but got one of the kind \"string\".");
     }
-    EXPECT_THROW((void)Variant::fromVec2({0.0F, 1.0F}).to<std::vector<math::Vec2>>(), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Variant::fromVec2({0.0F, 1.0F}).to<std::vector<math::Vec2>>()), std::invalid_argument);
 }
 
 // Tools copy values of every kind many times a frame, so only making a text, a list or a map allocates.
@@ -158,14 +158,14 @@ TEST(VariantTest, CrossesTheContractWithListsAndMaps) {
     math::Vec3 target;
     const Variant holding = Variant::fromList({Variant::fromList({Variant::of(&target)})});
     EXPECT_FALSE(holding.canCross());
-    EXPECT_THROW((void)ContractValues::toC(holding), ContractError);
+    EXPECT_THROW(static_cast<void>(ContractValues::toC(holding)), ContractError);
 
     const HaylenString keys[] = {ContractValues::toC(std::string_view("level")), ContractValues::toC(std::string_view("level"))};
     const HaylenVariant values[] = {ContractValues::toC(Variant::fromInteger(1)), ContractValues::toC(Variant::fromInteger(2))};
     HaylenVariant twice{};
     twice.kind = HAYLEN_VARIANT_MAP;
     twice.value.map = {.keys = keys, .values = values, .count = 2};
-    EXPECT_THROW((void)ContractValues::fromC(twice), ContractError);
+    EXPECT_THROW(static_cast<void>(ContractValues::fromC(twice)), ContractError);
 }
 
 } // namespace haylen::core

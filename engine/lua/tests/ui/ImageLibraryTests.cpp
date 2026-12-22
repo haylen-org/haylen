@@ -309,7 +309,7 @@ TEST_F(ImageLibraryTest, ReleasesTheRastersNoFrameDrewOnceTheyPassTheBudget) {
     // The larger raster starts while the first one stands in, and arrives frames later.
     library.beginFrame();
     library.beginFrame();
-    (void)raster(2.0F);
+    static_cast<void>(raster(2.0F));
     library.beginFrame();
     library.beginFrame();
     ASSERT_TRUE(getFixture().frameUntil([&] { return library.getRasterBytes() > first; }));
@@ -366,7 +366,7 @@ TEST_F(ImageLibraryTest, ShowsTexturesRenderTargetsAndImagesMadeAtRunTime) {
     haylen::ui::ImageLibrary& library = getUi().getImages();
     EXPECT_EQ(library.getTexture("@swatch", haylen::graphics::Texture::Filter::Linear, 1.0F).getSize(), haylen::math::Vec2(8.0F, 8.0F));
     library.remove("@swatch");
-    EXPECT_THROW((void)library.getTexture("@swatch", haylen::graphics::Texture::Filter::Linear, 1.0F), std::runtime_error);
+    EXPECT_THROW(static_cast<void>(library.getTexture("@swatch", haylen::graphics::Texture::Filter::Linear, 1.0F)), std::runtime_error);
     EXPECT_NE(getFixture().lua("ui.setImage('minimap', minimap)").find("A UI image made at run time has a name that starts with \"@\", such as \"@minimap\", not \"minimap\"."), std::string::npos);
     EXPECT_NE(getFixture().lua("ui.setImage('@x', 5)").find("haylen.Texture expected"), std::string::npos);
     getFixture().runLua("ui.removeImage('@stamp')");

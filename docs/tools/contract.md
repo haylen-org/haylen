@@ -201,7 +201,7 @@ A service lists in `events` the events that its provider publishes, each a struc
 ```cpp
 // In the start of the provider, which publishes the event after every round.
 paintedType = haylen::test::PaintersClient::Painted::addType(haylen::core::TypesClient(typesObject));
-(void)haylen::test::PaintersClient::Painted::emit(haylen::core::EventsClient(eventsObject), paintedType, {.strokes = 12}, "");
+static_cast<void>(haylen::test::PaintersClient::Painted::emit(haylen::core::EventsClient(eventsObject), paintedType, {.strokes = 12}, ""));
 ```
 
 ## Registries

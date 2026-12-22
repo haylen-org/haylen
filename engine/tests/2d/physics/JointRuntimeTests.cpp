@@ -63,9 +63,9 @@ TEST_F(JointRuntime2DTest, HingesReportTheirAngleAndChangeWhileRunning) {
     EXPECT_THROW(hinge.setLimits(1.0F, 0.0F), std::invalid_argument);
     EXPECT_THROW(hinge.setLimits(-4.0F, 0.0F), std::invalid_argument);
     EXPECT_THROW(hinge.setMotor({.maxTorque = -1.0F}), std::invalid_argument);
-    EXPECT_THROW((void)hinge.getLength(), std::logic_error);
-    EXPECT_THROW((void)hinge.getTarget(), std::logic_error);
-    EXPECT_THROW((void)hinge.getSpring(), std::logic_error);
+    EXPECT_THROW(static_cast<void>(hinge.getLength()), std::logic_error);
+    EXPECT_THROW(static_cast<void>(hinge.getTarget()), std::logic_error);
+    EXPECT_THROW(static_cast<void>(hinge.getSpring()), std::logic_error);
 }
 
 TEST_F(JointRuntime2DTest, RopesToTheWorldSlackAndLimitTheirLength) {
@@ -91,9 +91,9 @@ TEST_F(JointRuntime2DTest, RopesToTheWorldSlackAndLimitTheirLength) {
     rope.setRestLength(80.0F);
     EXPECT_NEAR(rope.getRestLength(), 80.0F, 1e-3F);
     EXPECT_THROW(rope.setRestLength(0.0F), std::invalid_argument);
-    EXPECT_THROW((void)world.addJoint(Joint2D::Type::Distance, hero, std::nullopt, {.lower = 0.0F}), std::invalid_argument);
-    EXPECT_THROW((void)world.addJoint(Joint2D::Type::Filter, hero, std::nullopt), std::invalid_argument);
-    EXPECT_THROW((void)world.addJoint(Joint2D::Type::Fixed, hero, hero), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(world.addJoint(Joint2D::Type::Distance, hero, std::nullopt, {.lower = 0.0F})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(world.addJoint(Joint2D::Type::Filter, hero, std::nullopt)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(world.addJoint(Joint2D::Type::Fixed, hero, hero)), std::invalid_argument);
 }
 
 TEST_F(JointRuntime2DTest, SliderLiftsCarryLoadsToTheirLimit) {
@@ -110,7 +110,7 @@ TEST_F(JointRuntime2DTest, SliderLiftsCarryLoadsToTheirLimit) {
     piston.setMotor({.state = Joint2D::MotorState::Position, .targetPosition = -100.0F});
     EXPECT_NEAR(piston.getMotor().targetPosition, -100.0F, 1e-3F);
     EXPECT_EQ(piston.getMotor().state, Joint2D::MotorState::Position);
-    EXPECT_THROW((void)world.addJoint(Joint2D::Type::Wheel, crate, std::nullopt, {.motor = {.state = Joint2D::MotorState::Position}}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(world.addJoint(Joint2D::Type::Wheel, crate, std::nullopt, {.motor = {.state = Joint2D::MotorState::Position}})), std::invalid_argument);
 }
 
 TEST_F(JointRuntime2DTest, JointsBreakAboveTheirBreakForce) {
@@ -138,7 +138,7 @@ TEST_F(JointRuntime2DTest, JointsBreakAboveTheirBreakForce) {
     EXPECT_EQ(breaks, 1U);
     EXPECT_FALSE(glue.isValid());
     EXPECT_GT(anvil.getMass(), 0.0F);
-    EXPECT_THROW((void)world.addJoint(Joint2D::Type::Fixed, anvil, std::nullopt, {.breakTorque = -1.0F}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(world.addJoint(Joint2D::Type::Fixed, anvil, std::nullopt, {.breakTorque = -1.0F})), std::invalid_argument);
 }
 
 TEST_F(JointRuntime2DTest, MotorAndTargetJointsChangeWhileRunning) {

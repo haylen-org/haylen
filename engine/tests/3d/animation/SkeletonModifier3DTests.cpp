@@ -271,7 +271,7 @@ TEST_F(SkeletonModifier3DTest, SwingsSpringBonesUnderGravityAndKeepsThemOutOfThe
     Posed blocked(arm());
     SpringBones3D held({.chains = {BoneChain3D("Shoulder", "Tip")}, .stiffness = 0.0F, .damping = 2.0F, .gravity = {0.0F, -9.81F, 0.0F}, .colliders = {{.bone = "Shoulder", .radius = 0.3F, .offset = {0.0F, -2.0F, 0.0F}}}});
     held.bind(blocked.pose.getSkeleton());
-    (void)swing(blocked, held, {}, 1200);
+    static_cast<void>(swing(blocked, held, {}, 1200));
     for (std::size_t bone = 1; bone < 4; ++bone) {
         EXPECT_GE((blocked.positionOf(bone) - math::Vec3{0.0F, -2.0F, 0.0F}).getLength(), 0.32F - 1e-3F);
     }
@@ -289,7 +289,7 @@ TEST_F(SkeletonModifier3DTest, LetsSpringBonesLagBehindAMoveAndReturnToThePoseOf
     expectNear(swing(posed, tail, raised, 600), {3.0F, 1.0F, 0.0F}, 0.01F);
 
     // The snapshots take the swing back to a step, and a reset forgets it.
-    (void)swing(posed, tail, {}, 3);
+    static_cast<void>(swing(posed, tail, {}, 3));
     std::vector<float> saved;
     tail.save(saved);
     const math::Vec3 next = swing(posed, tail, {}, 1);
@@ -297,7 +297,7 @@ TEST_F(SkeletonModifier3DTest, LetsSpringBonesLagBehindAMoveAndReturnToThePoseOf
     expectNear(swing(posed, tail, {}, 1), next, 1e-5F);
     EXPECT_THROW(tail.restore(std::vector<float>{1.0F}), std::invalid_argument);
 
-    (void)swing(posed, tail, raised, 1);
+    static_cast<void>(swing(posed, tail, raised, 1));
     tail.reset();
     expectNear(swing(posed, tail, {}, 1), {3.0F, 0.0F, 0.0F}, 1e-4F);
     EXPECT_FALSE(tail.isMoving());
@@ -327,7 +327,7 @@ TEST_F(SkeletonModifier3DTest, StandsTheFeetOnTheGroundAndDropsTheHipsForTheLowe
     // A slope turns the foot to lie on it.
     Plane slope;
     slope.normal = math::Vec3{0.0F, 1.0F, 0.3F}.getNormalized();
-    (void)stand(posed, feet, slope, 2, 1);
+    static_cast<void>(stand(posed, feet, slope, 2, 1));
     expectNear(posed.view().getModel(2).rotation.rotate(math::Vec3::up()), slope.normal, 1e-3F);
 }
 
@@ -352,7 +352,7 @@ TEST_F(SkeletonModifier3DTest, EasesTheFeetOntoTheGroundAndKeepsTheirPlaceInTheS
     // The snapshots take the place of the foot back, and a reset forgets it.
     std::vector<float> saved;
     feet.save(saved);
-    (void)stand(posed, feet, step, 2, 5);
+    static_cast<void>(stand(posed, feet, step, 2, 5));
     feet.restore(saved);
     EXPECT_NEAR(stand(posed, feet, higher, 2, 1).y, 0.3F, 1e-3F);
     EXPECT_THROW(feet.restore(std::vector<float>{1.0F}), std::invalid_argument);
@@ -536,7 +536,7 @@ TEST_F(SkeletonModifier3DTest, MovesModelTransformsFromTheLowestBoneThatChanged)
     expectNear(pose.getModel(3).position, {4.0F, 4.0F, 0.0F}, 1e-5F);
     expectNear(pose.getModel(2).position, {1.0F, 1.0F, 0.0F}, 1e-5F);
     expectNear(pose.getBoneAxis(1), math::Vec3::right(), 1e-5F);
-    EXPECT_THROW((void)pose.getModel(4), std::out_of_range);
+    EXPECT_THROW(static_cast<void>(pose.getModel(4)), std::out_of_range);
 
     // A target in the world reaches the modifier in the space of the skeleton.
     std::vector<math::Transform3D> room(4);
@@ -546,8 +546,8 @@ TEST_F(SkeletonModifier3DTest, MovesModelTransformsFromTheLowestBoneThatChanged)
 
 TEST_F(SkeletonModifier3DTest, MakesModifiersByTheKindThatADescriptionNames) {
     SkeletonModifiers3D kinds;
-    (void)kinds.add("twoBone", &TwoBoneIk3D::read);
-    (void)kinds.add("lookAt", &LookAt3D::read);
+    static_cast<void>(kinds.add("twoBone", &TwoBoneIk3D::read));
+    static_cast<void>(kinds.add("lookAt", &LookAt3D::read));
 
     const core::Json description = core::Json::parse(R"({"kind": "twoBone", "upper": "Hip", "middle": "Knee", "end": "Foot", "pole": [0, 0, 1]})");
     const std::shared_ptr<SkeletonModifier3D> made = kinds.make(core::JsonReader(description, "leg.json"));
@@ -556,10 +556,10 @@ TEST_F(SkeletonModifier3DTest, MakesModifiersByTheKindThatADescriptionNames) {
 
     // A kind that nothing added names the kinds there are, and a key that the kind does not take is refused.
     const core::Json unknown = core::Json::parse(R"({"kind": "spring"})");
-    EXPECT_THROW((void)kinds.make(core::JsonReader(unknown, "leg.json")), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(kinds.make(core::JsonReader(unknown, "leg.json"))), std::invalid_argument);
     const core::Json extra = core::Json::parse(R"({"kind": "lookAt", "bones": ["Head"], "speed": 2})");
-    EXPECT_THROW((void)kinds.make(core::JsonReader(extra, "leg.json")), std::invalid_argument);
-    EXPECT_THROW((void)kinds.add("lookAt", &LookAt3D::read), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(kinds.make(core::JsonReader(extra, "leg.json"))), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(kinds.add("lookAt", &LookAt3D::read)), std::invalid_argument);
 
     // A kind lasts as long as its connection and its owner.
     core::LifetimeSource owner;
@@ -567,7 +567,7 @@ TEST_F(SkeletonModifier3DTest, MakesModifiersByTheKindThatADescriptionNames) {
     EXPECT_EQ(kinds.getKinds(), (std::vector<std::string>{"lookAt", "spring", "twoBone"}));
     spring.disconnect();
     EXPECT_FALSE(kinds.has("spring"));
-    (void)kinds.add("spring", &LookAt3D::read, owner.getLifetime());
+    static_cast<void>(kinds.add("spring", &LookAt3D::read, owner.getLifetime()));
     owner.end();
     EXPECT_FALSE(kinds.has("spring"));
 }

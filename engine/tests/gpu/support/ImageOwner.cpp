@@ -27,7 +27,7 @@
 
 namespace haylen::test {
 
-std::unique_ptr<ImageOwner> ImageOwner::make(const gpu::Device& device, [[maybe_unused]] OffscreenSurface& surface, int width, int height) {
+std::unique_ptr<ImageOwner> ImageOwner::make(const gpu::Device& device, OffscreenSurface& surface, int width, int height) {
     const gpu::Api api = device.getApi();
 #if defined(HAYLEN_GPU_VULKAN)
     if (api == gpu::Api::Vulkan) {
@@ -39,11 +39,12 @@ std::unique_ptr<ImageOwner> ImageOwner::make(const gpu::Device& device, [[maybe_
         return std::make_unique<MetalImageOwner>(device.getNativeHandles(), width, height);
     }
 #endif
-#if defined(HAYLEN_GPU_OPENGL) || defined(HAYLEN_GPU_OPENGLES) || defined(HAYLEN_GPU_WEBGL2)
-    if (gpu::Devices::usesGlContext(api) && surface.getSurface().has_value() && surface.getSurface()->gl != nullptr) {
-        return std::make_unique<OpenGlImageOwner>(*surface.getSurface()->gl, api, width, height);
+    if (gpu::Devices::usesGlContext(api)) {
+        std::unique_ptr<ImageOwner> owner = makeOpenGl(surface, api, width, height);
+        if (owner != nullptr) {
+            return owner;
+        }
     }
-#endif
 #if defined(HAYLEN_GPU_DIRECT3D11)
     if (api == gpu::Api::Direct3D11) {
         return std::make_unique<Direct3D11ImageOwner>(device.getNativeHandles(), width, height);
@@ -61,5 +62,19 @@ std::unique_ptr<ImageOwner> ImageOwner::make(const gpu::Device& device, [[maybe_
 #endif
     throw std::runtime_error(std::format("The GPU tests make no image of their own for the device of \"{}\".", core::EnumNames<gpu::Api>::name(api)));
 }
+
+#if defined(HAYLEN_GPU_OPENGL) || defined(HAYLEN_GPU_OPENGLES) || defined(HAYLEN_GPU_WEBGL2)
+std::unique_ptr<ImageOwner> ImageOwner::makeOpenGl(OffscreenSurface& surface, gpu::Api api, int width, int height) {
+    if (!surface.getSurface().has_value() || surface.getSurface()->gl == nullptr) {
+        return nullptr;
+    }
+
+    return std::make_unique<OpenGlImageOwner>(*surface.getSurface()->gl, api, width, height);
+}
+#else
+std::unique_ptr<ImageOwner> ImageOwner::makeOpenGl(OffscreenSurface&, gpu::Api, int, int) {
+    return nullptr;
+}
+#endif
 
 } // namespace haylen::test

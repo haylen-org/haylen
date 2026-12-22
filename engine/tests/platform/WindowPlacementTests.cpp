@@ -62,7 +62,7 @@ TEST(WindowPlacementTest, NamesTheKeyOfAWrongPosition) {
     // clang-format off
     const auto refusal = [&file](const char* key) {
         try {
-            (void)WindowPlacement::fromJson(file.at(key));
+            static_cast<void>(WindowPlacement::fromJson(file.at(key)));
         } catch (const std::invalid_argument& error) {
             return std::string(error.what());
         }

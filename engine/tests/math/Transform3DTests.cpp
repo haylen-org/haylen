@@ -76,10 +76,10 @@ TEST_F(Transform3DTest, InvertsUniformScaleAndRefusesTheRest) {
     EXPECT_TRUE(Vec3::approximately(placement.getInverse().apply(placement.apply({1.0F, 2.0F, 3.0F})), {1.0F, 2.0F, 3.0F}, 1e-5F));
 
     const Transform3D uneven{{}, Quat::identity(), {1.0F, 2.0F, 1.0F}};
-    EXPECT_EQ(errorOf([&] { (void)uneven.getInverse(); }), "A transform whose scale differs between axes has no inverse of the same form. Invert its matrix instead.");
+    EXPECT_EQ(errorOf([&] { static_cast<void>(uneven.getInverse()); }), "A transform whose scale differs between axes has no inverse of the same form. Invert its matrix instead.");
     const Transform3D flat{{}, Quat::identity(), {1.0F, 0.0F, 1.0F}};
-    EXPECT_EQ(errorOf([&] { (void)flat.applyInverse({1.0F, 1.0F, 1.0F}); }), "The transform scales an axis to zero or to infinity, so nothing undoes it.");
-    EXPECT_THROW((void)flat.applyNormal(Vec3::up()), std::invalid_argument);
+    EXPECT_EQ(errorOf([&] { static_cast<void>(flat.applyInverse({1.0F, 1.0F, 1.0F})); }), "The transform scales an axis to zero or to infinity, so nothing undoes it.");
+    EXPECT_THROW(static_cast<void>(flat.applyNormal(Vec3::up())), std::invalid_argument);
 }
 
 TEST_F(Transform3DTest, ConvertsToAndFromMatricesAndInterpolates) {
@@ -118,10 +118,10 @@ TEST_F(Transform3DTest, DualQuaternionsPlaceAndBlendRigidJoints) {
     const std::array<DualQuat, 2> flipped{straight, opposite};
     EXPECT_TRUE(DualQuat::approximately(DualQuat::blend(flipped, weights), blended));
 
-    EXPECT_EQ(errorOf([&] { (void)DualQuat::blend(joints, std::array<float, 1>{1.0F}); }), "A blend of dual quaternions needs one weight for each dual quaternion.");
-    EXPECT_EQ(errorOf([] { (void)DualQuat::blend({}, {}); }), "A blend of dual quaternions needs at least one dual quaternion.");
-    EXPECT_EQ(errorOf([&] { (void)DualQuat::blend(joints, std::array<float, 2>{0.0F, 0.0F}); }), "The weights of a blend of dual quaternions add up to zero, so they blend nothing.");
-    EXPECT_EQ(errorOf([&] { (void)DualQuat::blend(joints, std::array<float, 2>{-1.0F, 1.0F}); }), "The weights of a blend of dual quaternions must be finite and not negative.");
+    EXPECT_EQ(errorOf([&] { static_cast<void>(DualQuat::blend(joints, std::array<float, 1>{1.0F})); }), "A blend of dual quaternions needs one weight for each dual quaternion.");
+    EXPECT_EQ(errorOf([] { static_cast<void>(DualQuat::blend({}, {})); }), "A blend of dual quaternions needs at least one dual quaternion.");
+    EXPECT_EQ(errorOf([&] { static_cast<void>(DualQuat::blend(joints, std::array<float, 2>{0.0F, 0.0F})); }), "The weights of a blend of dual quaternions add up to zero, so they blend nothing.");
+    EXPECT_EQ(errorOf([&] { static_cast<void>(DualQuat::blend(joints, std::array<float, 2>{-1.0F, 1.0F})); }), "The weights of a blend of dual quaternions must be finite and not negative.");
 }
 
 } // namespace haylen::math

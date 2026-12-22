@@ -25,22 +25,30 @@ OffscreenSurface::OffscreenSurface(gpu::Api api) {
 
 OffscreenSurface::~OffscreenSurface() = default;
 
-std::unique_ptr<gpu::GlContext> OffscreenSurface::makeDrawable([[maybe_unused]] int width, [[maybe_unused]] int height) {
 #if defined(HAYLEN_GPU_OPENGL) || defined(HAYLEN_GPU_OPENGLES) || defined(HAYLEN_GPU_WEBGL2)
-    if (context != nullptr) {
-        return static_cast<OffscreenGlContext&>(*context).makeDrawable(width, height);
+std::unique_ptr<gpu::GlContext> OffscreenSurface::makeDrawable(int width, int height) {
+    if (context == nullptr) {
+        throw std::runtime_error(kNoGlContext);
     }
-#endif
-    throw std::runtime_error("Only the APIs that draw through an OpenGL context draw into other drawables of it.");
+
+    return static_cast<OffscreenGlContext&>(*context).makeDrawable(width, height);
 }
 
-std::unique_ptr<gpu::GlContext> OffscreenSurface::makeWindowDrawable([[maybe_unused]] void* window) {
-#if defined(HAYLEN_GPU_OPENGL) || defined(HAYLEN_GPU_OPENGLES) || defined(HAYLEN_GPU_WEBGL2)
-    if (context != nullptr) {
-        return static_cast<OffscreenGlContext&>(*context).makeWindowDrawable(window);
+std::unique_ptr<gpu::GlContext> OffscreenSurface::makeWindowDrawable(void* window) {
+    if (context == nullptr) {
+        throw std::runtime_error(kNoGlContext);
     }
-#endif
-    throw std::runtime_error("Only the APIs that draw through an OpenGL context draw into other drawables of it.");
+
+    return static_cast<OffscreenGlContext&>(*context).makeWindowDrawable(window);
 }
+#else
+std::unique_ptr<gpu::GlContext> OffscreenSurface::makeDrawable(int, int) {
+    throw std::runtime_error(kNoGlContext);
+}
+
+std::unique_ptr<gpu::GlContext> OffscreenSurface::makeWindowDrawable(void*) {
+    throw std::runtime_error(kNoGlContext);
+}
+#endif
 
 } // namespace haylen::test

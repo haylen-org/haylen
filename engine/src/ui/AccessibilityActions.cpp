@@ -28,16 +28,16 @@ bool AccessibilityActions::perform(const platform::Accessibility::Request& reque
     const FocusDirection decrease = rightToLeft ? FocusDirection::Right : FocusDirection::Left;
     switch (request.action) {
     case Element::Focus:
-        (void)focus.focusTarget(*target);
+        static_cast<void>(focus.focusTarget(*target));
         break;
     case Element::Activate:
-        (void)focus.pressTarget(*target);
+        static_cast<void>(focus.pressTarget(*target));
         break;
     case Element::Increment:
-        (void)focus.stepTarget(*target, increase);
+        static_cast<void>(focus.stepTarget(*target, increase));
         break;
     case Element::Decrement:
-        (void)focus.stepTarget(*target, decrease);
+        static_cast<void>(focus.stepTarget(*target, decrease));
         break;
     case Element::SetSelection:
         text.requestSelection(*target, request.selectionStart, request.selectionEnd);

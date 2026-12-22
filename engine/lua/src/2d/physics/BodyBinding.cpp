@@ -72,7 +72,7 @@ int BodyBinding::isValid(lua_State* L) {
 }
 
 int BodyBinding::getWorld(lua_State* L) {
-    (void)lua::Userdata::check<ScriptedHandle<haylen::physics2d::Body2D>>(L, 1);
+    static_cast<void>(lua::Userdata::check<ScriptedHandle<haylen::physics2d::Body2D>>(L, 1));
     lua_getiuservalue(L, 1, 1);
     return 1;
 }

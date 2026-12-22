@@ -92,7 +92,7 @@ TEST_F(AcousticsTest, MovesAVoiceToAnotherBus) {
     EXPECT_GT(listen(), 0.1F);
 
     mixer.stop(voice);
-    (void)listen();
+    static_cast<void>(listen());
     mixer.update(0.0F);
     ASSERT_FALSE(mixer.isActive(voice));
     EXPECT_FALSE(mixer.getVoiceBus(voice));
@@ -119,15 +119,15 @@ TEST_F(AcousticsTest, ZonesRouteAndSendTheVoicesInsideThem) {
     EXPECT_FALSE(mixer.getZone(cave));
     EXPECT_LT(listen(), 0.001F);
 
-    EXPECT_THROW((void)mixer.addZone({.center = {0.0F, 0.0F, 0.0F}}), std::invalid_argument);
-    EXPECT_THROW((void)mixer.addZone({.shape = Mixer::Zone::Shape::Sphere, .radius = 0.0F, .bus = hall}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(mixer.addZone({.center = {0.0F, 0.0F, 0.0F}})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(mixer.addZone({.shape = Mixer::Zone::Shape::Sphere, .radius = 0.0F, .bus = hall})), std::invalid_argument);
 }
 
 TEST_F(AcousticsTest, TheZoneOfTheHighestPriorityWins) {
     const Mixer::VoiceId voice = playAt({0.0F, 0.0F, -1.0F});
     const Mixer::BusId cellar = mixer.createBus("cellar");
-    (void)mixer.addZone({.halfExtents = {5.0F, 5.0F, 5.0F}, .bus = hall, .priority = 1});
-    (void)mixer.addZone({.halfExtents = {5.0F, 5.0F, 5.0F}, .bus = cellar});
+    static_cast<void>(mixer.addZone({.halfExtents = {5.0F, 5.0F, 5.0F}, .bus = hall, .priority = 1}));
+    static_cast<void>(mixer.addZone({.halfExtents = {5.0F, 5.0F, 5.0F}, .bus = cellar}));
     mixer.update(1.0F / 60.0F);
     EXPECT_EQ(mixer.getVoiceBus(voice), hall);
 }
@@ -150,7 +150,7 @@ TEST_F(AcousticsTest, EarlyReflectionsEchoAnImpulseWithinTheTimeOfTheRoom) {
     EXPECT_GT(tail, 20.0F / 343.0F);
 
     mixer.addBusEffect(Mixer::kMaster, reflections);
-    (void)mixer.play(makeImpulse(toFrames(0.2F)));
+    static_cast<void>(mixer.play(makeImpulse(toFrames(0.2F))));
     const std::vector<float> left = renderLeft(toFrames(0.2F));
 
     // The first frames hold no dry sound, and every echo arrives before the tail ends.

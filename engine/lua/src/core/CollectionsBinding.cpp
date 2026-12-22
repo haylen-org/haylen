@@ -198,7 +198,7 @@ int CollectionsBinding::poolReleaseAll(lua_State* L) {
     const lua_Integer count = luaL_len(L, 2);
     for (lua_Integer index = 1; index <= count; ++index) {
         lua_rawgeti(L, 2, index);
-        (void)releaseObject(L, pool, 3);
+        static_cast<void>(releaseObject(L, pool, 3));
         lua_settop(L, 2);
     }
 

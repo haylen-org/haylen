@@ -41,7 +41,7 @@ class RichTextEditorTest : public ::testing::Test, public test::UiFixture {
 TEST_F(RichTextEditorTest, StylesTextAcrossEdits) {
     auto gui = mountEditor({{"markup", "a[b]bc[/b]d"}});
     frames(2);
-    EXPECT_THROW((void)findDrawnText(getUi(), "abcd"), std::exception);
+    EXPECT_THROW(static_cast<void>(findDrawnText(getUi(), "abcd")), std::exception);
     run(*gui, "focus");
     key(input::Key::Right);
     key(input::Key::Right);

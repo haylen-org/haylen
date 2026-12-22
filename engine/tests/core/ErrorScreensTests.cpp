@@ -80,8 +80,8 @@ TEST_F(ErrorScreensTest, ShowsEachErrorOnTheScreenAddedLastUntilTheAppGoesBack) 
     ASSERT_TRUE(screens.isPresent());
     Screen first;
     Screen last;
-    (void)screens.add(first.getClient(), 0);
-    (void)screens.add(last.getClient(), 0);
+    static_cast<void>(screens.add(first.getClient(), 0));
+    static_cast<void>(screens.add(last.getClient(), 0));
     fixture.engine().setRecoverable(true);
 
     fixture.engine().reportError("The map has no spawn point.");
@@ -107,7 +107,7 @@ TEST_F(ErrorScreensTest, HandsTheErrorOnWhenTheScreenThatShowsItLeavesOrFails) {
     ASSERT_TRUE(screens.isPresent());
     Screen first;
     Screen last;
-    (void)screens.add(first.getClient(), 0);
+    static_cast<void>(screens.add(first.getClient(), 0));
     const HaylenHandle lastHandle = screens.add(last.getClient(), 0);
 
     fixture.engine().reportError("The save is damaged.");

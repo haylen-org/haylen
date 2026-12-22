@@ -35,7 +35,7 @@ std::size_t AnimatedBatch2D::add(const SpriteInstance& sprite, std::string_view 
 
     // A batch that cannot take the sprite leaves the animator as it was.
     try {
-        (void)batch.add(sprite);
+        static_cast<void>(batch.add(sprite));
     } catch (...) {
         animator.remove(index);
         throw;

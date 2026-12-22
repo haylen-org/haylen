@@ -243,7 +243,7 @@ int NodeBinding::add(lua_State* L, haylen::nodes::Dimension dimension, Builder b
     const CallScope scope(L);
     Node built;
     try {
-        (void)addNode(L, *tree, parent, 2, builder, built);
+        static_cast<void>(addNode(L, *tree, parent, 2, builder, built));
     } catch (...) {
         if (built.isValid()) {
             built.destroy();
@@ -300,7 +300,7 @@ Node NodeBinding::addNode(lua_State* L, NodeTree& tree, const Node& parent, int 
         for (lua_Integer child = 1; child <= count; ++child) {
             lua_rawgeti(L, children, child);
             Node part;
-            (void)addNode(L, tree, node, -1, builder, part);
+            static_cast<void>(addNode(L, tree, node, -1, builder, part));
             lua_pop(L, 2);
         }
     }

@@ -514,7 +514,7 @@ int WorldRaycastBinding::predictPath(lua_State* L) {
 }
 
 int WorldRaycastBinding::isDebuggingRays(lua_State* L) {
-    (void)WorldBinding::check(L);
+    static_cast<void>(WorldBinding::check(L));
     lua_getiuservalue(L, 1, 1);
     lua::Stack::push(L, lua_getfield(L, -1, "rayDebug") == LUA_TUSERDATA);
     return 1;
@@ -522,7 +522,7 @@ int WorldRaycastBinding::isDebuggingRays(lua_State* L) {
 
 // Turns ray recording on or off with `world.debugRays = enabled`, which keeps a recorder in the world state table while on.
 int WorldRaycastBinding::setDebuggingRays(lua_State* L) {
-    (void)WorldBinding::check(L);
+    static_cast<void>(WorldBinding::check(L));
     const bool enabled = lua::Stack::read<bool>(L, 3);
     lua_getiuservalue(L, 1, 1);
     const bool active = lua_getfield(L, -1, "rayDebug") == LUA_TUSERDATA;
@@ -544,7 +544,7 @@ int WorldRaycastBinding::setDebuggingRays(lua_State* L) {
 
 // Draws the rays recorded since the last call with `debugDrawRays([order])` and clears them.
 int WorldRaycastBinding::debugDrawRays(lua_State* L) {
-    (void)WorldBinding::check(L);
+    static_cast<void>(WorldBinding::check(L));
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     haylen::graphics2d::DebugDraw2D drawing(engine.getService<haylen::graphics2d::Renderer2D>(), *engine.getService<haylen::text::FontLibrary>().getDefaultFont(), lua::TypeConverter2D::readDrawOrder(L, 2));
     lua_getiuservalue(L, 1, 1);

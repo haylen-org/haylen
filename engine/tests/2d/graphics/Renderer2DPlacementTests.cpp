@@ -172,7 +172,7 @@ TEST_F(Renderer2DPlacementTest, PlacesEveryKindOfDrawThroughTheTransform) {
 TEST_F(Renderer2DPlacementTest, ReportsTheCornersOfTransformedDraws) {
     std::vector<Renderer2D::Drawn> visited;
     // clang-format off
-    (void)drawFrame([&](Renderer2D& drawing) {
+    static_cast<void>(drawFrame([&](Renderer2D& drawing) {
         drawing.beginScreen();
         drawing.pushTransform(math::Transform2D::translation({100.0F, 50.0F}));
         drawing.pushTransform(math::Transform2D::scaling({2.0F, 4.0F}));
@@ -180,7 +180,7 @@ TEST_F(Renderer2DPlacementTest, ReportsTheCornersOfTransformedDraws) {
         drawing.popTransform();
         drawing.popTransform();
         drawing.visitDrawn([&visited](const Renderer2D::Drawn& drawn) { visited.push_back(drawn); });
-    });
+    }));
     // clang-format on
 
     ASSERT_EQ(visited.size(), 1U);
@@ -239,7 +239,7 @@ TEST_F(Renderer2DPlacementTest, ClipsThroughAMaskWhenRoundedOrTurned) {
     std::size_t rounded = 0;
     std::size_t turned = 0;
     // clang-format off
-    (void)drawFrame([&](Renderer2D& drawing) {
+    static_cast<void>(drawFrame([&](Renderer2D& drawing) {
         drawing.beginScreen();
         drawing.pushClip({0.0F, 0.0F, 40.0F, 40.0F});
         drawing.drawRect({0.0F, 0.0F, 100.0F, 100.0F}, math::Color::white());
@@ -265,7 +265,7 @@ TEST_F(Renderer2DPlacementTest, ClipsThroughAMaskWhenRoundedOrTurned) {
         EXPECT_THROW(drawing.popClip(), std::logic_error);
         EXPECT_THROW(drawing.popTransform(), std::logic_error);
         EXPECT_THROW(drawing.popTint(), std::logic_error);
-    });
+    }));
     // clang-format on
 
     EXPECT_EQ(upright, 1U);
@@ -289,13 +289,13 @@ TEST_F(Renderer2DPlacementTest, FadesInTheCoordinatesOfTheTransform) {
 // Lights and occluders take the coordinates of the canvas, so drawing them under a transform is refused.
 TEST_F(Renderer2DPlacementTest, RefusesLightsUnderATransform) {
     // clang-format off
-    (void)drawFrame([&](Renderer2D& drawing) {
+    static_cast<void>(drawFrame([&](Renderer2D& drawing) {
         drawing.beginWorld(Camera(), {.ambientLight = math::Color::black()});
         drawing.pushTransform(math::Transform2D::translation({4.0F, 4.0F}));
         EXPECT_THROW(drawing.drawLight({.radius = 10.0F}), std::logic_error);
         EXPECT_THROW(drawing.drawOccluder({.points = {{0.0F, 0.0F}, {4.0F, 0.0F}}, .closed = false}), std::logic_error);
         drawing.popTransform();
-    });
+    }));
     // clang-format on
 }
 

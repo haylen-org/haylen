@@ -118,7 +118,7 @@ TEST_F(ForceField2DTest, WindFieldsCarryLightBodiesUpToTheWindSpeed) {
 TEST_F(ForceField2DTest, BuoyancyFloatsBodiesAtTheirDensity) {
     // In water of density 1, a box of density 0.5 floats with half its height under the surface, and a box of density 2 sinks.
     World2D world({.subSteps = 8}, backend);
-    (void)world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{{2000.0F, 40.0F}}), .position = {0.0F, 520.0F}});
+    static_cast<void>(world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{{2000.0F, 40.0F}}), .position = {0.0F, 520.0F}}));
     ForceField2D water(world, {.kind = ForceField2D::Kind::Buoyancy, .position = {0.0F, 250.0F}, .size = {2000.0F, 500.0F}, .density = 1.0F, .linearDrag = 2.0F, .angularDrag = 2.0F});
     Body2D cork = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{64.0F, 64.0F}}), .material = {.density = 0.5F}, .position = {-200.0F, -100.0F}, .locks = {.rotation = true}});
     Body2D stone = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{64.0F, 64.0F}}), .material = {.density = 2.0F}, .position = {200.0F, -100.0F}});

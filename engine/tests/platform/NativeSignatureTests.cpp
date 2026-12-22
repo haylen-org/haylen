@@ -15,7 +15,7 @@ class NativeSignatureTest : public ::testing::Test {
 
     [[nodiscard]] static std::string failureOf(std::string_view declaration) {
         try {
-            (void)NativeSignature::parse(declaration);
+            static_cast<void>(NativeSignature::parse(declaration));
         } catch (const std::invalid_argument& error) {
             return error.what();
         }

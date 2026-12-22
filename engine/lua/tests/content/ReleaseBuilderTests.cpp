@@ -130,7 +130,7 @@ TEST_F(ReleaseBuilderTest, ReleasesOnlyThePackageOfTheApp) {
     app.write("platform/android/keystore/release.properties", "alias=upload");
     app.write("content/.DS_Store", "finder");
     app.write("notes.txt", "notes");
-    (void)build(*haylen::io::Package::openDirectory(app.getPath()), "release");
+    static_cast<void>(build(*haylen::io::Package::openDirectory(app.getPath()), "release"));
 
     const std::unique_ptr<haylen::io::Package> release = open("release");
     EXPECT_EQ(release->list(""), (std::vector<std::string>{"content/data/config.json", "content/world/terrain.bin", "haylen-asset-ids.json", "haylen-shaders/mesh3d.shader", "haylen.json", "plugins/ads/content/banner.png", "plugins/ads/plugin.json", "plugins/ads/source/init.lua", "source/main.lua"}));
@@ -145,7 +145,7 @@ TEST_F(ReleaseBuilderTest, ReleasesOnlyThePackageOfTheApp) {
 TEST_F(ReleaseBuilderTest, CompilesTheModulesWithItsCompiler) {
     const MarkingCompiler compiler;
     const haylen::content::ReleaseBuilder builder(fixture.getKeys(), fixture.getContentKey()->getId(), std::make_shared<const haylen::content::SigningKey>(test::ReleaseFixture::makeKey(101)));
-    (void)builder.build(haylen::io::MemoryPackage("source", makeFiles()), compiler, directory.getPath() / "marked", std::nullopt, {.profile = std::string(test::ReleaseFixture::kProfile), .appBuild = test::ReleaseFixture::kAppBuild});
+    static_cast<void>(builder.build(haylen::io::MemoryPackage("source", makeFiles()), compiler, directory.getPath() / "marked", std::nullopt, {.profile = std::string(test::ReleaseFixture::kProfile), .appBuild = test::ReleaseFixture::kAppBuild}));
 
     const haylen::content::VerifyingKey trusted = fixture.getSigningKey().getVerifyingKey();
     haylen::content::Compatibility compatibility = fixture.getCompatibility();
@@ -157,7 +157,7 @@ TEST_F(ReleaseBuilderTest, CompilesTheModulesWithItsCompiler) {
     EXPECT_EQ(release->readText("content/data/config.json"), R"({"level": 3})");
 
     compatibility.luaAbi = fixture.getCompiler().getAbi();
-    EXPECT_THROW((void)haylen::content::ReleasePackage::open(haylen::io::Package::openDirectory(directory.getPath() / "marked"), fixture.getKeys(), std::span(&trusted, 1), compatibility), haylen::content::Error);
+    EXPECT_THROW(static_cast<void>(haylen::content::ReleasePackage::open(haylen::io::Package::openDirectory(directory.getPath() / "marked"), fixture.getKeys(), std::span(&trusted, 1), compatibility)), haylen::content::Error);
 }
 
 // The code that the compiler of a language runtime wrote under the source folder of the app reaches the release encrypted as it is, marked as compiled code, while the same suffix elsewhere stays data.
@@ -168,7 +168,7 @@ TEST_F(ReleaseBuilderTest, MarksTheCodeOfTheCompilersOfLanguageRuntimes) {
     files.emplace("plugins/ads/source/banner.tinyc", test::TestFiles::bytes("tinyc 1\n"));
     const std::shared_ptr<const haylen::content::SigningKey> signing = std::make_shared<const haylen::content::SigningKey>(test::ReleaseFixture::makeKey(101));
     const haylen::content::ReleaseBuilder builder(fixture.getKeys(), fixture.getContentKey()->getId(), signing);
-    (void)builder.build(haylen::io::MemoryPackage("source", files), fixture.getCompiler(), directory.getPath() / "compiled", std::nullopt, {.profile = std::string(test::ReleaseFixture::kProfile), .appBuild = test::ReleaseFixture::kAppBuild, .compiledCode = {".tinyc"}});
+    static_cast<void>(builder.build(haylen::io::MemoryPackage("source", files), fixture.getCompiler(), directory.getPath() / "compiled", std::nullopt, {.profile = std::string(test::ReleaseFixture::kProfile), .appBuild = test::ReleaseFixture::kAppBuild, .compiledCode = {".tinyc"}}));
 
     const haylen::content::Catalog catalog = builder.readManifest(directory.getPath() / "compiled" / haylen::content::ReleasePackage::kAppManifestFile).decryptCatalog(*fixture.getKeys());
     // clang-format off
@@ -212,15 +212,15 @@ TEST_F(ReleaseBuilderTest, FollowsAReleaseThatAStoreLaidOutInFoldersOfItsOwn) {
 
     // A folder that holds two releases, or none, names no release to follow.
     std::filesystem::copy_file(depot / "app" / haylen::content::ReleasePackage::kAppManifestFile, depot / "packs" / haylen::content::ReleasePackage::kAppManifestFile);
-    EXPECT_THROW((void)build(source, "third", "depot"), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(build(source, "third", "depot")), std::invalid_argument);
     std::filesystem::create_directories(directory.getPath() / "empty");
-    EXPECT_THROW((void)build(source, "fourth", "empty"), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(build(source, "fourth", "empty")), std::invalid_argument);
 }
 
 TEST_F(ReleaseBuilderTest, BuildsTheSameBytesWithAndWithoutItsCache) {
     const haylen::io::MemoryPackage source("source", makeFiles());
     const auto cache = std::make_shared<const haylen::content::RecordCache>(directory.getPath() / "cache");
-    (void)build(source, "plain");
+    static_cast<void>(build(source, "plain"));
     const haylen::content::ReleaseBuilder::Result cold = build(source, "cold", "", cache);
     const haylen::content::ReleaseBuilder::Result warm = build(source, "warm", "", cache);
 
@@ -274,12 +274,12 @@ TEST_F(ReleaseBuilderTest, RepacksShardsThatLostMostOfTheirBytes) {
 
 TEST_F(ReleaseBuilderTest, RefusesFoldersAndAppsItCannotBuild) {
     const haylen::io::MemoryPackage source("source", makeFiles());
-    (void)build(source, "release");
-    EXPECT_THROW((void)build(source, "release"), std::invalid_argument) << "A release never builds over another one.";
+    static_cast<void>(build(source, "release"));
+    EXPECT_THROW(static_cast<void>(build(source, "release")), std::invalid_argument) << "A release never builds over another one.";
 
     Files broken = makeFiles();
     broken["haylen.json"] = test::TestFiles::bytes(R"({"name": "Release Test", "identifier": "com.haylen.app.tests", "unknown": 1})");
-    EXPECT_THROW((void)build(haylen::io::MemoryPackage("source", broken), "broken"), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(build(haylen::io::MemoryPackage("source", broken), "broken")), std::invalid_argument);
 }
 
 TEST_F(ReleaseBuilderTest, StopsOnADamagedEarlierRelease) {
@@ -289,7 +289,7 @@ TEST_F(ReleaseBuilderTest, StopsOnADamagedEarlierRelease) {
     test::TestFiles::damage(directory.getPath() / "base" / base.content.shards.front().getFileName(), 1000);
 
     try {
-        (void)build(source, "update", "base");
+        static_cast<void>(build(source, "update", "base"));
         FAIL() << "A damaged earlier shard must stop the build.";
     } catch (const std::runtime_error& error) {
         EXPECT_NE(std::string(error.what()).find("damaged shard"), std::string::npos) << error.what();
@@ -299,7 +299,7 @@ TEST_F(ReleaseBuilderTest, StopsOnADamagedEarlierRelease) {
 TEST_F(ReleaseBuilderTest, RefusesEarlierReleasesItCannotReuse) {
     const Files small{{"haylen.json", test::TestFiles::bytes(R"({"name": "Release Test", "identifier": "com.haylen.app.tests"})")}, {"source/main.lua", test::TestFiles::bytes("loaded = true")}};
     try {
-        (void)build(haylen::io::MemoryPackage("source", small), "first", "missing");
+        static_cast<void>(build(haylen::io::MemoryPackage("source", small), "first", "missing"));
         FAIL() << "A previous release that does not exist must stop the build.";
     } catch (const std::invalid_argument& error) {
         EXPECT_EQ(std::string(error.what()), "The folder \"" + (directory.getPath() / "missing").generic_string() + "\" of the previous release does not exist.");
@@ -310,7 +310,7 @@ TEST_F(ReleaseBuilderTest, RefusesEarlierReleasesItCannotReuse) {
     other["haylen.json"] = test::TestFiles::bytes(R"({"name": "Other", "identifier": "com.haylen.app.other"})");
     const haylen::content::ReleaseBuilder::Result foreign = build(haylen::io::MemoryPackage("source", other), "other");
     try {
-        (void)build(haylen::io::MemoryPackage("source", small), "second", "other");
+        static_cast<void>(build(haylen::io::MemoryPackage("source", small), "second", "other"));
         FAIL() << "The release of another app must stop the build.";
     } catch (const std::invalid_argument& error) {
         EXPECT_EQ(std::string(error.what()), "The earlier manifest \"" + foreign.app.manifest.toHex() + "\" belongs to another app or domain, so the build cannot reuse it.");
@@ -320,7 +320,7 @@ TEST_F(ReleaseBuilderTest, RefusesEarlierReleasesItCannotReuse) {
 TEST_F(ReleaseBuilderTest, StopsWhenAFileChangesWhileItBuilds) {
     const ChangingPackage source(makeFiles());
     try {
-        (void)build(source, "release");
+        static_cast<void>(build(source, "release"));
         FAIL() << "A file that changes while the release builds must stop it.";
     } catch (const std::runtime_error& error) {
         EXPECT_NE(std::string(error.what()).find("changed while the release was built"), std::string::npos) << error.what();

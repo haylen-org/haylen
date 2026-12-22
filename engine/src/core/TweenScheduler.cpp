@@ -39,7 +39,7 @@ Connection TweenScheduler::add(Lifetime target, std::vector<Value> values, float
     for (Value& value : tween->values) {
         if (value.property.getMode() == TweenProperty::Mode::From) {
             value.property.begin(value.access.read());
-            (void)value.access.write(value.property.evaluate(0.0F, 0));
+            static_cast<void>(value.access.write(value.property.evaluate(0.0F, 0)));
         }
     }
 

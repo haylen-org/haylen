@@ -46,7 +46,7 @@ class ConversationTest : public ::testing::Test {
     [[nodiscard]] static std::string refusal(const char* text) {
         try {
             const haylen::core::Json document = haylen::core::Json::parse(text);
-            (void)Conversation::parse(haylen::core::JsonReader(document, kFile));
+            static_cast<void>(Conversation::parse(haylen::core::JsonReader(document, kFile)));
         } catch (const std::invalid_argument& error) {
             return error.what();
         }
@@ -116,7 +116,7 @@ TEST_F(ExpressionTest, EvaluatesWithTheTruthOfLua) {
     // clang-format off
     const auto refusal = [](const char* text) {
         try {
-            (void)Expression::parse(text);
+            static_cast<void>(Expression::parse(text));
         } catch (const std::invalid_argument& error) {
             return std::string(error.what());
         }
@@ -128,7 +128,7 @@ TEST_F(ExpressionTest, EvaluatesWithTheTruthOfLua) {
     EXPECT_EQ(refusal("(gold"), "The expression \"(gold\" misses a closing parenthesis at character 6.");
     EXPECT_EQ(refusal("gold 5"), "The expression \"gold 5\" has text after its end.");
     EXPECT_EQ(refusal("'open"), "The expression \"'open\" has a string that is not closed at character 1.");
-    EXPECT_THROW((void)Expression::parse("title + 1").evaluate(lookup, noCall), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Expression::parse("title + 1").evaluate(lookup, noCall)), std::invalid_argument);
 }
 
 // Integers keep every digit and wrap around past 64 bits, and longer whole numbers are floats, as in Lua.
@@ -173,7 +173,7 @@ TEST_F(ExpressionTest, BindsOperatorsAsLuaDoes) {
     // clang-format off
     const auto refusal = [](std::string_view text) -> std::string {
         try {
-            (void)Expression::parse(text);
+            static_cast<void>(Expression::parse(text));
         } catch (const std::invalid_argument& error) {
             return error.what();
         }
@@ -204,9 +204,9 @@ TEST_F(ExpressionTest, CallsFunctionsWithTheValuesOfTheirArguments) {
     EXPECT_EQ(Expression::parse("inventory.count('lamp') + 1").evaluate(lookup, call), 3);
     EXPECT_EQ(Expression::parse("count() + count(1, (2), gold - 1, count(gold))").evaluate(lookup, call), 4);
     EXPECT_TRUE(Expression::parse("not inventory.count('rope') and gold > 10").test(lookup, call));
-    EXPECT_THROW((void)Expression::parse("missing(1)").evaluate(lookup, noCall), std::logic_error);
-    EXPECT_THROW((void)Expression::parse("(1, 2)"), std::invalid_argument);
-    EXPECT_THROW((void)Expression::parse("count(1,)"), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Expression::parse("missing(1)").evaluate(lookup, noCall)), std::logic_error);
+    EXPECT_THROW(static_cast<void>(Expression::parse("(1, 2)")), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Expression::parse("count(1,)")), std::invalid_argument);
 }
 
 TEST_F(ConversationTest, NamesTheFileAndTheKeyOfAMistake) {
@@ -343,7 +343,7 @@ TEST_F(ConversationTest, SavesAndRestoresWhereItStood) {
 
     haylen::core::Json broken = saved;
     broken["node"] = "forge";
-    EXPECT_THROW((void)ConversationState::restore(smith, extensions, broken), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(ConversationState::restore(smith, extensions, broken)), std::invalid_argument);
 }
 
 TEST_F(ConversationTest, CallsTheFunctionsAndRunsTheKindsOfStepsThatPluginsAdd) {
@@ -375,8 +375,8 @@ TEST_F(ConversationTest, CallsTheFunctionsAndRunsTheKindsOfStepsThatPluginsAdd) 
     state.start("chest");
     EXPECT_EQ(lineOf(state).text, "chest.open");
     EXPECT_FALSE(holdsKey);
-    EXPECT_THROW((void)extensions.addFunction("inventory.has", [](std::span<const haylen::core::Json>) { return haylen::core::Json(); }, {}), std::invalid_argument);
-    EXPECT_THROW((void)extensions.addStepType("take", [](const haylen::core::Json&, const haylen::core::Json&) { return haylen::core::Json(); }, {}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(extensions.addFunction("inventory.has", [](std::span<const haylen::core::Json>) { return haylen::core::Json(); }, {})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(extensions.addStepType("take", [](const haylen::core::Json&, const haylen::core::Json&) { return haylen::core::Json(); }, {})), std::invalid_argument);
 
     owner.end();
     EXPECT_FALSE(has.isConnected());

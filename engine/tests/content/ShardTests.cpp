@@ -345,7 +345,7 @@ TEST_F(ShardTest, RejectsEveryChangeToTheHeaderAndTheIndex) {
 
 TEST_F(ShardTest, RejectsIndexesThatPlaceRecordsBadly) {
     const std::uint64_t data = ShardHeader::kSize;
-    EXPECT_THROW((void)ShardIndex({makeEntry(1, data), makeEntry(1, data + 228)}), std::invalid_argument) << "No index is ever written with one chunk twice.";
+    EXPECT_THROW(static_cast<void>(ShardIndex({makeEntry(1, data), makeEntry(1, data + 228)})), std::invalid_argument) << "No index is ever written with one chunk twice.";
     expectRejectedWith(makeShard(ShardIndex({makeEntry(1, data), makeEntry(2, data + 140)}).serialize(), 2, 600), Error::Code::InvalidOffset);
     expectRejectedWith(makeShard(ShardIndex({makeEntry(1, data), makeEntry(2, data + 400)}).serialize(), 2, 400), Error::Code::InvalidOffset);
     expectRejectedWith(makeShard(ShardIndex({makeEntry(1, 10)}).serialize(), 1, 400), Error::Code::InvalidOffset);
@@ -423,7 +423,7 @@ TEST_F(ShardTest, NamesTheShardOfARecordThatIsNotOnTheDeviceYet) {
 
     std::array<std::uint8_t, 1> target{};
     try {
-        (void)index.read(ShardHeader::kSize, target);
+        static_cast<void>(index.read(ShardHeader::kSize, target));
         ADD_FAILURE() << "A record that is not on the device must not read.";
     } catch (const Error& error) {
         EXPECT_EQ(error.getCode(), Error::Code::MissingChunk);

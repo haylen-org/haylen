@@ -89,7 +89,7 @@ TEST(Particles2DTest, NamesTheModulesOfPluginsInTheOptionsOfAnEmitter) {
     // The engine keeps the entry until it stops, so the module outlives the fixture.
     Counter counter;
     test::LuaFixture fixture;
-    (void)fixture.engine().getClient<haylen::particles2d::ModulesClient>().add("test.counter", counter.getClient(), 0);
+    static_cast<void>(fixture.engine().getClient<haylen::particles2d::ModulesClient>().add("test.counter", counter.getClient(), 0));
 
     // clang-format off
     fixture.runLua(R"(

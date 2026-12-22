@@ -43,7 +43,7 @@ int InputEventsBinding::emit(lua_State* L) {
     // Every input is read before any is posted, so a list with a mistake posts nothing.
     Reading checking = reading;
     for (lua_Integer entry = 1; entry <= count; ++entry) {
-        (void)readEntry(L, entry, checking);
+        static_cast<void>(readEntry(L, entry, checking));
     }
 
     for (lua_Integer entry = 1; entry <= count; ++entry) {

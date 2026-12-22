@@ -76,7 +76,7 @@ TEST_F(BodyComponent3DTest, MovesTheNodesOfItsBodies) {
     const std::optional<Body> liftBody = physics().findBody(lift);
     ASSERT_TRUE(liftBody.has_value());
     EXPECT_NEAR(liftBody->getTransform().position.y, 2.0F, 1e-3F);
-    EXPECT_THROW((void)physics().findBody(tree->add({}).addComponent(physics().getVehicleWheelType())), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(physics().findBody(tree->add({}).addComponent(physics().getVehicleWheelType()))), std::invalid_argument);
 }
 
 // Once every body sleeps, a run places no node and allocates nothing however many bodies the tree holds, and a change of the properties builds the body again.

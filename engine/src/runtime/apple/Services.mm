@@ -388,8 +388,8 @@ math::Rect2D Services::getWindowFrame() {
 #endif
 
 // Only iPhones and iPads turn their screen, show a status bar, take swipes at the edges of the screen and have a fold and cutouts, while the windows of Macs, Mac Catalyst apps, TVs and headsets count as landscape and do not turn. A Mac reports the housing of its camera, and every other Apple device has neither fold nor cutouts. No screen that the engine runs on among Apple devices is round or has an ambient mode that reaches apps.
-DeviceScreenService::Functions Services::describeScreen([[maybe_unused]] RuntimePlugin& runtime) {
 #if TARGET_OS_IOS && !TARGET_OS_MACCATALYST
+DeviceScreenService::Functions Services::describeScreen(RuntimePlugin& runtime) {
     const auto orientation = std::make_shared<Orientation>();
     const auto statusBar = std::make_shared<StatusBar>();
     const auto gestures = std::make_shared<SystemGestures>();
@@ -413,7 +413,9 @@ DeviceScreenService::Functions Services::describeScreen([[maybe_unused]] Runtime
         .round = [] { return false; },
         .ambient = [] { return platform::Ambient{}; }};
     // clang-format on
+}
 #else
+DeviceScreenService::Functions Services::describeScreen(RuntimePlugin&) {
     // clang-format off
     return {
         .safeArea = &Services::getSafeAreaInsets,
@@ -431,8 +433,8 @@ DeviceScreenService::Functions Services::describeScreen([[maybe_unused]] Runtime
         .round = [] { return false; },
         .ambient = [] { return platform::Ambient{}; }};
     // clang-format on
-#endif
 }
+#endif
 
 // The frames of every Apple platform run on the main thread, which owns the window and its views.
 NativeHandlesClient::Handles Services::getNativeHandles() {

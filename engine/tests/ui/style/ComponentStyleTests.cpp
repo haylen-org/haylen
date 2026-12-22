@@ -219,7 +219,7 @@ TEST_F(ComponentStyleTest, ReportsTheProblemsOfAStyle) {
         node["style"] = core::Json::parse(style);
 
         try {
-            (void)getUi().createGui(node);
+            static_cast<void>(getUi().createGui(node));
             ADD_FAILURE() << style;
         } catch (const std::invalid_argument& error) {
             EXPECT_EQ(std::string(error.what()), message);

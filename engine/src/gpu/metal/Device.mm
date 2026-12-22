@@ -467,14 +467,15 @@ gpu::Device::Capabilities Device::Native::describe(id<MTLDevice> metal) {
 }
 
 // The simulator runs on the GPU of the Mac without the memoryless storage of Apple GPUs.
-bool Device::Native::hasTileMemory(id<MTLDevice> metal) {
 #if TARGET_OS_SIMULATOR
-    static_cast<void>(metal);
+bool Device::Native::hasTileMemory(id<MTLDevice>) {
     return false;
-#else
-    return [metal supportsFamily:MTLGPUFamilyApple1];
-#endif
 }
+#else
+bool Device::Native::hasTileMemory(id<MTLDevice> metal) {
+    return [metal supportsFamily:MTLGPUFamilyApple1];
+}
+#endif
 
 NSString* Device::Native::toText(std::string_view text) {
     return [[NSString alloc] initWithBytes:text.data() length:text.size() encoding:NSUTF8StringEncoding];

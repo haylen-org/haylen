@@ -416,7 +416,7 @@ class Patrol final : public haylen::ai::BehaviorNodeProvider {
 };
 
 const auto nodes = engine.getClient<haylen::ai::BehaviorNodesClient>();
-(void)nodes.add("guards.patrol", patrol.getClient(), owner);
+static_cast<void>(nodes.add("guards.patrol", patrol.getClient(), owner));
 ```
 
 A C++ app adds a kind of node without the contract too, as a `BehaviorTree::Behavior` that `BehaviorTree::added` makes for each tree, whose `tick` reaches the `BehaviorTree::Children` of the node and the blackboard of the tree, and a curve of the shape `added` with the function of its shape.

@@ -93,7 +93,7 @@ class PhysicsServices3DTest : public ::testing::Test {
             const Backends3DClient backends(backendsObject);
             owner = core::LifetimesClient(lifetimesObject).create({.parent = 0, .next = nullptr});
             backend = std::make_unique<RelayBackend>(backends.find("jolt"));
-            (void)backends.add(backend->getClient(), owner);
+            static_cast<void>(backends.add(backend->getClient(), owner));
         }
 
         void stop(core::Engine&) override {
@@ -305,7 +305,7 @@ TEST_F(PhysicsServices3DTest, ABackendRefusesAChainedStructThatItDoesNotKnowOnly
         const Body body = world->addBody({.shape = box, .next = &optional});
         EXPECT_TRUE(body.isValid());
         try {
-            (void)world->addBody({.shape = box, .next = &required});
+            static_cast<void>(world->addBody({.shape = box, .next = &required}));
             FAIL() << "A body took a required struct that its backend does not know.";
         } catch (const core::ContractError& refusal) {
             EXPECT_EQ(refusal.getResult(), HAYLEN_RESULT_UNSUPPORTED);
@@ -331,7 +331,7 @@ TEST_F(PhysicsServices3DTest, AddsTheStepHooksOfAPluginToAWorldUntilTheirOwnerEn
     const core::LifetimesClient lifetimes = fixture.engine().getClient<core::LifetimesClient>();
     const HaylenOwner owner = lifetimes.create({.parent = 0, .next = nullptr});
     CountingHook hook;
-    (void)worlds.addStepHook(handle, Worlds3DClient::StepPhase::Before, hook.getClient(), owner);
+    static_cast<void>(worlds.addStepHook(handle, Worlds3DClient::StepPhase::Before, hook.getClient(), owner));
     world->step(kStep);
     EXPECT_EQ(hook.runs, 1);
     EXPECT_EQ(hook.ranIn, handle);
@@ -343,7 +343,7 @@ TEST_F(PhysicsServices3DTest, AddsTheStepHooksOfAPluginToAWorldUntilTheirOwnerEn
 
     world->destroy();
     try {
-        (void)worlds.addStepHook(handle, Worlds3DClient::StepPhase::After, hook.getClient(), lifetimes.create({.parent = 0, .next = nullptr}));
+        static_cast<void>(worlds.addStepHook(handle, Worlds3DClient::StepPhase::After, hook.getClient(), lifetimes.create({.parent = 0, .next = nullptr})));
         FAIL() << "A hook joined a world that ended.";
     } catch (const core::ContractError& refusal) {
         EXPECT_EQ(refusal.getResult(), HAYLEN_RESULT_STALE);
@@ -359,7 +359,7 @@ TEST_F(PhysicsServices3DTest, ABackendThatLeavesDestroysItsWorldsAndKeepsNewWorl
     EXPECT_FALSE(physics().getBackends().contains("relay"));
 
     try {
-        (void)createWorld();
+        static_cast<void>(createWorld());
         FAIL() << "A world took another backend than the one that the app picks.";
     } catch (const std::invalid_argument& refusal) {
         EXPECT_STREQ(refusal.what(), "The 3D physics backend \"relay\" that new worlds take is not registered. The registered backends are \"jolt\".");
@@ -371,7 +371,7 @@ TEST_F(PhysicsServices3DTest, FindsOnlyTheBackendsThatAreRegistered) {
     EXPECT_EQ(backends.find("jolt").getName(), "jolt");
     EXPECT_EQ(backends.find("relay").getName(), "relay");
     try {
-        (void)backends.find("acme");
+        static_cast<void>(backends.find("acme"));
         FAIL() << "An unknown backend was found.";
     } catch (const core::ContractError& refusal) {
         EXPECT_EQ(refusal.getResult(), HAYLEN_RESULT_NOT_FOUND);
@@ -380,7 +380,7 @@ TEST_F(PhysicsServices3DTest, FindsOnlyTheBackendsThatAreRegistered) {
     RelayBackend twin(backends.find("jolt"));
     const core::LifetimesClient lifetimes = fixture.engine().getClient<core::LifetimesClient>();
     try {
-        (void)backends.add(twin.getClient(), lifetimes.create({.parent = 0, .next = nullptr}));
+        static_cast<void>(backends.add(twin.getClient(), lifetimes.create({.parent = 0, .next = nullptr})));
         FAIL() << "A second backend of one name was added.";
     } catch (const core::ContractError& refusal) {
         EXPECT_EQ(refusal.getResult(), HAYLEN_RESULT_INVALID);

@@ -28,7 +28,7 @@ HaylenHandle InfluenceMapsService::create(HaylenOwner owner, const InfluenceMaps
 }
 
 void InfluenceMapsService::release(HaylenHandle map) {
-    (void)find(map);
+    static_cast<void>(find(map));
     maps.erase(map);
 }
 

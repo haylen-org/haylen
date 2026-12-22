@@ -439,7 +439,7 @@ INSTANTIATE_TEST_SUITE_P(WebTransportSession, PeerContractTest, ::testing::Value
 
 TEST_F(WebTransportSessionTest, IsUnsupportedWhereThePlatformHasNoWebTransport) {
     try {
-        (void)WebTransportSession::create(platform::WebTransportsClient(), {.url = "https://server.example.com"});
+        static_cast<void>(WebTransportSession::create(platform::WebTransportsClient(), {.url = "https://server.example.com"}));
         FAIL() << "A session without the service of the platform was made.";
     } catch (const core::ContractError& error) {
         EXPECT_EQ(error.getResult(), HAYLEN_RESULT_UNSUPPORTED);
@@ -476,7 +476,7 @@ TEST_F(WebTransportSessionTest, FallsBackToTheWebSocketServerWhereThePlatformHas
     });
     // clang-format on
     EXPECT_EQ(received, std::vector<std::byte>(bytes.begin(), bytes.end()));
-    EXPECT_THROW((void)session->addPeer(8), std::logic_error);
+    EXPECT_THROW(static_cast<void>(session->addPeer(8)), std::logic_error);
 }
 
 TEST_F(WebTransportSessionTest, HandsTheAppTheCloseOfTheWebSocketServerOfItsFallback) {
@@ -510,18 +510,18 @@ TEST_F(WebTransportSessionTest, HandsThePlatformTheAddressAndTheHashesOfTheCerti
     EXPECT_EQ(transports.getUrl(), "https://localhost:4433/match");
     EXPECT_EQ(transports.getServerCertificateHashes(), std::vector<std::string>{hash});
 
-    EXPECT_THROW((void)WebTransportSession::create(transports.getClient(), {.url = "wss://server.example.com"}), std::invalid_argument);
-    EXPECT_THROW((void)WebTransportSession::create(transports.getClient(), {.url = "https://server.example.com", .serverCertificateHashes = {"ab"}}), std::invalid_argument);
-    EXPECT_THROW((void)WebTransportSession::create(transports.getClient(), {.url = "https://server.example.com", .serverCertificateHashes = {std::string(64, 'g')}}), std::invalid_argument);
-    EXPECT_THROW((void)WebTransportSession::create(transports.getClient(), {.url = "https://server.example.com", .serverPlayer = 0}), std::invalid_argument);
-    EXPECT_THROW((void)WebTransportSession::create(transports.getClient(), {.url = "https://server.example.com", .fallbackUrl = "https://server.example.com"}), std::invalid_argument);
-    EXPECT_THROW((void)session->addPeer(3), std::logic_error);
+    EXPECT_THROW(static_cast<void>(WebTransportSession::create(transports.getClient(), {.url = "wss://server.example.com"})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(WebTransportSession::create(transports.getClient(), {.url = "https://server.example.com", .serverCertificateHashes = {"ab"}})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(WebTransportSession::create(transports.getClient(), {.url = "https://server.example.com", .serverCertificateHashes = {std::string(64, 'g')}})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(WebTransportSession::create(transports.getClient(), {.url = "https://server.example.com", .serverPlayer = 0})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(WebTransportSession::create(transports.getClient(), {.url = "https://server.example.com", .fallbackUrl = "https://server.example.com"})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(session->addPeer(3)), std::logic_error);
 }
 
 TEST_F(WebTransportSessionTest, RefusesAsItsPlayerTheServerAndTheIdZero) {
     const std::shared_ptr<WebTransportSession> session = WebTransportSession::create(transports.getClient(), {.url = "https://server.example.com"});
-    EXPECT_THROW((void)session->addPeer(0), std::invalid_argument);
-    EXPECT_THROW((void)session->addPeer(Transports::kServerPlayer), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(session->addPeer(0)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(session->addPeer(Transports::kServerPlayer)), std::invalid_argument);
     EXPECT_FALSE(transports.isOpen());
 }
 

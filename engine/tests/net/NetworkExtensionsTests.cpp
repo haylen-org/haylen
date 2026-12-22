@@ -78,7 +78,7 @@ TEST_F(NetworkExtensionsTest, OpensThePeersOfATransportThatAPluginAddedByName) {
     core::LifetimesClient lifetimes = fixture.engine().getClient<core::LifetimesClient>();
     const HaylenOwner owner = lifetimes.create({.parent = 0, .next = nullptr});
     const TransportsClient transports = fixture.engine().getClient<TransportsClient>();
-    (void)transports.add("test.Local", carried.getClient(), owner);
+    static_cast<void>(transports.add("test.Local", carried.getClient(), owner));
 
     {
         const core::Variant options = core::Variant::fromMap({{"region", core::Variant::fromString("south")}});
@@ -100,13 +100,13 @@ TEST_F(NetworkExtensionsTest, OpensThePeersOfATransportThatAPluginAddedByName) {
     }
 
     EXPECT_EQ(carried.getReleased(), 2U);
-    EXPECT_EQ(refusalOf([&] { (void)getNet().openPeer("test.Local", Peer::Role::Server, core::Variant::fromInteger(1)); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(refusalOf([&] { static_cast<void>(getNet().openPeer("test.Local", Peer::Role::Server, core::Variant::fromInteger(1))); }), HAYLEN_RESULT_INVALID);
     EXPECT_EQ(sentence, "The local transport takes a map of options.");
 
     lifetimes.end(owner);
-    EXPECT_EQ(refusalOf([&] { (void)getNet().openPeer("test.Local", Peer::Role::Server, core::Variant()); }), HAYLEN_RESULT_NOT_FOUND);
+    EXPECT_EQ(refusalOf([&] { static_cast<void>(getNet().openPeer("test.Local", Peer::Role::Server, core::Variant())); }), HAYLEN_RESULT_NOT_FOUND);
     EXPECT_EQ(sentence, R"(No transport is named "test.Local". Add the plugin that provides it to the app.)");
-    (void)transports.add("test.Local", carried.getClient(), 0);
+    static_cast<void>(transports.add("test.Local", carried.getClient(), 0));
     EXPECT_EQ(transports.find("test.Local").getObject().self, carried.getObject().self);
 }
 
@@ -116,24 +116,24 @@ TEST_F(NetworkExtensionsTest, RefusesANameWithoutItsPluginAndANameThatAnotherEnt
     test::MemoryMatchmaker second;
     const MatchmakersClient matchmakers = fixture.engine().getClient<MatchmakersClient>();
 
-    EXPECT_EQ(refusalOf([&] { (void)matchmakers.add("lobbies", first.getClient(), 0); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(refusalOf([&] { static_cast<void>(matchmakers.add("lobbies", first.getClient(), 0)); }), HAYLEN_RESULT_INVALID);
     EXPECT_EQ(sentence, R"(The matchmaker "lobbies" needs a name that starts with the id of its plugin and a dot, such as "store-network.Lobbies".)");
 
     const HaylenHandle added = matchmakers.add("test.Lobbies", first.getClient(), 0);
-    EXPECT_EQ(refusalOf([&] { (void)matchmakers.add("test.Lobbies", second.getClient(), 0); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(refusalOf([&] { static_cast<void>(matchmakers.add("test.Lobbies", second.getClient(), 0)); }), HAYLEN_RESULT_INVALID);
     EXPECT_EQ(sentence, R"(The matchmaker "test.Lobbies" was already added. Each name holds one matchmaker.)");
     EXPECT_EQ(matchmakers.find("test.Lobbies").getObject().self, first.getObject().self);
 
     matchmakers.remove(added);
     EXPECT_EQ(refusalOf([&] { matchmakers.remove(added); }), HAYLEN_RESULT_STALE);
-    EXPECT_EQ(refusalOf([&] { (void)matchmakers.find("test.Lobbies"); }), HAYLEN_RESULT_NOT_FOUND);
-    (void)matchmakers.add("test.Lobbies", second.getClient(), 0);
+    EXPECT_EQ(refusalOf([&] { static_cast<void>(matchmakers.find("test.Lobbies")); }), HAYLEN_RESULT_NOT_FOUND);
+    static_cast<void>(matchmakers.add("test.Lobbies", second.getClient(), 0));
     EXPECT_EQ(matchmakers.find("test.Lobbies").getObject().self, second.getObject().self);
 }
 
 TEST_F(NetworkExtensionsTest, HostsFindsAndJoinsTheLobbiesOfAMatchmaker) {
     test::MemoryMatchmaker matchmaker;
-    (void)fixture.engine().getClient<MatchmakersClient>().add("test.Lobbies", matchmaker.getClient(), 0);
+    static_cast<void>(fixture.engine().getClient<MatchmakersClient>().add("test.Lobbies", matchmaker.getClient(), 0));
     const core::Variant data = core::Variant::fromMap({{"mode", core::Variant::fromString("race")}});
 
     const std::shared_ptr<Lobby> host = getNet().hostLobby("test.Lobbies", {.maxMembers = 2, .visibility = Lobby::Visibility::Public, .data = data});
@@ -163,7 +163,7 @@ TEST_F(NetworkExtensionsTest, HostsFindsAndJoinsTheLobbiesOfAMatchmaker) {
     ASSERT_EQ(guest->getMembers().size(), 2U);
     EXPECT_EQ(guest->getMembers()[1].name, "Player 2");
     EXPECT_EQ(describe(*host), std::vector<std::string>{"joined:player-2"});
-    (void)describe(*guest);
+    static_cast<void>(describe(*guest));
 
     const std::shared_ptr<Lobby> late = getNet().joinLobby("test.Lobbies", "room-1");
     EXPECT_EQ(late->getState(), Lobby::State::Failed);
@@ -186,7 +186,7 @@ TEST_F(NetworkExtensionsTest, HostsFindsAndJoinsTheLobbiesOfAMatchmaker) {
 // A lobby that its holder lets go leaves, so the matchmaker keeps no place of a player that is gone.
 TEST_F(NetworkExtensionsTest, LeavesTheLobbyOnceItsHolderLetsItGo) {
     test::MemoryMatchmaker matchmaker;
-    (void)fixture.engine().getClient<MatchmakersClient>().add("test.Lobbies", matchmaker.getClient(), 0);
+    static_cast<void>(fixture.engine().getClient<MatchmakersClient>().add("test.Lobbies", matchmaker.getClient(), 0));
     std::shared_ptr<Lobby> lobby = getNet().joinLobby("test.Lobbies", "CODE9");
     EXPECT_EQ(lobby->getState(), Lobby::State::Failed);
     EXPECT_EQ(lobby->getMessage(), "No lobby has this ID or invite code.");
@@ -194,14 +194,14 @@ TEST_F(NetworkExtensionsTest, LeavesTheLobbyOnceItsHolderLetsItGo) {
 
     lobby.reset();
     EXPECT_EQ(matchmaker.getPlaceCount(), 0U);
-    EXPECT_EQ(refusalOf([&] { (void)getNet().hostLobby("test.Lobbies", {.maxMembers = 0, .visibility = Lobby::Visibility::Private, .data = {}}); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(refusalOf([&] { static_cast<void>(getNet().hostLobby("test.Lobbies", {.maxMembers = 0, .visibility = Lobby::Visibility::Private, .data = {}})); }), HAYLEN_RESULT_INVALID);
     EXPECT_EQ(matchmaker.getPlaceCount(), 0U);
 }
 
 // A sign-in answers its function while its owner lasts and never after.
 TEST_F(NetworkExtensionsTest, SignsThePlayerInWhileTheOwnerLasts) {
     test::HeldAuthenticator authenticator;
-    (void)fixture.engine().getClient<AuthenticatorsClient>().add("test.Account", authenticator.getClient(), 0);
+    static_cast<void>(fixture.engine().getClient<AuthenticatorsClient>().add("test.Account", authenticator.getClient(), 0));
     std::optional<std::string> account;
     std::string ticket;
     core::LifetimeSource owner;

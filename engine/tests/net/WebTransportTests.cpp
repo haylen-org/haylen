@@ -125,24 +125,24 @@ TEST_F(WebTransportTest, HandsThePlatformTheAddressAndTheHeaders) {
     EXPECT_EQ(url, "https://play.example.com/match");
     EXPECT_EQ(headers, std::vector<std::string>{"authorization: Bearer token"});
     EXPECT_EQ(transport->getState(), WebTransport::State::Connecting);
-    EXPECT_THROW((void)transport->openStream(), std::logic_error);
+    EXPECT_THROW(static_cast<void>(transport->openStream()), std::logic_error);
     EXPECT_THROW(transport->sendDatagram({}), std::logic_error);
 }
 
 TEST_F(WebTransportTest, RefusesAnAddressAHashAndAHeaderThatNoSessionTakes) {
     const std::vector<WebTransport::Header> refused{{.name = "", .value = "a"}, {.name = "two words", .value = "a"}, {.name = "Connection", .value = "close"}, {.name = "x-room", .value = "7\r\nx-admin: 1"}};
     for (const WebTransport::Header& header : refused) {
-        EXPECT_THROW((void)WebTransport::connect(service.getClient(), "https://play.example.com", {.headers = {header}}), std::invalid_argument) << header.name;
+        EXPECT_THROW(static_cast<void>(WebTransport::connect(service.getClient(), "https://play.example.com", {.headers = {header}})), std::invalid_argument) << header.name;
     }
 
-    EXPECT_THROW((void)WebTransport::connect(service.getClient(), "wss://play.example.com", {}), std::invalid_argument);
-    EXPECT_THROW((void)WebTransport::connect(service.getClient(), "https://play.example.com", {.serverCertificateHashes = {"ab"}}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(WebTransport::connect(service.getClient(), "wss://play.example.com", {})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(WebTransport::connect(service.getClient(), "https://play.example.com", {.serverCertificateHashes = {"ab"}})), std::invalid_argument);
     EXPECT_TRUE(service.calls.empty());
 }
 
 TEST_F(WebTransportTest, IsUnsupportedWhereThePlatformHasNoWebTransport) {
     try {
-        (void)WebTransport::connect(platform::WebTransportsClient(), "https://play.example.com", {});
+        static_cast<void>(WebTransport::connect(platform::WebTransportsClient(), "https://play.example.com", {}));
         FAIL() << "A session without the service of the platform was made.";
     } catch (const core::ContractError& error) {
         EXPECT_EQ(error.getResult(), HAYLEN_RESULT_UNSUPPORTED);

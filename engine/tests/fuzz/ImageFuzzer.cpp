@@ -22,12 +22,12 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     encoded.insert(encoded.end(), data + 1, data + size);
     try {
         if (haylen::graphics::HdrImage::isHdr(encoded)) {
-            (void)haylen::graphics::HdrImage::decode(encoded, 1024).toHalfLevels(true);
+            static_cast<void>(haylen::graphics::HdrImage::decode(encoded, 1024).toHalfLevels(true));
             return 0;
         }
 
         if (haylen::graphics::KtxTexture::isKtx(encoded)) {
-            (void)haylen::graphics::KtxTexture::read(encoded, 1024, haylen::gpu::Device::Capabilities{});
+            static_cast<void>(haylen::graphics::KtxTexture::read(encoded, 1024, haylen::gpu::Device::Capabilities{}));
             return 0;
         }
 

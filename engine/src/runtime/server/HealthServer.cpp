@@ -32,7 +32,7 @@ HealthServer::~HealthServer() {
 }
 
 void HealthServer::poll() {
-    (void)jobs.poll(kPollBudget);
+    static_cast<void>(jobs.poll(kPollBudget));
 }
 
 int HealthServer::getPort() const {

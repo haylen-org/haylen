@@ -122,7 +122,7 @@ class BoneMap3DTest : public ::testing::Test {
 
     [[nodiscard]] static std::string retargetError(const Clip3D& clip, const BoneMap3D& from, const BoneMap3D& to, const Clip3D::Retargeting& options = {}) {
         try {
-            (void)clip.retargeted(from, to, options);
+            static_cast<void>(clip.retargeted(from, to, options));
         } catch (const std::invalid_argument& error) {
             return error.what();
         }
@@ -141,19 +141,19 @@ TEST_F(BoneMap3DTest, MapsTheBonesNamedAfterTheProfileAndRefusesMapsThatBreakThe
 
     using enum Humanoid3D::Bone;
     const std::vector<BoneMap3D::Entry> missing{{Hips, "Pelvis"}};
-    EXPECT_THROW((void)BoneMap3D(shortSkeleton(), missing), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(BoneMap3D(shortSkeleton(), missing)), std::invalid_argument);
 
     const std::vector<BoneMap3D::Entry> unknown{{Hips, "Belly"}};
-    EXPECT_THROW((void)BoneMap3D(shortSkeleton(), unknown), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(BoneMap3D(shortSkeleton(), unknown)), std::invalid_argument);
 
     const std::vector<BoneMap3D::Entry> twice{{Hips, "Pelvis"}, {Spine, "Pelvis"}};
-    EXPECT_THROW((void)BoneMap3D(shortSkeleton(), twice), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(BoneMap3D(shortSkeleton(), twice)), std::invalid_argument);
 
     const std::vector<BoneMap3D::Entry> crossed{
         {Hips, "Pelvis"}, {Spine, "Torso"}, {Head, "Skull"}, {LeftUpperArm, "ArmL"}, {LeftLowerArm, "ForearmL"}, {LeftHand, "HandR"}, {RightUpperArm, "ArmR"}, {RightLowerArm, "ForearmR"}, {RightHand, "HandL"}, {LeftUpperLeg, "ThighL"}, {LeftLowerLeg, "ShinL"}, {LeftFoot, "FootL"}, {RightUpperLeg, "ThighR"}, {RightLowerLeg, "ShinR"}, {RightFoot, "FootR"},
     };
     try {
-        (void)BoneMap3D(shortSkeleton(), crossed);
+        static_cast<void>(BoneMap3D(shortSkeleton(), crossed));
         FAIL() << "A hand under the other arm must fail.";
     } catch (const std::invalid_argument& error) {
         EXPECT_STREQ(error.what(), "The bone map gives \"leftHand\" the bone \"HandR\", which does not stand below the bone \"ForearmL\" of \"leftLowerArm\" in the skeleton.");

@@ -36,7 +36,7 @@ std::uint64_t MessageQueue::push(const Payload& payload) {
 
     if (wasEmpty) {
         const std::uint64_t wake = 1;
-        (void)write(descriptor, &wake, sizeof(wake));
+        static_cast<void>(write(descriptor, &wake, sizeof(wake)));
     }
 
     return sequence;
@@ -44,7 +44,7 @@ std::uint64_t MessageQueue::push(const Payload& payload) {
 
 void MessageQueue::quiet() noexcept {
     std::uint64_t wakes = 0;
-    (void)read(descriptor, &wakes, sizeof(wakes));
+    static_cast<void>(read(descriptor, &wakes, sizeof(wakes)));
 }
 
 bool MessageQueue::pop(Message& message) {

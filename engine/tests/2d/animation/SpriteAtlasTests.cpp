@@ -49,11 +49,11 @@ TEST(SpriteAtlas2DTest, ReadsArrayFramesTagsAndSlices) {
     const SpriteAnimation2D custom = atlas.animationFromFrames({"hero 2", "hero 0"}, 4.0F, animation::Loop::Once);
     EXPECT_FLOAT_EQ(custom.getDuration(), 0.5F);
 
-    EXPECT_THROW((void)atlas.getFrame("missing"), std::invalid_argument);
-    EXPECT_THROW((void)atlas.getAnimation("missing"), std::invalid_argument);
-    EXPECT_THROW((void)atlas.getSlice("missing"), std::invalid_argument);
-    EXPECT_THROW((void)atlas.animationFromFrames({}, 4.0F), std::invalid_argument);
-    EXPECT_THROW((void)SpriteAtlas::parse(document, haylen::graphics::Texture{}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(atlas.getFrame("missing")), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(atlas.getAnimation("missing")), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(atlas.getSlice("missing")), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(atlas.animationFromFrames({}, 4.0F)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(SpriteAtlas::parse(document, haylen::graphics::Texture{})), std::invalid_argument);
 }
 
 // Slice bounds are relative to the untrimmed canvas of their frame, so a trimmed frame moves its slice by the pixels it dropped.
@@ -73,11 +73,11 @@ TEST(SpriteAtlas2DTest, PlacesTheSlicesOfTrimmedFramesInTheSheet) {
     const SpriteAtlas::Slice& slice = atlas.getSlice("panel");
     EXPECT_EQ(slice.source, (haylen::math::Rect2D{42.0F, 10.0F, 18.0F, 12.0F}));
     EXPECT_EQ(slice.borders, (haylen::math::Insets{.left = 4.0F, .top = 4.0F, .right = 4.0F, .bottom = 4.0F}));
-    EXPECT_THROW((void)SpriteAtlas::parse(trimmed(R"({"x": 0, "y": 0, "w": 24, "h": 18})"), texture), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(SpriteAtlas::parse(trimmed(R"({"x": 0, "y": 0, "w": 24, "h": 18})"), texture)), std::invalid_argument);
 
     // A center that reaches past the bounds of its slice leaves no room for its borders.
     try {
-        (void)SpriteAtlas::parse(trimmed(R"({"x": 4, "y": 3, "w": 10, "h": 6})"), texture);
+        static_cast<void>(SpriteAtlas::parse(trimmed(R"({"x": 4, "y": 3, "w": 10, "h": 6})"), texture));
         FAIL() << "A center past the bounds of its slice was accepted.";
     } catch (const std::invalid_argument& error) {
         EXPECT_STREQ(error.what(), "The center of the slice \"panel\" must lie inside its bounds.");
@@ -94,10 +94,10 @@ TEST(SpriteAtlas2DTest, ReadsHashFramesAndRejectsUnsupportedData) {
     EXPECT_TRUE(hash.getAnimationNames().empty());
 
     const auto parse = [&texture](const char* text) { return SpriteAtlas::parse(nlohmann::ordered_json::parse(text), texture); };
-    EXPECT_THROW((void)parse(R"({"frames": {"a": {"frame": {"x": 0, "y": 0, "w": 8, "h": 8}, "rotated": true}}})"), std::invalid_argument);
-    EXPECT_THROW((void)parse(R"({"frames": [{"filename": "a", "frame": {"x": 0, "y": 0, "w": 8, "h": 8}}], "meta": {"frameTags": [{"name": "t", "from": 0, "to": 3}]}})"), std::out_of_range);
-    EXPECT_THROW((void)parse(R"({"frames": [{"filename": "a", "frame": {"x": 0, "y": 0, "w": 8, "h": 8}}], "meta": {"frameTags": [{"name": "t", "from": 0, "to": 0, "direction": "sideways"}]}})"), std::invalid_argument);
-    EXPECT_THROW((void)parse(R"({"frames": [{"filename": "a", "frame": {"x": 0, "y": 0, "w": 8, "h": 8}}], "meta": {"frameTags": [{"name": "t", "from": 0, "to": 0, "repeat": "3"}]}})"), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(parse(R"({"frames": {"a": {"frame": {"x": 0, "y": 0, "w": 8, "h": 8}, "rotated": true}}})")), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(parse(R"({"frames": [{"filename": "a", "frame": {"x": 0, "y": 0, "w": 8, "h": 8}}], "meta": {"frameTags": [{"name": "t", "from": 0, "to": 3}]}})")), std::out_of_range);
+    EXPECT_THROW(static_cast<void>(parse(R"({"frames": [{"filename": "a", "frame": {"x": 0, "y": 0, "w": 8, "h": 8}}], "meta": {"frameTags": [{"name": "t", "from": 0, "to": 0, "direction": "sideways"}]}})")), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(parse(R"({"frames": [{"filename": "a", "frame": {"x": 0, "y": 0, "w": 8, "h": 8}}], "meta": {"frameTags": [{"name": "t", "from": 0, "to": 0, "repeat": "3"}]}})")), std::invalid_argument);
 }
 
 TEST(SpriteAtlas2DTest, KeepsHashFramesInFileOrder) {
@@ -139,7 +139,7 @@ TEST(SpriteAtlas2DTest, LoadsThroughAssetsAndSharesItsTexture) {
     ASSERT_TRUE(fixture.frameUntil([&missing] { return missing.getState() != haylen::assets::LoadState::Loading; }));
     ASSERT_NE(missing.getError(), nullptr);
     EXPECT_EQ(missing.getError()->getProblem(), haylen::assets::LoadError::Problem::Missing);
-    EXPECT_THROW((void)assets.load<std::shared_ptr<SpriteAtlas>>("spriteAtlas2d", "ui/hero.json", {{"scale", 2}}), haylen::assets::LoadError);
+    EXPECT_THROW(static_cast<void>(assets.load<std::shared_ptr<SpriteAtlas>>("spriteAtlas2d", "ui/hero.json", {{"scale", 2}})), haylen::assets::LoadError);
 }
 
 } // namespace haylen::animation2d

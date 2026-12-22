@@ -67,9 +67,9 @@ class PeerHarness {
     // Starts a session of a server and its clients and lets every peer hear the others join, so a test starts from a session that is up.
     [[nodiscard]] std::vector<Peer> startSession(std::size_t clients) {
         std::vector<Peer> peers = startServer(clients);
-        (void)waitFor(peers.front(), clients);
+        static_cast<void>(waitFor(peers.front(), clients));
         for (std::size_t index = 1; index < peers.size(); ++index) {
-            (void)waitFor(peers[index], 1);
+            static_cast<void>(waitFor(peers[index], 1));
         }
 
         return peers;

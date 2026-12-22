@@ -52,7 +52,7 @@ void TaskStore::cancelReady() {
     ScheduledTask* listed = collect();
     while (listed != nullptr) {
         ScheduledTask* const next = listed->nextSwept;
-        (void)listed->cancel();
+        static_cast<void>(listed->cancel());
         listed->release();
         listed = next;
     }
@@ -64,7 +64,7 @@ void TaskStore::cancelRefused() {
     for (ScheduledTask* listed = refused.exchange(nullptr, std::memory_order_acq_rel); listed != nullptr; listed = refused.exchange(nullptr, std::memory_order_acq_rel)) {
         while (listed != nullptr) {
             ScheduledTask* const next = listed->nextRefused;
-            (void)listed->cancel();
+            static_cast<void>(listed->cancel());
             listed->release();
             listed = next;
         }

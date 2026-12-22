@@ -30,7 +30,7 @@ TEST_F(WindowRequestsTest, ALockOfAPluginHoldsOverTheLockOfTheAppUntilItsOwnerEn
 
     const HaylenOwner owner = lifetimes.create({});
     std::optional<SystemAnswer> granted;
-    (void)requests.addOrientationLock({.owner = owner, .orientation = DeviceScreenClient::Orientation::Portrait}, ContractAnswers::make([&granted](SystemAnswer answer) { granted = answer; }));
+    static_cast<void>(requests.addOrientationLock({.owner = owner, .orientation = DeviceScreenClient::Orientation::Portrait}, ContractAnswers::make([&granted](SystemAnswer answer) { granted = answer; })));
     ASSERT_TRUE(granted.has_value());
     EXPECT_EQ(granted->state, SystemAnswer::State::Granted);
     EXPECT_EQ(fixture.device().getOrientationLock(), Orientation::Portrait);
@@ -70,8 +70,8 @@ TEST_F(WindowRequestsTest, RequestsCombineWithTheValuesOfTheAppByTheirRules) {
     EXPECT_EQ(window.getFrameRate(), 30);
 
     EXPECT_THROW(requests.remove(rate), core::ContractError);
-    EXPECT_THROW((void)requests.addFrameRate({.owner = 0, .framesPerSecond = -1}), core::ContractError);
-    EXPECT_THROW((void)requests.addMouseMode({.owner = 0, .mode = WindowClient::MouseMode::Hidden, .raw = true}, ContractAnswers::make([](SystemAnswer) {})), core::ContractError);
+    EXPECT_THROW(static_cast<void>(requests.addFrameRate({.owner = 0, .framesPerSecond = -1})), core::ContractError);
+    EXPECT_THROW(static_cast<void>(requests.addMouseMode({.owner = 0, .mode = WindowClient::MouseMode::Hidden, .raw = true}, ContractAnswers::make([](SystemAnswer) {}))), core::ContractError);
 }
 
 } // namespace haylen::platform

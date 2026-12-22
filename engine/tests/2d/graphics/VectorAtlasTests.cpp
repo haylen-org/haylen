@@ -27,7 +27,7 @@ TEST_F(VectorAtlas2DTest, UploadsOnlyTheRegionOfTheRastersAPageTook) {
     fixture.frames(1);
     VectorAtlas atlas(fixture.engine().getGraphics(), fixture.engine().getJobs());
     const graphics::VectorImage first = parse(R"(<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="red"/></svg>)");
-    (void)atlas.find(first, 1.0F, 1);
+    static_cast<void>(atlas.find(first, 1.0F, 1));
     atlas.stage();
     fixture.frames(1);
     const std::size_t pageBytes = std::size_t{VectorAtlas::kPageSize} * VectorAtlas::kPageSize * 4U;

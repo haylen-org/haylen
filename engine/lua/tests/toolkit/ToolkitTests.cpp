@@ -633,7 +633,7 @@ TEST(EnvironmentTest, RejectsStatesWithoutAnEngine) {
     lua_State* L = luaL_newstate();
     // clang-format off
     lua_pushcfunction(L, [](lua_State* state) -> int {
-        (void)Runtime::getEngine(state);
+        static_cast<void>(Runtime::getEngine(state));
         return 0;
     });
     // clang-format on
@@ -734,7 +734,7 @@ TEST(JsonConverterTest, ConvertsBetweenTablesAndJson) {
 
     for (const char* invalid : {"return (function() local cyclic = {} cyclic.self = cyclic return cyclic end)()", "return {callback = print}", "return {[true] = 1}"}) {
         ASSERT_EQ(luaL_dostring(L, invalid), LUA_OK);
-        EXPECT_THROW((void)JsonConverter::read(L, -1), std::invalid_argument) << invalid;
+        EXPECT_THROW(static_cast<void>(JsonConverter::read(L, -1)), std::invalid_argument) << invalid;
         lua_settop(L, 0);
     }
 

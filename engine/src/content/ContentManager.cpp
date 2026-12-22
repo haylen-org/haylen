@@ -273,7 +273,7 @@ void ContentManager::bringBeforeStart(std::vector<std::string> paths, std::funct
             return;
         }
 
-        (void)runStartStep(ready);
+        static_cast<void>(runStartStep(ready));
         hold.reset();
     });
     // clang-format on

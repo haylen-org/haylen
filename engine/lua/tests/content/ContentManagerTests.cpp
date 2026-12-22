@@ -97,7 +97,7 @@ class ContentManagerTest : public test::ContentAppFixture {
         }
 
         void start(haylen::core::Engine&) override {
-            (void)getScreens().add(getClient(), 0);
+            static_cast<void>(getScreens().add(getClient(), 0));
         }
 
         void show() override {
@@ -248,7 +248,7 @@ TEST_F(ContentManagerTest, LoadsAnAssetOnDemandOnlyAsynchronously) {
     engine->frame(1.0 / 60.0);
 
     try {
-        (void)*engine->getAssets().load<std::shared_ptr<const haylen::core::Json>>("json", "levels/forest.json");
+        static_cast<void>(*engine->getAssets().load<std::shared_ptr<const haylen::core::Json>>("json", "levels/forest.json"));
         FAIL() << "A synchronous load never waits for a download.";
     } catch (const std::runtime_error& error) {
         EXPECT_NE(std::string(error.what()).find("loadAsync"), std::string::npos) << error.what();
@@ -537,7 +537,7 @@ TEST(ContentDevelopmentTest, KeepsTheFilesThatDownloadOffTheDeviceUntilSomething
     EXPECT_EQ(content.getGeneration(), 0U);
     EXPECT_TRUE(content.isLocal("data/config.json"));
     EXPECT_FALSE(content.isLocal("levels/forest.json"));
-    EXPECT_THROW((void)*engine.getAssets().load<std::shared_ptr<const haylen::core::Json>>("json", "levels/forest.json"), std::runtime_error);
+    EXPECT_THROW(static_cast<void>(*engine.getAssets().load<std::shared_ptr<const haylen::core::Json>>("json", "levels/forest.json")), std::runtime_error);
     EXPECT_THROW(content.check([](std::optional<haylen::content::ContentManager::Update>, std::optional<haylen::content::Error>) {}), std::logic_error);
 
     bool brought = false;

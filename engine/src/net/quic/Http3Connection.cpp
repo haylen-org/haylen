@@ -227,7 +227,7 @@ void Http3Connection::readControl(Incoming& arrival) {
         }
 
         if (frame.type == Http3Wire::kGoawayFrame) {
-            (void)Http3Wire::readGoaway(frame.payload);
+            static_cast<void>(Http3Wire::readGoaway(frame.payload));
         }
     }
 }

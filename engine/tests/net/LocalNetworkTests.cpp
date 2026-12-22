@@ -145,7 +145,7 @@ TEST_F(LocalNetworkTest, DropsTheMessagesOnTheWayToAPlayerThatLeft) {
     std::vector<Peer> clients;
     clients.push_back(network->addPeer(Peer::Role::Client));
     network->advance(0.2);
-    (void)readTexts(server);
+    static_cast<void>(readTexts(server));
 
     clients[0].send(server.getLocalPlayer(), Peer::Channel::ReliableOrdered, PeerHarness::bytesOf("Late."));
     clients.clear();
@@ -154,19 +154,19 @@ TEST_F(LocalNetworkTest, DropsTheMessagesOnTheWayToAPlayerThatLeft) {
 }
 
 TEST_F(LocalNetworkTest, RefusesOptionsOutOfTheirRanges) {
-    EXPECT_EQ(refusalOf([] { (void)LocalNetwork::create({.latency = -1.0}); }), "A local network needs a latency and a jitter of 0 seconds or more.");
-    EXPECT_EQ(refusalOf([] { (void)LocalNetwork::create({.loss = 1.0F}); }), "A local network needs a loss from 0 up to below 1.");
-    EXPECT_EQ(refusalOf([] { (void)LocalNetwork::create({.maxUnreliableSize = 0}); }), "A local network needs messages of 1 byte or more on every channel.");
+    EXPECT_EQ(refusalOf([] { static_cast<void>(LocalNetwork::create({.latency = -1.0})); }), "A local network needs a latency and a jitter of 0 seconds or more.");
+    EXPECT_EQ(refusalOf([] { static_cast<void>(LocalNetwork::create({.loss = 1.0F})); }), "A local network needs a loss from 0 up to below 1.");
+    EXPECT_EQ(refusalOf([] { static_cast<void>(LocalNetwork::create({.maxUnreliableSize = 0})); }), "A local network needs messages of 1 byte or more on every channel.");
     const std::shared_ptr<LocalNetwork> network = LocalNetwork::create({});
     EXPECT_EQ(refusalOf([&network] { network->advance(-0.5); }), "A local network advances by a finite step of 0 seconds or more.");
 }
 
 TEST_F(LocalNetworkTest, HoldsAServerWithItsClientsOrMembers) {
     const std::shared_ptr<LocalNetwork> network = LocalNetwork::create({});
-    EXPECT_EQ(refusalOf([&network] { (void)network->addPeer(Peer::Role::Client); }), "A client joins a local network that holds a server, so add the server first.");
+    EXPECT_EQ(refusalOf([&network] { static_cast<void>(network->addPeer(Peer::Role::Client)); }), "A client joins a local network that holds a server, so add the server first.");
     const Peer server = network->addPeer(Peer::Role::Server);
-    EXPECT_EQ(refusalOf([&network] { (void)network->addPeer(Peer::Role::Server); }), "A local network holds one server at most.");
-    EXPECT_EQ(refusalOf([&network] { (void)network->addPeer(Peer::Role::Member); }), "A local network holds a server with its clients or members, never both.");
+    EXPECT_EQ(refusalOf([&network] { static_cast<void>(network->addPeer(Peer::Role::Server)); }), "A local network holds one server at most.");
+    EXPECT_EQ(refusalOf([&network] { static_cast<void>(network->addPeer(Peer::Role::Member)); }), "A local network holds a server with its clients or members, never both.");
 }
 
 TEST_F(LocalNetworkTest, SendsCarriesAndReceivesWithoutAllocatingOnceWarm) {
@@ -175,7 +175,7 @@ TEST_F(LocalNetworkTest, SendsCarriesAndReceivesWithoutAllocatingOnceWarm) {
     const Peer client = network->addPeer(Peer::Role::Client);
     const std::vector<std::byte> data = PeerHarness::bytesOf("A state of 32 bytes for a frame.");
     for (int warm = 0; warm < 4; ++warm) {
-        (void)exchange(*network, server, client, data);
+        static_cast<void>(exchange(*network, server, client, data));
     }
 
     const test::AllocationTracker tracker;

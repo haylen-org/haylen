@@ -105,7 +105,7 @@ TEST_F(ScriptInspectorTest, DescribesEveryTextAsWholeCharacters) {
     for (const haylen::debug::Inspector::Entry& entry : entries) {
         EXPECT_TRUE(haylen::core::Utf8::isValid(entry.key)) << entry.key;
         EXPECT_TRUE(haylen::core::Utf8::isValid(entry.value)) << entry.value;
-        EXPECT_NO_THROW((void)haylen::core::Json({{"key", entry.key}, {"value", entry.value}}).dump());
+        EXPECT_NO_THROW(static_cast<void>(haylen::core::Json({{"key", entry.key}, {"value", entry.value}}).dump()));
     }
 }
 
@@ -144,8 +144,8 @@ TEST_F(ScriptInspectorTest, ListsTheRootsOfPluginsInThePlaceOfTheRootsOfTheScrip
     EXPECT_EQ(fixture.lua("return describe('globals')"), "level:number:3:edit");
     EXPECT_EQ(fixture.lua("return run('set globals.level 7')"), "true Set \"globals.level\".");
     EXPECT_EQ(tanks->level, 7);
-    EXPECT_THROW((void)inspector.addRoot("globals", tanks), std::invalid_argument);
-    EXPECT_THROW((void)inspector.addRoot("objects", tanks), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(inspector.addRoot("globals", tanks)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(inspector.addRoot("objects", tanks)), std::invalid_argument);
 
     owner.end();
     EXPECT_NE(fixture.lua("return describe()").find("globals:table:"), std::string::npos);

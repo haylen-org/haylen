@@ -42,7 +42,7 @@ class XrTest : public ::testing::Test {
 
     // Adds the runtime to the registry of the engine, under the owner of the test, as a plugin adds its runtime.
     static void add(core::Engine& engine, test::TestXrRuntime& runtime) {
-        (void)engine.getClient<RuntimesClient>().add(runtime.getClient(), 0);
+        static_cast<void>(engine.getClient<RuntimesClient>().add(runtime.getClient(), 0));
     }
 
     // Keeps the states that the bus publishes for the sessions.
@@ -85,7 +85,7 @@ TEST_F(XrTest, OpensAnInlineSessionWhoseOneViewFillsTheWindowAndFollowsTheApp) {
     EXPECT_FLOAT_EQ(view.fov.z - view.fov.w, 1.5707963F);
     EXPECT_TRUE(session->isShown());
     EXPECT_TRUE(session->locate(Session::Space::Local).tracked);
-    EXPECT_THROW((void)session->locate(Session::Space::Stage), core::ContractError);
+    EXPECT_THROW(static_cast<void>(session->locate(Session::Space::Stage)), core::ContractError);
     EXPECT_TRUE(session->getFrameRates().empty());
 
     engine.handleEvent({.type = platform::Event::Type::FocusLost});
@@ -233,7 +233,7 @@ TEST_F(XrTest, TakesOutAnExtensionThatFailsAFrameAndReportsWhy) {
     runtime.grant(Session::Mode::ImmersiveVr);
     add(engine, runtime);
     test::TestXrExtension extension;
-    (void)engine.getClient<ExtensionsClient>().add(extension.getClient(), 0);
+    static_cast<void>(engine.getClient<ExtensionsClient>().add(extension.getClient(), 0));
     request(engine, {.mode = Session::Mode::ImmersiveVr});
     test::TestXrRuntime::Session* provided = runtime.getSession();
     ASSERT_NE(provided, nullptr);
@@ -568,7 +568,7 @@ TEST_F(XrTest, MeasuresTheBoundsOfTheAreaAndTellsWhenTheHeadCrossesThem) {
     runtime.bounds.clear();
     provided->reportBounds();
     EXPECT_EQ(areas, (std::vector<float>{6.0F, 0.0F}));
-    EXPECT_THROW((void)session->getBoundsDistance({}), std::logic_error);
+    EXPECT_THROW(static_cast<void>(session->getBoundsDistance({})), std::logic_error);
 }
 
 // A session whose owner ended lets its runtime go in the next frame, and nothing of it stays with the engine.

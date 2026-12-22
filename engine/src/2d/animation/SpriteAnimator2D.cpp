@@ -37,7 +37,7 @@ const SpriteAnimation2D& SpriteAnimator2D::getAnimation(std::string_view name) c
 }
 
 void SpriteAnimator2D::play(std::string_view name, bool restart) {
-    (void)getAnimation(name);
+    static_cast<void>(getAnimation(name));
     pending.clear();
 
     if (current == name && !restart) {
@@ -55,7 +55,7 @@ void SpriteAnimator2D::play(std::string_view name, bool restart) {
 }
 
 void SpriteAnimator2D::queue(std::string_view name) {
-    (void)getAnimation(name);
+    static_cast<void>(getAnimation(name));
 
     if (current.empty() || isFinished()) {
         play(name, true);

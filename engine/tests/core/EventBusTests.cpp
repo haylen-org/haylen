@@ -174,7 +174,7 @@ TEST_F(EventBusTest, OwnersClearAndStatistics) {
     EXPECT_FALSE(kept.isConnected());
 
     // A rejected listener leaves no event type behind in the statistics.
-    EXPECT_THROW((void)bus.on<Loaded>({}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(bus.on<Loaded>({})), std::invalid_argument);
     bus.readTopics(topics);
     ASSERT_EQ(topics.size(), 1U);
     EXPECT_EQ(topics[0].name, "testDamage");
@@ -200,21 +200,21 @@ TEST_F(EventBusTest, EventsOfCppTypesReachEveryListenerPastAFailure) {
     calls.clear();
     bus.on(published, failing(calls, "failing"), {.priority = 1});
     bus.on(published, [&](EventBus::Event&) { calls.emplace_back("heard"); });
-    EXPECT_THROW((void)bus.emit(published, nullptr), std::runtime_error);
+    EXPECT_THROW(static_cast<void>(bus.emit(published, nullptr)), std::runtime_error);
     EXPECT_EQ(calls, (std::vector<std::string>{"failing", "heard"}));
 
     const TypeDescriptor& declared = registry.add(TypeDescriptor::Definition{.name = "TestScripted", .category = TypeDescriptor::Category::Event, .origin = TypeDescriptor::Origin::Script});
     calls.clear();
     bus.on(declared, failing(calls, "failing"), {.priority = 1});
     bus.on(declared, [&](EventBus::Event&) { calls.emplace_back("skipped"); });
-    EXPECT_THROW((void)bus.emit(declared, nullptr), std::runtime_error);
+    EXPECT_THROW(static_cast<void>(bus.emit(declared, nullptr)), std::runtime_error);
     EXPECT_EQ(calls, (std::vector<std::string>{"failing"}));
 }
 
 TEST_F(EventBusTest, RefusesTypesThatAreNotRegisteredEvents) {
-    EXPECT_THROW((void)bus.on<Unregistered>([](const Unregistered&, EventBus::Event&) {}), std::logic_error);
-    EXPECT_THROW((void)bus.emit(Unregistered{}), std::logic_error);
-    EXPECT_THROW((void)bus.on<Settings>([](const Settings&, EventBus::Event&) {}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(bus.on<Unregistered>([](const Unregistered&, EventBus::Event&) {})), std::logic_error);
+    EXPECT_THROW(static_cast<void>(bus.emit(Unregistered{})), std::logic_error);
+    EXPECT_THROW(static_cast<void>(bus.on<Settings>([](const Settings&, EventBus::Event&) {})), std::invalid_argument);
 }
 
 // The listeners of the engine hear many events in every frame, so an emit to them allocates nothing, with channels, priorities, filters and consumption.

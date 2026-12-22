@@ -189,7 +189,7 @@ std::uint32_t GpuEmitter2D::appendColors(std::vector<std::uint32_t>& words, std:
     const auto first = static_cast<std::uint32_t>(words.size());
     for (const math::Color& color : colors) {
         const std::array<float, 4> channels{color.r, color.g, color.b, color.a};
-        (void)append(words, channels);
+        static_cast<void>(append(words, channels));
     }
 
     return first;
@@ -295,7 +295,7 @@ std::vector<std::uint32_t> GpuEmitter2D::makeInputs(const EmitterConfig& config,
     words[70] = static_cast<std::uint32_t>(words.size());
     for (const EmitterConfig::Attractor& attractor : config.attractors) {
         const std::array<float, 5> values{attractor.position.x, attractor.position.y, attractor.strength, attractor.radius, attractor.killRadius};
-        (void)append(words, values);
+        static_cast<void>(append(words, values));
         words.push_back(attractor.space == EmitterConfig::Attractor::Space::World ? 1U : 0U);
     }
 
@@ -346,7 +346,7 @@ std::vector<std::uint32_t> GpuEmitter2D::makeInputs(const EmitterConfig& config,
         const std::size_t room = planned.subCapacities[index];
         words.insert(words.end(), {static_cast<std::uint32_t>(sub.trigger), static_cast<std::uint32_t>(std::min<std::size_t>(sub.count.min, room)), static_cast<std::uint32_t>(std::min<std::size_t>(sub.count.max, room))});
         const std::array<float, 3> values{sub.rate, sub.probability, sub.inheritVelocity};
-        (void)append(words, values);
+        static_cast<void>(append(words, values));
         words.insert(words.end(), {sub.inheritColor ? 1U : 0U, static_cast<std::uint32_t>(room), static_cast<std::uint32_t>(firstRecord), 0U, 0U, 0U});
         firstRecord += room;
     }

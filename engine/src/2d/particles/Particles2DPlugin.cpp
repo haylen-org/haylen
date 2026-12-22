@@ -44,7 +44,7 @@ void Particles2DPlugin::define(core::PluginDefinition& definition) {
 
 // The texture options a caller passes stay as given, so they win over the options of the effect file only where they name a key.
 core::Json Particles2DPlugin::normalizeEffectOptions(const core::Json& options) {
-    (void)graphics::TextureAssetOptions::read(options);
+    static_cast<void>(graphics::TextureAssetOptions::read(options));
     return options;
 }
 
@@ -110,7 +110,7 @@ void Particles2DPlugin::start(core::Engine& engine) {
         .name = "imageShape2d",
         .options = {"source", "alphaThreshold"},
         .normalize = [](const core::Json& options) {
-            (void)shapeOptionsFromJson(options);
+            static_cast<void>(shapeOptionsFromJson(options));
             return options;
         },
         .decode = [&decoders](assets::Manager::Request& request) {

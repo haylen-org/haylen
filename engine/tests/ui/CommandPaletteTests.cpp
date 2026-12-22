@@ -81,7 +81,7 @@ class CommandPaletteTest : public ::testing::Test, public test::UiFixture {
 
     [[nodiscard]] std::string problem(const std::string& properties) {
         try {
-            (void)getUi().createGui(core::Json::parse(R"({"kind": "commandPalette", )" + properties + "}"));
+            static_cast<void>(getUi().createGui(core::Json::parse(R"({"kind": "commandPalette", )" + properties + "}")));
         } catch (const std::invalid_argument& error) {
             return error.what();
         }

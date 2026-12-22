@@ -34,7 +34,7 @@ TEST_F(AssetReloadTest, UpdatesTexturesInPlaceAndDropsOtherAssets) {
     EXPECT_EQ(assets.reload("missing.png"), haylen::assets::Manager::Reload{});
 
     fixture.package().setFile("content/hero.png", test::TestFiles::bytes("broken"));
-    EXPECT_THROW((void)assets.reload("hero.png"), std::runtime_error);
+    EXPECT_THROW(static_cast<void>(assets.reload("hero.png")), std::runtime_error);
 }
 
 TEST_F(AssetReloadTest, UpdatesJsonInPlaceAndAnnouncesStaleAssets) {

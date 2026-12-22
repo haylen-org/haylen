@@ -51,10 +51,10 @@ TEST_F(NineSlice2DTest, BuildsPiecesFromBorders) {
 
 TEST_F(NineSlice2DTest, RejectsBordersThatDoNotFitTheirSource) {
     const graphics::Texture texture = makeTexture(30, 20);
-    EXPECT_THROW((void)NineSlice::fromBorders(texture, {}, {16.0F, 0.0F, 16.0F, 0.0F}), std::invalid_argument);
-    EXPECT_THROW((void)NineSlice::fromBorders(texture, {0.0F, 0.0F, 10.0F, 10.0F}, {0.0F, 6.0F, 0.0F, 6.0F}), std::invalid_argument);
-    EXPECT_THROW((void)NineSlice::fromBorders(texture, {}, {-1.0F, 0.0F, 0.0F, 0.0F}), std::invalid_argument);
-    EXPECT_NO_THROW((void)NineSlice::fromBorders(texture, {}, {15.0F, 10.0F, 15.0F, 10.0F}));
+    EXPECT_THROW(static_cast<void>(NineSlice::fromBorders(texture, {}, {16.0F, 0.0F, 16.0F, 0.0F})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(NineSlice::fromBorders(texture, {0.0F, 0.0F, 10.0F, 10.0F}, {0.0F, 6.0F, 0.0F, 6.0F})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(NineSlice::fromBorders(texture, {}, {-1.0F, 0.0F, 0.0F, 0.0F})), std::invalid_argument);
+    EXPECT_NO_THROW(static_cast<void>(NineSlice::fromBorders(texture, {}, {15.0F, 10.0F, 15.0F, 10.0F})));
 }
 
 // Separate pieces of different sizes, such as those an atlas packs, give each side the size of its largest piece.

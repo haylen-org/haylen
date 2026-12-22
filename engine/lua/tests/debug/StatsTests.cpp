@@ -502,8 +502,8 @@ TEST(StatsTest, StartsWithTheModeOfHaylenJson) {
     EXPECT_EQ(plugin.getStatsMode(), haylen::debug::StatsDisplay::Mode::Compact);
     EXPECT_TRUE(plugin.hasObjectEvents());
     EXPECT_EQ(fixture.engine().getConfig().toJson()["debug"]["stats"], "compact");
-    EXPECT_THROW((void)haylen::core::AppConfig::fromJson(haylen::core::Json::parse(R"({"debug": {"stats": "loud"}})")), std::invalid_argument);
-    EXPECT_THROW((void)haylen::core::AppConfig::fromJson(haylen::core::Json::parse(R"({"debug": {"graphs": true}})")), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(haylen::core::AppConfig::fromJson(haylen::core::Json::parse(R"({"debug": {"stats": "loud"}})"))), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(haylen::core::AppConfig::fromJson(haylen::core::Json::parse(R"({"debug": {"graphs": true}})"))), std::invalid_argument);
     EXPECT_EQ(haylen::core::EnumNames<haylen::debug::StatsDisplay::Mode>::name(haylen::debug::StatsDisplay::Mode::Full), "full");
     EXPECT_EQ(haylen::core::EnumNames<haylen::debug::StatsDisplay::Mode>::fromName("off"), haylen::debug::StatsDisplay::Mode::Off);
     EXPECT_EQ(plugin.getStatsDisplay().getItems(), haylen::debug::StatsDisplay::getDefaultItems());
@@ -515,7 +515,7 @@ TEST(StatsTest, StartsWithTheItemsOfHaylenJson) {
     haylen::debug::StatsDisplay& display = picked.engine().getService<haylen::debug::DebugPlugin>().getStatsDisplay();
     EXPECT_EQ(display.getItems(), (std::vector<std::string>{"physics3d", "frameRate", "Enemies"}));
     EXPECT_EQ(picked.engine().getConfig().toJson()["debug"]["statsItems"], haylen::core::Json::parse(R"(["physics3d", "frameRate", "Enemies"])"));
-    EXPECT_THROW((void)haylen::core::AppConfig::fromJson(haylen::core::Json::parse(R"({"debug": {"statsItems": [""]}})")), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(haylen::core::AppConfig::fromJson(haylen::core::Json::parse(R"({"debug": {"statsItems": [""]}})"))), std::invalid_argument);
     EXPECT_EQ(haylen::core::EnumNames<haylen::debug::StatsDisplay::Item>::fromName("particles2d"), haylen::debug::StatsDisplay::Item::Particles2D);
     EXPECT_EQ(haylen::core::EnumNames<haylen::debug::StatsDisplay::Item>::name(haylen::debug::StatsDisplay::Item::DrawCalls), "drawCalls");
 }

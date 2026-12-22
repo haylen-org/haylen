@@ -51,7 +51,7 @@ class AudioComponents3DTest : public ::testing::Test {
 // The listener stands at the first node that holds one and faces the `-z` of the node, and it measures its velocity from the motion of the node over the frame.
 TEST_F(AudioComponents3DTest, PlacesTheListenerAtItsNode) {
     Node3D head = tree->add({.position = {1.0F, 2.0F, 3.0F}, .rotation = math::Quat::fromAxisAngle(math::Vec3::up(), math::Math::kHalfPi)});
-    (void)head.addComponent(findType("listener3d"));
+    static_cast<void>(head.addComponent(findType("listener3d")));
     fixture.frames(1);
 
     const audio::Listener& placed = mixer().getListener();
@@ -113,8 +113,8 @@ TEST_F(AudioComponents3DTest, BeginsASoundAtItsStartTime) {
 
 TEST_F(AudioComponents3DTest, RefusesSoundsThatCannotPlay) {
     Node3D radio = tree->add({});
-    EXPECT_THROW((void)radio.addComponent(findType("sound3d"), core::Json{{"bus", "radio"}}), std::invalid_argument);
-    EXPECT_THROW((void)radio.addComponent(findType("sound3d"), core::Json{{"outerGain", 2.0}}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(radio.addComponent(findType("sound3d"), core::Json{{"bus", "radio"}})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(radio.addComponent(findType("sound3d"), core::Json{{"outerGain", 2.0}})), std::invalid_argument);
 }
 
 } // namespace haylen::nodes3d

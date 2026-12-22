@@ -131,7 +131,7 @@ void MixerService::pump(PumpedStream& pumped) {
     }
 
     const std::uint64_t frames = pumped.source->read(std::span<float>(pumpBlock).first(room * channels));
-    (void)pumped.ring->push(std::span<const float>(pumpBlock).first(static_cast<std::size_t>(frames) * channels));
+    static_cast<void>(pumped.ring->push(std::span<const float>(pumpBlock).first(static_cast<std::size_t>(frames) * channels)));
 }
 
 void MixerService::stopMusic(float fadeOut) {

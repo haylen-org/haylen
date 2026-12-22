@@ -75,13 +75,13 @@ class GpuSimulation2DTest : public ::testing::Test {
     // Draws the emitters in a lit world canvas and returns the dispatches and the indirect draws of the frame.
     [[nodiscard]] std::pair<int, int> drawFrame(const std::vector<const Emitter*>& emitters) {
         // clang-format off
-        (void)test::FrameRenderer::renderOnce(*fixture, [&emitters](core::Engine& engine) {
+        static_cast<void>(test::FrameRenderer::renderOnce(*fixture, [&emitters](core::Engine& engine) {
             graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
             renderer.beginWorld(graphics2d::Camera{}, {.ambientLight = math::Color{0.2F, 0.2F, 0.3F, 1.0F}});
             for (const Emitter* emitter : emitters) {
                 emitter->draw(renderer);
             }
-        });
+        }));
         // clang-format on
         EXPECT_EQ(fixture->engine().getError(), nullptr);
         const gpu::NullDevice::FrameRecord& frame = fixture->device().getGpu().getLastFrame();
@@ -107,8 +107,8 @@ TEST_F(GpuSimulation2DTest, DispatchesTheStepsOfAnEmitterAndDrawsItsParticlesInd
 
     emitter.update(0.1F);
     EXPECT_EQ(drawFrame({&emitter}), std::make_pair(8, 1));
-    EXPECT_THROW((void)emitter.getPositions(), std::logic_error);
-    EXPECT_THROW((void)emitter.getParticle(0), std::logic_error);
+    EXPECT_THROW(static_cast<void>(emitter.getPositions()), std::logic_error);
+    EXPECT_THROW(static_cast<void>(emitter.getParticle(0)), std::logic_error);
 
     // The null device counts no particle, so once its count arrives the emitter holds none and stays alive only while it emits.
     emitter.emitting = false;
@@ -122,7 +122,7 @@ TEST_F(GpuSimulation2DTest, DispatchesTheStepsOfAnEmitterAndDrawsItsParticlesInd
 TEST_F(GpuSimulation2DTest, RunsEveryBuiltInModuleOnTheGpu) {
     start();
     auto world = std::make_shared<physics2d::World2D>(physics2d::WorldSettings2D{}, backend);
-    (void)world->addBody({.type = physics2d::Body2D::Type::Static, .shape = physics2d::CollisionShape2D::make(physics2d::CollisionShape2D::Box{{20.0F, 400.0F}}), .position = {100.0F, 0.0F}});
+    static_cast<void>(world->addBody({.type = physics2d::Body2D::Type::Static, .shape = physics2d::CollisionShape2D::make(physics2d::CollisionShape2D::Box{{20.0F, 400.0F}}), .position = {100.0F, 0.0F}}));
     const auto spark = std::make_shared<EmitterConfig>(EmitterConfig{.texture = texture(), .rate = 0.0F, .maxParticles = 64, .lifetime = {0.5F, 0.5F}});
     Emitter emitter = makeEmitter({.texture = texture(), .rate = 0.0F, .maxParticles = 32, .lifetime = {0.2F, 0.2F}, .speed = {400.0F, 400.0F}, .direction = 0.0F, .collision = {.type = EmitterConfig::Collision::Type::World}, .particleOrder = EmitterConfig::ParticleOrder::NewestFirst, .subEmitters = {{.config = spark, .trigger = EmitterConfig::SubEmitter::Trigger::Death, .count = {2, 2}}}, .trail = {.length = 4}, .particleLights = EmitterConfig::ParticleLights{.max = 8}});
     emitter.setCollisionWorld(world);
@@ -140,9 +140,9 @@ TEST_F(GpuSimulation2DTest, RunsEveryBuiltInModuleOnTheGpu) {
 TEST_F(GpuSimulation2DTest, RunsTheComputeProgramsOfTheModulesOfPlugins) {
     start();
     const ModulesClient modules = fixture->engine().getClient<ModulesClient>();
-    (void)modules.add("test.wind", wind.getClient(), 0);
+    static_cast<void>(modules.add("test.wind", wind.getClient(), 0));
     try {
-        (void)makeEmitter({.texture = texture(), .modules = {plugin().findModule("test.wind")}});
+        static_cast<void>(makeEmitter({.texture = texture(), .modules = {plugin().findModule("test.wind")}}));
         ADD_FAILURE() << "An emitter on the GPU took a module without a compute program.";
     } catch (const std::invalid_argument& error) {
         EXPECT_NE(std::string_view(error.what()).find("The particle module \"test.wind\" of the plugin \"test\" gives no compute program"), std::string_view::npos) << error.what();
@@ -167,7 +167,7 @@ TEST_F(GpuSimulation2DTest, SimulatesOnTheCpuWhereTheDeviceRunsNoComputePrograms
     start({.gpuDevice = makeDevice});
     const std::shared_ptr<GpuSimulation2D>& simulation = plugin().getGpuSimulation();
     EXPECT_FALSE(simulation->isAvailable());
-    EXPECT_THROW((void)simulation->getProgram(GpuSimulation2D::Program::Simulate), std::logic_error);
+    EXPECT_THROW(static_cast<void>(simulation->getProgram(GpuSimulation2D::Program::Simulate)), std::logic_error);
 
     const graphics::Texture white = texture();
     Emitter emitter({.texture = white, .rate = 100.0F, .simulation = EmitterConfig::Simulation::Gpu, .lifetime = {1.0F, 1.0F}}, 3, simulation);

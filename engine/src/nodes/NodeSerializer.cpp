@@ -59,7 +59,7 @@ void NodeSerializer::validateNode(const core::Json& description, const std::stri
         throw std::invalid_argument(describe(path, "name") + " must be a string.");
     }
 
-    (void)DescriptionReader::flag(description, "enabled", true, path);
+    static_cast<void>(DescriptionReader::flag(description, "enabled", true, path));
     if (const auto tags = description.find("tags"); tags != description.end() && (!tags->is_array() || !std::ranges::all_of(*tags, [](const core::Json& tag) { return tag.is_string(); }))) {
         throw std::invalid_argument(describe(path, "tags") + " must be a list of strings.");
     }
@@ -90,7 +90,7 @@ Node NodeSerializer::load(NodeTree& tree, const Node& parent, const core::Json& 
     }
 
     if (parent.isValid()) {
-        (void)tree.check(parent);
+        static_cast<void>(tree.check(parent));
     }
 
     checkNode(tree, description, pathOf(description, {}), types);
@@ -141,7 +141,7 @@ void NodeSerializer::checkComponents(const NodeTree& tree, const core::Json& com
                 throw std::invalid_argument("The \"" + name + "\" component of the node \"" + path + "\" has no option \"" + key + "\".");
             }
 
-            (void)PropertyJson::read(name, *property, value);
+            static_cast<void>(PropertyJson::read(name, *property, value));
         }
     }
 }
@@ -174,7 +174,7 @@ Node NodeSerializer::loadNode(NodeTree& tree, const Node& parent, const core::Js
 
         if (const auto children = description.find("children"); children != description.end()) {
             for (const core::Json& child : *children) {
-                (void)loadNode(tree, node, child, types);
+                static_cast<void>(loadNode(tree, node, child, types));
             }
         }
     } catch (...) {

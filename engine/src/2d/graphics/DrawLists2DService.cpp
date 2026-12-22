@@ -47,7 +47,7 @@ HaylenHandle DrawLists2DService::create(HaylenOwner owner, const DrawLists2DClie
 }
 
 void DrawLists2DService::release(HaylenHandle list) {
-    (void)find(list);
+    static_cast<void>(find(list));
     lists.erase(list);
 }
 

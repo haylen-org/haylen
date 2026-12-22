@@ -155,8 +155,8 @@ TEST_F(OverlapWorld2DTest, RestsAPairForItsTicksAndKeepsTheOrderOfEntities) {
     EXPECT_EQ(contacts.back().source, fourth);
     EXPECT_THROW(world.place(99, {}, 0.0F, false, 1), std::out_of_range);
     EXPECT_THROW(world.place(second, {}, 0.0F, false, 9), std::out_of_range);
-    EXPECT_THROW((void)world.defineSet(std::vector{OverlapWorld::Box{.rect = {0.0F, 0.0F, 0.0F, 4.0F}}}), std::invalid_argument);
-    EXPECT_THROW((void)world.defineSet(std::vector{OverlapWorld::Box{.rect = {0.0F, 0.0F, 4.0F, 4.0F}, .kind = 2}}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(world.defineSet(std::vector{OverlapWorld::Box{.rect = {0.0F, 0.0F, 0.0F, 4.0F}}})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(world.defineSet(std::vector{OverlapWorld::Box{.rect = {0.0F, 0.0F, 4.0F, 4.0F}, .kind = 2}})), std::invalid_argument);
 }
 
 TEST_F(OverlapWorld2DTest, TheHashGridFindsTheSameContactsAsEveryPair) {

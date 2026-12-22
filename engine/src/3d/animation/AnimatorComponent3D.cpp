@@ -618,12 +618,12 @@ void AnimatorComponent3D::Animator::crossfade(std::string_view name, const Anima
 
 void AnimatorComponent3D::Animator::connect(ClipPlayer3D& played) {
     // clang-format off
-    (void)played.eventFired.connect([events = &passed, held = listeners, started = &played](const animation::Event& event) {
+    static_cast<void>(played.eventFired.connect([events = &passed, held = listeners, started = &played](const animation::Event& event) {
         events->push_back({.listeners = held, .clip = started->getClipPointer(), .event = &event});
-    });
-    (void)played.completed.connect([events = &passed, held = listeners, started = &played](const animation::Event& ended) {
+    }));
+    static_cast<void>(played.completed.connect([events = &passed, held = listeners, started = &played](const animation::Event& ended) {
         events->push_back({.listeners = held, .clip = started->getClipPointer(), .event = nullptr, .time = ended.time});
-    });
+    }));
     // clang-format on
 }
 
@@ -968,16 +968,16 @@ AnimatorComponent3D::TreeLeaf& AnimatorComponent3D::Animator::addTreeLeaf(std::u
     leaf->player = std::make_unique<ClipPlayer3D>(std::move(played), ClipPlayer3D::Options{});
     TreeLeaf* listened = leaf.get();
     // clang-format off
-    (void)leaf->player->eventFired.connect([events = &passed, held = listeners, listened](const animation::Event& event) {
+    static_cast<void>(leaf->player->eventFired.connect([events = &passed, held = listeners, listened](const animation::Event& event) {
         if (listened->reports) {
             events->push_back({.listeners = held, .clip = listened->player->getClipPointer(), .event = &event});
         }
-    });
-    (void)leaf->player->completed.connect([events = &passed, held = listeners, listened](const animation::Event& ended) {
+    }));
+    static_cast<void>(leaf->player->completed.connect([events = &passed, held = listeners, listened](const animation::Event& ended) {
         if (listened->reports) {
             events->push_back({.listeners = held, .clip = listened->player->getClipPointer(), .event = nullptr, .time = ended.time});
         }
-    });
+    }));
     // clang-format on
     bindTreeLeaf(*leaf);
     treeLeaves.push_back(std::move(leaf));
@@ -1282,7 +1282,7 @@ std::size_t AnimatorComponent3D::Animator::componentsOf(const Clip3D& played, co
 void AnimatorComponent3D::Animator::checkTracks(const Clip3D& played) const {
     for (const Track3D& track : played.getTracks()) {
         if (!partOf(track) && animation->hasTrack(track.getProperty())) {
-            (void)componentsOf(played, track);
+            static_cast<void>(componentsOf(played, track));
         }
     }
 }

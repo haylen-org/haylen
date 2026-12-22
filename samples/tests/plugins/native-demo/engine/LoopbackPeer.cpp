@@ -39,9 +39,7 @@ std::uint32_t LoopbackPeer::getPeerRole(void* self) noexcept {
     return static_cast<const LoopbackPeer*>(self)->role;
 }
 
-std::uint64_t LoopbackPeer::getMaxMessageSize(void* self, std::uint32_t channel) noexcept {
-    static_cast<void>(self);
-    static_cast<void>(channel);
+std::uint64_t LoopbackPeer::getMaxMessageSize(void*, std::uint32_t) noexcept {
     return kMaxMessageSize;
 }
 

@@ -144,7 +144,7 @@ void SessionService::publish() {
 
     const std::string_view category = core::EnumNames<Session::Category>::name(state.category);
     const std::string_view yieldName = core::EnumNames<Session::Yield>::name(yield);
-    (void)SessionClient::AudioSessionChanged::emit(events, changedType, {.active = state.active, .category = category, .record = state.record, .voice = state.voice, .mixWithOthers = state.mixWithOthers, .yield = yieldName}, "");
+    static_cast<void>(SessionClient::AudioSessionChanged::emit(events, changedType, {.active = state.active, .category = category, .record = state.record, .voice = state.voice, .mixWithOthers = state.mixWithOthers, .yield = yieldName}, ""));
 }
 
 } // namespace haylen::audio

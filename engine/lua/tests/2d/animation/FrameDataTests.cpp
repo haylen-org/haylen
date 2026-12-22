@@ -89,13 +89,13 @@ TEST_F(FrameData2DTest, RefusesFramesOutsideTheImageOfTheAtlas) {
         return haylen::animation2d::SpriteAtlas::parse(nlohmann::ordered_json::parse(std::string(R"({"frames": {"grip": {"frame": )") + frame + "}}}"), texture);
     };
     // clang-format on
-    EXPECT_NO_THROW((void)parse(R"({"x": 32, "y": 0, "w": 32, "h": 32})"));
+    EXPECT_NO_THROW(static_cast<void>(parse(R"({"x": 32, "y": 0, "w": 32, "h": 32})")));
 
     for (const char* frame : {R"({"x": 32, "y": 2, "w": 32, "h": 32})", R"({"x": 40, "y": 0, "w": 32, "h": 32})", R"({"x": -1, "y": 0, "w": 8, "h": 8})", R"({"x": 0, "y": 0, "w": 0, "h": 8})"}) {
         SCOPED_TRACE(frame);
 
         try {
-            (void)parse(frame);
+            static_cast<void>(parse(frame));
             ADD_FAILURE() << "The atlas took a frame outside its image.";
         } catch (const std::invalid_argument& error) {
             EXPECT_STREQ(error.what(), "The frame \"grip\" of the atlas must lie inside its image of 64 by 32 pixels, with an area.");

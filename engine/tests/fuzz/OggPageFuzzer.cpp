@@ -15,10 +15,10 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     static constexpr std::array<std::uint64_t, 6> kFrames{0, 1, 4096, 1'000'000, 0x7FFFFFFF, std::uint64_t{1} << 40U};
     auto bytes = std::make_shared<const std::vector<std::uint8_t>>(data, data + size);
     haylen::io::MemoryReader reader(bytes);
-    (void)haylen::audio::OggPageIndex::startsWith(reader, kVorbis);
+    static_cast<void>(haylen::audio::OggPageIndex::startsWith(reader, kVorbis));
 
     haylen::audio::OggPageIndex recorded(reader);
-    (void)recorded.readLength();
+    static_cast<void>(recorded.readLength());
     recorded.restart(0);
     recorded.record(0, *bytes);
 

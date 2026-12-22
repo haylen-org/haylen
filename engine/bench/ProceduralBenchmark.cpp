@@ -26,29 +26,29 @@ class ProceduralBenchmark final {
         // clang-format off
         BenchmarkTable::measure("Wave function collapse 64x64, 3 tiles", 10, [&coast] {
             math::Random random(1);
-            (void)procedural2d::WaveFunctionCollapse::generate(coast, {.width = 64, .height = 64}, random);
+            static_cast<void>(procedural2d::WaveFunctionCollapse::generate(coast, {.width = 64, .height = 64}, random));
         });
         BenchmarkTable::measure("Poisson disk 2048x2048, distance 16", 10, [] {
             math::Random random(2);
-            (void)math::PoissonDisk2D::sample({.area = {0.0F, 0.0F, 2048.0F, 2048.0F}, .minimumDistance = 16.0F}, random);
+            static_cast<void>(math::PoissonDisk2D::sample({.area = {0.0F, 0.0F, 2048.0F, 2048.0F}, .minimumDistance = 16.0F}, random));
         });
         BenchmarkTable::measure("Poisson disk 2048x2048, distance 16 to 64", 10, [] {
             math::Random random(3);
             math::PoissonDisk2D::Options options{.area = {0.0F, 0.0F, 2048.0F, 2048.0F}, .minimumDistance = 16.0F, .maximumDistance = 64.0F};
             options.distance = [](math::Vec2 point) { return 16.0F + point.x / 2048.0F * 48.0F; };
-            (void)math::PoissonDisk2D::sample(options, random);
+            static_cast<void>(math::PoissonDisk2D::sample(options, random));
         });
         BenchmarkTable::measure("Scatter random 4096x4096, 0.001 per unit", 10, [] {
             math::Random random(4);
-            (void)procedural2d::Scatter::generate(procedural2d::Region::rect({0.0F, 0.0F, 4096.0F, 4096.0F}), {.density = 0.001F, .weights = {1.0F, 2.0F, 3.0F}}, random);
+            static_cast<void>(procedural2d::Scatter::generate(procedural2d::Region::rect({0.0F, 0.0F, 4096.0F, 4096.0F}), {.density = 0.001F, .weights = {1.0F, 2.0F, 3.0F}}, random));
         });
         // clang-format on
 
         const std::vector<float> field = noiseField(1024);
-        BenchmarkTable::measure("Marching squares 1024x1024 noise field", 10, [&field] { (void)math::MarchingSquares::trace(field, 1024, 1024, {.threshold = 0.0F}); });
+        BenchmarkTable::measure("Marching squares 1024x1024 noise field", 10, [&field] { static_cast<void>(math::MarchingSquares::trace(field, 1024, 1024, {.threshold = 0.0F})); });
 
         const std::vector<math::Vec2> points = randomPoints(100000);
-        BenchmarkTable::measure("Delaunay 100000 points", 5, [&points] { (void)math::Delaunay2D(points); });
+        BenchmarkTable::measure("Delaunay 100000 points", 5, [&points] { static_cast<void>(math::Delaunay2D(points)); });
 
         measureTerrain();
         return 0;
@@ -104,7 +104,7 @@ class ProceduralBenchmark final {
         // clang-format off
         BenchmarkTable::measureCold("Terrain fill and build 513x257, 128 chunks", 1, [&terrain, &ground] {
             terrain.fill(ground);
-            (void)terrain.update();
+            static_cast<void>(terrain.update());
         });
         // clang-format on
 
@@ -112,7 +112,7 @@ class ProceduralBenchmark final {
         // clang-format off
         BenchmarkTable::measure("Terrain carve radius 24 and update", 200, [&terrain, &random] {
             terrain.carve(math::Circle2D{{random.range(100.0F, 1948.0F), random.range(300.0F, 900.0F)}, 24.0F});
-            (void)terrain.update();
+            static_cast<void>(terrain.update());
         });
         // clang-format on
     }

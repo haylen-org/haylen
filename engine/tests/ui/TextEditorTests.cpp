@@ -103,11 +103,11 @@ TEST_F(TextEditorTest, LaysOutOnlyTheLinesAroundTheOnesThatShow) {
     const std::size_t shown = countDrawnLines();
     EXPECT_GT(shown, 5U);
     EXPECT_LT(shown, 100U);
-    EXPECT_NO_THROW((void)findDrawnText(getUi(), "Line 1"));
+    EXPECT_NO_THROW(static_cast<void>(findDrawnText(getUi(), "Line 1")));
 
     run(*gui, "goToLine", {{"line", 90000}});
     frames(2);
-    EXPECT_NO_THROW((void)findDrawnText(getUi(), "Line 90000"));
+    EXPECT_NO_THROW(static_cast<void>(findDrawnText(getUi(), "Line 90000")));
     EXPECT_LT(countDrawnLines(), 100U);
 }
 
@@ -249,7 +249,7 @@ TEST_F(TextEditorTest, SearchesALongDocumentOnTheTaskPool) {
         frames();
     }
 
-    ASSERT_NO_THROW((void)findLastEvent("search"));
+    ASSERT_NO_THROW(static_cast<void>(findLastEvent("search")));
     EXPECT_EQ(findLastEvent("search").value.at("count"), 11);
 
     run(*gui, "focus");

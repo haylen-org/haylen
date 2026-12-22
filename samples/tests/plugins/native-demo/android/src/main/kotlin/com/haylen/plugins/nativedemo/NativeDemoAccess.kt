@@ -65,7 +65,7 @@ class NativeDemoAccess(private val context: HaylenPluginContext) {
     }
 
     // Fails with the code `unsupported` where the device or the project lacks what the capability needs, and with the code `denied` where the person has not allowed it.
-    fun check(name: String) {
+    fun checkPermission(name: String) {
         val capability = capabilities.first { it.name == name }
         requireSupported(capability)
         if (!capability.held(context.application())) {
@@ -86,7 +86,7 @@ class NativeDemoAccess(private val context: HaylenPluginContext) {
 
     // The answer of the dialog counts only through the state that the app holds after it, which also covers the notifications that the settings turned off.
     private fun answer(capability: Capability): JSONObject {
-        check(capability.name)
+        checkPermission(capability.name)
         return JSONObject().put("capability", capability.name).put("granted", true).put("language", LANGUAGE)
     }
 

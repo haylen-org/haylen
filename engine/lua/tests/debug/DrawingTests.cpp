@@ -79,12 +79,12 @@ TEST_F(DebugDrawingTest, RunsTheDrawersOfTheDrawingsThatAreOnInEveryCanvas) {
     haylen::core::Connection drawer = plugin.addDrawer("marks", [&kinds](const haylen::debug::DebugDrawClient& target) { kinds.push_back(target.getDestination()); });
     const haylen::graphics::Texture texture = fixture.engine().getGraphics().createTexture(haylen::graphics::Image(4, 4, haylen::math::Color::white()));
 
-    (void)drawFrame(texture);
+    static_cast<void>(drawFrame(texture));
     EXPECT_TRUE(kinds.empty());
     EXPECT_EQ(readDrawingNames(), (std::vector<std::string>{"bounds2d", "marks", "physics2d"}));
 
     plugin.setDrawing("marks", true);
-    (void)drawFrame(texture);
+    static_cast<void>(drawFrame(texture));
     EXPECT_EQ(std::set(kinds.begin(), kinds.end()), (std::set{haylen::debug::DrawingDestination::World, haylen::debug::DrawingDestination::Screen}));
     EXPECT_EQ(plugin.getDrawings(), (std::vector<std::string>{"marks"}));
 
@@ -99,7 +99,7 @@ TEST_F(DebugDrawingTest, RunsTheDrawersOfTheDrawingsThatAreOnInEveryCanvas) {
 
     kinds.clear();
     drawer.disconnect();
-    (void)drawFrame(texture);
+    static_cast<void>(drawFrame(texture));
     EXPECT_TRUE(kinds.empty());
     EXPECT_EQ(readDrawingNames(), (std::vector<std::string>{"bounds2d", "physics2d"}));
 }
@@ -114,14 +114,14 @@ TEST_F(DebugDrawingTest, ADrawerWhoseOwnerEndedLeavesAndOneWithoutAnOwnerStays) 
     haylen::core::Connection unownedDrawer = plugin.addDrawer("marks", [&unowned](const haylen::debug::DebugDrawClient&) { ++unowned; });
     const haylen::graphics::Texture texture = fixture.engine().getGraphics().createTexture(haylen::graphics::Image(4, 4, haylen::math::Color::white()));
     plugin.setDrawing("marks", true);
-    (void)drawFrame(texture);
+    static_cast<void>(drawFrame(texture));
     EXPECT_GT(owned, 0);
     EXPECT_GT(unowned, 0);
 
     owner.end();
     const int ownedBefore = owned;
     const int unownedBefore = unowned;
-    (void)drawFrame(texture);
+    static_cast<void>(drawFrame(texture));
     EXPECT_EQ(owned, ownedBefore);
     EXPECT_GT(unowned, unownedBefore);
     EXPECT_FALSE(ownedDrawer.isConnected());
@@ -274,7 +274,7 @@ TEST_F(DebugDrawingTest, SwitchesDrawingsFromLua) {
 TEST(DebugDrawingConfigTest, StartsWithTheDrawingsOfTheHaylenJson) {
     test::LuaFixture fixture({{"haylen.json", R"({"name": "Drawings", "identifier": "com.haylen.app.drawings", "debug": {"drawings": ["physics2d", "bounds2d"]}})"}});
     EXPECT_EQ(fixture.engine().getService<haylen::debug::DebugPlugin>().getDrawings(), (std::vector<std::string>{"bounds2d", "physics2d"}));
-    EXPECT_THROW((void)haylen::core::AppConfig::fromJson(haylen::core::Json::parse(R"({"debug": {"drawings": [""]}})")), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(haylen::core::AppConfig::fromJson(haylen::core::Json::parse(R"({"debug": {"drawings": [""]}})"))), std::invalid_argument);
 }
 
 // The overlay names every scene of the stack after its class, or after its own name, or calls it a scene.

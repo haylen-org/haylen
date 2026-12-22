@@ -50,21 +50,21 @@ TEST_F(MatrixTest, Mat3MultipliesTransposesAndInverts) {
 TEST_F(MatrixTest, RefusesToInvertSingularMatrices) {
     const Mat3 flat = Mat3::fromColumns({1.0F, 2.0F, 3.0F}, {2.0F, 4.0F, 6.0F}, {0.0F, 0.0F, 1.0F});
     EXPECT_FALSE(flat.isInvertible());
-    EXPECT_EQ(errorOf([&] { (void)flat.getInverse(); }), "The matrix has no inverse, because it squashes space flat and its determinant is zero.");
+    EXPECT_EQ(errorOf([&] { static_cast<void>(flat.getInverse()); }), "The matrix has no inverse, because it squashes space flat and its determinant is zero.");
 
     const Mat4 squashed = Mat4::compose({1.0F, 2.0F, 3.0F}, Quat::fromAxisAngle({1.0F, 1.0F, 0.0F}, 0.7F), {1.0F, 0.0F, 2.0F});
     EXPECT_FALSE(squashed.isInvertible());
-    EXPECT_THROW((void)squashed.getInverse(), std::invalid_argument);
-    EXPECT_THROW((void)squashed.getAffineInverse(), std::invalid_argument);
-    EXPECT_THROW((void)squashed.getNormalMatrix(), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(squashed.getInverse()), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(squashed.getAffineInverse()), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(squashed.getNormalMatrix()), std::invalid_argument);
 
     Mat4 projective = Mat4::identity();
     projective.values[3] = 1.0F;
     projective.values[15] = 0.0F;
     projective.values[0] = 0.0F;
     EXPECT_FALSE(projective.isInvertible());
-    EXPECT_THROW((void)projective.getInverse(), std::invalid_argument);
-    EXPECT_EQ(errorOf([&] { (void)projective.getAffineInverse(); }), "The matrix is not affine, because its last row is not 0, 0, 0 and 1.");
+    EXPECT_THROW(static_cast<void>(projective.getInverse()), std::invalid_argument);
+    EXPECT_EQ(errorOf([&] { static_cast<void>(projective.getAffineInverse()); }), "The matrix is not affine, because its last row is not 0, 0, 0 and 1.");
 }
 
 TEST_F(MatrixTest, InvertsAThousandSeededPlacements) {
@@ -104,8 +104,8 @@ TEST_F(MatrixTest, DecomposesIntoTheTransformThatComposedIt) {
     EXPECT_LT(mirroredParts.scale.x, 0.0F);
     EXPECT_TRUE(Mat4::approximately(Mat4::compose(mirroredParts.translation, mirroredParts.rotation, mirroredParts.scale), mirrored, 1e-5F));
 
-    EXPECT_EQ(errorOf([] { (void)Mat4::compose({}, Quat::identity(), {1.0F, 0.0F, 1.0F}).decompose(); }), "The matrix scales an axis to zero or to infinity, so it holds no rotation.");
-    EXPECT_THROW((void)Mat4::perspective({}).decompose(), std::invalid_argument);
+    EXPECT_EQ(errorOf([] { static_cast<void>(Mat4::compose({}, Quat::identity(), {1.0F, 0.0F, 1.0F}).decompose()); }), "The matrix scales an axis to zero or to infinity, so it holds no rotation.");
+    EXPECT_THROW(static_cast<void>(Mat4::perspective({}).decompose()), std::invalid_argument);
 }
 
 TEST_F(MatrixTest, LooksFromTheEyeAlongNegativeZ) {
@@ -114,8 +114,8 @@ TEST_F(MatrixTest, LooksFromTheEyeAlongNegativeZ) {
     EXPECT_TRUE(Vec3::approximately(view.apply({0.0F, 2.0F, 0.0F}), {0.0F, 0.0F, -10.0F}));
     EXPECT_TRUE(Vec3::approximately(view.apply({1.0F, 2.0F, 10.0F}), {1.0F, 0.0F, 0.0F}));
 
-    EXPECT_EQ(errorOf([] { (void)Mat4::lookAt({1.0F, 1.0F, 1.0F}, {1.0F, 1.0F, 1.0F}); }), "The eye and the target of a view are the same point, so the view has no direction.");
-    EXPECT_THROW((void)Mat4::lookAt({}, {0.0F, 5.0F, 0.0F}), std::invalid_argument);
+    EXPECT_EQ(errorOf([] { static_cast<void>(Mat4::lookAt({1.0F, 1.0F, 1.0F}, {1.0F, 1.0F, 1.0F})); }), "The eye and the target of a view are the same point, so the view has no direction.");
+    EXPECT_THROW(static_cast<void>(Mat4::lookAt({}, {0.0F, 5.0F, 0.0F})), std::invalid_argument);
 }
 
 TEST_F(MatrixTest, ProjectsAndUnprojectsWithReversedDepth) {
@@ -203,14 +203,14 @@ TEST_F(MatrixTest, AsymmetricViewsMatchTheirAngles) {
 }
 
 TEST_F(MatrixTest, RefusesProjectionsOutOfRange) {
-    EXPECT_EQ(errorOf([] { (void)Mat4::perspective({.fieldOfView = 0.0F}); }), "The field of view of a perspective must be an angle above 0 and below pi radians.");
-    EXPECT_EQ(errorOf([] { (void)Mat4::perspective({.aspect = -1.0F}); }), "The aspect of a perspective must be a finite number above 0.");
-    EXPECT_EQ(errorOf([] { (void)Mat4::perspective({.nearPlane = 0.0F}); }), "The near plane of a perspective must be at a finite distance above 0.");
-    EXPECT_EQ(errorOf([] { (void)Mat4::perspective({.nearPlane = 2.0F, .farPlane = 1.0F}); }), "The far plane of a perspective must lie beyond its near plane.");
-    EXPECT_EQ(errorOf([] { (void)Mat4::asymmetricPerspective({.left = 0.5F, .right = 0.2F}); }), "The angles of an asymmetric perspective must lie within a quarter turn of the direction it looks along, with left below right and bottom below top.");
-    EXPECT_THROW((void)Mat4::asymmetricPerspective({.top = Math::kHalfPi}), std::invalid_argument);
-    EXPECT_EQ(errorOf([] { (void)Mat4::orthographic({.left = 1.0F, .right = 1.0F}); }), "The bounds of an orthographic projection must be finite numbers, with left apart from right, bottom apart from top and the near plane apart from the far plane.");
-    EXPECT_THROW((void)Mat4::orthographic({.farPlane = std::numeric_limits<float>::infinity()}), std::invalid_argument);
+    EXPECT_EQ(errorOf([] { static_cast<void>(Mat4::perspective({.fieldOfView = 0.0F})); }), "The field of view of a perspective must be an angle above 0 and below pi radians.");
+    EXPECT_EQ(errorOf([] { static_cast<void>(Mat4::perspective({.aspect = -1.0F})); }), "The aspect of a perspective must be a finite number above 0.");
+    EXPECT_EQ(errorOf([] { static_cast<void>(Mat4::perspective({.nearPlane = 0.0F})); }), "The near plane of a perspective must be at a finite distance above 0.");
+    EXPECT_EQ(errorOf([] { static_cast<void>(Mat4::perspective({.nearPlane = 2.0F, .farPlane = 1.0F})); }), "The far plane of a perspective must lie beyond its near plane.");
+    EXPECT_EQ(errorOf([] { static_cast<void>(Mat4::asymmetricPerspective({.left = 0.5F, .right = 0.2F})); }), "The angles of an asymmetric perspective must lie within a quarter turn of the direction it looks along, with left below right and bottom below top.");
+    EXPECT_THROW(static_cast<void>(Mat4::asymmetricPerspective({.top = Math::kHalfPi})), std::invalid_argument);
+    EXPECT_EQ(errorOf([] { static_cast<void>(Mat4::orthographic({.left = 1.0F, .right = 1.0F})); }), "The bounds of an orthographic projection must be finite numbers, with left apart from right, bottom apart from top and the near plane apart from the far plane.");
+    EXPECT_THROW(static_cast<void>(Mat4::orthographic({.farPlane = std::numeric_limits<float>::infinity()})), std::invalid_argument);
 }
 
 TEST_F(MatrixTest, ClipsTheViewAtAnObliquePlane) {
@@ -231,7 +231,7 @@ TEST_F(MatrixTest, ClipsTheViewAtAnObliquePlane) {
     EXPECT_NEAR(openGlOblique.apply(onPlane).z, -1.0F, 1e-4F);
 
     const Plane3D facingCamera = Plane3D::fromPoint({0.0F, 0.0F, 1.0F}, {0.0F, 0.0F, -5.0F});
-    EXPECT_EQ(errorOf([&] { (void)projection.getObliqueNearPlane(facingCamera, Mat4::DepthRange::ZeroToOne, true); }), "An oblique near plane must face away from the camera, so the camera must lie behind the plane.");
+    EXPECT_EQ(errorOf([&] { static_cast<void>(projection.getObliqueNearPlane(facingCamera, Mat4::DepthRange::ZeroToOne, true)); }), "An oblique near plane must face away from the camera, so the camera must lie behind the plane.");
 }
 
 TEST_F(MatrixTest, PlanesMeasureSignedDistances) {
@@ -245,8 +245,8 @@ TEST_F(MatrixTest, PlanesMeasureSignedDistances) {
     const Plane3D ground = Plane3D::fromPoints({0.0F, 1.0F, 0.0F}, {0.0F, 1.0F, 1.0F}, {1.0F, 1.0F, 0.0F});
     EXPECT_TRUE(Vec3::approximately(ground.normal, Vec3::up()));
     EXPECT_FLOAT_EQ(ground.distance, 1.0F);
-    EXPECT_EQ(errorOf([] { (void)Plane3D::fromPoints({}, {1.0F, 1.0F, 1.0F}, {2.0F, 2.0F, 2.0F}); }), "The three points lie on one line, so they span no plane.");
-    EXPECT_THROW((void)Plane3D::fromNormal({}, 1.0F), std::invalid_argument);
+    EXPECT_EQ(errorOf([] { static_cast<void>(Plane3D::fromPoints({}, {1.0F, 1.0F, 1.0F}, {2.0F, 2.0F, 2.0F})); }), "The three points lie on one line, so they span no plane.");
+    EXPECT_THROW(static_cast<void>(Plane3D::fromNormal({}, 1.0F)), std::invalid_argument);
 }
 
 } // namespace haylen::math

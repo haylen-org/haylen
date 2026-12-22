@@ -160,8 +160,8 @@ TEST_F(MixerTest, VariesPitchWithinTheRange) {
     EXPECT_EQ(mixer.getPitch(again), pitches.front());
     EXPECT_EQ(mixer.getPitch(mixer.play(sound, {.pitch = 0.8F})), 0.8F);
     EXPECT_EQ(mixer.getPitch(9999), 0.0F);
-    EXPECT_THROW((void)mixer.play(sound, {.pitch = 1.0F, .pitchVariation = 1.0F}), std::invalid_argument);
-    EXPECT_THROW((void)mixer.play(sound, {.pitchVariation = -0.1F}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(mixer.play(sound, {.pitch = 1.0F, .pitchVariation = 1.0F})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(mixer.play(sound, {.pitchVariation = -0.1F})), std::invalid_argument);
 }
 
 TEST_F(MixerTest, RejectsValuesThatAreNotFinite) {
@@ -170,14 +170,14 @@ TEST_F(MixerTest, RejectsValuesThatAreNotFinite) {
     const Sound sound = makeTone(toFrames(1.0F));
     const Mixer::VoiceId voice = mixer.play(sound, {.loop = true});
 
-    EXPECT_THROW((void)mixer.play(sound, {.volume = nan}), std::invalid_argument);
-    EXPECT_THROW((void)mixer.play(sound, {.pitch = 0.0F}), std::invalid_argument);
-    EXPECT_THROW((void)mixer.play(sound, {.pitch = infinity}), std::invalid_argument);
-    EXPECT_THROW((void)mixer.play(sound, {.pitchVariation = nan}), std::invalid_argument);
-    EXPECT_THROW((void)mixer.play(sound, {.pan = infinity}), std::invalid_argument);
-    EXPECT_THROW((void)mixer.play(sound, {.fadeIn = infinity}), std::invalid_argument);
-    EXPECT_THROW((void)mixer.play(sound, {.startAt = nan}), std::invalid_argument);
-    EXPECT_THROW((void)mixer.play(sound, {.emitter = Emitter::onPlane({nan, 0.0F})}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(mixer.play(sound, {.volume = nan})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(mixer.play(sound, {.pitch = 0.0F})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(mixer.play(sound, {.pitch = infinity})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(mixer.play(sound, {.pitchVariation = nan})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(mixer.play(sound, {.pan = infinity})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(mixer.play(sound, {.fadeIn = infinity})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(mixer.play(sound, {.startAt = nan})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(mixer.play(sound, {.emitter = Emitter::onPlane({nan, 0.0F})})), std::invalid_argument);
     EXPECT_THROW(mixer.setVolume(voice, infinity), std::invalid_argument);
     EXPECT_THROW(mixer.setPitch(voice, nan), std::invalid_argument);
     EXPECT_THROW(mixer.setPitch(voice, -1.0F), std::invalid_argument);
@@ -352,7 +352,7 @@ TEST_F(MixerTest, FailedPlaysLeaveEveryVoicePlaying) {
 
     const auto busy = std::make_shared<Filter>(Filter::Kind::Lowpass, Filter::Settings{});
     mixer.addBusEffect(Mixer::kUi, busy);
-    EXPECT_THROW((void)mixer.play(track, {.effects = {busy}}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(mixer.play(track, {.effects = {busy}})), std::invalid_argument);
     EXPECT_EQ(mixer.getVoiceCount(), 8U);
     EXPECT_TRUE(mixer.isActive(voices.front()));
 }
@@ -468,7 +468,7 @@ TEST_F(MixerTest, ManagesBusesAndRejectsInvalidUse) {
     EXPECT_THROW(mixer.createBus("steps", Mixer::BusId{99}), std::invalid_argument);
     EXPECT_THROW(mixer.play(makeTone(10), {.bus = Mixer::BusId{99}}), std::invalid_argument);
     EXPECT_THROW(mixer.play(Sound{}), std::invalid_argument);
-    EXPECT_THROW((void)mixer.getBusVolume(Mixer::BusId{99}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(mixer.getBusVolume(Mixer::BusId{99})), std::invalid_argument);
     EXPECT_THROW(Mixer({.device = false, .sampleRate = 0}, jobs), std::invalid_argument);
     EXPECT_THROW(Mixer({.device = false, .maxVoices = 0}, jobs), std::invalid_argument);
 

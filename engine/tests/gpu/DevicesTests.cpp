@@ -80,7 +80,7 @@ TEST_F(DevicesTest, RefusesApisTheBuildDidNotCompile) {
         }
 
         try {
-            (void)Devices::create(api, std::nullopt, {});
+            static_cast<void>(Devices::create(api, std::nullopt, {}));
             ADD_FAILURE() << "Devices made a device of \"" << name << "\".";
         } catch (const std::runtime_error& error) {
             EXPECT_EQ(std::string(error.what()), "This build has no device of the graphics API \"" + std::string(name) + "\". Add it to \"HAYLEN_GRAPHICS_APIS\" when the engine is built, or add the plugin that provides it.");

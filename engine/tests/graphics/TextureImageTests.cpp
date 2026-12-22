@@ -177,11 +177,11 @@ TEST_F(TextureImageTest, KeepsTheLinearLightOfARadianceImage) {
 // A Radiance file takes only linear values, declares a size it may hold and holds every pixel it declares, and the pixels of an image of bytes are no place for its light.
 TEST_F(TextureImageTest, RefusesRadianceImagesThatItCannotKeep) {
     const std::vector<std::uint8_t> pixel{128, 64, 32, 129};
-    EXPECT_EQ(refusal([&] { (void)TextureImage::decode(radianceFile("-Y 1 +X 1", pixel), {.colorSpace = Texture::ColorSpace::Srgb}, kDevice, kDecoders); }), "A texture of an image of high dynamic range holds linear light, so its color space is \"linear\".");
-    EXPECT_EQ(refusal([&] { (void)TextureImage::decode(radianceFile("-Y 1 +X 20000", pixel), {}, kDevice, kDecoders, "sky.hdr"); }), "The image \"sky.hdr\" of 20000 by 1 pixels is too large to decode. The image may have at most 16384 pixels on a side.");
-    EXPECT_EQ(refusal([&] { (void)TextureImage::decode(radianceFile("-Y 2 +X 2", pixel), {}, kDevice, kDecoders, "sky.hdr"); }), "The image \"sky.hdr\" is damaged: its pixels do not decode as the Radiance image of 2 by 2 pixels that its header declares.");
-    EXPECT_EQ(refusal([&] { (void)TextureImage::decode(radianceFile("2 by 2", pixel), {}, kDevice, kDecoders, "sky.hdr"); }), "The image \"sky.hdr\" is damaged, or it is not a Radiance \".hdr\" file.");
-    EXPECT_EQ(refusal([&] { (void)kDecoders.decode(radianceFile("-Y 1 +X 1", pixel), Image::kMaxSide, "sky.hdr"); }), "The image \"sky.hdr\" is an image of high dynamic range, whose light a texture keeps as half floats. Load it as a \"texture\" asset.");
+    EXPECT_EQ(refusal([&] { static_cast<void>(TextureImage::decode(radianceFile("-Y 1 +X 1", pixel), {.colorSpace = Texture::ColorSpace::Srgb}, kDevice, kDecoders)); }), "A texture of an image of high dynamic range holds linear light, so its color space is \"linear\".");
+    EXPECT_EQ(refusal([&] { static_cast<void>(TextureImage::decode(radianceFile("-Y 1 +X 20000", pixel), {}, kDevice, kDecoders, "sky.hdr")); }), "The image \"sky.hdr\" of 20000 by 1 pixels is too large to decode. The image may have at most 16384 pixels on a side.");
+    EXPECT_EQ(refusal([&] { static_cast<void>(TextureImage::decode(radianceFile("-Y 2 +X 2", pixel), {}, kDevice, kDecoders, "sky.hdr")); }), "The image \"sky.hdr\" is damaged: its pixels do not decode as the Radiance image of 2 by 2 pixels that its header declares.");
+    EXPECT_EQ(refusal([&] { static_cast<void>(TextureImage::decode(radianceFile("2 by 2", pixel), {}, kDevice, kDecoders, "sky.hdr")); }), "The image \"sky.hdr\" is damaged, or it is not a Radiance \".hdr\" file.");
+    EXPECT_EQ(refusal([&] { static_cast<void>(kDecoders.decode(radianceFile("-Y 1 +X 1", pixel), Image::kMaxSide, "sky.hdr")); }), "The image \"sky.hdr\" is an image of high dynamic range, whose light a texture keeps as half floats. Load it as a \"texture\" asset.");
 }
 
 // Light that a caller decoded keeps its values past 1 as linear half floats, with mipmaps that average it, and only in linear light with four numbers for each pixel.
@@ -193,21 +193,21 @@ TEST_F(TextureImageTest, KeepsTheLinearLightThatItIsGiven) {
     ASSERT_EQ(prepared.getHalfLevels().size(), 2U);
     EXPECT_FLOAT_EQ(math::HalfFloat::toFloat(prepared.getHalfLevels()[1][0]), 3.0F);
     EXPECT_EQ(TextureImage::fromLight(2, 1, std::vector<float>(8, 1.0F), {.mipmaps = false}).getHalfLevels().size(), 1U);
-    EXPECT_EQ(refusal([] { (void)TextureImage::fromLight(2, 1, std::vector<float>(4, 1.0F), {}); }), "A texture of light needs four numbers for each of its pixels, red, green, blue and alpha.");
-    EXPECT_EQ(refusal([] { (void)TextureImage::fromLight(0, 1, {}, {}); }), "A texture of light needs a width and a height from 1 to 16384 pixels.");
-    EXPECT_EQ(refusal([] { (void)TextureImage::fromLight(1, 1, std::vector<float>(4, 1.0F), {.colorSpace = Texture::ColorSpace::Srgb}); }), "A texture of light holds linear light, so its color space is \"linear\".");
+    EXPECT_EQ(refusal([] { static_cast<void>(TextureImage::fromLight(2, 1, std::vector<float>(4, 1.0F), {})); }), "A texture of light needs four numbers for each of its pixels, red, green, blue and alpha.");
+    EXPECT_EQ(refusal([] { static_cast<void>(TextureImage::fromLight(0, 1, {}, {})); }), "A texture of light needs a width and a height from 1 to 16384 pixels.");
+    EXPECT_EQ(refusal([] { static_cast<void>(TextureImage::fromLight(1, 1, std::vector<float>(4, 1.0F), {.colorSpace = Texture::ColorSpace::Srgb})); }), "A texture of light holds linear light, so its color space is \"linear\".");
 }
 
 // The pixels of a KTX2 texture stay on the GPU, so what decodes an image itself names the asset that loads it.
 TEST_F(TextureImageTest, SendsAKtx2FileThatAnImageDecodesToTheTextureAsset) {
     const std::vector<std::uint8_t> file = ktxFile({.format = 43, .levels = {std::vector<std::uint8_t>(16, 200)}});
-    EXPECT_EQ(refusal([&] { (void)kDecoders.decode(file, 64, "ui/logo.png"); }), "The image \"ui/logo.png\" is a KTX2 texture, whose pixels only the GPU reads. Load it as a \"texture\" asset, and leave the images that the app decodes itself out of the profiles of \"textures\" of \"haylen.json\".");
+    EXPECT_EQ(refusal([&] { static_cast<void>(kDecoders.decode(file, 64, "ui/logo.png")); }), "The image \"ui/logo.png\" is a KTX2 texture, whose pixels only the GPU reads. Load it as a \"texture\" asset, and leave the images that the app decodes itself out of the profiles of \"textures\" of \"haylen.json\".");
 }
 
 // No device reads an OpenEXR image, so a texture of one sends the app to the KTX2 texture that its build writes beside it.
 TEST_F(TextureImageTest, SendsAnOpenExrImageToTheTextureThatTheBuildWrites) {
     const std::vector<std::uint8_t> image{0x76, 0x2F, 0x31, 0x01, 2, 0, 0, 0};
-    EXPECT_EQ(refusal([&] { (void)TextureImage::decode(image, {}, kDevice, kDecoders, "skies/studio.exr"); }), "The image \"skies/studio.exr\" is an OpenEXR image, which the build of the app converts into the KTX2 texture of the same name with the extension \".ktx2\". Load that texture.");
+    EXPECT_EQ(refusal([&] { static_cast<void>(TextureImage::decode(image, {}, kDevice, kDecoders, "skies/studio.exr")); }), "The image \"skies/studio.exr\" is an OpenEXR image, which the build of the app converts into the KTX2 texture of the same name with the extension \".ktx2\". Load that texture.");
 }
 
 // A KTX2 file brings its kind of texture, its format and its levels as the GPU takes them, each with every face, and a level stored with Zstandard decompresses to the size the file names.
@@ -262,7 +262,7 @@ TEST_F(TextureImageTest, SamplesTheColorsOfAKtx2FileAsTheRendererAsks) {
 // A KTX2 file names a format and a supercompression that Haylen reads, and holds every level at the size its format gives it inside the data.
 TEST_F(TextureImageTest, RefusesKtx2FilesThatItCannotRead) {
     const std::vector<std::uint8_t> level(2U * 2U * 8U);
-    const auto read = [](const std::vector<std::uint8_t>& bytes) { return refusal([&] { (void)TextureImage::decode(bytes, {}, kDevice, kDecoders, "sky.ktx2"); }); };
+    const auto read = [](const std::vector<std::uint8_t>& bytes) { return refusal([&] { static_cast<void>(TextureImage::decode(bytes, {}, kDevice, kDecoders, "sky.ktx2")); }); };
     EXPECT_EQ(read(ktxFile({.format = 1000, .levels = {level}})), "The texture \"sky.ktx2\" holds the Vulkan format 1000, which no texture of Haylen takes. Save it in a format of 8, 16 or 32 bits for each channel, in a format of BC, ETC2, EAC or ASTC, or in Basis Universal.");
     EXPECT_EQ(read(ktxFile({.supercompression = 1, .levels = {level}})), "The texture \"sky.ktx2\" is supercompressed in a way that Haylen does not read. Save it without supercompression or with Zstandard.");
     EXPECT_EQ(read(ktxFile({.width = 20000, .levels = {level}})), "The texture \"sky.ktx2\" of 20000 by 2 pixels cannot be read. A texture of a KTX2 file has from 1 to 16384 pixels on a side.");

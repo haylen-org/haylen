@@ -211,7 +211,7 @@ TEST_F(ScenesTest, RunsTheHooksOfASceneThroughItsLife) {
     EXPECT_EQ(releases, 3);
     EXPECT_TRUE(lifetimes.isEnded(secondOwner));
     EXPECT_FALSE(lifetimes.isEnded(firstOwner));
-    EXPECT_EQ(resultOf([&] { (void)scenes.getOwner(second); }), HAYLEN_RESULT_STALE);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(scenes.getOwner(second)); }), HAYLEN_RESULT_STALE);
     EXPECT_EQ(scenes.getDepth(), 1U);
 }
 
@@ -230,14 +230,14 @@ TEST_F(ScenesTest, ReportsALoadThatFails) {
 
 // A transition plays on real time with the effect and the curve of its name, and asks for the frames of an app that redraws on change until it ends.
 TEST_F(ScenesTest, PlaysATransitionByTheNameOfItsEffect) {
-    (void)scenes.push("test.Journal", change());
+    static_cast<void>(scenes.push("test.Journal", change()));
     fixture.frames(1);
 
     ScenesClient::Change options = recorded();
     options.transition = "fade";
     options.seconds = 0.5F;
     options.easing = "quadOut";
-    (void)scenes.replace("test.Journal", options);
+    static_cast<void>(scenes.replace("test.Journal", options));
     fixture.frames(1, 0.1);
     EXPECT_TRUE(scenes.isTransitioning());
     fixture.frames(6, 0.1);
@@ -247,26 +247,26 @@ TEST_F(ScenesTest, PlaysATransitionByTheNameOfItsEffect) {
 }
 
 TEST_F(ScenesTest, RefusesWhatItCannotPlay) {
-    EXPECT_EQ(resultOf([&] { (void)scenes.push("test.Missing", recorded()); }), HAYLEN_RESULT_NOT_FOUND);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(scenes.push("test.Missing", recorded())); }), HAYLEN_RESULT_NOT_FOUND);
 
     ScenesClient::Change options = recorded();
     options.seconds = -1.0F;
-    EXPECT_EQ(resultOf([&] { (void)scenes.push("test.Journal", options); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(scenes.push("test.Journal", options)); }), HAYLEN_RESULT_INVALID);
 
     options = recorded();
     options.seconds = 0.5F;
-    EXPECT_EQ(resultOf([&] { (void)scenes.push("test.Journal", options); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(scenes.push("test.Journal", options)); }), HAYLEN_RESULT_INVALID);
 
     options = recorded();
     options.transition = "wobble";
     options.seconds = 0.5F;
-    EXPECT_EQ(resultOf([&] { (void)scenes.push("test.Journal", options); }), HAYLEN_RESULT_NOT_FOUND);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(scenes.push("test.Journal", options)); }), HAYLEN_RESULT_NOT_FOUND);
 
     options = recorded();
     options.transition = "fade";
     options.seconds = 0.5F;
     options.easing = "wobble";
-    EXPECT_EQ(resultOf([&] { (void)scenes.replace("test.Journal", options); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(scenes.replace("test.Journal", options)); }), HAYLEN_RESULT_INVALID);
     EXPECT_EQ(releases, 5);
     EXPECT_TRUE(endings.empty());
     EXPECT_EQ(scenes.getDepth(), 0U);
@@ -327,7 +327,7 @@ TEST_F(ScenesTest, RefusesTheObjectsOfOtherImplementations) {
     options = recorded();
     options.next = &loading.header;
     EXPECT_EQ(resultOf([&] { scenes.replaceScene(SceneObject::lend(menu), options); }), HAYLEN_RESULT_UNSUPPORTED);
-    EXPECT_EQ(resultOf([&] { (void)scenes.isPreloaded(foreign.SceneProvider::getClient()); }), HAYLEN_RESULT_UNSUPPORTED);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(scenes.isPreloaded(foreign.SceneProvider::getClient())); }), HAYLEN_RESULT_UNSUPPORTED);
     EXPECT_EQ(resultOf([&] { scenes.cancelPreload(SceneObject::lend(menu)); }), HAYLEN_RESULT_INVALID);
 
     options = recorded();
@@ -347,7 +347,7 @@ TEST_F(ScenesTest, AddsTheEffectsOfPluginsByName) {
     Factory factory;
     const EffectsClient effects(engine->findObject(core::Names::intern(EffectsClient::kName)));
     const HaylenHandle added = effects.add("test.band", factory.getClient(), owner);
-    EXPECT_EQ(resultOf([&] { (void)effects.add("test.band", factory.getClient(), 0); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(effects.add("test.band", factory.getClient(), 0)); }), HAYLEN_RESULT_INVALID);
 
     const TransitionClient made = scenes.makeEffect("test.band", {.direction = Direction::UpRight, .color = math::Color::white(), .next = nullptr});
     const TransitionObject* lent = TransitionObject::find(made);
@@ -356,12 +356,12 @@ TEST_F(ScenesTest, AddsTheEffectsOfPluginsByName) {
     made.release();
     EXPECT_EQ(factory.directions, std::vector<Direction>{Direction::UpRight});
 
-    (void)scenes.push("test.Journal", change());
+    static_cast<void>(scenes.push("test.Journal", change()));
     fixture.frames(1);
     ScenesClient::Change options = recorded();
     options.transition = "test.band";
     options.seconds = 0.3F;
-    (void)scenes.replace("test.Journal", options);
+    static_cast<void>(scenes.replace("test.Journal", options));
     fixture.frames(6, 0.1);
     EXPECT_FALSE(factory.effect->progresses.empty());
     EXPECT_EQ(endings, std::vector<std::string>{"completed "});
@@ -373,10 +373,10 @@ TEST_F(ScenesTest, AddsTheEffectsOfPluginsByName) {
 
 // A type needs a name of its plugin that no other type holds, and goes with its owner or its removal, while the scenes of the type keep their hooks.
 TEST_F(ScenesTest, AddsAndRemovesTypesOfScenes) {
-    EXPECT_EQ(resultOf([&] { (void)types.add("Journal", journal.getClient(), owner); }), HAYLEN_RESULT_INVALID);
-    EXPECT_EQ(resultOf([&] { (void)types.add("test.Journal", journal.getClient(), owner); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(types.add("Journal", journal.getClient(), owner)); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(types.add("test.Journal", journal.getClient(), owner)); }), HAYLEN_RESULT_INVALID);
 
-    (void)scenes.push("test.Journal", change());
+    static_cast<void>(scenes.push("test.Journal", change()));
     fixture.frames(1);
     types.remove(type);
     EXPECT_EQ(resultOf([&] { types.remove(type); }), HAYLEN_RESULT_STALE);
@@ -384,34 +384,34 @@ TEST_F(ScenesTest, AddsAndRemovesTypesOfScenes) {
     EXPECT_NE(other, type);
     EXPECT_EQ(resultOf([&] { types.remove(type); }), HAYLEN_RESULT_STALE);
     types.remove(other);
-    EXPECT_EQ(resultOf([&] { (void)scenes.push("test.Journal", change()); }), HAYLEN_RESULT_NOT_FOUND);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(scenes.push("test.Journal", change())); }), HAYLEN_RESULT_NOT_FOUND);
     const int updates = journal.updates;
     fixture.frames(1);
     EXPECT_GT(journal.updates, updates);
 
     const HaylenOwner typeOwner = lifetimes.create({.parent = 0, .next = nullptr});
-    (void)types.add("test.Journal", journal.getClient(), typeOwner);
+    static_cast<void>(types.add("test.Journal", journal.getClient(), typeOwner));
     lifetimes.end(typeOwner);
-    EXPECT_EQ(resultOf([&] { (void)scenes.push("test.Journal", change()); }), HAYLEN_RESULT_NOT_FOUND);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(scenes.push("test.Journal", change())); }), HAYLEN_RESULT_NOT_FOUND);
 }
 
 // The frame reads its views through `haylen.scenes.Views`: one view of the current scenes on the screen, and during a transition the views that its effect draws, the last one being the view of the effect.
 TEST_F(ScenesTest, HandsTheFrameTheViewsOfItsScenes) {
     const ViewsClient views(engine->findObject(core::Names::intern(ViewsClient::kName)));
     ASSERT_TRUE(views.isPresent());
-    (void)scenes.push("test.Journal", change());
+    static_cast<void>(scenes.push("test.Journal", change()));
     fixture.frames(1);
     ASSERT_EQ(views.getCount(), 1U);
     const ViewsClient::View only = views.beginView(0);
     views.endView(0);
     EXPECT_TRUE(only.current);
     EXPECT_FALSE(only.effect);
-    EXPECT_EQ(resultOf([&] { (void)views.beginView(1); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(views.beginView(1)); }), HAYLEN_RESULT_INVALID);
 
     ScenesClient::Change options = change();
     options.transition = "fade";
     options.seconds = 0.5F;
-    (void)scenes.replace("test.Journal", options);
+    static_cast<void>(scenes.replace("test.Journal", options));
     fixture.frames(1, 0.1);
     const std::uint32_t count = views.getCount();
     ASSERT_GT(count, 1U);

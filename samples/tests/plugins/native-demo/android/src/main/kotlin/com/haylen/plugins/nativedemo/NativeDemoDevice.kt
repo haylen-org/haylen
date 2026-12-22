@@ -1,7 +1,6 @@
 package com.haylen.plugins.nativedemo
 
 import android.Manifest
-import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -79,7 +78,7 @@ class NativeDemoDevice(private val context: HaylenPluginContext, private val acc
     private fun registerCamera() {
         context.addHandler("startCamera") { params, reply ->
             val facing = (params as? JSONObject)?.optString("facing").orEmpty()
-            access.check("camera")
+            access.checkPermission("camera")
             val chosen = chooseCamera(facing)
             val stream = context.openVideoStream("camera", HaylenVideoStream.Options(HaylenVideoStream.Format.RGBA8, Camera.WIDTH, Camera.HEIGHT))
             cancelWaitingCamera()
@@ -174,10 +173,9 @@ class NativeDemoDevice(private val context: HaylenPluginContext, private val acc
 
     private fun registerMicrophone() {
         context.addHandler("startMicrophone") { _, reply ->
-            access.check("microphone")
             microphone?.stop()
             microphone = null
-            val record = Microphone.open() ?: throw HaylenFailure("The microphone of this device does not record.", "unsupported", null)
+            val record = Microphone.open(access) ?: throw HaylenFailure("The microphone of this device does not record.", "unsupported", null)
             val stream = context.openAudioStream("microphone", HaylenAudioStream.Options(Microphone.SAMPLE_RATE, 1, HaylenAudioStream.Format.FLOAT32, Microphone.SAMPLE_RATE))
             microphone = Microphone(record, stream) { level -> context.emit("microphoneLevel", JSONObject().put("level", level).put("language", LANGUAGE)) }
             reply.success(JSONObject().put("sampleRate", Microphone.SAMPLE_RATE).put("channels", 1).put("language", LANGUAGE))
@@ -193,7 +191,6 @@ class NativeDemoDevice(private val context: HaylenPluginContext, private val acc
     // One fix of the location, from the GPS where it is on and the person allowed the precise location, and from the network otherwise.
     private fun registerLocation() {
         context.addHandler("location") { _, reply ->
-            access.check("location")
             locate(reply)
         }
 
@@ -223,8 +220,8 @@ class NativeDemoDevice(private val context: HaylenPluginContext, private val acc
         }
     }
 
-    @SuppressLint("MissingPermission")
     private fun locate(reply: HaylenReply) {
+        access.checkPermission("location")
         val locations = context.application().getSystemService(LocationManager::class.java)
         val precise = ContextCompat.checkSelfPermission(context.application(), Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
         val providers = if (precise) listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER) else listOf(LocationManager.NETWORK_PROVIDER)
@@ -275,7 +272,6 @@ class NativeDemoDevice(private val context: HaylenPluginContext, private val acc
     }
 
     // The camera through Camera2, whose YUV frames of 640 by 480 pixels arrive on a thread of their own and turn into RGBA pixels on another, which pushes them into the stream and keeps the newest one for a photo. It calls `started` once, with nothing once the capture runs or with the reason it does not.
-    @SuppressLint("MissingPermission")
     private class Camera(context: Context, id: String, private val stream: HaylenVideoStream, private val started: (String?) -> Unit) {
         private val thread = HandlerThread("native-demo-camera").apply { start() }
         private val handler = Handler(thread.looper)
@@ -300,8 +296,21 @@ class NativeDemoDevice(private val context: HaylenPluginContext, private val acc
         private var closed: (() -> Unit)? = null
 
         init {
-            val cameras = context.getSystemService(CameraManager::class.java)
             reader.setOnImageAvailableListener({ source -> receive(source) }, handler)
+            open(context, id)
+        }
+
+        // The person may take the camera back while an earlier camera closes, so the camera that opens later checks it again and, without it, answers the refusal as a camera that the system released.
+        private fun open(context: Context, id: String) {
+            if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                handler.post {
+                    released = true
+                    answer("The person has not allowed the camera.")
+                }
+                return
+            }
+
+            val cameras = context.getSystemService(CameraManager::class.java)
             cameras.openCamera(id, object : CameraDevice.StateCallback() {
                 override fun onOpened(camera: CameraDevice) {
                     device = camera
@@ -328,6 +337,7 @@ class NativeDemoDevice(private val context: HaylenPluginContext, private val acc
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                         camera.createCaptureSession(SessionConfiguration(SessionConfiguration.SESSION_REGULAR, listOf(OutputConfiguration(reader.surface)), { handler.post(it) }, configured))
                     } else {
+                        // Only Android 8.1 reaches the list of surfaces, below the check of Android 9, which brings the session configuration.
                         @Suppress("DEPRECATION")
                         camera.createCaptureSession(listOf(reader.surface), configured, handler)
                     }
@@ -509,9 +519,9 @@ class NativeDemoDevice(private val context: HaylenPluginContext, private val acc
         companion object {
             const val SAMPLE_RATE = 44100
 
-            // Returns a recorder of the microphone, or nothing when the device does not record, as an emulator without audio input.
-            @SuppressLint("MissingPermission")
-            fun open(): AudioRecord? {
+            // Returns a recorder of the microphone, or nothing when the device does not record, as an emulator without audio input. Fails as the check of the access fails where the person has not allowed the microphone.
+            fun open(access: NativeDemoAccess): AudioRecord? {
+                access.checkPermission("microphone")
                 val size = maxOf(AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_FLOAT), SAMPLE_RATE / 5 * 4)
                 val record = AudioRecord(MediaRecorder.AudioSource.MIC, SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_FLOAT, size)
                 if (record.state == AudioRecord.STATE_INITIALIZED) {

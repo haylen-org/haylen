@@ -62,11 +62,11 @@ void Users::update(const Input& input) {
         user.lost = lost;
         const auto gamepad = static_cast<std::uint32_t>(devices.gamepad + 1);
         if (lost) {
-            (void)UsersClient::UserDeviceLost::emit(events, lostType, {.user = user.id, .gamepad = gamepad}, "");
+            static_cast<void>(UsersClient::UserDeviceLost::emit(events, lostType, {.user = user.id, .gamepad = gamepad}, ""));
             continue;
         }
 
-        (void)UsersClient::UserDeviceRegained::emit(events, regainedType, {.user = user.id, .gamepad = gamepad}, "");
+        static_cast<void>(UsersClient::UserDeviceRegained::emit(events, regainedType, {.user = user.id, .gamepad = gamepad}, ""));
     }
 }
 

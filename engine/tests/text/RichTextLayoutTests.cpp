@@ -243,8 +243,8 @@ TEST_F(RichTextLayoutTest, PlacesImagesAndIconsAgainstTheText) {
     RichText iconic = make("press [icon=jump] now", {.size = 30.0F});
     ASSERT_EQ(iconic.getLayout().images.size(), 1U);
     EXPECT_EQ(iconic.getLayout().images[0].rect.getSize(), math::Vec2(60.0F, 30.0F));
-    EXPECT_THROW((void)make("[icon=missing]").getLayout(), std::invalid_argument);
-    EXPECT_THROW((void)make("[img=a.png]").getLayout(), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(make("[icon=missing]").getLayout()), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(make("[img=a.png]").getLayout()), std::invalid_argument);
 }
 
 TEST_F(RichTextLayoutTest, HitTestsLinksAndHints) {
@@ -308,14 +308,14 @@ TEST_F(RichTextLayoutTest, RunsEffectsDeterministically) {
     }
 
     try {
-        (void)make("ok\n  [nope]x[/nope]");
+        static_cast<void>(make("ok\n  [nope]x[/nope]"));
         FAIL() << "An unregistered effect must be reported.";
     } catch (const std::invalid_argument& error) {
         EXPECT_STREQ(error.what(), "Rich text markup at line 2, column 3: The markup \"[nope]\" is neither a tag nor a registered text effect.");
     }
 
     RichText broken = make("[wave amp=loud]x[/wave]");
-    EXPECT_THROW((void)broken.getFrame(), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(broken.getFrame()), std::invalid_argument);
     EXPECT_THROW(registry()->addEffect("wave", [](const Effect::Run&, const Effect::Parameters&) {}), std::invalid_argument);
     EXPECT_THROW(registry()->addEffect("b", [](const Effect::Run&, const Effect::Parameters&) {}), std::invalid_argument);
     EXPECT_THROW(registry()->addEffect("gradient", [](const Effect::Run&, const Effect::Parameters&) {}), std::invalid_argument);
@@ -342,7 +342,7 @@ TEST_F(RichTextLayoutTest, RunsEffectsDeterministically) {
     hidden.update(1.0F / 60.0F);
     EXPECT_TRUE(glyphOf(hidden.getFrame(), U'a').visible);
     EXPECT_FALSE(glyphOf(hidden.getFrame(), U'c').visible);
-    EXPECT_THROW((void)make("[hide]ab[/hide]"), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(make("[hide]ab[/hide]")), std::invalid_argument);
     EXPECT_FALSE(hiding.isConnected());
     EXPECT_TRUE(unowned.isConnected());
     EXPECT_NE(registry()->findEffect("blank"), nullptr);
@@ -412,8 +412,8 @@ TEST_F(RichTextLayoutTest, PlaysTheKeysOfAKeyframeEffect) {
 // The attributes of an effect take only finite numbers, so an infinite or undefined amplitude is reported like any other value that is no number.
 TEST_F(RichTextLayoutTest, RefusesEffectNumbersThatAreNotFinite) {
     const Effect::Parameters parameters("wave", {{"amp", "inf"}, {"freq", "nan"}, {"speed", "2"}});
-    EXPECT_THROW((void)parameters.getNumber("amp", 1.0F), std::invalid_argument);
-    EXPECT_THROW((void)parameters.getNumber("freq", 1.0F), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(parameters.getNumber("amp", 1.0F)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(parameters.getNumber("freq", 1.0F)), std::invalid_argument);
     EXPECT_FLOAT_EQ(parameters.getNumber("speed", 1.0F), 2.0F);
 }
 
@@ -438,7 +438,7 @@ TEST_F(RichTextLayoutTest, HangsTheWrappedLinesOfAParagraph) {
         EXPECT_LE(layout.lines[index].box.getRight(), 240.0F + 1.0F) << index;
     }
 
-    EXPECT_THROW((void)make("[p hang=wide]x[/p]"), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(make("[p hang=wide]x[/p]")), std::invalid_argument);
 }
 
 // The default family draws mono text with the monospace font of the engine, so code in rich text keeps every character at one width and shows no ligature.
@@ -530,7 +530,7 @@ TEST_F(RichTextLayoutTest, SelectsFallbackGlyphsAndSynthesizesStyles) {
 
     RichText named = make("[font=pixel]A[/font]", {.fonts = [&](std::string_view name) { return name == "pixel" ? std::make_shared<FontFamily>(FontFamily::Faces{.regular = grid}) : nullptr; }});
     EXPECT_EQ(named.getLayout().looks[named.getLayout().glyphs[0].look].font, grid.get());
-    EXPECT_THROW((void)make("[font=other]A[/font]").getLayout(), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(make("[font=other]A[/font]").getLayout()), std::invalid_argument);
     EXPECT_THROW(FontFamily(FontFamily::Faces{}), std::invalid_argument);
 }
 

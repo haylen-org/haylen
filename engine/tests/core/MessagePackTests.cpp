@@ -24,7 +24,7 @@ class MessagePackTest : public ::testing::Test {
 
     [[nodiscard]] static std::string refusal(const std::vector<std::byte>& bytes) {
         try {
-            (void)MessagePack::decode(bytes);
+            static_cast<void>(MessagePack::decode(bytes));
         } catch (const std::invalid_argument& error) {
             return error.what();
         }
@@ -81,7 +81,7 @@ TEST_F(MessagePackTest, RefusesBrokenAndHostileMessages) {
         nested = Json::array({nested});
     }
 
-    EXPECT_THROW((void)MessagePack::encode(nested), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(MessagePack::encode(nested)), std::invalid_argument);
 
     // Both ways count only containers as levels, so 128 nested arrays round-trip and a 129th one fails both ways, even when it is empty.
     Json deepest = Json::array({0});
@@ -90,7 +90,7 @@ TEST_F(MessagePackTest, RefusesBrokenAndHostileMessages) {
     }
 
     EXPECT_EQ(MessagePack::decode(MessagePack::encode(deepest)), deepest);
-    EXPECT_THROW((void)MessagePack::encode(Json::array({deepest})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(MessagePack::encode(Json::array({deepest}))), std::invalid_argument);
 
     std::vector<std::byte> empty(128, std::byte{0x91});
     empty.push_back(std::byte{0x90});

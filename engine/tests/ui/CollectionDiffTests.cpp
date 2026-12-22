@@ -23,7 +23,7 @@ TEST(CollectionDiffTest, RejectsRepeatedIds) {
     const std::vector<std::string_view> before{"x"};
     const std::vector<std::string_view> after{"x", "y", "x"};
     try {
-        (void)CollectionDiff::compare(before, after, "list");
+        static_cast<void>(CollectionDiff::compare(before, after, "list"));
         FAIL() << "A repeated id was accepted.";
     } catch (const std::invalid_argument& error) {
         EXPECT_STREQ(error.what(), "The items of the collection \"list\" use the id \"x\" more than once.");

@@ -220,8 +220,8 @@ TEST_F(DecisionTest, NamesTheKindsOfNodesAndTheShapesOfCurvesThatPluginsAdd) {
     core::Engine& engine = fixture.engine();
     Marker marker(engine.getClient<haylen::ai::BehaviorTreesClient>());
     Half half;
-    (void)engine.getClient<haylen::ai::BehaviorNodesClient>().add("test.marker", marker.getClient(), 0);
-    (void)engine.getClient<haylen::ai::CurveShapesClient>().add("test.half", half.getClient(), 0);
+    static_cast<void>(engine.getClient<haylen::ai::BehaviorNodesClient>().add("test.marker", marker.getClient(), 0));
+    static_cast<void>(engine.getClient<haylen::ai::CurveShapesClient>().add("test.half", half.getClient(), 0));
 
     fixture.runLua("tree = ai.newBehaviorTree(ai.sequence({ai.node('test.marker', {mark = 'wall'}, {ai.action(function() return 'running' end)})}))");
     EXPECT_EQ(lua("return tostring(tree:getValue('seen')) .. ' ' .. tree:tick(0)"), "nil running");

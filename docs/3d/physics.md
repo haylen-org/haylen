@@ -1200,7 +1200,7 @@ void RelayPlugin::start(haylen::core::Engine& engine) {
     const auto backends = engine.getClient<haylen::physics3d::Backends3DClient>();
     owner = engine.getClient<haylen::core::LifetimesClient>().create({});
     backend = std::make_unique<RelayBackend>(backends.find("jolt"));
-    (void)backends.add(backend->getClient(), owner);
+    static_cast<void>(backends.add(backend->getClient(), owner));
 }
 ```
 

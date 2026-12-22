@@ -38,7 +38,7 @@ HaylenHandle Maps2DService::load(std::string_view path, HaylenOwner owner) {
 }
 
 void Maps2DService::release(HaylenHandle map) {
-    (void)find(map);
+    static_cast<void>(find(map));
     maps.erase(map);
 }
 

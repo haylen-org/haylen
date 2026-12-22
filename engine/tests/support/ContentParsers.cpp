@@ -43,50 +43,50 @@ void ContentParsers::parse(std::span<const std::uint8_t> input) {
         switch (input.front() % 9) {
         case 0:
             if (bytes.size() >= content::ChunkRecord::kHeaderSize) {
-                (void)content::ChunkRecord::parse(bytes.first<content::ChunkRecord::kHeaderSize>());
+                static_cast<void>(content::ChunkRecord::parse(bytes.first<content::ChunkRecord::kHeaderSize>()));
             }
 
             break;
         case 1:
             if (bytes.size() >= content::ShardHeader::kSize) {
-                (void)content::ShardHeader::parse(bytes.first<content::ShardHeader::kSize>(), bytes.size());
+                static_cast<void>(content::ShardHeader::parse(bytes.first<content::ShardHeader::kSize>(), bytes.size()));
             }
 
             break;
         case 2:
-            (void)content::ShardIndex::parse(bytes, content::ShardHeader::kSize, std::uint64_t{1} << 40);
+            static_cast<void>(content::ShardIndex::parse(bytes, content::ShardHeader::kSize, std::uint64_t{1} << 40));
             break;
         case 3: {
             const content::Catalog catalog = content::Catalog::parse({bytes.begin(), bytes.end()}, 4);
             for (std::uint64_t index = 0; index < catalog.getFileCount(); ++index) {
                 const content::Catalog::File file = catalog.getFile(index);
-                (void)catalog.findFile(file.path);
-                (void)catalog.findFolder(file.path);
+                static_cast<void>(catalog.findFile(file.path));
+                static_cast<void>(catalog.findFolder(file.path));
 
                 if (file.size > 0) {
-                    (void)catalog.findPart(file, file.size - 1);
+                    static_cast<void>(catalog.findPart(file, file.size - 1));
                 }
             }
 
             break;
         }
         case 4:
-            (void)content::Manifest::read({bytes.begin(), bytes.end()}, getTrustedKeys()).decryptCatalog(getKeys());
+            static_cast<void>(content::Manifest::read({bytes.begin(), bytes.end()}, getTrustedKeys()).decryptCatalog(getKeys()));
             break;
         case 5:
-            (void)content::ChannelDescriptor::read(bytes, getTrustedKeys());
+            static_cast<void>(content::ChannelDescriptor::read(bytes, getTrustedKeys()));
             break;
         case 6:
-            (void)content::StoreState::parse(bytes);
+            static_cast<void>(content::StoreState::parse(bytes));
             break;
         case 7:
             if (bytes.size() >= content::StoreEntry::kSize) {
-                (void)content::StoreEntry::parse(bytes.first<content::StoreEntry::kSize>());
+                static_cast<void>(content::StoreEntry::parse(bytes.first<content::StoreEntry::kSize>()));
             }
 
             break;
         default:
-            (void)content::PartialRecord::parse(bytes);
+            static_cast<void>(content::PartialRecord::parse(bytes));
             break;
         }
     } catch (const content::Error&) {}

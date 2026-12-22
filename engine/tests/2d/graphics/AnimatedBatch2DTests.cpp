@@ -72,7 +72,7 @@ TEST_F(AnimatedBatch2DTest, ShowsTheFramesOfLargeBatchesAdvancedOnTheJobSystem) 
         batch->addAnimation("walk", makeStrip(texture, animation::Loop::PingPong));
 
         for (int index = 0; index < 10000; ++index) {
-            (void)batch->add({}, "walk", 0.5F + static_cast<float>(index % 7) * 0.25F);
+            static_cast<void>(batch->add({}, "walk", 0.5F + static_cast<float>(index % 7) * 0.25F));
         }
     }
 
@@ -94,7 +94,7 @@ TEST_F(AnimatedBatch2DTest, DrawsEverySpriteInOneCall) {
     batch.addAnimation("walk", makeStrip(texture, animation::Loop::Loop));
 
     for (int index = 0; index < 500; ++index) {
-        (void)batch.add({.position = {static_cast<float>(index), 0.0F}}, "walk", static_cast<float>(index % 3));
+        static_cast<void>(batch.add({.position = {static_cast<float>(index), 0.0F}}, "walk", static_cast<float>(index % 3)));
     }
 
     std::vector<float> places{1.0F, 2.0F, 3.0F, 4.0F};
@@ -120,7 +120,7 @@ TEST_F(AnimatedBatch2DTest, RefusesAnimationsOfAnotherTextureAndSpritesOfUnknown
     batch.addAnimation("walk", makeStrip(texture, animation::Loop::Loop));
     EXPECT_THROW(batch.addAnimation("other", makeStrip(other, animation::Loop::Loop)), std::invalid_argument);
     EXPECT_FALSE(batch.getAnimator().hasAnimation("other"));
-    EXPECT_THROW((void)batch.add({}, "run"), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(batch.add({}, "run")), std::invalid_argument);
     EXPECT_EQ(batch.size(), 0U);
     EXPECT_EQ(batch.getAnimator().size(), 0U);
     EXPECT_THROW(batch.setScale(0, {2.0F, 2.0F}), std::out_of_range);

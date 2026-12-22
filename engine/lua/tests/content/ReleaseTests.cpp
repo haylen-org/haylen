@@ -93,7 +93,7 @@ TEST_F(ReleaseTest, RefusesBytecodeOfAnotherLuaAbi) {
     other.luaAbi = "lua-5.4-f0-i4-x4-l8-n8-le";
     const haylen::content::VerifyingKey trusted = release.getSigningKey().getVerifyingKey();
     try {
-        (void)haylen::content::ReleasePackage::open(release.getFiles(), release.getKeys(), std::span(&trusted, 1), other);
+        static_cast<void>(haylen::content::ReleasePackage::open(release.getFiles(), release.getKeys(), std::span(&trusted, 1), other));
         FAIL() << "A release of another Lua ABI must not open.";
     } catch (const haylen::content::Error& error) {
         EXPECT_EQ(error.getCode(), haylen::content::Error::Code::LuaBytecodeIncompatible) << error.what();

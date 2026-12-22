@@ -253,20 +253,20 @@ TEST_F(Camera3DTest, KeepsTheViewOfAViewportThatReachesPastTheDestination) {
 TEST_F(Camera3DTest, RefusesWhatItCannotUseWithClearSentences) {
     Camera3D camera = facingOrigin();
     camera.viewport = {0.5F, 0.0F, 0.0F, 1.0F};
-    EXPECT_EQ(refusal([&] { (void)camera.getViewArea(kSquare); }), "The viewport and the scissor of a camera must be rectangles of finite numbers with a width and a height above 0.");
+    EXPECT_EQ(refusal([&] { static_cast<void>(camera.getViewArea(kSquare)); }), "The viewport and the scissor of a camera must be rectangles of finite numbers with a width and a height above 0.");
     camera.viewport = {std::numeric_limits<float>::infinity(), 0.0F, 0.5F, 1.0F};
-    EXPECT_EQ(refusal([&] { (void)camera.getViewArea(kSquare); }), "The viewport and the scissor of a camera must be rectangles of finite numbers with a width and a height above 0.");
+    EXPECT_EQ(refusal([&] { static_cast<void>(camera.getViewArea(kSquare)); }), "The viewport and the scissor of a camera must be rectangles of finite numbers with a width and a height above 0.");
 
     camera.viewport = {0.0F, 0.0F, 1.0F, 1.0F};
     camera.fieldOfView = 4.0F;
-    EXPECT_EQ(refusal([&] { (void)camera.project({}, kSquare); }), "The field of view of a camera must be an angle above 0 and below pi radians.");
+    EXPECT_EQ(refusal([&] { static_cast<void>(camera.project({}, kSquare)); }), "The field of view of a camera must be an angle above 0 and below pi radians.");
 
     camera.fieldOfView = 1.0F;
     camera.exposure = 0.0F;
-    EXPECT_EQ(refusal([&] { (void)camera.getAppliedExposure(); }), "The exposure of a camera must be a finite number above 0.");
+    EXPECT_EQ(refusal([&] { static_cast<void>(camera.getAppliedExposure()); }), "The exposure of a camera must be a finite number above 0.");
 
     EXPECT_EQ(refusal([&] { camera.lookAt(camera.position); }), "A camera cannot look at its own position, so the point it looks at must lie apart from it.");
-    EXPECT_EQ(refusal([&] { (void)camera.getProjectionMatrix({0.0F, 10.0F}, math::Mat4::DepthRange::ZeroToOne, true); }), "The view of a camera must be a finite number of pixels above 0 on both axes.");
+    EXPECT_EQ(refusal([&] { static_cast<void>(camera.getProjectionMatrix({0.0F, 10.0F}, math::Mat4::DepthRange::ZeroToOne, true)); }), "The view of a camera must be a finite number of pixels above 0 on both axes.");
 }
 
 // Logarithmic depth needs a far plane past a near plane above 0, where its view ends, and leaves an oblique plane out, while a camera without it takes any planes, as an orthographic camera does, which keeps the depth of clip space.

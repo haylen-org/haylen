@@ -29,7 +29,7 @@ class MorphTargets3DTest : public ::testing::Test {
     // The problem of the read error that the targets of the first primitive of a document throw, or nothing for a document that makes them.
     [[nodiscard]] static std::optional<gltf::ReadError::Problem> problemOf(const gltf::Document& document) {
         try {
-            (void)MorphTargets3D::fromGltf(document, 0, 0);
+            static_cast<void>(MorphTargets3D::fromGltf(document, 0, 0));
         } catch (const gltf::ReadError& error) {
             return error.getProblem();
         }

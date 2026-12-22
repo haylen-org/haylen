@@ -98,11 +98,11 @@ TEST_F(Material2DTest, SetsUniformsByNameAndPacksThemInTheirBlocks) {
     EXPECT_THROW(material.setTexture("missing", mask), std::invalid_argument);
     const graphics::Texture cube = fixture.engine().getGraphics().createTexture(graphics::Device::TextureData{.type = gpu::Device::TextureType::Cube, .width = 2, .height = 2, .layers = 6}, math::Color::white());
     EXPECT_THROW(material.setTexture("mask_texture", cube), std::invalid_argument);
-    EXPECT_THROW((void)material.getTexture("tint"), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(material.getTexture("tint")), std::invalid_argument);
     EXPECT_EQ(material.getResource()->revision, revision + 1);
 
     EXPECT_THROW(graphics2d::Material{graphics::Shader{}}, std::invalid_argument);
-    EXPECT_THROW((void)graphics2d::Material{}.getShader(), std::logic_error);
+    EXPECT_THROW(static_cast<void>(graphics2d::Material{}.getShader()), std::logic_error);
     EXPECT_THROW(graphics2d::Material{graphics::Shader::parse(test::ShaderPackages::write(test::ShaderPackages::small()))}, std::invalid_argument);
 }
 
@@ -313,9 +313,9 @@ TEST_F(Material2DTest, ReloadsItsShaderInPlace) {
     EXPECT_EQ(shader.getVersion(), 2U);
     EXPECT_EQ(material.get("strength"), std::vector<float>{0.25F});
     fixture.package().setFile("content/shaders/tint.shader", test::TestFiles::bytes("{}"));
-    EXPECT_THROW((void)assets.reload("shaders/tint.shader"), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(assets.reload("shaders/tint.shader")), std::invalid_argument);
     EXPECT_EQ(shader.getVersion(), 2U);
-    EXPECT_THROW((void)assets.load<haylen::graphics::Shader>("shader", "shaders/tint.shader", core::Json{{"filter", "linear"}}), haylen::assets::LoadError);
+    EXPECT_THROW(static_cast<void>(assets.load<haylen::graphics::Shader>("shader", "shaders/tint.shader", core::Json{{"filter", "linear"}})), haylen::assets::LoadError);
 }
 
 } // namespace haylen::graphics2d

@@ -103,16 +103,16 @@ TEST_F(DocumentTest, ConvertsPositionsBetweenUnits) {
     EXPECT_EQ(document.getCodePoint(4), U'😀');
     EXPECT_FALSE(document.isBoundary(2));
     EXPECT_TRUE(document.isBoundary(document.size()));
-    EXPECT_THROW((void)document.convert(2, Document::Unit::Byte, Document::Unit::CodePoint), std::invalid_argument);
-    EXPECT_THROW((void)document.convert(20, Document::Unit::Byte, Document::Unit::CodePoint), std::out_of_range);
+    EXPECT_THROW(static_cast<void>(document.convert(2, Document::Unit::Byte, Document::Unit::CodePoint)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(document.convert(20, Document::Unit::Byte, Document::Unit::CodePoint)), std::out_of_range);
 }
 
 TEST_F(DocumentTest, RefusesTextThatIsNotUtf8AndCutCharacters) {
     EXPECT_THROW(Document(std::string_view("\xC3", 1)), std::invalid_argument);
     const Document document("é");
-    EXPECT_THROW((void)document.replace(1, 2, "x"), std::invalid_argument);
-    EXPECT_THROW((void)document.replace(0, 0, std::string_view("\xFF", 1)), std::invalid_argument);
-    EXPECT_THROW((void)document.getLineStart(1), std::out_of_range);
+    EXPECT_THROW(static_cast<void>(document.replace(1, 2, "x")), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(document.replace(0, 0, std::string_view("\xFF", 1))), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(document.getLineStart(1)), std::out_of_range);
 }
 
 // A long text finds any line through its tree, and reading the same range again into the same string allocates nothing.

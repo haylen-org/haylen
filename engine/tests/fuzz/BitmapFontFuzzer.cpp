@@ -36,7 +36,7 @@ class BitmapFontFuzzer final {
             }
 
             BitmapFont font(description, std::vector<graphics::Texture>(description.pages.size(), getDevice().getWhiteTexture()));
-            (void)font.layout("Sphinx of quartz, 0123 \xD8\xA8\xD8\xB3\xD9\x85", {.size = 20.0F, .maxWidth = 100.0F});
+            static_cast<void>(font.layout("Sphinx of quartz, 0123 \xD8\xA8\xD8\xB3\xD9\x85", {.size = 20.0F, .maxWidth = 100.0F}));
         } catch (const std::invalid_argument&) {}
     }
 

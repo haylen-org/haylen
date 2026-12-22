@@ -270,7 +270,7 @@ TEST(WindowTest, LetsExternalDisplaysConnectAsHaylenJsonAsks) {
 
     test::LuaFixture mirrored;
     EXPECT_FALSE(mirrored.device().hasExternalDisplays());
-    EXPECT_THROW((void)haylen::core::AppConfig::fromJson(haylen::core::Json::parse(R"({"window": {"externalDisplays": "yes"}})")), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(haylen::core::AppConfig::fromJson(haylen::core::Json::parse(R"({"window": {"externalDisplays": "yes"}})"))), std::invalid_argument);
 }
 
 // The GPU device makes the swapchains of the range that haylen.json asks for, which a script reads, and a window of standard range gives no reason where the device could make extended range.

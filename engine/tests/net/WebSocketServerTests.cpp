@@ -122,7 +122,7 @@ TEST_F(WebSocketServerTest, ListensWhileItHoldsItsPeer) {
 
     std::optional<Peer> peer(server.addPeer());
     EXPECT_GT(server.getPort(), 0);
-    EXPECT_THROW((void)server.addPeer(), std::logic_error);
+    EXPECT_THROW(static_cast<void>(server.addPeer()), std::logic_error);
 
     peer.reset();
     EXPECT_EQ(server.getPort(), 0);
@@ -184,7 +184,7 @@ TEST_F(WebSocketServerTest, RefusesAServerThatSendsNoWelcome) {
 TEST_F(WebSocketServerTest, RefusesAPeerOnASocketThatReconnects) {
     const Peer server = harness.getServer().addPeer();
     const std::shared_ptr<WebSocket> socket = harness.connect({}, {.reconnect = {.enabled = true}});
-    EXPECT_THROW((void)socket->addPeer(), std::logic_error);
+    EXPECT_THROW(static_cast<void>(socket->addPeer()), std::logic_error);
 }
 
 } // namespace haylen::net

@@ -124,9 +124,9 @@ void NodeTree3D::writeTransforms(std::span<const Node3D> nodes, std::span<const 
     }
 
     for (std::size_t place = 0; place < nodes.size(); ++place) {
-        (void)check(nodes[place]);
+        static_cast<void>(check(nodes[place]));
         const std::span<const float> node = values.subspan(place * kTransformFloats, kTransformFloats);
-        (void)math::Quat{node[3], node[4], node[5], node[6]}.getNormalized();
+        static_cast<void>(math::Quat{node[3], node[4], node[5], node[6]}.getNormalized());
     }
 
     for (std::size_t place = 0; place < nodes.size(); ++place) {
@@ -319,7 +319,7 @@ NodeProperties3D NodeTree3D::readProperties(const core::Json& description, std::
 }
 
 void NodeTree3D::checkLocal(const core::Json& description, std::string_view path) const {
-    (void)readProperties(description, path);
+    static_cast<void>(readProperties(description, path));
 }
 
 void NodeTree3D::readLocal(std::uint32_t index, const core::Json& description) {

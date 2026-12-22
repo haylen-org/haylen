@@ -1244,7 +1244,7 @@ void RelayPlugin::start(haylen::core::Engine& engine) {
     const auto backends = engine.getClient<haylen::physics2d::Backends2DClient>();
     owner = engine.getClient<haylen::core::LifetimesClient>().create({});
     backend = std::make_unique<RelayBackend>(backends.find("box2d"));
-    (void)backends.add(backend->getClient(), owner);
+    static_cast<void>(backends.add(backend->getClient(), owner));
 }
 ```
 

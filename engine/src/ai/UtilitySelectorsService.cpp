@@ -28,7 +28,7 @@ HaylenHandle UtilitySelectorsService::create(HaylenOwner owner, const UtilitySel
 }
 
 void UtilitySelectorsService::release(HaylenHandle selector) {
-    (void)find(selector);
+    static_cast<void>(find(selector));
     selectors.erase(selector);
 }
 

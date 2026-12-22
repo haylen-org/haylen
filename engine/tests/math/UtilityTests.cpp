@@ -49,9 +49,9 @@ TEST(SpringTest, ReachesTheTargetWithoutOvershooting) {
     Spring fast(0.0F, 0.25F);
     Spring slow(0.0F, 0.25F);
     for (int frame = 0; frame < 30; ++frame) {
-        (void)fast.update(10.0F, 1.0F / 120.0F);
-        (void)fast.update(10.0F, 1.0F / 120.0F);
-        (void)slow.update(10.0F, 1.0F / 60.0F);
+        static_cast<void>(fast.update(10.0F, 1.0F / 120.0F));
+        static_cast<void>(fast.update(10.0F, 1.0F / 120.0F));
+        static_cast<void>(slow.update(10.0F, 1.0F / 60.0F));
     }
 
     EXPECT_NEAR(fast.getValue(), slow.getValue(), 0.05F);
@@ -119,7 +119,7 @@ TEST(ShuffleBagTest, DealsEveryItemOncePerRound) {
         EXPECT_EQ(bag.getRemaining(), 0U);
     }
 
-    (void)bag.next(random);
+    static_cast<void>(bag.next(random));
     bag.refill();
     EXPECT_EQ(bag.getRemaining(), 6U);
     EXPECT_THROW(ShuffleBag(std::array<std::uint32_t, 2>{0, 0}), std::invalid_argument);

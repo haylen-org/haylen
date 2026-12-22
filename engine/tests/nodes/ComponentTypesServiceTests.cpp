@@ -177,7 +177,7 @@ TEST_F(ComponentTypesServiceTest, AddsA2DComponentTypeThatTurnsItsNodes) {
     nodes2d::Node2D turning = tree->add({});
     nodes2d::Node2D resting = tree->add({});
     Component component = turning.addComponent(type, {{"speed", 2.0}});
-    (void)resting.addComponent(type);
+    static_cast<void>(resting.addComponent(type));
     resting.setEnabled(false);
     ASSERT_EQ(spinner.spins.size(), 2U);
     EXPECT_DOUBLE_EQ(component.get("speed").getNumber(), 2.0);
@@ -189,12 +189,12 @@ TEST_F(ComponentTypesServiceTest, AddsA2DComponentTypeThatTurnsItsNodes) {
     EXPECT_TRUE(tree->getComponents().isAnimating());
 
     component.set("speed", core::Variant::fromNumber(4.0));
-    EXPECT_THROW((void)turning.addComponent(type), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(turning.addComponent(type)), std::invalid_argument);
     EXPECT_EQ(component.save()["speed"], 4.0);
 
     // A 3D node does not take a type of 2D.
     const std::shared_ptr<nodes3d::NodeTree3D> tree3D = world->getTree<nodes3d::NodeTree3D>();
-    EXPECT_THROW((void)tree3D->add({}).addComponent(type), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(tree3D->add({}).addComponent(type)), std::invalid_argument);
 
     lifetimes.end(owner);
     EXPECT_EQ(spinner.destroyed, 2);
@@ -206,7 +206,7 @@ TEST_F(ComponentTypesServiceTest, AddsA2DComponentTypeThatTurnsItsNodes) {
 TEST_F(ComponentTypesServiceTest, AddsA3DComponentTypeThatLiftsItsNodes) {
     Lifter lifter(types, addSpinType());
     const HaylenOwner owner = lifetimes.create({});
-    (void)componentTypes.add("lifter3d", {.type = lifter.type, .dimensions = kThreeD, .phases = kUpdate}, lifter.getClient(), owner);
+    static_cast<void>(componentTypes.add("lifter3d", {.type = lifter.type, .dimensions = kThreeD, .phases = kUpdate}, lifter.getClient(), owner));
 
     NodesPlugin& plugin = fixture.engine().getService<NodesPlugin>();
     const std::shared_ptr<World> world = plugin.createWorld();
@@ -216,14 +216,14 @@ TEST_F(ComponentTypesServiceTest, AddsA3DComponentTypeThatLiftsItsNodes) {
 
     nodes3d::Node3D crate = tree->add({});
     crate.setPosition({1.0F, 0.0F, -2.0F});
-    (void)crate.addComponent(type, {{"speed", 3.0}});
+    static_cast<void>(crate.addComponent(type, {{"speed", 3.0}}));
     tree->getComponents().run(Phase::Update, 0.5F);
     EXPECT_EQ(crate.getPosition(), (math::Vec3{1.0F, 1.5F, -2.0F}));
     EXPECT_TRUE(tree->getComponents().isAnimating());
 
     // A 2D node does not take a type of 3D.
     const std::shared_ptr<nodes2d::NodeTree2D> tree2D = world->getTree<nodes2d::NodeTree2D>();
-    EXPECT_THROW((void)tree2D->add({}).addComponent(type), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(tree2D->add({}).addComponent(type)), std::invalid_argument);
 
     lifetimes.end(owner);
     EXPECT_EQ(lifter.destroyed, 1);
@@ -235,11 +235,11 @@ TEST_F(ComponentTypesServiceTest, RefusesATypeWithoutDimensionsPhasesOrRegistere
     constexpr std::array<std::uint32_t, 1> kFourD{4};
     constexpr std::array<std::uint32_t, 1> kNoPhase{7};
 
-    EXPECT_EQ(resultOf([&] { (void)componentTypes.add("spinner2d", {.type = spinner.type, .dimensions = kFourD, .phases = kUpdate}, spinner.getClient(), 0); }), HAYLEN_RESULT_INVALID);
-    EXPECT_EQ(resultOf([&] { (void)componentTypes.add("spinner2d", {.type = spinner.type, .dimensions = kTwoD, .phases = kNoPhase}, spinner.getClient(), 0); }), HAYLEN_RESULT_INVALID);
-    EXPECT_EQ(resultOf([&] { (void)componentTypes.add("spinner2d", {.type = spinner.type, .dimensions = kTwoD}, spinner.getClient(), 0); }), HAYLEN_RESULT_INVALID);
-    EXPECT_EQ(resultOf([&] { (void)componentTypes.add("spinner2d", {.type = 1'000'000U, .dimensions = kTwoD, .phases = kUpdate}, spinner.getClient(), 0); }), HAYLEN_RESULT_NOT_FOUND);
-    EXPECT_EQ(resultOf([&] { (void)componentTypes.add("sprite2d", {.type = spinner.type, .dimensions = kTwoD, .phases = kUpdate}, spinner.getClient(), 0); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(componentTypes.add("spinner2d", {.type = spinner.type, .dimensions = kFourD, .phases = kUpdate}, spinner.getClient(), 0)); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(componentTypes.add("spinner2d", {.type = spinner.type, .dimensions = kTwoD, .phases = kNoPhase}, spinner.getClient(), 0)); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(componentTypes.add("spinner2d", {.type = spinner.type, .dimensions = kTwoD}, spinner.getClient(), 0)); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(componentTypes.add("spinner2d", {.type = 1'000'000U, .dimensions = kTwoD, .phases = kUpdate}, spinner.getClient(), 0)); }), HAYLEN_RESULT_NOT_FOUND);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(componentTypes.add("sprite2d", {.type = spinner.type, .dimensions = kTwoD, .phases = kUpdate}, spinner.getClient(), 0)); }), HAYLEN_RESULT_INVALID);
 }
 
 } // namespace haylen::nodes

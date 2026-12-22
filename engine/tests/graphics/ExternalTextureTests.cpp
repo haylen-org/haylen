@@ -171,7 +171,7 @@ TEST_F(ExternalTextureTest, RefusesAKindOfBufferThatTheGraphicsApiDoesNotImport)
     EXPECT_FALSE(picture.importsFrames(gpu::FrameKind::PixelBuffer, gpu::FrameFormat::Rgba8)) << "No engine drew the texture yet.";
     picture.push(makeBuffer(gpu::FrameKind::HardwareBuffer, 4, releases, 0.0));
     try {
-        (void)picture.update(device);
+        static_cast<void>(picture.update(device));
         ADD_FAILURE() << "The update shows a buffer that the device does not import.";
     } catch (const std::invalid_argument& error) {
         EXPECT_EQ(error.what(), refusal);
@@ -210,7 +210,7 @@ TEST_F(ExternalTextureTest, RefusesTenBitVideoOnADeviceThatDrawsNoHalfFloats) {
     deep.frame.format = gpu::FrameFormat::P010;
     picture.push(std::move(deep));
     try {
-        (void)picture.update(device);
+        static_cast<void>(picture.update(device));
         ADD_FAILURE() << "The update shows a format that the device does not draw.";
     } catch (const std::invalid_argument& error) {
         EXPECT_EQ(error.what(), refusal);

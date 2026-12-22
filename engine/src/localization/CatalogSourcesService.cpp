@@ -46,7 +46,7 @@ HaylenHandle CatalogSourcesService::add(std::string_view name, CatalogSourceClie
 }
 
 void CatalogSourcesService::remove(HaylenHandle source) {
-    (void)find(source);
+    static_cast<void>(find(source));
     forget(source);
 }
 

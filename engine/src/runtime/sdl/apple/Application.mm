@@ -184,11 +184,13 @@ void Application::startForHold() {
     SDL_SetiOSEventPump(false);
 }
 
-void Application::prepareWindow([[maybe_unused]] const core::AppConfig& config) {
 #if TARGET_OS_IOS && !TARGET_OS_MACCATALYST
+void Application::prepareWindow(const core::AppConfig& config) {
     platform::Process::getCurrent().getCapabilities().get<platform::apple::Orientation>().prepare(config.orientation);
-#endif
 }
+#else
+void Application::prepareWindow(const core::AppConfig&) {}
+#endif
 
 // The view of the app holds the overlay of the plugins and the elements of screen readers, and above them the launch screen until the splash ends, reads the scrolls of a pointer and, outside tvOS, hands the buttons of controllers to GameController alone. The view controller of SDL answers UIKit with the status bar and the orientations of the app, and the plugins hear the scene connect once the window of the app is in it.
 void Application::finishLaunching(Runtime& runtime) {

@@ -259,8 +259,8 @@ TEST(SignalTest, DeferredSlotsRunWhenTheQueueFlushes) {
     EXPECT_EQ(received, (std::vector<std::string>{"b2", "once b2", "c3"}));
 
     Signal<int&> mutableSignal;
-    EXPECT_THROW((void)mutableSignal.connect([](int&) {}, {.queue = &queue}), std::logic_error);
-    EXPECT_THROW((void)signal.connect({}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(mutableSignal.connect([](int&) {}, {.queue = &queue})), std::logic_error);
+    EXPECT_THROW(static_cast<void>(signal.connect({})), std::invalid_argument);
 }
 
 // A class holds a signal that passes the class itself, which every compiler accepts while the class is not complete yet.
@@ -275,7 +275,7 @@ TEST(SignalTest, AClassHoldsASignalOfItself) {
     EXPECT_EQ(door.openings, 1);
 
     FrameQueue queue;
-    EXPECT_THROW((void)door.opened.connect([](Door&) {}, {.queue = &queue}), std::logic_error);
+    EXPECT_THROW(static_cast<void>(door.opened.connect([](Door&) {}, {.queue = &queue})), std::logic_error);
 }
 
 TEST(SignalTest, ErrorsLeaveTheSignalUsable) {

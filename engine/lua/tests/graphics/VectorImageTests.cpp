@@ -44,8 +44,8 @@ TEST_F(VectorImageTest, ReadsTheSizeOfTheDocument) {
 TEST_F(VectorImageTest, RefusesARasterWithASideTooLongBeforeAllocatingIt) {
     const haylen::graphics::VectorImage huge = parse(R"(<svg xmlns="http://www.w3.org/2000/svg" width="1e30" height="10"/>)");
     test::AllocationTracker tracker;
-    EXPECT_THROW((void)huge.rasterize(1.0F), std::invalid_argument);
-    EXPECT_THROW((void)parse(kIcon).rasterize(1000.0F), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(huge.rasterize(1.0F)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(parse(kIcon).rasterize(1000.0F)), std::invalid_argument);
     EXPECT_LT(tracker.getLargest(), 1024U);
 }
 
@@ -131,13 +131,13 @@ TEST_F(VectorImageTest, ReadsStylesWithEmptyDeclarations) {
 
 TEST_F(VectorImageTest, RejectsDocumentsWithoutASize) {
     try {
-        (void)parse("not an svg document");
+        static_cast<void>(parse("not an svg document"));
         ADD_FAILURE() << "Text without an SVG document was read.";
     } catch (const std::invalid_argument& error) {
         EXPECT_STREQ(error.what(), "The bytes are not an SVG document with a size. Give its root element a view box, or a width and a height.");
     }
 
-    EXPECT_THROW((void)parse(R"(<svg xmlns="http://www.w3.org/2000/svg"></svg>)"), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(parse(R"(<svg xmlns="http://www.w3.org/2000/svg"></svg>)")), std::invalid_argument);
 
     // A document that names no size takes the size of what it draws.
     EXPECT_EQ(parse(R"(<svg xmlns="http://www.w3.org/2000/svg"><rect x="2" width="4" height="3"/></svg>)").getSize(), haylen::math::Vec2(4.0F, 3.0F));

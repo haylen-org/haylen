@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <iterator>
 #include <memory>
 #include <string>
 #include <unordered_set>
@@ -80,12 +81,8 @@ class LocalStoreTest : public ::testing::Test {
     }
 
     [[nodiscard]] std::size_t countSegments() const {
-        std::size_t count = 0;
-        for ([[maybe_unused]] const auto& entry : std::filesystem::directory_iterator(folder.getPath() / "segments")) {
-            ++count;
-        }
-
-        return count;
+        const std::filesystem::directory_iterator segments(folder.getPath() / "segments");
+        return static_cast<std::size_t>(std::distance(std::filesystem::begin(segments), std::filesystem::end(segments)));
     }
 
     test::TemporaryDirectory folder;
@@ -322,7 +319,7 @@ TEST_F(LocalStoreTest, StopsACollectionAndLeavesTheStoreAsItWas) {
     const StoreState before = store->getState();
 
     try {
-        (void)store->collect(retaining({.records = keepSomeRecords(records)}), std::atomic<bool>(true));
+        static_cast<void>(store->collect(retaining({.records = keepSomeRecords(records)}), std::atomic<bool>(true)));
         FAIL() << "A stopped collection never switches to a new state.";
     } catch (const Error& error) {
         EXPECT_EQ(error.getCode(), Error::Code::UpdateInterrupted);
@@ -364,7 +361,7 @@ TEST_F(LocalStoreTest, KeepsEveryRecordWhenACollectionLosesPower) {
             crashing.crashOnWrite("state-");
         }
 
-        EXPECT_THROW((void)store.collect(retaining({.records = keepSomeRecords(records)}), std::atomic<bool>(false)), Error);
+        EXPECT_THROW(static_cast<void>(store.collect(retaining({.records = keepSomeRecords(records)}), std::atomic<bool>(false))), Error);
         EXPECT_TRUE(crashing.hasCrashed());
 
         const std::unique_ptr<LocalStore> reopened = open();
@@ -420,7 +417,7 @@ TEST(PartialRecordTest, RefusesAValidatorThatIsNoStrongEntityTag) {
 
     for (const std::string validator : {"v1", "W/\"v1\"", "\"v\r\nRange: bytes=0-\"", "\"v 1\"", "\"v\"1\""}) {
         partial.validator = validator;
-        EXPECT_THROW((void)PartialRecord::parse(partial.write()), Error) << validator;
+        EXPECT_THROW(static_cast<void>(PartialRecord::parse(partial.write())), Error) << validator;
     }
 }
 
@@ -430,13 +427,13 @@ TEST(StoreFormatTest, ReadsWhatItWritesAndRefusesTornCopies) {
     EXPECT_EQ(StoreState::parse(bytes), state);
     bytes[40] ^= 1U;
     try {
-        (void)StoreState::parse(bytes);
+        static_cast<void>(StoreState::parse(bytes));
         FAIL() << "A torn state parses.";
     } catch (const Error& error) {
         EXPECT_STREQ(error.what(), "The content store of the app is damaged or was not made by this version of Haylen.");
     }
 
-    EXPECT_THROW((void)StoreState::parse(std::span(bytes).first(10)), Error);
+    EXPECT_THROW(static_cast<void>(StoreState::parse(std::span(bytes).first(10))), Error);
 
     const StoreEntry entry{.storedId = Digest::of(test::TestFiles::bytes("record")), .segment = 3, .offset = 16, .size = 500};
     StoreEntry::Bytes written = entry.write();

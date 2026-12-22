@@ -25,7 +25,7 @@ core::InplaceFunction<void()> FrameReleases::makeRelease(JNIEnv& env, jobject re
 void FrameReleases::run(jobject released, AHardwareBuffer* buffer) noexcept {
     // clang-format off
     BoundaryGuard::run("HaylenVideoStream.released", [&] {
-        (void)jni->call(releasedMethod, {{.l = released}});
+        static_cast<void>(jni->call(releasedMethod, {{.l = released}}));
         jni->getEnv().DeleteGlobalRef(released);
     });
     // clang-format on

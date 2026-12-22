@@ -95,7 +95,7 @@ TEST_P(PeerContractTest, RefusesAPlayerThatItDoesNotReach) {
     EXPECT_THROW(peers[1].send(peers[2].getLocalPlayer(), Peer::Channel::ReliableOrdered, data), core::ContractError);
     EXPECT_THROW(peers[1].send(0, Peer::Channel::ReliableOrdered, data), core::ContractError);
     EXPECT_THROW(peers[0].send(peers[0].getLocalPlayer(), Peer::Channel::ReliableOrdered, data), core::ContractError);
-    EXPECT_THROW((void)peers[1].getStats(peers[2].getLocalPlayer()), core::ContractError);
+    EXPECT_THROW(static_cast<void>(peers[1].getStats(peers[2].getLocalPlayer())), core::ContractError);
 }
 
 TEST_P(PeerContractTest, CarriesTheLargestMessageOfEachChannelAndRefusesALargerOne) {
@@ -156,7 +156,7 @@ TEST_P(PeerContractTest, CountsTheBytesOfEachConnection) {
         peers[1].send(server, Peer::Channel::ReliableOrdered, PeerHarness::bytesOf("Twelve bytes"));
     }
 
-    (void)harness->waitFor(peers[0], 10);
+    static_cast<void>(harness->waitFor(peers[0], 10));
     const Peer::Stats sent = peers[1].getStats(server);
     const Peer::Stats received = peers[0].getStats(client);
     EXPECT_GE(sent.sentBytes, 120U);

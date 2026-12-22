@@ -75,14 +75,14 @@ TEST_F(ReleaseStagerTest, ShipsTheRequiredContentAndGivesEachPackItsOwnShards) {
 TEST_F(ReleaseStagerTest, ChangesOnlyTheShardsOfWhatAnUpdateChanged) {
     release.build(haylen::io::MemoryPackage("source", files));
     const std::filesystem::path before = work.getPath() / "before";
-    (void)stage(before);
+    static_cast<void>(stage(before));
 
     // A new build of a store changes one Lua module and one small asset, and its depots keep every other file byte for byte.
     files["source/scenes/menu.lua"] = test::TestFiles::bytes("return {title = 'new menu'}");
     files["content/data/config.json"] = test::TestFiles::bytes(R"({"level": 2})");
     release.build(haylen::io::MemoryPackage("source", files));
     const std::filesystem::path after = work.getPath() / "after";
-    (void)stage(after);
+    static_cast<void>(stage(after));
 
     const auto earlier = test::ReleaseFiles::read(before);
     const auto later = test::ReleaseFiles::read(after);

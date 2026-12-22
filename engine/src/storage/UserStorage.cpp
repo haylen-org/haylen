@@ -115,7 +115,7 @@ void UserStorage::write(std::string_view path, std::span<const std::uint8_t> byt
 bool UserStorage::writeDurably(const std::filesystem::path& file, std::span<const std::uint8_t> bytes) {
     try {
         content::StoreFile written(file, content::StoreFile::Mode::Replace);
-        (void)written.append(bytes);
+        static_cast<void>(written.append(bytes));
         written.sync();
         return true;
     } catch (const content::Error&) {

@@ -165,7 +165,7 @@ Dungeon::Result Dungeon::generate(const Options& options, math::Random& random) 
 
     Result result{.grid = spatial2d::CellGrid(options.width, options.height, kWall)};
     if (options.method == DungeonMethod::Bsp) {
-        (void)splitLeaf({0, 0, options.width, options.height}, options, random, result);
+        static_cast<void>(splitLeaf({0, 0, options.width, options.height}, options, random, result));
     } else {
         placeRooms(options, random, result);
     }

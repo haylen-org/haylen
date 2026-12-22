@@ -88,13 +88,13 @@ TEST_F(VectorAtlas2DTest, KeepsOnePlaceForARasterThatCameBackWhileItWasMade) {
     const auto fillPages = [&] {
         for (std::size_t index = 0; index < haylen::graphics2d::VectorAtlas::kMaxPages; ++index) {
             others.push_back(square());
-            (void)atlas.find(others.back(), large, ++frame);
+            static_cast<void>(atlas.find(others.back(), large, ++frame));
         }
     };
     // clang-format on
 
-    (void)atlas.find(image, large, frame);
-    (void)atlas.find(image, larger, frame);
+    static_cast<void>(atlas.find(image, large, frame));
+    static_cast<void>(atlas.find(image, larger, frame));
     fillPages();
     EXPECT_EQ(atlas.find(image, larger, ++frame).source.width, std::ceil(10.0F * haylen::graphics2d::VectorAtlas::scaleOf(haylen::graphics2d::VectorAtlas::stepOf(larger))));
     ASSERT_TRUE(fixture.frameUntil([&atlas] { return atlas.getPendingCount() == 0; }));

@@ -69,7 +69,7 @@ TEST_F(AudioReplacementTest, PlaysThroughTheMixerOfTheAudioThatTheAppChooses) {
     ASSERT_NE(dynamic_cast<SilentAudio*>(&audio), nullptr);
 
     const std::vector<float> samples(480, 0.25F);
-    (void)audio.getMixer().play(Sound::fromSamples(samples, 1, 48000), {.loop = true});
+    static_cast<void>(audio.getMixer().play(Sound::fromSamples(samples, 1, 48000), {.loop = true}));
     fixture.frames(2);
     EXPECT_EQ(debug::Stats::capture(engine, debug::Counters{}).counts.voices, 1U);
 }

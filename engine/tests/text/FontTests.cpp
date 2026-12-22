@@ -236,10 +236,10 @@ TEST(FontTest, GrowsTheAtlasWhenGlyphsDoNotFit) {
     text::TrueTypeFont font(fixture.engine().getGraphics(), std::vector<std::uint8_t>(data.begin(), data.end()), {.bakeSize = 48.0F, .spread = 6, .atlasSize = 64});
 
     // Glyphs that fit replace the pixels of the page in place, and a grown atlas becomes a new page, so text queued before keeps the image its coordinates were measured on.
-    (void)font.layout(".", {.size = 48.0F});
+    static_cast<void>(font.layout(".", {.size = 48.0F}));
     font.sync();
     const graphics::Texture first = font.getPage(0);
-    (void)font.layout(",", {.size = 48.0F});
+    static_cast<void>(font.layout(",", {.size = 48.0F}));
     font.sync();
     EXPECT_EQ(font.getPage(0), first);
 
@@ -292,7 +292,7 @@ TEST(FontTest, UploadsOnlyTheRegionOfTheGlyphsThatTheDrawsOfAFrameAdded) {
     EXPECT_EQ(font.getPage(0).getResource()->getImage().id, image);
 
     // A frame that draws glyphs the atlas already holds sends nothing.
-    (void)font.layout("Harbor", {.size = 24.0F});
+    static_cast<void>(font.layout("Harbor", {.size = 24.0F}));
     font.sync();
     fixture.frames(1);
     EXPECT_EQ(fixture.device().getGpu().getLastFrame().imageWrites, 0);
@@ -305,9 +305,9 @@ TEST(FontTest, FailsAgainForAGlyphNoAtlasHolds) {
     const int limit = device.getMaxTextureSize();
     const std::span<const std::uint8_t> data = core::EmbeddedFiles::getDefaultFont();
     text::TrueTypeFont font(device, std::vector<std::uint8_t>(data.begin(), data.end()), {.bakeSize = static_cast<float>(limit), .spread = limit / 8});
-    EXPECT_THROW((void)font.layout("W", {.size = 32.0F}), std::runtime_error);
-    EXPECT_THROW((void)font.layout("W", {.size = 32.0F}), std::runtime_error);
-    EXPECT_THROW((void)font.getGlyph(100000), std::out_of_range);
+    EXPECT_THROW(static_cast<void>(font.layout("W", {.size = 32.0F})), std::runtime_error);
+    EXPECT_THROW(static_cast<void>(font.layout("W", {.size = 32.0F})), std::runtime_error);
+    EXPECT_THROW(static_cast<void>(font.getGlyph(100000)), std::out_of_range);
 
     const std::vector<std::uint8_t> bytes(data.begin(), data.end());
     EXPECT_THROW(text::TrueTypeFont(device, bytes, {.bakeSize = static_cast<float>(limit) * 2.0F}), std::invalid_argument);

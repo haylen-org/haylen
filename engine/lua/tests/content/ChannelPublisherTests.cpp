@@ -101,7 +101,7 @@ TEST_F(ChannelPublisherTest, PublishesGenerationsThatOnlyAddFiles) {
 }
 
 TEST_F(ChannelPublisherTest, LeavesTheChannelAsItWasWhenAPublishFails) {
-    (void)publish("3");
+    static_cast<void>(publish("3"));
     const haylen::content::ChannelDescriptor before = readChannel();
 
     // A file under the name of the next pack with other bytes stops the publish, since a published file never changes. A copy of the tree tells the name of that pack.
@@ -113,7 +113,7 @@ TEST_F(ChannelPublisherTest, LeavesTheChannelAsItWasWhenAPublishFails) {
     std::filesystem::create_directories(taken.parent_path());
     test::TestFiles::write(taken, "other bytes");
 
-    EXPECT_THROW((void)publish("4"), std::runtime_error);
+    EXPECT_THROW(static_cast<void>(publish("4")), std::runtime_error);
     const haylen::content::ChannelDescriptor after = readChannel();
     EXPECT_EQ(after.generation, before.generation);
     EXPECT_EQ(after.manifest, before.manifest);
@@ -127,12 +127,12 @@ TEST_F(ChannelPublisherTest, VerifiesThePacksItKeepsBeforeTheChannelMoves) {
 
     // The next generation keeps the pack of the large file, so a damaged copy of it in the tree stops the publish.
     test::TestFiles::damage(keptFile, kept.fileSize / 2);
-    expectError(haylen::content::Error::Code::CorruptHeader, "The pack \"" + kept.getFileName() + "\" of the tree is not the file its manifest signs.", [&] { (void)publish("4"); });
+    expectError(haylen::content::Error::Code::CorruptHeader, "The pack \"" + kept.getFileName() + "\" of the tree is not the file its manifest signs.", [&] { static_cast<void>(publish("4")); });
     EXPECT_EQ(readChannel().generation, 1U);
 
     // A publish that failed after it placed its new pack and manifest accepts them the next time, since they hold the same bytes, and a kept pack that is gone stops it as well.
     ASSERT_TRUE(std::filesystem::remove(keptFile));
-    expectError(haylen::content::Error::Code::MissingShard, "The tree has no pack \"" + kept.getFileName() + "\", which its manifest names.", [&] { (void)publish("4"); });
+    expectError(haylen::content::Error::Code::MissingShard, "The tree has no pack \"" + kept.getFileName() + "\", which its manifest names.", [&] { static_cast<void>(publish("4")); });
     EXPECT_EQ(readChannel().generation, 1U);
 }
 
@@ -143,27 +143,27 @@ TEST_F(ChannelPublisherTest, RefusesTreesWhosePointersAndManifestsDisagree) {
     const std::filesystem::path current = tree.getPath() / haylen::content::PublicationLayout::getManifestPath(second.manifest);
 
     std::filesystem::copy_file(channels / "stable.hchannel", channels / "beta.hchannel");
-    expectError(haylen::content::Error::Code::CorruptManifest, "The pointer of the channel \"beta\" names the channel \"stable\".", [&] { (void)publisher.publish(haylen::io::MemoryPackage("source", makeFiles("5")), tree.getPath(), {.profile = "desktop", .appBuild = 7, .channel = "beta"}); });
+    expectError(haylen::content::Error::Code::CorruptManifest, "The pointer of the channel \"beta\" names the channel \"stable\".", [&] { static_cast<void>(publisher.publish(haylen::io::MemoryPackage("source", makeFiles("5")), tree.getPath(), {.profile = "desktop", .appBuild = 7, .channel = "beta"})); });
 
     const std::filesystem::path saved = tree.getPath() / "saved.hmanifest";
     std::filesystem::rename(current, saved);
     std::filesystem::copy_file(tree.getPath() / haylen::content::PublicationLayout::getManifestPath(first.manifest), current);
-    expectError(haylen::content::Error::Code::CorruptManifest, "The file of the manifest \"" + second.manifest.toHex() + "\" holds another manifest.", [&] { (void)publish("5"); });
+    expectError(haylen::content::Error::Code::CorruptManifest, "The file of the manifest \"" + second.manifest.toHex() + "\" holds another manifest.", [&] { static_cast<void>(publish("5")); });
 
     ASSERT_TRUE(std::filesystem::remove(current));
-    expectError(haylen::content::Error::Code::MissingManifest, "The tree has no manifest \"" + second.manifest.toHex() + "\", which a channel names.", [&] { (void)publish("5"); });
+    expectError(haylen::content::Error::Code::MissingManifest, "The tree has no manifest \"" + second.manifest.toHex() + "\", which a channel names.", [&] { static_cast<void>(publish("5")); });
 
     std::filesystem::rename(saved, current);
     EXPECT_EQ(publish("5").generation, 3U);
 }
 
 TEST_F(ChannelPublisherTest, CompactsWhatNoChannelReaches) {
-    (void)publish("3");
-    (void)publish("4");
+    static_cast<void>(publish("3"));
+    static_cast<void>(publish("4"));
     const tools::content::ChannelPublisher::Publication last = publish("5");
-    EXPECT_THROW((void)publisher.compact(tree.getPath(), 0), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(publisher.compact(tree.getPath(), 0)), std::invalid_argument);
     const test::TemporaryDirectory empty;
-    EXPECT_THROW((void)publisher.compact(empty.getPath(), 1), std::invalid_argument) << "A folder without channels is no publication tree.";
+    EXPECT_THROW(static_cast<void>(publisher.compact(empty.getPath(), 1)), std::invalid_argument) << "A folder without channels is no publication tree.";
     std::filesystem::create_directories(empty.getPath() / haylen::content::PublicationLayout::kChannelsFolder);
     const tools::content::ChannelPublisher::Compaction nothing = publisher.compact(empty.getPath(), 1);
     EXPECT_EQ(nothing.manifests + nothing.packs + nothing.bytes, 0U) << "A tree that has published nothing yet has nothing to remove.";
@@ -189,15 +189,15 @@ TEST_F(ChannelPublisherTest, RefusesChannelNamesThatLeaveTheChannelsFolder) {
     // A damaged file next to the channels folder shows that a refused name reads nothing, and the tree stays as it was.
     std::filesystem::create_directories(tree.getPath() / haylen::content::PublicationLayout::kChannelsFolder);
     test::TestFiles::write(tree.getPath() / "x.hchannel", "not a channel");
-    EXPECT_THROW((void)publisher.publish(haylen::io::MemoryPackage("source", makeFiles("3")), tree.getPath(), {.profile = "desktop", .appBuild = 7, .channel = "../x"}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(publisher.publish(haylen::io::MemoryPackage("source", makeFiles("3")), tree.getPath(), {.profile = "desktop", .appBuild = 7, .channel = "../x"})), std::invalid_argument);
     EXPECT_EQ(test::ReleaseFiles::read(tree.getPath()).size(), 1U);
 }
 
 TEST_F(ChannelPublisherTest, RefusesTheChannelOfAnotherApp) {
-    (void)publish("3");
+    static_cast<void>(publish("3"));
     Files other = makeFiles("3");
     other["haylen.json"] = test::TestFiles::bytes(R"({"name": "Other", "identifier": "com.haylen.app.other"})");
-    EXPECT_THROW((void)publisher.publish(haylen::io::MemoryPackage("source", other), tree.getPath(), {.profile = "desktop", .appBuild = 7, .channel = "stable"}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(publisher.publish(haylen::io::MemoryPackage("source", other), tree.getPath(), {.profile = "desktop", .appBuild = 7, .channel = "stable"})), std::invalid_argument);
 }
 
 } // namespace haylen::lua::content

@@ -121,7 +121,7 @@ class ExrConverterTest : public ::testing::Test {
 
     static std::string refusal(const std::vector<std::uint8_t>& image, int maxSide = 16384) {
         try {
-            (void)ExrConverter::decode(image, maxSide, "skies/sky.exr");
+            static_cast<void>(ExrConverter::decode(image, maxSide, "skies/sky.exr"));
         } catch (const std::runtime_error& error) {
             return error.what();
         }

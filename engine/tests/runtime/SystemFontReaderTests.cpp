@@ -19,7 +19,7 @@ TEST(SystemFontReaderTest, ReadsTheWholeFileOrFails) {
     test::TestFiles::write(folder / "face.ttf", bytes);
 
     EXPECT_EQ(SystemFontReader::read({.name = "Face", .file = folder / "face.ttf"}).size(), bytes.size());
-    EXPECT_THROW((void)SystemFontReader::read({.name = "Face", .file = folder / "missing.ttf"}), std::runtime_error);
+    EXPECT_THROW(static_cast<void>(SystemFontReader::read({.name = "Face", .file = folder / "missing.ttf"})), std::runtime_error);
 }
 
 } // namespace haylen::platform

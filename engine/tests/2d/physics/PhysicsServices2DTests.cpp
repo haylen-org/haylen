@@ -85,7 +85,7 @@ class PhysicsServices2DTest : public ::testing::Test {
             const Backends2DClient backends(backendsObject);
             owner = core::LifetimesClient(lifetimesObject).create({.parent = 0, .next = nullptr});
             backend = std::make_unique<RelayBackend>(backends.find("box2d"));
-            (void)backends.add(backend->getClient(), owner);
+            static_cast<void>(backends.add(backend->getClient(), owner));
         }
 
         void stop(core::Engine&) override {
@@ -177,34 +177,34 @@ class PhysicsServices2DTest : public ::testing::Test {
     [[nodiscard]] static Outcome play(World2D& world) {
         SlipperyListener listener;
         world.addContactListener(listener);
-        (void)world.addBody({.type = Body2D::Type::Static, .shape = box({3000.0F, 40.0F}), .material = {.friction = 1.0F}, .position = {400.0F, 420.0F}});
-        (void)world.addBody({.type = Body2D::Type::Static, .shape = box({300.0F, 60.0F}), .sensor = true, .position = {660.0F, 0.0F}});
+        static_cast<void>(world.addBody({.type = Body2D::Type::Static, .shape = box({3000.0F, 40.0F}), .material = {.friction = 1.0F}, .position = {400.0F, 420.0F}}));
+        static_cast<void>(world.addBody({.type = Body2D::Type::Static, .shape = box({300.0F, 60.0F}), .sensor = true, .position = {660.0F, 0.0F}}));
 
         const std::shared_ptr<const CollisionShape2D> crate = box({32.0F, 32.0F});
         for (int level = 0; level < 6; ++level) {
-            (void)world.addBody({.shape = crate, .material = {.friction = 0.6F}, .position = {600.0F, 384.0F - 32.0F * static_cast<float>(level)}, .rotation = 0.05F * static_cast<float>(level)});
+            static_cast<void>(world.addBody({.shape = crate, .material = {.friction = 0.6F}, .position = {600.0F, 384.0F - 32.0F * static_cast<float>(level)}, .rotation = 0.05F * static_cast<float>(level)}));
         }
 
         const std::shared_ptr<const CollisionShape2D> ball = CollisionShape2D::make(CollisionShape2D::Circle{12.0F});
         for (int index = 0; index < 8; ++index) {
-            (void)world.addBody({.shape = ball, .material = {.restitution = 0.3F}, .position = {590.0F + 22.0F * static_cast<float>(index), -100.0F}});
+            static_cast<void>(world.addBody({.shape = ball, .material = {.restitution = 0.3F}, .position = {590.0F + 22.0F * static_cast<float>(index), -100.0F}}));
         }
 
         std::optional<Body2D> previous;
         for (int index = 0; index < 6; ++index) {
             const float x = 1200.0F + 24.0F * static_cast<float>(index);
             const Body2D link = world.addBody({.shape = box({24.0F, 8.0F}), .position = {x, 0.0F}});
-            (void)world.addJoint(Joint2D::Type::Hinge, link, previous, {.point = {x - 12.0F, 0.0F}});
+            static_cast<void>(world.addJoint(Joint2D::Type::Hinge, link, previous, {.point = {x - 12.0F, 0.0F}}));
             previous = link;
         }
 
         const Body2D weight = world.addBody({.shape = ball, .material = {.density = 50.0F}, .position = {1350.0F, 0.0F}});
-        (void)world.addJoint(Joint2D::Type::Hinge, weight, previous, {.point = {1338.0F, 0.0F}, .breakForce = 1.0F});
+        static_cast<void>(world.addJoint(Joint2D::Type::Hinge, weight, previous, {.point = {1338.0F, 0.0F}, .breakForce = 1.0F}));
 
         Vehicle2D car(world, {.position = {200.0F, 340.0F}, .drive = Vehicle2D::Drive::All});
         ForceField2D water(world, {.kind = ForceField2D::Kind::Buoyancy, .position = {-1550.0F, 300.0F}, .size = {600.0F, 400.0F}, .density = 1.0F, .linearDrag = 2.0F, .angularDrag = 2.0F});
-        (void)world.addBody({.shape = box({40.0F, 30.0F}), .material = {.density = 0.6F}, .position = {-1600.0F, 100.0F}, .rotation = 0.2F});
-        (void)world.addBody({.type = Body2D::Type::Static, .shape = box({200.0F, 8.0F}), .material = {.oneWay = math::Vec2{0.0F, -1.0F}}, .position = {-800.0F, 300.0F}});
+        static_cast<void>(world.addBody({.shape = box({40.0F, 30.0F}), .material = {.density = 0.6F}, .position = {-1600.0F, 100.0F}, .rotation = 0.2F}));
+        static_cast<void>(world.addBody({.type = Body2D::Type::Static, .shape = box({200.0F, 8.0F}), .material = {.oneWay = math::Vec2{0.0F, -1.0F}}, .position = {-800.0F, 300.0F}}));
         Body2D hero = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Capsule{{0.0F, -10.0F}, {0.0F, 10.0F}, 8.0F}), .position = {-800.0F, 260.0F}, .locks = {.rotation = true}});
         Character2D walker(world, {.position = {-300.0F, 360.0F}});
 
@@ -313,7 +313,7 @@ TEST_F(PhysicsServices2DTest, ABackendRefusesAChainedStructThatItDoesNotKnowOnly
         const Body2D body = world->addBody({.shape = box({10.0F, 10.0F}), .next = &optional});
         EXPECT_TRUE(body.isValid());
         try {
-            (void)world->addBody({.shape = box({10.0F, 10.0F}), .next = &required});
+            static_cast<void>(world->addBody({.shape = box({10.0F, 10.0F}), .next = &required}));
             FAIL() << "A body took a required struct that its backend does not know.";
         } catch (const core::ContractError& refusal) {
             EXPECT_EQ(refusal.getResult(), HAYLEN_RESULT_UNSUPPORTED);
@@ -340,8 +340,8 @@ TEST_F(PhysicsServices2DTest, AddsTheStepHooksAndHelpersOfAPluginToAWorldUntilTh
     const HaylenOwner owner = lifetimes.create({.parent = 0, .next = nullptr});
     CountingHook hook;
     CounterHelper helper;
-    (void)worlds.addStepHook(handle, Worlds2DClient::StepPhase::Before, hook.getClient(), owner);
-    (void)worlds.addHelper(handle, helper.getClient(), owner);
+    static_cast<void>(worlds.addStepHook(handle, Worlds2DClient::StepPhase::Before, hook.getClient(), owner));
+    static_cast<void>(worlds.addHelper(handle, helper.getClient(), owner));
     world->step(kStep);
     EXPECT_EQ(hook.runs, 1);
     EXPECT_EQ(hook.ranIn, handle);
@@ -366,7 +366,7 @@ TEST_F(PhysicsServices2DTest, AddsTheStepHooksAndHelpersOfAPluginToAWorldUntilTh
 
     world->destroy();
     try {
-        (void)worlds.addStepHook(handle, Worlds2DClient::StepPhase::After, hook.getClient(), lifetimes.create({.parent = 0, .next = nullptr}));
+        static_cast<void>(worlds.addStepHook(handle, Worlds2DClient::StepPhase::After, hook.getClient(), lifetimes.create({.parent = 0, .next = nullptr})));
         FAIL() << "A hook joined a world that ended.";
     } catch (const core::ContractError& refusal) {
         EXPECT_EQ(refusal.getResult(), HAYLEN_RESULT_STALE);
@@ -382,7 +382,7 @@ TEST_F(PhysicsServices2DTest, ABackendThatLeavesDestroysItsWorldsAndKeepsNewWorl
     EXPECT_FALSE(physics().getBackends().contains("relay"));
 
     try {
-        (void)createWorld();
+        static_cast<void>(createWorld());
         FAIL() << "A world took another backend than the one that the app picks.";
     } catch (const std::invalid_argument& refusal) {
         EXPECT_STREQ(refusal.what(), "The 2D physics backend \"relay\" that new worlds take is not registered. The registered backends are \"box2d\".");
@@ -394,7 +394,7 @@ TEST_F(PhysicsServices2DTest, FindsOnlyTheBackendsThatAreRegistered) {
     EXPECT_EQ(backends.find("box2d").getName(), "box2d");
     EXPECT_EQ(backends.find("relay").getName(), "relay");
     try {
-        (void)backends.find("acme");
+        static_cast<void>(backends.find("acme"));
         FAIL() << "An unknown backend was found.";
     } catch (const core::ContractError& refusal) {
         EXPECT_EQ(refusal.getResult(), HAYLEN_RESULT_NOT_FOUND);
@@ -403,7 +403,7 @@ TEST_F(PhysicsServices2DTest, FindsOnlyTheBackendsThatAreRegistered) {
     RelayBackend twin(backends.find("box2d"));
     const core::LifetimesClient lifetimes = fixture.engine().getClient<core::LifetimesClient>();
     try {
-        (void)backends.add(twin.getClient(), lifetimes.create({.parent = 0, .next = nullptr}));
+        static_cast<void>(backends.add(twin.getClient(), lifetimes.create({.parent = 0, .next = nullptr})));
         FAIL() << "A second backend of one name was added.";
     } catch (const core::ContractError& refusal) {
         EXPECT_EQ(refusal.getResult(), HAYLEN_RESULT_INVALID);

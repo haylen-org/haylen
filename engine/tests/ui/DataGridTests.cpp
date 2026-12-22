@@ -74,7 +74,7 @@ class DataGridTest : public ::testing::Test, public test::UiFixture {
 
     [[nodiscard]] std::string problem(const std::string& grid) {
         try {
-            (void)getUi().createGui(core::Json::parse(grid));
+            static_cast<void>(getUi().createGui(core::Json::parse(grid)));
         } catch (const std::invalid_argument& error) {
             return error.what();
         }

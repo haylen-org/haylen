@@ -90,11 +90,11 @@ TEST_F(Maps2DServiceTest, ReadsAndChangesTheCellsObjectsAndPropertiesOfAMap) {
     EXPECT_EQ(maps.getTile(map, "ground", 0, 1), 2U);
     EXPECT_GT(maps.getInfo(map).revision, info.revision);
     EXPECT_EQ(resultOf([&] { maps.setTile(map, "ground", 0, 1, 9); }), HAYLEN_RESULT_INVALID);
-    EXPECT_EQ(resultOf([&] { (void)maps.getTile(map, "things", 0, 0); }), HAYLEN_RESULT_NOT_FOUND);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(maps.getTile(map, "things", 0, 0)); }), HAYLEN_RESULT_NOT_FOUND);
 
     EXPECT_EQ(objectsOf(map, "things"), "spawn player 12 6 3,crate block 24 12");
     EXPECT_EQ(objectsOf(map, ""), "spawn player 12 6 3,crate block 24 12");
-    EXPECT_EQ(resultOf([&] { (void)objectsOf(map, "ground"); }), HAYLEN_RESULT_NOT_FOUND);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(objectsOf(map, "ground")); }), HAYLEN_RESULT_NOT_FOUND);
 
     EXPECT_EQ(maps.getProperty(map, "title").getString(), "Field");
     EXPECT_TRUE(maps.getProperty(map, "music").isNil());
@@ -104,15 +104,15 @@ TEST_F(Maps2DServiceTest, ReadsAndChangesTheCellsObjectsAndPropertiesOfAMap) {
     EXPECT_EQ(cell.row, 1);
 
     maps.release(map);
-    EXPECT_EQ(resultOf([&] { (void)maps.getInfo(map); }), HAYLEN_RESULT_STALE);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(maps.getInfo(map)); }), HAYLEN_RESULT_STALE);
 }
 
 TEST_F(Maps2DServiceTest, EndsTheHoldOfAMapWithItsOwnerAndRefusesAMissingFile) {
     const HaylenOwner owner = lifetimes.create({});
     const HaylenHandle map = maps.load("maps/field.tmj", owner);
     lifetimes.end(owner);
-    EXPECT_EQ(resultOf([&] { (void)maps.getInfo(map); }), HAYLEN_RESULT_STALE);
-    EXPECT_EQ(resultOf([&] { (void)maps.load("maps/lake.tmj", 0); }), HAYLEN_RESULT_NOT_FOUND);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(maps.getInfo(map)); }), HAYLEN_RESULT_STALE);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(maps.load("maps/lake.tmj", 0)); }), HAYLEN_RESULT_NOT_FOUND);
 }
 
 } // namespace haylen::tiled

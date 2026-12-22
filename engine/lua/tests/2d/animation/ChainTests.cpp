@@ -95,7 +95,7 @@ TEST_F(Chain2DTest, ReachingAndFollowingNeverAllocate) {
     const test::AllocationTracker tracker;
 
     for (int step = 0; step < 100; ++step) {
-        (void)tail.reach({100.0F, static_cast<float>(step)}, {.pole = haylen::math::Vec2{0.0F, -50.0F}});
+        static_cast<void>(tail.reach({100.0F, static_cast<float>(step)}, {.pole = haylen::math::Vec2{0.0F, -50.0F}}));
         tail.follow({static_cast<float>(step), 0.0F});
     }
 

@@ -125,20 +125,20 @@ TEST_F(ImageDecodersTest, DecodesTheFilesOfADecoderOfAPluginBeforeTheEngineWhile
 
     plugin.end();
     EXPECT_FALSE(connection.isConnected());
-    EXPECT_EQ(refusal([&] { (void)decoders.decode(tiny(2, 3), Image::kMaxSide, "ui/badge.tiny"); }), "The image \"ui/badge.tiny\" is damaged, or it is not a file of an image format that the engine or a plugin decodes, which are .hdr, .png, .jpg, .jpeg, .webp, .tga, .bmp, .gif.");
+    EXPECT_EQ(refusal([&] { static_cast<void>(decoders.decode(tiny(2, 3), Image::kMaxSide, "ui/badge.tiny")); }), "The image \"ui/badge.tiny\" is damaged, or it is not a file of an image format that the engine or a plugin decodes, which are .hdr, .png, .jpg, .jpeg, .webp, .tga, .bmp, .gif.");
 }
 
 // The size that the header declares is checked before the decoder runs, and pixels of another size than the header declared never reach the caller.
 TEST_F(ImageDecodersTest, RefusesASideLongerThanTheCallerAllowsAndPixelsOfAnotherSize) {
     ImageDecoders decoders;
     const auto decoder = std::make_shared<TinyDecoder>();
-    (void)decoders.add(decoder, {});
-    EXPECT_EQ(refusal([&] { (void)decoders.decode(tiny(40, 1), 16, "ui/badge.tiny"); }), "The image \"ui/badge.tiny\" of 40 by 1 pixels is too large to decode. The image may have at most 16 pixels on a side.");
-    EXPECT_EQ(refusal([&] { (void)decoders.decode(tiny(0, 1), 16, "ui/badge.tiny"); }), "The image \"ui/badge.tiny\" of 0 by 1 pixels has no pixels to decode.");
+    static_cast<void>(decoders.add(decoder, {}));
+    EXPECT_EQ(refusal([&] { static_cast<void>(decoders.decode(tiny(40, 1), 16, "ui/badge.tiny")); }), "The image \"ui/badge.tiny\" of 40 by 1 pixels is too large to decode. The image may have at most 16 pixels on a side.");
+    EXPECT_EQ(refusal([&] { static_cast<void>(decoders.decode(tiny(0, 1), 16, "ui/badge.tiny")); }), "The image \"ui/badge.tiny\" of 0 by 1 pixels has no pixels to decode.");
     EXPECT_EQ(decoder->decodes, 0);
 
-    (void)decoders.add(std::make_shared<TinyDecoder>(true), {});
-    EXPECT_EQ(refusal([&] { (void)decoders.decode(tiny(4, 4), 16, "ui/badge.tiny"); }), "The image \"ui/badge.tiny\" did not decode into the pixels of the image of 4 by 4 pixels that its header declares. Report it to the author of the decoder of its format.");
+    static_cast<void>(decoders.add(std::make_shared<TinyDecoder>(true), {}));
+    EXPECT_EQ(refusal([&] { static_cast<void>(decoders.decode(tiny(4, 4), 16, "ui/badge.tiny")); }), "The image \"ui/badge.tiny\" did not decode into the pixels of the image of 4 by 4 pixels that its header declares. Report it to the author of the decoder of its format.");
 }
 
 // The light of an image of high dynamic range reaches only a texture, while an image of colors refuses it.
@@ -160,7 +160,7 @@ TEST_F(ImageDecodersTest, DecodesThroughADecoderOfAPluginOfAnyLanguageWhileItsOw
     test::FakeGraphicsImageDecoder fake;
     answerTiny(fake);
     const HaylenOwner owner = lifetimes.create({.parent = 0, .next = nullptr});
-    (void)client.add(fake.getClient(), owner);
+    static_cast<void>(client.add(fake.getClient(), owner));
 
     const std::vector<std::uint8_t> bytes = tiny(2, 1);
     const Image image = fixture.engine().getService<ImageDecoders>().decode(bytes);
@@ -181,12 +181,12 @@ TEST_F(ImageDecodersTest, DecodesThroughADecoderOfAPluginOfAnyLanguageWhileItsOw
     // A texture of the extension that the plugin adds loads through its decoder.
     assets::Manager& assets = fixture.engine().getAssets();
     core::LifetimeSource extensions;
-    (void)assets.addExtensions("texture", {".tiny"}, extensions.getLifetime());
+    static_cast<void>(assets.addExtensions("texture", {".tiny"}, extensions.getLifetime()));
     EXPECT_EQ(assets.getTypeForPath("ui/badge.tiny"), "texture");
     EXPECT_EQ(assets.load<Texture>("texture", "ui/badge.tiny").getWidth(), 2);
 
     lifetimes.end(owner);
-    EXPECT_EQ(resultOf([&] { (void)client.measure(std::as_bytes(std::span(bytes))); }), HAYLEN_RESULT_UNSUPPORTED);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(client.measure(std::as_bytes(std::span(bytes)))); }), HAYLEN_RESULT_UNSUPPORTED);
 }
 
 } // namespace haylen::graphics

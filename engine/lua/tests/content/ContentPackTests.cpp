@@ -40,7 +40,7 @@ class ContentPackTest : public test::ContentAppFixture {
         release.build(haylen::io::MemoryPackage("source", game));
         const tools::content::ReleaseInspector inspector(release.getKeys(), {release.getSigningKey().getVerifyingKey()});
         const haylen::core::AppConfig config = haylen::core::AppConfig::fromJson(haylen::core::Json::parse(manifest));
-        (void)tools::content::ReleaseStager(inspector, config.content).stage(release.getFolder(), shipped.getPath() / "app", std::nullopt, shipped.getPath() / "packs", tools::content::ReleaseStager::Content::All);
+        static_cast<void>(tools::content::ReleaseStager(inspector, config.content).stage(release.getFolder(), shipped.getPath() / "app", std::nullopt, shipped.getPath() / "packs", tools::content::ReleaseStager::Content::All));
     }
 
     // Loads an asset of the expansion and returns the error of the load, empty once the asset loaded.

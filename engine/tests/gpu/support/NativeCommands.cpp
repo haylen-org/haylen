@@ -27,7 +27,7 @@
 
 namespace haylen::test {
 
-std::unique_ptr<NativeCommands> NativeCommands::make(const gpu::Device& device, [[maybe_unused]] OffscreenSurface& surface) {
+std::unique_ptr<NativeCommands> NativeCommands::make(const gpu::Device& device, OffscreenSurface& surface) {
     const gpu::Api api = device.getApi();
 #if defined(HAYLEN_GPU_VULKAN)
     if (api == gpu::Api::Vulkan) {
@@ -39,11 +39,12 @@ std::unique_ptr<NativeCommands> NativeCommands::make(const gpu::Device& device, 
         return std::make_unique<MetalNativeCommands>();
     }
 #endif
-#if defined(HAYLEN_GPU_OPENGL) || defined(HAYLEN_GPU_OPENGLES) || defined(HAYLEN_GPU_WEBGL2)
-    if (gpu::Devices::usesGlContext(api) && surface.getSurface().has_value() && surface.getSurface()->gl != nullptr) {
-        return std::make_unique<OpenGlNativeCommands>(*surface.getSurface()->gl, api);
+    if (gpu::Devices::usesGlContext(api)) {
+        std::unique_ptr<NativeCommands> commands = makeOpenGl(surface, api);
+        if (commands != nullptr) {
+            return commands;
+        }
     }
-#endif
 #if defined(HAYLEN_GPU_DIRECT3D11)
     if (api == gpu::Api::Direct3D11) {
         return std::make_unique<Direct3D11NativeCommands>(device.getNativeHandles());
@@ -61,5 +62,19 @@ std::unique_ptr<NativeCommands> NativeCommands::make(const gpu::Device& device, 
 #endif
     throw std::runtime_error(std::format("The GPU tests record no native commands for the device of \"{}\".", core::EnumNames<gpu::Api>::name(api)));
 }
+
+#if defined(HAYLEN_GPU_OPENGL) || defined(HAYLEN_GPU_OPENGLES) || defined(HAYLEN_GPU_WEBGL2)
+std::unique_ptr<NativeCommands> NativeCommands::makeOpenGl(OffscreenSurface& surface, gpu::Api api) {
+    if (!surface.getSurface().has_value() || surface.getSurface()->gl == nullptr) {
+        return nullptr;
+    }
+
+    return std::make_unique<OpenGlNativeCommands>(*surface.getSurface()->gl, api);
+}
+#else
+std::unique_ptr<NativeCommands> NativeCommands::makeOpenGl(OffscreenSurface&, gpu::Api) {
+    return nullptr;
+}
+#endif
 
 } // namespace haylen::test

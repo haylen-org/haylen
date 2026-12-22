@@ -24,8 +24,7 @@ class UndoStack final {
         }
 
         // Takes in the later edit, which already applied, so this edit leads to where the later one led, and returns whether it could.
-        [[nodiscard]] virtual bool merge(const Edit& later) {
-            static_cast<void>(later);
+        [[nodiscard]] virtual bool merge(const Edit&) {
             return false;
         }
     };

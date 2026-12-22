@@ -637,7 +637,7 @@ TEST_F(JobSystemTest, AStopCancelsTheTasksThatWaitForCancelledOnes) {
     const std::weak_ptr<int> watched = held;
     const TaskHandle first = jobs.schedule([] {});
     const std::array<TaskHandle, 1> after{first};
-    const TaskHandle second = jobs.schedule([sentinel = std::move(held), opener = gate.makeOpener()] { (void)sentinel; }, {.after = after});
+    const TaskHandle second = jobs.schedule([sentinel = std::move(held), opener = gate.makeOpener()] {}, {.after = after});
 
     // The stop lets go of the waiting task before it waits for the workers, and letting go of it opens the gate, which lets the workers leave. A watcher fails the test and opens the gate once it stayed closed for its bound.
     // clang-format off

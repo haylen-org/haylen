@@ -60,7 +60,7 @@ class PulledOutputTest : public MixerFixture {
       private:
         void pull() {
             while (running) {
-                (void)mix.render(kPeriod);
+                static_cast<void>(mix.render(kPeriod));
                 std::this_thread::sleep_for(std::chrono::milliseconds(1));
             }
         }

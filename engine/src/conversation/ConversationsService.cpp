@@ -46,7 +46,7 @@ HaylenHandle ConversationsService::restore(std::string_view document, std::strin
 }
 
 void ConversationsService::release(HaylenHandle walk) {
-    (void)find(walk);
+    static_cast<void>(find(walk));
     walks.erase(walk);
 }
 

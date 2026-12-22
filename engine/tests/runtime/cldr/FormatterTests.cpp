@@ -90,9 +90,9 @@ TEST_F(CldrFormatterTest, RefusesNumbersAndDigitsThatNoFormatterWrites) {
     Client::NumberOptions crossed = styled(Client::NumberStyle::Decimal);
     crossed.minimumFractionDigits = 3;
     crossed.maximumFractionDigits = 1;
-    EXPECT_THROW((void)number("en", std::numeric_limits<double>::infinity(), styled(Client::NumberStyle::Decimal)), core::ContractError);
-    EXPECT_THROW((void)number("en", 1, crossed), core::ContractError);
-    EXPECT_THROW((void)number("en", 1, styled(Client::NumberStyle::Currency, "euro")), core::ContractError);
+    EXPECT_THROW(static_cast<void>(number("en", std::numeric_limits<double>::infinity(), styled(Client::NumberStyle::Decimal))), core::ContractError);
+    EXPECT_THROW(static_cast<void>(number("en", 1, crossed)), core::ContractError);
+    EXPECT_THROW(static_cast<void>(number("en", 1, styled(Client::NumberStyle::Currency, "euro"))), core::ContractError);
 }
 
 TEST_F(CldrFormatterTest, WritesDatesAndTimesInTheStylesOfALanguage) {
@@ -109,7 +109,7 @@ TEST_F(CldrFormatterTest, WritesDatesAndTimesInTheStylesOfALanguage) {
 
     const std::string shifted(formatter.formatDate("de", kMoment, {.parts = Client::DateParts::Time, .date = Client::DateStyle::Short, .timeZone = Client::TimeZone::Offset, .offsetMinutes = -300}));
     EXPECT_EQ(shifted, "09:05");
-    EXPECT_THROW((void)formatter.formatDate("en", kMoment, {.parts = Client::DateParts::Time, .date = Client::DateStyle::Short, .timeZone = Client::TimeZone::Offset, .offsetMinutes = 2000}), core::ContractError);
+    EXPECT_THROW(static_cast<void>(formatter.formatDate("en", kMoment, {.parts = Client::DateParts::Time, .date = Client::DateStyle::Short, .timeZone = Client::TimeZone::Offset, .offsetMinutes = 2000})), core::ContractError);
 }
 
 TEST_F(CldrFormatterTest, JoinsItemsInALanguage) {
@@ -139,7 +139,7 @@ TEST_F(CldrFormatterTest, TellsTheCalendarAndTheNamesOfALanguage) {
     EXPECT_EQ(formatter.getMonthName("en", 2, Client::Width::Long), "February");
     EXPECT_EQ(formatter.getMonthName("en", 12, Client::Width::Short), "Dec");
     EXPECT_EQ(formatter.getDayPeriodName("en", Client::DayPeriod::Pm), "PM");
-    EXPECT_THROW((void)formatter.getMonthName("en", 13, Client::Width::Long), core::ContractError);
+    EXPECT_THROW(static_cast<void>(formatter.getMonthName("en", 13, Client::Width::Long)), core::ContractError);
 }
 
 } // namespace haylen::platform::cldr

@@ -82,7 +82,7 @@ class Backends3DTest : public ::testing::Test {
             const Backends3DClient backends(backendsObject);
             owner = core::LifetimesClient(lifetimesObject).create({.parent = 0, .next = nullptr});
             backend = std::make_unique<RelayBackend>(backends.find("recast"));
-            (void)backends.add(backend->getClient(), owner);
+            static_cast<void>(backends.add(backend->getClient(), owner));
         }
 
         void stop(core::Engine&) override {
@@ -218,7 +218,7 @@ TEST_F(Backends3DTest, FindsOnlyTheBackendsThatAreRegistered) {
     EXPECT_EQ(backends.find("recast").getName(), "recast");
     EXPECT_EQ(backends.find("relay").getName(), "relay");
     try {
-        (void)backends.find("town");
+        static_cast<void>(backends.find("town"));
         FAIL() << "An unknown backend was found.";
     } catch (const core::ContractError& refusal) {
         EXPECT_EQ(refusal.getResult(), HAYLEN_RESULT_NOT_FOUND);
@@ -227,7 +227,7 @@ TEST_F(Backends3DTest, FindsOnlyTheBackendsThatAreRegistered) {
     RelayBackend twin(backends.find("recast"));
     const core::LifetimesClient lifetimes = fixture->engine().getClient<core::LifetimesClient>();
     try {
-        (void)backends.add(twin.getClient(), lifetimes.create({.parent = 0, .next = nullptr}));
+        static_cast<void>(backends.add(twin.getClient(), lifetimes.create({.parent = 0, .next = nullptr})));
         FAIL() << "A second backend of one name was added.";
     } catch (const core::ContractError& refusal) {
         EXPECT_EQ(refusal.getResult(), HAYLEN_RESULT_INVALID);
@@ -245,7 +245,7 @@ TEST_F(Backends3DTest, TheBuiltInBackendRefusesWhatAPluginGetsWrong) {
     const std::vector<std::uint32_t> triangleAreas{1, 1};
     const BakeSettings3D baking = ContractTypes3D::toContract(settings());
     try {
-        (void)recast.bake({.areas = areas, .vertices = vertices, .triangles = wrongTriangles, .triangleAreas = std::span(triangleAreas).first(1)}, baking);
+        static_cast<void>(recast.bake({.areas = areas, .vertices = vertices, .triangles = wrongTriangles, .triangleAreas = std::span(triangleAreas).first(1)}, baking));
         FAIL() << "A triangle that names a missing vertex was baked.";
     } catch (const core::ContractError& refusal) {
         EXPECT_EQ(refusal.getResult(), HAYLEN_RESULT_INVALID);
@@ -256,7 +256,7 @@ TEST_F(Backends3DTest, TheBuiltInBackendRefusesWhatAPluginGetsWrong) {
     EXPECT_GT(mesh.getCounts().polygons, 0U);
     const Crowd3DClient crowd = mesh.createCrowd({.maxAgents = 2, .maxAgentRadius = 0.6F, .pathBudget = 100});
     try {
-        (void)crowd.getAgent(7);
+        static_cast<void>(crowd.getAgent(7));
         FAIL() << "A crowd answered for an agent that it does not hold.";
     } catch (const core::ContractError& refusal) {
         EXPECT_EQ(refusal.getResult(), HAYLEN_RESULT_INVALID);

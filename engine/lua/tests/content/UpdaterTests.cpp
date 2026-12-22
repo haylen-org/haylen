@@ -370,13 +370,13 @@ TEST_F(UpdaterTest, LeavesTheStoreAsItWasWhenTheAppStopsWhileItChecks) {
         ASSERT_TRUE(pumpUntil([this] { return server.getAnswering() > 0; }));
         client.reset();
         server.setStalls(false);
-        (void)pumpUntil([] { return false; }, std::chrono::milliseconds(200));
+        static_cast<void>(pumpUntil([] { return false; }, std::chrono::milliseconds(200)));
     }
 
     const std::unique_ptr<Client> client = connect();
     EXPECT_TRUE(client->package->getStore()->getState().pending.isZero());
     EXPECT_TRUE(client->package->getStore()->getState().active.isZero());
-    (void)requireOffer(*client);
+    static_cast<void>(requireOffer(*client));
 }
 
 // A loss of power while the new content becomes active tears the state that names it, so the next start plays the content before it and installs the update again from the records that reached the disk.
@@ -486,10 +486,10 @@ TEST_F(UpdaterTest, HoldsTransfersWhileTheStoreFallsBehind) {
         .onProgress = {},
         .onComplete = [&fetched](std::optional<haylen::content::Error> error) { fetched.emplace(std::move(error)); },
     });
-    (void)pumpUntil([&client] {
+    static_cast<void>(pumpUntil([&client] {
         client->downloader->update();
         return false;
-    }, std::chrono::milliseconds(300));
+    }, std::chrono::milliseconds(300)));
     // clang-format on
     EXPECT_FALSE(fetched);
     EXPECT_LT(server.getSentBytes(), offer.downloadBytes / 8) << "Only the shard indexes download while the store falls behind, and no record.";
@@ -529,7 +529,7 @@ TEST_F(UpdaterTest, LetsGoOfTheDownloadOfAnInstallWhenItGoesAway) {
     ASSERT_TRUE(pumpUntil([this] { return server.getAnswering() > 0; }));
     client->updater.reset();
     server.setStalls(false);
-    (void)pumpUntil([] { return false; }, std::chrono::milliseconds(500));
+    static_cast<void>(pumpUntil([] { return false; }, std::chrono::milliseconds(500)));
 }
 
 // A shard file of the release that cannot be read while the updater measures an offer ends the check with an error instead of leaving it waiting forever.
@@ -708,7 +708,7 @@ TEST_F(UpdaterTest, ReportsADownloadThatStoppedOnceTheRecordsThatArrivedAreOnThe
             return gate.isHolding() && std::ranges::any_of(exchanges, [](const test::ContentServer::Exchange& exchange) { return exchange.bytes == 1500 * 1024; });
         }));
         // clang-format on
-        (void)pumpUntil([] { return false; }, std::chrono::milliseconds(300));
+        static_cast<void>(pumpUntil([] { return false; }, std::chrono::milliseconds(300)));
         EXPECT_FALSE(result) << "The install waits for the record that the store writes.";
 
         gate.open();
@@ -771,7 +771,7 @@ TEST_F(UpdaterTest, ReplacesARecordThatTheDeviceDamaged) {
     // The record that lost its end leaves the store when the store opens, so the content needs it again.
     const std::unique_ptr<Client> client = connect();
     const std::shared_ptr<const haylen::content::ReleasePackage::Content> content = client->package->getContent();
-    EXPECT_THROW((void)client->package->read("content/maps/level.tmj"), haylen::content::Error);
+    EXPECT_THROW(static_cast<void>(client->package->read("content/maps/level.tmj")), haylen::content::Error);
     std::optional<std::optional<haylen::content::Error>> fetched;
     const std::vector<haylen::content::Catalog::Chunk> missing = haylen::content::Downloader::findMissing(*content->shards, haylen::content::Updater::getChunks(*content->catalog, haylen::content::Delivery::Required, {}));
     EXPECT_FALSE(missing.empty());
@@ -793,7 +793,7 @@ TEST_F(UpdaterTest, ReadsInWhatTheStoreHoldsInsteadOfDownloadingItAgain) {
     test::BrowserStoreFiles& browser = *files;
     const auto client = std::make_unique<Client>(*this, std::move(files));
     try {
-        (void)client->package->read("content/maps/level.tmj");
+        static_cast<void>(client->package->read("content/maps/level.tmj"));
         ADD_FAILURE() << "A record that the store did not read in is not readable.";
     } catch (const haylen::content::Error& error) {
         // The failure names the file that the app read, the pack and the record it needed.
@@ -980,7 +980,7 @@ TEST_F(UpdaterTest, KeepsTheRecordsOfAnInstallThatStartsWhileACollectionRuns) {
         std::optional<std::optional<haylen::content::Error>> installed;
         client->updater->install(offer, {}, [&installed](std::optional<haylen::content::Error> error) { installed.emplace(std::move(error)); });
         // The install may end or wait for the device behind the collection, so this wait gives it time without requiring either.
-        (void)pumpUntil([&installed] { return installed.has_value(); }, std::chrono::seconds(2));
+        static_cast<void>(pumpUntil([&installed] { return installed.has_value(); }, std::chrono::seconds(2)));
 
         gate.open();
         ASSERT_TRUE(pumpUntil([&collected, &installed] { return collected.has_value() && installed.has_value(); }, std::chrono::seconds(20)));

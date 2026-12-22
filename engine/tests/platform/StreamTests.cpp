@@ -216,8 +216,8 @@ TEST(PluginStreamsTest, OpensEachStreamOnceByPluginAndName) {
     EXPECT_EQ(streams.findVideo("stream-tests", "registry"), video);
     EXPECT_EQ(video->getExternalTexture()->getWidth(), 4);
     EXPECT_EQ(streams.findVideo("stream-tests", "elsewhere"), nullptr);
-    EXPECT_THROW((void)streams.openVideo("stream-tests", "registry", VideoStream::Format::Bgra8, 4, 4), std::invalid_argument);
-    EXPECT_THROW((void)streams.openVideo("", "registry", VideoStream::Format::Rgba8, 4, 4), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(streams.openVideo("stream-tests", "registry", VideoStream::Format::Bgra8, 4, 4)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(streams.openVideo("", "registry", VideoStream::Format::Rgba8, 4, 4)), std::invalid_argument);
 
     const std::shared_ptr<AudioStream> audio = streams.openAudio("stream-tests", "registry", 16000, 1, AudioStream::Format::Int16, 1600);
     EXPECT_EQ(streams.openAudio("stream-tests", "registry", 16000, 1, AudioStream::Format::Int16, 3200), audio);
@@ -225,9 +225,9 @@ TEST(PluginStreamsTest, OpensEachStreamOnceByPluginAndName) {
     EXPECT_EQ(audio->getCapacity(), 1600U);
     EXPECT_TRUE(streams.holdsAudio(*audio));
     EXPECT_FALSE(streams.holdsAudio(AudioStream(16000, 1, AudioStream::Format::Int16, 1600)));
-    EXPECT_THROW((void)streams.openAudio("stream-tests", "registry", 16000, 2, AudioStream::Format::Int16, 1600), std::invalid_argument);
-    EXPECT_THROW((void)streams.openAudio("stream-tests", "", 16000, 1, AudioStream::Format::Int16, 1600), std::invalid_argument);
-    EXPECT_THROW((void)streams.openAudio("stream-tests", "silent", 16000, 1, AudioStream::Format::Int16, 0), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(streams.openAudio("stream-tests", "registry", 16000, 2, AudioStream::Format::Int16, 1600)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(streams.openAudio("stream-tests", "", 16000, 1, AudioStream::Format::Int16, 1600)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(streams.openAudio("stream-tests", "silent", 16000, 1, AudioStream::Format::Int16, 0)), std::invalid_argument);
 }
 
 } // namespace haylen::platform

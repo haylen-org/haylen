@@ -23,7 +23,7 @@ Evaluation::Result Evaluation::run(lua_State* L, int environment, std::string_vi
 
     lua_pushvalue(L, environmentIndex);
     lua_xmove(L, thread, 1);
-    (void)lua_setupvalue(thread, -2, 1);
+    static_cast<void>(lua_setupvalue(thread, -2, 1));
 
     const Running outer = running;
     std::chrono::steady_clock::time_point deadline = std::chrono::steady_clock::now() + limit;
@@ -40,7 +40,7 @@ Evaluation::Result Evaluation::run(lua_State* L, int environment, std::string_vi
     running = outer;
 
     if (status == LUA_YIELD) {
-        (void)lua_closethread(thread, L);
+        static_cast<void>(lua_closethread(thread, L));
         lua_settop(L, threadIndex - 1);
         return {.error = "The evaluation tried to wait, which it cannot do while the app halts."};
     }

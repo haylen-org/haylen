@@ -99,7 +99,7 @@ TEST_F(BatchAnimator2DTest, UpdatesLargeBatchesOnTheJobSystemLikeOnOneThread) {
         animator->addAnimation("walk", makeStrip(animation::Loop::PingPong));
 
         for (int index = 0; index < 10000; ++index) {
-            (void)animator->add("walk", 0.5F + static_cast<float>(index % 7) * 0.25F);
+            static_cast<void>(animator->add("walk", 0.5F + static_cast<float>(index % 7) * 0.25F));
         }
     }
 
@@ -126,7 +126,7 @@ TEST_F(BatchAnimator2DTest, RefusesAnimationsItCannotPlay) {
     EXPECT_THROW(animator.addAnimation("ticked", ticked), std::invalid_argument);
 
     try {
-        (void)animator.add("run");
+        static_cast<void>(animator.add("run"));
         FAIL();
     } catch (const std::invalid_argument& error) {
         EXPECT_STREQ(error.what(), "The animation \"run\" does not exist in this animated batch.");
@@ -137,7 +137,7 @@ TEST_F(BatchAnimator2DTest, RefusesAnimationsItCannotPlay) {
 
     BatchAnimator2D steps;
     steps.addAnimation("ticked", ticked);
-    (void)steps.add("ticked");
+    static_cast<void>(steps.add("ticked"));
     steps.step(5);
     EXPECT_EQ(steps.getFrame(0), 2U);
     EXPECT_THROW(steps.update(0.1F), std::logic_error);

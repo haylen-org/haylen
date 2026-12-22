@@ -24,7 +24,7 @@ class WebpImageTest : public ::testing::Test {
     [[nodiscard]] static std::string refusal(const std::vector<std::uint8_t>& bytes, int maxSide = Image::kMaxSide) {
         try {
             const ImageDecoders decoders;
-            (void)decoders.decode(bytes, maxSide, "images/hero.webp");
+            static_cast<void>(decoders.decode(bytes, maxSide, "images/hero.webp"));
         } catch (const std::runtime_error& error) {
             return error.what();
         }

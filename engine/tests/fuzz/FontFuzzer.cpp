@@ -56,7 +56,7 @@ class FontFuzzer final {
     static void layOut(std::span<const std::uint8_t> bytes, unsigned int face) {
         try {
             TrueTypeFont font(getDevice(), std::vector<std::uint8_t>(bytes.begin(), bytes.end()), {.bakeSize = 24.0F, .spread = 4, .atlasSize = 64, .face = static_cast<int>(face)});
-            (void)font.layout(kText, {.size = 20.0F, .maxWidth = 200.0F});
+            static_cast<void>(font.layout(kText, {.size = 20.0F, .maxWidth = 200.0F}));
             font.sync();
         } catch (const std::runtime_error&) {}
     }
@@ -68,9 +68,9 @@ class FontFuzzer final {
             return;
         }
 
-        (void)file->isDrawable();
+        static_cast<void>(file->isDrawable());
         for (const char32_t character : kCharacters) {
-            (void)file->findGlyph(character);
+            static_cast<void>(file->findGlyph(character));
         }
     }
 };

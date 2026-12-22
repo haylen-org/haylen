@@ -447,13 +447,13 @@ TEST_F(EmbeddedRuntimeTest, RefusesARecordingThatChangedItsSize) {
     const std::shared_ptr<EmbeddedRuntime> runtime = create();
     EXPECT_THROW(runtime->startRecording(), std::logic_error);
     runtime->start();
-    EXPECT_THROW((void)runtime->stopRecording(), std::logic_error);
+    EXPECT_THROW(static_cast<void>(runtime->stopRecording()), std::logic_error);
 
     runtime->startRecording();
     EXPECT_THROW(runtime->startRecording(), std::logic_error);
     EXPECT_THROW(runtime->play(std::make_shared<EmbeddedRecording>(640, 360)), std::logic_error);
     runtime->resize({100.0F, 100.0F}, 1.0F, {});
-    EXPECT_THROW((void)runtime->stopRecording(), std::logic_error);
+    EXPECT_THROW(static_cast<void>(runtime->stopRecording()), std::logic_error);
     EXPECT_FALSE(runtime->isRecording());
 }
 

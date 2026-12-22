@@ -10,7 +10,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     std::vector<std::uint8_t> encoded{0x76, 0x2F, 0x31, 0x01};
     encoded.insert(encoded.end(), data, data + size);
     try {
-        (void)haylen::tools::model::TextureEncoder::encode(encoded, haylen::tools::model::TextureEncoder::kPlain, {.mipmaps = true}, 1024, {});
+        static_cast<void>(haylen::tools::model::TextureEncoder::encode(encoded, haylen::tools::model::TextureEncoder::kPlain, {.mipmaps = true}, 1024, {}));
     } catch (const std::runtime_error&) {}
     return 0;
 }

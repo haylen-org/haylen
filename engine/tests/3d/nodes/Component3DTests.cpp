@@ -162,9 +162,9 @@ TEST_F(Component3DTest, RunsComponentsInBulkAndRestsThemWhileTheirNodeIsOff) {
     const Node3D slow = group.add({.name = "slow"});
     const Node3D bare = tree->add({.name = "bare"});
     nodes::Component fastSpin = fast.addComponent(spinner, {{"speed", 2.0F}});
-    (void)slow.addComponent(spinner);
-    EXPECT_THROW((void)fast.addComponent(spinner), std::invalid_argument);
-    EXPECT_THROW((void)bare.addComponent(spinner, {{"speed", "fast"}}), std::invalid_argument);
+    static_cast<void>(slow.addComponent(spinner));
+    EXPECT_THROW(static_cast<void>(fast.addComponent(spinner)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(bare.addComponent(spinner, {{"speed", "fast"}})), std::invalid_argument);
     EXPECT_FALSE(bare.findComponent(spinner).isValid());
     EXPECT_EQ(tree->getComponents().size(), 2U);
 
@@ -190,8 +190,8 @@ TEST_F(Component3DTest, GoesWithItsNodeAndCopiesWithAClone) {
     const std::shared_ptr<NodeTree3D> tree = NodeTree3D::create();
     Node3D first = tree->add({.name = "first"});
     Node3D second = tree->add({.name = "second"});
-    (void)first.addComponent(spinner, {{"speed", 3.0F}, {"axis", {1.0F, 0.0F, 0.0F}}});
-    (void)second.addComponent(spinner);
+    static_cast<void>(first.addComponent(spinner, {{"speed", 3.0F}, {"axis", {1.0F, 0.0F, 0.0F}}}));
+    static_cast<void>(second.addComponent(spinner));
 
     // The last component takes the place of one that goes, and keeps its own state.
     first.destroy();
@@ -199,7 +199,7 @@ TEST_F(Component3DTest, GoesWithItsNodeAndCopiesWithAClone) {
     EXPECT_EQ(second.findComponent(spinner).get("speed").getNumber(), 1.0);
 
     Node3D third = tree->add({.name = "third"});
-    (void)third.addComponent(spinner, {{"speed", 5.0F}});
+    static_cast<void>(third.addComponent(spinner, {{"speed", 5.0F}}));
     const Node3D copy = third.clone();
     EXPECT_EQ(copy.findComponent(spinner).get("speed").getNumber(), 5.0);
     EXPECT_EQ(tree->getComponents().size(), 3U);
@@ -225,13 +225,13 @@ TEST_F(Component3DTest, CopiesTheStateThatATypeKeepsBesideItsOptionsToAClone) {
     const std::shared_ptr<NodeTree3D> tree = NodeTree3D::create();
     Node3D crate = tree->add({.name = "crate"});
     const Node3D lid = crate.add({.name = "lid"});
-    (void)crate.addComponent(counter, {{"label", "crate"}});
-    (void)lid.addComponent(spinner, {{"speed", 2.0F}});
+    static_cast<void>(crate.addComponent(counter, {{"label", "crate"}}));
+    static_cast<void>(lid.addComponent(spinner, {{"speed", 2.0F}}));
     const auto resource = std::make_shared<const std::string>("wood");
     counterOf(crate, *counter).resource = resource;
     tree->getComponents().run(nodes::Phase::Update, 0.1F);
     tree->getComponents().run(nodes::Phase::Update, 0.1F);
-    EXPECT_THROW((void)tree->getComponents().locate(lid, *counter), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(tree->getComponents().locate(lid, *counter)), std::invalid_argument);
 
     // The clone shares the resource and keeps the count, while the spinner of the lid copies from its options as every type does by default.
     const Node3D copy = crate.clone();
@@ -259,7 +259,7 @@ TEST_F(Component3DTest, RunsInThePhasesOfThePluginByTheProcessModeOfTheTree) {
     const std::shared_ptr<NodeTree3D> tree = world->getTree<NodeTree3D>();
     const Node3D node = tree->add({.name = "wheel"});
     const Node3D child = node.add({.position = {1.0F, 0.0F, 0.0F}});
-    (void)node.addComponent(plugin.getComponentTypes().find("spinner"), {{"speed", 6.0F}});
+    static_cast<void>(node.addComponent(plugin.getComponentTypes().find("spinner"), {{"speed", 6.0F}}));
 
     app.frames(3, 1.0 / 60.0);
     expectTurned(node, 0.3F);

@@ -73,7 +73,7 @@ class TimelinePlayer3DTest : public ::testing::Test {
     // Expects a player of the sequence to fail with a sentence that holds the text.
     void expectRefused(std::string_view text, std::string_view expected) {
         try {
-            (void)play(read(text));
+            static_cast<void>(play(read(text)));
             ADD_FAILURE() << "The player took: " << text;
         } catch (const std::invalid_argument& error) {
             EXPECT_NE(std::string(error.what()).find(expected), std::string::npos) << error.what();
@@ -296,8 +296,8 @@ TEST_F(TimelinePlayer3DTest, RefusesASequenceThatNamesWhatTheStageLacks) {
     expectRefused(R"({"duration": 2, "clips": [{"node": "Lamp", "segments": []}]})", "holds no \"animator3d\" component");
     expectRefused(R"({"duration": 2, "clips": [{"node": "Door", "segments": [{"start": 0, "duration": 1, "clip": "close"}]}]})", "no clip named \"close\"");
     expectRefused(R"({"duration": 2, "sounds": [{"start": 0, "duration": 1, "node": "Lamp"}]})", "holds no \"sound3d\" component");
-    EXPECT_THROW((void)play(read(kScene), {.speed = std::numeric_limits<float>::infinity()}), std::invalid_argument);
-    EXPECT_THROW((void)play(read(kScene), {.time = 9.0F}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(play(read(kScene), {.speed = std::numeric_limits<float>::infinity()})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(play(read(kScene), {.time = 9.0F})), std::invalid_argument);
 }
 
 // A replaced sequence reaches its players at the time they reached, and a sequence that one of them cannot play leaves every one as it was.

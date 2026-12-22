@@ -27,10 +27,7 @@ HaylenResult NativeDemoViews::makeIsland(void* self, const HaylenPlatformNativeV
 }
 
 // The maker owns the callback once the call arrives, so the failure releases it.
-HaylenResult NativeDemoViews::makePage(void* self, const HaylenPlatformNativeViewMakerRequest* request, HaylenCallback events, HaylenObject* result, HaylenError* error) {
-    static_cast<void>(self);
-    static_cast<void>(request);
-    static_cast<void>(result);
+HaylenResult NativeDemoViews::makePage(void*, const HaylenPlatformNativeViewMakerRequest*, HaylenCallback events, HaylenObject*, HaylenError* error) {
     const HeldCallback listener(events);
     return Contract::fail(error, HAYLEN_RESULT_UNSUPPORTED, "The systems of the desktops hold no web view that a plugin places in the window of an app without a library of its own, so the page of Native Demo shows only on Apple platforms, Android and the web.");
 }

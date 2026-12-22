@@ -214,18 +214,18 @@ TEST_F(MixerServiceTest, PlaysASoundOfAPluginAsOneSoundOfTheEngine) {
 TEST_F(MixerServiceTest, RefusesTheValuesThatTheMixerCannotTake) {
     MixerClient::PlayOptions options{.bus = mixer.findBus("sfx"), .volume = 1.0F, .pitch = 1.0F};
     options.priority = 256;
-    EXPECT_EQ(resultOf([&] { (void)mixer.play(sound.getClient(), options); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(mixer.play(sound.getClient(), options)); }), HAYLEN_RESULT_INVALID);
 
     options.priority = 0;
     options.volume = -1.0F;
-    EXPECT_EQ(resultOf([&] { (void)mixer.play(sound.getClient(), options); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(mixer.play(sound.getClient(), options)); }), HAYLEN_RESULT_INVALID);
     EXPECT_EQ(resultOf([&] { mixer.setBusVolume(0, 1.0F, 0.0F); }), HAYLEN_RESULT_STALE);
     EXPECT_EQ(mixer.findBus("missing"), 0U);
 }
 
 TEST_F(MixerServiceTest, OpensTheFilesOfADecoderOfAPluginWhileItsOwnerLasts) {
     const HaylenOwner owner = lifetimes.create({.parent = 0, .next = nullptr});
-    (void)decoders.add(beep.getClient(), owner);
+    static_cast<void>(decoders.add(beep.getClient(), owner));
 
     const auto file = std::make_shared<const std::vector<std::uint8_t>>(std::vector<std::uint8_t>{'B', 'E', 'E', 'P', 0, 0, 0, 0});
     const SoundStreamClient stream = decoders.open(io::LentPackageReader::lend(std::make_shared<io::MemoryReader>(file)));
@@ -233,7 +233,7 @@ TEST_F(MixerServiceTest, OpensTheFilesOfADecoderOfAPluginWhileItsOwnerLasts) {
     stream.release();
 
     lifetimes.end(owner);
-    EXPECT_EQ(resultOf([&] { (void)decoders.open(io::LentPackageReader::lend(std::make_shared<io::MemoryReader>(file))); }), HAYLEN_RESULT_UNSUPPORTED);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(decoders.open(io::LentPackageReader::lend(std::make_shared<io::MemoryReader>(file)))); }), HAYLEN_RESULT_UNSUPPORTED);
 }
 
 TEST_F(MixerServiceTest, GivesTheVoicesBackToTheSpatializerOfTheEngineAsTheOwnerOfAPluginOneEnds) {
@@ -276,7 +276,7 @@ TEST_F(MixerServiceTest, HandsBackTheEffectsOfTheEngineThatItKeeps) {
     mixer.removeBusEffect(bus, removed.getClient());
     EXPECT_TRUE(listBusEffects(bus).empty());
     EXPECT_EQ(resultOf([&] { mixer.removeBusEffect(bus, removed.getClient()); }), HAYLEN_RESULT_NOT_FOUND);
-    EXPECT_EQ(resultOf([&] { (void)listBusEffects(0); }), HAYLEN_RESULT_STALE);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(listBusEffects(0)); }), HAYLEN_RESULT_STALE);
 }
 
 TEST_F(MixerServiceTest, HandsBackTheHeadTheSpeakersTheBusesAndTheMusic) {
@@ -289,9 +289,9 @@ TEST_F(MixerServiceTest, HandsBackTheHeadTheSpeakersTheBusesAndTheMusic) {
 
     const std::uint32_t channels = mixer.getFormat().channels;
     EXPECT_EQ(mixer.getSpeaker(0), getMixer().getLayout().getSpeakers().front());
-    EXPECT_EQ(resultOf([&] { (void)mixer.getSpeaker(channels); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(mixer.getSpeaker(channels)); }), HAYLEN_RESULT_INVALID);
     EXPECT_EQ(mixer.getBusName(mixer.findBus("music")), "music");
-    EXPECT_EQ(resultOf([&] { (void)mixer.getBusName(0); }), HAYLEN_RESULT_STALE);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(mixer.getBusName(0)); }), HAYLEN_RESULT_STALE);
 
     EXPECT_EQ(resultOf([&] { mixer.getMusic().release(); }), HAYLEN_RESULT_NOT_FOUND);
     const HaylenHandle track = mixer.playMusic(sound.getClient(), MixerValues::makeMusicOptions(mixer.findBus("music")));

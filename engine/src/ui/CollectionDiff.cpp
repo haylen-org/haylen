@@ -50,7 +50,7 @@ CollectionDiff::Result CollectionDiff::compare(std::span<const std::string_view>
     Table known(before);
     for (std::size_t index = 0; index < before.size(); ++index) {
         if (!before[index].empty()) {
-            (void)known.add(index);
+            static_cast<void>(known.add(index));
         }
     }
 

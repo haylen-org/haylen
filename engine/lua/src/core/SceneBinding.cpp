@@ -150,7 +150,7 @@ void SceneBinding::readOptions(lua_State* L, int index, const std::optional<lua:
 
 void SceneBinding::readChange(lua_State* L, Request& request) {
     luaL_checktype(L, 1, LUA_TTABLE);
-    (void)lua::core::ScriptedScene::readProcessMode(L, 1);
+    static_cast<void>(lua::core::ScriptedScene::readProcessMode(L, 1));
     const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kChangeFields});
     readOptions(L, 2, fields, request);
 }
@@ -252,7 +252,7 @@ int SceneBinding::popToRoot(lua_State* L) {
 // Starts loading a scene with `preloadAsync(scene, parameters, {owner, cancel})` and returns a promise that resolves with `true` once it loaded. A preload that the owner, the cancellation or `scene.clear` ends first unloads the scene and rejects with the code `cancelled`, and a failed load rejects with its error, which the event of the failed load reports too, so neither stops the app.
 int SceneBinding::preloadAsync(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
-    (void)lua::core::ScriptedScene::readProcessMode(L, 1);
+    static_cast<void>(lua::core::ScriptedScene::readProcessMode(L, 1));
     Request request;
     request.change.parameters = lua::VariantConverter::read(L, 2);
     lua::Promise::checkOptions(L, 3);

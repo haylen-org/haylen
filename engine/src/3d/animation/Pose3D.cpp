@@ -30,7 +30,7 @@ void Pose3D::writeTransforms(std::span<const float> values) {
 
     for (std::size_t bone = 0; bone < local.size(); ++bone) {
         const std::span<const float> floats = used.subspan(bone * kTransformFloats, kTransformFloats);
-        (void)math::Quat{floats[3], floats[4], floats[5], floats[6]}.getNormalized();
+        static_cast<void>(math::Quat{floats[3], floats[4], floats[5], floats[6]}.getNormalized());
     }
 
     for (std::size_t bone = 0; bone < local.size(); ++bone) {

@@ -288,24 +288,31 @@ void Window::readHandles() noexcept {
 #endif
 }
 
-void* Window::getSystemHandle(SDL_Window* target) noexcept {
-    [[maybe_unused]] const SDL_PropertiesID properties = SDL_GetWindowProperties(target);
 #if defined(__APPLE__) && TARGET_OS_OSX
-    return SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, nullptr);
+void* Window::getSystemHandle(SDL_Window* target) noexcept {
+    return SDL_GetPointerProperty(SDL_GetWindowProperties(target), SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, nullptr);
+}
 #elif defined(__APPLE__)
-    return SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_UIKIT_WINDOW_POINTER, nullptr);
+void* Window::getSystemHandle(SDL_Window* target) noexcept {
+    return SDL_GetPointerProperty(SDL_GetWindowProperties(target), SDL_PROP_WINDOW_UIKIT_WINDOW_POINTER, nullptr);
+}
 #elif defined(_WIN32)
-    return SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr);
+void* Window::getSystemHandle(SDL_Window* target) noexcept {
+    return SDL_GetPointerProperty(SDL_GetWindowProperties(target), SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr);
+}
 #elif defined(__linux__)
+void* Window::getSystemHandle(SDL_Window* target) noexcept {
     if (std::string_view(SDL_GetCurrentVideoDriver()) == "x11") {
-        return reinterpret_cast<void*>(static_cast<std::uintptr_t>(SDL_GetNumberProperty(properties, SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0)));
+        return reinterpret_cast<void*>(static_cast<std::uintptr_t>(SDL_GetNumberProperty(SDL_GetWindowProperties(target), SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0)));
     }
 
     return nullptr;
-#else
-    return nullptr;
-#endif
 }
+#else
+void* Window::getSystemHandle(SDL_Window*) noexcept {
+    return nullptr;
+}
+#endif
 
 // The window system of a desktop of Linux is the video driver of SDL, whose other drivers have no window of a system, and the web page names the canvas that SDL draws into.
 NativeHandlesClient::Handles Window::describeHandles() const {
@@ -313,7 +320,6 @@ NativeHandlesClient::Handles Window::describeHandles() const {
         return {.system = NativeHandlesClient::System::None, .frameOnMain = true};
     }
 
-    [[maybe_unused]] const SDL_PropertiesID properties = SDL_GetWindowProperties(window);
 #if defined(__APPLE__) && TARGET_OS_OSX
     return {.system = NativeHandlesClient::System::AppKit, .window = reinterpret_cast<std::uint64_t>(handle.load()), .frameOnMain = true};
 #elif defined(__APPLE__)
@@ -327,6 +333,7 @@ NativeHandlesClient::Handles Window::describeHandles() const {
     }
 
     if (driver == "wayland") {
+        const SDL_PropertiesID properties = SDL_GetWindowProperties(window);
         const auto surface = reinterpret_cast<std::uint64_t>(SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WAYLAND_SURFACE_POINTER, nullptr));
         const auto connection = reinterpret_cast<std::uint64_t>(SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WAYLAND_DISPLAY_POINTER, nullptr));
         return {.system = NativeHandlesClient::System::Wayland, .window = surface, .display = connection, .frameOnMain = true};
@@ -346,28 +353,38 @@ gpu::Surface Window::getNativeSurface() const {
     return describe(window, metalView);
 }
 
-gpu::Surface Window::describe([[maybe_unused]] SDL_Window* described, SDL_MetalView view) {
+gpu::Surface Window::describe(SDL_Window* described, SDL_MetalView view) {
     if (view != nullptr) {
         return {.kind = gpu::SurfaceKind::MetalLayer, .layer = SDL_Metal_GetLayer(view)};
     }
 
+    return describeSystem(described);
+}
+
 #if defined(_WIN32)
+gpu::Surface Window::describeSystem(SDL_Window* described) {
     const SDL_PropertiesID properties = SDL_GetWindowProperties(described);
     return {.kind = gpu::SurfaceKind::Win32, .window = SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr), .display = SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WIN32_INSTANCE_POINTER, nullptr)};
+}
 #elif defined(__EMSCRIPTEN__)
+gpu::Surface Window::describeSystem(SDL_Window* described) {
     const SDL_PropertiesID properties = SDL_GetWindowProperties(described);
     return {.kind = gpu::SurfaceKind::WebCanvas, .canvas = SDL_GetStringProperty(properties, SDL_PROP_WINDOW_EMSCRIPTEN_CANVAS_ID_STRING, "")};
+}
 #elif defined(__linux__)
+gpu::Surface Window::describeSystem(SDL_Window* described) {
     const SDL_PropertiesID properties = SDL_GetWindowProperties(described);
     if (std::string_view(SDL_GetCurrentVideoDriver()) == "wayland") {
         return {.kind = gpu::SurfaceKind::Wayland, .window = SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WAYLAND_SURFACE_POINTER, nullptr), .display = SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WAYLAND_DISPLAY_POINTER, nullptr)};
     }
 
     return {.kind = gpu::SurfaceKind::Xlib, .window = reinterpret_cast<void*>(static_cast<std::uintptr_t>(SDL_GetNumberProperty(properties, SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0))), .display = SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_X11_DISPLAY_POINTER, nullptr)};
-#else
-    throw std::runtime_error("The window has no surface for the graphics API.");
-#endif
 }
+#else
+gpu::Surface Window::describeSystem(SDL_Window*) {
+    throw std::runtime_error("The window has no surface for the graphics API.");
+}
+#endif
 
 Display::Mode Window::describeMode(const SDL_DisplayMode& mode) noexcept {
     const auto width = static_cast<int>(std::lround(static_cast<float>(mode.w) * mode.pixel_density));

@@ -105,7 +105,7 @@ TEST_F(AppIdentifierTest, APackageInMemoryTakesTheIdentifierOfTheLocationItsCrea
 TEST_F(AppIdentifierTest, APackageWithoutAnIdentifierOrALocationDoesNotLoad) {
     const io::MemoryPackage bundle("app", withoutIdentifier());
     try {
-        (void)AppConfig::fromPackage(bundle);
+        static_cast<void>(AppConfig::fromPackage(bundle));
         FAIL() << "A package without an identifier or a location loaded.";
     } catch (const std::invalid_argument& error) {
         EXPECT_NE(std::string(error.what()).find("Build the app again with \"haylen app build\""), std::string::npos) << error.what();

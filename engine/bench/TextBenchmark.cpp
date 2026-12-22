@@ -26,7 +26,7 @@ class TextBenchmark final {
         // clang-format off
         BenchmarkTable::measure("Load a document of 100 thousand lines", 20, [&source] {
             const text::Document document(source);
-            (void)document.getLineCount();
+            static_cast<void>(document.getLineCount());
         });
         // clang-format on
 
@@ -57,18 +57,18 @@ class TextBenchmark final {
         BenchmarkTable::measure("Highlight 100 thousand lines of Lua", 5, [&rules, &source] {
             text::Buffer fresh{text::Document(source)};
             text::RuleHighlighter highlighter(rules, fresh);
-            (void)highlighter.update(std::chrono::hours(1));
+            static_cast<void>(highlighter.update(std::chrono::hours(1)));
         });
         // clang-format on
 
         text::Buffer edited{text::Document(source)};
         text::RuleHighlighter highlighter(rules, edited);
-        (void)highlighter.update(std::chrono::hours(1));
+        static_cast<void>(highlighter.update(std::chrono::hours(1)));
         const std::size_t editAt = edited.getDocument().getLineStart(kLines / 2);
         // clang-format off
         BenchmarkTable::measure("Highlight again after typing in the middle", 2000, [&edited, &highlighter, editAt] {
             edited.replace(editAt, editAt, "y");
-            (void)highlighter.update(std::chrono::hours(1));
+            static_cast<void>(highlighter.update(std::chrono::hours(1)));
         });
         // clang-format on
 
@@ -76,7 +76,7 @@ class TextBenchmark final {
         // clang-format off
         BenchmarkTable::measure("Find every whole word in 100 thousand lines", 20, [&document, &matches] {
             matches.clear();
-            (void)text::Search::findAll(document, "value", {.wholeWord = true}, matches);
+            static_cast<void>(text::Search::findAll(document, "value", {.wholeWord = true}, matches));
         });
         // clang-format on
 

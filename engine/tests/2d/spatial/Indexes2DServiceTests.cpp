@@ -120,7 +120,7 @@ TEST_F(Indexes2DServiceTest, EveryStructureOfBoxesAnswersTheSameQueries) {
         indexes.clear(index);
         EXPECT_EQ(indexes.getCount(index), 0U);
         indexes.release(index);
-        EXPECT_EQ(resultOf([&] { (void)indexes.getCount(index); }), HAYLEN_RESULT_STALE);
+        EXPECT_EQ(resultOf([&] { static_cast<void>(indexes.getCount(index)); }), HAYLEN_RESULT_STALE);
     }
 }
 
@@ -128,7 +128,7 @@ TEST_F(Indexes2DServiceTest, AKdTreeOfCirclesAnswersOnceItIsBuilt) {
     const HaylenHandle tree = indexes.create(0, optionsOf(Indexes2DClient::Structure::KdTree));
     indexes.setCircle(tree, 1, {0.0F, 0.0F}, 2.0F);
     indexes.setCircle(tree, 2, {30.0F, 0.0F}, 0.0F);
-    EXPECT_EQ(resultOf([&] { (void)entriesAt(tree, {0.0F, 0.0F}); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(entriesAt(tree, {0.0F, 0.0F})); }), HAYLEN_RESULT_INVALID);
     EXPECT_EQ(resultOf([&] { indexes.set(tree, 3, {0.0F, 0.0F, 1.0F, 1.0F}); }), HAYLEN_RESULT_INVALID);
 
     indexes.build(tree);
@@ -139,15 +139,15 @@ TEST_F(Indexes2DServiceTest, AKdTreeOfCirclesAnswersOnceItIsBuilt) {
 TEST_F(Indexes2DServiceTest, RefusesWrongOptionsAndEndsAnIndexWithItsOwner) {
     Indexes2DClient::Options grid = optionsOf(Indexes2DClient::Structure::HashGrid);
     grid.cellSize = 0.0F;
-    EXPECT_EQ(resultOf([&] { (void)indexes.create(0, grid); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(indexes.create(0, grid)); }), HAYLEN_RESULT_INVALID);
     Indexes2DClient::Options quadrants = optionsOf(Indexes2DClient::Structure::QuadTree);
     quadrants.maxEntries = 0;
-    EXPECT_EQ(resultOf([&] { (void)indexes.create(0, quadrants); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(indexes.create(0, quadrants)); }), HAYLEN_RESULT_INVALID);
 
     const HaylenOwner owner = lifetimes.create({});
     const HaylenHandle index = indexes.create(owner, optionsOf(Indexes2DClient::Structure::AabbTree));
     lifetimes.end(owner);
-    EXPECT_EQ(resultOf([&] { (void)indexes.getCount(index); }), HAYLEN_RESULT_STALE);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(indexes.getCount(index)); }), HAYLEN_RESULT_STALE);
 }
 
 } // namespace haylen::spatial2d

@@ -771,7 +771,7 @@ int InputBinding::addGamepadMapping(lua_State* L) {
 // Returns the path of the image of a control with `input.glyph(binding, {gamepad})`, from the set of glyphs added last that has one, or nil when no set has one.
 int InputBinding::glyph(lua_State* L) {
     const std::string_view binding = lua::Stack::read<std::string_view>(L, 1);
-    (void)haylen::input::ActionMap::Binding::require(binding);
+    static_cast<void>(haylen::input::ActionMap::Binding::require(binding));
     lua_Integer gamepad = 1;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);

@@ -336,11 +336,11 @@ AppConfig::Plugin AppConfig::readPlugin(const JsonReader& entry, const std::stri
 // The tooling builds the app from `category`, `kind`, `cpp`, `platforms`, `profiles`, `textures` and `models`, so the engine checks only their values and types.
 void AppConfig::requireToolingSections(const JsonReader& file) {
     if (const std::optional<JsonReader> category = file.find("category")) {
-        (void)category->readName<Category>();
+        static_cast<void>(category->readName<Category>());
     }
 
     if (const std::optional<JsonReader> kind = file.find("kind")) {
-        (void)readKind(*kind);
+        static_cast<void>(readKind(*kind));
     }
 
     for (const std::string_view key : {"cpp", "textures", "models"}) {

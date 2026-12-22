@@ -110,7 +110,7 @@ TEST_F(PartMask2DTest, KeepsThePartColorsOfABatchWithItsSprites) {
     batch.resize(4);
     EXPECT_EQ(batch.getPartColors(3), haylen::graphics2d::PartColors{});
     EXPECT_THROW(batch.setPartColors(4, {}), std::out_of_range);
-    EXPECT_THROW((void)batch.getPartColors(4), std::out_of_range);
+    EXPECT_THROW(static_cast<void>(batch.getPartColors(4)), std::out_of_range);
     batch.clear();
     batch.add({});
     EXPECT_EQ(batch.getPartColors(0), haylen::graphics2d::PartColors{});

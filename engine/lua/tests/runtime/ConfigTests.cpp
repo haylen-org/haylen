@@ -24,7 +24,7 @@ class ConfigTest : public ::testing::Test {
     // Returns the message that refuses the `lua` section, or an empty text when the section is valid.
     [[nodiscard]] static std::string refusal(const std::string& section) {
         try {
-            (void)Config::fromJson(haylen::core::Json::parse(section));
+            static_cast<void>(Config::fromJson(haylen::core::Json::parse(section)));
         } catch (const std::invalid_argument& error) {
             return error.what();
         }

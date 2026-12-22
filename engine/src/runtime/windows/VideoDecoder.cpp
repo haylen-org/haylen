@@ -19,7 +19,7 @@ using Microsoft::WRL::ComPtr;
 
 // Every thread that calls Media Foundation joins the multithreaded apartment of COM and keeps it, and the reference counts of `MFStartup` and `MFShutdown` keep Media Foundation running while a decoder lives.
 void VideoDecoder::enterThread() {
-    (void)CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    static_cast<void>(CoInitializeEx(nullptr, COINIT_MULTITHREADED));
 }
 
 VideoDecoder::VideoDecoder(std::shared_ptr<io::PackageReader> file, std::string_view filePath) : path(filePath) {

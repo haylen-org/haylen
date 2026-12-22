@@ -63,7 +63,7 @@ math::Vec2 Grid::measureContent(LayoutContext& layout, const Constraints& constr
     Context& context = layout.getContext();
     const float inner = std::max(0.0F, constraints.getAvailableWidth() - padding.getHorizontal());
     const std::size_t count = countColumns(context, inner);
-    (void)measureRows(layout, inner);
+    static_cast<void>(measureRows(layout, inner));
     float height = 0.0F;
     for (const float row : rows) {
         height += row;

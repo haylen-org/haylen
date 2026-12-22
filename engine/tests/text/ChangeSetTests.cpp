@@ -63,7 +63,7 @@ TEST_F(ChangeSetTest, JoinsTouchingChangesAndRefusesOverlaps) {
     EXPECT_EQ(joined.getChanges().front(), (ChangeSet::Change{.from = 1, .to = 3, .text = "ab"}));
     EXPECT_THROW(ChangeSet(6, {{.from = 1, .to = 4, .text = ""}, {.from = 3, .to = 5, .text = ""}}), std::invalid_argument);
     EXPECT_THROW(ChangeSet(6, {{.from = 5, .to = 9, .text = ""}}), std::out_of_range);
-    EXPECT_THROW((void)joined.compose(ChangeSet(3)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(joined.compose(ChangeSet(3))), std::invalid_argument);
 }
 
 } // namespace haylen::text

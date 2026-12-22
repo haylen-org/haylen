@@ -109,7 +109,7 @@ TEST_F(GridSearch2DTest, TradesLengthForSpeedWithWeights) {
 
     // Manhattan overestimates diagonal walks, so it finds a path but not always the cheapest one.
     EXPECT_FALSE(search.findPath(grid, {0, 0}, {79, 79}, {.heuristic = navigation2d::Grid::Heuristic::Manhattan}).empty());
-    EXPECT_THROW((void)search.findPath(grid, {0, 0}, {1, 1}, {.weight = 0.5F}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(search.findPath(grid, {0, 0}, {1, 1}, {.weight = 0.5F})), std::invalid_argument);
 }
 
 TEST_F(GridSearch2DTest, JumpPointSearchMatchesAStar) {
@@ -147,7 +147,7 @@ TEST_F(GridSearch2DTest, JumpPointSearchMatchesAStar) {
     navigation2d::Grid costly(4, 4);
     costly.setCost({1, 1}, 2.0F);
     EXPECT_FALSE(costly.hasUniformCost());
-    EXPECT_THROW((void)jumps.findPath(costly, {0, 0}, {3, 3}, {.jumpPoint = true}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(jumps.findPath(costly, {0, 0}, {3, 3}, {.jumpPoint = true})), std::invalid_argument);
     costly.setCost({1, 1}, 1.0F);
     EXPECT_TRUE(costly.hasUniformCost());
 }
@@ -188,8 +188,8 @@ TEST_F(GridSearch2DTest, WalksHexagonalGrids) {
 
             EXPECT_FALSE(grid.hasLineOfSight({0, 3}, {8, 3}));
             EXPECT_GT(search.findPath(grid, {0, 3}, {8, 3}).size(), 9U);
-            EXPECT_THROW((void)search.findPath(grid, {0, 0}, {1, 1}, {.jumpPoint = true}), std::invalid_argument);
-            EXPECT_THROW((void)search.findPath(grid, {0, 0}, {1, 1}, {.heuristic = navigation2d::Grid::Heuristic::Octile}), std::invalid_argument);
+            EXPECT_THROW(static_cast<void>(search.findPath(grid, {0, 0}, {1, 1}, {.jumpPoint = true})), std::invalid_argument);
+            EXPECT_THROW(static_cast<void>(search.findPath(grid, {0, 0}, {1, 1}, {.heuristic = navigation2d::Grid::Heuristic::Octile})), std::invalid_argument);
         }
     }
 }
@@ -262,7 +262,7 @@ TEST_F(DijkstraMap2DTest, LeadsDownhillToTheClosestSourceAndAwayWhenFleeing) {
     EXPECT_GT(std::abs(runner.x - 5) + std::abs(runner.y - 5), 8);
     EXPECT_THROW(map.flee(grid, 0.5F), std::invalid_argument);
     EXPECT_THROW(map.flee(navigation2d::Grid(3, 3), -1.0F), std::invalid_argument);
-    EXPECT_THROW((void)map.getValue({20, 0}), std::out_of_range);
+    EXPECT_THROW(static_cast<void>(map.getValue({20, 0})), std::out_of_range);
 }
 
 TEST_F(FlowField2DTest, PointsEveryCellAlongACheapestPathToAGoal) {
@@ -313,7 +313,7 @@ TEST_F(FlowField2DTest, PointsEveryCellAlongACheapestPathToAGoal) {
         }
     }
 
-    EXPECT_THROW((void)field.getNext({30, 0}), std::out_of_range);
+    EXPECT_THROW(static_cast<void>(field.getNext({30, 0})), std::out_of_range);
 }
 
 TEST_F(HierarchicalPathfinder2DTest, FindsNearOptimalPathsAndFollowsLocalChanges) {
@@ -357,7 +357,7 @@ TEST_F(HierarchicalPathfinder2DTest, FindsNearOptimalPathsAndFollowsLocalChanges
 
     EXPECT_THROW(navigation2d::HierarchicalPathfinder(navigation2d::Grid(8, 8, {.topology = navigation2d::Grid::Topology::Hexagonal})), std::invalid_argument);
     EXPECT_THROW(navigation2d::HierarchicalPathfinder(grid, {.clusterSize = 1}), std::invalid_argument);
-    EXPECT_THROW((void)hierarchy.findPath(navigation2d::Grid(8, 8), {0, 0}, {1, 1}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(hierarchy.findPath(navigation2d::Grid(8, 8), {0, 0}, {1, 1})), std::invalid_argument);
 }
 
 TEST_F(HierarchicalPathfinder2DTest, FindsNoPathThroughCellsThatChangedWithoutAnUpdate) {
@@ -409,9 +409,9 @@ TEST_F(Pathfinding2DTest, SearchesASnapshotOfTheGridInTheBackground) {
     std::optional<core::JobSystem::Result<Path>> found;
     core::LifetimeSource owner;
     // clang-format off
-    (void)navigation2d::GridSearch::findPathAsync(fixture.engine().getJobs(), grid.getSnapshot(), {0, 0}, {47, 47}, {}, [&found](core::JobSystem::Result<Path> result) {
+    static_cast<void>(navigation2d::GridSearch::findPathAsync(fixture.engine().getJobs(), grid.getSnapshot(), {0, 0}, {47, 47}, {}, [&found](core::JobSystem::Result<Path> result) {
         found = std::move(result);
-    }, owner.getLifetime());
+    }, owner.getLifetime()));
     // clang-format on
 
     ASSERT_TRUE(fixture.frameUntil([&found] { return found.has_value(); }));
@@ -477,7 +477,7 @@ TEST(Graph2DTest, FindsPathsThroughEnabledWaypoints) {
     EXPECT_THROW(graph.connect(1, 99), std::out_of_range);
     EXPECT_THROW(graph.connect(1, 1), std::invalid_argument);
     EXPECT_THROW(graph.addPoint(6, {}, 0.5F), std::invalid_argument);
-    EXPECT_THROW((void)search.findPath(graph, 1, 42), std::out_of_range);
+    EXPECT_THROW(static_cast<void>(search.findPath(graph, 1, 42)), std::out_of_range);
     graph.clear();
     EXPECT_EQ(graph.size(), 0U);
     EXPECT_FALSE(graph.getClosestPoint({}).has_value());

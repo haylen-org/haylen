@@ -260,7 +260,7 @@ void EmbeddedRuntime::start() {
     }
 
     while (current.launches.isLaunched()) {
-        (void)current.launches.pop();
+        static_cast<void>(current.launches.pop());
     }
 
     current.launches.setArguments(current.options.arguments);

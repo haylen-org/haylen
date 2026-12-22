@@ -21,7 +21,7 @@ class RecordingTest : public ::testing::Test {
 
     [[nodiscard]] static std::string malformed(const std::vector<std::byte>& bytes) {
         try {
-            (void)Recording::fromBytes(bytes);
+            static_cast<void>(Recording::fromBytes(bytes));
         } catch (const std::invalid_argument& error) {
             return error.what();
         }
@@ -65,7 +65,7 @@ TEST_F(RecordingTest, KeepsEveryStepThroughItsBytes) {
     EXPECT_LT(held.toBytes().size(), 64U);
     EXPECT_FALSE(held.getHash(0).has_value());
     EXPECT_THROW(held.write(1, 0), std::out_of_range);
-    EXPECT_THROW((void)held.getMask(100000, 0), std::out_of_range);
+    EXPECT_THROW(static_cast<void>(held.getMask(100000, 0)), std::out_of_range);
 }
 
 TEST_F(RecordingTest, PlaysTheStepsBackAndSeeks) {
@@ -88,7 +88,7 @@ TEST_F(RecordingTest, PlaysTheStepsBackAndSeeks) {
     playback.seek(2);
     EXPECT_EQ(playback.getMask(0), 2U);
     EXPECT_THROW(playback.seek(5), std::out_of_range);
-    EXPECT_THROW((void)playback.getMask(2), std::out_of_range);
+    EXPECT_THROW(static_cast<void>(playback.getMask(2)), std::out_of_range);
 }
 
 TEST_F(RecordingTest, RefusesMalformedBytes) {
@@ -140,7 +140,7 @@ TEST_F(RecordingTest, RefusesMalformedBytes) {
 
 TEST(RandomStateTest, RepeatsTheSequenceFromARestoredState) {
     math::Random random(1234);
-    (void)random.nextU64();
+    static_cast<void>(random.nextU64());
     math::Random::State saved{};
     random.save(saved);
     const std::uint64_t first = random.nextU64();

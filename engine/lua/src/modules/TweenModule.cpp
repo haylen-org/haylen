@@ -31,7 +31,7 @@ void TweenModule::cancelTarget(const haylen::core::Lifetime& target) {
 
     for (const std::shared_ptr<haylen::core::Tween>& tween : alive) {
         if (tween->isAlive()) {
-            (void)tween->cancelTarget(target);
+            static_cast<void>(tween->cancelTarget(target));
         }
     }
 }

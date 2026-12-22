@@ -187,10 +187,10 @@ TEST_F(InputDevicesTest, LetsGoOfADeviceThatLeft) {
 TEST_F(InputDevicesTest, RefusesWhatThePathsCannotName) {
     const std::array<HaylenInputDevicesControl, 2> twice{DevicesClient::Control::toC({.name = "horn", .kind = ControlKind::Button}), DevicesClient::Control::toC({.name = "horn", .kind = ControlKind::Axis})};
     const std::array<HaylenInputDevicesControl, 1> unnamed{DevicesClient::Control::toC({.name = "Horn", .kind = ControlKind::Button})};
-    EXPECT_EQ(resultOf([&] { (void)addWheel("Wheel"); }), HAYLEN_RESULT_INVALID);
-    EXPECT_EQ(resultOf([&] { (void)devices.add(wheel.getClient(), {.layout = "wheel", .name = "Test Wheel", .controls = {}}, owner); }), HAYLEN_RESULT_INVALID);
-    EXPECT_EQ(resultOf([&] { (void)devices.add(wheel.getClient(), {.layout = "wheel", .name = "Test Wheel", .controls = twice}, owner); }), HAYLEN_RESULT_INVALID);
-    EXPECT_EQ(resultOf([&] { (void)devices.add(wheel.getClient(), {.layout = "wheel", .name = "Test Wheel", .controls = unnamed}, owner); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(addWheel("Wheel")); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(devices.add(wheel.getClient(), {.layout = "wheel", .name = "Test Wheel", .controls = {}}, owner)); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(devices.add(wheel.getClient(), {.layout = "wheel", .name = "Test Wheel", .controls = twice}, owner)); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(devices.add(wheel.getClient(), {.layout = "wheel", .name = "Test Wheel", .controls = unnamed}, owner)); }), HAYLEN_RESULT_INVALID);
 
     const HaylenHandle id = addWheel();
     const std::array<HaylenInputDevicesValue, 1> missing{valueOf(3, {1.0F, 0.0F, 0.0F, 0.0F})};
@@ -198,8 +198,8 @@ TEST_F(InputDevicesTest, RefusesWhatThePathsCannotName) {
     EXPECT_EQ(resultOf([&] { devices.write(id, missing); }), HAYLEN_RESULT_INVALID);
     EXPECT_EQ(resultOf([&] { devices.write(id, endless); }), HAYLEN_RESULT_INVALID);
 
-    EXPECT_THROW((void)input().findControl("wheel/steer"), std::invalid_argument);
-    EXPECT_THROW((void)input().findControl("<wheel>/"), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(input().findControl("wheel/steer")), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(input().findControl("<wheel>/")), std::invalid_argument);
 }
 
 } // namespace haylen::input

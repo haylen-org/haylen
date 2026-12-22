@@ -448,7 +448,7 @@ Accessor::Sparse DocumentParser::readSparse(const core::Json& object, const std:
     }
 
     sparse.indicesComponentType = *component;
-    (void)readExtensions(*indices, indicesOwner);
+    static_cast<void>(readExtensions(*indices, indicesOwner));
 
     const std::string valuesOwner = "the sparse values of " + owner;
     const core::Json* values = findObject(object, "values", sparseOwner);
@@ -458,7 +458,7 @@ Accessor::Sparse DocumentParser::readSparse(const core::Json& object, const std:
 
     sparse.valuesBufferView = readIndex(*values, "bufferView", valuesOwner, counts.bufferViews, "buffer view");
     sparse.valuesByteOffset = readOptionalInteger(*values, "byteOffset", valuesOwner, 0, std::numeric_limits<std::uint64_t>::max()).value_or(0);
-    (void)readExtensions(*values, valuesOwner);
+    static_cast<void>(readExtensions(*values, valuesOwner));
     sparse.extras = readExtras(object);
     sparse.extensions = readExtensions(object, sparseOwner);
     return sparse;
@@ -583,7 +583,7 @@ void DocumentParser::readTextures() {
                 wrongType(extension, owner, "an object");
             }
 
-            (void)readIndex(*image, "source", "the " + std::string(kind.format) + " image of " + owner, counts.images, "image");
+            static_cast<void>(readIndex(*image, "source", "the " + std::string(kind.format) + " image of " + owner, counts.images, "image"));
         }
 
         document.textures.push_back(std::move(texture));
@@ -692,7 +692,7 @@ std::vector<Mesh::Primitive::VariantMaterial> DocumentParser::readVariantMateria
         const std::string mappingOwner = Diagnostics::item("mapping", index, holder);
         Mesh::Primitive::VariantMaterial mapping;
         mapping.material = readIndex(item, "material", mappingOwner, counts.materials, "material");
-        (void)require(item, "variants", mappingOwner);
+        static_cast<void>(require(item, "variants", mappingOwner));
         mapping.variants = readIndices(item, "variants", mappingOwner, counts.variants, "variant");
         for (const std::size_t variant : mapping.variants) {
             if (!mapped.insert(variant).second) {
@@ -1273,7 +1273,7 @@ void DocumentParser::readCameras() {
                 }
             }
 
-            (void)readExtensions(*perspective, projection);
+            static_cast<void>(readExtensions(*perspective, projection));
         } else {
             const std::string projection = Diagnostics::key("orthographic", owner);
             const core::Json* orthographic = findObject(object, "orthographic", owner);
@@ -1293,7 +1293,7 @@ void DocumentParser::readCameras() {
                 diagnostics.invalid(Problem::InvalidCamera, "the near plane of " + owner + " is negative or not nearer than its far plane");
             }
 
-            (void)readExtensions(*orthographic, projection);
+            static_cast<void>(readExtensions(*orthographic, projection));
         }
 
         camera.extras = readExtras(object);
@@ -1353,7 +1353,7 @@ void DocumentParser::readLights() {
                 diagnostics.invalid(Problem::InvalidLight, "the cone of " + owner + " does not run from an inner angle of 0 or more to a wider outer angle of at most a right angle");
             }
 
-            (void)readExtensions(*spot, cone);
+            static_cast<void>(readExtensions(*spot, cone));
         }
 
         light.extras = readExtras(object);
@@ -1490,7 +1490,7 @@ void DocumentParser::readVariants() {
     for (std::size_t index = 0; index < items.size(); ++index) {
         const std::string owner = Diagnostics::item("variant", index);
         document.variants.push_back(readString(*items[index], "name", owner));
-        (void)readExtensions(*items[index], owner);
+        static_cast<void>(readExtensions(*items[index], owner));
     }
 }
 
@@ -1532,7 +1532,7 @@ void DocumentParser::readXmpPackets() {
 
 void DocumentParser::checkXmpPacket(const core::Json& extensions, const std::string& owner) const {
     if (const core::Json* metadata = findExtension(extensions, kXmp, owner)) {
-        (void)readIndex(*metadata, "packet", Diagnostics::key(kXmp, owner), counts.xmpPackets, "packet");
+        static_cast<void>(readIndex(*metadata, "packet", Diagnostics::key(kXmp, owner), counts.xmpPackets, "packet"));
     }
 }
 

@@ -161,10 +161,10 @@ TEST_F(AiServicesTest, AnInfluenceMapStampsSpreadsAndFindsItsSpots) {
     EXPECT_FLOAT_EQ(maps.findLowest(map, {8.0F, 8.0F}, 2.0F).value, -2.0F);
     EXPECT_FALSE(maps.findHighest(map, {-100.0F, -100.0F}, 1.0F).found);
 
-    EXPECT_EQ(resultOf([&] { (void)maps.getCell(map, 8, 0); }), HAYLEN_RESULT_INVALID);
-    EXPECT_EQ(resultOf([&] { (void)maps.create(0, {.columns = 0, .rows = 4, .cellSize = 1.0F, .origin = {}, .next = nullptr}); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(maps.getCell(map, 8, 0)); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(maps.create(0, {.columns = 0, .rows = 4, .cellSize = 1.0F, .origin = {}, .next = nullptr})); }), HAYLEN_RESULT_INVALID);
     maps.release(map);
-    EXPECT_EQ(resultOf([&] { (void)maps.sample(map, {}); }), HAYLEN_RESULT_STALE);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(maps.sample(map, {})); }), HAYLEN_RESULT_STALE);
 }
 
 TEST_F(AiServicesTest, APerceptionPerceivesLosesAndForgetsItsTargets) {
@@ -181,8 +181,8 @@ TEST_F(AiServicesTest, APerceptionPerceivesLosesAndForgetsItsTargets) {
     EXPECT_EQ(recordsOf(perception), "");
 
     EXPECT_EQ(resultOf([&] { perceptions.report(perception, {.target = 1, .sense = Sense::Touch, .team = 0, .position = {}, .strength = 2.0F, .next = nullptr}); }), HAYLEN_RESULT_INVALID);
-    EXPECT_EQ(resultOf([&] { (void)changesAfter(perception, -1.0F); }), HAYLEN_RESULT_INVALID);
-    EXPECT_EQ(resultOf([&] { (void)perceptions.create(0, {.forgetAfter = 1.0F, .maxRecords = 0, .next = nullptr}); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(changesAfter(perception, -1.0F)); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(perceptions.create(0, {.forgetAfter = 1.0F, .maxRecords = 0, .next = nullptr})); }), HAYLEN_RESULT_INVALID);
 }
 
 TEST_F(AiServicesTest, MapsAndPerceptionsEndWithTheirOwner) {
@@ -192,7 +192,7 @@ TEST_F(AiServicesTest, MapsAndPerceptionsEndWithTheirOwner) {
     lifetimes.end(owner);
 
     EXPECT_EQ(resultOf([&] { maps.fill(map, 1.0F); }), HAYLEN_RESULT_STALE);
-    EXPECT_EQ(resultOf([&] { (void)recordsOf(perception); }), HAYLEN_RESULT_STALE);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(recordsOf(perception)); }), HAYLEN_RESULT_STALE);
 }
 
 // A node of a plugin keeps its progress in the memory that the tree holds for it, ticks its children and shares the blackboard through the key of its step, and a tree that ticks it after its kind left fails.
@@ -218,13 +218,13 @@ TEST_F(AiServicesTest, ATreeTicksTheNodesThatAPluginAddsWithTheirMemoryChildrenA
     EXPECT_EQ(trees.tick(tree, 0.1F), BehaviorStatus::Running);
 
     EXPECT_EQ(resultOf([&] { trees.setNodeValue(1, "done", {}); }), HAYLEN_RESULT_INVALID);
-    EXPECT_EQ(resultOf([&] { (void)trees.create(0, {.description = describe("test.missing", {}), .blackboard = {}, .next = nullptr}); }), HAYLEN_RESULT_INVALID);
-    EXPECT_EQ(resultOf([&] { (void)trees.create(0, {.description = describe("wait", {{"count", core::Variant::fromInteger(1)}}), .blackboard = {}, .next = nullptr}); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(trees.create(0, {.description = describe("test.missing", {}), .blackboard = {}, .next = nullptr})); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(trees.create(0, {.description = describe("wait", {{"count", core::Variant::fromInteger(1)}}), .blackboard = {}, .next = nullptr})); }), HAYLEN_RESULT_INVALID);
 
     nodes.remove(kind);
-    EXPECT_EQ(resultOf([&] { (void)trees.tick(tree, 0.1F); }), HAYLEN_RESULT_FAILED);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(trees.tick(tree, 0.1F)); }), HAYLEN_RESULT_FAILED);
     trees.release(tree);
-    EXPECT_EQ(resultOf([&] { (void)trees.tick(tree, 0.1F); }), HAYLEN_RESULT_STALE);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(trees.tick(tree, 0.1F)); }), HAYLEN_RESULT_STALE);
 }
 
 // A state machine of a plugin runs the objects of its states and enters its initial state at its first update, and a utility selector scores its considerations with the shapes of the engine and of plugins.
@@ -248,7 +248,7 @@ TEST_F(AiServicesTest, MachinesRunTheStatesOfPluginsAndSelectorsScoreWithTheShap
 
     const UtilitySelectorsClient selectors = fixture.engine().getClient<UtilitySelectorsClient>();
     Step step;
-    (void)fixture.engine().getClient<CurveShapesClient>().add("test.step", step.getClient(), 0);
+    static_cast<void>(fixture.engine().getClient<CurveShapesClient>().add("test.step", step.getClient(), 0));
     const HaylenHandle selector = selectors.create(0, {.tolerance = 0.0F, .seed = 7, .next = nullptr});
     const CurveShapeClient::Curve curve{.slope = 1.0F, .exponent = 1.0F, .shift = 0.0F, .offset = 0.0F, .next = nullptr};
     const std::uint32_t attack = selectors.addOption(selector, "attack", 1.0F);
@@ -265,8 +265,8 @@ TEST_F(AiServicesTest, MachinesRunTheStatesOfPluginsAndSelectorsScoreWithTheShap
     EXPECT_FLOAT_EQ(selectors.score(selector, attack), 0.1F);
     EXPECT_EQ(selectors.choose(selector).option, flee);
 
-    EXPECT_EQ(resultOf([&] { (void)selectors.addConsideration(selector, flee, {.name = "noise", .minimum = 0.0F, .maximum = 1.0F, .shape = "test.missing", .curve = curve, .next = nullptr}); }), HAYLEN_RESULT_NOT_FOUND);
-    EXPECT_EQ(resultOf([&] { (void)selectors.addConsideration(selector, flee, {.name = "noise", .minimum = 0.0F, .maximum = 1.0F, .shape = "added", .curve = curve, .next = nullptr}); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(selectors.addConsideration(selector, flee, {.name = "noise", .minimum = 0.0F, .maximum = 1.0F, .shape = "test.missing", .curve = curve, .next = nullptr})); }), HAYLEN_RESULT_NOT_FOUND);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(selectors.addConsideration(selector, flee, {.name = "noise", .minimum = 0.0F, .maximum = 1.0F, .shape = "added", .curve = curve, .next = nullptr})); }), HAYLEN_RESULT_INVALID);
 }
 
 } // namespace haylen::ai

@@ -56,7 +56,7 @@ TEST_F(Generators2DServiceTest, MakesCavesWalksDungeonsAndMazesThatTheSeedRepeat
 
     const Generators2DClient::Grid walk = generators.generateWalk({.width = 20, .height = 20, .coverage = 0.3F, .walkers = 2, .maxSteps = 100000, .seed = 5, .next = nullptr});
     EXPECT_GT(std::ranges::count(walk.cells, 0), 0);
-    EXPECT_EQ(resultOf([&] { (void)generators.generateWalk({.width = 2, .height = 20, .coverage = 0.3F, .walkers = 1, .maxSteps = 10, .seed = 0, .next = nullptr}); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(generators.generateWalk({.width = 2, .height = 20, .coverage = 0.3F, .walkers = 1, .maxSteps = 10, .seed = 0, .next = nullptr})); }), HAYLEN_RESULT_INVALID);
 
     std::vector<Generators2DClient::Room> rooms;
     const Generators2DClient::DungeonOptions layout{.method = DungeonMethod::Bsp, .width = 60, .height = 40, .minimumRoomSize = 4, .maximumRoomSize = 8, .minimumLeafSize = 10, .maximumRooms = 8, .roomAttempts = 100, .padding = 1, .seed = 9, .next = nullptr};
@@ -87,7 +87,7 @@ TEST_F(Generators2DServiceTest, CollapsesASampleAndPicksTheVariantsOfAnAutotile)
     EXPECT_EQ(variants.cells[1], 4);
 
     const std::array<std::int32_t, 3> few{1, 1, 1};
-    EXPECT_EQ(resultOf([&] { (void)generators.autotile({.width = 2, .height = 2, .cells = few, .next = nullptr}, {.value = 1, .corners = true, .edgesMatch = true, .next = nullptr}); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(generators.autotile({.width = 2, .height = 2, .cells = few, .next = nullptr}, {.value = 1, .corners = true, .edgesMatch = true, .next = nullptr})); }), HAYLEN_RESULT_INVALID);
 }
 
 } // namespace haylen::procedural2d

@@ -371,7 +371,7 @@ TEST_F(SpatializationTest, RefusesEmittersThatCannotSound) {
     EXPECT_THROW(mixer.setEmitter(voice, {.cone = {.outerAngle = 7.0F}}), std::invalid_argument);
     EXPECT_THROW(mixer.setEmitter(voice, {.cone = {.outerGain = 2.0F}}), std::invalid_argument);
     EXPECT_THROW(mixer.setPosition(voice, math::Vec3{0.0F, 0.0F, nan}), std::invalid_argument);
-    EXPECT_THROW((void)mixer.play(makeTone(toFrames(1.0F)), {.emitter = Emitter{.direction = {}}}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(mixer.play(makeTone(toFrames(1.0F)), {.emitter = Emitter{.direction = {}}})), std::invalid_argument);
 
     // Nothing reached the voice, which stays where it was.
     EXPECT_FALSE(mixer.getEmitter(voice).has_value());

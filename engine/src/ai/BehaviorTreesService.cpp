@@ -50,7 +50,7 @@ HaylenHandle BehaviorTreesService::create(HaylenOwner owner, const BehaviorTrees
 }
 
 void BehaviorTreesService::release(HaylenHandle tree) {
-    (void)find(tree);
+    static_cast<void>(find(tree));
     trees.erase(tree);
 }
 

@@ -136,7 +136,7 @@ TEST_F(Particles2DTest, EmitsMovesAndExpiresParticles) {
     emitter.burst(3);
     EXPECT_EQ(emitter.getCount(), 3U);
     EXPECT_EQ(emitter.getParticle(0).position, emitter.position);
-    EXPECT_THROW((void)emitter.getParticle(3), std::out_of_range);
+    EXPECT_THROW(static_cast<void>(emitter.getParticle(3)), std::out_of_range);
     emitter.clear();
     EXPECT_EQ(emitter.getCount(), 0U);
     EXPECT_THROW(emitter.setConfig({}), std::invalid_argument);
@@ -529,7 +529,7 @@ TEST_F(Particles2DTest, ParticlesCollideWithFloorsBoundsAndWorlds) {
 
     // World collision casts each move through the shapes of a physics world.
     auto world = std::make_shared<physics2d::World2D>(physics2d::WorldSettings2D{}, backend);
-    (void)world->addBody({.type = physics2d::Body2D::Type::Static, .shape = physics2d::CollisionShape2D::make(physics2d::CollisionShape2D::Box{{20.0F, 400.0F}}), .position = {100.0F, 0.0F}});
+    static_cast<void>(world->addBody({.type = physics2d::Body2D::Type::Static, .shape = physics2d::CollisionShape2D::make(physics2d::CollisionShape2D::Box{{20.0F, 400.0F}}), .position = {100.0F, 0.0F}}));
     Emitter hitting({.texture = texture(), .rate = 0.0F, .lifetime = {10.0F, 10.0F}, .speed = {400.0F, 400.0F}, .direction = 0.0F, .spread = 0.0F, .collision = {.type = Collision::Type::World, .bounce = 1.0F}});
     hitting.setCollisionWorld(world);
     hitting.burst(1);
@@ -575,7 +575,7 @@ TEST_F(Particles2DTest, ParticlesTouchSurfacesAtTheShareOfTheirSize) {
     EXPECT_FLOAT_EQ(rest({.type = Collision::Type::Bounds, .area = {-50.0F, -50.0F, 100.0F, 100.0F}, .result = Collision::Result::Stick}, 0.0F, nullptr).x, 40.0F);
 
     auto world = std::make_shared<physics2d::World2D>(physics2d::WorldSettings2D{}, backend);
-    (void)world->addBody({.type = physics2d::Body2D::Type::Static, .shape = physics2d::CollisionShape2D::make(physics2d::CollisionShape2D::Box{{20.0F, 400.0F}}), .position = {100.0F, 0.0F}});
+    static_cast<void>(world->addBody({.type = physics2d::Body2D::Type::Static, .shape = physics2d::CollisionShape2D::make(physics2d::CollisionShape2D::Box{{20.0F, 400.0F}}), .position = {100.0F, 0.0F}}));
     EXPECT_NEAR(rest({.type = Collision::Type::World, .result = Collision::Result::Stick}, 0.0F, world).x, 80.0F, 0.05F);
 }
 
@@ -800,10 +800,10 @@ TEST_F(Particles2DTest, RunsTheModulesOfPluginsThatTheEmittersName) {
     const HaylenHandle added = modules.add("test.wind", wind.getClient(), owner);
     EXPECT_EQ(modules.find("test.wind").getObject().self, wind.getClient().getObject().self);
 
-    EXPECT_EQ(resultOf([&] { (void)modules.add("test.wind", wind.getClient(), owner); }), HAYLEN_RESULT_INVALID);
-    EXPECT_EQ(resultOf([&] { (void)modules.add("wind", wind.getClient(), owner); }), HAYLEN_RESULT_INVALID);
-    EXPECT_EQ(resultOf([&] { (void)modules.find("test.calm"); }), HAYLEN_RESULT_NOT_FOUND);
-    EXPECT_EQ(resultOf([&] { (void)plugin.findModule("test.calm"); }), HAYLEN_RESULT_NOT_FOUND);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(modules.add("test.wind", wind.getClient(), owner)); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(modules.add("wind", wind.getClient(), owner)); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(modules.find("test.calm")); }), HAYLEN_RESULT_NOT_FOUND);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(plugin.findModule("test.calm")); }), HAYLEN_RESULT_NOT_FOUND);
 
     Emitter emitter({.texture = texture(), .rate = 0.0F, .bursts = {{.time = 0.0F, .count = {4, 4}}}, .maxParticles = 8, .lifetime = {1.0F, 1.0F}, .speed = {0.0F, 0.0F}, .modules = {plugin.findModule("test.wind")}}, 3);
     emitter.update(0.1F);
@@ -824,9 +824,9 @@ TEST_F(Particles2DTest, RunsTheModulesOfPluginsThatTheEmittersName) {
     EXPECT_THROW(Emitter({.texture = texture(), .modules = {{.name = "test.wind"}}}), std::invalid_argument);
 
     // The end of the owner takes the module out of the registry as `remove` does.
-    (void)modules.add("test.wind", wind.getClient(), owner);
+    static_cast<void>(modules.add("test.wind", wind.getClient(), owner));
     lifetimes.end(owner);
-    EXPECT_EQ(resultOf([&] { (void)modules.find("test.wind"); }), HAYLEN_RESULT_NOT_FOUND);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(modules.find("test.wind")); }), HAYLEN_RESULT_NOT_FOUND);
 }
 
 // The `modules` of an effect file name the modules of plugins, which the effect finds as it loads.
@@ -840,7 +840,7 @@ TEST_F(Particles2DTest, EffectFilesNameTheModulesOfPlugins) {
         {"content/effects/lost.particles", R"({"texture": "spark.png", "modules": ["test.lost"]})"},
         {"content/effects/spark.png", std::string(png.begin(), png.end())},
     });
-    (void)loaded.engine().getClient<ModulesClient>().add("test.wind", wind.getClient(), 0);
+    static_cast<void>(loaded.engine().getClient<ModulesClient>().add("test.wind", wind.getClient(), 0));
 
     assets::Manager& assets = loaded.engine().getAssets();
     const auto effect = assets.load<std::shared_ptr<Effect>>("particles2d", "effects/windy.particles");
@@ -848,7 +848,7 @@ TEST_F(Particles2DTest, EffectFilesNameTheModulesOfPlugins) {
     EXPECT_EQ(effect->config.modules.front().name, "test.wind");
     EXPECT_TRUE(effect->config.modules.front().client.isPresent());
     EXPECT_TRUE(effect->config.subEmitters.front().config->modules.front().client.isPresent());
-    EXPECT_THROW((void)assets.load<std::shared_ptr<Effect>>("particles2d", "effects/lost.particles"), std::exception);
+    EXPECT_THROW(static_cast<void>(assets.load<std::shared_ptr<Effect>>("particles2d", "effects/lost.particles")), std::exception);
 }
 
 TEST_F(Particles2DTest, SubEmittersSpawnOnEveryTrigger) {
@@ -1051,7 +1051,7 @@ TEST_F(Particles2DTest, SystemsMoveScaleAndRestartTheirEmitters) {
     EXPECT_EQ(system.getEmitterCount(), 2U);
     EXPECT_EQ(system.getName(1), "ring");
     EXPECT_EQ(system.findEmitter("smoke"), nullptr);
-    EXPECT_THROW((void)system.getEmitter(2), std::out_of_range);
+    EXPECT_THROW(static_cast<void>(system.getEmitter(2)), std::out_of_range);
 
     system.setEmitting(false);
     EXPECT_FALSE(system.isEmitting());
@@ -1189,7 +1189,7 @@ TEST(Effect2DTest, LoadsEffectFilesAsAssets) {
     // clang-format off
     const auto failure = [&assets](const std::string& path) {
         try {
-            (void)assets.load<std::shared_ptr<haylen::particles2d::Effect>>("particles2d", path);
+            static_cast<void>(assets.load<std::shared_ptr<haylen::particles2d::Effect>>("particles2d", path));
         } catch (const std::exception& error) {
             return std::string(error.what());
         }

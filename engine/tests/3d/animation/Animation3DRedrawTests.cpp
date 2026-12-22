@@ -96,7 +96,7 @@ TEST_F(Animation3DRedrawTest, DrawsWhileAClipPlayerAPoseBatchOrATimelinePlayerMo
     auto skin = std::make_shared<const Skin3D>(skeleton, std::vector<Skin3D::Joint>{{.bone = 0, .inverseBindMatrix = math::Mat4::identity()}});
     auto batch = std::make_shared<PoseBatch3D>(skin);
     plugin.track(batch);
-    (void)batch->add(raise());
+    static_cast<void>(batch->add(raise()));
     EXPECT_EQ(drawn(10), 10U);
     batch->setSpeed(0, 0.0F);
     settle();

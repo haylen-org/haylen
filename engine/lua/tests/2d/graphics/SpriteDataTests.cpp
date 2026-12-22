@@ -135,7 +135,7 @@ TEST_F(SpriteData2DTest, KeepsTheDataOfABatchWithItsSprites) {
     EXPECT_EQ(batch.getData(0).values[0], 2.0F);
     batch.resize(4);
     EXPECT_EQ(batch.getData(3), haylen::graphics2d::SpriteData{});
-    EXPECT_THROW((void)batch.bake(fixture.engine().getService<haylen::graphics2d::Renderer2D>()), std::logic_error);
+    EXPECT_THROW(static_cast<void>(batch.bake(fixture.engine().getService<haylen::graphics2d::Renderer2D>())), std::logic_error);
 
     // Fields of the data write every sprite, or none when a value names a texture the batch lacks, and read back with the texture counted from 1.
     const haylen::graphics2d::SpriteLayout layout(std::array{haylen::graphics2d::SpriteLayout::Field::Texture, haylen::graphics2d::SpriteLayout::Field::Data2});

@@ -137,7 +137,7 @@ void NodeTree::clear() {
 }
 
 core::Connection NodeTree::on(const Node& node, NodeEvent event, core::Signal<const Node&>::Slot slot, core::Signal<const Node&>::Options options) {
-    (void)check(node);
+    static_cast<void>(check(node));
     std::shared_ptr<Watchers>& watcher = watchers[node.getKey()];
     if (!watcher) {
         watcher = std::make_shared<Watchers>();

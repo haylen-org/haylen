@@ -334,7 +334,7 @@ TEST_P(GpuRenderer2DTest, DrawsTheSameTextWhereverItsGlyphsSitInTheAtlas) {
     graphics::Device& graphics = fixture->engine().getGraphics();
     text::TrueTypeFont fresh(graphics, std::vector<std::uint8_t>(data.begin(), data.end()));
     text::TrueTypeFont used(graphics, std::vector<std::uint8_t>(data.begin(), data.end()));
-    (void)used.layout("Jumpy wizards quickly vex the bold fox 0123456789", {.size = 24.0F});
+    static_cast<void>(used.layout("Jumpy wizards quickly vex the bold fox 0123456789", {.size = 24.0F}));
 
     const std::string_view content = "Haylen draws";
     const text::Style plain{.size = 21.0F, .color = math::Color::white()};

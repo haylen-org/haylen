@@ -60,7 +60,7 @@ int LanguageProviderBinding::add(lua_State* L) {
     storage.keepProvider(std::move(provider));
     storage.keepUntilEnd(L, owner);
     try {
-        (void)lua::Runtime::getEngine(L).getClient<haylen::ui::LanguageProvidersClient>().add(language, object, capabilities, owner);
+        static_cast<void>(lua::Runtime::getEngine(L).getClient<haylen::ui::LanguageProvidersClient>().add(language, object, capabilities, owner));
     } catch (...) {
         connection.disconnect();
         throw;

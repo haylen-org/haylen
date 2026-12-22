@@ -41,7 +41,7 @@ class CollisionShape2DTest : public ::testing::Test {
     // Returns the sentence that a shape that cannot be made throws, or nothing when it is made.
     [[nodiscard]] static std::string refusal(CollisionShape2D::Geometry geometry) {
         try {
-            (void)CollisionShape2D::make(std::move(geometry));
+            static_cast<void>(CollisionShape2D::make(std::move(geometry)));
         } catch (const std::invalid_argument& error) {
             return error.what();
         }
@@ -75,7 +75,7 @@ TEST_F(CollisionShape2DTest, RefusesShapesThatCannotCollide) {
     EXPECT_EQ(refusal(CollisionShape2D::Compound{{{.shape = nested}}}), "A child of a physics compound cannot be a compound. List its children in the compound instead.");
     EXPECT_EQ(refusal(CollisionShape2D::Compound{{CollisionShape2D::Child{}}}), "Every child of a physics compound needs a shape.");
     EXPECT_EQ(refusal(CollisionShape2D::Compound{{{.shape = line, .sensor = true}}}), "A physics chain cannot be a sensor.");
-    EXPECT_THROW((void)CollisionShape2D::make(CollisionShape2D::Compound{{{.shape = box({1.0F, 1.0F}), .material = Material2D{.density = -1.0F}}}}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(CollisionShape2D::make(CollisionShape2D::Compound{{{.shape = box({1.0F, 1.0F}), .material = Material2D{.density = -1.0F}}}})), std::invalid_argument);
     EXPECT_EQ(nested->getKind(), CollisionShape2D::Kind::Compound);
 }
 
@@ -181,7 +181,7 @@ TEST_F(CollisionShape2DTest, RenumbersTheChildrenThatContactsAndHitsReport) {
     Body2D ground = world.addBody({.type = Body2D::Type::Static});
 
     for (const float x : {-200.0F, 0.0F, 200.0F}) {
-        (void)ground.addChild({.shape = box({100.0F, 20.0F}), .position = {x, 100.0F}});
+        static_cast<void>(ground.addChild({.shape = box({100.0F, 20.0F}), .position = {x, 100.0F}}));
     }
 
     ASSERT_EQ(ground.getChildCount(), 3U);
@@ -216,8 +216,8 @@ TEST_F(CollisionShape2DTest, ReplacesEveryPartWithANewShape) {
     Body2D body = world.addBody({.shape = box({20.0F, 20.0F})});
     const float mass = body.getMass();
     EXPECT_NEAR(body.getBounds().width, 20.0F, 2.0F);
-    EXPECT_THROW((void)body.addChild({.shape = circle(4.0F)}), std::logic_error);
-    EXPECT_THROW((void)body.getChildCount(), std::logic_error);
+    EXPECT_THROW(static_cast<void>(body.addChild({.shape = circle(4.0F)})), std::logic_error);
+    EXPECT_THROW(static_cast<void>(body.getChildCount()), std::logic_error);
 
     body.setShape(box({40.0F, 20.0F}));
     EXPECT_NEAR(body.getMass(), 2.0F * mass, mass * 1e-3F);

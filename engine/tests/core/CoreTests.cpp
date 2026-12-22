@@ -166,8 +166,8 @@ TEST_F(TimerSchedulerTest, FiresDelayedAndRepeatingTimers) {
     EXPECT_EQ(repeated, 3);
     EXPECT_FALSE(repeating.isConnected());
     EXPECT_EQ(timers.size(), 0U);
-    EXPECT_THROW((void)timers.every(0.25F, [] {}, 0), std::invalid_argument);
-    EXPECT_THROW((void)timers.after(0.25F, {}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(timers.every(0.25F, [] {}, 0)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(timers.after(0.25F, {})), std::invalid_argument);
 }
 
 // The time of every frame counts, also of a frame that fires nothing, and the count says when a timer is due, so an app that redraws on change updates the frame that fires it.
@@ -187,13 +187,13 @@ TEST_F(TimerSchedulerTest, CountsTheTimeOfEveryFrameAndSaysWhenATimerIsDue) {
     const Connection waiting = timers.every(1.0F, [] {});
     timers.close();
     EXPECT_FALSE(waiting.isConnected());
-    EXPECT_THROW((void)timers.after(0.1F, [] {}), std::logic_error);
+    EXPECT_THROW(static_cast<void>(timers.after(0.1F, [] {})), std::logic_error);
 }
 
 TEST_F(TimerSchedulerTest, RefusesSecondsThatAreNotFinite) {
     for (const float seconds : {std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity()}) {
-        EXPECT_THROW((void)timers.after(seconds, [] {}), std::invalid_argument);
-        EXPECT_THROW((void)timers.every(seconds, [] {}, 1), std::invalid_argument);
+        EXPECT_THROW(static_cast<void>(timers.after(seconds, [] {})), std::invalid_argument);
+        EXPECT_THROW(static_cast<void>(timers.every(seconds, [] {}, 1)), std::invalid_argument);
     }
 
     // A delay below 0 still fires on the next update.
@@ -465,7 +465,7 @@ TEST(JsonNumberTest, ReadsOnlyTheNumbersThatAFloatHolds) {
     EXPECT_EQ(JsonNumber::toFloat(Json::object(), "speed", 1.0F), 1.0F);
 
     try {
-        (void)JsonNumber::toFloat(Json{{"speed", -1e39}}, "speed", 1.0F);
+        static_cast<void>(JsonNumber::toFloat(Json{{"speed", -1e39}}, "speed", 1.0F));
         FAIL() << "A number past the floats must be refused.";
     } catch (const std::invalid_argument& error) {
         EXPECT_EQ(std::string(error.what()), "The number -1e+39 lies outside the numbers from -3.4028234663853e+38 to 3.4028234663853e+38 that the engine holds.");

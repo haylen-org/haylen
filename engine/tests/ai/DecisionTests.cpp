@@ -279,7 +279,7 @@ TEST(InfluenceMapTest, StampsSpreadsAndFindsExtremes) {
     allies.scale(0.5F);
     EXPECT_FLOAT_EQ(allies.get(0, 0), (2.0F - threat.get(0, 0)) * 0.5F);
     EXPECT_THROW(allies.add(InfluenceMap(2, 2, 1.0F)), std::invalid_argument);
-    EXPECT_THROW((void)allies.get(20, 0), std::out_of_range);
+    EXPECT_THROW(static_cast<void>(allies.get(20, 0)), std::out_of_range);
     EXPECT_THROW(InfluenceMap(0, 1, 1.0F), std::invalid_argument);
     EXPECT_EQ(core::EnumNames<Falloff>::fromName("quadratic"), Falloff::Quadratic);
     EXPECT_EQ(core::EnumNames<Falloff>::name(Falloff::Constant), "constant");

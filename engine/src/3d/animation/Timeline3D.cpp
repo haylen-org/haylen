@@ -240,7 +240,7 @@ Timeline3D::Key Timeline3D::readKey(const core::JsonReader& entry, const Propert
     const core::JsonReader value = entry.at("value");
     key.value = value.getValue();
     if (track.target != Target::Component) {
-        (void)readNodeValue(track.target, value);
+        static_cast<void>(readNodeValue(track.target, value));
     }
 
     key.interpolation = track.target == Target::Visible ? animation::Interpolation::Step : animation::Interpolation::Linear;

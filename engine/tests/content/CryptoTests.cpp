@@ -73,7 +73,7 @@ TEST_F(CryptoTest, ReadsDigestsFromTheirTextAndFiles) {
     EXPECT_EQ(Digest::ofFile(directory.getPath() / "chunk.bin"), digest);
 
     try {
-        (void)Digest::ofFile(directory.getPath() / "missing.bin");
+        static_cast<void>(Digest::ofFile(directory.getPath() / "missing.bin"));
         FAIL() << "A missing file has no digest.";
     } catch (const std::runtime_error& error) {
         EXPECT_EQ(std::string(error.what()), "The file \"" + (directory.getPath() / "missing.bin").generic_string() + "\" could not be read.");
@@ -204,7 +204,7 @@ TEST_F(CryptoTest, FindsKeysByIdForRotation) {
     EXPECT_EQ(keys.get(second)->getId(), second);
 
     try {
-        (void)keys.get(Digest::of(test::TestFiles::bytes("unknown")));
+        static_cast<void>(keys.get(Digest::of(test::TestFiles::bytes("unknown"))));
         FAIL() << "An unknown key ID must throw.";
     } catch (const Error& error) {
         EXPECT_EQ(error.getCode(), Error::Code::UnknownKeyId);

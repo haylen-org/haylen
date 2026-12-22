@@ -92,7 +92,7 @@ TEST_F(Skeleton3DTest, MakesTheSkeletonOfAGltfSkin) {
     EXPECT_EQ(bones[4].rest.position, (math::Vec3{0.0F, 1.0F, 0.0F}));
     EXPECT_EQ(skeleton.findBone("Spine"), 3U);
     EXPECT_FALSE(skeleton.findBone("Tail").has_value());
-    EXPECT_THROW((void)Skeleton3D::fromGltf(character(), 1), std::out_of_range);
+    EXPECT_THROW(static_cast<void>(Skeleton3D::fromGltf(character(), 1)), std::out_of_range);
 }
 
 TEST_F(Skeleton3DTest, RefusesBonesThatBreakTheRules) {
@@ -103,10 +103,10 @@ TEST_F(Skeleton3DTest, RefusesBonesThatBreakTheRules) {
 
     gltf::Document cycle = character();
     cycle.nodes[2].parent = 5;
-    EXPECT_EQ(problemOf([&cycle] { (void)Skeleton3D::fromGltf(cycle, 0); }), gltf::ReadError::Problem::NodeCycle);
+    EXPECT_EQ(problemOf([&cycle] { static_cast<void>(Skeleton3D::fromGltf(cycle, 0)); }), gltf::ReadError::Problem::NodeCycle);
     gltf::Document missing = character();
     missing.skins[0].joints.push_back(99);
-    EXPECT_EQ(problemOf([&missing] { (void)Skeleton3D::fromGltf(missing, 0); }), gltf::ReadError::Problem::InvalidIndex);
+    EXPECT_EQ(problemOf([&missing] { static_cast<void>(Skeleton3D::fromGltf(missing, 0)); }), gltf::ReadError::Problem::InvalidIndex);
 }
 
 // A skin whose inverse bind matrix scales an axis to zero, or so far down or up that the length of the axis is no number above zero, still bends its vertices by matrices, while dual quaternions refuse the joint that holds no rotation.
@@ -129,11 +129,11 @@ TEST_F(Skeleton3DTest, RefusesHostileGltfSkinsAsReadErrors) {
     auto skeleton = std::make_shared<const Skeleton3D>(Skeleton3D::fromGltf(character(), 0));
     gltf::Document wrongKind = character();
     wrongKind.skins[0].inverseBindMatrices = wrongKind.meshes[0].primitives[0].findAttribute("POSITION");
-    EXPECT_EQ(problemOf([&] { (void)Skin3D::fromGltf(wrongKind, 0, skeleton); }), gltf::ReadError::Problem::AccessorFormat);
+    EXPECT_EQ(problemOf([&] { static_cast<void>(Skin3D::fromGltf(wrongKind, 0, skeleton)); }), gltf::ReadError::Problem::AccessorFormat);
 
     gltf::Document missing = character();
     missing.skins[0].inverseBindMatrices = 99;
-    EXPECT_EQ(problemOf([&] { (void)Skin3D::fromGltf(missing, 0, skeleton); }), gltf::ReadError::Problem::InvalidIndex);
+    EXPECT_EQ(problemOf([&] { static_cast<void>(Skin3D::fromGltf(missing, 0, skeleton)); }), gltf::ReadError::Problem::InvalidIndex);
 
     // The last row of the first matrix holds a scale of two, which no affine matrix has.
     gltf::Document projective = character();
@@ -141,15 +141,15 @@ TEST_F(Skeleton3DTest, RefusesHostileGltfSkinsAsReadErrors) {
     const gltf::BufferView& view = projective.bufferViews[*matrices.bufferView];
     const float two = 2.0F;
     std::memcpy(projective.buffers[view.buffer].data.data() + view.byteOffset + matrices.byteOffset + (15 * sizeof(float)), &two, sizeof(float));
-    EXPECT_EQ(problemOf([&] { (void)Skin3D::fromGltf(projective, 0, skeleton); }), gltf::ReadError::Problem::InvalidInverseBindMatrix);
+    EXPECT_EQ(problemOf([&] { static_cast<void>(Skin3D::fromGltf(projective, 0, skeleton)); }), gltf::ReadError::Problem::InvalidInverseBindMatrix);
 
     gltf::Document fewer = character();
     fewer.skins[0].joints.push_back(fewer.skins[0].joints[0]);
-    EXPECT_EQ(problemOf([&] { (void)Skin3D::fromGltf(fewer, 0, skeleton); }), gltf::ReadError::Problem::InvalidInverseBindMatrix);
+    EXPECT_EQ(problemOf([&] { static_cast<void>(Skin3D::fromGltf(fewer, 0, skeleton)); }), gltf::ReadError::Problem::InvalidInverseBindMatrix);
 
     // A skeleton of another skin is a wrong call, not a wrong file.
     const auto other = std::make_shared<const Skeleton3D>(std::vector<Skeleton3D::Bone>{{.name = "Root"}});
-    EXPECT_THROW((void)Skin3D::fromGltf(character(), 0, other), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Skin3D::fromGltf(character(), 0, other)), std::invalid_argument);
 }
 
 // A clip of the file poses the bones of its names, and the palette of the skin is the identity at rest, since the inverse bind matrices undo the rest pose.
@@ -200,8 +200,8 @@ TEST_F(Skeleton3DTest, PacksFourOrEightInfluencesPerVertex) {
     const SkinWeights3D column = SkinWeights3D::fromGltf(character(), 0, 0, 3, 4);
     EXPECT_EQ(std::vector<std::uint16_t>(column.getJoints().begin(), column.getJoints().begin() + 4), (std::vector<std::uint16_t>{0, 1, 2, 0}));
 
-    EXPECT_THROW((void)SkinWeights3D::fromGltf(document, 0, 0, 6, 5), std::invalid_argument);
-    EXPECT_EQ(problemOf([&document] { (void)SkinWeights3D::fromGltf(document, 0, 0, 4, 4); }), gltf::ReadError::Problem::InvalidJoint);
+    EXPECT_THROW(static_cast<void>(SkinWeights3D::fromGltf(document, 0, 0, 6, 5)), std::invalid_argument);
+    EXPECT_EQ(problemOf([&document] { static_cast<void>(SkinWeights3D::fromGltf(document, 0, 0, 4, 4)); }), gltf::ReadError::Problem::InvalidJoint);
 }
 
 // Joints and weights that break the rules are refused with sentences that name the vertex.
@@ -365,7 +365,7 @@ TEST_F(Skeleton3DTest, PosesCrowdsInOneBuffer) {
     for (int index = 0; index < 40; ++index) {
         const PoseBatch3D::Options options{.time = static_cast<float>(index) * 0.025F, .speed = index % 2 == 0 ? 1.0F : -0.5F};
         EXPECT_EQ(serial.add(clip, options), static_cast<std::size_t>(index));
-        (void)parallel.add(clip, options);
+        static_cast<void>(parallel.add(clip, options));
     }
 
     core::JobSystem jobs([](const std::string& error) { ADD_FAILURE() << error; });

@@ -147,7 +147,7 @@ TEST_F(Grid2DTest, RejectsInvalidInput) {
     EXPECT_THROW(grid.setWalkable({4, 0}, false), std::out_of_range);
     EXPECT_THROW(grid.setCost({0, 0}, 0.5F), std::invalid_argument);
     EXPECT_THROW(grid.setCost({0, 0}, std::nanf("")), std::invalid_argument);
-    EXPECT_THROW((void)grid.getCost({-1, 0}), std::out_of_range);
+    EXPECT_THROW(static_cast<void>(grid.getCost({-1, 0})), std::out_of_range);
 }
 
 TEST(Steering2DTest, SeeksFleesArrivesAndSeparates) {

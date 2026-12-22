@@ -46,18 +46,18 @@ TEST(FoldSimulationTest, PlacesTheFoldOfAPresetOrAnObjectInTheMiddleOfTheWindow)
     EXPECT_EQ(FoldSimulation::fromJson(custom.toJson()), custom);
     EXPECT_FALSE(FoldSimulation::fromJson(haylen::core::Json::parse(R"({"state": "flat"})")).getFold({800.0F, 600.0F}, 1.0F).separating);
 
-    EXPECT_THROW((void)FoldSimulation::fromJson("laptop"), std::invalid_argument);
-    EXPECT_THROW((void)FoldSimulation::fromJson(haylen::core::Json::parse(R"({"axis": "diagonal"})")), std::invalid_argument);
-    EXPECT_THROW((void)FoldSimulation::fromJson(haylen::core::Json::parse(R"({"axis": 1})")), std::invalid_argument);
-    EXPECT_THROW((void)FoldSimulation::fromJson(haylen::core::Json::parse(R"({"state": true})")), std::invalid_argument);
-    EXPECT_THROW((void)FoldSimulation::fromJson(haylen::core::Json::parse(R"({"hinge": -1})")), std::invalid_argument);
-    EXPECT_THROW((void)FoldSimulation::fromJson(haylen::core::Json::parse(R"({"width": 4})")), std::invalid_argument);
-    EXPECT_THROW((void)FoldSimulation::fromJson(haylen::core::Json(3)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(FoldSimulation::fromJson("laptop")), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(FoldSimulation::fromJson(haylen::core::Json::parse(R"({"axis": "diagonal"})"))), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(FoldSimulation::fromJson(haylen::core::Json::parse(R"({"axis": 1})"))), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(FoldSimulation::fromJson(haylen::core::Json::parse(R"({"state": true})"))), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(FoldSimulation::fromJson(haylen::core::Json::parse(R"({"hinge": -1})"))), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(FoldSimulation::fromJson(haylen::core::Json::parse(R"({"width": 4})"))), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(FoldSimulation::fromJson(haylen::core::Json(3))), std::invalid_argument);
 }
 
 TEST(FoldSimulationTest, RejectsAnInvalidFoldInHaylenJson) {
     try {
-        (void)haylen::core::AppConfig::fromJson(haylen::core::Json::parse(R"({"debug": {"fold": {"axis": "diagonal"}}})"));
+        static_cast<void>(haylen::core::AppConfig::fromJson(haylen::core::Json::parse(R"({"debug": {"fold": {"axis": "diagonal"}}})")));
         FAIL() << "An invalid fold must fail to load.";
     } catch (const std::invalid_argument& error) {
         EXPECT_EQ(std::string(error.what()), "The \"debug.fold\" in \"haylen.json\" is invalid. The axis of a simulated fold is \"vertical\" or \"horizontal\", not \"diagonal\".");

@@ -335,7 +335,7 @@ class NativeDemoPlugin : HaylenPlugin() {
     private fun registerNotifications() {
         context.addHandler("notify") { params, reply ->
             val json = params as JSONObject
-            access.check("notifications")
+            access.checkPermission("notifications")
             val identifier = NOTIFICATION_PREFIX + UUID.randomUUID()
             val seconds = json.getDouble("seconds")
             NativeDemoNotifier.schedule(context.application(), identifier, json.getString("title"), json.getString("body"), seconds)

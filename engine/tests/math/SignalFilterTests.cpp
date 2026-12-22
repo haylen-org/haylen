@@ -24,8 +24,8 @@ TEST(SignalFilterTest, LowPassMovesTowardTheValuesAtAnyFrameRate) {
     EXPECT_NEAR(step, 10.0F * (1.0F - std::exp(-2.0F * 3.14159265F / 60.0F)), 0.0001F);
 
     LowPassFilter halves(1.0F, 1);
-    (void)halves.update(0.0F, 0.0F);
-    (void)halves.update(1.0F / 120.0F, 10.0F);
+    static_cast<void>(halves.update(0.0F, 0.0F));
+    static_cast<void>(halves.update(1.0F / 120.0F, 10.0F));
     EXPECT_NEAR(halves.update(1.0F / 120.0F, 10.0F), step, 0.0001F);
 
     filter.reset();
@@ -117,12 +117,12 @@ TEST(SignalFilterTest, RefusesValuesThatAreNotFinite) {
     LowPassFilter lowPass(4.0F, 1);
     EXPECT_EQ(average.update(1.0F), 1.0F);
 
-    EXPECT_THROW((void)average.update(notANumber), std::invalid_argument);
-    EXPECT_THROW((void)median.update(notANumber), std::invalid_argument);
-    EXPECT_THROW((void)hampel.update(infinity), std::invalid_argument);
-    EXPECT_THROW((void)kalman.update(-infinity), std::invalid_argument);
-    EXPECT_THROW((void)lowPass.update(0.1F, notANumber), std::invalid_argument);
-    EXPECT_THROW((void)lowPass.update(notANumber, 1.0F), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(average.update(notANumber)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(median.update(notANumber)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(hampel.update(infinity)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(kalman.update(-infinity)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(lowPass.update(0.1F, notANumber)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(lowPass.update(notANumber, 1.0F)), std::invalid_argument);
 
     EXPECT_EQ(average.update(3.0F), 2.0F);
     EXPECT_EQ(average.update(5.0F), 4.0F);

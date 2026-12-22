@@ -10,6 +10,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <memory>
+#include <mutex>
 #include <new>
 #include <string_view>
 
@@ -18,11 +19,12 @@
 namespace haylen::physics3d::jolt {
 
 void Library::initialize() {
-    [[maybe_unused]] static const bool ready = setUp();
+    static std::once_flag once;
+    std::call_once(once, &Library::setUp);
 }
 
 // The factory of Jolt lives for the whole process, since the shapes of any world may need it until the process ends.
-bool Library::setUp() {
+void Library::setUp() {
     JPH::Allocate = &allocate;
     JPH::Reallocate = &reallocate;
     JPH::Free = &release;
@@ -31,7 +33,6 @@ bool Library::setUp() {
     JPH_IF_ENABLE_ASSERTS(JPH::AssertFailed = &checkFailed;)
     JPH::Factory::sInstance = new JPH::Factory();
     JPH::RegisterTypes();
-    return true;
 }
 
 void Library::failCheck(const char* expression, const char* message, const char* file, unsigned line) noexcept {

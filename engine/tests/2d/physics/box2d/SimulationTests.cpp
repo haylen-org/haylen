@@ -36,10 +36,10 @@ TEST_F(Simulation2DTest, ThreadedStepsMatchSingleThreadedSteps) {
     for (const int threads : {1, 4}) {
         World2D world({.threads = threads}, backend, &fixture.engine().getJobs());
         EXPECT_EQ(world.getThreads(), threads);
-        (void)world.addBody({.type = Body2D::Type::Static, .shape = box({3000.0F, 40.0F}), .position = {0.0F, 400.0F}});
+        static_cast<void>(world.addBody({.type = Body2D::Type::Static, .shape = box({3000.0F, 40.0F}), .position = {0.0F, 400.0F}}));
         const std::shared_ptr<const CollisionShape2D> crate = box({20.0F, 20.0F});
         for (int index = 0; index < Simulation2D::kParallelBodies + 200; ++index) {
-            (void)world.addBody({.shape = crate, .position = {static_cast<float>(index % 40) * 30.0F - 600.0F, 360.0F - static_cast<float>(index / 40) * 22.0F}, .rotation = static_cast<float>(index) * 0.1F});
+            static_cast<void>(world.addBody({.shape = crate, .position = {static_cast<float>(index % 40) * 30.0F - 600.0F, 360.0F - static_cast<float>(index / 40) * 22.0F}, .rotation = static_cast<float>(index) * 0.1F}));
         }
 
         simulate(world, 1.0F);

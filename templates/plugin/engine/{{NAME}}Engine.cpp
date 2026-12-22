@@ -8,8 +8,7 @@
 #include <string>
 #include <utility>
 
-extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_{{SYMBOL}}(const HaylenKernel* kernel, HaylenPluginDefinition* definition) {
-    static_cast<void>(kernel);
+extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_{{SYMBOL}}(const HaylenKernel*, HaylenPluginDefinition* definition) {
     return {{SYMBOL}}::{{NAME}}Engine::define(definition);
 }
 
@@ -53,8 +52,7 @@ HaylenResult {{NAME}}Engine::define(HaylenPluginDefinition* definition) {
 }
 
 // Every engine counts its own frames, since an app that restarts starts a new engine.
-HaylenResult {{NAME}}Engine::start(void* self, const HaylenKernel* kernel, HaylenError* error) {
-    static_cast<void>(kernel);
+HaylenResult {{NAME}}Engine::start(void* self, const HaylenKernel*, HaylenError* error) {
     auto* plugin = static_cast<{{NAME}}Engine*>(self);
     plugin->frames = 0;
     if (plugin->hasPlatformPart()) {
@@ -74,8 +72,7 @@ void {{NAME}}Engine::stop(void* self) {
     static_cast<const HaylenCoreLifetimesTable*>(plugin->lifetimes.table)->end(plugin->lifetimes.self, std::exchange(plugin->owner, 0));
 }
 
-HaylenResult {{NAME}}Engine::update(void* self, const HaylenStageContext* context, HaylenError* error) {
-    static_cast<void>(context);
+HaylenResult {{NAME}}Engine::update(void* self, const HaylenStageContext*, HaylenError* error) {
     auto* plugin = static_cast<{{NAME}}Engine*>(self);
     plugin->frames += 1;
     if (plugin->frames != 1) {

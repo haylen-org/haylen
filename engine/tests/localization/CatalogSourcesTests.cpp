@@ -159,7 +159,7 @@ TEST_F(CatalogSourcesTest, RefusesTextsThatALanguageFileCouldNotHold) {
     EXPECT_EQ(refusalOf([&] { sources.deliver(source, "pt_br", "[]"); }), R"(The localization table of "pt-BR" from the catalog source "test.remote" needs an object, not [].)");
     EXPECT_EQ(refusalOf([&] { sources.deliver(source, "en", R"({"@direction": "sideways"})"); }), R"(The key "@direction" of the localization table of "en" from the catalog source "test.remote" needs "leftToRight" or "rightToLeft", not "sideways".)");
     EXPECT_FALSE(refusalOf([&] { sources.deliver(source, "not a tag!", "{}"); }).empty());
-    EXPECT_EQ(refusalOf([&] { (void)sources.add("remote", remote.getClient(), 0); }), R"(The catalog source "remote" needs a name that starts with the id of its plugin and a dot, such as "remote-texts.Server".)");
+    EXPECT_EQ(refusalOf([&] { static_cast<void>(sources.add("remote", remote.getClient(), 0)); }), R"(The catalog source "remote" needs a name that starts with the id of its plugin and a dot, such as "remote-texts.Server".)");
     EXPECT_EQ(getText("hello"), "Hello");
 }
 
@@ -176,10 +176,10 @@ TEST_F(CatalogSourcesTest, AddsLanguagesAndChangesWhatTheTextsShow) {
 
     ASSERT_EQ(languages.size(), 3U);
     EXPECT_EQ(languages.back(), "ar-EG");
-    EXPECT_EQ(refusalOf([&] { (void)catalogs.getLanguageAt(3); }), "The catalog has 3 languages, so it has no language at the place 3.");
+    EXPECT_EQ(refusalOf([&] { static_cast<void>(catalogs.getLanguageAt(3)); }), "The catalog has 3 languages, so it has no language at the place 3.");
     EXPECT_TRUE(catalogs.isRightToLeft("ar-EG"));
     EXPECT_FALSE(catalogs.isRightToLeft("en"));
-    EXPECT_EQ(refusalOf([&] { (void)catalogs.isRightToLeft("de"); }), R"(No localization table was added for "de".)");
+    EXPECT_EQ(refusalOf([&] { static_cast<void>(catalogs.isRightToLeft("de")); }), R"(No localization table was added for "de".)");
     EXPECT_EQ(catalogs.findBestMatch("ar"), "ar-EG");
     EXPECT_EQ(catalogs.findBestMatch("de"), "");
 
@@ -213,7 +213,7 @@ TEST_F(CatalogSourcesTest, FillsTheTextsOfPluginsAndTellsThemOfEveryNewLanguage)
     EXPECT_FALSE(catalogs.has("missing"));
     EXPECT_EQ(catalogs.getText("missing", core::Variant()), "missing");
     EXPECT_EQ(catalogs.getText("greeting", core::Variant::fromMap({{"name", core::Variant::fromList({core::Variant::fromInteger(1)})}})), "Hello, [1]!");
-    EXPECT_EQ(refusalOf([&] { (void)catalogs.getText("greeting", core::Variant::fromList({})); }), "The arguments of a text are a map of their names, or nothing.");
+    EXPECT_EQ(refusalOf([&] { static_cast<void>(catalogs.getText("greeting", core::Variant::fromList({}))); }), "The arguments of a text are a map of their names, or nothing.");
 
     std::vector<std::string> heard;
     const HaylenOwner owner = lifetimes.create({.parent = 0, .next = nullptr});

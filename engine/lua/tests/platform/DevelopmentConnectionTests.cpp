@@ -222,8 +222,8 @@ TEST(DevelopmentConnectionTest, WithdrawsTheConsoleLinesOfASessionThatEnds) {
     PushingServer server;
     test::EngineFixture fixture;
     haylen::platform::ConsoleRelay& relay = haylen::platform::Process::getCurrent().getConsoleRelay();
-    (void)relay.take();
-    (void)relay.takeCommandRequests();
+    static_cast<void>(relay.take());
+    static_cast<void>(relay.takeCommandRequests());
 
     // The batch of files follows the messages of the console, so its changes tell that they arrived.
     auto session = std::make_unique<haylen::platform::DevelopmentSession>(haylen::platform::Player::getKernel(), relay, false, std::nullopt, server.getUrl());

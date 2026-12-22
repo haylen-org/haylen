@@ -106,10 +106,10 @@ TEST_F(ImageOutlineTest, LeavesTheRectangleToAreasThatAnOutlineWouldNotSave) {
 
 TEST_F(ImageOutlineTest, RefusesAnAreaOutsideTheImageAndACountOfCornersOutsideItsRange) {
     const Image disc = makeDisc(16, 6.0F);
-    EXPECT_THROW((void)ImageOutline::trace(disc, {8, 8, 16, 16}, 8), std::invalid_argument);
-    EXPECT_THROW((void)ImageOutline::trace(disc, {0, 0, 0, 16}, 8), std::invalid_argument);
-    EXPECT_THROW((void)ImageOutline::trace(disc, disc.getArea(), 2), std::invalid_argument);
-    EXPECT_THROW((void)ImageOutline::trace(disc, disc.getArea(), 9), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(ImageOutline::trace(disc, {8, 8, 16, 16}, 8)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(ImageOutline::trace(disc, {0, 0, 0, 16}, 8)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(ImageOutline::trace(disc, disc.getArea(), 2)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(ImageOutline::trace(disc, disc.getArea(), 9)), std::invalid_argument);
 }
 
 } // namespace haylen::graphics

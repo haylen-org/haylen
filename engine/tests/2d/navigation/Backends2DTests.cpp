@@ -82,7 +82,7 @@ class Backends2DTest : public ::testing::Test {
             const Backends2DClient backends(backendsObject);
             owner = core::LifetimesClient(lifetimesObject).create({.parent = 0, .next = nullptr});
             backend = std::make_unique<RelayBackend>(backends.find("delaunay"));
-            (void)backends.add(backend->getClient(), owner);
+            static_cast<void>(backends.add(backend->getClient(), owner));
         }
 
         void stop(core::Engine&) override {
@@ -220,7 +220,7 @@ TEST_F(Backends2DTest, FindsOnlyTheBackendsThatAreRegistered) {
     EXPECT_EQ(backends.find("delaunay").getName(), "delaunay");
     EXPECT_EQ(backends.find("relay").getName(), "relay");
     try {
-        (void)backends.find("grid");
+        static_cast<void>(backends.find("grid"));
         FAIL() << "An unknown backend was found.";
     } catch (const core::ContractError& refusal) {
         EXPECT_EQ(refusal.getResult(), HAYLEN_RESULT_NOT_FOUND);
@@ -229,7 +229,7 @@ TEST_F(Backends2DTest, FindsOnlyTheBackendsThatAreRegistered) {
     RelayBackend twin(backends.find("delaunay"));
     const core::LifetimesClient lifetimes = fixture->engine().getClient<core::LifetimesClient>();
     try {
-        (void)backends.add(twin.getClient(), lifetimes.create({.parent = 0, .next = nullptr}));
+        static_cast<void>(backends.add(twin.getClient(), lifetimes.create({.parent = 0, .next = nullptr})));
         FAIL() << "A second backend of one name was added.";
     } catch (const core::ContractError& refusal) {
         EXPECT_EQ(refusal.getResult(), HAYLEN_RESULT_INVALID);
@@ -247,7 +247,7 @@ TEST_F(Backends2DTest, TheBuiltInBackendRefusesWhatAPluginGetsWrong) {
     const std::vector<std::uint32_t> polygonAreas{1};
     const BakeSettings2D baking = ContractTypes2D::toContract(settings());
     try {
-        (void)delaunay.bake({.areas = areas, .points = points, .polygons = wrongPolygons, .polygonAreas = polygonAreas}, baking);
+        static_cast<void>(delaunay.bake({.areas = areas, .points = points, .polygons = wrongPolygons, .polygonAreas = polygonAreas}, baking));
         FAIL() << "A polygon that names more points than the geometry holds was built.";
     } catch (const core::ContractError& refusal) {
         EXPECT_EQ(refusal.getResult(), HAYLEN_RESULT_INVALID);
@@ -258,7 +258,7 @@ TEST_F(Backends2DTest, TheBuiltInBackendRefusesWhatAPluginGetsWrong) {
     EXPECT_GT(mesh.getCounts().polygons, 0U);
     const Crowd2DClient crowd = mesh.createCrowd({.maxAgents = 2, .maxAgentRadius = 16.0F, .pathBudget = 100});
     try {
-        (void)crowd.getAgent(7);
+        static_cast<void>(crowd.getAgent(7));
         FAIL() << "A crowd answered for an agent that it does not hold.";
     } catch (const core::ContractError& refusal) {
         EXPECT_EQ(refusal.getResult(), HAYLEN_RESULT_INVALID);

@@ -117,7 +117,7 @@ TEST_F(RecognizersTest, AddsTheGesturesOfAPluginToTheGesturesOfTheFrame) {
 // Each type of gesture belongs to one recognizer, a recognizer emits only its own types, and a recognizer that left emits nothing.
 TEST_F(RecognizersTest, KeepsEachTypeOfGestureToItsRecognizer) {
     try {
-        (void)add("tap");
+        static_cast<void>(add("tap"));
         ADD_FAILURE() << "A recognizer took the taps of the engine.";
     } catch (const core::ContractError& error) {
         EXPECT_EQ(error.getResult(), HAYLEN_RESULT_INVALID);

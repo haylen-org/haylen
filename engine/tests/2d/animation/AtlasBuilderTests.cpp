@@ -140,19 +140,19 @@ TEST_F(AtlasBuilder2DTest, TracesTheOutlinesOfTheFramesThatSaveFill) {
     EXPECT_LT(frames.at("diamond").outline->getCoverage(), 0.75F);
     EXPECT_EQ(frames.at("square").outline, nullptr);
 
-    EXPECT_THROW((void)builder.pack({.outlineCorners = 2}), std::invalid_argument);
-    EXPECT_THROW((void)builder.pack({.outlineCorners = graphics::ImageOutline::kMaxCorners + 1}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(builder.pack({.outlineCorners = 2})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(builder.pack({.outlineCorners = graphics::ImageOutline::kMaxCorners + 1})), std::invalid_argument);
 }
 
 TEST_F(AtlasBuilder2DTest, RejectsWhatCannotPack) {
     AtlasBuilder builder;
-    EXPECT_THROW((void)builder.pack({}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(builder.pack({})), std::invalid_argument);
     builder.add("big", sprite(300, 20, {0, 0, 300, 20}, math::Color::white()));
     EXPECT_THROW(builder.add("big", sprite(2, 2, {0, 0, 2, 2}, math::Color::white())), std::invalid_argument);
     EXPECT_THROW(builder.add("outside", sprite(4, 4, {0, 0, 4, 4}, math::Color::white()), graphics::Image::Area{2, 2, 4, 4}), std::invalid_argument);
     EXPECT_THROW(builder.add("empty", nullptr), std::invalid_argument);
-    EXPECT_THROW((void)builder.pack({.padding = 2, .extrude = 2}), std::invalid_argument);
-    EXPECT_THROW((void)builder.pack({.maxSize = 256}), std::runtime_error);
+    EXPECT_THROW(static_cast<void>(builder.pack({.padding = 2, .extrude = 2})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(builder.pack({.maxSize = 256})), std::runtime_error);
     EXPECT_EQ(builder.pack({.maxSize = 512}).image.getWidth(), 512);
 }
 

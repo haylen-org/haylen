@@ -86,7 +86,7 @@ void Style::readSurfaces(Style& style, const core::JsonReader& section, const st
         if (!flat) {
             const core::JsonReader image = core::JsonReader::fromSubject(surface, entry.subject);
             image.requireObject(Theme::kImageKeys);
-            (void)image.at("image").readText();
+            static_cast<void>(image.at("image").readText());
         }
 
         style.surfaces[static_cast<std::size_t>(*role)] = std::move(entry);

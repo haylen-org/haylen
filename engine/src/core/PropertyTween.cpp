@@ -104,7 +104,7 @@ void PropertyTween::yieldTo(const PropertyTween& newer) {
         for (const std::string& field : incoming->getFields()) {
             for (const std::unique_ptr<TweenTrack>& track : tracks) {
                 if (track->getTarget() == incoming->getTarget()) {
-                    (void)track->release(field);
+                    static_cast<void>(track->release(field));
                 }
             }
         }

@@ -369,7 +369,7 @@ std::string_view TweenBinding::componentsOf(lua::NativeProperty::Kind kind) noex
 
 haylen::core::Variant TweenBinding::readNativeField(const NativeField& field) {
     lua::NativeProperty::Values values{};
-    (void)field.property->read(field.storage, values);
+    static_cast<void>(field.property->read(field.storage, values));
 
     if (field.component >= 0) {
         return haylen::core::Variant::fromNumber(values[static_cast<std::size_t>(field.component)]);
@@ -1323,7 +1323,7 @@ int TweenBinding::handleWaitAsync(lua_State* L) {
     if (!tween->isAlive()) {
         settle(tween->isCompleted());
     } else {
-        (void)tween->finished.connect(settle, {.once = true});
+        static_cast<void>(tween->finished.connect(settle, {.once = true}));
     }
 
     promise.push(L);

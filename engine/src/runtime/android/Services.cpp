@@ -170,7 +170,7 @@ void Services::provide(RuntimePlugin& runtime, JavaVM& vm) {
     runtime.provide(port::Provision::of(std::make_shared<MainThreadService>(MainThreadService::Functions{
         .lifetimes = []() -> core::LifetimesService& { return Player::getKernel().getLifetimes(); },
         .dispatch = [mainThread](std::function<void()> task) { mainThread->dispatch(std::move(task)); },
-        .post = [androidRuntime](std::function<void()> task) { (void)androidRuntime->runOnFrameThread(std::move(task)); },
+        .post = [androidRuntime](std::function<void()> task) { static_cast<void>(androidRuntime->runOnFrameThread(std::move(task))); },
         .frameOnMain = false})));
     // clang-format on
     runtime.provide(port::Provision::of(clipboard));

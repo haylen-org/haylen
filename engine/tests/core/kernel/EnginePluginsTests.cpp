@@ -263,7 +263,7 @@ TEST_F(EnginePluginsTest, RemovesAndChoosesThePluginsThatTheEngineSectionOfHayle
     // A removal of a plugin that neither the engine nor the app adds stops the app with the key of "haylen.json".
     test::TestApplication emptyApplication(nullptr, {});
     try {
-        (void)Engine::createPlugins(platform::Player::getEngineSetup(), emptyApplication, AppPlugins::getBuiltIns(), {.remove = {"test.missing"}, .choose = {}});
+        static_cast<void>(Engine::createPlugins(platform::Player::getEngineSetup(), emptyApplication, AppPlugins::getBuiltIns(), {.remove = {"test.missing"}, .choose = {}}));
         FAIL() << "The set removed a plugin that it does not hold.";
     } catch (const std::invalid_argument& error) {
         EXPECT_STREQ(error.what(), "The \"engine.remove\" list of \"haylen.json\" names the plugin \"test.missing\", which the app does not have. Name a plugin of the engine or of the app, such as \"haylen.video\".");
@@ -292,7 +292,7 @@ TEST_F(EnginePluginsTest, AddsOnlyTheOptionalPluginsThatTheProgramLinks) {
     EXPECT_TRUE(left.contains("haylen.audio"));
 
     const std::array<AppPlugins::BuiltIn, 1> unknown{{{.id = "haylen.physics4d", .create = nullptr}}};
-    EXPECT_THROW((void)Engine::createPlugins(platform::Player::getEngineSetup(), application, unknown), std::logic_error);
+    EXPECT_THROW(static_cast<void>(Engine::createPlugins(platform::Player::getEngineSetup(), application, unknown)), std::logic_error);
 }
 
 TEST_F(EnginePluginsTest, StacksWrappersInFrontOfAService) {

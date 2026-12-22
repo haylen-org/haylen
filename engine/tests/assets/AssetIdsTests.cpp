@@ -53,7 +53,7 @@ TEST_F(AssetIdsTest, ReadsAssetsByTheirIdsWhereverAPathGoes) {
     EXPECT_FALSE(getAssets().exists("id:truck"));
 
     try {
-        (void)getAssets().text("id:truck");
+        static_cast<void>(getAssets().text("id:truck"));
         FAIL() << "An id that no asset has was read.";
     } catch (const LoadError& error) {
         EXPECT_EQ(error.getProblem(), LoadError::Problem::Missing);

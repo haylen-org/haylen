@@ -67,9 +67,9 @@ TEST_F(GlyphSetsTest, AsksTheSetAddedLastFirst) {
     EXPECT_EQ(find("key:space"), "");
 
     // clang-format off
-    (void)engine->getService<Input>().getGlyphSets().add([](const GlyphSets::Request& request) {
+    static_cast<void>(engine->getService<Input>().getGlyphSets().add([](const GlyphSets::Request& request) {
         return request.binding == "button:south" ? std::string("art/jump.png") : std::string();
-    }, app.getLifetime());
+    }, app.getLifetime()));
     // clang-format on
     EXPECT_EQ(find("button:south"), "art/jump.png");
     EXPECT_EQ(find("button:east"), "glyphs/shapes/east-2.png");

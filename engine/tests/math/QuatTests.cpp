@@ -50,13 +50,13 @@ TEST_F(QuatTest, TurnsByTheRightHandAroundItsAxis) {
 }
 
 TEST_F(QuatTest, RefusesRotationsWithoutDirection) {
-    EXPECT_EQ(errorOf([] { (void)Quat::fromAxisAngle({}, 1.0F); }), "The vector has no direction, because its length is zero.");
-    EXPECT_EQ(errorOf([] { (void)Quat::identity().getAxis(); }), "The rotation does not turn, so it has no axis.");
-    EXPECT_EQ(errorOf([] { (void)Quat{0.0F, 0.0F, 0.0F, 0.0F}.getNormalized(); }), "The quaternion holds no rotation, because its length is zero or not a finite number.");
-    EXPECT_EQ(errorOf([] { (void)Quat{0.0F, 0.0F, 0.0F, 0.0F}.getInverse(); }), "The quaternion has no inverse, because its length is zero or not a finite number.");
-    EXPECT_THROW((void)Quat::between({}, Vec3::up()), std::invalid_argument);
-    EXPECT_EQ(errorOf([] { (void)Quat::lookRotation({}); }), "A rotation that looks along a direction needs a direction with a finite length above zero.");
-    EXPECT_EQ(errorOf([] { (void)Quat::lookRotation({0.0F, 3.0F, 0.0F}); }), "The up direction needs a finite length above zero and must not run along the direction to look along, or it cannot choose how the view turns around that direction.");
+    EXPECT_EQ(errorOf([] { static_cast<void>(Quat::fromAxisAngle({}, 1.0F)); }), "The vector has no direction, because its length is zero.");
+    EXPECT_EQ(errorOf([] { static_cast<void>(Quat::identity().getAxis()); }), "The rotation does not turn, so it has no axis.");
+    EXPECT_EQ(errorOf([] { static_cast<void>(Quat{0.0F, 0.0F, 0.0F, 0.0F}.getNormalized()); }), "The quaternion holds no rotation, because its length is zero or not a finite number.");
+    EXPECT_EQ(errorOf([] { static_cast<void>(Quat{0.0F, 0.0F, 0.0F, 0.0F}.getInverse()); }), "The quaternion has no inverse, because its length is zero or not a finite number.");
+    EXPECT_THROW(static_cast<void>(Quat::between({}, Vec3::up())), std::invalid_argument);
+    EXPECT_EQ(errorOf([] { static_cast<void>(Quat::lookRotation({})); }), "A rotation that looks along a direction needs a direction with a finite length above zero.");
+    EXPECT_EQ(errorOf([] { static_cast<void>(Quat::lookRotation({0.0F, 3.0F, 0.0F})); }), "The up direction needs a finite length above zero and must not run along the direction to look along, or it cannot choose how the view turns around that direction.");
 }
 
 TEST_F(QuatTest, SlerpTakesTheShortArcAndKeepsItsEnds) {

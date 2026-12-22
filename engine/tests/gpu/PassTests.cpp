@@ -320,13 +320,13 @@ TEST_P(GpuPassTest, ReadsTheSamplesOfMultisampledTargetsOneByOne) {
 // A device that reads the samples of multisampled images makes a program with a multisampled texture slot, and one that reads none, such as WebGL2 and OpenGL ES 3.0, refuses it before it compiles a stage.
 TEST_P(GpuPassTest, TakesMultisampledTextureSlotsOnlyWhereTheDeviceReadsSamples) {
     if (capabilities().multisampledTextures) {
-        EXPECT_NO_THROW((void)program("samples"));
+        EXPECT_NO_THROW(static_cast<void>(program("samples")));
         return;
     }
 
     const std::array<Device::TextureBinding, 1> textures{{{.slot = 0, .sampleType = Device::SampleType::UnfilterableFloat, .multisampled = true}}};
     const std::array<Device::SamplerBinding, 1> samplers{{{.slot = 0, .type = Device::SamplerType::NonFiltering}}};
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device().makeProgram({.textures = textures, .samplers = samplers, .label = "haylen-test-samples"}); }), gpu::ContractError::Rule::Program);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device().makeProgram({.textures = textures, .samplers = samplers, .label = "haylen-test-samples"})); }), gpu::ContractError::Rule::Program);
 }
 
 // Multisampled color and depth that live only inside their pass test depth there and resolve their color, whether the device keeps them in the memory of its tiles or in images of their own.
@@ -571,7 +571,7 @@ TEST_P(GpuPassTest, DrawsTwoViewsIntoTwoLayersInOnePass) {
 TEST_P(GpuPassTest, OpensNoPassWhenAPassFailsToBegin) {
     const Device::Image dynamic = makeImage({.width = kSize, .height = kSize, .kind = Device::ImageKind::Dynamic, .label = "haylen-test-dynamic"});
     const std::array<Device::ColorAttachment, 1> notTarget{{{.image = dynamic}}};
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device().beginPass({.colors = notTarget}); }), gpu::ContractError::Rule::PassAttachments);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device().beginPass({.colors = notTarget})); }), gpu::ContractError::Rule::PassAttachments);
 
     std::array<Device::ColorAttachment, Device::kMaxColorTargets + 1> tooMany{};
 
@@ -579,7 +579,7 @@ TEST_P(GpuPassTest, OpensNoPassWhenAPassFailsToBegin) {
         color.image = makeTarget(kSize, kSize);
     }
 
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device().beginPass({.colors = tooMany}); }), gpu::ContractError::Rule::PassAttachments);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device().beginPass({.colors = tooMany})); }), gpu::ContractError::Rule::PassAttachments);
 
     const math::Color color{0.0F, 1.0F, 0.0F, 1.0F};
     EXPECT_TRUE(isNear(clearAndRead(color, 2, 2).at(1, 1), color));
@@ -588,8 +588,8 @@ TEST_P(GpuPassTest, OpensNoPassWhenAPassFailsToBegin) {
 // A readback copies only a region inside its render target, and hands its pixels over once.
 TEST_P(GpuPassTest, ReadsBackRegionsOfTheTargetOnce) {
     const Device::Image target = makeTarget(kSize, kSize);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device().readImage(target, kSize + 1, kSize, Device::ReadbackLayout::Rgba8); }), gpu::ContractError::Rule::Readback);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device().readImage(target, kSize, 0, Device::ReadbackLayout::Rgba8); }), gpu::ContractError::Rule::Readback);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device().readImage(target, kSize + 1, kSize, Device::ReadbackLayout::Rgba8)); }), gpu::ContractError::Rule::Readback);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device().readImage(target, kSize, 0, Device::ReadbackLayout::Rgba8)); }), gpu::ContractError::Rule::Readback);
 
     const std::array<Device::ColorAttachment, 1> colors{{{.image = target, .clear = math::Color::white()}}};
     device().beginPass({.colors = colors});

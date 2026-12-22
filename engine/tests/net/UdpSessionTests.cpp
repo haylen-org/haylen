@@ -240,8 +240,8 @@ TEST_F(UdpSessionTest, FollowsAClientThatChangesItsAddress) {
     Relay relay;
     startRelay(relay);
     const Peer client = harness.addClient({.port = relay.front->getPort()});
-    (void)harness.waitFor(server, 1);
-    (void)harness.waitFor(client, 1);
+    static_cast<void>(harness.waitFor(server, 1));
+    static_cast<void>(harness.waitFor(client, 1));
 
     client.send(UdpSession::kServerPlayer, Peer::Channel::ReliableOrdered, PeerHarness::bytesOf("From Wi-Fi."));
     EXPECT_EQ(describe(harness.waitFor(server, 1)), (std::vector<std::string>{"received 2 From Wi-Fi."}));
@@ -257,7 +257,7 @@ TEST_F(UdpSessionTest, FollowsAClientThatChangesItsAddress) {
 TEST_F(UdpSessionTest, RefusesAClientOnceTheServerIsFull) {
     const Peer server = harness.addServer({.maxClients = 1});
     const Peer first = harness.addClient({});
-    (void)harness.waitFor(first, 1);
+    static_cast<void>(harness.waitFor(first, 1));
 
     const Peer second = harness.addClient({});
     EXPECT_EQ(waitForNotices(harness.getSession(2)), (std::vector<std::string>{"failed " + describeServer() + " holds as many players as it takes."}));
@@ -291,8 +291,8 @@ TEST_F(UdpSessionTest, GivesUpWhenNoServerAnswers) {
 TEST_F(UdpSessionTest, TellsAClientThatTheServerEndedTheSession) {
     const Peer server = harness.addServer({});
     const Peer client = harness.addClient({});
-    (void)harness.waitFor(server, 1);
-    (void)harness.waitFor(client, 1);
+    static_cast<void>(harness.waitFor(server, 1));
+    static_cast<void>(harness.waitFor(client, 1));
 
     server.disconnect(2);
     EXPECT_EQ(describe(harness.waitFor(client, 1)), (std::vector<std::string>{"left 1"}));
@@ -305,8 +305,8 @@ TEST_F(UdpSessionTest, DropsCopiesAndChangedPackets) {
     Relay relay;
     startRelay(relay);
     const Peer client = harness.addClient({.port = relay.front->getPort()});
-    (void)harness.waitFor(server, 1);
-    (void)harness.waitFor(client, 1);
+    static_cast<void>(harness.waitFor(server, 1));
+    static_cast<void>(harness.waitFor(client, 1));
 
     relay.recording = true;
     client.send(UdpSession::kServerPlayer, Peer::Channel::ReliableOrdered, PeerHarness::bytesOf("Once."));
@@ -400,8 +400,8 @@ TEST_F(UdpSessionTest, LimitsTheHandshakesOfEachAddress) {
 TEST_F(UdpSessionTest, LimitsThePacketsOfEachConnection) {
     const Peer server = harness.addServer({.maxPacketsPerSecond = 5.0});
     const Peer client = harness.addClient({});
-    (void)harness.waitFor(server, 1);
-    (void)harness.waitFor(client, 1);
+    static_cast<void>(harness.waitFor(server, 1));
+    static_cast<void>(harness.waitFor(client, 1));
 
     const std::vector<std::byte> message(1000, std::byte{1});
     for (int index = 0; index < 16; ++index) {
@@ -415,24 +415,24 @@ TEST_F(UdpSessionTest, LimitsThePacketsOfEachConnection) {
 
 TEST_F(UdpSessionTest, RefusesOptionsOutOfTheirRanges) {
     core::JobSystem& jobs = harness.getJobs();
-    EXPECT_THROW((void)UdpSession::create(jobs, {.role = Peer::Role::Client, .port = 7777}), std::invalid_argument);
-    EXPECT_THROW((void)UdpSession::create(jobs, {.role = Peer::Role::Client, .host = "127.0.0.1", .port = 0}), std::invalid_argument);
-    EXPECT_THROW((void)UdpSession::create(jobs, {.role = Peer::Role::Member}), std::invalid_argument);
-    EXPECT_THROW((void)UdpSession::create(jobs, {.role = Peer::Role::Server, .port = 65536}), std::invalid_argument);
-    EXPECT_THROW((void)UdpSession::create(jobs, {.role = Peer::Role::Server, .maxMessageSize = UdpSession::kMaxMessageSize + 1}), std::invalid_argument);
-    EXPECT_THROW((void)UdpSession::create(jobs, {.role = Peer::Role::Server, .maxClients = 0}), std::invalid_argument);
-    EXPECT_THROW((void)UdpSession::create(jobs, {.role = Peer::Role::Server, .timeout = 0.0}), std::invalid_argument);
-    EXPECT_THROW((void)UdpSession::create(jobs, {.role = Peer::Role::Server, .resumeWindow = -1.0}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(UdpSession::create(jobs, {.role = Peer::Role::Client, .port = 7777})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(UdpSession::create(jobs, {.role = Peer::Role::Client, .host = "127.0.0.1", .port = 0})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(UdpSession::create(jobs, {.role = Peer::Role::Member})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(UdpSession::create(jobs, {.role = Peer::Role::Server, .port = 65536})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(UdpSession::create(jobs, {.role = Peer::Role::Server, .maxMessageSize = UdpSession::kMaxMessageSize + 1})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(UdpSession::create(jobs, {.role = Peer::Role::Server, .maxClients = 0})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(UdpSession::create(jobs, {.role = Peer::Role::Server, .timeout = 0.0})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(UdpSession::create(jobs, {.role = Peer::Role::Server, .resumeWindow = -1.0})), std::invalid_argument);
 
-    EXPECT_THROW((void)UdpSession::create(jobs, {.role = Peer::Role::Server, .maxPacketsPerSecond = 0.0}), std::invalid_argument);
-    EXPECT_THROW((void)UdpSession::create(jobs, {.role = Peer::Role::Server, .tokenKey = ConnectToken::Key{}}), std::invalid_argument);
-    EXPECT_THROW((void)UdpSession::create(jobs, {.role = Peer::Role::Server, .token = std::vector<std::byte>(1)}), std::invalid_argument);
-    EXPECT_THROW((void)UdpSession::create(jobs, {.role = Peer::Role::Client, .host = "127.0.0.1", .port = 7777, .secretKey = UdpSession::Key{}}), std::invalid_argument);
-    EXPECT_THROW((void)UdpSession::create(jobs, {.role = Peer::Role::Client, .host = "127.0.0.1", .port = 7777, .token = std::vector<std::byte>(ConnectToken::kMaxSize + 1)}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(UdpSession::create(jobs, {.role = Peer::Role::Server, .maxPacketsPerSecond = 0.0})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(UdpSession::create(jobs, {.role = Peer::Role::Server, .tokenKey = ConnectToken::Key{}})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(UdpSession::create(jobs, {.role = Peer::Role::Server, .token = std::vector<std::byte>(1)})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(UdpSession::create(jobs, {.role = Peer::Role::Client, .host = "127.0.0.1", .port = 7777, .secretKey = UdpSession::Key{}})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(UdpSession::create(jobs, {.role = Peer::Role::Client, .host = "127.0.0.1", .port = 7777, .token = std::vector<std::byte>(ConnectToken::kMaxSize + 1)})), std::invalid_argument);
 
     const std::shared_ptr<UdpSession> session = UdpSession::create(jobs, {.role = Peer::Role::Server, .host = "127.0.0.1"});
     const Peer peer = session->addPeer();
-    EXPECT_THROW((void)session->addPeer(), std::logic_error);
+    EXPECT_THROW(static_cast<void>(session->addPeer()), std::logic_error);
 }
 
 } // namespace haylen::net

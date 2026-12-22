@@ -102,8 +102,8 @@ TEST_F(BufferTest, TellsListenersWhatEachChangeDid) {
     std::vector<std::string> heard;
     const core::ScopedConnection connection(buffer.changed.connect([&heard](const Buffer::Change& change) { heard.push_back(change.before.getText() + ">" + std::to_string(static_cast<int>(change.source))); }));
     buffer.replace(0, 5, "bye");
-    (void)buffer.undo();
-    (void)buffer.redo();
+    static_cast<void>(buffer.undo());
+    static_cast<void>(buffer.redo());
     buffer.reset(Document("new"));
     EXPECT_EQ(heard, (std::vector<std::string>{"hello>0", "bye>1", "hello>2", "bye>3"}));
     EXPECT_FALSE(buffer.getHistory().canUndo());

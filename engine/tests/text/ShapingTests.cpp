@@ -448,7 +448,7 @@ TEST_F(ShapingTest, CachesLayoutsByTextAndStyle) {
     EXPECT_EQ(font.layout("cached", {.size = 24.0F}), plain);
 
     for (int index = 0; index < 600; ++index) {
-        (void)font.layout(std::to_string(index), {.size = 24.0F});
+        static_cast<void>(font.layout(std::to_string(index), {.size = 24.0F}));
     }
 
     EXPECT_NE(font.layout("cached", {.size = 24.0F}), plain);

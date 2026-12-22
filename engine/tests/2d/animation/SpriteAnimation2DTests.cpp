@@ -53,9 +53,9 @@ TEST_F(SpriteAnimation2DTest, CutsGridsAndPicksFramesOverTime) {
     bounce.frames.resize(1);
     EXPECT_EQ(bounce.frameAt(5.0F), 0U);
 
-    EXPECT_THROW((void)animation2d::SpriteAnimation2D::fromGrid(graphics::Texture{}, {.frameSize = {16.0F, 16.0F}}), std::invalid_argument);
-    EXPECT_THROW((void)animation2d::SpriteAnimation2D::fromGrid(texture, {.frameSize = {128.0F, 16.0F}}), std::invalid_argument);
-    EXPECT_THROW((void)animation2d::SpriteAnimation2D::fromGrid(texture, {.frameSize = {16.0F, 16.0F}, .cells = {8}}), std::out_of_range);
+    EXPECT_THROW(static_cast<void>(animation2d::SpriteAnimation2D::fromGrid(graphics::Texture{}, {.frameSize = {16.0F, 16.0F}})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(animation2d::SpriteAnimation2D::fromGrid(texture, {.frameSize = {128.0F, 16.0F}})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(animation2d::SpriteAnimation2D::fromGrid(texture, {.frameSize = {16.0F, 16.0F}, .cells = {8}})), std::out_of_range);
     EXPECT_EQ(core::EnumNames<animation::Loop>::fromName("pingPong"), animation::Loop::PingPong);
     EXPECT_FALSE(core::EnumNames<animation::Loop>::fromName("forever").has_value());
     EXPECT_EQ(core::EnumNames<animation::Loop>::name(animation::Loop::Once), "once");

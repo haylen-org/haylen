@@ -71,7 +71,7 @@ class HttpServiceTest : public ::testing::Test {
 
     [[nodiscard]] HaylenOwner addInterceptor(Interceptor& interceptor) {
         const HaylenOwner owner = lifetimes.create({.parent = 0, .next = nullptr});
-        (void)fixture.engine().getClient<HttpInterceptorsClient>().add("test.Signer", interceptor.getClient(), owner);
+        static_cast<void>(fixture.engine().getClient<HttpInterceptorsClient>().add("test.Signer", interceptor.getClient(), owner));
         return owner;
     }
 
@@ -84,7 +84,7 @@ class HttpServiceTest : public ::testing::Test {
             outcome = Outcome{.failure = answer.failure, .status = answer.response.status, .body = std::string(bytes, answer.response.body.size())};
         };
         // clang-format on
-        (void)getHttp().send({.method = "GET", .url = url, .headers = core::Variant(), .body = {}, .timeout = 10.0F, .maxResponseBytes = 1024, .next = nullptr}, core::ContractCallback::make(std::move(done)));
+        static_cast<void>(getHttp().send({.method = "GET", .url = url, .headers = core::Variant(), .body = {}, .timeout = 10.0F, .maxResponseBytes = 1024, .next = nullptr}, core::ContractCallback::make(std::move(done))));
         if (!fixture.frameUntil([&outcome] { return outcome.has_value(); })) {
             ADD_FAILURE() << "The request never answered.";
         }
@@ -104,7 +104,7 @@ class HttpServiceTest : public ::testing::Test {
 
 TEST_F(HttpServiceTest, ChangesTheRequestsOfTheEngineThroughAnInterceptorOfAPlugin) {
     Interceptor interceptor(getHttp());
-    (void)addInterceptor(interceptor);
+    static_cast<void>(addInterceptor(interceptor));
 
     const std::optional<Outcome> outcome = send(url());
     ASSERT_TRUE(outcome);
@@ -122,7 +122,7 @@ TEST_F(HttpServiceTest, ChangesTheRequestsOfTheEngineThroughAnInterceptorOfAPlug
 TEST_F(HttpServiceTest, AnswersARequestFromAnInterceptorWithoutTheServer) {
     Interceptor interceptor(getHttp());
     interceptor.cached = "From the cache.";
-    (void)addInterceptor(interceptor);
+    static_cast<void>(addInterceptor(interceptor));
 
     const std::optional<Outcome> outcome = send(url());
     ASSERT_TRUE(outcome);
@@ -153,7 +153,7 @@ TEST_F(HttpServiceTest, RefusesAChangeOutsideThePrepareOfAnInterceptorAndAnAddre
 
     std::function<void(const HttpClient::Answer&)> done = [](const HttpClient::Answer&) { ADD_FAILURE() << "The refused request answered."; };
     try {
-        (void)getHttp().send({.method = "GET", .url = "ftp://example.com/file", .headers = core::Variant(), .body = {}, .timeout = 10.0F, .maxResponseBytes = 1024, .next = nullptr}, core::ContractCallback::make(std::move(done)));
+        static_cast<void>(getHttp().send({.method = "GET", .url = "ftp://example.com/file", .headers = core::Variant(), .body = {}, .timeout = 10.0F, .maxResponseBytes = 1024, .next = nullptr}, core::ContractCallback::make(std::move(done))));
         ADD_FAILURE() << "The request passed.";
     } catch (const core::ContractError& error) {
         EXPECT_EQ(error.getResult(), HAYLEN_RESULT_INVALID);

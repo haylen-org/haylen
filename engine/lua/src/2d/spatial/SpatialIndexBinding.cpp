@@ -290,7 +290,7 @@ template <typename Structure> int SpatialIndexBinding::remove(lua_State* L) {
 }
 
 template <typename Structure> int SpatialIndexBinding::has(lua_State* L) {
-    (void)lua::Userdata::check<ScriptedIndex2D<Structure>>(L, 1);
+    static_cast<void>(lua::Userdata::check<ScriptedIndex2D<Structure>>(L, 1));
     lua::Stack::push(L, idOf(L, 2).has_value());
     return 1;
 }

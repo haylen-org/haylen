@@ -21,7 +21,7 @@ void Button::render(Context& context, const math::Rect2D&) {
 }
 
 bool Button::describeAccessibility(Context& context, platform::AccessibilityElement& element) const {
-    (void)ButtonBase::describeAccessibility(context, element);
+    static_cast<void>(ButtonBase::describeAccessibility(context, element));
 
     if (checked) {
         element.states |= platform::AccessibilityElement::Selected;

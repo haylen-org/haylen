@@ -47,21 +47,21 @@ TEST_F(NullDeviceTest, WritesTheImagesOfAFrameInOneCallBeforeItsPasses) {
     const Device::Image image = makeDynamic(device);
     const std::array<Device::ImageWrite, 1> writes{{{.image = image, .region = {0, 0, 2, 2}, .pixels = pixels}}};
     device.writeImages(writes);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.writeImages(writes); }), gpu::ContractError::Rule::ImageWrite);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.writeImages(writes)); }), gpu::ContractError::Rule::ImageWrite);
     device.commit();
     EXPECT_EQ(device.getLastFrame().imageWrites, 1);
     EXPECT_EQ(device.getLastFrame().imageWriteBytes, pixels.size());
 
     device.beginPass({});
     device.endPass();
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.writeImages(writes); }), gpu::ContractError::Rule::ImageWrite);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.writeImages(writes)); }), gpu::ContractError::Rule::ImageWrite);
     device.commit();
     device.writeImages(writes);
 
     const Device::Image texture = device.makeImage({.width = 2, .height = 2, .levels = std::array<std::span<const std::byte>, 1>{pixels}, .label = "texture"});
     const std::array<Device::ImageWrite, 1> fixed{{{.image = texture, .region = {0, 0, 2, 2}, .pixels = pixels}}};
     device.commit();
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.writeImages(fixed); }), gpu::ContractError::Rule::ImageWrite);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.writeImages(fixed)); }), gpu::ContractError::Rule::ImageWrite);
 }
 
 // A write replaces a region inside its image with the pixels of that region alone, and each image takes one write in a call, so no copy of the call waits for another.
@@ -77,16 +77,16 @@ TEST_F(NullDeviceTest, WritesOneRegionInsideEachDynamicImage) {
     const std::array<Device::Region, 4> outside{{{2, 0, 1, 1}, {-1, 0, 1, 1}, {0, 1, 1, 2}, {0, 0, 0, 1}}};
     for (const Device::Region region : outside) {
         const std::array<Device::ImageWrite, 1> writes{{{.image = image, .region = region, .pixels = texel}}};
-        EXPECT_EQ(test::ContractRule::of([&] { (void)device.writeImages(writes); }), gpu::ContractError::Rule::ImageWrite) << region.x << ", " << region.y;
+        EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.writeImages(writes)); }), gpu::ContractError::Rule::ImageWrite) << region.x << ", " << region.y;
         device.commit();
     }
 
     const std::array<Device::ImageWrite, 1> tooFewPixels{{{.image = image, .region = {0, 0, 2, 1}, .pixels = texel}}};
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.writeImages(tooFewPixels); }), gpu::ContractError::Rule::ImageWrite);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.writeImages(tooFewPixels)); }), gpu::ContractError::Rule::ImageWrite);
     device.commit();
 
     const std::array<Device::ImageWrite, 2> twice{{{.image = image, .region = {0, 0, 1, 1}, .pixels = texel}, {.image = image, .region = {1, 1, 1, 1}, .pixels = texel}}};
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.writeImages(twice); }), gpu::ContractError::Rule::ImageWrite);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.writeImages(twice)); }), gpu::ContractError::Rule::ImageWrite);
 }
 
 // The device holds room for a bounded number of objects of each kind, like a real one, and reports it.
@@ -116,7 +116,7 @@ TEST_F(NullDeviceTest, RunsOutOfRoomLikeARealDevice) {
     }
 
     device.destroy(pipelines.back());
-    EXPECT_NO_THROW((void)device.makePipeline({.program = program, .colors = colors, .label = "empty"}));
+    EXPECT_NO_THROW(static_cast<void>(device.makePipeline({.program = program, .colors = colors, .label = "empty"})));
 }
 
 // A device without independent blending applies the blend and the write mask of the first color to every color, so the engine never asks it for different ones, and a device with it takes them.
@@ -125,20 +125,20 @@ TEST_F(NullDeviceTest, RejectsPipelinesWhoseColorsBlendApartWithoutIndependentBl
     const Device::Program program = device.makeProgram({.label = "empty"});
     const Device::Blend adding{.enabled = true, .sourceColor = Device::BlendFactor::SourceAlpha, .destinationColor = Device::BlendFactor::One};
     const std::array<Device::ColorTarget, 2> alike{{{.blend = adding}, {.blend = adding}}};
-    EXPECT_NO_THROW((void)device.makePipeline({.program = program, .colors = alike, .label = "alike"}));
+    EXPECT_NO_THROW(static_cast<void>(device.makePipeline({.program = program, .colors = alike, .label = "alike"})));
     const std::array<Device::ColorTarget, 2> blends{{{.blend = adding}, {}}};
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makePipeline({.program = program, .colors = blends, .label = "blends"}); }), gpu::ContractError::Rule::Pipeline);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makePipeline({.program = program, .colors = blends, .label = "blends"})); }), gpu::ContractError::Rule::Pipeline);
     const std::array<Device::ColorTarget, 2> masks{{{.blend = adding}, {.writeMask = Device::ColorMask::None, .blend = adding}}};
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makePipeline({.program = program, .colors = masks, .label = "masks"}); }), gpu::ContractError::Rule::Pipeline);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makePipeline({.program = program, .colors = masks, .label = "masks"})); }), gpu::ContractError::Rule::Pipeline);
 
     Device::Capabilities capabilities = NullDevice::getDefaultCapabilities();
     capabilities.independentBlend = true;
     NullDevice independent(Language::None, capabilities);
     const Device::Program made = independent.makeProgram({.label = "empty"});
-    EXPECT_NO_THROW((void)independent.makePipeline({.program = made, .colors = blends, .label = "blends"}));
+    EXPECT_NO_THROW(static_cast<void>(independent.makePipeline({.program = made, .colors = blends, .label = "blends"})));
 
     const std::array<Device::ColorTarget, 1> wide{{{.format = Device::PixelFormat::Rgba32Float, .blend = adding}}};
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makePipeline({.program = program, .colors = wide, .label = "wide"}); }), gpu::ContractError::Rule::Pipeline);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makePipeline({.program = program, .colors = wide, .label = "wide"})); }), gpu::ContractError::Rule::Pipeline);
 }
 
 // The device counts only the images of other owners, and takes the foveation of the owner of a texture only where its capability says so and never for a framebuffer.
@@ -153,13 +153,13 @@ TEST_F(NullDeviceTest, ImportsTheFoveationOfAnOwnerOnlyWhereItHasTheCapability) 
     EXPECT_EQ(device.getExternalImageCount(), 0U);
 
     const Device::ExternalImage framebuffer{.kind = Device::ExternalImage::Kind::Framebuffer, .handle = 1, .width = 64, .height = 64, .foveation = 2, .label = "framebuffer"};
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.importImage(framebuffer); }), gpu::ContractError::Rule::Image);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.importImage(framebuffer)); }), gpu::ContractError::Rule::Image);
 
     Device::Capabilities capabilities = NullDevice::getDefaultCapabilities();
     capabilities.foveatedImages = false;
     NullDevice plain(Language::None, capabilities);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)plain.importImage(foveated); }), gpu::ContractError::Rule::Image);
-    EXPECT_NO_THROW((void)plain.importImage({.handle = 1, .width = 64, .height = 64, .format = Device::PixelFormat::Rgba16Float, .label = "plain"}));
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(plain.importImage(foveated)); }), gpu::ContractError::Rule::Image);
+    EXPECT_NO_THROW(static_cast<void>(plain.importImage({.handle = 1, .width = 64, .height = 64, .format = Device::PixelFormat::Rgba16Float, .label = "plain"})));
 }
 
 // A frame of a buffer of the platform, in colors or in planes of video, becomes a texture that the device lets go of when it ends, and a frame that breaks the contract runs its release before the device refuses it. Only a buffer of Android leaves the colors of its video to the driver.
@@ -172,23 +172,23 @@ TEST_F(NullDeviceTest, ImportsFramesOfBuffersWithinTheContract) {
     const Device::Image image = device.importFrame(std::move(driverColors));
     EXPECT_EQ(device.getFrameImageCount(), 1U);
     EXPECT_EQ(releases, 0);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeView({.image = image, .label = "frame"}); }), gpu::ContractError::Rule::View);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeView({.image = image, .label = "frame"})); }), gpu::ContractError::Rule::View);
     device.destroy(image);
     EXPECT_EQ(device.getFrameImageCount(), 0U);
     EXPECT_EQ(releases, 1);
 
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.importFrame(makeFrame(FrameKind::PixelBuffer, FrameFormat::Bgra8, 3, releases)); }), gpu::ContractError::Rule::Image);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.importFrame(makeFrame(FrameKind::DmaBuf, FrameFormat::Bgra8, -1, releases)); }), gpu::ContractError::Rule::Image);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.importFrame(makeFrame(FrameKind::HardwareBuffer, FrameFormat::Bgra8, -1, releases)); }), gpu::ContractError::Rule::Image);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.importFrame(makeFrame(FrameKind::PixelBuffer, FrameFormat::Bgra8, 3, releases))); }), gpu::ContractError::Rule::Image);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.importFrame(makeFrame(FrameKind::DmaBuf, FrameFormat::Bgra8, -1, releases))); }), gpu::ContractError::Rule::Image);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.importFrame(makeFrame(FrameKind::HardwareBuffer, FrameFormat::Bgra8, -1, releases))); }), gpu::ContractError::Rule::Image);
     Device::ExternalFrame odd = makeFrame(FrameKind::PixelBuffer, FrameFormat::P010, -1, releases);
     odd.width = 7;
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.importFrame(std::move(odd)); }), gpu::ContractError::Rule::Image);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.importFrame(std::move(odd))); }), gpu::ContractError::Rule::Image);
     Device::ExternalFrame chroma = makeFrame(FrameKind::PixelBuffer, FrameFormat::Nv12, -1, releases);
     chroma.chromaHandle = 4;
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.importFrame(std::move(chroma)); }), gpu::ContractError::Rule::Image);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.importFrame(std::move(chroma))); }), gpu::ContractError::Rule::Image);
     Device::ExternalFrame unnamed = makeFrame(FrameKind::PixelBuffer, FrameFormat::Nv12, -1, releases);
     unnamed.range.reset();
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.importFrame(std::move(unnamed)); }), gpu::ContractError::Rule::Image);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.importFrame(std::move(unnamed))); }), gpu::ContractError::Rule::Image);
     Device::ExternalFrame planes = makeFrame(FrameKind::DmaBuf, FrameFormat::Nv12, -1, releases);
     planes.stride = 8;
     planes.chromaHandle = 4;
@@ -200,22 +200,22 @@ TEST_F(NullDeviceTest, ImportsFramesOfBuffersWithinTheContract) {
     Device::Capabilities capabilities = NullDevice::getDefaultCapabilities();
     capabilities.frameFormats = static_cast<std::uint8_t>(1U << static_cast<unsigned>(FrameFormat::Rgba8));
     NullDevice plain(Language::None, capabilities);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)plain.importFrame(makeFrame(FrameKind::VideoFrame, FrameFormat::Nv12, -1, releases)); }), gpu::ContractError::Rule::Image);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(plain.importFrame(makeFrame(FrameKind::VideoFrame, FrameFormat::Nv12, -1, releases))); }), gpu::ContractError::Rule::Image);
     EXPECT_EQ(releases, 9);
 }
 
 // Every draw needs a pass and a pipeline, and the record of the last frame says what each pass cleared to and wrote.
 TEST_F(NullDeviceTest, ChecksDrawsAndRecordsTheFramesWithoutAllocatingOnceSteady) {
     NullDevice device;
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.draw(0, 3, 1); }), gpu::ContractError::Rule::PassOrder);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.draw(0, 3, 1)); }), gpu::ContractError::Rule::PassOrder);
     const Device::Program program = device.makeProgram({.label = "empty"});
     const std::array<Device::ColorTarget, 1> colors{{{.writeMask = Device::ColorMask::Rgb}}};
     const Device::Pipeline pipeline = device.makePipeline({.program = program, .colors = colors, .swapchain = true, .label = "swapchain"});
     device.beginPass({});
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.beginPass({}); }), gpu::ContractError::Rule::PassOrder);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.draw(0, 3, 1); }), gpu::ContractError::Rule::PipelineState);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.beginPass({})); }), gpu::ContractError::Rule::PassOrder);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.draw(0, 3, 1)); }), gpu::ContractError::Rule::PipelineState);
     device.endPass();
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.applyPipeline(pipeline); }), gpu::ContractError::Rule::PassOrder);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.applyPipeline(pipeline)); }), gpu::ContractError::Rule::PassOrder);
     device.commit();
 
     drawFrame(device, pipeline);
@@ -268,27 +268,27 @@ TEST_F(NullDeviceTest, ActsTheSameWayOnEveryCallOnceLost) {
 // Images fit their type, layers, mip levels and sample count, textures bring the pixels of every layer of every level, and depth formats belong to depth stencil images alone.
 TEST_F(NullDeviceTest, ChecksTheShapeLevelsAndFormatOfImages) {
     NullDevice device;
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeImage({.width = 2, .height = 2, .layers = 2, .kind = Device::ImageKind::RenderTarget, .label = "flat"}); }), gpu::ContractError::Rule::Image);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeImage({.type = Device::TextureType::Cube, .width = 2, .height = 2, .layers = 4, .kind = Device::ImageKind::RenderTarget, .label = "cube"}); }), gpu::ContractError::Rule::Image);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeImage({.width = 4, .height = 4, .mipLevels = 4, .kind = Device::ImageKind::RenderTarget, .label = "levels"}); }), gpu::ContractError::Rule::Image);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeImage({.width = 4, .height = 4, .sampleCount = 3, .kind = Device::ImageKind::RenderTarget, .label = "samples"}); }), gpu::ContractError::Rule::Image);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeImage({.width = 4, .height = 4, .sampleCount = 4, .kind = Device::ImageKind::Dynamic, .label = "multisampled"}); }), gpu::ContractError::Rule::Image);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeImage({.width = 4, .height = 4, .format = Device::PixelFormat::Depth32Float, .kind = Device::ImageKind::RenderTarget, .label = "depth"}); }), gpu::ContractError::Rule::Image);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeImage({.width = 4, .height = 4, .kind = Device::ImageKind::DepthStencil, .label = "color"}); }), gpu::ContractError::Rule::Image);
-    EXPECT_NO_THROW((void)device.makeImage({.width = 4, .height = 4, .mipLevels = 3, .kind = Device::ImageKind::RenderTarget, .label = "levels"}));
-    EXPECT_NO_THROW((void)device.makeImage({.width = 4, .height = 4, .sampleCount = 4, .format = Device::PixelFormat::Depth24Stencil8, .kind = Device::ImageKind::DepthStencil, .label = "depth"}));
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeImage({.width = 2, .height = 2, .layers = 2, .kind = Device::ImageKind::RenderTarget, .label = "flat"})); }), gpu::ContractError::Rule::Image);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeImage({.type = Device::TextureType::Cube, .width = 2, .height = 2, .layers = 4, .kind = Device::ImageKind::RenderTarget, .label = "cube"})); }), gpu::ContractError::Rule::Image);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeImage({.width = 4, .height = 4, .mipLevels = 4, .kind = Device::ImageKind::RenderTarget, .label = "levels"})); }), gpu::ContractError::Rule::Image);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeImage({.width = 4, .height = 4, .sampleCount = 3, .kind = Device::ImageKind::RenderTarget, .label = "samples"})); }), gpu::ContractError::Rule::Image);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeImage({.width = 4, .height = 4, .sampleCount = 4, .kind = Device::ImageKind::Dynamic, .label = "multisampled"})); }), gpu::ContractError::Rule::Image);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeImage({.width = 4, .height = 4, .format = Device::PixelFormat::Depth32Float, .kind = Device::ImageKind::RenderTarget, .label = "depth"})); }), gpu::ContractError::Rule::Image);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeImage({.width = 4, .height = 4, .kind = Device::ImageKind::DepthStencil, .label = "color"})); }), gpu::ContractError::Rule::Image);
+    EXPECT_NO_THROW(static_cast<void>(device.makeImage({.width = 4, .height = 4, .mipLevels = 3, .kind = Device::ImageKind::RenderTarget, .label = "levels"})));
+    EXPECT_NO_THROW(static_cast<void>(device.makeImage({.width = 4, .height = 4, .sampleCount = 4, .format = Device::PixelFormat::Depth24Stencil8, .kind = Device::ImageKind::DepthStencil, .label = "depth"})));
 
     // An array keeps its layers at every level, and a volume halves its slices with its sides.
     const std::vector<std::byte> arrayBase(2 * 2 * 3 * 4);
     const std::vector<std::byte> arrayTop(1 * 1 * 3 * 4);
     const std::array<std::span<const std::byte>, 2> arrayLevels{arrayBase, arrayTop};
-    EXPECT_NO_THROW((void)device.makeImage({.type = Device::TextureType::Array, .width = 2, .height = 2, .layers = 3, .mipLevels = 2, .levels = arrayLevels, .label = "array"}));
+    EXPECT_NO_THROW(static_cast<void>(device.makeImage({.type = Device::TextureType::Array, .width = 2, .height = 2, .layers = 3, .mipLevels = 2, .levels = arrayLevels, .label = "array"})));
     const std::vector<std::byte> volumeBase(2 * 2 * 2 * 4);
     const std::vector<std::byte> volumeTop(1 * 1 * 1 * 4);
     const std::array<std::span<const std::byte>, 2> volumeLevels{volumeBase, volumeTop};
-    EXPECT_NO_THROW((void)device.makeImage({.type = Device::TextureType::Volume, .width = 2, .height = 2, .layers = 2, .mipLevels = 2, .levels = volumeLevels, .label = "volume"}));
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeImage({.type = Device::TextureType::Volume, .width = 2, .height = 2, .layers = 2, .mipLevels = 2, .levels = arrayLevels, .label = "volume"}); }), gpu::ContractError::Rule::Image);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeImage({.width = 2, .height = 2, .mipLevels = 1, .levels = volumeLevels, .label = "texture"}); }), gpu::ContractError::Rule::Image);
+    EXPECT_NO_THROW(static_cast<void>(device.makeImage({.type = Device::TextureType::Volume, .width = 2, .height = 2, .layers = 2, .mipLevels = 2, .levels = volumeLevels, .label = "volume"})));
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeImage({.type = Device::TextureType::Volume, .width = 2, .height = 2, .layers = 2, .mipLevels = 2, .levels = arrayLevels, .label = "volume"})); }), gpu::ContractError::Rule::Image);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeImage({.width = 2, .height = 2, .mipLevels = 1, .levels = volumeLevels, .label = "texture"})); }), gpu::ContractError::Rule::Image);
 }
 
 // An image, a pipeline and a window take only the sample counts that the capabilities give their formats, and a volume and a cube only the sizes of their own limits.
@@ -300,24 +300,24 @@ TEST_F(NullDeviceTest, ChecksTheSampleCountsAndTheSizesOfEachKindOfImage) {
     capabilities.maxCubeSize = 32;
     NullDevice device(Language::None, capabilities);
 
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeImage({.width = 4, .height = 4, .sampleCount = 4, .format = Device::PixelFormat::R32Float, .kind = Device::ImageKind::RenderTarget, .label = "floats"}); }), gpu::ContractError::Rule::Image);
-    EXPECT_NO_THROW((void)device.makeImage({.width = 4, .height = 4, .sampleCount = 8, .format = Device::PixelFormat::Rgba16Float, .kind = Device::ImageKind::RenderTarget, .label = "halves"}));
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeImage({.width = 4, .height = 4, .sampleCount = 4, .format = Device::PixelFormat::R32Float, .kind = Device::ImageKind::RenderTarget, .label = "floats"})); }), gpu::ContractError::Rule::Image);
+    EXPECT_NO_THROW(static_cast<void>(device.makeImage({.width = 4, .height = 4, .sampleCount = 8, .format = Device::PixelFormat::Rgba16Float, .kind = Device::ImageKind::RenderTarget, .label = "halves"})));
 
     const Device::Program program = device.makeProgram({.label = "empty"});
     const std::array<Device::ColorTarget, 1> floats{{{.format = Device::PixelFormat::R32Float}}};
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makePipeline({.program = program, .colors = floats, .sampleCount = 4, .label = "floats"}); }), gpu::ContractError::Rule::Pipeline);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makePipeline({.program = program, .colors = floats, .sampleCount = 4, .label = "floats"})); }), gpu::ContractError::Rule::Pipeline);
     const std::array<Device::ColorTarget, 1> colors{};
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makePipeline({.program = program, .colors = colors, .depthStencil = {.format = Device::PixelFormat::Depth24Stencil8}, .sampleCount = 2, .label = "depth"}); }), gpu::ContractError::Rule::Pipeline);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makePipeline({.program = program, .colors = colors, .depthStencil = {.format = Device::PixelFormat::Depth24Stencil8}, .sampleCount = 2, .label = "depth"})); }), gpu::ContractError::Rule::Pipeline);
 
     device.detachSurface();
     const Surface::Size size{.width = 8, .height = 8, .windowWidth = 8, .windowHeight = 8};
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.attachSurface({.size = size, .sampleCount = 2}); }), gpu::ContractError::Rule::Surface);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.attachSurface({.size = size, .sampleCount = 2})); }), gpu::ContractError::Rule::Surface);
     EXPECT_NO_THROW(device.attachSurface({.size = size, .sampleCount = 4}));
 
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeImage({.type = Device::TextureType::Volume, .width = 16, .height = 16, .layers = 17, .kind = Device::ImageKind::RenderTarget, .label = "volume"}); }), gpu::ContractError::Rule::Image);
-    EXPECT_NO_THROW((void)device.makeImage({.type = Device::TextureType::Volume, .width = 16, .height = 16, .layers = 16, .kind = Device::ImageKind::RenderTarget, .label = "volume"}));
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeImage({.type = Device::TextureType::Cube, .width = 64, .height = 64, .layers = 6, .kind = Device::ImageKind::RenderTarget, .label = "cube"}); }), gpu::ContractError::Rule::Image);
-    EXPECT_NO_THROW((void)device.makeImage({.type = Device::TextureType::Cube, .width = 32, .height = 32, .layers = 6, .kind = Device::ImageKind::RenderTarget, .label = "cube"}));
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeImage({.type = Device::TextureType::Volume, .width = 16, .height = 16, .layers = 17, .kind = Device::ImageKind::RenderTarget, .label = "volume"})); }), gpu::ContractError::Rule::Image);
+    EXPECT_NO_THROW(static_cast<void>(device.makeImage({.type = Device::TextureType::Volume, .width = 16, .height = 16, .layers = 16, .kind = Device::ImageKind::RenderTarget, .label = "volume"})));
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeImage({.type = Device::TextureType::Cube, .width = 64, .height = 64, .layers = 6, .kind = Device::ImageKind::RenderTarget, .label = "cube"})); }), gpu::ContractError::Rule::Image);
+    EXPECT_NO_THROW(static_cast<void>(device.makeImage({.type = Device::TextureType::Cube, .width = 32, .height = 32, .layers = 6, .kind = Device::ImageKind::RenderTarget, .label = "cube"})));
 }
 
 // The attachments of a pass share one size and sample count, a multisampled color resolves into a render target of one sample of its format, and every pipeline drawn in a pass draws into its attachments.
@@ -330,11 +330,11 @@ TEST_F(NullDeviceTest, ChecksTheAttachmentsOfPassesAndThePipelinesDrawnInThem) {
     const Device::Image small = device.makeImage({.width = 4, .height = 4, .sampleCount = 4, .format = Device::PixelFormat::Depth32Float, .kind = Device::ImageKind::DepthStencil, .label = "small"});
 
     const std::array<Device::ColorAttachment, 1> wrongResolve{{{.image = samples, .resolve = halfFloat}}};
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.beginPass({.colors = wrongResolve}); }), gpu::ContractError::Rule::PassAttachments);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.beginPass({.colors = wrongResolve})); }), gpu::ContractError::Rule::PassAttachments);
     const std::array<Device::ColorAttachment, 1> singleResolve{{{.image = resolved, .resolve = halfFloat}}};
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.beginPass({.colors = singleResolve}); }), gpu::ContractError::Rule::PassAttachments);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.beginPass({.colors = singleResolve})); }), gpu::ContractError::Rule::PassAttachments);
     const std::array<Device::ColorAttachment, 1> colors{{{.image = samples, .store = Device::Store::Discard, .resolve = resolved}}};
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.beginPass({.colors = colors, .depthStencil = Device::DepthStencilAttachment{.image = small}}); }), gpu::ContractError::Rule::PassAttachments);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.beginPass({.colors = colors, .depthStencil = Device::DepthStencilAttachment{.image = small}})); }), gpu::ContractError::Rule::PassAttachments);
 
     const Device::Program program = device.makeProgram({.label = "empty"});
     const std::array<Device::ColorTarget, 1> targets{};
@@ -342,8 +342,8 @@ TEST_F(NullDeviceTest, ChecksTheAttachmentsOfPassesAndThePipelinesDrawnInThem) {
     const Device::Pipeline matching = device.makePipeline({.program = program, .colors = targets, .depthStencil = {.format = Device::PixelFormat::Depth32Float}, .sampleCount = 4, .label = "matching"});
     const Device::Pipeline swapchain = device.makePipeline({.program = program, .colors = targets, .swapchain = true, .label = "swapchain"});
     device.beginPass({.colors = colors, .depthStencil = Device::DepthStencilAttachment{.image = depth}});
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.applyPipeline(single); }), gpu::ContractError::Rule::PassAttachments);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.applyPipeline(swapchain); }), gpu::ContractError::Rule::PassAttachments);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.applyPipeline(single)); }), gpu::ContractError::Rule::PassAttachments);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.applyPipeline(swapchain)); }), gpu::ContractError::Rule::PassAttachments);
     EXPECT_NO_THROW(device.applyPipeline(matching));
     device.endPass();
     device.commit();
@@ -358,29 +358,29 @@ TEST_F(NullDeviceTest, ChecksThePassesOfTwoViewsAndThePipelinesDrawnInThem) {
     const Device::Image flat = device.makeImage({.width = 8, .height = 8, .kind = Device::ImageKind::RenderTarget, .label = "flat"});
 
     const std::array<Device::ColorAttachment, 1> both{{{.image = layers, .layer = 1}}};
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.beginPass({.colors = both, .views = 3}); }), gpu::ContractError::Rule::PassAttachments);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.beginPass({.colors = both, .views = 3})); }), gpu::ContractError::Rule::PassAttachments);
     const std::array<Device::ColorAttachment, 1> pastTheEnd{{{.image = layers, .layer = 2}}};
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.beginPass({.colors = pastTheEnd, .views = Device::kMultiviewViews}); }), gpu::ContractError::Rule::PassAttachments);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.beginPass({.colors = pastTheEnd, .views = Device::kMultiviewViews})); }), gpu::ContractError::Rule::PassAttachments);
     const std::array<Device::ColorAttachment, 1> flatColor{{{.image = flat}}};
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.beginPass({.colors = flatColor, .views = Device::kMultiviewViews}); }), gpu::ContractError::Rule::PassAttachments);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.beginPass({.views = Device::kMultiviewViews}); }), gpu::ContractError::Rule::PassAttachments);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.beginPass({.colors = flatColor, .views = Device::kMultiviewViews})); }), gpu::ContractError::Rule::PassAttachments);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.beginPass({.views = Device::kMultiviewViews})); }), gpu::ContractError::Rule::PassAttachments);
 
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeProgram({.views = 3, .label = "three"}); }), gpu::ContractError::Rule::Program);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeProgram({.compute = {.entry = "main"}, .views = Device::kMultiviewViews, .label = "compute"}); }), gpu::ContractError::Rule::Program);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeProgram({.views = 3, .label = "three"})); }), gpu::ContractError::Rule::Program);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeProgram({.compute = {.entry = "main"}, .views = Device::kMultiviewViews, .label = "compute"})); }), gpu::ContractError::Rule::Program);
     const Device::Program program = device.makeProgram({.views = Device::kMultiviewViews, .label = "views"});
     const std::array<Device::ColorTarget, 1> targets{};
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makePipeline({.program = program, .colors = targets, .swapchain = true, .label = "swapchain"}); }), gpu::ContractError::Rule::Pipeline);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makePipeline({.program = program, .colors = targets, .sampleCount = 4, .label = "samples"}); }), gpu::ContractError::Rule::Pipeline);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makePipeline({.program = program, .colors = targets, .swapchain = true, .label = "swapchain"})); }), gpu::ContractError::Rule::Pipeline);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makePipeline({.program = program, .colors = targets, .sampleCount = 4, .label = "samples"})); }), gpu::ContractError::Rule::Pipeline);
     const Device::Pipeline views = device.makePipeline({.program = program, .colors = targets, .depthStencil = {.format = Device::PixelFormat::Depth32Float}, .label = "views"});
     const Device::Pipeline single = device.makePipeline({.program = device.makeProgram({.label = "single"}), .colors = targets, .depthStencil = {.format = Device::PixelFormat::Depth32Float}, .label = "single"});
 
     device.beginPass({.colors = both, .depthStencil = Device::DepthStencilAttachment{.image = depth}, .views = Device::kMultiviewViews});
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.applyPipeline(single); }), gpu::ContractError::Rule::PassAttachments);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.applyPipeline(single)); }), gpu::ContractError::Rule::PassAttachments);
     device.applyPipeline(views);
     device.draw(0, 3, 1);
     device.endPass();
     device.beginPass({.colors = flatColor, .depthStencil = Device::DepthStencilAttachment{.image = device.makeImage({.width = 8, .height = 8, .format = Device::PixelFormat::Depth32Float, .kind = Device::ImageKind::DepthStencil, .label = "flat-depth"})}});
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.applyPipeline(views); }), gpu::ContractError::Rule::PassAttachments);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.applyPipeline(views)); }), gpu::ContractError::Rule::PassAttachments);
     device.endPass();
     device.commit();
     ASSERT_EQ(device.getLastFrame().passes.size(), 2U);
@@ -399,7 +399,7 @@ TEST_F(NullDeviceTest, ChecksThePassesOfTwoViewsAndThePipelinesDrawnInThem) {
     const Device::Image faced = withoutViews.makeImage({.type = Device::TextureType::Cube, .width = 8, .height = 8, .layers = 6, .kind = Device::ImageKind::RenderTarget, .label = "faced"});
     const std::array<Device::ColorAttachment, 1> arrayedColor{{{.image = arrayed}}};
     const std::array<Device::ColorAttachment, 1> facedColor{{{.image = faced}}};
-    EXPECT_EQ(test::ContractRule::of([&] { (void)withoutViews.beginPass({.colors = facedColor, .views = Device::kMultiviewViews}); }), gpu::ContractError::Rule::PassAttachments);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(withoutViews.beginPass({.colors = facedColor, .views = Device::kMultiviewViews})); }), gpu::ContractError::Rule::PassAttachments);
     EXPECT_NO_THROW(withoutViews.beginPass({.colors = arrayedColor, .views = Device::kMultiviewViews}));
     withoutViews.endPass();
 
@@ -408,8 +408,8 @@ TEST_F(NullDeviceTest, ChecksThePassesOfTwoViewsAndThePipelinesDrawnInThem) {
     NullDevice oneView(Language::None, capabilities);
     const Device::Image oneViewLayers = oneView.makeImage({.type = Device::TextureType::Array, .width = 8, .height = 8, .layers = 2, .kind = Device::ImageKind::RenderTarget, .label = "layers"});
     const std::array<Device::ColorAttachment, 1> oneViewColor{{{.image = oneViewLayers}}};
-    EXPECT_EQ(test::ContractRule::of([&] { (void)oneView.makeProgram({.views = Device::kMultiviewViews, .label = "views"}); }), gpu::ContractError::Rule::Program);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)oneView.beginPass({.colors = oneViewColor, .views = Device::kMultiviewViews}); }), gpu::ContractError::Rule::PassAttachments);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(oneView.makeProgram({.views = Device::kMultiviewViews, .label = "views"})); }), gpu::ContractError::Rule::Program);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(oneView.beginPass({.colors = oneViewColor, .views = Device::kMultiviewViews})); }), gpu::ContractError::Rule::PassAttachments);
 }
 
 // An asynchronous pipeline that the device still compiles draws nothing, a pass applies it once it compiled, and the swapchain takes no asynchronous pipeline.
@@ -417,7 +417,7 @@ TEST_F(NullDeviceTest, AppliesAnAsynchronousPipelineOnlyOnceItCompiled) {
     NullDevice device;
     const Device::Program program = device.makeProgram({.label = "empty"});
     const std::array<Device::ColorTarget, 1> targets{};
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makePipeline({.program = program, .colors = targets, .swapchain = true, .asynchronous = true, .label = "swapchain"}); }), gpu::ContractError::Rule::Pipeline);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makePipeline({.program = program, .colors = targets, .swapchain = true, .asynchronous = true, .label = "swapchain"})); }), gpu::ContractError::Rule::Pipeline);
 
     device.holdPipelines(true);
     const Device::Pipeline made = device.makePipeline({.program = program, .colors = targets, .label = "made"});
@@ -429,7 +429,7 @@ TEST_F(NullDeviceTest, AppliesAnAsynchronousPipelineOnlyOnceItCompiled) {
     const std::array<Device::ColorAttachment, 1> colors{{{.image = color}}};
     device.beginPass({.colors = colors});
     EXPECT_NO_THROW(device.applyPipeline(made));
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.applyPipeline(later); }), gpu::ContractError::Rule::PipelineCompile);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.applyPipeline(later)); }), gpu::ContractError::Rule::PipelineCompile);
     device.endPass();
     device.commit();
 
@@ -461,17 +461,17 @@ TEST_F(NullDeviceTest, RequiresTheBindingsAndUniformsOfEveryDraw) {
     Device::Bindings bindings;
     bindings.textures[0] = target;
     bindings.samplers[0] = sampler;
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.applyBindings(bindings); }), gpu::ContractError::Rule::Bindings);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.applyBindings(bindings)); }), gpu::ContractError::Rule::Bindings);
     bindings.textures[0] = other;
     bindings.samplers[0] = comparing;
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.applyBindings(bindings); }), gpu::ContractError::Rule::Bindings);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.applyBindings(bindings)); }), gpu::ContractError::Rule::Bindings);
     bindings.samplers[0] = sampler;
     device.applyBindings(bindings);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.draw(0, 3, 1); }), gpu::ContractError::Rule::PipelineState);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.draw(0, 3, 1)); }), gpu::ContractError::Rule::PipelineState);
     device.applyUniforms(0, pixels);
     EXPECT_NO_THROW(device.draw(0, 3, 1));
     device.applyPipeline(pipeline);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.draw(0, 3, 1); }), gpu::ContractError::Rule::PipelineState);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.draw(0, 3, 1)); }), gpu::ContractError::Rule::PipelineState);
     device.endPass();
     device.commit();
 }
@@ -487,8 +487,8 @@ TEST_F(NullDeviceTest, SamplesFramesOnlyAtTheSlotsOfStreamFrames) {
     const std::array<Device::FrameBinding, 1> selfChroma{{{.texture = 0, .planes = Device::FrameBinding::Planes{.chroma = 0, .conversion = 1}}}};
     const std::array<Device::FrameBinding, 1> missingBlock{{{.texture = 0, .planes = Device::FrameBinding::Planes{.chroma = 1, .conversion = 3}}}};
     const std::array<Device::FrameBinding, 1> together{{{.texture = 0}}};
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeProgram({.blocks = blocks, .textures = textures, .samplers = samplers, .frames = selfChroma, .label = "frame"}); }), gpu::ContractError::Rule::Program);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeProgram({.blocks = blocks, .textures = textures, .samplers = samplers, .frames = missingBlock, .label = "frame"}); }), gpu::ContractError::Rule::Program);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeProgram({.blocks = blocks, .textures = textures, .samplers = samplers, .frames = selfChroma, .label = "frame"})); }), gpu::ContractError::Rule::Program);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeProgram({.blocks = blocks, .textures = textures, .samplers = samplers, .frames = missingBlock, .label = "frame"})); }), gpu::ContractError::Rule::Program);
 
     const Device::Program program = device.makeProgram({.blocks = blocks, .textures = textures, .samplers = samplers, .frames = frames, .label = "frame"});
     const std::array<Device::ColorTarget, 1> targets{};
@@ -523,8 +523,8 @@ TEST_F(NullDeviceTest, SamplesFramesOnlyAtTheSlotsOfStreamFrames) {
     device.commit();
 
     NullDevice combined(Language::Spirv, NullDevice::getDefaultCapabilities());
-    EXPECT_EQ(test::ContractRule::of([&] { (void)combined.makeProgram({.vertex = {.bytecode = std::as_bytes(std::span(words))}, .fragment = {.bytecode = std::as_bytes(std::span(words))}, .blocks = blocks, .textures = textures, .samplers = samplers, .frames = frames, .label = "frame"}); }), gpu::ContractError::Rule::Program);
-    EXPECT_NO_THROW((void)combined.makeProgram({.vertex = {.bytecode = std::as_bytes(std::span(words))}, .fragment = {.bytecode = std::as_bytes(std::span(words))}, .textures = textures, .samplers = samplers, .frames = together, .label = "frame"}));
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(combined.makeProgram({.vertex = {.bytecode = std::as_bytes(std::span(words))}, .fragment = {.bytecode = std::as_bytes(std::span(words))}, .blocks = blocks, .textures = textures, .samplers = samplers, .frames = frames, .label = "frame"})); }), gpu::ContractError::Rule::Program);
+    EXPECT_NO_THROW(static_cast<void>(combined.makeProgram({.vertex = {.bytecode = std::as_bytes(std::span(words))}, .fragment = {.bytecode = std::as_bytes(std::span(words))}, .textures = textures, .samplers = samplers, .frames = together, .label = "frame"})));
 
     NullDevice rgba;
     const Device::Pipeline plainPipeline = rgba.makePipeline({.program = rgba.makeProgram({.textures = textures, .samplers = samplers, .label = "plain"}), .colors = targets, .label = "plain"});
@@ -678,14 +678,14 @@ TEST_F(NullDeviceTest, NamesThePassAndTheResourceOfEachHazard) {
     EXPECT_EQ(outside->getResource(), "vertices");
     device.endPass();
 
-    const std::optional<ContractError> early = test::ContractRule::caught([&] { (void)device.readBuffer(vertices, 0, 16); });
+    const std::optional<ContractError> early = test::ContractRule::caught([&] { static_cast<void>(device.readBuffer(vertices, 0, 16)); });
     ASSERT_TRUE(early.has_value());
     EXPECT_EQ(early->getRule(), ContractError::Rule::Readback);
     EXPECT_EQ(early->getHazard(), ContractError::Hazard::ReadAfterWrite);
     EXPECT_TRUE(early->getPass().empty());
     EXPECT_EQ(early->getResource(), "vertices");
     device.commit();
-    EXPECT_NO_THROW((void)device.readBuffer(vertices, 0, 16));
+    EXPECT_NO_THROW(static_cast<void>(device.readBuffer(vertices, 0, 16)));
 }
 
 // The image that a multisampled attachment resolves into takes the pixels of the pass as it ends, so a draw of that pass never samples it.
@@ -705,7 +705,7 @@ TEST_F(NullDeviceTest, SamplesNoImageThatThePassResolvesInto) {
     Device::Bindings bindings;
     bindings.textures[0] = resolved;
     bindings.samplers[0] = device.makeSampler({});
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.applyBindings(bindings); }), gpu::ContractError::Rule::Bindings);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.applyBindings(bindings)); }), gpu::ContractError::Rule::Bindings);
     bindings.textures[0] = other;
     EXPECT_NO_THROW(device.applyBindings(bindings));
     device.endPass();
@@ -740,8 +740,8 @@ TEST_F(NullDeviceTest, ReadsTheSamplesOfMultisampledImagesThroughMultisampledSlo
     const std::array<Device::TextureBinding, 1> layered{{{.slot = 0, .type = Device::TextureType::Array, .sampleType = Device::SampleType::UnfilterableFloat, .multisampled = true}}};
     const std::array<Device::TextureBinding, 1> textures{{{.slot = 0, .sampleType = Device::SampleType::UnfilterableFloat, .multisampled = true}}};
     const std::array<Device::SamplerBinding, 1> samplers{{{.slot = 0, .type = Device::SamplerType::NonFiltering}}};
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeProgram({.textures = filtered, .samplers = samplers, .label = "filtered"}); }), gpu::ContractError::Rule::Program);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeProgram({.textures = layered, .samplers = samplers, .label = "layered"}); }), gpu::ContractError::Rule::Program);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeProgram({.textures = filtered, .samplers = samplers, .label = "filtered"})); }), gpu::ContractError::Rule::Program);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeProgram({.textures = layered, .samplers = samplers, .label = "layered"})); }), gpu::ContractError::Rule::Program);
 
     const std::array<Device::ColorTarget, 1> targets{};
     const Device::Pipeline pipeline = device.makePipeline({.program = device.makeProgram({.textures = textures, .samplers = samplers, .label = "samples"}), .colors = targets, .label = "samples"});
@@ -767,7 +767,7 @@ TEST_F(NullDeviceTest, ReadsTheSamplesOfMultisampledImagesThroughMultisampledSlo
     Device::Capabilities capabilities = NullDevice::getDefaultCapabilities();
     capabilities.multisampledTextures = false;
     NullDevice limited(Language::None, capabilities);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)limited.makeProgram({.textures = textures, .samplers = samplers, .label = "samples"}); }), gpu::ContractError::Rule::Program);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(limited.makeProgram({.textures = textures, .samplers = samplers, .label = "samples"})); }), gpu::ContractError::Rule::Program);
 }
 
 // A sampler takes anisotropy only within the device and with linear filters, levels of detail in order, a bias only within the device and a border color only on a device that reads one.
@@ -778,15 +778,15 @@ TEST_F(NullDeviceTest, ChecksSamplersAgainstTheCapabilities) {
     capabilities.borderColors = false;
     NullDevice device(Language::None, capabilities);
 
-    EXPECT_NO_THROW((void)device.makeSampler({.mipmap = Device::Filter::Linear, .maxAnisotropy = 8, .label = "anisotropic"}));
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeSampler({.mipmap = Device::Filter::Linear, .maxAnisotropy = 16}); }), gpu::ContractError::Rule::Sampler);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeSampler({.maxAnisotropy = 2}); }), gpu::ContractError::Rule::Sampler);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeSampler({.minLod = 3.0F, .maxLod = 2.0F}); }), gpu::ContractError::Rule::Sampler);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeSampler({.lodBias = 0.5F}); }), gpu::ContractError::Rule::Sampler);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeSampler({.wrapW = Device::Wrap::ClampToBorder}); }), gpu::ContractError::Rule::Sampler);
+    EXPECT_NO_THROW(static_cast<void>(device.makeSampler({.mipmap = Device::Filter::Linear, .maxAnisotropy = 8, .label = "anisotropic"})));
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeSampler({.mipmap = Device::Filter::Linear, .maxAnisotropy = 16})); }), gpu::ContractError::Rule::Sampler);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeSampler({.maxAnisotropy = 2})); }), gpu::ContractError::Rule::Sampler);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeSampler({.minLod = 3.0F, .maxLod = 2.0F})); }), gpu::ContractError::Rule::Sampler);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeSampler({.lodBias = 0.5F})); }), gpu::ContractError::Rule::Sampler);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeSampler({.wrapW = Device::Wrap::ClampToBorder})); }), gpu::ContractError::Rule::Sampler);
 
     NullDevice full;
-    EXPECT_NO_THROW((void)full.makeSampler({.wrapU = Device::Wrap::ClampToBorder, .lodBias = -2.0F, .borderColor = Device::BorderColor::OpaqueWhite, .label = "border"}));
+    EXPECT_NO_THROW(static_cast<void>(full.makeSampler({.wrapU = Device::Wrap::ClampToBorder, .lodBias = -2.0F, .borderColor = Device::BorderColor::OpaqueWhite, .label = "border"})));
 }
 
 // A block compressed format makes only textures whose sides hold whole blocks and whose levels hold their rows of blocks, never an attachment or a volume, and only on a device that samples it.
@@ -799,21 +799,21 @@ TEST_F(NullDeviceTest, MakesCompressedTexturesOfWholeBlocks) {
     const std::vector<std::byte> large(64);
     const std::vector<std::byte> small(16);
     const std::array<std::span<const std::byte>, 2> levels{large, small};
-    EXPECT_NO_THROW((void)device.makeImage({.width = 8, .height = 8, .mipLevels = 2, .format = Device::PixelFormat::Bc7, .levels = levels, .label = "blocks"}));
+    EXPECT_NO_THROW(static_cast<void>(device.makeImage({.width = 8, .height = 8, .mipLevels = 2, .format = Device::PixelFormat::Bc7, .levels = levels, .label = "blocks"})));
 
     // The levels of an image of ASTC 5x4 round up to whole blocks, down to one block for the levels smaller than a block.
     const std::vector<std::byte> astc(4 * 16);
     const std::vector<std::byte> block(16);
     const std::array<std::span<const std::byte>, 3> astcLevels{astc, block, block};
-    EXPECT_NO_THROW((void)device.makeImage({.width = 10, .height = 8, .mipLevels = 3, .format = Device::PixelFormat::Astc5x4, .levels = astcLevels, .label = "astc"}));
+    EXPECT_NO_THROW(static_cast<void>(device.makeImage({.width = 10, .height = 8, .mipLevels = 3, .format = Device::PixelFormat::Astc5x4, .levels = astcLevels, .label = "astc"})));
 
     const std::array<std::span<const std::byte>, 1> one{small};
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeImage({.width = 6, .height = 4, .format = Device::PixelFormat::Bc1, .levels = one, .label = "partial"}); }), gpu::ContractError::Rule::Image);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeImage({.width = 4, .height = 4, .format = Device::PixelFormat::Bc7, .kind = Device::ImageKind::RenderTarget, .label = "target"}); }), gpu::ContractError::Rule::Image);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeImage({.width = 4, .height = 4, .format = Device::PixelFormat::Bc7, .kind = Device::ImageKind::Dynamic, .label = "dynamic"}); }), gpu::ContractError::Rule::Image);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeImage({.type = Device::TextureType::Volume, .width = 4, .height = 4, .format = Device::PixelFormat::Bc7, .levels = one, .label = "volume"}); }), gpu::ContractError::Rule::Image);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeImage({.width = 4, .height = 4, .format = Device::PixelFormat::Bc1, .levels = one, .label = "short"}); }), gpu::ContractError::Rule::Image);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeImage({.width = 6, .height = 6, .format = Device::PixelFormat::Astc6x6, .levels = one, .label = "unsupported"}); }), gpu::ContractError::Rule::Image);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeImage({.width = 6, .height = 4, .format = Device::PixelFormat::Bc1, .levels = one, .label = "partial"})); }), gpu::ContractError::Rule::Image);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeImage({.width = 4, .height = 4, .format = Device::PixelFormat::Bc7, .kind = Device::ImageKind::RenderTarget, .label = "target"})); }), gpu::ContractError::Rule::Image);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeImage({.width = 4, .height = 4, .format = Device::PixelFormat::Bc7, .kind = Device::ImageKind::Dynamic, .label = "dynamic"})); }), gpu::ContractError::Rule::Image);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeImage({.type = Device::TextureType::Volume, .width = 4, .height = 4, .format = Device::PixelFormat::Bc7, .levels = one, .label = "volume"})); }), gpu::ContractError::Rule::Image);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeImage({.width = 4, .height = 4, .format = Device::PixelFormat::Bc1, .levels = one, .label = "short"})); }), gpu::ContractError::Rule::Image);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeImage({.width = 6, .height = 6, .format = Device::PixelFormat::Astc6x6, .levels = one, .label = "unsupported"})); }), gpu::ContractError::Rule::Image);
     EXPECT_FALSE(device.getCapabilities().getFormat(Device::PixelFormat::Bc7).render);
     EXPECT_EQ(device.getCapabilities().getFormat(Device::PixelFormat::Bc7).sampleCounts, 0);
 }
@@ -840,9 +840,9 @@ TEST_F(NullDeviceTest, FiltersOnlyTheFormatsTheDeviceFilters) {
     bindings.textures[0] = floats;
     bindings.samplers[0] = linear;
     device.applyPipeline(filters);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.applyBindings(bindings); }), gpu::ContractError::Rule::Bindings);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.applyBindings(bindings)); }), gpu::ContractError::Rule::Bindings);
     device.applyPipeline(reads);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.applyBindings(bindings); }), gpu::ContractError::Rule::Bindings);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.applyBindings(bindings)); }), gpu::ContractError::Rule::Bindings);
     bindings.samplers[0] = nearest;
     EXPECT_NO_THROW(device.applyBindings(bindings));
     device.endPass();
@@ -989,8 +989,8 @@ TEST_F(NullDeviceTest, WritesBuffersBeforeTheirPassesAndDrawsWithinTheirIndices)
     const Device::Buffer indices = device.makeBuffer({.size = 12, .usage = {.index = true}, .update = Device::BufferUpdate::Stream, .label = "indices"});
     device.writeBuffer(vertices, 0, pixels);
     device.writeBuffer(vertices, 16, pixels);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.writeBuffer(vertices, 8, pixels); }), gpu::ContractError::Rule::BufferWrite);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.writeBuffer(vertices, 34, std::span<const std::byte>(pixels).first(4)); }), gpu::ContractError::Rule::BufferWrite);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.writeBuffer(vertices, 8, pixels)); }), gpu::ContractError::Rule::BufferWrite);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.writeBuffer(vertices, 34, std::span<const std::byte>(pixels).first(4))); }), gpu::ContractError::Rule::BufferWrite);
 
     const Device::Program program = device.makeProgram({.label = "empty"});
     const std::array<Device::VertexBufferLayout, 1> layouts{{{.stride = 8}}};
@@ -1004,9 +1004,9 @@ TEST_F(NullDeviceTest, WritesBuffersBeforeTheirPassesAndDrawsWithinTheirIndices)
     bindings.indexOffset = 2;
     device.applyBindings(bindings);
     EXPECT_NO_THROW(device.draw(0, 5, 1));
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.draw(1, 5, 1); }), gpu::ContractError::Rule::Draw);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.draw(1, 5, 1)); }), gpu::ContractError::Rule::Draw);
     device.endPass();
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.writeBuffer(vertices, 32, pixels); }), gpu::ContractError::Rule::BufferWrite);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.writeBuffer(vertices, 32, pixels)); }), gpu::ContractError::Rule::BufferWrite);
     device.commit();
     EXPECT_NO_THROW(device.writeBuffer(vertices, 0, pixels));
 }
@@ -1014,7 +1014,7 @@ TEST_F(NullDeviceTest, WritesBuffersBeforeTheirPassesAndDrawsWithinTheirIndices)
 // A buffer has a size and a usage that the device has, a uniform buffer and an index buffer serve no other draw, an immutable buffer comes with its data and takes no copy, and a stream buffer is no copy source or destination.
 TEST_F(NullDeviceTest, ChecksTheUsagesAndTheUpdateOfBuffers) {
     NullDevice device;
-    const auto refuses = [&device](const Device::BufferDesc& desc) { return test::ContractRule::of([&] { (void)device.makeBuffer(desc); }) == gpu::ContractError::Rule::Buffer; };
+    const auto refuses = [&device](const Device::BufferDesc& desc) { return test::ContractRule::of([&] { static_cast<void>(device.makeBuffer(desc)); }) == gpu::ContractError::Rule::Buffer; };
     EXPECT_TRUE(refuses({.size = 0, .usage = {.vertex = true}, .update = Device::BufferUpdate::Dynamic, .label = "empty"}));
     EXPECT_TRUE(refuses({.size = 64, .update = Device::BufferUpdate::Dynamic, .label = "unused"}));
     EXPECT_TRUE(refuses({.size = 64, .usage = {.vertex = true, .uniform = true}, .update = Device::BufferUpdate::Dynamic, .label = "uniform vertices"}));
@@ -1025,15 +1025,15 @@ TEST_F(NullDeviceTest, ChecksTheUsagesAndTheUpdateOfBuffers) {
     EXPECT_TRUE(refuses({.size = 64, .usage = {.storage = true}, .update = Device::BufferUpdate::Stream, .label = "storage stream"}));
     EXPECT_TRUE(refuses({.size = 62, .usage = {.storage = true}, .update = Device::BufferUpdate::Dynamic, .label = "storage of half words"}));
     EXPECT_TRUE(refuses({.size = NullDevice::getDefaultCapabilities().maxStorageBufferSize + 4, .usage = {.storage = true}, .update = Device::BufferUpdate::Dynamic, .label = "storage past the largest"}));
-    EXPECT_NO_THROW((void)device.makeBuffer({.size = 64, .usage = {.storage = true, .indirect = true, .copySource = true}, .update = Device::BufferUpdate::Dynamic, .label = "storage"}));
+    EXPECT_NO_THROW(static_cast<void>(device.makeBuffer({.size = 64, .usage = {.storage = true, .indirect = true, .copySource = true}, .update = Device::BufferUpdate::Dynamic, .label = "storage"})));
 
     Device::Capabilities capabilities = NullDevice::getDefaultCapabilities();
     capabilities.maxVertexStorageBuffers = 0;
     capabilities.maxFragmentStorageBuffers = 0;
     capabilities.indirectBuffers = false;
     NullDevice limited(Language::None, capabilities);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)limited.makeBuffer({.size = 64, .usage = {.storage = true}, .update = Device::BufferUpdate::Dynamic, .label = "storage"}); }), gpu::ContractError::Rule::Buffer);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)limited.makeBuffer({.size = 64, .usage = {.indirect = true}, .update = Device::BufferUpdate::Dynamic, .label = "indirect"}); }), gpu::ContractError::Rule::Buffer);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(limited.makeBuffer({.size = 64, .usage = {.storage = true}, .update = Device::BufferUpdate::Dynamic, .label = "storage"})); }), gpu::ContractError::Rule::Buffer);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(limited.makeBuffer({.size = 64, .usage = {.indirect = true}, .update = Device::BufferUpdate::Dynamic, .label = "indirect"})); }), gpu::ContractError::Rule::Buffer);
 }
 
 // A dynamic buffer takes writes of whole words between passes as often as the frame needs, and copies and readbacks reach whole words inside buffers that are their source and destination.
@@ -1053,12 +1053,12 @@ TEST_F(NullDeviceTest, WritesCopiesAndReadsDynamicBuffersInWholeWords) {
     EXPECT_EQ(test::ContractRule::of([&] { device.copyBuffer(source, 0, dynamic, 56, 16); }), gpu::ContractError::Rule::BufferWrite);
     EXPECT_EQ(test::ContractRule::of([&] { device.copyBuffer(dynamic, 0, source, 0, 4); }), gpu::ContractError::Rule::BufferWrite);
     EXPECT_EQ(test::ContractRule::of([&] { device.copyBuffer(dynamic, 0, dynamic, 32, 4); }), gpu::ContractError::Rule::BufferWrite);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.readBuffer(dynamic, 60, 8); }), gpu::ContractError::Rule::Readback);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.readBuffer(dynamic, 60, 8)); }), gpu::ContractError::Rule::Readback);
 
     device.beginPass({});
     EXPECT_EQ(test::ContractRule::of([&] { device.writeBuffer(dynamic, 0, bytes); }), gpu::ContractError::Rule::BufferWrite);
     EXPECT_EQ(test::ContractRule::of([&] { device.copyBuffer(source, 0, dynamic, 0, 4); }), gpu::ContractError::Rule::BufferWrite);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.readBuffer(dynamic, 0, 4); }), gpu::ContractError::Rule::Readback);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.readBuffer(dynamic, 0, 4)); }), gpu::ContractError::Rule::Readback);
     device.endPass();
     device.commit();
     EXPECT_EQ(device.getLastFrame().bufferWrites, 2);
@@ -1104,7 +1104,7 @@ TEST_F(NullDeviceTest, FeedsEachUniformBlockFromABufferOrFromItsUniforms) {
     device.commit();
 
     const std::array<Device::BlockBinding, 1> large{{{.slot = 0, .size = static_cast<std::uint32_t>(NullDevice::kMaxUniformBlockSize + 16)}}};
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeProgram({.blocks = large, .label = "large"}); }), gpu::ContractError::Rule::Program);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeProgram({.blocks = large, .label = "large"})); }), gpu::ContractError::Rule::Program);
 }
 
 // A storage buffer of a program reads a whole buffer of storage that holds the bytes before its array without a size and one record of that array, every stage reads at most the storage buffers of the device, and a program takes storage buffers at slots of the contract, each slot once, with whole words in the elements of their arrays.
@@ -1143,29 +1143,29 @@ TEST_F(NullDeviceTest, BindsWholeStorageBuffersWithinTheLimitsOfEachStage) {
     const std::array<Device::StorageBinding, 1> empty{{{.slot = 0}}};
     const std::array<Device::StorageBinding, 2> shared{{{.slot = 1, .size = 16}, {.slot = 1, .stage = Device::Stage::Fragment, .size = 16, .binding = 1}}};
     for (const std::span<const Device::StorageBinding> refused : {std::span<const Device::StorageBinding>(outside), std::span<const Device::StorageBinding>(halfWords), std::span<const Device::StorageBinding>(empty), std::span<const Device::StorageBinding>(shared)}) {
-        EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeProgram({.storageBuffers = refused, .label = "refused"}); }), gpu::ContractError::Rule::Program);
+        EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeProgram({.storageBuffers = refused, .label = "refused"})); }), gpu::ContractError::Rule::Program);
     }
 
     Device::Capabilities capabilities = NullDevice::getDefaultCapabilities();
     capabilities.maxVertexStorageBuffers = 1;
     NullDevice limited(Language::None, capabilities);
     const std::array<Device::StorageBinding, 2> twoInVertex{{{.slot = 0, .size = 16}, {.slot = 1, .size = 16, .binding = 1}}};
-    EXPECT_EQ(test::ContractRule::of([&] { (void)limited.makeProgram({.storageBuffers = twoInVertex, .label = "two"}); }), gpu::ContractError::Rule::Program);
-    EXPECT_NO_THROW((void)limited.makeProgram({.storageBuffers = std::span(twoInVertex).first(1), .label = "one"}));
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(limited.makeProgram({.storageBuffers = twoInVertex, .label = "two"})); }), gpu::ContractError::Rule::Program);
+    EXPECT_NO_THROW(static_cast<void>(limited.makeProgram({.storageBuffers = std::span(twoInVertex).first(1), .label = "one"})));
 }
 
 // A debug group pushed inside a pass closes in that pass, one pushed between passes closes between them, and a frame commits with none open.
 TEST_F(NullDeviceTest, BalancesDebugGroupsWithinTheirPasses) {
     NullDevice device;
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.popDebugGroup(); }), gpu::ContractError::Rule::DebugGroup);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.popDebugGroup()); }), gpu::ContractError::Rule::DebugGroup);
     device.pushDebugGroup("frame");
     device.beginPass({});
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.popDebugGroup(); }), gpu::ContractError::Rule::DebugGroup);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.popDebugGroup()); }), gpu::ContractError::Rule::DebugGroup);
     device.pushDebugGroup("sprites");
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.endPass(); }), gpu::ContractError::Rule::DebugGroup);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.endPass()); }), gpu::ContractError::Rule::DebugGroup);
     device.popDebugGroup();
     device.endPass();
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.commit(); }), gpu::ContractError::Rule::DebugGroup);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.commit()); }), gpu::ContractError::Rule::DebugGroup);
     device.popDebugGroup();
     EXPECT_NO_THROW(device.commit());
 }
@@ -1179,17 +1179,17 @@ TEST_F(NullDeviceTest, ChecksTheNativeScopesBetweenAndInsidePasses) {
     EXPECT_EQ(native.handle, target.id);
     EXPECT_EQ(native.format, static_cast<std::uint32_t>(Device::PixelFormat::Rgba8));
     EXPECT_EQ(device.getNativeBuffer(buffer).handle, buffer.id);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.getNativeImage(Device::Image{target.id + 1000}); }), gpu::ContractError::Rule::MissingObject);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.getNativeImage(Device::Image{target.id + 1000})); }), gpu::ContractError::Rule::MissingObject);
 
     const std::array<Device::NativeUse, 2> uses{{{.image = target}, {.buffer = buffer}}};
     const std::array<Device::NativeUse, 2> twice{{{.image = target}, {.image = target}}};
     const std::array<Device::NativeUse, 1> neither{{{}}};
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.beginNativeScope(twice); }), gpu::ContractError::Rule::NativeScope);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.beginNativeScope(neither); }), gpu::ContractError::Rule::NativeScope);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.beginNativeScope(twice)); }), gpu::ContractError::Rule::NativeScope);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.beginNativeScope(neither)); }), gpu::ContractError::Rule::NativeScope);
     EXPECT_EQ(test::ContractRule::of([&] { device.endNativeScope({}); }), gpu::ContractError::Rule::NativeScope);
 
-    (void)device.beginNativeScope(uses);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.beginNativeScope({}); }), gpu::ContractError::Rule::NativeScope);
+    static_cast<void>(device.beginNativeScope(uses));
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.beginNativeScope({})); }), gpu::ContractError::Rule::NativeScope);
     EXPECT_EQ(test::ContractRule::of([&] { device.beginPass({}); }), gpu::ContractError::Rule::NativeScope);
     EXPECT_EQ(test::ContractRule::of([&] { device.pushDebugGroup("inside"); }), gpu::ContractError::Rule::NativeScope);
     EXPECT_EQ(test::ContractRule::of([&] { device.commit(); }), gpu::ContractError::Rule::NativeScope);
@@ -1202,9 +1202,9 @@ TEST_F(NullDeviceTest, ChecksTheNativeScopesBetweenAndInsidePasses) {
     const Device::Pipeline pipeline = device.makePipeline({.program = program, .colors = targets, .label = "plain"});
     const std::array<Device::ColorAttachment, 1> colors{{{.image = target}}};
     device.beginPass({.colors = colors});
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.beginNativeScope(uses); }), gpu::ContractError::Rule::NativeScope);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.beginNativeScope(uses)); }), gpu::ContractError::Rule::NativeScope);
     device.applyPipeline(pipeline);
-    (void)device.beginNativeScope({});
+    static_cast<void>(device.beginNativeScope({}));
     EXPECT_EQ(test::ContractRule::of([&] { device.draw(0, 3, 1); }), gpu::ContractError::Rule::NativeScope);
     device.endNativeScope({});
     EXPECT_EQ(test::ContractRule::of([&] { device.draw(0, 3, 1); }), gpu::ContractError::Rule::PipelineState);
@@ -1237,23 +1237,23 @@ TEST_F(NullDeviceTest, TakesTheColorsThatItsOptionsAskFor) {
 TEST_F(NullDeviceTest, TakesTheSurfaceInTurnBetweenFrames) {
     NullDevice device;
     const Surface::Size eight{.width = 8, .height = 8, .windowWidth = 8, .windowHeight = 8};
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.attachSurface({.size = eight}); }), gpu::ContractError::Rule::Surface);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.attachSurface({.size = eight})); }), gpu::ContractError::Rule::Surface);
     device.detachSurface();
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.detachSurface(); }), gpu::ContractError::Rule::Surface);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.attachSurface({.size = eight, .sampleCount = 3}); }), gpu::ContractError::Rule::Surface);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.detachSurface()); }), gpu::ContractError::Rule::Surface);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.attachSurface({.size = eight, .sampleCount = 3})); }), gpu::ContractError::Rule::Surface);
     device.attachSurface({.size = eight});
     EXPECT_EQ(device.getSurfaceSize(), eight);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.resizeSurface({}); }), gpu::ContractError::Rule::Surface);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.resizeSurface({.width = -1, .height = 4, .windowWidth = 4, .windowHeight = 4}); }), gpu::ContractError::Rule::Surface);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.resizeSurface({.width = 8, .height = 8, .windowWidth = 4, .windowHeight = 8}); }), gpu::ContractError::Rule::Surface);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.resizeSurface({})); }), gpu::ContractError::Rule::Surface);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.resizeSurface({.width = -1, .height = 4, .windowWidth = 4, .windowHeight = 4})); }), gpu::ContractError::Rule::Surface);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.resizeSurface({.width = 8, .height = 8, .windowWidth = 4, .windowHeight = 8})); }), gpu::ContractError::Rule::Surface);
 
     const Surface::Size scaled{.width = 4, .height = 4, .windowWidth = 8, .windowHeight = 8};
     device.resizeSurface(scaled);
     EXPECT_EQ(device.getSurfaceSize(), scaled);
     EXPECT_TRUE(device.getSurfaceSize().isScaled());
     device.beginPass({});
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.resizeSurface(eight); }), gpu::ContractError::Rule::PassOrder);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.detachSurface(); }), gpu::ContractError::Rule::PassOrder);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.resizeSurface(eight)); }), gpu::ContractError::Rule::PassOrder);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.detachSurface()); }), gpu::ContractError::Rule::PassOrder);
     device.endPass();
     device.commit();
 }
@@ -1286,10 +1286,10 @@ TEST_F(NullDeviceTest, PacesNoWindowAndTakesTheAskOnlyBetweenPasses) {
     EXPECT_FALSE(device.paceWindow(60, [&calls] { ++calls; }));
     EXPECT_FALSE(device.paceWindow(0, {}));
     device.beginPass({});
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.paceWindow(60, {}); }), gpu::ContractError::Rule::PassOrder);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.paceWindow(60, {})); }), gpu::ContractError::Rule::PassOrder);
     device.endPass();
     device.commit();
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.paceWindow(-1, {}); }), gpu::ContractError::Rule::Surface);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.paceWindow(-1, {})); }), gpu::ContractError::Rule::Surface);
     EXPECT_EQ(calls, 0);
 }
 
@@ -1307,7 +1307,7 @@ TEST_F(NullDeviceTest, KeepsThePassesOfAFrameIntoOneSurfaceTogether) {
     device.endPass();
     device.beginPass({.surface = board});
     device.endPass();
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.beginPass({.load = Device::Load::Keep}); }), gpu::ContractError::Rule::Surface);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.beginPass({.load = Device::Load::Keep})); }), gpu::ContractError::Rule::Surface);
     device.commit();
 
     device.beginPass({.surface = board});
@@ -1330,7 +1330,7 @@ TEST_F(NullDeviceTest, RefusesToKeepTheColorOfAMultisampledWindowAcrossADebugGro
     EXPECT_NO_THROW(device.beginPass({.load = Device::Load::Keep}));
     device.endPass();
     device.pushDebugGroup("between");
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.beginPass({.load = Device::Load::Keep}); }), gpu::ContractError::Rule::Surface);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.beginPass({.load = Device::Load::Keep})); }), gpu::ContractError::Rule::Surface);
     device.popDebugGroup();
     EXPECT_NO_THROW(device.beginPass({.load = Device::Load::Clear}));
     device.endPass();
@@ -1353,7 +1353,7 @@ TEST_F(NullDeviceTest, RefusesToKeepTheColorOfAMultisampledWindowAcrossAnOffscre
     device.endPass();
     device.beginPass({.colors = attachments});
     device.endPass();
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.beginPass({.load = Device::Load::Keep}); }), gpu::ContractError::Rule::Surface);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.beginPass({.load = Device::Load::Keep})); }), gpu::ContractError::Rule::Surface);
     EXPECT_NO_THROW(device.beginPass({.load = Device::Load::Clear}));
     device.endPass();
     device.commit();
@@ -1374,9 +1374,9 @@ TEST_F(NullDeviceTest, ReadsRegionsOfRenderTargetsOfOneSample) {
     NullDevice device;
     const Device::Image target = device.makeImage({.width = 4, .height = 2, .kind = Device::ImageKind::RenderTarget, .label = "target"});
     const Device::Image samples = device.makeImage({.width = 4, .height = 2, .sampleCount = 4, .kind = Device::ImageKind::RenderTarget, .label = "samples"});
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.readImage(samples, 4, 2, Device::ReadbackLayout::Rgba8); }), gpu::ContractError::Rule::Readback);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.readImage(target, 5, 2, Device::ReadbackLayout::Rgba8); }), gpu::ContractError::Rule::Readback);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.readImage(target, 0, 2, Device::ReadbackLayout::Rgba8); }), gpu::ContractError::Rule::Readback);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.readImage(samples, 4, 2, Device::ReadbackLayout::Rgba8)); }), gpu::ContractError::Rule::Readback);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.readImage(target, 5, 2, Device::ReadbackLayout::Rgba8)); }), gpu::ContractError::Rule::Readback);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.readImage(target, 0, 2, Device::ReadbackLayout::Rgba8)); }), gpu::ContractError::Rule::Readback);
     const std::unique_ptr<Device::Readback> region = device.readImage(target, 2, 1, Device::ReadbackLayout::Rgba8);
     EXPECT_FALSE(region->poll().has_value());
     const std::optional<std::vector<std::uint8_t>> regionRead = region->poll();
@@ -1402,9 +1402,9 @@ TEST_F(NullDeviceTest, ReadsTheFirstSliceOfAVolumeRenderTarget) {
     NullDevice device;
     const Device::Image volume = device.makeImage({.type = Device::TextureType::Volume, .width = 4, .height = 2, .layers = 3, .kind = Device::ImageKind::RenderTarget, .label = "volume"});
     const Device::Image slices = device.makeView({.image = volume, .type = Device::TextureType::Volume, .layers = 3});
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.readImage(volume, 5, 2, Device::ReadbackLayout::Rgba8); }), gpu::ContractError::Rule::Readback);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.readImage(volume, 4, 3, Device::ReadbackLayout::Rgba8); }), gpu::ContractError::Rule::Readback);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.readImage(slices, 4, 2, Device::ReadbackLayout::Rgba8); }), gpu::ContractError::Rule::Readback);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.readImage(volume, 5, 2, Device::ReadbackLayout::Rgba8)); }), gpu::ContractError::Rule::Readback);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.readImage(volume, 4, 3, Device::ReadbackLayout::Rgba8)); }), gpu::ContractError::Rule::Readback);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.readImage(slices, 4, 2, Device::ReadbackLayout::Rgba8)); }), gpu::ContractError::Rule::Readback);
 
     const std::unique_ptr<Device::Readback> copy = device.readImage(volume, 4, 2, Device::ReadbackLayout::Rgba8);
     EXPECT_FALSE(copy->poll().has_value());
@@ -1416,17 +1416,17 @@ TEST_F(NullDeviceTest, ReadsTheFirstSliceOfAVolumeRenderTarget) {
 // A cube array holds six square faces for each of its cubes within the most layers of an array, only on a device that has cube arrays, and no graphics API has depth volumes.
 TEST_F(NullDeviceTest, ChecksCubeArraysAndTheTypesOfDepthImages) {
     NullDevice device;
-    EXPECT_NO_THROW((void)device.makeImage({.type = Device::TextureType::CubeArray, .width = 4, .height = 4, .layers = 12, .kind = Device::ImageKind::RenderTarget, .label = "cubes"}));
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeImage({.type = Device::TextureType::CubeArray, .width = 4, .height = 4, .layers = 8, .kind = Device::ImageKind::RenderTarget, .label = "cubes"}); }), gpu::ContractError::Rule::Image);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeImage({.type = Device::TextureType::CubeArray, .width = 4, .height = 2, .layers = 6, .kind = Device::ImageKind::RenderTarget, .label = "cubes"}); }), gpu::ContractError::Rule::Image);
-    EXPECT_NO_THROW((void)device.makeImage({.type = Device::TextureType::Cube, .width = 4, .height = 4, .layers = 6, .format = Device::PixelFormat::Depth32Float, .kind = Device::ImageKind::DepthStencil, .label = "shadows"}));
-    EXPECT_NO_THROW((void)device.makeImage({.type = Device::TextureType::Array, .width = 4, .height = 4, .layers = 4, .mipLevels = 2, .format = Device::PixelFormat::Depth16, .kind = Device::ImageKind::DepthStencil, .label = "cascades"}));
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeImage({.type = Device::TextureType::Volume, .width = 4, .height = 4, .layers = 4, .format = Device::PixelFormat::Depth32Float, .kind = Device::ImageKind::DepthStencil, .label = "depth volume"}); }), gpu::ContractError::Rule::Image);
+    EXPECT_NO_THROW(static_cast<void>(device.makeImage({.type = Device::TextureType::CubeArray, .width = 4, .height = 4, .layers = 12, .kind = Device::ImageKind::RenderTarget, .label = "cubes"})));
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeImage({.type = Device::TextureType::CubeArray, .width = 4, .height = 4, .layers = 8, .kind = Device::ImageKind::RenderTarget, .label = "cubes"})); }), gpu::ContractError::Rule::Image);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeImage({.type = Device::TextureType::CubeArray, .width = 4, .height = 2, .layers = 6, .kind = Device::ImageKind::RenderTarget, .label = "cubes"})); }), gpu::ContractError::Rule::Image);
+    EXPECT_NO_THROW(static_cast<void>(device.makeImage({.type = Device::TextureType::Cube, .width = 4, .height = 4, .layers = 6, .format = Device::PixelFormat::Depth32Float, .kind = Device::ImageKind::DepthStencil, .label = "shadows"})));
+    EXPECT_NO_THROW(static_cast<void>(device.makeImage({.type = Device::TextureType::Array, .width = 4, .height = 4, .layers = 4, .mipLevels = 2, .format = Device::PixelFormat::Depth16, .kind = Device::ImageKind::DepthStencil, .label = "cascades"})));
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeImage({.type = Device::TextureType::Volume, .width = 4, .height = 4, .layers = 4, .format = Device::PixelFormat::Depth32Float, .kind = Device::ImageKind::DepthStencil, .label = "depth volume"})); }), gpu::ContractError::Rule::Image);
 
     Device::Capabilities capabilities = NullDevice::getDefaultCapabilities();
     capabilities.cubeArrays = false;
     NullDevice limited(Language::None, capabilities);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)limited.makeImage({.type = Device::TextureType::CubeArray, .width = 4, .height = 4, .layers = 6, .kind = Device::ImageKind::RenderTarget, .label = "cubes"}); }), gpu::ContractError::Rule::Image);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(limited.makeImage({.type = Device::TextureType::CubeArray, .width = 4, .height = 4, .layers = 6, .kind = Device::ImageKind::RenderTarget, .label = "cubes"})); }), gpu::ContractError::Rule::Image);
 }
 
 // A view takes the type of its image, or an array of the faces of a cube or a cube array, and a range of mip levels and layers that the image holds, on a device that has views.
@@ -1439,12 +1439,12 @@ TEST_F(NullDeviceTest, MakesViewsOfTheRangesThatTheirImagesHold) {
     const Device::Image volume = device.makeImage({.type = Device::TextureType::Volume, .width = 8, .height = 8, .layers = 8, .mipLevels = 3, .kind = Device::ImageKind::RenderTarget, .label = "volume"});
     const Device::Image samples = device.makeImage({.width = 8, .height = 8, .sampleCount = 4, .kind = Device::ImageKind::RenderTarget, .label = "samples"});
 
-    EXPECT_NO_THROW((void)device.makeView({.image = flat, .baseMipLevel = 1, .mipLevels = 3}));
-    EXPECT_NO_THROW((void)device.makeView({.image = layers, .type = Device::TextureType::Array, .baseLayer = 1, .layers = 3}));
-    EXPECT_NO_THROW((void)device.makeView({.image = cube, .type = Device::TextureType::Cube, .baseMipLevel = 1, .layers = 6}));
-    EXPECT_NO_THROW((void)device.makeView({.image = cube, .type = Device::TextureType::Array, .baseLayer = 2, .layers = 3}));
-    EXPECT_NO_THROW((void)device.makeView({.image = cubes, .type = Device::TextureType::CubeArray, .baseLayer = 6, .layers = 12}));
-    EXPECT_NO_THROW((void)device.makeView({.image = cubes, .type = Device::TextureType::Array, .baseLayer = 7, .layers = 1}));
+    EXPECT_NO_THROW(static_cast<void>(device.makeView({.image = flat, .baseMipLevel = 1, .mipLevels = 3})));
+    EXPECT_NO_THROW(static_cast<void>(device.makeView({.image = layers, .type = Device::TextureType::Array, .baseLayer = 1, .layers = 3})));
+    EXPECT_NO_THROW(static_cast<void>(device.makeView({.image = cube, .type = Device::TextureType::Cube, .baseMipLevel = 1, .layers = 6})));
+    EXPECT_NO_THROW(static_cast<void>(device.makeView({.image = cube, .type = Device::TextureType::Array, .baseLayer = 2, .layers = 3})));
+    EXPECT_NO_THROW(static_cast<void>(device.makeView({.image = cubes, .type = Device::TextureType::CubeArray, .baseLayer = 6, .layers = 12})));
+    EXPECT_NO_THROW(static_cast<void>(device.makeView({.image = cubes, .type = Device::TextureType::Array, .baseLayer = 7, .layers = 1})));
     const Device::Image slices = device.makeView({.image = volume, .type = Device::TextureType::Volume, .baseMipLevel = 1, .mipLevels = 2, .layers = 8});
 
     const std::array<Device::ViewDesc, 10> refused{{
@@ -1460,14 +1460,14 @@ TEST_F(NullDeviceTest, MakesViewsOfTheRangesThatTheirImagesHold) {
         {.image = slices, .type = Device::TextureType::Volume, .layers = 8},
     }};
     for (const Device::ViewDesc& desc : refused) {
-        EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeView(desc); }), gpu::ContractError::Rule::View) << static_cast<int>(desc.type) << " from " << desc.baseLayer;
+        EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeView(desc)); }), gpu::ContractError::Rule::View) << static_cast<int>(desc.type) << " from " << desc.baseLayer;
     }
 
     Device::Capabilities capabilities = NullDevice::getDefaultCapabilities();
     capabilities.imageViews = false;
     NullDevice limited(Language::None, capabilities);
     const Device::Image image = limited.makeImage({.width = 8, .height = 8, .mipLevels = 2, .kind = Device::ImageKind::RenderTarget, .label = "flat"});
-    EXPECT_EQ(test::ContractRule::of([&] { (void)limited.makeView({.image = image}); }), gpu::ContractError::Rule::View);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(limited.makeView({.image = image})); }), gpu::ContractError::Rule::View);
 }
 
 // Destroying an image destroys its views, and a view leaves its image when it goes.
@@ -1477,7 +1477,7 @@ TEST_F(NullDeviceTest, DestroysTheViewsOfAnImageWithIt) {
     const Device::Image first = device.makeView({.image = image});
     const Device::Image second = device.makeView({.image = image, .baseMipLevel = 1});
     device.destroy(first);
-    EXPECT_NO_THROW((void)device.makeView({.image = image}));
+    EXPECT_NO_THROW(static_cast<void>(device.makeView({.image = image})));
 
     std::vector<Device::Pool> pools;
     device.readPools(pools);
@@ -1485,7 +1485,7 @@ TEST_F(NullDeviceTest, DestroysTheViewsOfAnImageWithIt) {
     device.destroy(image);
     device.readPools(pools);
     EXPECT_EQ(pools[0].used, 0);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeView({.image = second}); }), gpu::ContractError::Rule::MissingObject);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeView({.image = second})); }), gpu::ContractError::Rule::MissingObject);
 }
 
 // A dynamic image of any type takes writes into regions of its mip levels and layers, one for each mip level and layer in a call.
@@ -1512,12 +1512,12 @@ TEST_F(NullDeviceTest, WritesEveryMipLevelAndLayerOfDynamicImages) {
     }};
     for (const Device::ImageWrite& write : outside) {
         const std::array<Device::ImageWrite, 1> one{write};
-        EXPECT_EQ(test::ContractRule::of([&] { (void)device.writeImages(one); }), gpu::ContractError::Rule::ImageWrite) << write.mipLevel << ", " << write.layer;
+        EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.writeImages(one)); }), gpu::ContractError::Rule::ImageWrite) << write.mipLevel << ", " << write.layer;
         device.commit();
     }
 
     const std::array<Device::ImageWrite, 2> twice{{{.image = layers, .mipLevel = 1, .layer = 1, .region = {0, 0, 1, 1}, .pixels = texel}, {.image = layers, .mipLevel = 1, .layer = 1, .region = {1, 1, 1, 1}, .pixels = texel}}};
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.writeImages(twice); }), gpu::ContractError::Rule::ImageWrite);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.writeImages(twice)); }), gpu::ContractError::Rule::ImageWrite);
 }
 
 // Dynamic images and render targets of more than one level and one sample generate their mip levels outside a pass, in a format that the device generates them in, after the writes of the frame.
@@ -1658,9 +1658,9 @@ TEST_F(NullDeviceTest, SamplesTheMipLevelsAndLayersThatThePassDoesNotReach) {
 // A transient image is a flat attachment of one mip level whose pass clears it or leaves it undefined and discards it, and which no draw samples, no view shows, no resolve reaches and no readback reads.
 TEST_F(NullDeviceTest, KeepsNothingOfTransientImagesPastTheirPass) {
     NullDevice device;
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeImage({.width = 4, .height = 4, .kind = Device::ImageKind::Dynamic, .transient = true}); }), gpu::ContractError::Rule::Image);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeImage({.width = 4, .height = 4, .mipLevels = 2, .kind = Device::ImageKind::RenderTarget, .transient = true}); }), gpu::ContractError::Rule::Image);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeImage({.type = Device::TextureType::Array, .width = 4, .height = 4, .layers = 2, .kind = Device::ImageKind::RenderTarget, .transient = true}); }), gpu::ContractError::Rule::Image);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeImage({.width = 4, .height = 4, .kind = Device::ImageKind::Dynamic, .transient = true})); }), gpu::ContractError::Rule::Image);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeImage({.width = 4, .height = 4, .mipLevels = 2, .kind = Device::ImageKind::RenderTarget, .transient = true})); }), gpu::ContractError::Rule::Image);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeImage({.type = Device::TextureType::Array, .width = 4, .height = 4, .layers = 2, .kind = Device::ImageKind::RenderTarget, .transient = true})); }), gpu::ContractError::Rule::Image);
 
     const Device::Image samples = device.makeImage({.width = 4, .height = 4, .sampleCount = 4, .kind = Device::ImageKind::RenderTarget, .transient = true, .label = "samples"});
     const Device::Image depth = device.makeImage({.width = 4, .height = 4, .sampleCount = 4, .format = Device::PixelFormat::Depth24Stencil8, .kind = Device::ImageKind::DepthStencil, .transient = true, .label = "depth"});
@@ -1681,9 +1681,9 @@ TEST_F(NullDeviceTest, KeepsNothingOfTransientImagesPastTheirPass) {
     const Device::Image multisampled = device.makeImage({.width = 4, .height = 4, .sampleCount = 4, .kind = Device::ImageKind::RenderTarget, .label = "multisampled"});
     const std::array<Device::ColorAttachment, 1> intoTransient{{{.image = multisampled, .resolve = scratch}}};
     EXPECT_EQ(test::ContractRule::of([&] { device.beginPass({.colors = intoTransient}); }), gpu::ContractError::Rule::PassAttachments);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeView({.image = scratch}); }), gpu::ContractError::Rule::View);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeView({.image = scratch})); }), gpu::ContractError::Rule::View);
     device.commit();
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.readImage(scratch, 4, 4, Device::ReadbackLayout::Rgba8); }), gpu::ContractError::Rule::Readback);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.readImage(scratch, 4, 4, Device::ReadbackLayout::Rgba8)); }), gpu::ContractError::Rule::Readback);
 
     const std::array<Device::TextureBinding, 1> slots{{{.slot = 0}}};
     const std::array<Device::SamplerBinding, 1> samplers{{{.slot = 0}}};

@@ -340,31 +340,19 @@ HaylenResult ArSession::getTarget(void* self, std::uint32_t index, HaylenXrSessi
     return HAYLEN_RESULT_OK;
 }
 
-HaylenResult ArSession::addLayer(void* self, const HaylenXrSessionLayerShape* shape, std::uint64_t* result, HaylenError* error) noexcept {
-    static_cast<void>(self);
-    static_cast<void>(shape);
-    static_cast<void>(result);
+HaylenResult ArSession::addLayer(void*, const HaylenXrSessionLayerShape*, std::uint64_t*, HaylenError* error) noexcept {
     return Contract::fail(error, HAYLEN_RESULT_UNSUPPORTED, "The runtime \"nativeDemo\" composes no layers, so the 3D renderer draws them into its view.");
 }
 
-HaylenResult ArSession::updateLayer(void* self, std::uint64_t layer, const HaylenXrSessionLayerShape* shape, HaylenError* error) noexcept {
-    static_cast<void>(self);
-    static_cast<void>(layer);
-    static_cast<void>(shape);
+HaylenResult ArSession::updateLayer(void*, std::uint64_t, const HaylenXrSessionLayerShape*, HaylenError* error) noexcept {
     return Contract::fail(error, HAYLEN_RESULT_INVALID, "The runtime \"nativeDemo\" holds no layers.");
 }
 
-HaylenResult ArSession::getLayerTarget(void* self, std::uint64_t layer, std::uint32_t face, HaylenXrSessionTarget* result, HaylenError* error) noexcept {
-    static_cast<void>(self);
-    static_cast<void>(layer);
-    static_cast<void>(face);
-    static_cast<void>(result);
+HaylenResult ArSession::getLayerTarget(void*, std::uint64_t, std::uint32_t, HaylenXrSessionTarget*, HaylenError* error) noexcept {
     return Contract::fail(error, HAYLEN_RESULT_INVALID, "The runtime \"nativeDemo\" holds no layers.");
 }
 
-HaylenResult ArSession::removeLayer(void* self, std::uint64_t layer, HaylenError* error) noexcept {
-    static_cast<void>(self);
-    static_cast<void>(layer);
+HaylenResult ArSession::removeLayer(void*, std::uint64_t, HaylenError* error) noexcept {
     return Contract::fail(error, HAYLEN_RESULT_INVALID, "The runtime \"nativeDemo\" holds no layers.");
 }
 
@@ -380,107 +368,66 @@ HaylenResult ArSession::locate(void* self, std::uint32_t space, std::uint32_t ba
     return HAYLEN_RESULT_OK;
 }
 
-std::uint32_t ArSession::getBoundsCount(void* self) noexcept {
-    static_cast<void>(self);
+std::uint32_t ArSession::getBoundsCount(void*) noexcept {
     return 0;
 }
 
-HaylenResult ArSession::getBoundsPoint(void* self, std::uint32_t index, HaylenVec2* result, HaylenError* error) noexcept {
-    static_cast<void>(self);
-    static_cast<void>(index);
-    static_cast<void>(result);
+HaylenResult ArSession::getBoundsPoint(void*, std::uint32_t, HaylenVec2*, HaylenError* error) noexcept {
     return Contract::fail(error, HAYLEN_RESULT_INVALID, "The runtime \"nativeDemo\" has no bounds.");
 }
 
 // The person touches the screen of the phone, which reaches the app as touches of the window, so the session has no sources of input of its own.
-std::uint32_t ArSession::getInputCount(void* self) noexcept {
-    static_cast<void>(self);
+std::uint32_t ArSession::getInputCount(void*) noexcept {
     return 0;
 }
 
-HaylenResult ArSession::getInputSource(void* self, std::uint32_t index, HaylenXrSessionInputSource* result, HaylenError* error) noexcept {
-    static_cast<void>(self);
-    static_cast<void>(index);
-    static_cast<void>(result);
+HaylenResult ArSession::getInputSource(void*, std::uint32_t, HaylenXrSessionInputSource*, HaylenError* error) noexcept {
     return Contract::fail(error, HAYLEN_RESULT_INVALID, "The runtime \"nativeDemo\" has no sources of input.");
 }
 
-HaylenResult ArSession::getInputProfile(void* self, std::uint32_t index, HaylenString* result, HaylenError* error) noexcept {
-    static_cast<void>(self);
-    static_cast<void>(index);
-    static_cast<void>(result);
+HaylenResult ArSession::getInputProfile(void*, std::uint32_t, HaylenString*, HaylenError* error) noexcept {
     return Contract::fail(error, HAYLEN_RESULT_INVALID, "The runtime \"nativeDemo\" has no sources of input.");
 }
 
-HaylenResult ArSession::pulse(void* self, std::uint64_t input, float strength, float seconds, HaylenError* error) noexcept {
-    static_cast<void>(self);
-    static_cast<void>(input);
-    static_cast<void>(strength);
-    static_cast<void>(seconds);
+HaylenResult ArSession::pulse(void*, std::uint64_t input, float, float, HaylenError* error) noexcept {
     return Contract::fail(error, HAYLEN_RESULT_INVALID, "The runtime \"nativeDemo\" has no sources of input.");
 }
 
 // The session has no controllers, so it draws no models of them.
-HaylenResult ArSession::requestModels(void* self, const HaylenString* extensions, std::size_t extensionsCount, HaylenError* error) noexcept {
-    static_cast<void>(self);
-    static_cast<void>(extensions);
-    static_cast<void>(extensionsCount);
-    static_cast<void>(error);
+HaylenResult ArSession::requestModels(void*, const HaylenString*, std::size_t, HaylenError*) noexcept {
     return HAYLEN_RESULT_OK;
 }
 
-std::uint32_t ArSession::getModelCount(void* self) noexcept {
-    static_cast<void>(self);
+std::uint32_t ArSession::getModelCount(void*) noexcept {
     return 0;
 }
 
-HaylenResult ArSession::getModel(void* self, std::uint32_t index, HaylenXrSessionModel* result, HaylenError* error) noexcept {
-    static_cast<void>(self);
-    static_cast<void>(index);
-    static_cast<void>(result);
+HaylenResult ArSession::getModel(void*, std::uint32_t, HaylenXrSessionModel*, HaylenError* error) noexcept {
     return Contract::fail(error, HAYLEN_RESULT_INVALID, "The runtime \"nativeDemo\" has no models of controllers.");
 }
 
-HaylenResult ArSession::getModelData(void* self, std::uint64_t model, HaylenBytes* result, HaylenError* error) noexcept {
-    static_cast<void>(self);
-    static_cast<void>(model);
-    static_cast<void>(result);
+HaylenResult ArSession::getModelData(void*, std::uint64_t, HaylenBytes*, HaylenError* error) noexcept {
     return Contract::fail(error, HAYLEN_RESULT_NOT_FOUND, "The runtime \"nativeDemo\" has no models of controllers.");
 }
 
-HaylenResult ArSession::getModelNodeName(void* self, std::uint64_t model, std::uint32_t node, HaylenString* result, HaylenError* error) noexcept {
-    static_cast<void>(self);
-    static_cast<void>(model);
-    static_cast<void>(node);
-    static_cast<void>(result);
+HaylenResult ArSession::getModelNodeName(void*, std::uint64_t, std::uint32_t, HaylenString*, HaylenError* error) noexcept {
     return Contract::fail(error, HAYLEN_RESULT_NOT_FOUND, "The runtime \"nativeDemo\" has no models of controllers.");
 }
 
-HaylenResult ArSession::getModelNode(void* self, std::uint64_t model, std::uint32_t node, HaylenXrSessionModelNode* result, HaylenError* error) noexcept {
-    static_cast<void>(self);
-    static_cast<void>(model);
-    static_cast<void>(node);
-    static_cast<void>(result);
+HaylenResult ArSession::getModelNode(void*, std::uint64_t, std::uint32_t, HaylenXrSessionModelNode*, HaylenError* error) noexcept {
     return Contract::fail(error, HAYLEN_RESULT_NOT_FOUND, "The runtime \"nativeDemo\" has no models of controllers.");
 }
 
 // The session has no controllers, so the action map reads no action through it.
-std::uint32_t ArSession::getActionCount(void* self) noexcept {
-    static_cast<void>(self);
+std::uint32_t ArSession::getActionCount(void*) noexcept {
     return 0;
 }
 
-HaylenResult ArSession::getActionName(void* self, std::uint32_t index, HaylenString* result, HaylenError* error) noexcept {
-    static_cast<void>(self);
-    static_cast<void>(index);
-    static_cast<void>(result);
+HaylenResult ArSession::getActionName(void*, std::uint32_t, HaylenString*, HaylenError* error) noexcept {
     return Contract::fail(error, HAYLEN_RESULT_INVALID, "The runtime \"nativeDemo\" reads no actions of the app itself.");
 }
 
-HaylenResult ArSession::getActionState(void* self, std::uint32_t index, HaylenXrSessionActionState* result, HaylenError* error) noexcept {
-    static_cast<void>(self);
-    static_cast<void>(index);
-    static_cast<void>(result);
+HaylenResult ArSession::getActionState(void*, std::uint32_t, HaylenXrSessionActionState*, HaylenError* error) noexcept {
     return Contract::fail(error, HAYLEN_RESULT_INVALID, "The runtime \"nativeDemo\" reads no actions of the app itself.");
 }
 
@@ -499,13 +446,11 @@ HaylenResult ArSession::getFeature(void* self, std::uint32_t index, HaylenString
 }
 
 // The engine draws the image of the camera into the view behind the world, so the screen shows the view as it is drawn.
-std::uint32_t ArSession::getBlendModeCount(void* self) noexcept {
-    static_cast<void>(self);
+std::uint32_t ArSession::getBlendModeCount(void*) noexcept {
     return 1;
 }
 
-HaylenResult ArSession::getOfferedBlendMode(void* self, std::uint32_t index, std::uint32_t* result, HaylenError* error) noexcept {
-    static_cast<void>(self);
+HaylenResult ArSession::getOfferedBlendMode(void*, std::uint32_t index, std::uint32_t* result, HaylenError* error) noexcept {
     if (index != 0) {
         return Contract::fail(error, HAYLEN_RESULT_INVALID, "The runtime \"nativeDemo\" offers one blend mode, \"opaque\".");
     }
@@ -514,13 +459,11 @@ HaylenResult ArSession::getOfferedBlendMode(void* self, std::uint32_t index, std
     return HAYLEN_RESULT_OK;
 }
 
-std::uint32_t ArSession::getBlendMode(void* self) noexcept {
-    static_cast<void>(self);
+std::uint32_t ArSession::getBlendMode(void*) noexcept {
     return HAYLEN_XR_SESSION_BLEND_MODE_OPAQUE;
 }
 
-HaylenResult ArSession::setBlendMode(void* self, std::uint32_t mode, HaylenError* error) noexcept {
-    static_cast<void>(self);
+HaylenResult ArSession::setBlendMode(void*, std::uint32_t mode, HaylenError* error) noexcept {
     if (mode != HAYLEN_XR_SESSION_BLEND_MODE_OPAQUE) {
         return Contract::fail(error, HAYLEN_RESULT_UNSUPPORTED, "The runtime \"nativeDemo\" shows the image of its camera in the view, so its blend mode is \"opaque\".");
     }
@@ -529,16 +472,11 @@ HaylenResult ArSession::setBlendMode(void* self, std::uint32_t mode, HaylenError
 }
 
 // The room never moves, so the engine keeps the anchors of the app where the app put them.
-HaylenResult ArSession::addAnchor(void* self, const HaylenXrSessionPose* pose, std::uint64_t* result, HaylenError* error) noexcept {
-    static_cast<void>(self);
-    static_cast<void>(pose);
-    static_cast<void>(result);
+HaylenResult ArSession::addAnchor(void*, const HaylenXrSessionPose*, std::uint64_t*, HaylenError* error) noexcept {
     return Contract::fail(error, HAYLEN_RESULT_UNSUPPORTED, "The runtime \"nativeDemo\" keeps its room still, so the engine keeps its anchors where the app put them.");
 }
 
-HaylenResult ArSession::removeAnchor(void* self, std::uint64_t anchor, HaylenError* error) noexcept {
-    static_cast<void>(self);
-    static_cast<void>(anchor);
+HaylenResult ArSession::removeAnchor(void*, std::uint64_t, HaylenError* error) noexcept {
     return Contract::fail(error, HAYLEN_RESULT_INVALID, "The runtime \"nativeDemo\" holds no anchors.");
 }
 
@@ -556,67 +494,46 @@ HaylenResult ArSession::removeHitTest(void* self, std::uint64_t test, HaylenErro
     return HAYLEN_RESULT_OK;
 }
 
-HaylenResult ArSession::getNative(void* self, HaylenString name, std::uint64_t* result, HaylenError* error) noexcept {
-    static_cast<void>(self);
-    static_cast<void>(name);
-    static_cast<void>(result);
+HaylenResult ArSession::getNative(void*, HaylenString, std::uint64_t*, HaylenError* error) noexcept {
     return Contract::fail(error, HAYLEN_RESULT_NOT_FOUND, "The runtime \"nativeDemo\" makes up its room, so it has no handles of the system.");
 }
 
 // The window shows the frame as the engine drew it.
-HaylenResult ArSession::endFrame(void* self, HaylenError* error) noexcept {
-    static_cast<void>(self);
-    static_cast<void>(error);
+HaylenResult ArSession::endFrame(void*, HaylenError*) noexcept {
     return HAYLEN_RESULT_OK;
 }
 
 // The window paces the session, as it paces every frame of the app.
-std::uint32_t ArSession::getFrameRateCount(void* self) noexcept {
-    static_cast<void>(self);
+std::uint32_t ArSession::getFrameRateCount(void*) noexcept {
     return 0;
 }
 
-HaylenResult ArSession::getOfferedFrameRate(void* self, std::uint32_t index, float* result, HaylenError* error) noexcept {
-    static_cast<void>(self);
-    static_cast<void>(index);
-    static_cast<void>(result);
+HaylenResult ArSession::getOfferedFrameRate(void*, std::uint32_t, float*, HaylenError* error) noexcept {
     return Contract::fail(error, HAYLEN_RESULT_INVALID, "The runtime \"nativeDemo\" offers no frame rates, since the window paces its sessions.");
 }
 
-float ArSession::getFrameRate(void* self) noexcept {
-    static_cast<void>(self);
+float ArSession::getFrameRate(void*) noexcept {
     return 0.0F;
 }
 
-HaylenResult ArSession::requestFrameRate(void* self, float rate, HaylenError* error) noexcept {
-    static_cast<void>(self);
-    static_cast<void>(rate);
+HaylenResult ArSession::requestFrameRate(void*, float rate, HaylenError* error) noexcept {
     return Contract::fail(error, HAYLEN_RESULT_UNSUPPORTED, "The runtime \"nativeDemo\" takes no frame rate, since the window paces its sessions. Set the frame rate of the window instead.");
 }
 
-HaylenResult ArSession::requestViewScale(void* self, float scale, HaylenError* error) noexcept {
-    static_cast<void>(self);
-    static_cast<void>(scale);
+HaylenResult ArSession::requestViewScale(void*, float, HaylenError* error) noexcept {
     return Contract::fail(error, HAYLEN_RESULT_UNSUPPORTED, "The runtime \"nativeDemo\" draws its view at the size of the window. Set the pixel density of the window instead.");
 }
 
-float ArSession::getFoveation(void* self) noexcept {
-    static_cast<void>(self);
+float ArSession::getFoveation(void*) noexcept {
     return 0.0F;
 }
 
-HaylenResult ArSession::setFoveation(void* self, float level, HaylenError* error) noexcept {
-    static_cast<void>(self);
-    static_cast<void>(level);
+HaylenResult ArSession::setFoveation(void*, float, HaylenError* error) noexcept {
     return Contract::fail(error, HAYLEN_RESULT_UNSUPPORTED, "The runtime \"nativeDemo\" draws into the window, which no lens blurs, so it has no foveation.");
 }
 
 // The window shows the view as it is drawn, so the session takes no depth of it.
-void ArSession::setDepthRange(void* self, float nearPlane, float farPlane) noexcept {
-    static_cast<void>(self);
-    static_cast<void>(nearPlane);
-    static_cast<void>(farPlane);
-}
+void ArSession::setDepthRange(void*, float, float) noexcept {}
 
 void ArSession::close(void* self) noexcept {
     static_cast<ArSession*>(self)->closing = true;

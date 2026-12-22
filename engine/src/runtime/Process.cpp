@@ -109,7 +109,7 @@ std::optional<std::string_view> Process::start(const Runtime& runtime) {
         return missing;
     }
 
-    (void)*new Process(runtime);
+    static_cast<void>(*new Process(runtime));
     return std::nullopt;
 }
 

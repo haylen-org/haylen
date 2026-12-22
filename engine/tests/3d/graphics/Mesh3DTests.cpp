@@ -73,7 +73,7 @@ TEST_F(Mesh3DTest, PicksTheSizeOfTheIndices) {
     many.positions.resize(65537);
     many.indices = {0, 1, 65536};
     EXPECT_EQ(Mesh3D::create(device, many).getIndexType(), gpu::Device::IndexType::Uint32);
-    EXPECT_THROW((void)Mesh3D::create(device, many, {.indexType = gpu::Device::IndexType::Uint16}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Mesh3D::create(device, many, {.indexType = gpu::Device::IndexType::Uint16})), std::invalid_argument);
 
     MeshData3D unindexed = triangle();
     unindexed.indices.clear();
@@ -233,12 +233,12 @@ TEST_F(Mesh3DTest, RefusesASkinOrMorphTargetsItCannotDeform) {
     skinned.weights = {{1.0F, 0.0F, 0.0F, 0.0F}, {1.0F, 0.0F, 0.0F, 0.0F}, {1.0F, 0.0F, 0.0F, 0.0F}};
     const animation3d::SkinWeights3D skin(4, std::vector<std::uint16_t>(12, 0), {1.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F}, 1);
     const animation3d::MorphTargets3D morphs(4, {{.name = "a", .vertices = {3}, .positions = {{1.0F, 0.0F, 0.0F}}}});
-    EXPECT_THROW((void)Mesh3D::create(device, skinned, {.skinWeights = &skin}), std::invalid_argument);
-    EXPECT_THROW((void)Mesh3D::create(device, triangle(), {.morphTargets = &morphs}), std::invalid_argument);
-    EXPECT_THROW((void)Mesh3D::create(device, skinned, {.dynamic = true}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Mesh3D::create(device, skinned, {.skinWeights = &skin})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Mesh3D::create(device, triangle(), {.morphTargets = &morphs})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Mesh3D::create(device, skinned, {.dynamic = true})), std::invalid_argument);
 
     skinned.weights[1] = {};
-    EXPECT_THROW((void)Mesh3D::create(device, skinned), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Mesh3D::create(device, skinned)), std::invalid_argument);
 }
 
 // A closed mesh keeps its shadow volume: three copies of each triangle with its normal, the triangles themselves and a quad for each edge, the 12 triangles and 18 edges of a box, while an open mesh, a dynamic one and one without the option keep none.
@@ -257,7 +257,7 @@ TEST_F(Mesh3DTest, KeepsTheShadowVolumeOfAClosedMesh) {
         EXPECT_EQ(std::string_view(error.what()), "A mesh that keeps a shadow volume must be closed, but an edge of it borders one triangle alone.");
     }
 
-    EXPECT_THROW((void)Mesh3D::create(device, Primitives3D::box({}), {.dynamic = true, .shadowVolume = true}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Mesh3D::create(device, Primitives3D::box({}), {.dynamic = true, .shadowVolume = true})), std::invalid_argument);
 }
 
 } // namespace haylen::graphics3d

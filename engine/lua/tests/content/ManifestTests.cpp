@@ -99,7 +99,7 @@ class ManifestTest : public ::testing::Test {
         changed.insert(changed.end(), signature.begin(), signature.end());
         changed.insert(changed.end(), manifest.begin() + static_cast<std::ptrdiff_t>(size + haylen::content::VerifyingKey::kSignatureSize), manifest.end());
         try {
-            (void)haylen::content::Manifest::read(std::move(changed), trusted);
+            static_cast<void>(haylen::content::Manifest::read(std::move(changed), trusted));
             ADD_FAILURE() << "The envelope must be rejected with \"" << message << "\"";
         } catch (const haylen::content::Error& error) {
             EXPECT_EQ(error.getCode(), code);
@@ -143,7 +143,7 @@ TEST_F(ManifestTest, ReadsBackWhatItSigned) {
 TEST_F(ManifestTest, RejectsUntrustedAndBrokenSignatures) {
     const std::vector<std::uint8_t> bytes = write();
     const haylen::content::SigningKey other(test::ReleaseFixture::makeKey(102));
-    expectCode(haylen::content::Error::Code::ManifestSignatureInvalid, [&] { (void)haylen::content::Manifest::read(bytes, std::vector{other.getVerifyingKey()}); });
+    expectCode(haylen::content::Error::Code::ManifestSignatureInvalid, [&] { static_cast<void>(haylen::content::Manifest::read(bytes, std::vector{other.getVerifyingKey()})); });
 
     // Every byte before the catalog is signed, so changing any of them makes the manifest unreadable.
     const std::size_t catalogSize = makeCatalog("content/maps/island.tmj").size();
@@ -151,14 +151,14 @@ TEST_F(ManifestTest, RejectsUntrustedAndBrokenSignatures) {
         std::vector<std::uint8_t> changed = bytes;
         changed[index] ^= 0x04;
         try {
-            (void)haylen::content::Manifest::read(std::move(changed), trusted);
+            static_cast<void>(haylen::content::Manifest::read(std::move(changed), trusted));
             ADD_FAILURE() << "A change at byte " << index << " went unnoticed.";
         } catch (const haylen::content::Error&) {}
     }
 
     for (std::size_t size = 0; size < bytes.size(); size += 11) {
         try {
-            (void)haylen::content::Manifest::read(std::vector<std::uint8_t>(bytes.begin(), bytes.begin() + static_cast<std::ptrdiff_t>(size)), trusted);
+            static_cast<void>(haylen::content::Manifest::read(std::vector<std::uint8_t>(bytes.begin(), bytes.begin() + static_cast<std::ptrdiff_t>(size)), trusted));
             ADD_FAILURE() << "A manifest cut at " << size << " bytes was read.";
         } catch (const haylen::content::Error&) {}
     }
@@ -168,15 +168,15 @@ TEST_F(ManifestTest, RejectsChangedCatalogs) {
     std::vector<std::uint8_t> changed = write();
     changed.back() ^= 0x01;
     const haylen::content::Manifest manifest = haylen::content::Manifest::read(changed, trusted);
-    expectCode(haylen::content::Error::Code::CatalogAuthenticationFailed, [&] { (void)manifest.decryptCatalog(keys); });
+    expectCode(haylen::content::Error::Code::CatalogAuthenticationFailed, [&] { static_cast<void>(manifest.decryptCatalog(keys)); });
 
     std::vector<std::uint8_t> longer = write();
     longer.push_back(0);
-    expectCode(haylen::content::Error::Code::CorruptManifest, [&] { (void)haylen::content::Manifest::read(longer, trusted); });
+    expectCode(haylen::content::Error::Code::CorruptManifest, [&] { static_cast<void>(haylen::content::Manifest::read(longer, trusted)); });
 
     haylen::content::KeyRing other;
     other.add(test::ReleaseFixture::makeKey(2));
-    expectCode(haylen::content::Error::Code::UnknownKeyId, [&] { (void)haylen::content::Manifest::read(write(), trusted).decryptCatalog(other); });
+    expectCode(haylen::content::Error::Code::UnknownKeyId, [&] { static_cast<void>(haylen::content::Manifest::read(write(), trusted).decryptCatalog(other)); });
 }
 
 TEST_F(ManifestTest, KeepsEachDomainToItsOwnFiles) {
@@ -185,10 +185,10 @@ TEST_F(ManifestTest, KeepsEachDomainToItsOwnFiles) {
     EXPECT_EQ(decrypt(haylen::content::Manifest::Domain::App, "source/main.lua", haylen::content::Delivery::Required), 1U);
     EXPECT_EQ(decrypt(haylen::content::Manifest::Domain::App, "plugins/ads/source/init.lua", haylen::content::Delivery::Required), 1U);
     EXPECT_EQ(decrypt(haylen::content::Manifest::Domain::Content, "content/a.png", haylen::content::Delivery::OnDemand), 1U);
-    expectCode(haylen::content::Error::Code::CorruptCatalog, [&] { (void)decrypt(haylen::content::Manifest::Domain::App, "content/a.png", haylen::content::Delivery::Required); });
-    expectCode(haylen::content::Error::Code::CorruptCatalog, [&] { (void)decrypt(haylen::content::Manifest::Domain::App, "source/level.lua", haylen::content::Delivery::OnDemand); });
-    expectCode(haylen::content::Error::Code::CorruptCatalog, [&] { (void)decrypt(haylen::content::Manifest::Domain::Content, "source/main.lua", haylen::content::Delivery::Required); });
-    expectCode(haylen::content::Error::Code::CorruptCatalog, [&] { (void)decrypt(haylen::content::Manifest::Domain::Content, "haylen.json", haylen::content::Delivery::Required); });
+    expectCode(haylen::content::Error::Code::CorruptCatalog, [&] { static_cast<void>(decrypt(haylen::content::Manifest::Domain::App, "content/a.png", haylen::content::Delivery::Required)); });
+    expectCode(haylen::content::Error::Code::CorruptCatalog, [&] { static_cast<void>(decrypt(haylen::content::Manifest::Domain::App, "source/level.lua", haylen::content::Delivery::OnDemand)); });
+    expectCode(haylen::content::Error::Code::CorruptCatalog, [&] { static_cast<void>(decrypt(haylen::content::Manifest::Domain::Content, "source/main.lua", haylen::content::Delivery::Required)); });
+    expectCode(haylen::content::Error::Code::CorruptCatalog, [&] { static_cast<void>(decrypt(haylen::content::Manifest::Domain::Content, "haylen.json", haylen::content::Delivery::Required)); });
 }
 
 TEST_F(ManifestTest, KeepsLuaBytecodeToTheModulesOfTheAppDomain) {
@@ -201,16 +201,16 @@ TEST_F(ManifestTest, KeepsLuaBytecodeToTheModulesOfTheAppDomain) {
     EXPECT_EQ(haylen::content::Manifest::read(write(app, makeCatalog("source/main.lua")), trusted).getEnvelope().luaAbi, kLuaAbi);
 
     for (const char* path : {"haylen.json", "source/notes.txt", "plugins/ads/plugin.json", "plugins/ads/main.lua", "plugins/source/init.lua"}) {
-        expectCode(haylen::content::Error::Code::CorruptCatalog, [&] { (void)decrypt(app, path); });
+        expectCode(haylen::content::Error::Code::CorruptCatalog, [&] { static_cast<void>(decrypt(app, path)); });
     }
 
     EXPECT_FALSE(haylen::content::Manifest::isLuaModule("content/script.lua")) << "Only the source folders of the app and its plugins hold modules.";
 
     haylen::content::Manifest::Envelope content = makeEnvelope(haylen::content::Manifest::Domain::Content);
     content.luaAbi = kLuaAbi;
-    expectCode(haylen::content::Error::Code::CorruptCatalog, [&] { (void)decrypt(content, "content/script.lua"); });
+    expectCode(haylen::content::Error::Code::CorruptCatalog, [&] { static_cast<void>(decrypt(content, "content/script.lua")); });
     app.luaAbi.clear();
-    expectCode(haylen::content::Error::Code::CorruptCatalog, [&] { (void)decrypt(app, "source/main.lua"); });
+    expectCode(haylen::content::Error::Code::CorruptCatalog, [&] { static_cast<void>(decrypt(app, "source/main.lua")); });
 }
 
 TEST_F(ManifestTest, KeepsCompiledCodeToTheSourceFolderOfTheAppDomain) {
@@ -218,10 +218,10 @@ TEST_F(ManifestTest, KeepsCompiledCodeToTheSourceFolderOfTheAppDomain) {
     EXPECT_EQ(decrypt(haylen::content::Manifest::Domain::App, "source/tiny/main.tinyc"), 1U);
 
     for (const char* path : {"haylen.json", "source/main.lua", "plugins/tiny/source/main.tinyc"}) {
-        expectCode(haylen::content::Error::Code::CorruptCatalog, [&] { (void)decrypt(haylen::content::Manifest::Domain::App, path); });
+        expectCode(haylen::content::Error::Code::CorruptCatalog, [&] { static_cast<void>(decrypt(haylen::content::Manifest::Domain::App, path)); });
     }
 
-    expectCode(haylen::content::Error::Code::CorruptCatalog, [&] { (void)decrypt(haylen::content::Manifest::Domain::Content, "content/main.tinyc"); });
+    expectCode(haylen::content::Error::Code::CorruptCatalog, [&] { static_cast<void>(decrypt(haylen::content::Manifest::Domain::Content, "content/main.tinyc")); });
 }
 
 TEST_F(ManifestTest, ChecksTheCompatibilityOfTheApp) {
@@ -257,16 +257,16 @@ TEST_F(ManifestTest, ChecksTheCompatibilityOfTheApp) {
 TEST_F(ManifestTest, RejectsInvalidEnvelopes) {
     haylen::content::Manifest::Envelope envelope = makeEnvelope();
     envelope.profile = "Desktop";
-    EXPECT_THROW((void)write(envelope, makeCatalog("content/a.png")), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(write(envelope, makeCatalog("content/a.png"))), std::invalid_argument);
     envelope = makeEnvelope();
     envelope.profile.clear();
-    EXPECT_THROW((void)write(envelope, makeCatalog("content/a.png")), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(write(envelope, makeCatalog("content/a.png"))), std::invalid_argument);
     envelope = makeEnvelope();
     envelope.minimumAppBuild = 10;
-    EXPECT_THROW((void)write(envelope, makeCatalog("content/a.png")), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(write(envelope, makeCatalog("content/a.png"))), std::invalid_argument);
     envelope = makeEnvelope();
     envelope.luaAbi = "Lua 5.5";
-    EXPECT_THROW((void)write(envelope, makeCatalog("content/a.png")), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(write(envelope, makeCatalog("content/a.png"))), std::invalid_argument);
 }
 
 TEST_F(ManifestTest, KeepsTheRulesOfASignedEnvelope) {
@@ -294,8 +294,8 @@ TEST_F(ManifestTest, NeverAcceptsAnOlderGeneration) {
 
     EXPECT_TRUE(read.offersUpdate(2, haylen::content::Digest::of(test::TestFiles::bytes("older"))));
     EXPECT_FALSE(read.offersUpdate(3, manifest.getId()));
-    expectCode(haylen::content::Error::Code::ManifestRollbackRejected, [&] { (void)read.offersUpdate(4, haylen::content::Digest::of(test::TestFiles::bytes("newer"))); });
-    expectCode(haylen::content::Error::Code::ManifestRollbackRejected, [&] { (void)read.offersUpdate(3, haylen::content::Digest::of(test::TestFiles::bytes("same generation"))); });
+    expectCode(haylen::content::Error::Code::ManifestRollbackRejected, [&] { static_cast<void>(read.offersUpdate(4, haylen::content::Digest::of(test::TestFiles::bytes("newer")))); });
+    expectCode(haylen::content::Error::Code::ManifestRollbackRejected, [&] { static_cast<void>(read.offersUpdate(3, haylen::content::Digest::of(test::TestFiles::bytes("same generation")))); });
 
     haylen::content::ChannelDescriptor other = read;
     other.generation = 4;
@@ -307,13 +307,13 @@ TEST_F(ManifestTest, VerifiesChannelDescriptors) {
     const haylen::content::ChannelDescriptor descriptor{.application = haylen::content::Manifest::identifyApplication("com.haylen.app.tests"), .channel = "beta", .generation = 12, .manifest = haylen::content::Digest::of(test::TestFiles::bytes("manifest"))};
     const std::vector<std::uint8_t> bytes = haylen::content::ChannelWriter::write(descriptor, signingKey);
     const haylen::content::SigningKey other(test::ReleaseFixture::makeKey(102));
-    expectCode(haylen::content::Error::Code::ManifestSignatureInvalid, [&] { (void)haylen::content::ChannelDescriptor::read(bytes, std::vector{other.getVerifyingKey()}); });
+    expectCode(haylen::content::Error::Code::ManifestSignatureInvalid, [&] { static_cast<void>(haylen::content::ChannelDescriptor::read(bytes, std::vector{other.getVerifyingKey()})); });
 
     for (std::size_t index = 0; index < bytes.size(); ++index) {
         std::vector<std::uint8_t> changed = bytes;
         changed[index] ^= 0x01;
         try {
-            (void)haylen::content::ChannelDescriptor::read(changed, trusted);
+            static_cast<void>(haylen::content::ChannelDescriptor::read(changed, trusted));
             ADD_FAILURE() << "A change at byte " << index << " went unnoticed.";
         } catch (const haylen::content::Error&) {}
     }

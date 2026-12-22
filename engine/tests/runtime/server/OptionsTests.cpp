@@ -30,7 +30,7 @@ class OptionsTest : public ::testing::Test {
     // The sentence of the error that the command line raises, or an empty text when it raises none.
     [[nodiscard]] std::string failure(const std::vector<std::string_view>& commandLine) const {
         try {
-            (void)parse(commandLine);
+            static_cast<void>(parse(commandLine));
         } catch (const std::invalid_argument& error) {
             return error.what();
         }

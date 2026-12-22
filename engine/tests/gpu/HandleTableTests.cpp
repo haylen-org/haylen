@@ -15,13 +15,13 @@ namespace haylen::gpu {
 TEST(HandleTableTest, KeepsTheIdsOfDestroyedRecordsAwayFromTheirSlotPastManyReuses) {
     HandleTable<std::string> table("image");
     const std::uint64_t first = table.add("first");
-    (void)table.remove(first);
+    static_cast<void>(table.remove(first));
 
     std::uint64_t latest = 0;
     for (int reuse = 0; reuse < 5000; ++reuse) {
         latest = table.add("next");
         ASSERT_EQ(table.find(first), nullptr);
-        (void)table.remove(latest);
+        static_cast<void>(table.remove(latest));
     }
 
     latest = table.add("last");
@@ -41,7 +41,7 @@ TEST(HandleTableTest, NamesNoRecordWithIdZeroOrAnIdItNeverGave) {
     EXPECT_FALSE(table.remove(0).has_value());
 
     try {
-        (void)table.get(id + 1);
+        static_cast<void>(table.get(id + 1));
         FAIL() << "A missing record was found.";
     } catch (const ContractError& error) {
         EXPECT_EQ(error.getRule(), ContractError::Rule::MissingObject);

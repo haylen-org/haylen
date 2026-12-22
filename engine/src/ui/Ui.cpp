@@ -247,7 +247,7 @@ void Ui::stop(core::Engine& engine) {
     messageView.reset();
     if (host) {
         for (const ui::GuiHost::Mounted& entry : host->getGuis()) {
-            (void)entry.gui->detach();
+            static_cast<void>(entry.gui->detach());
         }
     }
 
@@ -1235,7 +1235,7 @@ std::string Ui::addTheme(core::Engine& engine, const core::JsonReader& definitio
     for (const auto& [name, file] : theme.getFontFiles()) {
         if (!library.findFamily(name)) {
             const text::FontFamily::Faces faces{.regular = engine.getAssets().load<std::shared_ptr<text::Font>>("font", file), .systemFonts = library.getSystemFonts()};
-            (void)library.addFamily(name, std::make_shared<text::FontFamily>(faces), pluginLifetime);
+            static_cast<void>(library.addFamily(name, std::make_shared<text::FontFamily>(faces), pluginLifetime));
         }
     }
 

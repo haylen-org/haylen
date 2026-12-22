@@ -218,8 +218,8 @@ TEST_F(AudioTapTest, ClosesOnRequestAndOnceNothingHoldsIt) {
         taps.push_back(mixer.tapMaster(16));
     }
 
-    EXPECT_THROW((void)mixer.tapMaster(16), std::length_error);
-    EXPECT_THROW((void)mixer.tapMaster(0), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(mixer.tapMaster(16)), std::length_error);
+    EXPECT_THROW(static_cast<void>(mixer.tapMaster(0)), std::invalid_argument);
 
     const std::weak_ptr<Tap> released = taps.back();
     taps.pop_back();

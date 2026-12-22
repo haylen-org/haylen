@@ -101,7 +101,7 @@ class ContractRegistryTest : public ::testing::Test {
             const double ratio = count == 0 ? 0.0 : static_cast<double>(total) / count;
             const bool complete = total == static_cast<std::int64_t>(strokes) * count;
             const Painted round{.strokes = total, .painters = count, .label = label, .ratio = ratio, .complete = complete, .position = {2.0F, 3.0F}, .tint = {0.25F, 0.5F, 0.75F, 1.0F}, .next = nullptr};
-            (void)Painted::emit(EventsClient(eventsObject), paintedType, round, "");
+            static_cast<void>(Painted::emit(EventsClient(eventsObject), paintedType, round, ""));
             return count;
         }
 
@@ -155,8 +155,8 @@ TEST_F(ContractRegistryTest, KeepsThePaintersOfPluginsUntilTheirOwnersEndOrTheyA
     EXPECT_EQ(resultOf([&] { painters.remove(second); }), HAYLEN_RESULT_STALE);
 
     // A painter without its object and a painter under an owner that ended are refused, and nothing of them stays.
-    EXPECT_EQ(resultOf([&] { (void)painters.add(test::PainterClient(), 0); }), HAYLEN_RESULT_INVALID);
-    EXPECT_EQ(resultOf([&] { (void)painters.add(owned.getClient(), owner); }), HAYLEN_RESULT_STALE);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(painters.add(test::PainterClient(), 0)); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(painters.add(owned.getClient(), owner)); }), HAYLEN_RESULT_STALE);
     EXPECT_EQ(painters.paintAll(1, "none"), 0U);
 
     // A place that a removed painter left takes the next painter under a handle of its own.
@@ -225,7 +225,7 @@ TEST_F(ContractRegistryTest, PublishesTheEventOfTheDescriptionToCppAndToTheContr
     // clang-format on
 
     Brush brush;
-    (void)painters.add(brush.getClient(), 0);
+    static_cast<void>(painters.add(brush.getClient(), 0));
     EXPECT_EQ(painters.paintAll(4, "round"), 1U);
 
     ASSERT_EQ(fields.size(), 7U);

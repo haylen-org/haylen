@@ -80,10 +80,10 @@ TEST_F(LaunchStackTest, KeepsNativeAccessOnlyWhileEveryLauncherHasIt) {
     stack.push(std::make_shared<io::MemoryPackage>("second"), makeLaunch(true, ReturnOverlayStyle().panel));
     EXPECT_FALSE(stack.hasNativeAccess());
 
-    (void)stack.pop();
+    static_cast<void>(stack.pop());
     EXPECT_FALSE(stack.hasNativeAccess());
 
-    (void)stack.pop();
+    static_cast<void>(stack.pop());
     EXPECT_TRUE(stack.hasNativeAccess());
 }
 
@@ -103,7 +103,7 @@ TEST_F(LaunchStackTest, RestoresTheColorsOfTheHoldOnNestedReturns) {
 }
 
 TEST_F(LaunchStackTest, RefusesAReturnWhenNoAppLaunchedTheAppThatPlays) {
-    EXPECT_THROW((void)stack.pop(), std::logic_error);
+    EXPECT_THROW(static_cast<void>(stack.pop()), std::logic_error);
 }
 
 } // namespace haylen::platform

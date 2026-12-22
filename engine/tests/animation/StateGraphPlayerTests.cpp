@@ -171,7 +171,7 @@ TEST_F(StateGraphPlayerTest, ExplainsBadGraphsAndTargets) {
     // clang-format off
     const auto error = [](const char* description) {
         try {
-            (void)parse(description);
+            static_cast<void>(parse(description));
         } catch (const std::invalid_argument& failure) {
             return std::string(failure.what());
         }

@@ -200,8 +200,8 @@ class Animator2DPluginsTest : public ::testing::Test {
 
     Animator2DPluginsTest() : fixture(makeFiles()) {
         haylen::core::Engine& engine = fixture.engine();
-        (void)engine.getClient<haylen::animation::TracksClient>().add("test.glow", glow.getClient(), 0);
-        (void)engine.getClient<haylen::animation::BlendNodesClient>().add("test.stride", stride.getClient(), 0);
+        static_cast<void>(engine.getClient<haylen::animation::TracksClient>().add("test.glow", glow.getClient(), 0));
+        static_cast<void>(engine.getClient<haylen::animation::BlendNodesClient>().add("test.stride", stride.getClient(), 0));
     }
 
     [[nodiscard]] static std::map<std::string, std::string> makeFiles() {

@@ -95,7 +95,7 @@ TEST_F(ByteReaderTest, RefusesReadsPastTheEndAndKeepsItsPosition) {
     const std::vector<std::byte> bytes{std::byte{1}, std::byte{2}, std::byte{3}};
     ByteReader reader(bytes);
     reader.skip(1);
-    EXPECT_EQ(refusalOf(reader, [](ByteReader& target) { (void)target.readInteger<std::uint32_t>(); }), "The read of 4 bytes at byte 1 passes the end of the message of 3 bytes.");
+    EXPECT_EQ(refusalOf(reader, [](ByteReader& target) { static_cast<void>(target.readInteger<std::uint32_t>()); }), "The read of 4 bytes at byte 1 passes the end of the message of 3 bytes.");
     EXPECT_EQ(reader.getPosition(), 1U);
     EXPECT_EQ(refusalOf(reader, [](ByteReader& target) { target.setPosition(4); }), "The position 4 lies past the end of the message of 3 bytes.");
     reader.setPosition(3);
@@ -105,13 +105,13 @@ TEST_F(ByteReaderTest, RefusesReadsPastTheEndAndKeepsItsPosition) {
 TEST_F(ByteReaderTest, RefusesIntegersOfVariableLengthThatEndEarlyOrOverflow) {
     const std::vector<std::byte> open{std::byte{0x80}, std::byte{0x80}};
     ByteReader early(open);
-    EXPECT_EQ(refusalOf(early, [](ByteReader& target) { (void)target.readVarint(); }), "The message ends inside the integer of variable length at byte 0.");
+    EXPECT_EQ(refusalOf(early, [](ByteReader& target) { static_cast<void>(target.readVarint()); }), "The message ends inside the integer of variable length at byte 0.");
     EXPECT_EQ(early.getPosition(), 0U);
 
     std::vector<std::byte> tooLong(10, std::byte{0xFF});
     tooLong.push_back(std::byte{0x01});
     ByteReader overflowing(tooLong);
-    EXPECT_EQ(refusalOf(overflowing, [](ByteReader& target) { (void)target.readVarint(); }), "The integer of variable length at byte 0 holds more than 64 bits.");
+    EXPECT_EQ(refusalOf(overflowing, [](ByteReader& target) { static_cast<void>(target.readVarint()); }), "The integer of variable length at byte 0 holds more than 64 bits.");
 }
 
 TEST_F(ByteReaderTest, WritesAndReadsWithoutAllocatingOnceWarm) {
@@ -131,7 +131,7 @@ TEST_F(ByteReaderTest, WritesAndReadsWithoutAllocatingOnceWarm) {
     ByteReader reader(writer.getBytes());
     float total = 0.0F;
     while (reader.getRemaining() > 0) {
-        (void)reader.readVarint();
+        static_cast<void>(reader.readVarint());
         total += reader.readFloat();
     }
 

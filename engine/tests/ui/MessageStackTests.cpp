@@ -68,7 +68,7 @@ TEST_F(MessageStackTest, MakesMessagesWaitWhileTheStackIsFull) {
 
     // Once the first message is gone, the waiting one takes the room it left in the frame after.
     stack.beginFrame();
-    (void)place(keys[1], MessageStack::Position::Bottom, 50.0F, 2.0, 2);
+    static_cast<void>(place(keys[1], MessageStack::Position::Bottom, 50.0F, 2.0, 2));
     EXPECT_FALSE(place(keys[2], MessageStack::Position::Bottom, 50.0F, 3.0, 2, false).has_value());
     stack.beginFrame();
     EXPECT_EQ(place(keys[1], MessageStack::Position::Bottom, 50.0F, 2.0, 2), 0.0F);

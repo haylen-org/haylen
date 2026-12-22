@@ -91,7 +91,7 @@ TEST_F(Track3DTest, AnyCursorFindsTheSameKey) {
         EXPECT_EQ(warm[0], sample(track, time)) << time;
     }
 
-    EXPECT_THROW((void)track.findKey(std::nanf(""), cursor), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(track.findKey(std::nanf(""), cursor)), std::invalid_argument);
 }
 
 // A cubic spline follows the formula of glTF with its tangents in units per second, reaches its keys exactly, and moves on smoothly as time grows.
@@ -196,7 +196,7 @@ TEST_F(Track3DTest, TrimsKeepTheCurveBetweenTheirEnds) {
     const Track3D part = steps.trimmed(0.5F, 1.0F);
     EXPECT_EQ(sample(part, 0.0F), 1.0F);
     EXPECT_EQ(sample(part, 0.5F), 2.0F);
-    EXPECT_THROW((void)steps.trimmed(1.0F, 0.5F), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(steps.trimmed(1.0F, 0.5F)), std::invalid_argument);
 }
 
 // Resampling writes keys at a fixed rate that end exactly at the end, and optimizing takes away the keys that a line between the kept ones gives back within the tolerance.
@@ -206,7 +206,7 @@ TEST_F(Track3DTest, ResamplesAndOptimizesWithinTheTolerance) {
     EXPECT_EQ(keys.getInterpolation(), animation::Interpolation::Linear);
     EXPECT_EQ(keys.getKeyCount(), 31U);
     EXPECT_EQ(keys.getEndTime(), 1.0F);
-    EXPECT_THROW((void)spline.resampled(1e30F, 0.0F, 1.0F), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(spline.resampled(1e30F, 0.0F, 1.0F)), std::invalid_argument);
 
     const Track3D fewer = keys.optimized(0.01F);
     EXPECT_LT(fewer.getKeyCount(), keys.getKeyCount());
@@ -238,7 +238,7 @@ TEST_F(Track3DTest, QuantizesWithinHalfAStep) {
         EXPECT_LE(std::abs(decoded[index] - values[index]), steps.getQuantizationError() * 1.001F + 1e-6F) << index;
     }
 
-    EXPECT_THROW((void)Track3D({.property = "visible", .type = Track3D::Type::Boolean, .interpolation = animation::Interpolation::Step, .times = {0.0F}, .values = {1.0F}}).quantized(), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Track3D({.property = "visible", .type = Track3D::Type::Boolean, .interpolation = animation::Interpolation::Step, .times = {0.0F}, .values = {1.0F}}).quantized()), std::invalid_argument);
 }
 
 // A track relative to a reference subtracts positions, divides scales and turns rotations back, so adding it over the reference gives the track again.
@@ -247,7 +247,7 @@ TEST_F(Track3DTest, BecomesRelativeToAReference) {
     EXPECT_EQ(sampleAll(position.relativeTo(std::vector<float>{1.0F, 2.0F, 3.0F}), 1.0F), (std::vector<float>{1.0F, 0.0F, 0.0F}));
     const Track3D scale({.target = "Hips", .property = "scale", .type = Track3D::Type::Vec3, .times = {0.0F}, .values = {2.0F, 4.0F, 1.0F}});
     EXPECT_EQ(sampleAll(scale.relativeTo(std::vector<float>{2.0F, 2.0F, 1.0F}), 0.0F), (std::vector<float>{1.0F, 2.0F, 1.0F}));
-    EXPECT_THROW((void)scale.relativeTo(std::vector<float>{0.0F, 1.0F, 1.0F}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(scale.relativeTo(std::vector<float>{0.0F, 1.0F, 1.0F})), std::invalid_argument);
 
     const math::Quat base = math::Quat::fromAxisAngle(math::Vec3::up(), 0.4F);
     const math::Quat turned = math::Quat::fromAxisAngle(math::Vec3::up(), 1.0F);

@@ -202,8 +202,8 @@ TEST_F(ThemeTokenTest, ReadsTheTokensOfAThemeFile) {
     ASSERT_TRUE(compact.getElevation(2).has_value());
     EXPECT_FLOAT_EQ(compact.getElevation(2)->key.y, 4.0F);
 
-    EXPECT_THROW((void)readTheme(R"({"name": "wrong", "tokens": {"space": {"huge": 4}}})"), std::invalid_argument);
-    EXPECT_THROW((void)readTheme(R"({"name": "wrong", "colors": {"accent": "palette.missing"}})"), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(readTheme(R"({"name": "wrong", "tokens": {"space": {"huge": 4}}})")), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(readTheme(R"({"name": "wrong", "colors": {"accent": "palette.missing"}})")), std::invalid_argument);
 }
 
 // Forced colors draw every color role of the theme in one of the colors the system forces, by the meaning of the role.

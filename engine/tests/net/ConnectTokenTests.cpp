@@ -57,9 +57,9 @@ TEST_F(ConnectTokenTest, RefusesATokenThatItsKeyDidNotSign) {
 }
 
 TEST_F(ConnectTokenTest, RefusesClaimsOutOfTheirRanges) {
-    EXPECT_THROW((void)ConnectToken::sign("", 0, {}, keys.secretKey), std::invalid_argument);
-    EXPECT_THROW((void)ConnectToken::sign(std::string(ConnectToken::kMaxServerSize + 1, 's'), 0, {}, keys.secretKey), std::invalid_argument);
-    EXPECT_THROW((void)ConnectToken::sign("eu-1", 0, std::vector<std::byte>(ConnectToken::kMaxDataSize + 1), keys.secretKey), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(ConnectToken::sign("", 0, {}, keys.secretKey)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(ConnectToken::sign(std::string(ConnectToken::kMaxServerSize + 1, 's'), 0, {}, keys.secretKey)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(ConnectToken::sign("eu-1", 0, std::vector<std::byte>(ConnectToken::kMaxDataSize + 1), keys.secretKey)), std::invalid_argument);
 
     const std::vector<std::byte> largest = ConnectToken::sign(std::string(ConnectToken::kMaxServerSize, 's'), 0, std::vector<std::byte>(ConnectToken::kMaxDataSize), keys.secretKey);
     EXPECT_EQ(largest.size(), ConnectToken::kMaxSize);

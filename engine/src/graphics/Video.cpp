@@ -297,7 +297,7 @@ void Video::update(double seconds, bool running) {
             try {
                 if (shared->decoder.getInfo().width == 0) {
                     ExternalTexture::Frame& probe = shared->spare.empty() ? shared->spare.emplace_back() : shared->spare.back();
-                    (void)readFrame(shared->decoder, probe);
+                    static_cast<void>(readFrame(shared->decoder, probe));
                     return;
                 }
 
@@ -483,7 +483,7 @@ void Video::updateClocked() {
     }
 
     if (shared->info.channels > 0 && shared->sound) {
-        (void)readAudio(decoder, shared->samples, time);
+        static_cast<void>(readAudio(decoder, shared->samples, time));
         pushSound(*shared);
     }
 

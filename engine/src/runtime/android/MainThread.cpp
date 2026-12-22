@@ -19,7 +19,7 @@ void MainThread::dispatch(std::function<void()> task) {
         throw std::runtime_error("The main thread of Android took no work, so the work of the plugin does not run.");
     }
 
-    (void)work.release();
+    static_cast<void>(work.release());
 }
 
 void MainThread::run(jlong work) {

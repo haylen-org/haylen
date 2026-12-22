@@ -114,8 +114,8 @@ TEST_P(GpuSurfaceTest, DrawsIntoSurfacesBeyondTheWindow) {
     EXPECT_FALSE(device().isLost());
 
     // Only a surface that "addSurface" made and that is still there goes away, never the window, which is the surface 0.
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device().removeSurface(board); }), gpu::ContractError::Rule::Surface);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device().removeSurface(0); }), gpu::ContractError::Rule::Surface);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device().removeSurface(board)); }), gpu::ContractError::Rule::Surface);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device().removeSurface(0)); }), gpu::ContractError::Rule::Surface);
 }
 
 // A surface comes between the passes of a frame, as the window of an output that opens while the app draws does, and takes the swapchain passes of that frame.

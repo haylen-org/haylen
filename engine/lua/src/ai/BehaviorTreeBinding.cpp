@@ -384,13 +384,13 @@ int BehaviorTreeBinding::getNodeCount(lua_State* L) {
 }
 
 int BehaviorTreeBinding::getBlackboard(lua_State* L) {
-    (void)lua::Userdata::check<Scripted>(L, 1);
+    static_cast<void>(lua::Userdata::check<Scripted>(L, 1));
     lua::Userdata::pushField(L, 1, "blackboard");
     return 1;
 }
 
 int BehaviorTreeBinding::setBlackboard(lua_State* L) {
-    (void)lua::Userdata::check<Scripted>(L, 1);
+    static_cast<void>(lua::Userdata::check<Scripted>(L, 1));
     luaL_checktype(L, 3, LUA_TTABLE);
     lua::Userdata::setField(L, 1, "blackboard", 3);
     return 0;

@@ -567,9 +567,9 @@ void AnimatorComponent2D::Entry::advancePlayback(Playback& played, float step, c
     }
 
     if (played.sync && step > 0.0F) {
-        (void)played.fading->follow(played.player->getShare());
+        static_cast<void>(played.fading->follow(played.player->getShare()));
     } else {
-        (void)played.fading->advance(step);
+        static_cast<void>(played.fading->advance(step));
     }
 
     played.fade += step;
@@ -694,7 +694,7 @@ void AnimatorComponent2D::Entry::advanceTree(float step) {
 
     for (const std::unique_ptr<TreeLeaf>& leaf : treeLeaves) {
         if (leaf->shows && leaf->leader != nullptr && step > 0.0F) {
-            (void)leaf->player->follow(leaf->leader->player->getShare());
+            static_cast<void>(leaf->player->follow(leaf->leader->player->getShare()));
         }
     }
 }

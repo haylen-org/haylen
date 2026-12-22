@@ -18,7 +18,7 @@ class RichTextMarkupTest : public ::testing::Test {
 
     [[nodiscard]] static std::string errorOf(const std::string& markup) {
         try {
-            (void)RichText::parse(markup);
+            static_cast<void>(RichText::parse(markup));
         } catch (const std::invalid_argument& error) {
             return error.what();
         }

@@ -144,7 +144,7 @@ void LocalizationPlugin::beginFrame(core::Engine& engine, const core::Plugin::St
     // Text in the new language shows in the next frame, also in an app that redraws on change.
     const std::string previous = std::exchange(announced, catalog.getLanguage());
     engine.requestRedraw();
-    (void)CatalogsClient::LanguageChanged::emit(core::EventsClient(eventsObject), languageChangedType, {.language = announced, .previous = previous, .next = nullptr}, "");
+    static_cast<void>(CatalogsClient::LanguageChanged::emit(core::EventsClient(eventsObject), languageChangedType, {.language = announced, .previous = previous, .next = nullptr}, ""));
 }
 
 std::vector<std::string> LocalizationPlugin::getLanguageFiles(std::string_view folder) const {

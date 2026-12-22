@@ -64,29 +64,29 @@ TEST_F(JsonReaderTest, ReadsTheValuesOfADocument) {
 
 // Each refusal names the file, the key with the items of its lists and what the value needs, and shows what was given.
 TEST_F(JsonReaderTest, RefusesAWrongValueWithTheFileAndTheKey) {
-    EXPECT_EQ(refusal([this] { (void)reader.at("layers").item(1).at("name").readText(); }), "The key \"layers[1].name\" of \"effects/fire.json\" needs a text, not 4.");
-    EXPECT_EQ(refusal([this] { (void)reader.at("emitter").at("tint").readNumber(); }), "The key \"emitter.tint\" of \"effects/fire.json\" needs a number, not \"#FF8800\".");
-    EXPECT_EQ(refusal([this] { (void)reader.at("emitter").at("life").readInteger(); }), "The key \"emitter.life\" of \"effects/fire.json\" needs a whole number, not 1.5.");
-    EXPECT_EQ(refusal([this] { (void)reader.at("emitter").at("rate").readName<ProcessMode>(); }), "The key \"emitter.rate\" of \"effects/fire.json\" needs \"inherit\", \"pausable\", \"whenPaused\", \"always\" or \"disabled\", not 30.");
-    EXPECT_EQ(refusal([this] { (void)reader.at("emitter").at("speed"); }), "The file \"effects/fire.json\" lacks the key \"emitter.speed\".");
-    EXPECT_EQ(refusal([this] { (void)reader.at("layers").item(2); }), "The key \"layers\" of \"effects/fire.json\" holds 2 items, so it has no item 2.");
-    EXPECT_EQ(refusal([this] { (void)reader.at("emitter").requireObject({"rate", "life"}); }), "The key \"emitter\" of \"effects/fire.json\" has the unknown key \"burst\". It takes \"rate\" or \"life\".");
-    EXPECT_EQ(refusal([this] { (void)reader.at("emitter").requireObject({"a", "b", "c", "d", "e", "f", "g", "h", "i"}); }), "The key \"emitter\" of \"effects/fire.json\" has the unknown key \"burst\".");
-    EXPECT_EQ(refusal([this] { (void)reader.at("emitter").readNumber("tint", 0.0); }), "The key \"emitter.tint\" of \"effects/fire.json\" needs a number, not \"#FF8800\".");
-    EXPECT_EQ(refusal([this] { (void)reader.at("depth").readWhole<std::int8_t>(); }), "The key \"depth\" of \"effects/fire.json\" needs a whole number from -128 to 127, not 300.");
-    EXPECT_EQ(refusal([this] { (void)reader.at("count").requireList(); }), "The key \"count\" of \"effects/fire.json\" needs a list, not 3.0.");
-    EXPECT_EQ(refusal([this] { (void)reader.section("count"); }), "The key \"count\" of \"effects/fire.json\" needs an object, not 3.0.");
-    EXPECT_EQ(refusal([this] { (void)reader.at("emitter").at("life").readFloat(0.0F, 1.0F); }), "The key \"emitter.life\" of \"effects/fire.json\" needs a number from 0 to 1, not 1.5.");
-    EXPECT_EQ(refusal([this] { (void)reader.at("emitter").at("life").readFloat(2.0F, std::numeric_limits<float>::max()); }), "The key \"emitter.life\" of \"effects/fire.json\" needs a number of 2 or more, not 1.5.");
-    EXPECT_NE(refusal([] { (void)JsonReader::parse("{\"a\": }", "effects/fire.json"); }).find("line 1"), std::string::npos);
+    EXPECT_EQ(refusal([this] { static_cast<void>(reader.at("layers").item(1).at("name").readText()); }), "The key \"layers[1].name\" of \"effects/fire.json\" needs a text, not 4.");
+    EXPECT_EQ(refusal([this] { static_cast<void>(reader.at("emitter").at("tint").readNumber()); }), "The key \"emitter.tint\" of \"effects/fire.json\" needs a number, not \"#FF8800\".");
+    EXPECT_EQ(refusal([this] { static_cast<void>(reader.at("emitter").at("life").readInteger()); }), "The key \"emitter.life\" of \"effects/fire.json\" needs a whole number, not 1.5.");
+    EXPECT_EQ(refusal([this] { static_cast<void>(reader.at("emitter").at("rate").readName<ProcessMode>()); }), "The key \"emitter.rate\" of \"effects/fire.json\" needs \"inherit\", \"pausable\", \"whenPaused\", \"always\" or \"disabled\", not 30.");
+    EXPECT_EQ(refusal([this] { static_cast<void>(reader.at("emitter").at("speed")); }), "The file \"effects/fire.json\" lacks the key \"emitter.speed\".");
+    EXPECT_EQ(refusal([this] { static_cast<void>(reader.at("layers").item(2)); }), "The key \"layers\" of \"effects/fire.json\" holds 2 items, so it has no item 2.");
+    EXPECT_EQ(refusal([this] { static_cast<void>(reader.at("emitter").requireObject({"rate", "life"})); }), "The key \"emitter\" of \"effects/fire.json\" has the unknown key \"burst\". It takes \"rate\" or \"life\".");
+    EXPECT_EQ(refusal([this] { static_cast<void>(reader.at("emitter").requireObject({"a", "b", "c", "d", "e", "f", "g", "h", "i"})); }), "The key \"emitter\" of \"effects/fire.json\" has the unknown key \"burst\".");
+    EXPECT_EQ(refusal([this] { static_cast<void>(reader.at("emitter").readNumber("tint", 0.0)); }), "The key \"emitter.tint\" of \"effects/fire.json\" needs a number, not \"#FF8800\".");
+    EXPECT_EQ(refusal([this] { static_cast<void>(reader.at("depth").readWhole<std::int8_t>()); }), "The key \"depth\" of \"effects/fire.json\" needs a whole number from -128 to 127, not 300.");
+    EXPECT_EQ(refusal([this] { static_cast<void>(reader.at("count").requireList()); }), "The key \"count\" of \"effects/fire.json\" needs a list, not 3.0.");
+    EXPECT_EQ(refusal([this] { static_cast<void>(reader.section("count")); }), "The key \"count\" of \"effects/fire.json\" needs an object, not 3.0.");
+    EXPECT_EQ(refusal([this] { static_cast<void>(reader.at("emitter").at("life").readFloat(0.0F, 1.0F)); }), "The key \"emitter.life\" of \"effects/fire.json\" needs a number from 0 to 1, not 1.5.");
+    EXPECT_EQ(refusal([this] { static_cast<void>(reader.at("emitter").at("life").readFloat(2.0F, std::numeric_limits<float>::max())); }), "The key \"emitter.life\" of \"effects/fire.json\" needs a number of 2 or more, not 1.5.");
+    EXPECT_NE(refusal([] { static_cast<void>(JsonReader::parse("{\"a\": }", "effects/fire.json")); }).find("line 1"), std::string::npos);
 }
 
 // A table that a script hands a function of the engine is named by that function, since it has no file.
 TEST_F(JsonReaderTest, RefusesAWrongValueOfATableWithTheFunction) {
     const JsonReader table = JsonReader::fromTable(document, "particles.newEffect");
-    EXPECT_EQ(refusal([&table] { (void)table.at("layers").item(1).at("name").readText(); }), "The key \"layers[1].name\" of the table of \"particles.newEffect\" needs a text, not 4.");
-    EXPECT_EQ(refusal([&table] { (void)table.at("emitter").at("speed"); }), "The table of \"particles.newEffect\" lacks the key \"emitter.speed\".");
-    EXPECT_EQ(refusal([&table] { (void)table.at("count").requireList(); }), "The key \"count\" of the table of \"particles.newEffect\" needs a list, not 3.0.");
+    EXPECT_EQ(refusal([&table] { static_cast<void>(table.at("layers").item(1).at("name").readText()); }), "The key \"layers[1].name\" of the table of \"particles.newEffect\" needs a text, not 4.");
+    EXPECT_EQ(refusal([&table] { static_cast<void>(table.at("emitter").at("speed")); }), "The table of \"particles.newEffect\" lacks the key \"emitter.speed\".");
+    EXPECT_EQ(refusal([&table] { static_cast<void>(table.at("count").requireList()); }), "The key \"count\" of the table of \"particles.newEffect\" needs a list, not 3.0.");
 }
 
 } // namespace haylen::core

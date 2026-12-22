@@ -38,7 +38,7 @@ int SessionBinding::addSessionRequest(lua_State* L) {
     HaylenOwner owner = 0;
     haylen::core::Connection connection = lua::ContractValues::makeOwner(L, listener.owner, owner);
     try {
-        (void)getClient(L).addRequest(request, owner);
+        static_cast<void>(getClient(L).addRequest(request, owner));
     } catch (...) {
         connection.disconnect();
         throw;

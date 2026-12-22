@@ -51,7 +51,7 @@ TEST_F(BytecodeCompilerTest, CompilesModulesIntoBytecodeThatKeepsTheirNamesAndLi
 
 TEST_F(BytecodeCompilerTest, NamesTheModuleAndTheLineOfASyntaxError) {
     try {
-        (void)lua::content::BytecodeCompiler().compile("local menu = {}\nlocal = 1\n", "source/scenes/menu.lua");
+        static_cast<void>(lua::content::BytecodeCompiler().compile("local menu = {}\nlocal = 1\n", "source/scenes/menu.lua"));
         FAIL() << "A module that does not compile must fail.";
     } catch (const std::invalid_argument& error) {
         EXPECT_NE(std::string(error.what()).find("The Lua module \"source/scenes/menu.lua\" does not compile: source/scenes/menu.lua:2:"), std::string::npos) << error.what();

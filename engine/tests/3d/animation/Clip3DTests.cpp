@@ -41,7 +41,7 @@ class Clip3DTest : public ::testing::Test {
     // The problem of the read error that the clip of the first animation of a document throws, or nothing for a document that makes a clip.
     [[nodiscard]] static std::optional<gltf::ReadError::Problem> problemOf(const gltf::Document& document) {
         try {
-            (void)Clip3D::fromGltf(document, 0);
+            static_cast<void>(Clip3D::fromGltf(document, 0));
         } catch (const gltf::ReadError& error) {
             return error.getProblem();
         }
@@ -74,7 +74,7 @@ TEST_F(Clip3DTest, SamplesEveryTrackIntoOneBuffer) {
     EXPECT_FALSE(clip.findTrack("Lamp", "position").has_value());
     EXPECT_EQ(clip.getEvents()[0].data.at("foot"), "left");
     EXPECT_EQ(sample(clip, 0.5F), (std::vector<float>{1.0F, 1.0F, 0.0F, 3.0F, 1.0F}));
-    EXPECT_THROW((void)clip.getValueOffset(3), std::out_of_range);
+    EXPECT_THROW(static_cast<void>(clip.getValueOffset(3)), std::out_of_range);
 
     std::vector<float> values(clip.getValueCount());
     std::vector<std::size_t> cursors(clip.getTracks().size());
@@ -129,7 +129,7 @@ TEST_F(Clip3DTest, ReadsTheAnimationsOfAGltfFile) {
     EXPECT_EQ(morph.getTracks()[0].getTarget(), "Quad");
     EXPECT_EQ(morph.getTracks()[0].getComponentCount(), 2U);
     EXPECT_EQ(sample(morph, 0.0F), (std::vector<float>{0.0F, 1.0F}));
-    EXPECT_THROW((void)Clip3D::fromGltf(document, 1), std::out_of_range);
+    EXPECT_THROW(static_cast<void>(Clip3D::fromGltf(document, 1)), std::out_of_range);
 }
 
 // The pointers of `KHR_animation_pointer` key the property of the node, the camera, the light or the material that they name, a camera and a light on every node that holds them and a material as one track named after its pointer, while a pointer that no clip keys stays out of the clip.
@@ -169,7 +169,7 @@ TEST_F(Clip3DTest, RefusesHostileGltfAnimations) {
     gltf::Document document = read("character.glb");
     document.animations[0].channels[0].sampler = 9;
     try {
-        (void)Clip3D::fromGltf(document, 0);
+        static_cast<void>(Clip3D::fromGltf(document, 0));
         ADD_FAILURE() << "The clip of a channel without its sampler was made.";
     } catch (const gltf::ReadError& error) {
         EXPECT_EQ(error.getProblem(), gltf::ReadError::Problem::InvalidIndex);
@@ -205,7 +205,7 @@ TEST_F(Clip3DTest, EditsReturnNewClips) {
     ASSERT_EQ(part.getEvents().size(), 1U);
     EXPECT_EQ(part.getEvents()[0].time, 0.25F);
     EXPECT_EQ(numbers(part, 0.0F), numbers(clip, 0.5F));
-    EXPECT_THROW((void)clip.trimmed(0.5F, 2.0F), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(clip.trimmed(0.5F, 2.0F)), std::invalid_argument);
 
     const Clip3D twice = clip.joined(clip.renamed("again"));
     EXPECT_EQ(twice.getName(), "walk");
@@ -238,14 +238,14 @@ TEST_F(Clip3DTest, MakesAdditiveClipsAndMorphSequences) {
     const Clip3D additive = clip.toAdditive(clip, 0.0F);
     EXPECT_EQ(sample(additive, 0.0F), (std::vector<float>{0.0F, 0.0F, 0.0F, 0.0F, 0.0F}));
     EXPECT_EQ(sample(additive, 0.5F), (std::vector<float>{1.0F, 0.0F, 0.0F, 2.0F, 1.0F}));
-    EXPECT_THROW((void)clip.toAdditive(Clip3D({.name = "empty"}), 0.0F), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(clip.toAdditive(Clip3D({.name = "empty"}), 0.0F)), std::invalid_argument);
 
     const Clip3D sequence = Clip3D::fromMorphSequence({.name = "talk", .target = "Face", .targetCount = 3, .framesPerSecond = 2.0F});
     EXPECT_EQ(sequence.getDuration(), 1.5F);
     EXPECT_EQ(sample(sequence, 0.5F), (std::vector<float>{0.0F, 1.0F, 0.0F}));
     EXPECT_EQ(sample(sequence, 1.25F), (std::vector<float>{0.5F, 0.0F, 0.5F}));
     EXPECT_EQ(sample(sequence, 1.5F), (std::vector<float>{1.0F, 0.0F, 0.0F}));
-    EXPECT_THROW((void)Clip3D::fromMorphSequence({.name = "talk", .target = "Face", .targetCount = 0}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Clip3D::fromMorphSequence({.name = "talk", .target = "Face", .targetCount = 0})), std::invalid_argument);
 }
 
 } // namespace haylen::animation3d

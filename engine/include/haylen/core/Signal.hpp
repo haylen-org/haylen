@@ -257,20 +257,24 @@ template <typename... Args> class Signal final {
     }
 
     // A once slot disconnects as it is called, so its queued call keeps it alive, while the queued calls of other slots are skipped once they disconnected.
-    static Slot deferTo([[maybe_unused]] FrameQueue& queue, [[maybe_unused]] Slot slot, [[maybe_unused]] bool once) {
-        if constexpr (hasCopyableArguments()) {
-            // clang-format off
-            return [&queue, shared = std::make_shared<Slot>(std::move(slot)), once](Args... args) {
-                queue.post([weak = std::weak_ptr<Slot>(shared), held = once ? shared : nullptr, values = std::make_tuple(std::decay_t<Args>(args)...)] {
-                    if (const std::shared_ptr<Slot> target = weak.lock()) {
-                        std::apply(*target, values);
-                    }
-                });
-            };
-            // clang-format on
-        } else {
-            throw std::logic_error("This signal passes arguments by mutable reference, so it cannot deliver them later.");
-        }
+    static Slot deferTo(FrameQueue& queue, Slot slot, bool once)
+        requires(hasCopyableArguments())
+    {
+        // clang-format off
+        return [&queue, shared = std::make_shared<Slot>(std::move(slot)), once](Args... args) {
+            queue.post([weak = std::weak_ptr<Slot>(shared), held = once ? shared : nullptr, values = std::make_tuple(std::decay_t<Args>(args)...)] {
+                if (const std::shared_ptr<Slot> target = weak.lock()) {
+                    std::apply(*target, values);
+                }
+            });
+        };
+        // clang-format on
+    }
+
+    static Slot deferTo(FrameQueue&, Slot, bool)
+        requires(!hasCopyableArguments())
+    {
+        throw std::logic_error("This signal passes arguments by mutable reference, so it cannot deliver them later.");
     }
 
     std::shared_ptr<State> state;

@@ -412,7 +412,7 @@ void QuicConnection::writeStream(std::int64_t stream, std::span<const std::byte>
 void QuicConnection::resetStream(std::int64_t stream, std::uint64_t code) {
     outgoing.erase(stream);
     if (connection) {
-        (void)ngtcp2_conn_shutdown_stream(connection.get(), 0, stream, code);
+        static_cast<void>(ngtcp2_conn_shutdown_stream(connection.get(), 0, stream, code));
     }
 }
 
@@ -535,7 +535,7 @@ int QuicConnection::receiveStreamData(ngtcp2_conn* conn, std::uint32_t flags, st
     return platform::BoundaryGuard::run(__func__, NGTCP2_ERR_CALLBACK_FAILURE, [&] {
         auto* self = static_cast<QuicConnection*>(user);
         self->listener.streamData(stream, std::as_bytes(std::span(data, size)), (flags & NGTCP2_STREAM_DATA_FLAG_FIN) != 0);
-        (void)ngtcp2_conn_extend_max_stream_offset(conn, stream, size);
+        static_cast<void>(ngtcp2_conn_extend_max_stream_offset(conn, stream, size));
         ngtcp2_conn_extend_max_offset(conn, size);
         return 0;
     });

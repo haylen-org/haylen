@@ -29,7 +29,7 @@ class NativeCallsTest : public ::testing::Test {
   protected:
     // Opens a screen of the shop and keeps its result.
     static void openPaywall(test::EngineFixture& fixture, std::optional<Bridge::Result>& result) {
-        (void)fixture.engine().getScreens().open("shop", "paywall", {.json = core::Json::object()}, {}, [&result](Bridge::Result value) { result = std::move(value); });
+        static_cast<void>(fixture.engine().getScreens().open("shop", "paywall", {.json = core::Json::object()}, {}, [&result](Bridge::Result value) { result = std::move(value); }));
     }
 };
 
@@ -38,7 +38,7 @@ TEST_F(NativeCallsTest, AnswersTheCallsAndScreensOfAPlatformWithoutNativeParts) 
     std::optional<Bridge::Result> call;
     std::optional<Bridge::Result> screen;
 
-    (void)fixture.engine().getPlatform().call("store.purchase", {.json = core::Json::object()}, [&call](Bridge::Result value) { call = std::move(value); });
+    static_cast<void>(fixture.engine().getPlatform().call("store.purchase", {.json = core::Json::object()}, [&call](Bridge::Result value) { call = std::move(value); }));
     openPaywall(fixture, screen);
     fixture.frames(3);
 
@@ -59,7 +59,7 @@ TEST_F(NativeCallsTest, HandsACallToTheNativePartsWithItsBuffersAndViews) {
     const std::vector<std::byte> header{std::byte{1}, std::byte{2}};
     const core::Json params{{"frame", varn::dataview::DataViewJson::write(frame)}, {"header", {{"$bytes", 0}}}};
 
-    (void)fixture.engine().getPlatform().call("camera.show", {.json = params, .buffers = {header}}, {});
+    static_cast<void>(fixture.engine().getPlatform().call("camera.show", {.json = params, .buffers = {header}}, {}));
 
     ASSERT_EQ(fixture.device().getPlatformCalls().size(), 1U);
     const headless::Device::PlatformCall& received = fixture.device().getPlatformCalls().front();
@@ -92,7 +92,7 @@ TEST_F(NativeCallsTest, HandsTheEventsOfTheEngineToNativeListeners) {
 
     const core::AppError::Frame frame{.source = "source/main.lua", .line = 3, .function = "main chunk", .kind = core::AppError::Frame::Kind::Main};
     const core::AppError error("The level broke.", {.message = "The level broke.", .file = "source/main.lua", .line = 3, .frames = {frame}});
-    (void)fixture.engine().getEvents().emit(core::Engine::AppErrorRaised{.error = error, .phase = "frame"});
+    static_cast<void>(fixture.engine().getEvents().emit(core::Engine::AppErrorRaised{.error = error, .phase = "frame"}));
 
     ASSERT_EQ(fixture.device().getNativeDeliveries().size(), 1U);
     const headless::Device::NativeDelivery& delivered = fixture.device().getNativeDeliveries().front();
@@ -105,7 +105,7 @@ TEST_F(NativeCallsTest, HandsTheEventsOfTheEngineToNativeListeners) {
 
     replies.removeListener(listener);
     fixture.frames(1);
-    (void)fixture.engine().getEvents().emit(core::Engine::AppErrorRaised{.error = core::AppError("The level broke again."), .phase = "frame"});
+    static_cast<void>(fixture.engine().getEvents().emit(core::Engine::AppErrorRaised{.error = core::AppError("The level broke again."), .phase = "frame"}));
     EXPECT_EQ(fixture.device().getNativeDeliveries().size(), 1U);
     EXPECT_THROW(replies.removeListener(listener), core::ContractError);
 }

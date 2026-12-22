@@ -3,11 +3,11 @@
 #if !TARGET_OS_OSX
 namespace haylen::platform::apple {
 
-// The system of visionOS shows no launch screen, so nothing covers its window.
-void Splash::cover(UIViewController* root) {
 #if TARGET_OS_VISION
-    static_cast<void>(root);
+// The system of visionOS shows no launch screen, so nothing covers its window.
+void Splash::cover(UIViewController*) {}
 #else
+void Splash::cover(UIViewController* root) {
     NSString* name = [NSBundle.mainBundle objectForInfoDictionaryKey:@"UILaunchStoryboardName"];
     if (name == nil || [NSBundle.mainBundle pathForResource:name ofType:@"storyboardc"] == nil) {
         return;
@@ -21,8 +21,8 @@ void Splash::cover(UIViewController* root) {
     view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     [root.view addSubview:view];
     [launch didMoveToParentViewController:root];
-#endif
 }
+#endif
 
 void Splash::end(float fadeOutSeconds) {
     UIViewController* cover = launch;

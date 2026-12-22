@@ -22,7 +22,7 @@ std::uint64_t Gamepads::add(Virtual gamepad, core::Lifetime owner) {
 }
 
 void Gamepads::remove(std::uint64_t id) {
-    (void)require(id);
+    static_cast<void>(require(id));
     entries.erase(id);
 
     const std::scoped_lock lock(mutex);
@@ -48,7 +48,7 @@ bool Gamepads::contains(std::uint64_t id) const noexcept {
 }
 
 std::optional<std::size_t> Gamepads::findGamepad(std::uint64_t id) const {
-    (void)require(id);
+    static_cast<void>(require(id));
     for (std::size_t index = 0; index < holders.size(); ++index) {
         if (holders[index].entry == id) {
             return index;

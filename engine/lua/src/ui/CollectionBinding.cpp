@@ -75,7 +75,7 @@ void CollectionBinding::pushValue(lua_State* L, const haylen::ui::Gui& gui, cons
 
 void CollectionBinding::setValue(lua_State* L, const haylen::ui::Gui& gui, const haylen::ui::Collection& collection, const char* field, int value) {
     const int stored = value == 0 ? 0 : lua_absindex(L, value);
-    (void)pushEntry(L, gui, collection, true);
+    static_cast<void>(pushEntry(L, gui, collection, true));
     if (stored == 0) {
         lua_pushnil(L);
     } else {
@@ -182,7 +182,7 @@ void CollectionBinding::prune(lua_State* L, const haylen::ui::Gui& gui) {
 }
 
 void CollectionBinding::push(lua_State* L, const std::shared_ptr<haylen::ui::Gui>& gui, haylen::ui::Collection& collection) {
-    (void)pushEntry(L, *gui, collection, true);
+    static_cast<void>(pushEntry(L, *gui, collection, true));
     if (lua_getfield(L, -1, "handle") == LUA_TUSERDATA) {
         lua_remove(L, -2);
         return;
@@ -210,7 +210,7 @@ std::shared_ptr<haylen::ui::Gui> CollectionBinding::checkGui(lua_State* L) {
 }
 
 haylen::ui::Collection& CollectionBinding::check(lua_State* L) {
-    (void)checkGui(L);
+    static_cast<void>(checkGui(L));
     return *lua::Userdata::check<Handle>(L, 1).collection;
 }
 

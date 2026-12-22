@@ -103,7 +103,7 @@ void Utf8::append(std::string& output, char32_t codePoint) {
 std::size_t Utf8::countCodePoints(std::string_view text) noexcept {
     std::size_t count = 0;
     for (std::size_t offset = 0; offset < text.size();) {
-        (void)decode(text, offset);
+        static_cast<void>(decode(text, offset));
         ++count;
     }
 
@@ -113,7 +113,7 @@ std::size_t Utf8::countCodePoints(std::string_view text) noexcept {
 std::size_t Utf8::getOffset(std::string_view text, std::size_t index) noexcept {
     std::size_t offset = 0;
     for (std::size_t count = 0; count < index && offset < text.size(); ++count) {
-        (void)decode(text, offset);
+        static_cast<void>(decode(text, offset));
     }
 
     return offset;

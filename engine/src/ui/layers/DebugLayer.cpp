@@ -76,7 +76,7 @@ bool DebugLayer::handlePointer(const PointerEvent& event) {
         const bool taken = isOnWindow(event.position);
         pointers.push_back({.device = event.device, .id = event.id, .taken = taken});
         if (taken) {
-            (void)guiLayer.handlePointer(event);
+            static_cast<void>(guiLayer.handlePointer(event));
         }
 
         return taken;
@@ -89,14 +89,14 @@ bool DebugLayer::handlePointer(const PointerEvent& event) {
         }
 
         if (pointer.taken) {
-            (void)guiLayer.handlePointer(event);
+            static_cast<void>(guiLayer.handlePointer(event));
         }
 
         return pointer.taken;
     }
 
     if (event.kind == Kind::Wheel && isOnWindow(event.position)) {
-        (void)guiLayer.handlePointer(event);
+        static_cast<void>(guiLayer.handlePointer(event));
         return true;
     }
 
@@ -116,7 +116,7 @@ bool DebugLayer::handleKey(const KeyEvent& event) {
         }
 
         keys.push_back(event.key);
-        (void)guiLayer.handleKey(event);
+        static_cast<void>(guiLayer.handleKey(event));
         return true;
     }
 
@@ -128,7 +128,7 @@ bool DebugLayer::handleKey(const KeyEvent& event) {
         keys.erase(held);
     }
 
-    (void)guiLayer.handleKey(event);
+    static_cast<void>(guiLayer.handleKey(event));
     return true;
 }
 
@@ -137,7 +137,7 @@ bool DebugLayer::handleText(const TextEvent& event) {
         return false;
     }
 
-    (void)guiLayer.handleText(event);
+    static_cast<void>(guiLayer.handleText(event));
     return true;
 }
 
@@ -153,7 +153,7 @@ bool DebugLayer::handleAction(const ActionEvent& event) {
         }
 
         actions.push_back(event.action);
-        (void)guiLayer.handleAction(event);
+        static_cast<void>(guiLayer.handleAction(event));
         return true;
     }
 
@@ -162,7 +162,7 @@ bool DebugLayer::handleAction(const ActionEvent& event) {
     }
 
     actions.erase(held);
-    (void)guiLayer.handleAction(event);
+    static_cast<void>(guiLayer.handleAction(event));
     return true;
 }
 

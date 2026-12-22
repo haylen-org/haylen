@@ -147,22 +147,22 @@ TEST_F(NativePartServicesTest, KeepsOneNamedHandlerForEachMethodUntilItsOwnerEnd
     core::LifetimesClient lifetimes = fixture.engine().getClient<core::LifetimesClient>();
     const HaylenOwner owner = lifetimes.create({});
     const BridgeHandlersClient handlers = fixture.engine().getClient<BridgeHandlersClient>();
-    (void)handlers.add("maps.route", first.getClient(), owner);
+    static_cast<void>(handlers.add("maps.route", first.getClient(), owner));
 
     try {
-        (void)handlers.add("maps.route", second.getClient(), 0);
+        static_cast<void>(handlers.add("maps.route", second.getClient(), 0));
         FAIL() << "A second handler took a method that has one.";
     } catch (const core::ContractError& error) {
         EXPECT_EQ(error.getResult(), HAYLEN_RESULT_INVALID);
         EXPECT_STREQ(error.what(), "The method \"maps.route\" has a handler already. Each method holds one handler.");
     }
 
-    EXPECT_THROW((void)handlers.add("", second.getClient(), 0), core::ContractError);
+    EXPECT_THROW(static_cast<void>(handlers.add("", second.getClient(), 0)), core::ContractError);
     EXPECT_THROW(getReplies(fixture).emit({.name = "", .payload = "{}"}), core::ContractError);
 
     lifetimes.end(owner);
     const HaylenHandle added = handlers.add("maps.route", second.getClient(), 0);
-    (void)fixture.engine().getPlatform().call("maps.route", {.json = core::Json::object()}, {});
+    static_cast<void>(fixture.engine().getPlatform().call("maps.route", {.json = core::Json::object()}, {}));
 
     EXPECT_TRUE(first.calls.empty());
     EXPECT_EQ(second.calls.size(), 1U);
@@ -204,7 +204,7 @@ TEST_F(NativePartServicesTest, OpensAScreenWithAnOpenerOfTheContract) {
     const HaylenHandle added = openers.add("shop", "paywall", opener.getClient(), 0);
     std::optional<Bridge::Result> result;
 
-    (void)fixture.engine().getScreens().open("shop", "paywall", {.json = core::Json::object()}, {}, [&result](Bridge::Result value) { result = std::move(value); });
+    static_cast<void>(fixture.engine().getScreens().open("shop", "paywall", {.json = core::Json::object()}, {}, [&result](Bridge::Result value) { result = std::move(value); }));
     fixture.frames(2);
     ASSERT_EQ(opener.opened.size(), 1U);
     getReplies(fixture).finishScreen({.id = opener.opened.front(), .ok = true, .value = R"({"bought": true})"});
@@ -233,8 +233,8 @@ TEST_F(NativePartServicesTest, PushesTheFramesAndSamplesOfAPluginIntoItsStreams)
     EXPECT_NE(Process::getCurrent().getPluginStreams().findVideo("camera", "preview"), nullptr);
     EXPECT_NE(Process::getCurrent().getPluginStreams().findAudio("microphone", "input"), nullptr);
     EXPECT_THROW(video.push({.pixels = pixels, .width = 2, .height = 2, .stride = 8}), core::ContractError);
-    EXPECT_THROW((void)audio.push(std::as_bytes(std::span(samples).first(3))), core::ContractError);
-    EXPECT_THROW((void)streams.openVideo({.plugin = "camera", .name = "preview", .format = StreamsClient::PixelFormat::Bgra8}), core::ContractError);
+    EXPECT_THROW(static_cast<void>(audio.push(std::as_bytes(std::span(samples).first(3)))), core::ContractError);
+    EXPECT_THROW(static_cast<void>(streams.openVideo({.plugin = "camera", .name = "preview", .format = StreamsClient::PixelFormat::Bgra8})), core::ContractError);
 }
 
 // A plugin hears through its callback that the engine let go of the buffer of a frame that a newer one replaced, and of a frame that the stream refuses before the error reaches it.

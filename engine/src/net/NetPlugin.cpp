@@ -191,13 +191,13 @@ void NetPlugin::publishEvents(WebSocket& socket) {
     const std::string url = socket.getUrl();
     // clang-format off
     socket.opened.connect([this, url, &socket] {
-        (void)SocketsClient::WebSocketConnected::emit(events, connectedType, {.url = url, .protocol = socket.getProtocol(), .next = nullptr}, "");
+        static_cast<void>(SocketsClient::WebSocketConnected::emit(events, connectedType, {.url = url, .protocol = socket.getProtocol(), .next = nullptr}, ""));
     });
     socket.disconnected.connect([this, url](int code, std::string_view reason) {
-        (void)SocketsClient::WebSocketDisconnected::emit(events, disconnectedType, {.url = url, .code = code, .reason = reason, .next = nullptr}, "");
+        static_cast<void>(SocketsClient::WebSocketDisconnected::emit(events, disconnectedType, {.url = url, .code = code, .reason = reason, .next = nullptr}, ""));
     });
     socket.reconnecting.connect([this, url](int attempt, float delay) {
-        (void)SocketsClient::WebSocketReconnecting::emit(events, reconnectingType, {.url = url, .attempt = attempt, .delay = delay, .next = nullptr}, "");
+        static_cast<void>(SocketsClient::WebSocketReconnecting::emit(events, reconnectingType, {.url = url, .attempt = attempt, .delay = delay, .next = nullptr}, ""));
     });
     // clang-format on
 }

@@ -38,7 +38,7 @@ class ModelBenchmark final {
         BenchmarkTable::printTitles("Step");
         BenchmarkTable::printValue("File size in MiB", std::format("{:.1f}", static_cast<double>(file.size()) / (1024.0 * 1024.0)));
 
-        BenchmarkTable::measure("Open: container, JSON, shape and links", 10, [&file] { (void)gltf::Reader::open(file, "grid.glb"); });
+        BenchmarkTable::measure("Open: container, JSON, shape and links", 10, [&file] { static_cast<void>(gltf::Reader::open(file, "grid.glb")); });
         // clang-format off
         BenchmarkTable::measure("Open and load the buffers", 10, [&file] {
             gltf::Reader reader = gltf::Reader::open(file, "grid.glb");
@@ -59,7 +59,7 @@ class ModelBenchmark final {
         }
 
         BenchmarkTable::addRow("Rules of the data, one pass over 1M vertices", rules);
-        BenchmarkTable::measure("Read the positions as floats", 10, [&document] { (void)gltf::AccessorReader::readFloats(document, 0); });
+        BenchmarkTable::measure("Read the positions as floats", 10, [&document] { static_cast<void>(gltf::AccessorReader::readFloats(document, 0)); });
         const bool loaded = measureLoads(file);
         measureMeshTools();
         return loaded ? 0 : 1;
@@ -95,7 +95,7 @@ class ModelBenchmark final {
         BenchmarkTable::addRow("Load the model, cold", cold);
         {
             const graphics3d::Model3D held = assets.load<graphics3d::Model3D>("model3d", "grid.glb");
-            BenchmarkTable::measure("Load the model, warm", 1000, [&assets] { (void)assets.load<graphics3d::Model3D>("model3d", "grid.glb"); });
+            BenchmarkTable::measure("Load the model, warm", 1000, [&assets] { static_cast<void>(assets.load<graphics3d::Model3D>("model3d", "grid.glb")); });
         }
 
         engine.frame(kFrameSeconds);
@@ -133,15 +133,15 @@ class ModelBenchmark final {
         BenchmarkTable::printValue("Triangles of the sphere", std::to_string(sphere.getIndexCount() / 3));
         BenchmarkTable::printValue("Triangles of the small sphere", std::to_string(small.getIndexCount() / 3));
 
-        BenchmarkTable::measure("Weld the vertices of the sphere", 5, [&sphere] { (void)MeshTools3D::weld(sphere, {}); });
-        BenchmarkTable::measure("Simplify the sphere to a quarter", 5, [&sphere] { (void)MeshTools3D::simplify(sphere, {.ratio = 0.25F, .maxError = 0.01F}); });
-        BenchmarkTable::measure("Generate 3 levels of detail of the sphere", 5, [&sphere] { (void)MeshTools3D::generateLods(sphere, {.levels = 3}); });
-        BenchmarkTable::measure("Order the sphere for the GPU", 5, [&sphere] { (void)MeshTools3D::optimize(sphere); });
-        BenchmarkTable::measure("Split the sphere into meshlets", 5, [&sphere] { (void)MeshTools3D::buildMeshlets(sphere); });
-        BenchmarkTable::measure("Sample 100000 points on the sphere", 5, [&sphere] { (void)MeshTools3D::samplePoints(sphere, {.count = 100000}); });
-        BenchmarkTable::measure("Subdivide the small sphere twice by Loop", 5, [&small] { (void)MeshTools3D::subdivide(small, MeshTools3D::Subdivision::Loop, 2); });
-        BenchmarkTable::measure("Convex hull of the corners of the sphere", 5, [&sphere] { (void)MeshTools3D::convexHull(sphere.positions); });
-        BenchmarkTable::measure("Unwrap a lightmap of the small sphere", 3, [&small] { (void)MeshTools3D::unwrap(small, {}); });
+        BenchmarkTable::measure("Weld the vertices of the sphere", 5, [&sphere] { static_cast<void>(MeshTools3D::weld(sphere, {})); });
+        BenchmarkTable::measure("Simplify the sphere to a quarter", 5, [&sphere] { static_cast<void>(MeshTools3D::simplify(sphere, {.ratio = 0.25F, .maxError = 0.01F})); });
+        BenchmarkTable::measure("Generate 3 levels of detail of the sphere", 5, [&sphere] { static_cast<void>(MeshTools3D::generateLods(sphere, {.levels = 3})); });
+        BenchmarkTable::measure("Order the sphere for the GPU", 5, [&sphere] { static_cast<void>(MeshTools3D::optimize(sphere)); });
+        BenchmarkTable::measure("Split the sphere into meshlets", 5, [&sphere] { static_cast<void>(MeshTools3D::buildMeshlets(sphere)); });
+        BenchmarkTable::measure("Sample 100000 points on the sphere", 5, [&sphere] { static_cast<void>(MeshTools3D::samplePoints(sphere, {.count = 100000})); });
+        BenchmarkTable::measure("Subdivide the small sphere twice by Loop", 5, [&small] { static_cast<void>(MeshTools3D::subdivide(small, MeshTools3D::Subdivision::Loop, 2)); });
+        BenchmarkTable::measure("Convex hull of the corners of the sphere", 5, [&sphere] { static_cast<void>(MeshTools3D::convexHull(sphere.positions)); });
+        BenchmarkTable::measure("Unwrap a lightmap of the small sphere", 3, [&small] { static_cast<void>(MeshTools3D::unwrap(small, {})); });
     }
 
     template <typename T> static std::uint32_t append(std::vector<std::uint8_t>& binary, const std::vector<T>& values) {

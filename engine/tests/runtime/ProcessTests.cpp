@@ -50,7 +50,7 @@ TEST_F(PlatformProcessTest, StartsOnceTheProcessBeforeItEnded) {
     EXPECT_THROW(Process second(runtime), std::logic_error);
 
     first.reset();
-    EXPECT_THROW((void)Process::getCurrent(), std::logic_error);
+    EXPECT_THROW(static_cast<void>(Process::getCurrent()), std::logic_error);
 
     const Process next(runtime);
     EXPECT_EQ(&Process::getCurrent(), &next);

@@ -103,7 +103,7 @@ TEST_F(ContentBuilderTest, IgnoresTheOrderOfItsInputs) {
     const ContentBuilder::Result reversed = builder.build(io::MemoryPackage("source", files), std::move(inputs));
     EXPECT_EQ(reversed.catalog, ordered.catalog);
     EXPECT_EQ(reversed.shards, ordered.shards);
-    EXPECT_THROW((void)ContentBuilder(directory.getPath() / "twice", keys.get(keyId)).build(io::MemoryPackage("source", files), {{.path = "content/data/item1.json"}, {.path = "content/data/item1.json"}}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(ContentBuilder(directory.getPath() / "twice", keys.get(keyId)).build(io::MemoryPackage("source", files), {{.path = "content/data/item1.json"}, {.path = "content/data/item1.json"}})), std::invalid_argument);
 }
 
 TEST_F(ContentBuilderTest, StoresOnlyTheChunksAnUpdateChanged) {

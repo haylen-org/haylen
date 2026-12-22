@@ -52,9 +52,9 @@ TEST(GridRay2DTest, WalksCrossedCellsInOrder) {
     EXPECT_EQ(inside->distance, 0.0F);
     EXPECT_TRUE(inside->normal.isZero());
 
-    EXPECT_THROW((void)GridRay::cast(haylen::math::Ray2D{{0.0F, 0.0F}, {1.0F, 0.0F}}, {10.0F, 10.0F}, blocked), std::invalid_argument);
-    EXPECT_THROW((void)GridRay::cast(haylen::math::Ray2D::between({0.0F, 0.0F}, {1.0F, 0.0F}), {0.0F, 10.0F}, blocked), std::invalid_argument);
-    EXPECT_THROW((void)GridRay::cast(haylen::math::Ray2D::between({0.0F, 0.0F}, {1e30F, 0.0F}), {10.0F, 10.0F}, blocked), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(GridRay::cast(haylen::math::Ray2D{{0.0F, 0.0F}, {1.0F, 0.0F}}, {10.0F, 10.0F}, blocked)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(GridRay::cast(haylen::math::Ray2D::between({0.0F, 0.0F}, {1.0F, 0.0F}), {0.0F, 10.0F}, blocked)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(GridRay::cast(haylen::math::Ray2D::between({0.0F, 0.0F}, {1e30F, 0.0F}), {10.0F, 10.0F}, blocked)), std::invalid_argument);
 }
 
 // The distances to the next cell sides add up in double precision, so a ray across more than 2^24 cells, where a float sum stops growing, still walks to its end.
@@ -100,7 +100,7 @@ TEST(GridRay2DTest, CastsOverCellGridsFromInsideAndOutside) {
     EXPECT_FALSE(GridRay::cast(haylen::math::Ray2D{{24.0F, 8.0F}, {0.0F, 1.0F}}, cellSize, grid).has_value());
 
     // An invalid cell size raises even when the ray misses the grid it would describe.
-    EXPECT_THROW((void)GridRay::cast(haylen::math::Ray2D{{8.0F, 56.0F}, {1.0F, 0.0F}}, {-16.0F, 16.0F}, grid), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(GridRay::cast(haylen::math::Ray2D{{8.0F, 56.0F}, {1.0F, 0.0F}}, {-16.0F, 16.0F}, grid)), std::invalid_argument);
 }
 
 TEST(Bresenham2DTest, DrawsLinesAndCircles) {
@@ -214,14 +214,14 @@ TEST(VisibilityPolygon2DTest, OutlinesWhatAPointSeesAmongWalls) {
         EXPECT_LE((shadowed[index - 1] - haylen::math::Vec2{50.0F, 50.0F}).getAngle(), (shadowed[index] - haylen::math::Vec2{50.0F, 50.0F}).getAngle() + 1e-5F);
     }
 
-    EXPECT_THROW((void)visibility.compute({150.0F, 50.0F}, pillar, room), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(visibility.compute({150.0F, 50.0F}, pillar, room)), std::invalid_argument);
 
     // Points that are not finite would leave the angles without an order, so they raise.
     const float nan = std::numeric_limits<float>::quiet_NaN();
     const std::vector<haylen::math::Segment2D> broken{{{nan, 40.0F}, {70.0F, 60.0F}}};
-    EXPECT_THROW((void)visibility.compute({nan, 50.0F}, pillar, room), std::invalid_argument);
-    EXPECT_THROW((void)visibility.compute({50.0F, 50.0F}, broken, room), std::invalid_argument);
-    EXPECT_THROW((void)visibility.compute({50.0F, 50.0F}, pillar, {0.0F, 0.0F, std::numeric_limits<float>::infinity(), 100.0F}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(visibility.compute({nan, 50.0F}, pillar, room)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(visibility.compute({50.0F, 50.0F}, broken, room)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(visibility.compute({50.0F, 50.0F}, pillar, {0.0F, 0.0F, std::numeric_limits<float>::infinity(), 100.0F})), std::invalid_argument);
 }
 
 TEST(FloodFill2DTest, FillsConnectedCellsOfTheSameValue) {
@@ -291,7 +291,7 @@ TEST(UnionFind2DTest, MergesSetsAndTracksTheirSizes) {
     EXPECT_EQ(sets.add(), 5U);
     EXPECT_EQ(sets.size(), 6U);
     EXPECT_EQ(sets.getSetCount(), 3U);
-    EXPECT_THROW((void)sets.find(6), std::out_of_range);
+    EXPECT_THROW(static_cast<void>(sets.find(6)), std::out_of_range);
     sets.reset(2);
     EXPECT_EQ(sets.getSetCount(), 2U);
 }

@@ -137,7 +137,7 @@ Peer::Stats WebSocketServer::getStats(std::uint32_t player) {
 }
 
 void WebSocketServer::disconnect(std::uint32_t player) {
-    (void)getClient(player);
+    static_cast<void>(getClient(player));
     drop(player, 1000, "The server disconnected the player.");
 }
 

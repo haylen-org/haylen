@@ -303,8 +303,8 @@ class ParticleBenchmark final {
             return;
         }
 
-        (void)BenchmarkLua::measureFrames(L, "500 emitters of about 60 particles updated from Lua", "benchmarkFrame", kFrames);
-        (void)BenchmarkLua::run(L, "benchmarkEmitters = nil collectgarbage()");
+        static_cast<void>(BenchmarkLua::measureFrames(L, "500 emitters of about 60 particles updated from Lua", "benchmarkFrame", kFrames));
+        static_cast<void>(BenchmarkLua::run(L, "benchmarkEmitters = nil collectgarbage()"));
     }
 };
 

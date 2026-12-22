@@ -138,7 +138,7 @@ TEST_F(UsersTest, TellsAPluginThatTheGamepadOfItsUserLeftAndCameBack) {
     EXPECT_FALSE(service.isLost(id));
 
     try {
-        (void)service.add({.keyboard = false, .mouse = false, .gamepad = 2, .virtualControls = false, .virtualPrefix = {}}, 0);
+        static_cast<void>(service.add({.keyboard = false, .mouse = false, .gamepad = 2, .virtualControls = false, .virtualPrefix = {}}, 0));
         ADD_FAILURE() << "A second user took the gamepad of the first one.";
     } catch (const core::ContractError& error) {
         EXPECT_EQ(error.getResult(), HAYLEN_RESULT_INVALID);
@@ -147,7 +147,7 @@ TEST_F(UsersTest, TellsAPluginThatTheGamepadOfItsUserLeftAndCameBack) {
     lifetimes.end(plugin);
     fixture.frames(1);
     EXPECT_EQ(users().findUser(id), nullptr);
-    EXPECT_THROW((void)service.isLost(id), core::ContractError);
+    EXPECT_THROW(static_cast<void>(service.isLost(id)), core::ContractError);
 }
 
 } // namespace haylen::input

@@ -44,7 +44,7 @@ class ByteReader final {
     }
 
     void skip(std::size_t count) {
-        (void)take(count);
+        static_cast<void>(take(count));
     }
 
     // Moves to a byte of the message, up to its end.

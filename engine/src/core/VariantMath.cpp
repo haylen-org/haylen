@@ -41,13 +41,13 @@ std::string VariantMath::mixText(const std::string& from, const std::string& to,
 
     std::size_t toOffset = 0;
     for (std::size_t index = 0; index < revealed && toOffset < to.size(); ++index) {
-        (void)Utf8::decode(to, toOffset);
+        static_cast<void>(Utf8::decode(to, toOffset));
     }
 
     // The rest of the start text stays visible behind the revealed part, so a text can type over another one.
     std::size_t fromOffset = 0;
     for (std::size_t index = 0; index < revealed && fromOffset < from.size(); ++index) {
-        (void)Utf8::decode(from, fromOffset);
+        static_cast<void>(Utf8::decode(from, fromOffset));
     }
 
     std::string result = to.substr(0, toOffset);

@@ -11,7 +11,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     using haylen::net::MessageFraming;
     const std::span<const std::byte> bytes = std::as_bytes(std::span(data, size));
     try {
-        (void)MessageFraming::readPacket(bytes, 1200);
+        static_cast<void>(MessageFraming::readPacket(bytes, 1200));
     } catch (const MessageFraming::Error&) {}
 
     if (bytes.empty()) {

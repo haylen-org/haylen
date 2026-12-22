@@ -255,28 +255,28 @@ TEST_F(BootstrapTest, OpensItsStoreInTheFilesThatAPortGives) {
 TEST_F(BootstrapTest, RefusesPlainFilesInThePlaceOfItsRelease) {
     const auto plain = std::make_shared<haylen::io::MemoryPackage>("plain", std::map<std::string, std::vector<std::uint8_t>>{{"haylen.json", test::TestFiles::bytes("{}")}, {"source/main.lua", test::TestFiles::bytes("print('swapped')")}});
     const haylen::content::Bootstrap bootstrap = makeBootstrap();
-    expectCode(haylen::content::Error::Code::MissingManifest, [&] { (void)haylen::content::BundledPackage::open(plain, &bootstrap); });
+    expectCode(haylen::content::Error::Code::MissingManifest, [&] { static_cast<void>(haylen::content::BundledPackage::open(plain, &bootstrap)); });
 }
 
 TEST_F(BootstrapTest, RefusesReleasesItHasNoKeysFor) {
-    expectCode(haylen::content::Error::Code::KeyUnavailable, [&] { (void)haylen::content::BundledPackage::open(haylen::io::Package::openDirectory(release.getFolder()), nullptr); });
+    expectCode(haylen::content::Error::Code::KeyUnavailable, [&] { static_cast<void>(haylen::content::BundledPackage::open(haylen::io::Package::openDirectory(release.getFolder()), nullptr)); });
 
     haylen::content::Bootstrap damaged = makeBootstrap();
     haylen::content::EmbeddedKeyProvider::SealedKey sealed = haylen::content::EmbeddedKeyProvider::seal(getKeyId(), test::ReleaseFixture::makeKey(1));
     sealed.sealed[0] ^= 1;
     damaged.keys = std::make_shared<const haylen::content::EmbeddedKeyProvider>(std::vector{sealed});
-    expectCode(haylen::content::Error::Code::KeyUnavailable, [&] { (void)haylen::content::ReleasePackage::open(release.getFiles(), damaged); });
+    expectCode(haylen::content::Error::Code::KeyUnavailable, [&] { static_cast<void>(haylen::content::ReleasePackage::open(release.getFiles(), damaged)); });
 
     haylen::content::Bootstrap other = makeBootstrap();
     const haylen::content::KeyProvider::Key otherKey = test::ReleaseFixture::makeKey(2);
     haylen::content::KeyProvider::KeyId otherId{};
     std::ranges::copy(haylen::content::ContentKey(otherKey).getId().getBytes(), otherId.begin());
     other.keys = std::make_shared<const haylen::content::EmbeddedKeyProvider>(std::vector{haylen::content::EmbeddedKeyProvider::seal(otherId, otherKey)});
-    expectCode(haylen::content::Error::Code::UnknownKeyId, [&] { (void)haylen::content::ReleasePackage::open(release.getFiles(), other); });
+    expectCode(haylen::content::Error::Code::UnknownKeyId, [&] { static_cast<void>(haylen::content::ReleasePackage::open(release.getFiles(), other)); });
 
     haylen::content::Bootstrap otherApp = makeBootstrap();
     otherApp.identifier = "com.haylen.app.other";
-    expectCode(haylen::content::Error::Code::ManifestIncompatible, [&] { (void)haylen::content::ReleasePackage::open(release.getFiles(), otherApp); });
+    expectCode(haylen::content::Error::Code::ManifestIncompatible, [&] { static_cast<void>(haylen::content::ReleasePackage::open(release.getFiles(), otherApp)); });
 }
 
 TEST_F(BootstrapTest, InstallsTheBootstrapOfTheRunningApp) {

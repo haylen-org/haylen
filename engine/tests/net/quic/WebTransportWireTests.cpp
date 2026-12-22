@@ -62,7 +62,7 @@ TEST_F(WebTransportWireTest, StreamHeadersNameTheirSessionAndLeaveOtherStreamsTo
     EXPECT_EQ(header.size, 0U);
 
     try {
-        (void)WebTransportWire::readStreamHeader(bytesOf({0x40, 0x41, 0x05}), WebTransportWire::StreamKind::Bidirectional, header);
+        static_cast<void>(WebTransportWire::readStreamHeader(bytesOf({0x40, 0x41, 0x05}), WebTransportWire::StreamKind::Bidirectional, header));
         FAIL() << "A session that no client request can be was read.";
     } catch (const WebTransportWire::Error& error) {
         EXPECT_EQ(error.getProblem(), WebTransportWire::Error::Problem::Session);
@@ -79,8 +79,8 @@ TEST_F(WebTransportWireTest, DatagramsCarryTheQuarterOfTheirSession) {
     EXPECT_EQ(read.session, 400U);
     EXPECT_EQ(std::vector<std::byte>(read.payload.begin(), read.payload.end()), payload);
 
-    EXPECT_THROW((void)WebTransportWire::readDatagram({}), WebTransportWire::Error);
-    EXPECT_THROW((void)WebTransportWire::readDatagram(bytesOf({0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF})), WebTransportWire::Error);
+    EXPECT_THROW(static_cast<void>(WebTransportWire::readDatagram({})), WebTransportWire::Error);
+    EXPECT_THROW(static_cast<void>(WebTransportWire::readDatagram(bytesOf({0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF}))), WebTransportWire::Error);
 }
 
 TEST_F(WebTransportWireTest, CapsulesArriveInPiecesAndRefuseAPayloadLargerThanTheLargest) {
@@ -107,7 +107,7 @@ TEST_F(WebTransportWireTest, CapsulesArriveInPiecesAndRefuseAPayloadLargerThanTh
     WebTransportWire::CapsuleReader small(4);
     small.append(bytesOf({0x00, 0x05}));
     try {
-        (void)small.next(capsule);
+        static_cast<void>(small.next(capsule));
         FAIL() << "A capsule larger than the largest one was read.";
     } catch (const WebTransportWire::Error& error) {
         EXPECT_EQ(error.getProblem(), WebTransportWire::Error::Problem::CapsuleSize);
@@ -126,9 +126,9 @@ TEST_F(WebTransportWireTest, AClosingReasonStopsAtTheLimitOnACharacterAndALonger
     ASSERT_TRUE(reader.next(capsule));
     EXPECT_EQ(WebTransportWire::readClose(capsule.payload).reason, std::string(WebTransportWire::kMaxCloseReason - 1, 'a'));
 
-    EXPECT_THROW((void)WebTransportWire::readClose(bytesOf({0, 0, 1})), WebTransportWire::Error);
+    EXPECT_THROW(static_cast<void>(WebTransportWire::readClose(bytesOf({0, 0, 1}))), WebTransportWire::Error);
     const std::vector<std::byte> tooLong(4 + WebTransportWire::kMaxCloseReason + 1, std::byte{0x61});
-    EXPECT_THROW((void)WebTransportWire::readClose(tooLong), WebTransportWire::Error);
+    EXPECT_THROW(static_cast<void>(WebTransportWire::readClose(tooLong)), WebTransportWire::Error);
 }
 
 TEST_F(WebTransportWireTest, ApplicationErrorsMapIntoHttp3AroundTheGreasedCodes) {

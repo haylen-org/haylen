@@ -1594,7 +1594,7 @@ void Renderer2D::setPicking(debug::Picking* value) noexcept {
 
 // A canvas reaches the screen at its area of the visible rectangle, so the view of the canvas and the place of that area take its coordinates to the design units of the screen.
 void Renderer2D::offerPick(const debug::Picking::Tag& tag, const debug::Picking::Placement& placement, int layer) {
-    (void)state->getCanvas();
+    static_cast<void>(state->getCanvas());
     if (!isPicking()) {
         return;
     }
@@ -1620,7 +1620,7 @@ void Renderer2D::offerPick(const debug::Picking::Tag& tag, const debug::Picking:
 
 // A clip through a mask also clips the image of the mask to the bounds of its shape, so the image covers only those pixels as it draws.
 void Renderer2D::pushClip(const math::Rect2D& rect, float radius) {
-    (void)state->getCanvas();
+    static_cast<void>(state->getCanvas());
     if (!(radius >= 0.0F)) {
         throw std::invalid_argument("A clip needs a corner radius of zero or more.");
     }
@@ -1682,7 +1682,7 @@ void Renderer2D::popClip() {
 }
 
 void Renderer2D::pushTransform(const math::Transform2D& transform) {
-    (void)state->getCanvas();
+    static_cast<void>(state->getCanvas());
     FrameStorage::append(state->transforms, state->transform);
     state->transform = state->transform * transform;
 }
@@ -1697,7 +1697,7 @@ void Renderer2D::popTransform() {
 }
 
 void Renderer2D::pushTint(math::Color tint) {
-    (void)state->getCanvas();
+    static_cast<void>(state->getCanvas());
     FrameStorage::append(state->tints, state->tint);
     state->tint = state->tint * tint;
 }
@@ -1712,7 +1712,7 @@ void Renderer2D::popTint() {
 }
 
 void Renderer2D::pushFade(const math::Rect2D& rect, const Fade& fade) {
-    (void)state->getCanvas();
+    static_cast<void>(state->getCanvas());
     state->pushFade(rect, fade);
 }
 
@@ -1721,7 +1721,7 @@ void Renderer2D::popFade() {
 }
 
 void Renderer2D::pushLayerOffset(int offset) {
-    (void)state->getCanvas();
+    static_cast<void>(state->getCanvas());
     FrameStorage::append(state->layerOffsets, state->layerOffset);
     state->layerOffset += offset;
 }

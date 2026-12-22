@@ -4,8 +4,7 @@
 
 #include "{{NAME}}Contract.hpp"
 
-extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_{{SYMBOL}}_process(const HaylenKernel* kernel, HaylenPluginDefinition* definition) {
-    static_cast<void>(kernel);
+extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_{{SYMBOL}}_process(const HaylenKernel*, HaylenPluginDefinition* definition) {
     return {{SYMBOL}}::{{NAME}}Process::define(definition);
 }
 
@@ -31,8 +30,7 @@ HaylenResult {{NAME}}Process::define(HaylenPluginDefinition* definition) {
     return HAYLEN_RESULT_OK;
 }
 
-HaylenResult {{NAME}}Process::startProcess(void* self, const HaylenKernel* kernel, HaylenError* error) {
-    static_cast<void>(kernel);
+HaylenResult {{NAME}}Process::startProcess(void* self, const HaylenKernel*, HaylenError* error) {
     const auto* plugin = static_cast<const {{NAME}}Process*>(self);
     return {{NAME}}Contract::write(plugin->log, "The process part of {{TITLE}} started once for the process.", error);
 }

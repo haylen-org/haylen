@@ -173,7 +173,7 @@ TEST(LocalizationPluginTest, ReadsTheLocalizationSectionOfHaylenJson) {
     // clang-format off
     const auto error = [](const char* document) {
         try {
-            (void)haylen::core::AppConfig::fromJson(haylen::core::Json::parse(document));
+            static_cast<void>(haylen::core::AppConfig::fromJson(haylen::core::Json::parse(document)));
         } catch (const std::invalid_argument& failure) {
             return std::string(failure.what());
         }

@@ -143,23 +143,23 @@ TEST_F(AssetsManagerTest, LoadsAndCachesSynchronously) {
     EXPECT_FALSE(assets.exists("images/missing.png"));
     EXPECT_EQ(assets.list("images").size(), 3U);
 
-    EXPECT_THROW((void)assets.load<haylen::graphics::Texture>("texture", "images/missing.png"), std::runtime_error);
+    EXPECT_THROW(static_cast<void>(assets.load<haylen::graphics::Texture>("texture", "images/missing.png")), std::runtime_error);
     try {
-        (void)*assets.load<std::shared_ptr<const haylen::core::Json>>("json", "data/broken.json");
+        static_cast<void>(*assets.load<std::shared_ptr<const haylen::core::Json>>("json", "data/broken.json"));
         ADD_FAILURE() << "A JSON asset that is not valid JSON loads.";
     } catch (const haylen::assets::LoadError& error) {
         EXPECT_EQ(error.getProblem(), haylen::assets::LoadError::Problem::Unreadable);
         EXPECT_STREQ(error.what(), "The asset \"data/broken.json\" is not valid JSON, since it ends before its last value is complete.");
     }
 
-    EXPECT_THROW((void)assets.load<haylen::graphics::Texture>("model", "images/red.png"), haylen::assets::LoadError);
-    EXPECT_THROW((void)assets.load<haylen::graphics::Texture>("texture", "images/red.png", {{"filter", "blurry"}}), haylen::assets::LoadError);
-    EXPECT_THROW((void)assets.getTypeForPath("images/readme.txt"), haylen::assets::LoadError);
-    EXPECT_THROW((void)assets.load<haylen::graphics::Texture>("texture", "images/red.png", {{"filter", "linear"}, {"sharpness", 4}}), haylen::assets::LoadError);
-    EXPECT_THROW((void)assets.load<haylen::graphics::Texture>("texture", "images/red.png", {{"mipmaps", "yes"}}), haylen::assets::LoadError);
+    EXPECT_THROW(static_cast<void>(assets.load<haylen::graphics::Texture>("model", "images/red.png")), haylen::assets::LoadError);
+    EXPECT_THROW(static_cast<void>(assets.load<haylen::graphics::Texture>("texture", "images/red.png", {{"filter", "blurry"}})), haylen::assets::LoadError);
+    EXPECT_THROW(static_cast<void>(assets.getTypeForPath("images/readme.txt")), haylen::assets::LoadError);
+    EXPECT_THROW(static_cast<void>(assets.load<haylen::graphics::Texture>("texture", "images/red.png", {{"filter", "linear"}, {"sharpness", 4}})), haylen::assets::LoadError);
+    EXPECT_THROW(static_cast<void>(assets.load<haylen::graphics::Texture>("texture", "images/red.png", {{"mipmaps", "yes"}})), haylen::assets::LoadError);
     EXPECT_TRUE(assets.load<haylen::graphics::Texture>("texture", "images/red.png", haylen::graphics::TextureAssetOptions::write({.filter = haylen::graphics::Texture::Filter::Linear, .mipmaps = true})).getOptions().hasMipmaps());
-    EXPECT_THROW((void)assets.load<std::shared_ptr<const haylen::core::Json>>("json", "data/config.json", {{"strict", true}}), haylen::assets::LoadError);
-    EXPECT_THROW((void)assets.load<std::shared_ptr<const haylen::core::Json>>("json", "data/config.json", 3), haylen::assets::LoadError);
+    EXPECT_THROW(static_cast<void>(assets.load<std::shared_ptr<const haylen::core::Json>>("json", "data/config.json", {{"strict", true}})), haylen::assets::LoadError);
+    EXPECT_THROW(static_cast<void>(assets.load<std::shared_ptr<const haylen::core::Json>>("json", "data/config.json", 3)), haylen::assets::LoadError);
 }
 
 TEST_F(AssetsManagerTest, NamesTheReasonOfEveryLoadThatFails) {
@@ -167,14 +167,14 @@ TEST_F(AssetsManagerTest, NamesTheReasonOfEveryLoadThatFails) {
     haylen::assets::Manager& assets = fixture.engine().getAssets();
     using Problem = haylen::assets::LoadError::Problem;
 
-    EXPECT_EQ(problemOf([&assets] { (void)assets.load<haylen::graphics::Texture>("model", "images/red.png"); }), Problem::UnknownType);
-    EXPECT_EQ(problemOf([&assets] { (void)assets.getTypeForPath("images/readme.txt"); }), Problem::UnknownType);
-    EXPECT_EQ(problemOf([&assets] { (void)assets.load<haylen::graphics::Shader>("texture", "images/red.png"); }), Problem::OtherKind);
-    EXPECT_EQ(problemOf([&assets] { (void)assets.load<haylen::graphics::Texture>("texture", "images/red.png", {{"filter", "blurry"}}); }), Problem::Options);
-    EXPECT_EQ(problemOf([&assets] { (void)assets.load<haylen::graphics::Texture>("texture", "images/missing.png"); }), Problem::Missing);
-    EXPECT_EQ(problemOf([&assets] { (void)assets.load<haylen::graphics::Texture>("texture", "pictures/broken.png"); }), Problem::Unreadable);
-    EXPECT_EQ(problemOf([&assets] { (void)assets.load<std::shared_ptr<const haylen::core::Json>>("json", "data/broken.json"); }), Problem::Unreadable);
-    EXPECT_EQ(problemOf([&assets] { (void)assets.load<haylen::graphics::Texture>("texture", "images/red.png"); }), std::nullopt);
+    EXPECT_EQ(problemOf([&assets] { static_cast<void>(assets.load<haylen::graphics::Texture>("model", "images/red.png")); }), Problem::UnknownType);
+    EXPECT_EQ(problemOf([&assets] { static_cast<void>(assets.getTypeForPath("images/readme.txt")); }), Problem::UnknownType);
+    EXPECT_EQ(problemOf([&assets] { static_cast<void>(assets.load<haylen::graphics::Shader>("texture", "images/red.png")); }), Problem::OtherKind);
+    EXPECT_EQ(problemOf([&assets] { static_cast<void>(assets.load<haylen::graphics::Texture>("texture", "images/red.png", {{"filter", "blurry"}})); }), Problem::Options);
+    EXPECT_EQ(problemOf([&assets] { static_cast<void>(assets.load<haylen::graphics::Texture>("texture", "images/missing.png")); }), Problem::Missing);
+    EXPECT_EQ(problemOf([&assets] { static_cast<void>(assets.load<haylen::graphics::Texture>("texture", "pictures/broken.png")); }), Problem::Unreadable);
+    EXPECT_EQ(problemOf([&assets] { static_cast<void>(assets.load<std::shared_ptr<const haylen::core::Json>>("json", "data/broken.json")); }), Problem::Unreadable);
+    EXPECT_EQ(problemOf([&assets] { static_cast<void>(assets.load<haylen::graphics::Texture>("texture", "images/red.png")); }), std::nullopt);
 
     // A file that downloads when the app asks for it never loads synchronously.
     // clang-format off
@@ -182,7 +182,7 @@ TEST_F(AssetsManagerTest, NamesTheReasonOfEveryLoadThatFails) {
         [](std::string_view path) { return path != "images/blue.png"; },
         [](std::vector<std::string>, haylen::assets::Source::Progress, haylen::assets::Source::Completion) {}), {});
     // clang-format on
-    EXPECT_EQ(problemOf([&assets] { (void)assets.load<haylen::graphics::Texture>("texture", "images/blue.png"); }), Problem::NotLocal);
+    EXPECT_EQ(problemOf([&assets] { static_cast<void>(assets.load<haylen::graphics::Texture>("texture", "images/blue.png")); }), Problem::NotLocal);
     EXPECT_EQ(haylen::core::EnumNames<Problem>::name(Problem::NotLocal), "notLocal");
 }
 
@@ -231,7 +231,7 @@ TEST_F(AssetsManagerTest, CancelsALoadWhenItsCancellationEnds) {
     EXPECT_EQ(problem, haylen::assets::LoadError::Problem::Cancelled);
     EXPECT_EQ(load.getState(), haylen::assets::LoadState::Failed);
     EXPECT_EQ(assets.getCachedCount(), 0U);
-    EXPECT_THROW((void)load.get(), haylen::assets::LoadError);
+    EXPECT_THROW(static_cast<void>(load.get()), haylen::assets::LoadError);
 }
 
 // A cancellation that ends while the asset decodes on the pool fails the handle on the frame thread at once, and the decoded asset is given up instead of built.
@@ -435,7 +435,7 @@ TEST_F(AssetsManagerTest, LoadsAsynchronouslyOnWorkers) {
     // An image that does not decode names its file, whether it loads at once or in the background.
     const std::string brokenImage = "The image \"pictures/broken.png\" is damaged, or it is not a file of an image format that the engine or a plugin decodes, which are .hdr, .png, .jpg, .jpeg, .webp, .tga, .bmp, .gif.";
     try {
-        (void)assets.load<haylen::graphics::Texture>("texture", "pictures/broken.png");
+        static_cast<void>(assets.load<haylen::graphics::Texture>("texture", "pictures/broken.png"));
         ADD_FAILURE() << "An image that does not decode loads.";
     } catch (const std::runtime_error& error) {
         EXPECT_EQ(error.what(), brokenImage);
@@ -577,7 +577,7 @@ TEST_F(AssetsManagerTest, PreloadsAndUnloadsGroups) {
 
     EXPECT_THROW(assets.preload("missing"), std::invalid_argument);
     EXPECT_THROW(assets.unloadGroup("missing"), std::invalid_argument);
-    EXPECT_THROW((void)assets.getGroupProgress("missing"), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(assets.getGroupProgress("missing")), std::invalid_argument);
     EXPECT_FALSE(assets.isGroupLoaded("missing"));
 }
 
@@ -754,8 +754,8 @@ TEST_F(AssetsManagerTest, AddsTypesWhoseLoadsHandOutTheirValues) {
     EXPECT_TRUE(assets.hasType("level"));
     EXPECT_EQ(assets.getTypeForPath("levels/one.level"), "level");
     EXPECT_EQ(*assets.load<std::shared_ptr<int>>("level", "levels/one.level"), 3);
-    EXPECT_THROW((void)assets.load<haylen::graphics::Texture>("level", "levels/one.level"), haylen::assets::LoadError);
-    EXPECT_THROW((void)(assets.addType<std::shared_ptr<int>, int, int>({.name = "broken"}, plugin.getLifetime())), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(assets.load<haylen::graphics::Texture>("level", "levels/one.level")), haylen::assets::LoadError);
+    EXPECT_THROW(static_cast<void>((assets.addType<std::shared_ptr<int>, int, int>({.name = "broken"}, plugin.getLifetime()))), std::invalid_argument);
 
     // A type whose resources fail to build on the frame thread hands the failure to the load that waits for it, which then no longer counts as pending.
     // clang-format off
@@ -818,9 +818,9 @@ TEST_F(AssetsManagerTest, ReplacesATypeByItsNameUntilItsOwnerEnds) {
 
     Document unknown = doubled;
     unknown.name = "level";
-    EXPECT_NE(messageOf([&] { (void)assets.addType(doubled, plugin.getLifetime()); }).find("The asset type \"json\" exists already."), std::string::npos);
-    EXPECT_NE(messageOf([&] { (void)assets.replaceType(number, plugin.getLifetime()); }).find("makes another kind of object"), std::string::npos);
-    EXPECT_NE(messageOf([&] { (void)assets.replaceType(unknown, plugin.getLifetime()); }).find("No asset type is named \"level\""), std::string::npos);
+    EXPECT_NE(messageOf([&] { static_cast<void>(assets.addType(doubled, plugin.getLifetime())); }).find("The asset type \"json\" exists already."), std::string::npos);
+    EXPECT_NE(messageOf([&] { static_cast<void>(assets.replaceType(number, plugin.getLifetime())); }).find("makes another kind of object"), std::string::npos);
+    EXPECT_NE(messageOf([&] { static_cast<void>(assets.replaceType(unknown, plugin.getLifetime())); }).find("No asset type is named \"level\""), std::string::npos);
 
     const haylen::core::Connection replaced = assets.replaceType(doubled, plugin.getLifetime());
     EXPECT_EQ(assets.load<std::shared_ptr<const haylen::core::Json>>("json", "data/config.json")->at("speed"), 6);
@@ -868,13 +868,13 @@ TEST_F(AssetsManagerTest, RefusesTheOptionsThatATypeDoesNotName) {
     for (const char* reserved : {"owner", "cancel"}) {
         haylen::assets::Manager::Type<std::shared_ptr<int>, int, int> taking = level;
         taking.options.emplace_back(reserved);
-        EXPECT_EQ(messageOf([&] { (void)assets.addType(taking, plugin.getLifetime()); }), std::string("The asset type \"level\" names the option \"") + reserved + "\", which every load keeps for itself. Give the option of the type another name.");
+        EXPECT_EQ(messageOf([&] { static_cast<void>(assets.addType(taking, plugin.getLifetime())); }), std::string("The asset type \"level\" names the option \"") + reserved + "\", which every load keeps for itself. Give the option of the type another name.");
     }
 
-    (void)assets.addType(level, plugin.getLifetime());
+    static_cast<void>(assets.addType(level, plugin.getLifetime()));
     EXPECT_EQ(*assets.load<std::shared_ptr<int>>("level", "levels/one.level", {{"scale", 2}}), 6);
     try {
-        (void)assets.load<std::shared_ptr<int>>("level", "levels/one.level", {{"speed", 2}});
+        static_cast<void>(assets.load<std::shared_ptr<int>>("level", "levels/one.level", {{"speed", 2}}));
         ADD_FAILURE() << "A load with an option that its type does not name loads.";
     } catch (const haylen::assets::LoadError& error) {
         EXPECT_EQ(error.getProblem(), haylen::assets::LoadError::Problem::Options);
@@ -983,7 +983,7 @@ TEST_F(AssetsManagerTest, MakesAssetsFromBytesOutsideTheCache) {
 
     // A failure names the bytes by their name, and a type that streams reads the bytes instead of the file of the package with the same path.
     const std::string broken = "{";
-    EXPECT_EQ(messageOf([&] { (void)assets.decode<std::shared_ptr<const haylen::core::Json>>("json", "downloads/settings.json", std::vector<std::uint8_t>(broken.begin(), broken.end())); }), "The asset \"downloads/settings.json\" is not valid JSON, since it ends before its last value is complete.");
+    EXPECT_EQ(messageOf([&] { static_cast<void>(assets.decode<std::shared_ptr<const haylen::core::Json>>("json", "downloads/settings.json", std::vector<std::uint8_t>(broken.begin(), broken.end()))); }), "The asset \"downloads/settings.json\" is not valid JSON, since it ends before its last value is complete.");
     const std::string clip = "memory";
     const std::shared_ptr<haylen::graphics::VideoFile> video = assets.decode<std::shared_ptr<haylen::graphics::VideoFile>>("video", "clips/intro.mp4", std::vector<std::uint8_t>(clip.begin(), clip.end()));
     ASSERT_NE(video->getReader(), nullptr);

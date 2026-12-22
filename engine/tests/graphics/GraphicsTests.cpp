@@ -52,7 +52,7 @@ TEST(ImageTest, CreatesDecodesAndEditsPixels) {
     const graphics::Image decoded = graphics::Image::decode(test::TestFiles::pngImage(3, 5, 0x00FF00FFU));
     EXPECT_EQ(decoded.getWidth(), 3);
     EXPECT_EQ(decoded.getPixel(2, 4), math::Color::fromHex(0x00FF00FFU));
-    EXPECT_THROW((void)graphics::Image::decode(test::TestFiles::bytes("not an image")), std::runtime_error);
+    EXPECT_THROW(static_cast<void>(graphics::Image::decode(test::TestFiles::bytes("not an image"))), std::runtime_error);
     EXPECT_THROW(graphics::Image(2, 2, std::vector<std::uint8_t>(3)), std::invalid_argument);
     EXPECT_THROW(graphics::Image(-1, 2), std::invalid_argument);
 
@@ -77,15 +77,15 @@ TEST(ImageTest, RefusesAnImageWhoseHeaderDeclaresASideTooLongBeforeDecodingIt) {
     test::AllocationTracker tracker;
 
     try {
-        (void)graphics::Image::decode(png);
+        static_cast<void>(graphics::Image::decode(png));
         FAIL() << "The image decoded.";
     } catch (const std::runtime_error& error) {
         EXPECT_STREQ(error.what(), "The image of 16385 by 16000 pixels is too large to decode. The image may have at most 16384 pixels on a side.");
     }
 
     EXPECT_LT(tracker.getLargest(), 64U * 1024U);
-    EXPECT_THROW((void)graphics::Image::decode(test::TestFiles::pngImage(4, 4, 0xFF0000FFU), 3), std::runtime_error);
-    EXPECT_THROW((void)graphics::Image::decode(png, 0), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(graphics::Image::decode(test::TestFiles::pngImage(4, 4, 0xFF0000FFU), 3)), std::runtime_error);
+    EXPECT_THROW(static_cast<void>(graphics::Image::decode(png, 0)), std::invalid_argument);
 }
 
 TEST(ImageTest, RefusesAGifWithoutWidth) {
@@ -110,7 +110,7 @@ TEST(ImageTest, StopsADecodeWhoseDataInflatesPastItsImage) {
     test::AllocationTracker tracker;
 
     try {
-        (void)graphics::Image::decode(png);
+        static_cast<void>(graphics::Image::decode(png));
         FAIL() << "The image decoded.";
     } catch (const std::runtime_error& error) {
         EXPECT_STREQ(error.what(), "The image could not be decoded, because its data holds more than an image of 1 by 1 pixels.");
@@ -157,10 +157,10 @@ TEST(ImageTest, FillsBlitsCropsAndExtrudesAreas) {
     const graphics::Image corner = image.crop({0, 0, 2, 2});
     EXPECT_EQ(corner.getWidth(), 2);
     EXPECT_EQ(corner.getPixel(0, 0), red);
-    EXPECT_THROW((void)image.crop({6, 6, 4, 4}), std::out_of_range);
+    EXPECT_THROW(static_cast<void>(image.crop({6, 6, 4, 4})), std::out_of_range);
     // An area whose far edge passes the largest int is outside the image, never a wrapped sum that fits, and a fill clips it to the image.
     graphics::Image wide(8, 2);
-    EXPECT_THROW((void)wide.crop({2, 0, std::numeric_limits<int>::max() - 1, 1}), std::out_of_range);
+    EXPECT_THROW(static_cast<void>(wide.crop({2, 0, std::numeric_limits<int>::max() - 1, 1})), std::out_of_range);
     wide.fill({2, 0, std::numeric_limits<int>::max() - 1, 1}, math::Color::white());
     EXPECT_EQ(wide.getPixel(7, 0), math::Color::white());
     EXPECT_EQ(wide.getPixel(1, 0), math::Color::transparent());
@@ -290,7 +290,7 @@ TEST(DeviceTest, MakesTexturesWithMipmaps) {
     EXPECT_EQ(made.getWidth(), 4);
     EXPECT_EQ(device.createTexture(graphics::Image(1, 1), {.mipmaps = true}).getWidth(), 1);
     EXPECT_EQ(device.createDynamicTexture(graphics::Image(4, 4), {.mipmaps = true}).getMipLevels(), 3);
-    EXPECT_THROW((void)device.createRenderTarget(4, 4, {.mipmaps = true}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(device.createRenderTarget(4, 4, {.mipmaps = true})), std::invalid_argument);
 }
 
 // Plugins of every language read the device through `haylen.gpu.Device`, which answers what the device of the engine answers, and the headless device has no capture tool.
@@ -368,9 +368,9 @@ TEST(DeviceTest, SettlesTheColorSpaceOfEachTexture) {
         }
     };
     // clang-format on
-    refuses([&] { (void)device.createDynamicTexture(graphics::Image(2, 2), {.colorSpace = ColorSpace::DisplayP3}); }, "Only a texture made from an image takes the color space \"displayP3\"");
-    refuses([&] { (void)device.createRenderTarget(2, 2, {.colorSpace = ColorSpace::DisplayP3}); }, "Only a texture made from an image takes the color space \"displayP3\"");
-    refuses([&] { (void)device.createTexture({.width = 1, .height = 1, .format = gpu::Device::PixelFormat::Rgba8Srgb, .levels = bytes}, {.colorSpace = ColorSpace::Linear}); }, "A texture in the format \"rgba8Srgb\" holds colors of sRGB that the GPU decodes as it samples them, so it takes the color space \"srgb\", not \"linear\".");
+    refuses([&] { static_cast<void>(device.createDynamicTexture(graphics::Image(2, 2), {.colorSpace = ColorSpace::DisplayP3})); }, "Only a texture made from an image takes the color space \"displayP3\"");
+    refuses([&] { static_cast<void>(device.createRenderTarget(2, 2, {.colorSpace = ColorSpace::DisplayP3})); }, "Only a texture made from an image takes the color space \"displayP3\"");
+    refuses([&] { static_cast<void>(device.createTexture({.width = 1, .height = 1, .format = gpu::Device::PixelFormat::Rgba8Srgb, .levels = bytes}, {.colorSpace = ColorSpace::Linear})); }, "A texture in the format \"rgba8Srgb\" holds colors of sRGB that the GPU decodes as it samples them, so it takes the color space \"srgb\", not \"linear\".");
     refuses([&] { device.replaceTexture(device.createDynamicTexture(graphics::Image(2, 2)), graphics::TextureImage::prepare(graphics::Image(2, 2), {.colorSpace = ColorSpace::DisplayP3})); }, "A dynamic texture changes its pixels in place, so it takes no image of half floats.");
     refuses([&] { device.replaceTexture(wide, graphics::TextureImage::prepare(graphics::Image(8, 8), {.mipmaps = false, .colorSpace = ColorSpace::DisplayP3})); }, "The image of half floats was prepared without the mipmaps that the texture keeps. Prepare it with the options of the texture.");
 
@@ -395,7 +395,7 @@ TEST(DeviceTest, MakesRenderTargetsOfSeveralColorsADepthAndSamples) {
     ASSERT_TRUE(scene.getDepthTexture().isValid());
     EXPECT_EQ(scene.getDepthTexture().getFormat(), gpu::Device::PixelFormat::Depth32Float);
     EXPECT_EQ(scene.getDepthTexture().getOptions().filter, graphics::Texture::Filter::Nearest);
-    EXPECT_THROW((void)scene.getTexture(2), std::out_of_range);
+    EXPECT_THROW(static_cast<void>(scene.getTexture(2)), std::out_of_range);
 
     const std::size_t color = 8 * 4 * 8;
     const std::size_t samples = (8 * 4 * 8 * 4) + (8 * 4 * 4 * 4);
@@ -414,7 +414,7 @@ TEST(DeviceTest, RefusesRenderTargetsThatTheDeviceCannotDraw) {
     // clang-format off
     const auto refusal = [&device](const graphics::RenderTarget::Options& attachments) {
         try {
-            (void)device.createRenderTarget(4, 4, {}, attachments);
+            static_cast<void>(device.createRenderTarget(4, 4, {}, attachments));
         } catch (const std::invalid_argument& error) {
             return std::string(error.what());
         }
@@ -451,7 +451,7 @@ TEST(ImageTest, TurnsRenderedPixelsIntoStraightColorsAndPngFiles) {
     EXPECT_EQ(decoded.getWidth(), 5);
     EXPECT_EQ(decoded.getPixel(4, 2), math::Color::fromRgba8(1, 2, 3, 4));
     EXPECT_EQ(decoded.getPixel(0, 0), picture.getPixel(0, 0));
-    EXPECT_THROW((void)graphics::Image().encodePng(), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(graphics::Image().encodePng()), std::invalid_argument);
 }
 
 // A read starts its copy after the frame that asks for it and reaches its callback in a later frame, and the engine captures whole frames the same way.
@@ -510,7 +510,7 @@ TEST(DeviceTest, RefusesATextureInAFormatThatTheDeviceDoesNotSample) {
     const std::array<std::span<const std::byte>, 1> levels{block};
 
     try {
-        (void)device.createTexture(graphics::Device::TextureData{.width = 4, .height = 4, .format = gpu::Device::PixelFormat::Astc4x4, .levels = levels});
+        static_cast<void>(device.createTexture(graphics::Device::TextureData{.width = 4, .height = 4, .format = gpu::Device::PixelFormat::Astc4x4, .levels = levels}));
         FAIL() << "The device made a texture in a format it does not sample.";
     } catch (const std::invalid_argument& error) {
         EXPECT_STREQ(error.what(), "The graphics API \"vulkan\" of this device samples no texture of the format \"astc4x4\". Make the texture in a format that the device samples, as its format support tells.");
@@ -584,13 +584,13 @@ TEST(DeviceTest, CreatesReplacesAndReleasesResources) {
     device.replaceTexture(texture, graphics::Image(8, 8));
     EXPECT_EQ(texture.getWidth(), 8);
 
-    EXPECT_THROW((void)device.createTexture(graphics::Image(0, 0)), std::invalid_argument);
-    EXPECT_THROW((void)device.createRenderTarget(1, 1 << 20), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(device.createTexture(graphics::Image(0, 0))), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(device.createRenderTarget(1, 1 << 20)), std::invalid_argument);
 
     // A texture of one color checks its size before its pixels exist.
     EXPECT_EQ(device.createTexture(3, 2, math::Color::white()).getSize(), math::Vec2(3.0F, 2.0F));
-    EXPECT_THROW((void)device.createTexture(1 << 20, 1 << 20, math::Color::white()), std::invalid_argument);
-    EXPECT_THROW((void)device.createTexture(0, 2, math::Color::white()), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(device.createTexture(1 << 20, 1 << 20, math::Color::white())), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(device.createTexture(0, 2, math::Color::white())), std::invalid_argument);
 
     const graphics::RenderTarget target = device.createRenderTarget(64, 32);
     EXPECT_TRUE(target.isValid());
@@ -669,8 +669,8 @@ TEST(DeviceTest, UploadsEachChangedDynamicTextureOncePerFrame) {
 
     EXPECT_THROW(device.updateTexture(atlas, std::vector<std::uint8_t>(3)), std::invalid_argument);
     EXPECT_THROW(device.updateTexture(device.createTexture(2, 2, math::Color::white()), std::vector<std::uint8_t>(16)), std::logic_error);
-    EXPECT_THROW((void)device.createDynamicDistanceTexture(2, 2, std::vector<std::uint16_t>(3)), std::invalid_argument);
-    EXPECT_THROW((void)device.createDynamicTexture(1 << 20, 1 << 20, math::Color::white()), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(device.createDynamicDistanceTexture(2, 2, std::vector<std::uint16_t>(3))), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(device.createDynamicTexture(1 << 20, 1 << 20, math::Color::white())), std::invalid_argument);
 }
 
 // A texture of which only a region changed keeps the pixels of that region alone and sends them, and the changes before one upload send the smallest region that holds them all, from the newest pixels.

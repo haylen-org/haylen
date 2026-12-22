@@ -22,7 +22,7 @@
 namespace haylen::lua {
 
 void Application::configure(haylen::core::AppConfig& config) {
-    (void)Config::fromConfig(config);
+    static_cast<void>(Config::fromConfig(config));
 }
 
 // The tools of development follow the Lua state, so they start after the script plugin made it, and the Lua parts of the plugins of the app start after them, so the debugger halts in their files.

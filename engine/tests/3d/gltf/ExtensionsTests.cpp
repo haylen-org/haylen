@@ -31,7 +31,7 @@ class ExtensionsTest : public ::testing::Test {
 TEST_F(ExtensionsTest, ReadsAFileThatRequiresAnAddedExtension) {
     Extensions extensions;
     const std::vector<std::uint8_t> bytes = requiring("VENDOR_thing");
-    EXPECT_THROW((void)Reader::read(bytes, "models/triangle.glb", {}, *extensions.getNames()), ReadError);
+    EXPECT_THROW(static_cast<void>(Reader::read(bytes, "models/triangle.glb", {}, *extensions.getNames())), ReadError);
 
     core::Connection connection = extensions.add("VENDOR_thing");
     const std::shared_ptr<const Names> names = extensions.getNames();
@@ -46,14 +46,14 @@ TEST_F(ExtensionsTest, ReadsAFileThatRequiresAnAddedExtension) {
     EXPECT_EQ(*extensions.getNames(), Names{"VENDOR_thing"});
     connection.disconnect();
     EXPECT_TRUE(extensions.getNames()->empty());
-    EXPECT_THROW((void)Reader::read(bytes, "models/triangle.glb", {}, *extensions.getNames()), ReadError);
+    EXPECT_THROW(static_cast<void>(Reader::read(bytes, "models/triangle.glb", {}, *extensions.getNames())), ReadError);
 }
 
 TEST_F(ExtensionsTest, KeepsTheListUntilANameComesOrGoes) {
     Extensions extensions;
     core::LifetimeSource owner;
-    (void)extensions.add("VENDOR_b", owner.getLifetime());
-    (void)extensions.add("VENDOR_a");
+    static_cast<void>(extensions.add("VENDOR_b", owner.getLifetime()));
+    static_cast<void>(extensions.add("VENDOR_a"));
     const std::shared_ptr<const Names> names = extensions.getNames();
     EXPECT_EQ(*names, (Names{"VENDOR_a", "VENDOR_b"}));
     EXPECT_EQ(extensions.getNames(), names);
@@ -66,13 +66,13 @@ TEST_F(ExtensionsTest, KeepsTheListUntilANameComesOrGoes) {
 
 TEST_F(ExtensionsTest, RefusesNamesItCannotAdd) {
     Extensions extensions;
-    (void)extensions.add("VENDOR_thing");
-    EXPECT_THROW((void)extensions.add(""), std::invalid_argument);
-    EXPECT_THROW((void)extensions.add("EXT_texture_webp"), std::invalid_argument);
-    EXPECT_THROW((void)extensions.add("VENDOR_thing"), std::invalid_argument);
+    static_cast<void>(extensions.add("VENDOR_thing"));
+    EXPECT_THROW(static_cast<void>(extensions.add("")), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(extensions.add("EXT_texture_webp")), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(extensions.add("VENDOR_thing")), std::invalid_argument);
 
     try {
-        (void)extensions.add("EXT_texture_avif");
+        static_cast<void>(extensions.add("EXT_texture_avif"));
         FAIL() << "The AVIF extension was added.";
     } catch (const std::invalid_argument& error) {
         EXPECT_STREQ(error.what(), "The glTF extension \"EXT_texture_avif\" holds images in the AVIF format, which Haylen does not read. Export the textures of the model as PNG, JPEG or WebP images.");

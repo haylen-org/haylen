@@ -22,7 +22,7 @@ void SafeAreaService::publish() {
     }
 
     published = current;
-    (void)SafeAreaClient::SafeAreaChanged::emit(events, changedType, {.left = current.left, .top = current.top, .right = current.right, .bottom = current.bottom}, "");
+    static_cast<void>(SafeAreaClient::SafeAreaChanged::emit(events, changedType, {.left = current.left, .top = current.top, .right = current.right, .bottom = current.bottom}, ""));
 }
 
 EdgeInsets SafeAreaService::getInsets() noexcept {

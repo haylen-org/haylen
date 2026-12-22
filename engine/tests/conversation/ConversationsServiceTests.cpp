@@ -110,7 +110,7 @@ TEST_F(ConversationsServiceTest, WalksThroughAConversationWithItsLinesChoicesVar
     conversations.advance(walk);
     EXPECT_TRUE(conversations.isFinished(walk));
     conversations.release(walk);
-    EXPECT_EQ(resultOf([&] { (void)conversations.isFinished(walk); }), HAYLEN_RESULT_STALE);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(conversations.isFinished(walk)); }), HAYLEN_RESULT_STALE);
 }
 
 TEST_F(ConversationsServiceTest, StartsWithTheVariablesOfThePluginAndEndsWithItsOwner) {
@@ -125,14 +125,14 @@ TEST_F(ConversationsServiceTest, StartsWithTheVariablesOfThePluginAndEndsWithIts
     EXPECT_TRUE(conversations.getVariable(walk, "silver").isNil());
 
     lifetimes.end(owner);
-    EXPECT_EQ(resultOf([&] { (void)conversations.getLine(walk); }), HAYLEN_RESULT_STALE);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(conversations.getLine(walk)); }), HAYLEN_RESULT_STALE);
 }
 
 TEST_F(ConversationsServiceTest, RefusesADocumentThatIsNoConversationAndANodeItLacks) {
     const ConversationsClient::Options options{.variables = core::Variant(), .seed = 0, .next = nullptr};
-    EXPECT_EQ(resultOf([&] { (void)conversations.create("{", "greeting", 0, options); }), HAYLEN_RESULT_INVALID);
-    EXPECT_EQ(resultOf([&] { (void)conversations.create(kSmith, "farewell", 0, options); }), HAYLEN_RESULT_INVALID);
-    EXPECT_EQ(resultOf([&] { (void)conversations.restore(kSmith, "{}", 0); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(conversations.create("{", "greeting", 0, options)); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(conversations.create(kSmith, "farewell", 0, options)); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(conversations.restore(kSmith, "{}", 0)); }), HAYLEN_RESULT_INVALID);
 }
 
 } // namespace haylen::conversation

@@ -152,7 +152,7 @@ void ValueRemap::visitTable(int index) {
     for (int position = 1; position <= renamedCount; ++position) {
         lua_rawgeti(state, renamed, position);
         const int key = lua_gettop(state);
-        (void)pushReplacement(key);
+        static_cast<void>(pushReplacement(key));
         enqueue(key + 1);
         lua_pushvalue(state, key);
         lua_rawget(state, index);

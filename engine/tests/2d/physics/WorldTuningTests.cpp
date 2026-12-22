@@ -51,7 +51,7 @@ class WorldTuning2DTest : public ::testing::Test {
 
     // Builds a column of boxes on a floor and returns them from the bottom up.
     static std::vector<Body2D> stack(World2D& world, int count) {
-        (void)world.addBody({.type = Body2D::Type::Static, .shape = box({1000.0F, 40.0F}), .position = {0.0F, 20.0F}});
+        static_cast<void>(world.addBody({.type = Body2D::Type::Static, .shape = box({1000.0F, 40.0F}), .position = {0.0F, 20.0F}}));
         const std::shared_ptr<const CollisionShape2D> crate = box({32.0F, 32.0F});
         std::vector<Body2D> boxes;
         for (int index = 0; index < count; ++index) {
@@ -69,7 +69,7 @@ TEST_F(WorldTuning2DTest, StopsFastBodiesAtThinWalls) {
     for (const bool continuous : {true, false}) {
         World2D world({.gravity = {}, .continuous = continuous}, backend);
         EXPECT_EQ(world.isContinuousEnabled(), continuous);
-        (void)world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Segment{{0.0F, -100.0F}, {0.0F, 100.0F}}), .position = {100.0F, 0.0F}});
+        static_cast<void>(world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Segment{{0.0F, -100.0F}, {0.0F, 100.0F}}), .position = {100.0F, 0.0F}}));
         const Body2D ball = world.addBody({.shape = circle(4.0F), .linearVelocity = {20000.0F, 0.0F}});
         world.step(1.0F / 60.0F);
         EXPECT_EQ(ball.getPosition().x < 100.0F, continuous);
@@ -79,7 +79,7 @@ TEST_F(WorldTuning2DTest, StopsFastBodiesAtThinWalls) {
         World2D world({.gravity = {}}, backend);
         Body2D anchor = world.addBody({.type = Body2D::Type::Static, .position = {300.0F, -200.0F}});
         Body2D plate = world.addBody({.shape = box({4.0F, 200.0F}), .material = {.density = 20.0F}, .position = {300.0F, 0.0F}});
-        (void)world.addJoint(Joint2D::Type::Fixed, anchor, plate, {.point = {300.0F, -200.0F}});
+        static_cast<void>(world.addJoint(Joint2D::Type::Fixed, anchor, plate, {.point = {300.0F, -200.0F}}));
         const Body2D ball = world.addBody({.shape = circle(4.0F), .linearVelocity = {6000.0F, 0.0F}, .bullet = bullet});
         simulate(world, 0.2F);
         EXPECT_EQ(ball.getPosition().x < 300.0F, bullet);
@@ -116,7 +116,7 @@ TEST_F(WorldTuning2DTest, StacksSettleAndSleep) {
 
     // Without sleeping the pile stays awake, and more sub-steps cost more and hold more.
     World2D restless({.subSteps = 8, .sleepEnabled = false}, backend);
-    (void)stack(restless, 5);
+    static_cast<void>(stack(restless, 5));
     simulate(restless, 4.0F);
     EXPECT_EQ(restless.getActiveBodyCount(), 5U);
     EXPECT_EQ(restless.getSubSteps(), 8);
@@ -134,7 +134,7 @@ TEST_F(WorldTuning2DTest, RestitutionAndHitThresholdsDecideSlowImpacts) {
     for (const float threshold : {64.0F, 1.0F}) {
         World2D world({.gravity = {}, .restitutionThreshold = threshold, .hitThreshold = threshold}, backend);
         EXPECT_NEAR(world.getRestitutionThreshold(), threshold, 1e-3F);
-        (void)world.addBody({.type = Body2D::Type::Static, .shape = box({20.0F, 200.0F}), .position = {100.0F, 0.0F}});
+        static_cast<void>(world.addBody({.type = Body2D::Type::Static, .shape = box({20.0F, 200.0F}), .position = {100.0F, 0.0F}}));
         const Body2D ball = world.addBody({.shape = circle(8.0F), .material = {.restitution = 1.0F}, .linearVelocity = {40.0F, 0.0F}});
         std::size_t hits = 0;
         for (int step = 0; step < 180; ++step) {
@@ -150,9 +150,9 @@ TEST_F(WorldTuning2DTest, RestitutionAndHitThresholdsDecideSlowImpacts) {
 TEST_F(WorldTuning2DTest, BodiesReportOnlyTheEventsTheyAskFor) {
     World2D world{{}, backend};
     const Body2D::Events silent{.contact = false, .hit = false};
-    (void)world.addBody({.type = Body2D::Type::Static, .shape = box({1000.0F, 20.0F}), .events = silent, .position = {0.0F, 100.0F}});
+    static_cast<void>(world.addBody({.type = Body2D::Type::Static, .shape = box({1000.0F, 20.0F}), .events = silent, .position = {0.0F, 100.0F}}));
     Body2D quiet = world.addBody({.shape = box({20.0F, 20.0F}), .events = silent, .position = {-100.0F, 0.0F}});
-    (void)world.addBody({.shape = box({20.0F, 20.0F}), .position = {100.0F, 0.0F}});
+    static_cast<void>(world.addBody({.shape = box({20.0F, 20.0F}), .position = {100.0F, 0.0F}}));
     EXPECT_EQ(quiet.getEvents(), silent);
 
     std::size_t begins = 0;
@@ -188,7 +188,7 @@ TEST_F(WorldTuning2DTest, InterpolatesBodiesBetweenSteps) {
     EXPECT_NEAR(world.getInterpolatedTransform(body, 0.5F).position.x, 500.0F, 1e-3F);
     World2D plain{{}, backend};
     Body2D other = plain.addBody();
-    EXPECT_THROW((void)plain.getInterpolatedTransform(other, 0.5F), std::logic_error);
+    EXPECT_THROW(static_cast<void>(plain.getInterpolatedTransform(other, 0.5F)), std::logic_error);
 }
 
 TEST_F(WorldTuning2DTest, PredictsTheFlightOfABody) {
@@ -206,11 +206,11 @@ TEST_F(WorldTuning2DTest, PredictsTheFlightOfABody) {
     EXPECT_FALSE(path.hit.has_value());
 
     // A wall in the way ends the path at the hit.
-    (void)world.addBody({.type = Body2D::Type::Static, .shape = box({20.0F, 2000.0F}), .position = {300.0F, 0.0F}});
+    static_cast<void>(world.addBody({.type = Body2D::Type::Static, .shape = box({20.0F, 2000.0F}), .position = {300.0F, 0.0F}}));
     const PathPredictor2D::Path blocked = PathPredictor2D::predict(world, {0.0F, 0.0F}, {400.0F, -600.0F}, {.steps = 120, .radius = 4.0F, .ignore = {thrown}});
     ASSERT_TRUE(blocked.hit.has_value());
     EXPECT_NEAR(blocked.points.back().x, 286.0F, 1.0F);
-    EXPECT_THROW((void)PathPredictor2D::predict(world, {}, {}, {.steps = 0}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(PathPredictor2D::predict(world, {}, {}, {.steps = 0})), std::invalid_argument);
 }
 
 TEST_F(WorldTuning2DTest, PicksTheNearestBodiesWithinARadius) {

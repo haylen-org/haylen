@@ -30,6 +30,10 @@ class NativeCommands {
     [[nodiscard]] virtual bool takeGpu() {
         return false;
     }
+
+  private:
+    // The commands of the context of the surface, or none when the surface draws through no `gpu::GlContext`.
+    [[nodiscard]] static std::unique_ptr<NativeCommands> makeOpenGl(OffscreenSurface& surface, gpu::Api api);
 };
 
 } // namespace haylen::test

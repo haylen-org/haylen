@@ -64,7 +64,7 @@ class TimePickerTest : public ::testing::Test, public test::UiFixture {
 
     [[nodiscard]] std::string readError(const std::string& properties) {
         try {
-            (void)getUi().createGui(core::Json::parse(R"({"kind": "timePicker", )" + properties + "}"));
+            static_cast<void>(getUi().createGui(core::Json::parse(R"({"kind": "timePicker", )" + properties + "}")));
         } catch (const std::invalid_argument& error) {
             return error.what();
         }

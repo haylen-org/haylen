@@ -166,15 +166,15 @@ TEST_F(Group2DTest, KeepsTheImageOfAGroupThatComesBackInTheNextFrames) {
     };
     // clang-format on
 
-    (void)renderGroup({.opacity = 0.5F});
+    static_cast<void>(renderGroup({.opacity = 0.5F}));
     const std::size_t withGroup = gpu.getImageCount();
-    (void)test::FrameRenderer::renderOnce(fixture, drawPlain);
+    static_cast<void>(test::FrameRenderer::renderOnce(fixture, drawPlain));
     EXPECT_EQ(gpu.getImageCount(), withGroup);
-    (void)renderGroup({.opacity = 0.5F});
+    static_cast<void>(renderGroup({.opacity = 0.5F}));
     EXPECT_EQ(gpu.getImageCount(), withGroup);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 
-    (void)test::FrameRenderer::renderOnce(fixture, drawPlain);
+    static_cast<void>(test::FrameRenderer::renderOnce(fixture, drawPlain));
     fixture.frames(static_cast<int>(RendererState::kSpareGroupFrames) + 2);
     EXPECT_LT(gpu.getImageCount(), withGroup);
 }
@@ -273,7 +273,7 @@ TEST_F(Group2DTest, DropsAFrameWhoseGroupsCannotCloseAtItsEnd) {
     });
     // clang-format on
     ASSERT_NE(fixture.engine().getError(), nullptr);
-    EXPECT_THROW((void)fixture.engine().getService<haylen::graphics2d::Renderer2D>().isCanvasLit(), std::logic_error);
+    EXPECT_THROW(static_cast<void>(fixture.engine().getService<haylen::graphics2d::Renderer2D>().isCanvasLit()), std::logic_error);
 }
 
 // The colors of a filter grade the image of the group as it composites, in a variant of the program that only groups with colors take, so they cost no pass and no draw.
@@ -290,7 +290,7 @@ TEST_F(Group2DTest, GradesTheColorsOfAGroupAsItComposites) {
     EXPECT_EQ(RendererState::getProgramName(Program::Backdrop, false, BlendDraw::kFilteredFeature), "backdrop_filtered");
 
     // A group that blends with what lies below grades its image in the variant of the program of backdrops.
-    (void)renderGroup({.order = {.layer = 1, .blend = graphics::BlendMode::Type::Overlay}, .filter = makeFilter({{.kind = Filter2D::Kind::Invert, .amount = 1.0F}})});
+    static_cast<void>(renderGroup({.order = {.layer = 1, .blend = graphics::BlendMode::Type::Overlay}, .filter = makeFilter({{.kind = Filter2D::Kind::Invert, .amount = 1.0F}})}));
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
@@ -316,7 +316,7 @@ TEST_F(Group2DTest, BlursAGroupAndCastsItsShadowUnderIt) {
 
 // The group composites the whole image of its blur and of the blur of its shadow, so the blurs, which draw only around the pixels of the group, clear the rest of every image instead of leaving what the GPU or an earlier frame left there.
 TEST_F(Group2DTest, ClearsTheImagesOfItsBlursAroundWhatTheyBlur) {
-    (void)renderGroup({.filter = makeFilter({{.kind = Filter2D::Kind::Blur, .amount = 6.0F}, makeShadow({4.0F, 6.0F}, 10.0F)})});
+    static_cast<void>(renderGroup({.filter = makeFilter({{.kind = Filter2D::Kind::Blur, .amount = 6.0F}, makeShadow({4.0F, 6.0F}, 10.0F)})}));
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 
     const gpu::NullDevice::FrameRecord& frame = fixture.device().getGpu().getLastFrame();

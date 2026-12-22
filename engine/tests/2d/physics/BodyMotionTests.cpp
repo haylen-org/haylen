@@ -105,7 +105,7 @@ TEST_F(BodyMotion2DTest, FastRotationLetsWheelsSpinPastAnEighthOfATurnPerStep) {
 
 TEST_F(BodyMotion2DTest, ChangesMaterialsAndSleepWhileRunning) {
     // A box on a 30 degree ramp slides without friction and stays once its friction rises.
-    (void)world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{{1000.0F, 20.0F}}), .rotation = std::numbers::pi_v<float> / 6.0F});
+    static_cast<void>(world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{{1000.0F, 20.0F}}), .rotation = std::numbers::pi_v<float> / 6.0F}));
     const math::Vec2 start{15.25F, -26.41F};
     Body2D box = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{40.0F, 40.0F}}), .material = {.friction = 0.0F}, .position = start, .rotation = std::numbers::pi_v<float> / 6.0F});
     simulate(0.5F);
@@ -164,7 +164,7 @@ TEST_F(BodyMotion2DTest, OpenChainsCollideAlongEveryListedSegment) {
     ASSERT_EQ(outlines.size(), 1U);
     EXPECT_EQ(outlines.front().points.size(), 3U);
     EXPECT_FALSE(outlines.front().closed);
-    EXPECT_THROW((void)CollisionShape2D::make(CollisionShape2D::Chain{.points = {{0.0F, 0.0F}}}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(CollisionShape2D::make(CollisionShape2D::Chain{.points = {{0.0F, 0.0F}}})), std::invalid_argument);
 
     // Taking the shape away takes the whole chain.
     walls.setShape(nullptr);

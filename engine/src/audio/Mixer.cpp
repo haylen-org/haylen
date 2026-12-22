@@ -429,7 +429,7 @@ void Mixer::requireZone(const Zone& zone) const {
 
     for (const std::optional<BusId>& bus : {zone.bus, zone.reverbBus}) {
         if (bus) {
-            (void)state->getBus(*bus);
+            static_cast<void>(state->getBus(*bus));
         }
     }
 }

@@ -453,7 +453,7 @@ class Garage final : public haylen::core::Scene {
         tree = getWorld()->getTree<haylen::nodes2d::NodeTree2D>();
         const haylen::nodes2d::Node2D tank = tree->add({.name = "tank", .position = {400.0F, 300.0F}});
         turret = tank.add({.name = "turret", .position = {0.0F, -8.0F}});
-        (void)turret.addComponent(nodes.getComponentTypes().find("text2d"), {{"text", "Turret"}});
+        static_cast<void>(turret.addComponent(nodes.getComponentTypes().find("text2d"), {{"text", "Turret"}}));
     }
 
     void update(haylen::core::Engine&, float deltaSeconds) override {
@@ -462,7 +462,7 @@ class Garage final : public haylen::core::Scene {
 
     void render(haylen::core::Engine& engine) override {
         engine.getService<haylen::graphics2d::Renderer2D>().beginWorld(camera);
-        (void)engine.getService<haylen::graphics2d::Graphics2DPlugin>().drawTree(*tree);
+        static_cast<void>(engine.getService<haylen::graphics2d::Graphics2DPlugin>().drawTree(*tree));
     }
 
   private:

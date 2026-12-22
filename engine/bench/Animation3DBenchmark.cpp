@@ -50,7 +50,7 @@ class Animation3DBenchmark final {
 
         animation3d::PoseBatch3D crowd(skin);
         for (int character = 0; character < kCharacters; ++character) {
-            (void)crowd.add(clip, {.time = static_cast<float>(character) * 0.013F, .speed = 0.8F + static_cast<float>(character % 5) * 0.1F});
+            static_cast<void>(crowd.add(clip, {.time = static_cast<float>(character) * 0.013F, .speed = 0.8F + static_cast<float>(character % 5) * 0.1F}));
         }
 
         core::JobSystem jobs([](const std::string& error) { std::fprintf(stderr, "%s\n", error.c_str()); });

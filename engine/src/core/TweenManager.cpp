@@ -169,7 +169,7 @@ void TweenManager::cancelTarget(const Lifetime& target) {
         const std::vector<std::shared_ptr<Tween>> snapshot = *list;
         for (const std::shared_ptr<Tween>& candidate : snapshot) {
             if (candidate->isAlive()) {
-                (void)candidate->cancelTarget(target);
+                static_cast<void>(candidate->cancelTarget(target));
             }
         }
     }

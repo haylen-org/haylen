@@ -42,7 +42,7 @@ void TweenProperty::begin(const Variant& current) {
 
     // Mixing checks the kinds, and doing it here reports a mismatch when the tween starts instead of in the middle of it. An interpolator of its own checks the values it blends itself.
     if (!interpolator) {
-        (void)VariantMath::mix(start, end, 0.0F, interpolation);
+        static_cast<void>(VariantMath::mix(start, end, 0.0F, interpolation));
     }
 
     if (motion) {

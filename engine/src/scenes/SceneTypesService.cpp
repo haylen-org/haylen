@@ -28,7 +28,7 @@ void SceneTypesService::remove(HaylenHandle type) {
         throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The type of scene {} was removed or its owner ended.", type));
     }
 
-    (void)added.remove(type);
+    static_cast<void>(added.remove(type));
 }
 
 std::optional<SceneTypeClient> SceneTypesService::find(std::string_view name) const {

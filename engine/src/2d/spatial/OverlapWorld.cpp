@@ -135,8 +135,8 @@ std::uint64_t OverlapWorld::pairKey(std::uint32_t source, std::uint32_t target) 
 }
 
 void OverlapWorld::rest(std::uint32_t source, std::uint32_t target, std::uint32_t ticks) {
-    (void)find(source);
-    (void)find(target);
+    static_cast<void>(find(source));
+    static_cast<void>(find(target));
 
     if (ticks == 0) {
         rests.erase(pairKey(source, target));

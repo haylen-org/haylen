@@ -114,7 +114,7 @@ TEST(MapTest, RejectsBrokenData) {
     // clang-format off
     const auto failure = [&parse](const haylen::core::Json& document) {
         try {
-            (void)parse(document);
+            static_cast<void>(parse(document));
         } catch (const std::invalid_argument& error) {
             return std::string(error.what());
         }
@@ -148,7 +148,7 @@ TEST(MapTest, RejectsBrokenData) {
 
     map = test::TiledMaps::orthogonalMap();
     map["layers"][0]["compression"] = "zstd";
-    EXPECT_THROW((void)parse(map), std::runtime_error);
+    EXPECT_THROW(static_cast<void>(parse(map)), std::runtime_error);
 
     // A layer that claims far more cells than its compressed data holds fails without allocating them.
     for (const std::string compression : {"zlib", "zstd"}) {
@@ -158,7 +158,7 @@ TEST(MapTest, RejectsBrokenData) {
         map["layers"][0]["compression"] = compression;
         map["layers"][0]["data"] = test::TiledMaps::encodeTiles({1, 2, 3}, compression);
         const test::AllocationTracker allocations;
-        EXPECT_THROW((void)parse(map), std::runtime_error);
+        EXPECT_THROW(static_cast<void>(parse(map)), std::runtime_error);
         EXPECT_LT(allocations.getLargest(), std::size_t{1} << 20U);
     }
 
@@ -265,11 +265,11 @@ TEST(MapTest, RejectsBrokenData) {
     chunked.setGid(0, 0, 3);
     EXPECT_EQ(chunked.getGid(0, 0), 3U);
     EXPECT_THROW(chunked.setGid(5, 5, 1), std::out_of_range);
-    EXPECT_THROW((void)Tileset{}.getSource(0), std::out_of_range);
+    EXPECT_THROW(static_cast<void>(Tileset{}.getSource(0)), std::out_of_range);
 
     const Properties titled({{.name = "title", .type = "string", .value = "Island"}});
     try {
-        (void)titled.getBool("title", false);
+        static_cast<void>(titled.getBool("title", false));
         FAIL() << "A text was read as true or false.";
     } catch (const std::invalid_argument& error) {
         EXPECT_EQ(std::string(error.what()), R"(The Tiled property "title" needs true or false, not "Island".)");
@@ -363,7 +363,7 @@ TEST(MapTest, ReadsObliqueMapsBlendModesAndCapsules) {
     haylen::core::Json folded = test::TiledMaps::obliqueMap();
     folded["skewx"] = 16;
     folded["skewy"] = 16;
-    EXPECT_THROW((void)Map2D::parse(folded, "maps/folded.tmj", test::TiledMaps::reader()), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Map2D::parse(folded, "maps/folded.tmj", test::TiledMaps::reader())), std::invalid_argument);
 
     // The modes that mix with what lies below read as they are, and a mode Tiled does not offer stops the map.
     haylen::core::Json blended = test::TiledMaps::orthogonalMap();
@@ -375,7 +375,7 @@ TEST(MapTest, ReadsObliqueMapsBlendModesAndCapsules) {
     blended["layers"][6]["layers"][0]["mode"] = "glow";
 
     try {
-        (void)Map2D::parse(blended, "maps/blended.tmj", test::TiledMaps::reader());
+        static_cast<void>(Map2D::parse(blended, "maps/blended.tmj", test::TiledMaps::reader()));
         FAIL() << "The glow blend mode was accepted.";
     } catch (const std::invalid_argument& error) {
         EXPECT_EQ(std::string(error.what()), "The layer \"inner\" of the Tiled map \"maps/blended.tmj\" uses the blend mode \"glow\", which Tiled does not offer. Layers can use \"normal\", \"add\", \"multiply\", \"screen\", \"overlay\", \"darken\", \"lighten\", \"color-dodge\", \"color-burn\", \"hard-light\", \"soft-light\", \"difference\" or \"exclusion\".");
@@ -386,7 +386,7 @@ TEST(MapTest, ReadsObliqueMapsBlendModesAndCapsules) {
     blendedGroup["layers"][6]["mode"] = "add";
 
     try {
-        (void)Map2D::parse(blendedGroup, "maps/group.tmj", test::TiledMaps::reader());
+        static_cast<void>(Map2D::parse(blendedGroup, "maps/group.tmj", test::TiledMaps::reader()));
         FAIL() << "The group blend mode was accepted.";
     } catch (const std::invalid_argument& error) {
         EXPECT_EQ(std::string(error.what()), "The group layer \"group\" of the Tiled map \"maps/group.tmj\" uses the blend mode \"add\", which Tiled does not apply to the layers inside it. Set the blend mode on those layers.");
@@ -413,7 +413,7 @@ TEST(MapTest, ReadsInfiniteMapsAndWorlds) {
 
     const haylen::core::Json named = haylen::core::Json::parse(R"({"patterns": [{"regexp": "level_(\\w+)_(\\d+)\\.tmj"}]})");
     try {
-        (void)World::parse(named, "maps/world/level.world", {"maps/world/level_east_0.tmj"});
+        static_cast<void>(World::parse(named, "maps/world/level.world", {"maps/world/level_east_0.tmj"}));
         FAIL() << "A capture that is not a number was accepted.";
     } catch (const std::invalid_argument& error) {
         EXPECT_EQ(std::string(error.what()), R"(The pattern "level_(\w+)_(\d+)\.tmj" of the Tiled world "maps/world/level.world" captures "east", which is not a number.)");
@@ -421,7 +421,7 @@ TEST(MapTest, ReadsInfiniteMapsAndWorlds) {
 
     const haylen::core::Json unclosed = haylen::core::Json::parse(R"({"patterns": [{"regexp": "level_("}]})");
     try {
-        (void)World::parse(unclosed, "maps/world/level.world", {});
+        static_cast<void>(World::parse(unclosed, "maps/world/level.world", {}));
         FAIL() << "A pattern that is no regular expression was accepted.";
     } catch (const std::invalid_argument& error) {
         EXPECT_EQ(std::string(error.what()), R"(The key "patterns[0].regexp" of "maps/world/level.world" needs a regular expression, not "level_(".)");
@@ -473,7 +473,7 @@ TEST(MapTest, RecordsItsEditsAsChanges) {
 
     EXPECT_THROW(map.setTile("things", 0, 0, 1), std::invalid_argument);
     EXPECT_THROW(map.setTile("ground", 0, 0, 5000), std::invalid_argument);
-    EXPECT_THROW((void)map.getTile("missing", 0, 0), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(map.getTile("missing", 0, 0)), std::invalid_argument);
     EXPECT_THROW(map.setLayerVisible("missing", true), std::invalid_argument);
 }
 
@@ -503,8 +503,8 @@ TEST(MapTest, SpawnsObjectsThroughFactories) {
     EXPECT_FALSE(factories.has("rock"));
     EXPECT_EQ(factories.spawn(map, "camp"), 1U);
     EXPECT_EQ(spawned.front().second, haylen::math::Vec2(15.0F, 24.0F));
-    EXPECT_THROW((void)factories.spawn(map, "ground"), std::invalid_argument);
-    EXPECT_THROW((void)factories.spawn(map, "missing"), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(factories.spawn(map, "ground")), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(factories.spawn(map, "missing")), std::invalid_argument);
 
     // A factory may remove itself while it runs, which leaves the later objects of its class alone.
     spawned.clear();
@@ -613,8 +613,8 @@ TEST(MapTest, FillsInTheClassMembersOfItsProject) {
     EXPECT_EQ(types.getClasses().size(), 3U);
     EXPECT_EQ(types.findClass("Kind"), nullptr);
     const PropertyTypes looping = PropertyTypes::parse(haylen::core::Json::parse(R"({"propertyTypes": [{"name": "Node", "type": "class", "members": [{"name": "next", "type": "class", "propertyType": "Node", "value": {}}]}]})"));
-    EXPECT_THROW((void)looping.complete(Properties({{.name = "head", .type = "class", .propertyType = "Node", .value = haylen::core::Json::object()}}), ""), std::invalid_argument);
-    EXPECT_THROW((void)PropertyTypes::parse(haylen::core::Json::parse(R"({"propertyTypes": [{"type": "class", "members": []}]})")), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(looping.complete(Properties({{.name = "head", .type = "class", .propertyType = "Node", .value = haylen::core::Json::object()}}), "")), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(PropertyTypes::parse(haylen::core::Json::parse(R"({"propertyTypes": [{"type": "class", "members": []}]})"))), std::invalid_argument);
 }
 
 } // namespace haylen::tiled

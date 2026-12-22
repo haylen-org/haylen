@@ -51,7 +51,7 @@ class TimelineFuzzer final {
             TimelinePlayer3D player(timeline, root, types, {.loop = loop});
             for (int update = 0; update < 32; ++update) {
                 player.update(step);
-                (void)player.getCamera();
+                static_cast<void>(player.getCamera());
             }
 
             player.setTime(timeline->getDuration() * 0.5F);

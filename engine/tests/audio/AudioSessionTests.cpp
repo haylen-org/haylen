@@ -48,18 +48,18 @@ TEST_F(AudioSessionTest, TheMixerYieldsToThePlayerOfAPlugin) {
     EXPECT_NEAR(settledPeak(256), 0.5F, 0.01F);
 
     mixer.setYield(Session::Yield::Duck);
-    (void)peak(toFrames(Mixer::kDuckSeconds + 0.05F));
+    static_cast<void>(peak(toFrames(Mixer::kDuckSeconds + 0.05F)));
     EXPECT_NEAR(settledPeak(256), 0.5F * Mixer::kDuckVolume, 0.01F);
 
     mixer.setYield(Session::Yield::Pause);
     const Mixer::VoiceId later = mixer.play(makeTone(toFrames(4.0F), 0.5F), {.loop = true});
-    (void)peak(toFrames(Mixer::kDuckSeconds + 0.05F));
+    static_cast<void>(peak(toFrames(Mixer::kDuckSeconds + 0.05F)));
     EXPECT_EQ(settledPeak(256), 0.0F);
     EXPECT_FALSE(mixer.isPaused(voice));
 
     mixer.setYield(Session::Yield::None);
     EXPECT_EQ(mixer.getYield(), Session::Yield::None);
-    (void)peak(toFrames(Mixer::kDuckSeconds + 0.05F));
+    static_cast<void>(peak(toFrames(Mixer::kDuckSeconds + 0.05F)));
     EXPECT_GT(settledPeak(256), 0.9F);
     EXPECT_TRUE(mixer.isActive(later));
 }
@@ -85,7 +85,7 @@ TEST_F(AudioSessionTest, TheSessionFollowsItsRequests) {
     EXPECT_FALSE(session.getState().mixWithOthers);
 
     const HaylenOwner owner = lifetimes.create({});
-    (void)session.addRequest({.category = Session::Category::Ambient, .mixWithOthers = false, .record = true, .voice = true, .yield = Session::Yield::Duck}, owner);
+    static_cast<void>(session.addRequest({.category = Session::Category::Ambient, .mixWithOthers = false, .record = true, .voice = true, .yield = Session::Yield::Duck}, owner));
     EXPECT_TRUE(session.getState().record);
     EXPECT_TRUE(session.getState().voice);
     EXPECT_EQ(session.getYield(), Session::Yield::Duck);
@@ -100,7 +100,7 @@ TEST_F(AudioSessionTest, TheSessionFollowsItsRequests) {
     fixture.frames(2);
     EXPECT_FALSE(session.getState().active);
     EXPECT_THROW(session.removeRequest(99), core::ContractError);
-    EXPECT_THROW((void)session.addRequest({.category = Session::Category::Ambient, .mixWithOthers = true, .record = false, .voice = false, .yield = Session::Yield::None}, 0), core::ContractError);
+    EXPECT_THROW(static_cast<void>(session.addRequest({.category = Session::Category::Ambient, .mixWithOthers = true, .record = false, .voice = false, .yield = Session::Yield::None}, 0)), core::ContractError);
 }
 
 } // namespace haylen::audio

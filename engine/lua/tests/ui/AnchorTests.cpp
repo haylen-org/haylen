@@ -114,9 +114,9 @@ TEST_F(AnchorTest, SimulatesTheSafeAreaOfDevices) {
     const haylen::platform::SafeAreaSimulation points = haylen::platform::SafeAreaSimulation::fromJson(haylen::core::Json::array({10, 20}));
     EXPECT_EQ(points.getInsets({800.0F, 600.0F}, 2.0F), (haylen::math::Insets{.left = 40.0F, .top = 20.0F, .right = 40.0F, .bottom = 20.0F}));
     EXPECT_EQ(points.toJson(), haylen::core::Json::array({10.0F, 20.0F, 10.0F, 20.0F}));
-    EXPECT_THROW((void)haylen::platform::SafeAreaSimulation::fromJson("phone"), std::invalid_argument);
-    EXPECT_THROW((void)haylen::platform::SafeAreaSimulation::fromJson(haylen::core::Json::array({1, 2, 3})), std::invalid_argument);
-    EXPECT_THROW((void)haylen::platform::SafeAreaSimulation::fromJson(-4), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(haylen::platform::SafeAreaSimulation::fromJson("phone")), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(haylen::platform::SafeAreaSimulation::fromJson(haylen::core::Json::array({1, 2, 3}))), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(haylen::platform::SafeAreaSimulation::fromJson(-4)), std::invalid_argument);
 
     // The simulation replaces the safe area of the device until it is cleared.
     getEngine().setSafeAreaSimulation(haylen::platform::SafeAreaSimulation::fromJson("television"));
@@ -187,7 +187,7 @@ TEST(SafeAreaConfigTest, ReadsTheSimulationFromTheAppFile) {
     EXPECT_TRUE(config.debug.showSafeArea);
     EXPECT_EQ(haylen::core::AppConfig::fromJson(config.toJson()).toJson(), config.toJson());
     EXPECT_FALSE(haylen::core::AppConfig::fromJson(haylen::core::Json::object()).debug.safeArea.has_value());
-    EXPECT_THROW((void)haylen::core::AppConfig::fromJson(haylen::core::Json::parse(R"({"debug": {"safeArea": "watch"}})")), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(haylen::core::AppConfig::fromJson(haylen::core::Json::parse(R"({"debug": {"safeArea": "watch"}})"))), std::invalid_argument);
 
     test::LuaFixture fixture({{"haylen.json", R"({"name": "Notch", "debug": {"safeArea": [0, 40], "showSafeArea": true}})"}});
     fixture.frames(1);

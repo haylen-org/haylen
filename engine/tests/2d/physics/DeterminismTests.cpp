@@ -32,14 +32,14 @@ class PhysicsDeterminism2DTest : public ::testing::Test {
             for (int level = 0; level < 6; ++level) {
                 const float x = 600.0F + 120.0F * static_cast<float>(stack);
                 const float y = 384.0F - 32.0F * static_cast<float>(level);
-                (void)world.addBody({.shape = crate, .material = {.friction = 0.6F}, .position = {x, y}, .rotation = 0.05F * static_cast<float>(level)});
+                static_cast<void>(world.addBody({.shape = crate, .material = {.friction = 0.6F}, .position = {x, y}, .rotation = 0.05F * static_cast<float>(level)}));
             }
         }
 
         const std::shared_ptr<const CollisionShape2D> ball = CollisionShape2D::make(CollisionShape2D::Circle{12.0F});
         for (int index = 0; index < 12; ++index) {
             const float x = 590.0F + 22.0F * static_cast<float>(index);
-            (void)world.addBody({.shape = ball, .material = {.restitution = 0.3F}, .position = {x, -100.0F - 30.0F * static_cast<float>(index % 3)}});
+            static_cast<void>(world.addBody({.shape = ball, .material = {.restitution = 0.3F}, .position = {x, -100.0F - 30.0F * static_cast<float>(index % 3)}}));
         }
     }
 
@@ -50,7 +50,7 @@ class PhysicsDeterminism2DTest : public ::testing::Test {
         for (int index = 0; index < 10; ++index) {
             const float x = 1200.0F + 24.0F * static_cast<float>(index);
             const Body2D body = world.addBody({.shape = link, .position = {x, 0.0F}});
-            (void)world.addJoint(Joint2D::Type::Hinge, body, previous, {.point = {x - 12.0F, 0.0F}});
+            static_cast<void>(world.addJoint(Joint2D::Type::Hinge, body, previous, {.point = {x - 12.0F, 0.0F}}));
             previous = body;
         }
     }
@@ -59,14 +59,14 @@ class PhysicsDeterminism2DTest : public ::testing::Test {
     static void addPool(World2D& world) {
         for (int index = 0; index < 4; ++index) {
             const float x = -1700.0F + 120.0F * static_cast<float>(index);
-            (void)world.addBody({.shape = box({40.0F, 30.0F}), .material = {.density = 0.4F + 0.3F * static_cast<float>(index)}, .position = {x, 100.0F}, .rotation = 0.2F * static_cast<float>(index)});
+            static_cast<void>(world.addBody({.shape = box({40.0F, 30.0F}), .material = {.density = 0.4F + 0.3F * static_cast<float>(index)}, .position = {x, 100.0F}, .rotation = 0.2F * static_cast<float>(index)}));
         }
     }
 
     // Builds the scene, drives the car with a fixed input, drops the body through its platform and returns the state hash after the last step.
     [[nodiscard]] std::uint64_t run() {
         World2D world({}, backend);
-        (void)world.addBody({.type = Body2D::Type::Static, .shape = box({3000.0F, 40.0F}), .material = {.friction = 1.0F}, .position = {400.0F, 420.0F}});
+        static_cast<void>(world.addBody({.type = Body2D::Type::Static, .shape = box({3000.0F, 40.0F}), .material = {.friction = 1.0F}, .position = {400.0F, 420.0F}}));
         addStacks(world);
         addChain(world);
         Vehicle2D car(world, {.position = {200.0F, 340.0F}, .drive = Vehicle2D::Drive::All});
@@ -75,7 +75,7 @@ class PhysicsDeterminism2DTest : public ::testing::Test {
 
         const std::shared_ptr<const CollisionShape2D> platform = box({200.0F, 8.0F});
         for (const float y : {200.0F, 300.0F}) {
-            (void)world.addBody({.type = Body2D::Type::Static, .shape = platform, .material = {.oneWay = math::Vec2{0.0F, -1.0F}}, .position = {-800.0F, y}});
+            static_cast<void>(world.addBody({.type = Body2D::Type::Static, .shape = platform, .material = {.oneWay = math::Vec2{0.0F, -1.0F}}, .position = {-800.0F, y}}));
         }
 
         Body2D hero = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Capsule{{0.0F, -10.0F}, {0.0F, 10.0F}, 8.0F}), .position = {-800.0F, 160.0F}, .locks = {.rotation = true}});

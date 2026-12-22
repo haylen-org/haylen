@@ -14,7 +14,7 @@ class HighlightRulesTest : public ::testing::Test {
     // The message of the failure of reading the rules, or an empty text when they read.
     [[nodiscard]] static std::string failureOf(std::string_view text) {
         try {
-            (void)HighlightRules::parse(text, "rules.json");
+            static_cast<void>(HighlightRules::parse(text, "rules.json"));
         } catch (const std::invalid_argument& failure) {
             return failure.what();
         }
@@ -37,7 +37,7 @@ TEST_F(HighlightRulesTest, ReadsTheBuiltInRules) {
     EXPECT_FALSE(lua.isIdentifierStart('1'));
     EXPECT_TRUE(lua.isIdentifierPart('1'));
     EXPECT_TRUE(lua.isIdentifierStart(0xC3));
-    EXPECT_THROW((void)HighlightRules::getBuiltIn("cobol"), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(HighlightRules::getBuiltIn("cobol")), std::invalid_argument);
 }
 
 TEST_F(HighlightRulesTest, NamesTheKeyOfEveryMistake) {

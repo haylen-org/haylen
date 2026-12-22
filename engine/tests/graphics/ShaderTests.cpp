@@ -57,7 +57,7 @@ class ShaderTest : public ::testing::Test {
     // Reads the bytes of a package and returns the rule of the package that they break, or nothing when they read. Every refusal names the file and the command that compiles it again.
     [[nodiscard]] static std::optional<Problem> readError(std::span<const std::uint8_t> bytes) {
         try {
-            (void)graphics::Shader::parse(bytes, "shaders/small.shader");
+            static_cast<void>(graphics::Shader::parse(bytes, "shaders/small.shader"));
         } catch (const graphics::ShaderPackageError& error) {
             EXPECT_STREQ(error.what(), "The shader file \"shaders/small.shader\" is damaged or was made by another version of the Haylen shader compiler. Run the app with \"haylen app run\", which compiles its shaders again.");
             return error.getProblem();
@@ -311,7 +311,7 @@ TEST_F(ShaderTest, TellsAProgramCompiledWithAnotherVersionOfTheLibrary) {
     EXPECT_FALSE(library[1].sharesLibraryWith(device, "sprite", std::span(library).first(1)));
     EXPECT_FALSE(renamed.sharesLibraryWith(device, "sprite", library));
     EXPECT_FALSE(layered.sharesLibraryWith(device, "sprite", library));
-    EXPECT_THROW((void)own.sharesLibraryWith(device, "missing", library), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(own.sharesLibraryWith(device, "missing", library)), std::invalid_argument);
 }
 
 // Only the code that the device runs counts, so the code for a device without storage buffers, whose library binds a data image instead, shares the library of the shaders of a build that carry no such device, while that code alone is told apart on such a device.
@@ -371,7 +371,7 @@ TEST_F(ShaderTest, RejectsBytesThatAreNotShaderPackages) {
 
     const graphics::Shader empty;
     EXPECT_FALSE(empty.isValid());
-    EXPECT_THROW((void)empty.getName(), std::logic_error);
+    EXPECT_THROW(static_cast<void>(empty.getName()), std::logic_error);
     graphics::Shader target;
     EXPECT_THROW(target.replace(graphics::Shader::parse(test::MaterialShaders::tint())), std::logic_error);
 }
@@ -531,15 +531,15 @@ TEST_F(ShaderTest, DecodesTheCodeOfAProgramOnlyWhenItIsAskedFor) {
 
     test::EngineFixture fixture;
     core::SerialQueue& preparations = fixture.engine().getGraphics().getPreparations();
-    (void)resource->getProgram(device, preparations, "sprite_39");
+    static_cast<void>(resource->getProgram(device, preparations, "sprite_39"));
     EXPECT_EQ(package->getDecodedChunkCount(), 1U);
     EXPECT_TRUE(resource->decodes.empty());
 
     // A device of another language that takes the place of the one that asked for a program reads the code of its own language.
-    (void)resource->request(device, preparations, "sprite");
+    static_cast<void>(resource->request(device, preparations, "sprite"));
     EXPECT_EQ(resource->decodes.at("sprite").language, gpu::Language::MetalMacos);
     gpu::NullDevice replacement(gpu::Language::Glsl430);
-    (void)resource->request(replacement, preparations, "sprite");
+    static_cast<void>(resource->request(replacement, preparations, "sprite"));
     EXPECT_EQ(resource->decodes.at("sprite").language, gpu::Language::Glsl430);
     EXPECT_NE(resource->getProgram(replacement, preparations, "sprite").program.get().id, 0U);
     EXPECT_TRUE(resource->decodes.empty());
@@ -570,7 +570,7 @@ TEST_F(ShaderTest, KeepsOnlyTheDecodedChunksUsedLast) {
     EXPECT_TRUE(second.expired());
     EXPECT_TRUE(std::ranges::equal(held.code, contents.sources[first].code));
 
-    (void)package->getSource(first + (kChunks - 1) * kChunkSources);
+    static_cast<void>(package->getSource(first + (kChunks - 1) * kChunkSources));
     EXPECT_EQ(package->getDecodedChunkCount(), kChunks);
     EXPECT_TRUE(std::ranges::equal(package->getSource(first + kChunkSources).code, contents.sources[first + kChunkSources].code));
     EXPECT_EQ(package->getDecodedChunkCount(), kChunks + 1);
@@ -827,7 +827,7 @@ TEST_F(ShaderTest, MakesAProgramThatRequiresSubgroupsOnlyOnADeviceWithThem) {
     core::SerialQueue& preparations = fixture.engine().getGraphics().getPreparations();
     gpu::NullDevice lacking(gpu::Language::MetalMacos, gpu::NullDevice::getDefaultCapabilities(), gpu::Api::Metal);
     try {
-        (void)shader.getResource()->getProgram(lacking, preparations, "sprite");
+        static_cast<void>(shader.getResource()->getProgram(lacking, preparations, "sprite"));
         ADD_FAILURE() << "A program that requires subgroups was made on a device without them.";
     } catch (const std::runtime_error& error) {
         EXPECT_STREQ(error.what(), "The shader \"small\" calls the subgroup functions of the program \"sprite\", which the graphics API \"metal\" of this device lacks. Check \"subgroups\" of \"graphics.capabilities()\" before drawing with it.");
@@ -838,7 +838,7 @@ TEST_F(ShaderTest, MakesAProgramThatRequiresSubgroupsOnlyOnADeviceWithThem) {
     gpu::Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();
     capabilities.subgroups = true;
     gpu::NullDevice having(gpu::Language::MetalMacos, capabilities, gpu::Api::Metal);
-    EXPECT_NO_THROW((void)shader.getResource()->getProgram(having, preparations, "sprite"));
+    EXPECT_NO_THROW(static_cast<void>(shader.getResource()->getProgram(having, preparations, "sprite")));
 
     EXPECT_EQ(changeError([](Contents& changed) { sprite(changed).requirements = 4; }), Problem::Structure);
 }
@@ -854,7 +854,7 @@ TEST_F(ShaderTest, DrawsAProgramThatRequiresMultiviewOnlyInPassesOfTwoViews) {
 
     EXPECT_EQ(views.getProgram(graphics, "sprite", gpu::Device::kMultiviewViews).views, gpu::Device::kMultiviewViews);
     try {
-        (void)views.getProgram(graphics, "sprite");
+        static_cast<void>(views.getProgram(graphics, "sprite"));
         ADD_FAILURE() << "A program of two views was drawn in a pass of one view.";
     } catch (const std::runtime_error& error) {
         EXPECT_STREQ(error.what(), "The shader \"small\" draws the program \"sprite\" only in passes of two views, since its vertex stage requires \"multiview\", and it is drawn in a pass of one view here. Draw it with a shader whose stages require no \"multiview\".");
@@ -862,7 +862,7 @@ TEST_F(ShaderTest, DrawsAProgramThatRequiresMultiviewOnlyInPassesOfTwoViews) {
 
     EXPECT_EQ(plain.getProgram(graphics, "sprite").views, 1);
     try {
-        (void)plain.getProgram(graphics, "sprite", gpu::Device::kMultiviewViews);
+        static_cast<void>(plain.getProgram(graphics, "sprite", gpu::Device::kMultiviewViews));
         ADD_FAILURE() << "A program of one view was drawn in a pass of two views.";
     } catch (const std::runtime_error& error) {
         EXPECT_STREQ(error.what(), "The shader \"small\" draws the program \"sprite\" in passes of one view, and it is drawn in a pass of 2 views here. Declare \"@requires multiview\" in its vertex stage.");
@@ -876,7 +876,7 @@ TEST_F(ShaderTest, NamesTheLanguageAProgramLacks) {
     core::SerialQueue& preparations = fixture.engine().getGraphics().getPreparations();
     gpu::NullDevice gles(gpu::Language::Glsl300es);
     try {
-        (void)shader.getResource()->getProgram(gles, preparations, "sprite");
+        static_cast<void>(shader.getResource()->getProgram(gles, preparations, "sprite"));
         ADD_FAILURE() << "A program without the language of the device was made.";
     } catch (const std::invalid_argument& error) {
         EXPECT_STREQ(error.what(), "The shader program \"small/sprite\" has no code for the graphics API that this device draws with. Run the app with \"haylen app run\", which compiles its shaders again.");
@@ -915,7 +915,7 @@ TEST_F(ShaderTest, ReadsTheSpirvModulesAndTheirDescriptorSets) {
 
     // A module that holds no whole words fails where a draw needs it.
     const graphics::Shader broken = graphics::Shader::parse(test::ShaderPackages::write(test::ShaderPackages::withTarget(test::ShaderPackages::kSpirv, std::vector<std::byte>(6), bindings)));
-    EXPECT_THROW((void)broken.getResource()->getProgram(vulkan, fixture.engine().getGraphics().getPreparations(), "sprite"), graphics::ShaderPackageError);
+    EXPECT_THROW(static_cast<void>(broken.getResource()->getProgram(vulkan, fixture.engine().getGraphics().getPreparations(), "sprite")), graphics::ShaderPackageError);
 }
 
 // The variants that differ only in features of "@constant" share one code, and the program of each takes the bits of its key that are constants, which the device sets as its specialization constants, while the features of defines stay out.
@@ -1039,7 +1039,7 @@ TEST_F(ShaderTest, ReportsAFullShaderPool) {
     try {
         while (shaders.size() <= static_cast<std::size_t>(gpu::NullDevice::kProgramPoolSize)) {
             shaders.push_back(graphics::Shader::parse(test::ShaderPackages::write(test::ShaderPackages::small())));
-            (void)shaders.back().getProgram(device, "sprite");
+            static_cast<void>(shaders.back().getProgram(device, "sprite"));
         }
     } catch (const std::runtime_error& failure) {
         error = failure.what();

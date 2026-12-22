@@ -56,8 +56,8 @@ class MixerFixture : public ::testing::Test {
 
     // Adds the decoders of the engine in the order that their built-in plugins add them, so the one of Ogg Vorbis answers first.
     static Decoders& addEngineDecoders(Decoders& decoders, const core::Lifetime& owner) {
-        (void)decoders.add(std::make_shared<MiniaudioDecoder>(), owner);
-        (void)decoders.add(std::make_shared<VorbisDecoder>(), owner);
+        static_cast<void>(decoders.add(std::make_shared<MiniaudioDecoder>(), owner));
+        static_cast<void>(decoders.add(std::make_shared<VorbisDecoder>(), owner));
         return decoders;
     }
 

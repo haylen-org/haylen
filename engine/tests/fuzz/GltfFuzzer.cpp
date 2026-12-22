@@ -68,7 +68,7 @@ class GltfFuzzer final {
         try {
             const haylen::gltf::Document document = haylen::gltf::Reader::read(bytes, "fuzz.glb", kLimits);
             for (std::size_t accessor = 0; accessor < document.accessors.size(); ++accessor) {
-                (void)haylen::gltf::AccessorReader::readFloats(document, accessor);
+                static_cast<void>(haylen::gltf::AccessorReader::readFloats(document, accessor));
             }
 
             for (std::size_t image = 0; image < document.images.size(); ++image) {
@@ -169,7 +169,7 @@ class GltfFuzzer final {
             const haylen::graphics3d::LightProfile3D read = haylen::graphics3d::LightProfile3D::fromIes(text, "fuzz.ies");
             for (int step = 0; step <= 8; ++step) {
                 const float angle = 0.4F * static_cast<float>(step);
-                (void)read.sample(angle, angle * 2.0F);
+                static_cast<void>(read.sample(angle, angle * 2.0F));
             }
         } catch (const std::invalid_argument&) {}
     }
@@ -177,7 +177,7 @@ class GltfFuzzer final {
     static void decode(const haylen::gltf::Document& document, std::size_t image) {
         try {
             const haylen::graphics::ImageDecoders decoders;
-            (void)document.decodeImage(image, 64, decoders);
+            static_cast<void>(document.decodeImage(image, 64, decoders));
         } catch (const std::runtime_error&) {}
     }
 

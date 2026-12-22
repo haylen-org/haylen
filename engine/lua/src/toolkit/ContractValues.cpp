@@ -62,7 +62,7 @@ void ContractValues::Storage::keepUntilEnd(lua_State* L, HaylenOwner owner) {
         kept->clear();
     });
     // clang-format on
-    (void)lifetimes.addEndAction(owner, ending);
+    static_cast<void>(lifetimes.addEndAction(owner, ending));
 }
 
 void ContractValues::Storage::clear() noexcept {
@@ -185,7 +185,7 @@ HaylenOwner ContractValues::readOwner(lua_State* L, int index) {
     }
 
     HaylenOwner made = 0;
-    (void)makeOwner(L, owner, made);
+    static_cast<void>(makeOwner(L, owner, made));
     if (owner != absolute) {
         lua_pop(L, 1);
     }
@@ -208,7 +208,7 @@ haylen::core::Connection ContractValues::makeOwner(lua_State* L, int owner, Hayl
     // clang-format off
     const HaylenCallback keeping = haylen::core::ContractCallback::make<haylen::core::LifetimesClient::Ended>([ending](const haylen::core::LifetimesClient::Ended&) {});
     // clang-format on
-    (void)lifetimes.addEndAction(made, keeping);
+    static_cast<void>(lifetimes.addEndAction(made, keeping));
     return connection;
 }
 

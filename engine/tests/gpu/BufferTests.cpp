@@ -226,9 +226,9 @@ TEST_P(GpuBufferTest, FeedsUniformBlocksFromStreamBuffersOfEachFrame) {
 TEST_P(GpuBufferTest, RefusesWhatTheUsagesAndTheUpdateOfABufferForbid) {
     const std::array<std::uint32_t, 4> words{};
     const auto bytes = std::as_bytes(std::span(words));
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device().makeBuffer({.size = 64, .label = "haylen-test-unused"}); }), ContractError::Rule::Buffer);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device().makeBuffer({.size = 64, .usage = {.copySource = true}, .update = Device::BufferUpdate::Stream, .label = "haylen-test-copied-stream"}); }), ContractError::Rule::Buffer);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device().makeBuffer({.size = 64, .usage = {.vertex = true}, .label = "haylen-test-empty-immutable"}); }), ContractError::Rule::Buffer);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device().makeBuffer({.size = 64, .label = "haylen-test-unused"})); }), ContractError::Rule::Buffer);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device().makeBuffer({.size = 64, .usage = {.copySource = true}, .update = Device::BufferUpdate::Stream, .label = "haylen-test-copied-stream"})); }), ContractError::Rule::Buffer);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device().makeBuffer({.size = 64, .usage = {.vertex = true}, .label = "haylen-test-empty-immutable"})); }), ContractError::Rule::Buffer);
 
     const Device::Buffer fixed = makeBuffer({.data = bytes, .usage = {.vertex = true}, .label = "haylen-test-fixed"});
     const Device::Buffer dynamic = makeBuffer({.size = 64, .usage = {.copyDestination = true}, .update = Device::BufferUpdate::Dynamic, .label = "haylen-test-dynamic-rules"});
@@ -236,7 +236,7 @@ TEST_P(GpuBufferTest, RefusesWhatTheUsagesAndTheUpdateOfABufferForbid) {
     EXPECT_EQ(test::ContractRule::of([&] { device().writeBuffer(dynamic, 0, bytes.first(6)); }), ContractError::Rule::BufferWrite);
     EXPECT_EQ(test::ContractRule::of([&] { device().writeBuffer(dynamic, 56, bytes); }), ContractError::Rule::BufferWrite);
     EXPECT_EQ(test::ContractRule::of([&] { device().copyBuffer(fixed, 0, dynamic, 0, 16); }), ContractError::Rule::BufferWrite);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device().readBuffer(dynamic, 0, 16); }), ContractError::Rule::Readback);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device().readBuffer(dynamic, 0, 16)); }), ContractError::Rule::Readback);
     device().commit();
 }
 

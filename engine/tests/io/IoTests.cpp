@@ -29,15 +29,15 @@ TEST(PathTest, NormalizesRelativePaths) {
     EXPECT_EQ(Path::normalize("a/./b//c"), "a/b/c");
     EXPECT_EQ(Path::normalize("a\\b\\..\\c"), "a/c");
     EXPECT_EQ(Path::normalize(""), "");
-    EXPECT_THROW((void)Path::normalize("/etc/passwd"), std::invalid_argument);
-    EXPECT_THROW((void)Path::normalize("C:/windows"), std::invalid_argument);
-    EXPECT_THROW((void)Path::normalize("../secret"), std::invalid_argument);
-    EXPECT_THROW((void)Path::normalize("a/../../b"), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Path::normalize("/etc/passwd")), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Path::normalize("C:/windows")), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Path::normalize("../secret")), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Path::normalize("a/../../b")), std::invalid_argument);
 }
 
 TEST(PathTest, BuildsAssetPathsAndParts) {
     EXPECT_EQ(Path::asset("maps/island.tmj"), "content/maps/island.tmj");
-    EXPECT_THROW((void)Path::asset(""), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Path::asset("")), std::invalid_argument);
     EXPECT_EQ(Path::extension("maps/island.tmj"), ".tmj");
     EXPECT_EQ(Path::extension("folder.v2/readme"), "");
     EXPECT_EQ(Path::extension("readme"), "");
@@ -86,10 +86,10 @@ TEST(PathTest, NamesTheContentOfPlugins) {
     EXPECT_TRUE(Path::isContent("plugins/ocean-kit/content"));
     EXPECT_TRUE(Path::isContent("content/models/boat.glb"));
     EXPECT_FALSE(Path::isContent("plugins/ocean-kit/plugin.json"));
-    EXPECT_THROW((void)Path::asset("@ocean-kit"), std::invalid_argument);
-    EXPECT_THROW((void)Path::asset("@ocean-kit/../plugin.json"), std::invalid_argument);
-    EXPECT_THROW((void)Path::asset("@../content/a.png"), std::invalid_argument);
-    EXPECT_THROW((void)Path::normalizeAsset("@Ocean/a.png"), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Path::asset("@ocean-kit")), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Path::asset("@ocean-kit/../plugin.json")), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Path::asset("@../content/a.png")), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Path::normalizeAsset("@Ocean/a.png")), std::invalid_argument);
 }
 
 TEST(PathTest, MatchesPatternsOfFoldersAndNames) {
@@ -184,15 +184,15 @@ TEST_P(PackageTest, ReadsFilesAndAssets) {
     EXPECT_TRUE(package->assetExists("maps/island.tmj"));
     EXPECT_EQ(package->readAssetText("maps/island.tmj"), "{\"width\": 2}");
     EXPECT_EQ(package->readAsset("audio/hit.ogg").size(), 4U);
-    EXPECT_THROW((void)package->read("missing.lua"), std::runtime_error);
-    EXPECT_THROW((void)package->read("../outside"), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(package->read("missing.lua")), std::runtime_error);
+    EXPECT_THROW(static_cast<void>(package->read("../outside")), std::invalid_argument);
 }
 
 TEST_P(PackageTest, ReadsFilesInRanges) {
     const std::unique_ptr<Package> package = makePackage();
     EXPECT_EQ(package->getFileSize("source/main.lua"), 11U);
     EXPECT_EQ(package->getAssetSize("maps/island.tmj"), 12U);
-    EXPECT_THROW((void)package->getFileSize("source/missing.lua"), std::runtime_error);
+    EXPECT_THROW(static_cast<void>(package->getFileSize("source/missing.lua")), std::runtime_error);
     EXPECT_EQ(package->readRange("source/main.lua", 6, 4), test::TestFiles::bytes("'hi'"));
     EXPECT_EQ(package->readRange("source/main.lua", 6, 100), test::TestFiles::bytes("'hi')"));
     EXPECT_TRUE(package->readRange("source/main.lua", 50, 4).empty());
@@ -208,12 +208,12 @@ TEST_P(PackageTest, ReadsFilesInRanges) {
     EXPECT_EQ(bytes, test::TestFiles::bytes("\"wi"));
     EXPECT_EQ(reader->read(12, bytes), 0U);
     EXPECT_THROW(reader->readExactly(11, bytes), std::runtime_error);
-    EXPECT_THROW((void)package->openReader("missing.lua"), std::runtime_error);
+    EXPECT_THROW(static_cast<void>(package->openReader("missing.lua")), std::runtime_error);
 
     // Every package names a missing file by its path inside the package, never by a path of the host.
     const std::string missing = "The package file \"" + std::string(package->getName()) + "/source/missing.lua\" was not found.";
-    EXPECT_EQ(getError([&] { (void)package->getFileSize("source/missing.lua"); }), missing);
-    EXPECT_EQ(getError([&] { (void)package->openReader("./source/missing.lua"); }), missing);
+    EXPECT_EQ(getError([&] { static_cast<void>(package->getFileSize("source/missing.lua")); }), missing);
+    EXPECT_EQ(getError([&] { static_cast<void>(package->openReader("./source/missing.lua")); }), missing);
 }
 
 TEST_P(PackageTest, CarriesThePluginsOfTheApp) {
@@ -232,8 +232,8 @@ TEST_P(PackageTest, ListsFilesRecursively) {
     EXPECT_TRUE(package->list("nothing").empty());
 
     // A folder that climbs out of `content` is rejected like any asset path, instead of listing the whole package.
-    EXPECT_THROW((void)package->listAssets(".."), std::invalid_argument);
-    EXPECT_THROW((void)package->listAssets("maps/../.."), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(package->listAssets("..")), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(package->listAssets("maps/../..")), std::invalid_argument);
 }
 
 TEST_P(PackageTest, NamesItsFolderOnlyWhenItReadsAFolder) {
@@ -250,13 +250,13 @@ INSTANTIATE_TEST_SUITE_P(Sources, PackageTest, ::testing::Values("directory", "z
 
 TEST(PackageOpenTest, RejectsMissingAndInvalidPackages) {
     test::TemporaryDirectory directory;
-    EXPECT_THROW((void)Package::openDirectory(directory.getPath() / "missing"), std::runtime_error);
-    EXPECT_THROW((void)Package::open(directory.getPath() / "missing.zip"), std::runtime_error);
-    EXPECT_THROW((void)Package::openZip(test::TestFiles::bytes("not a zip"), "broken.zip"), std::runtime_error);
+    EXPECT_THROW(static_cast<void>(Package::openDirectory(directory.getPath() / "missing")), std::runtime_error);
+    EXPECT_THROW(static_cast<void>(Package::open(directory.getPath() / "missing.zip")), std::runtime_error);
+    EXPECT_THROW(static_cast<void>(Package::openZip(test::TestFiles::bytes("not a zip"), "broken.zip")), std::runtime_error);
 
     directory.write("broken.zip", "not a zip");
     try {
-        (void)Package::open(directory.getPath() / "broken.zip");
+        static_cast<void>(Package::open(directory.getPath() / "broken.zip"));
         ADD_FAILURE() << "A file that is no zip archive must be rejected.";
     } catch (const std::runtime_error& error) {
         EXPECT_TRUE(std::string(error.what()).starts_with("The package archive \"broken.zip\" is not a valid zip file, and the zip reader reported \"")) << error.what();
@@ -272,7 +272,7 @@ TEST(PackageOpenTest, RefusesZipEntriesWhoseNamesAreNotNormalized) {
         test::ZipArchives::write(file, {{.name = "source/main.lua", .bytes = test::TestFiles::bytes("{}")}, {.name = name, .bytes = test::TestFiles::bytes("{}")}});
 
         try {
-            (void)Package::open(file);
+            static_cast<void>(Package::open(file));
             ADD_FAILURE() << "The entry \"" << name << "\" must be refused.";
         } catch (const std::runtime_error& failure) {
             EXPECT_EQ(std::string(failure.what()), "The package archive \"app.zip\" holds the entry \"" + name + "\", whose name is not a relative path with forward slashes, such as \"content/images/hero.png\". Make the archive with \"haylen app zip\".");
@@ -298,7 +298,7 @@ TEST(PackageOpenTest, ReportsDamagedZipEntries) {
     const std::string message = "The package file \"broken.zip/content/level.txt\" could not be read.";
     for (const std::uint64_t offset : {std::uint64_t{0}, std::uint64_t{1000}}) {
         try {
-            (void)package->readRange("content/level.txt", offset, 100);
+            static_cast<void>(package->readRange("content/level.txt", offset, 100));
             ADD_FAILURE() << "A damaged entry must fail at " << offset << ".";
         } catch (const std::runtime_error& failure) {
             EXPECT_EQ(std::string(failure.what()), message);
@@ -316,7 +316,7 @@ TEST(PackageOpenTest, ReportsAFolderFileThatShrinksWhileItIsRead) {
     std::filesystem::resize_file(directory.getPath() / "content" / "level.bin", 10);
     std::vector<std::uint8_t> bytes(100);
     try {
-        (void)reader->read(0, bytes);
+        static_cast<void>(reader->read(0, bytes));
         ADD_FAILURE() << "A file that shrank must fail the read.";
     } catch (const std::runtime_error& error) {
         EXPECT_EQ(std::string(error.what()), "The package file \"" + std::string(package->getName()) + "/content/level.bin\" could not be read.");
@@ -382,7 +382,7 @@ TEST(PackageOpenTest, RefusesToListAFolderPartly) {
     const std::unique_ptr<Package> package = Package::open(directory.getPath());
     std::string message;
     try {
-        (void)package->listAssets("");
+        static_cast<void>(package->listAssets(""));
     } catch (const std::runtime_error& error) {
         message = error.what();
     }
@@ -406,7 +406,7 @@ TEST(PackageOpenTest, ReportsAFolderFileItCannotOpen) {
     const std::unique_ptr<Package> package = Package::open(directory.getPath());
     std::string message;
     try {
-        (void)package->readAsset("secret.json");
+        static_cast<void>(package->readAsset("secret.json"));
     } catch (const std::runtime_error& error) {
         message = error.what();
     }
@@ -428,7 +428,7 @@ TEST(CompositePackageTest, ShowsLaterLayersOverEarlierOnes) {
     EXPECT_EQ(package.readAssetText("c.txt"), "patch c");
     EXPECT_EQ(package.listAssets(""), (std::vector<std::string>{"a.txt", "b.txt", "c.txt"}));
     EXPECT_FALSE(package.exists("content/d.txt"));
-    EXPECT_THROW((void)package.read("content/d.txt"), std::runtime_error);
+    EXPECT_THROW(static_cast<void>(package.read("content/d.txt")), std::runtime_error);
 }
 
 TEST(MemoryPackageTest, ReadsTheContentOfTheListedPluginsOnly) {
@@ -442,7 +442,7 @@ TEST(MemoryPackageTest, ReadsTheContentOfTheListedPluginsOnly) {
     EXPECT_EQ(package.listAssets(""), std::vector<std::string>{"boat.png"});
 
     try {
-        (void)package.readAsset("@sky-kit/clouds.png");
+        static_cast<void>(package.readAsset("@sky-kit/clouds.png"));
         FAIL() << "The content of a plugin that the app does not list stays out of reach.";
     } catch (const std::invalid_argument& error) {
         EXPECT_EQ(std::string(error.what()), "The asset \"@sky-kit/clouds.png\" is in the content of the plugin \"sky-kit\", which the app does not list. Add the plugin to \"plugins\" of \"haylen.json\".");
@@ -466,7 +466,7 @@ TEST(MemoryPackageTest, ReplacesAndRemovesFiles) {
 
 TEST(OverlayPackageTest, ReadsReplacedFilesOverTheBaseAndHidesRemovedOnes) {
     const auto base = std::make_shared<MemoryPackage>("base", std::map<std::string, std::vector<std::uint8_t>>{{"source/a.lua", test::TestFiles::bytes("a")}, {"source/b.lua", test::TestFiles::bytes("b")}, {"content/c.json", test::TestFiles::bytes("{}")}});
-    EXPECT_THROW((void)OverlayPackage(nullptr), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(OverlayPackage(nullptr)), std::invalid_argument);
     OverlayPackage overlay(base);
     overlay.setFile("source/a.lua", test::TestFiles::bytes("edited"));
     EXPECT_TRUE(overlay.removeFile("source/b.lua"));
@@ -477,7 +477,7 @@ TEST(OverlayPackageTest, ReadsReplacedFilesOverTheBaseAndHidesRemovedOnes) {
     EXPECT_EQ(overlay.readText("source/a.lua"), "edited");
     EXPECT_EQ(overlay.getFileSize("source/a.lua"), 6U);
     EXPECT_FALSE(overlay.exists("source/b.lua"));
-    EXPECT_THROW((void)overlay.read("source/b.lua"), std::runtime_error);
+    EXPECT_THROW(static_cast<void>(overlay.read("source/b.lua")), std::runtime_error);
     EXPECT_EQ(overlay.readText("source/d.lua"), "added");
     EXPECT_EQ(overlay.readAssetText("c.json"), "{}");
     EXPECT_EQ(overlay.list("source"), (std::vector<std::string>{"source/a.lua", "source/d.lua"}));
@@ -494,7 +494,7 @@ TEST(OverlayPackageTest, ReadsReplacedFilesOverTheBaseAndHidesRemovedOnes) {
     overlay.setFile("source/b.lua", test::TestFiles::bytes("back"));
     EXPECT_EQ(overlay.readText("source/b.lua"), "back");
     EXPECT_THROW(overlay.setFile("../secret.lua", {}), std::invalid_argument);
-    EXPECT_THROW((void)overlay.exists("/etc/passwd"), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(overlay.exists("/etc/passwd")), std::invalid_argument);
 }
 
 } // namespace haylen::io

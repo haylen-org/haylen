@@ -60,7 +60,7 @@ class ChartTest : public ::testing::Test, public test::UiFixture {
 
     [[nodiscard]] std::string problem(const std::string& properties) {
         try {
-            (void)getUi().createGui(core::Json::parse(R"({"kind": "chart", )" + properties + "}"));
+            static_cast<void>(getUi().createGui(core::Json::parse(R"({"kind": "chart", )" + properties + "}")));
         } catch (const std::invalid_argument& error) {
             return error.what();
         }
@@ -144,9 +144,9 @@ TEST_F(ChartTest, ShowsTheValuesOfTheSlotUnderTheMouseAndStepsWithTheArrows) {
     const math::Rect2D plot = getPlot(*gui);
     pointer(platform::Event::Type::MouseMove, {plot.getRight() - 2.0F, plot.getCenter().y});
     frames(2);
-    (void)findDrawnText(getUi(), "Mar");
-    (void)findDrawnText(getUi(), "visits: 10");
-    (void)findDrawnText(getUi(), "sales: 3");
+    static_cast<void>(findDrawnText(getUi(), "Mar"));
+    static_cast<void>(findDrawnText(getUi(), "visits: 10"));
+    static_cast<void>(findDrawnText(getUi(), "sales: 3"));
 
     // Once focused, the first arrow only shows the ring of the focus, and the next ones step through the slots, which stay shown once the mouse leaves.
     pointer(platform::Event::Type::MouseMove, {plot.x, plot.getBottom() + 100.0F});
@@ -156,8 +156,8 @@ TEST_F(ChartTest, ShowsTheValuesOfTheSlotUnderTheMouseAndStepsWithTheArrows) {
     key(input::Key::Right);
     key(input::Key::Right);
     frames(2);
-    (void)findDrawnText(getUi(), "Feb");
-    (void)findDrawnText(getUi(), "sales: 2.5");
+    static_cast<void>(findDrawnText(getUi(), "Feb"));
+    static_cast<void>(findDrawnText(getUi(), "sales: 2.5"));
 }
 
 TEST_F(ChartTest, ZoomsAroundThePointerWithTheTrackpadAndPansSideways) {

@@ -393,7 +393,7 @@ class Physics3DBenchmark final {
             BenchmarkTable::addRow(moving ? "Hand-over of 4000 moving 3D bodies to meshes from Lua" : "Hand-over of 4000 3D bodies at rest to meshes from Lua", milliseconds);
         }
 
-        (void)BenchmarkLua::run(L, "handOverPlace:destroy() handOverPlace, handOverWorld, handOverView, handOverBodies, handOverMeshes = nil, nil, nil, nil, nil collectgarbage()");
+        static_cast<void>(BenchmarkLua::run(L, "handOverPlace:destroy() handOverPlace, handOverWorld, handOverView, handOverBodies, handOverMeshes = nil, nil, nil, nil, nil collectgarbage()"));
     }
 };
 

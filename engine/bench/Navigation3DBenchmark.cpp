@@ -56,7 +56,7 @@ class Navigation3DBenchmark final {
         navigation3d::NavMeshSettings3D settings;
         settings.agentRadius = 0.4F;
         const navigation3d::recast::Backend3D backend;
-        BenchmarkTable::measureCold("3D navmesh bake 200x200 m, 300 boxes, one thread", 3, [&] { (void)navigation3d::NavMesh3D::build(backend, yard, settings); });
+        BenchmarkTable::measureCold("3D navmesh bake 200x200 m, 300 boxes, one thread", 3, [&] { static_cast<void>(navigation3d::NavMesh3D::build(backend, yard, settings)); });
         const navigation3d::NavMesh3D mesh = navigation3d::NavMesh3D::build(backend, yard, settings);
 
         std::vector<std::pair<math::Vec3, math::Vec3>> trips;
@@ -70,7 +70,7 @@ class Navigation3DBenchmark final {
 
         // clang-format off
         BenchmarkTable::measure("3D navmesh path with the funnel across the yard", 1000, [&, trip = std::size_t{0}]() mutable {
-            (void)mesh.findPath(trips[trip].first, trips[trip].second);
+            static_cast<void>(mesh.findPath(trips[trip].first, trips[trip].second));
             trip = (trip + 1) % trips.size();
         });
         // clang-format on
@@ -112,8 +112,8 @@ class Navigation3DBenchmark final {
             towers.addBox({.center = center, .rotation = math::Quat::identity(), .halfExtents = {random.range(2.0F, 6.0F), 15.0F, random.range(2.0F, 6.0F)}});
         }
         const navigation3d::NavVolume3D::Settings settings{.cellSize = 0.5F, .agentRadius = 0.5F, .bounds = math::Box3D{{-100.0F, 0.0F, -100.0F}, {100.0F, 40.0F, 100.0F}}};
-        BenchmarkTable::measureCold("3D volume bake 200x40x200 m, one thread", 3, [&] { (void)navigation3d::NavVolume3D::build(towers, settings); });
-        BenchmarkTable::measureCold("3D volume bake 200x40x200 m, job system", 3, [&] { (void)navigation3d::NavVolume3D::build(towers, settings, &jobs); });
+        BenchmarkTable::measureCold("3D volume bake 200x40x200 m, one thread", 3, [&] { static_cast<void>(navigation3d::NavVolume3D::build(towers, settings)); });
+        BenchmarkTable::measureCold("3D volume bake 200x40x200 m, job system", 3, [&] { static_cast<void>(navigation3d::NavVolume3D::build(towers, settings, &jobs)); });
 
         const navigation3d::NavVolume3D volume = navigation3d::NavVolume3D::build(towers, settings, &jobs);
         std::vector<std::pair<math::Vec3, math::Vec3>> flights;

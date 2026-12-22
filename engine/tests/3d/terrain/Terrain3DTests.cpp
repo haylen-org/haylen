@@ -199,7 +199,7 @@ TEST_F(Terrain3DTest, RefusesOptionsAndEditsThatDoNotFit) {
     EXPECT_THROW(Terrain3D({.resolution = 17, .chunkCells = 4, .layers = 0}), std::invalid_argument);
 
     Terrain3D terrain = makeTerrain();
-    EXPECT_THROW((void)terrain.getSample(17, 0), std::out_of_range);
+    EXPECT_THROW(static_cast<void>(terrain.getSample(17, 0)), std::out_of_range);
     EXPECT_THROW(terrain.setSample(1, 1, std::nanf("")), std::invalid_argument);
     EXPECT_THROW(terrain.applyBrush({.kind = Terrain3D::BrushKind::Paint, .layer = 1}), std::invalid_argument);
     EXPECT_THROW(terrain.applyBrush({.radius = 0.0F}), std::invalid_argument);

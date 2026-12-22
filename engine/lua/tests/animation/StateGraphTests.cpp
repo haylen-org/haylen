@@ -189,7 +189,7 @@ TEST_F(StateGraphTest, ReloadsAChangedFileIntoThePlayersOfItsGraph) {
 
     // A file that names a clip that the animator lacks fails, and the players keep the graph they play.
     fixture.package().setFile("content/hero.animgraph", test::TestFiles::bytes(R"({"states": {"idle": {"clip": "swim"}}})"));
-    EXPECT_THROW((void)assets.reload("hero.animgraph"), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(assets.reload("hero.animgraph")), std::invalid_argument);
     EXPECT_EQ(fixture.lua("return player.clip .. ' ' .. #animation.newStateGraph('hero.animgraph').states"), "idleUp 1");
 }
 

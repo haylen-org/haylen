@@ -125,7 +125,7 @@ void NodeTree2D::writeTransforms(std::span<const Node2D> nodes, std::span<const 
     }
 
     for (const Node2D& node : nodes) {
-        (void)check(node);
+        static_cast<void>(check(node));
     }
 
     for (std::size_t place = 0; place < nodes.size(); ++place) {
@@ -267,7 +267,7 @@ NodeProperties2D NodeTree2D::readProperties(const core::Json& description, std::
 }
 
 void NodeTree2D::checkLocal(const core::Json& description, std::string_view path) const {
-    (void)readProperties(description, path);
+    static_cast<void>(readProperties(description, path));
 }
 
 void NodeTree2D::readLocal(std::uint32_t index, const core::Json& description) {

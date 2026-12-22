@@ -19,8 +19,8 @@ StateGraphPlayer::StateGraphPlayer(std::shared_ptr<const StateGraph> stateGraph,
     check(*graph, *target);
     bind(nullptr);
     start();
-    (void)graph->onChecking([this](const StateGraph& fresh) { check(fresh, *target); }, {.owner = following.getLifetime()});
-    (void)graph->onReplaced([this](const StateGraph& before) { follow(before); }, {.owner = following.getLifetime()});
+    static_cast<void>(graph->onChecking([this](const StateGraph& fresh) { check(fresh, *target); }, {.owner = following.getLifetime()}));
+    static_cast<void>(graph->onReplaced([this](const StateGraph& before) { follow(before); }, {.owner = following.getLifetime()}));
 }
 
 void StateGraphPlayer::check(const StateGraph& checked, const Target& checker) {

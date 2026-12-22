@@ -81,7 +81,7 @@ TEST_F(NativeLibrariesTest, SearchesAddedFoldersBeforeThePlatformFolders) {
     std::filesystem::create_directories(folder);
     std::filesystem::copy_file(library, folder / names.front(), std::filesystem::copy_options::update_existing);
 
-    EXPECT_THROW((void)libraries.open("native-copy"), std::runtime_error);
+    EXPECT_THROW(static_cast<void>(libraries.open("native-copy")), std::runtime_error);
     libraries.addSearchFolder(folder);
     const NativeLibraries::Library loaded = libraries.open("native-copy");
     EXPECT_NE(loaded.handle, nullptr);
@@ -90,7 +90,7 @@ TEST_F(NativeLibrariesTest, SearchesAddedFoldersBeforeThePlatformFolders) {
 
 TEST_F(NativeLibrariesTest, ListsEveryPlaceItSearched) {
     try {
-        (void)libraries.open("native_nowhere");
+        static_cast<void>(libraries.open("native_nowhere"));
         FAIL() << "A missing library loads.";
     } catch (const std::runtime_error& error) {
         const std::string message = error.what();
@@ -101,14 +101,14 @@ TEST_F(NativeLibrariesTest, ListsEveryPlaceItSearched) {
     }
 
     try {
-        (void)libraries.open("/nowhere/libnative_nowhere.so");
+        static_cast<void>(libraries.open("/nowhere/libnative_nowhere.so"));
         FAIL() << "A missing path loads.";
     } catch (const std::runtime_error& error) {
         EXPECT_NE(std::string(error.what()).find("/nowhere/libnative_nowhere.so: not found"), std::string::npos);
         EXPECT_EQ(std::string(error.what()).find("linked into the app"), std::string::npos);
     }
 
-    EXPECT_THROW((void)libraries.open(""), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(libraries.open("")), std::invalid_argument);
 }
 
 TEST_F(NativeLibrariesTest, FindsTheSymbolsOfLinkedLibraries) {

@@ -107,9 +107,9 @@ TEST_F(ReloadHandlersTest, AHandlerThatAnswersARestartRestartsTheAppForTheWholeB
 TEST_F(ReloadHandlersTest, RefusesARuleWithoutAFolderOrAnExtensionOrOutsideThePackage) {
     HotReloadPlugin& plugin = fixture.engine().getService<HotReloadPlugin>();
     const auto compiler = std::make_shared<Compiler>();
-    EXPECT_THROW((void)plugin.addHandler({}, compiler), std::invalid_argument);
-    EXPECT_THROW((void)plugin.addHandler({.folder = "native/web", .extension = ""}, compiler), std::invalid_argument);
-    EXPECT_THROW((void)plugin.addHandler({.folder = "", .extension = "cs"}, compiler), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(plugin.addHandler({}, compiler)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(plugin.addHandler({.folder = "native/web", .extension = ""}, compiler)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(plugin.addHandler({.folder = "", .extension = "cs"}, compiler)), std::invalid_argument);
     EXPECT_TRUE(io::PackageWatcher::isPackageFolder("plugins/maps/content/shaders"));
     EXPECT_FALSE(io::PackageWatcher::isPackageFolder("plugins/maps/android"));
 }
@@ -121,7 +121,7 @@ TEST_F(ReloadHandlersTest, APluginAddsAHandlerThroughTheContractUntilItsOwnerEnd
     const HaylenOwner owner = lifetimes.create({});
     Shaders shaders;
     const HaylenHandle handler = handlers.add("content/shaders", ".wgsl", shaders.getClient(), owner);
-    EXPECT_THROW((void)handlers.add("", "", shaders.getClient(), 0), core::ContractError);
+    EXPECT_THROW(static_cast<void>(handlers.add("", "", shaders.getClient(), 0)), core::ContractError);
 
     core::Json report = apply({"content/shaders/water.wgsl"});
     EXPECT_EQ(report.at("files").at(0).at("change"), "nextLoad");

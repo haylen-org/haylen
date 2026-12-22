@@ -388,11 +388,11 @@ void SceneManager::notifyWatchers(const Scene& scene, const Result& result) {
 }
 
 template <typename Published> void SceneManager::publish(const Scene& scene) {
-    (void)engine->getEvents().emit(Published{.scene = &scene});
+    static_cast<void>(engine->getEvents().emit(Published{.scene = &scene}));
 }
 
 template <typename Published> void SceneManager::publishPhase(const Change& change) {
-    (void)engine->getEvents().emit(Published{.from = change.from.get(), .to = findPhaseTarget(change)});
+    static_cast<void>(engine->getEvents().emit(Published{.from = change.from.get(), .to = findPhaseTarget(change)}));
 }
 
 // The events of the out phase carry the scene the change brings on top, and the events of the in phase the scene on top once the change applied or restored the stack.

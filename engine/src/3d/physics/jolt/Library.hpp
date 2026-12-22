@@ -13,7 +13,7 @@ class Library final {
     [[noreturn]] static void failCheck(const char* expression, const char* message, const char* file, unsigned line) noexcept;
 
   private:
-    [[nodiscard]] static bool setUp();
+    static void setUp();
     static bool checkFailed(const char* expression, const char* message, const char* file, unsigned line);
     [[nodiscard]] static void* allocate(std::size_t size) noexcept;
     [[nodiscard]] static void* reallocate(void* block, std::size_t oldSize, std::size_t newSize) noexcept;

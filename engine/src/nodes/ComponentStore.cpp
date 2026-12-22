@@ -15,7 +15,7 @@
 namespace haylen::nodes {
 
 void ComponentStore::add(const Node& node, const std::shared_ptr<const ComponentType>& type, const core::Json& options) {
-    (void)tree.check(node);
+    static_cast<void>(tree.check(node));
     if (!type) {
         throw std::invalid_argument("A component needs a type.");
     }
@@ -56,7 +56,7 @@ void ComponentStore::add(const Node& node, const std::shared_ptr<const Component
 }
 
 void ComponentStore::remove(const Node& node, const ComponentType& type) {
-    (void)tree.check(node);
+    static_cast<void>(tree.check(node));
     Pool* pool = findPool(type);
     if (pool == nullptr) {
         return;
@@ -82,7 +82,7 @@ void ComponentStore::removeType(const ComponentType& type) {
 }
 
 bool ComponentStore::has(const Node& node, const ComponentType& type) const {
-    (void)tree.check(node);
+    static_cast<void>(tree.check(node));
     const Pool* pool = findPool(type);
     return pool != nullptr && indexOf(*pool, node) != kAbsent;
 }
@@ -94,7 +94,7 @@ ComponentStore::Place ComponentStore::locate(const Node& node, const ComponentTy
 }
 
 std::vector<std::shared_ptr<const ComponentType>> ComponentStore::getTypes(const Node& node) const {
-    (void)tree.check(node);
+    static_cast<void>(tree.check(node));
     std::vector<std::shared_ptr<const ComponentType>> types;
     for (const Pool& pool : pools) {
         if (indexOf(pool, node) != kAbsent) {
@@ -143,7 +143,7 @@ void ComponentStore::set(const Node& node, const ComponentType& type, std::strin
 }
 
 core::Json ComponentStore::save(const Node& node) const {
-    (void)tree.check(node);
+    static_cast<void>(tree.check(node));
     core::Json saved = core::Json::object();
     for (const Pool& pool : pools) {
         if (indexOf(pool, node) != kAbsent) {
@@ -175,7 +175,7 @@ core::Json ComponentStore::save(const Node& node, const ComponentType& type) con
 }
 
 void ComponentStore::load(const Node& node, const core::Json& components, const ComponentTypes& registry) {
-    (void)tree.check(node);
+    static_cast<void>(tree.check(node));
     if (!components.is_object()) {
         throw std::invalid_argument("The components of a node are an object of the options of each component by the name of its type.");
     }
@@ -256,7 +256,7 @@ std::uint32_t ComponentStore::indexOf(const Pool& pool, const Node& node) noexce
 }
 
 std::size_t ComponentStore::place(const Pool& pool, const Node& node) const {
-    (void)tree.check(node);
+    static_cast<void>(tree.check(node));
     const std::uint32_t index = indexOf(pool, node);
     if (index == kAbsent) {
         throw std::invalid_argument("The node \"" + node.getPath() + "\" holds no \"" + std::string(pool.type->getName()) + "\" component.");
@@ -268,7 +268,7 @@ std::size_t ComponentStore::place(const Pool& pool, const Node& node) const {
 const ComponentStore::Pool& ComponentStore::requirePool(const Node& node, const ComponentType& type) const {
     const Pool* pool = findPool(type);
     if (pool == nullptr) {
-        (void)tree.check(node);
+        static_cast<void>(tree.check(node));
         throw std::invalid_argument("The node \"" + node.getPath() + "\" holds no \"" + std::string(type.getName()) + "\" component.");
     }
 

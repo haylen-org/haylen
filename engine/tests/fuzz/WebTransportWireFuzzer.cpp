@@ -20,11 +20,11 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     }
 
     try {
-        (void)WebTransportWire::readDatagram(bytes);
+        static_cast<void>(WebTransportWire::readDatagram(bytes));
     } catch (const WebTransportWire::Error&) {}
 
     try {
-        (void)WebTransportWire::readClose(bytes);
+        static_cast<void>(WebTransportWire::readClose(bytes));
     } catch (const WebTransportWire::Error&) {}
 
     if (bytes.empty()) {

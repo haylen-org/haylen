@@ -363,8 +363,8 @@ class Animator3DPluginsTest : public ::testing::Test {
 
     Animator3DPluginsTest() {
         haylen::core::Engine& engine = fixture.engine();
-        (void)engine.getClient<haylen::animation::TracksClient>().add("test.glow", glow.getClient(), 0);
-        (void)engine.getClient<haylen::animation::BlendNodesClient>().add("test.stride", stride.getClient(), 0);
+        static_cast<void>(engine.getClient<haylen::animation::TracksClient>().add("test.glow", glow.getClient(), 0));
+        static_cast<void>(engine.getClient<haylen::animation::BlendNodesClient>().add("test.stride", stride.getClient(), 0));
     }
 
     // The engine keeps the entries of the owner 0 until it stops, so the providers outlive it.

@@ -37,8 +37,8 @@ TEST_F(ImagePaletteTest, FindsTheColorsOfTheVisiblePixelsTheMostCommonFirst) {
 
     EXPECT_EQ(ImagePalette::extract(makeCover(), 1).size(), 1U);
     EXPECT_TRUE(ImagePalette::extract(Image(16, 16), 4).empty());
-    EXPECT_THROW((void)ImagePalette::extract(makeCover(), 0), std::invalid_argument);
-    EXPECT_THROW((void)ImagePalette::extract(makeCover(), ImagePalette::kMaxColors + 1), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(ImagePalette::extract(makeCover(), 0)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(ImagePalette::extract(makeCover(), ImagePalette::kMaxColors + 1)), std::invalid_argument);
 }
 
 TEST_F(ImagePaletteTest, ChoosesTheSwatchesThatInterfacesTakeTheirColorsFrom) {
@@ -84,13 +84,13 @@ TEST_F(ImagePlaceholderTest, RefusesHostileTextsAndSizes) {
     const std::string code = ImagePlaceholder::encode(makeCover(), {});
 
     for (const std::string& hostile : {std::string(), std::string("AAAA"), code.substr(0, code.size() - 3), code + "AAAA", std::string(code).replace(0, 1, "*"), std::string("_") + code.substr(1), std::string(500, 'A')}) {
-        EXPECT_THROW((void)ImagePlaceholder::decode(hostile, 8, 8), std::invalid_argument) << hostile;
+        EXPECT_THROW(static_cast<void>(ImagePlaceholder::decode(hostile, 8, 8)), std::invalid_argument) << hostile;
     }
 
-    EXPECT_THROW((void)ImagePlaceholder::decode(code, 0, 8), std::invalid_argument);
-    EXPECT_THROW((void)ImagePlaceholder::decode(code, 8, ImagePlaceholder::kMaxSize + 1), std::invalid_argument);
-    EXPECT_THROW((void)ImagePlaceholder::encode(Image(), {}), std::invalid_argument);
-    EXPECT_THROW((void)ImagePlaceholder::encode(ImagePaletteTest::makeCover(), {.columns = 10}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(ImagePlaceholder::decode(code, 0, 8)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(ImagePlaceholder::decode(code, 8, ImagePlaceholder::kMaxSize + 1)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(ImagePlaceholder::encode(Image(), {})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(ImagePlaceholder::encode(ImagePaletteTest::makeCover(), {.columns = 10})), std::invalid_argument);
 }
 
 } // namespace haylen::graphics

@@ -30,6 +30,10 @@ class ImageOwner {
 
     // Releases the image, which fails where the API counts the references to the image and something besides its owner still holds one.
     [[nodiscard]] virtual ::testing::AssertionResult release() = 0;
+
+  private:
+    // The image of the context of the surface, or none when the surface draws through no `gpu::GlContext`.
+    [[nodiscard]] static std::unique_ptr<ImageOwner> makeOpenGl(OffscreenSurface& surface, gpu::Api api, int width, int height);
 };
 
 } // namespace haylen::test

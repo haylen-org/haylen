@@ -205,10 +205,10 @@ TEST_F(TerrainLod3DTest, RefusesTilesThatDoNotFit) {
     const TerrainLod3D::Tile twice[] = {{.terrain = &terrain, .column = 0, .row = 0}, {.terrain = &terrain, .column = 0, .row = 0}};
     const TerrainLod3D::Tile mixed[] = {{.terrain = &terrain, .column = 0, .row = 0}, {.terrain = &small, .column = 1, .row = 0}};
     const TerrainLod3D::Tile missing[] = {{.terrain = nullptr, .column = 0, .row = 0}};
-    EXPECT_THROW((void)lod.select(twice, {}, {}), std::invalid_argument);
-    EXPECT_THROW((void)lod.select(mixed, {}, {}), std::invalid_argument);
-    EXPECT_THROW((void)lod.select(missing, {}, {}), std::invalid_argument);
-    EXPECT_THROW((void)lod.select(std::span<const TerrainLod3D::Tile>(twice, 1), {}, {.lodDistance = 0.0F}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(lod.select(twice, {}, {})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(lod.select(mixed, {}, {})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(lod.select(missing, {}, {})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(lod.select(std::span<const TerrainLod3D::Tile>(twice, 1), {}, {.lodDistance = 0.0F})), std::invalid_argument);
 }
 
 } // namespace haylen::terrain3d

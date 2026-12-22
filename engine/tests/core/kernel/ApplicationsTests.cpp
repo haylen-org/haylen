@@ -164,11 +164,11 @@ TEST_F(ApplicationsTest, AddsAKindUntilItsConnectionOrItsOwnerEnds) {
 
     added.disconnect();
     EXPECT_FALSE(applications.has("csharp"));
-    EXPECT_THROW((void)applications.create("csharp"), std::runtime_error);
+    EXPECT_THROW(static_cast<void>(applications.create("csharp")), std::runtime_error);
 
     {
         LifetimeSource ending;
-        (void)applications.add("tiny2", makeFactory(), ending.getLifetime());
+        static_cast<void>(applications.add("tiny2", makeFactory(), ending.getLifetime()));
         EXPECT_TRUE(applications.has("tiny2"));
     }
 
@@ -178,15 +178,15 @@ TEST_F(ApplicationsTest, AddsAKindUntilItsConnectionOrItsOwnerEnds) {
 TEST_F(ApplicationsTest, RefusesTheKindsOfTheProgramNamesThatAreNoKindAndAKindAddedTwice) {
     Applications applications;
     LifetimeSource owner;
-    (void)applications.add("tiny", makeFactory(), owner.getLifetime());
+    static_cast<void>(applications.add("tiny", makeFactory(), owner.getLifetime()));
 
-    EXPECT_THROW((void)applications.add(std::string(Applications::kLua), makeFactory(), owner.getLifetime()), std::invalid_argument);
-    EXPECT_THROW((void)applications.add(std::string(Applications::kCpp), makeFactory(), owner.getLifetime()), std::invalid_argument);
-    EXPECT_THROW((void)applications.add("Tiny", makeFactory(), owner.getLifetime()), std::invalid_argument);
-    EXPECT_THROW((void)applications.add("2d", makeFactory(), owner.getLifetime()), std::invalid_argument);
-    EXPECT_THROW((void)applications.add("c-sharp", makeFactory(), owner.getLifetime()), std::invalid_argument);
-    EXPECT_THROW((void)applications.add("tiny", makeFactory(), owner.getLifetime()), std::invalid_argument);
-    EXPECT_THROW((void)applications.add("basic", nullptr, owner.getLifetime()), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(applications.add(std::string(Applications::kLua), makeFactory(), owner.getLifetime())), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(applications.add(std::string(Applications::kCpp), makeFactory(), owner.getLifetime())), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(applications.add("Tiny", makeFactory(), owner.getLifetime())), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(applications.add("2d", makeFactory(), owner.getLifetime())), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(applications.add("c-sharp", makeFactory(), owner.getLifetime())), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(applications.add("tiny", makeFactory(), owner.getLifetime())), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(applications.add("basic", nullptr, owner.getLifetime())), std::invalid_argument);
 }
 
 TEST_F(ApplicationsTest, PlaysAnAppOfTheKindOfALanguageRuntimeThroughItsRuntime) {

@@ -676,7 +676,7 @@ void Player::cleanup() {
 void Player::launch() {
     App app = std::exchange(pending, {});
     playing = app.playing;
-    (void)reported.setPaused(false);
+    static_cast<void>(reported.setPaused(false));
 
     if (DevelopmentSession* session = launches.getDevelopmentSession()) {
         session->setOverlay(std::dynamic_pointer_cast<io::OverlayPackage>(app.package));

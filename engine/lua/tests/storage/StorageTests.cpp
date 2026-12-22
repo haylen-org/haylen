@@ -479,8 +479,8 @@ TEST(StoragePluginTest, LogsPreferencesThatCannotBeSaved) {
 
 TEST(StoragePluginTest, RequiresAStartedEngine) {
     haylen::storage::StoragePlugin plugin;
-    EXPECT_THROW((void)plugin.getSaveSlots(), std::logic_error);
-    EXPECT_THROW((void)plugin.getPreferences(), std::logic_error);
+    EXPECT_THROW(static_cast<void>(plugin.getSaveSlots()), std::logic_error);
+    EXPECT_THROW(static_cast<void>(plugin.getPreferences()), std::logic_error);
 }
 
 } // namespace haylen::lua::storage

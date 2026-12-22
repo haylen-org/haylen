@@ -48,7 +48,7 @@ class BlendTreeTest : public ::testing::Test {
 
     [[nodiscard]] static std::string error(std::string_view description) {
         try {
-            (void)parse(description);
+            static_cast<void>(parse(description));
         } catch (const std::invalid_argument& failure) {
             return failure.what();
         }

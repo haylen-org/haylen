@@ -108,13 +108,13 @@ TEST_F(GuiTest, BuildsTreesWithUniqueIds) {
     menu.setVisible(false);
     EXPECT_FALSE(menu.isVisible());
 
-    EXPECT_NE(captureError([&] { (void)gui(R"({"kind": "column", "children": [{"kind": "label", "id": "a"}, {"kind": "label", "id": "a"}]})"); }).find("used more than once"), std::string::npos);
-    EXPECT_NE(captureError([&] { (void)gui(R"({"kind": "spaceship"})"); }).find("no UI component kind named \"spaceship\""), std::string::npos);
-    EXPECT_NE(captureError([&] { (void)gui(R"({"text": "no kind"})"); }).find("needs a kind"), std::string::npos);
-    EXPECT_NE(captureError([&] { (void)gui(R"([1, 2])"); }).find("must be an object"), std::string::npos);
-    EXPECT_NE(captureError([&] { (void)gui(R"({"kind": "label", "id": ""})"); }).find("non-empty string"), std::string::npos);
-    EXPECT_NE(captureError([&] { (void)gui(R"({"kind": "label", "children": [{"kind": "label"}]})"); }).find("at most 0 children"), std::string::npos);
-    EXPECT_NE(captureError([&] { (void)gui(R"({"kind": "column", "children": {"kind": "label"}})"); }).find("must be a list"), std::string::npos);
+    EXPECT_NE(captureError([&] { static_cast<void>(gui(R"({"kind": "column", "children": [{"kind": "label", "id": "a"}, {"kind": "label", "id": "a"}]})")); }).find("used more than once"), std::string::npos);
+    EXPECT_NE(captureError([&] { static_cast<void>(gui(R"({"kind": "spaceship"})")); }).find("no UI component kind named \"spaceship\""), std::string::npos);
+    EXPECT_NE(captureError([&] { static_cast<void>(gui(R"({"text": "no kind"})")); }).find("needs a kind"), std::string::npos);
+    EXPECT_NE(captureError([&] { static_cast<void>(gui(R"([1, 2])")); }).find("must be an object"), std::string::npos);
+    EXPECT_NE(captureError([&] { static_cast<void>(gui(R"({"kind": "label", "id": ""})")); }).find("non-empty string"), std::string::npos);
+    EXPECT_NE(captureError([&] { static_cast<void>(gui(R"({"kind": "label", "children": [{"kind": "label"}]})")); }).find("at most 0 children"), std::string::npos);
+    EXPECT_NE(captureError([&] { static_cast<void>(gui(R"({"kind": "column", "children": {"kind": "label"}})")); }).find("must be a list"), std::string::npos);
 
     // A GUI holds 64 levels, the root included.
     // clang-format off
@@ -127,8 +127,8 @@ TEST_F(GuiTest, BuildsTreesWithUniqueIds) {
         return tree;
     };
     // clang-format on
-    EXPECT_NO_THROW((void)gui(nested(64)));
-    EXPECT_NE(captureError([&] { (void)gui(nested(65)); }).find("limited to 64 levels"), std::string::npos);
+    EXPECT_NO_THROW(static_cast<void>(gui(nested(64))));
+    EXPECT_NE(captureError([&] { static_cast<void>(gui(nested(65))); }).find("limited to 64 levels"), std::string::npos);
 }
 
 TEST_F(GuiTest, PatchesPropertiesAtomically) {
@@ -185,7 +185,7 @@ TEST_F(GuiTest, MakesTheChildrenOfACompositeKindFromItsProperties) {
     EXPECT_EQ(test::UiFixture::getComponent(card, "plate").getChildren().size(), 1U);
 
     const std::string refused = "The component kind \"nameplate\" makes the children of its nodes from their properties, so its node takes no \"children\".";
-    EXPECT_EQ(captureError([&] { (void)gui(R"({"kind": "nameplate", "children": [{"kind": "label"}]})"); }), refused);
+    EXPECT_EQ(captureError([&] { static_cast<void>(gui(R"({"kind": "nameplate", "children": [{"kind": "label"}]})")); }), refused);
     EXPECT_EQ(captureError([&] { card.replaceChildren("plate", core::Json::array()); }), refused);
 }
 
@@ -235,7 +235,7 @@ TEST_F(GuiTest, ReadsPropertyValuesStrictly) {
     EXPECT_FALSE(test::UiFixture::getComponent(sample, "count").getCommon().width.has_value());
     EXPECT_EQ(test::UiFixture::getComponent(sample, "line").getRowAlignment(), Alignment::Center);
 
-    const auto invalid = [&](const std::string& json) { return captureError([&] { (void)gui(json); }); };
+    const auto invalid = [&](const std::string& json) { return captureError([&] { static_cast<void>(gui(json)); }); };
     EXPECT_NE(invalid(R"({"kind": "label", "width": -3})").find("The property \"width\" of a \"label\" must be a non-negative number or \"auto\"."), std::string::npos);
     EXPECT_NE(invalid(R"({"kind": "label", "align": "middle"})").find("The property \"align\" of a \"label\" must be \"start\", \"center\", \"end\", \"stretch\" or \"baseline\"."), std::string::npos);
     EXPECT_NE(invalid(R"({"kind": "label", "visible": "yes"})").find("The property \"visible\" of a \"label\" must be \"true\" or \"false\"."), std::string::npos);
@@ -356,8 +356,8 @@ TEST(ComponentRegistryTest, DescribesEveryKindInTheTypeRegistry) {
 
 TEST(UiTest, RequiresAStartedEngine) {
     ui::Ui plugin;
-    EXPECT_THROW((void)plugin.getBackend(), std::logic_error);
-    EXPECT_THROW((void)plugin.getContext(), std::logic_error);
+    EXPECT_THROW(static_cast<void>(plugin.getBackend()), std::logic_error);
+    EXPECT_THROW(static_cast<void>(plugin.getContext()), std::logic_error);
     EXPECT_THROW(plugin.mount(plugin.createGui(core::Json::parse(R"({"kind": "label", "text": "Idle"})"))), std::logic_error);
 
     // A theme chosen before the UI starts is the theme it starts with.

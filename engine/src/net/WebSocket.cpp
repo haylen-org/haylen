@@ -293,7 +293,7 @@ void WebSocket::checkConnectTimeout() {
     inbox = std::make_shared<Inbox>();
     transport.reset();
     failed.emit(FailureHint::append(std::format("The WebSocket connection to \"{}\" did not open within {:g} seconds.", url, connectTimeout), failureHint));
-    (void)finishConnection(kAbnormalClosure, {});
+    static_cast<void>(finishConnection(kAbnormalClosure, {}));
 }
 
 // A closing state keeps the socket from connecting again, and the events that the transport delivered go with it.

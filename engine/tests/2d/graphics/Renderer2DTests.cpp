@@ -218,12 +218,12 @@ TEST(Renderer2DTest, DrawsTheSceneAloneWhileEveryDrawTakesTheLightsAlike) {
     const gpu::NullDevice& gpu = fixture.device().getGpu();
     // clang-format off
     const auto render = [&](const DrawOrder& order, const lighting2d::Light& light) {
-        (void)test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
+        static_cast<void>(test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
             Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
             renderer.beginWorld(Camera{}, {.ambientLight = math::Color{0.2F, 0.2F, 0.3F, 1.0F}});
             renderer.draw({.texture = texture, .order = order});
             renderer.drawLight(light);
-        });
+        }));
     };
     // clang-format on
     const lighting2d::Light light{.position = {0.0F, 0.0F}, .radius = 100.0F};
@@ -297,7 +297,7 @@ TEST(Renderer2DTest, RejectsInvalidUse) {
     const graphics::Texture texture = fixture.engine().getGraphics().createTexture(graphics::Image(2, 2, math::Color::white()));
 
     EXPECT_THROW(renderer.draw({.texture = texture}), std::logic_error);
-    EXPECT_THROW((void)renderer.getCanvasUnitSize(), std::logic_error);
+    EXPECT_THROW(static_cast<void>(renderer.getCanvasUnitSize()), std::logic_error);
     EXPECT_EQ(renderer.getCanvasBounds(), math::Rect2D{});
     renderer.beginScreen();
     EXPECT_THROW(renderer.draw({}), std::invalid_argument);
@@ -319,7 +319,7 @@ TEST(Renderer2DTest, RejectsInvalidUse) {
     renderer.drawLight({.intensity = 0.0F});
     EXPECT_THROW(renderer.beginTarget({}, Camera{}), std::invalid_argument);
     EXPECT_THROW(renderer.beginTarget(fixture.engine().getGraphics().createRenderTarget(4, 4), Camera{}, {.postProcess = PostProcess{.materials = {Material{}}}}), std::invalid_argument);
-    EXPECT_THROW((void)renderer.createStaticBatch({}, std::vector<SpriteInstance>(1)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(renderer.createStaticBatch({}, std::vector<SpriteInstance>(1))), std::invalid_argument);
     EXPECT_TRUE(fixture.engine().getGraphics().getWhiteTexture().isValid());
     EXPECT_TRUE(renderer.getLightTexture().isValid());
     fixture.frames(1);
@@ -386,7 +386,7 @@ TEST(Renderer2DTest, DrawsCanvasesIntoTheFirstColorOfAnyRenderTarget) {
     const graphics::RenderTarget memoryless = device.createRenderTarget(64, 64, {}, {.samples = 4, .memoryless = true});
     const gpu::NullDevice& gpu = fixture.device().getGpu();
     // clang-format off
-    (void)test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
+    static_cast<void>(test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
         Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
         renderer.beginTarget(target, Camera{}, {.clear = math::Color::black()});
         renderer.draw({.texture = texture});
@@ -402,7 +402,7 @@ TEST(Renderer2DTest, DrawsCanvasesIntoTheFirstColorOfAnyRenderTarget) {
         renderer.beginScreen();
         renderer.draw({.texture = target.getTexture(1), .order = {.blend = graphics::BlendMode::Type::Premultiplied}});
         renderer.draw({.texture = memoryless.getTexture()});
-    });
+    }));
     // clang-format on
     ASSERT_EQ(fixture.engine().getError(), nullptr);
     ASSERT_FALSE(gpu.getLastFrame().passes.empty());
@@ -445,7 +445,7 @@ TEST(Renderer2DTest, KeepsHighDynamicRangeInTheImagesOfACanvasThatAsksForIt) {
     const gpu::NullDevice& gpu = fixture.device().getGpu();
     // clang-format off
     const auto halfFloatPasses = [&](bool highDynamicRange) {
-        (void)test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
+        static_cast<void>(test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
             Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
             renderer.beginWorld(Camera{}, {.ambientLight = math::Color::white(), .postProcess = PostProcess{.bloomStrength = 1.0F, .bloomThreshold = 1.0F}, .highDynamicRange = highDynamicRange});
             renderer.draw({.texture = texture, .order = {.emission = 4.0F}});
@@ -456,7 +456,7 @@ TEST(Renderer2DTest, KeepsHighDynamicRangeInTheImagesOfACanvasThatAsksForIt) {
             renderer.beginGroup({.opacity = 0.5F});
             renderer.draw({.texture = texture});
             renderer.endGroup();
-        });
+        }));
         const std::vector<gpu::NullDevice::PassRecord>& passes = gpu.getLastFrame().passes;
         const auto halfFloat = [](const gpu::NullDevice::PassRecord& pass) { return pass.format == gpu::Device::PixelFormat::Rgba16Float; };
         return std::pair{std::ranges::count_if(passes, halfFloat), std::ranges::count_if(passes, [](const gpu::NullDevice::PassRecord& pass) { return !pass.swapchain; })};
@@ -513,11 +513,11 @@ TEST(Renderer2DTest, MapsTheTonesOfACanvasLastAfterItsMaterials) {
     gpu.setRecordingDraws(true);
     // clang-format off
     const auto render = [&](std::vector<Material> materials) {
-        (void)test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
+        static_cast<void>(test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
             Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
             renderer.beginWorld(Camera{}, {.postProcess = PostProcess{.dither = true, .materials = std::move(materials)}, .highDynamicRange = true, .toneMapping = Renderer2D::ToneMapping::Aces, .exposure = 2.0F, .whitePoint = 6.0F});
             renderer.draw({.texture = texture});
-        });
+        }));
     };
     // The block of every composite holds twelve vectors: its fifth holds whether the image keeps its light above 1, its eleventh the grain and its last the tone, with the curve, the exposure, the white point and whether the pass maps the tones alone.
     constexpr std::size_t kVector = 4 * sizeof(float);
@@ -867,14 +867,14 @@ TEST(Renderer2DTest, SendsTheShadowAtlasWithTheTexturesThatChanged) {
     fixture.frames(1);
 
     // clang-format off
-    (void)test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
+    static_cast<void>(test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
         device.updateTexture(glyphs, std::vector<std::uint8_t>(16, 7));
         Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
         renderer.beginWorld(Camera{}, {.ambientLight = math::Color{0.1F, 0.1F, 0.1F, 1.0F}});
         renderer.draw({.texture = glyphs});
         renderer.drawLight({.position = {0.0F, 0.0F}, .radius = 80.0F, .shadows = true});
         renderer.drawOccluder(wall);
-    });
+    }));
     // clang-format on
     EXPECT_EQ(fixture.engine().getError(), nullptr);
     EXPECT_EQ(fixture.device().getGpu().getLastFrame().imageWrites, 2);
@@ -1251,7 +1251,7 @@ TEST(Renderer2DTest, CombinesTheEdgesOfNestedFades) {
 
     EXPECT_EQ(state.fades[state.getFade(0) - 1U].second, Renderer2D::kMaxFadeEdges);
     state.pushFade({0.0F, 0.0F, 100.0F, 400.0F}, {.length = 20.0F, .left = 1.0F});
-    EXPECT_THROW((void)state.getFade(0), std::length_error);
+    EXPECT_THROW(static_cast<void>(state.getFade(0)), std::length_error);
 }
 
 // Canvases that split a destination of an odd size, such as two halves of a split screen, cover whole pixels and share their edge, with no column left to the clear color.
@@ -1312,7 +1312,7 @@ TEST(Renderer2DTest, DrawsTheSpritesMeshesAndLightsOfBuffersThroughTheirDrawReco
     const gpu::NullDevice& gpu = fixture.device().getGpu();
 
     // clang-format off
-    (void)test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
+    static_cast<void>(test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
         Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
         renderer.beginWorld(Camera{}, {.ambientLight = math::Color{0.2F, 0.2F, 0.3F, 1.0F}});
         renderer.drawSpriteBuffer(texture, sprites);
@@ -1321,7 +1321,7 @@ TEST(Renderer2DTest, DrawsTheSpritesMeshesAndLightsOfBuffersThroughTheirDrawReco
         EXPECT_THROW(renderer.drawSpriteBuffer(texture, {.instances = sprites.arguments, .arguments = sprites.arguments}), std::invalid_argument);
         EXPECT_THROW(renderer.drawSpriteBuffer(texture, {.instances = sprites.instances, .arguments = sprites.arguments, .offset = 4}), std::invalid_argument);
         EXPECT_THROW(renderer.drawLightBuffer({.light = {.type = lighting2d::Light::Type::Directional}, .lights = lights.lights, .arguments = lights.arguments}), std::invalid_argument);
-    });
+    }));
     // clang-format on
     ASSERT_EQ(fixture.engine().getError(), nullptr);
     int indirect = 0;
@@ -1330,7 +1330,7 @@ TEST(Renderer2DTest, DrawsTheSpritesMeshesAndLightsOfBuffersThroughTheirDrawReco
     }
 
     EXPECT_EQ(indirect, 3);
-    EXPECT_THROW((void)LightBuffer2D::pack({.shadows = true}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(LightBuffer2D::pack({.shadows = true})), std::invalid_argument);
 }
 
 } // namespace haylen::graphics2d

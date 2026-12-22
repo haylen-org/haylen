@@ -182,7 +182,7 @@ void JobSystem::postToFrame(std::function<void()> work, Lifetime owner) {
     // clang-format on
 }
 
-void JobSystem::parallelFor(std::size_t begin, std::size_t end, [[maybe_unused]] std::size_t grainSize, FunctionRef<void(std::size_t, std::size_t)> body) {
+void JobSystem::parallelFor(std::size_t begin, std::size_t end, std::size_t grainSize, FunctionRef<void(std::size_t, std::size_t)> body) {
     if (end <= begin) {
         return;
     }

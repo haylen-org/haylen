@@ -25,7 +25,7 @@ class Vehicle2DTest : public ::testing::Test {
 };
 
 TEST_F(Vehicle2DTest, DrivesOnItsMotorsAndBrakes) {
-    (void)world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{{20000.0F, 20.0F}}), .position = {0.0F, 200.0F}});
+    static_cast<void>(world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{{20000.0F, 20.0F}}), .position = {0.0F, 200.0F}}));
     Vehicle2D car(world, {.position = {0.0F, 140.0F}, .drive = Vehicle2D::Drive::All});
     EXPECT_TRUE(car.isValid());
     simulate(1.0F);
@@ -59,7 +59,7 @@ TEST_F(Vehicle2DTest, DrivesOnItsMotorsAndBrakes) {
 
 TEST_F(Vehicle2DTest, KeepsItsWheelsDownAndCoasts) {
     // Full throttle from rest and its release never stand the car on its wheels, and the released car rolls on.
-    (void)world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{{40000.0F, 20.0F}}), .position = {0.0F, 200.0F}});
+    static_cast<void>(world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{{40000.0F, 20.0F}}), .position = {0.0F, 200.0F}}));
     Vehicle2D car(world, {.position = {0.0F, 140.0F}});
     simulate(0.5F);
 
@@ -85,7 +85,7 @@ TEST_F(Vehicle2DTest, KeepsItsWheelsDownAndCoasts) {
 TEST_F(Vehicle2DTest, StopsAtTheWallsOfAnOpenRoad) {
     // The walls at both ends of an open chain collide, so a car at full throttle stays on its road.
     const std::vector<math::Vec2> outline{{-400.0F, -300.0F}, {-400.0F, 200.0F}, {1600.0F, 200.0F}, {1600.0F, -300.0F}};
-    (void)world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Chain{.points = outline})});
+    static_cast<void>(world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Chain{.points = outline})}));
     Vehicle2D car(world, {.position = {0.0F, 140.0F}});
     car.setForward(1.0F);
     simulate(5.0F);

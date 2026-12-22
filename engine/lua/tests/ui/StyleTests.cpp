@@ -172,7 +172,7 @@ TEST_F(StyleTest, ReportsTheProblemsOfAStyle) {
     // clang-format on
     for (const auto& [node, message] : cases) {
         try {
-            (void)getUi().createGui(haylen::core::Json::parse(node));
+            static_cast<void>(getUi().createGui(haylen::core::Json::parse(node)));
             ADD_FAILURE() << node;
         } catch (const std::invalid_argument& error) {
             EXPECT_EQ(std::string(error.what()), message);

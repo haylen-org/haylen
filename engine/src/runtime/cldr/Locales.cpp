@@ -73,7 +73,7 @@ void Locales::apply(const core::JsonReader& entry, Locale& locale) {
         std::size_t offset = 0;
         for (std::string& digit : locale.digits) {
             const std::size_t start = offset;
-            (void)core::Utf8::decode(text, offset);
+            static_cast<void>(core::Utf8::decode(text, offset));
             digit = text.substr(start, offset - start);
         }
     }

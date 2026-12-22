@@ -116,20 +116,20 @@ TEST_F(BitmapFontTest, ReadsTextAndBinaryBmFonts) {
     expectPixelFont(BitmapFont::parse(bytesOf(kTextFont)));
     expectPixelFont(BitmapFont::parse(binaryFont()));
 
-    EXPECT_THROW((void)BitmapFont::parse(bytesOf("common lineHeight=18 base=14 pages=1\npage id=0 file=\"a.png\"\n")), std::invalid_argument);
-    EXPECT_THROW((void)BitmapFont::parse(bytesOf("info size=16\ncommon lineHeight=18 base=14 pages=1\n")), std::invalid_argument);
-    EXPECT_THROW((void)BitmapFont::parse(bytesOf("info size=16\ncommon lineHeight=18 base=14 pages=1\npage id=3 file=\"a.png\"\n")), std::invalid_argument);
-    EXPECT_THROW((void)BitmapFont::parse(bytesOf("info size=16\ncommon lineHeight=x base=14 pages=1\n")), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(BitmapFont::parse(bytesOf("common lineHeight=18 base=14 pages=1\npage id=0 file=\"a.png\"\n"))), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(BitmapFont::parse(bytesOf("info size=16\ncommon lineHeight=18 base=14 pages=1\n"))), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(BitmapFont::parse(bytesOf("info size=16\ncommon lineHeight=18 base=14 pages=1\npage id=3 file=\"a.png\"\n"))), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(BitmapFont::parse(bytesOf("info size=16\ncommon lineHeight=x base=14 pages=1\n"))), std::invalid_argument);
     // A page count past the 16 bits of the binary format fails before it sizes the list of pages.
     const test::AllocationTracker allocations;
-    EXPECT_THROW((void)BitmapFont::parse(bytesOf("info size=16\ncommon lineHeight=18 base=14 pages=2000000000\n")), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(BitmapFont::parse(bytesOf("info size=16\ncommon lineHeight=18 base=14 pages=2000000000\n"))), std::invalid_argument);
     EXPECT_LT(allocations.getLargest(), std::size_t{1} << 20U);
     std::vector<std::uint8_t> truncated = binaryFont();
     truncated.resize(truncated.size() - 4);
-    EXPECT_THROW((void)BitmapFont::parse(truncated), std::invalid_argument);
-    EXPECT_THROW((void)BitmapFont::parse(std::vector<std::uint8_t>{'B', 'M', 'F', 2}), std::invalid_argument);
-    EXPECT_THROW((void)BitmapFont::parse(std::vector<std::uint8_t>{'B', 'M', 'F', 3, 9, 0, 0, 0, 0}), std::invalid_argument);
-    EXPECT_THROW((void)BitmapFont::parse(std::vector<std::uint8_t>{'B', 'M', 'F', 3, 3, 0xFB, 0xFF, 0xFF, 0xFF}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(BitmapFont::parse(truncated)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(BitmapFont::parse(std::vector<std::uint8_t>{'B', 'M', 'F', 2})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(BitmapFont::parse(std::vector<std::uint8_t>{'B', 'M', 'F', 3, 9, 0, 0, 0, 0})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(BitmapFont::parse(std::vector<std::uint8_t>{'B', 'M', 'F', 3, 3, 0xFB, 0xFF, 0xFF, 0xFF})), std::invalid_argument);
 }
 
 // Every field lies inside its block and its range, so a short block never reads the blocks after it and a page past 16 bits never wraps to another page.
@@ -140,14 +140,14 @@ TEST_F(BitmapFontTest, KeepsEveryFieldInsideItsBlockAndRange) {
     shortCommon[common + 1] = 4;
     shortCommon.erase(shortCommon.begin() + static_cast<std::ptrdiff_t>(common + 5 + 4), shortCommon.begin() + static_cast<std::ptrdiff_t>(common + 5 + 15));
     try {
-        (void)BitmapFont::parse(shortCommon);
+        static_cast<void>(BitmapFont::parse(shortCommon));
         FAIL() << "A common block shorter than its fields must be refused.";
     } catch (const std::invalid_argument& error) {
         EXPECT_EQ(std::string(error.what()), "The \"common\" block of the binary BMFont file is shorter than its 15 bytes of fields.");
     }
 
     const std::string wrapped = std::string(kTextFont).replace(std::string(kTextFont).find("page=1 chnl"), 6, "page=65537");
-    EXPECT_THROW((void)BitmapFont::parse(bytesOf(wrapped)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(BitmapFont::parse(bytesOf(wrapped))), std::invalid_argument);
 }
 
 TEST_F(BitmapFontTest, DescribesGridsOfCells) {
@@ -160,10 +160,10 @@ TEST_F(BitmapFontTest, DescribesGridsOfCells) {
     EXPECT_FLOAT_EQ(grid.characters[4].advance, 7.0F);
     EXPECT_FLOAT_EQ(grid.lineHeight, 10.0F);
 
-    EXPECT_THROW((void)BitmapFont::describeGrid({.characters = "ABCDEFG", .cellWidth = 8.0F, .cellHeight = 8.0F}, {16.0F, 16.0F}), std::invalid_argument);
-    EXPECT_THROW((void)BitmapFont::describeGrid({.characters = "", .cellWidth = 8.0F, .cellHeight = 8.0F}, {16.0F, 16.0F}), std::invalid_argument);
-    EXPECT_THROW((void)BitmapFont::describeGrid({.characters = "A", .cellWidth = 0.0F, .cellHeight = 8.0F}, {16.0F, 16.0F}), std::invalid_argument);
-    EXPECT_THROW((void)BitmapFont::describeGrid({.characters = "A", .cellWidth = 8.0F, .cellHeight = 8.0F, .spacing = {-8.0F, 0.0F}}, {16.0F, 16.0F}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(BitmapFont::describeGrid({.characters = "ABCDEFG", .cellWidth = 8.0F, .cellHeight = 8.0F}, {16.0F, 16.0F})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(BitmapFont::describeGrid({.characters = "", .cellWidth = 8.0F, .cellHeight = 8.0F}, {16.0F, 16.0F})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(BitmapFont::describeGrid({.characters = "A", .cellWidth = 0.0F, .cellHeight = 8.0F}, {16.0F, 16.0F})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(BitmapFont::describeGrid({.characters = "A", .cellWidth = 8.0F, .cellHeight = 8.0F, .spacing = {-8.0F, 0.0F}}, {16.0F, 16.0F})), std::invalid_argument);
 }
 
 TEST_F(BitmapFontTest, LoadsAsAssetsAndDrawsLikeAnyFont) {
@@ -183,7 +183,7 @@ TEST_F(BitmapFontTest, LoadsAsAssetsAndDrawsLikeAnyFont) {
     EXPECT_FALSE(font->getGlyph(U'Z').visible);
     EXPECT_FLOAT_EQ(font->toDistance(4.0F, 16.0F), 0.0F);
     EXPECT_EQ(font->getPage(0), assets.load<graphics::Texture>("texture", "fonts/pixel_0.png"));
-    EXPECT_THROW((void)font->getPage(2), std::out_of_range);
+    EXPECT_THROW(static_cast<void>(font->getPage(2)), std::out_of_range);
 
     // Kerning pulls B two pixels closer, and B comes from the second page. A right-to-left run reads backwards with its pairs in screen order.
     const std::shared_ptr<const Layout> laid = font->layout("AB Z", {.size = 16.0F});
@@ -204,9 +204,9 @@ TEST_F(BitmapFontTest, LoadsAsAssetsAndDrawsLikeAnyFont) {
     const auto grid = assets.load<std::shared_ptr<Font>>("gridFont", "fonts/grid.png", {{"characters", "0123456789"}, {"cellWidth", 8}, {"cellHeight", 8}, {"filter", "nearest"}});
     EXPECT_TRUE(grid->hasGlyph(U'9'));
     EXPECT_EQ(assets.load<std::shared_ptr<haylen::text::Font>>("gridFont", "fonts/grid.png", {{"characters", "0123456789"}, {"cellWidth", 8}, {"cellHeight", 8}}), assets.load<std::shared_ptr<haylen::text::Font>>("gridFont", "fonts/grid.png", {{"characters", "0123456789"}, {"cellWidth", 8.0}, {"cellHeight", 8.0}, {"spacing", {0, 0}}}));
-    EXPECT_THROW((void)assets.load<std::shared_ptr<haylen::text::Font>>("gridFont", "fonts/grid.png", {{"cellWidth", 8}, {"cellHeight", 8}}), haylen::assets::LoadError);
-    EXPECT_THROW((void)assets.load<std::shared_ptr<haylen::text::Font>>("gridFont", "fonts/grid.png", {{"characters", "0"}, {"cellWidth", 8}, {"cellHeight", 8}, {"spacing", 2}}), haylen::assets::LoadError);
-    EXPECT_THROW((void)assets.load<std::shared_ptr<haylen::text::Font>>("gridFont", "fonts/grid.png", {{"characters", "0"}, {"cellWidth", 8}, {"cellHeight", 8}, {"advance", "wide"}}), haylen::assets::LoadError);
+    EXPECT_THROW(static_cast<void>(assets.load<std::shared_ptr<haylen::text::Font>>("gridFont", "fonts/grid.png", {{"cellWidth", 8}, {"cellHeight", 8}})), haylen::assets::LoadError);
+    EXPECT_THROW(static_cast<void>(assets.load<std::shared_ptr<haylen::text::Font>>("gridFont", "fonts/grid.png", {{"characters", "0"}, {"cellWidth", 8}, {"cellHeight", 8}, {"spacing", 2}})), haylen::assets::LoadError);
+    EXPECT_THROW(static_cast<void>(assets.load<std::shared_ptr<haylen::text::Font>>("gridFont", "fonts/grid.png", {{"characters", "0"}, {"cellWidth", 8}, {"cellHeight", 8}, {"advance", "wide"}})), haylen::assets::LoadError);
 
     fixture.frames(1);
     // clang-format off

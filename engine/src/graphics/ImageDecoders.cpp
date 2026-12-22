@@ -16,8 +16,8 @@ namespace haylen::graphics {
 
 // The decoders of the engine belong to no owner, so they answer for as long as the decoders live, after every decoder of a plugin.
 ImageDecoders::ImageDecoders() {
-    (void)add(std::make_shared<EngineImageDecoder>(), {});
-    (void)add(std::make_shared<RadianceImageDecoder>(), {});
+    static_cast<void>(add(std::make_shared<EngineImageDecoder>(), {}));
+    static_cast<void>(add(std::make_shared<RadianceImageDecoder>(), {}));
 }
 
 core::Connection ImageDecoders::add(std::shared_ptr<const ImageDecoder> decoder, core::Lifetime owner) {

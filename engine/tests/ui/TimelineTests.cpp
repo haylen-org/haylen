@@ -77,7 +77,7 @@ class TimelineKindTest : public ::testing::Test, public test::UiFixture {
 
     [[nodiscard]] std::string problem(const std::string& properties) {
         try {
-            (void)getUi().createGui(core::Json::parse(R"({"kind": "timeline", )" + properties + "}"));
+            static_cast<void>(getUi().createGui(core::Json::parse(R"({"kind": "timeline", )" + properties + "}")));
         } catch (const std::invalid_argument& error) {
             return error.what();
         }

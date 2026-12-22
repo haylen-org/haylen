@@ -28,7 +28,7 @@ TEST(PolygonSampler2DTest, SpreadsRandomPointsEvenlyAroundTheHoles) {
     }
 
     EXPECT_NEAR(static_cast<float>(left) / 20000.0F, 10000.0F / 16400.0F, 0.02F);
-    EXPECT_THROW((void)PolygonSampler2D(std::vector<std::vector<Vec2>>{{{0.0F, 0.0F}, {1.0F, 1.0F}, {2.0F, 2.0F}}}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(PolygonSampler2D(std::vector<std::vector<Vec2>>{{{0.0F, 0.0F}, {1.0F, 1.0F}, {2.0F, 2.0F}}})), std::invalid_argument);
 }
 
 } // namespace haylen::math

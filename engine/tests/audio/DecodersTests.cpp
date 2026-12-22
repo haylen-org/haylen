@@ -127,7 +127,7 @@ TEST_F(DecodersTest, FindsTheDecoderOfEveryFormatOfTheEngineByItsFirstBytes) {
     EXPECT_TRUE(std::ranges::find(wavDecoder->getExtensions(), ".wav") != wavDecoder->getExtensions().end());
 
     try {
-        (void)decoders.find(*makeReader(makeBeep(1)));
+        static_cast<void>(decoders.find(*makeReader(makeBeep(1))));
         FAIL() << "A file of no format of the engine found a decoder.";
     } catch (const std::runtime_error& error) {
         EXPECT_STREQ(error.what(), "Audio data is not a file of a sound format that the engine or a plugin decodes, which are .ogg, .wav, .flac, .mp3.");
@@ -138,7 +138,7 @@ TEST_F(DecodersTest, ReadsTheFilesOfADecoderOfAPluginWhileItsOwnerLives) {
     Decoders decoders;
     core::LifetimeSource engine;
     core::LifetimeSource plugin;
-    (void)addEngineDecoders(decoders, engine.getLifetime());
+    static_cast<void>(addEngineDecoders(decoders, engine.getLifetime()));
     core::Connection connection = decoders.add(std::make_shared<BeepDecoder>(), plugin.getLifetime());
     EXPECT_EQ(decoders.getExtensions().front(), ".beep");
 
@@ -153,14 +153,14 @@ TEST_F(DecodersTest, ReadsTheFilesOfADecoderOfAPluginWhileItsOwnerLives) {
     plugin.end();
     EXPECT_FALSE(connection.isConnected());
     EXPECT_EQ(decoded.getFrameCount(), 300U);
-    EXPECT_THROW((void)Sound::decode(decoders, makeReader(makeBeep(3))), std::runtime_error);
+    EXPECT_THROW(static_cast<void>(Sound::decode(decoders, makeReader(makeBeep(3)))), std::runtime_error);
     EXPECT_EQ(decoders.getExtensions(), (std::vector<std::string>{".ogg", ".wav", ".flac", ".mp3"}));
 }
 
 TEST_F(DecodersTest, RefusesADecoderWhoseExtensionsHaveNoDot) {
     Decoders decoders;
     try {
-        (void)decoders.add(std::make_shared<DotlessDecoder>(), {});
+        static_cast<void>(decoders.add(std::make_shared<DotlessDecoder>(), {}));
         FAIL() << "A decoder of an extension without its dot was added.";
     } catch (const std::invalid_argument& error) {
         EXPECT_STREQ(error.what(), "The sound decoder names the extension \"opus\". Name each extension with its dot, such as \".opus\".");
@@ -172,19 +172,19 @@ TEST_F(DecodersTest, LoadsTheExtensionsThatAPluginAddsAsSounds) {
     test::EngineFixture fixture({{"content/sfx/alarm.beep", std::string(beep.begin(), beep.end())}});
     assets::Manager& assets = fixture.engine().getAssets();
     core::LifetimeSource plugin;
-    (void)fixture.engine().getService<Decoders>().add(std::make_shared<BeepDecoder>(), plugin.getLifetime());
-    EXPECT_THROW((void)assets.getTypeForPath("sfx/alarm.beep"), assets::LoadError);
+    static_cast<void>(fixture.engine().getService<Decoders>().add(std::make_shared<BeepDecoder>(), plugin.getLifetime()));
+    EXPECT_THROW(static_cast<void>(assets.getTypeForPath("sfx/alarm.beep")), assets::LoadError);
 
-    (void)assets.addExtensions("sound", {".BEEP"}, plugin.getLifetime());
+    static_cast<void>(assets.addExtensions("sound", {".BEEP"}, plugin.getLifetime()));
     EXPECT_EQ(assets.getTypeForPath("sfx/alarm.beep"), "sound");
     const auto sound = assets.load<std::shared_ptr<SoundData>>("sound", "sfx/alarm.beep");
     ASSERT_NE(sound, nullptr);
     EXPECT_EQ(Sound(sound).getFrameCount(), 400U);
 
     plugin.end();
-    EXPECT_THROW((void)assets.getTypeForPath("sfx/alarm.beep"), assets::LoadError);
-    EXPECT_THROW((void)assets.addExtensions("melody", {".beep"}, {}), std::invalid_argument);
-    EXPECT_THROW((void)assets.addExtensions("sound", {"beep"}, {}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(assets.getTypeForPath("sfx/alarm.beep")), assets::LoadError);
+    EXPECT_THROW(static_cast<void>(assets.addExtensions("melody", {".beep"}, {})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(assets.addExtensions("sound", {"beep"}, {})), std::invalid_argument);
 }
 
 } // namespace haylen::audio

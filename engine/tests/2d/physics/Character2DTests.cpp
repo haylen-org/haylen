@@ -95,7 +95,7 @@ TEST_F(Character2DTest, StandsOnSlopesUnderItsLimit) {
 TEST_F(Character2DTest, SnapsToTheGroundOverCrests) {
     // Running over a crest and down a 30 degree slope keeps the character on the ground at every step.
     const float slope = std::numbers::pi_v<float> / 6.0F;
-    (void)world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Chain{.points = {{-600.0F, 0.0F}, {0.0F, 0.0F}, {600.0F * std::cos(slope), 600.0F * std::sin(slope)}}})});
+    static_cast<void>(world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Chain{.points = {{-600.0F, 0.0F}, {0.0F, 0.0F}, {600.0F * std::cos(slope), 600.0F * std::sin(slope)}}})}));
     Character2D character(world, {.position = {-300.0F, -24.0F}, .floorDistance = 12.0F});
     walk(character, 0.0F, 0.3F);
     int airborne = 0;

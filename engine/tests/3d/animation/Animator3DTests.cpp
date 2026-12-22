@@ -308,11 +308,11 @@ TEST_F(Animator3DTest, ReportsEventsAfterTheUpdateOfEveryAnimator) {
     animator.addClip(rise());
     std::vector<std::string> heard;
     // clang-format off
-    (void)animator.onEvent([&heard, &hinge](const animation::Event& event) {
+    static_cast<void>(animator.onEvent([&heard, &hinge](const animation::Event& event) {
         heard.push_back(event.name + " at " + std::to_string(static_cast<int>(hinge.getPosition().y * 10.0F + 0.5F)));
-    });
+    }));
     // clang-format on
-    (void)animator.onComplete([&heard](const animation::Event&) { heard.emplace_back("complete"); });
+    static_cast<void>(animator.onComplete([&heard](const animation::Event&) { heard.emplace_back("complete"); }));
     app.frames(40, 1.0 / 60.0);
     ASSERT_EQ(heard.size(), 1U);
     EXPECT_EQ(heard[0], "middle at 5");
@@ -323,7 +323,7 @@ TEST_F(Animator3DTest, ReportsEventsAfterTheUpdateOfEveryAnimator) {
 
     // A listener that takes the animator away ends the events of that animator.
     animator.setTime(0.0F);
-    (void)animator.onEvent([&animator](const animation::Event&) { componentOf(animator).remove(); });
+    static_cast<void>(animator.onEvent([&animator](const animation::Event&) { componentOf(animator).remove(); }));
     app.frames(40, 1.0 / 60.0);
     EXPECT_FALSE(animator.isValid());
     EXPECT_EQ(heard.size(), 3U);
@@ -332,7 +332,7 @@ TEST_F(Animator3DTest, ReportsEventsAfterTheUpdateOfEveryAnimator) {
 TEST_F(Animator3DTest, SavesTheNameOfItsClipAndTheWayItPlays) {
     const std::shared_ptr<nodes3d::NodeTree3D> tree = getTree();
     const nodes3d::Node3D door = tree->add({.name = "Door"});
-    (void)door.add({.name = "Hinge"});
+    static_cast<void>(door.add({.name = "Hinge"}));
     Animator3D animator = addAnimator(door, {{"clip", "open"}, {"speed", 0.5F}, {"loop", "pingPong"}});
     animator.addClip(rise());
     animator.setTime(0.25F);
@@ -538,7 +538,7 @@ TEST_F(Animator3DTest, RefusesLayersItCannotPlay) {
     EXPECT_THROW(animator.addLayer("heavy", {.clip = "reach", .weight = 2.0F}), std::invalid_argument);
     EXPECT_THROW(animator.addLayer("tail", {.clip = "reach", .mask = {{"Tail", 1.0F}}}), std::invalid_argument);
     EXPECT_THROW(animator.addLayer("half", {.clip = "reach", .mask = {{"Hand", -1.0F}}}), std::invalid_argument);
-    EXPECT_THROW((void)animator.getLayerWeight("wave"), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(animator.getLayerWeight("wave")), std::invalid_argument);
     EXPECT_THROW(animator.fadeLayer("reach", 1.0F, -1.0F), std::invalid_argument);
     EXPECT_THROW(animator.fadeLayer("reach", 1.5F), std::invalid_argument);
 
@@ -608,12 +608,12 @@ TEST_F(Animator3DTest, RefusesScriptNodesAndWeightsItCannotUse) {
         weights[1] = 1.0F;
     };
     // clang-format on
-    EXPECT_THROW((void)plugin().addScriptNode(animator, "", {.inputs = {"open", "shut"}, .evaluate = even}), std::invalid_argument);
-    EXPECT_THROW((void)plugin().addScriptNode(animator, "door", {.evaluate = even}), std::invalid_argument);
-    EXPECT_THROW((void)plugin().addScriptNode(animator, "door", {.inputs = {"open", "slam"}, .evaluate = even}), std::invalid_argument);
-    EXPECT_THROW((void)plugin().addScriptNode(animator, "door", {.inputs = {"open", "open"}, .evaluate = even}), std::invalid_argument);
-    EXPECT_THROW((void)plugin().addScriptNode(animator, "door", {.inputs = {"open", "shut"}}), std::invalid_argument);
-    EXPECT_THROW((void)plugin().addScriptNode(animator, "door", {.inputs = {"open", "swing"}, .evaluate = even}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(plugin().addScriptNode(animator, "", {.inputs = {"open", "shut"}, .evaluate = even})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(plugin().addScriptNode(animator, "door", {.evaluate = even})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(plugin().addScriptNode(animator, "door", {.inputs = {"open", "slam"}, .evaluate = even})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(plugin().addScriptNode(animator, "door", {.inputs = {"open", "open"}, .evaluate = even})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(plugin().addScriptNode(animator, "door", {.inputs = {"open", "shut"}})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(plugin().addScriptNode(animator, "door", {.inputs = {"open", "swing"}, .evaluate = even})), std::invalid_argument);
 
     // Weights that are all 0 stop the app with the name of the node.
     // clang-format off
@@ -640,7 +640,7 @@ TEST_F(Animator3DTest, CrossfadesTheTransitionsOfAStateGraph) {
     animator.addClip(rise());
     animator.addClip(std::make_shared<const Clip3D>(Clip3D({.name = "shut", .tracks = std::move(tracks)})));
     std::vector<std::string> heard;
-    (void)animator.onEvent([&heard](const animation::Event& event) { heard.push_back(event.name); });
+    static_cast<void>(animator.onEvent([&heard](const animation::Event& event) { heard.push_back(event.name); }));
 
     const auto graph = std::make_shared<animation::StateGraph>(animation::StateGraph::parse(core::JsonReader(core::Json::parse(R"({"parameters": {"closing": false}, "initial": "open", "states": {"open": {"clip": "open"}, "shut": {"clip": "shut"}}, "transitions": [{"from": "open", "to": "shut", "when": "closing", "fade": 0.5}]})"), "graph.animgraph")));
     animation::StateGraphPlayer player(graph, std::make_shared<Animator3D::StateGraphTarget>(animator));
@@ -657,7 +657,7 @@ TEST_F(Animator3DTest, CrossfadesTheTransitionsOfAStateGraph) {
 
     // A part of the snapshots takes the crossfade back to a step after it ended, and the frames after the step move the hinge as the first time.
     core::StatePart<Animator3D> part(animator);
-    (void)part.save(0);
+    static_cast<void>(part.save(0));
     app.frames(5, 1.0 / 60.0);
     const float fading = hinge.getPosition().y;
     const std::uint64_t ahead = animator.computeStateHash();
@@ -806,7 +806,7 @@ TEST_F(Animator3DTest, MovesACrowdOnTheJobSystemWithItsEventsInTheOrderOfItsAnim
         if (walker % 2 == 1) {
             animator.setTime(0.5F);
         }
-        (void)animator.onEvent([&heard, walker](const animation::Event&) { heard.push_back(walker); });
+        static_cast<void>(animator.onEvent([&heard, walker](const animation::Event&) { heard.push_back(walker); }));
     }
 
     // The walkers that started together reach as far as each other, and only those that passed the step heard it, in their order.
@@ -907,16 +907,16 @@ TEST_F(Animator3DTest, RefusesWhatItCannotPlay) {
     EXPECT_THROW(animator.setClip("close"), std::invalid_argument);
     EXPECT_THROW(componentOf(animator).set("loop", core::Variant::fromString("twice")), std::invalid_argument);
     EXPECT_THROW(componentOf(animator).set("speed", core::Variant::fromString("fast")), std::invalid_argument);
-    EXPECT_THROW((void)animator.getComponent().get("volume"), std::invalid_argument);
-    EXPECT_THROW((void)door.addComponent(plugin().getAnimatorType()), std::invalid_argument);
-    EXPECT_THROW((void)tree->add({}).addComponent(plugin().getAnimatorType(), {{"time", -1.0F}}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(animator.getComponent().get("volume")), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(door.addComponent(plugin().getAnimatorType())), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(tree->add({}).addComponent(plugin().getAnimatorType(), {{"time", -1.0F}})), std::invalid_argument);
     animator.setClip("open");
     EXPECT_THROW(animator.setTime(2.0F), std::invalid_argument);
     EXPECT_THROW(animator.fadeSpeed(std::numeric_limits<float>::infinity(), 1.0F), std::invalid_argument);
     EXPECT_THROW(animator.fadeSpeed(0.5F, -1.0F), std::invalid_argument);
 
     const nodes3d::Node3D wheel = tree->add({.name = "Wheel"});
-    EXPECT_THROW((void)Animator3D(wheel.addComponent(std::make_shared<test::SpinnerComponent3D>(app.engine().getTypes()))), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Animator3D(wheel.addComponent(std::make_shared<test::SpinnerComponent3D>(app.engine().getTypes())))), std::invalid_argument);
 }
 
 // A track of a plugin receives the value of its target that the clip of an animator keys, once in every update, blended toward its rest in a crossfade, and a blend node of a plugin sets the weights of the layers it blends from the parameter of the animator, without allocating.
@@ -924,7 +924,7 @@ TEST_F(Animator3DTest, HandsTheTracksOfPluginsTheirValuesAndBlendsLayersThroughT
     const animation::TracksClient tracks = app.engine().getClient<animation::TracksClient>();
     const animation::BlendNodesClient blendNodes = app.engine().getClient<animation::BlendNodesClient>();
     const HaylenHandle glowHandle = tracks.add("test.glow", glow.getClient(), 0);
-    (void)blendNodes.add("test.stride", stride.getClient(), 0);
+    static_cast<void>(blendNodes.add("test.stride", stride.getClient(), 0));
 
     const std::shared_ptr<nodes3d::NodeTree3D> tree = getTree();
     const nodes3d::Node3D character = tree->add({.name = "Hero"});
@@ -1075,7 +1075,7 @@ TEST_F(Animator3DTest, RefusesModifiersItCannotTake) {
     animator.addModifier("leg", make());
     EXPECT_THROW(animator.addModifier("leg", make()), std::invalid_argument);
     EXPECT_THROW(animator.fadeModifier("leg", 0.5F, -1.0F), std::invalid_argument);
-    EXPECT_THROW((void)animator.getModifierWeight("arm"), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(animator.getModifierWeight("arm")), std::invalid_argument);
 
     // A modifier that names bones that the skeleton lacks stays out, and a skeleton without them leaves the animator as it was.
     EXPECT_THROW(animator.addModifier("arm", std::make_shared<TwoBoneIk3D>(TwoBoneIk3D::Settings{.upper = "Shoulder", .middle = "Elbow", .end = "Hand"})), std::invalid_argument);

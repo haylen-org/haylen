@@ -332,7 +332,7 @@ TEST_F(TypeRegistryTest, RefusesTypesThatCannotRegister) {
     EXPECT_EQ(messageOf([this] { registry.add(TypeDescriptor::Definition{.name = "maps.mapView"}); }), std::format("The name \"maps.mapView\" {}", refusal));
     EXPECT_EQ(registry.add(TypeDescriptor::Definition{.name = "maps-2.Moved", .category = TypeDescriptor::Category::Event}).getEventName(), "maps-2.moved");
     EXPECT_EQ(messageOf([this] { registry.add(TypeDescriptor::Definition{.name = "Other", .type = &typeid(Marker)}); }), "The C++ type of \"Other\" is registered already under another name.");
-    EXPECT_EQ(messageOf([this] { (void)registry.get<Resized>(); }), "A type was used before it was registered. Register every type in the start of the plugin or the application that owns it.");
+    EXPECT_EQ(messageOf([this] { static_cast<void>(registry.get<Resized>()); }), "A type was used before it was registered. Register every type in the start of the plugin or the application that owns it.");
 
     TypeRegistry empty;
     EXPECT_EQ(messageOf([&empty] { empty.add<Marker>(); }), "The base of \"TestMarker\" is not registered. Register a base before the types that derive from it.");
@@ -363,12 +363,12 @@ TEST_F(TypeRegistryTest, RefusesValuesAndObjectsThatAPropertyCannotTake) {
     EXPECT_EQ(messageOf([&] { type.write(&object, property("target"), Variant::fromObject({.type = &typeid(Label), .pointer = &object})); }), "The property \"target\" of \"TestMarker\" takes an object of another type.");
     const TypeDescriptor::Method* scaled = type.findMethod("scaled");
     ASSERT_NE(scaled, nullptr);
-    EXPECT_EQ(messageOf([&] { (void)type.invoke(&object, *scaled, {}); }), "The method \"scaled\" of \"TestMarker\" takes 2 arguments, not 0.");
-    EXPECT_EQ(messageOf([&] { (void)registry.get<Label>().read(&object, property("zoom")); }), "The type \"TestLabel\" does not have the members of \"TestMarker\".");
+    EXPECT_EQ(messageOf([&] { static_cast<void>(type.invoke(&object, *scaled, {})); }), "The method \"scaled\" of \"TestMarker\" takes 2 arguments, not 0.");
+    EXPECT_EQ(messageOf([&] { static_cast<void>(registry.get<Label>().read(&object, property("zoom"))); }), "The type \"TestLabel\" does not have the members of \"TestMarker\".");
 
     object.kill();
     EXPECT_FALSE(type.isValid(&object));
-    EXPECT_EQ(messageOf([&] { (void)type.read(&object, property("zoom")); }), "The object of the type \"TestMarker\" is no longer usable.");
+    EXPECT_EQ(messageOf([&] { static_cast<void>(type.read(&object, property("zoom"))); }), "The object of the type \"TestMarker\" is no longer usable.");
 }
 
 // Tools read and write the properties of many objects every frame, such as tweens and the inspector.

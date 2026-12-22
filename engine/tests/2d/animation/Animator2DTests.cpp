@@ -176,9 +176,9 @@ TEST_F(Animator2DTest, ReportsTheEventsOfItsClipsAfterTheUpdatePhase) {
     animator.setLoop(animation::Loop::Once);
     animator.setClip("wave");
     std::vector<std::string> heard;
-    (void)animator.onEvent([&heard](const animation::Event& event) { heard.push_back(event.name + ":" + event.data.at("foot").get<std::string>()); });
+    static_cast<void>(animator.onEvent([&heard](const animation::Event& event) { heard.push_back(event.name + ":" + event.data.at("foot").get<std::string>()); }));
     std::vector<std::string> ended;
-    (void)animator.onComplete([&ended](const animation::Event& event) { ended.push_back(event.name); });
+    static_cast<void>(animator.onComplete([&ended](const animation::Event& event) { ended.push_back(event.name); }));
 
     // The listeners hear the event once the frame passes it, and the end once the clip that plays once reaches it.
     app.frames(40, 1.0 / 60.0);
@@ -190,7 +190,7 @@ TEST_F(Animator2DTest, ReportsTheEventsOfItsClipsAfterTheUpdatePhase) {
 
     // A listener that takes the animator away ends the events of that animator.
     animator.setTime(0.0F);
-    (void)animator.onEvent([&animator](const animation::Event&) { componentOf(animator).remove(); });
+    static_cast<void>(animator.onEvent([&animator](const animation::Event&) { componentOf(animator).remove(); }));
     app.frames(40, 1.0 / 60.0);
     EXPECT_FALSE(animator.isValid());
     EXPECT_EQ(heard.size(), 2U);
@@ -298,7 +298,7 @@ TEST_F(Animator2DTest, CrossfadesTheTransitionsOfAStateGraph) {
     Animator2D animator = addAnimator(tree->add({.name = "Hero"}));
     animator.setSkeleton(hero());
     std::vector<std::string> heard;
-    (void)animator.onEvent([&heard](const animation::Event& event) { heard.push_back(event.name); });
+    static_cast<void>(animator.onEvent([&heard](const animation::Event& event) { heard.push_back(event.name); }));
 
     const auto graph = std::make_shared<animation::StateGraph>(animation::StateGraph::parse(core::JsonReader(core::Json::parse(R"({"parameters": {"lifting": false}, "initial": "wave", "states": {"wave": {"clip": "wave"}, "lift": {"clip": "lift"}}, "transitions": [{"from": "wave", "to": "lift", "when": "lifting", "fade": 0.5}]})"), "graph.animgraph")));
     animation::StateGraphPlayer player(graph, std::make_shared<Animator2D::StateGraphTarget>(animator));
@@ -357,7 +357,7 @@ TEST_F(Animator2DTest, PlaysTheStatesOfAGraphOnALayer) {
     // The layer plays the lift over the wave of the animator, which plays on, and the flap that it faded from moves no bone.
     EXPECT_NEAR(boneOf(animator, "body").position.y, -39.5F, 1e-2F);
     EXPECT_EQ(animator.getClip(), "wave");
-    EXPECT_THROW((void)animation::StateGraphPlayer(graph, std::make_shared<Animator2D::StateGraphTarget>(animator, "legs")), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(animation::StateGraphPlayer(graph, std::make_shared<Animator2D::StateGraphTarget>(animator, "legs"))), std::invalid_argument);
 }
 
 // The clip of the animator blends trees, while a layer keeps one clip.
@@ -374,7 +374,7 @@ TEST_F(Animator2DTest, BlendsTheTreeOfAStateOnTheClipOfTheAnimatorAlone) {
     app.frames(15, 1.0 / 60.0);
     EXPECT_NEAR(boneOf(animator, "upper").rotation, kQuarterTurn * 0.75F, 1e-3F);
 
-    EXPECT_THROW((void)animation::StateGraphPlayer(graph, std::make_shared<Animator2D::StateGraphTarget>(animator, "body")), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(animation::StateGraphPlayer(graph, std::make_shared<Animator2D::StateGraphTarget>(animator, "body"))), std::invalid_argument);
 }
 
 // A 2D clip differs from the rest pose, so an additive layer adds its turn over the clip under it, and the add node of a tree adds its clip by the weight of the node over the clip it blends.
@@ -480,12 +480,12 @@ TEST_F(Animator2DTest, RefusesWhatItCannotPlay) {
     EXPECT_THROW(animator.addLayer("heavy", {.clip = "wave", .weight = 2.0F}), std::invalid_argument);
     EXPECT_THROW(animator.addLayer("tail", {.clip = "wave", .mask = {{"tail", 1.0F}}}), std::invalid_argument);
     EXPECT_THROW(animator.addLayer("strong", {.clip = "wave", .mask = {{"upper", 1.5F}}}), std::invalid_argument);
-    EXPECT_THROW((void)animator.getLayerWeight("swim"), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(animator.getLayerWeight("swim")), std::invalid_argument);
     EXPECT_THROW(animator.fadeLayer("wave", 1.0F, -1.0F), std::invalid_argument);
     EXPECT_THROW(animator.fadeLayer("wave", 1.5F), std::invalid_argument);
     EXPECT_THROW(componentOf(animator).set("loop", core::Variant::fromString("twice")), std::invalid_argument);
-    EXPECT_THROW((void)character.addComponent(plugin().getAnimatorType()), std::invalid_argument);
-    EXPECT_THROW((void)tree->add({}).addComponent(plugin().getAnimatorType(), {{"time", -1.0F}}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(character.addComponent(plugin().getAnimatorType())), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(tree->add({}).addComponent(plugin().getAnimatorType(), {{"time", -1.0F}})), std::invalid_argument);
     animator.setClip("wave");
     EXPECT_THROW(animator.setTime(2.0F), std::invalid_argument);
 }
@@ -504,8 +504,8 @@ TEST_F(Animator2DTest, HandsTheTracksOfPluginsTheirValuesAndBlendsLayersThroughT
     EXPECT_EQ(animator.getPose(), nullptr);
 
     const HaylenHandle glowHandle = tracks.add("test.glow", glow.getClient(), 0);
-    (void)blendNodes.add("test.stride", stride.getClient(), 0);
-    EXPECT_EQ(resultOf([&] { (void)tracks.add("glow", glow.getClient(), 0); }), HAYLEN_RESULT_INVALID);
+    static_cast<void>(blendNodes.add("test.stride", stride.getClient(), 0));
+    EXPECT_EQ(resultOf([&] { static_cast<void>(tracks.add("glow", glow.getClient(), 0)); }), HAYLEN_RESULT_INVALID);
     animator.setSkeleton(glowing);
     for (int frame = 0; frame < 5; ++frame) {
         tree->getComponents().run(nodes::Phase::Update, 0.1F);
@@ -517,7 +517,7 @@ TEST_F(Animator2DTest, HandsTheTracksOfPluginsTheirValuesAndBlendsLayersThroughT
     EXPECT_NEAR(glow.value.x, 0.5F, 1e-5F);
     EXPECT_NEAR(glow.value.y, 0.25F, 1e-5F);
     EXPECT_NEAR(animator.getPose()->getChannel("test.glow", "aura").x, 0.5F, 1e-5F);
-    EXPECT_THROW((void)animator.getPose()->getChannel("test.glow", "halo"), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(animator.getPose()->getChannel("test.glow", "halo")), std::invalid_argument);
 
     // A clip that leaves the target unkeyed hands the track the rest that the track reported when the skeleton joined the animator.
     glow.rest = {3.0F, 0.0F, 0.0F, 0.0F};

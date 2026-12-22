@@ -143,7 +143,7 @@ TEST_F(CatalogTest, HandlesBracesAndGroupsThatLookLikePlurals) {
     EXPECT_FALSE(catalog.has("odd"));
 
     EXPECT_THROW(catalog.add("", texts(haylen::core::Json::object())), std::invalid_argument);
-    EXPECT_THROW((void)catalog.getText("note", arguments(haylen::core::Json::array())), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(catalog.getText("note", arguments(haylen::core::Json::array()))), std::invalid_argument);
 }
 
 // A wrong entry names the file of its language and the key of the entry.
@@ -177,7 +177,7 @@ TEST_F(CatalogTest, RefusesTablesThatNestWithoutEnd) {
 
 TEST_F(CatalogTest, FormatsTextsOutsideTheCatalogLikeItsOwn) {
     EXPECT_EQ(Catalog::format("You carry {gold} coins, {{gold}} {missing}.", arguments({{"gold", 30}})), "You carry 30 coins, {gold} {missing}.");
-    EXPECT_THROW((void)Catalog::format("{gold}", arguments(haylen::core::Json::array())), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Catalog::format("{gold}", arguments(haylen::core::Json::array()))), std::invalid_argument);
 }
 
 TEST_F(CatalogTest, NormalizesLanguageTags) {
@@ -192,7 +192,7 @@ TEST_F(CatalogTest, NormalizesLanguageTags) {
     EXPECT_EQ(Catalog::normalizeTag("fil-PH-x-private"), "fil-PH");
 
     for (const char* text : {"", "e", "english", "en-", "en--US", "en US", "pt-BR-", "123", "en-Latn-Latn", "en-US-BR", "x-private", "pt.BR"}) {
-        EXPECT_THROW((void)Catalog::normalizeTag(text), std::invalid_argument) << text;
+        EXPECT_THROW(static_cast<void>(Catalog::normalizeTag(text)), std::invalid_argument) << text;
     }
 }
 
@@ -216,7 +216,7 @@ TEST_F(CatalogTest, MatchesLanguageTagsInOrder) {
     EXPECT_EQ(catalog.findBestMatch("zh-CN"), "zh-Hans");
     EXPECT_EQ(catalog.findBestMatch("zh"), "zh-Hans");
     EXPECT_EQ(catalog.findBestMatch("de-DE"), std::nullopt);
-    EXPECT_THROW((void)catalog.findBestMatch("pt BR"), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(catalog.findBestMatch("pt BR")), std::invalid_argument);
 }
 
 // A language that the app writes with a region alone has the script of its region too, so a device in traditional Chinese never gets the simplified one.
@@ -286,7 +286,7 @@ TEST_F(CatalogTest, DeclaresTheDirectionOfALanguage) {
     catalog.setLanguage("ar");
     EXPECT_EQ(catalog.getText("menu.play"), "العب");
     EXPECT_FALSE(catalog.has("@direction"));
-    EXPECT_THROW((void)catalog.getDirection("xx"), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(catalog.getDirection("xx")), std::invalid_argument);
 }
 
 TEST_F(CatalogTest, PicksPluralFormsByTheRulesThatTheAppAddsUntilTheirOwnerEnds) {
@@ -309,7 +309,7 @@ TEST_F(CatalogTest, PicksPluralFormsByTheRulesThatTheAppAddsUntilTheirOwnerEnds)
     EXPECT_FALSE(connection.isConnected());
     EXPECT_GT(catalog.getRevision(), added);
     EXPECT_EQ(catalog.getText("coins", arguments({{"count", 7}})), "7 moedonas");
-    EXPECT_THROW((void)catalog.addPluralRule("pt", {}, {}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(catalog.addPluralRule("pt", {}, {})), std::invalid_argument);
 }
 
 } // namespace haylen::localization

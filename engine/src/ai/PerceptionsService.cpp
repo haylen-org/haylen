@@ -27,7 +27,7 @@ HaylenHandle PerceptionsService::create(HaylenOwner owner, const PerceptionsClie
 }
 
 void PerceptionsService::release(HaylenHandle perception) {
-    (void)find(perception);
+    static_cast<void>(find(perception));
     perceptions.erase(perception);
 }
 

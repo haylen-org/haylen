@@ -376,7 +376,7 @@ TEST_F(SurfaceShaders3DTest, ReloadsTheSurfaceShaderOfAMaterialInPlace) {
     EXPECT_EQ(getLastMaterialBlock(), (std::vector<float>{0.0F, 0.0F, 0.0F, 0.0F, 0.25F, 0.5F, 0.75F, 1.0F}));
 
     fixture.package().setFile("content/shaders/glow.shader", test::TestFiles::bytes("{}"));
-    EXPECT_THROW((void)assets.reload("shaders/glow.shader"), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(assets.reload("shaders/glow.shader")), std::invalid_argument);
     EXPECT_EQ(shader.getVersion(), 2U);
     ASSERT_NO_THROW(fixture.frames(2));
     EXPECT_EQ(getLastMaterialBlock(), (std::vector<float>{0.0F, 0.0F, 0.0F, 0.0F, 0.25F, 0.5F, 0.75F, 1.0F}));

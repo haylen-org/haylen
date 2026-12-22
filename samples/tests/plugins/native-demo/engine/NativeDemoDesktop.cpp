@@ -595,7 +595,7 @@ void NativeDemoDesktop::playVideo(unsigned generation, HaylenObject stream, std:
         NativeDemoPicture::drawIsland(pixels, NativeDemoPicture::kVideoWidth, NativeDemoPicture::kVideoHeight, frame, true);
         const std::chrono::duration<double> elapsed = std::chrono::steady_clock::now() - started;
         if (frames && NativeDemoServices::importsGpuFrames(stream, frames->getKind())) {
-            (void)frames->push(stream, pixels, elapsed.count());
+            static_cast<void>(frames->push(stream, pixels, elapsed.count()));
         } else {
             NativeDemoServices::pushVideo(stream, pixels, NativeDemoPicture::kVideoWidth, NativeDemoPicture::kVideoHeight, NativeDemoPicture::kVideoWidth * 4, elapsed.count());
         }

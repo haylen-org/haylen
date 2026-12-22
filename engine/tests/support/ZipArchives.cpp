@@ -37,7 +37,7 @@ void ZipArchives::write(const std::filesystem::path& file, const std::vector<Ent
         throw std::runtime_error("The test could not write the zip archive \"" + file.string() + "\".");
     }
 
-    (void)archive.release();
+    static_cast<void>(archive.release());
 }
 
 } // namespace haylen::test

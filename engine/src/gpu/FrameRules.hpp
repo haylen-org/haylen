@@ -174,10 +174,10 @@ class FrameRules final {
             }
 
             if (use.image.isValid()) {
-                (void)ObjectRules::require(findImage(use.image));
+                static_cast<void>(ObjectRules::require(findImage(use.image)));
                 noteWritten(frameImages, use.image.id);
             } else {
-                (void)ObjectRules::require(findBuffer(use.buffer));
+                static_cast<void>(ObjectRules::require(findBuffer(use.buffer)));
                 noteWritten(frameBuffers, use.buffer.id);
             }
         }

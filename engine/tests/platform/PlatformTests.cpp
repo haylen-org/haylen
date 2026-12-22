@@ -358,7 +358,7 @@ TEST(BridgeTest, LeavesNoCallBehindWhenItsHandlerThrows) {
     BridgeRelay relay;
     Bridge bridge(relay, [](std::uint64_t, std::string_view, std::string_view, std::span<const std::vector<std::byte>>, std::span<const varn::dataview::DataView>) {}, [](std::uint64_t, std::string_view) {});
     bridge.registerHandler("broken", [](const Bridge::Payload&, const Bridge::Reply&) { throw std::runtime_error("The handler failed."); });
-    EXPECT_THROW((void)bridge.call("broken", {.json = core::Json::object()}, {}), std::runtime_error);
+    EXPECT_THROW(static_cast<void>(bridge.call("broken", {.json = core::Json::object()}, {})), std::runtime_error);
     EXPECT_EQ(bridge.getPendingCallCount(), 0U);
 }
 

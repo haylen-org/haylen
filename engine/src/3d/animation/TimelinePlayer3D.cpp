@@ -35,8 +35,8 @@ TimelinePlayer3D::TimelinePlayer3D(std::shared_ptr<const Timeline3D> sequence, n
     playhead.setTime(options.time);
     show();
     shownCamera = getCamera();
-    (void)timeline->onChecking([this](const Timeline3D& fresh) { checked = bind(fresh); }, {.owner = following.getLifetime()});
-    (void)timeline->onReplaced([this] { follow(); }, {.owner = following.getLifetime()});
+    static_cast<void>(timeline->onChecking([this](const Timeline3D& fresh) { checked = bind(fresh); }, {.owner = following.getLifetime()}));
+    static_cast<void>(timeline->onReplaced([this] { follow(); }, {.owner = following.getLifetime()}));
 }
 
 TimelinePlayer3D::Bindings TimelinePlayer3D::bind(const Timeline3D& sequence) const {

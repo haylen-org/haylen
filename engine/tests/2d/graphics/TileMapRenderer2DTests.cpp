@@ -75,7 +75,7 @@ TEST(TileMapRenderer2DTest, LoadsDrawsAndAnimatesMaps) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 
     EXPECT_THROW(drawing.drawLayer(fixture.engine().getService<graphics2d::Renderer2D>(), "missing", {}), std::invalid_argument);
-    EXPECT_THROW((void)assets.load<std::shared_ptr<tiled::Map2D>>("tiled", "maps/island.tmj", {{"scale", 2}}), haylen::assets::LoadError);
+    EXPECT_THROW(static_cast<void>(assets.load<std::shared_ptr<tiled::Map2D>>("tiled", "maps/island.tmj", {{"scale", 2}})), haylen::assets::LoadError);
 }
 
 TEST(TileMapRenderer2DTest, DrawsTheSameMapAgainWithoutAllocating) {

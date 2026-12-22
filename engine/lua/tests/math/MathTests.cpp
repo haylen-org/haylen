@@ -233,7 +233,7 @@ TEST_F(MathTest, RejectsCurvesWhoseValuesDoNotFit) {
     EXPECT_NE(lua("return m.ease({curve = 'elasticOut', period = 0}, 0.5)").find("An elastic curve needs a positive period."), std::string::npos);
     EXPECT_NE(lua("return m.ease({points = {0.5}}, 0.5)").find("A points curve needs at least two points."), std::string::npos);
     EXPECT_NE(lua("return m.ease({points = {{1, 0}, {0, 1}}}, 0.5)").find("The points of a curve must be ordered by x."), std::string::npos);
-    EXPECT_THROW((void)haylen::math::EasingCurve::custom(nullptr), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(haylen::math::EasingCurve::custom(nullptr)), std::invalid_argument);
 
     // Past its last point a points curve holds the value of that point.
     EXPECT_EQ(lua("return m.ease({points = {{0, 0}, {0.5, 1}}}, 0.8)"), "1.0");

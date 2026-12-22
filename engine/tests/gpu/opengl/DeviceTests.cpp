@@ -474,14 +474,14 @@ TEST_P(OpenGlDeviceTest, RefusesAUniformBlockLargerThanTheContextReads) {
     EXPECT_EQ(device->getCapabilities().maxUniformBlockSize, static_cast<std::size_t>(largest));
 
     const std::array<Device::BlockBinding, 1> blocks{{{.slot = 0, .stages = {.vertex = true}, .size = static_cast<std::uint32_t>(largest) + 16, .glslName = "shift"}}};
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device->makeProgram({.vertex = {.source = vertex}, .fragment = {.source = fragment}, .blocks = blocks, .label = "too-large"}); }), gpu::ContractError::Rule::Program);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device->makeProgram({.vertex = {.source = vertex}, .fragment = {.source = fragment}, .blocks = blocks, .label = "too-large"})); }), gpu::ContractError::Rule::Program);
 }
 
 // The context would refuse the storage of such an image with an error that only validation shows, and the image would read as empty.
 TEST_P(OpenGlDeviceTest, RefusesImagesWhoseShapeTheContextCannotStore) {
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device->makeImage({.width = 16, .height = 16, .mipLevels = 6, .kind = Device::ImageKind::RenderTarget, .label = "too-many-levels"}); }), gpu::ContractError::Rule::Image);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device->makeImage({.width = 16, .height = 16, .layers = 2, .kind = Device::ImageKind::RenderTarget, .label = "flat-with-layers"}); }), gpu::ContractError::Rule::Image);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device->makeImage({.type = Device::TextureType::Volume, .width = 16, .height = 16, .layers = 1 << 20, .kind = Device::ImageKind::RenderTarget, .label = "deep-volume"}); }), gpu::ContractError::Rule::Image);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device->makeImage({.width = 16, .height = 16, .mipLevels = 6, .kind = Device::ImageKind::RenderTarget, .label = "too-many-levels"})); }), gpu::ContractError::Rule::Image);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device->makeImage({.width = 16, .height = 16, .layers = 2, .kind = Device::ImageKind::RenderTarget, .label = "flat-with-layers"})); }), gpu::ContractError::Rule::Image);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device->makeImage({.type = Device::TextureType::Volume, .width = 16, .height = 16, .layers = 1 << 20, .kind = Device::ImageKind::RenderTarget, .label = "deep-volume"})); }), gpu::ContractError::Rule::Image);
 }
 
 // A texture names its last level, so a driver that ignores the level count of immutable storage still samples a texture of one level as complete.
@@ -500,7 +500,7 @@ TEST_P(OpenGlDeviceTest, TakesBackOnlyTheContextItWasMadeWith) {
     device->detachSurface();
     {
         test::OffscreenGlContext other(GetParam(), kSize, kSize);
-        EXPECT_EQ(test::ContractRule::of([&] { (void)device->attachSurface(other.getSurface()); }), gpu::ContractError::Rule::Context);
+        EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device->attachSurface(other.getSurface())); }), gpu::ContractError::Rule::Context);
     }
     device->attachSurface(context->getSurface());
 }
@@ -571,7 +571,7 @@ TEST_P(OpenGlDeviceTest, PresentsADrawableBeforeAPassLeavesIt) {
     device->endPass();
     device->beginPass({.surface = number});
     device->endPass();
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device->beginPass({.load = Device::Load::Keep}); }), gpu::ContractError::Rule::Surface);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device->beginPass({.load = Device::Load::Keep})); }), gpu::ContractError::Rule::Surface);
     device->commit();
     EXPECT_EQ(log, (std::vector<std::string>{"window swap", "board current", "board swap", "window current"}));
     device->removeSurface(number);

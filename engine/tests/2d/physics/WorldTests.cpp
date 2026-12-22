@@ -59,7 +59,7 @@ class World2DTest : public ::testing::Test {
 // A push that does not wake acts on an awake body without holding it awake, and leaves a sleeping body asleep.
 TEST_F(World2DTest, PushesWithoutWakingWhenTheForceOrTorqueSaysSo) {
     World2D world({.gravity = {0.0F, 980.0F}, .pixelsPerMeter = 64.0F}, backend);
-    (void)world.addBody({.type = Body2D::Type::Static, .shape = box({1000.0F, 20.0F}), .position = {0.0F, 400.0F}});
+    static_cast<void>(world.addBody({.type = Body2D::Type::Static, .shape = box({1000.0F, 20.0F}), .position = {0.0F, 400.0F}}));
     Body2D crate = world.addBody({.shape = box({32.0F, 32.0F}), .position = {0.0F, 374.0F}});
 
     for (int step = 0; step < 180; ++step) {
@@ -106,7 +106,7 @@ TEST_F(World2DTest, DropsBodiesOntoGroundAndReportsContacts) {
     world.step(1.0F / 60.0F);
     EXPECT_FALSE(crate.isValid());
     EXPECT_EQ(world.getBodyCount(), 1U);
-    EXPECT_THROW((void)crate.getPosition(), std::logic_error);
+    EXPECT_THROW(static_cast<void>(crate.getPosition()), std::logic_error);
     crate.destroy();
 }
 
@@ -260,7 +260,7 @@ TEST_F(World2DTest, LocksBodiesAlongTheAxesOfTheWorld) {
 TEST_F(World2DTest, SweepsBodiesFromTheirContinuousThreshold) {
     // A thin sensor in the path of a fast body sees it cross, although the body stands on neither side of it at the end of any step.
     World2D world({.gravity = {}}, backend);
-    (void)world.addBody({.type = Body2D::Type::Static, .shape = box({4.0F, 200.0F}), .sensor = true, .position = {200.0F, 0.0F}});
+    static_cast<void>(world.addBody({.type = Body2D::Type::Static, .shape = box({4.0F, 200.0F}), .sensor = true, .position = {200.0F, 0.0F}}));
     Body2D shot = world.addBody({.shape = circle(4.0F), .linearVelocity = {6000.0F, 0.0F}, .bullet = false, .continuousThreshold = 0.1F});
     EXPECT_FLOAT_EQ(shot.getContinuousThreshold(), 0.1F);
     std::size_t seen = 0;
@@ -276,7 +276,7 @@ TEST_F(World2DTest, SweepsBodiesFromTheirContinuousThreshold) {
     shot.setContinuousThreshold(0.5F);
     EXPECT_FLOAT_EQ(shot.getContinuousThreshold(), 0.5F);
     EXPECT_THROW(shot.setContinuousThreshold(-1.0F), std::invalid_argument);
-    EXPECT_THROW((void)world.addBody({.continuousThreshold = std::nanf("")}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(world.addBody({.continuousThreshold = std::nanf("")})), std::invalid_argument);
 }
 
 TEST_F(World2DTest, MergesChainPointsCloserThanTheLinearSlop) {
@@ -297,7 +297,7 @@ TEST_F(World2DTest, FindsPointsOnTheDiagonalsOfAPolygon) {
     // The middle of a small box away from the origin of its body lies on both diagonals of the box, where a search for the distance to the box loses its direction.
     World2D world{{}, backend};
     const CollisionShape2D::Compound placed{{{.shape = box({8.0F, 8.0F}), .position = {-4.0F, 4.0F}}}};
-    (void)world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(placed), .sensor = true, .position = {100.0F, 100.0F}});
+    static_cast<void>(world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(placed), .sensor = true, .position = {100.0F, 100.0F}}));
     const QueryFilter2D sensors{.sensors = true};
     std::vector<Body2D> bodies;
     world.queryPoint({96.0F, 104.0F}, bodies, sensors);
@@ -323,12 +323,12 @@ TEST_F(World2DTest, BuildsPolygonsChainsAndCapsules) {
     EXPECT_EQ(body.getOutlines().size(), 3U);
 
     const std::vector<haylen::math::Vec2> outline{{0.0F, 0.0F}, {100.0F, 0.0F}, {100.0F, 100.0F}, {0.0F, 100.0F}};
-    (void)body.addChild({.shape = CollisionShape2D::make(CollisionShape2D::Chain{outline, true})});
-    (void)body.addChild({.shape = CollisionShape2D::make(CollisionShape2D::Chain{{{0.0F, 200.0F}, {100.0F, 200.0F}}, false})});
+    static_cast<void>(body.addChild({.shape = CollisionShape2D::make(CollisionShape2D::Chain{outline, true})}));
+    static_cast<void>(body.addChild({.shape = CollisionShape2D::make(CollisionShape2D::Chain{{{0.0F, 200.0F}, {100.0F, 200.0F}}, false})}));
     EXPECT_EQ(body.getOutlines().size(), 5U);
 
     const std::size_t capsule = body.addChild({.shape = CollisionShape2D::make(CollisionShape2D::Capsule{{0.0F, 0.0F}, {0.0F, 50.0F}, 10.0F})});
-    (void)body.addChild({.shape = CollisionShape2D::make(CollisionShape2D::Segment{{0.0F, 0.0F}, {50.0F, 0.0F}})});
+    static_cast<void>(body.addChild({.shape = CollisionShape2D::make(CollisionShape2D::Segment{{0.0F, 0.0F}, {50.0F, 0.0F}})}));
     EXPECT_EQ(body.getChildCount(), 6U);
     EXPECT_EQ(body.getOutlines().size(), 7U);
 
@@ -350,8 +350,8 @@ TEST_F(World2DTest, RejectsWhatTheSimulationCannotHoldBeforeCreatingIt) {
     EXPECT_THROW(body.setMaterial({.density = -1.0F}), std::invalid_argument);
     EXPECT_THROW(body.setMaterial({.friction = std::numeric_limits<float>::quiet_NaN()}), std::invalid_argument);
     EXPECT_THROW(body.setMaterial({.oneWay = haylen::math::Vec2{}}), std::invalid_argument);
-    EXPECT_THROW((void)body.addChild({.shape = loop, .material = Material2D{.restitution = -0.5F}}), std::invalid_argument);
-    EXPECT_THROW((void)body.addChild({.shape = loop, .sensor = true}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(body.addChild({.shape = loop, .material = Material2D{.restitution = -0.5F}})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(body.addChild({.shape = loop, .sensor = true})), std::invalid_argument);
     EXPECT_EQ(body.getShape(), nullptr);
     EXPECT_FLOAT_EQ(body.getMaterial().density, 1.0F);
     body.setShape(CollisionShape2D::make(CollisionShape2D::Segment{{10.0F, 0.0F}, {11.0F, 0.0F}}));
@@ -393,9 +393,9 @@ TEST_F(World2DTest, DetectsHandlesOfADestroyedWorldWhoseSlotANewWorldReuses) {
     EXPECT_NE(staleBody, body);
 
     for (const auto& [use, message] : std::array<std::pair<std::function<void()>, std::string>, 3>{{
-             {[&staleBody] { (void)staleBody.getPosition(); }, "The physics world of the body was destroyed."},
-             {[&staleBody] { (void)staleBody.getOutlines(); }, "The physics world of the body was destroyed."},
-             {[&staleJoint] { (void)staleJoint.getLoad(); }, "The physics world of the joint was destroyed."},
+             {[&staleBody] { static_cast<void>(staleBody.getPosition()); }, "The physics world of the body was destroyed."},
+             {[&staleBody] { static_cast<void>(staleBody.getOutlines()); }, "The physics world of the body was destroyed."},
+             {[&staleJoint] { static_cast<void>(staleJoint.getLoad()); }, "The physics world of the joint was destroyed."},
          }}) {
         try {
             use();
@@ -429,11 +429,11 @@ TEST_F(World2DTest, DestroysTheWorldBeforeItsObjectGoes) {
     std::vector<Body2D> bodies;
     for (const auto& [use, message] : std::array<std::pair<std::function<void()>, std::string>, 6>{{
              {[&world] { world.step(1.0F / 60.0F); }, "The physics world was destroyed."},
-             {[&world] { (void)world.addBody(); }, "The physics world was destroyed."},
+             {[&world] { static_cast<void>(world.addBody()); }, "The physics world was destroyed."},
              {[&world, &bodies] { world.queryPoint({0.0F, 0.0F}, bodies); }, "The physics world was destroyed."},
-             {[&world] { (void)world.raycast(math::Ray2D::between({0.0F, 0.0F}, {10.0F, 0.0F})); }, "The physics world was destroyed."},
+             {[&world] { static_cast<void>(world.raycast(math::Ray2D::between({0.0F, 0.0F}, {10.0F, 0.0F}))); }, "The physics world was destroyed."},
              {[&world] { world.addStepHook(World2D::StepPhase::After, [](float) {}); }, "The physics world was destroyed."},
-             {[&body] { (void)body.getPosition(); }, "The physics world of the body was destroyed."},
+             {[&body] { static_cast<void>(body.getPosition()); }, "The physics world of the body was destroyed."},
          }}) {
         try {
             use();
@@ -602,9 +602,9 @@ TEST_F(World2DTest, ConnectsBodiesWithJoints) {
     EXPECT_NEAR(joints[5].getTarget().x, 50.0F, 1e-3F);
     EXPECT_NEAR(joints[6].getMotor().maxTorque, 10.0F, 1e-3F);
     EXPECT_THROW(joints[3].setMotor(drive), std::logic_error);
-    EXPECT_THROW((void)joints[3].getMotor(), std::logic_error);
+    EXPECT_THROW(static_cast<void>(joints[3].getMotor()), std::logic_error);
     EXPECT_THROW(joints[0].setTarget({}), std::logic_error);
-    EXPECT_THROW((void)joints[1].getTarget(), std::logic_error);
+    EXPECT_THROW(static_cast<void>(joints[1].getTarget()), std::logic_error);
 
     joints[0].destroy();
     EXPECT_FALSE(joints[0].isValid());
@@ -666,7 +666,7 @@ TEST_F(World2DTest, HashesTheStateOfEveryBodyAndJoint) {
     for (const bool hinged : {false, false, true}) {
         World2D world({.gravity = {0.0F, 980.0F}}, backend);
         const Body2D bob = world.addBody({.shape = circle(8.0F), .position = {100.0F, 0.0F}});
-        (void)world.addBody({.type = Body2D::Type::Static, .shape = box({400.0F, 20.0F}), .position = {0.0F, 300.0F}});
+        static_cast<void>(world.addBody({.type = Body2D::Type::Static, .shape = box({400.0F, 20.0F}), .position = {0.0F, 300.0F}}));
         if (hinged) {
             world.addJoint(Joint2D::Type::Hinge, bob, std::nullopt, {.point = {0.0F, 0.0F}});
         }

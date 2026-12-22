@@ -371,7 +371,7 @@ void PluginSet::checkWrappers() const {
                 throw Error(Error::Problem::Missing, std::format("The plugin \"{}\" wraps the service \"{}\", which no plugin provides. Add a plugin that provides it.", entry->id, service));
             }
 
-            (void)sortWrappers(service);
+            static_cast<void>(sortWrappers(service));
         }
     }
 }

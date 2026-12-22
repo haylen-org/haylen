@@ -128,10 +128,10 @@ TEST(RandomTest, WeightedIndexFollowsWeights) {
         EXPECT_EQ(random.weightedIndex(weights), 1U);
     }
 
-    EXPECT_THROW((void)random.weightedIndex(std::span<const float>{}), std::invalid_argument);
-    EXPECT_THROW((void)random.weightedIndex(std::array<float, 2>{0.0F, 0.0F}), std::invalid_argument);
-    EXPECT_THROW((void)random.weightedIndex(std::array<float, 2>{2.0F, -1.0F}), std::invalid_argument);
-    EXPECT_THROW((void)random.weightedIndex(std::array<float, 2>{1.0F, std::numeric_limits<float>::quiet_NaN()}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(random.weightedIndex(std::span<const float>{})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(random.weightedIndex(std::array<float, 2>{0.0F, 0.0F})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(random.weightedIndex(std::array<float, 2>{2.0F, -1.0F})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(random.weightedIndex(std::array<float, 2>{1.0F, std::numeric_limits<float>::quiet_NaN()})), std::invalid_argument);
 }
 
 TEST(RandomTest, ShufflePreservesElements) {
@@ -270,7 +270,7 @@ TEST(PoissonDiskTest, RefusesAnAreaWithEdgesThatAreNotFinite) {
 
     for (const Rect2D area : {Rect2D{-infinity, 0.0F, 100.0F, 100.0F}, Rect2D{0.0F, 0.0F, 100.0F, std::numeric_limits<float>::quiet_NaN()}}) {
         try {
-            (void)PoissonDisk2D::sample({.area = area, .minimumDistance = 10.0F}, random);
+            static_cast<void>(PoissonDisk2D::sample({.area = area, .minimumDistance = 10.0F}, random));
             ADD_FAILURE() << "An area without finite edges must be refused.";
         } catch (const std::invalid_argument& error) {
             EXPECT_STREQ(error.what(), "Poisson sampling needs an area whose edges are finite.");
@@ -306,7 +306,7 @@ TEST(PoissonDiskTest, RejectsDegenerateInput) {
 
     const PoissonDisk2D::Options nothingAccepted{.area = Rect2D{0.0F, 0.0F, 10.0F, 10.0F}, .accept = [](Vec2) { return false; }};
     EXPECT_TRUE(PoissonDisk2D::sample(nothingAccepted, random).empty());
-    EXPECT_THROW((void)PoissonDisk2D::sample(PoissonDisk2D::Options{.area = Rect2D{0.0F, 0.0F, 2000.0F, 2000.0F}, .minimumDistance = 0.01F}, random), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(PoissonDisk2D::sample(PoissonDisk2D::Options{.area = Rect2D{0.0F, 0.0F, 2000.0F, 2000.0F}, .minimumDistance = 0.01F}, random)), std::invalid_argument);
 }
 
 TEST(PoissonDiskTest, BoundsHugeDistancesAndRejectsOnesThatAreNotFinite) {
@@ -326,8 +326,8 @@ TEST(PoissonDiskTest, BoundsHugeDistancesAndRejectsOnesThatAreNotFinite) {
     }
 
     const float infinity = std::numeric_limits<float>::infinity();
-    EXPECT_THROW((void)PoissonDisk2D::sample(PoissonDisk2D::Options{.area = area, .minimumDistance = 10.0F, .maximumDistance = infinity, .distance = [](Vec2) { return 10.0F; }}, random), std::invalid_argument);
-    EXPECT_THROW((void)PoissonDisk2D::sample(PoissonDisk2D::Options{.area = area, .minimumDistance = 10.0F, .maximumDistance = 20.0F, .distance = [](Vec2) { return std::numeric_limits<float>::quiet_NaN(); }}, random), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(PoissonDisk2D::sample(PoissonDisk2D::Options{.area = area, .minimumDistance = 10.0F, .maximumDistance = infinity, .distance = [](Vec2) { return 10.0F; }}, random)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(PoissonDisk2D::sample(PoissonDisk2D::Options{.area = area, .minimumDistance = 10.0F, .maximumDistance = 20.0F, .distance = [](Vec2) { return std::numeric_limits<float>::quiet_NaN(); }}, random)), std::invalid_argument);
 }
 
 TEST(NoiseTest, WorleyMeasuresTheDistanceToFeaturePoints) {
@@ -386,7 +386,7 @@ TEST(PoissonDiskTest, VariesTheSpacingWithADistanceMap) {
     EXPECT_GT(left, (points.size() - left) * 4);
 
     options.maximumDistance = 5.0F;
-    EXPECT_THROW((void)PoissonDisk2D::sample(options, random), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(PoissonDisk2D::sample(options, random)), std::invalid_argument);
 }
 
 } // namespace haylen::math

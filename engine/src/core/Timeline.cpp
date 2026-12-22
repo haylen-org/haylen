@@ -320,7 +320,7 @@ bool Timeline::cancelTarget(const Lifetime& target) {
     for (std::size_t index = 0; index < children.size(); ++index) {
         if (children[index].tween && !children[index].removed) {
             const std::shared_ptr<Tween> tween = children[index].tween;
-            (void)tween->cancelTarget(target);
+            static_cast<void>(tween->cancelTarget(target));
         }
     }
 

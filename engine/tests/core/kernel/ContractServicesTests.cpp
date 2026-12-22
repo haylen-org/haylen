@@ -224,9 +224,9 @@ TEST_F(ContractServicesTest, RegistersTheTypesOfPluginsForTheInspectorTweensAndO
     types.write(instance, property, Variant::fromNumber(3.0));
     EXPECT_DOUBLE_EQ(gauge->level, 3.0);
     EXPECT_EQ(resultOf([&] { types.write(instance, property, Variant::fromString("Full")); }), HAYLEN_RESULT_INVALID);
-    (void)types.invoke(instance, types.findMethod(id, "reset"), {});
+    static_cast<void>(types.invoke(instance, types.findMethod(id, "reset"), {}));
     EXPECT_DOUBLE_EQ(gauge->level, 0.0);
-    EXPECT_EQ(resultOf([&] { (void)types.findProperty(id, "volume"); }), HAYLEN_RESULT_NOT_FOUND);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(types.findProperty(id, "volume")); }), HAYLEN_RESULT_NOT_FOUND);
 
     // A tween animates the property and the inspector lists it, as they do for a type of the engine.
     const LifetimeSource lifetime;
@@ -246,7 +246,7 @@ TEST_F(ContractServicesTest, RegistersTheTypesOfPluginsForTheInspectorTweensAndO
 
     // An object that its plugin retired is stale, and nothing of it is read.
     gauge->retired = true;
-    EXPECT_EQ(resultOf([&] { (void)types.read(instance, property); }), HAYLEN_RESULT_STALE);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(types.read(instance, property)); }), HAYLEN_RESULT_STALE);
     gauge->retired = false;
 }
 
@@ -284,7 +284,7 @@ TEST_F(ContractServicesTest, DeliversTheEventsOfPluginsToCppAndToThePluginOfC) {
     const EventsClient events = find<EventsClient>(engine);
     const Engine::AppStarted started;
     const HaylenInstance foreign{.type = engine.getTypes().get<Engine::AppStarted>().getId(), .pointer = const_cast<Engine::AppStarted*>(&started)};
-    EXPECT_EQ(resultOf([&] { (void)events.emit(foreign, ""); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(events.emit(foreign, "")); }), HAYLEN_RESULT_INVALID);
     EXPECT_EQ(resultOf([&] { events.consume(); }), HAYLEN_RESULT_INVALID);
 }
 
@@ -347,8 +347,8 @@ TEST_F(ContractServicesTest, CallsTheEndOfAnOwnerOnceAndReleasesItsCallback) {
     EXPECT_EQ(releases, 1);
 
     // The owner 0 never ends and an owner that ended ends no more, so both refuse the callback and release it.
-    EXPECT_EQ(resultOf([&] { (void)lifetimes.addEndAction(0, watcher()); }), HAYLEN_RESULT_INVALID);
-    EXPECT_EQ(resultOf([&] { (void)lifetimes.addEndAction(child, watcher()); }), HAYLEN_RESULT_STALE);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(lifetimes.addEndAction(0, watcher())); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(lifetimes.addEndAction(child, watcher())); }), HAYLEN_RESULT_STALE);
     EXPECT_EQ(releases, 3);
     EXPECT_EQ(ended.size(), 1U);
 
@@ -364,7 +364,7 @@ TEST_F(ContractServicesTest, CallsTheEndOfAnOwnerOnceAndReleasesItsCallback) {
 
     // A callback that fails inside the end of its owner reaches the frame as an error of the engine.
     const HaylenOwner failing = lifetimes.create({.parent = 0, .next = nullptr});
-    (void)lifetimes.addEndAction(failing, ContractCallback::make<LifetimesClient::Ended>([](const LifetimesClient::Ended&) { throw std::runtime_error("The end of the owner failed."); }));
+    static_cast<void>(lifetimes.addEndAction(failing, ContractCallback::make<LifetimesClient::Ended>([](const LifetimesClient::Ended&) { throw std::runtime_error("The end of the owner failed."); })));
     lifetimes.end(failing);
     fixture.frames(1);
     ASSERT_NE(engine.getError(), nullptr);
@@ -426,7 +426,7 @@ TEST_F(ContractServicesTest, EndsEveryJobOnceOnTheFrameThread) {
     EXPECT_NE(later, blocking);
     EXPECT_EQ(resultOf([&] { jobs.cancel(blocking); }), HAYLEN_RESULT_STALE);
     const std::array unknown{later + 1000};
-    EXPECT_EQ(resultOf([&] { (void)jobs.schedule(ContractCallback::make<JobsClient::Run>([](const JobsClient::Run&) {}), {.pool = JobsClient::Pool::Task, .queue = 0, .after = unknown, .owner = 0, .completion = {}, .next = nullptr}); }), HAYLEN_RESULT_STALE);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(jobs.schedule(ContractCallback::make<JobsClient::Run>([](const JobsClient::Run&) {}), {.pool = JobsClient::Pool::Task, .queue = 0, .after = unknown, .owner = 0, .completion = {}, .next = nullptr})); }), HAYLEN_RESULT_STALE);
     ASSERT_TRUE(fixture.frameUntil([&ended] { return ended.size() == 4; }));
     EXPECT_EQ(ended.back().job, later);
 }

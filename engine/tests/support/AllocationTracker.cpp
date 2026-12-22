@@ -80,9 +80,8 @@ void AllocationTracker::keep(const void* block) noexcept {
 }
 
 // The GPU drivers of Apple platforms live in the extensions of the system, the simulators draw through the private frameworks of their Metal driver, and Metal validates through the private framework of its tools. On the web the WebGPU of the browser comes through its port, which makes a handle in the memory of the program for every command encoder, pass and command buffer, and the stack of an allocation names the functions of that port, which start with "wgpu" or "emwgpu". On Linux the Vulkan loader, its layers and the drivers, with the compiler that software drivers build their shaders with, are libraries of the system that allocate through the allocation functions of the program, and so are the libraries of EGL, OpenGL ES and Vulkan of Android, which the emulator and the vendors of GPUs bring.
-bool AllocationTracker::isSystemGraphics(const void* caller) noexcept {
 #if defined(__EMSCRIPTEN__)
-    static_cast<void>(caller);
+bool AllocationTracker::isSystemGraphics(const void*) noexcept {
     // The stack is too long for the stack of the program, and the web runs the tests on one thread.
     static std::array<char, kStackBytes> stack{};
     emscripten_get_callstack(EM_LOG_JS_STACK, stack.data(), static_cast<int>(stack.size()));
@@ -95,7 +94,9 @@ bool AllocationTracker::isSystemGraphics(const void* caller) noexcept {
     }
 
     return false;
+}
 #elif defined(__APPLE__)
+bool AllocationTracker::isSystemGraphics(const void* caller) noexcept {
     const auto address = reinterpret_cast<std::uintptr_t>(caller);
     const std::size_t count = graphicsCount.load(std::memory_order_acquire);
     for (std::size_t slot = 0; slot < count; ++slot) {
@@ -106,13 +107,16 @@ bool AllocationTracker::isSystemGraphics(const void* caller) noexcept {
     }
 
     return false;
-#elif defined(__linux__)
-    return isLinuxGraphics(caller);
-#else
-    static_cast<void>(caller);
-    return false;
-#endif
 }
+#elif defined(__linux__)
+bool AllocationTracker::isSystemGraphics(const void* caller) noexcept {
+    return isLinuxGraphics(caller);
+}
+#else
+bool AllocationTracker::isSystemGraphics(const void*) noexcept {
+    return false;
+}
+#endif
 
 #if defined(__APPLE__)
 // Dyld calls the function of added images at once for every image that the process holds, and then for every image that it loads, one call at a time.

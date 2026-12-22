@@ -429,9 +429,9 @@ TEST_F(CollectionTest, ScrollsToItemsWithTheRequestedAlignment) {
     EXPECT_NEAR(scrollTo(4999, Collection::ScrollAlign::Center).getCenter().y, area.getCenter().y, 0.5F);
     EXPECT_NEAR(scrollTo(4999, Collection::ScrollAlign::End).getBottom(), area.getBottom(), 0.5F);
 
-    (void)scrollTo(0, Collection::ScrollAlign::Start);
+    static_cast<void>(scrollTo(0, Collection::ScrollAlign::Start));
     EXPECT_NEAR(scrollTo(4999, Collection::ScrollAlign::Nearest).getBottom(), area.getBottom(), 0.5F);
-    (void)scrollTo(9999, Collection::ScrollAlign::End);
+    static_cast<void>(scrollTo(9999, Collection::ScrollAlign::End));
     EXPECT_NEAR(scrollTo(4999, Collection::ScrollAlign::Nearest).y, area.y, 0.5F);
 
     // An item already in view stays where it is.
@@ -1349,7 +1349,7 @@ TEST_F(CollectionTest, ReportsProblemsOfTypesAndTemplates) {
     // clang-format off
     const auto problem = [this](const std::string& collection) {
         try {
-            (void)getUi().createGui(core::Json::parse(collection));
+            static_cast<void>(getUi().createGui(core::Json::parse(collection)));
         } catch (const std::invalid_argument& error) {
             return std::string(error.what());
         }
@@ -1387,7 +1387,7 @@ TEST_F(CollectionTest, RejectsItemsOfUndeclaredTypes) {
     }
 
     EXPECT_THROW(list.setBinder("c", {}), std::invalid_argument);
-    EXPECT_THROW((void)gui->getCollection("missing"), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(gui->getCollection("missing")), std::invalid_argument);
 }
 
 TEST_F(CollectionTest, RunsTheBindersOfCppForNewlyBoundCellsOnly) {

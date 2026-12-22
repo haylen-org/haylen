@@ -321,9 +321,9 @@ TEST_F(VulkanDeviceTest, LetsGoOfTheSurfacesOfAFrameThatALossAbandoned) {
 
 // Vulkan would make such an image against its rules, which only validation reports.
 TEST_F(VulkanDeviceTest, RefusesImagesBeyondTheLimitsOfTheirFormat) {
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device->makeImage({.width = kSize, .height = kSize, .mipLevels = 6, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-test-levels"}); }), gpu::ContractError::Rule::Image);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device->makeImage({.width = kSize, .height = kSize, .layers = 2, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-test-flat-layers"}); }), gpu::ContractError::Rule::Image);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device->makeImage({.type = gpu::Device::TextureType::Array, .width = kSize, .height = kSize, .layers = 1 << 24, .label = "haylen-test-layers"}); }), gpu::ContractError::Rule::Image);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device->makeImage({.width = kSize, .height = kSize, .mipLevels = 6, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-test-levels"})); }), gpu::ContractError::Rule::Image);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device->makeImage({.width = kSize, .height = kSize, .layers = 2, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-test-flat-layers"})); }), gpu::ContractError::Rule::Image);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device->makeImage({.type = gpu::Device::TextureType::Array, .width = kSize, .height = kSize, .layers = 1 << 24, .label = "haylen-test-layers"})); }), gpu::ContractError::Rule::Image);
 }
 
 // An app without a window shows itself only on the surfaces of plugins, such as the image reader of a car display on Android, which may offer only a format that the window would not take, so the first surface sets the format that the swapchains draw with.

@@ -69,9 +69,9 @@ TEST(VariantMathTest, MixesEveryKind) {
     EXPECT_EQ(VariantMath::difference(Variant::of(blue), Variant::of(red)).getColor(), (math::Color{-1.0F, 0.0F, 1.0F, 0.0F}));
     EXPECT_FLOAT_EQ(VariantMath::distance(Variant::of(math::Vec2{0.0F, 0.0F}), Variant::of(math::Vec2{3.0F, 4.0F}), Interpolation::Linear), 5.0F);
     EXPECT_FLOAT_EQ(VariantMath::distance(Variant::of(red), Variant::of(blue), Interpolation::Linear), 1.0F);
-    EXPECT_THROW((void)VariantMath::mix(Variant::of(1.0), Variant::of(math::Vec2{}), 0.5F, Interpolation::Linear), std::invalid_argument);
-    EXPECT_THROW((void)VariantMath::add(Variant::of(std::string("a")), Variant::of(std::string("b"))), std::invalid_argument);
-    EXPECT_THROW((void)VariantMath::difference(Variant::of(std::string("a")), Variant::of(std::string("b"))), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(VariantMath::mix(Variant::of(1.0), Variant::of(math::Vec2{}), 0.5F, Interpolation::Linear)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(VariantMath::add(Variant::of(std::string("a")), Variant::of(std::string("b")))), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(VariantMath::difference(Variant::of(std::string("a")), Variant::of(std::string("b")))), std::invalid_argument);
 
     // The end of a tween is its target exactly, even where subtracting and adding back the start rounds.
     EXPECT_EQ(VariantMath::mix(Variant::of(12.3), Variant::of(-4.56), 1.0F, Interpolation::Linear).getNumber(), -4.56);
@@ -132,14 +132,14 @@ TEST(TweenPropertyTest, ResolvesModesWhenItBegins) {
 TEST(VariantMathTest, RefusesListsAndMaps) {
     const Variant list = Variant::fromList({Variant::fromNumber(1.0)});
     try {
-        (void)VariantMath::mix(list, list, 0.5F, VariantMath::Interpolation::Linear);
+        static_cast<void>(VariantMath::mix(list, list, 0.5F, VariantMath::Interpolation::Linear));
         FAIL() << "A tween travels between two lists.";
     } catch (const std::invalid_argument& error) {
         EXPECT_STREQ(error.what(), "A tween cannot travel between two values of the kind \"list\", which has no value between two of its own. Tween the numbers, vectors, colors, rotations or texts inside it instead.");
     }
 
     const Variant map = Variant::fromMap({{"x", Variant::fromNumber(1.0)}});
-    EXPECT_THROW((void)VariantMath::add(map, map, 1.0F), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(VariantMath::add(map, map, 1.0F)), std::invalid_argument);
     EXPECT_FALSE(VariantMath::isAnimatable(Variant::Kind::Map));
 }
 
@@ -246,13 +246,13 @@ TEST(TweenMotionTest, FollowsShapesAndComesBack) {
     EXPECT_FLOAT_EQ(heading->getDistance(Variant::of(0.0), Variant::of(0.0)), 0.0F);
     EXPECT_FLOAT_EQ(jump->getDistance(start, Variant::of(math::Vec2{30.0F, 40.0F})), 50.0F);
 
-    EXPECT_THROW((void)TweenMotion::jump(1.0F, 0), std::invalid_argument);
-    EXPECT_THROW((void)TweenMotion::shake(0, 90.0F, 1U), std::invalid_argument);
-    EXPECT_THROW((void)TweenMotion::punch(0, 0.5F), std::invalid_argument);
-    EXPECT_THROW((void)TweenMotion::blink(0), std::invalid_argument);
-    EXPECT_THROW((void)TweenMotion::path({}, false, false), std::invalid_argument);
-    EXPECT_THROW((void)TweenMotion::bezier({}), std::invalid_argument);
-    EXPECT_THROW((void)TweenMotion::orientation(jump), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(TweenMotion::jump(1.0F, 0)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(TweenMotion::shake(0, 90.0F, 1U)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(TweenMotion::punch(0, 0.5F)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(TweenMotion::blink(0)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(TweenMotion::path({}, false, false)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(TweenMotion::bezier({})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(TweenMotion::orientation(jump)), std::invalid_argument);
     EXPECT_THROW(jump->prepare(Variant::of(1.0), Variant::of(2.0)), std::invalid_argument);
 }
 
@@ -856,7 +856,7 @@ TEST(TimelineTest, PlacesStepsJoinsInsertsAndLabels) {
     EXPECT_DOUBLE_EQ(first.x, 0.0);
     EXPECT_EQ(log, (std::vector<std::string>{"early", "call 10", "step 0", "step 1", "step 2", "step 3"}));
     EXPECT_FALSE(timeline->isAlive());
-    EXPECT_THROW((void)timeline->getLabelTime("missing"), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(timeline->getLabelTime("missing")), std::invalid_argument);
 }
 
 TEST(TimelineTest, SeeksAndReversesEverythingInside) {
@@ -1162,13 +1162,13 @@ TEST_F(PropertyTrackTest, AnimatesARegisteredPropertyByItsName) {
 TEST_F(PropertyTrackTest, RefusesPropertiesThatTheTypeDoesNotAnimate) {
     Lamp lamp;
     try {
-        (void)track(lamp, "label", TweenProperty::to(Variant::fromString("On")));
+        static_cast<void>(track(lamp, "label", TweenProperty::to(Variant::fromString("On"))));
         FAIL() << "A property without the mark \"animate\" was animated.";
     } catch (const std::invalid_argument& error) {
         EXPECT_STREQ(error.what(), "The type \"TestLamp\" has no property \"label\" that tweens animate. Mark a property with \"animate\" when its type registers.");
     }
 
-    EXPECT_THROW((void)track(lamp, "missing", TweenProperty::to(Variant::fromNumber(1.0))), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(track(lamp, "missing", TweenProperty::to(Variant::fromNumber(1.0)))), std::invalid_argument);
 }
 
 // A tween never writes into an object whose lifetime ended or that its type no longer finds usable.

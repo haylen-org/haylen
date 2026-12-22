@@ -669,7 +669,7 @@ TEST_F(UiServicesTest, AddsAKindOfNodesThatAPluginMeasuresAndPaints) {
     EXPECT_EQ(kind.destroyed, 1);
 
     lifetimes.end(owner);
-    EXPECT_THROW((void)mount(R"({"kind": "dial"})"), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(mount(R"({"kind": "dial"})")), std::invalid_argument);
     EXPECT_EQ(resultOf([&] { kinds.remove(handle); }), HAYLEN_RESULT_STALE);
 }
 
@@ -677,9 +677,9 @@ TEST_F(UiServicesTest, RefusesAKindThatTakesTheNameOfAnotherOrNamesNoType) {
     frames(1);
     const auto kinds = getEngine().getClient<ComponentKindsClient>();
     DialKind kind(addDialType());
-    EXPECT_EQ(resultOf([&] { (void)kinds.add("button", {.type = kind.type}, kind.getClient(), 0); }), HAYLEN_RESULT_INVALID);
-    EXPECT_EQ(resultOf([&] { (void)kinds.add("gauge", {.type = 1'000'000U}, kind.getClient(), 0); }), HAYLEN_RESULT_NOT_FOUND);
-    EXPECT_EQ(resultOf([&] { (void)kinds.add("gauge", {.type = kind.type, .replaces = true}, kind.getClient(), 0); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(kinds.add("button", {.type = kind.type}, kind.getClient(), 0)); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(kinds.add("gauge", {.type = 1'000'000U}, kind.getClient(), 0)); }), HAYLEN_RESULT_NOT_FOUND);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(kinds.add("gauge", {.type = kind.type, .replaces = true}, kind.getClient(), 0)); }), HAYLEN_RESULT_INVALID);
 }
 
 // A kind of a plugin declares style properties, which its style, the theme and the node set like the values of every node, and paints with them and with the boxes of its parts.
@@ -707,7 +707,7 @@ TEST_F(UiServicesTest, PaintsAKindOfAPluginWithTheStylePropertiesItDeclares) {
 
     EXPECT_THROW(gui->set("fuel", {{"style", {{"properties", {{"needles", "#FFC0392B"}}}}}}), std::invalid_argument);
     EXPECT_THROW(gui->set("fuel", {{"style", {{"properties", {{"needle", 2}}}}}}), std::invalid_argument);
-    EXPECT_EQ(resultOf([&] { (void)kinds.add("meter", {.type = kind.type, .parts = parts, .styleProperties = toVariant(R"({"track": 1})")}, kind.getClient(), 0); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(kinds.add("meter", {.type = kind.type, .parts = parts, .styleProperties = toVariant(R"({"track": 1})")}, kind.getClient(), 0)); }), HAYLEN_RESULT_INVALID);
     kinds.remove(handle);
 }
 
@@ -779,7 +779,7 @@ TEST_F(UiServicesTest, ReplacesABuiltInKindWhileItLives) {
     const HaylenOwner owner = lifetimes.create({});
     DialKind kind(addDialType());
     static_cast<void>(kinds.add("button", {.type = kind.type, .replaces = true}, kind.getClient(), owner));
-    EXPECT_EQ(resultOf([&] { (void)kinds.add("button", {.type = kind.type, .replaces = true}, kind.getClient(), 0); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(kinds.add("button", {.type = kind.type, .replaces = true}, kind.getClient(), 0)); }), HAYLEN_RESULT_INVALID);
 
     auto replaced = mount(R"({"kind": "column", "align": "start", "children": [{"kind": "button", "id": "dial", "level": 2}]})");
     frames(2);
@@ -831,10 +831,10 @@ TEST_F(UiServicesTest, GraftsTheElementsOfAnAccessibilityProvider) {
     ASSERT_EQ(radar.performed.size(), 1U);
     EXPECT_EQ(radar.performed.front(), std::make_pair(std::uint64_t{7}, platform::AccessibilityClient::Action::Activate));
 
-    EXPECT_EQ(resultOf([&] { (void)providers.add("", radar.getClient(), 0); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(providers.add("", radar.getClient(), 0)); }), HAYLEN_RESULT_INVALID);
     providers.remove(handle);
     frames(2);
-    EXPECT_THROW((void)getElement("Blip"), std::runtime_error);
+    EXPECT_THROW(static_cast<void>(getElement("Blip")), std::runtime_error);
 }
 
 // A field of a plugin edits through the native field of the platform before the GUIs hear its edits, and ends when a field of a GUI takes the input.
@@ -880,8 +880,8 @@ TEST_F(UiServicesTest, EditsTheFieldOfAPluginFromTheCharactersAndKeysOfTheWindow
     frames(1);
     const auto sessions = getEngine().getClient<TextInputSessionsClient>();
     Entry entry;
-    EXPECT_EQ(resultOf([&] { (void)sessions.add({.id = 0}, entry.getClient(), 0); }), HAYLEN_RESULT_INVALID);
-    EXPECT_EQ(resultOf([&] { (void)sessions.add({.id = 900, .selectionStart = -1}, entry.getClient(), 0); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(sessions.add({.id = 0}, entry.getClient(), 0)); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(sessions.add({.id = 900, .selectionStart = -1}, entry.getClient(), 0)); }), HAYLEN_RESULT_INVALID);
 
     const HaylenHandle handle = sessions.add({.id = 900, .revision = 1, .text = "Ada", .selectionStart = 3, .selectionEnd = 3}, entry.getClient(), 0);
     const platform::headless::TextInput& input = getFixture().device().getPlatformTextInput();

@@ -65,7 +65,7 @@ HaylenHandle JobsService::schedule(HaylenCallback work, const JobsClient::Option
     try {
         record->task = queue != nullptr ? queue->post(task) : jobs.schedule(task, {.after = after, .owner = {}, .pool = pool});
     } catch (...) {
-        (void)records.remove(record->id);
+        static_cast<void>(records.remove(record->id));
         throw;
     }
 
@@ -141,7 +141,7 @@ void JobsService::run(const std::shared_ptr<Record>& held) {
 }
 
 void JobsService::finish(Record& record, JobsClient::Outcome outcome) {
-    (void)records.remove(record.id);
+    static_cast<void>(records.remove(record.id));
     record.work.release();
 
     ContractCallback completion = std::move(record.completion);

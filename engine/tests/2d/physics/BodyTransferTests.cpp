@@ -122,14 +122,14 @@ TEST_F(BodyTransfer2DTest, JointsEndAndTheSameWorldIsRefused) {
     Body2D swing = ground.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Circle{10.0F}), .position = {50.0F, 0.0F}});
     const Joint2D joint = ground.addJoint(Joint2D::Type::Hinge, anchor, swing, {.point = {0.0F, 0.0F}});
 
-    EXPECT_THROW((void)swing.moveToWorld(ground), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(swing.moveToWorld(ground)), std::invalid_argument);
     EXPECT_TRUE(swing.isValid());
 
     const Body2D moved = swing.moveToWorld(space);
     EXPECT_FALSE(joint.isValid());
     EXPECT_TRUE(anchor.isValid());
     EXPECT_EQ(moved.getWorld(), &space);
-    EXPECT_THROW((void)swing.moveToWorld(space), std::logic_error);
+    EXPECT_THROW(static_cast<void>(swing.moveToWorld(space)), std::logic_error);
 }
 
 } // namespace haylen::physics2d

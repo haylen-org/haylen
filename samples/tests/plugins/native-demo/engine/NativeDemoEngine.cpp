@@ -12,8 +12,7 @@
 #include "Contract.hpp"
 
 // The entry of the plugin, which the generated project of the app lists and the players find in the library by its C name.
-extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_native_demo(const HaylenKernel* kernel, HaylenPluginDefinition* definition) {
-    static_cast<void>(kernel);
+extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_native_demo(const HaylenKernel*, HaylenPluginDefinition* definition) {
     return native_demo::NativeDemoEngine::define(definition);
 }
 
@@ -65,8 +64,7 @@ NativeDemoEngine& NativeDemoEngine::getInstance() {
     return *instance;
 }
 
-HaylenResult NativeDemoEngine::start(void* self, const HaylenKernel* kernel, HaylenError* error) {
-    static_cast<void>(kernel);
+HaylenResult NativeDemoEngine::start(void* self, const HaylenKernel*, HaylenError* error) {
     auto* plugin = static_cast<NativeDemoEngine*>(self);
     const auto* engines = static_cast<const NativeDemoProcess::EnginesTable*>(plugin->engines.table);
     plugin->engine = engines->countStart(plugin->engines.self);
@@ -101,14 +99,11 @@ void NativeDemoEngine::stop(void* self) {
     plugin->services.stop();
 }
 
-bool NativeDemoEngine::isValid(void* self, HaylenInstance target) {
-    static_cast<void>(self);
-    static_cast<void>(target);
+bool NativeDemoEngine::isValid(void*, HaylenInstance) {
     return true;
 }
 
-HaylenResult NativeDemoEngine::followRuntime(void* self, const HaylenStageContext* context, HaylenError* error) {
-    static_cast<void>(error);
+HaylenResult NativeDemoEngine::followRuntime(void* self, const HaylenStageContext* context, HaylenError*) {
     static_cast<NativeDemoEngine*>(self)->ar.update(context->delta);
     return HAYLEN_RESULT_OK;
 }
@@ -144,8 +139,7 @@ HaylenResult NativeDemoEngine::addHandler(HaylenError* error) {
     return services.add(kMethods, {}, parts, error);
 }
 
-HaylenResult NativeDemoEngine::handleCall(void* self, const HaylenPlatformNativeCallsCall* call, HaylenError* error) {
-    static_cast<void>(error);
+HaylenResult NativeDemoEngine::handleCall(void* self, const HaylenPlatformNativeCallsCall* call, HaylenError*) {
     auto* plugin = static_cast<NativeDemoEngine*>(self);
     const std::string_view method = Contract::view(call->method);
     if (method == "native-demo.addArRuntime") {
@@ -161,10 +155,7 @@ HaylenResult NativeDemoEngine::handleCall(void* self, const HaylenPlatformNative
 }
 
 // The call answers as it arrives, so no cancel reaches it in time to matter.
-void NativeDemoEngine::cancelCall(void* self, std::uint64_t id) {
-    static_cast<void>(self);
-    static_cast<void>(id);
-}
+void NativeDemoEngine::cancelCall(void*, std::uint64_t) {}
 
 // The runtime comes first while the app holds it, so the sessions of augmented reality that the app opens meanwhile run in the room of the demo, and an app that removes the XR plugin hears that the runtime is not available.
 void NativeDemoEngine::addArRuntime(std::uint64_t call) {
@@ -187,8 +178,7 @@ void NativeDemoEngine::addArRuntime(std::uint64_t call) {
     services.resolve(call, true, R"({"runtime": "nativeDemo", "language": "C++"})");
 }
 
-void NativeDemoEngine::keepMessage(void* user, HaylenString message, HaylenString code) {
-    static_cast<void>(code);
+void NativeDemoEngine::keepMessage(void* user, HaylenString message, HaylenString) {
     static_cast<std::string*>(user)->assign(Contract::view(message));
 }
 

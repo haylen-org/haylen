@@ -46,7 +46,7 @@ TEST_F(SearchTest, FindsMatchesAcrossChunksAndWraps) {
     std::vector<Search::Match> limited;
     EXPECT_TRUE(Search::findAll(Document("ababab"), "ab", {}, limited, 0, 6, 2));
     EXPECT_EQ(limited.size(), 2U);
-    EXPECT_THROW((void)Search::findNext(document, "", 0, {}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Search::findNext(document, "", 0, {})), std::invalid_argument);
 }
 
 // A regular expression matches inside each line, by code points and on the starts of characters, and its replacement takes the groups of the match.
@@ -66,13 +66,13 @@ TEST_F(SearchTest, FindsRegularExpressionsLineByLine) {
     EXPECT_EQ(Search::expand(document, "(\\w+) = (\\d+)", pattern, *width, "$2 = $1"), "10 = width");
     EXPECT_EQ(Search::expand(document, "(\\w+) = (\\d+)", pattern, *width, "$& costs $$$3"), "width = 10 costs $$3");
     EXPECT_EQ(Search::expand(document, "width", {}, *width, "$1"), "$1");
-    EXPECT_THROW((void)Search::findNext(document, "(", 0, pattern), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Search::findNext(document, "(", 0, pattern)), std::invalid_argument);
 }
 
 TEST_F(SearchTest, StopsARegularExpressionThatBacktracksWithoutEnd) {
     const Document document(std::string(64, 'a') + "!");
     try {
-        (void)Search::findNext(document, "(a|aa)+$", 0, {.regex = true});
+        static_cast<void>(Search::findNext(document, "(a|aa)+$", 0, {.regex = true}));
         FAIL() << "The search ran a pattern that backtracks without end to its end.";
     } catch (const std::invalid_argument& error) {
         EXPECT_STREQ(error.what(), "The search \"(a|aa)+$\" is a regular expression that needs more work than a search allows on line 1 of the text.");

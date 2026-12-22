@@ -874,7 +874,7 @@ class Crowd final {
         for (int index = 0; index < 2000; ++index) {
             const float x = static_cast<float>(index % 50) * 40.0F;
             const float y = static_cast<float>(index / 50) * 40.0F;
-            (void)villagers.add({.position = {x, y}}, "walk", 0.8F + static_cast<float>(index % 5) * 0.1F);
+            static_cast<void>(villagers.add({.position = {x, y}}, "walk", 0.8F + static_cast<float>(index % 5) * 0.1F));
         }
     }
 

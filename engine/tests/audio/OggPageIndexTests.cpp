@@ -157,8 +157,8 @@ TEST_F(OggPageIndexTest, ReadsDamagedFilesWithoutFailing) {
         SCOPED_TRACE(bytes.size());
         const std::shared_ptr<io::PackageReader> reader = makeReader(bytes);
         OggPageIndex index(*reader);
-        EXPECT_NO_THROW((void)OggPageIndex::startsWith(*reader, std::span(file).first(7)));
-        EXPECT_NO_THROW((void)index.readLength());
+        EXPECT_NO_THROW(static_cast<void>(OggPageIndex::startsWith(*reader, std::span(file).first(7))));
+        EXPECT_NO_THROW(static_cast<void>(index.readLength()));
         index.restart(0);
         index.record(0, bytes);
 

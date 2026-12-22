@@ -94,7 +94,7 @@ TEST_F(UdpCipherTest, OpensEveryCounterOnce) {
 // Once its buffers have grown, a connection seals and opens its packets without allocating.
 TEST_F(UdpCipherTest, SealsAndOpensWithoutAllocating) {
     const std::vector<std::byte> packet = makePacket(std::string(1000, 'x'));
-    (void)open(sender.seal(packet));
+    static_cast<void>(open(sender.seal(packet)));
 
     test::AllocationTracker tracker;
     for (int index = 0; index < 10; ++index) {

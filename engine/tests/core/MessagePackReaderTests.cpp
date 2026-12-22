@@ -40,7 +40,7 @@ class MessagePackReaderTest : public ::testing::Test {
     [[nodiscard]] static std::string refusal(const std::vector<std::byte>& bytes) {
         try {
             MessagePackReader reader(bytes);
-            (void)reader.read();
+            static_cast<void>(reader.read());
         } catch (const std::invalid_argument& error) {
             return error.what();
         }

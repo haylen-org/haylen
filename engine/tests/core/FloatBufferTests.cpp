@@ -17,7 +17,7 @@ TEST(FloatBufferTest, ChecksBoundsAndSetsInBulk) {
     const std::vector<float> values{2.0F, 3.0F};
     buffer.set(2, values);
     EXPECT_EQ(std::vector<float>(buffer.getValues().begin(), buffer.getValues().end()), (std::vector<float>{1.5F, 7.0F, 2.0F, 3.0F}));
-    EXPECT_THROW((void)buffer.get(4), std::out_of_range);
+    EXPECT_THROW(static_cast<void>(buffer.get(4)), std::out_of_range);
     EXPECT_THROW(buffer.set(4, 0.0F), std::out_of_range);
     EXPECT_THROW(buffer.set(3, values), std::out_of_range);
     EXPECT_THROW(buffer.set(5, std::span<const float>{}), std::out_of_range);

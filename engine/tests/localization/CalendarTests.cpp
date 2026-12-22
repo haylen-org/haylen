@@ -18,8 +18,8 @@ TEST(CalendarTest, CountsTheDaysOfMonthsAndFindsTheirWeekdays) {
     EXPECT_EQ(Calendar::getWeekday(2026, 12, 20), FormatterClient::Weekday::Sunday);
     EXPECT_EQ(Calendar::getWeekday(2000, 2, 29), FormatterClient::Weekday::Tuesday);
     EXPECT_EQ(Calendar::getWeekday(1600, 3, 1), FormatterClient::Weekday::Wednesday);
-    EXPECT_THROW((void)Calendar::getWeekday(2026, 2, 29), std::invalid_argument);
-    EXPECT_THROW((void)Calendar::getDaysInMonth(2026, 13), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Calendar::getWeekday(2026, 2, 29)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Calendar::getDaysInMonth(2026, 13)), std::invalid_argument);
 }
 
 TEST(CalendarTest, SplitsAMomentIntoTheFieldsOfAnOffset) {
@@ -28,7 +28,7 @@ TEST(CalendarTest, SplitsAMomentIntoTheFieldsOfAnOffset) {
     EXPECT_EQ(fields, (std::vector<std::int64_t>{1969, 12, 31, 23, 3}));
     EXPECT_EQ(Calendar::toFields(1791900300, -300).hour, 9);
     EXPECT_EQ(Calendar::toFields(1791900300, 330).minute, 35);
-    EXPECT_THROW((void)Calendar::toFields(std::numeric_limits<std::int64_t>::max(), 60), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Calendar::toFields(std::numeric_limits<std::int64_t>::max(), 60)), std::invalid_argument);
 }
 
 } // namespace haylen::localization

@@ -132,14 +132,14 @@ TEST_P(GpuMemoryTrimTest, GivesBackAtOnceBetweenFinishedFrames) {
     drawFrames(kSettleFrames);
     device().trim();
     drawFrames(kSettleFrames);
-    (void)read(target, kSize, kSize);
+    static_cast<void>(read(target, kSize, kSize));
     const std::size_t before = device().getSpareBytes();
 
     const std::vector<std::byte> pixels(static_cast<std::size_t>(kBurstSide) * kBurstSide * 4, std::byte{64});
     const std::array<std::span<const std::byte>, 1> levels{pixels};
     const Device::Image image = device().makeImage({.width = kBurstSide, .height = kBurstSide, .levels = levels, .label = "haylen-test-released"});
     drawFrame();
-    (void)read(target, kSize, kSize);
+    static_cast<void>(read(target, kSize, kSize));
     device().destroy(image);
 
     device().trim();

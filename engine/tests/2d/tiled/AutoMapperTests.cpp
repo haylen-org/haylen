@@ -227,11 +227,11 @@ TEST_F(AutoMapperTest, FiltersMapsAndRefusesBrokenRuleMaps) {
     Map2D cave = parse(document(1, 1, core::Json::array({layer("ground", 1, 1, {kGrass})})), "maps/cave.tmj");
     EXPECT_EQ(mapper(document(1, 1, core::Json::array({layer("input_ground", 1, 1, {kGrass}), layer("output_decor", 1, 1, {kFlower})})), "town*").apply(cave, random).matches, 0U);
 
-    EXPECT_THROW((void)mapper(document(1, 1, core::Json::array({layer("output_decor", 1, 1, {kFlower})}))), std::invalid_argument);
-    EXPECT_THROW((void)mapper(document(1, 1, core::Json::array({layer("regions", 1, 1, {kGrass}), layer("input_ground", 1, 1, {kGrass}), layer("output_decor", 1, 1, {kFlower})}))), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(mapper(document(1, 1, core::Json::array({layer("output_decor", 1, 1, {kFlower})})))), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(mapper(document(1, 1, core::Json::array({layer("regions", 1, 1, {kGrass}), layer("input_ground", 1, 1, {kGrass}), layer("output_decor", 1, 1, {kFlower})})))), std::invalid_argument);
     core::Json strange = document(1, 1, core::Json::array({layer("input_ground", 1, 1, {kEmpty}), layer("output_decor", 1, 1, {kFlower})}));
     strange["tilesets"][1]["tiles"][0]["properties"][0]["value"] = "Maybe";
-    EXPECT_THROW((void)mapper(strange), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(mapper(strange)), std::invalid_argument);
 }
 
 // A rules file lists rule maps and other rules files relative to itself, with comments and filters that last until the next filter.

@@ -233,7 +233,7 @@ TEST_F(StageRunnerTest, PlacesTheHooksAddedWhileTheAppRunsAmongTheHooksOfThePlug
     const std::array<HaylenString, 1> beforeA{ContractValues::toC("test.a")};
     AddedLogger early("test.early", log);
     AddedLogger late("test.a.late", log);
-    (void)hooks.add(Stages::kUpdate, {.plugin = "test.early", .before = beforeA, .after = {}, .next = nullptr}, early.getClient(), owner);
+    static_cast<void>(hooks.add(Stages::kUpdate, {.plugin = "test.early", .before = beforeA, .after = {}, .next = nullptr}, early.getClient(), owner));
     HaylenHandle lateHandle = hooks.add(Stages::kUpdate, {.plugin = "test.a", .before = {}, .after = {}, .next = nullptr}, late.getClient(), 0);
     app->frames(1);
     EXPECT_EQ(log, (std::vector<std::string>{"test.early", "test.a", "test.a.late", "test.b"}));
@@ -247,7 +247,7 @@ TEST_F(StageRunnerTest, PlacesTheHooksAddedWhileTheAppRunsAmongTheHooksOfThePlug
         }
     });
     // clang-format on
-    (void)hooks.add(Stages::kUpdate, {.plugin = "test.remover", .before = beforeA, .after = {}, .next = nullptr}, remover.getClient(), 0);
+    static_cast<void>(hooks.add(Stages::kUpdate, {.plugin = "test.remover", .before = beforeA, .after = {}, .next = nullptr}, remover.getClient(), 0));
     app->frames(2);
     EXPECT_EQ(log, (std::vector<std::string>{"test.remover", "test.a", "test.b", "test.remover", "test.a", "test.b"}));
 }
@@ -261,8 +261,8 @@ TEST_F(StageRunnerTest, RefusesAHookAddedToAStageThatDoesNotExistOrAgainstTheOrd
 
     AddedLogger refused("test.refused", log);
     const std::array<HaylenString, 1> aroundA{ContractValues::toC("test.a")};
-    EXPECT_EQ(resultOf([&] { (void)hooks.add("test.missing", {.plugin = "test.refused", .before = {}, .after = {}, .next = nullptr}, refused.getClient(), 0); }), HAYLEN_RESULT_INVALID);
-    EXPECT_EQ(resultOf([&] { (void)hooks.add(Stages::kUpdate, {.plugin = "test.refused", .before = aroundA, .after = aroundA, .next = nullptr}, refused.getClient(), 0); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(hooks.add("test.missing", {.plugin = "test.refused", .before = {}, .after = {}, .next = nullptr}, refused.getClient(), 0)); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(hooks.add(Stages::kUpdate, {.plugin = "test.refused", .before = aroundA, .after = aroundA, .next = nullptr}, refused.getClient(), 0)); }), HAYLEN_RESULT_INVALID);
 
     app->frames(1);
     EXPECT_EQ(log, std::vector<std::string>{"test.a"});

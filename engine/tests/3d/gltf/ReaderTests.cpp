@@ -325,7 +325,7 @@ TEST_F(ReaderTest, ReadsTheVariantsOfMaterials) {
     const core::Json twice = {{"mappings", {{{"material", 0}, {"variants", {0}}}, {{"material", 1}, {"variants", {0}}}}}};
     file.document["meshes"][0]["primitives"][0]["extensions"] = {{"KHR_materials_variants", twice}};
     try {
-        (void)Reader::read(test::GltfFiles::glb(file), "models/triangle.glb");
+        static_cast<void>(Reader::read(test::GltfFiles::glb(file), "models/triangle.glb"));
         ADD_FAILURE() << "A primitive that maps a variant twice must fail.";
     } catch (const ReadError& error) {
         EXPECT_EQ(error.getProblem(), ReadError::Problem::DuplicateElement);
@@ -334,7 +334,7 @@ TEST_F(ReaderTest, ReadsTheVariantsOfMaterials) {
     const core::Json missing = {{"mappings", {{{"material", 1}, {"variants", {3}}}}}};
     file.document["meshes"][0]["primitives"][0]["extensions"] = {{"KHR_materials_variants", missing}};
     try {
-        (void)Reader::read(test::GltfFiles::glb(file), "models/triangle.glb");
+        static_cast<void>(Reader::read(test::GltfFiles::glb(file), "models/triangle.glb"));
         ADD_FAILURE() << "A mapping of a variant that the file lacks must fail.";
     } catch (const ReadError& error) {
         EXPECT_EQ(error.getProblem(), ReadError::Problem::InvalidIndex);
@@ -364,7 +364,7 @@ TEST_F(ReaderTest, ReadsTheFlagsOfNodesAndTheirMetadata) {
     file.document["extensions"] = {{"KHR_xmp_json_ld", {{"packets", {{{"dc:title", "Triangle"}}}}}}};
     file.document["nodes"][0]["extensions"] = {{"KHR_xmp_json_ld", {{"packet", 1}}}};
     try {
-        (void)Reader::read(test::GltfFiles::glb(file), "models/triangle.glb");
+        static_cast<void>(Reader::read(test::GltfFiles::glb(file), "models/triangle.glb"));
         ADD_FAILURE() << "A packet that the file lacks must fail.";
     } catch (const ReadError& error) {
         EXPECT_EQ(error.getProblem(), ReadError::Problem::InvalidIndex);
@@ -678,8 +678,8 @@ TEST_F(ReaderTest, ReadsTheChannelsOfAnimationPointers) {
 // A decode of an image names the image and the file, and refuses an image longer than the largest side that the caller names.
 TEST_F(ReaderTest, DecodesImagesWithinTheLargestSide) {
     const Document document = read("cube.glb");
-    EXPECT_THROW((void)document.decodeImage(0, 8, kDecoders), std::runtime_error);
-    EXPECT_THROW((void)document.decodeImage(3, 64, kDecoders), std::out_of_range);
+    EXPECT_THROW(static_cast<void>(document.decodeImage(0, 8, kDecoders)), std::runtime_error);
+    EXPECT_THROW(static_cast<void>(document.decodeImage(3, 64, kDecoders)), std::out_of_range);
 }
 
 } // namespace haylen::gltf

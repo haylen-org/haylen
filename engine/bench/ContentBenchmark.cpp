@@ -82,7 +82,7 @@ class ContentBenchmark final {
 
         BenchmarkTable::printTitles("Measurement", kColumns);
         const double sourceMegabytes = static_cast<double>(kLargeFile + kTextFile + kSmallFiles * kSmallFile) / kMegabyte;
-        report("Build a release", [&] { (void)builder.build(*io::Package::openDirectory(root / "source"), compiler, root / "release", std::nullopt, {.profile = "desktop", .appBuild = 1}); }, sourceMegabytes);
+        report("Build a release", [&] { static_cast<void>(builder.build(*io::Package::openDirectory(root / "source"), compiler, root / "release", std::nullopt, {.profile = "desktop", .appBuild = 1})); }, sourceMegabytes);
 
         std::unique_ptr<content::ReleasePackage> release;
         report("Open the release", [&] { release = content::ReleasePackage::open(io::Package::openDirectory(root / "release"), keys, std::span(&trusted, 1), compatibility); }, 0.0);
@@ -106,13 +106,13 @@ class ContentBenchmark final {
         // Lua modules ship as bytecode, and maps and images load from the folder in development and from the release the way an app loads them.
         report("Load a Lua module of 2 MiB from its text in the folder", [&] { loadChunk(folder->read("source/world.lua"), "t"); }, 0.0);
         report("Load the same module as bytecode from the release", [&] { loadChunk(release->read("source/world.lua"), "b"); }, 0.0);
-        report("Read and parse a map of JSON from the folder", [&] { [[maybe_unused]] const core::Json map = core::Json::parse(folder->readAssetText("maps/island.json")); }, 0.0);
-        report("Read and parse the map from the release", [&] { [[maybe_unused]] const core::Json map = core::Json::parse(release->readAssetText("maps/island.json")); }, 0.0);
-        report("Read the map cooked as CBOR from the release", [&] { [[maybe_unused]] const core::Json map = core::Json::from_cbor(release->read("content/maps/island.cbor")); }, 0.0);
-        report("Read and decode a 1024 px PNG from the folder", [&] { (void)graphics::Image::decode(folder->read("content/images/scene.png")); }, 0.0);
-        report("Read and decode the PNG from the release", [&] { (void)graphics::Image::decode(release->read("content/images/scene.png")); }, 0.0);
-        report("Read the same pixels raw from the folder", [&] { (void)folder->read("content/images/scene.rgba"); }, 0.0);
-        report("Read the raw pixels from the release", [&] { (void)release->read("content/images/scene.rgba"); }, 0.0);
+        report("Read and parse a map of JSON from the folder", [&] { static_cast<void>(core::Json::parse(folder->readAssetText("maps/island.json"))); }, 0.0);
+        report("Read and parse the map from the release", [&] { static_cast<void>(core::Json::parse(release->readAssetText("maps/island.json"))); }, 0.0);
+        report("Read the map cooked as CBOR from the release", [&] { static_cast<void>(core::Json::from_cbor(release->read("content/maps/island.cbor"))); }, 0.0);
+        report("Read and decode a 1024 px PNG from the folder", [&] { static_cast<void>(graphics::Image::decode(folder->read("content/images/scene.png"))); }, 0.0);
+        report("Read and decode the PNG from the release", [&] { static_cast<void>(graphics::Image::decode(release->read("content/images/scene.png"))); }, 0.0);
+        report("Read the same pixels raw from the folder", [&] { static_cast<void>(folder->read("content/images/scene.rgba")); }, 0.0);
+        report("Read the raw pixels from the release", [&] { static_cast<void>(release->read("content/images/scene.rgba")); }, 0.0);
         printValue("Bytes the map of JSON takes in the release", static_cast<double>(storedSize(*release, "content/maps/island.json")) / 1024.0, "KiB");
         printValue("Bytes the map as CBOR takes in the release", static_cast<double>(storedSize(*release, "content/maps/island.cbor")) / 1024.0, "KiB");
         printValue("Bytes the PNG takes in the release", static_cast<double>(storedSize(*release, "content/images/scene.png")) / kMegabyte, "MiB");
@@ -130,7 +130,7 @@ class ContentBenchmark final {
 
         // A release of tens of thousands of small files keeps opening and finding files cheap.
         writeManyFiles(root / "many");
-        report("Build a release of 20000 files", [&] { (void)builder.build(*io::Package::openDirectory(root / "many"), compiler, root / "many-release", std::nullopt, {.profile = "desktop", .appBuild = 1}); }, 0.0);
+        report("Build a release of 20000 files", [&] { static_cast<void>(builder.build(*io::Package::openDirectory(root / "many"), compiler, root / "many-release", std::nullopt, {.profile = "desktop", .appBuild = 1})); }, 0.0);
         std::unique_ptr<content::ReleasePackage> many;
         report("Open the release of 20000 files", [&] { many = content::ReleasePackage::open(io::Package::openDirectory(root / "many-release"), keys, std::span(&trusted, 1), compatibility); }, 0.0);
         report("Find and read 20000 files in it", [&] { readManyFiles(*many); }, 0.0);
@@ -241,7 +241,7 @@ class ContentBenchmark final {
         const std::unique_ptr<io::PackageReader> reader = package.openReader(path);
         std::vector<std::uint8_t> buffer(1024 * 1024);
         for (std::uint64_t offset = 0; offset < reader->getSize(); offset += buffer.size()) {
-            (void)reader->read(offset, buffer);
+            static_cast<void>(reader->read(offset, buffer));
         }
     }
 
@@ -254,7 +254,7 @@ class ContentBenchmark final {
                 const std::unique_ptr<io::PackageReader> reader = package.openReader(path);
                 std::vector<std::uint8_t> buffer(1024 * 1024);
                 for (std::uint64_t offset = part * quarter; offset < (part + 1) * quarter; offset += buffer.size()) {
-                    (void)reader->read(offset, buffer);
+                    static_cast<void>(reader->read(offset, buffer));
                 }
             });
             // clang-format on
@@ -332,7 +332,7 @@ class ContentBenchmark final {
         std::uniform_int_distribution<std::uint64_t> offsets(0, reader->getSize() - 4096);
         std::vector<std::uint8_t> buffer(4096);
         for (int index = 0; index < 2000; ++index) {
-            (void)reader->read(offsets(generator), buffer);
+            static_cast<void>(reader->read(offsets(generator), buffer));
         }
     }
 
@@ -396,7 +396,7 @@ class ContentBenchmark final {
             offset += size;
         }
 
-        (void)content::RangePlanner::plan(records);
+        static_cast<void>(content::RangePlanner::plan(records));
     }
 
     static void addRecords(const std::filesystem::path& folder, const content::Digest& application) {

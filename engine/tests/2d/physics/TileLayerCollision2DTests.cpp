@@ -61,7 +61,7 @@ TEST_F(TileLayerCollision2DTest, BodiesSlideAcrossTheJointsOfMergedTiles) {
         tiles.children.push_back({.shape = tile, .position = {static_cast<float>(column) * kCell + kCell * 0.5F, 10.0F * kCell + kCell * 0.5F}});
     }
 
-    (void)separate.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(std::move(tiles))});
+    static_cast<void>(separate.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(std::move(tiles))}));
     fillRow(10, -5, 99);
     collision.update();
 
