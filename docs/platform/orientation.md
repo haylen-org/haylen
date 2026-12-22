@@ -82,6 +82,13 @@ In C++, a plugin adds the request with the lifetime that it owns, and the connec
 haylen::core::Connection lock = engine.getWindow().addOrientationLock(haylen::platform::Orientation::Landscape, getLifetime(), {});
 ```
 
+A plugin of any language adds the same requests through the service `haylen.platform.WindowRequests` of the plugin contract, whose `addFullscreen`, `addMouseMode`, `addCursor`, `addOrientationLock`, `addStatusBar`, `addKeepScreenOn` and `addFrameRate` each take a struct with the owner and the value, answer like the requests of C++ and return a handle that `remove` takes before the owner ends, as the [contract reference](../reference/contract.md) lists.
+
+```cpp
+const auto requests = engine.getClient<haylen::platform::WindowRequestsClient>();
+const HaylenHandle lock = requests.addOrientationLock({.owner = owner, .orientation = haylen::platform::DeviceScreenClient::Orientation::Landscape}, answer);
+```
+
 ## Ports
 
 A platform whose system turns and resizes the window of an app whatever orientations the app takes provides `haylen.platform.TurnScreen` of the plugin contract through the plugin of its runtime, which tells whether the system leaves the shape of the window free and whether the window fills its screen, and shows and hides its turn screen. The engine treats a platform without it as one whose windows take the orientations of the app, as the [ports guide](ports.md) describes.

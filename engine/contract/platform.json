@@ -1345,6 +1345,155 @@
       ]
     },
     {
+      "name": "WindowRequests",
+      "kind": "singleton",
+      "documentation": "The requests that owners other than the app make of the window that the app shares with them, such as a video player that keeps the screen on, a capture that locks the orientation or a tool that shows a cursor of its own. Each resource combines the value of the app with the requests by a written rule: the screen stays on while any request asks for it, the frame rate is the fastest that the app or a request asks for, where 0 is the fastest, and the newest request that lasts decides fullscreen, the mode of the mouse, the cursor, the orientation lock and the status bar. The window takes the value of the app back once no request of a resource lasts, and a call of the app that a request holds answers `denied`. The engine provides it for the window of every app.",
+      "lua": {"reason": "Scripts add their requests through the functions `addFullscreen`, `addMouseMode`, `addCursor`, `addOrientationLock`, `addStatusBar`, `addKeepScreenOn` and `addFrameRate` of `haylen.window`, which reach the same requests of the window with the owners of Lua."},
+      "structs": [
+        {
+          "name": "FullscreenRequest",
+          "documentation": "A request of fullscreen on or off, at the mode that the desktop runs in.",
+          "fields": [
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end ends the request, or 0 for a request that lasts until it is removed."},
+            {"name": "fullscreen", "type": "bool", "documentation": "Whether the window covers its display."}
+          ]
+        },
+        {
+          "name": "MouseModeRequest",
+          "documentation": "A request of a mode of the mouse.",
+          "fields": [
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end ends the request, or 0 for a request that lasts until it is removed."},
+            {"name": "mode", "type": "enum<Window.MouseMode>", "documentation": "The mode."},
+            {"name": "raw", "type": "bool", "documentation": "Whether the mode `locked` reports the counts of the device without the acceleration of the system, which only the mode `locked` takes."}
+          ]
+        },
+        {
+          "name": "CursorRequest",
+          "documentation": "A request of the cursor over the window.",
+          "fields": [
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end ends the request, or 0 for a request that lasts until it is removed."},
+            {"name": "cursor", "type": "enum<Window.Cursor>", "documentation": "The cursor."}
+          ]
+        },
+        {
+          "name": "OrientationLockRequest",
+          "documentation": "A request of a lock of the orientation of the screen.",
+          "fields": [
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end ends the request, or 0 for a request that lasts until it is removed."},
+            {"name": "orientation", "type": "enum<DeviceScreen.Orientation>", "documentation": "The orientations that the screen keeps, or `any` to let it turn freely while the request lasts."}
+          ]
+        },
+        {
+          "name": "StatusBarRequest",
+          "documentation": "A request of how the status bar shows.",
+          "fields": [
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end ends the request, or 0 for a request that lasts until it is removed."},
+            {"name": "statusBar", "type": "enum<DeviceScreen.StatusBar>", "documentation": "How the status bar shows."}
+          ]
+        },
+        {
+          "name": "KeepScreenOnRequest",
+          "documentation": "A request that keeps the screen on and its saver away while the app shows.",
+          "fields": [
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end ends the request, or 0 for a request that lasts until it is removed."}
+          ]
+        },
+        {
+          "name": "FrameRateRequest",
+          "documentation": "A request of a frame rate.",
+          "fields": [
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end ends the request, or 0 for a request that lasts until it is removed."},
+            {"name": "framesPerSecond", "type": "i32", "documentation": "The frames per second, from 0 for a frame at every refresh of the display up to 1000."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "addFullscreen",
+          "documentation": "Adds a request of fullscreen, and answers once on the frame thread, during the call or at a later frame, with `granted` once the window applied what the requests combine to, or with the state and the sentence that say why it did not, such as a browser that goes fullscreen only shortly after an input of the person.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "request", "type": "struct<FullscreenRequest>", "documentation": "The request."},
+            {"name": "answer", "type": "callback<Answer>", "documentation": "The callback that receives the answer."}
+          ],
+          "returns": {"type": "handle<Request>", "documentation": "The request, which `remove` takes."}
+        },
+        {
+          "name": "addMouseMode",
+          "documentation": "Adds a request of a mode of the mouse, and answers like `addFullscreen`, with `unsupported` and the sentence that says why for a mode that the platform cannot keep, such as a phone without a pointer that an app controls.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "request", "type": "struct<MouseModeRequest>", "documentation": "The request, which fails with `invalid` for the option `raw` with any mode but `locked`."},
+            {"name": "answer", "type": "callback<Answer>", "documentation": "The callback that receives the answer."}
+          ],
+          "returns": {"type": "handle<Request>", "documentation": "The request, which `remove` takes."}
+        },
+        {
+          "name": "addCursor",
+          "documentation": "Adds a request of the cursor over the window, which shows at once.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "request", "type": "struct<CursorRequest>", "documentation": "The request."}
+          ],
+          "returns": {"type": "handle<Request>", "documentation": "The request, which `remove` takes."}
+        },
+        {
+          "name": "addOrientationLock",
+          "documentation": "Adds a request of an orientation lock, and answers like `addFullscreen`, with `granted` once the window turned to an orientation of the lock, or with `unsupported` and the sentence that says why where the system keeps the orientation of the window itself.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "request", "type": "struct<OrientationLockRequest>", "documentation": "The request."},
+            {"name": "answer", "type": "callback<Answer>", "documentation": "The callback that receives the answer."}
+          ],
+          "returns": {"type": "handle<Request>", "documentation": "The request, which `remove` takes."}
+        },
+        {
+          "name": "addStatusBar",
+          "documentation": "Adds a request of how the status bar shows, which applies at once where the platform has a status bar.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "request", "type": "struct<StatusBarRequest>", "documentation": "The request."}
+          ],
+          "returns": {"type": "handle<Request>", "documentation": "The request, which `remove` takes."}
+        },
+        {
+          "name": "addKeepScreenOn",
+          "documentation": "Adds a request that keeps the screen on, and answers like `addFullscreen`, with `denied` where a browser refuses its wake lock, such as for a page that hides.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "request", "type": "struct<KeepScreenOnRequest>", "documentation": "The request."},
+            {"name": "answer", "type": "callback<Answer>", "documentation": "The callback that receives the answer."}
+          ],
+          "returns": {"type": "handle<Request>", "documentation": "The request, which `remove` takes."}
+        },
+        {
+          "name": "addFrameRate",
+          "documentation": "Adds a request of a frame rate, which the window runs at from the next frame while no faster rate is asked for.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "request", "type": "struct<FrameRateRequest>", "documentation": "The request, which fails with `invalid` for a rate below 0 or above 1000."}
+          ],
+          "returns": {"type": "handle<Request>", "documentation": "The request, which `remove` takes."}
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a request before its owner ends, and applies at once what the requests that remain and the app combine to.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "request", "type": "handle<Request>", "documentation": "The request."}
+          ]
+        }
+      ]
+    },
+    {
       "name": "Links",
       "kind": "singleton",
       "documentation": "The links of a platform that starts a new process of the app for every link, as Windows and Linux do, whose new process hands its link to the instance of the app that runs.",

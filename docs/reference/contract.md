@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 145 of the contract.
+The engine follows version 146 of the contract.
 
 ## The context ai
 
@@ -4497,6 +4497,86 @@ In Lua: the module `haylen.window` reaches it.
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `requestSize(points: vec2)` | Nothing | `frame` | None | Asks the system for the size of the window, which the system may change within its own limits. The window reports the size it took as it resizes. |
+
+### `haylen.platform.WindowRequests`
+
+A singleton service. The requests that owners other than the app make of the window that the app shares with them, such as a video player that keeps the screen on, a capture that locks the orientation or a tool that shows a cursor of its own. Each resource combines the value of the app with the requests by a written rule: the screen stays on while any request asks for it, the frame rate is the fastest that the app or a request asks for, where 0 is the fastest, and the newest request that lasts decides fullscreen, the mode of the mouse, the cursor, the orientation lock and the status bar. The window takes the value of the app back once no request of a resource lasts, and a call of the app that a request holds answers `denied`. The engine provides it for the window of every app. The C++ layer calls it through `platform::WindowRequestsClient` and implements it through `platform::WindowRequestsProvider`.
+
+In Lua: Scripts add their requests through the functions `addFullscreen`, `addMouseMode`, `addCursor`, `addOrientationLock`, `addStatusBar`, `addKeepScreenOn` and `addFrameRate` of `haylen.window`, which reach the same requests of the window with the owners of Lua.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `addFullscreen(request: struct<FullscreenRequest>, answer: callback<Answer>)` | `handle<Request>` | `frame` | `invalid`, `stale`, `unsupported` | Adds a request of fullscreen, and answers once on the frame thread, during the call or at a later frame, with `granted` once the window applied what the requests combine to, or with the state and the sentence that say why it did not, such as a browser that goes fullscreen only shortly after an input of the person. |
+| `addMouseMode(request: struct<MouseModeRequest>, answer: callback<Answer>)` | `handle<Request>` | `frame` | `invalid`, `stale`, `unsupported` | Adds a request of a mode of the mouse, and answers like `addFullscreen`, with `unsupported` and the sentence that says why for a mode that the platform cannot keep, such as a phone without a pointer that an app controls. |
+| `addCursor(request: struct<CursorRequest>)` | `handle<Request>` | `frame` | `invalid`, `stale`, `unsupported` | Adds a request of the cursor over the window, which shows at once. |
+| `addOrientationLock(request: struct<OrientationLockRequest>, answer: callback<Answer>)` | `handle<Request>` | `frame` | `invalid`, `stale`, `unsupported` | Adds a request of an orientation lock, and answers like `addFullscreen`, with `granted` once the window turned to an orientation of the lock, or with `unsupported` and the sentence that says why where the system keeps the orientation of the window itself. |
+| `addStatusBar(request: struct<StatusBarRequest>)` | `handle<Request>` | `frame` | `invalid`, `stale`, `unsupported` | Adds a request of how the status bar shows, which applies at once where the platform has a status bar. |
+| `addKeepScreenOn(request: struct<KeepScreenOnRequest>, answer: callback<Answer>)` | `handle<Request>` | `frame` | `invalid`, `stale`, `unsupported` | Adds a request that keeps the screen on, and answers like `addFullscreen`, with `denied` where a browser refuses its wake lock, such as for a page that hides. |
+| `addFrameRate(request: struct<FrameRateRequest>)` | `handle<Request>` | `frame` | `invalid`, `stale`, `unsupported` | Adds a request of a frame rate, which the window runs at from the next frame while no faster rate is asked for. |
+| `remove(request: handle<Request>)` | Nothing | `frame` | `stale` | Removes a request before its owner ends, and applies at once what the requests that remain and the app combine to. |
+
+#### The struct `WindowRequests.FullscreenRequest` of platform
+
+A request of fullscreen on or off, at the mode that the desktop runs in.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `owner` | `owner` | The owner whose end ends the request, or 0 for a request that lasts until it is removed. |
+| `fullscreen` | `bool` | Whether the window covers its display. |
+
+#### The struct `WindowRequests.MouseModeRequest` of platform
+
+A request of a mode of the mouse.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `owner` | `owner` | The owner whose end ends the request, or 0 for a request that lasts until it is removed. |
+| `mode` | `enum<Window.MouseMode>` | The mode. |
+| `raw` | `bool` | Whether the mode `locked` reports the counts of the device without the acceleration of the system, which only the mode `locked` takes. |
+
+#### The struct `WindowRequests.CursorRequest` of platform
+
+A request of the cursor over the window.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `owner` | `owner` | The owner whose end ends the request, or 0 for a request that lasts until it is removed. |
+| `cursor` | `enum<Window.Cursor>` | The cursor. |
+
+#### The struct `WindowRequests.OrientationLockRequest` of platform
+
+A request of a lock of the orientation of the screen.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `owner` | `owner` | The owner whose end ends the request, or 0 for a request that lasts until it is removed. |
+| `orientation` | `enum<DeviceScreen.Orientation>` | The orientations that the screen keeps, or `any` to let it turn freely while the request lasts. |
+
+#### The struct `WindowRequests.StatusBarRequest` of platform
+
+A request of how the status bar shows.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `owner` | `owner` | The owner whose end ends the request, or 0 for a request that lasts until it is removed. |
+| `statusBar` | `enum<DeviceScreen.StatusBar>` | How the status bar shows. |
+
+#### The struct `WindowRequests.KeepScreenOnRequest` of platform
+
+A request that keeps the screen on and its saver away while the app shows.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `owner` | `owner` | The owner whose end ends the request, or 0 for a request that lasts until it is removed. |
+
+#### The struct `WindowRequests.FrameRateRequest` of platform
+
+A request of a frame rate.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `owner` | `owner` | The owner whose end ends the request, or 0 for a request that lasts until it is removed. |
+| `framesPerSecond` | `i32` | The frames per second, from 0 for a frame at every refresh of the display up to 1000. |
 
 ### `haylen.platform.Links`
 

@@ -1,0 +1,77 @@
+#include <gtest/gtest.h>
+
+#include <optional>
+
+#include "haylen/core/ContractError.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/LifetimesClient.hpp"
+#include "haylen/platform/DeviceScreenClient.hpp"
+#include "haylen/platform/Orientation.hpp"
+#include "haylen/platform/SystemAnswer.hpp"
+#include "haylen/platform/Window.hpp"
+#include "haylen/platform/WindowClient.hpp"
+#include "haylen/platform/WindowRequestsClient.hpp"
+#include "platform/ContractAnswers.hpp"
+#include "support/EngineFixture.hpp"
+
+namespace haylen::platform {
+
+class WindowRequestsTest : public ::testing::Test {};
+
+// A plugin that locks the orientation through the contract decides the lock over the app, whose own lock answers `denied`, and the window takes the lock of the app back once the owner of the plugin ends.
+TEST_F(WindowRequestsTest, ALockOfAPluginHoldsOverTheLockOfTheAppUntilItsOwnerEnds) {
+    test::EngineFixture fixture;
+    core::Engine& engine = fixture.engine();
+    const auto requests = engine.getClient<WindowRequestsClient>();
+    const auto lifetimes = engine.getClient<core::LifetimesClient>();
+    Window& window = engine.getWindow();
+    window.lockOrientation(Orientation::Landscape, {});
+    ASSERT_EQ(fixture.device().getOrientationLock(), Orientation::Landscape);
+
+    const HaylenOwner owner = lifetimes.create({});
+    std::optional<SystemAnswer> granted;
+    (void)requests.addOrientationLock({.owner = owner, .orientation = DeviceScreenClient::Orientation::Portrait}, ContractAnswers::make([&granted](SystemAnswer answer) { granted = answer; }));
+    ASSERT_TRUE(granted.has_value());
+    EXPECT_EQ(granted->state, SystemAnswer::State::Granted);
+    EXPECT_EQ(fixture.device().getOrientationLock(), Orientation::Portrait);
+
+    std::optional<SystemAnswer> held;
+    window.lockOrientation(Orientation::Landscape, [&held](SystemAnswer answer) { held = answer; });
+    ASSERT_TRUE(held.has_value());
+    EXPECT_EQ(held->state, SystemAnswer::State::Denied);
+    EXPECT_EQ(fixture.device().getOrientationLock(), Orientation::Portrait);
+
+    lifetimes.end(owner);
+    EXPECT_EQ(fixture.device().getOrientationLock(), Orientation::Landscape);
+}
+
+// The newest request decides the cursor and the status bar and the fastest rate wins, a removed request leaves the values of the app, and a request that the window cannot take fails with its code.
+TEST_F(WindowRequestsTest, RequestsCombineWithTheValuesOfTheAppByTheirRules) {
+    test::EngineFixture fixture;
+    core::Engine& engine = fixture.engine();
+    const auto requests = engine.getClient<WindowRequestsClient>();
+    Window& window = engine.getWindow();
+    window.setCursor(Window::Cursor::Arrow);
+    window.setStatusBar(Window::StatusBar::Hidden);
+    window.setFrameRate(30);
+
+    const HaylenHandle cursor = requests.addCursor({.owner = 0, .cursor = WindowClient::Cursor::Crosshair});
+    const HaylenHandle statusBar = requests.addStatusBar({.owner = 0, .statusBar = DeviceScreenClient::StatusBar::Dark});
+    const HaylenHandle rate = requests.addFrameRate({.owner = 0, .framesPerSecond = 60});
+    EXPECT_EQ(window.getCursor(), Window::Cursor::Crosshair);
+    EXPECT_EQ(window.getStatusBar(), Window::StatusBar::Dark);
+    EXPECT_EQ(window.getFrameRate(), 60);
+
+    requests.remove(cursor);
+    requests.remove(statusBar);
+    requests.remove(rate);
+    EXPECT_EQ(window.getCursor(), Window::Cursor::Arrow);
+    EXPECT_EQ(window.getStatusBar(), Window::StatusBar::Hidden);
+    EXPECT_EQ(window.getFrameRate(), 30);
+
+    EXPECT_THROW(requests.remove(rate), core::ContractError);
+    EXPECT_THROW((void)requests.addFrameRate({.owner = 0, .framesPerSecond = -1}), core::ContractError);
+    EXPECT_THROW((void)requests.addMouseMode({.owner = 0, .mode = WindowClient::MouseMode::Hidden, .raw = true}, ContractAnswers::make([](SystemAnswer) {})), core::ContractError);
+}
+
+} // namespace haylen::platform

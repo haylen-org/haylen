@@ -406,6 +406,7 @@ set(HAYLEN_TEST_SOURCES
   platform/OutputsServiceTests.cpp
   platform/TextInputServiceTests.cpp
   platform/WindowContractTests.cpp
+  platform/WindowRequestsTests.cpp
   platform/DeviceScreenTests.cpp
   platform/NativeLibrariesTests.cpp
   platform/NativeSignatureTests.cpp

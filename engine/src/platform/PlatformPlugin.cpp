@@ -3,28 +3,36 @@
 #include <algorithm>
 #include <utility>
 
+#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Kernel.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/graphics/ExternalTextures.hpp"
 #include "haylen/platform/Window.hpp"
+#include "haylen/platform/WindowRequestsClient.hpp"
 #include "haylen/storage/SettingsSectionsClient.hpp"
 #include "platform/AccessibilityRelay.hpp"
 #include "platform/BridgeRelay.hpp"
+#include "platform/WindowRequestsService.hpp"
 
 namespace haylen::platform {
 
-PlatformPlugin::PlatformPlugin(AccessibilityRelay& accessibility, BridgeRelay& bridge, NativeLibraries& libraries, PluginStreams& streams) noexcept : accessibilityRelay(accessibility), bridgeRelay(bridge), nativeLibraries(libraries), pluginStreams(streams) {}
+PlatformPlugin::PlatformPlugin(AccessibilityRelay& accessibility, BridgeRelay& bridge, NativeLibraries& libraries, PluginStreams& streams) : accessibilityRelay(accessibility), bridgeRelay(bridge), nativeLibraries(libraries), pluginStreams(streams), windowRequests(std::make_unique<WindowRequestsService>()) {}
+
+PlatformPlugin::~PlatformPlugin() = default;
 
 void PlatformPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.platform");
     definition.setName("Platform");
     definition.provide(*this);
+    definition.provide(WindowRequestsClient::kName, windowRequests->getObject());
     definition.require(storage::SettingsSectionsClient::kName, sectionsObject, core::PluginDefinition::Need::Optional);
 }
 
 void PlatformPlugin::start(core::Engine& engine) {
     bridgeRelay.attach(engine.getPlatform());
     accessibilityRelay.attach(engine.getAccessibility());
+    windowRequests->start(engine.getWindow(), engine.getKernel().getLifetimes());
 
     const storage::SettingsSectionsClient sections(sectionsObject);
     if (sections.isPresent()) {
@@ -57,6 +65,7 @@ void PlatformPlugin::applyWindow(platform::Window& window, const core::Json& sto
 
 // The streams outlive the engine, so their textures let go of the GPU objects and the listeners of this engine, and keep the newest frame for the next one.
 void PlatformPlugin::stop(core::Engine& engine) {
+    windowRequests->stop();
     accessibilityRelay.detach(engine.getAccessibility());
     bridgeRelay.detach(engine.getPlatform());
     if (settings) {

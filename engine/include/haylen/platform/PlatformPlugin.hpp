@@ -19,14 +19,19 @@ class BridgeRelay;
 class NativeLibraries;
 class PluginStreams;
 class Window;
+class WindowRequestsService;
 
-// Connects the replies and events of native code and the actions of screen readers to the app while it runs, and hands the external textures of the engine the video streams that the app draws. The fullscreen of the window is the section `window` of the settings of the storage, under `window.fullscreen`.
+// Connects the replies and events of native code and the actions of screen readers to the app while it runs, hands the external textures of the engine the video streams that the app draws, and provides `haylen.platform.WindowRequests`, through which plugins of any language add their requests to the window of the app. The fullscreen of the window is the section `window` of the settings of the storage, under `window.fullscreen`.
 class PlatformPlugin final : public core::Plugin {
   public:
     static constexpr std::string_view kService = "haylen.platform.Platform";
 
     // Connects the app to the relays, the native libraries and the plugin streams of the process, which outlive every engine.
-    PlatformPlugin(AccessibilityRelay& accessibility, BridgeRelay& bridge, NativeLibraries& libraries, PluginStreams& streams) noexcept;
+    PlatformPlugin(AccessibilityRelay& accessibility, BridgeRelay& bridge, NativeLibraries& libraries, PluginStreams& streams);
+    ~PlatformPlugin() override;
+
+    PlatformPlugin(const PlatformPlugin&) = delete;
+    PlatformPlugin& operator=(const PlatformPlugin&) = delete;
 
     void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;
@@ -60,6 +65,7 @@ class PlatformPlugin final : public core::Plugin {
     NativeLibraries& nativeLibraries;
     PluginStreams& pluginStreams;
     std::vector<Watched> watched;
+    std::unique_ptr<WindowRequestsService> windowRequests;
     HaylenObject sectionsObject{};
     std::optional<storage::JsonSettingsSection> settings;
 };

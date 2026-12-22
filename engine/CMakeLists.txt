@@ -1059,6 +1059,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/platform/HotReloadPlugin.cpp
   src/platform/Outputs.cpp
   src/platform/Window.cpp
+  src/platform/WindowRequestsService.cpp
   src/platform/WindowPlacement.cpp
   src/3d/animation/Animation3DPlugin.cpp
   src/plugins/BuiltInPlugins.cpp

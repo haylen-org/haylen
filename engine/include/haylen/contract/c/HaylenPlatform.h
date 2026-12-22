@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `c20fb90dbe8f2689dcf99e1279eafaf5759b480fdda72b2903394357d1bb4261`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `7cad972d4a10130afde8bdb792f3dbfc2c80e65695258265b192e76b10663f54`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -414,6 +414,76 @@ typedef struct HaylenPlatformTurnScreenRequest {
 
 // The id of the type of `HaylenPlatformTurnScreenRequest`, the hash of `haylen.platform.TurnScreen.Request`.
 static const uint64_t HAYLEN_PLATFORM_TURN_SCREEN_REQUEST_TYPE = 0x14697359E56452A9ULL;
+
+// A request of fullscreen on or off, at the mode that the desktop runs in.
+typedef struct HaylenPlatformWindowRequestsFullscreenRequest {
+    HaylenStruct header;
+    HaylenOwner owner;
+    bool fullscreen;
+} HaylenPlatformWindowRequestsFullscreenRequest;
+
+// The id of the type of `HaylenPlatformWindowRequestsFullscreenRequest`, the hash of `haylen.platform.WindowRequests.FullscreenRequest`.
+static const uint64_t HAYLEN_PLATFORM_WINDOW_REQUESTS_FULLSCREEN_REQUEST_TYPE = 0x7766C76A2E3ABF2BULL;
+
+// A request of a mode of the mouse.
+typedef struct HaylenPlatformWindowRequestsMouseModeRequest {
+    HaylenStruct header;
+    HaylenOwner owner;
+    uint32_t mode;
+    bool raw;
+} HaylenPlatformWindowRequestsMouseModeRequest;
+
+// The id of the type of `HaylenPlatformWindowRequestsMouseModeRequest`, the hash of `haylen.platform.WindowRequests.MouseModeRequest`.
+static const uint64_t HAYLEN_PLATFORM_WINDOW_REQUESTS_MOUSE_MODE_REQUEST_TYPE = 0x5D171919797E3C96ULL;
+
+// A request of the cursor over the window.
+typedef struct HaylenPlatformWindowRequestsCursorRequest {
+    HaylenStruct header;
+    HaylenOwner owner;
+    uint32_t cursor;
+} HaylenPlatformWindowRequestsCursorRequest;
+
+// The id of the type of `HaylenPlatformWindowRequestsCursorRequest`, the hash of `haylen.platform.WindowRequests.CursorRequest`.
+static const uint64_t HAYLEN_PLATFORM_WINDOW_REQUESTS_CURSOR_REQUEST_TYPE = 0x126919A187929F7AULL;
+
+// A request of a lock of the orientation of the screen.
+typedef struct HaylenPlatformWindowRequestsOrientationLockRequest {
+    HaylenStruct header;
+    HaylenOwner owner;
+    uint32_t orientation;
+} HaylenPlatformWindowRequestsOrientationLockRequest;
+
+// The id of the type of `HaylenPlatformWindowRequestsOrientationLockRequest`, the hash of `haylen.platform.WindowRequests.OrientationLockRequest`.
+static const uint64_t HAYLEN_PLATFORM_WINDOW_REQUESTS_ORIENTATION_LOCK_REQUEST_TYPE = 0xB7DCF46FCB82D175ULL;
+
+// A request of how the status bar shows.
+typedef struct HaylenPlatformWindowRequestsStatusBarRequest {
+    HaylenStruct header;
+    HaylenOwner owner;
+    uint32_t statusBar;
+} HaylenPlatformWindowRequestsStatusBarRequest;
+
+// The id of the type of `HaylenPlatformWindowRequestsStatusBarRequest`, the hash of `haylen.platform.WindowRequests.StatusBarRequest`.
+static const uint64_t HAYLEN_PLATFORM_WINDOW_REQUESTS_STATUS_BAR_REQUEST_TYPE = 0x26DE92B7C7A8C62BULL;
+
+// A request that keeps the screen on and its saver away while the app shows.
+typedef struct HaylenPlatformWindowRequestsKeepScreenOnRequest {
+    HaylenStruct header;
+    HaylenOwner owner;
+} HaylenPlatformWindowRequestsKeepScreenOnRequest;
+
+// The id of the type of `HaylenPlatformWindowRequestsKeepScreenOnRequest`, the hash of `haylen.platform.WindowRequests.KeepScreenOnRequest`.
+static const uint64_t HAYLEN_PLATFORM_WINDOW_REQUESTS_KEEP_SCREEN_ON_REQUEST_TYPE = 0xDE3C323F81593974ULL;
+
+// A request of a frame rate.
+typedef struct HaylenPlatformWindowRequestsFrameRateRequest {
+    HaylenStruct header;
+    HaylenOwner owner;
+    int32_t framesPerSecond;
+} HaylenPlatformWindowRequestsFrameRateRequest;
+
+// The id of the type of `HaylenPlatformWindowRequestsFrameRateRequest`, the hash of `haylen.platform.WindowRequests.FrameRateRequest`.
+static const uint64_t HAYLEN_PLATFORM_WINDOW_REQUESTS_FRAME_RATE_REQUEST_TYPE = 0xFFBA4B5D6703C83BULL;
 
 // A face of a font of the system.
 typedef struct HaylenPlatformSystemFontsFace {
@@ -1332,6 +1402,29 @@ typedef struct HaylenPlatformWindowSizeTable {
     // Asks the system for the size of the window, which the system may change within its own limits. The window reports the size it took as it resizes.
     void (*requestSize)(void* self, HaylenVec2 points);
 } HaylenPlatformWindowSizeTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenPlatformWindowRequestsTable`.
+static const char HAYLEN_PLATFORM_WINDOW_REQUESTS_SERVICE[] = "haylen.platform.WindowRequests";
+
+// The requests that owners other than the app make of the window that the app shares with them, such as a video player that keeps the screen on, a capture that locks the orientation or a tool that shows a cursor of its own. Each resource combines the value of the app with the requests by a written rule: the screen stays on while any request asks for it, the frame rate is the fastest that the app or a request asks for, where 0 is the fastest, and the newest request that lasts decides fullscreen, the mode of the mouse, the cursor, the orientation lock and the status bar. The window takes the value of the app back once no request of a resource lasts, and a call of the app that a request holds answers `denied`. The engine provides it for the window of every app.
+typedef struct HaylenPlatformWindowRequestsTable {
+    // Adds a request of fullscreen, and answers once on the frame thread, during the call or at a later frame, with `granted` once the window applied what the requests combine to, or with the state and the sentence that say why it did not, such as a browser that goes fullscreen only shortly after an input of the person.
+    HaylenResult (*addFullscreen)(void* self, const HaylenPlatformWindowRequestsFullscreenRequest* request, HaylenCallback answer, HaylenHandle* result, HaylenError* error);
+    // Adds a request of a mode of the mouse, and answers like `addFullscreen`, with `unsupported` and the sentence that says why for a mode that the platform cannot keep, such as a phone without a pointer that an app controls.
+    HaylenResult (*addMouseMode)(void* self, const HaylenPlatformWindowRequestsMouseModeRequest* request, HaylenCallback answer, HaylenHandle* result, HaylenError* error);
+    // Adds a request of the cursor over the window, which shows at once.
+    HaylenResult (*addCursor)(void* self, const HaylenPlatformWindowRequestsCursorRequest* request, HaylenHandle* result, HaylenError* error);
+    // Adds a request of an orientation lock, and answers like `addFullscreen`, with `granted` once the window turned to an orientation of the lock, or with `unsupported` and the sentence that says why where the system keeps the orientation of the window itself.
+    HaylenResult (*addOrientationLock)(void* self, const HaylenPlatformWindowRequestsOrientationLockRequest* request, HaylenCallback answer, HaylenHandle* result, HaylenError* error);
+    // Adds a request of how the status bar shows, which applies at once where the platform has a status bar.
+    HaylenResult (*addStatusBar)(void* self, const HaylenPlatformWindowRequestsStatusBarRequest* request, HaylenHandle* result, HaylenError* error);
+    // Adds a request that keeps the screen on, and answers like `addFullscreen`, with `denied` where a browser refuses its wake lock, such as for a page that hides.
+    HaylenResult (*addKeepScreenOn)(void* self, const HaylenPlatformWindowRequestsKeepScreenOnRequest* request, HaylenCallback answer, HaylenHandle* result, HaylenError* error);
+    // Adds a request of a frame rate, which the window runs at from the next frame while no faster rate is asked for.
+    HaylenResult (*addFrameRate)(void* self, const HaylenPlatformWindowRequestsFrameRateRequest* request, HaylenHandle* result, HaylenError* error);
+    // Removes a request before its owner ends, and applies at once what the requests that remain and the app combine to.
+    HaylenResult (*remove)(void* self, HaylenHandle request, HaylenError* error);
+} HaylenPlatformWindowRequestsTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformLinksTable`.
 static const char HAYLEN_PLATFORM_LINKS_SERVICE[] = "haylen.platform.Links";
