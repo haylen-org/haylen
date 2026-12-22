@@ -19552,7 +19552,7 @@ Hoje a camada Lua recusa um módulo com o nome de um da engine e fixa o `package
 - **Priority:** high
 - **Complexity:** 8
 - **Parent:** [KB-280 · Plugins sem limite em toda a engine](#kb-280)
-- **Progress:** No `main`: os provedores de Lua gerados se chamam `Scripted<Nome>Provider`, a interface das telas de plugins é `haylen.ui.Screen`, e o registro `haylen.ui.NavigationEffects` deixa o app e os plugins adicionarem efeitos de transição da navegação, também em Lua com `ui.addNavigationEffect`. Faltam os registros de estilos de apresentação e de mensagem, o backend da UI escolhido por um plugin, as propriedades de estilo de plugins e os papéis de acessibilidade de plugins.
+- **Progress:** No `main`: os provedores de Lua gerados se chamam `Scripted<Nome>Provider`, a interface das telas de plugins é `haylen.ui.Screen`, e os registros `haylen.ui.NavigationEffects`, `haylen.ui.PresentationStyles` e `haylen.ui.MessageStyles` deixam o app e os plugins adicionarem efeitos de transição e estilos de apresentação e de mensagem, também em Lua. A UI desenha só pelo renderizador 2D e pelo sistema de texto, que se trocam pelos seus próprios registros, então o backend da UI não tem registro à parte. Faltam os papéis de acessibilidade e as propriedades de estilo de plugins.
 
 #### Description
 
