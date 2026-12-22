@@ -1383,6 +1383,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/Model3D.cpp
     src/3d/graphics/ModelData3D.cpp
     src/3d/graphics/ModelInstancer3D.cpp
+    src/3d/graphics/ModelView3D.cpp
     src/3d/graphics/MotionBlur3D.cpp
     src/3d/graphics/OcclusionVolume3D.cpp
     src/3d/graphics/OrbitControl3D.cpp

@@ -64,6 +64,19 @@ local sword = hero:find('Sword')
 
 The morph weights of a mesh start from the weights of its node, or of its mesh where the node gives none. The weights of a node then change through its `mesh3d` component.
 
+## Showing a model in a GUI
+
+A screen of an app often shows one model on its own, such as a product, a character to pick or a file in a browser. The UI kind [`modelView3d`](../lua-api/ui.md#uimodelview3dproperties) does that without a scene: it loads the model into a world of its own with a sky, a ground light and a sun, frames it whole and lets the person turn and zoom it. A [`filePreview`](../lua-api/ui.md#uifilepreviewproperties) uses the same view for every `.glb` and `.gltf` file.
+
+```lua
+local ui = require('haylen.ui')
+
+ui.mount(ui.column{gap = 8,
+    ui.modelView3d{model = 'models/ship.glb', width = 360, height = 240, text = 'Ship'},
+    ui.label{text = 'Drag to turn the ship.'},
+})
+```
+
 ## Materials of glTF
 
 Each material of the file becomes a [`Material3D`](render-worlds.md#materials) with the metallic and roughness model of glTF. The colors of glTF are linear and become the sRGB colors of a material, the base color and emissive textures read as sRGB and the others as linear data, and a texture of a sampler of the file takes its filter, its mipmaps and its wrap on each axis, while a texture without a sampler filters linearly with mipmaps and repeats. Textures with one image, one sampler and one color space are made once for the whole model.

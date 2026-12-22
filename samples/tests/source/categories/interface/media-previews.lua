@@ -1,4 +1,4 @@
--- Media previews: a list of files of the package whose tap shows each file with the view of its asset type, the image view for a picture and a vector image, the sound view for a song and a sound effect, the video view for a clip, and the name of a file whose type has no view.
+-- Media previews: a list of files of the package whose tap shows each file with the view of its asset type, the image view for a picture and a vector image, the sound view for a song and a sound effect, the video view for a clip, the model view for a model of 3D, and the name of a file whose type has no view.
 local haylen = require('haylen')
 local ui = require('haylen.ui')
 
@@ -15,6 +15,7 @@ ui.filePreview{id = 'preview', file = 'interface/images/island-map.png', grow = 
 ui.imageView{image = 'sprites/vector/star.svg', onPixel = report}
 ui.soundView{sound = 'audio/music/journey.ogg', bus = 'music', onSeek = report}
 ui.videoView{video = 'video/clip.mp4', onFail = report}
+ui.modelView3d{model = 'models-3d/cottage.glb', text = 'Cottage'}
 ui.on('event', report, {owner = self})  -- The views inside the preview report to every listener.]]
 
 MediaPreviews.files = {
@@ -23,12 +24,13 @@ MediaPreviews.files = {
     {id = 'audio/music/journey.ogg', text = 'Journey', caption = 'Song'},
     {id = 'audio/effects/chop.ogg', text = 'Chop', caption = 'Sound effect'},
     {id = 'video/clip.mp4', text = 'Clip', caption = 'Video'},
-    {id = 'models-3d/cottage.glb', text = 'Cottage', caption = 'Model'},
+    {id = 'models-3d/cottage.glb', text = 'Cottage', caption = '3D model'},
+    {id = 'tiled/maps/garden.tmj', text = 'Garden', caption = 'Map of tiles'},
 }
 
 function MediaPreviews:enter()
     self:frame{
-        hint = 'Tap a file to preview it. Zoom a picture with the wheel or two fingers, play a sound or a video with its button and move its playhead on its track.',
+        hint = 'Tap a file to preview it. Zoom a picture or a model with the wheel or two fingers, drag a model to turn it, play a sound or a video with its button and move its playhead on its track.',
         code = MediaPreviews.code,
         focus = 'files',
         content = {layout.columns{
@@ -65,7 +67,7 @@ function MediaPreviews:show(file)
     self:set('preview', {file = file})
     for _, entry in ipairs(MediaPreviews.files) do
         if entry.id == file then
-            self:status(string.format('%s, a file of the kind "%s", shows in the preview.', entry.text, entry.caption:lower()))
+            self:status(string.format('%s, a file of the kind "%s", shows in the preview.', entry.text, entry.caption))
         end
     end
 end

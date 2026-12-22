@@ -42,7 +42,7 @@ class Passes3DService;
 class PostEffects3DService;
 class ToneMappings3DService;
 
-// Owns the 3D renderer of the engine and the shader packages of 3D that the app declares the features of in the `graphics3d` section of `haylen.json`, which it reads before any Lua runs with the camera that the cameras of the app start from, and provides the renderer as the source-only service `haylen.graphics3d.Renderer3D`, which C++ code and plugins find with `engine.getService<graphics3d::Renderer3D>()`, adds it to the frame composer as a source of the frame, so the views of 3D take their places among the canvases of 2D, offers the scene transitions of 3D to the scene manager by their names, and provides `haylen.graphics3d.Materials3D`, `haylen.graphics3d.Passes3D`, `haylen.graphics3d.PostEffects3D` and `haylen.graphics3d.ToneMappings3D`, through which plugins of every language add materials, passes, effects of the post chain and tone mappings to the renderer. It keeps the render world of each `nodes::World` that asks for one, registers the `mesh3d` component type of 3D nodes, whose instances show in the render world of the world of their tree, and the `environment3d` component type, whose environment surrounds that render world, and loads the glTF files of the package as the asset type `model3d`, whose models it places in trees of 3D nodes.
+// Owns the 3D renderer of the engine and the shader packages of 3D that the app declares the features of in the `graphics3d` section of `haylen.json`, which it reads before any Lua runs with the camera that the cameras of the app start from, and provides the renderer as the source-only service `haylen.graphics3d.Renderer3D`, which C++ code and plugins find with `engine.getService<graphics3d::Renderer3D>()`, adds it to the frame composer as a source of the frame, so the views of 3D take their places among the canvases of 2D, offers the scene transitions of 3D to the scene manager by their names, and provides `haylen.graphics3d.Materials3D`, `haylen.graphics3d.Passes3D`, `haylen.graphics3d.PostEffects3D` and `haylen.graphics3d.ToneMappings3D`, through which plugins of every language add materials, passes, effects of the post chain and tone mappings to the renderer. It keeps the render world of each `nodes::World` that asks for one, registers the `mesh3d` component type of 3D nodes, whose instances show in the render world of the world of their tree, and the `environment3d` component type, whose environment surrounds that render world, and loads the glTF files of the package as the asset type `model3d`, whose models it places in trees of 3D nodes and shows in the model views of the UI, the kind `modelView3d`, which file previews show the files of that type with.
 class Graphics3DPlugin final : public core::Plugin {
   public:
     static constexpr std::string_view kService = "haylen.graphics3d.Graphics3D";
@@ -116,6 +116,7 @@ class Graphics3DPlugin final : public core::Plugin {
 
   private:
     void addModelType(core::Engine& engine);
+    void addModelViews(core::Engine& engine);
     void checkEnvironmentComponent(const nodes::Component& component) const;
 
     // A view that adapts its exposure keeps moving it, a capture draws over several frames and a view waits for the shader packages of 3D to read, so an app that redraws on change keeps drawing while one does.
@@ -134,9 +135,12 @@ class Graphics3DPlugin final : public core::Plugin {
     std::shared_ptr<const nodes::ComponentType> animators;
     std::shared_ptr<const nodes::ComponentType> boneAttachments;
     core::Connection meshPicks;
+    core::Connection modelViews;
+    core::Connection modelPreviews;
     HaylenObject nodesObject{};
     HaylenObject drawingsObject{};
     HaylenObject animationObject{};
+    HaylenObject uiObject{};
     // Whether the swapchains of the GPU device hold extended range, which the device settles when it is made.
     bool extendedRange = false;
 };

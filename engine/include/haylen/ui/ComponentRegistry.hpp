@@ -44,13 +44,19 @@ class ComponentRegistry final {
 
     // Registers the kind of the given name, such as `slider`, whose class `T` describes it with its static method `describe(KindBuilder<T>&)`.
     template <typename T> void add(std::string kind) {
-        auto descriptor = std::make_shared<KindDescriptor>(checkName(kind), common.get());
-        descriptor->parts = common->parts;
-        KindBuilder<T> builder(*descriptor, types);
-        T::describe(builder);
-        descriptor->type = &types.add(builder.take());
+        std::shared_ptr<KindDescriptor> descriptor = describeKind<T>(kind);
         Entry entry{.descriptor = std::move(descriptor), .create = &createNode<T>};
         kinds.emplace(std::move(kind), std::move(entry));
+    }
+
+    // Registers a kind of C++ as the kinds of the engine register, whose nodes the function makes, until its owner ends or the connection disconnects, such as the kind of a plugin whose nodes draw through the services of the plugin. Throws `std::invalid_argument` for a name that a kind holds.
+    template <typename T> [[nodiscard]] core::Connection add(std::string kind, std::function<std::unique_ptr<Component>()> create, core::Lifetime owner) {
+        std::shared_ptr<KindDescriptor> descriptor = describeKind<T>(kind);
+        auto added = std::make_shared<Added>();
+        added->owner = std::move(owner);
+        Entry entry{.descriptor = std::move(descriptor), .create = std::move(create), .added = added};
+        kinds.emplace(std::move(kind), std::move(entry));
+        return core::Connection(added);
     }
 
     // Adds a kind of the given name until its owner ends or the connection disconnects, after which trees no longer build it while the nodes it made keep their description. Every property of the type becomes a property of the kind that lays the node out again when it changes. Throws `std::invalid_argument` for a name that a kind holds, the name of a built-in kind among them, for a kind without its type or the function that makes its nodes, for a property of the type that a kind of the UI already takes, such as `width`, and for a style of the kind or of a variant that names a part the kind does not have.
@@ -125,6 +131,16 @@ class ComponentRegistry final {
 
     // Returns the entry of a kind whose connection still holds, or null.
     [[nodiscard]] const Entry* findLive(std::string_view kind) const;
+
+    // Describes a kind of C++ by its class and registers its type, for a name that no kind holds.
+    template <typename T> [[nodiscard]] std::shared_ptr<KindDescriptor> describeKind(const std::string& kind) {
+        auto descriptor = std::make_shared<KindDescriptor>(checkName(kind), common.get());
+        descriptor->parts = common->parts;
+        KindBuilder<T> builder(*descriptor, types);
+        T::describe(builder);
+        descriptor->type = &types.add(builder.take());
+        return descriptor;
+    }
 
     template <typename T> [[nodiscard]] static std::unique_ptr<Component> createNode() {
         return std::make_unique<T>();

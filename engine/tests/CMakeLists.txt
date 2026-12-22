@@ -108,6 +108,7 @@ set(HAYLEN_TEST_SOURCES
   3d/graphics/MeshData3DTests.cpp
   3d/graphics/MeshTools3DTests.cpp
   3d/graphics/Model3DTests.cpp
+  3d/graphics/ModelView3DTests.cpp
   3d/graphics/PlanarCamera3DTests.cpp
   3d/graphics/PostMasks3DTests.cpp
   3d/graphics/PostMaterial3DTests.cpp

@@ -331,9 +331,19 @@ local ui = require('haylen.ui')
 ui.mount(ui.videoView{video = 'videos/intro.mp4', fit = 'cover', loop = true, playing = true, muted = true, controls = false, aspectRatio = 16 / 9})
 ```
 
+### Model views
+
+A [`modelView3d`](../lua-api/ui.md#uimodelview3dproperties) shows a 3D model of the package inside a GUI and lets the person turn it, as a file browser previews a glTF file or a store shows a product from every side. The 3D graphics plugin adds the kind and draws the model through the 3D renderer into a picture of the size of the view, so the view lays out, clips, scrolls and fades like every other node. A drag turns the camera around the model, the wheel, the trackpad and a pinch zoom it, and the model plays its animation in a loop. The first frames of the app wait for the model, so the splash screen never gives way to an empty view.
+
+```lua
+local ui = require('haylen.ui')
+
+ui.mount(ui.modelView3d{model = 'models/lantern.glb', width = 280, height = 280, text = 'Lantern'})
+```
+
 ### File previews
 
-A [`filePreview`](../lua-api/ui.md#uifilepreviewproperties) shows any file of the package with the view of its asset type, so a file browser needs one node for every file the person taps: pictures go to the image view, sounds to the sound view and videos to the video view. A file of a type without a view shows its name and a sentence that says it has no preview. A plugin that brings an asset type of its own, such as 3D models, adds its view with [`ui.addFilePreview`](../lua-api/ui.md#uiaddfilepreviewdefinition) in Lua or through the `ui::FilePreviews` of `ComponentRegistry::getFilePreviews` in C++, and the newest view of a type wins, so an app may also take the place of a view of the engine.
+A [`filePreview`](../lua-api/ui.md#uifilepreviewproperties) shows any file of the package with the view of its asset type, so a file browser needs one node for every file the person taps: pictures go to the image view, sounds to the sound view, videos to the video view and 3D models to the model view. A file of a type without a view shows its name and a sentence that says it has no preview. A plugin that brings an asset type of its own, such as the levels of a game, adds its view with [`ui.addFilePreview`](../lua-api/ui.md#uiaddfilepreviewdefinition) in Lua or through the `ui::FilePreviews` of `ComponentRegistry::getFilePreviews` in C++, and the newest view of a type wins, so an app may also take the place of a view of the engine.
 
 ```lua
 local ui = require('haylen.ui')

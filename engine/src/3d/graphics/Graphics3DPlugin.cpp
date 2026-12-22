@@ -11,6 +11,7 @@
 #include "3d/graphics/Materials3DService.hpp"
 #include "3d/graphics/MeshComponent3D.hpp"
 #include "3d/graphics/ModelInstancer3D.hpp"
+#include "3d/graphics/ModelView3D.hpp"
 #include "3d/graphics/Passes3DService.hpp"
 #include "3d/graphics/PostEffects3DService.hpp"
 #include "3d/graphics/RenderWorldPart3D.hpp"
@@ -43,6 +44,9 @@
 #include "haylen/platform/Accessibility.hpp"
 #include "haylen/platform/Displays.hpp"
 #include "haylen/platform/Window.hpp"
+#include "haylen/ui/ComponentRegistry.hpp"
+#include "haylen/ui/Ui.hpp"
+#include "haylen/ui/tools/FilePreviews.hpp"
 
 namespace haylen::graphics3d {
 
@@ -63,6 +67,7 @@ void Graphics3DPlugin::define(core::PluginDefinition& definition) {
     definition.require(nodes::NodesPlugin::kService, nodesObject, core::PluginDefinition::Need::Optional);
     definition.require(debug::DrawingsClient::kName, drawingsObject, core::PluginDefinition::Need::Optional);
     definition.require(animation3d::Animation3DPlugin::kService, animationObject, core::PluginDefinition::Need::Optional);
+    definition.require(ui::Ui::kService, uiObject, core::PluginDefinition::Need::Optional);
     definition.hook<&Graphics3DPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&Graphics3DPlugin::beginFrame>(core::Stages::kPreUpdate, {.before = {"haylen.text", "haylen.video"}, .after = {}});
     definition.hook<&Graphics3DPlugin::syncMeshes>(core::Stages::kPrepareRender);
@@ -122,9 +127,23 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     }
 
     addModelType(engine);
+    addModelViews(engine);
 }
 
 // A model decodes its images and builds its meshes on a worker and makes its textures, meshes and materials on the frame thread. It reads the extensions that Haylen knows, since the extensions that an app adds are for its own code, which reads them from a document of `gltf::Reader`.
+// The model views join the UI of an app that keeps the UI and the nodes, whose worlds hold the model of each view.
+void Graphics3DPlugin::addModelViews(core::Engine& engine) {
+    ui::Ui* ui = engine.findService<ui::Ui>();
+    if (ui == nullptr || engine.findService<nodes::NodesPlugin>() == nullptr) {
+        return;
+    }
+
+    ui::ComponentRegistry& components = ui->getComponents();
+    const std::string kind(ModelView3D::kKind);
+    modelViews = components.add<ModelView3D>(kind, [&engine] { return std::make_unique<ModelView3D>(engine); }, getLifetime());
+    modelPreviews = components.getFilePreviews().add("model3d", {.kind = kind, .property = "model"}, getLifetime());
+}
+
 void Graphics3DPlugin::addModelType(core::Engine& engine) {
     graphics::Device& device = engine.getGraphics();
     // clang-format off

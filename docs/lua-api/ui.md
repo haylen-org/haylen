@@ -31,7 +31,7 @@ scene.push({
 
 ### Component kinds
 
-Every kind is also a function of the module, so `ui.button{text = 'Play'}` builds a button node. The function [`ui.kinds()`](#uikinds) lists the 79 kinds. Every kind takes the [common properties](#common-properties) besides its own. Every kind reports [the events of every kind](#the-events-of-every-kind), and its section lists the events it adds. The app adds kinds of its own, built from other kinds, with [`ui.addComponent`](#uiaddcomponentkind-definition-options).
+Every kind is also a function of the module, so `ui.button{text = 'Play'}` builds a button node. The function [`ui.kinds()`](#uikinds) lists the 81 kinds. Every kind takes the [common properties](#common-properties) besides its own. Every kind reports [the events of every kind](#the-events-of-every-kind), and its section lists the events it adds. The app adds kinds of its own, built from other kinds, with [`ui.addComponent`](#uiaddcomponentkind-definition-options).
 
 | Kind | Group | What it is |
 | --- | --- | --- |
@@ -59,7 +59,7 @@ Every kind is also a function of the module, so `ui.button{text = 'Play'}` build
 | [`dialog`](#uidialogproperties) | [Overlays](#overlays) | The card of a dialog with a message and answer buttons. |
 | [`divider`](#uidividerproperties) | [Containers](#containers) | A thin line between parts of a layout. |
 | [`emptyState`](#uiemptystateproperties) | [Text](#text) | A placeholder for a view with nothing to show yet. |
-| [`filePreview`](#uifilepreviewproperties) | [Media](#media) | A file of the package shown with the view of its asset type, such as an image, a sound or a video. |
+| [`filePreview`](#uifilepreviewproperties) | [Media](#media) | A file of the package shown with the view of its asset type, such as an image, a sound, a video or a 3D model. |
 | [`filterField`](#uifilterfieldproperties) | [Inputs](#inputs) | A search field with a clear button. |
 | [`form`](#uiformproperties) | [Containers](#containers) | A column of fields that the system fills and keeps together, which reports `submit`. |
 | [`formField`](#uiformfieldproperties) | [Containers](#containers) | A label above a control, with a help or error line. |
@@ -73,6 +73,7 @@ Every kind is also a function of the module, so `ui.button{text = 'Play'}` build
 | [`label`](#uilabelproperties) | [Text](#text) | Text in one of the theme fonts. |
 | [`list`](#uilistproperties) | [Lists and grids](#lists-and-grids) | Rows of items, which the player can also drag. |
 | [`menuButton`](#uimenubuttonproperties) | [Buttons](#buttons) | A button that opens a menu. |
+| [`modelView3d`](#uimodelview3dproperties) | [Media](#media) | A 3D model of the package that plays its animation and that the person turns and zooms. |
 | [`nativeView`](#uinativeviewproperties) | [Native views](#native-views) | A view of a plugin, such as a map or a web page, that the platform places where the node lies. |
 | [`numberField`](#uinumberfieldproperties) | [Inputs](#inputs) | A number with minus and plus buttons. |
 | [`pageHeader`](#uipageheaderproperties) | [Text](#text) | A page title with a caption, on a banner if you want. |
@@ -2411,9 +2412,31 @@ ui.mount(ui.runtimeView{runtime = game.id, grow = 1, keys = {'escape'}, onKey = 
 end}, {owner = self})
 ```
 
+#### ui.modelView3d(properties)
+
+A model view shows a 3D model of the package, a glTF file, and turns around it, such as a file that a tool previews or a product that a store shows from every side. The [3D renderer](../3d/graphics.md) draws the model into a picture of the size of the view in pixels, lit by a bright sky, a warm ground and a sun that casts shadows, and the camera starts above the front right of the model at the distance that shows the whole model. The model plays the animation that `animation` names in a loop, or its first animation without one, and a model without animations holds still. The model loads in the background and the background fills the view until it arrives, while the first frames of the app wait for it, so the splash screen never gives way to an empty view. The 3D graphics plugin adds the kind, so an app that removes that plugin, the UI or the nodes has no model view. A view without a size of its own is 240 units on a side.
+
+A press of the mouse, a pen or a finger turns the camera around the model as it drags: across turns it around the model and down looks from higher above it, up to a steep angle above or under it. The vertical wheel and the trackpad zoom in as they scroll up, and two fingers zoom as they pinch, from twice the distance that shows the whole model to eight times nearer, and the camera glides to where they send it. The view takes the focus as a whole, and left and right turn the camera a step. A change of `model` loads the new model in a world of its own in place of the one before it, at the first turn and zoom. A model that does not load stops the app with `The model view could not show the model "<model>".` and the reason. Screen readers read the view as an image with its `text` as the label.
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `model` | string | `''` | The glTF file, a path of the package `content/` folder, such as `'models/chair.glb'`. |
+| `animation` | string | `''` | The animation of the model that plays in a loop, or `''` for its first one. |
+| `background` | color | `'#FF2A2F38'` | The opaque color behind the model, a dark slate by default. A color that lets what lies behind the view show through raises an error. |
+| `text` | text | none | What the model is, which screen readers read. |
+
+```lua
+local ui = require('haylen.ui')
+
+ui.mount(ui.column{gap = 12,
+    ui.modelView3d{model = 'models/chair.glb', width = 320, height = 320, text = 'Oak chair'},
+    ui.modelView3d{model = 'models/fox.glb', animation = 'Run', background = '#FFE8E2D6', grow = 1, text = 'Fox'},
+})
+```
+
 #### ui.filePreview(properties)
 
-A file preview shows a file of the package with the view of its asset type, so a file browser previews whatever file the person taps: an [`imageView`](#uiimageviewproperties) for a texture or a vector image, a [`soundView`](#uisoundviewproperties) for a sound and a [`videoView`](#uivideoviewproperties) for a video, which take the file in their properties `image`, `sound` and `video`. The asset type comes from the extension of the file, as [`assets.load`](assets.md) finds it without a type. Plugins and apps add the views of other types with [`ui.addFilePreview`](#uiaddfilepreviewdefinition), such as a view of 3D models, and the newest view of a type shows its files. A file whose type has no view shows its name and `noPreviewText` in the middle of the node. The preview holds its view as its one child and takes its size, and a change of `file` builds the view of the new file. A preview with an empty `file` shows nothing.
+A file preview shows a file of the package with the view of its asset type, so a file browser previews whatever file the person taps: an [`imageView`](#uiimageviewproperties) for a texture or a vector image, a [`soundView`](#uisoundviewproperties) for a sound, a [`videoView`](#uivideoviewproperties) for a video and a [`modelView3d`](#uimodelview3dproperties) for a 3D model, which take the file in their properties `image`, `sound`, `video` and `model`. The asset type comes from the extension of the file, as [`assets.load`](assets.md) finds it without a type. Plugins and apps add the views of other types with [`ui.addFilePreview`](#uiaddfilepreviewdefinition), such as a view of the levels of a game, and the newest view of a type shows its files. A file whose type has no view shows its name and `noPreviewText` in the middle of the node. The preview holds its view as its one child and takes its size, and a change of `file` builds the view of the new file. A preview with an empty `file` shows nothing.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -2442,7 +2465,7 @@ Adds the view that file previews show the files of an asset type with, and retur
 
 | Key | Type | Meaning |
 | --- | --- | --- |
-| `type` | string | The asset type whose files the view shows, such as `'model'` or a type that a plugin adds. |
+| `type` | string | The asset type whose files the view shows, such as `'model3d'` or a type that a plugin adds. |
 | `kind` | string | The component kind of the view, such as a kind of a plugin or of [`ui.addComponent`](#uiaddcomponentkind-definition-options). |
 | `property` | string | The property of the kind that takes the path of the file. |
 | `owner` | table or userdata | Optional. The owner that the view ends with, the [default owner](events.md#owners) without it. |
@@ -4655,7 +4678,7 @@ ui.mount(card)
 
 #### ui.kinds()
 
-Returns a sorted list of the names of every component kind: the 79 kinds of this page, the kinds that C++ plugins register and the kinds that [`ui.addComponent`](#uiaddcomponentkind-definition-options) adds.
+Returns a sorted list of the names of every component kind: the 81 kinds of this page, the kinds that C++ plugins register and the kinds that [`ui.addComponent`](#uiaddcomponentkind-definition-options) adds.
 
 ```lua
 local ui = require('haylen.ui')
@@ -6503,7 +6526,7 @@ Sends the command `name` to the node `id`. The table `arguments` is optional, an
 - The commands `'undo'` and `'redo'` step an `inspector` back and forth through its edits, and a `textEditor` through the history of its document.
 - The commands `'selectAll'`, `'addCaretAbove'`, `'addCaretBelow'`, `'goToLine'`, `'markSaved'`, `'findNext'`, `'findPrevious'`, `'selectMatches'`, `'replace'` and `'replaceAll'` edit a `textEditor`, as [its section](#uitexteditorproperties) lists.
 
-These kinds take the focus: `button`, `imageButton`, `menuButton`, `chip`, `checkbox`, `toggle`, `radioGroup`, `combo`, `segmentedControl`, `textField`, `secretField`, `textArea`, `textEditor`, `codeEditor`, `richTextEditor`, `filterField`, `numberField`, `slider`, `rangeSlider`, `stepper`, `keyCapture`, `colorField`, `list`, `tree`, `slotGrid`, `accordion`, `carousel`, `playArea`, `collection`, `dataGrid`, `treeTable`, `inspector`, `imageView`, `soundView`, `videoView`, `runtimeView` and a `richText` with links. Some of them choose an entry:
+These kinds take the focus: `button`, `imageButton`, `menuButton`, `chip`, `checkbox`, `toggle`, `radioGroup`, `combo`, `segmentedControl`, `textField`, `secretField`, `textArea`, `textEditor`, `codeEditor`, `richTextEditor`, `filterField`, `numberField`, `slider`, `rangeSlider`, `stepper`, `keyCapture`, `colorField`, `list`, `tree`, `slotGrid`, `accordion`, `carousel`, `playArea`, `collection`, `dataGrid`, `treeTable`, `inspector`, `imageView`, `soundView`, `videoView`, `modelView3d`, `runtimeView` and a `richText` with links. Some of them choose an entry:
 
 - A radio group, a list, a tree and a slot grid focus their selected entry. They focus their first entry that can be picked when none is selected, or when the selected one cannot take the focus, such as an item of a closed branch.
 - An accordion focuses its first header.
