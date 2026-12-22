@@ -1,0 +1,172 @@
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `13e5b212fa3e56c5b739d6ecd9269ddc1baf09d0cfb16d33615cd74ace6eb9d5`.
+#pragma once
+
+#include <lua.hpp>
+#include <string_view>
+
+#include "haylen/ai/CurveShapeClient.hpp"
+#include "haylen/ai/UtilitySelectorsClient.hpp"
+#include "haylen/ai/UtilitySelectorsProvider.hpp"
+#include "haylen/lua/ContractValues.hpp"
+#include "haylen/lua/ScriptedProvider.hpp"
+#include "haylen/lua/Stack.hpp"
+
+namespace haylen::lua::ai {
+
+// The provider of the service `haylen.ai.UtilitySelectors` that a Lua table gives, calling the method of the table with the name of each function. The utility selectors that plugins make and drive by their handles, which score each option by the product of its considerations and choose the best one. The plugin sets the input of each consideration before it scores.
+class ScriptedUtilitySelectorsProvider final : public haylen::ai::UtilitySelectorsProvider, public haylen::lua::ScriptedProvider {
+  public:
+    ScriptedUtilitySelectorsProvider() noexcept : ScriptedProvider(kName) {}
+
+    static constexpr std::string_view kName = "haylen.ai.UtilitySelectors";
+
+    [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
+        return getObject();
+    }
+
+    [[nodiscard]] HaylenHandle create(HaylenOwner owner, const haylen::ai::UtilitySelectorsClient::Options& options) override {
+        HaylenHandle result{};
+        // clang-format off
+        runMethod("create", [&](lua_State* L) {
+            haylen::lua::ContractValues::pushOwner(L, owner);
+            pushAiUtilitySelectorsOptions(L, options);
+            callMethod(L, 2, 1);
+            result = haylen::lua::Stack::read<HaylenHandle>(L, -1);
+        });
+        // clang-format on
+        return result;
+    }
+
+    void release(HaylenHandle selector) override {
+        // clang-format off
+        runMethod("release", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, selector);
+            callMethod(L, 1, 0);
+        });
+        // clang-format on
+    }
+
+    [[nodiscard]] std::uint32_t addOption(HaylenHandle selector, std::string_view name, float weight) override {
+        std::uint32_t result{};
+        // clang-format off
+        runMethod("addOption", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, selector);
+            haylen::lua::Stack::push(L, name);
+            haylen::lua::Stack::push(L, weight);
+            callMethod(L, 3, 1);
+            result = haylen::lua::Stack::read<std::uint32_t>(L, -1);
+        });
+        // clang-format on
+        return result;
+    }
+
+    [[nodiscard]] std::uint32_t addConsideration(HaylenHandle selector, std::uint32_t option, const haylen::ai::UtilitySelectorsClient::Consideration& consideration) override {
+        std::uint32_t result{};
+        // clang-format off
+        runMethod("addConsideration", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, selector);
+            haylen::lua::Stack::push(L, option);
+            pushAiUtilitySelectorsConsideration(L, consideration);
+            callMethod(L, 3, 1);
+            result = haylen::lua::Stack::read<std::uint32_t>(L, -1);
+        });
+        // clang-format on
+        return result;
+    }
+
+    void setInput(HaylenHandle selector, std::uint32_t option, std::uint32_t consideration, float value) override {
+        // clang-format off
+        runMethod("setInput", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, selector);
+            haylen::lua::Stack::push(L, option);
+            haylen::lua::Stack::push(L, consideration);
+            haylen::lua::Stack::push(L, value);
+            callMethod(L, 4, 0);
+        });
+        // clang-format on
+    }
+
+    [[nodiscard]] float score(HaylenHandle selector, std::uint32_t option) override {
+        float result{};
+        // clang-format off
+        runMethod("score", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, selector);
+            haylen::lua::Stack::push(L, option);
+            callMethod(L, 2, 1);
+            result = haylen::lua::Stack::read<float>(L, -1);
+        });
+        // clang-format on
+        return result;
+    }
+
+    [[nodiscard]] haylen::ai::UtilitySelectorsClient::Choice choose(HaylenHandle selector) override {
+        haylen::ai::UtilitySelectorsClient::Choice result{};
+        // clang-format off
+        runMethod("choose", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, selector);
+            callMethod(L, 1, 1);
+            result = readAiUtilitySelectorsChoice(L, -1);
+        });
+        // clang-format on
+        return result;
+    }
+
+  private:
+    static void pushAiCurveShapeCurve(lua_State* L, const haylen::ai::CurveShapeClient::Curve& value) {
+        lua_createtable(L, 0, 4);
+        haylen::lua::Stack::push(L, value.slope);
+        lua_setfield(L, -2, "slope");
+        haylen::lua::Stack::push(L, value.exponent);
+        lua_setfield(L, -2, "exponent");
+        haylen::lua::Stack::push(L, value.shift);
+        lua_setfield(L, -2, "shift");
+        haylen::lua::Stack::push(L, value.offset);
+        lua_setfield(L, -2, "offset");
+    }
+
+    static void pushAiUtilitySelectorsConsideration(lua_State* L, const haylen::ai::UtilitySelectorsClient::Consideration& value) {
+        lua_createtable(L, 0, 5);
+        haylen::lua::Stack::push(L, value.name);
+        lua_setfield(L, -2, "name");
+        haylen::lua::Stack::push(L, value.minimum);
+        lua_setfield(L, -2, "minimum");
+        haylen::lua::Stack::push(L, value.maximum);
+        lua_setfield(L, -2, "maximum");
+        haylen::lua::Stack::push(L, value.shape);
+        lua_setfield(L, -2, "shape");
+        pushAiCurveShapeCurve(L, value.curve);
+        lua_setfield(L, -2, "curve");
+    }
+
+    static void pushAiUtilitySelectorsOptions(lua_State* L, const haylen::ai::UtilitySelectorsClient::Options& value) {
+        lua_createtable(L, 0, 2);
+        haylen::lua::Stack::push(L, value.tolerance);
+        lua_setfield(L, -2, "tolerance");
+        haylen::lua::Stack::push(L, value.seed);
+        lua_setfield(L, -2, "seed");
+    }
+
+    [[nodiscard]] static haylen::ai::UtilitySelectorsClient::Choice readAiUtilitySelectorsChoice(lua_State* L, int index) {
+        luaL_checktype(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        haylen::ai::UtilitySelectorsClient::Choice result;
+        lua_getfield(L, table, "found");
+        if (!lua_isnil(L, -1)) {
+            result.found = haylen::lua::Stack::read<bool>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "option");
+        if (!lua_isnil(L, -1)) {
+            result.option = haylen::lua::Stack::read<std::uint32_t>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "score");
+        if (!lua_isnil(L, -1)) {
+            result.score = haylen::lua::Stack::read<float>(L, -1);
+        }
+        lua_pop(L, 1);
+        return result;
+    }
+};
+
+} // namespace haylen::lua::ai

@@ -3,6 +3,7 @@
 #include <lua.hpp>
 
 #include <array>
+#include <string>
 #include <string_view>
 
 #include "haylen/ai/ResponseCurve.hpp"
@@ -32,6 +33,7 @@ class UtilityBinding final {
     static constexpr std::array<std::string_view, 5> kCurveFields{"shape", "slope", "exponent", "shift", "offset"};
 
     [[nodiscard]] static haylen::ai::ResponseCurve readCurve(lua_State* L, int index);
+    static void readShape(lua_State* L, const std::string& name, haylen::ai::ResponseCurve& curve);
     [[nodiscard]] static float callInput(Scripted& self, lua_Integer input);
     // Finds an option by its 1-based index or its name.
     [[nodiscard]] static std::size_t readOption(lua_State* L, int index, const haylen::ai::UtilitySelector& selector);

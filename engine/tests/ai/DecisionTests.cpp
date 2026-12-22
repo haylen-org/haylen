@@ -16,19 +16,17 @@
 
 namespace haylen::ai {
 
-using Status = BehaviorTree::Status;
-
 class BehaviorTreeTest : public ::testing::Test {
   protected:
     // An action that runs for the given number of ticks, then returns the result, and records its calls.
-    BehaviorTree::Node step(std::string name, int ticks, Status result) {
+    BehaviorTree::Node step(std::string name, int ticks, BehaviorStatus result) {
         auto remaining = std::make_shared<int>(ticks);
         // clang-format off
         return BehaviorTree::action([this, name = std::move(name), remaining, ticks, result](Blackboard&, float) {
             calls.push_back(name);
 
             if (--*remaining > 0) {
-                return Status::Running;
+                return BehaviorStatus::Running;
             }
 
             *remaining = ticks;
@@ -41,78 +39,78 @@ class BehaviorTreeTest : public ::testing::Test {
 };
 
 TEST_F(BehaviorTreeTest, SequencesAndSelectorsResumeTheirRunningChild) {
-    BehaviorTree tree(BehaviorTree::sequence({step("aim", 1, Status::Success), step("shoot", 2, Status::Success), step("reload", 1, Status::Failure)}));
+    BehaviorTree tree(BehaviorTree::sequence({step("aim", 1, BehaviorStatus::Success), step("shoot", 2, BehaviorStatus::Success), step("reload", 1, BehaviorStatus::Failure)}));
     EXPECT_EQ(tree.getNodeCount(), 4U);
-    EXPECT_EQ(tree.tick(0.1F), Status::Running);
+    EXPECT_EQ(tree.tick(0.1F), BehaviorStatus::Running);
     EXPECT_EQ(calls, (std::vector<std::string>{"aim", "shoot"}));
-    EXPECT_EQ(tree.tick(0.1F), Status::Failure);
+    EXPECT_EQ(tree.tick(0.1F), BehaviorStatus::Failure);
     EXPECT_EQ(calls, (std::vector<std::string>{"aim", "shoot", "shoot", "reload"}));
-    EXPECT_EQ(tree.getStatus(), Status::Failure);
+    EXPECT_EQ(tree.getStatus(), BehaviorStatus::Failure);
 
     calls.clear();
-    BehaviorTree fallback(BehaviorTree::selector({step("flee", 1, Status::Failure), step("hide", 2, Status::Success), step("fight", 1, Status::Success)}));
-    EXPECT_EQ(fallback.tick(0.1F), Status::Running);
-    EXPECT_EQ(fallback.tick(0.1F), Status::Success);
+    BehaviorTree fallback(BehaviorTree::selector({step("flee", 1, BehaviorStatus::Failure), step("hide", 2, BehaviorStatus::Success), step("fight", 1, BehaviorStatus::Success)}));
+    EXPECT_EQ(fallback.tick(0.1F), BehaviorStatus::Running);
+    EXPECT_EQ(fallback.tick(0.1F), BehaviorStatus::Success);
     EXPECT_EQ(calls, (std::vector<std::string>{"flee", "hide", "hide"}));
-    EXPECT_EQ(BehaviorTree(BehaviorTree::selector({})).tick(0.1F), Status::Failure);
-    EXPECT_EQ(BehaviorTree(BehaviorTree::sequence({})).tick(0.1F), Status::Success);
+    EXPECT_EQ(BehaviorTree(BehaviorTree::selector({})).tick(0.1F), BehaviorStatus::Failure);
+    EXPECT_EQ(BehaviorTree(BehaviorTree::sequence({})).tick(0.1F), BehaviorStatus::Success);
 }
 
 TEST_F(BehaviorTreeTest, DecoratorsReshapeResults) {
-    EXPECT_EQ(BehaviorTree(BehaviorTree::inverter(step("a", 1, Status::Success))).tick(0.0F), Status::Failure);
-    EXPECT_EQ(BehaviorTree(BehaviorTree::inverter(step("a", 2, Status::Success))).tick(0.0F), Status::Running);
-    EXPECT_EQ(BehaviorTree(BehaviorTree::succeeder(step("a", 1, Status::Failure))).tick(0.0F), Status::Success);
-    EXPECT_EQ(BehaviorTree(BehaviorTree::failer(step("a", 1, Status::Success))).tick(0.0F), Status::Failure);
+    EXPECT_EQ(BehaviorTree(BehaviorTree::inverter(step("a", 1, BehaviorStatus::Success))).tick(0.0F), BehaviorStatus::Failure);
+    EXPECT_EQ(BehaviorTree(BehaviorTree::inverter(step("a", 2, BehaviorStatus::Success))).tick(0.0F), BehaviorStatus::Running);
+    EXPECT_EQ(BehaviorTree(BehaviorTree::succeeder(step("a", 1, BehaviorStatus::Failure))).tick(0.0F), BehaviorStatus::Success);
+    EXPECT_EQ(BehaviorTree(BehaviorTree::failer(step("a", 1, BehaviorStatus::Success))).tick(0.0F), BehaviorStatus::Failure);
 
-    BehaviorTree three(BehaviorTree::repeater(step("patrol", 1, Status::Success), 3));
-    EXPECT_EQ(three.tick(0.1F), Status::Running);
-    EXPECT_EQ(three.tick(0.1F), Status::Running);
-    EXPECT_EQ(three.tick(0.1F), Status::Success);
+    BehaviorTree three(BehaviorTree::repeater(step("patrol", 1, BehaviorStatus::Success), 3));
+    EXPECT_EQ(three.tick(0.1F), BehaviorStatus::Running);
+    EXPECT_EQ(three.tick(0.1F), BehaviorStatus::Running);
+    EXPECT_EQ(three.tick(0.1F), BehaviorStatus::Success);
 
     int attempts = 0;
     BehaviorTree retry(BehaviorTree::retry(BehaviorTree::condition([&attempts](Blackboard&) { return ++attempts == 3; }), 5));
-    EXPECT_EQ(retry.tick(0.1F), Status::Running);
-    EXPECT_EQ(retry.tick(0.1F), Status::Running);
-    EXPECT_EQ(retry.tick(0.1F), Status::Success);
+    EXPECT_EQ(retry.tick(0.1F), BehaviorStatus::Running);
+    EXPECT_EQ(retry.tick(0.1F), BehaviorStatus::Running);
+    EXPECT_EQ(retry.tick(0.1F), BehaviorStatus::Success);
     BehaviorTree giveUp(BehaviorTree::retry(BehaviorTree::condition([](Blackboard&) { return false; }), 2));
-    EXPECT_EQ(giveUp.tick(0.1F), Status::Running);
-    EXPECT_EQ(giveUp.tick(0.1F), Status::Failure);
+    EXPECT_EQ(giveUp.tick(0.1F), BehaviorStatus::Running);
+    EXPECT_EQ(giveUp.tick(0.1F), BehaviorStatus::Failure);
 
     // A repeater waits while its child runs, and only a finished child counts.
-    BehaviorTree once(BehaviorTree::repeater(step("walk", 2, Status::Success), 1));
-    EXPECT_EQ(once.tick(0.1F), Status::Running);
-    EXPECT_EQ(once.tick(0.1F), Status::Success);
+    BehaviorTree once(BehaviorTree::repeater(step("walk", 2, BehaviorStatus::Success), 1));
+    EXPECT_EQ(once.tick(0.1F), BehaviorStatus::Running);
+    EXPECT_EQ(once.tick(0.1F), BehaviorStatus::Success);
 }
 
 TEST_F(BehaviorTreeTest, TimersFollowTheTreeClock) {
     BehaviorTree wait(BehaviorTree::wait(1.0F));
-    EXPECT_EQ(wait.tick(0.5F), Status::Running);
-    EXPECT_EQ(wait.tick(0.5F), Status::Success);
+    EXPECT_EQ(wait.tick(0.5F), BehaviorStatus::Running);
+    EXPECT_EQ(wait.tick(0.5F), BehaviorStatus::Success);
     EXPECT_DOUBLE_EQ(wait.getTime(), 1.0);
 
-    BehaviorTree cooldown(BehaviorTree::cooldown(step("bark", 1, Status::Success), 1.0F));
-    EXPECT_EQ(cooldown.tick(0.25F), Status::Success);
-    EXPECT_EQ(cooldown.tick(0.25F), Status::Failure);
-    EXPECT_EQ(cooldown.tick(0.5F), Status::Failure);
-    EXPECT_EQ(cooldown.tick(0.25F), Status::Success);
+    BehaviorTree cooldown(BehaviorTree::cooldown(step("bark", 1, BehaviorStatus::Success), 1.0F));
+    EXPECT_EQ(cooldown.tick(0.25F), BehaviorStatus::Success);
+    EXPECT_EQ(cooldown.tick(0.25F), BehaviorStatus::Failure);
+    EXPECT_EQ(cooldown.tick(0.5F), BehaviorStatus::Failure);
+    EXPECT_EQ(cooldown.tick(0.25F), BehaviorStatus::Success);
     EXPECT_EQ(calls.size(), 2U);
 
-    BehaviorTree timeout(BehaviorTree::timeout(step("chase", 10, Status::Success), 0.3F));
-    EXPECT_EQ(timeout.tick(0.2F), Status::Running);
-    EXPECT_EQ(timeout.tick(0.2F), Status::Failure);
-    EXPECT_EQ(timeout.tick(0.2F), Status::Running);
+    BehaviorTree timeout(BehaviorTree::timeout(step("chase", 10, BehaviorStatus::Success), 0.3F));
+    EXPECT_EQ(timeout.tick(0.2F), BehaviorStatus::Running);
+    EXPECT_EQ(timeout.tick(0.2F), BehaviorStatus::Failure);
+    EXPECT_EQ(timeout.tick(0.2F), BehaviorStatus::Running);
 
     cooldown.reset();
-    EXPECT_EQ(cooldown.tick(0.1F), Status::Success);
+    EXPECT_EQ(cooldown.tick(0.1F), BehaviorStatus::Success);
 }
 
 // After twelve days of ticks a float no longer grows by the step of a frame, so a cooldown would never end.
 TEST_F(BehaviorTreeTest, CooldownsEndAfterDaysOfTicks) {
-    BehaviorTree cooldown(BehaviorTree::cooldown(step("bark", 1, Status::Success), 1.0F));
-    EXPECT_EQ(cooldown.tick(1000000.0F), Status::Success);
+    BehaviorTree cooldown(BehaviorTree::cooldown(step("bark", 1, BehaviorStatus::Success), 1.0F));
+    EXPECT_EQ(cooldown.tick(1000000.0F), BehaviorStatus::Success);
 
     int frames = 0;
-    while (cooldown.tick(1.0F / 60.0F) == Status::Failure && frames < 120) {
+    while (cooldown.tick(1.0F / 60.0F) == BehaviorStatus::Failure && frames < 120) {
         ++frames;
     }
 
@@ -121,17 +119,17 @@ TEST_F(BehaviorTreeTest, CooldownsEndAfterDaysOfTicks) {
 }
 
 TEST_F(BehaviorTreeTest, ParallelNodesCountSuccessesAndFailures) {
-    BehaviorTree both(BehaviorTree::parallel({step("walk", 2, Status::Success), step("talk", 3, Status::Success)}, 2));
-    EXPECT_EQ(both.tick(0.1F), Status::Running);
-    EXPECT_EQ(both.tick(0.1F), Status::Running);
-    EXPECT_EQ(both.tick(0.1F), Status::Success);
+    BehaviorTree both(BehaviorTree::parallel({step("walk", 2, BehaviorStatus::Success), step("talk", 3, BehaviorStatus::Success)}, 2));
+    EXPECT_EQ(both.tick(0.1F), BehaviorStatus::Running);
+    EXPECT_EQ(both.tick(0.1F), BehaviorStatus::Running);
+    EXPECT_EQ(both.tick(0.1F), BehaviorStatus::Success);
     // The walk finished on the second tick, so only the talk ran on the third.
     EXPECT_EQ(calls, (std::vector<std::string>{"walk", "talk", "walk", "talk", "talk"}));
 
-    BehaviorTree either(BehaviorTree::parallel({step("a", 1, Status::Failure), step("b", 1, Status::Failure)}, 1));
-    EXPECT_EQ(either.tick(0.1F), Status::Failure);
-    BehaviorTree first(BehaviorTree::parallel({step("a", 1, Status::Success), step("b", 5, Status::Failure)}, 1));
-    EXPECT_EQ(first.tick(0.1F), Status::Success);
+    BehaviorTree either(BehaviorTree::parallel({step("a", 1, BehaviorStatus::Failure), step("b", 1, BehaviorStatus::Failure)}, 1));
+    EXPECT_EQ(either.tick(0.1F), BehaviorStatus::Failure);
+    BehaviorTree first(BehaviorTree::parallel({step("a", 1, BehaviorStatus::Success), step("b", 5, BehaviorStatus::Failure)}, 1));
+    EXPECT_EQ(first.tick(0.1F), BehaviorStatus::Success);
 }
 
 TEST_F(BehaviorTreeTest, LeavesShareTheBlackboard) {
@@ -142,19 +140,19 @@ TEST_F(BehaviorTreeTest, LeavesShareTheBlackboard) {
             core::Variant* distance = board.find("distance");
             if (distance == nullptr) {
                 ADD_FAILURE() << "The blackboard has no distance.";
-                return Status::Failure;
+                return BehaviorStatus::Failure;
             }
 
             *distance = core::Variant::fromNumber(distance->getNumber() - 10.0 * dt);
-            return distance->getNumber() <= 0.0 ? Status::Success : Status::Running;
+            return distance->getNumber() <= 0.0 ? BehaviorStatus::Success : BehaviorStatus::Running;
         }),
     }));
     // clang-format on
-    EXPECT_EQ(tree.tick(1.0F), Status::Failure);
+    EXPECT_EQ(tree.tick(1.0F), BehaviorStatus::Failure);
     tree.getBlackboard().set("target", core::Variant::fromString("player"));
     tree.getBlackboard().set("distance", core::Variant::fromNumber(15.0));
-    EXPECT_EQ(tree.tick(1.0F), Status::Running);
-    EXPECT_EQ(tree.tick(1.0F), Status::Success);
+    EXPECT_EQ(tree.tick(1.0F), BehaviorStatus::Running);
+    EXPECT_EQ(tree.tick(1.0F), BehaviorStatus::Success);
 
     Blackboard& board = tree.getBlackboard();
     const core::Variant* target = board.find("target");
@@ -177,8 +175,8 @@ TEST_F(BehaviorTreeTest, RejectsMalformedTrees) {
     EXPECT_THROW(BehaviorTree(BehaviorTree::parallel({BehaviorTree::wait(1.0F)}, 2)), std::invalid_argument);
     EXPECT_THROW(BehaviorTree(BehaviorTree::repeater(BehaviorTree::wait(1.0F), -1)), std::invalid_argument);
     EXPECT_THROW(BehaviorTree(BehaviorTree::retry(BehaviorTree::wait(1.0F), -2)), std::invalid_argument);
-    EXPECT_EQ(core::EnumNames<BehaviorTree::Status>::fromName("running"), Status::Running);
-    EXPECT_EQ(core::EnumNames<BehaviorTree::Status>::name(Status::Failure), "failure");
+    EXPECT_EQ(core::EnumNames<BehaviorStatus>::fromName("running"), BehaviorStatus::Running);
+    EXPECT_EQ(core::EnumNames<BehaviorStatus>::name(BehaviorStatus::Failure), "failure");
 }
 
 TEST(UtilitySelectorTest, PicksTheOptionWithTheBestScore) {

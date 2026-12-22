@@ -39,6 +39,8 @@ class UtilitySelector final {
 
     // Returns the index of the option. Throws `std::invalid_argument` when a consideration has no input or an empty range.
     std::size_t add(Option option);
+    // Adds a consideration to the option of the index and returns its index in the option. Throws `std::out_of_range` for an index past the options and `std::invalid_argument` for a consideration without an input or with an empty range.
+    std::size_t addConsideration(std::size_t option, Consideration consideration);
 
     // Multiplies the curves of the considerations, makes up for the number of factors so options with many considerations are not punished, and scales by the weight.
     [[nodiscard]] float score(std::size_t index) const;

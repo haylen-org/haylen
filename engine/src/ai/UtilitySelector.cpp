@@ -20,6 +20,16 @@ std::size_t UtilitySelector::add(Option option) {
     return options.size() - 1;
 }
 
+std::size_t UtilitySelector::addConsideration(std::size_t option, Consideration consideration) {
+    Option& found = options.at(option);
+    if (!consideration.input || consideration.minimum == consideration.maximum) {
+        throw std::invalid_argument("A consideration needs an input and a range with two different ends.");
+    }
+
+    found.considerations.push_back(std::move(consideration));
+    return found.considerations.size() - 1;
+}
+
 // The compensation of Dave Mark raises each factor toward 1 by a share that grows with the factor count, so a product of many good factors stays good.
 float UtilitySelector::score(std::size_t index) const {
     const Option& option = options.at(index);

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `986902538061ec0a3469aea9b3d5f9476548c3b0abd9710e235f6d058827880e`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `62027c9eaca8d99fad22e410f5451dc26844f9e637692443a69f137344f73704`.
 #pragma once
 
 #include <array>
@@ -16,8 +16,13 @@
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/ServiceClientBinding.hpp"
 #include "haylen/lua/ServicesClientBinding.hpp"
+#include "haylen/lua/ai/BehaviorNodesClientBinding.hpp"
+#include "haylen/lua/ai/BehaviorTreesClientBinding.hpp"
+#include "haylen/lua/ai/CurveShapesClientBinding.hpp"
 #include "haylen/lua/ai/InfluenceMapsClientBinding.hpp"
 #include "haylen/lua/ai/PerceptionsClientBinding.hpp"
+#include "haylen/lua/ai/StateMachinesClientBinding.hpp"
+#include "haylen/lua/ai/UtilitySelectorsClientBinding.hpp"
 #include "haylen/lua/animation/BlendNodesClientBinding.hpp"
 #include "haylen/lua/animation/TracksClientBinding.hpp"
 #include "haylen/lua/audio/EffectClientBinding.hpp"
@@ -193,6 +198,11 @@ class ContractClients final {
     static void install(lua_State* L) {
         ContractValues::installObject(L, haylen::lua::ai::InfluenceMapsClientBinding::kMetatable, haylen::lua::ai::InfluenceMapsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::ai::PerceptionsClientBinding::kMetatable, haylen::lua::ai::PerceptionsClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::ai::BehaviorNodesClientBinding::kMetatable, haylen::lua::ai::BehaviorNodesClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::ai::CurveShapesClientBinding::kMetatable, haylen::lua::ai::CurveShapesClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::ai::BehaviorTreesClientBinding::kMetatable, haylen::lua::ai::BehaviorTreesClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::ai::StateMachinesClientBinding::kMetatable, haylen::lua::ai::StateMachinesClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::ai::UtilitySelectorsClientBinding::kMetatable, haylen::lua::ai::UtilitySelectorsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::animation::TracksClientBinding::kMetatable, haylen::lua::animation::TracksClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::animation::BlendNodesClientBinding::kMetatable, haylen::lua::animation::BlendNodesClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::audio::MixerClientBinding::kMetatable, haylen::lua::audio::MixerClientBinding::getMethods());

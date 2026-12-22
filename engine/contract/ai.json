@@ -29,6 +29,115 @@
         {"name": "lost", "documentation": "The target left the view and stays remembered where it was last seen."},
         {"name": "forgotten", "documentation": "The target went unsensed for longer than the perception remembers."}
       ]
+    },
+    {
+      "name": "BehaviorStatus",
+      "documentation": "What a node of a behavior tree answers when it ticks.",
+      "values": [
+        {"name": "success", "documentation": "The node did what it does."},
+        {"name": "failure", "documentation": "The node could not do what it does."},
+        {"name": "running", "documentation": "The node goes on at the next tick."}
+      ]
+    }
+  ],
+  "interfaces": [
+    {
+      "name": "BehaviorNode",
+      "documentation": "A kind of node of behavior trees that a plugin adds by name, such as an attack or a patrol, which the trees of every language name in their descriptions with options of their own. Each node of the kind in a tree keeps a block of memory that the tree holds, so the plugin keeps the progress of every node without objects of its own.",
+      "lua": {"reason": "Scripts write the leaves of their trees as functions of the description, which run in the Lua state, so a kind of node that trees find by name is a part of plugins of native code, which scripts name with `ai.node`."},
+      "structs": [
+        {
+          "name": "Step",
+          "documentation": "One tick of one node of the kind, which stays valid for the call alone.",
+          "fields": [
+            {"name": "node", "type": "u64", "documentation": "The key of the node, which `haylen.ai.BehaviorTrees` takes while the node ticks to tick its children and to read and write the blackboard of its tree."},
+            {"name": "options", "type": "variant", "documentation": "The options that the description of the node gives it, or null."},
+            {"name": "memory", "type": "view", "documentation": "The memory of the node, as many bytes as `getMemorySize` asked for, which holds zeros when the tree starts and after every reset of the node."},
+            {"name": "childCount", "type": "u32", "documentation": "How many children the node has."},
+            {"name": "deltaSeconds", "type": "f32", "documentation": "The seconds of the tick."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "getMemorySize",
+          "documentation": "Tells how many bytes of memory each node of the kind keeps in its tree.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [],
+          "returns": {"type": "u32", "documentation": "The bytes of the memory of a node, which may be 0."}
+        },
+        {
+          "name": "tick",
+          "documentation": "Ticks one node of the kind.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "step", "type": "struct<Step>", "documentation": "The node, its options, its memory and the tick."}
+          ],
+          "returns": {"type": "enum<BehaviorStatus>", "documentation": "What the node answers."}
+        }
+      ]
+    },
+    {
+      "name": "CurveShape",
+      "documentation": "A shape of response curves that a plugin adds by name, such as a curve of steps or of a table of points, which the considerations of utility selectors name next to the shapes of the engine. The selector clamps the input and the result to the range from 0 to 1.",
+      "lua": {"reason": "A selector evaluates the curve of every consideration of every option in every choice, which a call across the Lua boundary would make many calls of every frame, so scripts name the shapes of plugins in their considerations."},
+      "structs": [
+        {
+          "name": "Curve",
+          "documentation": "The numbers of a curve, which each shape reads as it needs.",
+          "fields": [
+            {"name": "slope", "type": "f32", "documentation": "The slope of the curve, 1 by default."},
+            {"name": "exponent", "type": "f32", "documentation": "The exponent of the curve, 1 by default."},
+            {"name": "shift", "type": "f32", "documentation": "How far the curve moves along the input, 0 by default."},
+            {"name": "offset", "type": "f32", "documentation": "How far the curve moves along the result, 0 by default."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "evaluate",
+          "documentation": "Turns an input into a utility.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "input", "type": "f32", "documentation": "The input, from 0 to 1."},
+            {"name": "curve", "type": "struct<Curve>", "documentation": "The numbers of the curve."}
+          ],
+          "returns": {"type": "f32", "documentation": "The utility, which the selector clamps from 0 to 1."}
+        }
+      ]
+    },
+    {
+      "name": "MachineState",
+      "documentation": "A state of a state machine of `haylen.ai.StateMachines`, which the machine enters, updates while it is the current state and exits.",
+      "lua": {"reason": "Scripts make their state machines with `ai.newStateMachine`, whose states are tables of functions."},
+      "functions": [
+        {
+          "name": "enter",
+          "documentation": "Runs when the machine enters the state.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": []
+        },
+        {
+          "name": "update",
+          "documentation": "Runs at every update of the machine while the state is current.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "deltaSeconds", "type": "f32", "documentation": "The seconds of the update."}
+          ]
+        },
+        {
+          "name": "exit",
+          "documentation": "Runs when the machine leaves the state.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": []
+        }
+      ]
     }
   ],
   "services": [
@@ -293,6 +402,421 @@
             {"name": "target", "type": "u64", "documentation": "The target."}
           ],
           "returns": {"type": "bool", "documentation": "Whether the perception knew the target."}
+        }
+      ]
+    },
+    {
+      "name": "BehaviorNodes",
+      "kind": "registry",
+      "documentation": "The kinds of nodes of behavior trees that plugins add by name, which the descriptions of trees name as the kind of a node.",
+      "lua": {"module": "haylen.ai"},
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a kind of behavior node under a name until its owner ends or it is removed.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "name", "type": "string", "documentation": "The name of the kind of behavior node, which starts with the id of the plugin and a dot, such as `combat.attack`, and which no other kind of behavior node holds."},
+            {"name": "entry", "type": "object<BehaviorNode>", "documentation": "The kind of behavior node, which stays valid while it is added."},
+            {"name": "owner", "type": "owner", "documentation": "The owner of the kind of behavior node, or 0 for one that stays until it is removed."}
+          ],
+          "returns": {"type": "handle<BehaviorNode>", "documentation": "The handle of the kind of behavior node, which `remove` takes."}
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a kind of behavior node, and a tree that still holds a node of the kind fails at its next tick with a sentence that names the kind.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "entry", "type": "handle<BehaviorNode>", "documentation": "The handle of the kind of behavior node."}
+          ]
+        },
+        {
+          "name": "find",
+          "documentation": "Finds a kind of behavior node by its name.",
+          "thread": "frame",
+          "errors": ["notFound"],
+          "parameters": [
+            {"name": "name", "type": "string", "documentation": "The name of the kind of behavior node."}
+          ],
+          "returns": {"type": "object<BehaviorNode>", "documentation": "The kind of behavior node."}
+        }
+      ]
+    },
+    {
+      "name": "CurveShapes",
+      "kind": "registry",
+      "documentation": "The shapes of response curves that plugins add by name, which the considerations of utility selectors name as their shape.",
+      "lua": {"module": "haylen.ai"},
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a shape of response curves under a name until its owner ends or it is removed.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "name", "type": "string", "documentation": "The name of the shape of response curves, which starts with the id of the plugin and a dot, such as `ballistics.arc`, and which no other shape of response curves holds."},
+            {"name": "entry", "type": "object<CurveShape>", "documentation": "The shape of response curves, which stays valid while it is added."},
+            {"name": "owner", "type": "owner", "documentation": "The owner of the shape of response curves, or 0 for one that stays until it is removed."}
+          ],
+          "returns": {"type": "handle<CurveShape>", "documentation": "The handle of the shape of response curves, which `remove` takes."}
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a shape of response curves, and a selector that still scores with it fails at its next score with a sentence that names the shape.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "entry", "type": "handle<CurveShape>", "documentation": "The handle of the shape of response curves."}
+          ]
+        },
+        {
+          "name": "find",
+          "documentation": "Finds a shape of response curves by its name.",
+          "thread": "frame",
+          "errors": ["notFound"],
+          "parameters": [
+            {"name": "name", "type": "string", "documentation": "The name of the shape of response curves."}
+          ],
+          "returns": {"type": "object<CurveShape>", "documentation": "The shape of response curves."}
+        }
+      ]
+    },
+    {
+      "name": "BehaviorTrees",
+      "kind": "singleton",
+      "documentation": "The behavior trees that plugins make from descriptions and tick by their handles, and the functions that a node of a plugin calls while it ticks to tick its children and to share the values of the blackboard of its tree.",
+      "lua": {"module": "haylen.ai"},
+      "structs": [
+        {
+          "name": "Options",
+          "documentation": "The description of a tree and the values that its blackboard starts with.",
+          "fields": [
+            {"name": "description", "type": "variant", "documentation": "The description of the root of the tree."},
+            {"name": "blackboard", "type": "variant", "documentation": "A map of the values that the blackboard starts with, or null for an empty blackboard."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "create",
+          "documentation": "Makes a tree from a description, kept until it is released or the owner ends. A description is a map with the `kind` of the node, which names a composite, a decorator or `wait` of the engine or a kind of node of `haylen.ai.BehaviorNodes`, its `children` as a list of descriptions, its `count` and `seconds` where its kind takes them, and the `options` that a kind of a plugin reads.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end releases the tree."},
+            {"name": "options", "type": "struct<Options>", "documentation": "The description and the blackboard of the tree."}
+          ],
+          "returns": {"type": "handle<BehaviorTree>", "documentation": "The handle of the tree."}
+        },
+        {
+          "name": "release",
+          "documentation": "Lets go of a tree.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "tree", "type": "handle<BehaviorTree>", "documentation": "The tree."}
+          ]
+        },
+        {
+          "name": "tick",
+          "documentation": "Ticks the root of a tree, which returns to its first child after it finishes.",
+          "thread": "frame",
+          "errors": ["stale", "failed"],
+          "parameters": [
+            {"name": "tree", "type": "handle<BehaviorTree>", "documentation": "The tree."},
+            {"name": "deltaSeconds", "type": "f32", "documentation": "The seconds of the tick."}
+          ],
+          "returns": {"type": "enum<BehaviorStatus>", "documentation": "What the root answers."}
+        },
+        {
+          "name": "reset",
+          "documentation": "Forgets the running children, counters, timers and the memory of the nodes of a tree, keeping its blackboard.",
+          "thread": "frame",
+          "errors": ["stale", "failed"],
+          "parameters": [
+            {"name": "tree", "type": "handle<BehaviorTree>", "documentation": "The tree."}
+          ]
+        },
+        {
+          "name": "getValue",
+          "documentation": "Reads a value of the blackboard of a tree.",
+          "thread": "frame",
+          "errors": ["stale", "notFound"],
+          "parameters": [
+            {"name": "tree", "type": "handle<BehaviorTree>", "documentation": "The tree."},
+            {"name": "key", "type": "string", "documentation": "The key of the value."}
+          ],
+          "returns": {"type": "variant", "documentation": "The value."}
+        },
+        {
+          "name": "setValue",
+          "documentation": "Writes a value of the blackboard of a tree.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "tree", "type": "handle<BehaviorTree>", "documentation": "The tree."},
+            {"name": "key", "type": "string", "documentation": "The key of the value."},
+            {"name": "value", "type": "variant", "documentation": "The value."}
+          ]
+        },
+        {
+          "name": "tickChild",
+          "documentation": "Ticks a child of a node of a plugin while the node ticks.",
+          "thread": "frame",
+          "errors": ["invalid", "failed"],
+          "parameters": [
+            {"name": "node", "type": "u64", "documentation": "The key of the node that ticks, from its step."},
+            {"name": "index", "type": "u32", "documentation": "The index of the child, from 0."},
+            {"name": "deltaSeconds", "type": "f32", "documentation": "The seconds of the tick of the child."}
+          ],
+          "returns": {"type": "enum<BehaviorStatus>", "documentation": "What the child answers."}
+        },
+        {
+          "name": "resetChild",
+          "documentation": "Forgets the progress of a child of a node of a plugin while the node ticks, such as a child that the node stops running.",
+          "thread": "frame",
+          "errors": ["invalid", "failed"],
+          "parameters": [
+            {"name": "node", "type": "u64", "documentation": "The key of the node that ticks, from its step."},
+            {"name": "index", "type": "u32", "documentation": "The index of the child, from 0."}
+          ]
+        },
+        {
+          "name": "getNodeValue",
+          "documentation": "Reads a value of the blackboard of the tree of a node of a plugin while the node ticks.",
+          "thread": "frame",
+          "errors": ["invalid", "notFound"],
+          "parameters": [
+            {"name": "node", "type": "u64", "documentation": "The key of the node that ticks, from its step."},
+            {"name": "key", "type": "string", "documentation": "The key of the value."}
+          ],
+          "returns": {"type": "variant", "documentation": "The value."}
+        },
+        {
+          "name": "setNodeValue",
+          "documentation": "Writes a value of the blackboard of the tree of a node of a plugin while the node ticks.",
+          "thread": "frame",
+          "errors": ["invalid"],
+          "parameters": [
+            {"name": "node", "type": "u64", "documentation": "The key of the node that ticks, from its step."},
+            {"name": "key", "type": "string", "documentation": "The key of the value."},
+            {"name": "value", "type": "variant", "documentation": "The value."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "StateMachines",
+      "kind": "singleton",
+      "documentation": "The state machines that plugins make and drive by their handles, which run one named state at a time.",
+      "lua": {"module": "haylen.ai"},
+      "structs": [
+        {
+          "name": "Options",
+          "documentation": "How a machine starts.",
+          "fields": [
+            {"name": "initial", "type": "string", "documentation": "The state that the machine enters at its first update when no change came before it, or empty for a machine that waits for its first change."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "create",
+          "documentation": "Makes a machine without states, kept until it is released or the owner ends.",
+          "thread": "frame",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end releases the machine."},
+            {"name": "options", "type": "struct<Options>", "documentation": "The first state of the machine."}
+          ],
+          "returns": {"type": "handle<StateMachine>", "documentation": "The handle of the machine."}
+        },
+        {
+          "name": "release",
+          "documentation": "Lets go of a machine.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "machine", "type": "handle<StateMachine>", "documentation": "The machine."}
+          ]
+        },
+        {
+          "name": "addState",
+          "documentation": "Adds a state to a machine, which stays while the machine lives.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "machine", "type": "handle<StateMachine>", "documentation": "The machine."},
+            {"name": "name", "type": "string", "documentation": "The name of the state, which no other state of the machine holds."},
+            {"name": "state", "type": "object<MachineState>", "documentation": "The state, which stays valid while the machine lives."}
+          ]
+        },
+        {
+          "name": "change",
+          "documentation": "Leaves the current state and enters the state of the name, after the change that runs, in the order of the requests.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "failed"],
+          "parameters": [
+            {"name": "machine", "type": "handle<StateMachine>", "documentation": "The machine."},
+            {"name": "name", "type": "string", "documentation": "The name of a state of the machine."}
+          ]
+        },
+        {
+          "name": "update",
+          "documentation": "Updates the current state of a machine.",
+          "thread": "frame",
+          "errors": ["stale", "failed"],
+          "parameters": [
+            {"name": "machine", "type": "handle<StateMachine>", "documentation": "The machine."},
+            {"name": "deltaSeconds", "type": "f32", "documentation": "The seconds of the update."}
+          ]
+        },
+        {
+          "name": "getCurrent",
+          "documentation": "Tells the current state of a machine, which is empty until its first change.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "machine", "type": "handle<StateMachine>", "documentation": "The machine."}
+          ],
+          "returns": {"type": "string", "documentation": "The name of the current state."}
+        },
+        {
+          "name": "getPrevious",
+          "documentation": "Tells the state that a machine left last, which is empty until its second change.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "machine", "type": "handle<StateMachine>", "documentation": "The machine."}
+          ],
+          "returns": {"type": "string", "documentation": "The name of the previous state."}
+        },
+        {
+          "name": "getElapsed",
+          "documentation": "Tells the seconds that a machine spent in its current state.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "machine", "type": "handle<StateMachine>", "documentation": "The machine."}
+          ],
+          "returns": {"type": "f32", "documentation": "The seconds in the current state."}
+        }
+      ]
+    },
+    {
+      "name": "UtilitySelectors",
+      "kind": "singleton",
+      "documentation": "The utility selectors that plugins make and drive by their handles, which score each option by the product of its considerations and choose the best one. The plugin sets the input of each consideration before it scores.",
+      "lua": {"module": "haylen.ai"},
+      "structs": [
+        {
+          "name": "Options",
+          "documentation": "How a selector chooses.",
+          "fields": [
+            {"name": "tolerance", "type": "f32", "documentation": "With 0 the selector chooses the best option, and above 0 up to 1 it chooses at random, weighted by score, among the options that score at least `tolerance` times the best score, which makes agents less predictable."},
+            {"name": "seed", "type": "u64", "documentation": "The seed of the random choices, so a selector chooses the same way on every machine."}
+          ]
+        },
+        {
+          "name": "Consideration",
+          "documentation": "A consideration of an option, whose input runs from `minimum` to `maximum` before its curve.",
+          "fields": [
+            {"name": "name", "type": "string", "documentation": "The name of the consideration, such as `distance`."},
+            {"name": "minimum", "type": "f32", "documentation": "The input that maps to 0."},
+            {"name": "maximum", "type": "f32", "documentation": "The input that maps to 1, which differs from the minimum."},
+            {"name": "shape", "type": "string", "documentation": "The shape of the curve, `linear`, `polynomial`, `logistic`, `logit` or `normal`, or the name of a shape of `haylen.ai.CurveShapes`."},
+            {"name": "curve", "type": "struct<CurveShape.Curve>", "documentation": "The numbers of the curve."}
+          ]
+        },
+        {
+          "name": "Choice",
+          "documentation": "The option that a selector chose.",
+          "fields": [
+            {"name": "found", "type": "bool", "documentation": "Whether an option scored above 0."},
+            {"name": "option", "type": "u32", "documentation": "The index of the option."},
+            {"name": "score", "type": "f32", "documentation": "The score of the option."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "create",
+          "documentation": "Makes a selector without options, kept until it is released or the owner ends.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end releases the selector."},
+            {"name": "options", "type": "struct<Options>", "documentation": "How the selector chooses."}
+          ],
+          "returns": {"type": "handle<UtilitySelector>", "documentation": "The handle of the selector."}
+        },
+        {
+          "name": "release",
+          "documentation": "Lets go of a selector.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "selector", "type": "handle<UtilitySelector>", "documentation": "The selector."}
+          ]
+        },
+        {
+          "name": "addOption",
+          "documentation": "Adds an option to a selector.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "selector", "type": "handle<UtilitySelector>", "documentation": "The selector."},
+            {"name": "name", "type": "string", "documentation": "The name of the option, such as `attack`."},
+            {"name": "weight", "type": "f32", "documentation": "The weight that scales the score of the option, 1 for most options."}
+          ],
+          "returns": {"type": "u32", "documentation": "The index of the option, from 0."}
+        },
+        {
+          "name": "addConsideration",
+          "documentation": "Adds a consideration to an option of a selector, whose input is 0 until the plugin sets it.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "notFound", "unsupported"],
+          "parameters": [
+            {"name": "selector", "type": "handle<UtilitySelector>", "documentation": "The selector."},
+            {"name": "option", "type": "u32", "documentation": "The index of the option."},
+            {"name": "consideration", "type": "struct<Consideration>", "documentation": "The consideration."}
+          ],
+          "returns": {"type": "u32", "documentation": "The index of the consideration in its option, from 0."}
+        },
+        {
+          "name": "setInput",
+          "documentation": "Sets the input of a consideration, which the next score reads.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "selector", "type": "handle<UtilitySelector>", "documentation": "The selector."},
+            {"name": "option", "type": "u32", "documentation": "The index of the option."},
+            {"name": "consideration", "type": "u32", "documentation": "The index of the consideration in its option."},
+            {"name": "value", "type": "f32", "documentation": "The input."}
+          ]
+        },
+        {
+          "name": "score",
+          "documentation": "Scores an option by its considerations and its weight.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "failed"],
+          "parameters": [
+            {"name": "selector", "type": "handle<UtilitySelector>", "documentation": "The selector."},
+            {"name": "option", "type": "u32", "documentation": "The index of the option."}
+          ],
+          "returns": {"type": "f32", "documentation": "The score, from 0."}
+        },
+        {
+          "name": "choose",
+          "documentation": "Chooses an option by the tolerance of the selector, where earlier options win ties of the best score.",
+          "thread": "frame",
+          "errors": ["stale", "failed"],
+          "parameters": [
+            {"name": "selector", "type": "handle<UtilitySelector>", "documentation": "The selector."}
+          ],
+          "returns": {"type": "struct<Choice>", "documentation": "The chosen option, or a choice that found none when every option scores 0."}
         }
       ]
     }

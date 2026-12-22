@@ -85,6 +85,7 @@ A node description is a plain table. Its `kind` names the node. Depending on the
 | `'cooldown'`, `'timeout'` | `kind`, `children` with one child, `seconds` |
 | `'wait'` | `kind`, `seconds` |
 | `'condition'`, `'action'` | `kind`, `fn` |
+| The name of a kind that a plugin added, such as `'combat.attack'` | `kind`, `options`, `children` |
 
 The `count` of a parallel node is the number of successes that it needs. A `count` or `seconds` that a description leaves out counts as `0`. Any other key, such as a misspelled `second`, makes `ai.newBehaviorTree` raise `Unknown option "<key>".`. The decorators `'inverter'`, `'succeeder'`, `'failer'`, `'repeater'`, `'retry'`, `'cooldown'` and `'timeout'` need exactly one child, or `ai.newBehaviorTree` raises `A behavior tree decorator needs exactly one child.`.
 
@@ -311,13 +312,27 @@ local aim = ai.action(function(board, dt)
 end)
 ```
 
+#### ai.node(name, options, children)
+
+Returns the description of a node of a kind that a plugin added under the string `name`, such as `'combat.attack'`, which runs in the native code of the plugin. The value `options` is optional and holds what the kind reads, such as a table of numbers and strings, and the table `children` is optional and lists the descriptions of the children that the node ticks as it needs. A name without a dot raises `The kind of a node of a plugin is its name, which starts with the id of the plugin and a dot, such as "combat.attack".`, and a tree whose description names a kind that no plugin added raises `No kind of behavior node is named "<name>". Add the plugin that adds it to the app.`. A node of a plugin shares the values of the blackboard of the engine, which [`tree:getValue`](#treegetvaluekey) and [`tree:setValue`](#treesetvaluekey-value) read and write, apart from the table of the leaves of the script, as [kinds of nodes and shapes of curves](../core/ai.md#kinds-of-nodes-and-shapes-of-curves) describes.
+
+```lua
+local ai = require('haylen.ai')
+
+local guard = ai.newBehaviorTree(ai.selector({
+    ai.node('combat.attack', {range = 4}),
+    ai.node('guards.patrol', nil, {ai.wait(2)}),
+}))
+guard:setValue('target', 7)
+```
+
 #### ai.newBehaviorTree(root, blackboard)
 
 Builds a [`BehaviorTree`](#behaviortree) from the node description `root` and returns it. The table `blackboard` is optional and defaults to a new empty table. The same description may appear in several places of a tree. Each place becomes a node of its own, with its own progress.
 
 A description that breaks the rules raises one of these errors, and no tree is built.
 
-- A `kind` that is missing or unknown raises `Unknown behavior tree node "<kind>". The kind of a node is "sequence", "selector", "parallel", "inverter", "succeeder", "failer", "repeater", "retry", "cooldown", "timeout", "wait", "condition" or "action".`.
+- A `kind` that is missing or unknown raises `Unknown behavior tree node "<kind>". The kind of a node is "sequence", "selector", "parallel", "inverter", "succeeder", "failer", "repeater", "retry", "cooldown", "timeout", "wait", "condition", "action", or the name of a kind that a plugin added, such as "combat.attack".`.
 - A key that the kind does not take raises `Unknown option "<key>".`, and a key that is not a string, such as children written straight into the description, raises `Option tables only accept string keys.`.
 - A `count` or `seconds` of the wrong type raises `The option "<key>" of "newBehaviorTree" is invalid: <reason>.`.
 - A leaf without a function raises `A behavior tree leaf needs a function in "fn", not <type>.`.
@@ -402,7 +417,7 @@ The table `curve` of a consideration shapes the mapped input, called `x` below, 
 
 | Curve key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `shape` | string | `'linear'` | One of the shapes below. |
+| `shape` | string | `'linear'` | One of the shapes below, or the name of a shape that a plugin added, such as `'ballistics.arc'`. |
 | `slope` | number | `1` | How steep the curve is. A negative slope makes the curve fall instead of rise. |
 | `exponent` | number | `1` | The power of a polynomial, the height of a logistic curve or how narrow the bell of a normal curve is. |
 | `shift` | number | `0` | Moves the curve along `x`. |
@@ -416,7 +431,7 @@ The table `curve` of a consideration shapes the mapped input, called `x` below, 
 | `'logit'` | `slope * ln((x - shift) / (1 - x + shift)) / 5 + 0.5 + offset`, an S curve on its side. The value `x - shift` stays just inside 0 and 1, where the logarithm would be infinite. |
 | `'normal'` | `slope * e ^ (-exponent * (x - shift) ^ 2) + offset`, a bell around the shift. |
 
-The factor is clamped between 0 and 1. An unknown shape raises `The option "shape" of "newUtilitySelector" is invalid: unknown value '<shape>'.`. A curve key of the wrong type raises the same kind of message for that key.
+A shape that a plugin added runs in the native code of the plugin with the numbers of the curve, as [kinds of nodes and shapes of curves](../core/ai.md#kinds-of-nodes-and-shapes-of-curves) describes. The factor is clamped between 0 and 1. An unknown shape raises `Unknown curve shape "<shape>". A shape is "linear", "polynomial", "logistic", "logit", "normal" or the name of a shape that a plugin added, such as "ballistics.arc".`, and the name of a shape that no plugin added raises `No shape of response curves is named "<shape>". Add the plugin that adds it to the app.`. A curve key of the wrong type raises `The option "<key>" of "newUtilitySelector" is invalid: <reason>.`.
 
 ```lua
 local ai = require('haylen.ai')
@@ -679,6 +694,30 @@ patrol:tick(2)
 -- The guard heard a noise, so the patrol starts over.
 patrol:reset()
 print(patrol:tick(2)) -- running
+```
+
+### tree:getValue(key)
+
+Returns the value of the string `key` in the blackboard of the engine, which the nodes of plugins read and write, or `nil` when it holds none. The blackboard of the engine holds booleans, numbers, strings, vectors, colors and tables of them, and it is not the table of `tree.blackboard`, which only the leaves of the script receive.
+
+```lua
+local ai = require('haylen.ai')
+
+local tree = ai.newBehaviorTree(ai.node('guards.patrol'))
+tree:tick(0.1)
+print(tree:getValue('waypoint')) -- 1
+```
+
+### tree:setValue(key, value)
+
+Writes `value` under the string `key` in the blackboard of the engine, and `nil` removes the key. A value that the blackboard cannot hold, such as a function, raises the error of the value.
+
+```lua
+local ai = require('haylen.ai')
+
+local tree = ai.newBehaviorTree(ai.node('combat.attack', {range = 4}))
+tree:setValue('target', 7)
+tree:setValue('target', nil)
 ```
 
 ### Tree properties
@@ -1046,8 +1085,14 @@ Forget one target, which returns whether the perception knew it, or every target
 | `The state machine has no state named "<name>".` | The method `machine:change` names an unknown state. |
 | `The state machine has no event "<name>". Its only event is "change".` | The event of `machine:on` is not `'change'`. |
 | `bad argument #3 to 'newindex' (table expected, got <type>)` | A value other than a table was assigned to `tree.blackboard`. |
-| `Unknown behavior tree node "<kind>". The kind of a node is "sequence", "selector", "parallel", "inverter", "succeeder", "failer", "repeater", "retry", "cooldown", "timeout", "wait", "condition" or "action".` | A node description has no `kind` or an unknown one. |
+| `Unknown behavior tree node "<kind>". The kind of a node is "sequence", "selector", "parallel", "inverter", "succeeder", "failer", "repeater", "retry", "cooldown", "timeout", "wait", "condition", "action", or the name of a kind that a plugin added, such as "combat.attack".` | A node description has no `kind` or an unknown one. |
 | `A behavior tree leaf needs a function in "fn", not <type>.` | A condition or action description has no function. |
+| `The kind of a node of a plugin is its name, which starts with the id of the plugin and a dot, such as "combat.attack".` | The name of `ai.node` has no dot. |
+| `No kind of behavior node is named "<name>". Add the plugin that adds it to the app.` | A description names a kind with a dot that no plugin added. |
+| `The kind of behavior node "<name>" left its registry while a behavior tree still held a node of it. Remove a kind of behavior node once the trees that hold its nodes ended.` | A tree ticked a node whose kind the plugin removed. |
+| `Unknown curve shape "<shape>". A shape is "linear", "polynomial", "logistic", "logit", "normal" or the name of a shape that a plugin added, such as "ballistics.arc".` | A curve names a shape without a dot that the engine lacks. |
+| `No shape of response curves is named "<shape>". Add the plugin that adds it to the app.` | A curve names a shape with a dot that no plugin added. |
+| `The shape of response curves "<shape>" left its registry while a curve still scored with it. Remove a shape once the selectors that score with it ended.` | A selector scored with a shape that the plugin removed. |
 | `A behavior tree decorator needs exactly one child.` | A decorator description has no child or several. |
 | `A parallel node needs between one success and as many successes as it has children.` | The `successes` of `ai.parallel`, or the `count` of a parallel description, is below 1 or above the number of children. |
 | `A repeater or a retry needs a count of 0 or more, where 0 repeats it without end.` | The `count` of `ai.repeater`, `ai.retry` or their descriptions is negative. |
@@ -1071,7 +1116,7 @@ Forget one target, which returns whether the perception knew it, or every target
 | `bad argument #5 to 'stamp' (unknown value '<falloff>')` | The falloff of `map:stamp` is unknown. |
 | `Only influence maps of the same size add up.` | The maps of `map:add` have different numbers of columns or rows. |
 | `The cell (<column>, <row>) is outside the influence map, whose columns go from 0 to <last column> and rows from 0 to <last row>.` | The methods `map:get` or `map:set` name a cell outside the map. |
-| `The option "<key>" of "<function>" is invalid: <reason>.` | A key of a description, an option, a consideration, a curve or the options of `ai.newInfluenceMap` has the wrong type, or a curve has an unknown shape. |
+| `The option "<key>" of "<function>" is invalid: <reason>.` | A key of a description, an option, a consideration, a curve or the options of `ai.newInfluenceMap` has the wrong type. |
 | `Unknown option "<key>".` | A description, an option, a consideration, a curve, the options of `ai.newInfluenceMap` or of `ai.newPerception` or a stimulus hold a key that they do not take. |
 | `The option "forgetAfter" of a perception must be a finite number of seconds of at least 0.` | The `forgetAfter` of a perception is negative or not finite. |
 | `The option "maxRecords" of a perception must be a whole number from 1 to 4096.` | The `maxRecords` of a perception is out of range. |

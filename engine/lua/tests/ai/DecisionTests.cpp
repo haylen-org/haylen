@@ -1,7 +1,15 @@
 #include <gtest/gtest.h>
 
+#include <cstdint>
 #include <string>
 
+#include "haylen/ai/BehaviorNodeProvider.hpp"
+#include "haylen/ai/BehaviorNodesClient.hpp"
+#include "haylen/ai/BehaviorTreesClient.hpp"
+#include "haylen/ai/CurveShapeProvider.hpp"
+#include "haylen/ai/CurveShapesClient.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/Variant.hpp"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::ai {
@@ -15,6 +23,32 @@ class DecisionTest : public ::testing::Test {
     std::string lua(const std::string& source) {
         return fixture.lua(source);
     }
+
+    // A kind of behavior node of a plugin that writes the value of its option `mark` under `seen` in the blackboard and answers what its first child answers.
+    class Marker final : public haylen::ai::BehaviorNodeProvider {
+      public:
+        explicit Marker(haylen::ai::BehaviorTreesClient service) noexcept : trees(service) {}
+
+        [[nodiscard]] std::uint32_t getMemorySize() override {
+            return 0;
+        }
+
+        [[nodiscard]] haylen::ai::BehaviorStatus tick(const haylen::ai::BehaviorNodeClient::Step& step) override {
+            trees.setNodeValue(step.node, "seen", *step.options.find("mark"));
+            return trees.tickChild(step.node, 0, step.deltaSeconds);
+        }
+
+      private:
+        haylen::ai::BehaviorTreesClient trees;
+    };
+
+    // A shape of response curves of a plugin that gives every input the utility of a half.
+    class Half final : public haylen::ai::CurveShapeProvider {
+      public:
+        [[nodiscard]] float evaluate(float, const haylen::ai::CurveShapeClient::Curve&) override {
+            return 0.5F;
+        }
+    };
 
     test::LuaFixture fixture;
 };
@@ -91,7 +125,7 @@ TEST_F(DecisionTest, RejectsDescriptionsWithKeysTheirKindDoesNotHave) {
     EXPECT_NE(lua("ai.newBehaviorTree({kind = 'action', fn = function() end, count = 2})").find("Unknown option \"count\"."), std::string::npos);
     EXPECT_NE(lua("ai.newBehaviorTree({kind = 'sequence', children = {}, seconds = 1})").find("Unknown option \"seconds\"."), std::string::npos);
     EXPECT_NE(lua("ai.newBehaviorTree({kind = 'wait', seconds = 'long'})").find("The option \"seconds\""), std::string::npos);
-    EXPECT_NE(lua("ai.newBehaviorTree({kind = 'loop'})").find("Unknown behavior tree node \"loop\". The kind of a node is \"sequence\", \"selector\", \"parallel\", \"inverter\", \"succeeder\", \"failer\", \"repeater\", \"retry\", \"cooldown\", \"timeout\", \"wait\", \"condition\" or \"action\"."), std::string::npos);
+    EXPECT_NE(lua("ai.newBehaviorTree({kind = 'loop'})").find("Unknown behavior tree node \"loop\". The kind of a node is \"sequence\", \"selector\", \"parallel\", \"inverter\", \"succeeder\", \"failer\", \"repeater\", \"retry\", \"cooldown\", \"timeout\", \"wait\", \"condition\", \"action\", or the name of a kind that a plugin added, such as \"combat.attack\"."), std::string::npos);
     EXPECT_NE(lua("ai.newBehaviorTree({})").find("Unknown behavior tree node \"nil\"."), std::string::npos);
     EXPECT_NE(lua("ai.newBehaviorTree({kind = 'condition'})").find("A behavior tree leaf needs a function in \"fn\", not nil."), std::string::npos);
     EXPECT_EQ(lua("return ai.newBehaviorTree({kind = 'wait', seconds = 1}):tick(1)"), "success");
@@ -131,7 +165,7 @@ TEST_F(DecisionTest, ChoosesByUtility) {
     EXPECT_EQ(lua("return table.concat(brain.options, ',')"), "attack,flee");
     EXPECT_EQ(lua("bot.health = 100 bot.distance = 200 return tostring(brain:choose(bot))"), "nil");
     EXPECT_NE(lua("brain:score('sleep', bot)").find("unknown option"), std::string::npos);
-    EXPECT_NE(lua("ai.newUtilitySelector({{name = 'x', considerations = {{input = function() return 0 end, curve = {shape = 'wave'}}}}})").find("unknown value 'wave'"), std::string::npos);
+    EXPECT_NE(lua("ai.newUtilitySelector({{name = 'x', considerations = {{input = function() return 0 end, curve = {shape = 'wave'}}}}})").find("Unknown curve shape \"wave\"."), std::string::npos);
     EXPECT_NE(lua("ai.newUtilitySelector({{name = 'x', considerations = {{input = function() return 'high' end}}}}):choose({})").find("A utility input must return a number, not string."), std::string::npos);
     EXPECT_NE(lua("ai.newUtilitySelector({'attack'})").find("An option of a utility selector must be a table, not string."), std::string::npos);
     EXPECT_NE(lua("ai.newUtilitySelector({{name = 'x'}})").find("The \"considerations\" of an option of a utility selector must be a table, not nil."), std::string::npos);
@@ -179,6 +213,27 @@ TEST_F(DecisionTest, SpreadsInfluence) {
     EXPECT_NE(lua("ai.newInfluenceMap({columns = 0, rows = 1})").find("at least one cell"), std::string::npos);
     EXPECT_NE(lua("ai.newInfluenceMap({columns = 1, rows = 1, cellSize = 0 / 0})").find("An influence map needs at least one cell on each side and a finite cell size above 0."), std::string::npos);
     EXPECT_NE(lua("ai.newInfluenceMap({columns = 1, rows = 1, cellSize = math.huge})").find("finite cell size above 0"), std::string::npos);
+}
+
+// A tree of a script names the kinds of nodes of plugins with their options and children, whose nodes share the blackboard of the engine with the script, and a consideration names the shapes of plugins.
+TEST_F(DecisionTest, NamesTheKindsOfNodesAndTheShapesOfCurvesThatPluginsAdd) {
+    core::Engine& engine = fixture.engine();
+    Marker marker(engine.getClient<haylen::ai::BehaviorTreesClient>());
+    Half half;
+    (void)engine.getClient<haylen::ai::BehaviorNodesClient>().add("test.marker", marker.getClient(), 0);
+    (void)engine.getClient<haylen::ai::CurveShapesClient>().add("test.half", half.getClient(), 0);
+
+    fixture.runLua("tree = ai.newBehaviorTree(ai.sequence({ai.node('test.marker', {mark = 'wall'}, {ai.action(function() return 'running' end)})}))");
+    EXPECT_EQ(lua("return tostring(tree:getValue('seen')) .. ' ' .. tree:tick(0)"), "nil running");
+    EXPECT_EQ(lua("return tree:getValue('seen')"), "wall");
+    EXPECT_EQ(lua("tree:setValue('seen', nil) return tostring(tree:getValue('seen'))"), "nil");
+    EXPECT_NE(lua("ai.newBehaviorTree(ai.node('test.missing'))").find("No kind of behavior node is named \"test.missing\"."), std::string::npos);
+    EXPECT_NE(lua("ai.node('marker')").find("The kind of a node of a plugin is its name"), std::string::npos);
+    EXPECT_NE(lua("ai.newBehaviorTree({kind = 'test.marker', fn = print})").find("Unknown option \"fn\"."), std::string::npos);
+
+    fixture.runLua("brain = ai.newUtilitySelector({{name = 'rest', considerations = {{name = 'calm', input = function() return 0.9 end, curve = {shape = 'test.half'}}}}})");
+    EXPECT_EQ(lua("local name, score = brain:choose() return name .. ' ' .. score"), "rest 0.5");
+    EXPECT_NE(lua("ai.newUtilitySelector({{name = 'x', considerations = {{input = function() return 0 end, curve = {shape = 'test.wave'}}}}})").find("No shape of response curves is named \"test.wave\"."), std::string::npos);
 }
 
 } // namespace haylen::lua::ai

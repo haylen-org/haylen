@@ -3,10 +3,19 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <stdexcept>
 
 namespace haylen::ai {
 
-float ResponseCurve::evaluate(float input) const noexcept {
+float ResponseCurve::evaluate(float input) const {
+    if (shape == Shape::Added) {
+        if (!addedShape) {
+            throw std::logic_error("A response curve of an added shape needs the function of its shape.");
+        }
+
+        return std::clamp(addedShape(std::clamp(input, 0.0F, 1.0F), *this), 0.0F, 1.0F);
+    }
+
     const float x = std::clamp(input, 0.0F, 1.0F) - shift;
     float value = 0.0F;
     switch (shape) {
@@ -27,6 +36,8 @@ float ResponseCurve::evaluate(float input) const noexcept {
     }
     case Shape::Normal:
         value = slope * std::exp(-exponent * x * x) + offset;
+        break;
+    case Shape::Added:
         break;
     }
     return std::clamp(value, 0.0F, 1.0F);

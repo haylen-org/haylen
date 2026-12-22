@@ -218,13 +218,17 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/spatial/Spatial3DPlugin.cpp
   src/ai/AiPlugin.cpp
   src/ai/BehaviorTree.cpp
+  src/ai/BehaviorTreesService.cpp
   src/ai/InfluenceMap.cpp
   src/ai/InfluenceMapsService.cpp
   src/ai/Perception.cpp
   src/ai/PerceptionsService.cpp
+  src/ai/PluginBehavior.cpp
   src/ai/ResponseCurve.cpp
   src/ai/StateMachine.cpp
+  src/ai/StateMachinesService.cpp
   src/ai/UtilitySelector.cpp
+  src/ai/UtilitySelectorsService.cpp
   src/animation/AnimationPlugin.cpp
   src/animation/Playhead.cpp
   src/animation/StateGraph.cpp

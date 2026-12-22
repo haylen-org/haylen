@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <format>
 #include <stdexcept>
 #include <utility>
 
@@ -65,13 +66,33 @@ BehaviorTree::Node BehaviorTree::action(ActionFunction function) {
     return {.kind = Kind::Action, .action = std::move(function)};
 }
 
+BehaviorTree::Node BehaviorTree::added(BehaviorFactory factory, std::vector<Node> children) {
+    return {.kind = Kind::Added, .children = std::move(children), .behavior = std::move(factory)};
+}
+
+std::uint32_t BehaviorTree::Children::at(std::size_t index) const {
+    if (index >= indices.size()) {
+        throw std::out_of_range(std::format("The node of a behavior tree asked for its child {}, while it has {} children.", index, indices.size()));
+    }
+
+    return indices[index];
+}
+
+BehaviorStatus BehaviorTree::Children::tick(std::size_t index, float deltaSeconds) {
+    return tree.run(at(index), deltaSeconds);
+}
+
+void BehaviorTree::Children::reset(std::size_t index) {
+    tree.resetNode(at(index));
+}
+
 BehaviorTree::BehaviorTree(Node root) {
     compile(std::move(root));
 }
 
 // Nodes are stored depth first, so the root comes first and every child after its parent.
 std::uint32_t BehaviorTree::compile(Node node) {
-    const bool decorator = node.kind != Kind::Sequence && node.kind != Kind::Selector && node.kind != Kind::Parallel && node.kind != Kind::Wait && node.kind != Kind::Condition && node.kind != Kind::Action;
+    const bool decorator = node.kind != Kind::Sequence && node.kind != Kind::Selector && node.kind != Kind::Parallel && node.kind != Kind::Wait && node.kind != Kind::Condition && node.kind != Kind::Action && node.kind != Kind::Added;
     if (decorator && node.children.size() != 1) {
         throw std::invalid_argument("A behavior tree decorator needs exactly one child.");
     }
@@ -88,8 +109,20 @@ std::uint32_t BehaviorTree::compile(Node node) {
         throw std::invalid_argument("A repeater or a retry needs a count of 0 or more, where 0 repeats it without end.");
     }
 
+    std::unique_ptr<Behavior> behavior;
+    if (node.kind == Kind::Added) {
+        if (!node.behavior) {
+            throw std::invalid_argument("A behavior tree node of an added kind needs a factory of its behavior.");
+        }
+
+        behavior = node.behavior();
+        if (!behavior) {
+            throw std::invalid_argument("The factory of a behavior tree node of an added kind made no behavior.");
+        }
+    }
+
     const auto index = static_cast<std::uint32_t>(nodes.size());
-    nodes.push_back({.kind = node.kind, .action = std::move(node.action), .condition = std::move(node.condition), .count = node.count, .seconds = node.seconds});
+    nodes.push_back({.kind = node.kind, .action = std::move(node.action), .condition = std::move(node.condition), .behavior = std::move(behavior), .count = node.count, .seconds = node.seconds});
     std::vector<std::uint32_t> children;
     for (Node& child : node.children) {
         children.push_back(compile(std::move(child)));
@@ -99,7 +132,7 @@ std::uint32_t BehaviorTree::compile(Node node) {
     return index;
 }
 
-BehaviorTree::Status BehaviorTree::tick(float deltaSeconds) {
+BehaviorStatus BehaviorTree::tick(float deltaSeconds) {
     if (ticking) {
         throw std::logic_error("The behavior tree is already ticking.");
     }
@@ -128,7 +161,7 @@ void BehaviorTree::reset() {
         nodes[index].readyAt = 0.0;
     }
 
-    status = Status::Success;
+    status = BehaviorStatus::Success;
 }
 
 void BehaviorTree::resetNode(std::uint32_t index) {
@@ -137,31 +170,34 @@ void BehaviorTree::resetNode(std::uint32_t index) {
     node.finished = 0;
     node.elapsed = 0.0F;
     node.results.clear();
+    if (node.behavior) {
+        node.behavior->reset();
+    }
 
     for (const std::uint32_t child : node.children) {
         resetNode(child);
     }
 }
 
-BehaviorTree::Status BehaviorTree::runParallel(State& node, float deltaSeconds) {
+BehaviorStatus BehaviorTree::runParallel(State& node, float deltaSeconds) {
     if (node.results.size() != node.children.size()) {
-        node.results.assign(node.children.size(), Status::Running);
+        node.results.assign(node.children.size(), BehaviorStatus::Running);
     }
 
     int successes = 0;
     int failures = 0;
     for (std::size_t child = 0; child < node.children.size(); ++child) {
-        if (node.results[child] == Status::Running) {
+        if (node.results[child] == BehaviorStatus::Running) {
             node.results[child] = run(node.children[child], deltaSeconds);
         }
 
-        successes += node.results[child] == Status::Success ? 1 : 0;
-        failures += node.results[child] == Status::Failure ? 1 : 0;
+        successes += node.results[child] == BehaviorStatus::Success ? 1 : 0;
+        failures += node.results[child] == BehaviorStatus::Failure ? 1 : 0;
     }
 
     const bool succeeded = successes >= node.count;
     if (!succeeded && failures <= static_cast<int>(node.children.size()) - node.count) {
-        return Status::Running;
+        return BehaviorStatus::Running;
     }
 
     for (const std::uint32_t child : node.children) {
@@ -169,18 +205,18 @@ BehaviorTree::Status BehaviorTree::runParallel(State& node, float deltaSeconds) 
     }
 
     node.results.clear();
-    return succeeded ? Status::Success : Status::Failure;
+    return succeeded ? BehaviorStatus::Success : BehaviorStatus::Failure;
 }
 
-BehaviorTree::Status BehaviorTree::run(std::uint32_t index, float deltaSeconds) {
+BehaviorStatus BehaviorTree::run(std::uint32_t index, float deltaSeconds) {
     State& node = nodes[index];
     switch (node.kind) {
     case Kind::Sequence:
     case Kind::Selector: {
-        const Status stop = node.kind == Kind::Sequence ? Status::Failure : Status::Success;
+        const BehaviorStatus stop = node.kind == Kind::Sequence ? BehaviorStatus::Failure : BehaviorStatus::Success;
         while (node.current < node.children.size()) {
-            const Status result = run(node.children[node.current], deltaSeconds);
-            if (result == Status::Running) {
+            const BehaviorStatus result = run(node.children[node.current], deltaSeconds);
+            if (result == BehaviorStatus::Running) {
                 return result;
             }
 
@@ -193,26 +229,26 @@ BehaviorTree::Status BehaviorTree::run(std::uint32_t index, float deltaSeconds) 
         }
 
         node.current = 0;
-        return stop == Status::Failure ? Status::Success : Status::Failure;
+        return stop == BehaviorStatus::Failure ? BehaviorStatus::Success : BehaviorStatus::Failure;
     }
     case Kind::Parallel:
         return runParallel(node, deltaSeconds);
     case Kind::Inverter: {
-        const Status result = run(node.children.front(), deltaSeconds);
-        return result == Status::Running ? result : (result == Status::Success ? Status::Failure : Status::Success);
+        const BehaviorStatus result = run(node.children.front(), deltaSeconds);
+        return result == BehaviorStatus::Running ? result : (result == BehaviorStatus::Success ? BehaviorStatus::Failure : BehaviorStatus::Success);
     }
     case Kind::Succeeder:
     case Kind::Failer: {
-        const Status result = run(node.children.front(), deltaSeconds);
-        return result == Status::Running ? result : (node.kind == Kind::Succeeder ? Status::Success : Status::Failure);
+        const BehaviorStatus result = run(node.children.front(), deltaSeconds);
+        return result == BehaviorStatus::Running ? result : (node.kind == Kind::Succeeder ? BehaviorStatus::Success : BehaviorStatus::Failure);
     }
     case Kind::Repeater:
     case Kind::Retry: {
         // A repeater goes on after successes and a retry goes on after failures, until the count runs out.
-        const Status result = run(node.children.front(), deltaSeconds);
-        const Status goesOn = node.kind == Kind::Repeater ? Status::Success : Status::Failure;
+        const BehaviorStatus result = run(node.children.front(), deltaSeconds);
+        const BehaviorStatus goesOn = node.kind == Kind::Repeater ? BehaviorStatus::Success : BehaviorStatus::Failure;
 
-        if (result == Status::Running) {
+        if (result == BehaviorStatus::Running) {
             return result;
         }
 
@@ -226,15 +262,15 @@ BehaviorTree::Status BehaviorTree::run(std::uint32_t index, float deltaSeconds) 
             return result;
         }
 
-        return Status::Running;
+        return BehaviorStatus::Running;
     }
     case Kind::Cooldown: {
         if (time < node.readyAt) {
-            return Status::Failure;
+            return BehaviorStatus::Failure;
         }
 
-        const Status result = run(node.children.front(), deltaSeconds);
-        if (result != Status::Running) {
+        const BehaviorStatus result = run(node.children.front(), deltaSeconds);
+        if (result != BehaviorStatus::Running) {
             node.readyAt = time + node.seconds;
         }
 
@@ -242,15 +278,15 @@ BehaviorTree::Status BehaviorTree::run(std::uint32_t index, float deltaSeconds) 
     }
     case Kind::Timeout: {
         node.elapsed += deltaSeconds;
-        const Status result = run(node.children.front(), deltaSeconds);
-        if (result != Status::Running) {
+        const BehaviorStatus result = run(node.children.front(), deltaSeconds);
+        if (result != BehaviorStatus::Running) {
             node.elapsed = 0.0F;
             return result;
         }
 
         if (node.elapsed > node.seconds) {
             resetNode(index);
-            return Status::Failure;
+            return BehaviorStatus::Failure;
         }
 
         return result;
@@ -259,12 +295,16 @@ BehaviorTree::Status BehaviorTree::run(std::uint32_t index, float deltaSeconds) 
         node.elapsed += deltaSeconds;
         if (node.elapsed >= node.seconds) {
             node.elapsed = 0.0F;
-            return Status::Success;
+            return BehaviorStatus::Success;
         }
 
-        return Status::Running;
+        return BehaviorStatus::Running;
     case Kind::Condition:
-        return node.condition(blackboard) ? Status::Success : Status::Failure;
+        return node.condition(blackboard) ? BehaviorStatus::Success : BehaviorStatus::Failure;
+    case Kind::Added: {
+        Children children(*this, node.children);
+        return node.behavior->tick(children, blackboard, deltaSeconds);
+    }
     case Kind::Action:
         break;
     }

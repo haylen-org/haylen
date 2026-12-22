@@ -4,10 +4,13 @@
 #include <string>
 #include <utility>
 
+#include "haylen/ai/AiPlugin.hpp"
+#include "haylen/core/Engine.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
+#include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/math/Random.hpp"
@@ -47,12 +50,35 @@ haylen::ai::ResponseCurve UtilityBinding::readCurve(lua_State* L, int index) {
 
     luaL_checktype(L, index, LUA_TTABLE);
     const lua::Options fields(L, index, {kCurveFields});
-    fields.read("shape", curve.shape);
+    std::string shape = "linear";
+    fields.read("shape", shape);
+    readShape(L, shape, curve);
     fields.read("slope", curve.slope);
     fields.read("exponent", curve.exponent);
     fields.read("shift", curve.shift);
     fields.read("offset", curve.offset);
     return curve;
+}
+
+// A shape with a dot is a shape of response curves that a plugin added, and the other names are the shapes of the engine.
+void UtilityBinding::readShape(lua_State* L, const std::string& name, haylen::ai::ResponseCurve& curve) {
+    if (name.find('.') != std::string::npos) {
+        const auto& plugin = lua::Runtime::getEngine(L).getService<haylen::ai::AiPlugin>();
+        if (!plugin.hasCurveShape(name)) {
+            luaL_error(L, "No shape of response curves is named \"%s\". Add the plugin that adds it to the app.", name.c_str());
+        }
+
+        curve.shape = haylen::ai::ResponseCurve::Shape::Added;
+        curve.addedShape = plugin.findCurveShape(name);
+        return;
+    }
+
+    const auto shape = haylen::core::EnumNames<haylen::ai::ResponseCurve::Shape>::fromName(name);
+    if (!shape || *shape == haylen::ai::ResponseCurve::Shape::Added) {
+        luaL_error(L, "Unknown curve shape \"%s\". A shape is \"linear\", \"polynomial\", \"logistic\", \"logit\", \"normal\" or the name of a shape that a plugin added, such as \"ballistics.arc\".", name.c_str());
+    }
+
+    curve.shape = *shape;
 }
 
 float UtilityBinding::callInput(Scripted& self, lua_Integer input) {

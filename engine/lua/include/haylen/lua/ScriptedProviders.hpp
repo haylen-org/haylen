@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `fe21e9f3d60cec1ecebd3e912a2c306022a1a60b180458a4d9727b320d1d1d7a`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b0e0f3b19ce0f15b10dc45e9c5e61996255b5806adc208c8f84fc1ebe8b57ae3`.
 #pragma once
 
 #include <array>
@@ -13,8 +13,13 @@
 #include "haylen/lua/3d/spatial/ScriptedIndexes3DProvider.hpp"
 #include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/ScriptedServicesProvider.hpp"
+#include "haylen/lua/ai/ScriptedBehaviorNodesProvider.hpp"
+#include "haylen/lua/ai/ScriptedBehaviorTreesProvider.hpp"
+#include "haylen/lua/ai/ScriptedCurveShapesProvider.hpp"
 #include "haylen/lua/ai/ScriptedInfluenceMapsProvider.hpp"
 #include "haylen/lua/ai/ScriptedPerceptionsProvider.hpp"
+#include "haylen/lua/ai/ScriptedStateMachinesProvider.hpp"
+#include "haylen/lua/ai/ScriptedUtilitySelectorsProvider.hpp"
 #include "haylen/lua/animation/ScriptedBlendNodesProvider.hpp"
 #include "haylen/lua/animation/ScriptedTracksProvider.hpp"
 #include "haylen/lua/audio/ScriptedInputProvider.hpp"
@@ -111,6 +116,21 @@ class ScriptedProviders final {
         }
         if (service == "haylen.ai.Perceptions") {
             return std::make_unique<haylen::lua::ai::ScriptedPerceptionsProvider>();
+        }
+        if (service == "haylen.ai.BehaviorNodes") {
+            return std::make_unique<haylen::lua::ai::ScriptedBehaviorNodesProvider>();
+        }
+        if (service == "haylen.ai.CurveShapes") {
+            return std::make_unique<haylen::lua::ai::ScriptedCurveShapesProvider>();
+        }
+        if (service == "haylen.ai.BehaviorTrees") {
+            return std::make_unique<haylen::lua::ai::ScriptedBehaviorTreesProvider>();
+        }
+        if (service == "haylen.ai.StateMachines") {
+            return std::make_unique<haylen::lua::ai::ScriptedStateMachinesProvider>();
+        }
+        if (service == "haylen.ai.UtilitySelectors") {
+            return std::make_unique<haylen::lua::ai::ScriptedUtilitySelectorsProvider>();
         }
         if (service == "haylen.animation.Tracks") {
             return std::make_unique<haylen::lua::animation::ScriptedTracksProvider>();

@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 224 of the contract.
+The engine follows version 225 of the contract.
 
 ## The context ai
 
@@ -39,6 +39,72 @@ What changed for a target of a perception.
 | `perceived` | The target is new, came back into view or made a sound or a touch. |
 | `lost` | The target left the view and stays remembered where it was last seen. |
 | `forgotten` | The target went unsensed for longer than the perception remembers. |
+
+#### The enum `BehaviorStatus` of ai
+
+What a node of a behavior tree answers when it ticks.
+
+| Value | Description |
+| --- | --- |
+| `success` | The node did what it does. |
+| `failure` | The node could not do what it does. |
+| `running` | The node goes on at the next tick. |
+
+### `haylen.ai.BehaviorNode`
+
+An interface. A kind of node of behavior trees that a plugin adds by name, such as an attack or a patrol, which the trees of every language name in their descriptions with options of their own. Each node of the kind in a tree keeps a block of memory that the tree holds, so the plugin keeps the progress of every node without objects of its own. The C++ layer calls it through `ai::BehaviorNodeClient` and implements it through `ai::BehaviorNodeProvider`.
+
+In Lua: Scripts write the leaves of their trees as functions of the description, which run in the Lua state, so a kind of node that trees find by name is a part of plugins of native code, which scripts name with `ai.node`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getMemorySize()` | `u32` | `frame` | `failed` | Tells how many bytes of memory each node of the kind keeps in its tree. |
+| `tick(step: struct<Step>)` | `enum<BehaviorStatus>` | `frame` | `failed`, `unsupported` | Ticks one node of the kind. |
+
+#### The struct `BehaviorNode.Step` of ai
+
+One tick of one node of the kind, which stays valid for the call alone.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `node` | `u64` | The key of the node, which `haylen.ai.BehaviorTrees` takes while the node ticks to tick its children and to read and write the blackboard of its tree. |
+| `options` | `variant` | The options that the description of the node gives it, or null. |
+| `memory` | `view` | The memory of the node, as many bytes as `getMemorySize` asked for, which holds zeros when the tree starts and after every reset of the node. |
+| `childCount` | `u32` | How many children the node has. |
+| `deltaSeconds` | `f32` | The seconds of the tick. |
+
+### `haylen.ai.CurveShape`
+
+An interface. A shape of response curves that a plugin adds by name, such as a curve of steps or of a table of points, which the considerations of utility selectors name next to the shapes of the engine. The selector clamps the input and the result to the range from 0 to 1. The C++ layer calls it through `ai::CurveShapeClient` and implements it through `ai::CurveShapeProvider`.
+
+In Lua: A selector evaluates the curve of every consideration of every option in every choice, which a call across the Lua boundary would make many calls of every frame, so scripts name the shapes of plugins in their considerations.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `evaluate(input: f32, curve: struct<Curve>)` | `f32` | `frame` | `failed`, `unsupported` | Turns an input into a utility. |
+
+#### The struct `CurveShape.Curve` of ai
+
+The numbers of a curve, which each shape reads as it needs.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `slope` | `f32` | The slope of the curve, 1 by default. |
+| `exponent` | `f32` | The exponent of the curve, 1 by default. |
+| `shift` | `f32` | How far the curve moves along the input, 0 by default. |
+| `offset` | `f32` | How far the curve moves along the result, 0 by default. |
+
+### `haylen.ai.MachineState`
+
+An interface. A state of a state machine of `haylen.ai.StateMachines`, which the machine enters, updates while it is the current state and exits. The C++ layer calls it through `ai::MachineStateClient` and implements it through `ai::MachineStateProvider`.
+
+In Lua: Scripts make their state machines with `ai.newStateMachine`, whose states are tables of functions.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `enter()` | Nothing | `frame` | `failed` | Runs when the machine enters the state. |
+| `update(deltaSeconds: f32)` | Nothing | `frame` | `failed` | Runs at every update of the machine while the state is current. |
+| `exit()` | Nothing | `frame` | `failed` | Runs when the machine leaves the state. |
 
 ### `haylen.ai.InfluenceMaps`
 
@@ -139,6 +205,130 @@ A change of a target in the last update, with its record as it was.
 | --- | --- | --- |
 | `change` | `enum<PerceptionChange>` | What changed. |
 | `record` | `struct<Record>` | The record of the target. |
+
+### `haylen.ai.BehaviorNodes`
+
+A registry service. The kinds of nodes of behavior trees that plugins add by name, which the descriptions of trees name as the kind of a node. The C++ layer calls it through `ai::BehaviorNodesClient` and implements it through `ai::BehaviorNodesProvider`.
+
+In Lua: the module `haylen.ai` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(name: string, entry: object<BehaviorNode>, owner: owner)` | `handle<BehaviorNode>` | `frame` | `invalid`, `stale` | Adds a kind of behavior node under a name until its owner ends or it is removed. |
+| `remove(entry: handle<BehaviorNode>)` | Nothing | `frame` | `stale` | Removes a kind of behavior node, and a tree that still holds a node of the kind fails at its next tick with a sentence that names the kind. |
+| `find(name: string)` | `object<BehaviorNode>` | `frame` | `notFound` | Finds a kind of behavior node by its name. |
+
+### `haylen.ai.CurveShapes`
+
+A registry service. The shapes of response curves that plugins add by name, which the considerations of utility selectors name as their shape. The C++ layer calls it through `ai::CurveShapesClient` and implements it through `ai::CurveShapesProvider`.
+
+In Lua: the module `haylen.ai` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(name: string, entry: object<CurveShape>, owner: owner)` | `handle<CurveShape>` | `frame` | `invalid`, `stale` | Adds a shape of response curves under a name until its owner ends or it is removed. |
+| `remove(entry: handle<CurveShape>)` | Nothing | `frame` | `stale` | Removes a shape of response curves, and a selector that still scores with it fails at its next score with a sentence that names the shape. |
+| `find(name: string)` | `object<CurveShape>` | `frame` | `notFound` | Finds a shape of response curves by its name. |
+
+### `haylen.ai.BehaviorTrees`
+
+A singleton service. The behavior trees that plugins make from descriptions and tick by their handles, and the functions that a node of a plugin calls while it ticks to tick its children and to share the values of the blackboard of its tree. The C++ layer calls it through `ai::BehaviorTreesClient` and implements it through `ai::BehaviorTreesProvider`.
+
+In Lua: the module `haylen.ai` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `create(owner: owner, options: struct<Options>)` | `handle<BehaviorTree>` | `frame` | `invalid`, `unsupported` | Makes a tree from a description, kept until it is released or the owner ends. A description is a map with the `kind` of the node, which names a composite, a decorator or `wait` of the engine or a kind of node of `haylen.ai.BehaviorNodes`, its `children` as a list of descriptions, its `count` and `seconds` where its kind takes them, and the `options` that a kind of a plugin reads. |
+| `release(tree: handle<BehaviorTree>)` | Nothing | `frame` | `stale` | Lets go of a tree. |
+| `tick(tree: handle<BehaviorTree>, deltaSeconds: f32)` | `enum<BehaviorStatus>` | `frame` | `stale`, `failed` | Ticks the root of a tree, which returns to its first child after it finishes. |
+| `reset(tree: handle<BehaviorTree>)` | Nothing | `frame` | `stale`, `failed` | Forgets the running children, counters, timers and the memory of the nodes of a tree, keeping its blackboard. |
+| `getValue(tree: handle<BehaviorTree>, key: string)` | `variant` | `frame` | `stale`, `notFound` | Reads a value of the blackboard of a tree. |
+| `setValue(tree: handle<BehaviorTree>, key: string, value: variant)` | Nothing | `frame` | `stale` | Writes a value of the blackboard of a tree. |
+| `tickChild(node: u64, index: u32, deltaSeconds: f32)` | `enum<BehaviorStatus>` | `frame` | `invalid`, `failed` | Ticks a child of a node of a plugin while the node ticks. |
+| `resetChild(node: u64, index: u32)` | Nothing | `frame` | `invalid`, `failed` | Forgets the progress of a child of a node of a plugin while the node ticks, such as a child that the node stops running. |
+| `getNodeValue(node: u64, key: string)` | `variant` | `frame` | `invalid`, `notFound` | Reads a value of the blackboard of the tree of a node of a plugin while the node ticks. |
+| `setNodeValue(node: u64, key: string, value: variant)` | Nothing | `frame` | `invalid` | Writes a value of the blackboard of the tree of a node of a plugin while the node ticks. |
+
+#### The struct `BehaviorTrees.Options` of ai
+
+The description of a tree and the values that its blackboard starts with.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `description` | `variant` | The description of the root of the tree. |
+| `blackboard` | `variant` | A map of the values that the blackboard starts with, or null for an empty blackboard. |
+
+### `haylen.ai.StateMachines`
+
+A singleton service. The state machines that plugins make and drive by their handles, which run one named state at a time. The C++ layer calls it through `ai::StateMachinesClient` and implements it through `ai::StateMachinesProvider`.
+
+In Lua: the module `haylen.ai` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `create(owner: owner, options: struct<Options>)` | `handle<StateMachine>` | `frame` | `unsupported` | Makes a machine without states, kept until it is released or the owner ends. |
+| `release(machine: handle<StateMachine>)` | Nothing | `frame` | `stale` | Lets go of a machine. |
+| `addState(machine: handle<StateMachine>, name: string, state: object<MachineState>)` | Nothing | `frame` | `invalid`, `stale` | Adds a state to a machine, which stays while the machine lives. |
+| `change(machine: handle<StateMachine>, name: string)` | Nothing | `frame` | `invalid`, `stale`, `failed` | Leaves the current state and enters the state of the name, after the change that runs, in the order of the requests. |
+| `update(machine: handle<StateMachine>, deltaSeconds: f32)` | Nothing | `frame` | `stale`, `failed` | Updates the current state of a machine. |
+| `getCurrent(machine: handle<StateMachine>)` | `string` | `frame` | `stale` | Tells the current state of a machine, which is empty until its first change. |
+| `getPrevious(machine: handle<StateMachine>)` | `string` | `frame` | `stale` | Tells the state that a machine left last, which is empty until its second change. |
+| `getElapsed(machine: handle<StateMachine>)` | `f32` | `frame` | `stale` | Tells the seconds that a machine spent in its current state. |
+
+#### The struct `StateMachines.Options` of ai
+
+How a machine starts.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `initial` | `string` | The state that the machine enters at its first update when no change came before it, or empty for a machine that waits for its first change. |
+
+### `haylen.ai.UtilitySelectors`
+
+A singleton service. The utility selectors that plugins make and drive by their handles, which score each option by the product of its considerations and choose the best one. The plugin sets the input of each consideration before it scores. The C++ layer calls it through `ai::UtilitySelectorsClient` and implements it through `ai::UtilitySelectorsProvider`.
+
+In Lua: the module `haylen.ai` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `create(owner: owner, options: struct<Options>)` | `handle<UtilitySelector>` | `frame` | `invalid`, `unsupported` | Makes a selector without options, kept until it is released or the owner ends. |
+| `release(selector: handle<UtilitySelector>)` | Nothing | `frame` | `stale` | Lets go of a selector. |
+| `addOption(selector: handle<UtilitySelector>, name: string, weight: f32)` | `u32` | `frame` | `invalid`, `stale` | Adds an option to a selector. |
+| `addConsideration(selector: handle<UtilitySelector>, option: u32, consideration: struct<Consideration>)` | `u32` | `frame` | `invalid`, `stale`, `notFound`, `unsupported` | Adds a consideration to an option of a selector, whose input is 0 until the plugin sets it. |
+| `setInput(selector: handle<UtilitySelector>, option: u32, consideration: u32, value: f32)` | Nothing | `frame` | `invalid`, `stale` | Sets the input of a consideration, which the next score reads. |
+| `score(selector: handle<UtilitySelector>, option: u32)` | `f32` | `frame` | `invalid`, `stale`, `failed` | Scores an option by its considerations and its weight. |
+| `choose(selector: handle<UtilitySelector>)` | `struct<Choice>` | `frame` | `stale`, `failed` | Chooses an option by the tolerance of the selector, where earlier options win ties of the best score. |
+
+#### The struct `UtilitySelectors.Options` of ai
+
+How a selector chooses.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `tolerance` | `f32` | With 0 the selector chooses the best option, and above 0 up to 1 it chooses at random, weighted by score, among the options that score at least `tolerance` times the best score, which makes agents less predictable. |
+| `seed` | `u64` | The seed of the random choices, so a selector chooses the same way on every machine. |
+
+#### The struct `UtilitySelectors.Consideration` of ai
+
+A consideration of an option, whose input runs from `minimum` to `maximum` before its curve.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name of the consideration, such as `distance`. |
+| `minimum` | `f32` | The input that maps to 0. |
+| `maximum` | `f32` | The input that maps to 1, which differs from the minimum. |
+| `shape` | `string` | The shape of the curve, `linear`, `polynomial`, `logistic`, `logit` or `normal`, or the name of a shape of `haylen.ai.CurveShapes`. |
+| `curve` | `struct<CurveShape.Curve>` | The numbers of the curve. |
+
+#### The struct `UtilitySelectors.Choice` of ai
+
+The option that a selector chose.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `found` | `bool` | Whether an option scored above 0. |
+| `option` | `u32` | The index of the option. |
+| `score` | `f32` | The score of the option. |
 
 ## The context animation
 

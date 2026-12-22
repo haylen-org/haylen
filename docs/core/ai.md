@@ -370,9 +370,15 @@ local soldiers = {newSoldier(100, 100), newSoldier(200, 120)}
 
 All soldiers here share one map, so the cost of knowing where the danger is does not grow with the number of soldiers. Each soldier keeps its own machine and selector, since those hold the state of one mind.
 
-## Influence maps and perceptions from plugins
+## AI from plugins
 
-A plugin of any language keeps influence maps and the perceptions of its agents through the services `haylen.ai.InfluenceMaps` and `haylen.ai.Perceptions` of the plugin contract, which the [contract reference](../reference/contract.md#haylenaiinfluencemaps) lists, such as the AI of a plugin written in another language that shares the tools of the engine. Both make their objects under an owner and hand back a handle, and an object ends with `release` or with its owner. An influence map takes its columns, rows, cell size and origin, and offers the cells with `getCell` and `setCell`, `sample`, `stamp` with a falloff of `constant`, `linear` or `quadratic`, `propagate`, `scale`, `fill`, `findHighest` and `findLowest`, whose spot says whether a cell was found. A perception takes the seconds after which it forgets a target and the most targets that it remembers, takes the stimuli of its senses with `report`, and `update` advances its clock and writes into a sink every target that it perceived, lost or forgot since the last update, each with its record. The records that it remembers reach a sink through `getRecords`, and `forget` drops a target at once. A cell outside the map, a setting that the map or the perception refuses, a stimulus whose position is not finite or whose strength is not from `0` to `1` and a negative time fail with `invalid`, and a handle that was released or whose owner ended fails with `stale`. The events and the records reach the sink from the lists that the perception keeps, so updates that repeat allocate nothing.
+A plugin of any language reaches every tool of the AI through the services of `haylen.ai` in the plugin contract, which the [contract reference](../reference/contract.md#haylenaibehaviortrees) lists, such as the AI of a plugin written in another language that shares the tools of the engine. Each service makes its objects under an owner and hands back a handle, and an object ends with `release` or with its owner. A handle that was released or whose owner ended fails with `stale`, and a setting or an index that the object refuses fails with `invalid`.
+
+`haylen.ai.BehaviorTrees` makes a tree from a description, a map with the `kind` of the node, its `children` as a list of descriptions, its `count` and `seconds` where its kind takes them and the `options` of a kind of a plugin, and from a map of the values that its blackboard starts with. It ticks and resets the tree, and reads and writes the values of its blackboard with `getValue` and `setValue`. A description names the composites, the decorators and `wait` of the engine, and the leaves of a plugin are kinds of behavior nodes, since a description holds no functions.
+
+`haylen.ai.StateMachines` makes a machine whose states are objects of the plugin that the machine enters, updates and exits, with an initial state that its first update enters when no change came before it. `haylen.ai.UtilitySelectors` makes a selector with a tolerance and a seed, takes its options and their considerations, each with the range of its input and the shape and the numbers of its curve, and scores and chooses once the plugin set the input of each consideration. A tolerance above `0` chooses at random among the options that score close to the best one, with the same choices on every machine for one seed.
+
+`haylen.ai.InfluenceMaps` keeps influence maps, which take their columns, rows, cell size and origin, and offers the cells with `getCell` and `setCell`, `sample`, `stamp` with a falloff of `constant`, `linear` or `quadratic`, `propagate`, `scale`, `fill`, `findHighest` and `findLowest`, whose spot says whether a cell was found. `haylen.ai.Perceptions` keeps the perceptions of agents, which take the seconds after which they forget a target and the most targets that they remember, take the stimuli of their senses with `report`, and write into a sink every target that they perceived, lost or forgot since the last `update`, each with its record. The records that a perception remembers reach a sink through `getRecords`, and `forget` drops a target at once. The events and the records reach the sink from the lists that the perception keeps, so updates that repeat allocate nothing.
 
 ```cpp
 const auto perceptions = engine.getClient<haylen::ai::PerceptionsClient>();
@@ -382,7 +388,38 @@ perceptions.update(guard, 0.016F, HaylenSink{.write = &Guard::hear, .user = this
 perceptions.release(guard);
 ```
 
-The contract describes the influence maps and the perceptions, the tools that hold data that several agents and plugins share. State machines, behavior trees, utility selectors, response curves and blackboards run the functions of the app on every tick, so they stay classes of C++ and objects of Lua, and the senses of physics stay with the physics worlds that cast their rays.
+## Kinds of nodes and shapes of curves
+
+A plugin adds kinds of behavior nodes by name to `haylen.ai.BehaviorNodes`, such as an attack or a patrol that runs in native code, and shapes of response curves to `haylen.ai.CurveShapes`, such as a curve of steps. A name starts with the id of the plugin and a dot, such as `combat.attack`, so it never meets a kind or a shape of the engine. The trees of every language name a kind as the kind of a node, with C++ through `AiPlugin::describeNode`, Lua through [`ai.node`](../lua-api/ai.md#ainodename-options-children) and the descriptions of `haylen.ai.BehaviorTrees`, and the considerations of every language name a shape as their shape.
+
+Each node of a kind keeps a block of memory in its tree, as many bytes as the kind asks for with `getMemorySize`, which holds zeros when the tree starts and after every reset of the node. So a kind keeps the progress of each of its nodes, such as the ticks it waited, without objects of its own that would have to end with the trees. Its `tick` receives the key of the node, its options, its memory, the count of its children and the time step, and while it ticks, the key reaches `tickChild`, `resetChild`, `getNodeValue` and `setNodeValue` of `haylen.ai.BehaviorTrees`, which tick and reset its children and share the values of the blackboard of its tree. A tree that ticks a node after its kind left the registry fails with a sentence that names the kind, and so does a curve whose shape left.
+
+```cpp
+class Patrol final : public haylen::ai::BehaviorNodeProvider {
+  public:
+    explicit Patrol(haylen::ai::BehaviorTreesClient service) noexcept : trees(service) {}
+
+    std::uint32_t getMemorySize() override {
+        return sizeof(std::uint32_t);
+    }
+
+    haylen::ai::BehaviorStatus tick(const haylen::ai::BehaviorNodeClient::Step& step) override {
+        const varn::dataview::DataView view = varn::dataview::DataView::share(step.memory);
+        auto* waypoint = reinterpret_cast<std::uint32_t*>(view.data());
+        trees.setNodeValue(step.node, "waypoint", haylen::core::Variant::fromInteger(*waypoint));
+        *waypoint = (*waypoint + 1) % 4;
+        return trees.tickChild(step.node, 0, step.deltaSeconds);
+    }
+
+  private:
+    haylen::ai::BehaviorTreesClient trees;
+};
+
+const auto nodes = engine.getClient<haylen::ai::BehaviorNodesClient>();
+(void)nodes.add("guards.patrol", patrol.getClient(), owner);
+```
+
+A C++ app adds a kind of node without the contract too, as a `BehaviorTree::Behavior` that `BehaviorTree::added` makes for each tree, whose `tick` reaches the `BehaviorTree::Children` of the node and the blackboard of the tree, and a curve of the shape `added` with the function of its shape.
 
 ## Performance
 
