@@ -47,7 +47,7 @@ class UiPlugin final : public core::Plugin {
     HaylenObject formatterObject{};
     GuisService guisService{ui};
     ThemesService themesService{ui};
-    NavigationService navigationService{ui};
+    NavigationService navigationService{ui, guisService};
     ComponentKindsService componentKindsService{ui};
     LayersService layersService{ui};
     AccessibilityProvidersService accessibilityProvidersService{ui};

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `4d8a4325ec6645d9fd551712beb52c76895c89b05f4d3c854338a9156b7d7ed0`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `08dc61452d470c39dd08747055e7102ea8f2d14937a6427c554110d17f55f0ff`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -257,6 +257,118 @@ typedef struct HaylenUiThemesChange {
 // The id of the type of `HaylenUiThemesChange`, the hash of `haylen.ui.Themes.Change`.
 static const uint64_t HAYLEN_UI_THEMES_CHANGE_TYPE = 0x8565ADC308768722ULL;
 
+// How a split lays out its list and its detail.
+enum HaylenUiNavigationSplitLayout { HAYLEN_UI_NAVIGATION_SPLIT_LAYOUT_EXPANDED = 0, HAYLEN_UI_NAVIGATION_SPLIT_LAYOUT_COLLAPSED = 1 };
+
+// The kinds of presentations.
+enum HaylenUiNavigationPresentationStyle { HAYLEN_UI_NAVIGATION_PRESENTATION_STYLE_SHEET = 0, HAYLEN_UI_NAVIGATION_PRESENTATION_STYLE_FULL_SCREEN = 1, HAYLEN_UI_NAVIGATION_PRESENTATION_STYLE_DIALOG = 2, HAYLEN_UI_NAVIGATION_PRESENTATION_STYLE_DRAWER = 3, HAYLEN_UI_NAVIGATION_PRESENTATION_STYLE_POPOVER = 4 };
+
+// How a sheet shows on a wide screen.
+enum HaylenUiNavigationSheetSize { HAYLEN_UI_NAVIGATION_SHEET_SIZE_FORM = 0, HAYLEN_UI_NAVIGATION_SHEET_SIZE_PAGE = 1 };
+
+// What the height of a detent follows.
+enum HaylenUiNavigationDetentKind { HAYLEN_UI_NAVIGATION_DETENT_KIND_MEDIUM = 0, HAYLEN_UI_NAVIGATION_DETENT_KIND_LARGE = 1, HAYLEN_UI_NAVIGATION_DETENT_KIND_FIT = 2, HAYLEN_UI_NAVIGATION_DETENT_KIND_HEIGHT = 3 };
+
+// Whether a sheet shows its grabber.
+enum HaylenUiNavigationGrabber { HAYLEN_UI_NAVIGATION_GRABBER_AUTOMATIC = 0, HAYLEN_UI_NAVIGATION_GRABBER_SHOWN = 1, HAYLEN_UI_NAVIGATION_GRABBER_HIDDEN = 2 };
+
+// How the screens of a change move.
+typedef struct HaylenUiNavigationTransition {
+    HaylenStruct header;
+    HaylenString effect;
+    float duration;
+} HaylenUiNavigationTransition;
+
+// The id of the type of `HaylenUiNavigationTransition`, the hash of `haylen.ui.Navigation.Transition`.
+static const uint64_t HAYLEN_UI_NAVIGATION_TRANSITION_TYPE = 0x8D4D3EE874EF3255ULL;
+
+// How a stack shows its screens.
+typedef struct HaylenUiNavigationStack {
+    HaylenStruct header;
+    HaylenHandle gui;
+    HaylenString node;
+    HaylenObject root;
+    HaylenOwner owner;
+} HaylenUiNavigationStack;
+
+// The id of the type of `HaylenUiNavigationStack`, the hash of `haylen.ui.Navigation.Stack`.
+static const uint64_t HAYLEN_UI_NAVIGATION_STACK_TYPE = 0x7EC8A8AF89DE467EULL;
+
+// A tab and the root screen of its stack.
+typedef struct HaylenUiNavigationTab {
+    HaylenStruct header;
+    HaylenString id;
+    HaylenObject root;
+} HaylenUiNavigationTab;
+
+// The id of the type of `HaylenUiNavigationTab`, the hash of `haylen.ui.Navigation.Tab`.
+static const uint64_t HAYLEN_UI_NAVIGATION_TAB_TYPE = 0xC503EDB7AAF46E0DULL;
+
+// How tabs show their stacks.
+typedef struct HaylenUiNavigationTabs {
+    HaylenStruct header;
+    HaylenHandle gui;
+    HaylenString node;
+    const HaylenUiNavigationTab* tabs;
+    size_t tabsCount;
+    HaylenString selected;
+    HaylenOwner owner;
+} HaylenUiNavigationTabs;
+
+// The id of the type of `HaylenUiNavigationTabs`, the hash of `haylen.ui.Navigation.Tabs`.
+static const uint64_t HAYLEN_UI_NAVIGATION_TABS_TYPE = 0xBA1B6D177D57C01AULL;
+
+// How a split shows a list and its detail.
+typedef struct HaylenUiNavigationSplit {
+    HaylenStruct header;
+    HaylenHandle primaryGui;
+    HaylenString primaryNode;
+    HaylenHandle detailGui;
+    HaylenString detailNode;
+    HaylenObject root;
+    HaylenObject placeholder;
+    uint32_t layout;
+    HaylenOwner owner;
+} HaylenUiNavigationSplit;
+
+// The id of the type of `HaylenUiNavigationSplit`, the hash of `haylen.ui.Navigation.Split`.
+static const uint64_t HAYLEN_UI_NAVIGATION_SPLIT_TYPE = 0x81245AD37144E8A6ULL;
+
+// A height a sheet rests at.
+typedef struct HaylenUiNavigationDetent {
+    HaylenStruct header;
+    uint32_t kind;
+    float height;
+} HaylenUiNavigationDetent;
+
+// The id of the type of `HaylenUiNavigationDetent`, the hash of `haylen.ui.Navigation.Detent`.
+static const uint64_t HAYLEN_UI_NAVIGATION_DETENT_TYPE = 0xB58373BB8026066CULL;
+
+// How a screen shows over every GUI.
+typedef struct HaylenUiNavigationPresentation {
+    HaylenStruct header;
+    HaylenObject screen;
+    uint32_t style;
+    HaylenUiNavigationTransition transition;
+    bool dismissible;
+    bool modal;
+    HaylenColor color;
+    float maxWidth;
+    float maxHeight;
+    uint32_t size;
+    const HaylenUiNavigationDetent* detents;
+    size_t detentsCount;
+    uint32_t detent;
+    uint32_t grabber;
+    float width;
+    HaylenHandle anchorGui;
+    HaylenString anchorNode;
+    HaylenOwner owner;
+} HaylenUiNavigationPresentation;
+
+// The id of the type of `HaylenUiNavigationPresentation`, the hash of `haylen.ui.Navigation.Presentation`.
+static const uint64_t HAYLEN_UI_NAVIGATION_PRESENTATION_TYPE = 0x73AB1C2FE60CCAAAULL;
+
 // What the nodes of a kind are: the type of their properties, the children they hold, the parts and variants that styles name, whether the focus reaches them and what makes them a control.
 typedef struct HaylenUiComponentKindsDescription {
     HaylenStruct header;
@@ -330,6 +442,26 @@ typedef struct HaylenUiComponentControlTable {
     // Describes the node to screen readers with one element, whose role, label, value, hint, states and actions the node takes, while the UI gives it its id, its parent and its bounds.
     HaylenResult (*describe)(void* self, HaylenInstance node, HaylenObject elements, bool* result, HaylenError* error);
 } HaylenUiComponentControlTable;
+
+// A screen of a plugin that the navigation shows in a stack, a tab, a split or a presentation. The navigation builds its GUI from the tree that the screen returns the first time it shows, keeps that GUI while the screen lives and tells the screen each step of its life, after which `remove` ends it and the navigation calls it no more.
+typedef struct HaylenUiNavigationScreenTable {
+    // Returns the tree of nodes of the GUI of the screen, which the navigation builds the first time the screen shows. The tree is a map with the `kind` of its root, its properties and its `children`, as the GUI files of the UI hold it.
+    HaylenResult (*build)(void* self, HaylenVariant* result, HaylenError* error);
+    // The screen starts to show, as it comes on top of its stack, its presentation opens or its tab shows again.
+    void (*appear)(void* self);
+    // The transition that showed the screen ended, and input reaches it.
+    void (*appeared)(void* self);
+    // The screen starts to leave the screen.
+    void (*disappear)(void* self);
+    // The screen no longer shows.
+    void (*disappeared)(void* self);
+    // Runs every frame in which the screen draws, on real time.
+    void (*update)(void* self, float deltaSeconds);
+    // Hears that the system back is about to take the screen away, such as to ask first whether to drop a draft.
+    bool (*back)(void* self);
+    // The screen left its stack or its presentation for good, and its GUI unmounts right after.
+    void (*remove)(void* self);
+} HaylenUiNavigationScreenTable;
 
 // A layer of a plugin in the layer stack of the UI, which draws above or below the GUIs of the app by its order and hears the input that the layers above it leave, such as the GUI of a tool that a plugin draws itself. The first layer that takes an event ends its way down, and a layer that takes a press keeps every later event of that pointer, key or action until it is released.
 typedef struct HaylenUiLayerTable {
@@ -430,6 +562,42 @@ typedef struct HaylenUiNavigationTable {
     HaylenResult (*goBack)(void* self, bool* result, HaylenError* error);
     // Shows a toast, a snackbar or a banner above every GUI, from a map of the properties of the message, such as `text` and `style`.
     HaylenResult (*showMessage)(void* self, HaylenVariant properties, HaylenError* error);
+    // Creates a stack that shows the screen on its top in the area of a node of a GUI and moves the screens of each change there while the GUI around it stays.
+    HaylenResult (*createStack)(void* self, const HaylenUiNavigationStack* options, HaylenHandle* result, HaylenError* error);
+    // Puts a screen on top of a stack.
+    HaylenResult (*push)(void* self, HaylenHandle stack, HaylenObject screen, const HaylenUiNavigationTransition* transition, HaylenError* error);
+    // Takes the screen on top of a stack away, unless it is the root.
+    HaylenResult (*pop)(void* self, HaylenHandle stack, const HaylenUiNavigationTransition* transition, HaylenError* error);
+    // Takes every screen of a stack but its root away.
+    HaylenResult (*popToRoot)(void* self, HaylenHandle stack, const HaylenUiNavigationTransition* transition, HaylenError* error);
+    // Puts a screen in place of the screen on top of a stack.
+    HaylenResult (*replace)(void* self, HaylenHandle stack, HaylenObject screen, const HaylenUiNavigationTransition* transition, HaylenError* error);
+    // Closes a stack and removes its screens, whose handle then goes stale.
+    HaylenResult (*closeStack)(void* self, HaylenHandle stack, HaylenError* error);
+    // Creates tabs that each keep a stack of their own in the area of a node of a GUI, where only the stack of the selected tab shows.
+    HaylenResult (*createTabs)(void* self, const HaylenUiNavigationTabs* options, HaylenHandle* result, HaylenError* error);
+    // Shows the stack of a tab, or pops it to its root when the tab already shows.
+    HaylenResult (*selectTab)(void* self, HaylenHandle tabs, HaylenString id, HaylenError* error);
+    // Returns the stack of a tab, which `push` and the other changes of a stack take.
+    HaylenResult (*getTabStack)(void* self, HaylenHandle tabs, HaylenString id, HaylenHandle* result, HaylenError* error);
+    // Closes tabs and their stacks, whose handles then go stale.
+    HaylenResult (*closeTabs)(void* self, HaylenHandle tabs, HaylenError* error);
+    // Creates a split that shows a list and its detail in two areas, or as one stack while it is collapsed.
+    HaylenResult (*createSplit)(void* self, const HaylenUiNavigationSplit* options, HaylenHandle* result, HaylenError* error);
+    // Shows a screen as the detail of a split in place of the detail before it.
+    HaylenResult (*showDetail)(void* self, HaylenHandle split, HaylenObject screen, const HaylenUiNavigationTransition* transition, HaylenError* error);
+    // Takes the detail of a split away, so it shows its placeholder.
+    HaylenResult (*clearDetail)(void* self, HaylenHandle split, const HaylenUiNavigationTransition* transition, HaylenError* error);
+    // Expands or collapses a split, such as when the layout of the app leaves no room for the detail area.
+    HaylenResult (*setSplitLayout)(void* self, HaylenHandle split, uint32_t layout, HaylenError* error);
+    // Returns the stack of the list of a split, which holds the detail screens too while the split is collapsed.
+    HaylenResult (*getSplitStack)(void* self, HaylenHandle split, HaylenHandle* result, HaylenError* error);
+    // Closes a split and its stacks, whose handle then goes stale.
+    HaylenResult (*closeSplit)(void* self, HaylenHandle split, HaylenError* error);
+    // Shows a screen over every GUI as a sheet, a full screen cover, a dialog, a drawer or a popover.
+    HaylenResult (*present)(void* self, const HaylenUiNavigationPresentation* options, HaylenHandle* result, HaylenError* error);
+    // Dismisses a presentation with its transition, whose handle goes stale once it left.
+    HaylenResult (*dismiss)(void* self, HaylenHandle presentation, HaylenError* error);
 } HaylenUiNavigationTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenUiComponentKindsTable`.

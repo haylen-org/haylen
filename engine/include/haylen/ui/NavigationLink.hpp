@@ -21,6 +21,11 @@ class NavigationLink final : public core::Connection::Link {
 
     explicit NavigationLink(Target value);
 
+    // What the link closes.
+    [[nodiscard]] const Target& getTarget() const noexcept {
+        return target;
+    }
+
     void disconnect() override;
     [[nodiscard]] bool isConnected() const noexcept override;
     void setBlocked(bool value) override;

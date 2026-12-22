@@ -366,3 +366,34 @@ class Frame final {
     }
 };
 ```
+
+## From plugins
+
+A plugin of any language drives the same navigation through the service `haylen.ui.Navigation` of the [plugin contract](../tools/contract.md), whose C++ client is `haylen::ui::NavigationClient`. Its screens are objects of the interface `haylen.ui.NavigationScreen`: `build` returns the tree of nodes of the GUI of the screen, as `haylen.ui.Guis` mounts a tree, and the other functions hear the same steps of its life as a `ui::Screen`, until `remove` ends it. A stack, tabs and a split show their screens in the area of a node of a GUI that the plugin mounted through `haylen.ui.Guis`, and each returns a handle that goes stale once it closed, whoever closed it, while the end of the owner it was created with closes it. `createStack` makes a stack that `push`, `pop`, `popToRoot` and `replace` change, `createTabs` makes tabs whose stacks `getTabStack` returns and `selectTab` shows, `createSplit` makes a split whose detail `showDetail` and `clearDetail` change and `setSplitLayout` expands or collapses, and `present` shows a screen as a sheet, a full screen cover, a dialog, a drawer or a popover until `dismiss`. A transition names its effect, `slide`, `fade`, `rise` or `none`, or leaves it empty for the effect of the change, and a duration of 0 takes the duration of the engine. The [reference of the contract](../reference/contract.md) lists every function and option.
+
+```cpp
+#include "haylen/ui/NavigationClient.hpp"
+#include "haylen/ui/NavigationScreenProvider.hpp"
+
+class Home final : public haylen::ui::NavigationScreenProvider {
+  public:
+    const haylen::core::Variant& build() override {
+        return tree;
+    }
+    void appear() noexcept override {}
+    void appeared() noexcept override {}
+    void disappear() noexcept override {}
+    void disappeared() noexcept override {}
+    void update(float) noexcept override {}
+    bool back() noexcept override {
+        return false;
+    }
+    void remove() noexcept override {}
+
+    haylen::core::Variant tree;
+};
+
+const auto navigation = engine.getClient<haylen::ui::NavigationClient>();
+const HaylenHandle stack = navigation.createStack({.gui = frame, .node = "middle", .root = home.getClient(), .owner = owner});
+navigation.push(stack, detail.getClient(), {.effect = "slide"});
+```

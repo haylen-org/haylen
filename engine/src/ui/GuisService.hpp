@@ -40,8 +40,10 @@ class GuisService final : public GuisProvider {
     [[nodiscard]] math::Rect2D getBounds(HaylenHandle gui, std::string_view node) override;
     [[nodiscard]] std::uint32_t getCount() noexcept override;
 
-  private:
+    // The GUI of a handle, which throws as stale once the GUI unmounted.
     [[nodiscard]] std::shared_ptr<Gui> find(HaylenHandle gui) const;
+
+  private:
     [[nodiscard]] static core::Json toJson(const core::Variant& value, std::string_view what);
 
     Ui& ui;

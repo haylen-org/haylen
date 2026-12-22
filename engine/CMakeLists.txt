@@ -987,6 +987,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/ContractChildren.cpp
   src/ui/ContractInput.cpp
   src/ui/ContractLayer.cpp
+  src/ui/ContractNavigationScreen.cpp
   src/ui/ContractPainter.cpp
   src/ui/DisplayList.cpp
   src/ui/DragSession.cpp

@@ -4,6 +4,7 @@
 #include <array>
 #include <cstdint>
 #include <deque>
+#include <format>
 #include <functional>
 #include <optional>
 #include <span>
@@ -45,6 +46,7 @@
 #include "haylen/ui/LayerProvider.hpp"
 #include "haylen/ui/LayersClient.hpp"
 #include "haylen/ui/NavigationClient.hpp"
+#include "haylen/ui/NavigationScreenProvider.hpp"
 #include "haylen/ui/NodeState.hpp"
 #include "haylen/ui/PainterClient.hpp"
 #include "haylen/ui/TextInputSessionProvider.hpp"
@@ -187,6 +189,41 @@ class UiServicesTest : public ::testing::Test, public test::UiFixture {
         }
     };
 
+    // A screen of a plugin that shows a label of its name and records each step of its life.
+    class Page final : public NavigationScreenProvider {
+      public:
+        Page(std::string pageName, std::vector<std::string>& record) : name(std::move(pageName)), log(record) {}
+
+        [[nodiscard]] const core::Variant& build() override {
+            tree = toVariant(std::format(R"({{"kind": "label", "id": "{}", "text": "{}"}})", name, name));
+            return tree;
+        }
+        void appear() noexcept override {
+            log.push_back(name + " appear");
+        }
+        void appeared() noexcept override {
+            log.push_back(name + " appeared");
+        }
+        void disappear() noexcept override {
+            log.push_back(name + " disappear");
+        }
+        void disappeared() noexcept override {
+            log.push_back(name + " disappeared");
+        }
+        void update(float) noexcept override {}
+        [[nodiscard]] bool back() noexcept override {
+            return false;
+        }
+        void remove() noexcept override {
+            log.push_back(name + " remove");
+        }
+
+      private:
+        std::string name;
+        std::vector<std::string>& log;
+        core::Variant tree;
+    };
+
     // A layer of a plugin over an area, which takes the pointer there, keeps the phases it heard and paints its area.
     class Cover final : public LayerProvider {
       public:
@@ -263,6 +300,15 @@ class UiServicesTest : public ::testing::Test, public test::UiFixture {
     [[nodiscard]] std::uint32_t addShelfType() {
         const core::TypesClient types = getEngine().getClient<core::TypesClient>();
         return types.add({.name = "test.Shelf", .category = core::TypesClient::Category::Object}, accessors.getClient());
+    }
+
+    [[nodiscard]] bool hasText(std::string_view content) {
+        const DrawListPlayer::Drawn drawn = inspect(getUi());
+        return std::ranges::any_of(drawn.texts, [content](const DrawListPlayer::DrawnText& text) { return text.content == content; });
+    }
+
+    [[nodiscard]] static bool logged(const std::vector<std::string>& log, std::string_view step) {
+        return std::ranges::find(log, step) != log.end();
     }
 
     [[nodiscard]] bool drewColor(math::Color color) {
@@ -356,6 +402,88 @@ TEST_F(UiServicesTest, ShowsAMessageAndGoesBackThroughTheNavigation) {
     navigation.showMessage(toVariant(R"({"text": "Saved."})"));
     EXPECT_EQ(getUi().getNavigation().getMessages().size(), 1U);
     EXPECT_EQ(resultOf([&] { navigation.showMessage(toVariant(R"({"style": "toast"})")); }), HAYLEN_RESULT_INVALID);
+}
+
+// A plugin shows its screens in a stack in the area of a node of its own GUI, each screen hears the steps of its life, and the end of the owner of the stack closes it with its screens.
+TEST_F(UiServicesTest, ShowsTheScreensOfAPluginInAStack) {
+    const auto lifetimes = getEngine().getClient<core::LifetimesClient>();
+    const HaylenOwner owner = lifetimes.create({});
+    const HaylenHandle frame = guis.mount(toVariant(R"({"kind": "column", "id": "area", "width": 800, "height": 600, "align": "stretch"})"), {.placement = Placement::Screen, .layer = 0, .owner = 0});
+    std::vector<std::string> log;
+    Page home("Home", log);
+    Page detail("Detail", log);
+    const HaylenHandle stack = navigation.createStack({.gui = frame, .node = "area", .root = home.getClient(), .owner = owner});
+    frames(kSettleFrames);
+    EXPECT_TRUE(hasText("Home"));
+    EXPECT_TRUE(logged(log, "Home appeared"));
+
+    navigation.push(stack, detail.getClient(), {.effect = "none"});
+    frames(kSettleFrames);
+    EXPECT_TRUE(hasText("Detail"));
+    EXPECT_FALSE(hasText("Home"));
+    EXPECT_TRUE(logged(log, "Home disappeared"));
+    EXPECT_TRUE(navigation.canGoBack());
+    EXPECT_EQ(resultOf([&] { navigation.push(stack, detail.getClient(), {.effect = "spin"}); }), HAYLEN_RESULT_INVALID);
+
+    navigation.pop(stack, {.effect = "fade", .duration = 0.1F});
+    frames(kSettleFrames);
+    EXPECT_TRUE(hasText("Home"));
+    EXPECT_TRUE(logged(log, "Detail remove"));
+
+    lifetimes.end(owner);
+    frames(kSettleFrames);
+    EXPECT_TRUE(logged(log, "Home remove"));
+    EXPECT_EQ(resultOf([&] { navigation.pop(stack, {}); }), HAYLEN_RESULT_STALE);
+    EXPECT_EQ(resultOf([&] { static_cast<void>(navigation.createStack({.gui = frame, .node = "", .root = home.getClient(), .owner = 0})); }), HAYLEN_RESULT_INVALID);
+}
+
+// Tabs of a plugin keep a stack for each tab, a split shows a list and its detail in two areas, and a presentation shows a screen over every GUI until the plugin dismisses it.
+TEST_F(UiServicesTest, ShowsTheScreensOfAPluginInTabsASplitAndAPresentation) {
+    const HaylenHandle frame = guis.mount(toVariant(R"({"kind": "row", "width": 800, "height": 600, "align": "stretch", "children": [{"kind": "column", "id": "list", "grow": 1, "align": "stretch"}, {"kind": "column", "id": "detail", "grow": 1, "align": "stretch"}]})"), {.placement = Placement::Screen, .layer = 0, .owner = 0});
+    std::vector<std::string> log;
+    Page home("Home", log);
+    Page search("Search", log);
+    const std::array<HaylenUiNavigationTab, 2> tabs{NavigationClient::Tab::toC({.id = "home", .root = home.getClient()}), NavigationClient::Tab::toC({.id = "search", .root = search.getClient()})};
+    const HaylenHandle tabbed = navigation.createTabs({.gui = frame, .node = "list", .tabs = tabs, .selected = "home", .owner = 0});
+    frames(kSettleFrames);
+    EXPECT_TRUE(hasText("Home"));
+
+    navigation.selectTab(tabbed, "search");
+    frames(kSettleFrames);
+    EXPECT_TRUE(hasText("Search"));
+    EXPECT_FALSE(hasText("Home"));
+    const HaylenHandle searchStack = navigation.getTabStack(tabbed, "search");
+    EXPECT_EQ(navigation.getTabStack(tabbed, "search"), searchStack);
+    EXPECT_EQ(resultOf([&] { navigation.selectTab(tabbed, "missing"); }), HAYLEN_RESULT_NOT_FOUND);
+    navigation.closeTabs(tabbed);
+    EXPECT_EQ(resultOf([&] { navigation.pop(searchStack, {}); }), HAYLEN_RESULT_STALE);
+
+    Page list("List", log);
+    Page empty("Empty", log);
+    Page item("Item", log);
+    const HaylenHandle split = navigation.createSplit({.primaryGui = frame, .primaryNode = "list", .detailGui = frame, .detailNode = "detail", .root = list.getClient(), .placeholder = empty.getClient(), .layout = NavigationClient::SplitLayout::Expanded, .owner = 0});
+    frames(kSettleFrames);
+    EXPECT_TRUE(hasText("List"));
+    EXPECT_TRUE(hasText("Empty"));
+
+    navigation.showDetail(split, item.getClient(), {.effect = "none"});
+    frames(kSettleFrames);
+    EXPECT_TRUE(hasText("Item"));
+    EXPECT_FALSE(hasText("Empty"));
+    navigation.closeSplit(split);
+
+    Page sheet("Sheet", log);
+    const std::array<HaylenUiNavigationDetent, 1> detents{NavigationClient::Detent::toC({.kind = NavigationClient::DetentKind::Medium, .height = 0.0F})};
+    const HaylenHandle presented = navigation.present({.screen = sheet.getClient(), .style = NavigationClient::PresentationStyle::Sheet, .dismissible = true, .modal = true, .detents = detents});
+    frames(kSettleFrames);
+    EXPECT_TRUE(hasText("Sheet"));
+    ASSERT_EQ(getUi().getNavigation().getPresentations().size(), 1U);
+
+    navigation.dismiss(presented);
+    frames(kSettleFrames);
+    EXPECT_FALSE(hasText("Sheet"));
+    EXPECT_TRUE(logged(log, "Sheet remove"));
+    EXPECT_EQ(resultOf([&] { navigation.dismiss(presented); }), HAYLEN_RESULT_STALE);
 }
 
 // A node of a kind of a plugin takes its typed properties from its JSON and from tools, measures and paints through the plugin, and the kind leaves with its owner.

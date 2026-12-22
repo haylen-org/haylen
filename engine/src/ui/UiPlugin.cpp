@@ -56,6 +56,7 @@ void UiPlugin::define(core::PluginDefinition& definition) {
 
 void UiPlugin::start(core::Engine& engine) {
     guisService.start(engine.getKernel().getLifetimes());
+    navigationService.start(engine.getKernel().getLifetimes());
     componentKindsService.start(engine);
     layersService.start(engine);
     accessibilityProvidersService.start(engine);
@@ -67,6 +68,7 @@ void UiPlugin::start(core::Engine& engine) {
 
 void UiPlugin::stop(core::Engine& engine) {
     guisService.clear();
+    navigationService.clear();
     textInputSessionsService.stop();
     ui.stop(engine);
 }

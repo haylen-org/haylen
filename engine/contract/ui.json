@@ -610,6 +610,87 @@
       ]
     },
     {
+      "name": "NavigationScreen",
+      "documentation": "A screen of a plugin that the navigation shows in a stack, a tab, a split or a presentation. The navigation builds its GUI from the tree that the screen returns the first time it shows, keeps that GUI while the screen lives and tells the screen each step of its life, after which `remove` ends it and the navigation calls it no more.",
+      "lua": {
+        "module": "haylen.plugins"
+      },
+      "functions": [
+        {
+          "name": "build",
+          "documentation": "Returns the tree of nodes of the GUI of the screen, which the navigation builds the first time the screen shows. The tree is a map with the `kind` of its root, its properties and its `children`, as the GUI files of the UI hold it.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [],
+          "returns": {
+            "type": "variant",
+            "documentation": "The tree of nodes."
+          }
+        },
+        {
+          "name": "appear",
+          "documentation": "The screen starts to show, as it comes on top of its stack, its presentation opens or its tab shows again.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        },
+        {
+          "name": "appeared",
+          "documentation": "The transition that showed the screen ended, and input reaches it.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        },
+        {
+          "name": "disappear",
+          "documentation": "The screen starts to leave the screen.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        },
+        {
+          "name": "disappeared",
+          "documentation": "The screen no longer shows.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        },
+        {
+          "name": "update",
+          "documentation": "Runs every frame in which the screen draws, on real time.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {
+              "name": "deltaSeconds",
+              "type": "f32",
+              "documentation": "The seconds since the frame before."
+            }
+          ]
+        },
+        {
+          "name": "back",
+          "documentation": "Hears that the system back is about to take the screen away, such as to ask first whether to drop a draft.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "bool",
+            "documentation": "Whether the screen stays."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "The screen left its stack or its presentation for good, and its GUI unmounts right after.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        }
+      ]
+    },
+    {
       "name": "Layer",
       "documentation": "A layer of a plugin in the layer stack of the UI, which draws above or below the GUIs of the app by its order and hears the input that the layers above it leave, such as the GUI of a tool that a plugin draws itself. The first layer that takes an event ends its way down, and a layer that takes a press keeps every later event of that pointer, key or action until it is released.",
       "lua": {
@@ -1854,6 +1935,721 @@
               "name": "properties",
               "type": "variant",
               "documentation": "The properties of the message."
+            }
+          ]
+        },
+        {
+          "name": "createStack",
+          "documentation": "Creates a stack that shows the screen on its top in the area of a node of a GUI and moves the screens of each change there while the GUI around it stays.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "notFound",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "options",
+              "type": "struct<Stack>",
+              "documentation": "How the stack shows its screens."
+            }
+          ],
+          "returns": {
+            "type": "handle<Stack>",
+            "documentation": "The handle of the stack, which goes stale once the stack closed."
+          }
+        },
+        {
+          "name": "push",
+          "documentation": "Puts a screen on top of a stack.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "stack",
+              "type": "handle<Stack>",
+              "documentation": "The stack."
+            },
+            {
+              "name": "screen",
+              "type": "object<NavigationScreen>",
+              "documentation": "The screen."
+            },
+            {
+              "name": "transition",
+              "type": "struct<Transition>",
+              "documentation": "How the screens move."
+            }
+          ]
+        },
+        {
+          "name": "pop",
+          "documentation": "Takes the screen on top of a stack away, unless it is the root.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "stack",
+              "type": "handle<Stack>",
+              "documentation": "The stack."
+            },
+            {
+              "name": "transition",
+              "type": "struct<Transition>",
+              "documentation": "How the screens move."
+            }
+          ]
+        },
+        {
+          "name": "popToRoot",
+          "documentation": "Takes every screen of a stack but its root away.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "stack",
+              "type": "handle<Stack>",
+              "documentation": "The stack."
+            },
+            {
+              "name": "transition",
+              "type": "struct<Transition>",
+              "documentation": "How the screens move."
+            }
+          ]
+        },
+        {
+          "name": "replace",
+          "documentation": "Puts a screen in place of the screen on top of a stack.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "stack",
+              "type": "handle<Stack>",
+              "documentation": "The stack."
+            },
+            {
+              "name": "screen",
+              "type": "object<NavigationScreen>",
+              "documentation": "The screen."
+            },
+            {
+              "name": "transition",
+              "type": "struct<Transition>",
+              "documentation": "How the screens move."
+            }
+          ]
+        },
+        {
+          "name": "closeStack",
+          "documentation": "Closes a stack and removes its screens, whose handle then goes stale.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "stack",
+              "type": "handle<Stack>",
+              "documentation": "The stack."
+            }
+          ]
+        },
+        {
+          "name": "createTabs",
+          "documentation": "Creates tabs that each keep a stack of their own in the area of a node of a GUI, where only the stack of the selected tab shows.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "notFound",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "options",
+              "type": "struct<Tabs>",
+              "documentation": "How the tabs show their stacks."
+            }
+          ],
+          "returns": {
+            "type": "handle<Tabs>",
+            "documentation": "The handle of the tabs, which goes stale once they closed."
+          }
+        },
+        {
+          "name": "selectTab",
+          "documentation": "Shows the stack of a tab, or pops it to its root when the tab already shows.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "tabs",
+              "type": "handle<Tabs>",
+              "documentation": "The tabs."
+            },
+            {
+              "name": "id",
+              "type": "string",
+              "documentation": "The id of the tab."
+            }
+          ]
+        },
+        {
+          "name": "getTabStack",
+          "documentation": "Returns the stack of a tab, which `push` and the other changes of a stack take.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "tabs",
+              "type": "handle<Tabs>",
+              "documentation": "The tabs."
+            },
+            {
+              "name": "id",
+              "type": "string",
+              "documentation": "The id of the tab."
+            }
+          ],
+          "returns": {
+            "type": "handle<Stack>",
+            "documentation": "The handle of the stack of the tab."
+          }
+        },
+        {
+          "name": "closeTabs",
+          "documentation": "Closes tabs and their stacks, whose handles then go stale.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "tabs",
+              "type": "handle<Tabs>",
+              "documentation": "The tabs."
+            }
+          ]
+        },
+        {
+          "name": "createSplit",
+          "documentation": "Creates a split that shows a list and its detail in two areas, or as one stack while it is collapsed.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "notFound",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "options",
+              "type": "struct<Split>",
+              "documentation": "How the split shows the list and its detail."
+            }
+          ],
+          "returns": {
+            "type": "handle<Split>",
+            "documentation": "The handle of the split, which goes stale once it closed."
+          }
+        },
+        {
+          "name": "showDetail",
+          "documentation": "Shows a screen as the detail of a split in place of the detail before it.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "split",
+              "type": "handle<Split>",
+              "documentation": "The split."
+            },
+            {
+              "name": "screen",
+              "type": "object<NavigationScreen>",
+              "documentation": "The screen."
+            },
+            {
+              "name": "transition",
+              "type": "struct<Transition>",
+              "documentation": "How the screens move."
+            }
+          ]
+        },
+        {
+          "name": "clearDetail",
+          "documentation": "Takes the detail of a split away, so it shows its placeholder.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "split",
+              "type": "handle<Split>",
+              "documentation": "The split."
+            },
+            {
+              "name": "transition",
+              "type": "struct<Transition>",
+              "documentation": "How the screens move."
+            }
+          ]
+        },
+        {
+          "name": "setSplitLayout",
+          "documentation": "Expands or collapses a split, such as when the layout of the app leaves no room for the detail area.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "split",
+              "type": "handle<Split>",
+              "documentation": "The split."
+            },
+            {
+              "name": "layout",
+              "type": "enum<SplitLayout>",
+              "documentation": "The layout of the split."
+            }
+          ]
+        },
+        {
+          "name": "getSplitStack",
+          "documentation": "Returns the stack of the list of a split, which holds the detail screens too while the split is collapsed.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "split",
+              "type": "handle<Split>",
+              "documentation": "The split."
+            }
+          ],
+          "returns": {
+            "type": "handle<Stack>",
+            "documentation": "The handle of the stack of the list."
+          }
+        },
+        {
+          "name": "closeSplit",
+          "documentation": "Closes a split and its stacks, whose handle then goes stale.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "split",
+              "type": "handle<Split>",
+              "documentation": "The split."
+            }
+          ]
+        },
+        {
+          "name": "present",
+          "documentation": "Shows a screen over every GUI as a sheet, a full screen cover, a dialog, a drawer or a popover.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "notFound",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "options",
+              "type": "struct<Presentation>",
+              "documentation": "How the screen shows."
+            }
+          ],
+          "returns": {
+            "type": "handle<Presentation>",
+            "documentation": "The handle of the presentation, which goes stale once it left."
+          }
+        },
+        {
+          "name": "dismiss",
+          "documentation": "Dismisses a presentation with its transition, whose handle goes stale once it left.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "presentation",
+              "type": "handle<Presentation>",
+              "documentation": "The presentation."
+            }
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Transition",
+          "documentation": "How the screens of a change move.",
+          "fields": [
+            {
+              "name": "effect",
+              "type": "string",
+              "documentation": "The name of the effect, `slide`, `fade`, `rise` or `none`, or empty for the effect of the change, such as a slide for a stack and a rise for a sheet."
+            },
+            {
+              "name": "duration",
+              "type": "f32",
+              "documentation": "The seconds the change takes, or 0 for the duration of the engine."
+            }
+          ]
+        },
+        {
+          "name": "Stack",
+          "documentation": "How a stack shows its screens.",
+          "fields": [
+            {
+              "name": "gui",
+              "type": "handle<Gui>",
+              "documentation": "The handle of the mounted GUI whose node holds the area."
+            },
+            {
+              "name": "node",
+              "type": "string",
+              "documentation": "The id of the node whose area the screens of the stack fill."
+            },
+            {
+              "name": "root",
+              "type": "object<NavigationScreen>",
+              "documentation": "The screen at the bottom of the stack, or no object for a stack that starts empty."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end closes the stack, or 0 for a stack that stays until it closes."
+            }
+          ]
+        },
+        {
+          "name": "Tab",
+          "documentation": "A tab and the root screen of its stack.",
+          "fields": [
+            {
+              "name": "id",
+              "type": "string",
+              "documentation": "The id of the tab."
+            },
+            {
+              "name": "root",
+              "type": "object<NavigationScreen>",
+              "documentation": "The screen at the bottom of the stack of the tab, which builds its GUI the first time the tab shows."
+            }
+          ]
+        },
+        {
+          "name": "Tabs",
+          "documentation": "How tabs show their stacks.",
+          "fields": [
+            {
+              "name": "gui",
+              "type": "handle<Gui>",
+              "documentation": "The handle of the mounted GUI whose node holds the area."
+            },
+            {
+              "name": "node",
+              "type": "string",
+              "documentation": "The id of the node whose area the stack of the selected tab fills."
+            },
+            {
+              "name": "tabs",
+              "type": "list<struct<Tab>>",
+              "documentation": "The tabs in their order."
+            },
+            {
+              "name": "selected",
+              "type": "string",
+              "documentation": "The id of the tab that shows first."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end closes the tabs, or 0 for tabs that stay until they close."
+            }
+          ]
+        },
+        {
+          "name": "Split",
+          "documentation": "How a split shows a list and its detail.",
+          "fields": [
+            {
+              "name": "primaryGui",
+              "type": "handle<Gui>",
+              "documentation": "The handle of the mounted GUI whose node holds the area of the list."
+            },
+            {
+              "name": "primaryNode",
+              "type": "string",
+              "documentation": "The id of the node whose area the list fills."
+            },
+            {
+              "name": "detailGui",
+              "type": "handle<Gui>",
+              "documentation": "The handle of the mounted GUI whose node holds the area of the detail."
+            },
+            {
+              "name": "detailNode",
+              "type": "string",
+              "documentation": "The id of the node whose area the detail fills."
+            },
+            {
+              "name": "root",
+              "type": "object<NavigationScreen>",
+              "documentation": "The screen of the list."
+            },
+            {
+              "name": "placeholder",
+              "type": "object<NavigationScreen>",
+              "documentation": "The screen that the detail area shows while nothing is picked, or no object to leave the area empty. The split shows the same object each time it shows a placeholder again."
+            },
+            {
+              "name": "layout",
+              "type": "enum<SplitLayout>",
+              "documentation": "Whether the split starts expanded or collapsed."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end closes the split, or 0 for a split that stays until it closes."
+            }
+          ]
+        },
+        {
+          "name": "Detent",
+          "documentation": "A height a sheet rests at.",
+          "fields": [
+            {
+              "name": "kind",
+              "type": "enum<DetentKind>",
+              "documentation": "What the height follows."
+            },
+            {
+              "name": "height",
+              "type": "f32",
+              "documentation": "The height in UI units above the bottom of the safe area, for the kind `height`."
+            }
+          ]
+        },
+        {
+          "name": "Presentation",
+          "documentation": "How a screen shows over every GUI.",
+          "fields": [
+            {
+              "name": "screen",
+              "type": "object<NavigationScreen>",
+              "documentation": "The screen that the presentation shows."
+            },
+            {
+              "name": "style",
+              "type": "enum<PresentationStyle>",
+              "documentation": "The kind of presentation."
+            },
+            {
+              "name": "transition",
+              "type": "struct<Transition>",
+              "documentation": "How the presentation arrives and leaves."
+            },
+            {
+              "name": "dismissible",
+              "type": "bool",
+              "documentation": "Whether the person dismisses it with a tap on the backdrop, a drag, Escape or the system back."
+            },
+            {
+              "name": "modal",
+              "type": "bool",
+              "documentation": "Whether it takes the input and the focus of everything under it, which only a sheet may give up."
+            },
+            {
+              "name": "color",
+              "type": "color",
+              "documentation": "The color of the surface, or a transparent color for the color of the theme."
+            },
+            {
+              "name": "maxWidth",
+              "type": "f32",
+              "documentation": "The widest form sheet of a wide screen in UI units, or 0 for the width of the engine."
+            },
+            {
+              "name": "maxHeight",
+              "type": "f32",
+              "documentation": "The tallest form sheet of a wide screen in UI units, or 0 for the height of the engine."
+            },
+            {
+              "name": "size",
+              "type": "enum<SheetSize>",
+              "documentation": "How a sheet shows on a wide screen."
+            },
+            {
+              "name": "detents",
+              "type": "list<struct<Detent>>",
+              "documentation": "The heights a sheet rests at from the lowest to the highest, or none for one detent that fills nearly the whole screen."
+            },
+            {
+              "name": "detent",
+              "type": "u32",
+              "documentation": "The index of the detent the sheet opens at."
+            },
+            {
+              "name": "grabber",
+              "type": "enum<Grabber>",
+              "documentation": "Whether a sheet shows its grabber."
+            },
+            {
+              "name": "width",
+              "type": "f32",
+              "documentation": "The width of a popover and of a drawer in UI units, or 0 for the width of the engine."
+            },
+            {
+              "name": "anchorGui",
+              "type": "handle<Gui>",
+              "documentation": "The handle of the mounted GUI of the node that a popover points at, or 0 for no anchor."
+            },
+            {
+              "name": "anchorNode",
+              "type": "string",
+              "documentation": "The id of the node that a popover points at."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end dismisses the presentation at once, or 0 for a presentation that stays until it is dismissed."
+            }
+          ]
+        }
+      ],
+      "enums": [
+        {
+          "name": "SplitLayout",
+          "documentation": "How a split lays out its list and its detail.",
+          "values": [
+            {
+              "name": "expanded",
+              "documentation": "The list and the detail show side by side in their areas."
+            },
+            {
+              "name": "collapsed",
+              "documentation": "The detail screens move on top of the list in its area, as one stack."
+            }
+          ]
+        },
+        {
+          "name": "PresentationStyle",
+          "documentation": "The kinds of presentations.",
+          "values": [
+            {
+              "name": "sheet",
+              "documentation": "A sheet that rises from the bottom and rests at its detents."
+            },
+            {
+              "name": "fullScreen",
+              "documentation": "A cover of the whole screen."
+            },
+            {
+              "name": "dialog",
+              "documentation": "A card in the middle of the screen."
+            },
+            {
+              "name": "drawer",
+              "documentation": "A panel from the start edge."
+            },
+            {
+              "name": "popover",
+              "documentation": "A bubble that points at a node, which becomes a sheet on a compact screen."
+            }
+          ]
+        },
+        {
+          "name": "SheetSize",
+          "documentation": "How a sheet shows on a wide screen.",
+          "values": [
+            {
+              "name": "form",
+              "documentation": "A card in the middle."
+            },
+            {
+              "name": "page",
+              "documentation": "A page that rests at its detents along the bottom."
+            }
+          ]
+        },
+        {
+          "name": "DetentKind",
+          "documentation": "What the height of a detent follows.",
+          "values": [
+            {
+              "name": "medium",
+              "documentation": "About half the screen."
+            },
+            {
+              "name": "large",
+              "documentation": "Nearly the whole screen."
+            },
+            {
+              "name": "fit",
+              "documentation": "The height that the screen measures."
+            },
+            {
+              "name": "height",
+              "documentation": "A height in UI units."
+            }
+          ]
+        },
+        {
+          "name": "Grabber",
+          "documentation": "Whether a sheet shows its grabber.",
+          "values": [
+            {
+              "name": "automatic",
+              "documentation": "Shown while the sheet has more than one detent."
+            },
+            {
+              "name": "shown",
+              "documentation": "Always shown."
+            },
+            {
+              "name": "hidden",
+              "documentation": "Never shown."
             }
           ]
         }

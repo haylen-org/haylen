@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 206 of the contract.
+The engine follows version 207 of the contract.
 
 ## The context ai
 
@@ -10784,6 +10784,23 @@ In Lua: the module `haylen.ui` reaches it.
 | `getStates(node: instance)` | `u32` | `frame` | `failed` | Returns the states of the node that the kind decides, such as `checked` or `loading`, which the UI reads as it draws the node and which pick the styles of its parts with the states that the UI sets. |
 | `describe(node: instance, elements: object<AccessibilityElements>)` | `bool` | `frame` | `invalid`, `unsupported`, `failed` | Describes the node to screen readers with one element, whose role, label, value, hint, states and actions the node takes, while the UI gives it its id, its parent and its bounds. |
 
+### `haylen.ui.NavigationScreen`
+
+An interface. A screen of a plugin that the navigation shows in a stack, a tab, a split or a presentation. The navigation builds its GUI from the tree that the screen returns the first time it shows, keeps that GUI while the screen lives and tells the screen each step of its life, after which `remove` ends it and the navigation calls it no more. The C++ layer calls it through `ui::NavigationScreenClient` and implements it through `ui::NavigationScreenProvider`.
+
+In Lua: the module `haylen.plugins` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `build()` | `variant` | `frame` | `failed` | Returns the tree of nodes of the GUI of the screen, which the navigation builds the first time the screen shows. The tree is a map with the `kind` of its root, its properties and its `children`, as the GUI files of the UI hold it. |
+| `appear()` | Nothing | `frame` | None | The screen starts to show, as it comes on top of its stack, its presentation opens or its tab shows again. |
+| `appeared()` | Nothing | `frame` | None | The transition that showed the screen ended, and input reaches it. |
+| `disappear()` | Nothing | `frame` | None | The screen starts to leave the screen. |
+| `disappeared()` | Nothing | `frame` | None | The screen no longer shows. |
+| `update(deltaSeconds: f32)` | Nothing | `frame` | None | Runs every frame in which the screen draws, on real time. |
+| `back()` | `bool` | `frame` | None | Hears that the system back is about to take the screen away, such as to ask first whether to drop a draft. |
+| `remove()` | Nothing | `frame` | None | The screen left its stack or its presentation for good, and its GUI unmounts right after. |
+
 ### `haylen.ui.Layer`
 
 An interface. A layer of a plugin in the layer stack of the UI, which draws above or below the GUIs of the app by its order and hears the input that the layers above it leave, such as the GUI of a tool that a plugin draws itself. The first layer that takes an event ends its way down, and a layer that takes a press keeps every later event of that pointer, key or action until it is released. The C++ layer calls it through `ui::LayerClient` and implements it through `ui::LayerProvider`.
@@ -11165,6 +11182,163 @@ In Lua: the module `haylen.ui` reaches it.
 | `canGoBack()` | `bool` | `frame` | `failed` | Tells whether a back of the system would act inside the app, such as popping a stack or dismissing a presentation, instead of leaving it. |
 | `goBack()` | `bool` | `frame` | `failed` | Goes back through the layers from the top, as the back of the system does. A failure of the `back` hook of a screen fails the call. |
 | `showMessage(properties: variant)` | Nothing | `frame` | `invalid` | Shows a toast, a snackbar or a banner above every GUI, from a map of the properties of the message, such as `text` and `style`. |
+| `createStack(options: struct<Stack>)` | `handle<Stack>` | `frame` | `invalid`, `notFound`, `stale`, `unsupported` | Creates a stack that shows the screen on its top in the area of a node of a GUI and moves the screens of each change there while the GUI around it stays. |
+| `push(stack: handle<Stack>, screen: object<NavigationScreen>, transition: struct<Transition>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Puts a screen on top of a stack. |
+| `pop(stack: handle<Stack>, transition: struct<Transition>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Takes the screen on top of a stack away, unless it is the root. |
+| `popToRoot(stack: handle<Stack>, transition: struct<Transition>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Takes every screen of a stack but its root away. |
+| `replace(stack: handle<Stack>, screen: object<NavigationScreen>, transition: struct<Transition>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Puts a screen in place of the screen on top of a stack. |
+| `closeStack(stack: handle<Stack>)` | Nothing | `frame` | `stale` | Closes a stack and removes its screens, whose handle then goes stale. |
+| `createTabs(options: struct<Tabs>)` | `handle<Tabs>` | `frame` | `invalid`, `notFound`, `stale`, `unsupported` | Creates tabs that each keep a stack of their own in the area of a node of a GUI, where only the stack of the selected tab shows. |
+| `selectTab(tabs: handle<Tabs>, id: string)` | Nothing | `frame` | `notFound`, `stale` | Shows the stack of a tab, or pops it to its root when the tab already shows. |
+| `getTabStack(tabs: handle<Tabs>, id: string)` | `handle<Stack>` | `frame` | `notFound`, `stale` | Returns the stack of a tab, which `push` and the other changes of a stack take. |
+| `closeTabs(tabs: handle<Tabs>)` | Nothing | `frame` | `stale` | Closes tabs and their stacks, whose handles then go stale. |
+| `createSplit(options: struct<Split>)` | `handle<Split>` | `frame` | `invalid`, `notFound`, `stale`, `unsupported` | Creates a split that shows a list and its detail in two areas, or as one stack while it is collapsed. |
+| `showDetail(split: handle<Split>, screen: object<NavigationScreen>, transition: struct<Transition>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Shows a screen as the detail of a split in place of the detail before it. |
+| `clearDetail(split: handle<Split>, transition: struct<Transition>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Takes the detail of a split away, so it shows its placeholder. |
+| `setSplitLayout(split: handle<Split>, layout: enum<SplitLayout>)` | Nothing | `frame` | `stale` | Expands or collapses a split, such as when the layout of the app leaves no room for the detail area. |
+| `getSplitStack(split: handle<Split>)` | `handle<Stack>` | `frame` | `stale` | Returns the stack of the list of a split, which holds the detail screens too while the split is collapsed. |
+| `closeSplit(split: handle<Split>)` | Nothing | `frame` | `stale` | Closes a split and its stacks, whose handle then goes stale. |
+| `present(options: struct<Presentation>)` | `handle<Presentation>` | `frame` | `invalid`, `notFound`, `stale`, `unsupported` | Shows a screen over every GUI as a sheet, a full screen cover, a dialog, a drawer or a popover. |
+| `dismiss(presentation: handle<Presentation>)` | Nothing | `frame` | `stale` | Dismisses a presentation with its transition, whose handle goes stale once it left. |
+
+#### The enum `Navigation.SplitLayout` of ui
+
+How a split lays out its list and its detail.
+
+| Value | Description |
+| --- | --- |
+| `expanded` | The list and the detail show side by side in their areas. |
+| `collapsed` | The detail screens move on top of the list in its area, as one stack. |
+
+#### The enum `Navigation.PresentationStyle` of ui
+
+The kinds of presentations.
+
+| Value | Description |
+| --- | --- |
+| `sheet` | A sheet that rises from the bottom and rests at its detents. |
+| `fullScreen` | A cover of the whole screen. |
+| `dialog` | A card in the middle of the screen. |
+| `drawer` | A panel from the start edge. |
+| `popover` | A bubble that points at a node, which becomes a sheet on a compact screen. |
+
+#### The enum `Navigation.SheetSize` of ui
+
+How a sheet shows on a wide screen.
+
+| Value | Description |
+| --- | --- |
+| `form` | A card in the middle. |
+| `page` | A page that rests at its detents along the bottom. |
+
+#### The enum `Navigation.DetentKind` of ui
+
+What the height of a detent follows.
+
+| Value | Description |
+| --- | --- |
+| `medium` | About half the screen. |
+| `large` | Nearly the whole screen. |
+| `fit` | The height that the screen measures. |
+| `height` | A height in UI units. |
+
+#### The enum `Navigation.Grabber` of ui
+
+Whether a sheet shows its grabber.
+
+| Value | Description |
+| --- | --- |
+| `automatic` | Shown while the sheet has more than one detent. |
+| `shown` | Always shown. |
+| `hidden` | Never shown. |
+
+#### The struct `Navigation.Transition` of ui
+
+How the screens of a change move.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `effect` | `string` | The name of the effect, `slide`, `fade`, `rise` or `none`, or empty for the effect of the change, such as a slide for a stack and a rise for a sheet. |
+| `duration` | `f32` | The seconds the change takes, or 0 for the duration of the engine. |
+
+#### The struct `Navigation.Stack` of ui
+
+How a stack shows its screens.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `gui` | `handle<Gui>` | The handle of the mounted GUI whose node holds the area. |
+| `node` | `string` | The id of the node whose area the screens of the stack fill. |
+| `root` | `object<NavigationScreen>` | The screen at the bottom of the stack, or no object for a stack that starts empty. |
+| `owner` | `owner` | The owner whose end closes the stack, or 0 for a stack that stays until it closes. |
+
+#### The struct `Navigation.Tab` of ui
+
+A tab and the root screen of its stack.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `id` | `string` | The id of the tab. |
+| `root` | `object<NavigationScreen>` | The screen at the bottom of the stack of the tab, which builds its GUI the first time the tab shows. |
+
+#### The struct `Navigation.Tabs` of ui
+
+How tabs show their stacks.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `gui` | `handle<Gui>` | The handle of the mounted GUI whose node holds the area. |
+| `node` | `string` | The id of the node whose area the stack of the selected tab fills. |
+| `tabs` | `list<struct<Tab>>` | The tabs in their order. |
+| `selected` | `string` | The id of the tab that shows first. |
+| `owner` | `owner` | The owner whose end closes the tabs, or 0 for tabs that stay until they close. |
+
+#### The struct `Navigation.Split` of ui
+
+How a split shows a list and its detail.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `primaryGui` | `handle<Gui>` | The handle of the mounted GUI whose node holds the area of the list. |
+| `primaryNode` | `string` | The id of the node whose area the list fills. |
+| `detailGui` | `handle<Gui>` | The handle of the mounted GUI whose node holds the area of the detail. |
+| `detailNode` | `string` | The id of the node whose area the detail fills. |
+| `root` | `object<NavigationScreen>` | The screen of the list. |
+| `placeholder` | `object<NavigationScreen>` | The screen that the detail area shows while nothing is picked, or no object to leave the area empty. The split shows the same object each time it shows a placeholder again. |
+| `layout` | `enum<SplitLayout>` | Whether the split starts expanded or collapsed. |
+| `owner` | `owner` | The owner whose end closes the split, or 0 for a split that stays until it closes. |
+
+#### The struct `Navigation.Detent` of ui
+
+A height a sheet rests at.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `kind` | `enum<DetentKind>` | What the height follows. |
+| `height` | `f32` | The height in UI units above the bottom of the safe area, for the kind `height`. |
+
+#### The struct `Navigation.Presentation` of ui
+
+How a screen shows over every GUI.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `screen` | `object<NavigationScreen>` | The screen that the presentation shows. |
+| `style` | `enum<PresentationStyle>` | The kind of presentation. |
+| `transition` | `struct<Transition>` | How the presentation arrives and leaves. |
+| `dismissible` | `bool` | Whether the person dismisses it with a tap on the backdrop, a drag, Escape or the system back. |
+| `modal` | `bool` | Whether it takes the input and the focus of everything under it, which only a sheet may give up. |
+| `color` | `color` | The color of the surface, or a transparent color for the color of the theme. |
+| `maxWidth` | `f32` | The widest form sheet of a wide screen in UI units, or 0 for the width of the engine. |
+| `maxHeight` | `f32` | The tallest form sheet of a wide screen in UI units, or 0 for the height of the engine. |
+| `size` | `enum<SheetSize>` | How a sheet shows on a wide screen. |
+| `detents` | `list<struct<Detent>>` | The heights a sheet rests at from the lowest to the highest, or none for one detent that fills nearly the whole screen. |
+| `detent` | `u32` | The index of the detent the sheet opens at. |
+| `grabber` | `enum<Grabber>` | Whether a sheet shows its grabber. |
+| `width` | `f32` | The width of a popover and of a drawer in UI units, or 0 for the width of the engine. |
+| `anchorGui` | `handle<Gui>` | The handle of the mounted GUI of the node that a popover points at, or 0 for no anchor. |
+| `anchorNode` | `string` | The id of the node that a popover points at. |
+| `owner` | `owner` | The owner whose end dismisses the presentation at once, or 0 for a presentation that stays until it is dismissed. |
 
 ### `haylen.ui.ComponentKinds`
 
