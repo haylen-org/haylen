@@ -40,7 +40,7 @@
 | **[KB-736 · O app segue rodando com o seu estado quando o dispositivo de GPU se perde](#kb-736)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | **[KB-550 · Os exemplos do playground do site são as próprias samples da Haylen](#kb-550)**<br>🟠 high · `improvement` · 5/10 |
 | **[KB-738 · A página aberta da web recarrega depois que as partes nativas recompilam](#kb-738)**<br>🟠 high · `feature` · 2/10 | — | — | — | — | **[KB-547 · O Wear OS vira um alvo da engine, com tela redonda, modo ambiente e entrada rotativa](#kb-547)**<br>🟡 medium · `feature` · 7/10 |
 | **[KB-754 · A parte de engine de um plugin de processo lê os parâmetros do plugin quando o processo começa](#kb-754)**<br>🟠 high · `feature` · 4/10 | — | — | — | — | **[KB-543 · Plugin `watch-companion` no repositório de plugins](#kb-543)**<br>🟡 medium · `feature` · 7/10 |
-| **[KB-757 · Pacotes de shader guardam o código de cada estágio uma vez, compartilhado entre as variantes](#kb-757)**<br>🟠 high · `perf` · 5/10 | — | — | — | — | **[KB-542 · Plugin `car-app` no repositório de plugins](#kb-542)**<br>🟡 medium · `feature` · 8/10 |
+| **[KB-757 · Pacotes de shader guardam o código de cada estágio uma vez, compartilhado entre as variantes](#kb-757)**<br>🟠 high · `performance` · 5/10 | — | — | — | — | **[KB-542 · Plugin `car-app` no repositório de plugins](#kb-542)**<br>🟡 medium · `feature` · 8/10 |
 | **[KB-031 · Suporte 3D e XR](#kb-031)**<br>🟡 medium · `epic` · 9/10 | — | — | — | — | **[KB-541 · Plugin `audio-player` no repositório de plugins](#kb-541)**<br>🟡 medium · `feature` · 8/10 |
 | **[KB-033 · Mundos grandes](#kb-033)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-540 · Contrato de plugins, bloco 24: produtos companheiros e de carro nas ferramentas](#kb-540)**<br>🟡 medium · `feature` · 7/10 |
 | **[KB-036 · Ordem do quadro com 3D, escrita em docs/core/architecture.md](#kb-036)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-539 · Contrato de plugins, bloco 23: sons remotos em streaming e o mixer sem janela](#kb-539)**<br>🟡 medium · `feature` · 6/10 |
@@ -20343,7 +20343,7 @@ O SDK de serviços online da Epic no Android exige o desugaring da biblioteca ce
 
 - **Title:** Pacotes de shader guardam o código de cada estágio uma vez, compartilhado entre as variantes
 - **Status:** todo
-- **Type:** perf
+- **Type:** performance
 - **Priority:** high
 - **Complexity:** 5
 
