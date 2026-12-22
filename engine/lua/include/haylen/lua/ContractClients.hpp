@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3e551896afe41eca783874a0966a01d109c9ad92f7aec03b067cf0ca0e3fe46d`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ce6c1e46b662215d3c6a370b428cd4f72fda9dfbad4817b58b0664d9a9ea0a21`.
 #pragma once
 
 #include <array>
@@ -86,6 +86,9 @@
 #include "haylen/lua/localization/PluralRulesClientBinding.hpp"
 #include "haylen/lua/net/AuthenticatorClientBinding.hpp"
 #include "haylen/lua/net/AuthenticatorsClientBinding.hpp"
+#include "haylen/lua/net/HttpClientBinding.hpp"
+#include "haylen/lua/net/HttpInterceptorClientBinding.hpp"
+#include "haylen/lua/net/HttpInterceptorsClientBinding.hpp"
 #include "haylen/lua/net/LobbyClientBinding.hpp"
 #include "haylen/lua/net/MatchmakerClientBinding.hpp"
 #include "haylen/lua/net/MatchmakersClientBinding.hpp"
@@ -122,6 +125,8 @@
 #include "haylen/lua/platform/ScreenOpenerClientBinding.hpp"
 #include "haylen/lua/platform/ScreenOpenersClientBinding.hpp"
 #include "haylen/lua/platform/ScreensClientBinding.hpp"
+#include "haylen/lua/platform/SocketConnectionClientBinding.hpp"
+#include "haylen/lua/platform/SocketsClientBinding.hpp"
 #include "haylen/lua/platform/StreamsClientBinding.hpp"
 #include "haylen/lua/platform/SystemClientBinding.hpp"
 #include "haylen/lua/platform/SystemDisplaysClientBinding.hpp"
@@ -271,11 +276,14 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::net::TransportsClientBinding::kMetatable, haylen::lua::net::TransportsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::net::MatchmakersClientBinding::kMetatable, haylen::lua::net::MatchmakersClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::net::AuthenticatorsClientBinding::kMetatable, haylen::lua::net::AuthenticatorsClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::net::HttpClientBinding::kMetatable, haylen::lua::net::HttpClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::net::HttpInterceptorsClientBinding::kMetatable, haylen::lua::net::HttpInterceptorsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::net::PeerClientBinding::kMetatable, haylen::lua::net::PeerClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::net::TransportClientBinding::kMetatable, haylen::lua::net::TransportClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::net::LobbyClientBinding::kMetatable, haylen::lua::net::LobbyClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::net::MatchmakerClientBinding::kMetatable, haylen::lua::net::MatchmakerClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::net::AuthenticatorClientBinding::kMetatable, haylen::lua::net::AuthenticatorClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::net::HttpInterceptorClientBinding::kMetatable, haylen::lua::net::HttpInterceptorClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::nodes::ComponentTypesClientBinding::kMetatable, haylen::lua::nodes::ComponentTypesClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::particles2d::ModulesClientBinding::kMetatable, haylen::lua::particles2d::ModulesClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::AccessibilityClientBinding::kMetatable, haylen::lua::platform::AccessibilityClientBinding::getMethods());
@@ -309,6 +317,7 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::platform::TextInputClientBinding::kMetatable, haylen::lua::platform::TextInputClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::OutputsClientBinding::kMetatable, haylen::lua::platform::OutputsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::WindowClientBinding::kMetatable, haylen::lua::platform::WindowClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::platform::SocketsClientBinding::kMetatable, haylen::lua::platform::SocketsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::WebSocketConnectionClientBinding::kMetatable, haylen::lua::platform::WebSocketConnectionClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::PeerConnectionClientBinding::kMetatable, haylen::lua::platform::PeerConnectionClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::WebTransportConnectionClientBinding::kMetatable, haylen::lua::platform::WebTransportConnectionClientBinding::getMethods());
@@ -321,6 +330,7 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::platform::ScreenOpenerClientBinding::kMetatable, haylen::lua::platform::ScreenOpenerClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::VideoStreamClientBinding::kMetatable, haylen::lua::platform::VideoStreamClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::AudioStreamClientBinding::kMetatable, haylen::lua::platform::AudioStreamClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::platform::SocketConnectionClientBinding::kMetatable, haylen::lua::platform::SocketConnectionClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::procedural2d::Generators2DClientBinding::kMetatable, haylen::lua::procedural2d::Generators2DClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::scenes::ScenesClientBinding::kMetatable, haylen::lua::scenes::ScenesClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::scenes::SceneTypesClientBinding::kMetatable, haylen::lua::scenes::SceneTypesClientBinding::getMethods());
@@ -435,6 +445,9 @@ class ContractClients final {
         if (registry == "haylen.net.Authenticators") {
             return Contribution{.parameters = kNetAuthenticators, .owner = 2};
         }
+        if (registry == "haylen.net.HttpInterceptors") {
+            return Contribution{.parameters = kNetHttpInterceptors, .owner = 2};
+        }
         if (registry == "haylen.platform.NativeViewMakers") {
             return Contribution{.parameters = kPlatformNativeViewMakers, .owner = 3};
         }
@@ -507,6 +520,7 @@ class ContractClients final {
     static constexpr std::array<std::string_view, 3> kNetTransports{"name", "transport", "owner"};
     static constexpr std::array<std::string_view, 3> kNetMatchmakers{"name", "matchmaker", "owner"};
     static constexpr std::array<std::string_view, 3> kNetAuthenticators{"name", "authenticator", "owner"};
+    static constexpr std::array<std::string_view, 3> kNetHttpInterceptors{"name", "interceptor", "owner"};
     static constexpr std::array<std::string_view, 4> kPlatformNativeViewMakers{"plugin", "view", "maker", "owner"};
     static constexpr std::array<std::string_view, 3> kPlatformBridgeHandlers{"method", "handler", "owner"};
     static constexpr std::array<std::string_view, 4> kPlatformScreenOpeners{"plugin", "screen", "opener", "owner"};

@@ -37,6 +37,11 @@ template <typename Provider, typename Client> class NamedRegistry final : public
         entries->setLeaving([this](HaylenHandle handle) { forget(handle); });
     }
 
+    // Calls the function with the name of every entry that joins, and the entry with the lifetime that ends when it leaves, such as a provider that hands its entries to the part of the engine that runs them in the order they joined.
+    void setAdding(std::function<void(std::string_view, const Entry&)> value) {
+        adding = std::move(value);
+    }
+
     // Removes every entry, which the stop of the plugin needs.
     void stop() noexcept {
         entries.reset();
@@ -55,7 +60,11 @@ template <typename Provider, typename Client> class NamedRegistry final : public
         }
 
         const HaylenHandle handle = entries->add(entry, owner);
-        names.emplace(std::string(name), Named{.handle = handle, .removal = std::make_unique<LifetimeSource>()});
+        const auto added = names.emplace(std::string(name), Named{.handle = handle, .removal = std::make_unique<LifetimeSource>()}).first;
+        if (adding) {
+            adding(name, {.client = entry, .lifetime = added->second.removal->getLifetime()});
+        }
+
         return handle;
     }
 
@@ -108,6 +117,7 @@ template <typename Provider, typename Client> class NamedRegistry final : public
     std::string serviceName;
     std::optional<ContractRegistry<Client>> entries;
     std::map<std::string, Named, std::less<>> names;
+    std::function<void(std::string_view, const Entry&)> adding;
 };
 
 } // namespace haylen::core

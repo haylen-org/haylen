@@ -15,6 +15,9 @@
 #include "haylen/core/Variant.hpp"
 #include "haylen/net/AuthenticatorClient.hpp"
 #include "haylen/net/AuthenticatorsProvider.hpp"
+#include "haylen/net/Http.hpp"
+#include "haylen/net/HttpInterceptorClient.hpp"
+#include "haylen/net/HttpInterceptorsProvider.hpp"
 #include "haylen/net/Lobby.hpp"
 #include "haylen/net/MatchmakerClient.hpp"
 #include "haylen/net/MatchmakersProvider.hpp"
@@ -32,6 +35,7 @@
 #include "haylen/net/WebTransportSession.hpp"
 #include "haylen/platform/NetworkClient.hpp"
 #include "haylen/platform/PeerConnectionsClient.hpp"
+#include "haylen/platform/SocketsClient.hpp"
 #include "haylen/platform/WebSocketsClient.hpp"
 #include "haylen/platform/WebTransportsClient.hpp"
 
@@ -41,10 +45,13 @@ template <typename Provider, typename Client> class NamedRegistry;
 
 namespace haylen::net {
 
+class HttpService;
+
 // Opens WebSockets, TCP sockets and UDP sockets and delivers their events at the start of every frame. The plugin keeps each socket alive until it closes, so an app can hold on to its listeners alone, and it closes whatever is still open when the app stops. Every socket publishes the events `WebSocketConnected`, `WebSocketDisconnected` and `WebSocketReconnecting` of `SocketsClient` with its address, and plugins of every language count the sockets through `haylen.net.Sockets`.
 // The plugin ends the connections of its WebSocket and WebTransport servers and its UDP sessions when the app stops, and an app that redraws on change updates once something reached one of them.
 // The plugin reads `haylen.platform.Network` where the platform provides it: the failures of every socket end with the sentence that the platform reports while the project of the app lacks what network access needs, and a socket that the platform blocked, such as one that Local Network Protection of Android drops, fails with the reason the platform gives. Its WebSockets connect through `haylen.platform.WebSockets` where the platform provides it, such as the page of a browser. Its WebRTC sessions connect through `haylen.platform.PeerConnections` and its WebTransport sessions through `haylen.platform.WebTransports`, and an app that redraws on change updates once something reached one of them.
 // The plugin provides `haylen.net.Transports`, `haylen.net.Matchmakers` and `haylen.net.Authenticators`, where plugins add their transports, matchmakers and authenticators by name, such as those of a store or a cloud service, which the app then reaches by those names.
+// The plugin owns the HTTP client of the engine, which the files of the network send through, and provides it to plugins of every language as `haylen.net.Http`, with `haylen.net.HttpInterceptors`, where plugins add by name the interceptors that every request of that client passes through, such as one that signs requests in.
 // A plugin that replaces a part of the network provides or wraps a service of the contract, such as `haylen.net.Sockets`, under an id of its own.
 class NetPlugin final : public core::Plugin, public SocketsProvider {
   public:
@@ -97,6 +104,9 @@ class NetPlugin final : public core::Plugin, public SocketsProvider {
     void signIn(std::string_view authenticator, const core::Variant& options, core::Lifetime owner, std::function<void(const AuthenticatorClient::SignIn&)> done);
     void signOut(std::string_view authenticator);
 
+    // The HTTP client of the engine, whose requests pass through the interceptors of `haylen.net.HttpInterceptors`. Throws `std::logic_error` before the plugin started.
+    [[nodiscard]] Http& getHttp() const;
+
     [[nodiscard]] std::uint64_t getOpenSocketCount() noexcept override {
         return sockets.size() + tcpSockets.size();
     }
@@ -117,6 +127,8 @@ class NetPlugin final : public core::Plugin, public SocketsProvider {
     platform::NetworkClient network;
     HaylenObject webSocketsObject{};
     platform::WebSocketsClient webSockets;
+    HaylenObject platformSocketsObject{};
+    platform::SocketsClient platformSockets;
     HaylenObject peerConnectionsObject{};
     platform::PeerConnectionsClient peerConnections;
     HaylenObject webTransportsObject{};
@@ -127,6 +139,8 @@ class NetPlugin final : public core::Plugin, public SocketsProvider {
     std::unique_ptr<core::NamedRegistry<TransportsProvider, TransportClient>> transports;
     std::unique_ptr<core::NamedRegistry<MatchmakersProvider, MatchmakerClient>> matchmakers;
     std::unique_ptr<core::NamedRegistry<AuthenticatorsProvider, AuthenticatorClient>> authenticators;
+    std::unique_ptr<core::NamedRegistry<HttpInterceptorsProvider, HttpInterceptorClient>> httpInterceptors;
+    std::unique_ptr<HttpService> httpService;
     core::EventsClient events;
     std::uint32_t connectedType = 0;
     std::uint32_t disconnectedType = 0;

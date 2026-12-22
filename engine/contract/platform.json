@@ -927,6 +927,51 @@
           "returns": {"type": "bool", "documentation": "Whether the hook keeps the message."}
         }
       ]
+    },
+    {
+      "name": "SocketConnection",
+      "documentation": "One TCP connection of `haylen.platform.Sockets`, which sends on the frame thread. The one who opened it lets it go once with `release`, which ends the connection without reporting anything more, and no call reaches it after that.",
+      "lua": {"module": "haylen.net"},
+      "functions": [
+        {
+          "name": "send",
+          "documentation": "Sends bytes on the open connection.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "data", "type": "bytes", "documentation": "The bytes."}
+          ]
+        },
+        {
+          "name": "shutdownSend",
+          "documentation": "Ends the sending side once the bytes sent before are written, while the connection goes on receiving until the server ends its side.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": []
+        },
+        {
+          "name": "close",
+          "documentation": "Ends the connection at once, which then reports its closed event.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        },
+        {
+          "name": "getBufferedAmount",
+          "documentation": "Returns the bytes sent that still wait to be written to the network.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "u64", "documentation": "The bytes that wait."}
+        },
+        {
+          "name": "release",
+          "documentation": "Ends the connection without reporting anything more and lets the object go.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        }
+      ]
     }
   ],
   "services": [
@@ -4288,6 +4333,70 @@
           "parameters": [
             {"name": "cap", "type": "f32", "documentation": "The cap."}
           ]
+        }
+      ]
+    },
+    {
+      "name": "Sockets",
+      "kind": "singleton",
+      "documentation": "The TCP client of a platform whose apps open no connection of their own on the event loop of the engine, such as a console, which the sockets of the engine connect through instead. A port or a plugin provides it.",
+      "lua": {"module": "haylen.net"},
+      "absent": "This platform runs the sockets of the engine on the event loop of the engine.",
+      "enums": [
+        {
+          "name": "EventKind",
+          "documentation": "What happened to a connection.",
+          "values": [
+            {"name": "opened", "documentation": "The connection opened."},
+            {"name": "received", "documentation": "Bytes of the server arrived."},
+            {"name": "ended", "documentation": "The server ended its sending side, while the connection can still send."},
+            {"name": "failed", "documentation": "The connection failed, which a closed event follows."},
+            {"name": "closed", "documentation": "The connection ended, after which it reports nothing more."}
+          ]
+        },
+        {
+          "name": "Security",
+          "documentation": "How a connection protects its bytes.",
+          "values": [
+            {"name": "plain", "documentation": "The connection carries the bytes as they are."},
+            {"name": "tls", "documentation": "The connection encrypts the bytes and checks the certificate and the name of the server."},
+            {"name": "tlsUnverified", "documentation": "The connection encrypts the bytes without checking the server, which only a test against a server of its own uses."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Options",
+          "documentation": "How a connection opens.",
+          "fields": [
+            {"name": "security", "type": "enum<Security>", "documentation": "How the connection protects its bytes."},
+            {"name": "connectTimeout", "type": "f32", "documentation": "The seconds within which the connection opens or fails, above 0."},
+            {"name": "noDelay", "type": "bool", "documentation": "Whether the connection sends small writes at once instead of gathering them."}
+          ]
+        },
+        {
+          "name": "Event",
+          "documentation": "What happened to a connection, with what it carries.",
+          "fields": [
+            {"name": "kind", "type": "enum<EventKind>", "documentation": "What happened."},
+            {"name": "data", "type": "bytes", "documentation": "The bytes that arrived, which stay valid while the callback runs."},
+            {"name": "text", "type": "string", "documentation": "The sentence of a failure, which stays valid while the callback runs."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "connect",
+          "documentation": "Opens a connection to a host and a port, and reports what happens to it through the callback on the frame thread until the connection closes or the one who opened it releases it.",
+          "thread": "frame",
+          "errors": ["invalid", "failed", "unsupported"],
+          "parameters": [
+            {"name": "host", "type": "string", "documentation": "The name or the address of the host."},
+            {"name": "port", "type": "i32", "documentation": "The port, from 1 to 65535."},
+            {"name": "options", "type": "struct<Options>", "documentation": "How the connection opens."},
+            {"name": "events", "type": "callback<Event>", "documentation": "The callback that receives what happens to the connection, which the connection releases with itself."}
+          ],
+          "returns": {"type": "object<SocketConnection>", "documentation": "The connection, which the caller releases."}
         }
       ]
     }

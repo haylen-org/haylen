@@ -1,0 +1,212 @@
+#include "net/HttpService.hpp"
+
+#include <algorithm>
+#include <cctype>
+#include <chrono>
+#include <cmath>
+#include <format>
+#include <functional>
+#include <span>
+#include <stdexcept>
+#include <utility>
+
+#include "haylen/core/ContractError.hpp"
+#include "haylen/core/EnumTable.hpp"
+
+namespace haylen::net {
+
+void HttpService::start(core::JobSystem& jobs, std::string failureHint) {
+    http = std::make_unique<Http>(jobs, std::move(failureHint));
+}
+
+// The client ends every request it still runs, and the answers of the requests of plugins never arrive after it.
+void HttpService::stop() noexcept {
+    alive.end();
+    transfers.clear();
+    http.reset();
+}
+
+Http& HttpService::getHttp() const {
+    if (!http) {
+        throw std::logic_error("The HTTP client of the engine has not started.");
+    }
+
+    return *http;
+}
+
+void HttpService::addInterceptor(HttpInterceptorClient interceptor, core::Lifetime lifetime) {
+    getHttp().addInterceptor(std::make_shared<Interceptor>(*this, interceptor), std::move(lifetime));
+}
+
+// A request whose callback throws hands the failure to the engine, since no caller hears it.
+std::uint64_t HttpService::send(const HttpClient::Request& info, HaylenCallback done) {
+    auto callback = std::make_shared<core::ContractCallback>(done);
+    Http::Request request = readRequest(info);
+    std::erase_if(transfers, [](const auto& entry) { return !entry.second.isActive(); });
+    const Http::Transfer transfer = getHttp().send(std::move(request), [callback](Http::Result result) { deliver(*callback, result); }, {.owner = alive.getLifetime()});
+    transfers.emplace(transfer.getNumber(), transfer);
+    return transfer.getNumber();
+}
+
+void HttpService::cancel(std::uint64_t request) noexcept {
+    const auto found = transfers.find(request);
+    if (found != transfers.end()) {
+        found->second.cancel();
+    }
+}
+
+void HttpService::setHeader(std::uint64_t request, std::string_view name, std::string_view value) {
+    checkHeader(name, value);
+    Http::Request& prepared = *findPreparing(request).request;
+    eraseHeader(prepared.headers, name);
+    prepared.headers.emplace_back(name, value);
+}
+
+void HttpService::removeHeader(std::uint64_t request, std::string_view name) {
+    eraseHeader(findPreparing(request).request->headers, name);
+}
+
+void HttpService::setUrl(std::uint64_t request, std::string_view url) {
+    checkUrl(url);
+    findPreparing(request).request->url = url;
+}
+
+void HttpService::answer(std::uint64_t request, const HttpClient::Response& response) {
+    findPreparing(request).answered = readResponse(response);
+}
+
+// The request reaches the interceptor with copies of its method and its address, so what the interceptor reads stays as it was while it changes the request.
+std::optional<Http::Response> HttpService::Interceptor::prepare(std::uint64_t number, Http::Request& request) {
+    const std::string method = request.method;
+    const std::string url = request.url;
+    const HttpClient::Request info{.method = method, .url = url, .headers = writeHeaders(request.headers), .body = std::as_bytes(std::span(request.body)), .timeout = std::chrono::duration<float>(request.timeout).count(), .maxResponseBytes = request.maxResponseBytes, .next = nullptr};
+    service.preparing.push_back({.number = number, .request = &request, .answered = std::nullopt});
+    try {
+        client.prepare(number, info);
+    } catch (...) {
+        service.preparing.pop_back();
+        throw;
+    }
+
+    std::optional<Http::Response> answered = std::move(service.preparing.back().answered);
+    service.preparing.pop_back();
+    return answered;
+}
+
+void HttpService::Interceptor::complete(const Http::Request& request, const Http::Result& result) {
+    const HttpClient::Request info{.method = request.method, .url = request.url, .headers = writeHeaders(request.headers), .body = std::as_bytes(std::span(request.body)), .timeout = std::chrono::duration<float>(request.timeout).count(), .maxResponseBytes = request.maxResponseBytes, .next = nullptr};
+    HttpClient::Answer answer{};
+    if (result.failure) {
+        answer.failure = toFailure(result.failure->code);
+        answer.message = result.failure->message;
+    } else if (result.response) {
+        const Http::Response& response = *result.response;
+        answer.response = {.status = response.head.status, .url = response.head.url, .headers = writeHeaders(response.head.headers), .body = std::as_bytes(std::span(response.body)), .next = nullptr};
+    }
+
+    client.complete(info, answer);
+}
+
+HttpService::Preparing& HttpService::findPreparing(std::uint64_t number) {
+    const auto found = std::ranges::find(preparing, number, &Preparing::number);
+    if (found == preparing.end()) {
+        throw core::ContractError(HAYLEN_RESULT_STALE, std::format("No interceptor prepares the HTTP request {} now, and a request changes only while the \"prepare\" of an interceptor runs.", number));
+    }
+
+    return *found;
+}
+
+void HttpService::deliver(const core::ContractCallback& done, const Http::Result& result) {
+    HttpClient::Answer answer{};
+    if (result.failure) {
+        answer.failure = toFailure(result.failure->code);
+        answer.message = result.failure->message;
+    } else {
+        const Http::Response& response = *result.response;
+        answer.response = {.status = response.head.status, .url = response.head.url, .headers = writeHeaders(response.head.headers), .body = std::as_bytes(std::span(response.body)), .next = nullptr};
+    }
+
+    done.invoke(HttpClient::Answer::toC(answer).header);
+}
+
+// A line break in a header would start another header or the body, so the client refuses it.
+void HttpService::checkHeader(std::string_view name, std::string_view value) {
+    const auto breaks = [](char character) { return character == '\r' || character == '\n'; };
+    if (name.empty() || std::ranges::any_of(name, breaks) || std::ranges::any_of(value, breaks)) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The HTTP header \"{}\" needs a name and no line break in its name or its value.", name));
+    }
+}
+
+void HttpService::checkUrl(std::string_view url) {
+    if (!url.starts_with("http://") && !url.starts_with("https://")) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The address \"{}\" of an HTTP request needs to start with \"http://\" or \"https://\".", url));
+    }
+}
+
+void HttpService::eraseHeader(Http::Headers& headers, std::string_view name) {
+    // clang-format off
+    std::erase_if(headers, [name](const std::pair<std::string, std::string>& header) {
+        return std::ranges::equal(header.first, name, [](char left, char right) { return std::tolower(static_cast<unsigned char>(left)) == std::tolower(static_cast<unsigned char>(right)); });
+    });
+    // clang-format on
+}
+
+Http::Headers HttpService::readHeaders(const core::Variant& headers) {
+    Http::Headers read;
+    if (headers.getKind() == core::Variant::Kind::Null) {
+        return read;
+    }
+
+    if (headers.getKind() != core::Variant::Kind::List) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The headers of an HTTP request are a list in which each header is a list of its name and its value.");
+    }
+
+    for (const core::Variant& header : headers.getList()) {
+        const bool pair = header.getKind() == core::Variant::Kind::List && header.getList().size() == 2;
+        if (!pair || header.getList()[0].getKind() != core::Variant::Kind::String || header.getList()[1].getKind() != core::Variant::Kind::String) {
+            throw core::ContractError(HAYLEN_RESULT_INVALID, "Each header of an HTTP request is a list of its name and its value, both texts.");
+        }
+
+        const std::string& name = header.getList()[0].getString();
+        const std::string& value = header.getList()[1].getString();
+        checkHeader(name, value);
+        read.emplace_back(name, value);
+    }
+
+    return read;
+}
+
+core::Variant HttpService::writeHeaders(const Http::Headers& headers) {
+    std::vector<core::Variant> written;
+    written.reserve(headers.size());
+    for (const auto& [name, value] : headers) {
+        written.push_back(core::Variant::fromList({core::Variant::fromString(name), core::Variant::fromString(value)}));
+    }
+
+    return core::Variant::fromList(std::move(written));
+}
+
+Http::Request HttpService::readRequest(const HttpClient::Request& info) {
+    checkUrl(info.url);
+    if (!(info.timeout > 0.0F) || !std::isfinite(info.timeout)) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The timeout of the HTTP request to \"{}\" needs to be a number of seconds above 0.", info.url));
+    }
+
+    const auto* body = reinterpret_cast<const char*>(info.body.data());
+    Http::Request request{.method = info.method.empty() ? std::string("GET") : std::string(info.method), .url = std::string(info.url), .headers = readHeaders(info.headers), .body = std::string(body, info.body.size())};
+    request.timeout = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::duration<float>(info.timeout));
+    request.maxResponseBytes = info.maxResponseBytes;
+    return request;
+}
+
+Http::Response HttpService::readResponse(const HttpClient::Response& response) {
+    const auto* body = reinterpret_cast<const char*>(response.body.data());
+    return {.head = {.status = response.status, .url = std::string(response.url), .headers = readHeaders(response.headers), .contentLength = response.body.size()}, .body = std::string(body, response.body.size())};
+}
+
+// The two vocabularies name the failures with the same words, besides the `none` of the contract.
+HttpClient::Failure HttpService::toFailure(Http::Failure::Code code) {
+    return *core::EnumNames<HttpClient::Failure>::fromName(core::EnumNames<Http::Failure::Code>::name(code));
+}
+
+} // namespace haylen::net

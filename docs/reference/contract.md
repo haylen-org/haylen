@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 226 of the contract.
+The engine follows version 227 of the contract.
 
 ## The context ai
 
@@ -5283,6 +5283,17 @@ How a sign-in ended, with the account, which stays valid while the callback runs
 | `ticket` | `bytes` | The proof of the account for the backend of the game, which may be empty. |
 | `message` | `string` | The sentence of a sign-in that failed, or an empty text. |
 
+### `haylen.net.HttpInterceptor`
+
+An interface. A step that every HTTP request of the engine passes through, which a plugin adds to `HttpInterceptors`, such as one that signs requests in, answers them from a cache or writes them to a log. It prepares each request before it leaves, in the order the interceptors were added, and hears how each one ended. It runs on the frame thread, so a request made on another thread leaves once the next poll of the event loop prepared it. The C++ layer calls it through `net::HttpInterceptorClient` and implements it through `net::HttpInterceptorProvider`.
+
+In Lua: the module `haylen.net` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `prepare(request: u64, info: struct<Http.Request>)` | Nothing | `frame` | `failed`, `unsupported` | Reads a request before it leaves and changes it through `setHeader`, `removeHeader` and `setUrl` of `haylen.net.Http`, or answers it with `answer`, while the call runs. A request that an interceptor answered reaches no server and no later interceptor. |
+| `complete(info: struct<Http.Request>, answer: struct<Http.Answer>)` | Nothing | `frame` | `failed`, `unsupported` | Hears how a request ended, whether a server or an interceptor answered it. A request whose body its caller streams hands over its status and headers with an empty body. |
+
 ### `haylen.net.Sockets`
 
 A singleton service. The sockets of one engine, which the plugin keeps alive until they close and closes when the app stops. The C++ layer calls it through `net::SocketsClient` and implements it through `net::SocketsProvider`.
@@ -5357,6 +5368,85 @@ In Lua: the module `haylen.net` reaches it.
 | `add(name: string, authenticator: object<Authenticator>, owner: owner)` | `handle<Authenticator>` | `frame` | `invalid`, `stale` | Adds an authenticator under a name and an owner, whose end removes it. |
 | `remove(authenticator: handle<Authenticator>)` | Nothing | `frame` | `stale` | Removes an authenticator, so `find` no longer answers it, while what it opened before stays with whoever holds it. |
 | `find(name: string)` | `object<Authenticator>` | `frame` | `notFound` | Finds the authenticator of a name. |
+
+### `haylen.net.Http`
+
+A singleton service. The HTTP client of the engine, which sends requests on the event loop through the HTTP stack of each platform and passes each one through the interceptors of `HttpInterceptors`, as the files of the network and every request of plugins do. The C++ layer calls it through `net::HttpClient` and implements it through `net::HttpProvider`.
+
+In Lua: the module `haylen.net` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `send(info: struct<Request>, done: callback<Answer>)` | `u64` | `frame` | `invalid`, `unsupported` | Sends a request and answers once on the frame thread with its whole response, which the client holds in memory up to the most bytes of the request. |
+| `cancel(request: u64)` | Nothing | `frame` | None | Cancels a request, which then answers with `cancelled`, while a request that already ended stays as it ended. |
+| `setHeader(request: u64, name: string, value: string)` | Nothing | `frame` | `invalid`, `stale` | Sets a header of the request that an interceptor prepares, in place of every header of the same name in any case. |
+| `removeHeader(request: u64, name: string)` | Nothing | `frame` | `stale` | Removes every header of a name in any case from the request that an interceptor prepares. |
+| `setUrl(request: u64, url: string)` | Nothing | `frame` | `invalid`, `stale` | Sends the request that an interceptor prepares to another address. |
+| `answer(request: u64, response: struct<Response>)` | Nothing | `frame` | `stale`, `unsupported` | Answers the request that an interceptor prepares with a response of its own, such as one from a cache, so the request reaches no server. |
+
+#### The enum `Http.Failure` of net
+
+Why a request ended without its whole response.
+
+| Value | Description |
+| --- | --- |
+| `none` | The request ended with its whole response, whatever its status. |
+| `invalid` | The client refused the request, such as one without a timeout. |
+| `unavailable` | The platform sends no HTTP request. |
+| `offline` | The server could not be reached. |
+| `interrupted` | The connection ended during the body. |
+| `tls` | The secure connection failed. |
+| `timeout` | The request took longer than its timeout. |
+| `cancelled` | The request was cancelled. |
+| `tooLarge` | The body is larger than the most bytes that the request takes. |
+| `redirect` | The request was redirected, which it refuses. |
+| `callback` | A callback of the request failed. |
+
+#### The struct `Http.Request` of net
+
+A request to send.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `method` | `string` | The method, such as `GET` or `POST`. |
+| `url` | `string` | The address, which starts with `http://` or `https://`. |
+| `headers` | `variant` | The headers, a list in which each header is a list of its name and its value, in the order they are sent or arrived. |
+| `body` | `bytes` | The body, which is empty for none. |
+| `timeout` | `f32` | The seconds that the whole request takes at most, above 0. |
+| `maxResponseBytes` | `u64` | The most bytes of the body of the response. |
+
+#### The struct `Http.Response` of net
+
+The response of a server or of an interceptor.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `status` | `i32` | The status, such as `200` or `404`. |
+| `url` | `string` | The address of the response after the redirects that the client followed. |
+| `headers` | `variant` | The headers, a list in which each header is a list of its name and its value, in the order they are sent or arrived. |
+| `body` | `bytes` | The body. |
+
+#### The struct `Http.Answer` of net
+
+How a request ended, which stays valid while the callback runs.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `failure` | `enum<Failure>` | Why the request ended without its whole response, or `none`. |
+| `message` | `string` | The sentence of the failure, or an empty text. |
+| `response` | `struct<Response>` | The response, whatever its status, when the failure is `none`. |
+
+### `haylen.net.HttpInterceptors`
+
+A registry service. The interceptors that plugins add to every HTTP request of the engine, in the order they were added. The C++ layer calls it through `net::HttpInterceptorsClient` and implements it through `net::HttpInterceptorsProvider`.
+
+In Lua: the module `haylen.net` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(name: string, interceptor: object<HttpInterceptor>, owner: owner)` | `handle<HttpInterceptor>` | `frame` | `invalid`, `stale` | Adds an interceptor under a name and an owner, whose end removes it. Requests that already left keep the interceptors they passed. |
+| `remove(interceptor: handle<HttpInterceptor>)` | Nothing | `frame` | `stale` | Removes an interceptor, which prepares no request after. |
+| `find(name: string)` | `object<HttpInterceptor>` | `frame` | `notFound` | Finds the interceptor of a name. |
 
 ## The context nodes
 
@@ -8458,6 +8548,20 @@ A message of the queue, as the `MSG` of Windows holds it.
 | `wParam` | `u64` | The `WPARAM` of the message. |
 | `lParam` | `i64` | The `LPARAM` of the message. |
 
+### `haylen.platform.SocketConnection`
+
+An interface. One TCP connection of `haylen.platform.Sockets`, which sends on the frame thread. The one who opened it lets it go once with `release`, which ends the connection without reporting anything more, and no call reaches it after that. The C++ layer calls it through `platform::SocketConnectionClient` and implements it through `platform::SocketConnectionProvider`.
+
+In Lua: the module `haylen.net` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `send(data: bytes)` | Nothing | `frame` | `failed` | Sends bytes on the open connection. |
+| `shutdownSend()` | Nothing | `frame` | `failed` | Ends the sending side once the bytes sent before are written, while the connection goes on receiving until the server ends its side. |
+| `close()` | Nothing | `frame` | None | Ends the connection at once, which then reports its closed event. |
+| `getBufferedAmount()` | `u64` | `frame` | None | Returns the bytes sent that still wait to be written to the network. |
+| `release()` | Nothing | `frame` | None | Ends the connection without reporting anything more and lets the object go. |
+
 ### `haylen.platform.Accessibility`
 
 A singleton service. The screen reader of the platform, which reads the tree of accessible elements of the interface of the app and says its announcements. The engine hands the platform the elements that changed since the last update, each known by an id that stays the same while it lives, and the platform reports the actions of the reader to the engine. The C++ layer calls it through `platform::AccessibilityClient` and implements it through `platform::AccessibilityProvider`.
@@ -10447,6 +10551,60 @@ What a request of `setMouseMode` asks for besides the mode.
 | Field | Type | Description |
 | --- | --- | --- |
 | `raw` | `bool` | Whether the mode `locked` reports the counts of the device without the acceleration of the system, which a platform without them answers with `unsupported`. |
+
+### `haylen.platform.Sockets`
+
+A singleton service. The TCP client of a platform whose apps open no connection of their own on the event loop of the engine, such as a console, which the sockets of the engine connect through instead. A port or a plugin provides it. The C++ layer calls it through `platform::SocketsClient` and implements it through `platform::SocketsProvider`.
+
+Without a provider: This platform runs the sockets of the engine on the event loop of the engine.
+
+In Lua: the module `haylen.net` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `connect(host: string, port: i32, options: struct<Options>, events: callback<Event>)` | `object<SocketConnection>` | `frame` | `invalid`, `failed`, `unsupported` | Opens a connection to a host and a port, and reports what happens to it through the callback on the frame thread until the connection closes or the one who opened it releases it. |
+
+#### The enum `Sockets.EventKind` of platform
+
+What happened to a connection.
+
+| Value | Description |
+| --- | --- |
+| `opened` | The connection opened. |
+| `received` | Bytes of the server arrived. |
+| `ended` | The server ended its sending side, while the connection can still send. |
+| `failed` | The connection failed, which a closed event follows. |
+| `closed` | The connection ended, after which it reports nothing more. |
+
+#### The enum `Sockets.Security` of platform
+
+How a connection protects its bytes.
+
+| Value | Description |
+| --- | --- |
+| `plain` | The connection carries the bytes as they are. |
+| `tls` | The connection encrypts the bytes and checks the certificate and the name of the server. |
+| `tlsUnverified` | The connection encrypts the bytes without checking the server, which only a test against a server of its own uses. |
+
+#### The struct `Sockets.Options` of platform
+
+How a connection opens.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `security` | `enum<Security>` | How the connection protects its bytes. |
+| `connectTimeout` | `f32` | The seconds within which the connection opens or fails, above 0. |
+| `noDelay` | `bool` | Whether the connection sends small writes at once instead of gathering them. |
+
+#### The struct `Sockets.Event` of platform
+
+What happened to a connection, with what it carries.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `kind` | `enum<EventKind>` | What happened. |
+| `data` | `bytes` | The bytes that arrived, which stay valid while the callback runs. |
+| `text` | `string` | The sentence of a failure, which stays valid while the callback runs. |
 
 ## The context procedural2d
 

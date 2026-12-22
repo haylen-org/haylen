@@ -3,9 +3,17 @@
 #include "varn/http/HttpClient.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cctype>
+#include <exception>
+#include <format>
+#include <functional>
+#include <memory>
 #include <mutex>
+#include <optional>
+#include <string>
 #include <utility>
+#include <vector>
 
 #include "haylen/core/JobSystem.hpp"
 
@@ -16,11 +24,26 @@ const Http::Options& Http::kDefaultOptions = *new const Options();
 namespace client = varn::http::client;
 
 struct Http::Transfer::State {
+    std::uint64_t number = 0;
     std::string url;
     core::Lifetime owner;
     Callbacks callbacks;
+
+    // The request as the interceptors leave it, which a request that passed none moves into the client when it starts.
+    Request request;
+
+    // The interceptors that prepared the request, which hear how it ended, and the head that a streamed request hands them.
+    std::vector<std::shared_ptr<Interceptor>> passed;
+    std::optional<Head> head;
+
+    // The completion and the response of `send`, which collects the whole body.
+    std::function<void(Result)> done;
+    std::optional<Response> response;
+
     std::mutex mutex;
     client::Handle handle;
+    bool cancelRequested = false;
+    std::atomic<bool> completed = false;
 
     // The fields below change only on the frame thread, which polls the loop.
     std::uint64_t received = 0;
@@ -48,90 +71,195 @@ void Http::Transfer::cancel() const {
     }
 
     const std::scoped_lock lock(state->mutex);
+    state->cancelRequested = true;
     state->handle.cancel();
 }
 
 bool Http::Transfer::isActive() const {
-    if (!state) {
-        return false;
-    }
+    return state && !state->completed.load();
+}
 
-    const std::scoped_lock lock(state->mutex);
-    return state->handle.active();
+std::uint64_t Http::Transfer::getNumber() const noexcept {
+    return state ? state->number : 0;
 }
 
 Http::Http(core::JobSystem& owningJobs, std::string hint) : client(std::make_unique<client::HttpClient>(owningJobs.getScheduler())), failureHint(std::move(hint)), jobs(owningJobs) {}
 
 // A request that never completes keeps its state and the transfer of the client alive through each other, so the client lets both go when it ends.
 Http::~Http() {
+    alive.end();
+    const std::scoped_lock statesLock(statesMutex);
     for (const std::weak_ptr<Transfer::State>& weak : states) {
         if (const std::shared_ptr<Transfer::State> state = weak.lock()) {
             const std::scoped_lock lock(state->mutex);
             state->handle.cancel();
             state->handle = {};
             state->callbacks = {};
+            state->done = {};
         }
     }
 }
 
 Http::Transfer Http::send(Request request, std::function<void(Result)> done, Options options) {
-    auto response = std::make_shared<Response>();
-
-    // clang-format off
-    Callbacks callbacks{
-        .onHead = [response](const Head& head) { response->head = head; },
-        .onChunk = [response](std::string_view chunk) { response->body.append(chunk); },
-        .onComplete = [response, done = std::move(done)](std::optional<Failure> failure) {
-            if (!done) {
-                return;
-            }
-
-            if (failure) {
-                done({.response = std::nullopt, .failure = std::move(failure)});
-                return;
-            }
-
-            done({.response = std::move(*response), .failure = std::nullopt});
-        },
-    };
-    // clang-format on
-
-    return stream(std::move(request), std::move(callbacks), std::move(options));
-}
-
-Http::Transfer Http::stream(Request request, Callbacks callbacks, Options options) {
-    auto state = std::make_shared<Transfer::State>();
-    state->url = request.url;
-    state->owner = std::move(options.owner);
-    state->callbacks = std::move(callbacks);
-    std::erase_if(states, [](const std::weak_ptr<Transfer::State>& weak) { return weak.expired(); });
-    states.push_back(state);
-    if (std::optional<Failure> refused = refuse(request)) {
+    const std::shared_ptr<Transfer::State> state = track(std::move(request), std::move(options.owner));
+    state->done = std::move(done);
+    state->response.emplace();
+    if (std::optional<Failure> refused = refuse(state->request)) {
         complete(state, std::move(refused));
         return Transfer(state);
     }
 
+    prepare(state);
+    return Transfer(state);
+}
+
+Http::Transfer Http::stream(Request request, Callbacks callbacks, Options options) {
+    const std::shared_ptr<Transfer::State> state = track(std::move(request), std::move(options.owner));
+    state->callbacks = std::move(callbacks);
+    if (std::optional<Failure> refused = refuse(state->request)) {
+        complete(state, std::move(refused));
+        return Transfer(state);
+    }
+
+    prepare(state);
+    return Transfer(state);
+}
+
+void Http::addInterceptor(std::shared_ptr<Interceptor> interceptor, core::Lifetime owner) {
+    std::erase_if(interceptors, [](const Added& added) { return added.owner.isEnded(); });
+    interceptors.push_back({.interceptor = std::move(interceptor), .owner = std::move(owner)});
+    interceptorCount = interceptors.size();
+}
+
+std::shared_ptr<Http::Transfer::State> Http::track(Request request, core::Lifetime owner) {
+    auto state = std::make_shared<Transfer::State>();
+    state->url = request.url;
+    state->request = std::move(request);
+    state->owner = std::move(owner);
+    const std::scoped_lock lock(statesMutex);
+    state->number = nextNumber++;
+    std::erase_if(states, [](const std::weak_ptr<Transfer::State>& weak) { return weak.expired(); });
+    states.push_back(state);
+    return state;
+}
+
+// The interceptors prepare a request in the next poll of the event loop, on the frame thread, so no callback of the request runs before the call that made it returned, whatever thread made it.
+void Http::prepare(const std::shared_ptr<Transfer::State>& state) {
+    if (interceptorCount.load() == 0) {
+        start(state);
+        return;
+    }
+
+    // clang-format off
+    jobs.postToFrame([this, state] {
+        std::erase_if(interceptors, [](const Added& added) { return added.owner.isEnded(); });
+        interceptorCount = interceptors.size();
+        const std::vector<Added> current = interceptors;
+        for (const Added& added : current) {
+            if (isOwnerEnded(*state) || added.owner.isEnded()) {
+                continue;
+            }
+
+            state->passed.push_back(added.interceptor);
+            std::optional<Response> answered;
+            try {
+                answered = added.interceptor->prepare(state->number, state->request);
+            } catch (const std::exception& error) {
+                complete(state, Failure{Failure::Code::Callback, std::format("An interceptor of the request to \"{}\" failed: {}", state->url, error.what())});
+                return;
+            }
+
+            if (answered) {
+                answer(state, std::move(*answered));
+                return;
+            }
+        }
+
+        start(state);
+    }, alive.getLifetime());
+    // clang-format on
+}
+
+// A response of an interceptor reaches the callbacks of the request as a response of a server does, in one piece.
+void Http::answer(const std::shared_ptr<Transfer::State>& state, Response response) {
+    response.head.url = response.head.url.empty() ? state->request.url : response.head.url;
+    response.head.contentLength = response.body.size();
+    if (state->response) {
+        *state->response = std::move(response);
+        complete(state, std::nullopt);
+        return;
+    }
+
+    state->head = response.head;
+    if (!isOwnerEnded(*state)) {
+        try {
+            if (state->callbacks.onHead) {
+                state->callbacks.onHead(response.head);
+            }
+
+            if (state->callbacks.onChunk && !response.body.empty()) {
+                state->callbacks.onChunk(response.body);
+            }
+
+            if (state->callbacks.onProgress) {
+                state->callbacks.onProgress({.received = response.body.size(), .total = response.body.size()});
+            }
+        } catch (const std::exception& error) {
+            complete(state, Failure{Failure::Code::Callback, std::format("A callback of the request to \"{}\" failed: {}", state->url, error.what())});
+            return;
+        }
+    }
+
+    complete(state, std::nullopt);
+}
+
+// A request that its caller cancelled before it left completes as cancelled without reaching the network.
+void Http::start(const std::shared_ptr<Transfer::State>& state) {
+    state->url = state->request.url;
     client::Request http;
-    http.method = std::move(request.method);
-    http.url = std::move(request.url);
-    http.headers = std::move(request.headers);
-    http.body = std::move(request.body);
-    http.timeout = request.timeout;
-    http.maxResponseBytes = request.maxResponseBytes;
-    http.redirects = static_cast<client::RedirectPolicy>(request.redirects);
-    http.maxRedirects = request.maxRedirects;
+    if (state->passed.empty()) {
+        http.method = std::move(state->request.method);
+        http.url = std::move(state->request.url);
+        http.headers = std::move(state->request.headers);
+        http.body = std::move(state->request.body);
+    } else {
+        http.method = state->request.method;
+        http.url = state->request.url;
+        http.headers = state->request.headers;
+        http.body = state->request.body;
+    }
+
+    http.timeout = state->request.timeout;
+    http.maxResponseBytes = state->request.maxResponseBytes;
+    http.redirects = static_cast<client::RedirectPolicy>(state->request.redirects);
+    http.maxRedirects = state->request.maxRedirects;
 
     client::HttpClient::Callbacks handlers;
     // clang-format off
     handlers.onHead = [state](const client::ResponseHead& response) {
+        const Head head{.status = response.status, .url = response.url, .headers = response.headers, .contentLength = response.contentLength};
+        if (state->response) {
+            state->response->head = head;
+            return;
+        }
+
+        if (!state->passed.empty()) {
+            state->head = head;
+        }
+
         if (isOwnerEnded(*state) || !state->callbacks.onHead) {
             return;
         }
 
-        state->callbacks.onHead({.status = response.status, .url = response.url, .headers = response.headers, .contentLength = response.contentLength});
+        state->callbacks.onHead(head);
     };
     handlers.onChunk = [state](std::string_view chunk) {
         state->received += chunk.size();
+        if (state->response) {
+            state->response->body.append(chunk);
+            return;
+        }
+
         if (isOwnerEnded(*state) || !state->callbacks.onChunk) {
             return;
         }
@@ -150,9 +278,14 @@ Http::Transfer Http::stream(Request request, Callbacks callbacks, Options option
     };
     // clang-format on
 
-    const std::scoped_lock lock(state->mutex);
+    std::unique_lock lock(state->mutex);
+    if (state->cancelRequested) {
+        lock.unlock();
+        complete(state, Failure{Failure::Code::Cancelled, "The request to \"" + state->url + "\" was cancelled."});
+        return;
+    }
+
     state->handle = client->send(std::move(http), std::move(handlers));
-    return Transfer(state);
 }
 
 std::optional<Http::Failure> Http::refuse(const Request& request) {
@@ -181,13 +314,44 @@ bool Http::isOwnerEnded(Transfer::State& state) {
 
 // The completion of the app runs as a job of the frame thread, so a completion that throws becomes an error of the engine instead of a line of the log.
 void Http::complete(const std::shared_ptr<Transfer::State>& state, std::optional<Failure> failure) {
+    state->completed = true;
+    notifyInterceptors(state, failure);
     std::function<void(std::optional<Failure>)> onComplete = std::move(state->callbacks.onComplete);
+    std::function<void(Result)> done = std::move(state->done);
     state->callbacks = {};
-    if (isOwnerEnded(*state) || !onComplete) {
+    if (isOwnerEnded(*state)) {
         return;
     }
 
-    jobs.postToFrame([onComplete = std::move(onComplete), failure = std::move(failure)]() mutable { onComplete(std::move(failure)); }, state->owner);
+    if (done) {
+        Result result = failure ? Result{.response = std::nullopt, .failure = std::move(failure)} : Result{.response = std::move(state->response), .failure = std::nullopt};
+        jobs.postToFrame([done = std::move(done), result = std::move(result)]() mutable { done(std::move(result)); }, state->owner);
+        return;
+    }
+
+    if (onComplete) {
+        jobs.postToFrame([onComplete = std::move(onComplete), failure = std::move(failure)]() mutable { onComplete(std::move(failure)); }, state->owner);
+    }
+}
+
+// Each interceptor hears the end of the request in a job of its own, so one that throws keeps no other from hearing it.
+void Http::notifyInterceptors(const std::shared_ptr<Transfer::State>& state, const std::optional<Failure>& failure) {
+    if (state->passed.empty()) {
+        return;
+    }
+
+    auto result = std::make_shared<Result>();
+    result->failure = failure;
+    if (!failure && state->response) {
+        result->response = *state->response;
+    } else if (!failure && state->head) {
+        result->response = Response{.head = *state->head, .body = {}};
+    }
+
+    auto request = std::make_shared<const Request>(state->request);
+    for (const std::shared_ptr<Interceptor>& interceptor : state->passed) {
+        jobs.postToFrame([interceptor, request, result] { interceptor->complete(*request, *result); }, alive.getLifetime());
+    }
 }
 
 Http::Failure Http::describeFailure(const Transfer::State& state, int code, const std::string& message) const {

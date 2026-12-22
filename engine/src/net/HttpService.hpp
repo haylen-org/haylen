@@ -1,0 +1,87 @@
+#pragma once
+
+#include <cstdint>
+#include <map>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractCallback.hpp"
+#include "haylen/core/Lifetime.hpp"
+#include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Variant.hpp"
+#include "haylen/net/Http.hpp"
+#include "haylen/net/HttpClient.hpp"
+#include "haylen/net/HttpInterceptorClient.hpp"
+#include "haylen/net/HttpProvider.hpp"
+
+namespace haylen::core {
+class JobSystem;
+}
+
+namespace haylen::net {
+
+// The service `haylen.net.Http`, which owns the HTTP client of the engine and sends the requests of plugins of every language through it, and the bridge that hands the requests of that client to the interceptors of `haylen.net.HttpInterceptors`. While an interceptor of the contract prepares a request, the functions that change a request reach it by its number.
+class HttpService final : public HttpProvider {
+  public:
+    HttpService() = default;
+
+    // Makes the client on the event loop of the job system with the failure hint of the platform, which `stop` lets go of.
+    void start(core::JobSystem& jobs, std::string failureHint);
+    void stop() noexcept;
+
+    // Throws `std::logic_error` before `start`.
+    [[nodiscard]] Http& getHttp() const;
+
+    // Hands the requests of the client to an interceptor of the contract from the next one on, until the lifetime ends.
+    void addInterceptor(HttpInterceptorClient interceptor, core::Lifetime lifetime);
+
+    [[nodiscard]] std::uint64_t send(const HttpClient::Request& info, HaylenCallback done) override;
+    void cancel(std::uint64_t request) noexcept override;
+    void setHeader(std::uint64_t request, std::string_view name, std::string_view value) override;
+    void removeHeader(std::uint64_t request, std::string_view name) override;
+    void setUrl(std::uint64_t request, std::string_view url) override;
+    void answer(std::uint64_t request, const HttpClient::Response& response) override;
+
+  private:
+    // An interceptor of the contract among the interceptors of the client.
+    class Interceptor final : public Http::Interceptor {
+      public:
+        Interceptor(HttpService& owner, HttpInterceptorClient added) noexcept : service(owner), client(added) {}
+
+        [[nodiscard]] std::optional<Http::Response> prepare(std::uint64_t number, Http::Request& request) override;
+        void complete(const Http::Request& request, const Http::Result& result) override;
+
+      private:
+        HttpService& service;
+        HttpInterceptorClient client;
+    };
+
+    // A request that an interceptor of the contract prepares, with the response that it answered with.
+    struct Preparing {
+        std::uint64_t number = 0;
+        Http::Request* request = nullptr;
+        std::optional<Http::Response> answered;
+    };
+
+    [[nodiscard]] Preparing& findPreparing(std::uint64_t number);
+    static void deliver(const core::ContractCallback& done, const Http::Result& result);
+    static void checkHeader(std::string_view name, std::string_view value);
+    static void checkUrl(std::string_view url);
+    static void eraseHeader(Http::Headers& headers, std::string_view name);
+    [[nodiscard]] static Http::Headers readHeaders(const core::Variant& headers);
+    [[nodiscard]] static core::Variant writeHeaders(const Http::Headers& headers);
+    [[nodiscard]] static Http::Request readRequest(const HttpClient::Request& info);
+    [[nodiscard]] static Http::Response readResponse(const HttpClient::Response& response);
+    [[nodiscard]] static HttpClient::Failure toFailure(Http::Failure::Code code);
+
+    std::unique_ptr<Http> http;
+    core::LifetimeSource alive;
+    std::vector<Preparing> preparing;
+    std::map<std::uint64_t, Http::Transfer> transfers;
+};
+
+} // namespace haylen::net

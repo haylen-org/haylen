@@ -1,10 +1,12 @@
 #pragma once
 
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -13,6 +15,7 @@
 
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 
 namespace varn::http::client {
 class HttpClient;
@@ -25,6 +28,7 @@ class JobSystem;
 namespace haylen::net {
 
 // Sends HTTP and HTTPS requests on the event loop of the engine, without a thread for each request, through the HTTP stack of each platform: the URL Loading System on iOS, tvOS and Mac Catalyst, the stack of Android, the fetch of the page on the web and a client of its own on macOS, Windows and Linux. Every callback runs on the frame thread, in the poll of the event loop at the start of a frame, and never after the owner of its request ended. Destroying the client ends every request it still runs without calling their callbacks.
+// Every request passes through the interceptors of the client in the order they were added, which change it or answer it before it leaves and hear how it ended, on the frame thread, so a request made on another thread while an interceptor is added leaves once the next poll of the event loop prepared it.
 class Http final {
   public:
     using Headers = std::vector<std::pair<std::string, std::string>>;
@@ -113,6 +117,18 @@ class Http final {
         core::Lifetime owner{};
     };
 
+    // A step that every request of the client passes through, such as one that signs requests in, answers them from a cache or writes them to a log. Its functions run on the frame thread.
+    class Interceptor {
+      public:
+        virtual ~Interceptor() = default;
+
+        // Changes the request before it leaves, or returns a response of its own, such as one from a cache, which answers the request without a server and without the interceptors after it. The number is the one of `Transfer::getNumber`. What it throws fails the request with the code `Callback`.
+        [[nodiscard]] virtual std::optional<Response> prepare(std::uint64_t number, Request& request) = 0;
+
+        // Hears how a request that it prepared ended, with the request as it left. A request whose body its caller streams hands over the head of its response with an empty body. What it throws reaches the engine as an error.
+        virtual void complete(const Request& request, const Result& result) = 0;
+    };
+
     // A request that runs, which any thread may cancel. Cancelling completes it with the code `Cancelled`.
     class Transfer final {
       public:
@@ -120,6 +136,9 @@ class Http final {
 
         void cancel() const;
         [[nodiscard]] bool isActive() const;
+
+        // The number that the client gave the request, which counts from 1.
+        [[nodiscard]] std::uint64_t getNumber() const noexcept;
 
       private:
         friend class Http;
@@ -143,24 +162,45 @@ class Http final {
     // Sends a request and hands the body over in pieces as it arrives, so a large body never sits in memory whole.
     Transfer stream(Request request, Callbacks callbacks, Options options = kDefaultOptions);
 
+    // Adds an interceptor after the ones added before, which prepares the requests that leave from the next one on, until its owner ends. Call it on the frame thread.
+    void addInterceptor(std::shared_ptr<Interceptor> interceptor, core::Lifetime owner);
+
     [[nodiscard]] const std::string& getFailureHint() const noexcept {
         return failureHint;
     }
 
   private:
+    // An interceptor with the owner whose end takes it out.
+    struct Added {
+        std::shared_ptr<Interceptor> interceptor;
+        core::Lifetime owner;
+    };
+
     static const Options& kDefaultOptions;
 
+    [[nodiscard]] std::shared_ptr<Transfer::State> track(Request request, core::Lifetime owner);
+    void prepare(const std::shared_ptr<Transfer::State>& state);
+    void answer(const std::shared_ptr<Transfer::State>& state, Response response);
+    void start(const std::shared_ptr<Transfer::State>& state);
     [[nodiscard]] static std::optional<Failure> refuse(const Request& request);
     [[nodiscard]] Failure describeFailure(const Transfer::State& state, int code, const std::string& message) const;
     void complete(const std::shared_ptr<Transfer::State>& state, std::optional<Failure> failure);
+    void notifyInterceptors(const std::shared_ptr<Transfer::State>& state, const std::optional<Failure>& failure);
     [[nodiscard]] static bool isOwnerEnded(Transfer::State& state);
 
     std::unique_ptr<varn::http::client::HttpClient> client;
     std::string failureHint;
     core::JobSystem& jobs;
+    core::LifetimeSource alive;
 
-    // The requests that the client sent, which it lets go of when it ends.
+    // The interceptors, which only the frame thread changes, and how many there are, which the threads that send read.
+    std::vector<Added> interceptors;
+    std::atomic<std::size_t> interceptorCount = 0;
+
+    // The requests that the client sent, which it lets go of when it ends, and the number of the next request, which any thread that sends takes.
+    std::mutex statesMutex;
     std::vector<std::weak_ptr<Transfer::State>> states;
+    std::uint64_t nextNumber = 1;
 };
 
 } // namespace haylen::net

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `d510692ffa54f6e02aa0c19888970594fc3a66f9f474fe50b1d064659c971c95`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `496e0038319a0144f50d7b42dcb271a40a43004102f369f98b0fee23df4b4452`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1270,6 +1270,34 @@ typedef struct HaylenPlatformWindowMouseModeOptions {
 // The id of the type of `HaylenPlatformWindowMouseModeOptions`, the hash of `haylen.platform.Window.MouseModeOptions`.
 static const uint64_t HAYLEN_PLATFORM_WINDOW_MOUSE_MODE_OPTIONS_TYPE = 0xD448B696B8E8A0B7ULL;
 
+// What happened to a connection.
+enum HaylenPlatformSocketsEventKind { HAYLEN_PLATFORM_SOCKETS_EVENT_KIND_OPENED = 0, HAYLEN_PLATFORM_SOCKETS_EVENT_KIND_RECEIVED = 1, HAYLEN_PLATFORM_SOCKETS_EVENT_KIND_ENDED = 2, HAYLEN_PLATFORM_SOCKETS_EVENT_KIND_FAILED = 3, HAYLEN_PLATFORM_SOCKETS_EVENT_KIND_CLOSED = 4 };
+
+// How a connection protects its bytes.
+enum HaylenPlatformSocketsSecurity { HAYLEN_PLATFORM_SOCKETS_SECURITY_PLAIN = 0, HAYLEN_PLATFORM_SOCKETS_SECURITY_TLS = 1, HAYLEN_PLATFORM_SOCKETS_SECURITY_TLS_UNVERIFIED = 2 };
+
+// How a connection opens.
+typedef struct HaylenPlatformSocketsOptions {
+    HaylenStruct header;
+    uint32_t security;
+    float connectTimeout;
+    bool noDelay;
+} HaylenPlatformSocketsOptions;
+
+// The id of the type of `HaylenPlatformSocketsOptions`, the hash of `haylen.platform.Sockets.Options`.
+static const uint64_t HAYLEN_PLATFORM_SOCKETS_OPTIONS_TYPE = 0x5943B5C626BD1461ULL;
+
+// What happened to a connection, with what it carries.
+typedef struct HaylenPlatformSocketsEvent {
+    HaylenStruct header;
+    uint32_t kind;
+    HaylenBytes data;
+    HaylenString text;
+} HaylenPlatformSocketsEvent;
+
+// The id of the type of `HaylenPlatformSocketsEvent`, the hash of `haylen.platform.Sockets.Event`.
+static const uint64_t HAYLEN_PLATFORM_SOCKETS_EVENT_TYPE = 0xEB4ED61061E75A73ULL;
+
 // One hold of the time in the background, which lasts until its owner ends or it is released.
 typedef struct HaylenPlatformBackgroundHoldTable {
     // Ends the hold, unless its owner ended it first, which lets the system suspend the app once no other hold lasts, and lets the object go. The provider releases the expiry of the hold on the frame thread, as it releases every callback.
@@ -1435,6 +1463,20 @@ typedef struct HaylenPlatformWindowsMessageHookTable {
     // Sees a message, and answers whether it keeps the message from the window and from the hooks after it.
     HaylenResult (*message)(void* self, const HaylenPlatformWindowsMessageHookMessage* message, bool* result, HaylenError* error);
 } HaylenPlatformWindowsMessageHookTable;
+
+// One TCP connection of `haylen.platform.Sockets`, which sends on the frame thread. The one who opened it lets it go once with `release`, which ends the connection without reporting anything more, and no call reaches it after that.
+typedef struct HaylenPlatformSocketConnectionTable {
+    // Sends bytes on the open connection.
+    HaylenResult (*send)(void* self, HaylenBytes data, HaylenError* error);
+    // Ends the sending side once the bytes sent before are written, while the connection goes on receiving until the server ends its side.
+    HaylenResult (*shutdownSend)(void* self, HaylenError* error);
+    // Ends the connection at once, which then reports its closed event.
+    void (*close)(void* self);
+    // Returns the bytes sent that still wait to be written to the network.
+    uint64_t (*getBufferedAmount)(void* self);
+    // Ends the connection without reporting anything more and lets the object go.
+    void (*release)(void* self);
+} HaylenPlatformSocketConnectionTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformAccessibilityTable`.
 static const char HAYLEN_PLATFORM_ACCESSIBILITY_SERVICE[] = "haylen.platform.Accessibility";
@@ -2112,6 +2154,15 @@ typedef struct HaylenPlatformWindowTable {
     // Sizes the drawable of the window for the pixel density cap, or for every pixel of the display for 0, as `platform::PixelDensityCap` computes it. The engine then resizes the GPU device to the surface of the window.
     void (*setMaxPixelDensity)(void* self, float cap);
 } HaylenPlatformWindowTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenPlatformSocketsTable`.
+static const char HAYLEN_PLATFORM_SOCKETS_SERVICE[] = "haylen.platform.Sockets";
+
+// The TCP client of a platform whose apps open no connection of their own on the event loop of the engine, such as a console, which the sockets of the engine connect through instead. A port or a plugin provides it.
+typedef struct HaylenPlatformSocketsTable {
+    // Opens a connection to a host and a port, and reports what happens to it through the callback on the frame thread until the connection closes or the one who opened it releases it.
+    HaylenResult (*connect)(void* self, HaylenString host, int32_t port, const HaylenPlatformSocketsOptions* options, HaylenCallback events, HaylenObject* result, HaylenError* error);
+} HaylenPlatformSocketsTable;
 
 #ifdef __cplusplus
 }

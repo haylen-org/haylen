@@ -640,6 +640,33 @@
           "parameters": []
         }
       ]
+    },
+    {
+      "name": "HttpInterceptor",
+      "documentation": "A step that every HTTP request of the engine passes through, which a plugin adds to `HttpInterceptors`, such as one that signs requests in, answers them from a cache or writes them to a log. It prepares each request before it leaves, in the order the interceptors were added, and hears how each one ended. It runs on the frame thread, so a request made on another thread leaves once the next poll of the event loop prepared it.",
+      "lua": {"module": "haylen.net"},
+      "functions": [
+        {
+          "name": "prepare",
+          "documentation": "Reads a request before it leaves and changes it through `setHeader`, `removeHeader` and `setUrl` of `haylen.net.Http`, or answers it with `answer`, while the call runs. A request that an interceptor answered reaches no server and no later interceptor.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "request", "type": "u64", "documentation": "The number of the request, which `send` answered."},
+            {"name": "info", "type": "struct<Http.Request>", "documentation": "The request as the interceptors before this one left it, which stays valid while the call runs."}
+          ]
+        },
+        {
+          "name": "complete",
+          "documentation": "Hears how a request ended, whether a server or an interceptor answered it. A request whose body its caller streams hands over its status and headers with an empty body.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "info", "type": "struct<Http.Request>", "documentation": "The request as it left, which stays valid while the call runs."},
+            {"name": "answer", "type": "struct<Http.Answer>", "documentation": "How the request ended, which stays valid while the call runs."}
+          ]
+        }
+      ]
     }
   ],
   "services": [
@@ -935,6 +962,166 @@
             "type": "object<Authenticator>",
             "documentation": "The authenticator, which stays valid while it is added."
           }
+        }
+      ]
+    },
+    {
+      "name": "Http",
+      "kind": "singleton",
+      "documentation": "The HTTP client of the engine, which sends requests on the event loop through the HTTP stack of each platform and passes each one through the interceptors of `HttpInterceptors`, as the files of the network and every request of plugins do.",
+      "lua": {"module": "haylen.net"},
+      "enums": [
+        {
+          "name": "Failure",
+          "documentation": "Why a request ended without its whole response.",
+          "values": [
+            {"name": "none", "documentation": "The request ended with its whole response, whatever its status."},
+            {"name": "invalid", "documentation": "The client refused the request, such as one without a timeout."},
+            {"name": "unavailable", "documentation": "The platform sends no HTTP request."},
+            {"name": "offline", "documentation": "The server could not be reached."},
+            {"name": "interrupted", "documentation": "The connection ended during the body."},
+            {"name": "tls", "documentation": "The secure connection failed."},
+            {"name": "timeout", "documentation": "The request took longer than its timeout."},
+            {"name": "cancelled", "documentation": "The request was cancelled."},
+            {"name": "tooLarge", "documentation": "The body is larger than the most bytes that the request takes."},
+            {"name": "redirect", "documentation": "The request was redirected, which it refuses."},
+            {"name": "callback", "documentation": "A callback of the request failed."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Request",
+          "documentation": "A request to send.",
+          "fields": [
+            {"name": "method", "type": "string", "documentation": "The method, such as `GET` or `POST`."},
+            {"name": "url", "type": "string", "documentation": "The address, which starts with `http://` or `https://`."},
+            {"name": "headers", "type": "variant", "documentation": "The headers, a list in which each header is a list of its name and its value, in the order they are sent or arrived."},
+            {"name": "body", "type": "bytes", "documentation": "The body, which is empty for none."},
+            {"name": "timeout", "type": "f32", "documentation": "The seconds that the whole request takes at most, above 0."},
+            {"name": "maxResponseBytes", "type": "u64", "documentation": "The most bytes of the body of the response."}
+          ]
+        },
+        {
+          "name": "Response",
+          "documentation": "The response of a server or of an interceptor.",
+          "fields": [
+            {"name": "status", "type": "i32", "documentation": "The status, such as `200` or `404`."},
+            {"name": "url", "type": "string", "documentation": "The address of the response after the redirects that the client followed."},
+            {"name": "headers", "type": "variant", "documentation": "The headers, a list in which each header is a list of its name and its value, in the order they are sent or arrived."},
+            {"name": "body", "type": "bytes", "documentation": "The body."}
+          ]
+        },
+        {
+          "name": "Answer",
+          "documentation": "How a request ended, which stays valid while the callback runs.",
+          "fields": [
+            {"name": "failure", "type": "enum<Failure>", "documentation": "Why the request ended without its whole response, or `none`."},
+            {"name": "message", "type": "string", "documentation": "The sentence of the failure, or an empty text."},
+            {"name": "response", "type": "struct<Response>", "documentation": "The response, whatever its status, when the failure is `none`."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "send",
+          "documentation": "Sends a request and answers once on the frame thread with its whole response, which the client holds in memory up to the most bytes of the request.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "info", "type": "struct<Request>", "documentation": "The request."},
+            {"name": "done", "type": "callback<Answer>", "documentation": "The callback that receives how the request ended."}
+          ],
+          "returns": {"type": "u64", "documentation": "The number of the request, which `cancel` takes."}
+        },
+        {
+          "name": "cancel",
+          "documentation": "Cancels a request, which then answers with `cancelled`, while a request that already ended stays as it ended.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "request", "type": "u64", "documentation": "The number of the request, which `send` answered."}
+          ]
+        },
+        {
+          "name": "setHeader",
+          "documentation": "Sets a header of the request that an interceptor prepares, in place of every header of the same name in any case.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "request", "type": "u64", "documentation": "The number of the request, which `send` answered."},
+            {"name": "name", "type": "string", "documentation": "The name of the header."},
+            {"name": "value", "type": "string", "documentation": "The value of the header."}
+          ]
+        },
+        {
+          "name": "removeHeader",
+          "documentation": "Removes every header of a name in any case from the request that an interceptor prepares.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "request", "type": "u64", "documentation": "The number of the request, which `send` answered."},
+            {"name": "name", "type": "string", "documentation": "The name of the header."}
+          ]
+        },
+        {
+          "name": "setUrl",
+          "documentation": "Sends the request that an interceptor prepares to another address.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "request", "type": "u64", "documentation": "The number of the request, which `send` answered."},
+            {"name": "url", "type": "string", "documentation": "The address, which starts with `http://` or `https://`."}
+          ]
+        },
+        {
+          "name": "answer",
+          "documentation": "Answers the request that an interceptor prepares with a response of its own, such as one from a cache, so the request reaches no server.",
+          "thread": "frame",
+          "errors": ["stale", "unsupported"],
+          "parameters": [
+            {"name": "request", "type": "u64", "documentation": "The number of the request, which `send` answered."},
+            {"name": "response", "type": "struct<Response>", "documentation": "The response."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "HttpInterceptors",
+      "kind": "registry",
+      "documentation": "The interceptors that plugins add to every HTTP request of the engine, in the order they were added.",
+      "lua": {"module": "haylen.net"},
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds an interceptor under a name and an owner, whose end removes it. Requests that already left keep the interceptors they passed.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "name", "type": "string", "documentation": "The name of the interceptor, which starts with the id of its plugin and a dot, such as `game-services.SignIn`, and which no other interceptor holds."},
+            {"name": "interceptor", "type": "object<HttpInterceptor>", "documentation": "The interceptor, which stays valid while it is added."},
+            {"name": "owner", "type": "owner", "documentation": "The owner of the interceptor, or 0 for an interceptor that stays until it is removed."}
+          ],
+          "returns": {"type": "handle<HttpInterceptor>", "documentation": "The handle of the interceptor, which `remove` takes."}
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes an interceptor, which prepares no request after.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "interceptor", "type": "handle<HttpInterceptor>", "documentation": "The handle of the interceptor."}
+          ]
+        },
+        {
+          "name": "find",
+          "documentation": "Finds the interceptor of a name.",
+          "thread": "frame",
+          "errors": ["notFound"],
+          "parameters": [
+            {"name": "name", "type": "string", "documentation": "The name of the interceptor."}
+          ],
+          "returns": {"type": "object<HttpInterceptor>", "documentation": "The interceptor."}
         }
       ]
     }

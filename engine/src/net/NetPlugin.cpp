@@ -14,12 +14,15 @@
 #include "haylen/core/Stages.hpp"
 #include "haylen/core/TypesClient.hpp"
 #include "haylen/net/AuthenticatorsClient.hpp"
+#include "haylen/net/HttpClient.hpp"
+#include "haylen/net/HttpInterceptorsClient.hpp"
 #include "haylen/net/MatchmakersClient.hpp"
 #include "haylen/net/TransportsClient.hpp"
+#include "net/HttpService.hpp"
 
 namespace haylen::net {
 
-NetPlugin::NetPlugin() : transports(std::make_unique<core::NamedRegistry<TransportsProvider, TransportClient>>("transport", "store-network.Relay", TransportsClient::kName)), matchmakers(std::make_unique<core::NamedRegistry<MatchmakersProvider, MatchmakerClient>>("matchmaker", "store-network.Lobbies", MatchmakersClient::kName)), authenticators(std::make_unique<core::NamedRegistry<AuthenticatorsProvider, AuthenticatorClient>>("authenticator", "store-network.Account", AuthenticatorsClient::kName)) {}
+NetPlugin::NetPlugin() : transports(std::make_unique<core::NamedRegistry<TransportsProvider, TransportClient>>("transport", "store-network.Relay", TransportsClient::kName)), matchmakers(std::make_unique<core::NamedRegistry<MatchmakersProvider, MatchmakerClient>>("matchmaker", "store-network.Lobbies", MatchmakersClient::kName)), authenticators(std::make_unique<core::NamedRegistry<AuthenticatorsProvider, AuthenticatorClient>>("authenticator", "store-network.Account", AuthenticatorsClient::kName)), httpInterceptors(std::make_unique<core::NamedRegistry<HttpInterceptorsProvider, HttpInterceptorClient>>("HTTP interceptor", "game-services.SignIn", HttpInterceptorsClient::kName)), httpService(std::make_unique<HttpService>()) {}
 
 NetPlugin::~NetPlugin() = default;
 
@@ -31,11 +34,14 @@ void NetPlugin::define(core::PluginDefinition& definition) {
     definition.provide(TransportsClient::kName, transports->getObject());
     definition.provide(MatchmakersClient::kName, matchmakers->getObject());
     definition.provide(AuthenticatorsClient::kName, authenticators->getObject());
+    definition.provide(HttpClient::kName, httpService->getObject());
+    definition.provide(HttpInterceptorsClient::kName, httpInterceptors->getObject());
     definition.require(core::LifetimesClient::kName, lifetimesObject);
     definition.require(core::TypesClient::kName, typesObject);
     definition.require(core::EventsClient::kName, eventsObject);
     definition.require(platform::NetworkClient::kName, networkObject, core::PluginDefinition::Need::Optional);
     definition.require(platform::WebSocketsClient::kName, webSocketsObject, core::PluginDefinition::Need::Optional);
+    definition.require(platform::SocketsClient::kName, platformSocketsObject, core::PluginDefinition::Need::Optional);
     definition.require(platform::PeerConnectionsClient::kName, peerConnectionsObject, core::PluginDefinition::Need::Optional);
     definition.require(platform::WebTransportsClient::kName, webTransportsObject, core::PluginDefinition::Need::Optional);
     definition.hook<&NetPlugin::pumpPlatform>(core::Stages::kPlatform);
@@ -52,12 +58,20 @@ void NetPlugin::start(core::Engine& engine) {
     jobs = &engine.getJobs();
     network = platform::NetworkClient(networkObject);
     webSockets = platform::WebSocketsClient(webSocketsObject);
+    platformSockets = platform::SocketsClient(platformSocketsObject);
     peerConnections = platform::PeerConnectionsClient(peerConnectionsObject);
     webTransports = platform::WebTransportsClient(webTransportsObject);
     const core::LifetimesClient lifetimes(lifetimesObject);
     transports->start(lifetimes);
     matchmakers->start(lifetimes);
     authenticators->start(lifetimes);
+    httpService->start(*jobs, network.isPresent() ? std::string(network.getRequirement()) : std::string());
+    httpInterceptors->start(lifetimes);
+    httpInterceptors->setAdding([this](std::string_view, const core::NamedRegistry<HttpInterceptorsProvider, HttpInterceptorClient>::Entry& entry) { httpService->addInterceptor(entry.client, entry.lifetime); });
+}
+
+Http& NetPlugin::getHttp() const {
+    return httpService->getHttp();
 }
 
 Peer NetPlugin::openPeer(std::string_view transport, Peer::Role role, const core::Variant& options) {
@@ -107,6 +121,7 @@ std::shared_ptr<Socket> NetPlugin::connectSocket(std::string host, int port, Soc
         options.failureHint = network.getRequirement();
     }
 
+    options.platformSockets = platformSockets;
     auto socket = std::make_shared<Socket>(*jobs, std::move(host), port, std::move(options));
     tcpSockets.push_back(socket);
     return socket;
@@ -219,6 +234,8 @@ void NetPlugin::stop(core::Engine&) {
     transports->stop();
     matchmakers->stop();
     authenticators->stop();
+    httpInterceptors->stop();
+    httpService->stop();
     sockets.clear();
     tcpSockets.clear();
     udpSockets.clear();

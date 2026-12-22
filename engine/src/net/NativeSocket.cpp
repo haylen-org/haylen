@@ -1,0 +1,155 @@
+#include "net/NativeSocket.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <utility>
+
+#include "varn/runtime/Scheduler.h"
+#include "varn/socket/SocketTransport.h"
+
+namespace haylen::net {
+
+NativeSocket::NativeSocket(varn::runtime::Scheduler& scheduler, const std::string& host, int port, const Socket::Options& options, Sink sink) : link(std::make_shared<Link>()) {
+    link->sink = std::move(sink);
+    const int timeoutMs = std::max(1, static_cast<int>(std::ceil(options.connectTimeout * 1000.0F)));
+
+    // clang-format off
+    auto connected = [target = link, withoutDelay = options.noDelay](std::shared_ptr<varn::socket::TcpConnection> socket, const std::string& error) {
+        target->attempt.reset();
+        if (target->finished) {
+            if (socket) {
+                socket->close();
+            }
+            return;
+        }
+
+        if (!socket) {
+            fail(*target, error);
+            return;
+        }
+
+        socket->setNoDelay(withoutDelay);
+        target->socket = std::move(socket);
+        target->sink({.kind = Event::Kind::Opened});
+        receive(target);
+    };
+    // clang-format on
+
+    std::shared_ptr<varn::socket::ConnectAttempt> attempt;
+    if (options.security != Socket::Security::Plain) {
+        const bool verify = options.security == Socket::Security::Tls;
+        attempt = varn::socket::SocketTransport::connectTlsAsync(scheduler, host, port, timeoutMs, verify, kMaxQueuedBytes, std::move(connected));
+    } else {
+        attempt = varn::socket::SocketTransport::connectAsync(scheduler, host, port, timeoutMs, kMaxQueuedBytes, std::move(connected));
+    }
+
+    // A connection that settled at once, such as one that the build cannot make, has no attempt left to cancel.
+    if (!link->finished && !link->socket) {
+        link->attempt = std::move(attempt);
+    }
+}
+
+NativeSocket::~NativeSocket() {
+    link->sink = {};
+    finish(*link);
+}
+
+// An empty piece is the end of what the server sends, and the connection closes once both sides ended.
+void NativeSocket::receive(const std::shared_ptr<Link>& target) {
+    // clang-format off
+    target->socket->receiveAsync(kReadSize, [target](bool ok, std::string data) {
+        if (target->finished) {
+            return;
+        }
+
+        if (!ok) {
+            fail(*target, data);
+            return;
+        }
+
+        if (data.empty()) {
+            target->remoteEnded = true;
+            target->sink({.kind = Event::Kind::Ended});
+            if (target->localEnded) {
+                finish(*target);
+            }
+            return;
+        }
+
+        target->sink({.kind = Event::Kind::Received, .data = std::move(data)});
+        receive(target);
+    });
+    // clang-format on
+}
+
+void NativeSocket::send(std::string bytes) {
+    const std::size_t size = bytes.size();
+    link->waiting += size;
+    // clang-format off
+    link->socket->sendAsync(std::move(bytes), [target = link, size](bool ok, const std::string& error) {
+        target->waiting -= size;
+        if (!ok && !target->finished) {
+            fail(*target, error);
+        }
+    });
+    // clang-format on
+}
+
+void NativeSocket::shutdownSend() {
+    link->localEnded = true;
+    // clang-format off
+    link->socket->shutdownSendAsync([target = link](bool ok, const std::string& error) {
+        if (target->finished) {
+            return;
+        }
+
+        if (!ok) {
+            fail(*target, error);
+            return;
+        }
+
+        if (target->remoteEnded) {
+            finish(*target);
+        }
+    });
+    // clang-format on
+}
+
+void NativeSocket::close() {
+    finish(*link);
+}
+
+std::size_t NativeSocket::getBufferedAmount() const noexcept {
+    return link->waiting;
+}
+
+void NativeSocket::fail(Link& target, const std::string& reason) {
+    if (target.sink) {
+        target.sink({.kind = Event::Kind::Failed, .data = reason});
+    }
+
+    finish(target);
+}
+
+void NativeSocket::finish(Link& target) {
+    if (std::exchange(target.finished, true)) {
+        return;
+    }
+
+    if (target.attempt) {
+        target.attempt->cancel();
+        target.attempt.reset();
+    }
+
+    if (target.socket) {
+        target.socket->close();
+        target.socket.reset();
+    }
+
+    target.waiting = 0;
+    if (target.sink) {
+        target.sink({.kind = Event::Kind::Closed});
+    }
+}
+
+} // namespace haylen::net

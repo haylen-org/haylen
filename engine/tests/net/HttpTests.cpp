@@ -33,6 +33,39 @@ class HttpTest : public ::testing::Test {
         bool done = false;
     };
 
+    // Rewrites the address of every request to the file and asks for its first bytes, answers it with a body of its own while `cached` holds one, or throws while `failure` holds a sentence, and keeps what it heard.
+    class Interceptor final : public Http::Interceptor {
+      public:
+        explicit Interceptor(std::string target) : address(std::move(target)) {}
+
+        [[nodiscard]] std::optional<Http::Response> prepare(std::uint64_t number, Http::Request& request) override {
+            numbers.push_back(number);
+            if (!failure.empty()) {
+                throw std::runtime_error(failure);
+            }
+
+            if (!cached.empty()) {
+                return Http::Response{.head = {.status = 200, .url = request.url}, .body = cached};
+            }
+
+            request.url = address;
+            request.headers.emplace_back("Range", "bytes=0-9");
+            return std::nullopt;
+        }
+
+        void complete(const Http::Request& request, const Http::Result& result) override {
+            completed.push_back(request);
+            results.push_back(result);
+        }
+
+        std::string address;
+        std::string cached;
+        std::string failure;
+        std::vector<std::uint64_t> numbers;
+        std::vector<Http::Request> completed;
+        std::vector<Http::Result> results;
+    };
+
     HttpTest() {
         const std::vector<std::uint8_t> bytes = test::TestFiles::randomBytes(kFileSize, 7);
         file.assign(bytes.begin(), bytes.end());
@@ -221,6 +254,62 @@ TEST_F(HttpTest, LetsGoOfTheCallbacksOfARequestThatNeverCompletesWhenItEnds) {
     }
     server.setStalls(false);
     EXPECT_EQ(sentinel.use_count(), 1) << "The callbacks of the request end with the client.";
+}
+
+// An interceptor changes the address and the headers of a request before it leaves, and hears how the request ended as it left.
+TEST_F(HttpTest, PassesEveryRequestThroughItsInterceptorsBeforeItLeaves) {
+    const auto interceptor = std::make_shared<Interceptor>(url());
+    core::LifetimeSource owner;
+    client.addInterceptor(interceptor, owner.getLifetime());
+
+    std::optional<Http::Result> result;
+    const Http::Transfer transfer = client.send({.url = url("files/missing.bin")}, [&result](Http::Result value) { result = std::move(value); });
+    ASSERT_TRUE(pumpUntil([&result, &interceptor] { return result.has_value() && !interceptor->results.empty(); }));
+    ASSERT_FALSE(result->failure) << result->failure->message;
+    EXPECT_EQ(result->response->head.status, 206);
+    EXPECT_EQ(result->response->body, file.substr(0, 10));
+    EXPECT_EQ(interceptor->numbers, std::vector<std::uint64_t>{transfer.getNumber()});
+
+    ASSERT_EQ(interceptor->completed.size(), 1U);
+    EXPECT_EQ(interceptor->completed[0].url, url());
+    EXPECT_EQ(interceptor->completed[0].headers, (Http::Headers{{"Range", "bytes=0-9"}}));
+    EXPECT_EQ(interceptor->results[0].response->head.status, 206);
+
+    owner.end();
+    const Outcome outcome = run({.url = url()});
+    EXPECT_EQ(outcome.body, file);
+    EXPECT_EQ(interceptor->numbers.size(), 1U);
+}
+
+// A response of an interceptor, such as one from a cache, answers the request without the server and without the interceptors after it.
+TEST_F(HttpTest, AnswersARequestFromAnInterceptorWithoutTheServer) {
+    const auto cache = std::make_shared<Interceptor>(url());
+    cache->cached = "From the cache.";
+    const auto after = std::make_shared<Interceptor>(url());
+    core::LifetimeSource owner;
+    client.addInterceptor(cache, owner.getLifetime());
+    client.addInterceptor(after, owner.getLifetime());
+
+    const Outcome outcome = run({.url = url()});
+    ASSERT_FALSE(outcome.failure) << outcome.failure->message;
+    ASSERT_TRUE(outcome.head);
+    EXPECT_EQ(outcome.head->status, 200);
+    EXPECT_EQ(outcome.body, "From the cache.");
+    EXPECT_TRUE(after->numbers.empty());
+    EXPECT_TRUE(server.getExchanges().empty());
+}
+
+TEST_F(HttpTest, FailsARequestWhoseInterceptorThrowsWithTheCodeOfACallback) {
+    const auto interceptor = std::make_shared<Interceptor>(url());
+    interceptor->failure = "The sign-in has no token.";
+    core::LifetimeSource owner;
+    client.addInterceptor(interceptor, owner.getLifetime());
+
+    const Outcome outcome = run({.url = url()});
+    ASSERT_TRUE(outcome.failure);
+    EXPECT_EQ(outcome.failure->code, Http::Failure::Code::Callback);
+    EXPECT_NE(outcome.failure->message.find("The sign-in has no token."), std::string::npos);
+    EXPECT_TRUE(server.getExchanges().empty());
 }
 
 } // namespace haylen::net

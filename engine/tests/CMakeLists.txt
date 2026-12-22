@@ -368,7 +368,9 @@ set(HAYLEN_TEST_SOURCES
   math/VectorTests.cpp
   net/CommandHistoryTests.cpp
   net/ConnectTokenTests.cpp
+  net/ContractSocketTests.cpp
   net/ContractWebSocketTests.cpp
+  net/HttpServiceTests.cpp
   net/HttpTests.cpp
   net/LocalNetworkTests.cpp
   net/MatchClockTests.cpp

@@ -10,6 +10,7 @@
 
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Signal.hpp"
+#include "haylen/platform/SocketsClient.hpp"
 
 namespace haylen::core {
 class JobSystem;
@@ -17,7 +18,9 @@ class JobSystem;
 
 namespace haylen::net {
 
-// A TCP connection to a host and a port, with TLS when its options ask for it, which throws `std::invalid_argument` for a host, a port or options it cannot use. It connects in the background on the event loop of the job system it was given, and its signals fire on the thread that pumps it, which is the thread that polls that loop. After the closed event it drops its listeners.
+class SocketTransport;
+
+// A TCP connection to a host and a port, with TLS when its options ask for it, which throws `std::invalid_argument` for a host, a port or options it cannot use. It connects in the background on the event loop of the job system it was given, or through the service `haylen.platform.Sockets` that its options name, and its signals fire on the thread that pumps it, which is the thread that polls that loop. After the closed event it drops its listeners.
 // Browsers open no TCP connection, so in the browser build every socket fails with a sentence that says so and closes.
 class Socket final {
   public:
@@ -34,12 +37,13 @@ class Socket final {
         TlsUnverified,
     };
 
-    // An attempt that does not open within the connect timeout, above 0 and at most 3600 seconds, fails, and the timeout bounds the lookup of the host, the connection and the TLS handshake together. Without delay the socket sends small writes at once instead of gathering them. The failure hint is a sentence that the message of every failure ends with, such as what the project of the app lacks for network access.
+    // An attempt that does not open within the connect timeout, above 0 and at most 3600 seconds, fails, and the timeout bounds the lookup of the host, the connection and the TLS handshake together. Without delay the socket sends small writes at once instead of gathering them. The failure hint is a sentence that the message of every failure ends with, such as what the project of the app lacks for network access. The platform sockets are the service of a platform whose apps open no connection of their own, such as a console, which the socket connects through when it is present.
     struct Options {
         Security security = Security::Plain;
         float connectTimeout = 10.0F;
         bool noDelay = false;
         std::string failureHint{};
+        platform::SocketsClient platformSockets{};
     };
 
     Socket(core::JobSystem& jobSystem, std::string host, int port, Options options = kDefaultOptions);
@@ -89,27 +93,23 @@ class Socket final {
     core::Signal<> closed;
 
   private:
-    struct Connection;
+    struct Inbox;
 
     static const Options& kDefaultOptions;
     static constexpr float kMaxConnectTimeout = 3600.0F;
     static constexpr int kMaxPort = 65535;
 
-    static constexpr int kReadSize = 64 * 1024;
-    // The bound of the bytes that wait to be written, which only an app that sends far faster than its connection carries reaches.
-    static constexpr std::size_t kMaxQueuedBytes = 1024U * 1024U * 1024U;
-
-    static void receive(const std::shared_ptr<Connection>& target);
-    static void fail(Connection& target, const std::string& reason);
-    static void finish(Connection& target);
+    void requireOpen() const;
 
     std::string host;
     int port = 0;
     std::string failureHint;
     State state = State::Connecting;
-    std::shared_ptr<Connection> connection;
+    std::shared_ptr<Inbox> inbox;
+    std::unique_ptr<SocketTransport> transport;
     std::size_t bufferedAmount = 0;
     bool closeRequested = false;
+    bool sendEnded = false;
 };
 
 } // namespace haylen::net

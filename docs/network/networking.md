@@ -227,6 +227,54 @@ class Leaderboard final {
 };
 ```
 
+### Interceptors
+
+Every request of the HTTP client of the engine, the requests of `haylen::net::Http`, of the service `haylen.net.Http` and of the files that assets load by the address of a server, passes through interceptors, which plugins add for what every request needs, such as signing requests in, answering them from a cache or writing them to a log. An interceptor runs on the frame thread in two steps. Its `prepare` changes the address and the headers of the request before it leaves, or answers the request with a response of its own, which skips the server and the interceptors after it. Its `complete` hears how the request ended, with the request as it left. The interceptors run in the order they were added, and each one leaves when its owner ends. A request that a script sends through the `http` module of Lua runs on its own client and passes no interceptor.
+
+A plugin of any language adds its interceptor by name to the registry `haylen.net.HttpInterceptors` of the [plugin contract](../reference/contract.md), and changes the request through the service `haylen.net.Http` while its `prepare` runs, with `setHeader`, `removeHeader`, `setUrl` and `answer`. A change outside `prepare` fails with `stale`. The same service sends requests of the plugin with `send`, which answers on the frame thread with the response or the failure, and `cancel` ends one.
+
+```cpp
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/LifetimesClient.hpp"
+#include "haylen/net/HttpClient.hpp"
+#include "haylen/net/HttpInterceptorProvider.hpp"
+#include "haylen/net/HttpInterceptorsClient.hpp"
+
+namespace game_services {
+
+class SignIn final : public haylen::net::HttpInterceptorProvider {
+  public:
+    explicit SignIn(haylen::net::HttpClient service) : http(service) {}
+
+    void prepare(std::uint64_t request, const haylen::net::HttpClient::Request& info) override {
+        if (info.url.starts_with("https://api.example.com/")) {
+            http.setHeader(request, "Authorization", "Bearer " + token);
+        }
+    }
+
+    void complete(const haylen::net::HttpClient::Request&, const haylen::net::HttpClient::Answer& answer) override {
+        expired = answer.response.status == 401;
+    }
+
+    std::string token;
+    bool expired = false;
+
+  private:
+    haylen::net::HttpClient http;
+};
+
+} // namespace game_services
+```
+
+The engine part adds it once it starts, with an owner whose end takes it out:
+
+```cpp
+const haylen::net::HttpInterceptorsClient interceptors = engine.getClient<haylen::net::HttpInterceptorsClient>();
+interceptors.add("game-services.SignIn", signIn.getClient(), owner);
+```
+
+A C++ app adds a `haylen::net::Http::Interceptor` to a client of its own with `addInterceptor(interceptor, owner)`, whose `prepare(number, request)` changes the `Request` in place or returns a `Response`, and what it throws fails the request with the code `callback`.
+
 ## WebSockets
 
 A WebSocket is one connection that stays open, where the app and the server both send messages whenever they want. Open one with [`net.connectWebSocket(url, options)`](../lua-api/net.md#netconnectwebsocketurl-options), which takes a `ws://` address, or a `wss://` address for a connection encrypted with TLS, the encryption of HTTPS. The socket connects in the background and reports what happens through events: `open`, `message`, `error`, `close` and a few more that the [reference](../lua-api/net.md#socketonevent-listener-options) lists.
@@ -397,7 +445,7 @@ The function `socket.tls.connect(host, port, options)` opens a TCP connection en
 
 A C++ app opens a TCP connection through `haylen::net::Socket`, which runs on the event loop of the engine with no thread of its own, as a WebSocket does. Open it with `connectSocket(host, port, options)` of the network plugin, which keeps the socket alive until it closes, delivers its events at the start of each frame and ends it when the app stops. The option `security` picks how the connection travels: `Socket::Security::Plain` by default, `Tls`, which encrypts the connection and checks the certificate of the server against the roots of the system and its name against the host, and `TlsUnverified`, which encrypts without that check and serves only a test against a server of its own. The `connectTimeout` covers the lookup of the host name, the connection and the TLS handshake together.
 
-The signals of the socket fire on the frame thread: `opened`, then `received` with each piece of bytes as it arrives, `ended` when the server ends its side of the stream, `failed` with a sentence that names the address, and `closed` once at the end, after which the socket drops its listeners. The function `send(bytes)` queues bytes, which `getBufferedAmount()` counts until the connection writes them. The function `shutdownSend()` ends the side of the app once its bytes are written, while the socket goes on receiving, and the socket closes once both sides ended. The function `close()` ends the connection at once. In the browser build, which has no TCP, every socket fails with a sentence that says so.
+The signals of the socket fire on the frame thread: `opened`, then `received` with each piece of bytes as it arrives, `ended` when the server ends its side of the stream, `failed` with a sentence that names the address, and `closed` once at the end, after which the socket drops its listeners. The function `send(bytes)` queues bytes, which `getBufferedAmount()` counts until the connection writes them. The function `shutdownSend()` ends the side of the app once its bytes are written, while the socket goes on receiving, and the socket closes once both sides ended. The function `close()` ends the connection at once. In the browser build, which has no TCP, every socket fails with a sentence that says so. A platform whose apps open no connection of their own, such as a console, provides the service `haylen.platform.Sockets`, which every socket connects through instead, as [the services of a port](../platform/ports.md) list.
 
 ```cpp
 #include "haylen/core/Engine.hpp"

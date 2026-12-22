@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6e6dd4ae39b59882385667c7aa293bc34f6f79c6781d7ef02243c2882f6a2611`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `084d7459d594fd2bbf1f569470e8fb3c24499583c8cb279ae853a654a179e604`.
 #pragma once
 
 #include <array>
@@ -50,6 +50,8 @@
 #include "haylen/lua/localization/ScriptedFormatterProvider.hpp"
 #include "haylen/lua/localization/ScriptedPluralRulesProvider.hpp"
 #include "haylen/lua/net/ScriptedAuthenticatorsProvider.hpp"
+#include "haylen/lua/net/ScriptedHttpInterceptorsProvider.hpp"
+#include "haylen/lua/net/ScriptedHttpProvider.hpp"
 #include "haylen/lua/net/ScriptedMatchmakersProvider.hpp"
 #include "haylen/lua/net/ScriptedSocketsProvider.hpp"
 #include "haylen/lua/net/ScriptedTransportsProvider.hpp"
@@ -72,6 +74,7 @@
 #include "haylen/lua/platform/ScriptedSafeAreaProvider.hpp"
 #include "haylen/lua/platform/ScriptedScreenOpenersProvider.hpp"
 #include "haylen/lua/platform/ScriptedScreensProvider.hpp"
+#include "haylen/lua/platform/ScriptedSocketsProvider.hpp"
 #include "haylen/lua/platform/ScriptedSystemDisplaysProvider.hpp"
 #include "haylen/lua/platform/ScriptedTextInputProvider.hpp"
 #include "haylen/lua/platform/ScriptedWebSocketsProvider.hpp"
@@ -235,6 +238,12 @@ class ScriptedProviders final {
         if (service == "haylen.net.Authenticators") {
             return std::make_unique<haylen::lua::net::ScriptedAuthenticatorsProvider>();
         }
+        if (service == "haylen.net.Http") {
+            return std::make_unique<haylen::lua::net::ScriptedHttpProvider>();
+        }
+        if (service == "haylen.net.HttpInterceptors") {
+            return std::make_unique<haylen::lua::net::ScriptedHttpInterceptorsProvider>();
+        }
         if (service == "haylen.nodes.ComponentTypes") {
             return std::make_unique<haylen::lua::nodes::ScriptedComponentTypesProvider>();
         }
@@ -312,6 +321,9 @@ class ScriptedProviders final {
         }
         if (service == "haylen.platform.Window") {
             return std::make_unique<haylen::lua::platform::ScriptedWindowProvider>();
+        }
+        if (service == "haylen.platform.Sockets") {
+            return std::make_unique<haylen::lua::platform::ScriptedSocketsProvider>();
         }
         if (service == "haylen.procedural2d.Generators2D") {
             return std::make_unique<haylen::lua::procedural2d::ScriptedGenerators2DProvider>();

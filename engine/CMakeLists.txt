@@ -663,14 +663,17 @@ set(HAYLEN_ENGINE_SOURCES
   src/math/WeightedChoice.cpp
   src/net/CommandHistory.cpp
   src/net/ConnectToken.cpp
+  src/net/ContractSocket.cpp
   src/net/ContractWebSocket.cpp
   src/net/FailureHint.cpp
   src/net/Http.cpp
+  src/net/HttpService.cpp
   src/net/Lobby.cpp
   src/net/LocalNetwork.cpp
   src/net/LocalPeer.cpp
   src/net/MatchClock.cpp
   src/net/MessageFraming.cpp
+  src/net/NativeSocket.cpp
   src/net/NativeWebSocket.cpp
   src/net/NetPlugin.cpp
   src/net/Peer.cpp
@@ -681,6 +684,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/net/RemoteFilesPlugin.cpp
   src/net/Socket.cpp
   src/net/SocketLink.cpp
+  src/net/SocketTransport.cpp
   src/net/UdpCipher.cpp
   src/net/UdpConnection.cpp
   src/net/UdpGate.cpp

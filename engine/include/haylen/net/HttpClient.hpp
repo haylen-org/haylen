@@ -1,0 +1,190 @@
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `7d71128dfab7242ef27adff8c1853299afd77d909bf9aa685be9860be116fcbd`.
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <string_view>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/contract/c/HaylenNet.h"
+#include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/core/EnumTable.hpp"
+#include "haylen/core/Variant.hpp"
+
+namespace haylen::net {
+
+// The client of the service `haylen.net.Http`, which calls the table of its provider. The HTTP client of the engine, which sends requests on the event loop through the HTTP stack of each platform and passes each one through the interceptors of `HttpInterceptors`, as the files of the network and every request of plugins do.
+class HttpClient final {
+  public:
+    // Why a request ended without its whole response.
+    enum class Failure : std::uint32_t {
+        None,
+        Invalid,
+        Unavailable,
+        Offline,
+        Interrupted,
+        Tls,
+        Timeout,
+        Cancelled,
+        TooLarge,
+        Redirect,
+        Callback,
+    };
+
+    // A request to send.
+    struct Request {
+        std::string_view method{};
+        std::string_view url{};
+        haylen::core::Variant headers{};
+        std::span<const std::byte> body{};
+        float timeout{};
+        std::uint64_t maxResponseBytes{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenNetHttpRequest toC(const Request& value) {
+            HaylenNetHttpRequest result{};
+            result.header.type = HAYLEN_NET_HTTP_REQUEST_TYPE;
+            result.header.next = value.next;
+            result.method = haylen::core::ContractValues::toC(value.method);
+            result.url = haylen::core::ContractValues::toC(value.url);
+            result.headers = haylen::core::ContractValues::toC(value.headers);
+            result.body = haylen::core::ContractValues::toC(value.body);
+            result.timeout = value.timeout;
+            result.maxResponseBytes = value.maxResponseBytes;
+            return result;
+        }
+        [[nodiscard]] static Request fromC(const HaylenNetHttpRequest& value) {
+            Request result;
+            result.method = haylen::core::ContractValues::fromC(value.method);
+            result.url = haylen::core::ContractValues::fromC(value.url);
+            result.headers = haylen::core::ContractValues::fromC(value.headers);
+            result.body = haylen::core::ContractValues::fromC(value.body);
+            result.timeout = value.timeout;
+            result.maxResponseBytes = value.maxResponseBytes;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // The response of a server or of an interceptor.
+    struct Response {
+        std::int32_t status{};
+        std::string_view url{};
+        haylen::core::Variant headers{};
+        std::span<const std::byte> body{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenNetHttpResponse toC(const Response& value) {
+            HaylenNetHttpResponse result{};
+            result.header.type = HAYLEN_NET_HTTP_RESPONSE_TYPE;
+            result.header.next = value.next;
+            result.status = value.status;
+            result.url = haylen::core::ContractValues::toC(value.url);
+            result.headers = haylen::core::ContractValues::toC(value.headers);
+            result.body = haylen::core::ContractValues::toC(value.body);
+            return result;
+        }
+        [[nodiscard]] static Response fromC(const HaylenNetHttpResponse& value) {
+            Response result;
+            result.status = value.status;
+            result.url = haylen::core::ContractValues::fromC(value.url);
+            result.headers = haylen::core::ContractValues::fromC(value.headers);
+            result.body = haylen::core::ContractValues::fromC(value.body);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // How a request ended, which stays valid while the callback runs.
+    struct Answer {
+        HttpClient::Failure failure{};
+        std::string_view message{};
+        HttpClient::Response response{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenNetHttpAnswer toC(const Answer& value) noexcept {
+            HaylenNetHttpAnswer result{};
+            result.header.type = HAYLEN_NET_HTTP_ANSWER_TYPE;
+            result.header.next = value.next;
+            result.failure = static_cast<std::uint32_t>(value.failure);
+            result.message = haylen::core::ContractValues::toC(value.message);
+            result.response = HttpClient::Response::toC(value.response);
+            return result;
+        }
+        [[nodiscard]] static Answer fromC(const HaylenNetHttpAnswer& value) noexcept {
+            Answer result;
+            result.failure = static_cast<HttpClient::Failure>(value.failure);
+            result.message = haylen::core::ContractValues::fromC(value.message);
+            result.response = HttpClient::Response::fromC(value.response);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    static constexpr std::string_view kName = "haylen.net.Http";
+
+    HttpClient() = default;
+    explicit HttpClient(HaylenObject object) noexcept : table(static_cast<const HaylenNetHttpTable*>(object.table)), self(object.self) {}
+
+    [[nodiscard]] bool isPresent() const noexcept {
+        return table != nullptr;
+    }
+    [[nodiscard]] HaylenObject getObject() const noexcept {
+        return {table, self};
+    }
+
+    [[nodiscard]] std::uint64_t send(const HttpClient::Request& info, HaylenCallback done) const {
+        const HaylenNetHttpRequest infoValue = HttpClient::Request::toC(info);
+        uint64_t result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->send(self, &infoValue, done, &result, failure.getError());
+        failure.check(code, kName, "send");
+        return result;
+    }
+
+    void cancel(std::uint64_t request) const noexcept {
+        table->cancel(self, request);
+    }
+
+    void setHeader(std::uint64_t request, std::string_view name, std::string_view value) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setHeader(self, request, haylen::core::ContractValues::toC(name), haylen::core::ContractValues::toC(value), failure.getError());
+        failure.check(code, kName, "setHeader");
+    }
+
+    void removeHeader(std::uint64_t request, std::string_view name) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->removeHeader(self, request, haylen::core::ContractValues::toC(name), failure.getError());
+        failure.check(code, kName, "removeHeader");
+    }
+
+    void setUrl(std::uint64_t request, std::string_view url) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setUrl(self, request, haylen::core::ContractValues::toC(url), failure.getError());
+        failure.check(code, kName, "setUrl");
+    }
+
+    void answer(std::uint64_t request, const HttpClient::Response& response) const {
+        const HaylenNetHttpResponse responseValue = HttpClient::Response::toC(response);
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->answer(self, request, &responseValue, failure.getError());
+        failure.check(code, kName, "answer");
+    }
+
+  private:
+    const HaylenNetHttpTable* table = nullptr;
+    void* self = nullptr;
+};
+
+} // namespace haylen::net
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::net::HttpClient::Failure> : EnumTable<haylen::net::HttpClient::Failure> {
+    static constexpr std::array<Entry, 11> kNames{{{"none", Value::None}, {"invalid", Value::Invalid}, {"unavailable", Value::Unavailable}, {"offline", Value::Offline}, {"interrupted", Value::Interrupted}, {"tls", Value::Tls}, {"timeout", Value::Timeout}, {"cancelled", Value::Cancelled}, {"tooLarge", Value::TooLarge}, {"redirect", Value::Redirect}, {"callback", Value::Callback}}};
+};
+
+} // namespace haylen::core
