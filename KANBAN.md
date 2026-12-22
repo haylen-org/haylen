@@ -14826,7 +14826,7 @@ Roda depois do bloco 10 da GUI e do [KB-076](#kb-076). É dono das chamadas do r
 - **Type:** refactor
 - **Priority:** high
 - **Complexity:** 8
-- **Progress:** A metade 3D da física está na `main`: `engine/contract/physics3d.json` com o registro `Backends3D`, o serviço `Worlds3D` com mundos e step hooks, as interfaces de backend, formas, simulação, filtros, personagens e veículos, a chave `physics3d.backend` do `haylen.json` e o teste de um backend de plugin que repassa ao `jolt` e chega aos mesmos bits. Falta: os registros de backends de navegação 3D (com `recast` como backend embutido) e 2D, e o registro de módulos de partículas 3D com o KB-196.
+- **Progress:** A metade 3D da física está na `main`: `engine/contract/physics3d.json` com o registro `Backends3D`, o serviço `Worlds3D` com mundos e step hooks, as interfaces de backend, formas, simulação, filtros, personagens e veículos, a chave `physics3d.backend` do `haylen.json` e o teste de um backend de plugin que repassa ao `jolt` e chega aos mesmos bits. A navegação 3D tem seu registro de backends no `Navigation3DPlugin`, escolhido por `navigation3d.backend`, com `recast` como o plugin embutido opcional `haylen.navigation3d.recast`, e `NavMesh3D` e `Crowd3D` são fachadas sobre o backend, com o bake e a leitura de `.navmesh` passando por ele e a API Lua igual. Falta: a descrição `navigation3d` do contrato, o registro de backends da navegação 2D e o registro de módulos de partículas 3D com o KB-196.
 - **Parent:** [KB-365](#kb-365)
 - **Dependencies:** [KB-523](#kb-523), [KB-156](#kb-156), [KB-157](#kb-157), [KB-367](#kb-367)
 
