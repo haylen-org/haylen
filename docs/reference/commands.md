@@ -272,7 +272,7 @@ Result: `folder` and `url`.
 haylen plugin add <plugin> [app] [--ref <ref>] [--path <folder>] [--reference]
 ```
 
-Adds a plugin to an app and lists it in `haylen.json`. The plugin is a folder, or a git repository with the plugin at its root or in the folder that `--path` names, at the branch, tag or commit of `--ref`. Without `--reference` the command copies the plugin into `plugins/<id>/` of the app. With it, `haylen.json` names the folder or the repository as where the plugin comes from, and a repository is pinned to its current commit in `haylen.lock`.
+Adds a plugin to an app and lists it in `haylen.json`. The plugin is a folder, a git repository at the branch, tag or commit of `--ref`, or a zip archive, an `https` address or a path whose name ends in `.zip`, with the plugin at its root or in the folder that `--path` names. Without `--reference` the command copies the plugin into `plugins/<id>/` of the app. With it, `haylen.json` names the folder, the repository or the archive as where the plugin comes from, and `haylen.lock` pins a repository to its current commit and an archive to its SHA-256.
 
 Result: `id` and `version`.
 
@@ -282,9 +282,9 @@ Result: `id` and `version`.
 haylen plugin update <id> [app]
 ```
 
-Pins a plugin that comes from a git repository to the commit that its branch or tag names now, in `haylen.lock`.
+Pins a plugin that comes from a git repository to the commit that its branch or tag names now, or a plugin that comes from a zip archive to the SHA-256 of the file that its address or path holds now, in `haylen.lock`.
 
-Result: `id` and `commit`.
+Result: `id` with the entry of `haylen.lock`, `git`, `ref` and `commit` for a repository or `archive` and `sha256` for an archive.
 
 ### plugin remove
 

@@ -428,6 +428,7 @@ The other folders of `build/` belong to apps, SDKs and logs:
 | --- | --- |
 | `build/sdk/<port>-<config>/` | The SDKs that [engine SDKs](#engine-sdks) describe. |
 | `build/apps/<app>-<hash>/` | Everything that the tooling builds for an app: one folder per product, such as `ios-simulator-debug`, with its generated project, its build trees, its products and its staged package, as the [distribution guide](distribution.md) explains, and `haylen-shaders.json`, the record of the shader packages that the tooling compiled for the app, as the [shader guide](../graphics/shaders.md#compiling) explains. |
+| `build/plugin-archives/` | The plugins that apps take from zip archives, unpacked into a folder for each SHA-256 that `haylen.lock` pins. |
 | `build/plugin-repositories/` | The checkouts of the plugins that apps take from git repositories, at the commits that `haylen.lock` pins. |
 | `build/tests/` | The copy of the app of the memory check of the web. |
 | `build/logs/` | The log of each command. |

@@ -342,13 +342,14 @@ TEST_F(AppConfigTest, ReadsThePluginsOfTheEngineThatTheAppRemovesAndChooses) {
 }
 
 TEST_F(AppConfigTest, ReadsThePluginsOfTheApp) {
-    const AppConfig config = AppConfig::fromJson(Json::parse(R"({"plugins": {"ads": {"parameters": {"testMode": true, "placements": ["top"]}}, "camera": {"path": "../plugins/camera"}, "share": {"git": "https://example.com/share.git", "ref": "1.0.0"}, "cloud-analytics": {}}})"));
-    EXPECT_EQ(config.plugins.size(), 4U);
+    const AppConfig config = AppConfig::fromJson(Json::parse(R"({"plugins": {"ads": {"parameters": {"testMode": true, "placements": ["top"]}}, "camera": {"path": "../plugins/camera"}, "share": {"git": "https://example.com/share.git", "ref": "1.0.0"}, "scan": {"archive": "https://example.com/scan.zip", "path": "scan"}, "cloud-analytics": {}}})"));
+    EXPECT_EQ(config.plugins.size(), 5U);
     EXPECT_EQ(config.plugins.at("ads").parameters.at("testMode"), true);
     EXPECT_EQ(config.plugins.at("camera").path, "../plugins/camera");
     EXPECT_EQ(config.plugins.at("camera").parameters, Json::object());
     EXPECT_EQ(config.plugins.at("share").git, "https://example.com/share.git");
     EXPECT_EQ(config.plugins.at("share").ref, "1.0.0");
+    EXPECT_EQ(config.plugins.at("scan").archive, "https://example.com/scan.zip");
     EXPECT_TRUE(config.plugins.at("cloud-analytics").path.empty() && config.plugins.at("cloud-analytics").git.empty());
     EXPECT_EQ(AppConfig::fromJson(config.toJson()).plugins, config.plugins);
     EXPECT_TRUE(AppConfig::fromJson(Json::object()).plugins.empty());
@@ -359,10 +360,11 @@ TEST_F(AppConfigTest, ReadsThePluginsOfTheApp) {
     }
 
     EXPECT_EQ(refusal(R"({"plugins": {"ads": []}})"), "The key \"plugins.ads\" of \"haylen.json\" needs an object, not [].");
-    EXPECT_EQ(refusal(R"({"plugins": {"ads": {"testMode": true}}})"), "The key \"plugins.ads\" of \"haylen.json\" has the unknown key \"testMode\". It takes \"path\", \"git\", \"ref\" or \"parameters\".");
+    EXPECT_EQ(refusal(R"({"plugins": {"ads": {"testMode": true}}})"), "The key \"plugins.ads\" of \"haylen.json\" has the unknown key \"testMode\". It takes \"path\", \"git\", \"ref\", \"archive\" or \"parameters\".");
     EXPECT_EQ(refusal(R"({"plugins": {"ads": {"path": 3}}})"), "The key \"plugins.ads.path\" of \"haylen.json\" needs a text, not 3.");
     EXPECT_EQ(refusal(R"({"plugins": {"ads": {"git": ""}}})"), "The key \"plugins.ads.git\" of \"haylen.json\" needs a text that is not empty, not \"\".");
     EXPECT_EQ(refusal(R"({"plugins": {"ads": {"ref": "main"}}})"), "The \"ref\" of the plugin \"ads\" in \"haylen.json\" picks a branch, tag or commit of a git repository, so it needs \"git\".");
+    EXPECT_EQ(refusal(R"({"plugins": {"ads": {"git": "https://example.com/ads.git", "archive": "ads.zip"}}})"), "The plugin \"ads\" in \"haylen.json\" names a \"git\" repository and an \"archive\". Name the one it comes from.");
     EXPECT_EQ(refusal(R"({"plugins": {"ads": {"parameters": []}}})"), "The key \"plugins.ads.parameters\" of \"haylen.json\" needs an object, not [].");
 
     // A plugin of a repository may lie in a folder of it, which "path" names next to "git".

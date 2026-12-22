@@ -159,7 +159,7 @@ These fields load the texts of the app before any Lua runs, as the [localization
 | `models` | object | Absent | The import and preparation profiles of the glTF models of the app, which the tooling reads when it builds the app, with `profiles` and `rules` as in `textures`. A profile takes `weld`, `optimize`, `quantize`, `compress` (`"none"` or `"meshopt"`), `tangents`, `levels`, the shares of the triangles of each coarser level of detail, `lightmapUvs`, `textures`, the profile of `textures` that its images take, and `animation` with `clips`, `sampleRate`, `maxError`, `rootMotion` and `tracks`. A model that no rule matches reaches the package as it is. The engine checks only that it is an object. |
 | `xr` | object | Absent | The XR sessions that the app opens, which the tooling declares in the projects of the targets that run XR: `modes`, `"immersiveVr"` and `"immersiveAr"`, the `required` and `optional` features (`"handTracking"`, `"eyeTracking"`, `"passthrough"`, `"planes"`, `"meshes"`, `"anchors"`, `"hitTest"`, `"layers"` and `"depthSensing"`), the `referenceSpace`, `"viewer"`, `"local"`, `"localFloor"`, `"boundedFloor"` or `"unbounded"`, and the `frameRate` that a session asks for. The engine checks only that it is an object. |
 | `engine` | object | `{"remove": [], "choose": {}}` | The plugins of the engine that the app leaves out and the plugin that it picks for a service that several plugins provide, which the engine applies before any plugin starts and before any Lua runs. `remove` lists plugin ids, such as `["haylen.physics3d", "haylen.video"]`, and `choose` maps the name of a service to the id of the plugin that provides it, such as `{"haylen.physics2d.Backends2D": "my-physics"}`. The Lua module of a plugin that the app leaves out is left out too, so `require` of it raises an error that names the plugin. A C++ app says the same in `Application::configurePlugins`, as the [plugins guide](../core/plugins.md#removing-and-choosing-plugins) describes. The built app still links every plugin of the engine. |
-| `plugins` | object | `{}` | The [plugins](../platform/plugins.md) that the app uses, by id in `dash-case`, each with its entry: the values of its parameters under `parameters`, and the `path` or the `git` repository at `ref` that the tooling takes it from, such as `{"ads": {"parameters": {"testMode": true}}, "camera": {"path": "../plugins/camera"}}`. Every id needs `plugins/<id>/plugin.json` in the package, which the tooling places there wherever the plugin comes from, and `haylen.lock` pins a plugin of a git repository to a commit. The field [`bridge.plugin(id).parameters`](../lua-api/bridge.md#nativeplugin) adds the defaults of their parameters. |
+| `plugins` | object | `{}` | The [plugins](../platform/plugins.md) that the app uses, by id in `dash-case`, each with its entry: the values of its parameters under `parameters`, and the `path`, the `git` repository at `ref` or the zip `archive` that the tooling takes it from, such as `{"ads": {"parameters": {"testMode": true}}, "camera": {"path": "../plugins/camera"}}`. Every id needs `plugins/<id>/plugin.json` in the package, which the tooling places there wherever the plugin comes from, and `haylen.lock` pins a plugin of a git repository to a commit and a plugin of an archive to its SHA-256. The field [`bridge.plugin(id).parameters`](../lua-api/bridge.md#nativeplugin) adds the defaults of their parameters. |
 
 ## Platforms
 
@@ -185,13 +185,14 @@ Every section also takes the keys that the core reads:
 
 ## Plugins
 
-The key `plugins` maps the id of every plugin that the app uses to its entry, an object with four optional keys:
+The key `plugins` maps the id of every plugin that the app uses to its entry, an object with five optional keys:
 
 | Key | Value |
 | --- | --- |
 | `path` | The folder of the plugin, absolute or relative to the app folder. Next to `git`, it is the folder of the plugin inside the repository, relative to its root, which never leads outside the repository. |
 | `git` | The address of the git repository of the plugin, which holds `plugin.json` at its root, or in the folder that `path` names. A local repository is a path, absolute or relative to the app folder. |
 | `ref` | The branch, tag or commit of `git`, `HEAD` of the repository when it is left out. |
+| `archive` | A zip file that holds the plugin at its root, or in the folder that `path` names, which `haylen.lock` pins by its SHA-256. It is an `https` address, or a path absolute or relative to the app folder, and never comes with `git`. |
 | `parameters` | The values of the parameters of the plugin. |
 
 ## Errors of haylen.json
@@ -224,6 +225,7 @@ The engine checks `haylen.json` before any Lua runs. A package whose `haylen.jso
 | `The plugin id "<id>" in "haylen.json" is not in "dash-case", such as "cloud-analytics".` | A plugin id has other characters. |
 | `The "ref" of the plugin "<id>" in "haylen.json" picks a branch, tag or commit of a git repository, so it needs "git".` | An entry has a `ref` without `git`. |
 | `The plugin "<id>" in "haylen.json" has no "plugins/<id>/plugin.json" in the package.` | The package lacks the manifest of a plugin that `haylen.json` lists. |
-| `The plugin "<id>" in "haylen.json" comes from a "path" or a "git" repository, so the package has no "plugins/<id>/plugin.json". Run the app with "haylen app run", which places every plugin in the package wherever it comes from.` | A player runs an app folder directly, which lacks a plugin that `haylen.json` references elsewhere. |
+| `The plugin "<id>" in "haylen.json" names a "git" repository and an "archive". Name the one it comes from.` | An entry has both `git` and `archive`. |
+| `The plugin "<id>" in "haylen.json" comes from a "path", a "git" repository or an "archive", so the package has no "plugins/<id>/plugin.json". Run the app with "haylen app run", which places every plugin in the package wherever it comes from.` | A player runs an app folder directly, which lacks a plugin that `haylen.json` references elsewhere. |
 
 The [delivery settings](../content/content.md#delivery) list the messages of the `content` section.

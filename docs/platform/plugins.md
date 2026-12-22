@@ -87,8 +87,8 @@ haylen project inspect ~/apps/my-game --target ios-simulator
 
 | Command | What it does |
 | --- | --- |
-| `plugin add <folder\|repository> [app] [--ref] [--path] [--reference]` | Copies a plugin into `plugins/<id>/` of the app, replacing an earlier copy, without its git history and build outputs. The source is a plugin folder, or a git repository at the branch, tag or commit that `--ref` names, its default branch otherwise. The plugin lies at the root of the repository, or in the folder inside it that `--path` names, such as `share`. The copy keeps the `.gitignore`, `.editorconfig` and `.clang-format` of the plugin, which never reach the package. With `--reference`, it copies nothing and lists the folder as `path`, or the repository as `git`, `ref` and `path`, as [references](#references) describes, deletes an earlier copy and pins a repository to the commit that its ref names now in [`haylen.lock`](#haylenlock). It lists the plugin in `haylen.json` with an empty text for every required parameter, which the developer fills in, and keeps the values that the app already gives under `parameters`. It writes no default, so every other parameter takes the default of `plugin.json`, also after a newer version of the plugin changed it. |
-| `plugin update <id> [app]` | Fetches the ref of a plugin that the app references in a git repository and pins the commit that it names now in `haylen.lock`, which every later build takes. |
+| `plugin add <folder\|repository\|archive> [app] [--ref] [--path] [--reference]` | Copies a plugin into `plugins/<id>/` of the app, replacing an earlier copy, without its git history and build outputs. The source is a plugin folder, a git repository at the branch, tag or commit that `--ref` names, its default branch otherwise, or a zip archive, an `https` address or a path whose name ends in `.zip`. The plugin lies at the root of the repository or the archive, or in the folder inside it that `--path` names, such as `share`. The copy keeps the `.gitignore`, `.editorconfig` and `.clang-format` of the plugin, which never reach the package. With `--reference`, it copies nothing and lists the folder as `path`, the repository as `git`, `ref` and `path` or the archive as `archive` and `path`, as [references](#references) describes, deletes an earlier copy and pins a repository to the commit that its ref names now and an archive to its SHA-256 in [`haylen.lock`](#haylenlock). It lists the plugin in `haylen.json` with an empty text for every required parameter, which the developer fills in, and keeps the values that the app already gives under `parameters`. It writes no default, so every other parameter takes the default of `plugin.json`, also after a newer version of the plugin changed it. |
+| `plugin update <id> [app]` | Fetches the ref of a plugin that the app references in a git repository and pins the commit that it names now, or reads the archive of a plugin that the app references in a zip file and pins its SHA-256, in `haylen.lock`, which every later build takes. |
 | `plugin remove <id> [app]` | Deletes the entry of the plugin in `haylen.json`, its pin in `haylen.lock` and its copy in `plugins/<id>/` of the app, while a folder or a repository that the app references stays as it is. |
 | `plugin list [app]` | Lists the plugins that `haylen.json` names with their version, their platforms, where each one comes from and what keeps it from building, such as a required parameter without a value or a folder without `plugin.json`. |
 | `plugin new <folder> [--id]` | Makes a plugin, as [create it](#create-it) describes. The option `--id` defaults to the folder name. |
@@ -154,7 +154,8 @@ The tooling loads every plugin that `haylen.json` lists from where its entry tak
 - A `file` parameter whose file does not exist.
 - Two contributions that conflict, such as one key of `Info.plist` with two values.
 - A plugin whose `platforms` leave out the platform of the target.
-- A plugin of a git repository that `haylen.lock` does not pin, in a Release build.
+- A plugin of a git repository or an archive that `haylen.lock` does not pin, in a Release build.
+- An archive whose SHA-256 differs from its pin in `haylen.lock`.
 
 A parameter applies to the platforms it lists, or to every platform of the plugin when it lists none. So a missing required value and a missing file fail only the builds for those platforms. The same holds for a plugin that a platform does not support: it fails the builds for that platform alone, and the sentence names the platforms that the plugin supports.
 
@@ -175,42 +176,45 @@ Plugins load in the order of `haylen.json`, except that every plugin loads after
         "cloud": {"parameters": {"servicesPlist": "config/cloud/Services-Info.plist", "servicesJson": "config/cloud/services.json"}},
         "cloud-analytics": {},
         "camera": {"path": "../plugins/camera", "parameters": {"cameraUsage": "Scans codes."}},
-        "share": {"git": "https://example.com/plugins.git", "ref": "1.0.0", "path": "share"}
+        "share": {"git": "https://example.com/plugins.git", "ref": "1.0.0", "path": "share"},
+        "scanner": {"archive": "https://example.com/scanner-1.2.0.zip"}
     }
 }
 ```
 
 The key `plugins` maps the id of every plugin that the app uses to its entry, whose keys the [reference of `haylen.json`](../reference/haylen-json.md#plugins) lists.
 
-An entry without `path` and `git` is the folder `plugins/<id>/` of the app. The `id` of the `plugin.json` equals the key of its entry. The values of `parameters` are plain JSON values, and a parameter that the app leaves out takes its default. The README of every plugin lists its parameters.
+An entry without `path`, `git` and `archive` is the folder `plugins/<id>/` of the app. The `id` of the `plugin.json` equals the key of its entry. The values of `parameters` are plain JSON values, and a parameter that the app leaves out takes its default. The README of every plugin lists its parameters.
 
 A `file` parameter is a path relative to the app folder. Files such as `Services-Info.plist` and `services.json` belong outside `source/` and `content/`, for example under `config/`. So they never ship in the package, and the backends copy them into the generated projects that need them.
 
 ### References
 
-A plugin that lives outside the app, such as one that several apps share or one that its author works on next to an app, stays where it is. The entry of `haylen.json` names its folder with `path`, or its repository with `git` and `ref`. A repository that holds several plugins, one in each folder, adds `path` with the folder of the plugin. The command `plugin add` with `--reference` writes such an entry, with the path relative to the app folder after it resolved the symbolic links of both, such as `/tmp` of macOS, which leads to `/private/tmp`. A folder that shares no folder with the app but the root of the file system, or lies on another drive of Windows, stays absolute, since a path through the root breaks once the app moves:
+A plugin that lives outside the app, such as one that several apps share or one that its author works on next to an app, stays where it is. The entry of `haylen.json` names its folder with `path`, its repository with `git` and `ref`, or a zip file of it with `archive`, such as the release of a closed plugin that its author publishes as one file. A repository or an archive that holds several plugins, one in each folder, adds `path` with the folder of the plugin. The command `plugin add` with `--reference` writes such an entry, with the path relative to the app folder after it resolved the symbolic links of both, such as `/tmp` of macOS, which leads to `/private/tmp`. A folder that shares no folder with the app but the root of the file system, or lies on another drive of Windows, stays absolute, since a path through the root breaks once the app moves:
 
 ```sh
 haylen plugin add ../plugins/camera --reference
 haylen plugin add https://example.com/plugins.git --ref 1.0.0 --path share --reference
+haylen plugin add https://example.com/scanner-1.2.0.zip --reference
 ```
 
-The tooling fetches each repository into `build/plugin-repositories/`, in a checkout of its own for each address and commit, at the commit that [`haylen.lock`](#haylenlock) pins. A full commit in `ref` needs no pin, and the checkout of a commit never fetches again. A reference and a copy of the same plugin in `plugins/<id>/` of the app stop the build, since a player that runs the folder directly would take the copy.
+The tooling fetches each repository into `build/plugin-repositories/`, in a checkout of its own for each address and commit, at the commit that [`haylen.lock`](#haylenlock) pins. A full commit in `ref` needs no pin, and the checkout of a commit never fetches again. The tooling reads each archive from its `https` address, or from its path, absolute or relative to the app folder, checks its SHA-256 against the pin of `haylen.lock` and unpacks it into `build/plugin-archives/`, in a folder of its own for each SHA-256, so a pinned archive downloads once and an archive whose bytes differ from its pin stops the build. An address that is not `https` is refused, so nothing on the way changes the plugin. A reference and a copy of the same plugin in `plugins/<id>/` of the app stop the build, since a player that runs the folder directly would take the copy.
 
 ### haylen.lock
 
-The file `haylen.lock` next to `haylen.json` pins every plugin that the app references in a git repository to one commit, so every machine and every build takes the same code. The app keeps it in its repository. The commands `plugin add --reference` and `plugin update` write it, `plugin remove` deletes the pin, and no other command changes it.
+The file `haylen.lock` next to `haylen.json` pins every plugin that the app references in a git repository to one commit and every plugin that it references in an archive to the SHA-256 of that file, so every machine and every build takes the same code. The app keeps it in its repository. The commands `plugin add --reference` and `plugin update` write it, `plugin remove` deletes the pin, and no other command changes it.
 
 ```json
 {
     "version": 1,
     "plugins": {
-        "share": {"git": "https://example.com/plugins.git", "ref": "1.0.0", "commit": "4f2c9e1b7a3d5c8e0f6a2b9d1c7e3f5a8b0d2c4e"}
+        "share": {"git": "https://example.com/plugins.git", "ref": "1.0.0", "commit": "4f2c9e1b7a3d5c8e0f6a2b9d1c7e3f5a8b0d2c4e"},
+        "scanner": {"archive": "https://example.com/scanner-1.2.0.zip", "sha256": "9b1e4c7a2d5f8e0b3c6a9d2f5e8b1c4a7d0e3f6b9c2a5d8e1f4b7c0a3d6e9f2b"}
     }
 }
 ```
 
-A pin counts only while its `git` and `ref` equal those of the entry in `haylen.json`, so an entry that moves to another ref needs `plugin update` again. A Debug build of a plugin without a pin takes the branch or tag as it is now. A Release build takes only pinned plugins, and stops at one without a pin with a sentence that names the command `haylen plugin update <id>`.
+A pin counts only while its `git` and `ref`, or its `archive`, equal those of the entry in `haylen.json`, so an entry that moves to another ref or archive needs `plugin update` again. A Debug build of a plugin without a pin takes the branch or tag, or the archive, as it is now. A Release build takes only pinned plugins, and stops at one without a pin with a sentence that names the command `haylen plugin update <id>`.
 
 ### The package
 

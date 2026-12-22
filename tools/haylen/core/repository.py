@@ -18,6 +18,7 @@ class Repository:
     SDKS = BUILD / "sdk"
     ENGINE_BUILDS = BUILD / "engine"
     PLUGIN_CHECKOUTS = BUILD / "plugin-repositories"
+    PLUGIN_ARCHIVES = BUILD / "plugin-archives"
     # Engine files that never reach an SDK, so editing them keeps the SDKs current.
     REVISION_SKIPPED = frozenset({"tests", "bench", "build", ".cxx", ".gradle", ".kotlin", ".DS_Store"})
 

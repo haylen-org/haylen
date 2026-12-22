@@ -10,13 +10,18 @@ from haylen.resolution.app_plugins import AppPlugins
 
 class PluginAddCommand(Command):
     PATH = ("plugin", "add")
-    HELP = 'Copy a plugin folder or a folder of a git repository into "plugins" of an app, or reference it, and list it in "haylen.json". A referenced repository is pinned to its current commit in "haylen.lock".'
+    HELP = 'Copy a plugin folder, a folder of a git repository or a folder of a zip archive into "plugins" of an app, or reference it, and list it in "haylen.json". A referenced repository is pinned to its current commit and a referenced archive to its SHA-256 in "haylen.lock".'
 
     def configure(self, parser: argparse.ArgumentParser) -> None:
-        parser.add_argument("plugin", help='A plugin folder, or a git repository that holds a plugin at its root or in the folder that "--path" names, such as https://example.com/plugins.git.')
+        parser.add_argument(
+            "plugin",
+            help='A plugin folder, or a git repository or a zip archive that holds a plugin at its root or in the folder that "--path" names, such as https://example.com/plugins.git or https://example.com/camera.zip.',
+        )
         parser.add_argument("--ref", help="The branch, tag or commit of the repository, its default branch otherwise.")
-        parser.add_argument("--path", help="The plugin folder inside the repository, relative to its root, such as camera.")
-        parser.add_argument("--reference", action="store_true", help='List the folder or the repository in "haylen.json" as where the plugin comes from, instead of copying it into the app.')
+        parser.add_argument("--path", help="The plugin folder inside the repository or the archive, relative to its root, such as camera.")
+        parser.add_argument(
+            "--reference", action="store_true", help='List the folder, the repository or the archive in "haylen.json" as where the plugin comes from, instead of copying it into the app.'
+        )
         Arguments.add_app(parser)
 
     def run(self, arguments: argparse.Namespace, session: CommandSession) -> Mapping[str, object]:

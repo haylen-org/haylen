@@ -309,15 +309,20 @@ AppConfig::EnginePlugins AppConfig::readEngine(const JsonReader& section) {
 }
 
 AppConfig::Plugin AppConfig::readPlugin(const JsonReader& entry, const std::string& id) {
-    entry.requireObject({"path", "git", "ref", "parameters"});
+    entry.requireObject({"path", "git", "ref", "archive", "parameters"});
 
     Plugin plugin;
     readPluginText(entry, "path", plugin.path);
     readPluginText(entry, "git", plugin.git);
     readPluginText(entry, "ref", plugin.ref);
+    readPluginText(entry, "archive", plugin.archive);
 
     if (!plugin.ref.empty() && plugin.git.empty()) {
         throw std::invalid_argument("The \"ref\" of the plugin \"" + id + "\" in \"haylen.json\" picks a branch, tag or commit of a git repository, so it needs \"git\".");
+    }
+
+    if (!plugin.git.empty() && !plugin.archive.empty()) {
+        throw std::invalid_argument("The plugin \"" + id + "\" in \"haylen.json\" names a \"git\" repository and an \"archive\". Name the one it comes from.");
     }
 
     if (const std::optional<JsonReader> parameters = entry.find("parameters")) {
@@ -503,8 +508,8 @@ void AppConfig::requirePluginManifests(const io::Package& package, const AppConf
         }
 
         // The package holds a referenced plugin only when the tooling staged it, so a folder that the player runs directly lacks it.
-        if (!plugin.path.empty() || !plugin.git.empty()) {
-            throw std::invalid_argument("The plugin \"" + id + "\" in \"haylen.json\" comes from a \"path\" or a \"git\" repository, so the package has no \"" + manifest + "\". Run the app with \"haylen app run\", which places every plugin in the package wherever it comes from.");
+        if (!plugin.path.empty() || !plugin.git.empty() || !plugin.archive.empty()) {
+            throw std::invalid_argument("The plugin \"" + id + "\" in \"haylen.json\" comes from a \"path\", a \"git\" repository or an \"archive\", so the package has no \"" + manifest + "\". Run the app with \"haylen app run\", which places every plugin in the package wherever it comes from.");
         }
 
         throw std::invalid_argument("The plugin \"" + id + "\" in \"haylen.json\" has no \"" + manifest + "\" in the package.");
@@ -893,6 +898,10 @@ Json AppConfig::toJson() const {
 
         if (!plugin.ref.empty()) {
             written["ref"] = plugin.ref;
+        }
+
+        if (!plugin.archive.empty()) {
+            written["archive"] = plugin.archive;
         }
 
         pluginsJson[id] = std::move(written);

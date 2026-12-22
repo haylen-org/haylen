@@ -100,7 +100,7 @@ class PluginRepositoriesTest:
         AppPlugins(fixture.context, app).add(str(repository), "main", "plugins/kit", reference=True)
         newer = PluginRepositoriesTest.release(repository, "1.1.0")
 
-        assert AppPlugins(fixture.context, app).update("kit") == newer
+        assert AppPlugins(fixture.context, app).update("kit")["commit"] == newer
         assert PluginRepositoriesTest.lock(app)["plugins"]["kit"]["commit"] == newer
         assert PluginRepositoriesTest.version(app, Configuration.RELEASE) == "1.1.0"
 
@@ -136,7 +136,7 @@ class PluginRepositoriesTest:
         pinned = PluginRepositoriesTest.commit(repository, "Add a link that leads outside the repository.")
         app = fixture.app({"plugins": {"kit": {"git": "../repositories/kit.git", "ref": pinned, "path": path}}})
 
-        with pytest.raises(InvalidManifestError, match=re.escape(f'The key "plugins.kit.path" names the folder "{path}" of a git repository, which leads outside it')):
+        with pytest.raises(InvalidManifestError, match=re.escape(f'The key "plugins.kit.path" names the folder "{path}" of a git repository or an archive, which leads outside it')):
             PluginRepositoriesTest.version(app, Configuration.RELEASE)
 
     def test_adding_a_repository_with_a_path_that_leads_outside_it_changes_nothing(self, tmp_path):

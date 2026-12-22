@@ -240,11 +240,12 @@ struct AppConfig {
     // The native libraries the app ships by name, which the backend of each target builds and places in the app. The engine keeps the section as `haylen.json` wrote it.
     Json native = Json::object();
 
-    // A plugin that the app uses: where the tooling takes it from, an empty `path` and `git` meaning the folder `plugins/<id>` of the app, and the values of its parameters as `haylen.json` wrote them. The package always holds the plugin at `plugins/<id>`, with its `plugin.json` and its Lua modules, wherever it comes from.
+    // A plugin that the app uses: where the tooling takes it from, an empty `path`, `git` and `archive` meaning the folder `plugins/<id>` of the app, and the values of its parameters as `haylen.json` wrote them. The package always holds the plugin at `plugins/<id>`, with its `plugin.json` and its Lua modules, wherever it comes from.
     struct Plugin {
         std::string path;
         std::string git;
         std::string ref;
+        std::string archive;
         Json parameters = Json::object();
 
         friend bool operator==(const Plugin&, const Plugin&) = default;

@@ -1,6 +1,7 @@
 import json
 import os
 import shutil
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -51,8 +52,16 @@ class AppPlugins:
         self.source = PluginSource(folder, self.lock, context.process, context.terminal)
 
     @staticmethod
+    def is_archive(value: str) -> bool:
+        return value.lower().endswith(".zip")
+
+    @staticmethod
     def is_repository(value: str) -> bool:
-        return "://" in value or value.startswith("git@") or value.endswith(".git")
+        return not AppPlugins.is_archive(value) and ("://" in value or value.startswith("git@") or value.endswith(".git"))
+
+    def located(self, value: str) -> str:
+        """Writes the address of a repository or an archive as it is, or its path relative to the app folder."""
+        return value if PluginSource.REMOTE.fullmatch(value) else self.relative(Path(value).expanduser())
 
     def relative(self, path: Path) -> str:
         """Writes a path relative to the app folder, so the app and its plugins move together, unless the two share nothing but the root of the file system or lie on different drives."""
@@ -70,19 +79,24 @@ class AppPlugins:
         AppManifest.write(self.folder, document)
 
     def add(self, plugin: str, ref: str | None, path: str | None, reference: bool) -> PluginManifest:
-        """Copies a plugin folder or a folder of a git repository into `plugins/<id>/`, or with `reference` lists where it comes from, pinning a repository in `haylen.lock`. A required parameter gets an empty text for the developer to fill in."""
+        """Copies a plugin folder, a folder of a git repository or a folder of a zip archive into `plugins/<id>/`, or with `reference` lists where it comes from, pinning a repository to its commit and an archive to its SHA-256 in `haylen.lock`. A required parameter gets an empty text for the developer to fill in."""
         repository = AppPlugins.is_repository(plugin)
+        archive = AppPlugins.is_archive(plugin)
         if ref and not repository:
-            raise InvalidOptionError('The option "--ref" picks a branch, tag or commit of a git repository, and a plugin folder has none. Leave the option out for a folder.')
-        if path and not repository:
-            raise InvalidOptionError('The option "--path" names the plugin folder inside a git repository, and a plugin folder is no repository. Name the plugin folder itself instead.')
+            raise InvalidOptionError('The option "--ref" picks a branch, tag or commit of a git repository, and a plugin folder or archive has none. Leave the option out for them.')
+        if path and not repository and not archive:
+            raise InvalidOptionError('The option "--path" names the plugin folder inside a git repository or an archive, and a plugin folder is neither. Name the plugin folder itself instead.')
 
+        pin = None
         if repository:
-            git = plugin if PluginSource.REMOTE.fullmatch(plugin) else self.relative(Path(plugin).expanduser())
-            entry = PluginReference.parse("pending", {"git": git, **({"ref": ref} if ref else {}), **({"path": path} if path else {})})
-            commit = self.source.resolve_commit(entry)
-            source = PluginSource.inside(self.source.checkout(self.source.address(git), commit), path, 'The option "--path"')
+            git = self.located(plugin)
             origin = {"git": git, **({"ref": ref} if ref else {}), **({"path": path} if path else {})}
+            pin = self.source.resolve_commit(PluginReference.parse("pending", origin))
+            source = PluginSource.inside(self.source.checkout(self.source.address(git), pin), path, 'The option "--path"')
+        elif archive:
+            origin = {"archive": self.located(plugin), **({"path": path} if path else {})}
+            pin, unpacked = self.source.fetch_archive(origin["archive"])
+            source = PluginSource.inside(unpacked, path, 'The option "--path"')
         else:
             source = Path(plugin).expanduser().resolve()
             origin = {"path": self.relative(source)}
@@ -110,18 +124,24 @@ class AppPlugins:
         self.save(document)
         lock = self.lock.without(manifest.id)
         if reference and repository:
-            lock = lock.with_entry(manifest.id, origin["git"], ref or "HEAD", commit)
+            lock = lock.with_entry(manifest.id, origin["git"], ref or "HEAD", pin)
+        if reference and archive:
+            lock = lock.with_archive(manifest.id, origin["archive"], pin)
         lock.save()
         return manifest
 
-    def update(self, identifier: str) -> str:
-        """Pins a git plugin again to the commit that its branch or tag names now, and returns the commit."""
+    def update(self, identifier: str) -> Mapping[str, str]:
+        """Pins a git plugin again to the commit that its branch or tag names now, or an archive to the SHA-256 of the file that its address or path holds now, and returns the entry of `haylen.lock`."""
         reference = next((entry for entry in AppManifest.load(self.folder).plugins if entry.id == identifier), None)
-        if reference is None or reference.git is None:
-            raise InvalidOptionError(f'The app `{Repository.shown(self.folder)}` has no plugin "{identifier}" from a git repository, which is what "haylen plugin update" pins.')
-        commit = self.source.resolve_commit(reference)
-        self.lock.with_entry(identifier, reference.git, reference.ref or "HEAD", commit).save()
-        return commit
+        if reference is not None and reference.archive is not None:
+            sha256, _ = self.source.fetch_archive(reference.archive)
+            lock = self.lock.with_archive(identifier, reference.archive, sha256)
+        elif reference is not None and reference.git is not None:
+            lock = self.lock.with_entry(identifier, reference.git, reference.ref or "HEAD", self.source.resolve_commit(reference))
+        else:
+            raise InvalidOptionError(f'The app `{Repository.shown(self.folder)}` has no plugin "{identifier}" from a git repository or an archive, which is what "haylen plugin update" pins.')
+        lock.save()
+        return lock.entries[identifier]
 
     def remove(self, identifier: str) -> None:
         document = self.document()
@@ -144,7 +164,7 @@ class AppPlugins:
         statuses = []
         references = AppManifest.load(self.folder).plugins
         for reference in references:
-            where = reference.git or reference.path or f"plugins/{reference.id}"
+            where = reference.git or reference.archive or reference.path or f"plugins/{reference.id}"
             try:
                 manifest = PluginManifest.load(self.source.folder(reference, Configuration.DEBUG))
             except HaylenError as error:

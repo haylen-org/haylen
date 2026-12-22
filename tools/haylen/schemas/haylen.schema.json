@@ -407,14 +407,17 @@
         },
         "pluginEntry": {
             "type": "object",
+            "description": "A plugin comes from its folder under \"plugins/\" of the app, a folder that \"path\" names, a git repository that \"git\" names or a zip file that \"archive\" names, and never from \"git\" and \"archive\" at once.",
             "additionalProperties": false,
             "properties": {
                 "path": {"type": "string", "minLength": 1},
                 "git": {"type": "string", "minLength": 1},
                 "ref": {"type": "string", "minLength": 1},
+                "archive": {"type": "string", "minLength": 1, "description": "A zip file that holds the plugin, an https address or a path relative to the app folder, which \"haylen.lock\" pins by its SHA-256."},
                 "parameters": {"type": "object"}
             },
-            "dependentRequired": {"ref": ["git"]}
+            "dependentRequired": {"ref": ["git"]},
+            "not": {"required": ["git", "archive"]}
         }
     }
 }
