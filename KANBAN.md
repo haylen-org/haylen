@@ -3312,7 +3312,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 8
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** No `main`: a visibilidade, a seleção e o hover dos nós, `KHR_xmp_json_ld`, `KHR_accessor_float64`, `EXT_mesh_gpu_instancing`, `MSFT_lod`, `EXT_lights_image_based` com a rotação completa e `KHR_animation_pointer` (nós, pesos, visibilidade, câmeras, luzes e materiais por uma faixa de plugin que se mistura para o valor de repouso do alvo). Faltam `EXT_lights_ies`, `EXT_mesh_manifold` e as outras extensões do card.
+- **Progress:** No `main`: a visibilidade, a seleção e o hover dos nós, `KHR_xmp_json_ld`, `KHR_accessor_float64`, `EXT_mesh_gpu_instancing`, `MSFT_lod`, `EXT_lights_image_based` com a rotação completa e `KHR_animation_pointer` (nós, pesos, visibilidade, câmeras, luzes e materiais por uma faixa de plugin que se mistura para o valor de repouso do alvo) e `EXT_lights_ies` com os perfis IES LM-63 de tipo B e C no asset `lightProfile3d`. Faltam `EXT_mesh_manifold` e as outras extensões do card.
 
 #### Description
 
