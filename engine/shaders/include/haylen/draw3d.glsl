@@ -27,8 +27,8 @@ layout(binding=0) uniform haylen_surface_view {
 #define haylen_view_time haylen_view_times.x
 #define haylen_view_previous_time haylen_view_times.y
 
-// The position of the eye that draws the vertex, which the fragment stage reads in the place of the eye of the draw.
-flat out vec3 haylen_stereo_eye;
+// The eye that draws the vertex, 0 for the first and 1 for the second, by which the fragment stage reads the position of its eye and the layers of the images of the view.
+flat out int haylen_stereo_layer;
 #else
 // The block of the view: the matrix from the world to clip space, the row that gives the depth of a point along the camera, for logarithmic depth the two numbers that turn that depth into the depth of clip space, the matrix and the row of the frame before, the size of the view in pixels, the position of the camera, the time of the world in seconds, the right axis of the camera, the time of the world in the frame before and the up axis of the camera, which a shadow map of a light takes from the view it draws for, so a surface that faces the camera casts the shadow of what the camera sees.
 layout(binding=0) uniform haylen_surface_view {
@@ -118,7 +118,7 @@ mat3 haylen_normal_matrix(mat4 model) {
 @end
 
 @block haylen_draw_block3d
-// The block of the draw: the alpha cutoff of the material, the distance in meters over which a soft surface fades, how the surface draws its alpha, 0 with an alpha of 1, 1 premultiplied over what lies behind it, 2 as the share of the samples of each pixel that it covers, 3 against the threshold of hashed alpha and 4 premultiplied and weighed by its distance for weighted transparency, and the turn of the noise of hashed alpha, below 0 for noise that stays on the surface, then the position of the camera and the time of the world in seconds, the four numbers that turn a depth of the depth image of the view into a distance along the camera, `(x * depth + y) / (z * depth + w)`, for the mask of outlines the style of the outline from 0 to 1 and the share of its distance by which a surface of the G-buffer may lie in front of the surface without hiding it, and for a surface that writes its depth the rows of the matrix from the world to clip space of the pass that give the depth of the framebuffer and the w of a point, and the eye of the pass with 1, or with 0 the direction that a pass of parallel rays, as the shadow map of the sun, looks along.
+// The block of the draw: the alpha cutoff of the material, the distance in meters over which a soft surface fades, how the surface draws its alpha, 0 with an alpha of 1, 1 premultiplied over what lies behind it, 2 as the share of the samples of each pixel that it covers, 3 against the threshold of hashed alpha and 4 premultiplied and weighed by its distance for weighted transparency, and the turn of the noise of hashed alpha, below 0 for noise that stays on the surface, then the position of the camera and the time of the world in seconds, the four numbers that turn a depth of the depth image of the view into a distance along the camera, `(x * depth + y) / (z * depth + w)`, for the mask of outlines the style of the outline from 0 to 1 and the share of its distance by which a surface of the G-buffer may lie in front of the surface without hiding it, and for a surface that writes its depth the rows of the matrix from the world to clip space of the pass that give the depth of the framebuffer and the w of a point, and the eye of the pass with 1, or with 0 the direction that a pass of parallel rays, as the shadow map of the sun, looks along, and the position of each eye of a pass of two views.
 layout(binding=2) uniform haylen_surface_draw {
     vec4 haylen_draw_settings;
     vec3 haylen_draw_eye;
@@ -128,18 +128,19 @@ layout(binding=2) uniform haylen_surface_draw {
     vec4 haylen_draw_clip_depth;
     vec4 haylen_draw_clip_w;
     vec4 haylen_draw_ray;
+    vec4 haylen_draw_eyes[2];
 };
 
 #ifdef HAYLEN_STEREO
-// The position of the eye of a pass of two views that draws the fragment, which the vertex stage hands over and which every read of the eye of the draw takes in its place.
-flat in vec3 haylen_stereo_eye;
-#define haylen_draw_eye haylen_stereo_eye
+// The eye of a pass of two views that draws the fragment, which the vertex stage hands over, and its position, which every read of the eye of the draw takes in its place.
+flat in int haylen_stereo_layer;
+#define haylen_draw_eye haylen_draw_eyes[haylen_stereo_layer].xyz
 #endif
 
 // The direction in which the pass sees a point of the world: from the camera of a view, the eye of a pass of two views or the light of a spot or point light, or along the parallel rays of the shadow map of the sun.
 vec3 haylen_draw_ray_direction(vec3 world_position) {
 #ifdef HAYLEN_STEREO
-    return normalize(world_position - haylen_stereo_eye);
+    return normalize(world_position - haylen_draw_eye);
 #else
     return haylen_draw_ray.w > 0.5 ? normalize(world_position - haylen_draw_ray.xyz) : haylen_draw_ray.xyz;
 #endif
@@ -251,7 +252,7 @@ layout(binding=3) uniform haylen_surface_lights {
 // The position of the eye that sees the fragment, which the distances of the cascades of the sun are measured from: the camera of the view, or the eye of a pass of two views that draws it.
 vec3 haylen_lights_eye() {
 #ifdef HAYLEN_STEREO
-    return haylen_stereo_eye;
+    return haylen_draw_eye;
 #else
     return haylen_eye.xyz;
 #endif
@@ -271,9 +272,15 @@ vec3 haylen_view_light(vec3 light) {
 #endif
 
 #if defined(HAYLEN_SOFT) || defined(HAYLEN_TRANSMISSION) || defined(HAYLEN_OUTLINE)
-// The depth of the opaque and masked surfaces of the view, which its G-buffer holds, one sample for each pixel, which a soft surface and the mask of outlines read through a sampler of their own and a transmissive surface through the sampler of single texels.
+// The depth of the opaque and masked surfaces of the view, which its G-buffer holds, one sample for each pixel, which a soft surface and the mask of outlines read through a sampler of their own and a transmissive surface through the sampler of single texels. The depth of a pass of two views is an array of a layer for each eye, which each fragment reads at the layer of its eye.
 @sample_type haylen_view_depth depth
+#ifdef HAYLEN_STEREO
+layout(binding=14) uniform texture2DArray haylen_view_depth;
+#define haylen_view_depth_texel(depth_sampler, pixel) texelFetch(sampler2DArray(haylen_view_depth, depth_sampler), ivec3(pixel, haylen_stereo_layer), 0).r
+#else
 layout(binding=14) uniform texture2D haylen_view_depth;
+#define haylen_view_depth_texel(depth_sampler, pixel) texelFetch(sampler2D(haylen_view_depth, depth_sampler), pixel, 0).r
+#endif
 #endif
 
 // 1 over the distance along the camera of a depth of the depth image of the view, through its logarithm for a view of logarithmic depth and otherwise through the four numbers of the draw block, `(z * depth + w) / (x * depth + y)`, so the far plane of a projection without one gives 0, where nothing lies.

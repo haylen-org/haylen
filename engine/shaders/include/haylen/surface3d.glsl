@@ -206,7 +206,7 @@ void main() {
     haylen_camera_depth = view_depth;
     haylen_tint = v.tint;
 #ifdef HAYLEN_STEREO
-    haylen_stereo_eye = haylen_view_eye;
+    haylen_stereo_layer = int(gl_ViewIndex);
 #endif
 #if defined(HAYLEN_STEREO) && defined(HAYLEN_LIT)
     // The pixel of the group camera is affine in clip space, so its parts reach each fragment exact and the fragment divides them there.
@@ -506,7 +506,7 @@ vec3 haylen_map_normal(HaylenFragment f, vec3 tangent_normal) {
 #ifdef HAYLEN_SOFT
 // The distance in meters along the camera of the opaque surface behind the pixel, which the depth of the G-buffer of the view holds, or -1 where nothing but the sky lies behind it.
 float haylen_scene_distance() {
-    float scene = haylen_scene_inverse_distance(texelFetch(sampler2D(haylen_view_depth, haylen_view_depth_sampler), ivec2(gl_FragCoord.xy), 0).r, haylen_draw_depth);
+    float scene = haylen_scene_inverse_distance(haylen_view_depth_texel(haylen_view_depth_sampler, ivec2(gl_FragCoord.xy)), haylen_draw_depth);
     return scene > 0.0 ? 1.0 / scene : -1.0;
 }
 #endif
@@ -559,7 +559,7 @@ void main() {
 #endif
 #if defined(HAYLEN_OUTLINE)
     // Every sample that the surface covers writes 1, 1 where no surface of the G-buffer lies in front of it and the style, so once the samples resolve, the mask holds the share of the pixel that outlined surfaces cover, the share of it in sight and the style times the first share.
-    float scene = haylen_scene_inverse_distance(texelFetch(sampler2D(haylen_view_depth, haylen_view_depth_sampler), ivec2(gl_FragCoord.xy), 0).r, haylen_draw_depth);
+    float scene = haylen_scene_inverse_distance(haylen_view_depth_texel(haylen_view_depth_sampler, ivec2(gl_FragCoord.xy)), haylen_draw_depth);
     float seen = scene * f.view_depth * (1.0 - haylen_draw_outline.y) <= 1.0 ? 1.0 : 0.0;
     haylen_frag_color = vec4(1.0, seen, haylen_draw_outline.x, 1.0);
 #elif defined(HAYLEN_GBUFFER)
@@ -643,7 +643,7 @@ void main() {
 
 @program surface3d haylen_surface3d_vs haylen_surface3d_fs
 
-// The variants of a surface shader that declares none of its own. Unlit surfaces take texture coordinates, vertex colors and a mask, lit ones also normals with or without tangents, shadows and the light of the screen, transmissive ones read the shadows and the light of the screen always, the G-buffer takes what the hook reads with the motion, the revealage of weighted transparency what its alpha reads, and the shadow maps what the alpha of a mask reads with the moments of the variance filters, or what the color and alpha of a transparent surface read for the transmittance map, with the normals for its caustics, soft surfaces, which blend, take no mask, the blended surfaces of a view whose camera clears only its depth take what the other view variants take but a mask, with `additive`, and the mask of outlines takes what the G-buffer takes but the motion. Lit surfaces that read shadows take the soft filters of their lights, and every variant compiles with and without a skin and morph targets. The views of two eyes that a pass of two views draws at once take the unlit and lit variants and the G-buffer of their depth prepass again with `stereo`, without the light of the screen, transmission, soft surfaces and logarithmic depth.
+// The variants of a surface shader that declares none of its own. Unlit surfaces take texture coordinates, vertex colors and a mask, lit ones also normals with or without tangents, shadows and the light of the screen, transmissive ones read the shadows and the light of the screen always, the G-buffer takes what the hook reads with the motion, the revealage of weighted transparency what its alpha reads, and the shadow maps what the alpha of a mask reads with the moments of the variance filters, or what the color and alpha of a transparent surface read for the transmittance map, with the normals for its caustics, soft surfaces, which blend, take no mask, the blended surfaces of a view whose camera clears only its depth take what the other view variants take but a mask, with `additive`, and the mask of outlines takes what the G-buffer takes but the motion. Lit surfaces that read shadows take the soft filters of their lights, and every variant compiles with and without a skin and morph targets. The views of two eyes that a pass of two views draws at once take the unlit and lit variants, soft or not, the G-buffer of their depth prepass and the casters of their planar shadows again with `stereo`, with the light of the screen and without transmission and logarithmic depth.
 @variants * [uv] [color] [mask] [logdepth] [skin] [morph]
 @variants * (lit) [normal|normal tangent] [uv] [color] [mask] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [morph]
 @variants * (lit) [normal|normal tangent] [uv] [color] (shadows) [pcss] [moments] (occlusion) (transmission) [logdepth] [skin] [morph]
@@ -661,5 +661,8 @@ void main() {
 @variants * (additive) (lit) [normal|normal tangent] [uv] [color] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] (soft) [logdepth] [skin] [morph]
 @variants * (additive) [uv] [color] (soft) [logdepth] [skin] [morph]
 @variants * (stereo) [uv] [color] [mask] [skin] [morph]
-@variants * (stereo) (lit) [normal|normal tangent] [uv] [color] [mask] [shadows|shadows pcss|shadows moments|shadows pcss moments] [skin] [morph]
+@variants * (stereo) (lit) [normal|normal tangent] [uv] [color] [mask] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [skin] [morph]
 @variants * (stereo) (gbuffer) [normal|normal tangent] [uv] [color] [mask] [motion] [skin] [morph]
+@variants * (stereo) (caster) [uv] [color] [mask] [skin] [morph]
+@variants * (stereo) (lit) [normal|normal tangent] [uv] [color] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] (soft) [skin] [morph]
+@variants * (stereo) [uv] [color] (soft) [skin] [morph]

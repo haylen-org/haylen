@@ -1,10 +1,12 @@
 #include "3d/graphics/ScreenShadows3D.hpp"
 
+#include <format>
 #include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -44,21 +46,24 @@ math::Mat4 ScreenShadows3D::getFlattening(const math::Plane3D& plane, math::Vec4
     return flattening;
 }
 
-void ScreenShadows3D::prepare(graphics::Device& device, int viewWidth, int viewHeight, gpu::Device::PixelFormat stencilFormat) {
-    if (image.isValid() && width == viewWidth && height == viewHeight && format == stencilFormat) {
+void ScreenShadows3D::prepare(graphics::Device& device, int viewWidth, int viewHeight, gpu::Device::PixelFormat stencilFormat, int eyes) {
+    if (image.isValid() && width == viewWidth && height == viewHeight && format == stencilFormat && views == eyes) {
         return;
     }
 
     width = viewWidth;
     height = viewHeight;
     format = stencilFormat;
-    image = device.own(device.getGpu().makeImage({.width = width, .height = height, .format = format, .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-screenshadows3d-stencil"}));
+    views = eyes;
+    const gpu::Device::TextureType type = views > 1 ? gpu::Device::TextureType::Array : gpu::Device::TextureType::Flat;
+    image = device.own(device.getGpu().makeImage({.type = type, .width = width, .height = height, .layers = views, .format = format, .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-screenshadows3d-stencil"}));
 }
 
 void ScreenShadows3D::release() noexcept {
     image = {};
     width = 0;
     height = 0;
+    views = 1;
 }
 
 void ScreenShadows3D::fill(graphics::Device& device, graphics::FrameComposer& composer, graphics::Shader& shader, const Target& target, gpu::Device::ColorMask channels) const {
@@ -66,22 +71,22 @@ void ScreenShadows3D::fill(graphics::Device& device, graphics::FrameComposer& co
     gpu::Device::Pipeline pipeline = shader.findPipeline(key);
     if (!pipeline.isValid()) {
         const gpu::Device::ColorTarget color{.format = ViewEffect3D::kOcclusionFormat, .writeMask = channels};
-        const graphics::Shader::Program& program = shader.getProgram(device, "screenshadows3d");
+        const graphics::Shader::Program& program = shader.getProgram(device, getVariant(shader, "screenshadows3d", false), views);
         pipeline = shader.keepPipeline(key, device.own(device.getGpu().makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .label = "haylen-screenshadows3d-fill"})));
     }
 
     const gpu::Device::ColorAttachment color{.image = target.occlusion, .load = gpu::Device::Load::Keep};
-    composer.beginPass({.colors = std::span(&color, 1), .label = "haylen-screenshadows3d-fill-pass"});
-    const MarkBlock block{.reconstruction = target.reconstruction, .settings = {1.0F, 0.0F, target.farDepth, 0.0F}};
-    drawScreen(device, pipeline, target, &block);
+    composer.beginPass({.colors = std::span(&color, 1), .label = "haylen-screenshadows3d-fill-pass", .views = views});
+    drawMarks(device, pipeline, target, 1.0F, {});
     composer.endPass();
 }
 
 void ScreenShadows3D::copyDepth(graphics::Device& device, graphics::FrameComposer& composer, graphics::Shader& shader, const Target& target) const {
     const gpu::Device::Pipeline pipeline = getDepthPipeline(device, shader);
     const gpu::Device::DepthStencilAttachment depth{.image = image.get(), .depthLoad = gpu::Device::Load::DontCare, .depthStore = gpu::Device::Store::Store, .stencilLoad = gpu::Device::Load::DontCare, .stencilStore = gpu::Device::Store::Discard};
-    composer.beginPass({.depthStencil = depth, .label = "haylen-screenshadows3d-depth-pass"});
-    drawScreen(device, pipeline, target, nullptr);
+    composer.beginPass({.depthStencil = depth, .label = "haylen-screenshadows3d-depth-pass", .views = views});
+    place(device, pipeline, target);
+    device.getGpu().draw(0, 3, 1);
     composer.endPass();
 }
 
@@ -95,17 +100,7 @@ gpu::Device::Pipeline ScreenShadows3D::getVolumePipeline(graphics::Device& devic
         return found;
     }
 
-    std::string name = "screenshadows3d_volume";
-    if (logarithmicDepth) {
-        constexpr std::array<std::string_view, 1> kLogarithmic{"logdepth"};
-        const std::optional<std::string> variant = shader.findVariant(name, kLogarithmic);
-        if (!variant) {
-            throw std::logic_error("The shader package \"screenshadows3d\" holds no variant of the shadow volumes for logarithmic depth.");
-        }
-
-        name = *variant;
-    }
-
+    const std::string name = getVariant(shader, "screenshadows3d_volume", logarithmicDepth);
     const gpu::Device::VertexBufferLayout layout{.stride = Mesh3D::kShadowVolumeStride};
     std::array<gpu::Device::VertexAttribute, 2> attributes{};
     std::size_t attributeCount = 0;
@@ -126,7 +121,7 @@ gpu::Device::Pipeline ScreenShadows3D::getVolumePipeline(graphics::Device& devic
         .stencilFront = {.compare = gpu::Device::CompareFunction::Always, .depthFail = Operation::DecrementWrap},
         .stencilBack = {.compare = gpu::Device::CompareFunction::Always, .depthFail = Operation::IncrementWrap},
     };
-    const graphics::Shader::Program& program = shader.getProgram(device, name);
+    const graphics::Shader::Program& program = shader.getProgram(device, name, views);
     graphics::GpuObject<gpu::Device::Pipeline> made = device.own(device.getGpu().makePipeline({
         .program = program.program.get(),
         .buffers = std::span(&layout, 1),
@@ -140,19 +135,41 @@ gpu::Device::Pipeline ScreenShadows3D::getVolumePipeline(graphics::Device& devic
     return shader.keepPipeline(key, std::move(made));
 }
 
-void ScreenShadows3D::apply(graphics::Device& device, graphics::FrameComposer& composer, graphics::Shader& shader, const Target& target, gpu::Device::ColorMask channel, const std::optional<std::array<float, 4>>& plane) const {
+void ScreenShadows3D::apply(graphics::Device& device, graphics::FrameComposer& composer, graphics::Shader& shader, const Target& target, gpu::Device::ColorMask channel, std::span<const std::array<float, 4>> planes) const {
     const gpu::Device::Pipeline pipeline = getApplyPipeline(device, shader, channel);
     const gpu::Device::ColorAttachment color{.image = target.occlusion, .load = gpu::Device::Load::Keep};
     const gpu::Device::DepthStencilAttachment stencil{.image = image.get(), .depthLoad = gpu::Device::Load::Keep, .depthStore = gpu::Device::Store::Store, .stencilLoad = gpu::Device::Load::Keep, .stencilStore = gpu::Device::Store::Discard};
-    composer.beginPass({.colors = std::span(&color, 1), .depthStencil = stencil, .label = "haylen-screenshadows3d-apply-pass"});
-    const MarkBlock block{.reconstruction = target.reconstruction, .plane = plane.value_or(std::array<float, 4>{}), .settings = {0.0F, plane ? 1.0F : 0.0F, target.farDepth, 0.0F}};
+    composer.beginPass({.colors = std::span(&color, 1), .depthStencil = stencil, .label = "haylen-screenshadows3d-apply-pass", .views = views});
     device.getGpu().applyStencilReference(0);
-    drawScreen(device, pipeline, target, &block);
+    drawMarks(device, pipeline, target, 0.0F, planes);
     composer.endPass();
 }
 
+int ScreenShadows3D::getEyes() const noexcept {
+    return views;
+}
+
 std::uint64_t ScreenShadows3D::getKey(Kind kind, std::uint64_t detail) const noexcept {
-    return kPipelineKey | static_cast<std::uint64_t>(kind) | (detail << 8U) | (static_cast<std::uint64_t>(format) << 24U);
+    return kPipelineKey | static_cast<std::uint64_t>(kind) | (detail << 8U) | (static_cast<std::uint64_t>(format) << 24U) | (static_cast<std::uint64_t>(views) << 32U);
+}
+
+// The variant of a program for the count of eyes of the view, with logarithmic depth where the volumes of the view take it.
+std::string ScreenShadows3D::getVariant(const graphics::Shader& shader, std::string_view program, bool logarithmicDepth) const {
+    std::vector<std::string_view> features;
+    if (logarithmicDepth) {
+        features.emplace_back("logdepth");
+    }
+
+    if (views > 1) {
+        features.emplace_back("stereo");
+    }
+
+    std::optional<std::string> variant = shader.findVariant(program, features);
+    if (!variant) {
+        throw std::logic_error(std::format("The shader package \"screenshadows3d\" holds no variant of the program \"{}\"{}{}.", program, views > 1 ? " for two eyes" : "", logarithmicDepth ? " with logarithmic depth" : ""));
+    }
+
+    return std::move(*variant);
 }
 
 gpu::Device::Pipeline ScreenShadows3D::getDepthPipeline(graphics::Device& device, graphics::Shader& shader) const {
@@ -161,7 +178,7 @@ gpu::Device::Pipeline ScreenShadows3D::getDepthPipeline(graphics::Device& device
         return found;
     }
 
-    const graphics::Shader::Program& program = shader.getProgram(device, "screenshadows3d_depth");
+    const graphics::Shader::Program& program = shader.getProgram(device, getVariant(shader, "screenshadows3d_depth", false), views);
     const gpu::Device::DepthStencil depthStencil{.format = format, .depthCompare = gpu::Device::CompareFunction::Always, .depthWrite = true};
     return shader.keepPipeline(key, device.own(device.getGpu().makePipeline({.program = program.program.get(), .depthStencil = depthStencil, .label = "haylen-screenshadows3d-depth"})));
 }
@@ -176,12 +193,12 @@ gpu::Device::Pipeline ScreenShadows3D::getApplyPipeline(graphics::Device& device
     const gpu::Device::StencilFace marked{.compare = gpu::Device::CompareFunction::NotEqual};
     const gpu::Device::DepthStencil depthStencil{.format = format, .depthCompare = gpu::Device::CompareFunction::Always, .stencilEnabled = true, .stencilFront = marked, .stencilBack = marked, .stencilWriteMask = 0};
     const gpu::Device::ColorTarget color{.format = ViewEffect3D::kOcclusionFormat, .writeMask = channel};
-    const graphics::Shader::Program& program = shader.getProgram(device, "screenshadows3d");
+    const graphics::Shader::Program& program = shader.getProgram(device, getVariant(shader, "screenshadows3d", false), views);
     return shader.keepPipeline(key, device.own(device.getGpu().makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .depthStencil = depthStencil, .label = "haylen-screenshadows3d-apply"})));
 }
 
 // The images of the shadows are never turned, so the turn of the vertex stage is the identity.
-void ScreenShadows3D::drawScreen(graphics::Device& device, gpu::Device::Pipeline pipeline, const Target& target, const MarkBlock* block) const {
+void ScreenShadows3D::place(graphics::Device& device, gpu::Device::Pipeline pipeline, const Target& target) const {
     gpu::Device& gpu = device.getGpu();
     const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(target.width), static_cast<float>(target.height)};
     gpu.applyViewport(pixels);
@@ -195,8 +212,28 @@ void ScreenShadows3D::drawScreen(graphics::Device& device, gpu::Device::Pipeline
 
     constexpr std::array<float, 4> kTurn{1.0F, 0.0F, 0.0F, 1.0F};
     gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(kTurn)));
-    if (block != nullptr) {
-        gpu.applyUniforms(kSettingsBlock, std::as_bytes(std::span(block, 1)));
+}
+
+// Writes the value over the image, where the pixel shows the plane of its eye when the shadow falls on a plane, with the numbers of one eye or of each eye in its row.
+void ScreenShadows3D::drawMarks(graphics::Device& device, gpu::Device::Pipeline pipeline, const Target& target, float value, std::span<const std::array<float, 4>> planes) const {
+    place(device, pipeline, target);
+    gpu::Device& gpu = device.getGpu();
+    const std::array<float, 4> settings{value, planes.empty() ? 0.0F : 1.0F, target.farDepth, 0.0F};
+    if (views > 1) {
+        StereoMarkBlock block{.settings = settings};
+        for (std::size_t eye = 0; eye < target.eyes.size(); ++eye) {
+            const ViewEffect3D::Reconstruction& numbers = target.eyes[eye].reconstruction;
+            block.size[eye] = numbers.size;
+            block.projection[eye] = numbers.projection;
+            block.offsets[eye] = numbers.offsets;
+            block.depth[eye] = numbers.depth;
+            block.plane[eye] = planes.empty() ? std::array<float, 4>{} : planes[eye];
+        }
+
+        gpu.applyUniforms(kSettingsBlock, std::as_bytes(std::span(&block, 1)));
+    } else {
+        const MarkBlock block{.reconstruction = target.eyes.front().reconstruction, .plane = planes.empty() ? std::array<float, 4>{} : planes.front(), .settings = settings};
+        gpu.applyUniforms(kSettingsBlock, std::as_bytes(std::span(&block, 1)));
     }
 
     gpu.draw(0, 3, 1);

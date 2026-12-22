@@ -10,18 +10,22 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "3d/graphics/SessionViews3D.hpp"
 #include "gpu/NullDevice.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/PlanarCamera3D.hpp"
+#include "haylen/3d/graphics/Primitives3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
+#include "haylen/3d/graphics/Shaders3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimeSource.hpp"
@@ -96,23 +100,12 @@ class Renderer3DViewsTest : public ::testing::Test {
         return count;
     }
 
-    // Counts the passes of the last frame that draw the count of views among the steps between the surfaces of the views and their output.
-    [[nodiscard]] int countStepPasses(int views) {
+    // Counts the passes of the last frame that draw the count of views in the debug group of a step of the views, such as the G-buffer, the effects of the screen or the steps between the surfaces and the output.
+    [[nodiscard]] int countPasses(std::string_view debugGroup, int views) {
         int count = 0;
         for (const gpu::NullDevice::PassRecord& pass : getGpu().getLastFrame().passes) {
-            const bool step = pass.groups.find("haylen-post3d") != std::string::npos;
-            count += step && pass.views == views ? 1 : 0;
-        }
-
-        return count;
-    }
-
-    // Counts the passes of the last frame that draw the count of views into the G-buffers of the views.
-    [[nodiscard]] int countGBufferPasses(int views) {
-        int count = 0;
-        for (const gpu::NullDevice::PassRecord& pass : getGpu().getLastFrame().passes) {
-            const bool gBuffer = pass.groups.find("haylen-gbuffer3d") != std::string::npos;
-            count += gBuffer && pass.views == views ? 1 : 0;
+            const bool inGroup = pass.groups.find(debugGroup) != std::string::npos;
+            count += inGroup && pass.views == views ? 1 : 0;
         }
 
         return count;
@@ -397,16 +390,50 @@ TEST_F(Renderer3DViewsTest, DrawsBothEyesOfAnXrSessionInOnePassOfTwoViews) {
     group.resolutionScale = 0.75F;
     fixture.frames(2);
     EXPECT_EQ(getRenderer().getStats().stereoViews, 1U);
-    EXPECT_GT(countStepPasses(gpu::Device::kMultiviewViews), 3);
-    EXPECT_EQ(countStepPasses(1), 5);
+    EXPECT_GT(countPasses("haylen-post3d", gpu::Device::kMultiviewViews), 3);
+    EXPECT_EQ(countPasses("haylen-post3d", 1), 5);
     EXPECT_EQ(engine.getError(), nullptr);
 
     // An antialiasing that follows the motion of the surfaces reads the G-buffer, which both eyes draw in one pass of two views too.
     group.antialiasing = "temporal";
     fixture.frames(2);
     EXPECT_EQ(getRenderer().getStats().stereoViews, 1U);
-    EXPECT_EQ(countGBufferPasses(gpu::Device::kMultiviewViews), 1);
-    EXPECT_EQ(countGBufferPasses(1), 0);
+    EXPECT_EQ(countPasses("haylen-gbuffer3d", gpu::Device::kMultiviewViews), 1);
+    EXPECT_EQ(countPasses("haylen-gbuffer3d", 1), 0);
+    EXPECT_EQ(engine.getError(), nullptr);
+
+    // The effects of the screen read the G-buffer of both eyes and write the light of their screen into a layer for each eye, which the lit surfaces of the pass of two views read at the layer of their eye.
+    group.effects = {"ambientOcclusion", "screenReflections"};
+    fixture.frames(2);
+    EXPECT_EQ(getRenderer().getStats().stereoViews, 1U);
+    EXPECT_GT(countPasses("haylen-effects3d", gpu::Device::kMultiviewViews), 1);
+    EXPECT_EQ(countPasses("haylen-effects3d", 1), 0);
+    EXPECT_EQ(engine.getError(), nullptr);
+
+    // The lights that cast their shadows as volumes or onto a plane mark and lower the shadows of both eyes at once.
+    const Mesh3D box = Mesh3D::create(engine.getGraphics(), Primitives3D::box({}), {.shadowVolume = true});
+    static_cast<void>(world->add({.mesh = box, .materials = {Material3D::create()}, .transform = math::Mat4::compose({0.0F, 1.0F, -3.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Directional, .castsShadows = true, .shadowMethod = RenderWorld3D::ShadowMethod::Volume}));
+    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Spot, .position = {0.0F, 4.0F, -3.0F}, .castsShadows = true, .shadowMethod = RenderWorld3D::ShadowMethod::Planar, .shadowPlane = math::Plane3D::fromNormal({0.0F, 1.0F, 0.0F}, 0.0F)}));
+    fixture.frames(2);
+    EXPECT_EQ(getRenderer().getStats().stereoViews, 1U);
+    EXPECT_EQ(countPasses("haylen-effects3d", 1), 0);
+    EXPECT_GT(countPasses("haylen-effects3d", gpu::Device::kMultiviewViews), 6);
+    EXPECT_EQ(engine.getError(), nullptr);
+
+    // A soft surface fades over the depth of the G-buffer that both eyes drew, which it reads at the layer of its eye.
+    const graphics3d::Shaders3D& shaders = engine.getService<graphics3d::Graphics3DPlugin>().getShaders();
+    Material3D::Options soft{.alphaMode = Material3D::AlphaMode::Blend, .softDistance = 0.5F};
+    soft.shader = shaders.getSurface("particle");
+    MeshData3D quad;
+    quad.positions = {{-0.5F, -0.5F, 0.0F}, {0.5F, -0.5F, 0.0F}, {0.5F, 0.5F, 0.0F}, {-0.5F, 0.5F, 0.0F}};
+    quad.normals.assign(4, {0.0F, 0.0F, 1.0F});
+    quad.uv0 = {{0.0F, 1.0F}, {1.0F, 1.0F}, {1.0F, 0.0F}, {0.0F, 0.0F}};
+    quad.indices = {0, 1, 2, 0, 2, 3};
+    static_cast<void>(world->add({.mesh = Mesh3D::create(engine.getGraphics(), quad), .materials = {Material3D::create(soft)}, .transform = math::Mat4::compose({0.0F, 1.6F, -2.5F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+    fixture.frames(2);
+    EXPECT_EQ(getRenderer().getStats().stereoViews, 1U);
+    EXPECT_EQ(countPasses("haylen-gbuffer3d", gpu::Device::kMultiviewViews), 1);
     EXPECT_EQ(engine.getError(), nullptr);
 
     group.logarithmicDepth = true;

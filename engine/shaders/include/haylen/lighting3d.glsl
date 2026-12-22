@@ -127,11 +127,20 @@ layout(binding=15) uniform texture2D haylen_shadow_depths;
 layout(binding=7) uniform texture2DArray haylen_shadow_layers;
 #endif
 #ifdef HAYLEN_OCCLUSION
-// The occlusion image of the view, the share of the light of the sky that reaches each pixel in its red channel and the shares of the direct light of the lights with contact shadows in the others, which the effects of the view wrote at its size.
+// The occlusion image of the view, the share of the light of the sky that reaches each pixel in its red channel and the shares of the direct light of the lights with contact shadows in the others, which the effects of the view wrote at its size, and the images of the reflections and the indirect light of the view, light without exposure premultiplied by the share in their alpha that it replaces of the light of the sky, which read at each pixel through the sampler of single texels. A view whose effects write neither of them binds an image of one black texel in its place, which every pixel reads. The images of a pass of two views are arrays of a layer for each eye, which each fragment reads at the layer of its eye.
+#ifdef HAYLEN_STEREO
+layout(binding=8) uniform texture2DArray haylen_view_occlusion;
+layout(binding=11) uniform texture2DArray haylen_view_reflections;
+layout(binding=12) uniform texture2DArray haylen_view_indirect;
+#define haylen_screen_texel(image, pixel) texelFetch(sampler2DArray(image, haylen_nearest_sampler), ivec3(pixel, haylen_stereo_layer), 0)
+#define haylen_screen_last(image) (textureSize(sampler2DArray(image, haylen_nearest_sampler), 0).xy - 1)
+#else
 layout(binding=8) uniform texture2D haylen_view_occlusion;
-// The images of the reflections and the indirect light of the view, light without exposure premultiplied by the share in their alpha that it replaces of the light of the sky, which read at each pixel through the sampler of single texels. A view whose effects write neither of them binds an image of one black texel in its place, which every pixel reads.
 layout(binding=11) uniform texture2D haylen_view_reflections;
 layout(binding=12) uniform texture2D haylen_view_indirect;
+#define haylen_screen_texel(image, pixel) texelFetch(sampler2D(image, haylen_nearest_sampler), pixel, 0)
+#define haylen_screen_last(image) (textureSize(sampler2D(image, haylen_nearest_sampler), 0) - 1)
+#endif
 #endif
 #ifdef HAYLEN_TRANSMISSION
 // The copy of the light of the view that the transmissive surfaces show behind them, the light times the exposure of the view, kept compressed in a view of 8 bits, with smaller mip levels that blur it for rough surfaces, and the turn of the world into the clip space of the view with the size of the view in pixels and the count of the mip levels of the copy in its fourth number.
@@ -1047,7 +1056,7 @@ vec3 haylen_light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base
     vec3 sky = vec3(0.0);
     int count = int(haylen_light_counts.x + 0.5);
 #ifdef HAYLEN_OCCLUSION
-    haylen_screen_shares = texelFetch(sampler2D(haylen_view_occlusion, haylen_nearest_sampler), ivec2(gl_FragCoord.xy), 0);
+    haylen_screen_shares = haylen_screen_texel(haylen_view_occlusion, ivec2(gl_FragCoord.xy));
 #endif
 
     for (int index = 0; index < 2048; ++index) {
@@ -1137,10 +1146,8 @@ vec3 haylen_light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base
 #ifdef HAYLEN_OCCLUSION
     // The indirect light of the screen adds the light it found and keeps the light of the sky for the share of its rays that found nothing, and the reflections of the screen replace the reflection of the sky by the share they found. An image of one texel gives its texel to every pixel.
     ivec2 pixel = ivec2(gl_FragCoord.xy);
-    ivec2 bounce_last = textureSize(sampler2D(haylen_view_indirect, haylen_nearest_sampler), 0) - 1;
-    ivec2 found_last = textureSize(sampler2D(haylen_view_reflections, haylen_nearest_sampler), 0) - 1;
-    vec4 bounced = texelFetch(sampler2D(haylen_view_indirect, haylen_nearest_sampler), min(pixel, bounce_last), 0);
-    vec4 found = texelFetch(sampler2D(haylen_view_reflections, haylen_nearest_sampler), min(pixel, found_last), 0);
+    vec4 bounced = haylen_screen_texel(haylen_view_indirect, min(pixel, haylen_screen_last(haylen_view_indirect)));
+    vec4 found = haylen_screen_texel(haylen_view_reflections, min(pixel, haylen_screen_last(haylen_view_reflections)));
     diffuse_light = diffuse_light * (1.0 - bounced.a) + bounced.rgb;
     mirrored = mirrored * (1.0 - found.a) + found.rgb;
 #endif
@@ -1220,10 +1227,10 @@ float haylen_transmission_scene(vec2 place, vec4 depth_numbers) {
     ivec2 last = ivec2(haylen_transmission_pixels.xy) - 1;
     ivec2 first = clamp(ivec2(corner), ivec2(0), last);
     ivec2 second = clamp(ivec2(corner) + 1, ivec2(0), last);
-    float top_left = haylen_scene_inverse_distance(texelFetch(sampler2D(haylen_view_depth, haylen_nearest_sampler), first, 0).r, depth_numbers);
-    float top_right = haylen_scene_inverse_distance(texelFetch(sampler2D(haylen_view_depth, haylen_nearest_sampler), ivec2(second.x, first.y), 0).r, depth_numbers);
-    float bottom_left = haylen_scene_inverse_distance(texelFetch(sampler2D(haylen_view_depth, haylen_nearest_sampler), ivec2(first.x, second.y), 0).r, depth_numbers);
-    float bottom_right = haylen_scene_inverse_distance(texelFetch(sampler2D(haylen_view_depth, haylen_nearest_sampler), second, 0).r, depth_numbers);
+    float top_left = haylen_scene_inverse_distance(haylen_view_depth_texel(haylen_nearest_sampler, first), depth_numbers);
+    float top_right = haylen_scene_inverse_distance(haylen_view_depth_texel(haylen_nearest_sampler, ivec2(second.x, first.y)), depth_numbers);
+    float bottom_left = haylen_scene_inverse_distance(haylen_view_depth_texel(haylen_nearest_sampler, ivec2(first.x, second.y)), depth_numbers);
+    float bottom_right = haylen_scene_inverse_distance(haylen_view_depth_texel(haylen_nearest_sampler, second), depth_numbers);
     return mix(mix(top_left, top_right, weight.x), mix(bottom_left, bottom_right, weight.x), weight.y);
 }
 
@@ -1260,7 +1267,7 @@ vec3 haylen_transmission_light(vec3 place, vec3 leaving, float level) {
 
 // The light behind a transmissive surface that passes through it. The ray of the view bends into the surface by the index of refraction and crosses the volume that the refraction describes, as thick as the thickness: a thin wall lets it through as it came, a sphere tangent to the surface at the point bends it out again where it leaves, as far from the center as it came in, so it never reflects inside, and a slab lets it out parallel to how it came in. The light that leaves meets the scene on the plane of the opaque surface behind the pixel, which the depth of the G-buffer holds, and once more on the plane of the surface it reached there, and the copy of the light of the view shows what lies at that point, or the light of the sky where the point lies outside the view. The copy blurs by the roughness of the material as the index of refraction spreads it, and by how far the first guess moves across the pixel, so a view that the volume shrinks never sparkles. A dispersion above 0 bends the red and the blue light by indices of refraction spread around the index of the surface, as the Abbe number of glTF describes, so the edges of what lies behind split into their colors. The light takes the base color, the attenuation color over the distance it crossed, and the share that the surface does not reflect.
 vec3 haylen_transmit_light(vec3 n, vec3 v, vec3 p, vec3 base, float metallic, float roughness, float transmission, float ior, float dispersion, int refraction, float thickness, vec3 attenuation_color, float attenuation, vec4 depth_numbers) {
-    float scene = haylen_scene_inverse_distance(texelFetch(sampler2D(haylen_view_depth, haylen_nearest_sampler), ivec2(gl_FragCoord.xy), 0).r, depth_numbers);
+    float scene = haylen_scene_inverse_distance(haylen_view_depth_texel(haylen_nearest_sampler, ivec2(gl_FragCoord.xy)), depth_numbers);
     vec3 guess = vec3(0.0);
     vec3 leaving = vec3(0.0);
     float crossed = 0.0;

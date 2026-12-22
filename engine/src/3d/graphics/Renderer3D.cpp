@@ -768,6 +768,7 @@ struct Renderer3D::State {
         std::array<float, 4> clipDepth{};
         std::array<float, 4> clipW{};
         std::array<float, 4> ray{};
+        std::array<std::array<float, 4>, gpu::Device::kMultiviewViews> eyes{};
     };
 
     // The passes that a surface program draws in: the views, the G-buffer and the depth prepass, the revealage of weighted transparency, the shadow maps and the mask of outlines.
@@ -1088,6 +1089,7 @@ struct Renderer3D::State {
         const View* view = nullptr;
         const Stream* stream = nullptr;
         ViewBlock viewBlock;
+        std::optional<StereoViewBlock> stereoBlock{};
         RenderWorld3D::Instances instances;
         std::optional<MomentsBlock> moments{};
         std::optional<CausticsBlock> caustics{};
@@ -1551,6 +1553,7 @@ struct Renderer3D::State {
     std::vector<float> ltcCells;
     graphics::Buffer ltcBuffer;
     graphics::GpuObject<gpu::Device::Image> blackTexel;
+    graphics::GpuObject<gpu::Device::Image> blackLayers;
     gpu::Device::Sampler linearSampler{};
     bool averageWarned = false;
     std::vector<View> views;
@@ -1821,6 +1824,10 @@ std::uint64_t Renderer3D::State::getCasterVariant(std::uint32_t casterBits) noex
         variant |= kTangentBit;
     }
 
+    if ((casterBits & ShadowPlanner3D::kStereoBit) != 0) {
+        variant |= kStereoBit;
+    }
+
     return variant;
 }
 
@@ -2013,7 +2020,7 @@ std::string Renderer3D::State::getProgram(const graphics::Shader& shader) {
     return std::move(programs.front());
 }
 
-// The draw block and the blocks of the material go to the slots that the program of the pipeline declares, the blocks of a surface shader of its own in the order of the blocks of the shader, which the bytes of the material follow. The draw block takes the rows of the matrix of the pass that give the w of a point and its depth in the framebuffer, which a device whose clip space runs from -1 to 1 takes to the range from 0 to 1 of the framebuffer, and the eye of the pass, the point that the matrix takes to a w of 0 in the middle of the clip space, which for a pass of parallel rays lies at infinity along the direction in which its depth grows away from it.
+// The draw block and the blocks of the material go to the slots that the program of the pipeline declares, the blocks of a surface shader of its own in the order of the blocks of the shader, which the bytes of the material follow. The draw block takes the rows of the matrix of the pass that give the w of a point and its depth in the framebuffer, which a device whose clip space runs from -1 to 1 takes to the range from 0 to 1 of the framebuffer, and the eye of the pass, the point that the matrix takes to a w of 0 in the middle of the clip space, which for a pass of parallel rays lies at infinity along the direction in which its depth grows away from it, with the position of each eye of a pass of two views.
 void Renderer3D::State::applyMaterial(gpu::Device::Pipeline pipeline, const Material3D& material, AlphaDraw alpha, float noise, const View& view, const std::array<float, 16>& viewProjection, const std::array<float, 4>& outline) {
     gpu::Device& gpu = device.getGpu();
     const Material3D::Options& options = material.getOptions();
@@ -2039,7 +2046,11 @@ void Renderer3D::State::applyMaterial(gpu::Device::Pipeline pipeline, const Mate
             ray = {eye.x / eye.w, eye.y / eye.w, eye.z / eye.w, 1.0F};
         }
 
-        const DrawBlock block{.settings = {options.alphaCutoff, options.softDistance, static_cast<float>(alpha), noise}, .eye = view.block.eye, .time = view.block.time, .depth = view.depthNumbers, .outline = outline, .clipDepth = clipDepth, .clipW = clipW, .ray = ray};
+        DrawBlock block{.settings = {options.alphaCutoff, options.softDistance, static_cast<float>(alpha), noise}, .eye = view.block.eye, .time = view.block.time, .depth = view.depthNumbers, .outline = outline, .clipDepth = clipDepth, .clipW = clipW, .ray = ray};
+        if (view.eyeLayer == 0) {
+            block.eyes = view.stereoBlock.eye;
+        }
+
         gpu.applyUniforms(kDrawBlock, std::as_bytes(std::span(&block, 1)));
     }
 
@@ -4176,15 +4187,18 @@ void Renderer3D::State::prepareShadowLayers() {
     shadowLayers = device.own(device.getGpu().makeImage({.type = gpu::Device::TextureType::Array, .width = planner.getAtlasWidth() / 2, .height = planner.getAtlasHeight() / 2, .layers = 2, .format = kMomentsFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-shadow-layers3d"}));
 }
 
-// The black texel takes the place of an image of the light of the screen that no effect of a view writes.
+// The black texel takes the place of an image of the light of the screen that no effect of a view writes, and an array of a black texel for each eye takes it in a pass of two views.
 void Renderer3D::State::prepareBlackTexel() {
     if (blackTexel.isValid()) {
         return;
     }
 
-    constexpr std::array<std::byte, 4> kBlack{};
-    const std::array<std::span<const std::byte>, 1> levels{std::span<const std::byte>(kBlack)};
-    blackTexel = device.own(device.getGpu().makeImage({.width = 1, .height = 1, .format = ViewEffect3D::kOcclusionFormat, .levels = levels, .label = "haylen-light3d-black"}));
+    constexpr std::array<std::byte, 4 * gpu::Device::kMultiviewViews> kBlack{};
+    const std::array<std::span<const std::byte>, 1> texel{std::span<const std::byte>(kBlack).first(4)};
+    const std::array<std::span<const std::byte>, 1> layers{std::span<const std::byte>(kBlack)};
+    gpu::Device& gpu = device.getGpu();
+    blackTexel = device.own(gpu.makeImage({.width = 1, .height = 1, .format = ViewEffect3D::kOcclusionFormat, .levels = texel, .label = "haylen-light3d-black"}));
+    blackLayers = device.own(gpu.makeImage({.type = gpu::Device::TextureType::Array, .width = 1, .height = 1, .layers = gpu::Device::kMultiviewViews, .format = ViewEffect3D::kOcclusionFormat, .levels = layers, .label = "haylen-light3d-black-layers"}));
 }
 
 void Renderer3D::State::prepareScaleShader() {
@@ -4776,7 +4790,7 @@ void Renderer3D::State::drawCaster(CasterPass& pass, const Draw& caster) {
     const Material3D& material = getMaterial(pass.instances.materials[caster.place], submesh.material);
     const bool focuses = pass.caustics && focusesCaustics(material);
     const std::uint32_t caustics = focuses ? ShadowPlanner3D::kCausticsBit | (mesh.has(MeshData3D::Semantic::Normal) ? ShadowPlanner3D::kNormalBit : 0U) : 0U;
-    const std::uint32_t bits = ShadowPlanner3D::getCasterBits(mesh, material, pass.shadows) | (pass.moments ? ShadowPlanner3D::kMomentsBit : 0U) | (pass.transmittance ? ShadowPlanner3D::kTransmittanceBit : 0U) | (pass.planar ? ShadowPlanner3D::kPlanarBit : 0U) | caustics;
+    const std::uint32_t bits = ShadowPlanner3D::getCasterBits(mesh, material, pass.shadows) | (pass.moments ? ShadowPlanner3D::kMomentsBit : 0U) | (pass.transmittance ? ShadowPlanner3D::kTransmittanceBit : 0U) | (pass.planar ? ShadowPlanner3D::kPlanarBit : 0U) | (pass.stereoBlock ? ShadowPlanner3D::kStereoBit : 0U) | caustics;
     if (pass.transmittance && tier != Tier3D::Modern && material.getOptions().caustics && !causticsWarned) {
         causticsWarned = true;
         core::Log::warning("The portable tier of the 3D renderer focuses no caustics, so the transmissive 3D surfaces whose materials ask for them tint their shadows without brightening them.");
@@ -4794,7 +4808,12 @@ void Renderer3D::State::drawCaster(CasterPass& pass, const Draw& caster) {
         }
 
         gpu.applyPipeline(pipeline);
-        gpu.applyUniforms(kViewBlock, std::as_bytes(std::span(&pass.viewBlock, 1)));
+        if (pass.stereoBlock) {
+            gpu.applyUniforms(kViewBlock, std::as_bytes(std::span(&*pass.stereoBlock, 1)));
+        } else {
+            gpu.applyUniforms(kViewBlock, std::as_bytes(std::span(&pass.viewBlock, 1)));
+        }
+
         if (pass.moments) {
             gpu.applyUniforms(kCasterMomentsBlock, std::as_bytes(std::span(&*pass.moments, 1)));
         }
@@ -5439,10 +5458,10 @@ void Renderer3D::State::prepareScreenShadows(View& view) {
         return;
     }
 
-    view.screenStencil.prepare(device, view.width, view.height, *screenStencilFormat);
+    view.screenStencil.prepare(device, view.width, view.height, *screenStencilFormat, getViews(view));
 }
 
-// The channels of the volumes and planar shadows start at full light, which the contact shadows of the view already wrote where they ran, and each light marks its shadows in the stencil and lowers its channel there. The volumes test against the depth of the G-buffer, which the stencil image takes once.
+// The channels of the volumes and planar shadows start at full light, which the contact shadows of the view already wrote where they ran, and each light marks its shadows in the stencil and lowers its channel there. The volumes test against the depth of the G-buffer, which the stencil image takes once. The first eye of a pair that draws both eyes in one pass marks and lowers the shadows of both eyes in passes of two views, each eye with its own matrices and plane.
 void Renderer3D::State::drawScreenShadows(View& view) {
     if (view.screenShadowCount == 0) {
         return;
@@ -5453,12 +5472,13 @@ void Renderer3D::State::drawScreenShadows(View& view) {
         screenShadowsShader->prepare(device);
     }
 
+    std::array<ViewEffect3D::Eye, gpu::Device::kMultiviewViews> eyes{};
     const ScreenShadows3D::Target target{
         .width = view.width,
         .height = view.height,
         .depth = view.surfaceDepths[view.depthIndex].get(),
         .farDepth = depth.reversedDepth ? 0.0F : 1.0F,
-        .reconstruction = makeReconstruction(view),
+        .eyes = makeEyes(view, false, eyes),
         .occlusion = view.occlusion.get(),
     };
     const std::span<const ScreenShadow> casting(view.screenShadows.data(), view.screenShadowCount);
@@ -5486,29 +5506,33 @@ void Renderer3D::State::drawScreenShadows(View& view) {
     const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
     for (const ScreenShadow& shadow : casting) {
         const RenderWorld3D::LightOptions& light = lights[shadow.place];
-        composer.beginPass({.depthStencil = view.screenStencil.getMarkAttachment(), .label = "haylen-screenshadows3d-mark-pass"});
+        composer.beginPass({.depthStencil = view.screenStencil.getMarkAttachment(), .label = "haylen-screenshadows3d-mark-pass", .views = getViews(view)});
         ++stats.passes;
         gpu.applyViewport(pixels);
         gpu.applyScissor(pixels);
-        std::optional<std::array<float, 4>> plane;
+        std::array<std::array<float, 4>, gpu::Device::kMultiviewViews> planes{};
+        std::size_t planeCount = 0;
         if (light.shadowMethod == RenderWorld3D::ShadowMethod::Volume) {
             drawShadowVolumes(view, light);
         } else {
             drawPlanarCasters(view, light);
-            const math::Vec3 normal = turnIntoView(view.viewMatrix, light.shadowPlane.normal, 0.0F);
-            const math::Vec3 point = turnIntoView(view.viewMatrix, light.shadowPlane.normal * light.shadowPlane.distance, 1.0F);
-            plane = std::array<float, 4>{normal.x, normal.y, normal.z, -math::Vec3::dot(normal, point)};
+            for (const ViewEffect3D::Eye& eye : target.eyes) {
+                const math::Vec3 normal = turnIntoView(eye.viewMatrix, light.shadowPlane.normal, 0.0F);
+                const math::Vec3 point = turnIntoView(eye.viewMatrix, light.shadowPlane.normal * light.shadowPlane.distance, 1.0F);
+                planes[planeCount] = {normal.x, normal.y, normal.z, -math::Vec3::dot(normal, point)};
+                ++planeCount;
+            }
         }
 
         composer.endPass();
         const auto channel = static_cast<gpu::Device::ColorMask>(1U << static_cast<unsigned>(shadow.channel));
-        view.screenStencil.apply(device, composer, *screenShadowsShader, target, channel, plane);
+        view.screenStencil.apply(device, composer, *screenShadowsShader, target, channel, std::span(planes.data(), planeCount));
         ++stats.passes;
         ++stats.drawCalls;
     }
 }
 
-// Every instance that casts shadows with a mesh that keeps a shadow volume draws its volume, each copy of a batch with its own matrix, away from a directional light by its shadow distance and from a spot or point light by its range, which a spot or point light skips for an instance that lies past it.
+// Every instance that casts shadows with a mesh that keeps a shadow volume draws its volume, each copy of a batch with its own matrix, away from a directional light by its shadow distance and from a spot or point light by its range, which a spot or point light skips for an instance that lies past it. The first eye of a pair that draws both eyes in one pass draws each volume for both eyes through the matrix and the row of each eye.
 void Renderer3D::State::drawShadowVolumes(const View& view, const RenderWorld3D::LightOptions& light) {
     gpu::Device& gpu = device.getGpu();
     const gpu::Device::Pipeline pipeline = view.screenStencil.getVolumePipeline(device, *screenShadowsShader, view.logarithmicDepth, depth.reversedDepth);
@@ -5522,6 +5546,9 @@ void Renderer3D::State::drawShadowVolumes(const View& view, const RenderWorld3D:
         .clipDepth = view.block.clipDepth,
         .settings = {positional ? light.range : light.shadowDistance, depth.reversedDepth ? 1.0F : 0.0F, view.camera.farPlane, 0.0F},
     };
+    ScreenShadows3D::StereoVolumeBlock eyes{.light = block.light, .depthRow = view.stereoBlock.depthRow, .clipDepth = block.clipDepth, .settings = block.settings};
+    eyes.viewProjection = view.stereoBlock.viewProjection;
+    const bool stereo = view.eyeLayer == 0;
     if (view.logarithmicDepth) {
         gpu.applyUniforms(ScreenShadows3D::kVolumeDepthBlock, std::as_bytes(std::span(&view.logDepth, 1)));
     }
@@ -5548,20 +5575,32 @@ void Renderer3D::State::drawShadowVolumes(const View& view, const RenderWorld3D:
         for (std::size_t copy = 0; copy < copies; ++copy) {
             const math::Mat4 model = batch.batched ? instances.transforms[place] * batch.transforms[copy] : instances.transforms[place];
             block.model = model.values;
-            gpu.applyUniforms(ScreenShadows3D::kVolumeBlock, std::as_bytes(std::span(&block, 1)));
+            eyes.model = model.values;
+            if (stereo) {
+                gpu.applyUniforms(ScreenShadows3D::kVolumeBlock, std::as_bytes(std::span(&eyes, 1)));
+            } else {
+                gpu.applyUniforms(ScreenShadows3D::kVolumeBlock, std::as_bytes(std::span(&block, 1)));
+            }
+
             gpu.draw(0, static_cast<int>(volume->indexCount), 1);
             ++stats.drawCalls;
         }
     }
 }
 
-// The casters of a planar shadow draw as they cast into the atlas, with every point flattened onto the shadow plane along the line from the light before the camera sees it, and mark the stencil wherever they land.
+// The casters of a planar shadow draw as they cast into the atlas, with every point flattened onto the shadow plane along the line from the light before the camera sees it, and mark the stencil wherever they land, for both eyes at once through the variants of `stereo` in the first eye of a pair that draws both eyes in one pass.
 void Renderer3D::State::drawPlanarCasters(View& view, const RenderWorld3D::LightOptions& light) {
     const bool positional = light.type != RenderWorld3D::LightType::Directional;
     const math::Vec4 source = positional ? math::Vec4::fromVec3(light.position, 1.0F) : math::Vec4::fromVec3(-light.direction, 0.0F);
     const math::Mat4 flattening = ScreenShadows3D::getFlattening(light.shadowPlane, source);
     CasterPass pass{.format = *screenStencilFormat, .samples = 1, .label = "haylen-screenshadows3d-planar", .view = &view, .stream = &getStream(view), .viewBlock = view.block, .instances = view.world->getInstances(), .alphaNoise = std::max(view.alphaNoise, 0.0F), .shadows = true, .planar = true};
     pass.viewBlock.viewProjection = (math::Mat4{view.block.viewProjection} * flattening).values;
+    if (view.eyeLayer == 0) {
+        pass.stereoBlock = view.stereoBlock;
+        for (std::array<float, 16>& eye : pass.stereoBlock->viewProjection) {
+            eye = (math::Mat4{eye} * flattening).values;
+        }
+    }
     for (std::uint32_t place = 0; place < pass.instances.meshes.size(); ++place) {
         if (!ShadowPlanner3D::isCasting(pass.instances, place)) {
             continue;
@@ -5841,11 +5880,11 @@ bool Renderer3D::State::canMergeEyes(const View& first, const View& second) {
     return true;
 }
 
-// A view fits a pass of two views when it takes no logarithmic depth and no background with a depth, which each eye measures on its own, its surfaces draw in one pass, without weighted transparency, transmission or the light that blended surfaces add, and only its antialiasing and its effects of the lens read its G-buffer, not the effects of the screen, the volumes and planar shadows of its lights, soft surfaces, outlines, masks, anchors or the depth of its debug drawing. Its G-buffer, antialiasing, effects of the lens and the display, automatic exposure and resolution scale then run on both eyes at once.
+// A view fits a pass of two views when it takes no logarithmic depth and no background with a depth, which each eye measures on its own, its surfaces draw in one pass, without weighted transparency, transmission or the light that blended surfaces add, and only its antialiasing, the effects of its screen, the volumes and planar shadows of its lights, its soft surfaces and its effects of the lens read its G-buffer, not outlines, masks, anchors or the depth of its debug drawing. Its G-buffer, the effects of its screen, the volumes and planar shadows of its lights, its soft surfaces, antialiasing, effects of the lens and the display, automatic exposure and resolution scale then run on both eyes at once.
 bool Renderer3D::State::fitsStereoPass(const View& view) noexcept {
     const bool plain = !view.logarithmicDepth && !view.camera.background.depth.isValid();
     const bool onePass = view.weightedDraws == 0 && view.transmissiveDraws == 0 && !view.keepsAdded;
-    const bool readsApart = view.softDraws > 0 || !view.effects.empty() || view.screenShadowCount > 0 || view.anchorCamera != nullptr || !view.outlineDraws.empty() || view.debugTests || view.postMaskCount > 0;
+    const bool readsApart = view.anchorCamera != nullptr || !view.outlineDraws.empty() || view.debugTests || view.postMaskCount > 0;
     return plain && onePass && !readsApart;
 }
 
@@ -6408,12 +6447,13 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Me
         bindings.samplers[kNearestSamplerSlot] = clusterSampler;
     }
 
-    // The images of reflections and indirect light read through the sampler of single texels, and an image that no effect of the view writes is the black texel, which a transmissive surface also reads for the occlusion of a view without effects, whose lights read none of it.
+    // The images of reflections and indirect light read through the sampler of single texels, and an image that no effect of the view writes is the black texel, or its array in a pass of two views, which a transmissive surface also reads for the occlusion of a view without effects, whose lights read none of it.
     if ((bits & kOcclusionBit) != 0) {
-        bindings.textures[kOcclusionSlot] = view.occlusion.isValid() ? view.occlusion.get() : blackTexel.get();
+        const gpu::Device::Image black = (bits & kStereoBit) != 0 ? blackLayers.get() : blackTexel.get();
+        bindings.textures[kOcclusionSlot] = view.occlusion.isValid() ? view.occlusion.get() : black;
         bindings.samplers[kNearestSamplerSlot] = clusterSampler;
-        bindings.textures[kReflectionsSlot] = view.reflections.isValid() ? view.reflections.get() : blackTexel.get();
-        bindings.textures[kIndirectSlot] = view.indirect.isValid() ? view.indirect.get() : blackTexel.get();
+        bindings.textures[kReflectionsSlot] = view.reflections.isValid() ? view.reflections.get() : black;
+        bindings.textures[kIndirectSlot] = view.indirect.isValid() ? view.indirect.get() : black;
     }
 
     if ((bits & kSoftBit) != 0) {
@@ -6599,7 +6639,7 @@ gpu::Device::Pipeline Renderer3D::State::getCasterPipeline(const graphics::Shade
     }
 
     const std::string name = getVariant(shader, getCasterVariant(bits), Pass::Caster);
-    const graphics::Shader::Program& program = shader.getProgram(device, name);
+    const graphics::Shader::Program& program = shader.getProgram(device, name, (bits & ShadowPlanner3D::kStereoBit) != 0 ? gpu::Device::kMultiviewViews : 1);
     const VertexInputs inputs = getVertexInputs(shader, name, mesh);
     const bool doubleSided = (bits & ShadowPlanner3D::kDoubleSidedBit) != 0;
     const bool backFaces = (bits & ShadowPlanner3D::kBackFacesBit) != 0;

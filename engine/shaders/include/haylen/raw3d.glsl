@@ -67,7 +67,7 @@ vec4 haylen_raw_clip(vec3 world_position, vec3 previous_world_position) {
     vec4 world = vec4(world_position, 1.0);
     vec4 clip = haylen_view_projection * world;
 #ifdef HAYLEN_STEREO
-    haylen_stereo_eye = haylen_view_eye;
+    haylen_stereo_layer = int(gl_ViewIndex);
 #endif
 #ifdef HAYLEN_LOG_DEPTH
     clip.z = dot(haylen_view_depth_row, world) * haylen_clip_depth.x + haylen_clip_depth.y;
@@ -171,7 +171,7 @@ void haylen_raw_write(vec4 color, vec3 world_position, vec3 object_position, vec
 #if defined(HAYLEN_OUTLINE)
     // Every sample that the surface covers writes 1, 1 where no surface of the G-buffer lies in front of it and the style, as the surfaces of the engine write the mask of outlines.
     float own = haylen_scene_inverse_distance(depth_written, haylen_draw_depth);
-    float scene = haylen_scene_inverse_distance(texelFetch(sampler2D(haylen_view_depth, haylen_view_depth_sampler), ivec2(gl_FragCoord.xy), 0).r, haylen_draw_depth);
+    float scene = haylen_scene_inverse_distance(haylen_view_depth_texel(haylen_view_depth_sampler, ivec2(gl_FragCoord.xy)), haylen_draw_depth);
     float seen = scene * (1.0 - haylen_draw_outline.y) <= own ? 1.0 : 0.0;
     haylen_frag_color = vec4(1.0, seen, haylen_draw_outline.x, 1.0);
 #elif defined(HAYLEN_GBUFFER)
@@ -218,7 +218,7 @@ void haylen_raw_write(vec4 color, vec3 world_position, vec3 object_position) {
 }
 @end
 
-// The variants of a raw shader that declares none of its own, which take every pass that the renderer draws its surfaces in, with a mask, logarithmic depth, a skin and morph targets, and the blended surfaces of a view whose camera clears only its depth, which take no mask, with `additive`. The views of two eyes that a pass of two views draws at once take the variants of the views and of the G-buffer of their depth prepass again with `stereo`, without logarithmic depth.
+// The variants of a raw shader that declares none of its own, which take every pass that the renderer draws its surfaces in, with a mask, logarithmic depth, a skin and morph targets, and the blended surfaces of a view whose camera clears only its depth, which take no mask, with `additive`. The views of two eyes that a pass of two views draws at once take the variants of the views, of the G-buffer of their depth prepass and of the casters of their planar shadows again with `stereo`, without logarithmic depth.
 @variants * [mask] [logdepth] [skin] [morph]
 @variants * (gbuffer) [mask] [motion] [logdepth] [skin] [morph]
 @variants * (reveal) [logdepth] [skin] [morph]
@@ -228,3 +228,4 @@ void haylen_raw_write(vec4 color, vec3 world_position, vec3 object_position) {
 @variants * (additive) [logdepth] [skin] [morph]
 @variants * (stereo) [mask] [skin] [morph]
 @variants * (stereo) (gbuffer) [mask] [motion] [skin] [morph]
+@variants * (stereo) (caster) [mask] [skin] [morph]
