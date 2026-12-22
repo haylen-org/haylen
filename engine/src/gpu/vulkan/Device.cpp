@@ -145,6 +145,12 @@ void Device::fillCapabilities() {
     capabilities.multisampledTextures = true;
     capabilities.externalImages = true;
 
+    // A device with the extensions of the buffers of the platform samples the video frames of producers in those buffers.
+    if (context->hasHardwareBuffers()) {
+        capabilities.frameImports = static_cast<std::uint8_t>(1U << static_cast<unsigned>(ExternalFrame::Kind::HardwareBuffer));
+        capabilities.frameFormats = static_cast<std::uint8_t>(1U << static_cast<unsigned>(ExternalFrame::Format::Rgba8));
+    }
+
     // The resolves of depth take every depth format by the modes that the GPU reports for them, and transient images take no memory on a GPU with memory that it allocates only as the tiles of a pass need it.
     for (const auto& [name, mode] : core::EnumNames<DepthResolve>::kNames) {
         const auto modeBit = static_cast<VkResolveModeFlags>(Conversions::toResolveMode(mode));
@@ -274,6 +280,10 @@ void Device::shutdown() noexcept {
         if (!record.description.isView() && !record.description.external) {
             vmaDestroyImage(allocator, record.image, record.allocation);
         }
+
+        if (record.description.frame) {
+            vk.vkFreeMemory(device, record.frameMemory, nullptr);
+        }
     });
     // clang-format on
     samplers.forEach([&](const SamplerRecord& record) { vk.vkDestroySampler(device, record.sampler, nullptr); });
@@ -305,7 +315,7 @@ void Device::shutdown() noexcept {
     vk.vkDestroyPipelineCache(device, pipelineCache, nullptr);
     pipelineCache = VK_NULL_HANDLE;
     // clang-format off
-    releases.clear([this](const Retired::Object& object) {
+    releases.clear([this](Retired::Object& object) {
         Retired::destroy(*context, object);
     });
     // clang-format on
@@ -314,7 +324,7 @@ void Device::shutdown() noexcept {
 
 void Device::releaseRetired(std::uint64_t completed) {
     // clang-format off
-    releases.release(completed, [this](const Retired::Object& object) {
+    releases.release(completed, [this](Retired::Object& object) {
         Retired::destroy(*context, object);
     });
     // clang-format on
@@ -536,6 +546,13 @@ void Device::commit() {
     stagingMemory.flush(staging);
     uniformMemory.flush(uniforms);
 
+    // The video frames that the frame imported wait for their producers before any command of the frame reads them.
+    for (const VkSemaphore fence : frameWaits) {
+        waitSemaphores.push_back(fence);
+        waitStages.push_back(kFrameWaitStages);
+    }
+
+    frameWaits.clear();
     const std::array<VkCommandBuffer, 2> commands{frame.uploads, frame.graphics};
     const VkSubmitInfo submit{
         .sType = VK_STRUCTURE_TYPE_SUBMIT_INFO,
@@ -1253,10 +1270,44 @@ gpu::Device::Image Device::importImage(const ExternalImage& desc) {
     return {images.add(std::move(record))};
 }
 
-// The device imports no frames of buffers of the platform, as its capabilities tell, so a frame breaks the contract and its release runs at once.
+// A video frame in a buffer of the platform becomes an image over the memory of the buffer. The uploads of the open frame take it from its producer, a queue outside Vulkan, into the layout that programs sample, after the fence of the producer, which the submission waits for, and the release of the frame runs once the GPU read it last.
 gpu::Device::Image Device::importFrame(ExternalFrame&& desc) {
-    const FrameHold hold(std::move(desc.release));
-    ImageRules::refuseFrame();
+    FrameHold hold(std::move(desc.release));
+    const ImageRules::Description description = ImageRules::checkFrame(desc, capabilities);
+    if (!ensureFrame()) {
+        return {};
+    }
+
+    const VkExtent2D extent{static_cast<std::uint32_t>(desc.width), static_cast<std::uint32_t>(desc.height)};
+    Retired::Queue::Hold imageRoom = releases.hold();
+    const std::optional<HardwareBuffers::Image> made = HardwareBuffers::importFrame(*context, desc.handle, extent);
+    if (!made) {
+        ImageRules::refuseFrame();
+    }
+
+    imageRoom.keep();
+    ImageRecord record{.image = made->image, .format = VK_FORMAT_R8G8B8A8_UNORM, .description = description, .frameMemory = made->memory, .frameHold = std::move(hold)};
+    context->setName(VK_OBJECT_TYPE_IMAGE, record.image, desc.label);
+    try {
+        Retired::Queue::Hold viewRoom = releases.hold();
+        record.sampleView = makeSampleView(record, {.type = TextureType::Flat, .baseMipLevel = 0, .mipLevels = 1, .baseLayer = 0, .layers = 1, .label = desc.label});
+        viewRoom.keep();
+        if (desc.fence >= 0) {
+            Retired::Queue::Hold fenceRoom = releases.hold();
+            const VkSemaphore fence = HardwareBuffers::importFence(*context, static_cast<int>(desc.fence));
+            fenceRoom.keep();
+            frameWaits.push_back(fence);
+            releases.retire(Retired::Semaphore{.semaphore = fence}, nextSerial);
+        }
+    } catch (...) {
+        releaseImage(record, nextSerial);
+        throw;
+    }
+
+    const VkImageSubresourceRange range{.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .baseMipLevel = 0, .levelCount = 1, .baseArrayLayer = 0, .layerCount = 1};
+    const VkImageMemoryBarrier acquire{.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER, .pNext = nullptr, .srcAccessMask = 0, .dstAccessMask = VK_ACCESS_SHADER_READ_BIT, .oldLayout = VK_IMAGE_LAYOUT_UNDEFINED, .newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, .srcQueueFamilyIndex = VK_QUEUE_FAMILY_FOREIGN_EXT, .dstQueueFamilyIndex = context->getQueueFamily(), .image = record.image, .subresourceRange = range};
+    vk.vkCmdPipelineBarrier(frames[frameIndex].uploads, kFrameWaitStages, ImageLayouts::getStages(VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL), 0, 0, nullptr, 0, nullptr, 1, &acquire);
+    return {images.add(std::move(record))};
 }
 
 // A view samples its range of the image as an image of its own type. Array views of the faces of cubes need nothing of their image, and cube views of the cubes of a cube array need the cube compatible image that `makeImage` makes of every cube array.
@@ -1798,7 +1849,9 @@ void Device::releaseImage(ImageRecord& record, std::uint64_t serial) {
         releases.retire(Retired::ImageView{.view = view}, serial);
     }
 
-    if (!record.description.isView() && !record.description.external) {
+    if (record.description.frame) {
+        releases.retire(Retired::Frame{.image = record.image, .memory = record.frameMemory, .hold = std::move(record.frameHold)}, serial);
+    } else if (!record.description.isView() && !record.description.external) {
         releases.retire(Retired::Image{.image = record.image, .allocation = record.allocation}, serial);
     }
 }

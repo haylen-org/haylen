@@ -4,7 +4,7 @@
 
 namespace haylen::gpu::vulkan {
 
-void Retired::destroy(const Context& context, const Object& object) noexcept {
+void Retired::destroy(const Context& context, Object& object) noexcept {
     const VkDevice device = context.getDevice();
     const VolkDeviceTable& vk = context.getFunctions();
     if (const auto* buffer = std::get_if<Buffer>(&object)) {
@@ -23,6 +23,12 @@ void Retired::destroy(const Context& context, const Object& object) noexcept {
         vk.vkDestroyFramebuffer(device, framebuffer->framebuffer, nullptr);
     } else if (const auto* set = std::get_if<DescriptorSet>(&object)) {
         vk.vkFreeDescriptorSets(device, set->pool, 1, &set->set);
+    } else if (const auto* semaphore = std::get_if<Semaphore>(&object)) {
+        vk.vkDestroySemaphore(device, semaphore->semaphore, nullptr);
+    } else if (auto* frame = std::get_if<Frame>(&object)) {
+        vk.vkDestroyImage(device, frame->image, nullptr);
+        vk.vkFreeMemory(device, frame->memory, nullptr);
+        frame->hold.end();
     }
 }
 

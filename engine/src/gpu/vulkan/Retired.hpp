@@ -6,6 +6,7 @@
 
 #include <vk_mem_alloc.h>
 
+#include "gpu/FrameHold.hpp"
 #include "gpu/RetireQueue.hpp"
 
 namespace haylen::gpu::vulkan {
@@ -50,10 +51,21 @@ class Retired final {
         VkDescriptorSet set = VK_NULL_HANDLE;
     };
 
-    using Object = std::variant<Buffer, Image, ImageView, Sampler, ShaderModule, Pipeline, Framebuffer, DescriptorSet>;
+    struct Semaphore {
+        VkSemaphore semaphore = VK_NULL_HANDLE;
+    };
+
+    // An image over a frame of a buffer of the platform with the memory that holds the buffer, whose producer hears through the hold that the device let go of it once both are gone.
+    struct Frame {
+        VkImage image = VK_NULL_HANDLE;
+        VkDeviceMemory memory = VK_NULL_HANDLE;
+        FrameHold hold{};
+    };
+
+    using Object = std::variant<Buffer, Image, ImageView, Sampler, ShaderModule, Pipeline, Framebuffer, DescriptorSet, Semaphore, Frame>;
     using Queue = RetireQueue<Object>;
 
-    static void destroy(const Context& context, const Object& object) noexcept;
+    static void destroy(const Context& context, Object& object) noexcept;
 };
 
 } // namespace haylen::gpu::vulkan

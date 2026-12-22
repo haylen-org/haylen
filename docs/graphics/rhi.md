@@ -250,7 +250,7 @@ The engine never generates mip levels on the CPU in the place of the GPU. A form
 | Kind | Handle | Fence | Devices that import it |
 | --- | --- | --- | --- |
 | `PixelBuffer` | A `CVPixelBufferRef` over an IOSurface in `kCVPixelFormatType_32BGRA`, `kCVPixelFormatType_32RGBA`, the 8-bit video of `kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange` and `FullRange` or the 10-bit video of `kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange` and `FullRange`. | None, since Core Video hands finished buffers. | Metal, through a `CVMetalTextureCache`, in every format. |
-| `HardwareBuffer` | An `AHardwareBuffer*` of Android. | A sync file descriptor. | None yet. |
+| `HardwareBuffer` | An `AHardwareBuffer*` of Android that the GPU samples, of the size of the frame. | A sync file descriptor, which the submission of the frame waits for through a semaphore. | Vulkan, through `VK_ANDROID_external_memory_android_hardware_buffer` and a transfer from the foreign queue of the producer, for buffers that Vulkan reads as `R8G8B8A8_UNORM` in `Rgba8`. |
 | `VideoFrame` | The id of a `VideoFrame` of the page. | None, since the browser hands finished frames. | None yet. |
 | `SharedHandle` | The NT handle of a shared texture of Direct3D 11. | The NT handle of a shared fence of Direct3D, which reaches `fenceValue` once the frame is done. | None yet. |
 | `DmaBuf` | The file descriptor of a DMA-BUF, with the `stride` and `offset` of its first plane and its format `modifier`, and for video the `chromaHandle`, `chromaStride` and `chromaOffset` of its plane of chroma, whose handle is -1 where both planes share one descriptor. | A sync file descriptor. | None yet. |

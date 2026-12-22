@@ -7,7 +7,7 @@
 
 namespace haylen::test {
 
-// A buffer of the platform that a GPU test fills with one color in BGRA8 and hands a device as frames, a pixel buffer over an IOSurface on Apple platforms, which counts the frames whose release the device ran.
+// A buffer of the platform that a GPU test fills with one color and hands a device as frames, a pixel buffer over an IOSurface in BGRA8 on Apple platforms and a hardware buffer in RGBA8 on Android, which counts the frames whose release the device ran.
 class PlatformBuffer final {
   public:
     // Throws `std::runtime_error` when the tests make no buffer of the kind on this platform.

@@ -18,6 +18,7 @@
 
 #include "gpu/BufferRules.hpp"
 #include "gpu/FrameCapture.hpp"
+#include "gpu/FrameHold.hpp"
 #include "gpu/FrameRules.hpp"
 #include "gpu/HandleTable.hpp"
 #include "gpu/ImageRules.hpp"
@@ -245,6 +246,10 @@ class Device final : public gpu::Device {
         // The map of density of an image of another owner with foveation, which shades every pass that draws into the image, with its views of the layers that those passes draw.
         VkImage densityMap = VK_NULL_HANDLE;
         std::vector<AttachmentView> densityViews{};
+
+        // The memory of a frame of a buffer of the platform, which holds the buffer, and the release of the frame, which runs once the GPU read it last.
+        VkDeviceMemory frameMemory = VK_NULL_HANDLE;
+        FrameHold frameHold{};
     };
 
     // Staged pixels that a copy moves into a part of an image.
@@ -574,6 +579,12 @@ class Device final : public gpu::Device {
 
     // The semaphores and stages of the submission of a frame, which waits for the image of every swapchain it draws into and signals each for its presentation.
     std::vector<VkSemaphore> waitSemaphores;
+
+    // The stages that wait for the fence of a video frame, and that its barrier, which takes the frame from its producer, waits for in turn.
+    static constexpr VkPipelineStageFlags kFrameWaitStages = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
+
+    // The semaphores of the fences of the video frames that the open frame imported, which its submission waits for.
+    std::vector<VkSemaphore> frameWaits;
     std::vector<VkPipelineStageFlags> waitStages;
     std::vector<VkSemaphore> signalSemaphores;
 };

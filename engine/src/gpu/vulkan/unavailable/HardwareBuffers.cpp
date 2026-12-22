@@ -11,6 +11,14 @@ std::optional<HardwareBuffers::Image> HardwareBuffers::make(const Context&, VkEx
     return std::nullopt;
 }
 
+std::optional<HardwareBuffers::Image> HardwareBuffers::importFrame(const Context&, std::uint64_t, VkExtent2D) {
+    return std::nullopt;
+}
+
+VkSemaphore HardwareBuffers::importFence(const Context&, int) {
+    return VK_NULL_HANDLE;
+}
+
 void HardwareBuffers::destroy(const Context&, const Image&) noexcept {}
 
 void HardwareBuffers::closeFence(int) noexcept {}
