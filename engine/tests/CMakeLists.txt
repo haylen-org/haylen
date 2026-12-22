@@ -110,6 +110,7 @@ set(HAYLEN_TEST_SOURCES
   3d/graphics/LightClusters3DTests.cpp
   3d/graphics/MapTexture3DTests.cpp
   3d/graphics/Material3DTests.cpp
+  3d/graphics/MaterialFile3DTests.cpp
   3d/graphics/Mesh3DTests.cpp
   3d/graphics/EnvironmentBaker3DTests.cpp
   3d/graphics/EnvironmentComponent3DTests.cpp

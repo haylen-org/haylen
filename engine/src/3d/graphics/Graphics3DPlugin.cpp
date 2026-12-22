@@ -12,6 +12,7 @@
 #include "3d/graphics/CameraComponent3D.hpp"
 #include "3d/graphics/EnvironmentComponent3D.hpp"
 #include "3d/graphics/LightComponent3D.hpp"
+#include "3d/graphics/MaterialFile3D.hpp"
 #include "3d/graphics/MaterialTrack3D.hpp"
 #include "3d/graphics/Materials3DService.hpp"
 #include "3d/graphics/MeshComponent3D.hpp"
@@ -152,6 +153,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
 
     addModelType(engine);
     addLightProfileType(engine);
+    addMaterialType(engine, getLifetime());
     addModelViews(engine);
 }
 
@@ -212,6 +214,29 @@ void Graphics3DPlugin::addLightProfileType(core::Engine& engine) {
         .finalize = [](LightProfile3D profile, const assets::Manager::Request&) { return std::make_shared<LightProfile3D>(std::move(profile)); },
         .view = [](const std::shared_ptr<LightProfile3D>& profile) { return *profile; },
     }, getLifetime());
+    // clang-format on
+}
+
+// A material file reads on a worker, its textures, images and shader load as assets of their own before the material is made on the frame thread, and a file that hot reload reads again changes the material in place, so every handle of it shows the new file, while a file that no longer reads keeps the material as it was.
+void Graphics3DPlugin::addMaterialType(core::Engine& engine, core::Lifetime owner) {
+    assets::Manager& manager = engine.getAssets();
+    graphics::Device& device = engine.getGraphics();
+    // clang-format off
+    manager.addType<Material3D, MaterialFile3D, Material3D>({
+        .name = "material3d",
+        .extensions = {".material3d"},
+        .normalize = [](const core::Json&) { return core::Json::object(); },
+        .decode = [](assets::Manager::Request& request) { return MaterialFile3D::read(request.bytes, request.path); },
+        .finalize = [&manager, &device](MaterialFile3D file, const assets::Manager::Request& request) {
+            return std::make_shared<Material3D>(file.create(manager, device, request.path));
+        },
+        .view = [](std::shared_ptr<Material3D> material) { return Material3D::share(std::move(material)); },
+        .reload = [&manager, &device](const std::shared_ptr<Material3D>& material, assets::Manager::Request& request) {
+            const MaterialFile3D file = MaterialFile3D::read(request.bytes, request.path);
+            material->assign(file.create(manager, device, request.path));
+        },
+        .dependencies = [](const MaterialFile3D& file, const assets::Manager::Request&) { return file.getDependencies(); },
+    }, std::move(owner));
     // clang-format on
 }
 

@@ -586,6 +586,34 @@ paint.setOption<&Material3D::Options::clearcoat>(1.0F);
 const float roughness = paint.getOption<&Material3D::Options::roughness>();
 ```
 
+### Material files
+
+A `.material3d` file describes a material outside the code, as a JSON object whose keys are the options of [`graphics3d.newMaterial`](../lua-api/graphics3d.md#graphics3dnewmaterialoptions) with the same names and values. Colors are texts such as `"#FF8000"`, vectors are lists of numbers, and the transforms of the textures, the maps, `blendEquation` and `colorWrite` are objects with the fields they take in Lua. A texture is the path of an image in the package, or an object with its `path` and the options of a [texture load](../lua-api/assets.md#asset-types), such as `filter`. The metallic and roughness, normal and occlusion textures hold values instead of colors, so they load with the color space `linear` unless the object names another. The `mapTexture` is a list of the paths of its images, one for each layer in order, and the layer of a map counts them from 1. The `shader` is the path of a surface or raw shader, and the file then takes `values`, the uniforms of the shader by name with a number, a list of numbers or a color text, and `textures`, the textures of the shader by name. Only the reflection environment stays out of a file, since a script makes the environment it gives a material.
+
+```json
+{
+    "baseColor": "#C08040",
+    "roughness": 0.6,
+    "baseColorTexture": "textures/crate.png",
+    "normalTexture": {"path": "textures/crate-normal.png", "filter": "linear"},
+    "baseColorTransform": {"scale": [2, 2]},
+    "shader": "shaders/rust.shader",
+    "values": {"rust_amount": 0.4, "rust_color": "#7A3B1C"},
+    "textures": {"rust_noise": "textures/noise.png"}
+}
+```
+
+The asset `material3d` reads the file on a worker, loads its textures, images and shader as assets of their own and makes the material on the frame thread, so every load of the file shares one material. A mistake names the file and the key, such as `The key "blend" of "materials/crate.material3d" needs "normal", "additive", "subtractive", "multiply", "premultiplied" or "custom", not "glow".`, and an option or a value that no material takes names the file before the reason. In development, a saved file changes the material in place, so every surface that draws it shows the new file from the next frame, and a file that does not read keeps the material as it was while the terminal of `haylen app run` shows why.
+
+```lua
+local assets = require('haylen.assets')
+
+local crate = assets.load('materials/crate.material3d')
+world:add({mesh = box, materials = {crate}})
+crate.roughness = 0.8
+```
+
+
 ## Light and color
 
 Every color of an app is in sRGB, the colors that a person picks. A view turns them into linear light, the light the GPU mixes correctly, and draws into an image of its own in that light. The base color of a material, the tint of an instance, the colors of a light and the base color and emissive textures whose `colorSpace` is `srgb` go through that step, and the colors of the vertices of a mesh are linear already, as glTF gives them. A texture of an image of Display P3 reaches the view with the colors that sRGB cannot show as light with a channel below 0, as the [color guide](../graphics/color.md#the-color-space-of-a-texture) explains. A view of half floats keeps that light, and its output brings each such color into sRGB toward the gray of the same luminance, so it keeps its hue and loses only the saturation that the screen cannot show. Packed floats and 8 bits hold nothing below 0, so in those views each surface makes the same fit before it writes its light. Then the view multiplies its light by the exposure of its camera, and its image covers its area of the destination through the tone mapping of the camera, turned back into sRGB. A blended surface therefore mixes in linear light, which keeps the mix from turning dark.

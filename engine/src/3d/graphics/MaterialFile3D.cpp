@@ -1,0 +1,359 @@
+#include "3d/graphics/MaterialFile3D.hpp"
+
+#include <algorithm>
+#include <cstddef>
+#include <format>
+#include <memory>
+#include <stdexcept>
+
+#include "haylen/3d/graphics/MapTexture3D.hpp"
+#include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/Shader.hpp"
+#include "haylen/graphics/Texture.hpp"
+#include "haylen/graphics/TextureAssetOptions.hpp"
+
+namespace haylen::graphics3d {
+
+MaterialFile3D MaterialFile3D::read(std::span<const std::uint8_t> bytes, std::string_view path) {
+    const std::string_view text(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+    const core::Json document = core::JsonReader::parse(text, path);
+    const core::JsonReader file(document, path);
+    file.requireObject(kKeys);
+
+    MaterialFile3D read;
+    read.readOptions(file);
+    read.readFiles(file);
+    read.readShaderValues(file);
+    return read;
+}
+
+// The options take the names and the values of the options of `graphics3d.newMaterial`, with colors as texts such as "#FF8800" and vectors as lists of numbers.
+void MaterialFile3D::readOptions(const core::JsonReader& file) {
+    file.readInto("softDistance", options.softDistance);
+    file.readInto("model", options.model);
+    file.readInto("baseColor", options.baseColor);
+    file.readInto("metallic", options.metallic);
+    file.readInto("roughness", options.roughness);
+    file.readInto("normalScale", options.normalScale);
+    file.readInto("occlusionStrength", options.occlusionStrength);
+    file.readInto("emissiveColor", options.emissiveColor);
+    file.readInto("emissiveStrength", options.emissiveStrength);
+    file.readInto("projection", options.projection);
+    file.readInto("projectionScale", options.projectionScale);
+    file.readInto("projectionSharpness", options.projectionSharpness);
+    file.readInto("stochasticTiling", options.stochasticTiling);
+    file.readInto("imageLayout", options.imageLayout);
+    file.readInto("alphaMode", options.alphaMode);
+    file.readInto("alphaCutoff", options.alphaCutoff);
+    file.readInto("depthWrite", options.depthWrite);
+    file.readInto("fadeStart", options.fadeStart);
+    file.readInto("fadeEnd", options.fadeEnd);
+    file.readInto("transmission", options.transmission);
+    file.readInto("ior", options.ior);
+    file.readInto("refraction", options.refraction);
+    file.readInto("thickness", options.thickness);
+    file.readInto("attenuationColor", options.attenuationColor);
+    file.readInto("attenuationDistance", options.attenuationDistance);
+    file.readInto("dispersion", options.dispersion);
+    file.readInto("caustics", options.caustics);
+    file.readInto("specular", options.specular);
+    file.readInto("specularColor", options.specularColor);
+    file.readInto("clearcoat", options.clearcoat);
+    file.readInto("clearcoatRoughness", options.clearcoatRoughness);
+    file.readInto("clearcoatNormalScale", options.clearcoatNormalScale);
+    file.readInto("sheenColor", options.sheenColor);
+    file.readInto("sheenRoughness", options.sheenRoughness);
+    file.readInto("iridescence", options.iridescence);
+    file.readInto("iridescenceIor", options.iridescenceIor);
+    file.readInto("iridescenceThicknessMinimum", options.iridescenceThicknessMinimum);
+    file.readInto("iridescenceThicknessMaximum", options.iridescenceThicknessMaximum);
+    file.readInto("anisotropy", options.anisotropy);
+    file.readInto("anisotropyRotation", options.anisotropyRotation);
+    file.readInto("diffuseTransmission", options.diffuseTransmission);
+    file.readInto("diffuseTransmissionColor", options.diffuseTransmissionColor);
+    file.readInto("flakes", options.flakes);
+    file.readInto("flakeDensity", options.flakeDensity);
+    file.readInto("flakeTilt", options.flakeTilt);
+    file.readInto("flakeRoughness", options.flakeRoughness);
+    file.readInto("flakeColor", options.flakeColor);
+    file.readInto("retroreflection", options.retroreflection);
+    file.readInto("subsurface", options.subsurface);
+    file.readInto("subsurfaceColor", options.subsurfaceColor);
+    file.readInto("subsurfaceRadius", options.subsurfaceRadius);
+    file.readInto("subsurfaceRadiusScale", options.subsurfaceRadiusScale);
+    file.readInto("subsurfaceAnisotropy", options.subsurfaceAnisotropy);
+    file.readInto("heightScale", options.heightScale);
+    file.readInto("detailNormalScale", options.detailNormalScale);
+    file.readInto("lightMapRange", options.lightMapRange);
+    file.readInto("doubleSided", options.doubleSided);
+    file.readInto("shadowFaces", options.shadowFaces);
+    file.readInto("overlay", options.overlay);
+    file.readInto("blend", options.blend);
+    file.readInto("depthTest", options.depthTest);
+    file.readInto("depthBias", options.depthBias);
+    file.readInto("depthBiasSlope", options.depthBiasSlope);
+    file.readInto("renderOrder", options.renderOrder);
+    file.readInto("flatShading", options.flatShading);
+    file.readInto("dither", options.dither);
+    file.readInto("reactive", options.reactive);
+
+    readTransform(file, "baseColorTransform", options.baseColorTransform);
+    readTransform(file, "metallicRoughnessTransform", options.metallicRoughnessTransform);
+    readTransform(file, "normalTransform", options.normalTransform);
+    readTransform(file, "occlusionTransform", options.occlusionTransform);
+    readTransform(file, "emissiveTransform", options.emissiveTransform);
+
+    readMap(file, "clearcoatMap", options.clearcoatMap);
+    readMap(file, "clearcoatRoughnessMap", options.clearcoatRoughnessMap);
+    readMap(file, "clearcoatNormalMap", options.clearcoatNormalMap);
+    readMap(file, "sheenColorMap", options.sheenColorMap);
+    readMap(file, "sheenRoughnessMap", options.sheenRoughnessMap);
+    readMap(file, "specularMap", options.specularMap);
+    readMap(file, "specularColorMap", options.specularColorMap);
+    readMap(file, "iridescenceMap", options.iridescenceMap);
+    readMap(file, "iridescenceThicknessMap", options.iridescenceThicknessMap);
+    readMap(file, "anisotropyMap", options.anisotropyMap);
+    readMap(file, "diffuseTransmissionMap", options.diffuseTransmissionMap);
+    readMap(file, "diffuseTransmissionColorMap", options.diffuseTransmissionColorMap);
+    readMap(file, "subsurfaceMap", options.subsurfaceMap);
+    readMap(file, "subsurfaceColorMap", options.subsurfaceColorMap);
+    readMap(file, "alphaMap", options.alphaMap);
+    readMap(file, "heightMap", options.heightMap);
+    readMap(file, "detailColorMap", options.detailColorMap);
+    readMap(file, "detailNormalMap", options.detailNormalMap);
+    readMap(file, "lightMap", options.lightMap);
+    readMap(file, "transmissionMap", options.transmissionMap);
+    readMap(file, "thicknessMap", options.thicknessMap);
+    readMap(file, "retroreflectionMap", options.retroreflectionMap);
+
+    if (const std::optional<core::JsonReader> equation = file.find("blendEquation")) {
+        options.blendEquation = readBlendEquation(*equation);
+    }
+
+    if (const std::optional<core::JsonReader> write = file.find("colorWrite")) {
+        options.colorWrite = readColorWrite(*write);
+    }
+
+    if (const std::optional<core::JsonReader> tags = file.find("tags")) {
+        options.tags = readTags(*tags);
+    }
+}
+
+// The textures of the material, the images of its map texture, one for each layer in order, and its shader are paths in the package.
+void MaterialFile3D::readFiles(const core::JsonReader& file) {
+    for (const TextureOption& texture : kTextures) {
+        if (const std::optional<core::JsonReader> named = file.find(texture.key)) {
+            textures.push_back(readTexture(*named, std::string(texture.key), texture.data));
+        }
+    }
+
+    if (const std::optional<core::JsonReader> images = file.find("mapTexture")) {
+        images->requireList();
+        if (images->size() == 0) {
+            images->fail("a list of the paths of one image or more, one for each layer of the map texture");
+        }
+
+        for (std::size_t index = 0; index < images->size(); ++index) {
+            mapImages.push_back(images->item(index).readText());
+        }
+    }
+
+    if (const std::optional<core::JsonReader> named = file.find("shader")) {
+        shader = named->readText();
+    }
+}
+
+// A value of the shader is a number, a list of numbers or a color text, and a texture of the shader is a path or an object with its path and the options of its load, as the textures of the material are.
+void MaterialFile3D::readShaderValues(const core::JsonReader& file) {
+    const std::optional<core::JsonReader> valueTable = file.find("values");
+    const std::optional<core::JsonReader> textureTable = file.find("textures");
+    if ((valueTable || textureTable) && !shader) {
+        (valueTable ? *valueTable : *textureTable).failBecause("names values of a surface shader, so the material names its \"shader\".");
+    }
+
+    if (valueTable) {
+        valueTable->requireObject();
+        for (const auto& item : valueTable->getValue().items()) {
+            const core::JsonReader reader = valueTable->at(item.key());
+            Value value{.name = item.key()};
+            if (item.value().is_string()) {
+                value.color = reader.readColor();
+            } else if (item.value().is_array()) {
+                for (std::size_t index = 0; index < reader.size(); ++index) {
+                    value.numbers.push_back(reader.item(index).readFloat());
+                }
+            } else {
+                value.numbers.push_back(reader.readFloat());
+            }
+
+            values.push_back(std::move(value));
+        }
+    }
+
+    if (textureTable) {
+        textureTable->requireObject();
+        for (const auto& item : textureTable->getValue().items()) {
+            shaderTextures.push_back(readTexture(textureTable->at(item.key()), item.key(), false));
+        }
+    }
+}
+
+MaterialFile3D::TextureFile MaterialFile3D::readTexture(const core::JsonReader& reader, std::string target, bool data) {
+    TextureFile texture{.target = std::move(target), .options = core::Json::object()};
+    if (reader.getValue().is_string()) {
+        texture.path = reader.readText();
+    } else {
+        reader.requireObject();
+        texture.path = reader.at("path").readText();
+        texture.options = reader.getValue();
+        texture.options.erase("path");
+        try {
+            static_cast<void>(graphics::TextureAssetOptions::read(texture.options));
+        } catch (const std::invalid_argument& error) {
+            reader.failBecause(std::string("holds the options of a texture that no texture takes. ") + error.what());
+        }
+    }
+
+    if (data && !texture.options.contains("colorSpace")) {
+        texture.options["colorSpace"] = "linear";
+    }
+
+    return texture;
+}
+
+// A transform or a map that the file leaves out keeps the default of the material.
+void MaterialFile3D::readTransform(const core::JsonReader& file, std::string_view key, Material3D::TextureTransform& transform) {
+    const std::optional<core::JsonReader> reader = file.find(key);
+    if (!reader) {
+        return;
+    }
+
+    reader->requireObject(kTransformKeys);
+    readTransformFields(*reader, transform);
+}
+
+void MaterialFile3D::readTransformFields(const core::JsonReader& reader, Material3D::TextureTransform& transform) {
+    reader.readInto("texCoord", transform.texCoord);
+    reader.readInto("offset", transform.offset);
+    reader.readInto("rotation", transform.rotation);
+    reader.readInto("scale", transform.scale);
+}
+
+// The layer of a map counts the layers of the map texture from 1, as it does in Lua.
+void MaterialFile3D::readMap(const core::JsonReader& file, std::string_view key, Material3D::Map& map) {
+    const std::optional<core::JsonReader> reader = file.find(key);
+    if (!reader) {
+        return;
+    }
+
+    reader->requireObject(kMapKeys);
+    const core::JsonReader layer = reader->at("layer");
+    const auto counted = layer.readWhole<int>();
+    if (counted < 1) {
+        layer.fail("a layer of the map texture counted from 1");
+    }
+
+    map = {.layer = counted - 1};
+    readTransformFields(*reader, map.transform);
+    reader->readInto("wrapU", map.wrapU);
+    reader->readInto("wrapV", map.wrapV);
+}
+
+Material3D::BlendEquation MaterialFile3D::readBlendEquation(const core::JsonReader& reader) {
+    reader.requireObject(kBlendKeys);
+    Material3D::BlendEquation equation;
+    reader.readInto("colorOperation", equation.colorOperation);
+    reader.readInto("sourceColor", equation.sourceColor);
+    reader.readInto("destinationColor", equation.destinationColor);
+    reader.readInto("alphaOperation", equation.alphaOperation);
+    reader.readInto("sourceAlpha", equation.sourceAlpha);
+    reader.readInto("destinationAlpha", equation.destinationAlpha);
+    return equation;
+}
+
+Material3D::ColorWrite MaterialFile3D::readColorWrite(const core::JsonReader& reader) {
+    reader.requireObject(kWriteKeys);
+    Material3D::ColorWrite write;
+    reader.readInto("red", write.red);
+    reader.readInto("green", write.green);
+    reader.readInto("blue", write.blue);
+    reader.readInto("alpha", write.alpha);
+    return write;
+}
+
+std::vector<std::string> MaterialFile3D::readTags(const core::JsonReader& reader) {
+    reader.requireList();
+    std::vector<std::string> tags;
+    tags.reserve(reader.size());
+    for (std::size_t index = 0; index < reader.size(); ++index) {
+        tags.push_back(reader.item(index).readText());
+    }
+
+    return tags;
+}
+
+std::vector<assets::Manager::Dependency> MaterialFile3D::getDependencies() const {
+    std::vector<assets::Manager::Dependency> needed;
+    for (const TextureFile& texture : textures) {
+        needed.push_back({.type = "texture", .path = texture.path, .options = texture.options});
+    }
+
+    for (const TextureFile& texture : shaderTextures) {
+        needed.push_back({.type = "texture", .path = texture.path, .options = texture.options});
+    }
+
+    for (const std::string& image : mapImages) {
+        needed.push_back({.type = "image", .path = image, .options = core::Json::object()});
+    }
+
+    if (shader) {
+        needed.push_back({.type = "shader", .path = *shader, .options = core::Json::object()});
+    }
+
+    return needed;
+}
+
+// The checks of the material and of the uniforms of its shader name what is wrong, and the sentence before them names the file.
+Material3D MaterialFile3D::create(assets::Manager& assets, graphics::Device& device, std::string_view path) const {
+    Material3D::Options made = options;
+    for (const TextureFile& texture : textures) {
+        const auto found = std::ranges::find(kTextures, texture.target, &TextureOption::key);
+        made.*(found->member) = assets.load<graphics::Texture>("texture", texture.path, texture.options);
+    }
+
+    std::vector<std::shared_ptr<graphics::Image>> images;
+    std::vector<const graphics::Image*> layers;
+    for (const std::string& image : mapImages) {
+        images.push_back(assets.load<std::shared_ptr<graphics::Image>>("image", image));
+        layers.push_back(images.back().get());
+    }
+
+    if (shader) {
+        made.shader = assets.load<graphics::Shader>("shader", *shader);
+    }
+
+    try {
+        if (!layers.empty()) {
+            made.mapTexture = MapTexture3D::create(device, layers);
+        }
+
+        Material3D material = Material3D::create(made);
+        for (const Value& value : values) {
+            if (value.color) {
+                material.set(value.name, *value.color);
+            } else {
+                material.set(value.name, std::span<const float>(value.numbers));
+            }
+        }
+
+        for (const TextureFile& texture : shaderTextures) {
+            material.setTexture(texture.target, assets.load<graphics::Texture>("texture", texture.path, texture.options));
+        }
+
+        return material;
+    } catch (const std::invalid_argument& error) {
+        throw std::invalid_argument(std::format("The material file \"{}\" makes no material. {}", path, error.what()));
+    }
+}
+
+} // namespace haylen::graphics3d

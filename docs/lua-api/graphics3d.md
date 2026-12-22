@@ -2161,7 +2161,7 @@ glass.roughness = 0.05
 
 ### graphics3d.newMaterial(options)
 
-Returns a new [`Material3D`](#material3d). The table `options` is optional and takes every property of a material, with its checks. An unknown key raises `Unknown option "<key>".`
+Returns a new [`Material3D`](#material3d). The table `options` is optional and takes every property of a material, with its checks. An unknown key raises `Unknown option "<key>".` A `.material3d` file holds the same options outside the code, and [`assets.load`](assets.md#assetsloadpath-type-options) makes its material, as [material files](../3d/rendering.md#material-files) describe.
 
 ```lua
 local graphics3d = require('haylen.graphics3d')

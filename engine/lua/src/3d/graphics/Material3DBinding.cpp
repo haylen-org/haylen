@@ -143,6 +143,10 @@ int Material3DBinding::create(lua_State* L) {
     return 1;
 }
 
+void Material3DBinding::push(lua_State* L, const Material3D& material) {
+    lua::Userdata::emplace<Material3D>(L, material);
+}
+
 // The images of the list become the layers in order, so the first image is the layer 1 of the maps.
 int Material3DBinding::createMapTexture(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);

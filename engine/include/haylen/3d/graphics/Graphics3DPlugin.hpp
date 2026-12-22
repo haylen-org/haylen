@@ -163,6 +163,7 @@ class Graphics3DPlugin final : public core::Plugin {
     void checkMeshComponent(const nodes::Component& component) const;
     void addModelType(core::Engine& engine);
     void addLightProfileType(core::Engine& engine);
+    static void addMaterialType(core::Engine& engine, core::Lifetime owner);
     void addModelViews(core::Engine& engine);
     void checkEnvironmentComponent(const nodes::Component& component) const;
     void checkLightComponent(const nodes::Component& component) const;

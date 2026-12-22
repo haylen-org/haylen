@@ -1543,6 +1543,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/LightShafts3D.cpp
     src/3d/graphics/MapTexture3D.cpp
     src/3d/graphics/Material3D.cpp
+    src/3d/graphics/MaterialFile3D.cpp
     src/3d/graphics/MaterialTrack3D.cpp
     src/3d/graphics/Materials3DService.cpp
     src/3d/graphics/Mesh3D.cpp

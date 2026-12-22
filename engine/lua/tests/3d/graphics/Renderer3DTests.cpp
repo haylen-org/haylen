@@ -10,6 +10,7 @@
 #include "haylen/core/Engine.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/MaterialShaders.hpp"
+#include "support/TestFiles.hpp"
 
 namespace haylen::lua::graphics3d {
 
@@ -324,6 +325,14 @@ TEST_F(Renderer3DTest, TakesTheRenderStateOfAMaterial) {
     EXPECT_NE(lua("graphics3d.newMaterial({blendEquation = {sourceColor = 'blendColor'}})").find("A material holds no blend color"), std::string::npos);
     EXPECT_NE(lua("graphics3d.newMaterial({colorWrite = {cyan = true}})").find("Unknown option \"cyan\"."), std::string::npos);
     EXPECT_NE(lua("graphics3d.addPass('foam', {material = glow, layers = 1, tags = {''}})").find("A tag of the pass of 3D views \"foam\" must hold a name"), std::string::npos);
+}
+
+// A `.material3d` file loads as the material that its options describe by their Lua names, and every load of the file shares it.
+TEST_F(Renderer3DTest, LoadsAMaterialFileAsAnAsset) {
+    fixture.package().setFile("content/materials/glass.material3d", test::TestFiles::bytes(R"({"transmission": 1, "caustics": true, "tags": ["glass"]})"));
+    fixture.runLua("assets = require('haylen.assets') glass = assets.load('materials/glass.material3d')");
+    EXPECT_EQ(lua("return tostring(glass.caustics) .. ' ' .. glass.transmission .. ' ' .. glass.tags[1] .. ' ' .. tostring(glass == assets.load('materials/glass.material3d'))"), "true 1.0 glass true");
+    EXPECT_EQ(lua("return tostring(graphics3d.newMaterial({caustics = true}).caustics)"), "true");
 }
 
 // A debug drawer draws its shapes as lines of one draw while its drawing is on, until its owner ends, its drawing draws only during its call, and its options take their checks.

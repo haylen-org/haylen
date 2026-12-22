@@ -53,6 +53,11 @@ Material3D Material3D::create() {
     return create(Options{});
 }
 
+Material3D Material3D::share(std::shared_ptr<const Material3D> owner) noexcept {
+    State* shared = owner->state.get();
+    return Material3D(std::shared_ptr<State>(std::move(owner), shared));
+}
+
 // A new material gives the defaults, and the ranges are the shares that `create` accepts from 0 to 1.
 void Material3D::describe(core::TypeBuilder<Material3D>& type) {
     const core::TypeDescriptor::Range share{.min = 0.0, .max = 1.0};
@@ -189,6 +194,16 @@ void Material3D::setOptions(const Options& value) {
     }
 
     state->options = value;
+    ++state->version;
+}
+
+void Material3D::assign(const Material3D& source) {
+    if (source.state == state) {
+        return;
+    }
+
+    state->options = source.state->options;
+    state->values = source.state->values;
     ++state->version;
 }
 

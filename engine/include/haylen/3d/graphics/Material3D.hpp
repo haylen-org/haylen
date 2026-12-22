@@ -317,6 +317,9 @@ class Material3D final {
     [[nodiscard]] static Material3D create(const Options& options);
     [[nodiscard]] static Material3D create();
 
+    // Returns a material that shares the state of the material that `owner` holds and keeps `owner` alive for as long as it lives, such as the asset of a `.material3d` file, which the cache of assets keeps while a material of it lives.
+    [[nodiscard]] static Material3D share(std::shared_ptr<const Material3D> owner) noexcept;
+
     Material3D() = default;
 
     [[nodiscard]] bool isValid() const noexcept {
@@ -327,6 +330,9 @@ class Material3D final {
 
     // Changes the options, checked as `create` checks them. Options equal to those the material holds change nothing, so a view where the app sets them in every frame holds still.
     void setOptions(const Options& value);
+
+    // Takes the options and the values of the uniforms and textures of another material in one change, which every handle of this one shows from the next frame, as a `.material3d` file that hot reload reads again does, while this material keeps its number.
+    void assign(const Material3D& source);
 
     // The value of one option, such as `getOption<&Material3D::Options::roughness>()`, and a change of one option that keeps the others, checked as `setOptions` checks them.
     template <auto Member> [[nodiscard]] const OptionValue<Member>& getOption() const noexcept {
