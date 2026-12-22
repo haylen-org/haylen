@@ -75,6 +75,14 @@ class PluginViewsTest : public ::testing::Test {
         PluginViewsTest& test;
     };
 
+    // The child windows of a window system that takes none, whose views stack above the GUIs.
+    [[nodiscard]] static PluginViews::Children getMissingChildren() {
+        PluginViews::Children children;
+        children.getMissing = [] { return std::string_view("No child windows here."); };
+        children.canOverlay = [] { return true; };
+        return children;
+    }
+
     // Creates a view of the plugin `maps` and returns the message of its failure, or an empty text when it was made.
     [[nodiscard]] std::string fail(PluginViews& views, std::string_view view, NativeViewsClient::Mode mode) {
         try {
@@ -101,7 +109,7 @@ class PluginViewsTest : public ::testing::Test {
 // A view of the stream mode reaches the content that its maker made, whose events reach the node, until the node lets the view go.
 TEST_F(PluginViewsTest, MakesStreamViewsWithTheMakerOfTheirPlugin) {
     static_cast<void>(makers->add("maps", "island", maker.getClient(), 0));
-    PluginViews views(makers, "No child windows here.");
+    PluginViews views(makers, getMissingChildren());
     EXPECT_EQ(views.getStacking(), NativeViewsClient::Stacking::Above);
 
     // clang-format off
@@ -129,7 +137,7 @@ TEST_F(PluginViewsTest, MakesStreamViewsWithTheMakerOfTheirPlugin) {
 // A view that the platform cannot show fails with the reason, and a view that no maker makes names its plugin.
 TEST_F(PluginViewsTest, RefusesTheViewsThatThePlatformCannotShow) {
     static_cast<void>(makers->add("maps", "island", maker.getClient(), 0));
-    PluginViews views(makers, "No child windows here.");
+    PluginViews views(makers, getMissingChildren());
     EXPECT_EQ(fail(views, "island", NativeViewsClient::Mode::Layered), "No child windows here.");
     EXPECT_NE(fail(views, "island", NativeViewsClient::Mode::Texture).find("stream mode"), std::string::npos);
     EXPECT_NE(fail(views, "route", NativeViewsClient::Mode::Stream).find("\"route\""), std::string::npos);
@@ -151,6 +159,7 @@ TEST_F(PluginViewsTest, KeepsOneMakerForEachViewUntilItsOwnerEnds) {
 TEST_F(PluginViewsTest, StacksWithOverlaysOnlyWhereTheGraphicsApiDrawsIntoThem) {
     bool overlays = true;
     PluginViews::Children children;
+    children.getMissing = [] { return std::string_view(); };
     children.canOverlay = [&overlays] { return overlays; };
     PluginViews views(makers, children);
     EXPECT_EQ(views.getStacking(), NativeViewsClient::Stacking::Overlays);

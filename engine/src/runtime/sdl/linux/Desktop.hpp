@@ -1,6 +1,7 @@
 #pragma once
 
 #include <span>
+#include <string_view>
 
 #include <SDL3/SDL_video.h>
 
@@ -27,11 +28,16 @@ class Desktop final {
     void setPassthrough(platform::Window::Passthrough mode, std::span<const math::Polygon2D::Outline> regions);
     void startDrag();
     [[nodiscard]] static DesktopClient::Limits getLimits() noexcept;
+
+    // Why the window of the app takes no child windows of the native views of plugins, which a Wayland compositor places in it only as the subsurfaces of the toolkit that made them, or nothing on X11.
+    [[nodiscard]] static std::string_view getChildWindowsMissing() noexcept;
     void watch();
     void update();
     void release() noexcept;
 
   private:
+    static constexpr std::string_view kWaylandChildWindows = "Wayland places no window of a plugin inside the window of the app, so the native views of plugins show on Wayland only as pictures of the stream mode. Use the stream mode, whose frames the plugin draws, or run the app on X11.";
+
     // Throws `std::runtime_error` while the app has no window.
     [[nodiscard]] static SDL_Window* getWindow();
 

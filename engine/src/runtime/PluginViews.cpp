@@ -1,6 +1,8 @@
 #include "runtime/PluginViews.hpp"
 
 #include <format>
+#include <string>
+#include <string_view>
 #include <utility>
 
 #include "haylen/core/ContractError.hpp"
@@ -11,10 +13,8 @@ namespace haylen::platform {
 
 PluginViews::PluginViews(std::shared_ptr<NativeViewMakersService> registry, Children value) : makers(std::move(registry)), children(std::move(value)) {}
 
-PluginViews::PluginViews(std::shared_ptr<NativeViewMakersService> registry, std::string layeredReason) : makers(std::move(registry)), missingChildren(std::move(layeredReason)) {}
-
 NativeViewsClient::Stacking PluginViews::getStacking() noexcept {
-    return children && children->canOverlay() ? NativeViewsClient::Stacking::Overlays : NativeViewsClient::Stacking::Above;
+    return children.getMissing().empty() && children.canOverlay() ? NativeViewsClient::Stacking::Overlays : NativeViewsClient::Stacking::Above;
 }
 
 NativeOverlayClient PluginViews::openOverlay() {
@@ -22,7 +22,7 @@ NativeOverlayClient PluginViews::openOverlay() {
         throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The native views of this window lie over the GUIs, since its graphics API draws into no overlay over them.");
     }
 
-    return children->openOverlay();
+    return children.openOverlay();
 }
 
 NativeViewClient PluginViews::create(HaylenCallback events, const NativeViewsClient::Options& options) {
@@ -32,8 +32,9 @@ NativeViewClient PluginViews::create(HaylenCallback events, const NativeViewsCli
         throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The desktops draw the native views of plugins only into the window, so a view of the texture mode shows nothing. Use the stream mode, whose frames the plugin draws.");
     }
 
-    if (options.mode == NativeViewsClient::Mode::Layered && !children) {
-        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, missingChildren);
+    const bool layered = options.mode == NativeViewsClient::Mode::Layered;
+    if (const std::string_view missing = layered ? children.getMissing() : std::string_view(); !missing.empty()) {
+        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(missing));
     }
 
     const std::optional<NativeViewMakerClient> maker = makers->find(options.plugin, options.view);
@@ -41,7 +42,8 @@ NativeViewClient PluginViews::create(HaylenCallback events, const NativeViewsCli
         throw core::ContractError(HAYLEN_RESULT_FAILED, std::format("The plugin \"{}\" makes no native view \"{}\" on this platform.", options.plugin, options.view));
     }
 
-    if (children && !listening) {
+    // The child windows of the views take their places once a frame of the engine ended.
+    if (layered && !listening) {
         Process::getCurrent().getEmbedding().listen(core::ContractCallback::make<core::EmbeddingClient::Report>(&PluginViews::hearPlayer), {});
         listening = true;
     }
@@ -57,14 +59,14 @@ void PluginViews::hearPlayer(const core::EmbeddingClient::Report& report) {
     }
 
     PluginViews& views = Process::getCurrent().getCapabilities().get<PluginViews>();
-    views.children->commit();
+    views.children.commit();
 }
 
 PluginViews::PluginView::PluginView(PluginViews& owner, const NativeViewsClient::Options& options, core::ContractCallback events) : views(owner), id(options.id), mode(options.mode), interaction(options.interaction), listener(std::move(events)) {}
 
 PluginViews::PluginView::~PluginView() {
     if (window != 0) {
-        views.children->forget(id, window);
+        views.children.forget(id, window);
     }
 
     if (content) {
@@ -75,7 +77,7 @@ PluginViews::PluginView::~PluginView() {
 // The events of the plugin reach the node through the callback of the view, which outlives the content that holds the callback of the plugin.
 void PluginViews::PluginView::start(NativeViewMakerClient maker, const NativeViewsClient::Options& options) {
     const bool layered = mode == NativeViewsClient::Mode::Layered;
-    const NativeViewMakerClient::Request made{.id = options.id, .params = options.params, .mode = mode, .interaction = interaction, .focusable = options.focusable, .parent = layered ? views.children->getParent() : 0};
+    const NativeViewMakerClient::Request made{.id = options.id, .params = options.params, .mode = mode, .interaction = interaction, .focusable = options.focusable, .parent = layered ? views.children.getParent() : 0};
     // clang-format off
     HaylenCallback events = core::ContractCallback::make<NativeViewsClient::Event>([this](const NativeViewsClient::Event& event) {
         report(event);
@@ -91,14 +93,16 @@ void PluginViews::PluginView::start(NativeViewMakerClient maker, const NativeVie
         throw core::ContractError(HAYLEN_RESULT_FAILED, std::format("The native view \"{}\" of the plugin \"{}\" made no child window for the layered mode.", options.view, options.plugin));
     }
 
-    views.children->adopt(id, window);
+    if (views.children.adopt) {
+        views.children.adopt(id, window);
+    }
     report({.kind = NativeViewsClient::EventKind::Ready});
 }
 
 // A child window takes its place when the frame of the engine ends, together with the other children, while a picture of the `stream` mode needs no place.
 void PluginViews::PluginView::update(const NativeViewClient::Frame& frame) {
     if (window != 0) {
-        views.children->place(window, frame, interaction);
+        views.children.place(window, frame, interaction);
     }
 
     if (frame.visible != shown) {
@@ -129,7 +133,7 @@ void PluginViews::PluginView::focus(NativeViewClient::FocusEntry entry) noexcept
 
 void PluginViews::PluginView::blur() noexcept {
     if (window != 0) {
-        views.children->blur();
+        views.children.blur();
     }
 }
 

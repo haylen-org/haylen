@@ -1,5 +1,6 @@
 #include "runtime/linux/Services.hpp"
 
+#include <cstdint>
 #include <cstdlib>
 #include <memory>
 #include <span>
@@ -12,6 +13,8 @@
 #include "haylen/content/Bootstrap.hpp"
 #include "haylen/content/BundledPackage.hpp"
 #include "haylen/io/Package.hpp"
+#include "haylen/platform/NativeViewClient.hpp"
+#include "haylen/platform/NativeViewsClient.hpp"
 #include "io/CompositePackage.hpp"
 #include "platform/ClipboardService.hpp"
 #include "platform/DesktopService.hpp"
@@ -44,6 +47,7 @@
 #include "runtime/linux/System.hpp"
 #include "runtime/linux/Theme.hpp"
 #include "runtime/linux/TimeZone.hpp"
+#include "runtime/linux/X11ChildWindows.hpp"
 #include "runtime/sdl/Clipboard.hpp"
 #include "runtime/sdl/Runtime.hpp"
 #include "runtime/sdl/WindowService.hpp"
@@ -107,10 +111,21 @@ void Services::provide(RuntimePlugin& runtime, const std::shared_ptr<Accessibili
     const auto audioRoute = std::make_shared<AudioRoute>();
     runtime.provide(port::Provision::of(audioRoute));
 
-    // Wayland places a surface of another library in the window of the app only as a subsurface of the toolkit that made it, so the engine parts of plugins show their views on Linux as pictures of the stream mode.
     const auto makers = std::make_shared<NativeViewMakersService>(Process::getCurrent().getKernel().getLifetimes().getClient());
+    const auto children = std::make_shared<X11ChildWindows>();
+    // clang-format off
+    const auto pluginViews = std::make_shared<PluginViews>(makers, PluginViews::Children{
+        .getMissing = &platform::sdl::linux::Desktop::getChildWindowsMissing,
+        .getParent = &X11ChildWindows::getParent,
+        .place = [children](std::uint64_t window, const NativeViewClient::Frame& frame, NativeViewsClient::Interaction interaction) { children->place(window, frame, interaction != NativeViewsClient::Interaction::None); },
+        .forget = [children](std::uint64_t, std::uint64_t window) { children->forget(window); },
+        .blur = &X11ChildWindows::blur,
+        .commit = [children] { children->commit(); },
+        .canOverlay = [] { return false; }});
+    // clang-format on
+    runtime.addCapability(pluginViews);
     runtime.provide(port::Provision::of(makers));
-    runtime.provide(port::Provision::of(std::make_shared<PluginViews>(makers, "Linux shows the native views of plugins only as pictures of the stream mode, since Wayland places no window of a plugin inside the window of the app. Use the stream mode, whose frames the plugin draws.")));
+    runtime.provide(port::Provision::of(pluginViews));
     runtime.addObserver(std::make_unique<Languages>());
     runtime.addObserver(std::make_unique<TimeZone>());
     runtime.addObserver(std::make_unique<Battery>());

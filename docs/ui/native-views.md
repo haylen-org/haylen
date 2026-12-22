@@ -159,7 +159,7 @@ The platform shows native views through the service `haylen.platform.NativeViews
 | macOS, iOS, iPadOS, Mac Catalyst, tvOS and visionOS | Provided, with the views that the Apple parts of plugins add through `context.views`, as [Apple platforms](#apple-platforms) describes. |
 | Android | Provided, with the views that the Android parts of plugins add through `context.views()`, as [Android](#android) describes. |
 | Web | Provided, with the views that the web modules of plugins add through `context.views.add`, as [the web](#the-web) describes. |
-| Windows and Linux | Provided, with the views that the engine parts of plugins make through `haylen.platform.NativeViewMakers`, as [Windows and Linux](#windows-and-linux) describes. |
+| Windows and Linux | Provided, with the views that the engine parts of plugins make through `haylen.platform.NativeViewMakers`, as [Windows and Linux](#windows-and-linux) describes, with the `layered` mode on X11 and not on Wayland. |
 | Headless | Not provided. The tests of the engine provide views that record their frames. |
 
 ## Apple platforms
@@ -210,18 +210,22 @@ On Windows and Linux a view comes from the engine part of its plugin, whose make
 | Graphics API | Stacking | Why |
 | --- | --- | --- |
 | Direct3D 12 and Direct3D 11 | `overlays` | The overlay of each view is a child window of its own right over the child window of the view, with the same region, which shows a visual of DirectComposition that the device draws the content of the GUIs over the view into and lets every pointer through. |
-| Vulkan and OpenGL on Windows, and every API on Linux | `above` | Vulkan and OpenGL draw into no visual of DirectComposition, so nothing that the GUIs draw lies over a view. |
+| Vulkan and OpenGL on Windows, and every API on Linux | `above` | Vulkan and OpenGL draw into no visual of DirectComposition, and the X server paints a child window into its parent with its pixels as they are, never blended over the windows under it, so nothing that the GUIs draw lies over a view. |
 
-On Windows a view of the `layered` mode is a child window of the window of the app, which the plugin makes. The runtime places every child that moved once the engine finished the frame, in one batch: it gives the child the translation and the scale of the transform of its node in whole pixels, a region cut to the clip of the node with its rounded corners and without the regions where the GUI takes the pointer, and the opacity of its node as a layered window, and commits the overlays that changed with the same batch. A transparent window that Direct3D draws composes its pixels through DirectComposition without a redirection bitmap, which a child window that is not layered draws into, so every child of a view in such a window is a layered window, which keeps a bitmap of its own, and the views show over the desktop too. The children and their overlays stack in the order in which the GUIs drew their views, the first at the bottom, so a view that a GUI draws later lies over the views it drew before, with the overlay of each view between it and the next. Narrator reads the child window of a view inside the element of its node, as its last child. Linux shows the views of plugins as pictures of the `stream` mode alone. Both have these limits:
+On Windows a view of the `layered` mode is a child window of the window of the app, which the plugin makes. The runtime places every child that moved once the engine finished the frame, in one batch: it gives the child the translation and the scale of the transform of its node in whole pixels, a region cut to the clip of the node with its rounded corners and without the regions where the GUI takes the pointer, and the opacity of its node as a layered window, and commits the overlays that changed with the same batch. A transparent window that Direct3D draws composes its pixels through DirectComposition without a redirection bitmap, which a child window that is not layered draws into, so every child of a view in such a window is a layered window, which keeps a bitmap of its own, and the views show over the desktop too. The children and their overlays stack in the order in which the GUIs drew their views, the first at the bottom, so a view that a GUI draws later lies over the views it drew before, with the overlay of each view between it and the next. Narrator reads the child window of a view inside the element of its node, as its last child.
+
+On Linux with X11 a view of the `layered` mode is a child window of the X11 window of the app, which the plugin makes. The runtime places every child that moved once the engine finished the frame: it restacks the children in the order in which the GUIs drew their views, gives each child the translation and the scale of the transform of its node in whole pixels and a shape cut to the clip of the node with its rounded corners and without the regions where the GUI takes the pointer, and maps it while its node shows. A view whose interaction is `none` takes an empty input shape, so the presses over it reach the window of the app. In a Wayland session a view of the `layered` mode fails, and the views of plugins show as pictures of the `stream` mode. Both have these limits:
 
 | Limit | Why |
 | --- | --- |
-| A view of the `layered` mode on Linux fails. | Wayland places a surface of another library inside the window of an app only as a subsurface that the toolkit of that library made, so no window of a plugin joins the window of the app. |
+| A view of the `layered` mode fails in a Wayland session. | Wayland places a surface of another library inside the window of an app only as a subsurface that the toolkit of that library made, so no window of a plugin joins the window of the app. |
+| A child window on X11 shows at its full opacity while its node fades, and hides once the node is invisible. | The X server paints a child window with its pixels as they are and fades no window inside another. |
+| Orca reads no child window of a view inside the element of its node. | The tree of the app on the accessibility bus of Linux holds only the elements of the engine, and a window of another toolkit joins it only through a socket of that toolkit. |
 | A view of the `texture` mode fails. | The desktops draw the windows of plugins only into the window. |
 | With Vulkan and OpenGL nothing that the GUIs draw lies over a child window. | The child windows lie over the swapchain of the app, and only Direct3D draws into the overlays over them. |
 | The edges of a child window take no antialiasing. | A region of a window holds whole pixels. |
-| A child window takes no rotation or shear. | A window of Windows is a rectangle in whole pixels. |
-| A child window keeps every press that lands on it with `cooperative` as with `nativeFirst`, and with `none` it is disabled, so the presses over it reach the window of the app. | Windows hands the mouse to the window under it. |
+| A child window takes no rotation or shear. | A window of Windows and of X11 is a rectangle in whole pixels. |
+| A child window keeps every press that lands on it with `cooperative` as with `nativeFirst`, and with `none` the presses over it reach the window of the app. | Windows and the X server hand the mouse to the window under it. |
 
 ## The web
 

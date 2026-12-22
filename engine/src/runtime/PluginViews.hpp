@@ -2,10 +2,8 @@
 
 #include <cstdint>
 #include <functional>
-#include <map>
 #include <memory>
 #include <optional>
-#include <string>
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
@@ -21,11 +19,12 @@
 
 namespace haylen::platform {
 
-// Provides `haylen.platform.NativeViews` on the desktops with the views that the engine parts of plugins make through `haylen.platform.NativeViewMakers`. A view of the `stream` mode is a picture whose frames the plugin pushes into a video stream, and a view of the `layered` mode is a child window of the window of the app, which the platform places, clips and fades with its node through its `Children` once a frame of the engine ended. The child windows lie over the canvas of the window, so the stacking is `overlays` where the platform opens an overlay over them, and `above` elsewhere.
+// Provides `haylen.platform.NativeViews` on the desktops with the views that the engine parts of plugins make through `haylen.platform.NativeViewMakers`. A view of the `stream` mode is a picture whose frames the plugin pushes into a video stream, and a view of the `layered` mode is a child window of the window of the app, where the window system takes one, which the platform places, clips and fades with its node through its `Children` once a frame of the engine ended. The child windows lie over the canvas of the window, so the stacking is `overlays` where the platform opens an overlay over them, and `above` elsewhere.
 class PluginViews final : public NativeViewsProvider {
   public:
-    // How a platform with child windows places them, all on the frame thread: the window of the app that the children lie in, the child of a view that the plugin made, the place of a child for the frame, a child that goes away with its view, the focus that goes back to the window of the app, the places of a frame that apply together, whether the graphics API of the app draws into overlays over the children, and an overlay.
+    // How a platform places the child windows of views, all on the frame thread: why the window of the app takes no children now, such as a window system that places no window of a plugin inside it, or nothing where it takes them, the window that the children lie in, the child of a view that the plugin made, which the screen reader of a platform that reads a child inside the element of its node adopts, the place of a child for the frame, a child that goes away with its view, the focus that goes back to the window of the app, the places of a frame that apply together, whether the graphics API of the app draws into overlays over the children, and an overlay.
     struct Children {
+        std::function<std::string_view()> getMissing;
         std::function<std::uint64_t()> getParent;
         std::function<void(std::uint64_t view, std::uint64_t window)> adopt;
         std::function<void(std::uint64_t window, const NativeViewClient::Frame& frame, NativeViewsClient::Interaction interaction)> place;
@@ -37,9 +36,6 @@ class PluginViews final : public NativeViewsProvider {
     };
 
     PluginViews(std::shared_ptr<NativeViewMakersService> registry, Children value);
-
-    // A platform without child windows makes views of the `stream` mode alone, and the sentence says why.
-    PluginViews(std::shared_ptr<NativeViewMakersService> registry, std::string layeredReason);
 
     [[nodiscard]] NativeViewsClient::Stacking getStacking() noexcept override;
     [[nodiscard]] NativeOverlayClient openOverlay() override;
@@ -84,8 +80,7 @@ class PluginViews final : public NativeViewsProvider {
     };
 
     std::shared_ptr<NativeViewMakersService> makers;
-    std::optional<Children> children;
-    std::string missingChildren;
+    Children children;
     bool listening = false;
 };
 

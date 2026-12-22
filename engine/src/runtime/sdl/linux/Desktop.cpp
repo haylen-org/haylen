@@ -74,6 +74,10 @@ DesktopClient::Limits Desktop::getLimits() noexcept {
     return {};
 }
 
+std::string_view Desktop::getChildWindowsMissing() noexcept {
+    return WaylandDisplays::isSession() ? kWaylandChildWindows : std::string_view();
+}
+
 // SDL reports what a Wayland compositor tells of the window and its outputs, while X11 needs a connection of its own.
 void Desktop::watch() {
     if (!WaylandDisplays::isSession()) {
