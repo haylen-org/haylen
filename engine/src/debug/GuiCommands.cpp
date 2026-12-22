@@ -12,7 +12,10 @@
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/InteractionState.hpp"
 #include "haylen/ui/Ui.hpp"
+#include "haylen/ui/layout/LayoutStats.hpp"
+#include "haylen/ui/paint/PaintStats.hpp"
 #include "haylen/ui/style/StyleLayer.hpp"
+#include "haylen/ui/style/StyleStats.hpp"
 #include "haylen/ui/tools/GuiInspector.hpp"
 
 namespace haylen::debug {
@@ -125,6 +128,19 @@ std::string GuiCommands::describeEvents(ui::Ui& ui) {
         appendLine(text, std::format("Frame {}: {} \"{}\"{} reported \"{}\" {}", event.frame, event.kind, event.node, item, event.name, event.value.dump()));
     }
 
+    return text;
+}
+
+// One line for each counter of the last frame: the layout with the reasons that laid subtrees out again, the style and the paint.
+std::string GuiCommands::describeCounters(ui::Ui& ui) {
+    const ui::Context& context = ui.getContext();
+    const ui::LayoutStats& layout = context.getLastLayoutStats();
+    const ui::StyleStats& style = context.getLastStyleStats();
+    const ui::PaintStats& paint = context.getLastPaintStats();
+    std::string text = std::format("Layout: {} measures, {} from the cache, {} arranges.", layout.measures, layout.cacheHits, layout.arranges);
+    appendLine(text, std::format("Layout again: {} for an area, {} for the environment, {} for a change of a node.", layout.roots.area, layout.roots.environment, layout.roots.change));
+    appendLine(text, std::format("Style: {} changes, {} resolves, {} from the cache.", style.changes, style.resolves, style.cacheHits));
+    appendLine(text, std::format("Paint: {} records, {} kept, {} highlights.", paint.records, paint.kept, paint.highlights));
     return text;
 }
 

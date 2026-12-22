@@ -815,6 +815,9 @@ void DebugPlugin::addBuiltInCommands(core::Engine& engine) {
         ui.getContext().getInspector().setInspecting(arguments[0].get<bool>());
         return std::string(arguments[0].get<bool>() ? "The log of the events is on." : "The log of the events is off.");
     }}));
+    builtInCommands.push_back(console.addCommand({.name = "guiCounters", .help = "Shows how many nodes measured, arranged, resolved their style and painted again in the last frame.", .parameters = {}, .handler = [&engine](const core::Json&) {
+        return debug::GuiCommands::describeCounters(engine.getService<ui::Ui>());
+    }}));
     builtInCommands.push_back(console.addCommand({.name = "layoutBounds", .help = "Draws the bounds, the margins, the paddings and the clips of the nodes of every GUI, or switches them when the line leaves the state out.", .parameters = {{.kind = Kind::Boolean, .optional = true}}, .handler = [&engine](const core::Json& arguments) {
         ui::GuiInspector& inspector = engine.getService<ui::Ui>().getContext().getInspector();
         inspector.setLayoutBoundsVisible(arguments.empty() ? !inspector.isLayoutBoundsVisible() : arguments[0].get<bool>());

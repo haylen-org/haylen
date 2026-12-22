@@ -9,7 +9,7 @@ class Ui;
 
 namespace haylen::debug {
 
-// The texts of the console commands that inspect the GUIs of the app: the tree of every mounted GUI with the place, the states and the paint records of its nodes, the style of a node with the layer that gave each value, the path of the focus with the targets that the search of the focus sees, and the log of the events of the nodes.
+// The texts of the console commands that inspect the GUIs of the app: the tree of every mounted GUI with the place, the states and the paint records of its nodes, the style of a node with the layer that gave each value, the path of the focus with the targets that the search of the focus sees, the log of the events of the nodes, and the counters of the layout, the style and the paint of the last frame.
 class GuiCommands final {
   public:
     GuiCommands() = delete;
@@ -19,6 +19,7 @@ class GuiCommands final {
     [[nodiscard]] static std::string describeStyle(ui::Ui& ui, std::string_view id);
     [[nodiscard]] static std::string describeFocus(ui::Ui& ui);
     [[nodiscard]] static std::string describeEvents(ui::Ui& ui);
+    [[nodiscard]] static std::string describeCounters(ui::Ui& ui);
 
   private:
     static void appendLine(std::string& text, std::string_view line);
