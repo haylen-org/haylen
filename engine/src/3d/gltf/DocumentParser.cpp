@@ -534,16 +534,16 @@ void DocumentParser::readTextures() {
         // The image of the extension of WebP textures and of KTX2 textures must be an image of the file.
         for (const FormatNames::ImageSource& kind : FormatNames::kImageSources) {
             const std::string extension(kind.extension);
-            const core::Json* source = texture.extensions.is_object() && texture.extensions.contains(extension) ? &texture.extensions.at(extension) : nullptr;
-            if (source == nullptr) {
+            const core::Json* image = texture.extensions.is_object() && texture.extensions.contains(extension) ? &texture.extensions.at(extension) : nullptr;
+            if (image == nullptr) {
                 continue;
             }
 
-            if (!source->is_object()) {
+            if (!image->is_object()) {
                 wrongType(extension, owner, "an object");
             }
 
-            (void)readIndex(*source, "source", "the " + std::string(kind.format) + " image of " + owner, counts.images, "image");
+            (void)readIndex(*image, "source", "the " + std::string(kind.format) + " image of " + owner, counts.images, "image");
         }
 
         document.textures.push_back(std::move(texture));
