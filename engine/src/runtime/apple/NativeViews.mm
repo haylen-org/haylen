@@ -6,8 +6,8 @@
 
 #import <QuartzCore/CATransaction.h>
 
+#include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
-#include "runtime/NativeWindow.hpp"
 #import "runtime/apple/Bridge.hpp"
 #import "runtime/apple/Strings.hpp"
 
@@ -18,22 +18,30 @@ NativeViewsClient::Stacking NativeViews::getStacking() noexcept {
     return NativeViewsClient::Stacking::Overlays;
 }
 
-NativeOverlayClient NativeViews::openOverlay() {
+NativeOverlayClient NativeViews::openOverlay(std::uint32_t output) {
+    HaylenNativeViewsLayer* holder = getLayer(output);
     HaylenNativeOverlayView* view = [[HaylenNativeOverlayView alloc] initWithFrame:CGRectZero];
-    auto* overlay = new HostOverlay(*this, view);
+    auto* overlay = new HostOverlay(*this, holder, view);
     return overlay->getClient();
 }
 
 // The host asks the factory of the plugin after the call returns, so a view without a factory reports its failure through its events. UIKit and AppKit draw the views of the system only into the window, so a picture of a view is a view of the `stream` mode, whose frames the plugin draws.
 NativeViewClient NativeViews::create(HaylenCallback events, const NativeViewsClient::Options& options) {
     if (options.mode == NativeViewsClient::Mode::Texture) {
+        const core::ContractCallback held(events);
         throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "UIKit and AppKit draw the views of the system only into the window, so Apple platforms show a view as a picture only in the \"stream\" mode, whose frames the plugin draws.");
+    }
+
+    HaylenNativeViewsLayer* holder = findLayer(options.output);
+    if (holder == nil) {
+        const core::ContractCallback held(events);
+        throw core::ContractError(HAYLEN_RESULT_FAILED, kWindowMissing);
     }
 
     NSString* plugin = Strings::toNSString(options.plugin);
     NSString* name = Strings::toNSString(options.view);
-    HaylenNativeViewHost* host = [[HaylenNativeViewHost alloc] initWithOptions:options events:events layer:layer];
-    [layer addHost:host];
+    HaylenNativeViewHost* host = [[HaylenNativeViewHost alloc] initWithOptions:options events:events layer:holder];
+    [holder addHost:host];
     [host startWithFactory:factories[@[ plugin, name ]] plugin:plugin name:name];
     auto* view = new HostView(*this, host);
     return view->getClient();
@@ -58,6 +66,56 @@ void NativeViews::attach(NSView* content) {
 void NativeViews::attach(UIView* content) {
 #endif
     [layer attachToView:content];
+}
+
+#if TARGET_OS_OSX
+void NativeViews::attachOutput(std::uint32_t output, NSView* content) {
+#else
+void NativeViews::attachOutput(std::uint32_t output, UIView* content) {
+#endif
+    HaylenNativeViewsLayer* attached = findLayer(output);
+    if (attached != nil && attached.content == content) {
+        return;
+    }
+
+    detachOutput(output);
+    HaylenNativeViewsLayer* outputLayer = [[HaylenNativeViewsLayer alloc] initWithFrame:CGRectZero];
+    outputLayer.output = YES;
+    [outputLayer attachToView:content];
+    outputs.push_back({.output = output, .layer = outputLayer});
+}
+
+void NativeViews::detachOutput(std::uint32_t output) {
+    const auto found = std::ranges::find(outputs, output, &OutputLayer::output);
+    if (found == outputs.end()) {
+        return;
+    }
+
+    HaylenNativeViewsLayer* closing = found->layer;
+    outputs.erase(found);
+    for (HaylenNativeViewHost* host in [closing allHosts]) {
+        [host closeWithOutput];
+    }
+
+    [closing removeFromSuperview];
+}
+
+HaylenNativeViewsLayer* NativeViews::findLayer(std::uint32_t output) const noexcept {
+    if (output == 0) {
+        return layer;
+    }
+
+    const auto found = std::ranges::find(outputs, output, &OutputLayer::output);
+    return found != outputs.end() ? found->layer : nil;
+}
+
+HaylenNativeViewsLayer* NativeViews::getLayer(std::uint32_t output) const {
+    HaylenNativeViewsLayer* found = findLayer(output);
+    if (found == nil) {
+        throw core::ContractError(HAYLEN_RESULT_FAILED, kWindowMissing);
+    }
+
+    return found;
 }
 
 // A transaction that the frame opens before the first change of the window holds every change of the frame, also the ones that the hosts gather in transactions of their own, which nest in it.
@@ -137,16 +195,16 @@ NSMutableDictionary<NSString*, id>* NativeViews::HostView::describe(const Native
     return [NSMutableDictionary dictionaryWithDictionary:@{@"shift" : @(held.shift), @"control" : @(held.control), @"alt" : @(held.alt), @"super" : @(held.super)}];
 }
 
-NativeViews::HostOverlay::HostOverlay(NativeViews& owner, HaylenNativeOverlayView* value) : views(owner), view(value) {}
+NativeViews::HostOverlay::HostOverlay(NativeViews& owner, HaylenNativeViewsLayer* holder, HaylenNativeOverlayView* value) : views(owner), layer(holder), view(value) {}
 
 NativeViews::HostOverlay::~HostOverlay() {
-    [views.getLayer() removeChild:view];
+    [layer removeChild:view];
 }
 
 // The overlay spans the whole pixels of its rectangle, and its drawable takes one pixel for each pixel of the window, so it lies in the layer right over the view of its layer.
 void NativeViews::HostOverlay::update(const NativeOverlayClient::Frame& frame) {
     views.openTransaction();
-    const CGFloat scale = NativeWindow::getScale();
+    const CGFloat scale = [layer pixelsPerPoint];
     if (frame.visible) {
         width = std::max(1, static_cast<std::int32_t>(std::lround(frame.rect.width)));
         height = std::max(1, static_cast<std::int32_t>(std::lround(frame.rect.height)));
@@ -154,7 +212,7 @@ void NativeViews::HostOverlay::update(const NativeOverlayClient::Frame& frame) {
     }
 
     view.hidden = !frame.visible;
-    [views.getLayer() placeChild:view order:(static_cast<std::uint64_t>(frame.layer) * 2) + 1];
+    [layer placeChild:view order:(static_cast<std::uint64_t>(frame.layer) * 2) + 1];
 }
 
 GpuSurface NativeViews::HostOverlay::getSurface() noexcept {

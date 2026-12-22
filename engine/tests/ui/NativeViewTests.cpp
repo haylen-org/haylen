@@ -19,6 +19,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/gpu/Surface.hpp"
 #include "haylen/graphics/BlendMode.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/Key.hpp"
@@ -30,12 +31,16 @@
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/NativeViewClient.hpp"
 #include "haylen/platform/NativeViewsClient.hpp"
+#include "haylen/platform/Output.hpp"
+#include "haylen/platform/Outputs.hpp"
 #include "haylen/platform/PlatformPlugin.hpp"
 #include "haylen/platform/PluginStreams.hpp"
 #include "haylen/platform/VideoStream.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Gui.hpp"
+#include "haylen/ui/Surface.hpp"
 #include "haylen/ui/Ui.hpp"
+#include "haylen/ui/input/PointerEvent.hpp"
 #include "haylen/ui/layers/Layer.hpp"
 #include "haylen/ui/native/NativeView.hpp"
 #include "haylen/ui/paint/DrawList.hpp"
@@ -510,6 +515,71 @@ TEST_F(NativeViewTest, ScrollsAListOfViewsWithoutAllocating) {
     // clang-format on
     const std::size_t labels = measure(R"({"kind": "label", "text": "Row", "height": 80})");
     EXPECT_EQ(measure(R"({"kind": "nativeView", "plugin": "maps", "view": "map", "height": 80})"), labels);
+}
+
+// A GUI on an output shows its views in the window of the output, in the pixels of its target, with the content over a view in an overlay of that window.
+TEST_F(NativeViewTest, ShowsTheViewsOfAGuiOnAnOutputInTheWindowOfTheOutput) {
+    getFixture().device().setDisplays({
+        {.id = "main-id", .name = "main", .bounds = {0.0F, 0.0F, 1920.0F, 1080.0F}, .workArea = {0.0F, 0.0F, 1920.0F, 1080.0F}, .scale = 1.0F, .refreshRate = 60.0F, .primary = true},
+        {.id = "side-id", .name = "side", .bounds = {1920.0F, 0.0F, 1600.0F, 900.0F}, .workArea = {1920.0F, 0.0F, 1600.0F, 900.0F}, .scale = 2.0F, .refreshRate = 60.0F},
+    });
+    getEngine().handleEvent({.type = platform::Event::Type::DisplaysChanged});
+    const std::shared_ptr<platform::Output> output = getEngine().getOutputs().open("side-id", {.fullscreen = false, .size = {800.0F, 450.0F}});
+    getFixture().device().setOutputReport(output->getId(), {.surface = gpu::Surface{.size = {.width = 1600, .height = 900, .windowWidth = 1600, .windowHeight = 900}}, .scale = 2.0F});
+    getEngine().handleEvent({.type = platform::Event::Type::OutputChanged, .output = output->getId()});
+    frames();
+    ASSERT_EQ(output->getState(), platform::Output::State::Shown);
+
+    const std::shared_ptr<Gui> screen = mount(std::string(R"({"kind": "column", "children": [)") + kMap + "]}");
+    const std::shared_ptr<Surface> surface = getUi().createSurface(output);
+    const std::shared_ptr<Gui> gui = getUi().createGui(core::Json::parse(std::string(R"({"kind": "stack", "children": [)") + kMap + R"(, {"kind": "label", "text": "Over the map"}]})"));
+    getUi().mount(gui, *surface);
+    frames(2);
+
+    const test::RecordingNativeViews::View& view = getViews().getLast();
+    EXPECT_EQ(view.getOutput(), output->getId());
+    EXPECT_NE(getViewId(*gui, "map"), getViewId(*screen, "map"));
+    const math::Rect2D bounds = getBounds(*gui, "map");
+    EXPECT_EQ(view.getFrame().rect, (math::Rect2D{bounds.x * 2.0F, bounds.y * 2.0F, bounds.width * 2.0F, bounds.height * 2.0F}));
+    const auto overlay = std::ranges::find_if(getViews().getOverlays(), [&](const auto& opened) { return opened->getOutput() == output->getId(); });
+    ASSERT_NE(overlay, getViews().getOverlays().end());
+    EXPECT_TRUE((*overlay)->getFrame().visible);
+
+    // The view hides once its GUI leaves the surface of the closed output.
+    getEngine().getOutputs().close(*output);
+    frames(2);
+    EXPECT_FALSE(view.getFrame().visible);
+}
+
+// A render target lies in no window, so its GUIs show a view as the picture of its stream, and a view of the `layered` mode fails with the sentence that says so.
+TEST_F(NativeViewTest, ShowsTheViewsOfAGuiInARenderTargetOnlyAsPictures) {
+    getViews().addView("camera");
+    const std::shared_ptr<platform::VideoStream> stream = getEngine().getService<platform::PlatformPlugin>().getStreams().openVideo("maps", "camera", platform::VideoStream::Format::Rgba8, 0, 0);
+    const std::vector<std::byte> pixels(4U * 4U * 4U, std::byte{255});
+    stream->push(pixels.data(), 4, 4, 16, 0.0);
+    const std::shared_ptr<Surface> surface = getUi().createSurface({.width = 400, .height = 200, .scale = 2.0F});
+    const std::shared_ptr<Gui> gui = getUi().createGui(core::Json::parse(std::string(R"({"kind": "column", "children": [)") + kMap + R"(, {"kind": "nativeView", "id": "camera", "plugin": "maps", "view": "camera", "mode": "stream", "width": 100, "height": 50, "children": [{"kind": "label", "text": "Starting"}]}]})"));
+    getUi().mount(gui, *surface);
+    frames(3);
+
+    EXPECT_NE(findLastEvent("failed").value.at("message").get<std::string>().find("shows a native view only as a picture"), std::string::npos);
+    EXPECT_FALSE(getViewId(*gui, "map").has_value());
+    const test::RecordingNativeViews::View& view = getViews().getLast();
+    EXPECT_EQ(view.getView(), "camera");
+    EXPECT_EQ(view.getOutput(), 0U);
+    EXPECT_EQ(findLastEvent("ready").id, "camera");
+    const math::Rect2D bounds = getBounds(*gui, "camera");
+    EXPECT_EQ(view.getFrame().rect, (math::Rect2D{bounds.x * 2.0F, bounds.y * 2.0F, bounds.width * 2.0F, bounds.height * 2.0F}));
+
+    for (const PointerEvent::Kind kind : {PointerEvent::Kind::Down, PointerEvent::Kind::Up}) {
+        surface->pointer({.kind = kind, .position = bounds.getCenter()});
+        frames();
+    }
+
+    ASSERT_FALSE(view.getPointers().empty());
+    EXPECT_EQ(view.getPointers().front().kind, platform::NativeViewClient::PointerKind::Down);
+    EXPECT_NEAR(view.getPointers().front().position.x, bounds.width, 1.0F);
+    EXPECT_NEAR(view.getPointers().front().position.y, bounds.height, 1.0F);
 }
 
 } // namespace haylen::ui

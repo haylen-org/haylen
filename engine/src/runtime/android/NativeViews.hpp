@@ -36,7 +36,7 @@ class NativeViews final : public NativeViewsProvider {
     NativeViews(std::shared_ptr<Jni> value, std::shared_ptr<Runtime> owner);
 
     [[nodiscard]] NativeViewsClient::Stacking getStacking() noexcept override;
-    [[nodiscard]] NativeOverlayClient openOverlay() override;
+    [[nodiscard]] NativeOverlayClient openOverlay(std::uint32_t output) override;
     [[nodiscard]] NativeViewClient create(HaylenCallback events, const NativeViewsClient::Options& options) override;
 
     // Takes what a view told the engine from any thread, as `HaylenNativeViews.nativeEvent` hands it, which reaches the view once the frame ends.

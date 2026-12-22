@@ -32,9 +32,18 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)attachToView:(UIView*)host;
 #endif
 
+// Whether the layer lies in the window of an output, whose render target takes every pixel of the window, while the layer of the window of the app takes the pixels of its drawable.
+@property(nonatomic) BOOL output;
+
+// The framebuffer pixels in a point of the window, which the frames of the views take.
+- (CGFloat)pixelsPerPoint;
+
 - (void)addHost:(HaylenNativeViewHost*)host;
 - (void)removeHost:(HaylenNativeViewHost*)host;
 - (nullable HaylenNativeViewHost*)findHost:(std::uint64_t)identifier;
+
+// The hosts of the layer, in no order, as a copy, so the caller may remove them while it walks them.
+- (NSArray<HaylenNativeViewHost*>*)allHosts;
 
 // Places a host or the view of an overlay among the other children by its order, moving it only when the order changed.
 #if TARGET_OS_OSX

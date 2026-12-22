@@ -10,12 +10,20 @@ import android.widget.FrameLayout;
 final class HaylenNativeOverlay {
     private final SurfaceTexture texture;
     private final Surface surface;
+    private final int output;
+    private HaylenNativeViewsLayer layer;
     private TextureView view;
     private int order;
 
-    HaylenNativeOverlay(SurfaceTexture texture, Surface surface) {
+    HaylenNativeOverlay(SurfaceTexture texture, Surface surface, int shownOn) {
         this.texture = texture;
         this.surface = surface;
+        output = shownOn;
+    }
+
+    // The output whose window shows the overlay, or 0 for the window of the app.
+    int getOutput() {
+        return output;
     }
 
     int getOrder() {
@@ -26,12 +34,13 @@ final class HaylenNativeOverlay {
         return view;
     }
 
-    void attach(HaylenNativeViewsLayer layer) {
-        if (layer == null) {
+    void attach(HaylenNativeViewsLayer value) {
+        if (value == null) {
             return;
         }
 
-        view = new TextureView(layer.getActivity());
+        layer = value;
+        view = new TextureView(layer.getContext());
         view.setOpaque(false);
         view.setSurfaceTextureListener(new Listener());
         view.setSurfaceTexture(texture);
@@ -41,6 +50,7 @@ final class HaylenNativeOverlay {
     }
 
     void detach() {
+        layer = null;
         view = null;
     }
 
@@ -51,8 +61,7 @@ final class HaylenNativeOverlay {
             return;
         }
 
-        HaylenNativeViewsLayer layer = HaylenNativeViews.layer();
-        float scale = layer == null ? 1.0F : layer.getScale();
+        float scale = layer.getScale();
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(Math.round(width / scale), Math.round(height / scale));
         params.leftMargin = Math.round(left / scale);
         params.topMargin = Math.round(top / scale);
@@ -63,10 +72,7 @@ final class HaylenNativeOverlay {
     // The engine lets go of the overlay once its GPU device let go of the surface, so the texture ends with it.
     void release() {
         if (view != null) {
-            HaylenNativeViewsLayer layer = HaylenNativeViews.layer();
-            if (layer != null) {
-                layer.removeOverlay(this);
-            }
+            layer.removeOverlay(this);
         }
 
         surface.release();

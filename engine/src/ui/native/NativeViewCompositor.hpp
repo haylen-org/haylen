@@ -62,7 +62,20 @@ class NativeViewCompositor final {
         Backend::Cut cut;
     };
 
-    NativeViewCompositor(core::Engine& owner, platform::NativeViewsClient service);
+    // Where the views of the compositor show: the window of the app, the window of an output, which its render target fills, or a render target that the app shows itself, which shows a view only as a picture.
+    struct Destination {
+        enum class Kind : std::uint8_t {
+            Window,
+            Output,
+            Target,
+        };
+
+        Kind kind = Kind::Window;
+        std::uint32_t output = 0;
+    };
+
+    // Makes the compositor of one destination, which numbers its views from the counter that every compositor of the UI shares, so the bridge names each view of the app by a number of its own.
+    NativeViewCompositor(core::Engine& owner, platform::NativeViewsClient service, Destination shown, std::uint64_t& numbers);
     ~NativeViewCompositor();
 
     NativeViewCompositor(const NativeViewCompositor&) = delete;
@@ -78,7 +91,7 @@ class NativeViewCompositor final {
         return stacking;
     }
 
-    // Asks the platform for a view with the next number of the UI, which throws the failure of the platform.
+    // Asks the platform for a view with the next number of the UI, which throws the failure of the platform, or a view of the `layered` mode that the destination cannot show.
     [[nodiscard]] std::shared_ptr<PlatformView> create(PlatformView::Request request, std::string_view params);
 
     // The texture of the frames of a video stream of a plugin, which the engine uploads at the start of every frame from then on, or nothing when the plugin has not opened the stream.
@@ -147,11 +160,12 @@ class NativeViewCompositor final {
 
     core::Engine& engine;
     platform::NativeViewsClient views;
+    Destination destination;
+    std::uint64_t& nextId;
     platform::NativeViewsClient::Stacking stacking = platform::NativeViewsClient::Stacking::Overlays;
     bool logsCovers;
     bool overlaysFailed = false;
     std::vector<Overlay> overlays;
-    std::uint64_t nextId = 1;
     Mapping mapping;
     std::vector<Noted> lists;
     std::vector<math::Rect2D> layerCovers;

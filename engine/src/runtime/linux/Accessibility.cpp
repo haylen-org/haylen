@@ -192,9 +192,9 @@ void Accessibility::update(Frame& frame, const std::shared_ptr<const Accessibili
         announceChild(frame, change);
     }
 
-    // A view moves into another element only when the elements of the window of the app change their children or the view that one of them shows.
+    // A view moves into another element only when the elements of a window change their children or the view that one of them shows.
     const bool viewsMoved = std::ranges::any_of(report.properties, [](const ToldElements::PropertyChange& change) { return change.before.nativeView != change.after.nativeView; });
-    if (frame.output == 0 && (!report.children.empty() || viewsMoved)) {
+    if (!report.children.empty() || viewsMoved) {
         embedPlugs();
     }
 
@@ -261,51 +261,65 @@ void Accessibility::removePlug(std::uint64_t view) {
 
     const Plug& plug = found->second;
     if (bus != nullptr && plug.socket != 0) {
-        emit({.kind = Object::Kind::Element, .id = plug.socket}, kObjectEvents, "ChildrenChanged", "remove", 0, 0, newReference(plug));
+        emit({.kind = Object::Kind::Element, .id = plug.socket, .output = plug.output}, kObjectEvents, "ChildrenChanged", "remove", 0, 0, newReference(plug));
     }
 
     plugs.erase(found);
 }
 
-// Each tree joins the element that shows its view, and the root of the tree hears that element through the method `Embedded` of AT-SPI, so its parent leads back into the GUI, as the socket of ATK tells its plug.
+// Each tree joins the element that shows its view in the window of the app or of an output, and the root of the tree hears that element through the method `Embedded` of AT-SPI, so its parent leads back into the GUI, as the socket of ATK tells its plug.
 void Accessibility::embedPlugs() {
     if (bus == nullptr || plugs.empty()) {
         return;
     }
 
-    std::unordered_map<std::uint64_t, std::uint64_t> sockets;
-    std::vector<std::uint64_t> pending = app.elements != nullptr ? app.elements->getChildren(0) : std::vector<std::uint64_t>();
-    while (!pending.empty()) {
-        const std::uint64_t id = pending.back();
-        pending.pop_back();
-        const std::optional<AccessibilityElement> element = findElement({.kind = Object::Kind::Element, .id = id});
-        if (element && element->nativeView != 0) {
-            sockets[element->nativeView] = id;
-        }
-
-        const std::vector<std::uint64_t> children = app.elements->getChildren(id);
-        pending.insert(pending.end(), children.begin(), children.end());
+    std::unordered_map<std::uint64_t, Object> sockets;
+    findSockets(app, sockets);
+    for (const Frame& frame : outputs) {
+        findSockets(frame, sockets);
     }
 
     for (auto& [view, plug] : plugs) {
         const auto found = sockets.find(view);
-        const std::uint64_t socket = found != sockets.end() ? found->second : 0;
-        if (socket == plug.socket) {
+        const Object socket = found != sockets.end() ? found->second : Object{.kind = Object::Kind::Element};
+        if (socket.id == plug.socket && socket.output == plug.output) {
             continue;
         }
 
-        if (plug.socket != 0 && findElement({.kind = Object::Kind::Element, .id = plug.socket})) {
-            emit({.kind = Object::Kind::Element, .id = plug.socket}, kObjectEvents, "ChildrenChanged", "remove", 0, 0, newReference(plug));
+        if (plug.socket != 0 && findElement({.kind = Object::Kind::Element, .id = plug.socket, .output = plug.output})) {
+            emit({.kind = Object::Kind::Element, .id = plug.socket, .output = plug.output}, kObjectEvents, "ChildrenChanged", "remove", 0, 0, newReference(plug));
         }
 
-        plug.socket = socket;
-        if (socket == 0) {
+        plug.socket = socket.id;
+        plug.output = socket.output;
+        if (socket.id == 0) {
             continue;
         }
 
-        const Object element{.kind = Object::Kind::Element, .id = socket};
+        const Object& element = socket;
         call(bus, plug.name.c_str(), plug.path.c_str(), kSocket, "Embedded", newVariant("(s)", getPath(element).c_str()), nullptr, 0, kTimeoutMilliseconds, nullptr, nullptr, nullptr);
         emit(element, kObjectEvents, "ChildrenChanged", "add", 0, 0, newReference(plug));
+    }
+}
+
+// The elements of one window that show native views, by their views.
+void Accessibility::findSockets(const Frame& frame, std::unordered_map<std::uint64_t, Object>& sockets) const {
+    if (frame.elements == nullptr) {
+        return;
+    }
+
+    std::vector<std::uint64_t> pending = frame.elements->getChildren(0);
+    while (!pending.empty()) {
+        const std::uint64_t id = pending.back();
+        pending.pop_back();
+        const Object object{.kind = Object::Kind::Element, .id = id, .output = frame.output};
+        const std::optional<AccessibilityElement> element = findElement(object);
+        if (element && element->nativeView != 0) {
+            sockets[element->nativeView] = object;
+        }
+
+        const std::vector<std::uint64_t> children = frame.elements->getChildren(id);
+        pending.insert(pending.end(), children.begin(), children.end());
     }
 }
 
@@ -1018,7 +1032,7 @@ void* Accessibility::newReference(const Plug& plug) const {
 
 // The tree of the view that an element shows, which takes the place of the children of the element.
 const Accessibility::Plug* Accessibility::findPlug(const Object& object) const {
-    const std::optional<AccessibilityElement> element = object.output == 0 ? findElement(object) : std::nullopt;
+    const std::optional<AccessibilityElement> element = findElement(object);
     if (!element || element->nativeView == 0) {
         return nullptr;
     }

@@ -3,6 +3,7 @@ package dev.haylen;
 import android.graphics.SurfaceTexture;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.SparseArray;
 import android.view.Surface;
 import android.view.View;
 import dev.haylen.plugin.HaylenConnection;
@@ -14,7 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
-// The native views that the `nativeView` nodes of the GUIs show, which the engine makes, places, feeds and ends on the frame thread, and which live on the main thread in the layer of the activity over the surface of the app. Every call of a frame joins one batch, which the main thread applies together once the frame ended, so the views of a frame move together. What a view tells the engine goes back through `nativeEvent` from any thread.
+// The native views that the `nativeView` nodes of the GUIs show, which the engine makes, places, feeds and ends on the frame thread, and which live on the main thread in the layer of the window that shows their GUI, the activity or the presentation of an output, over the surface of that window. Every call of a frame joins one batch, which the main thread applies together once the frame ended, so the views of a frame move together. What a view tells the engine goes back through `nativeEvent` from any thread.
 final class HaylenNativeViews {
     // The kinds of `NativeViewsClient::EventKind`, in its order.
     static final int READY = 0;
@@ -38,6 +39,7 @@ final class HaylenNativeViews {
     // Only the main thread reaches these.
     private static final Map<Long, HaylenNativeViewHost> hosts = new HashMap<>();
     private static final Map<Long, HaylenNativeOverlay> overlays = new HashMap<>();
+    private static final SparseArray<HaylenNativeViewsLayer> outputLayers = new SparseArray<>();
     private static HaylenNativeViewsLayer layer;
 
     private HaylenNativeViews() {}
@@ -69,7 +71,9 @@ final class HaylenNativeViews {
     static void attach(HaylenActivity activity) {
         layer = new HaylenNativeViewsLayer(activity);
         for (HaylenNativeOverlay overlay : overlays.values()) {
-            overlay.attach(layer);
+            if (overlay.getOutput() == 0) {
+                overlay.attach(layer);
+            }
         }
     }
 
@@ -79,18 +83,54 @@ final class HaylenNativeViews {
         }
 
         for (HaylenNativeViewHost host : new ArrayList<>(hosts.values())) {
-            host.fail("The activity that showed the native view went away, so the view went with its window.");
+            if (host.getLayer() == layer) {
+                host.fail("The activity that showed the native view went away, so the view went with its window.");
+            }
         }
 
         for (HaylenNativeOverlay overlay : overlays.values()) {
-            overlay.detach();
+            if (overlay.getOutput() == 0) {
+                overlay.detach();
+            }
         }
 
         layer = null;
     }
 
-    static HaylenNativeViewsLayer layer() {
-        return layer;
+    // The presentation of an output lays a layer right over its surface once it shows, and the views of an output that closes fail, since their views belong to its window.
+    static void attachOutput(int output, View surface, HaylenAccessibilityTree tree) {
+        HaylenNativeViewsLayer shown = new HaylenNativeViewsLayer(surface, tree);
+        outputLayers.put(output, shown);
+        for (HaylenNativeOverlay overlay : overlays.values()) {
+            if (overlay.getOutput() == output) {
+                overlay.attach(shown);
+            }
+        }
+    }
+
+    static void detachOutput(int output) {
+        HaylenNativeViewsLayer shown = outputLayers.get(output);
+        if (shown == null) {
+            return;
+        }
+
+        outputLayers.remove(output);
+        for (HaylenNativeViewHost host : new ArrayList<>(hosts.values())) {
+            if (host.getLayer() == shown) {
+                host.fail("The output that showed the native view closed, so the view went with its window.");
+            }
+        }
+
+        for (HaylenNativeOverlay overlay : overlays.values()) {
+            if (overlay.getOutput() == output) {
+                overlay.detach();
+            }
+        }
+    }
+
+    // The layer of the window of the app for the output 0, or of the window of an output.
+    private static HaylenNativeViewsLayer findLayer(int output) {
+        return output == 0 ? layer : outputLayers.get(output);
     }
 
     static HaylenNativeViewHost findHost(long id) {
@@ -101,21 +141,23 @@ final class HaylenNativeViews {
         hosts.remove(id);
     }
 
-    static void create(long id, byte[] plugin, byte[] view, byte[] params, int mode, int interaction, boolean focusable) {
+    // Makes a view in the window of the output that shows its GUI, or of the app for the output 0.
+    static void create(long id, byte[] plugin, byte[] view, byte[] params, int mode, int interaction, boolean focusable, int output) {
         String pluginId = text(plugin);
         String name = text(view);
         String json = text(params);
         queue(() -> {
-            HaylenActivity activity = layer == null ? null : layer.getActivity();
-            HaylenRuntimeViewRequest request = new HaylenRuntimeViewRequest(id, pluginId, name, json, MODES[mode], INTERACTIONS[interaction], focusable, activity);
-            if (activity == null) {
-                request.fail("No activity shows the app, so the native view \"" + request.name() + "\" of the plugin \"" + request.plugin() + "\" has no window to show in.");
+            HaylenNativeViewsLayer shown = findLayer(output);
+            HaylenRuntimeViewRequest request = new HaylenRuntimeViewRequest(id, pluginId, name, json, MODES[mode], INTERACTIONS[interaction], focusable, shown);
+            if (shown == null) {
+                String window = output == 0 ? "No activity shows the app" : "The output of its GUI shows no window";
+                request.fail(window + ", so the native view \"" + request.name() + "\" of the plugin \"" + request.plugin() + "\" has no window to show in.");
                 return;
             }
 
-            HaylenNativeViewHost host = new HaylenNativeViewHost(request, activity);
+            HaylenNativeViewHost host = new HaylenNativeViewHost(request, shown);
             hosts.put(id, host);
-            host.start(layer);
+            host.start();
         });
     }
 
@@ -158,14 +200,14 @@ final class HaylenNativeViews {
     }
 
     // Opens the overlay on the frame thread, whose surface reaches the engine through `nativeOverlaySurface` before the call returns, so the GPU device draws into it from the first frame while the main thread lays its view out.
-    static void openOverlay(long id) {
+    static void openOverlay(long id, int output) {
         SurfaceTexture texture = new SurfaceTexture(false);
         Surface surface = new Surface(texture);
         nativeOverlaySurface(surface);
         queue(() -> {
-            HaylenNativeOverlay overlay = new HaylenNativeOverlay(texture, surface);
+            HaylenNativeOverlay overlay = new HaylenNativeOverlay(texture, surface, output);
             overlays.put(id, overlay);
-            overlay.attach(layer);
+            overlay.attach(findLayer(output));
         });
     }
 
@@ -211,6 +253,10 @@ final class HaylenNativeViews {
 
             if (layer != null) {
                 layer.order();
+            }
+
+            for (int index = 0; index < outputLayers.size(); ++index) {
+                outputLayers.valueAt(index).order();
             }
 
             if (transaction != null) {

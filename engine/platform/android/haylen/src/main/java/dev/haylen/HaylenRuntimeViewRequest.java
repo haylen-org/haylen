@@ -17,11 +17,11 @@ final class HaylenRuntimeViewRequest implements HaylenViewRequest {
     private final String mode;
     private final String interaction;
     private final boolean focusable;
-    private final Context context;
+    private final HaylenNativeViewsLayer layer;
     private volatile boolean ended;
     private volatile boolean failed;
 
-    HaylenRuntimeViewRequest(long id, String plugin, String name, String params, String mode, String interaction, boolean focusable, Context context) {
+    HaylenRuntimeViewRequest(long id, String plugin, String name, String params, String mode, String interaction, boolean focusable, HaylenNativeViewsLayer shownIn) {
         this.id = id;
         this.plugin = plugin;
         this.name = name;
@@ -29,7 +29,7 @@ final class HaylenRuntimeViewRequest implements HaylenViewRequest {
         this.mode = mode;
         this.interaction = interaction;
         this.focusable = focusable;
-        this.context = context;
+        layer = shownIn;
     }
 
     String plugin() {
@@ -75,7 +75,7 @@ final class HaylenRuntimeViewRequest implements HaylenViewRequest {
 
     @Override
     public Context context() {
-        return context;
+        return layer.getContext();
     }
 
     @Override
@@ -96,8 +96,7 @@ final class HaylenRuntimeViewRequest implements HaylenViewRequest {
 
     @Override
     public void setPreferredSize(int width, int height) {
-        HaylenNativeViewsLayer layer = HaylenNativeViews.layer();
-        float scale = layer == null ? 1.0F : layer.getScale();
+        float scale = layer.getScale();
         report(HaylenNativeViews.PREFERRED_SIZE, width * scale, height * scale, null, null, null);
     }
 

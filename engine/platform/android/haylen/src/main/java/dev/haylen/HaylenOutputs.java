@@ -10,9 +10,10 @@ import android.view.Surface;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.WindowManager;
+import android.widget.FrameLayout;
 import java.nio.charset.StandardCharsets;
 
-// Shows the outputs of the app on the other displays of the device, each in a `Presentation` of the display manager that covers its display with a view whose surface the GPU device of the engine draws into. The surface reaches the engine as it comes, changes and goes, and the engine lets go of it before Android destroys it. A touch on the display of an output reaches the app in the points of the output, and the accessibility services read the GUIs on the output on its surface. The outputs live on the UI thread and end with the activity.
+// Shows the outputs of the app on the other displays of the device, each in a `Presentation` of the display manager that covers its display with a view whose surface the GPU device of the engine draws into. The surface reaches the engine as it comes, changes and goes, and the engine lets go of it before Android destroys it. A touch on the display of an output reaches the app in the points of the output, the accessibility services read the GUIs on the output on its surface, and the native views of those GUIs lie right over it. The outputs live on the UI thread and end with the activity.
 final class HaylenOutputs {
     // The endings of `platform::Output::Ending`, in its order.
     private static final int ENDING_PERSON = 1;
@@ -90,14 +91,18 @@ final class HaylenOutputs {
             deliver(number, event, density);
             return true;
         });
-        presentation.setContentView(view);
-        trees.put(number, HaylenAccessibilityTree.attachOutput(number, view));
+        FrameLayout root = new FrameLayout(presentation.getContext());
+        root.addView(view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        presentation.setContentView(root);
+        HaylenAccessibilityTree tree = HaylenAccessibilityTree.attachOutput(number, view);
+        trees.put(number, tree);
+        HaylenNativeViews.attachOutput(number, view, tree);
 
         // A presentation that goes without the app closing it went with its display or with the back button of that display.
         presentation.setOnDismissListener(dismissed -> {
             if (shown.get(number) == dismissed) {
                 shown.remove(number);
-                detachTree(number);
+                detachParts(number);
                 nativeEnded(number, manager.getDisplay(displayId) == null ? ENDING_DISCONNECTED : ENDING_PERSON, new byte[0]);
             }
         });
@@ -107,7 +112,7 @@ final class HaylenOutputs {
             presentation.show();
         } catch (WindowManager.InvalidDisplayException exception) {
             shown.remove(number);
-            detachTree(number);
+            detachParts(number);
             nativeEnded(number, ENDING_UNSUPPORTED, ("The display refused the output. " + exception.getMessage()).getBytes(StandardCharsets.UTF_8));
         }
     }
@@ -116,12 +121,14 @@ final class HaylenOutputs {
         Presentation presentation = shown.get(number);
         if (presentation != null) {
             shown.remove(number);
-            detachTree(number);
+            detachParts(number);
             presentation.dismiss();
         }
     }
 
-    private void detachTree(int number) {
+    // Lets go of the native views and the tree of the elements of an output that ends.
+    private void detachParts(int number) {
+        HaylenNativeViews.detachOutput(number);
         HaylenAccessibilityTree tree = trees.get(number);
         if (tree != null) {
             trees.remove(number);

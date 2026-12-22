@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d0cf13e03dde3232c0cfc65e6c6f8b1d02409b29cb79dc72132e67fc857053c3`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b438f7f3b284bd6a354826ea517633604496209d184208853f9c54b7a71bb114`.
 #pragma once
 
 #include <array>
@@ -44,7 +44,8 @@ class NativeViewsClientBinding final {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::platform::NativeViewsClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
-            const auto result = client.openOverlay();
+            const auto output = haylen::lua::Stack::read<std::uint32_t>(L, 2);
+            const auto result = client.openOverlay(output);
             haylen::lua::ContractValues::pushObject(L, result.getObject(), "haylen.platform.NativeOverlay");
             return 1;
         });
@@ -120,6 +121,11 @@ class NativeViewsClientBinding final {
         lua_getfield(L, table, "focusable");
         if (!lua_isnil(L, -1)) {
             result.focusable = haylen::lua::Stack::read<bool>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "output");
+        if (!lua_isnil(L, -1)) {
+            result.output = haylen::lua::Stack::read<std::uint32_t>(L, -1);
         }
         lua_pop(L, 1);
         return result;

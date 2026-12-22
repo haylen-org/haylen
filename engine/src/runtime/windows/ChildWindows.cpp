@@ -15,13 +15,42 @@
 
 namespace haylen::platform::windows {
 
-std::uint64_t ChildWindows::getParent() {
-    return reinterpret_cast<std::uint64_t>(NativeWindow::getHandle());
+std::uint64_t ChildWindows::getParent(std::uint32_t output) const {
+    if (output == 0) {
+        return reinterpret_cast<std::uint64_t>(NativeWindow::getHandle());
+    }
+
+    const auto found = outputWindows.find(output);
+    return found != outputWindows.end() ? reinterpret_cast<std::uint64_t>(found->second) : 0;
+}
+
+float ChildWindows::getScale(std::uint32_t output) {
+    return output == 0 ? NativeWindow::getScale() : 1.0F;
+}
+
+void ChildWindows::followOutput(std::uint32_t output, HWND window) {
+    outputWindows[output] = window;
+}
+
+// The views of the output already went with their nodes, so only the windows of overlays are left, which become windows of messages alone until their owners end them.
+void ChildWindows::closeOutput(std::uint32_t output) {
+    outputWindows.erase(output);
+    for (auto entry = children.begin(); entry != children.end();) {
+        if (entry->second.output != output) {
+            ++entry;
+            continue;
+        }
+
+        const HWND window = reinterpret_cast<HWND>(entry->first);
+        ShowWindow(window, SW_HIDE);
+        SetParent(window, HWND_MESSAGE);
+        entry = children.erase(entry);
+    }
 }
 
 // The frame comes in framebuffer pixels, which a window that caps its pixel density holds fewer of than the pixels of its client area. A child takes no rotation or shear, so it lies over the rectangle that the scale and the translation of the transform give its node.
-void ChildWindows::place(std::uint64_t window, const NativeViewClient::Frame& frame, NativeViewsClient::Interaction interaction) {
-    const float scale = NativeWindow::getScale();
+void ChildWindows::place(std::uint64_t window, std::uint32_t output, const NativeViewClient::Frame& frame, NativeViewsClient::Interaction interaction) {
+    const float scale = getScale(output);
     const float left = (frame.rect.x * frame.linear.x + frame.translation.x) / scale;
     const float top = (frame.rect.y * frame.linear.w + frame.translation.y) / scale;
     const float width = frame.rect.width * std::abs(frame.linear.x) / scale;
@@ -41,6 +70,7 @@ void ChildWindows::place(std::uint64_t window, const NativeViewClient::Frame& fr
     next.alpha = static_cast<int>(std::lround(std::clamp(frame.opacity, 0.0F, 1.0F) * 255.0F));
     next.visible = frame.visible && next.alpha > 0;
     next.enabled = interaction != NativeViewsClient::Interaction::None;
+    child.output = output;
     child.layer = frame.layer;
     child.frame = currentFrame;
     child.pending = !child.placed || next != child.applied;
@@ -50,17 +80,22 @@ void ChildWindows::forget(std::uint64_t window) {
     children.erase(window);
 }
 
-NativeOverlayClient ChildWindows::openOverlay() {
+NativeOverlayClient ChildWindows::openOverlay(std::uint32_t output) {
+    const HWND parent = reinterpret_cast<HWND>(getParent(output));
+    if (parent == nullptr) {
+        throw core::ContractError(HAYLEN_RESULT_FAILED, "The output of the GUI over a native view shows no window, so no overlay opens over the view.");
+    }
+
     if (composition == nullptr) {
         startComposition();
     }
 
-    auto* overlay = new CompositionOverlay(*this, composition);
+    auto* overlay = new CompositionOverlay(*this, composition, output, parent);
     return overlay->getClient();
 }
 
 // The window of an overlay holds no surface of its own, so only its visual shows, and it answers every test of the pointer as transparent, so the pointer reaches the child of the view under it, which belongs to the same thread, or the window of the app through the holes of the region. The class registers once for the process.
-HWND ChildWindows::makeOverlayWindow() {
+HWND ChildWindows::makeOverlayWindow(HWND parent) {
     const HINSTANCE instance = GetModuleHandleW(nullptr);
     WNDCLASSEXW windowClass{};
     windowClass.cbSize = sizeof(windowClass);
@@ -71,7 +106,6 @@ HWND ChildWindows::makeOverlayWindow() {
         throw core::ContractError(HAYLEN_RESULT_FAILED, std::format("Windows refused the class of the overlays of native views. The system says: error {}.", GetLastError()));
     }
 
-    const HWND parent = static_cast<HWND>(NativeWindow::getHandle());
     const HWND window = CreateWindowExW(WS_EX_NOREDIRECTIONBITMAP, kOverlayClass, L"", WS_CHILD | WS_CLIPSIBLINGS, 0, 0, 0, 0, parent, nullptr, instance, nullptr);
     if (window == nullptr) {
         throw core::ContractError(HAYLEN_RESULT_FAILED, std::format("Windows refused the window of an overlay of a native view. The system says: error {}.", GetLastError()));
@@ -81,10 +115,15 @@ HWND ChildWindows::makeOverlayWindow() {
 }
 
 // The overlay takes the region of the child, so it covers exactly what shows of the view, and the window of the app shows the content of the GUIs through the holes where the GUI takes the pointer, as it does through the holes of the child.
-std::optional<std::array<int, 2>> ChildWindows::placeOverlay(HWND window, std::uint32_t layer, bool visible) {
-    const auto view = std::ranges::find_if(children, [&](const auto& entry) { return !entry.second.overlay && entry.second.layer == layer && entry.second.frame == currentFrame; });
+std::optional<std::array<int, 2>> ChildWindows::placeOverlay(HWND window, std::uint32_t output, std::uint32_t layer, bool visible) {
+    if (getParent(output) == 0) {
+        return std::nullopt;
+    }
+
+    const auto view = std::ranges::find_if(children, [&](const auto& entry) { return !entry.second.overlay && entry.second.output == output && entry.second.layer == layer && entry.second.frame == currentFrame; });
     Child& overlay = children[reinterpret_cast<std::uint64_t>(window)];
     overlay.overlay = true;
+    overlay.output = output;
     overlay.layer = layer;
     overlay.frame = currentFrame;
     if (view == children.end()) {
@@ -124,11 +163,13 @@ void ChildWindows::startComposition() {
     }
 }
 
-void ChildWindows::blur() {
-    SetFocus(static_cast<HWND>(NativeWindow::getHandle()));
+void ChildWindows::blur(std::uint32_t output) const {
+    if (const std::uint64_t parent = getParent(output); parent != 0) {
+        SetFocus(reinterpret_cast<HWND>(parent));
+    }
 }
 
-// The overlays that changed join the composition, the bounds and the order of every window that moved apply in one batch, and then the regions, the opacities and the input of the windows that changed. A change of the order restacks every window, each one right under the window above it.
+// The overlays that changed join the composition, the bounds and the order of every window that moved apply in one batch, and then the regions, the opacities and the input of the windows that changed. A change of the order restacks every window, each one right under the window above it among the children of the window of its output.
 void ChildWindows::commit() {
     if (composed) {
         composed = false;
@@ -148,8 +189,14 @@ void ChildWindows::commit() {
 
     HDWP batch = BeginDeferWindowPos(static_cast<int>(moved));
     HWND above = HWND_TOP;
+    std::uint32_t aboveOutput = 0;
     for (const HWND window : stacking) {
         const Child& child = children.at(reinterpret_cast<std::uint64_t>(window));
+        if (child.output != aboveOutput) {
+            above = HWND_TOP;
+            aboveOutput = child.output;
+        }
+
         if (batch != nullptr && (restacked || child.pending)) {
             const Placed& next = child.next;
             const UINT shown = next.visible ? SWP_SHOWWINDOW : SWP_HIDEWINDOW;
@@ -202,6 +249,10 @@ std::vector<HWND> ChildWindows::getStacking() const {
     std::ranges::stable_sort(stacking, [this](HWND first, HWND second) {
         const Child& upper = children.at(reinterpret_cast<std::uint64_t>(first));
         const Child& lower = children.at(reinterpret_cast<std::uint64_t>(second));
+        if (upper.output != lower.output) {
+            return upper.output < lower.output;
+        }
+
         if (upper.layer != lower.layer) {
             return upper.layer > lower.layer;
         }
@@ -254,7 +305,7 @@ void ChildWindows::applyRegion(HWND window, const Placed& placed) {
 
 // Windows fades a child window only as a layered window, which it allows for the children of apps whose manifest declares Windows 8 or later, as the manifest of the engine that every app embeds does. A layered child keeps a redirection bitmap of its own, so every child of a window of the app without one, such as a transparent window that Direct3D draws, is layered from its first place, since a child that is not layered draws into the bitmap of its parent and shows nothing there.
 void ChildWindows::applyAlpha(HWND window, Child& child) {
-    if (child.next.alpha == 255 && !child.layered && hasRedirection()) {
+    if (child.next.alpha == 255 && !child.layered && hasRedirection(child.output)) {
         return;
     }
 
@@ -269,8 +320,8 @@ void ChildWindows::applyAlpha(HWND window, Child& child) {
     }
 }
 
-bool ChildWindows::hasRedirection() {
-    const HWND parent = static_cast<HWND>(NativeWindow::getHandle());
+bool ChildWindows::hasRedirection(std::uint32_t output) const {
+    const auto parent = reinterpret_cast<HWND>(getParent(output));
     return (GetWindowLongPtrW(parent, GWL_EXSTYLE) & WS_EX_NOREDIRECTIONBITMAP) == 0;
 }
 

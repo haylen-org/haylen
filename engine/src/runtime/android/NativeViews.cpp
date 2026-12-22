@@ -19,7 +19,7 @@ namespace haylen::platform::android {
 
 NativeViews::NativeViews(std::shared_ptr<Jni> value, std::shared_ptr<Runtime> owner) : jni(std::move(value)), runtime(std::move(owner)) {
     const jclass views = jni->findClass("dev/haylen/HaylenNativeViews");
-    createMethod = jni->findMethod(views, "create", "(J[B[B[BIIZ)V");
+    createMethod = jni->findMethod(views, "create", "(J[B[B[BIIZI)V");
     updateMethod = jni->findMethod(views, "update", "(J[F[FZIZZ)V");
     paramsMethod = jni->findMethod(views, "setParams", "(J[B)V");
     pointerMethod = jni->findMethod(views, "pointer", "(J[B)V");
@@ -28,7 +28,7 @@ NativeViews::NativeViews(std::shared_ptr<Jni> value, std::shared_ptr<Runtime> ow
     focusMethod = jni->findMethod(views, "focus", "(JZ)V");
     blurMethod = jni->findMethod(views, "blur", "(J)V");
     releaseMethod = jni->findMethod(views, "release", "(J)V");
-    openOverlayMethod = jni->findMethod(views, "openOverlay", "(J)V");
+    openOverlayMethod = jni->findMethod(views, "openOverlay", "(JI)V");
     updateOverlayMethod = jni->findMethod(views, "updateOverlay", "(JIIIIIZ)V");
     releaseOverlayMethod = jni->findMethod(views, "releaseOverlay", "(J)V");
     commitMethod = jni->findMethod(views, "commit", "(F)V");
@@ -46,14 +46,14 @@ NativeViewsClient::Stacking NativeViews::getStacking() noexcept {
     return gpu::Devices::usesGlContext(runtime->getGraphics().getApi()) ? NativeViewsClient::Stacking::Above : NativeViewsClient::Stacking::Overlays;
 }
 
-NativeOverlayClient NativeViews::openOverlay() {
+NativeOverlayClient NativeViews::openOverlay(std::uint32_t output) {
     if (getStacking() != NativeViewsClient::Stacking::Overlays) {
         throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The context of OpenGL ES of Android draws without alpha, so the native views lie over the GUIs and no overlay opens over them.");
     }
 
     const std::uint64_t id = nextOverlay++;
     openedSurface = nullptr;
-    jni->call(openOverlayMethod, {{.j = static_cast<jlong>(id)}});
+    jni->call(openOverlayMethod, {{.j = static_cast<jlong>(id)}, {.i = static_cast<jint>(output)}});
     ANativeWindow* surface = std::exchange(openedSurface, nullptr);
     if (surface == nullptr) {
         throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "Android made no surface for an overlay over a native view, and logcat says why under the tag \"System.err\".");
@@ -76,7 +76,7 @@ NativeViewClient NativeViews::create(HaylenCallback events, const NativeViewsCli
     const JavaLocalRef plugin = Jni::toBytes(env, options.plugin);
     const JavaLocalRef name = Jni::toBytes(env, options.view);
     const JavaLocalRef params = Jni::toBytes(env, options.params);
-    jni->call(createMethod, {{.j = static_cast<jlong>(options.id)}, {.l = plugin.get()}, {.l = name.get()}, {.l = params.get()}, {.i = static_cast<jint>(options.mode)}, {.i = static_cast<jint>(options.interaction)}, {.z = Jni::toBoolean(options.focusable)}});
+    jni->call(createMethod, {{.j = static_cast<jlong>(options.id)}, {.l = plugin.get()}, {.l = name.get()}, {.l = params.get()}, {.i = static_cast<jint>(options.mode)}, {.i = static_cast<jint>(options.interaction)}, {.z = Jni::toBoolean(options.focusable)}, {.i = static_cast<jint>(options.output)}});
     return view->getClient();
 }
 

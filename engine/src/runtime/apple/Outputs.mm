@@ -39,6 +39,7 @@ std::string Outputs::open(std::uint32_t number, std::string_view display, const 
     UIViewController* controller = [UIViewController new];
     controller.view = entry.view;
     entry.window.rootViewController = controller;
+    nativeViews->attachOutput(number, entry.view);
 
     entry.report.surface = surface;
     entry.report.surface->kind = gpu::SurfaceKind::MetalLayer;
@@ -54,6 +55,7 @@ void Outputs::close(std::uint32_t number) {
         return;
     }
 
+    nativeViews->detachOutput(number);
     if (found->second.window != nil) {
         clear(found->second.window);
     }
@@ -116,6 +118,7 @@ void Outputs::setAccessory(bool value) {
 void Outputs::disconnect(UIScene* scene) {
     for (auto& [number, entry] : entries) {
         if (entry.scene == scene && !entry.report.ending) {
+            nativeViews->detachOutput(number);
             entry.window = nil;
             entry.view = nil;
             entry.report = {.ending = Output::Ending::Disconnected};

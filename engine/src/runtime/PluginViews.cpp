@@ -4,6 +4,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Log.hpp"
@@ -17,12 +18,12 @@ NativeViewsClient::Stacking PluginViews::getStacking() noexcept {
     return children.getMissing().empty() && children.canOverlay() ? NativeViewsClient::Stacking::Overlays : NativeViewsClient::Stacking::Above;
 }
 
-NativeOverlayClient PluginViews::openOverlay() {
+NativeOverlayClient PluginViews::openOverlay(std::uint32_t output) {
     if (getStacking() != NativeViewsClient::Stacking::Overlays) {
         throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The native views of this window lie over the GUIs, since its graphics API draws into no overlay over them.");
     }
 
-    return children.openOverlay();
+    return children.openOverlay(output);
 }
 
 NativeViewClient PluginViews::create(HaylenCallback events, const NativeViewsClient::Options& options) {
@@ -50,7 +51,27 @@ NativeViewClient PluginViews::create(HaylenCallback events, const NativeViewsCli
 
     auto view = std::make_unique<PluginView>(*this, options, std::move(held));
     view->start(*maker, options);
+    if (layered) {
+        layeredViews.emplace(options.id, view.get());
+    }
+
     return view.release()->getClient();
+}
+
+// The views leave the map as their nodes release them, which the failure of a view may do at once, so the views of the output are gathered by their numbers first.
+void PluginViews::closeOutput(std::uint32_t output) {
+    std::vector<std::uint64_t> closing;
+    for (const auto& [id, view] : layeredViews) {
+        if (view->getOutput() == output) {
+            closing.push_back(id);
+        }
+    }
+
+    for (const std::uint64_t id : closing) {
+        if (const auto found = layeredViews.find(id); found != layeredViews.end()) {
+            found->second->close();
+        }
+    }
 }
 
 void PluginViews::hearPlayer(const core::EmbeddingClient::Report& report) {
@@ -62,9 +83,10 @@ void PluginViews::hearPlayer(const core::EmbeddingClient::Report& report) {
     views.children.commit();
 }
 
-PluginViews::PluginView::PluginView(PluginViews& owner, const NativeViewsClient::Options& options, core::ContractCallback events) : views(owner), id(options.id), mode(options.mode), interaction(options.interaction), listener(std::move(events)) {}
+PluginViews::PluginView::PluginView(PluginViews& owner, const NativeViewsClient::Options& options, core::ContractCallback events) : views(owner), id(options.id), output(options.output), mode(options.mode), interaction(options.interaction), listener(std::move(events)) {}
 
 PluginViews::PluginView::~PluginView() {
+    views.layeredViews.erase(id);
     if (window != 0) {
         views.children.forget(id, window);
     }
@@ -77,7 +99,12 @@ PluginViews::PluginView::~PluginView() {
 // The events of the plugin reach the node through the callback of the view, which outlives the content that holds the callback of the plugin.
 void PluginViews::PluginView::start(NativeViewMakerClient maker, const NativeViewsClient::Options& options) {
     const bool layered = mode == NativeViewsClient::Mode::Layered;
-    const NativeViewMakerClient::Request made{.id = options.id, .params = options.params, .mode = mode, .interaction = interaction, .focusable = options.focusable, .parent = layered ? views.children.getParent() : 0};
+    const std::uint64_t parent = layered ? views.children.getParent(output) : 0;
+    if (layered && parent == 0) {
+        throw core::ContractError(HAYLEN_RESULT_FAILED, std::format("The output of the GUI of the native view \"{}\" of the plugin \"{}\" shows no window.", options.view, options.plugin));
+    }
+
+    const NativeViewMakerClient::Request made{.id = options.id, .params = options.params, .mode = mode, .interaction = interaction, .focusable = options.focusable, .parent = parent};
     // clang-format off
     HaylenCallback events = core::ContractCallback::make<NativeViewsClient::Event>([this](const NativeViewsClient::Event& event) {
         report(event);
@@ -102,39 +129,64 @@ void PluginViews::PluginView::start(NativeViewMakerClient maker, const NativeVie
 // A child window takes its place when the frame of the engine ends, together with the other children, while a picture of the `stream` mode needs no place.
 void PluginViews::PluginView::update(const NativeViewClient::Frame& frame) {
     if (window != 0) {
-        views.children.place(window, frame, interaction);
+        views.children.place(window, output, frame, interaction);
     }
 
-    if (frame.visible != shown) {
+    if (content && frame.visible != shown) {
         shown = frame.visible;
         content->setVisible(shown);
     }
 }
 
+// A view whose output closed holds no content until its node releases it.
 void PluginViews::PluginView::setParams(std::string_view params) noexcept {
-    content->setParams(params);
+    if (content) {
+        content->setParams(params);
+    }
 }
 
 void PluginViews::PluginView::pointer(const NativeViewClient::Pointer& pointer) {
-    content->pointer(pointer);
+    if (content) {
+        content->pointer(pointer);
+    }
 }
 
 void PluginViews::PluginView::key(const NativeViewClient::Key& key) {
-    content->key(key);
+    if (content) {
+        content->key(key);
+    }
 }
 
 void PluginViews::PluginView::text(std::string_view text) noexcept {
-    content->text(text);
+    if (content) {
+        content->text(text);
+    }
 }
 
 void PluginViews::PluginView::focus(NativeViewClient::FocusEntry entry) noexcept {
-    content->focus(entry);
+    if (content) {
+        content->focus(entry);
+    }
 }
 
 void PluginViews::PluginView::blur() noexcept {
     if (window != 0) {
-        views.children.blur();
+        views.children.blur(output);
     }
+}
+
+void PluginViews::PluginView::close() {
+    if (window != 0) {
+        views.children.forget(id, window);
+        window = 0;
+    }
+
+    if (content) {
+        content->release();
+        content.reset();
+    }
+
+    report({.kind = NativeViewsClient::EventKind::Failed, .text = "The output that showed the native view closed, so the view went with its window."});
 }
 
 void PluginViews::PluginView::release() noexcept {

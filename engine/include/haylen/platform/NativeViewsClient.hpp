@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `352cc9896cc820ebd2017f6385266156e67a0ef4a8a906e95d1bad88edff017c`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `584018b44877dff8a75261fa29465051741d57b75dfff0750668f3fa7a186616`.
 #pragma once
 
 #include <array>
@@ -63,6 +63,7 @@ class NativeViewsClient final {
         NativeViewsClient::Mode mode{};
         NativeViewsClient::Interaction interaction{};
         bool focusable{};
+        std::uint32_t output{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPlatformNativeViewsOptions toC(const Options& value) noexcept {
@@ -76,6 +77,7 @@ class NativeViewsClient final {
             result.mode = static_cast<std::uint32_t>(value.mode);
             result.interaction = static_cast<std::uint32_t>(value.interaction);
             result.focusable = value.focusable;
+            result.output = value.output;
             return result;
         }
         [[nodiscard]] static Options fromC(const HaylenPlatformNativeViewsOptions& value) noexcept {
@@ -87,6 +89,7 @@ class NativeViewsClient final {
             result.mode = static_cast<NativeViewsClient::Mode>(value.mode);
             result.interaction = static_cast<NativeViewsClient::Interaction>(value.interaction);
             result.focusable = value.focusable;
+            result.output = value.output;
             result.next = value.header.next;
             return result;
         }
@@ -144,13 +147,13 @@ class NativeViewsClient final {
         return static_cast<NativeViewsClient::Stacking>(table->getStacking(self));
     }
 
-    [[nodiscard]] NativeOverlayClient openOverlay() const {
+    [[nodiscard]] NativeOverlayClient openOverlay(std::uint32_t output) const {
         if (table == nullptr) {
             throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
         HaylenObject result{};
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->openOverlay(self, &result, failure.getError());
+        const HaylenResult code = table->openOverlay(self, output, &result, failure.getError());
         failure.check(code, kName, "openOverlay");
         return NativeOverlayClient(result);
     }

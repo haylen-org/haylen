@@ -64,6 +64,7 @@ final class HaylenNativeViewHost extends FrameLayout {
     }
 
     private final HaylenRuntimeViewRequest request;
+    private final HaylenNativeViewsLayer layer;
     private final FrameLayout frame;
     private final float[] radii = new float[4];
     private final ArrayList<View> focusables = new ArrayList<>();
@@ -81,9 +82,10 @@ final class HaylenNativeViewHost extends FrameLayout {
     private boolean shown;
     private final MotionEvents motion = new MotionEvents();
 
-    HaylenNativeViewHost(HaylenRuntimeViewRequest value, HaylenActivity activity) {
-        super(activity);
+    HaylenNativeViewHost(HaylenRuntimeViewRequest value, HaylenNativeViewsLayer shownIn) {
+        super(shownIn.getContext());
         request = value;
+        layer = shownIn;
         frame = new FrameLayout(getContext());
         frame.setPivotX(0.0F);
         frame.setPivotY(0.0F);
@@ -99,13 +101,17 @@ final class HaylenNativeViewHost extends FrameLayout {
         return order;
     }
 
+    HaylenNativeViewsLayer getLayer() {
+        return layer;
+    }
+
     // Whether screen readers reach the view inside the element of its node, which a picture of a view never is.
     boolean isGrafted() {
         return request.mode().equals("layered") && isShown();
     }
 
     // Asks the factory of the plugin for the view, which shows once its first frame arrives.
-    void start(HaylenNativeViewsLayer layer) {
+    void start() {
         HaylenView.Factory factory = HaylenNativeViews.findFactory(request.plugin(), request.name());
         if (factory == null) {
             fail("The plugin \"" + request.plugin() + "\" added no native view named \"" + request.name() + "\" on this platform.");
@@ -164,7 +170,7 @@ final class HaylenNativeViewHost extends FrameLayout {
             return;
         }
 
-        float scale = HaylenNativeViews.layer() != null ? HaylenNativeViews.layer().getScale() : 1.0F;
+        float scale = layer.getScale();
         float[] values = value.values();
         boolean texture = request.mode().equals("texture");
         if (texture) {
@@ -233,7 +239,7 @@ final class HaylenNativeViewHost extends FrameLayout {
             return;
         }
 
-        float scale = HaylenNativeViews.layer() != null ? HaylenNativeViews.layer().getScale() : 1.0F;
+        float scale = layer.getScale();
         motion.dispatch(frame, event, scale);
     }
 
@@ -292,21 +298,19 @@ final class HaylenNativeViewHost extends FrameLayout {
     // The surface of the app takes the keyboard back, after the editor of the view lets it go, since the surface leaves the focus to an editor that holds it.
     void blur() {
         View focused = frame.findFocus();
-        HaylenNativeViewsLayer layer = HaylenNativeViews.layer();
-        if (focused == null || layer == null) {
+        if (focused == null) {
             return;
         }
 
         focused.clearFocus();
-        layer.getActivity().surface().requestFocus();
+        layer.surface().requestFocus();
     }
 
     void release() {
         request.end();
         HaylenNativeViews.forget(request.id());
         getViewTreeObserver().removeOnGlobalFocusChangeListener(focusListener);
-        HaylenNativeViewsLayer layer = HaylenNativeViews.layer();
-        if (layer != null && getParent() == layer) {
+        if (getParent() == layer) {
             layer.removeHost(this);
         }
 
@@ -321,14 +325,13 @@ final class HaylenNativeViewHost extends FrameLayout {
     @Override
     public View focusSearch(View focused, int direction) {
         View next = FocusFinder.getInstance().findNextFocus(frame, focused, direction);
-        HaylenNativeViewsLayer layer = HaylenNativeViews.layer();
-        if (next != null || layer == null) {
+        if (next != null) {
             return next;
         }
 
         boolean forward = direction == FOCUS_FORWARD || direction == FOCUS_DOWN || direction == FOCUS_RIGHT;
         request.report(forward ? HaylenNativeViews.FOCUS_NEXT : HaylenNativeViews.FOCUS_PREVIOUS, 0, 0, null, null, null);
-        return layer.getActivity().surface();
+        return layer.surface();
     }
 
     private void focusChanged(View oldFocus, View newFocus) {
@@ -435,18 +438,13 @@ final class HaylenNativeViewHost extends FrameLayout {
 
     // Hands the touch to the surface of the app in the coordinates of the layer, which lies right over the surface.
     private void forward(MotionEvent event, int action) {
-        HaylenNativeViewsLayer layer = HaylenNativeViews.layer();
-        if (layer == null) {
-            return;
-        }
-
         MotionEvent copy = MotionEvent.obtain(event);
         if (action == MotionEvent.ACTION_CANCEL) {
             copy.setAction(MotionEvent.ACTION_CANCEL);
         }
 
         copy.offsetLocation(getLeft(), getTop());
-        layer.getActivity().surface().dispatchTouchEvent(copy);
+        layer.surface().dispatchTouchEvent(copy);
         copy.recycle();
     }
 
@@ -455,7 +453,7 @@ final class HaylenNativeViewHost extends FrameLayout {
             return false;
         }
 
-        float scale = HaylenNativeViews.layer() != null ? HaylenNativeViews.layer().getScale() : 1.0F;
+        float scale = layer.getScale();
         float x = (getLeft() + event.getX()) * scale;
         float y = (getTop() + event.getY()) * scale;
         float[] regions = placed.regions();
@@ -562,10 +560,10 @@ final class HaylenNativeViewHost extends FrameLayout {
         @Override
         public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfo info) {
             super.onInitializeAccessibilityNodeInfo(host, info);
-            HaylenNativeViewsLayer layer = HaylenNativeViews.layer();
-            Integer element = layer == null ? null : layer.getActivity().accessibilityTree().findVirtualIdOfView(request.id());
+            HaylenAccessibilityTree tree = layer.accessibilityTree();
+            Integer element = tree == null ? null : tree.findVirtualIdOfView(request.id());
             if (element != null) {
-                info.setParent(layer.getActivity().surface(), element);
+                info.setParent(layer.surface(), element);
             }
         }
     }

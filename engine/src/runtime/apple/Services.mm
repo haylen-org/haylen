@@ -250,7 +250,7 @@ void Services::provide(RuntimePlugin& runtime) {
 #endif
 #if TARGET_OS_IOS && !TARGET_OS_MACCATALYST
     // UIKit shows the outputs of iPhones and iPads in the scenes of their external displays, while Mac Catalyst, tvOS and visionOS show an app on the display of its window alone.
-    const auto outputs = std::make_shared<Outputs>(appleDisplays);
+    const auto outputs = std::make_shared<Outputs>(appleDisplays, nativeViews);
     runtime.addCapability(outputs);
     // clang-format off
     runtime.provide(port::Provision::of(std::make_shared<OutputsService>(OutputsService::Functions{

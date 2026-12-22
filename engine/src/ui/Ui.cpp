@@ -172,7 +172,8 @@ void Ui::start(core::Engine& engine, core::Lifetime value, platform::NativeViews
     };
     context = std::make_unique<ui::Context>(*backend, focus, drag, items, engine.findClient<localization::CatalogsClient>(), engine.getService<input::Input>(), engine.getJobs(), contextSources, engine.getService<haylen::text::TextPlugin>().getRegistry());
     // clang-format on
-    nativeViews = std::make_unique<ui::NativeViewCompositor>(engine, nativeViewsClient);
+    nativeViewsService = nativeViewsClient;
+    nativeViews = std::make_unique<ui::NativeViewCompositor>(engine, nativeViewsClient, ui::NativeViewCompositor::Destination{}, nativeViewNumbers);
     context->setNativeViews(nativeViews.get());
 
     for (const auto& [name, theme] : themes) {
@@ -255,6 +256,7 @@ void Ui::stop(core::Engine& engine) {
     events.clear();
     context.reset();
     nativeViews.reset();
+    nativeViewsService = {};
     router.reset();
     layers.clear();
     debugLayer.reset();
@@ -772,7 +774,7 @@ std::shared_ptr<ui::Surface> Ui::createSurface(const ui::Surface::Options& optio
     }
 
     auto surface = std::make_shared<ui::Surface>(owner->getGraphics(), options);
-    surfaces.push_back(std::make_unique<ui::SurfaceRunner>(*owner, surface, std::move(lifetime), drag, contextSources, shownTheme));
+    surfaces.push_back(std::make_unique<ui::SurfaceRunner>(*owner, surface, std::move(lifetime), drag, contextSources, shownTheme, ui::SurfaceRunner::Views{.service = nativeViewsService, .numbers = nativeViewNumbers}));
     return surface;
 }
 
@@ -788,7 +790,7 @@ std::shared_ptr<ui::Surface> Ui::createSurface(std::shared_ptr<platform::Output>
     }
 
     auto surface = std::make_shared<ui::Surface>(owner->getGraphics(), std::move(output));
-    surfaces.push_back(std::make_unique<ui::SurfaceRunner>(*owner, surface, std::move(lifetime), drag, contextSources, shownTheme));
+    surfaces.push_back(std::make_unique<ui::SurfaceRunner>(*owner, surface, std::move(lifetime), drag, contextSources, shownTheme, ui::SurfaceRunner::Views{.service = nativeViewsService, .numbers = nativeViewNumbers}));
     return surface;
 }
 

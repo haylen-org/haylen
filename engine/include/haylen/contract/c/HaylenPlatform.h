@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `40b87f45ad504ce5d15a7f4a9e3af5580a8441b01ea5435e07d0796db977ca11`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `daab22d3ed7f492873daf472deaaf1efe7b4e3c25524748d4abfcd8e07c5b8e7`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -134,7 +134,7 @@ typedef struct HaylenPlatformNativeViewKey {
 // The id of the type of `HaylenPlatformNativeViewKey`, the hash of `haylen.platform.NativeView.Key`.
 static const uint64_t HAYLEN_PLATFORM_NATIVE_VIEW_KEY_TYPE = 0xD389ABB0C402410EULL;
 
-// Where a view lies in one frame, in framebuffer pixels of the window.
+// Where a view lies in one frame, in framebuffer pixels of the window that shows it.
 typedef struct HaylenPlatformNativeViewFrame {
     HaylenStruct header;
     HaylenRect rect;
@@ -449,6 +449,7 @@ typedef struct HaylenPlatformNativeViewsOptions {
     uint32_t mode;
     uint32_t interaction;
     bool focusable;
+    uint32_t output;
 } HaylenPlatformNativeViewsOptions;
 
 // The id of the type of `HaylenPlatformNativeViewsOptions`, the hash of `haylen.platform.NativeViews.Options`.
@@ -1496,10 +1497,10 @@ static const char HAYLEN_PLATFORM_NATIVE_VIEWS_SERVICE[] = "haylen.platform.Nati
 
 // The native views that a GUI shows inside its `nativeView` nodes, each one a view of a plugin that the platform places where the node lies, under or over the rest of the GUI, and that follows the node in its layout, scroll, clip, opacity and transform through the frames that the engine sends it once per frame on the frame thread. The platform makes each view through the factory that the plugin added for its name, and a view that the platform cannot show in the mode of its node fails with the reason.
 typedef struct HaylenPlatformNativeViewsTable {
-    // Returns how the platform stacks the native views of the window, which stays the same while the window lives.
+    // Returns how the platform stacks the native views of the window of the app and of the windows of its outputs, which stays the same while the window of the app lives.
     uint32_t (*getStacking)(void* self);
-    // Opens an overlay for the `overlays` stacking, which shows once its first frame arrives.
-    HaylenResult (*openOverlay)(void* self, HaylenObject* result, HaylenError* error);
+    // Opens an overlay for the `overlays` stacking in the window of the app or of an output, which shows once its first frame arrives.
+    HaylenResult (*openOverlay)(void* self, uint32_t output, HaylenObject* result, HaylenError* error);
     // Makes a view of a plugin and reports what happens to it through the callback on the frame thread until the one who made it releases it. The view shows once its first frame arrives.
     HaylenResult (*create)(void* self, HaylenCallback events, const HaylenPlatformNativeViewsOptions* options, HaylenObject* result, HaylenError* error);
 } HaylenPlatformNativeViewsTable;

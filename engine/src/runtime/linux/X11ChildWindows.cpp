@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstddef>
 #include <numbers>
+#include <utility>
 
 #include "runtime/NativeWindow.hpp"
 
@@ -14,17 +15,34 @@
 
 namespace haylen::platform::linux {
 
-std::uint64_t X11ChildWindows::getParent() {
-    return reinterpret_cast<std::uintptr_t>(NativeWindow::getHandle());
+std::uint64_t X11ChildWindows::getParent(std::uint32_t output) const {
+    if (output == 0) {
+        return reinterpret_cast<std::uintptr_t>(NativeWindow::getHandle());
+    }
+
+    const auto found = outputWindows.find(output);
+    return found != outputWindows.end() ? found->second : 0;
+}
+
+void X11ChildWindows::followOutput(std::uint32_t output, unsigned long window) {
+    if (window != 0) {
+        outputWindows[output] = window;
+    }
+}
+
+// The views of the output already went with their nodes, so the window only leaves the order of the stacks.
+void X11ChildWindows::closeOutput(std::uint32_t output) {
+    outputWindows.erase(output);
+    stacked.erase(output);
 }
 
 ::Display* X11ChildWindows::getDisplay() {
     return static_cast<::Display*>(NativeWindow::getDisplay());
 }
 
-// The frame comes in framebuffer pixels, which a window that caps its pixel density holds fewer of than the pixels of the window. A child takes no rotation or shear, so it lies over the rectangle that the scale and the translation of the transform give its node.
-void X11ChildWindows::place(std::uint64_t window, const NativeViewClient::Frame& frame, bool takesPointer) {
-    const float scale = NativeWindow::getScale();
+// The frame comes in framebuffer pixels, which a window of the app that caps its pixel density holds fewer of than the pixels of the window, while the render target of an output fills its window pixel for pixel. A child takes no rotation or shear, so it lies over the rectangle that the scale and the translation of the transform give its node.
+void X11ChildWindows::place(std::uint64_t window, std::uint32_t output, const NativeViewClient::Frame& frame, bool takesPointer) {
+    const float scale = output == 0 ? NativeWindow::getScale() : 1.0F;
     const float left = (frame.rect.x * frame.linear.x + frame.translation.x) / scale;
     const float top = (frame.rect.y * frame.linear.w + frame.translation.y) / scale;
     const float width = frame.rect.width * std::abs(frame.linear.x) / scale;
@@ -43,6 +61,7 @@ void X11ChildWindows::place(std::uint64_t window, const NativeViewClient::Frame&
 
     next.visible = frame.visible && frame.opacity > 0.0F && next.bounds[2] > 0 && next.bounds[3] > 0;
     next.enabled = takesPointer;
+    child.output = output;
     child.layer = frame.layer;
     child.frame = currentFrame;
     child.pending = !child.placed || next != child.applied;
@@ -52,13 +71,18 @@ void X11ChildWindows::forget(std::uint64_t window) {
     children.erase(window);
 }
 
-void X11ChildWindows::blur() {
+void X11ChildWindows::blur(std::uint32_t output) const {
+    const std::uint64_t parent = getParent(output);
+    if (parent == 0) {
+        return;
+    }
+
     ::Display* display = getDisplay();
-    XSetInputFocus(display, static_cast<::Window>(getParent()), RevertToParent, CurrentTime);
+    XSetInputFocus(display, static_cast<::Window>(parent), RevertToParent, CurrentTime);
     XFlush(display);
 }
 
-// The order of the stack applies first, so a child that shows in this frame never shows over a view that the GUIs drew after it, and then the bounds, the shapes and the mapping of the windows that changed.
+// The order of the stack of each window applies first, so a child that shows in this frame never shows over a view that the GUIs drew after it, and then the bounds, the shapes and the mapping of the windows that changed. X11 restacks only the children of one parent together.
 void X11ChildWindows::commit() {
     ++currentFrame;
     if (children.empty()) {
@@ -66,14 +90,24 @@ void X11ChildWindows::commit() {
     }
 
     ::Display* display = getDisplay();
-    std::vector<::Window> stacking = getStacking();
-    const bool restacked = stacking != stacked;
-    if (restacked) {
-        XRestackWindows(display, stacking.data(), static_cast<int>(stacking.size()));
-        stacked = stacking;
+    std::vector<std::uint32_t> outputs;
+    for (const auto& entry : children) {
+        if (std::ranges::find(outputs, entry.second.output) == outputs.end()) {
+            outputs.push_back(entry.second.output);
+        }
     }
 
-    bool changed = restacked;
+    bool changed = false;
+    for (const std::uint32_t output : outputs) {
+        std::vector<::Window> stacking = getStacking(output);
+        std::vector<::Window>& applied = stacked[output];
+        if (stacking != applied) {
+            XRestackWindows(display, stacking.data(), static_cast<int>(stacking.size()));
+            applied = std::move(stacking);
+            changed = true;
+        }
+    }
+
     for (auto& [window, child] : children) {
         if (!child.pending) {
             continue;
@@ -100,11 +134,12 @@ void X11ChildWindows::commit() {
     }
 }
 
-std::vector<::Window> X11ChildWindows::getStacking() const {
+std::vector<::Window> X11ChildWindows::getStacking(std::uint32_t output) const {
     std::vector<::Window> stacking;
-    stacking.reserve(children.size());
     for (const auto& entry : children) {
-        stacking.push_back(static_cast<::Window>(entry.first));
+        if (entry.second.output == output) {
+            stacking.push_back(static_cast<::Window>(entry.first));
+        }
     }
 
     // clang-format off

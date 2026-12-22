@@ -13,7 +13,7 @@
 }
 
 -keep class dev.haylen.HaylenNativeViews {
-    static void create(long, byte[], byte[], byte[], int, int, boolean);
+    static void create(long, byte[], byte[], byte[], int, int, boolean, int);
     static void update(long, float[], float[], boolean, int, boolean, boolean);
     static void setParams(long, byte[]);
     static void pointer(long, byte[]);
@@ -22,7 +22,7 @@
     static void focus(long, boolean);
     static void blur(long);
     static void release(long);
-    static void openOverlay(long);
+    static void openOverlay(long, int);
     static void updateOverlay(long, int, int, int, int, int, boolean);
     static void releaseOverlay(long);
     static void commit(float);

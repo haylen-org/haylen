@@ -11,7 +11,6 @@
 
 #include "haylen/core/ContractCallback.hpp"
 #include "platform/BoundaryGuard.hpp"
-#include "runtime/NativeWindow.hpp"
 #import "runtime/apple/Bridge.hpp"
 #import "runtime/apple/HaylenNativeViewsLayer.h"
 #import "runtime/apple/HaylenViewRequest+Runtime.h"
@@ -25,7 +24,6 @@
 using haylen::platform::BoundaryGuard;
 using haylen::platform::NativeViewClient;
 using haylen::platform::NativeViewsClient;
-using haylen::platform::NativeWindow;
 using haylen::platform::apple::Strings;
 
 #if !TARGET_OS_OSX && !TARGET_OS_TV
@@ -190,7 +188,7 @@ using haylen::platform::apple::Strings;
         return;
     }
 
-    const CGFloat scale = NativeWindow::getScale();
+    const CGFloat scale = [views pixelsPerPoint];
     _dragsHorizontally = frame.dragsHorizontally ? YES : NO;
     _dragsVertically = frame.dragsVertically ? YES : NO;
     regions.clear();
@@ -310,6 +308,19 @@ using haylen::platform::apple::Strings;
     [self watchWindow:nil];
 #endif
     [views removeHost:self];
+}
+
+- (void)closeWithOutput {
+    if ([shown respondsToSelector:@selector(dispose)]) {
+        [shown dispose];
+    }
+
+    shown = nil;
+#if TARGET_OS_OSX
+    [self watchWindow:nil];
+#endif
+    [self removeFromSuperview];
+    [self fail:@"The output that showed the native view closed, so the view went with its window."];
 }
 
 #if TARGET_OS_OSX

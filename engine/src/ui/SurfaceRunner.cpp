@@ -23,19 +23,26 @@
 #include "ui/AccessibilityActions.hpp"
 #include "ui/SurfaceProjection.hpp"
 #include "ui/editing/TextSession.hpp"
+#include "ui/native/NativeViewCompositor.hpp"
 
 namespace haylen::ui {
 
-// A surface shows no native views, which only the system composes on the window, so the nodes of the views that show in layers draw their placeholders there.
-SurfaceRunner::SurfaceRunner(core::Engine& engine, std::shared_ptr<Surface> shown, core::Lifetime owner, DragSession& drag, const Context::Sources& sources, const Theme& theme) : surface(std::move(shown)), lifetime(std::move(owner)), accessibility(engine.getAccessibility()), backend(panes, engine.getWindow(), engine.getSystem()), focus(drag, panes, items), guiLayer(std::make_shared<GuiLayer>(backend, focus)), router(layers) {
+// The native views of a surface of an output lie in the window of the output, and a surface of a render target, which no window holds, shows them only as pictures.
+SurfaceRunner::SurfaceRunner(core::Engine& engine, std::shared_ptr<Surface> shown, core::Lifetime owner, DragSession& drag, const Context::Sources& sources, const Theme& theme, Views views) : surface(std::move(shown)), lifetime(std::move(owner)), accessibility(engine.getAccessibility()), backend(panes, engine.getWindow(), engine.getSystem()), focus(drag, panes, items), guiLayer(std::make_shared<GuiLayer>(backend, focus)), router(layers) {
     layers.add(guiLayer);
     context = std::make_unique<Context>(backend, focus, drag, items, engine.findClient<localization::CatalogsClient>(), engine.getService<input::Input>(), engine.getJobs(), sources, engine.getService<text::TextPlugin>().getRegistry());
     context->setTheme(theme);
+    const std::shared_ptr<platform::Output>& output = surface->getOutput();
+    const NativeViewCompositor::Destination destination = output ? NativeViewCompositor::Destination{.kind = NativeViewCompositor::Destination::Kind::Output, .output = output->getId()} : NativeViewCompositor::Destination{.kind = NativeViewCompositor::Destination::Kind::Target};
+    nativeViews = std::make_unique<NativeViewCompositor>(engine, views.service, destination, views.numbers);
+    context->setNativeViews(nativeViews.get());
     backend.getTextSession().setOnWindow(false);
     textHandlesView = std::make_unique<TextHandlesView>(*context, *guiLayer, backend.getTextSession(), engine.getSystem().getInfo().os);
     textEditMenuView = std::make_unique<TextEditMenuView>(*context, *guiLayer, backend.getTextSession());
     updateViewport();
 }
+
+SurfaceRunner::~SurfaceRunner() = default;
 
 void SurfaceRunner::updateViewport() {
     const math::Vec2 pixels = surface->getPixelSize();
@@ -133,6 +140,7 @@ void SurfaceRunner::draw(std::span<const GuiHost::Mounted> guis, graphics2d::Ren
     }
 
     backend.noticeSafeArea(viewport);
+    nativeViews->beginFrame();
     guiLayer->beginShowing();
     focus.beginDraw();
     context->beginPane({.id = kGuisPane, .area = backend.getDisplayRect()});
@@ -158,6 +166,10 @@ void SurfaceRunner::draw(std::span<const GuiHost::Mounted> guis, graphics2d::Ren
     }
 
     backend.renderInto(renderer, surface->getTarget(), surface->getClearColor());
+
+    // The views lie in the pixels of the target, which the UI units of the surface map onto by its scale.
+    const float scale = surface->getScale();
+    nativeViews->publish({.origin = {}, .scale = {scale, scale}}, renderer, backend);
 }
 
 void SurfaceRunner::publishTree() {

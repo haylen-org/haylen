@@ -1,5 +1,6 @@
 #import "runtime/apple/HaylenNativeViewsLayer.h"
 
+#include "runtime/NativeWindow.hpp"
 #import "runtime/apple/HaylenNativeViewHost.h"
 
 @implementation HaylenNativeViewsLayer {
@@ -34,6 +35,18 @@
     ]];
 }
 
+- (CGFloat)pixelsPerPoint {
+    if (!self.output) {
+        return haylen::platform::NativeWindow::getScale();
+    }
+
+#if TARGET_OS_OSX
+    return self.window != nil ? self.window.backingScaleFactor : 1.0;
+#else
+    return self.window != nil ? self.window.screen.scale : 1.0;
+#endif
+}
+
 - (void)addHost:(HaylenNativeViewHost*)host {
     hosts[@(host.viewId)] = host;
 }
@@ -45,6 +58,10 @@
 
 - (HaylenNativeViewHost*)findHost:(std::uint64_t)identifier {
     return hosts[@(identifier)];
+}
+
+- (NSArray<HaylenNativeViewHost*>*)allHosts {
+    return hosts.allValues;
 }
 
 // The children stay sorted by their orders, so a child goes right after the last child of a lower order.

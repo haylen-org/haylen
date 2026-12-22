@@ -4,6 +4,7 @@
 
 #include <string>
 
+#include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "runtime/Process.hpp"
 #include "runtime/web/Services.hpp"
@@ -11,8 +12,8 @@
 // clang-format off
 EM_JS_DEPS(haylen_web_native_views, "$specialHTMLTargets");
 
-EM_JS(void, haylen_js_native_view_create, (double id, const char* plugin, const char* view, const char* params, int mode, int interaction, int focusable, int cutouts), {
-    Module.haylenRuntime.page.nativeViews.create(id, UTF8ToString(plugin), UTF8ToString(view), UTF8ToString(params), mode, interaction, focusable !== 0, cutouts !== 0);
+EM_JS(void, haylen_js_native_view_create, (double id, const char* plugin, const char* view, const char* params, int mode, int interaction, int focusable, int cutouts, int output), {
+    Module.haylenRuntime.page.nativeViews.create(id, UTF8ToString(plugin), UTF8ToString(view), UTF8ToString(params), mode, interaction, focusable !== 0, cutouts !== 0, output);
 });
 
 EM_JS(void, haylen_js_native_view_update, (double id, const float* values, const float* regions, int regionCount), {
@@ -47,8 +48,8 @@ EM_JS(void, haylen_js_native_view_release, (double id), {
     Module.haylenRuntime.page.nativeViews.release(id);
 });
 
-EM_JS(void, haylen_js_native_overlay_open, (int id), {
-    specialHTMLTargets["!haylen-native-overlay-" + id] = Module.haylenRuntime.page.nativeViews.openOverlay(id);
+EM_JS(void, haylen_js_native_overlay_open, (int id, int output), {
+    specialHTMLTargets["!haylen-native-overlay-" + id] = Module.haylenRuntime.page.nativeViews.openOverlay(id, output);
 });
 
 EM_JS(void, haylen_js_native_overlay_update, (int id, float x, float y, float width, float height, int layer, int visible), {
@@ -72,18 +73,19 @@ NativeViewsClient::Stacking NativeViews::getStacking() noexcept {
     return Services::getGraphicsApi() == gpu::Api::WebGpu ? NativeViewsClient::Stacking::Overlays : NativeViewsClient::Stacking::Cutouts;
 }
 
-NativeOverlayClient NativeViews::openOverlay() {
+NativeOverlayClient NativeViews::openOverlay(std::uint32_t output) {
     if (getStacking() != NativeViewsClient::Stacking::Overlays) {
         throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "A WebGL2 context draws only into the canvas of the window, so the page stacks its native views under that canvas and opens no overlay.");
     }
 
-    auto* overlay = new PageOverlay(nextOverlay++);
+    auto* overlay = new PageOverlay(nextOverlay++, output);
     return overlay->getClient();
 }
 
 // The page asks the factory that the web module of the plugin added for the view after the call returns, so a view without a factory reports its failure through its events. The page shows a view as a picture only through the frames of a video stream that its plugin draws, since it cannot read the pixels of its elements.
 NativeViewClient NativeViews::create(HaylenCallback events, const NativeViewsClient::Options& options) {
     if (options.mode == NativeViewsClient::Mode::Texture) {
+        const core::ContractCallback held(events);
         throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "A web page cannot read the pixels of its elements, so it shows a view as a picture only in the \"stream\" mode, whose frames the plugin draws.");
     }
 
@@ -94,7 +96,7 @@ NativeViewClient NativeViews::create(HaylenCallback events, const NativeViewsCli
 
     auto* view = new PageView(*this, options.id, events);
     pageViews.emplace(options.id, view);
-    haylen_js_native_view_create(static_cast<double>(options.id), std::string(options.plugin).c_str(), std::string(options.view).c_str(), std::string(options.params).c_str(), static_cast<int>(options.mode), static_cast<int>(options.interaction), options.focusable ? 1 : 0, getStacking() == NativeViewsClient::Stacking::Cutouts ? 1 : 0);
+    haylen_js_native_view_create(static_cast<double>(options.id), std::string(options.plugin).c_str(), std::string(options.view).c_str(), std::string(options.params).c_str(), static_cast<int>(options.mode), static_cast<int>(options.interaction), options.focusable ? 1 : 0, getStacking() == NativeViewsClient::Stacking::Cutouts ? 1 : 0, static_cast<int>(options.output));
     return view->getClient();
 }
 
@@ -167,8 +169,8 @@ int NativeViews::PageView::toBits(const NativeViewClient::Modifiers& held) noexc
     return (held.shift ? 1 : 0) | (held.control ? 2 : 0) | (held.alt ? 4 : 0) | (held.super ? 8 : 0);
 }
 
-NativeViews::PageOverlay::PageOverlay(int value) : id(value), canvas("!haylen-native-overlay-" + std::to_string(value)) {
-    haylen_js_native_overlay_open(id);
+NativeViews::PageOverlay::PageOverlay(int value, std::uint32_t output) : id(value), canvas("!haylen-native-overlay-" + std::to_string(value)) {
+    haylen_js_native_overlay_open(id, static_cast<int>(output));
 }
 
 NativeViews::PageOverlay::~PageOverlay() {

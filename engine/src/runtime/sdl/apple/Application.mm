@@ -51,14 +51,26 @@ Runtime::Parts Application::getRuntimeParts() {
 #if TARGET_OS_OSX
     parts.isTextFieldFocused = &Application::isTextFieldFocused;
     parts.readsWheel = false;
-    parts.followOutputWindow = [this](std::uint32_t output, const sdl::OutputWindows::Followed& window) { accessibility->attachOutput(output, (__bridge NSWindow*)window.handle); };
-    parts.releaseOutputWindow = [this](std::uint32_t output) { accessibility->detachOutput(output); };
+    parts.followOutputWindow = [this](std::uint32_t output, const sdl::OutputWindows::Followed& window) { followOutputWindow(output, (__bridge NSWindow*)window.handle); };
+    parts.releaseOutputWindow = [this](std::uint32_t output) { releaseOutputWindow(output); };
 #else
     parts.followFrame = [this] { followFrame(); };
     parts.readsText = false;
 #endif
     return parts;
 }
+
+#if TARGET_OS_OSX
+void Application::followOutputWindow(std::uint32_t output, NSWindow* window) {
+    nativeViews->attachOutput(output, window.contentView);
+    accessibility->attachOutput(output, window, nativeViews->findLayer(output));
+}
+
+void Application::releaseOutputWindow(std::uint32_t output) {
+    accessibility->detachOutput(output);
+    nativeViews->detachOutput(output);
+}
+#endif
 
 #if TARGET_OS_OSX
 void Application::coverContent(NSView* content) {

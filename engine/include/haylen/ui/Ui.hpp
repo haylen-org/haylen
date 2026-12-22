@@ -410,7 +410,10 @@ class Ui final {
     // The backend of the layer of the GUIs, while the plugin runs.
     std::unique_ptr<ui::Backend> backend;
     std::unique_ptr<ui::Context> context;
+    // The native views of the platform, the compositor of the views of the window and the counter that numbers the views of every surface too.
+    platform::NativeViewsClient nativeViewsService;
     std::unique_ptr<ui::NativeViewCompositor> nativeViews;
+    std::uint64_t nativeViewNumbers = 1;
     std::map<std::string, ui::Theme, std::less<>> themes;
     std::string themeName = "dark";
     ui::Theme shownTheme = ui::Theme::dark();

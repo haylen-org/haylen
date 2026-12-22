@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 202 of the contract.
+The engine follows version 203 of the contract.
 
 ## The context ai
 
@@ -7476,7 +7476,7 @@ A key that went down, repeated or went up while the node of a view held the focu
 
 #### The struct `NativeView.Frame` of platform
 
-Where a view lies in one frame, in framebuffer pixels of the window.
+Where a view lies in one frame, in framebuffer pixels of the window that shows it.
 
 | Field | Type | Description |
 | --- | --- | --- |
@@ -7510,7 +7510,7 @@ Where an overlay lies in one frame.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `rect` | `rect` | The part of the window that the overlay covers in framebuffer pixels, which its surface spans. |
+| `rect` | `rect` | The part of the window that shows the overlay that the overlay covers, in framebuffer pixels, which its surface spans. |
 | `layer` | `u32` | The layer of the view that the overlay lies over. |
 | `visible` | `bool` | Whether the overlay shows, which an overlay that no content covers in a frame turns off. |
 
@@ -7535,7 +7535,7 @@ The view that a node asks a maker for.
 | `mode` | `enum<NativeViews.Mode>` | How the GUI shows the view. |
 | `interaction` | `enum<NativeViews.Interaction>` | Who takes the pointer over the view. |
 | `focusable` | `bool` | Whether the view takes the focus of the keyboard. |
-| `parent` | `u64` | The native window of the app that a view of the `layered` mode makes its child window in, an `HWND` on Windows, or 0 in the `stream` mode. |
+| `parent` | `u64` | The native window that a view of the `layered` mode makes its child window in, the window of the app or of the output of the node, an `HWND` on Windows and a `Window` of X11 on Linux, or 0 in the `stream` mode. |
 
 ### `haylen.platform.NativeViewContent`
 
@@ -8101,8 +8101,8 @@ In Lua: the module `haylen.ui` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `getStacking()` | `enum<Stacking>` | `frame` | None | Returns how the platform stacks the native views of the window, which stays the same while the window lives. |
-| `openOverlay()` | `object<NativeOverlay>` | `frame` | `failed`, `unsupported` | Opens an overlay for the `overlays` stacking, which shows once its first frame arrives. |
+| `getStacking()` | `enum<Stacking>` | `frame` | None | Returns how the platform stacks the native views of the window of the app and of the windows of its outputs, which stays the same while the window of the app lives. |
+| `openOverlay(output: u32)` | `object<NativeOverlay>` | `frame` | `failed`, `unsupported` | Opens an overlay for the `overlays` stacking in the window of the app or of an output, which shows once its first frame arrives. |
 | `create(events: callback<Event>, options: struct<Options>)` | `object<NativeView>` | `frame` | `failed`, `unsupported` | Makes a view of a plugin and reports what happens to it through the callback on the frame thread until the one who made it releases it. The view shows once its first frame arrives. |
 
 #### The enum `NativeViews.Mode` of platform
@@ -8133,7 +8133,7 @@ How the platform stacks the native views of the window with the content of the G
 | --- | --- |
 | `overlays` | The views lie over the canvas of the window, and the content that the GUI draws over a view goes into an overlay of `openOverlay` right over it. |
 | `above` | The views lie over everything that the GUI draws, so no content of the GUI shows over them and every pointer over them goes to them. |
-| `cutouts` | The views lie under the canvas of the window, and the GUI erases the shape of each view from what it drew under the view, so the content of the GUI over a view draws over it while the content under a view never shows through its transparent pixels. |
+| `cutouts` | The views lie under the canvas of the window, and the GUI erases the shape of each view from what it drew under the view, so the content of the GUI over a view draws over it while the content under a view never shows through its transparent pixels. The engine erases nothing from the canvas of an output, so with this stacking a view of the `layered` mode fails on an output. |
 
 #### The enum `NativeViews.EventKind` of platform
 
@@ -8163,6 +8163,7 @@ What a node asks the platform to show.
 | `mode` | `enum<Mode>` | How the platform shows the view. |
 | `interaction` | `enum<Interaction>` | Who takes the pointer over the view. |
 | `focusable` | `bool` | Whether the view takes the focus of the keyboard. |
+| `output` | `u32` | The output whose window shows the view, from `haylen.platform.Outputs`, or 0 for the window of the app. The frames of a view on an output lie in the framebuffer pixels of the window of the output, which its render target fills. |
 
 #### The struct `NativeViews.Event` of platform
 

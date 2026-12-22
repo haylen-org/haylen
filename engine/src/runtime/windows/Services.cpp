@@ -130,18 +130,19 @@ void Services::provide(RuntimePlugin& runtime) {
     // clang-format off
     const auto pluginViews = std::make_shared<PluginViews>(makers, PluginViews::Children{
         .getMissing = [] { return std::string_view(); },
-        .getParent = &ChildWindows::getParent,
+        .getParent = [children](std::uint32_t output) { return children->getParent(output); },
         .adopt = [accessibility](std::uint64_t view, std::uint64_t window, std::string_view) { accessibility->addHostedWindow(view, reinterpret_cast<HWND>(window)); },
-        .place = [children](std::uint64_t window, const NativeViewClient::Frame& frame, NativeViewsClient::Interaction interaction) { children->place(window, frame, interaction); },
+        .place = [children](std::uint64_t window, std::uint32_t output, const NativeViewClient::Frame& frame, NativeViewsClient::Interaction interaction) { children->place(window, output, frame, interaction); },
         .forget = [children, accessibility](std::uint64_t view, std::uint64_t window) {
             accessibility->removeHostedWindow(view);
             children->forget(window);
         },
-        .blur = [children] { children->blur(); },
+        .blur = [children](std::uint32_t output) { children->blur(output); },
         .commit = [children] { children->commit(); },
         .canOverlay = [window] { return window->getApi() == gpu::Api::Direct3D11 || window->getApi() == gpu::Api::Direct3D12; },
-        .openOverlay = [children] { return children->openOverlay(); }});
+        .openOverlay = [children](std::uint32_t output) { return children->openOverlay(output); }});
     // clang-format on
+    runtime.addCapability(children);
     runtime.addCapability(pluginViews);
     runtime.provide(port::Provision::of(makers));
     runtime.provide(port::Provision::of(pluginViews));

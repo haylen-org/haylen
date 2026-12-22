@@ -27,7 +27,7 @@
 
 namespace haylen::ui {
 
-NativeViewCompositor::NativeViewCompositor(core::Engine& owner, platform::NativeViewsClient service) : engine(owner), views(service), logsCovers(owner.getDevelopmentSession() != nullptr) {
+NativeViewCompositor::NativeViewCompositor(core::Engine& owner, platform::NativeViewsClient service, Destination shown, std::uint64_t& numbers) : engine(owner), views(service), destination(shown), nextId(numbers), logsCovers(owner.getDevelopmentSession() != nullptr) {
     if (views.isPresent()) {
         stacking = views.getStacking();
     }
@@ -45,9 +45,18 @@ NativeViewCompositor::~NativeViewCompositor() {
     }
 }
 
+// A render target holds no window that a view could lie in, and the engine erases nothing from the canvas of an output, which the views of the `cutouts` stacking need.
 std::shared_ptr<PlatformView> NativeViewCompositor::create(PlatformView::Request request, std::string_view params) {
+    if (request.mode == platform::NativeViewsClient::Mode::Layered && destination.kind == Destination::Kind::Target) {
+        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "A GUI in a render target shows a native view only as a picture. Set the \"mode\" of the node to \"texture\" or \"stream\".");
+    }
+
+    if (request.mode == platform::NativeViewsClient::Mode::Layered && destination.kind == Destination::Kind::Output && stacking == platform::NativeViewsClient::Stacking::Cutouts) {
+        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "This platform shows native views under the canvas of the window of the app alone, so a GUI on an output shows a native view only as a picture. Set the \"mode\" of the node to \"texture\" or \"stream\".");
+    }
+
     const std::uint64_t id = nextId++;
-    return PlatformView::create(views, id, std::move(request), params);
+    return PlatformView::create(views, id, std::move(request), params, destination.output);
 }
 
 std::optional<graphics::Texture> NativeViewCompositor::findPicture(std::string_view plugin, std::string_view stream) {
@@ -110,7 +119,7 @@ void NativeViewCompositor::publish(const Mapping& value, graphics2d::Renderer2D&
         frame.touchRegions = touchRegions;
         moved = moved || (!entry.placement.picture && view->moves(frame));
         view->update(frame);
-        if (frame.visible && !entry.placement.picture && stacking == platform::NativeViewsClient::Stacking::Cutouts) {
+        if (frame.visible && !entry.placement.picture && stacking == platform::NativeViewsClient::Stacking::Cutouts && destination.kind == Destination::Kind::Window) {
             engine.getFrameComposer().cutWindow();
         }
 
@@ -238,7 +247,7 @@ void NativeViewCompositor::drawOverlay(std::size_t index, std::uint32_t layer, c
 
     try {
         if (index == overlays.size()) {
-            overlays.push_back({.client = views.openOverlay()});
+            overlays.push_back({.client = views.openOverlay(destination.output)});
         }
 
         Overlay& overlay = overlays[index];

@@ -11,6 +11,7 @@
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/platform/Accessibility.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/platform/NativeViewsClient.hpp"
 #include "haylen/platform/TextCurve.hpp"
 #include "haylen/text/Direction.hpp"
 #include "haylen/ui/Backend.hpp"
@@ -43,6 +44,7 @@ namespace haylen::ui {
 class AccessibilityTree;
 class ComponentRegistry;
 class DragSession;
+class NativeViewCompositor;
 
 // Runs the frames of the UI on one surface, with a backend, a context, a focus navigator, a layer of GUIs, an input router and the views of touch editing of its own, so the GUIs of the surface lay out in its area, keep their own focus and hear the pointers of the surface alone, while they share the theme, the pictures, the fonts and the drag of the UI.
 class SurfaceRunner final {
@@ -59,7 +61,14 @@ class SurfaceRunner final {
         float longPressDuration = 0.0F;
     };
 
-    SurfaceRunner(core::Engine& engine, std::shared_ptr<Surface> shown, core::Lifetime lifetime, DragSession& drag, const Context::Sources& sources, const Theme& theme);
+    // The native views of the platform, which the GUIs of the surface show in the window of its output or as pictures in its render target, and the counter that numbers every view of the UI.
+    struct Views {
+        platform::NativeViewsClient service;
+        std::uint64_t& numbers;
+    };
+
+    SurfaceRunner(core::Engine& engine, std::shared_ptr<Surface> shown, core::Lifetime lifetime, DragSession& drag, const Context::Sources& sources, const Theme& theme, Views views);
+    ~SurfaceRunner();
 
     SurfaceRunner(const SurfaceRunner&) = delete;
     SurfaceRunner& operator=(const SurfaceRunner&) = delete;
@@ -90,7 +99,7 @@ class SurfaceRunner final {
     // Starts the frame of the surface, whose focus follows the navigation of the player while the surface holds the keys. A surface that is no decoration builds the elements of screen readers: a surface of a render target while `describing` the screen, and a surface of an output while the platform wants the tree of the output.
     void beginFrame(core::Engine& engine, const Frame& frame, bool holdsKeys, bool describing);
 
-    // Lays out and draws the GUIs of the surface in the order of their layers into its target. A surface of an output that does not show draws nothing.
+    // Lays out and draws the GUIs of the surface in the order of their layers into its target, and places their native views once every GUI drew. A surface of an output that does not show draws nothing.
     void draw(std::span<const GuiHost::Mounted> guis, graphics2d::Renderer2D& renderer);
 
     // Performs an action of a screen reader on an element of the last frame of the surface, and returns whether the surface holds the element.
@@ -131,6 +140,7 @@ class SurfaceRunner final {
     LayerStack layers;
     InputRouter router;
     std::unique_ptr<Context> context;
+    std::unique_ptr<NativeViewCompositor> nativeViews;
     std::unique_ptr<TextHandlesView> textHandlesView;
     std::unique_ptr<TextEditMenuView> textEditMenuView;
     graphics::Viewport viewport;

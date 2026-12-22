@@ -135,21 +135,22 @@ void Services::provide(RuntimePlugin& runtime, const std::shared_ptr<Accessibili
     // clang-format off
     const auto pluginViews = std::make_shared<PluginViews>(makers, PluginViews::Children{
         .getMissing = &platform::sdl::linux::Desktop::getChildWindowsMissing,
-        .getParent = &X11ChildWindows::getParent,
+        .getParent = [children](std::uint32_t output) { return children->getParent(output); },
         .adopt = [accessibility](std::uint64_t view, std::uint64_t, std::string_view accessible) {
             if (!accessible.empty()) {
                 accessibility->addPlug(view, accessible);
             }
         },
-        .place = [children](std::uint64_t window, const NativeViewClient::Frame& frame, NativeViewsClient::Interaction interaction) { children->place(window, frame, interaction != NativeViewsClient::Interaction::None); },
+        .place = [children](std::uint64_t window, std::uint32_t output, const NativeViewClient::Frame& frame, NativeViewsClient::Interaction interaction) { children->place(window, output, frame, interaction != NativeViewsClient::Interaction::None); },
         .forget = [children, accessibility](std::uint64_t view, std::uint64_t window) {
             accessibility->removePlug(view);
             children->forget(window);
         },
-        .blur = &X11ChildWindows::blur,
+        .blur = [children](std::uint32_t output) { children->blur(output); },
         .commit = [children] { children->commit(); },
         .canOverlay = [] { return false; }});
     // clang-format on
+    runtime.addCapability(children);
     runtime.addCapability(pluginViews);
     runtime.provide(port::Provision::of(makers));
     runtime.provide(port::Provision::of(pluginViews));

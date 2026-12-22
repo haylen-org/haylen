@@ -12,10 +12,13 @@
 #include <objbase.h>
 
 #include "platform/BoundaryGuard.hpp"
+#include "runtime/PluginViews.hpp"
 #include "runtime/Process.hpp"
+#include "runtime/RuntimeCapabilities.hpp"
 #include "runtime/sdl/Layer.hpp"
 #include "runtime/sdl/Runtime.hpp"
 #include "runtime/windows/Accessibility.hpp"
+#include "runtime/windows/ChildWindows.hpp"
 #include "runtime/windows/Services.hpp"
 
 namespace haylen::platform::windows {
@@ -48,13 +51,18 @@ void Main::prepare() {
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
 }
 
-// The window of an output holds the elements of the GUIs on the output for UI Automation while it lives.
+// The window of an output holds the native views and the elements of the GUIs on the output for UI Automation while it lives, and the views end before it goes.
 void Main::followOutputWindow(std::uint32_t output, const sdl::OutputWindows::Followed& window) {
-    Process::getCurrent().getCapabilities().get<Accessibility>().addOutputWindow(output, static_cast<HWND>(window.handle));
+    const RuntimeCapabilities& capabilities = Process::getCurrent().getCapabilities();
+    capabilities.get<ChildWindows>().followOutput(output, static_cast<HWND>(window.handle));
+    capabilities.get<Accessibility>().addOutputWindow(output, static_cast<HWND>(window.handle));
 }
 
 void Main::releaseOutputWindow(std::uint32_t output) {
-    Process::getCurrent().getCapabilities().get<Accessibility>().removeOutputWindow(output);
+    const RuntimeCapabilities& capabilities = Process::getCurrent().getCapabilities();
+    capabilities.get<Accessibility>().removeOutputWindow(output);
+    capabilities.get<PluginViews>().closeOutput(output);
+    capabilities.get<ChildWindows>().closeOutput(output);
 }
 
 } // namespace haylen::platform::windows

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `6d0b73845ecde4d531d2522afa72cc4d9b1c2ad93252370535454587df17ce6c`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `f593400a2bd6f5d0262f2e386cfc4d571b4055682f47d856f596d5ebb41e423a`.
 #pragma once
 
 #include <array>
@@ -150,7 +150,7 @@ class NativeViewClient final {
         }
     };
 
-    // Where a view lies in one frame, in framebuffer pixels of the window.
+    // Where a view lies in one frame, in framebuffer pixels of the window that shows it.
     struct Frame {
         haylen::math::Rect2D rect{};
         haylen::math::Vec4 linear{};

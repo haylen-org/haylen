@@ -25,7 +25,7 @@ namespace haylen::platform::web {
 class NativeViews final : public NativeViewsProvider {
   public:
     [[nodiscard]] NativeViewsClient::Stacking getStacking() noexcept override;
-    [[nodiscard]] NativeOverlayClient openOverlay() override;
+    [[nodiscard]] NativeOverlayClient openOverlay(std::uint32_t output) override;
     [[nodiscard]] NativeViewClient create(HaylenCallback events, const NativeViewsClient::Options& options) override;
 
     // Hands an event of the page to the view with the id, which ignores it once the view was released.
@@ -73,7 +73,7 @@ class NativeViews final : public NativeViewsProvider {
     // One overlay of the page, a canvas over the view of its layer, which the WebGPU device finds under a name of its own.
     class PageOverlay final : public NativeOverlayProvider {
       public:
-        explicit PageOverlay(int value);
+        PageOverlay(int value, std::uint32_t output);
         ~PageOverlay() override;
 
         PageOverlay(const PageOverlay&) = delete;

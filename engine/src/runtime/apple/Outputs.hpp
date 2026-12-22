@@ -15,6 +15,7 @@
 #include "haylen/gpu/Surface.hpp"
 #include "platform/OutputReport.hpp"
 #import "runtime/apple/Displays.hpp"
+#import "runtime/apple/NativeViews.hpp"
 
 @class HaylenOutputView;
 
@@ -23,8 +24,8 @@ namespace haylen::platform::apple {
 // The outputs of the app on the external displays of an iPhone or an iPad, each a window in the scene that UIKit connects for its display, with a Metal layer that the GPU device draws into. A display without such a scene, such as one that Stage Manager extends the windows of the iPad to, shows no output. Everything runs on the main thread, which is the frame thread.
 class Outputs final {
   public:
-    // Finds the scenes of the displays by the ids that the displays of the device give them.
-    explicit Outputs(std::shared_ptr<Displays> value) : displays(std::move(value)) {}
+    // Finds the scenes of the displays by the ids that the displays of the device give them, and lays the native views of the GUIs on each output over the view of its window.
+    Outputs(std::shared_ptr<Displays> value, std::shared_ptr<NativeViews> views) : displays(std::move(value)), nativeViews(std::move(views)) {}
 
     // Opens a window in the scene of the display, whose surface takes the samples and the vertical sync of the template, and returns the sentence that says why it cannot, or an empty text.
     [[nodiscard]] std::string open(std::uint32_t number, std::string_view display, const gpu::Surface& surface);
@@ -54,6 +55,7 @@ class Outputs final {
     static void announce(std::uint32_t number);
 
     std::shared_ptr<Displays> displays;
+    std::shared_ptr<NativeViews> nativeViews;
     std::map<std::uint32_t, Entry> entries;
     NSObject* accessory = nil;
     UIViewController* accessoryController = nil;

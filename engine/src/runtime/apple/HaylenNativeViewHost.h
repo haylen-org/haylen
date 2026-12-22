@@ -57,6 +57,9 @@ NS_ASSUME_NONNULL_BEGIN
 // Lets the view of the plugin go and leaves the window, without reporting anything more.
 - (void)close;
 
+// Lets the view of the plugin go as the window of its output closes, and fails the view, which keeps the host until its node releases it.
+- (void)closeWithOutput;
+
 #if TARGET_OS_OSX
 // Tells the engine that Shift and Tab left the view of the plugin through the sentinel before it, or Tab through the one after it, and gives the keyboard back to the view of the app.
 - (void)leaveFocusForward:(BOOL)forward;

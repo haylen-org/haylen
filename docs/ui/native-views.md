@@ -161,6 +161,32 @@ When the view is ready, the platform names the video stream of the plugin that h
 
 Since the platform shows such a view only as a picture, the node hands the view the input that it takes. Pointers reach the view in framebuffer pixels from its top left before the transform of the node, and `interaction` decides which pointers the node takes: a tap that a drag of an area around it takes away with `cooperative`, every pointer at once with `nativeFirst`, and none with `none`. While a `focusable` node holds the focus, the view takes the keys, the text they type and the directions, except tab and escape, which move the focus out of the node and go back.
 
+## Views on surfaces
+
+A GUI on a [surface of the UI](ui.md#guis-on-surfaces) shows native views too. A surface of an output shows its views in the window of the output, where its render target fills the window: the frames of a view lie in the pixels of that target, the content of the GUI over a view goes into an overlay of that window with the `overlays` stacking, and the view moves, clips and fades with its node as it does in the window of the app. A surface of a render target lies in no window, so it shows a view only as the picture of the `texture` or the `stream` mode, which the node draws into the target with every style and effect of the node, and the pointers that the app hands the surface reach the view in the pixels of the target. A view of the `layered` mode on a surface of a render target fails with the reason, and the node shows its placeholder. Every view of the app takes a number of its own, whatever surface shows it, so the calls of the bridge name one view.
+
+```lua
+local ui = require('haylen.ui')
+
+local surface = ui.newSurface({width = 640, height = 360, scale = 2})
+ui.mount(ui.column{
+    ui.nativeView{plugin = 'scanner', view = 'preview', mode = 'stream', width = 320, height = 180, ui.label{text = 'Starting the camera'}},
+}, {surface = surface})
+```
+
+The platform shows a view of the `layered` mode on an output where it can place views in the window of the output:
+
+| Platform | Views of the `layered` mode on an output |
+| --- | --- |
+| macOS | Shown in the window of the output, with the overlay of each view in that window, and VoiceOver reads each view inside the element of its node in the window of the output. |
+| iOS and iPadOS | Shown in the window of the scene of the external display, and a view there takes no input, since UIKit gives that scene no input. |
+| Android | Shown in the presentation of the output on its display, with the overlay of each view with Vulkan, and TalkBack reads each view inside the element of its node there. A view takes touches where the display of the output takes them. |
+| Windows | Shown as a child window of the window of the output, with the overlay of each view with Direct3D, and UI Automation reads each view inside the element of its node there. |
+| Linux | Shown as a child window of the window of the output on X11, and the screen readers of AT-SPI read each view inside the element of its node there. A Wayland session shows no view of the `layered` mode, in the window of the app or of an output. |
+| The web | Shown in the window of the output with WebGPU, with the overlay of each view in that window, and screen readers read each view inside the element of its node there. |
+
+A platform with the `cutouts` stacking, such as a page that draws with WebGL2, shows no view of the `layered` mode on an output, since the engine erases nothing from the canvas of an output. A view on an output that closes fails with the reason, since its window went, and the node shows its placeholder.
+
 ## Screen readers
 
 A view that the platform shows itself is an element of the [screen reader tree](../lua-api/accessibility.md#screen-readers) in the place of its node, between the elements of the nodes around it, and a screen reader reaches the elements of the view inside it, so a person moves from the controls of the GUI into the view and on in the order that they see. The element is a group that names the number of its view in `nativeView`, which [`accessibility.elements`](../lua-api/accessibility.md#accessibilityelements) shows. A picture of a view is no element, since its pixels hold no elements that a reader reaches, and the node of a view that does not show describes its placeholder.

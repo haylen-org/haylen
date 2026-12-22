@@ -8,7 +8,7 @@
 namespace haylen::ui {
 
 // The callback reaches the view only while it lives, so a platform that reports after its node let the view go changes nothing.
-std::shared_ptr<PlatformView> PlatformView::create(const platform::NativeViewsClient& views, std::uint64_t id, Request request, std::string_view params) {
+std::shared_ptr<PlatformView> PlatformView::create(const platform::NativeViewsClient& views, std::uint64_t id, Request request, std::string_view params, std::uint32_t output) {
     auto made = std::make_shared<PlatformView>(id, std::move(request));
     // clang-format off
     std::function<void(const platform::NativeViewsClient::Event&)> report = [living = std::weak_ptr<PlatformView>(made)](const platform::NativeViewsClient::Event& event) {
@@ -18,7 +18,7 @@ std::shared_ptr<PlatformView> PlatformView::create(const platform::NativeViewsCl
     };
     // clang-format on
     const PlatformView& asked = *made;
-    const platform::NativeViewsClient::Options options{.id = id, .plugin = asked.request.plugin, .view = asked.request.view, .params = params, .mode = asked.request.mode, .interaction = asked.request.interaction, .focusable = asked.request.focusable};
+    const platform::NativeViewsClient::Options options{.id = id, .plugin = asked.request.plugin, .view = asked.request.view, .params = params, .mode = asked.request.mode, .interaction = asked.request.interaction, .focusable = asked.request.focusable, .output = output};
     made->client = views.create(core::ContractCallback::make(std::move(report)), options);
     return made;
 }

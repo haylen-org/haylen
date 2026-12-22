@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `c0d3b2fa5c147bf2fb93bf4e36f609c0d800b33544aabc098b605896569ed570`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `1ebce975720b7a73d3a88ddad1aaf947b213b67f707bb87a536f1faba8170359`.
 #pragma once
 
 #include <cstdint>
@@ -42,7 +42,7 @@ class NativeViewsProvider {
     }
 
     [[nodiscard]] virtual NativeViewsClient::Stacking getStacking() noexcept = 0;
-    [[nodiscard]] virtual NativeOverlayClient openOverlay() = 0;
+    [[nodiscard]] virtual NativeOverlayClient openOverlay(std::uint32_t output) = 0;
     [[nodiscard]] virtual NativeViewClient create(HaylenCallback events, const NativeViewsClient::Options& options) = 0;
 
   protected:
@@ -53,8 +53,8 @@ class NativeViewsProvider {
         return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, NativeViewsClient::kName, "getStacking", {}}, [&]() noexcept { return static_cast<std::uint32_t>(static_cast<NativeViewsProvider*>(self)->getStacking()); });
     }
 
-    static HaylenResult openOverlayEntry(void* self, HaylenObject* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NativeViewsClient::kName, "openOverlay", {}}, [&] { *result = static_cast<NativeViewsProvider*>(self)->openOverlay().getObject(); });
+    static HaylenResult openOverlayEntry(void* self, uint32_t output, HaylenObject* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NativeViewsClient::kName, "openOverlay", {}}, [&] { *result = static_cast<NativeViewsProvider*>(self)->openOverlay(output).getObject(); });
     }
 
     static HaylenResult createEntry(void* self, HaylenCallback events, const HaylenPlatformNativeViewsOptions* options, HaylenObject* result, HaylenError* error) noexcept {

@@ -29,8 +29,8 @@ class PlatformView final {
         std::string data;
     };
 
-    // Asks the platform for the view, which throws the failure of the service, such as a mode that the platform does not show.
-    [[nodiscard]] static std::shared_ptr<PlatformView> create(const platform::NativeViewsClient& views, std::uint64_t id, Request request, std::string_view params);
+    // Asks the platform for the view in the window of the app, or in the window of the output of that number, which throws the failure of the service, such as a mode that the platform does not show.
+    [[nodiscard]] static std::shared_ptr<PlatformView> create(const platform::NativeViewsClient& views, std::uint64_t id, Request request, std::string_view params, std::uint32_t output);
 
     PlatformView(std::uint64_t number, Request asked) noexcept : id(number), request(std::move(asked)) {}
     ~PlatformView();

@@ -2,6 +2,7 @@
 
 #include <TargetConditionals.h>
 
+#include <cstdint>
 #include <memory>
 
 #include "haylen/core/AppConfig.hpp"
@@ -71,6 +72,10 @@ class Application final {
 #if TARGET_OS_OSX
     // Whether the native field that edits a text field of the UI holds the keyboard, whose keys then belong to that field alone.
     [[nodiscard]] static bool isTextFieldFocused() noexcept;
+
+    // Lays the native views of the GUIs on an output and the elements of screen readers over the content of the window of the output, in that order from the bottom, and lets them go with the window.
+    void followOutputWindow(std::uint32_t output, NSWindow* window);
+    void releaseOutputWindow(std::uint32_t output);
 
     // The delegate of the application, which AppKit holds only weakly.
     HaylenAppDelegate* delegate = nil;

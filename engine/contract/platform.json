@@ -299,7 +299,7 @@
         },
         {
           "name": "Frame",
-          "documentation": "Where a view lies in one frame, in framebuffer pixels of the window.",
+          "documentation": "Where a view lies in one frame, in framebuffer pixels of the window that shows it.",
           "fields": [
             {"name": "rect", "type": "rect", "documentation": "The rectangle of the node before its transform."},
             {"name": "linear", "type": "vec4", "documentation": "The linear part of the transform of the node about the origin of the window, by columns, which is the identity for a node without one."},
@@ -395,7 +395,7 @@
           "name": "Frame",
           "documentation": "Where an overlay lies in one frame.",
           "fields": [
-            {"name": "rect", "type": "rect", "documentation": "The part of the window that the overlay covers in framebuffer pixels, which its surface spans."},
+            {"name": "rect", "type": "rect", "documentation": "The part of the window that shows the overlay that the overlay covers, in framebuffer pixels, which its surface spans."},
             {"name": "layer", "type": "u32", "documentation": "The layer of the view that the overlay lies over."},
             {"name": "visible", "type": "bool", "documentation": "Whether the overlay shows, which an overlay that no content covers in a frame turns off."}
           ]
@@ -442,7 +442,7 @@
             {"name": "mode", "type": "enum<NativeViews.Mode>", "documentation": "How the GUI shows the view."},
             {"name": "interaction", "type": "enum<NativeViews.Interaction>", "documentation": "Who takes the pointer over the view."},
             {"name": "focusable", "type": "bool", "documentation": "Whether the view takes the focus of the keyboard."},
-            {"name": "parent", "type": "u64", "documentation": "The native window of the app that a view of the `layered` mode makes its child window in, an `HWND` on Windows, or 0 in the `stream` mode."}
+            {"name": "parent", "type": "u64", "documentation": "The native window that a view of the `layered` mode makes its child window in, the window of the app or of the output of the node, an `HWND` on Windows and a `Window` of X11 on Linux, or 0 in the `stream` mode."}
           ]
         }
       ],
@@ -1327,7 +1327,7 @@
           "values": [
             {"name": "overlays", "documentation": "The views lie over the canvas of the window, and the content that the GUI draws over a view goes into an overlay of `openOverlay` right over it."},
             {"name": "above", "documentation": "The views lie over everything that the GUI draws, so no content of the GUI shows over them and every pointer over them goes to them."},
-            {"name": "cutouts", "documentation": "The views lie under the canvas of the window, and the GUI erases the shape of each view from what it drew under the view, so the content of the GUI over a view draws over it while the content under a view never shows through its transparent pixels."}
+            {"name": "cutouts", "documentation": "The views lie under the canvas of the window, and the GUI erases the shape of each view from what it drew under the view, so the content of the GUI over a view draws over it while the content under a view never shows through its transparent pixels. The engine erases nothing from the canvas of an output, so with this stacking a view of the `layered` mode fails on an output."}
           ]
         },
         {
@@ -1356,7 +1356,8 @@
             {"name": "params", "type": "string", "documentation": "The parameters of the view as a JSON object."},
             {"name": "mode", "type": "enum<Mode>", "documentation": "How the platform shows the view."},
             {"name": "interaction", "type": "enum<Interaction>", "documentation": "Who takes the pointer over the view."},
-            {"name": "focusable", "type": "bool", "documentation": "Whether the view takes the focus of the keyboard."}
+            {"name": "focusable", "type": "bool", "documentation": "Whether the view takes the focus of the keyboard."},
+            {"name": "output", "type": "u32", "documentation": "The output whose window shows the view, from `haylen.platform.Outputs`, or 0 for the window of the app. The frames of a view on an output lie in the framebuffer pixels of the window of the output, which its render target fills."}
           ]
         },
         {
@@ -1374,7 +1375,7 @@
       "functions": [
         {
           "name": "getStacking",
-          "documentation": "Returns how the platform stacks the native views of the window, which stays the same while the window lives.",
+          "documentation": "Returns how the platform stacks the native views of the window of the app and of the windows of its outputs, which stays the same while the window of the app lives.",
           "thread": "frame",
           "errors": [],
           "parameters": [],
@@ -1382,10 +1383,12 @@
         },
         {
           "name": "openOverlay",
-          "documentation": "Opens an overlay for the `overlays` stacking, which shows once its first frame arrives.",
+          "documentation": "Opens an overlay for the `overlays` stacking in the window of the app or of an output, which shows once its first frame arrives.",
           "thread": "frame",
           "errors": ["failed", "unsupported"],
-          "parameters": [],
+          "parameters": [
+            {"name": "output", "type": "u32", "documentation": "The output whose window shows the overlay, or 0 for the window of the app."}
+          ],
           "returns": {"type": "object<NativeOverlay>", "documentation": "The overlay, which the caller releases."}
         },
         {

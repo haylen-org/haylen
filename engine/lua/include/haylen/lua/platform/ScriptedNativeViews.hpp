@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e6626e6f2a8e1c5ac7e4891028550125337d0cc0b52105e2aa3f8cd7ad471ff6`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b524c272527131f59d5b7d4c40d66449152d03de0c73b7407e6d7ba2a1e1c79d`.
 #pragma once
 
 #include <exception>
@@ -46,11 +46,12 @@ class ScriptedNativeViews final : public haylen::platform::NativeViewsProvider, 
         return result;
     }
 
-    [[nodiscard]] haylen::platform::NativeOverlayClient openOverlay() override {
+    [[nodiscard]] haylen::platform::NativeOverlayClient openOverlay(std::uint32_t output) override {
         haylen::platform::NativeOverlayClient result{};
         // clang-format off
         runMethod("openOverlay", [&](lua_State* L) {
-            callMethod(L, 0, 1);
+            haylen::lua::Stack::push(L, output);
+            callMethod(L, 1, 1);
             result = readPlatformNativeOverlayObject(L, -1, objects);
         });
         // clang-format on
@@ -79,7 +80,7 @@ class ScriptedNativeViews final : public haylen::platform::NativeViewsProvider, 
     }
 
     static void pushPlatformNativeViewsOptions(lua_State* L, const haylen::platform::NativeViewsClient::Options& value) {
-        lua_createtable(L, 0, 7);
+        lua_createtable(L, 0, 8);
         haylen::lua::Stack::push(L, value.id);
         lua_setfield(L, -2, "id");
         haylen::lua::Stack::push(L, value.plugin);
@@ -94,6 +95,8 @@ class ScriptedNativeViews final : public haylen::platform::NativeViewsProvider, 
         lua_setfield(L, -2, "interaction");
         haylen::lua::Stack::push(L, value.focusable);
         lua_setfield(L, -2, "focusable");
+        haylen::lua::Stack::push(L, value.output);
+        lua_setfield(L, -2, "output");
     }
 
     [[nodiscard]] static haylen::platform::NativeOverlayClient readPlatformNativeOverlayObject(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {

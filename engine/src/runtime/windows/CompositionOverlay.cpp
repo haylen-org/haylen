@@ -8,13 +8,12 @@
 #include <utility>
 
 #include "haylen/core/ContractError.hpp"
-#include "runtime/NativeWindow.hpp"
 #include "runtime/windows/ChildWindows.hpp"
 
 namespace haylen::platform::windows {
 
-CompositionOverlay::CompositionOverlay(ChildWindows& owner, Microsoft::WRL::ComPtr<IDCompositionDesktopDevice> device) : children(owner), composition(std::move(device)) {
-    window.reset(ChildWindows::makeOverlayWindow());
+CompositionOverlay::CompositionOverlay(ChildWindows& owner, Microsoft::WRL::ComPtr<IDCompositionDesktopDevice> device, std::uint32_t shownOn, HWND parent) : children(owner), composition(std::move(device)), output(shownOn), outputWindow(parent) {
+    window.reset(ChildWindows::makeOverlayWindow(parent));
     HRESULT made = composition->CreateTargetForHwnd(window.get(), TRUE, target.GetAddressOf());
     made = SUCCEEDED(made) ? composition->CreateVisual(holder.GetAddressOf()) : made;
     made = SUCCEEDED(made) ? composition->CreateVisual(content.GetAddressOf()) : made;
@@ -30,14 +29,14 @@ CompositionOverlay::~CompositionOverlay() {
     children.forget(reinterpret_cast<std::uint64_t>(window.get()));
 }
 
-// The frame comes in framebuffer pixels, and the window lies in the pixels of the client area of the window of the app, which a window that caps its pixel density holds more of. The window of the overlay takes the place of the child of its layer, so the visual lies at the place of the overlay inside that child.
+// The frame comes in framebuffer pixels, and the window lies in the pixels of the client area of the window of its output, which a window of the app that caps its pixel density holds more of. The window of the overlay takes the place of the child of its layer, so the visual lies at the place of the overlay inside that child.
 void CompositionOverlay::update(const NativeOverlayClient::Frame& frame) {
-    const float scale = NativeWindow::getScale();
+    const float scale = ChildWindows::getScale(output);
     width = std::max(1, static_cast<std::int32_t>(std::lround(frame.rect.width)));
     height = std::max(1, static_cast<std::int32_t>(std::lround(frame.rect.height)));
     windowWidth = std::max(1, static_cast<std::int32_t>(std::lround(frame.rect.width / scale)));
     windowHeight = std::max(1, static_cast<std::int32_t>(std::lround(frame.rect.height / scale)));
-    const std::optional<std::array<int, 2>> origin = children.placeOverlay(window.get(), frame.layer, frame.visible);
+    const std::optional<std::array<int, 2>> origin = children.placeOverlay(window.get(), output, frame.layer, frame.visible);
     if (!origin) {
         return;
     }
@@ -50,7 +49,7 @@ void CompositionOverlay::update(const NativeOverlayClient::Frame& frame) {
 GpuSurface CompositionOverlay::getSurface() noexcept {
     IDCompositionVisual* visual = content.Get();
     IDCompositionDevice2* device = composition.Get();
-    return {.kind = gpu::SurfaceKind::DirectComposition, .layer = reinterpret_cast<std::uint64_t>(visual), .window = reinterpret_cast<std::uint64_t>(NativeWindow::getHandle()), .display = reinterpret_cast<std::uint64_t>(device), .width = width, .height = height, .windowWidth = windowWidth, .windowHeight = windowHeight, .sampleCount = 1, .vsync = true, .transparent = true};
+    return {.kind = gpu::SurfaceKind::DirectComposition, .layer = reinterpret_cast<std::uint64_t>(visual), .window = reinterpret_cast<std::uint64_t>(outputWindow), .display = reinterpret_cast<std::uint64_t>(device), .width = width, .height = height, .windowWidth = windowWidth, .windowHeight = windowHeight, .sampleCount = 1, .vsync = true, .transparent = true};
 }
 
 void CompositionOverlay::release() noexcept {

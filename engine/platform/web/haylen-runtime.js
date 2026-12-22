@@ -1771,8 +1771,8 @@ class HaylenNativeViewsLink {
         this.overlays = new Map();
     }
 
-    create(id, plugin, name, params, mode, interaction, focusable, cutouts) {
-        this.link.callPage("nativeViews.create", [id, plugin, name, params, mode, interaction, focusable, cutouts]);
+    create(id, plugin, name, params, mode, interaction, focusable, cutouts, output) {
+        this.link.callPage("nativeViews.create", [id, plugin, name, params, mode, interaction, focusable, cutouts, output]);
     }
 
     update(id, values, regions) {
@@ -1809,10 +1809,10 @@ class HaylenNativeViewsLink {
     }
 
     // The WebGPU device draws the overlay into a canvas of the worker, whose size it sets.
-    openOverlay(id) {
+    openOverlay(id, output) {
         const canvas = new OffscreenCanvas(1, 1);
         this.canvases.set(id, canvas);
-        this.link.callPage("nativeViews.openOverlay", [id]);
+        this.link.callPage("nativeViews.openOverlay", [id, output]);
         return canvas;
     }
 

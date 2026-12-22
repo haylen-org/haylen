@@ -27,7 +27,7 @@ void Accessibility::announce(std::string_view text, bool interrupt) {
 }
 
 #if TARGET_OS_OSX
-void Accessibility::attachOutput(std::uint32_t output, NSWindow* window) {
+void Accessibility::attachOutput(std::uint32_t output, NSWindow* window, HaylenNativeViewsLayer* views) {
     HaylenAccessibilityView* attached = findOutput(output);
     if (attached != nil && attached.window == window) {
         return;
@@ -36,7 +36,7 @@ void Accessibility::attachOutput(std::uint32_t output, NSWindow* window) {
     detachOutput(output);
     HaylenAccessibilityView* outputView = [[HaylenAccessibilityView alloc] initWithFrame:CGRectZero];
     outputView.output = YES;
-    [outputView attachToView:window.contentView nativeViews:nil];
+    [outputView attachToView:window.contentView nativeViews:views];
     outputs.push_back({.output = output, .view = outputView});
 }
 

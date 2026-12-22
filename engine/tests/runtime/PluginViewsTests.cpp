@@ -16,12 +16,13 @@
 #include "haylen/platform/NativeViewsClient.hpp"
 #include "runtime/NativeViewMakersService.hpp"
 #include "runtime/PluginViews.hpp"
+#include "support/EngineFixture.hpp"
 
 namespace haylen::platform {
 
 class PluginViewsTest : public ::testing::Test {
   protected:
-    // The content of a view of the stream mode, which reports its stream once it is made and records what reaches it.
+    // The content of a view, which reports itself ready once it is made, gives the child window that the test names and records what reaches it.
     class StreamContent final : public NativeViewContentProvider {
       public:
         StreamContent(PluginViewsTest& owner, HaylenCallback events) : test(owner), callback(events) {
@@ -30,7 +31,7 @@ class PluginViewsTest : public ::testing::Test {
         }
 
         [[nodiscard]] std::uint64_t getWindow() noexcept override {
-            return 0;
+            return test.contentWindow;
         }
 
         [[nodiscard]] std::string_view getAccessible() noexcept override {
@@ -106,6 +107,7 @@ class PluginViewsTest : public ::testing::Test {
     std::vector<float> pointers;
     std::string lastParams;
     std::uint64_t madeParent = 99;
+    std::uint64_t contentWindow = 0;
     bool shown = false;
     bool released = false;
 };
@@ -170,7 +172,56 @@ TEST_F(PluginViewsTest, StacksWithOverlaysOnlyWhereTheGraphicsApiDrawsIntoThem) 
 
     overlays = false;
     EXPECT_EQ(views.getStacking(), NativeViewsClient::Stacking::Above);
-    EXPECT_THROW(static_cast<void>(views.openOverlay()), core::ContractError);
+    EXPECT_THROW(static_cast<void>(views.openOverlay(0)), core::ContractError);
+}
+
+// A view of the layered mode lies in the window of the output that shows its GUI, fails where the output shows no window, and fails with its content released once the window of its output closes. The process of the engine lets the views follow the frames of its player.
+TEST_F(PluginViewsTest, ShowsLayeredViewsInTheWindowOfTheirOutput) {
+    const test::EngineFixture engine;
+    static_cast<void>(makers->add("maps", "island", maker.getClient(), 0));
+    std::vector<std::uint32_t> placedOutputs;
+    std::vector<std::uint64_t> forgotten;
+    PluginViews::Children children;
+    children.getMissing = [] { return std::string_view(); };
+    children.getParent = [](std::uint32_t output) { return output == 2 ? std::uint64_t{20} : std::uint64_t{0}; };
+    children.place = [&placedOutputs](std::uint64_t, std::uint32_t output, const NativeViewClient::Frame&, NativeViewsClient::Interaction) { placedOutputs.push_back(output); };
+    children.forget = [&forgotten](std::uint64_t, std::uint64_t window) { forgotten.push_back(window); };
+    children.canOverlay = [] { return false; };
+    PluginViews views(makers, children);
+    contentWindow = 7;
+
+    try {
+        HaylenCallback ignored = core::ContractCallback::make<NativeViewsClient::Event>([](const NativeViewsClient::Event&) {});
+        views.create(ignored, {.id = 1, .plugin = "maps", .view = "island", .params = "{}", .mode = NativeViewsClient::Mode::Layered, .output = 3}).release();
+        ADD_FAILURE() << "A view on an output without a window was made.";
+    } catch (const core::ContractError& error) {
+        EXPECT_NE(std::string(error.what()).find("shows no window"), std::string::npos);
+    }
+
+    EXPECT_FALSE(released);
+
+    // clang-format off
+    HaylenCallback listener = core::ContractCallback::make<NativeViewsClient::Event>([this](const NativeViewsClient::Event& event) {
+        heard.push_back(event.kind);
+    });
+    // clang-format on
+    NativeViewClient view = views.create(listener, {.id = 2, .plugin = "maps", .view = "island", .params = "{}", .mode = NativeViewsClient::Mode::Layered, .output = 2});
+    EXPECT_EQ(madeParent, 20U);
+    view.update({.rect = {0.0F, 0.0F, 100.0F, 50.0F}, .linear = {1.0F, 0.0F, 0.0F, 1.0F}, .opacity = 1.0F, .visible = true});
+    EXPECT_EQ(placedOutputs, std::vector<std::uint32_t>{2});
+
+    views.closeOutput(1);
+    EXPECT_FALSE(released);
+
+    views.closeOutput(2);
+    EXPECT_TRUE(released);
+    EXPECT_EQ(forgotten, std::vector<std::uint64_t>{7});
+    ASSERT_FALSE(heard.empty());
+    EXPECT_EQ(heard.back(), NativeViewsClient::EventKind::Failed);
+
+    view.setParams(R"({"zoom":3})");
+    view.release();
+    EXPECT_EQ(forgotten.size(), 1U);
 }
 
 } // namespace haylen::platform

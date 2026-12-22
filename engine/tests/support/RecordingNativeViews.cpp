@@ -7,7 +7,7 @@
 
 namespace haylen::test {
 
-RecordingNativeViews::View::View(platform::NativeViewsClient::Options asked, core::ContractCallback events) : id(asked.id), view(asked.view), mode(asked.mode), params(asked.params), callback(std::move(events)) {}
+RecordingNativeViews::View::View(platform::NativeViewsClient::Options asked, core::ContractCallback events) : id(asked.id), view(asked.view), mode(asked.mode), params(asked.params), output(asked.output), callback(std::move(events)) {}
 
 // The regions go into storage that the next frame reuses, so a frame of as many regions as the last allocates nothing.
 void RecordingNativeViews::View::update(const platform::NativeViewClient::Frame& value) {
@@ -66,8 +66,8 @@ void RecordingNativeViews::Overlay::release() noexcept {
     released = true;
 }
 
-platform::NativeOverlayClient RecordingNativeViews::openOverlay() {
-    return overlays.emplace_back(std::make_unique<Overlay>())->getClient();
+platform::NativeOverlayClient RecordingNativeViews::openOverlay(std::uint32_t output) {
+    return overlays.emplace_back(std::make_unique<Overlay>(output))->getClient();
 }
 
 platform::NativeViewClient RecordingNativeViews::create(HaylenCallback events, const platform::NativeViewsClient::Options& options) {

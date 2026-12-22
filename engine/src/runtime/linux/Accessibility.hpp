@@ -79,11 +79,12 @@ class Accessibility final {
         std::array<void*, 8> padding{};
     };
 
-    // The root of the accessible tree of a native view on the bus, and the element of the node of the view that embeds it, or 0 while no element shows the view.
+    // The root of the accessible tree of a native view on the bus, and the element of the node of the view that embeds it with the output of its window, or 0 while no element shows the view.
     struct Plug {
         std::string name;
         std::string path;
         std::uint64_t socket = 0;
+        std::uint32_t output = 0;
     };
 
     // An object of the app: its application root, the window of the app or of an output, or an element of the GUIs of one of them, where output 0 is the window of the app.
@@ -351,6 +352,7 @@ class Accessibility final {
     [[nodiscard]] const Plug* findPlug(const Object& object) const;
     [[nodiscard]] void* newReference(const Plug& plug) const;
     void embedPlugs();
+    void findSockets(const Frame& frame, std::unordered_map<std::uint64_t, Object>& sockets) const;
     [[nodiscard]] std::vector<const char*> getInterfaces(const Object& object) const;
     [[nodiscard]] std::string getName(const Object& object) const;
     [[nodiscard]] std::string getDescription(const Object& object) const;

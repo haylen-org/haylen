@@ -4636,7 +4636,7 @@ Returns a [`Surface`](#surface), a place besides the screen where GUIs draw, wit
 | `output` | [`Output`](display.md#output) | none | The output that the surface shows, which takes no `width`, `height`, `scale` or `safeInsets`. |
 | `owner` | table or userdata | the default owner | Closes the surface when the owner is released, like the other [owners of `haylen.events`](events.md#owners). |
 
-A surface ends when its owner ends, when `surface:close()` closes it or when its output closes, and its GUIs then unmount in the next update. Screen readers find the GUIs of a surface of a render target where [`surface.screenCorners`](#surfacescreencorners) says the target shows on the screen. A surface shows no native views, whose nodes draw their placeholders there, and a field that edits on a surface takes the keys of the surface that holds them, with the handles and the edit menu of the UI. An output shows one surface at a time.
+A surface ends when its owner ends, when `surface:close()` closes it or when its output closes, and its GUIs then unmount in the next update. Screen readers find the GUIs of a surface of a render target where [`surface.screenCorners`](#surfacescreencorners) says the target shows on the screen. A surface of an output shows the native views of its GUIs in the window of the output, a surface of a render target shows a native view only as the picture of the `texture` or the `stream` mode, as [views on surfaces](../ui/native-views.md#views-on-surfaces) describes, and a field that edits on a surface takes the keys of the surface that holds them, with the handles and the edit menu of the UI. An output shows one surface at a time.
 
 ```lua
 local ui = require('haylen.ui')
