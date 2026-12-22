@@ -1676,7 +1676,7 @@ TEST_F(ComponentTest, DescribesTheElementsThatAPlayAreaDrawsFromLua) {
             acted = event.element .. ' ' .. event.action
         end}}, {placement = 'screen'})
         pieces = {
-            {id = 'rook', bounds = {x = 10, y = 10, width = 40, height = 40}, role = 'button', label = 'Rook', selected = true, actions = {'activate'}},
+            {id = 'rook', bounds = {x = 10, y = 10, width = 40, height = 40}, role = 'button', roleDescription = 'Chess piece', label = 'Rook', selected = true, actions = {'activate'}},
             {id = 'rookMoves', parent = 'rook', bounds = {x = 10, y = 60, width = 40, height = 40}, role = 'text', label = 'Three moves'},
         }
         board:describeElements('board', pieces)
@@ -1688,7 +1688,7 @@ TEST_F(ComponentTest, DescribesTheElementsThatAPlayAreaDrawsFromLua) {
     )");
     // clang-format on
     script.frames(2);
-    EXPECT_EQ(script.lua("local rook = find('Rook') return rook.role .. ' ' .. tostring(rook.selected) .. ' ' .. tostring(find('Three moves').parent == rook.id) .. ' ' .. tostring(rook.parent == find('Board').id)"), "button true true true");
+    EXPECT_EQ(script.lua("local rook = find('Rook') return rook.role .. ' ' .. rook.roleDescription .. ' ' .. tostring(rook.selected) .. ' ' .. tostring(find('Three moves').parent == rook.id) .. ' ' .. tostring(rook.parent == find('Board').id)"), "button Chess piece true true true");
 
     script.runLua("board:describeElements('board', pieces) accessibility.perform(find('Rook').id, 'activate')");
     script.frames(2);

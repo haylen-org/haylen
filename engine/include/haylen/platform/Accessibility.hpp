@@ -130,6 +130,7 @@ class Accessibility final {
         math::Rect2D bounds;
         math::Vec2 offset{};
         AccessibilityElement::Role role = AccessibilityElement::Role::Group;
+        std::string roleDescription;
         std::string label;
         std::string value;
         std::string hint;

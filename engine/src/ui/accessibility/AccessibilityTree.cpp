@@ -45,7 +45,7 @@ void AccessibilityTree::enter(Context& context, const Component& component, Item
     Element& element = add(context, node, bounds);
     const bool described = component.describeAccessibility(context, element);
     const bool moves = component.isDragNode();
-    if (!described && !moves && common.accessibilityLabel.isEmpty() && !common.accessibilityRole) {
+    if (!described && !moves && common.accessibilityLabel.isEmpty() && !common.accessibilityRole && common.accessibilityRoleDescription.isEmpty()) {
         --count;
         levels.push_back({.node = node, .firstTarget = context.getFocus().getTargetCount()});
         return;
@@ -53,6 +53,10 @@ void AccessibilityTree::enter(Context& context, const Component& component, Item
 
     if (common.accessibilityRole) {
         element.role = *common.accessibilityRole;
+    }
+
+    if (!common.accessibilityRoleDescription.isEmpty()) {
+        element.roleDescription.assign(context.getText(common.accessibilityRoleDescription));
     }
 
     // A node of drag and drop answers activate as accept does, which picks it up or drops on it what the focus carries.
@@ -310,6 +314,7 @@ void AccessibilityTree::addProvided(const Context& context, const Element& descr
     Element& element = add(context, combine(node, described.id), described.bounds);
     element.parent = described.parent == 0 ? parent : combine(node, described.parent);
     element.role = described.role;
+    element.roleDescription.assign(described.roleDescription);
     element.label.assign(described.label);
     element.value.assign(described.value);
     element.hint.assign(described.hint);
@@ -348,6 +353,7 @@ void AccessibilityTree::adopt(const Element& element, const math::Rect2D& box, c
     adopted.box = box;
     adopted.offset = {};
     adopted.role = element.role;
+    adopted.roleDescription.assign(element.roleDescription);
     adopted.label.assign(element.label);
     adopted.value.assign(element.value);
     adopted.hint.assign(element.hint);
@@ -416,6 +422,7 @@ Element& AccessibilityTree::add(const Context& context, std::uint64_t id, const 
     element.box = whole ? bounds : shown;
     element.offset = {};
     element.role = Element::Role::Group;
+    element.roleDescription.clear();
     element.label.clear();
     element.value.clear();
     element.hint.clear();

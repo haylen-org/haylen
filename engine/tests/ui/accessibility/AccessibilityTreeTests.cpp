@@ -191,4 +191,26 @@ TEST_F(AccessibilityTreeTest, DescribesTheElementsThatANodeDrawsItself) {
     EXPECT_EQ(std::ranges::count(getLastElements(), std::string_view("Rook"), &Element::label), 0);
 }
 
+// A node and an element that a node draws keep the role that behaves like them and carry the name of a role of their own, which a screen reader says in place of the name of the role.
+TEST_F(AccessibilityTreeTest, NamesTheRolesThatTheAppGivesItsElements) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "children": [
+        {"kind": "slider", "id": "fuel", "accessibilityLabel": "Fuel", "accessibilityRoleDescription": "Gauge", "width": 300, "value": 0.5},
+        {"kind": "playArea", "id": "board", "accessibilityLabel": "Board", "width": 300, "height": 200}
+    ]})");
+    // clang-format on
+    gui->describeElements("board", {{.id = "dial", .bounds = {10.0F, 10.0F, 40.0F, 40.0F}, .role = Element::Role::Button, .roleDescription = "Dial", .label = "Heading"}});
+    frames(2);
+
+    EXPECT_EQ(get("Fuel").role, Element::Role::Slider);
+    EXPECT_EQ(get("Fuel").roleDescription, "Gauge");
+    EXPECT_EQ(get("Heading").role, Element::Role::Button);
+    EXPECT_EQ(get("Heading").roleDescription, "Dial");
+    EXPECT_TRUE(get("Board").roleDescription.empty());
+
+    gui->set("fuel", {{"accessibilityRoleDescription", ""}});
+    frames(2);
+    EXPECT_TRUE(get("Fuel").roleDescription.empty());
+}
+
 } // namespace haylen::ui

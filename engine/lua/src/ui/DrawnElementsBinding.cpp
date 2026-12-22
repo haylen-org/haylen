@@ -50,6 +50,8 @@ void DrawnElementsBinding::readField(lua_State* L, std::string_view key, haylen:
         element.bounds = lua::Stack::read<haylen::math::Rect2D>(L, -1);
     } else if (key == "role") {
         lua::Table::readValue(L, key, element.role);
+    } else if (key == "roleDescription") {
+        lua::Table::readValue(L, key, element.roleDescription);
     } else if (key == "label") {
         lua::Table::readValue(L, key, element.label);
     } else if (key == "value") {

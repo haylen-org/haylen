@@ -165,7 +165,7 @@ void Accessibility::send(Tree& tree) {
         const math::Rect2D bounds{element.box.x - content.x, element.box.y - content.y, element.box.width, element.box.height};
         const std::uint32_t order = parent ? tree.childCounts[*parent]++ : rootCount++;
         const AccessibilityElement::TextRuns& text = element.text;
-        const AccessibilityClient::Element described{.id = element.id, .parent = element.parent, .order = order, .bounds = bounds, .offset = element.offset, .role = AccessibilityElements::toContract(element.role), .label = element.label, .value = element.value, .hint = element.hint, .states = element.states, .actions = element.actions, .live = static_cast<AccessibilityClient::Live>(element.live), .nativeView = element.nativeView, .graphemes = text.graphemes, .wordStarts = text.wordStarts, .lineStarts = text.lineStarts, .selectionStart = text.selectionStart, .selectionEnd = text.selectionEnd};
+        const AccessibilityClient::Element described{.id = element.id, .parent = element.parent, .order = order, .bounds = bounds, .offset = element.offset, .role = AccessibilityElements::toContract(element.role), .roleDescription = element.roleDescription, .label = element.label, .value = element.value, .hint = element.hint, .states = element.states, .actions = element.actions, .live = static_cast<AccessibilityClient::Live>(element.live), .nativeView = element.nativeView, .graphemes = text.graphemes, .wordStarts = text.wordStarts, .lineStarts = text.lineStarts, .selectionStart = text.selectionStart, .selectionEnd = text.selectionEnd};
         const auto [entry, added] = tree.delivered.try_emplace(element.id);
         Delivered& last = entry->second;
         if (!tree.replacing && !added && isSame(last, described)) {
@@ -178,6 +178,7 @@ void Accessibility::send(Tree& tree) {
         last.bounds = bounds;
         last.offset = element.offset;
         last.role = element.role;
+        last.roleDescription.assign(element.roleDescription);
         last.label.assign(element.label);
         last.value.assign(element.value);
         last.hint.assign(element.hint);
@@ -216,7 +217,7 @@ std::optional<std::size_t> Accessibility::findIndex(const Tree& tree, std::uint6
 
 bool Accessibility::isSame(const Delivered& last, const AccessibilityClient::Element& element) noexcept {
     const bool place = last.parent == element.parent && last.order == element.order && last.bounds == element.bounds && last.offset == element.offset;
-    const bool content = AccessibilityElements::toContract(last.role) == element.role && last.label == element.label && last.value == element.value && last.hint == element.hint;
+    const bool content = AccessibilityElements::toContract(last.role) == element.role && last.roleDescription == element.roleDescription && last.label == element.label && last.value == element.value && last.hint == element.hint;
     const AccessibilityElement::TextRuns& text = last.text;
     const bool runs = std::ranges::equal(text.graphemes, element.graphemes) && std::ranges::equal(text.wordStarts, element.wordStarts) && std::ranges::equal(text.lineStarts, element.lineStarts) && text.selectionStart == element.selectionStart && text.selectionEnd == element.selectionEnd;
     return place && content && runs && last.states == element.states && last.actions == element.actions && static_cast<AccessibilityClient::Live>(last.live) == element.live && last.nativeView == element.nativeView;

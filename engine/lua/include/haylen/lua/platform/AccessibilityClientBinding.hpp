@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a6564d6da162d92a01655ad33d14f800e6e33f2d8c94659b722fef6a7a54a987`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `776c68a910b200f00c2c3451e37e3a34e7a116efd5cfc73dff581c4fe2e9d6b4`.
 #pragma once
 
 #include <array>
@@ -113,6 +113,11 @@ class AccessibilityClientBinding final {
         lua_getfield(L, table, "role");
         if (!lua_isnil(L, -1)) {
             result.role = haylen::lua::Stack::read<haylen::platform::AccessibilityClient::Role>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "roleDescription");
+        if (!lua_isnil(L, -1)) {
+            result.roleDescription = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
         }
         lua_pop(L, 1);
         lua_getfield(L, table, "label");

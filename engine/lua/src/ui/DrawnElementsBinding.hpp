@@ -16,7 +16,7 @@ class DrawnElementsBinding final {
     static int describe(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 13> kFields{"id", "parent", "bounds", "role", "label", "value", "hint", "disabled", "checked", "selected", "expanded", "busy", "actions"};
+    static constexpr std::array<std::string_view, 14> kFields{"id", "parent", "bounds", "role", "roleDescription", "label", "value", "hint", "disabled", "checked", "selected", "expanded", "busy", "actions"};
 
     static void readField(lua_State* L, std::string_view key, haylen::ui::DrawnElements::Element& element);
     static void readState(lua_State* L, std::string_view key, haylen::platform::AccessibilityElement::State state, haylen::ui::DrawnElements::Element& element);

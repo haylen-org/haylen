@@ -359,6 +359,7 @@ class Accessibility final {
     [[nodiscard]] static std::string getDescription(const AccessibilityElement& element);
     [[nodiscard]] std::uint32_t getRole(const Object& object) const;
     [[nodiscard]] std::string_view getRoleName(const Object& object) const;
+    [[nodiscard]] std::string getLocalizedRoleName(const Object& object) const;
     [[nodiscard]] std::array<std::uint32_t, 2> getStates(const Object& object) const;
     [[nodiscard]] static std::array<std::uint32_t, 2> getStates(const AccessibilityElement& element, bool focused);
     [[nodiscard]] math::Rect2D getBounds(const Object& object, std::uint32_t coordinates) const;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `20d081fd065769b36beb06147957db562f534d0c4a260ecd6826ee483df8b939`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `ce44f491e346b770d2cd9b9c830bdb9ad804799f6af6c746f06c947fa7c52e14`.
 #pragma once
 
 #include <array>
@@ -89,6 +89,7 @@ class AccessibilityClient final {
         haylen::math::Rect2D bounds{};
         haylen::math::Vec2 offset{};
         AccessibilityClient::Role role{};
+        std::string_view roleDescription{};
         std::string_view label{};
         std::string_view value{};
         std::string_view hint{};
@@ -113,6 +114,7 @@ class AccessibilityClient final {
             result.bounds = haylen::core::ContractValues::toC(value.bounds);
             result.offset = haylen::core::ContractValues::toC(value.offset);
             result.role = static_cast<std::uint32_t>(value.role);
+            result.roleDescription = haylen::core::ContractValues::toC(value.roleDescription);
             result.label = haylen::core::ContractValues::toC(value.label);
             result.value = haylen::core::ContractValues::toC(value.value);
             result.hint = haylen::core::ContractValues::toC(value.hint);
@@ -138,6 +140,7 @@ class AccessibilityClient final {
             result.bounds = haylen::core::ContractValues::fromC(value.bounds);
             result.offset = haylen::core::ContractValues::fromC(value.offset);
             result.role = static_cast<AccessibilityClient::Role>(value.role);
+            result.roleDescription = haylen::core::ContractValues::fromC(value.roleDescription);
             result.label = haylen::core::ContractValues::fromC(value.label);
             result.value = haylen::core::ContractValues::fromC(value.value);
             result.hint = haylen::core::ContractValues::fromC(value.hint);

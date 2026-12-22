@@ -93,6 +93,9 @@ struct AccessibilityElement {
     math::Vec2 offset{};
 
     Role role = Role::Group;
+
+    // The name of the role that a reader says in place of the name of `role`, such as "gauge" for a slider that a plugin draws, or empty for the name of the role. The role keeps what the element does and the actions a reader offers, so an app or a plugin adds a role of its own on top of the role that behaves like it.
+    std::string roleDescription{};
     std::string label;
     std::string value{};
     std::string hint{};

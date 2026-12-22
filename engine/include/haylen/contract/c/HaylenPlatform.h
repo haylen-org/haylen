@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `52567ba7f0eefb069211b041f10930649ae5b6af09923e5caf82eae681fc8c38`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `d510692ffa54f6e02aa0c19888970594fc3a66f9f474fe50b1d064659c971c95`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -324,6 +324,7 @@ typedef struct HaylenPlatformAccessibilityElement {
     HaylenRect bounds;
     HaylenVec2 offset;
     uint32_t role;
+    HaylenString roleDescription;
     HaylenString label;
     HaylenString value;
     HaylenString hint;

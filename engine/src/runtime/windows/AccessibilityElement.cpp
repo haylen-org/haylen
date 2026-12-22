@@ -105,6 +105,12 @@ IFACEMETHODIMP AccessibilityElement::GetPropertyValue(PROPERTYID property, VARIA
     case UIA_HelpTextPropertyId:
         text(element->hint);
         break;
+    case UIA_LocalizedControlTypePropertyId:
+        // An empty answer lets UI Automation name the control type, so only a role that the app or a plugin names answers.
+        if (!element->roleDescription.empty()) {
+            text(element->roleDescription);
+        }
+        break;
     case UIA_AutomationIdPropertyId:
         text(std::to_string(element->id));
         break;

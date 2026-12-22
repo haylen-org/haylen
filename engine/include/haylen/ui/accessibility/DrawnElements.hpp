@@ -22,6 +22,7 @@ class DrawnElements final : public AccessibilityProvider {
         std::string parent;
         math::Rect2D bounds;
         platform::AccessibilityElement::Role role = platform::AccessibilityElement::Role::Group;
+        std::string roleDescription;
         std::string label;
         std::string value;
         std::string hint;

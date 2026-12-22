@@ -84,17 +84,17 @@ int AccessibilityBinding::announce(lua_State* L) {
     return 0;
 }
 
-// An element is a table with its id, the id of its parent, its role, label, value and hint, its bounds in design units, a boolean for each state it is in, the list of its actions and the number of the native view that it shows.
+// An element is a table with its id, the id of its parent, its role, the name that the app gives its role, its label, value and hint, its bounds in design units, a boolean for each state it is in, the list of its actions and the number of the native view that it shows.
 void AccessibilityBinding::pushElement(lua_State* L, const haylen::platform::AccessibilityElement& element) {
     const haylen::graphics::Viewport& viewport = lua::Runtime::getEngine(L).getService<haylen::graphics::Viewport>();
-    lua_createtable(L, 0, 13);
+    lua_createtable(L, 0, 14);
     lua::Stack::push(L, element.id);
     lua_setfield(L, -2, "id");
     lua::Stack::push(L, element.parent);
     lua_setfield(L, -2, "parent");
     lua::Stack::push(L, haylen::core::EnumNames<haylen::platform::AccessibilityElement::Role>::name(element.role));
     lua_setfield(L, -2, "role");
-    for (const auto& [name, text] : {std::pair{"label", &element.label}, std::pair{"value", &element.value}, std::pair{"hint", &element.hint}}) {
+    for (const auto& [name, text] : {std::pair{"roleDescription", &element.roleDescription}, std::pair{"label", &element.label}, std::pair{"value", &element.value}, std::pair{"hint", &element.hint}}) {
         lua::Stack::push(L, *text);
         lua_setfield(L, -2, name);
     }

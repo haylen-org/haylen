@@ -143,6 +143,7 @@ void Component::describe(KindBuilder<Component>& builder) {
     builder.custom<&Component::readAccepts, &Component::writeAccepts>("accepts");
     builder.property<&Component::common, &Common::accessibilityLabel>("accessibilityLabel", {.invalidation = Invalidation::kAccessibility});
     builder.property<&Component::common, &Common::accessibilityHint>("accessibilityHint", {.invalidation = Invalidation::kAccessibility});
+    builder.property<&Component::common, &Common::accessibilityRoleDescription>("accessibilityRoleDescription", {.invalidation = Invalidation::kAccessibility});
     builder.property<&Component::common, &Common::accessibilityHidden>("accessibilityHidden", {.invalidation = Invalidation::kAccessibility, .flags = inspected});
     builder.choice<&Component::common, &Common::accessibilityRole>("accessibilityRole", {.invalidation = Invalidation::kAccessibility, .flags = inspected});
     builder.choice<&Component::common, &Common::accessibilityLive>("accessibilityLive", {.invalidation = Invalidation::kAccessibility, .flags = inspected});

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `56c120e55951d0160ac03055ab840be4e56ea64d0f6239665e3c000b1d475b77`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1fae25cd9bbfe666a1fbb183a4b16a3103be478a2e764fbca6f212462908cecd`.
 #pragma once
 
 #include <cstddef>
@@ -37,7 +37,7 @@ class ScriptedAccessibilityElementsProvider final : public haylen::ui::Accessibi
 
   private:
     static void pushPlatformAccessibilityElement(lua_State* L, const haylen::platform::AccessibilityClient::Element& value) {
-        lua_createtable(L, 0, 18);
+        lua_createtable(L, 0, 19);
         haylen::lua::Stack::push(L, value.id);
         lua_setfield(L, -2, "id");
         haylen::lua::Stack::push(L, value.parent);
@@ -50,6 +50,8 @@ class ScriptedAccessibilityElementsProvider final : public haylen::ui::Accessibi
         lua_setfield(L, -2, "offset");
         haylen::lua::Stack::push(L, value.role);
         lua_setfield(L, -2, "role");
+        haylen::lua::Stack::push(L, value.roleDescription);
+        lua_setfield(L, -2, "roleDescription");
         haylen::lua::Stack::push(L, value.label);
         lua_setfield(L, -2, "label");
         haylen::lua::Stack::push(L, value.value);

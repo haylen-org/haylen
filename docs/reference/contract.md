@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 217 of the contract.
+The engine follows version 218 of the contract.
 
 ## The context ai
 
@@ -8176,6 +8176,7 @@ An element of the interface as a screen reader sees it, which an update hands ov
 | `bounds` | `rect` | The whole box of the element, in framebuffer pixels from the top left corner of the content of its parent, or of the window for an element at the root, so the platform places it on the screen by the offsets of its ancestors and cuts it to the part that its ancestors that clip their children show, where an element out of sight keeps a line without area on the edge of the clip. |
 | `offset` | `vec2` | How far the content of the element scrolled, in framebuffer pixels that may hold fractions, which moves every element under it on the screen without an update of those elements. |
 | `role` | `enum<Role>` | What the element is. |
+| `roleDescription` | `string` | The name of the role that the reader says in place of the name of `role`, such as `gauge` for a slider that a plugin draws, or an empty text for the name of the role. The role keeps what the element does and the actions that the reader offers. |
 | `label` | `string` | What the reader says for the element. |
 | `value` | `string` | The value of the element, such as the text of a field or the position of a slider, or an empty text. |
 | `hint` | `string` | What the element does, which the reader says after a pause, or an empty text. |

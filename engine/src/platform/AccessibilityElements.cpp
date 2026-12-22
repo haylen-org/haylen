@@ -119,6 +119,7 @@ std::vector<std::byte> AccessibilityElements::write(const Changes& changes) cons
         }
 
         writeNumber(bytes, element.nativeView, 8);
+        writeText(bytes, element.roleDescription);
         writeText(bytes, element.label);
         writeText(bytes, element.value);
         writeText(bytes, element.hint);
@@ -311,6 +312,7 @@ void AccessibilityElements::store(const AccessibilityClient::Element& element) {
     entry.element.parent = element.parent;
     entry.element.bounds = element.bounds;
     entry.element.role = fromContract(element.role);
+    entry.element.roleDescription.assign(element.roleDescription);
     entry.element.label.assign(element.label);
     entry.element.value.assign(element.value);
     entry.element.hint.assign(element.hint);

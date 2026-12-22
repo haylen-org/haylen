@@ -1381,6 +1381,7 @@ class HaylenAccessibilityRecords {
         const live = HaylenAccessibilityMirror.kLive[this.number(1)];
         const clipsChildren = this.number(1) !== 0;
         const nativeView = this.number(8);
+        const roleDescription = this.text();
         const label = this.text();
         const value = this.text();
         const hint = this.text();
@@ -1389,7 +1390,7 @@ class HaylenAccessibilityRecords {
         const lineStarts = this.list(4);
         const selectionStart = this.number(4);
         const selectionEnd = this.number(4);
-        return { id, parent, order, bounds, offset, role, states, actions, live, clipsChildren, nativeView, label, value, hint, characterStarts, wordStarts, lineStarts, selectionStart, selectionEnd };
+        return { id, parent, order, bounds, offset, role, states, actions, live, clipsChildren, nativeView, roleDescription, label, value, hint, characterStarts, wordStarts, lineStarts, selectionStart, selectionEnd };
     }
 }
 
@@ -1576,7 +1577,7 @@ class HaylenAccessibilityMirror {
         }
     }
 
-    // The roles of ARIA for the roles of the engine, where a text is plain text of the page, a text field holds its text and a live element says its label and value as the text of its region.
+    // The roles of ARIA for the roles of the engine, where a text is plain text of the page, a text field holds its text and a live element says its label and value as the text of its region. The name of a role of an app or a plugin is the description of the role of ARIA, which only an element with a role takes.
     describe(node, element) {
         const states = HaylenAccessibilityMirror.kStates;
         const set = HaylenAccessibilityMirror.setAttribute;
@@ -1605,6 +1606,7 @@ class HaylenAccessibilityMirror {
         set(node, "aria-level", element.role === "heading" ? 2 : null);
         set(node, "aria-valuetext", element.role === "slider" || element.role === "progressBar" ? element.value : null);
         set(node, "aria-description", element.hint);
+        set(node, "aria-roledescription", named ? element.roleDescription : null);
         const checkable = element.role === "checkBox" || element.role === "switch" || element.role === "radioButton";
         set(node, "aria-checked", checkable ? String((element.states & states.checked) !== 0) : null);
         set(node, "aria-selected", element.role === "tab" ? String((element.states & states.selected) !== 0) : null);
@@ -1628,6 +1630,7 @@ class HaylenAccessibilityMirror {
         const field = node.haylenField ?? this.createField(node);
         set(field, "aria-label", element.label);
         set(field, "aria-description", element.hint);
+        set(field, "aria-roledescription", element.roleDescription);
         set(field, "aria-disabled", element.states & HaylenAccessibilityMirror.kStates.disabled ? "true" : null);
         field.readOnly = (element.actions & HaylenAccessibilityMirror.kActions.replaceText) === 0;
         field.rows = Math.max(element.lineStarts.length, 1);

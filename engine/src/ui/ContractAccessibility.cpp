@@ -42,6 +42,7 @@ void ContractAccessibility::read(const platform::AccessibilityClient::Element& d
     element.box = described.bounds;
     element.offset = described.offset;
     element.role = static_cast<platform::AccessibilityElement::Role>(described.role);
+    element.roleDescription.assign(described.roleDescription);
     element.label.assign(described.label);
     element.value.assign(described.value);
     element.hint.assign(described.hint);

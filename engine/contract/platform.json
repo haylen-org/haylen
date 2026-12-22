@@ -1017,6 +1017,7 @@
             {"name": "bounds", "type": "rect", "documentation": "The whole box of the element, in framebuffer pixels from the top left corner of the content of its parent, or of the window for an element at the root, so the platform places it on the screen by the offsets of its ancestors and cuts it to the part that its ancestors that clip their children show, where an element out of sight keeps a line without area on the edge of the clip."},
             {"name": "offset", "type": "vec2", "documentation": "How far the content of the element scrolled, in framebuffer pixels that may hold fractions, which moves every element under it on the screen without an update of those elements."},
             {"name": "role", "type": "enum<Role>", "documentation": "What the element is."},
+            {"name": "roleDescription", "type": "string", "documentation": "The name of the role that the reader says in place of the name of `role`, such as `gauge` for a slider that a plugin draws, or an empty text for the name of the role. The role keeps what the element does and the actions that the reader offers."},
             {"name": "label", "type": "string", "documentation": "What the reader says for the element."},
             {"name": "value", "type": "string", "documentation": "The value of the element, such as the text of a field or the position of a slider, or an empty text."},
             {"name": "hint", "type": "string", "documentation": "What the element does, which the reader says after a pause, or an empty text."},

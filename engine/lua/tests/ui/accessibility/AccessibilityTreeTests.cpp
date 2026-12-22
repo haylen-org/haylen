@@ -108,7 +108,7 @@ TEST_F(AccessibilityTreeTest, DescribesEveryKindWithItsRoleLabelValueAndState) {
             ui.button{text = 'Locked', enabled = false},
             ui.toggle{text = 'Music', checked = true},
             ui.checkbox{text = 'Hints'},
-            ui.slider{value = 0.25, decimals = 2, accessibilityLabel = 'Volume'},
+            ui.slider{value = 0.25, decimals = 2, accessibilityLabel = 'Volume', accessibilityRoleDescription = 'Gauge'},
             ui.textField{value = 'Ana', placeholder = 'Name'},
             ui.secretField{value = 'abc', placeholder = 'Password'},
             ui.radioGroup{items = {{id = 'easy', text = 'Easy'}, {id = 'hard', text = 'Hard'}}, selected = 'hard', accessibilityLabel = 'Difficulty'},
@@ -140,6 +140,8 @@ TEST_F(AccessibilityTreeTest, DescribesEveryKindWithItsRoleLabelValueAndState) {
     EXPECT_TRUE(get("Music").has(Element::Checked));
     EXPECT_FALSE(get("Hints").has(Element::Checked));
     EXPECT_EQ(get("Volume").value, "0.25");
+    EXPECT_EQ(get("Volume").role, Element::Role::Slider);
+    EXPECT_EQ(get("Volume").roleDescription, "Gauge");
     EXPECT_TRUE(get("Volume").can(Element::Increment));
     EXPECT_EQ(get("Name").value, "Ana");
     EXPECT_EQ(get("Password").value, "•••");

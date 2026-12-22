@@ -29,6 +29,7 @@ void DrawnElements::describe(AccessibilityTree& tree, const Context& context) {
         described.parent = element.parent.empty() ? 0 : toTreeId(element.parent);
         described.bounds = element.bounds.translated(origin);
         described.role = element.role;
+        described.roleDescription.assign(element.roleDescription);
         described.label.assign(element.label);
         described.value.assign(element.value);
         described.hint.assign(element.hint);

@@ -155,6 +155,7 @@ using haylen::platform::BoundaryGuard;
 
     self.accessibilityRole = role;
     self.accessibilitySubrole = subrole;
+    self.accessibilityRoleDescription = element.roleDescription.empty() ? nil : haylen::platform::apple::Strings::toNSString(element.roleDescription);
     self.accessibilityLabel = haylen::platform::apple::Strings::toNSString(element.label);
     self.accessibilityHelp = element.hint.empty() ? nil : haylen::platform::apple::Strings::toNSString(element.hint);
     const bool checkable = element.role == Role::CheckBox || element.role == Role::Switch || element.role == Role::RadioButton || element.role == Role::Tab;

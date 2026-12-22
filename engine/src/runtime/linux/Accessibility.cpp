@@ -473,8 +473,10 @@ void Accessibility::answerAccessible(const Object& object, const char* method, v
         returnValue(invocation, newVariant("(@a(ua(so)))", newEmptyList("a(ua(so))")));
     } else if (name == "GetRole") {
         returnValue(invocation, newVariant("(u)", getRole(object)));
-    } else if (name == "GetRoleName" || name == "GetLocalizedRoleName") {
+    } else if (name == "GetRoleName") {
         returnValue(invocation, newVariant("(s)", std::string(getRoleName(object)).c_str()));
+    } else if (name == "GetLocalizedRoleName") {
+        returnValue(invocation, newVariant("(s)", getLocalizedRoleName(object).c_str()));
     } else if (name == "GetState") {
         const std::array<std::uint32_t, 2> states = getStates(object);
         void* builder = newBuilder("au");
@@ -1146,6 +1148,18 @@ std::string_view Accessibility::getRoleName(const Object& object) const {
 
     const std::optional<AccessibilityElement> element = findElement(object);
     return element ? RoleNames::name(element->role) : "frame";
+}
+
+// The role that the app or a plugin names for the element, which an assistive technology says in place of the name of its role.
+std::string Accessibility::getLocalizedRoleName(const Object& object) const {
+    if (object.kind == Object::Kind::Element) {
+        const std::optional<AccessibilityElement> element = findElement(object);
+        if (element && !element->roleDescription.empty()) {
+            return element->roleDescription;
+        }
+    }
+
+    return std::string(getRoleName(object));
 }
 
 std::array<std::uint32_t, 2> Accessibility::getStates(const Object& object) const {

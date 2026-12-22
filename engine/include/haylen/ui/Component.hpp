@@ -169,9 +169,10 @@ class Component {
         // The shape of the mouse cursor while it is over the node.
         std::optional<platform::Window::Cursor> cursor;
 
-        // What screen readers say of the node instead of what its kind describes, and whether they leave the node and its children out.
+        // What screen readers say of the node instead of what its kind describes, the name of its role that they say in place of the name of the role, and whether they leave the node and its children out.
         TextValue accessibilityLabel;
         TextValue accessibilityHint;
+        TextValue accessibilityRoleDescription;
         std::optional<platform::AccessibilityElement::Role> accessibilityRole;
         std::optional<platform::AccessibilityElement::Live> accessibilityLive;
         bool accessibilityHidden = false;
