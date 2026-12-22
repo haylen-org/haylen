@@ -2791,6 +2791,7 @@ Every kind takes these properties. A hidden node takes no room.
 | `variant` | string | none | The variant of the kind that the theme styles, such as `'primary'`. A variant that the kind does not draw takes its default look, which the theme can style under that name. |
 | `class` | string or list | none | The classes of the theme that style the node, in their order, as a name, a list of names or names separated by spaces. Any other value raises `The property "class" of a "<kind>" must be a class name, a list of class names or names separated by spaces.`. |
 | `style` | table | none | The own look of the node and the parts of its kind, with blocks of states and conditions, as [styles](#styles) describes. Setting it again replaces the whole style, and an empty table or `nil` goes back to the look of its layers. |
+| `bind` | table | none | Maps properties of the node to fields of the [model](#uimodelfields) of its GUI, such as `{checked = 'music'}` or `{value = 'volume', enabled = 'unlocked'}`. The node shows the value of each field and writes the values that the person changes back into it. A name that is not a property of the kind, an empty field or a value that is not a table raises an error that names the property. |
 | `animateLayout` | boolean or transition | `false` | Slides the children of the node from where they drew to where a new layout puts them, such as items that a list adds, removes or reorders, and resizes them the same way. The value `true` takes the `motion.medium` duration and the `motion.standard` easing of the theme, and a [transition](#styles) without `properties` gives the motion. Children keep their places through their `id`. The layout runs once, and the children draw through the transforms of their paint while they slide, while their input already lies at the new place. A decorative slide does not play under reduced motion, and an essential one fades the child in at its new place. |
 | `transitionId` | string | none | Pairs the node with the node of the same `transitionId` in the screen that comes when a [navigation stack](#navigation) changes screens, so that node flies from the place of this one to its own as a shared element. |
 | `cursor` | string | none | The shape of the mouse cursor over the node: `'default'`, `'arrow'`, `'iBeam'`, `'crosshair'`, `'pointingHand'`, `'resizeHorizontal'`, `'resizeVertical'`, `'resizeDiagonalDown'`, `'resizeDiagonalUp'`, `'resizeAll'` or `'notAllowed'`. The innermost node under the pointer with a cursor wins. |
@@ -4457,6 +4458,7 @@ Builds a GUI from the node table `tree`, shows it and returns its [`Gui`](#gui).
 | `layer` | integer | `0` | GUIs draw in ascending layer order. GUIs on the same layer draw in the order they were mounted, so a later GUI covers an earlier one with everything it holds, the content of its scrolls included. It also takes the pointer over its controls, its surfaces, such as cards and panels, and its scroll areas, so a press there never reaches the GUIs under it, while a press elsewhere still does. |
 | `owner` | table or userdata | none | Closes the GUI when the owner is released, such as a scene when it unloads, or collected, like the other [owners of `haylen.events`](events.md#owners). |
 | `sharedFocus` | boolean | `false` | Joins the navigation space of the other GUIs that share the focus, as [`gui.sharedFocus`](#guisharedfocus) describes. |
+| `model` | [`UiModel`](#uimodel) | none | Binds the nodes of the GUI to the fields of the model, as [`ui.model`](#uimodelfields) describes. |
 
 A scene of the stack as `owner` also makes the GUI part of the scene. The GUI draws only while the scene shows, so a scene pushed over it hides it, and it keeps its state until its scene shows again. During a transition, it goes into the image of its scene, so it never flashes over the other scene. A scene that owns its GUIs needs no `exit` to unmount them, and no `pause` and `resume` to hide them. A GUI without a scene as owner stays on screen above the scenes until `gui:close()`, even when scenes change, which suits the HUD of an autoload. Without an `owner`, a GUI that a module mounts at its top level in development belongs to that module, so a reload of the module unmounts it.
 
@@ -4485,6 +4487,33 @@ scene.push({
         ui.mount(ui.label{text = 'Level 1'}, {owner = self})
     end,
 })
+```
+
+#### ui.model(fields)
+
+Returns a [`UiModel`](#uimodel) that holds the fields of the table `fields`, such as the settings of a form, for the GUIs that bind it. A node names the fields it shows in its common property `bind`, which maps a property of the node to a field, such as `bind = {checked = 'music'}`, and a GUI takes the model through the `model` option of `ui.mount` or its property [`gui.model`](#guimodel). The binding works both ways. Before the GUI draws, every bound node takes the value of each field it names, all of them when the GUI takes the model and then each field that changed, so a script changes the screen by writing the model alone. A value that the person changes, such as the `checked` of a checkbox, the `value` of a slider or of a text field, goes into its field as the node reports its event, so the model always holds what the screen shows. Every node that binds the same field follows it, and the handlers of the node still hear the event. A field holds a boolean, a number, a string or a table of them, like JSON, so a model saves and loads as it is.
+
+A table that is not a table of fields, such as a list, raises `A model of the UI takes a table of fields, such as "{volume = 0.7, name = 'Ada'}".`. A field named `on` raises `A model of the UI has no field named "on", which is the method that listens to its changes. Give the field another name.`. A value that a bound node refuses, such as a text for the `value` of a slider, stops the app with `The field "<field>" of the model holds a value that the node that binds it refuses.` and the reason of the node. A `bind` that is not a table of properties of the node and names of fields raises `The property "bind" of a "<kind>" must map properties of the node to fields of the model of its GUI, such as "{value = 'volume'}".`.
+
+```lua
+local preferences = require('haylen.preferences')
+local ui = require('haylen.ui')
+
+local settings = ui.model({music = true, volume = 0.7, name = 'Ada'})
+local form = ui.mount(ui.column{gap = 16,
+    ui.checkbox{text = 'Music', bind = {checked = 'music'}},
+    ui.slider{min = 0, max = 1, bind = {value = 'volume'}},
+    ui.textField{placeholder = 'Name', bind = {value = 'name'}},
+    ui.label{bind = {text = 'name'}},
+    ui.button{text = 'Reset', onClick = function()
+        settings.volume = 0.7
+        settings.name = 'Ada'
+    end},
+}, {model = settings})
+
+settings:on('change', function(change)
+    preferences.set('settings.' .. change.field, change.value)
+end, {owner = form})
 ```
 
 #### ui.node(kind, properties)
@@ -6542,6 +6571,18 @@ local bar = ui.mount(ui.row{anchor = 'stretchBottom', height = 96, ui.button{id 
 local page = ui.mount(ui.column{ui.button{text = 'Album', autofocus = true}}, {sharedFocus = true})
 ```
 
+#### gui.model
+
+A readable and writable [`UiModel`](#uimodel) whose fields the nodes of the GUI bind, or `nil`, which `ui.mount` sets from its option `model`. Setting a model makes every bound node take its fields again before the next drawing, and `nil` lets the nodes keep what they show without following a model. Any other value raises `The model of a GUI is a model that "ui.model" makes, or nil to let the GUI go of its model.`.
+
+```lua
+local ui = require('haylen.ui')
+
+local player = ui.model({name = 'Ada', health = 0.8})
+local card = ui.mount(ui.column{ui.label{bind = {text = 'name'}}, ui.progress{tone = 'success', bind = {value = 'health'}}})
+card.model = player
+```
+
 #### gui.placement
 
 A read-only string, `'safe'` or `'screen'` as `ui.mount` received it, or `'region'` for the GUI of a screen of a [navigation stack](#navigationstack).
@@ -6566,6 +6607,32 @@ local camera = graphics3d.newCamera({position = m.vec3(0, 0, 5)})
 local marker = ui.mount(ui.label{text = 'Here'})
 marker:anchorTo(graphics3d.newAnchor(camera, m.vec3(0, 0, 0)))
 print(marker.anchor.visibility)
+```
+
+## UiModel
+
+A `UiModel`, named `haylen.UiModel` in messages, holds the fields that [`ui.model`](#uimodelfields) gives it for the GUIs that bind them. Its fields read and write by their names, such as `settings.volume`, and a field that the model does not hold reads as `nil`. Writing a field changes every node that binds it before the next drawing of its GUI, and writing the value that the field already holds changes nothing. A field holds a boolean, a number, a string or a table of them, and any other value, such as a function, raises `The field "<field>" of a model of the UI takes a boolean, a number, a string or a table of them, not a <type>.`. Writing a field named `on` raises the error of `ui.model`. One model serves any number of GUIs, such as a form and the summary of its values.
+
+```lua
+local ui = require('haylen.ui')
+
+local score = ui.model({points = 0, best = 120})
+ui.mount(ui.row{gap = 12, ui.label{bind = {text = 'points'}}, ui.label{bind = {text = 'best'}}}, {model = score})
+score.points = score.points + 10
+```
+
+### model:on(event, listener, options)
+
+Listens to the event `'change'` of the model, which tells of every change of a field, whether a script wrote it or a bound node wrote what the person changed, and returns a [`Connection`](signal.md#connection). The listener runs at the end of the frame with the table `{field, value}`, so a node that a drag changes many times tells each of its changes once the frame ends. The option `owner` ends the listener with its owner, like every listener of [`haylen.events`](events.md#owners). Any other event raises `A model of the UI has no event "<event>". Its only event is "change".`.
+
+```lua
+local ui = require('haylen.ui')
+
+local settings = ui.model({volume = 0.7})
+settings:on('change', function(change)
+    print(change.field, change.value)
+end)
+settings.volume = 0.4
 ```
 
 ## UiNode
@@ -6903,6 +6970,13 @@ tween.to(menu:transform('play'), 0.4, {scale = math2d.vec2(1.1, 1.1)}, {repeatCo
 | `The node "<id>" is a "<kind>", not a "collection".` | Raised by `gui:collection`, as its section explains. |
 | `bad argument #1 to 'anchorTo' (GUI anchor expected, got <type>)` | Raised by `gui:anchorTo`, as its section explains. |
 | `A GUI that a navigation screen shows lays out in the area of its stack, so it cannot follow an anchor.` | Raised by `gui:anchorTo`, as its section explains. |
+| `A model of the UI takes a table of fields, such as "{volume = 0.7, name = 'Ada'}".` | Raised by `ui.model`, as its section explains. |
+| `A model of the UI has no field named "on", which is the method that listens to its changes. Give the field another name.` | Raised by `ui.model` and [UiModel](#uimodel), as their sections explain. |
+| `The field "<field>" of the model holds a value that the node that binds it refuses.` | Raised by `ui.model`, as its section explains. |
+| `The property "bind" of a "<kind>" must map properties of the node to fields of the model of its GUI, such as "{value = 'volume'}".` | Raised by `ui.model`, as its section explains. |
+| `The model of a GUI is a model that "ui.model" makes, or nil to let the GUI go of its model.` | Raised by [`gui.model`](#guimodel), as its section explains. |
+| `The field "<field>" of a model of the UI takes a boolean, a number, a string or a table of them, not a <type>.` | Raised by [UiModel](#uimodel), as its section explains. |
+| `A model of the UI has no event "<event>". Its only event is "change".` | Raised by [UiModel](#uimodel), as its section explains. |
 | `The property "<name>" of a "<kind>" node holds a list or a table. Change it with "gui:set".` | Raised by [UiNode](#uinode), as its section explains. |
 | `A "<kind>" node has no property "<name>".` | Raised by [UiNode](#uinode), as its section explains. |
 | `The node of this handle left its GUI. Take the handle of the node that replaced it with "gui:node(id)".` | Raised by [UiNode](#uinode), as its section explains. |

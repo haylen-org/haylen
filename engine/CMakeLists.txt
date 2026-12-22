@@ -990,6 +990,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/Message.cpp
   src/ui/MessageStack.cpp
   src/ui/MessageView.cpp
+  src/ui/Model.cpp
   src/ui/MountLink.cpp
   src/ui/native/NativeView.cpp
   src/ui/native/NativeViewCompositor.cpp

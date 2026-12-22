@@ -64,6 +64,7 @@
 #include "ui/FilePreviewBinding.hpp"
 #include "ui/InspectorBinding.hpp"
 #include "ui/LanguageProviderBinding.hpp"
+#include "ui/ModelBinding.hpp"
 #include "ui/NavigationBinding.hpp"
 #include "ui/NodeBinding.hpp"
 #include "ui/PropertyEditorBinding.hpp"
@@ -421,7 +422,7 @@ haylen::ui::Gui& UiBinding::checkGui(lua_State* L) {
     return lua::Userdata::check<haylen::ui::Gui>(L, 1);
 }
 
-// Mounts a tree with `mount(tree[, {placement = 'safe' or 'screen', layer = 0, owner = scene, sharedFocus = false}])` and returns the GUI. A GUI with an owner is unmounted when the owner is released, such as a scene when it unloads.
+// Mounts a tree with `mount(tree[, {placement = 'safe' or 'screen', layer = 0, owner = scene, sharedFocus = false, model = model}])` and returns the GUI. A GUI with an owner is unmounted when the owner is released, such as a scene when it unloads.
 int UiBinding::mount(lua_State* L) {
     haylen::ui::Placement placement = haylen::ui::Placement::Safe;
     int layer = 0;
@@ -446,6 +447,10 @@ int UiBinding::mount(lua_State* L) {
     const int owner = lua::Owners::pushOwner(L, fields);
     std::shared_ptr<haylen::ui::Gui> created = buildGui(L, 1, placement, sharedFocus);
     const int userdata = lua_gettop(L);
+    if (fields && fields->push("model")) {
+        bindModel(L, created, -1);
+        lua_pop(L, 1);
+    }
 
     // A GUI owned by a scene of the stack belongs to that scene, so it shows and leaves with it.
     const std::shared_ptr<const haylen::core::Scene> scene = owner != 0 ? lua::core::ScriptedScene::find(L, owner) : nullptr;
@@ -737,6 +742,39 @@ int UiBinding::guiSharedFocus(lua_State* L) {
 int UiBinding::guiSetSharedFocus(lua_State* L) {
     checkGui(L).setSharedFocus(lua::Stack::read<bool>(L, 3));
     return 0;
+}
+
+int UiBinding::guiModel(lua_State* L) {
+    const haylen::ui::Gui& gui = checkGui(L);
+    pushRoot(L);
+    if (lua_rawgetp(L, -1, &gui) != LUA_TTABLE) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    lua_getfield(L, -1, "model");
+    return 1;
+}
+
+int UiBinding::guiSetModel(lua_State* L) {
+    bindModel(L, lua::Userdata::checkShared<haylen::ui::Gui>(L, 1), 3);
+    return 0;
+}
+
+void UiBinding::bindModel(lua_State* L, const std::shared_ptr<haylen::ui::Gui>& gui, int model) {
+    const int value = lua_absindex(L, model);
+    if (!lua_isnil(L, value) && lua::Userdata::test<haylen::ui::Model>(L, value) == nullptr) {
+        throw std::invalid_argument("The model of a GUI is a model that \"ui.model\" makes, or nil to let the GUI go of its model.");
+    }
+
+    gui->setModel(lua_isnil(L, value) ? nullptr : lua::Userdata::checkShared<haylen::ui::Model>(L, value));
+
+    const lua::StackScope scope(L);
+    pushRoot(L);
+    if (lua_rawgetp(L, -1, gui.get()) == LUA_TTABLE) {
+        lua_pushvalue(L, value);
+        lua_setfield(L, -2, "model");
+    }
 }
 
 int UiBinding::guiMounted(lua_State* L) {
@@ -1520,6 +1558,7 @@ int UiBinding::open(lua_State* L) {
         {"addPropertyEditor", &lua::Binding::native<&PropertyEditorBinding::add>},
         {"addFilePreview", &lua::Binding::native<&FilePreviewBinding::add>},
         {"addComponent", &lua::Binding::native<&ComponentKindBinding::add>},
+        {"model", &lua::Binding::native<&ModelBinding::create>},
         {"themeColor", &lua::Binding::native<&themeColor>},
         {"themeMetric", &lua::Binding::native<&themeMetric>},
         {"themeFont", &lua::Binding::native<&themeFont>},
@@ -1570,6 +1609,7 @@ void UiBinding::install(lua_State* L) {
     lua::core::EventsBinding::addPayload<haylen::ui::Ui::GuiUnmounted>(&pushGuiEvent<haylen::ui::Ui::GuiUnmounted>);
     TransformBinding::install(L);
     NodeBinding::install(L);
+    ModelBinding::install(L);
     CollectionBinding::install(L);
     NavigationBinding::install(L);
     // clang-format off
@@ -1591,6 +1631,7 @@ void UiBinding::install(lua_State* L) {
         .function("close", &lua::Binding::native<&guiClose>)
         .property("visible", &guiVisible, &lua::Binding::native<&guiSetVisible>)
         .property("sharedFocus", &guiSharedFocus, &lua::Binding::native<&guiSetSharedFocus>)
+        .property("model", &guiModel, &lua::Binding::native<&guiSetModel>)
         .property("mounted", &guiMounted)
         .property("placement", &guiPlacement)
         .function("anchorTo", &lua::Binding::native<&guiAnchorTo>)

@@ -58,7 +58,7 @@ class UiBinding final {
   private:
     // The registry keeps one entry per mounted GUI, keyed by the GUI address: its userdata and the handlers of its nodes by id and event name.
     static constexpr const char* kHandlersKey = "haylen.ui.handlers";
-    static constexpr std::array<std::string_view, 4> kMountFields{"placement", "layer", "owner", "sharedFocus"};
+    static constexpr std::array<std::string_view, 5> kMountFields{"placement", "layer", "owner", "sharedFocus", "model"};
     static constexpr std::array<std::string_view, 1> kSetThemeFields{"transition"};
     static constexpr std::array<std::string_view, 2> kTransitionFields{"duration", "easing"};
 
@@ -107,6 +107,11 @@ class UiBinding final {
     static int guiSetVisible(lua_State* L);
     static int guiSharedFocus(lua_State* L);
     static int guiSetSharedFocus(lua_State* L);
+    static int guiModel(lua_State* L);
+    static int guiSetModel(lua_State* L);
+
+    // Binds the GUI to the model at the index, or lets it go for nil, and keeps the object of the model with the GUI, so `gui.model` returns the same object.
+    static void bindModel(lua_State* L, const std::shared_ptr<haylen::ui::Gui>& gui, int model);
     static int guiMounted(lua_State* L);
     static int guiPlacement(lua_State* L);
     static int guiAnchorTo(lua_State* L);

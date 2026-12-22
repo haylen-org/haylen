@@ -614,6 +614,28 @@ end
 screen:show({connected = true, devices = {{name = 'Kitchen light'}, {name = 'Front door'}}})
 ```
 
+### Bind nodes to a model
+
+A form or a panel of settings shows values that the app keeps, and the person changes them on screen. A model holds those values once, so no handler copies a value from the screen to the app and back. The function [`ui.model`](../lua-api/ui.md#uimodelfields) makes a model from a table of fields, a GUI takes it with the `model` option of `ui.mount`, and each node names the fields it shows in its common property `bind`, which maps a property of the node to a field, such as `bind = {checked = 'music'}`.
+
+The binding works both ways. Before a GUI draws, every bound node takes the fields that changed, so writing `settings.volume = 0.5` moves every slider that binds `volume`. When the person moves the slider, the slider writes its value into the field as it reports its `change` event, so the model holds what the screen shows, and the other nodes that bind the field follow it in the next frame. The listeners of `model:on('change', ...)` hear each change once the frame ends, whoever made it, which suits saving the settings. A field holds the values of JSON, so the fields of a model save and load as they are.
+
+```lua
+local preferences = require('haylen.preferences')
+local ui = require('haylen.ui')
+
+local audio = ui.model(preferences.get('audio', {music = true, volume = 0.7}))
+ui.mount(ui.column{gap = 16,
+    ui.checkbox{text = 'Music', bind = {checked = 'music'}},
+    ui.slider{min = 0, max = 1, bind = {value = 'volume', enabled = 'music'}},
+    ui.label{bind = {text = 'volume'}},
+}, {model = audio})
+
+audio:on('change', function()
+    preferences.set('audio', {music = audio.music, volume = audio.volume})
+end)
+```
+
 ### Kinds of the app
 
 A part that an app shows in many places, such as the card of a player or a row of a shop, becomes a kind of its own with [`ui.addComponent`](../lua-api/ui.md#uiaddcomponentkind-definition-options). The kind declares its properties with their defaults, and its function `build` returns the tree of a node from their values. A node of the kind then reads like any other node: `ui.profileCard{name = 'Ada'}` builds it, `gui:set` and the handle of the node change its properties, tweens animate them and the inspector shows them. The GUI builds the tree of the node again once a property changed, before it draws, and the nodes of the new tree keep their state by their ids and places, as in [screens that change](#screens-that-change). The tree takes no handlers, so the app hears the events of its nodes with `ui.on`.
@@ -1612,6 +1634,7 @@ guis.set(hud, "score", scoreProperties);
 - Layers: `Ui::addLayer` puts a `haylen::ui::Layer` of a plugin above or below the GUIs, and `Ui::getInputRouter()` returns the `haylen::ui::InputRouter` that hands the input to the layers, as [layers of the UI](../core/architecture.md#layers-of-the-ui) describes.
 - Screen readers: `Ui::getAccessibilityProviders()` returns the `haylen::ui::AccessibilityProviders`, whose `add` grafts the elements of a `haylen::ui::AccessibilityProvider` at the root of the tree, after the layers, until its connection ends or its owner ends.
 - Long lists: a `haylen::ui::Collection` node (`haylen/ui/Collection.hpp`) is what `Gui::getCollection(id)` finds. A C++ app gives it items through a `haylen::ui::CollectionSource`, such as the ready `haylen::ui::CollectionItems`. It binds cells with `Collection::setBinder` and a `haylen::ui::CollectionCell`, and the `layout` property of the collection places the items as a list or a grid.
+- Models: `Gui::setModel` binds a GUI to a `haylen::ui::Model` (`haylen/ui/Model.hpp`), whose fields are JSON values. The method `Model::set` changes a field and emits the signal `changed` with its name and its value, and the GUI gives the bound nodes the fields that changed before it draws, through `Model::getRevision`.
 - Focus: `Ui::getFocus()` returns the `haylen::ui::FocusNavigator`, which tells which GUI and node hold the focus and whether the ring shows. `Gui::setSharedFocus` joins a GUI to the navigation space of the GUIs that share the focus. `Ui::getNavigationInput()` returns the `haylen::ui::NavigationInput` with the navigation actions. A C++ component makes an item a focus target with `FocusNavigator::addTarget` while it draws, and keeps a direction for itself by overriding `Component::usesFocusDirection`.
 - Screen: the methods `core::Engine::setSafeAreaSimulation`, `setFoldSimulation` and `setBackLeavesApp` are the C++ side of the safe area simulation, the [fold simulation](../lua-api/window.md#folds-and-dual-screens) and the back button. The methods `setScaling` and `setDesignSize` change the mapping of design space that the UI lays out in, while the app runs.
 - Anchors: `Gui::setAnchor` gives a GUI a `haylen::ui::GuiAnchor` (`haylen/ui/GuiAnchor.hpp`), whose `locate` returns the `GuiAnchor::Spot` of the GUI in each frame: whether it shows, its point and pivot, its scale, opacity and distance, whether it keeps to an area of the screen with an arrow, and the leader, a line with a dot from the GUI to a point of the screen. A plugin anchors GUIs to anything of its own, such as the bodies of a 2D world, by deriving from it, as `graphics3d::Anchor3D` does for 3D. The UI lays the GUI out through `haylen::ui::AnchoredLayout`. The Lua toolkit class `haylen::lua::GuiAnchorConverter` lets `gui:anchorTo` take the Lua type of the anchor: the binding of the type calls `GuiAnchorConverter::record<T>` on its metatable once it installs it.

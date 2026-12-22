@@ -33,6 +33,7 @@ namespace haylen::ui {
 class Collection;
 class ComponentRegistry;
 class Context;
+class Model;
 class MotionSet;
 
 // A mounted tree of components. A node is an object with `kind`, an optional `id`, `children` and its properties, and ids are unique within the GUI. Events wait in a queue until the owner takes them.
@@ -130,6 +131,7 @@ class Gui final {
 
     // Reports an event of a node that hears input between two drawings of the GUI, such as a key that the node takes, which waits with the events its nodes report while they draw.
     template <typename T> void emit(const Component& node, const T& event) {
+        node.writeBound();
         events.push(node.getId(), event);
     }
 
@@ -172,6 +174,12 @@ class Gui final {
         return spot;
     }
 
+    // Binds the nodes of the GUI to the fields of a model, or lets them go with null. Before the GUI draws, each node takes the value of every field that its `bind` names and the model holds, first all of them and then each field that changed, and the node writes the values that the person changes into those fields as it reports the change.
+    void setModel(std::shared_ptr<Model> value);
+    [[nodiscard]] const std::shared_ptr<Model>& getModel() const noexcept {
+        return model;
+    }
+
     // GUIs that share the focus form one navigation space, so directions and Tab move the focus between them, such as from the pages of an app to the bars around them.
     [[nodiscard]] bool hasSharedFocus() const noexcept {
         return sharedFocus;
@@ -190,6 +198,12 @@ class Gui final {
     struct Built {
         std::unique_ptr<Component> component;
         std::map<std::string, Component*, std::less<>> ids;
+    };
+
+    // A node whose `bind` names fields of the model, with the revision of the model whose changes it took last, 0 before it took any.
+    struct Bound {
+        NodeHandle handle;
+        std::uint64_t revision = 0;
     };
 
     static void collectIds(const Component& component, std::vector<std::string>& found);
@@ -231,6 +245,12 @@ class Gui final {
     void deliver(const EventQueue& found);
     void adopt(Component& component);
     void release(Component& component);
+    void set(Component& component, const core::Json& changes);
+    void listBound(const Component& component);
+
+    // Gives the bound nodes the values of the fields of the model that changed since they took them last.
+    void takeModel();
+    void takeFields(Component& component, std::uint64_t since);
     static void saveHandoverFrom(const Component& component, GuiHandover::Kept& kept);
     static void takeHandoverFrom(Context& context, Component& component, GuiHandover::Kept& kept);
     void clearChanges() noexcept;
@@ -259,6 +279,8 @@ class Gui final {
     std::vector<Ancestor> ancestors;
     std::optional<Surroundings> laidOut;
     std::vector<Component*> preparations;
+    std::shared_ptr<Model> model;
+    std::vector<Bound> bound;
     bool preparing = false;
     EventQueue events;
     EventQueue delivered;

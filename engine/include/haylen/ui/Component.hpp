@@ -72,6 +72,7 @@ class Context;
 class GuiInspector;
 class InputContext;
 class LayoutContext;
+class Model;
 class MotionSet;
 class NodeTable;
 class PaintContext;
@@ -180,6 +181,9 @@ class Component {
 
         // The name that pairs the node with the node of the same name in the screen that comes, which flies from the place of this one to its own while the screens change.
         std::string transitionId;
+
+        // The fields of the model of the GUI that properties of the node show, each a property name with a field name.
+        std::vector<std::pair<std::string, std::string>> bindings;
     };
 
     // The events every kind reports, each only for the nodes that listen to it, since telling them apart costs a check every frame.
@@ -485,6 +489,9 @@ class Component {
     [[nodiscard]] const CommonProperties& getCommon() const noexcept {
         return common;
     }
+
+    // Writes the values that the person changes in the node into the fields of the model of its GUI that its `bind` names, which the node does as it reports an event, before the handlers of the event run.
+    void writeBound() const;
 
     // How the node takes a pointer that lands on it, which the hit tests of its GUI read: a control takes it by default, and so does a node that answers a pointer over it with a tooltip, a cursor, a handler of pointer events or drag and drop, while every other node lets it through.
     [[nodiscard]] virtual PointerCoverage getPointerCoverage() const noexcept {
@@ -885,6 +892,8 @@ class Component {
     [[nodiscard]] core::Json writeAnchor(std::string_view name) const;
     void readStyle(PropertyReader& reader, std::string_view name, Invalidation what);
     [[nodiscard]] core::Json writeStyle(std::string_view name) const;
+    void readBind(PropertyReader& reader, std::string_view name, Invalidation what);
+    [[nodiscard]] core::Json writeBind(std::string_view name) const;
     void readKeys(PropertyReader& reader, std::string_view name, Invalidation what);
     [[nodiscard]] core::Json writeKeys(std::string_view name) const;
     void readActions(PropertyReader& reader, std::string_view name, Invalidation what);
@@ -1009,6 +1018,9 @@ class Component {
 
     // The changed nodes of the GUI that holds the node, which a node joins once while it is marked.
     std::vector<NodeHandle>* changedNodes = nullptr;
+
+    // The model of the GUI that holds the node, whose fields the node binds.
+    const std::shared_ptr<Model>* guiModel = nullptr;
 
     // Whether a property changed through its type since the GUI last made the children of the node, which a composite kind makes again.
     bool childrenStale = false;

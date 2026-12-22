@@ -295,6 +295,7 @@ set(HAYLEN_LUA_SOURCES
   src/ui/DrawnElementsBinding.cpp
   src/ui/FilePreviewBinding.cpp
   src/ui/InspectorBinding.cpp
+  src/ui/ModelBinding.cpp
   src/ui/NavigationBinding.cpp
   src/ui/NodeBinding.cpp
   src/ui/LanguageProviderBinding.cpp

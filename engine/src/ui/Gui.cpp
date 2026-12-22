@@ -6,13 +6,16 @@
 #include <ranges>
 #include <span>
 #include <stdexcept>
+#include <string>
 #include <utility>
+#include <vector>
 
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Collection.hpp"
 #include "haylen/ui/ComponentRegistry.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
+#include "haylen/ui/Model.hpp"
 #include "haylen/ui/PropertyReader.hpp"
 #include "haylen/ui/Transform.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
@@ -106,6 +109,11 @@ void Gui::adopt(Component& component) {
     component.changedNodes = &changedNodes;
     component.relayoutRoots = &relayoutRoots;
     component.relayoutListed = false;
+    component.guiModel = &model;
+    if (!component.common.bindings.empty()) {
+        bound.push_back({.handle = component.handle});
+    }
+
     if (states.size() > 0) {
         if (const std::optional<NodeStateStore::State> state = states.take(component.key)) {
             component.restoreKeptState(*state);
@@ -352,6 +360,7 @@ void Gui::checkNotPreparing() const {
 // Preparing may run Lua, which may change properties but never the structure of the GUI, so the list of nodes stays valid.
 void Gui::prepare(Context& context) {
     checkNotPreparing();
+    takeModel();
     remakeComposites();
     const PreparingScope scope(preparing);
 
@@ -361,8 +370,10 @@ void Gui::prepare(Context& context) {
 }
 
 void Gui::set(std::string_view id, const core::Json& changes) {
-    Component& component = require(id);
+    set(require(id), changes);
+}
 
+void Gui::set(Component& component, const core::Json& changes) {
     if (!changes.is_object() || changes.contains("kind") || changes.contains("id") || changes.contains("children")) {
         throw std::invalid_argument("The \"set\" method of a GUI changes properties only, so it takes an object without \"kind\", \"id\" or \"children\".");
     }
@@ -377,8 +388,78 @@ void Gui::set(std::string_view id, const core::Json& changes) {
     const Invalidation changed = component.apply(changes);
     component.compile(registry);
     component.invalidate(changed);
+    if (changes.contains("bind")) {
+        listBound(component);
+    }
+
     if (component.isComposite()) {
         remakeChildren(component);
+    }
+}
+
+// A node whose `bind` changed takes every field again.
+void Gui::listBound(const Component& component) {
+    if (component.common.bindings.empty()) {
+        return;
+    }
+
+    const auto found = std::ranges::find(bound, component.handle, &Bound::handle);
+    if (found != bound.end()) {
+        found->revision = 0;
+        return;
+    }
+
+    bound.push_back({.handle = component.handle});
+}
+
+void Gui::setModel(std::shared_ptr<Model> value) {
+    model = std::move(value);
+    for (Bound& entry : bound) {
+        entry.revision = 0;
+    }
+}
+
+// A value may change a composite node, which makes its children at once, so the bound nodes among them join the list and take their fields in the same pass.
+void Gui::takeModel() {
+    std::erase_if(bound, [this](const Bound& entry) { return nodes.find(entry.handle) == nullptr; });
+    if (model == nullptr) {
+        return;
+    }
+
+    const std::uint64_t revision = model->getRevision();
+    for (std::size_t index = 0; index < bound.size(); ++index) {
+        const std::uint64_t since = bound[index].revision;
+        if (since == revision) {
+            continue;
+        }
+
+        bound[index].revision = revision;
+        if (Component* component = nodes.find(bound[index].handle)) {
+            takeFields(*component, since);
+        }
+    }
+}
+
+// A value that the node already shows, such as the value that the person changed and the node wrote back, sets nothing. The bindings are read by their index, since making the children of a composite node runs its script.
+void Gui::takeFields(Component& component, std::uint64_t since) {
+    for (std::size_t index = 0; index < component.common.bindings.size(); ++index) {
+        const auto [property, field] = component.common.bindings[index];
+        const core::Json* value = model->find(field);
+        if (value == nullptr || model->getRevision(field) <= since) {
+            continue;
+        }
+
+        core::Json shown = core::Json::object();
+        component.getKindDescriptor().findProperty(property)->write(component, shown);
+        if (const auto current = shown.find(property); current != shown.end() && *current == *value) {
+            continue;
+        }
+
+        try {
+            set(component, core::Json{{property, *value}});
+        } catch (const std::invalid_argument& error) {
+            throw std::invalid_argument("The field \"" + field + "\" of the model holds a value that the node that binds it refuses. " + error.what());
+        }
     }
 }
 

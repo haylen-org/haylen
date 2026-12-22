@@ -20,6 +20,7 @@
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/KindBuilder.hpp"
+#include "haylen/ui/Model.hpp"
 #include "haylen/ui/NodeTable.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/input/InputContext.hpp"
@@ -121,6 +122,7 @@ void Component::describe(KindBuilder<Component>& builder) {
     builder.property<&Component::common, &Common::variant>("variant", {.invalidation = Invalidation::kStyle, .flags = inspected});
     builder.custom<&Component::readClasses, &Component::writeClasses>("class", {.invalidation = Invalidation::kStyle});
     builder.custom<&Component::readStyle, &Component::writeStyle>("style", {.invalidation = Invalidation::kPaint});
+    builder.custom<&Component::readBind, &Component::writeBind>("bind");
     builder.custom<&Component::readAnimateLayout, &Component::writeAnimateLayout>("animateLayout");
     builder.property<&Component::common, &Common::transitionId>("transitionId", {.flags = inspected});
     builder.choice<&Component::common, &Common::cursor>("cursor", {.flags = inspected});
@@ -190,6 +192,57 @@ void Component::readStyle(PropertyReader& reader, std::string_view name, Invalid
     ComponentStyle style = ComponentStyle::fromJson(*value, path);
     style.requireParts(getKindDescriptor(), path);
     setStyle(std::make_shared<const ComponentStyle>(std::move(style)));
+}
+
+// A binding names a property of the kind, never `bind` itself, and a field of the model of the GUI.
+void Component::readBind(PropertyReader& reader, std::string_view name, Invalidation what) {
+    const core::Json* value = reader.take(name, what);
+    if (value == nullptr) {
+        return;
+    }
+
+    std::vector<std::pair<std::string, std::string>> found;
+    bool valid = value->is_object();
+    for (auto entry = value->begin(); valid && entry != value->end(); ++entry) {
+        valid = entry.key() != name && getKindDescriptor().findProperty(entry.key()) != nullptr && entry->is_string() && !entry->get_ref<const std::string&>().empty();
+        if (valid) {
+            found.emplace_back(entry.key(), entry->get<std::string>());
+        }
+    }
+
+    if (!valid) {
+        reader.fail(name, "must map properties of the node to fields of the model of its GUI, such as \"{value = 'volume'}\"");
+    }
+
+    common.bindings = std::move(found);
+}
+
+core::Json Component::writeBind(std::string_view) const {
+    if (common.bindings.empty()) {
+        return {};
+    }
+
+    core::Json bind = core::Json::object();
+    for (const auto& [property, field] : common.bindings) {
+        bind[property] = field;
+    }
+
+    return bind;
+}
+
+void Component::writeBound() const {
+    Model* model = guiModel != nullptr ? guiModel->get() : nullptr;
+    if (model == nullptr || common.bindings.empty()) {
+        return;
+    }
+
+    core::Json values = core::Json::object();
+    getKindDescriptor().writePlayerValues(*this, values);
+    for (const auto& [property, field] : common.bindings) {
+        if (const auto found = values.find(property); found != values.end()) {
+            model->set(field, *found);
+        }
+    }
 }
 
 // A class is a name, a list of names or a string of names separated by spaces, which the theme styles in their order.

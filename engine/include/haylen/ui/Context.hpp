@@ -544,6 +544,7 @@ class Context final {
         EventQueue& queue = requireEventQueue();
         const EventRedirect* into = findRedirect(component);
         if (into == nullptr) {
+            component.writeBound();
             queue.push(component.getId(), event);
         } else {
             // The focus and a cancel change nothing of the item that the cell shows, so they reach the collection without writing the node back into it.
