@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "content/ReleasePackage.hpp"
+#include "core/FailedApplication.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/content/Bootstrap.hpp"
 #include "haylen/core/AppError.hpp"
@@ -418,7 +419,7 @@ Player::App Player::makeStopped(std::shared_ptr<io::Package> source) {
 // The app that shows a failure to load runs with the plugins of the engine alone.
 void Player::failLoad(App& app, const std::exception& error) {
     core::Log::error("The app could not be loaded: {}", error.what());
-    app.application = std::make_unique<FailedApplication>(std::string("The app could not be loaded. ") + error.what());
+    app.application = std::make_unique<core::FailedApplication>(std::string("The app could not be loaded. ") + error.what());
     app.plugins.emplace(core::Engine::createPlugins(getEngineSetup(), *app.application, Process::getCurrent().getBuiltIns()));
 }
 

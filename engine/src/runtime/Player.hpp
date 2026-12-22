@@ -177,21 +177,6 @@ class Player final {
   private:
     static void prepare(int argc, char* argv[], const Options& options);
 
-    // Stands in for the app when its package cannot be opened or its `haylen.json` is invalid, so the window explains the problem instead of closing.
-    class FailedApplication final : public core::Application {
-      public:
-        explicit FailedApplication(std::string reason) : error(std::move(reason)) {
-            error.setCode(core::AppError::Code::Package);
-        }
-
-        void start(core::Engine&) override {
-            throw error;
-        }
-
-      private:
-        core::AppError error;
-    };
-
     // Keeps the window alive with an empty screen after the page stops the app.
     class StoppedApplication final : public core::Application {
       public:
