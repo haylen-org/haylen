@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8b7e699de79d853672159cda91e0a1ded15369f07a678a8f46787d1482d93210`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a5c87e675f1e2687fef0350a95ff3cbaada59e75cea6dc3cd51e1f9d474119cd`.
 #pragma once
 
 #include <array>
@@ -9,6 +9,7 @@
 #include "haylen/audio/EffectClient.hpp"
 #include "haylen/audio/MixerClient.hpp"
 #include "haylen/audio/SoundClient.hpp"
+#include "haylen/audio/SoundStreamClient.hpp"
 #include "haylen/audio/SpatializerClient.hpp"
 #include "haylen/core/ProcessMode.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -25,8 +26,8 @@ class MixerClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 76> methods{{
-            {"play", &play}, {"playMusic", &playMusic}, {"stopMusic", &stopMusic}, {"stop", &stop}, {"stopAll", &stopAll}, {"pause", &pause}, {"resume", &resume}, {"isPaused", &isPaused}, {"isActive", &isActive}, {"setVolume", &setVolume}, {"getVolume", &getVolume}, {"setPitch", &setPitch}, {"getPitch", &getPitch}, {"setPan", &setPan}, {"getPan", &getPan}, {"setLowFrequencySend", &setLowFrequencySend}, {"getLowFrequencySend", &getLowFrequencySend}, {"setEmitter", &setEmitter}, {"getEmitter", &getEmitter}, {"setPanningModel", &setPanningModel}, {"getPanningModel", &getPanningModel}, {"getSpatialMix", &getSpatialMix}, {"setCursor", &setCursor}, {"getCursor", &getCursor}, {"addEffect", &addEffect}, {"removeEffect", &removeEffect}, {"setOcclusion", &setOcclusion}, {"getOcclusion", &getOcclusion}, {"setSend", &setSend}, {"getSend", &getSend}, {"setVoiceBus", &setVoiceBus}, {"getVoiceBus", &getVoiceBus}, {"addZone", &addZone}, {"setZone", &setZone}, {"removeZone", &removeZone}, {"setLimit", &setLimit}, {"getLimit", &getLimit}, {"seedVariation", &seedVariation}, {"getVoiceCount", &getVoiceCount}, {"isPlaying", &isPlaying}, {"pauseAll", &pauseAll}, {"resumeAll", &resumeAll}, {"setHoldingPlays", &setHoldingPlays}, {"isHoldingPlays", &isHoldingPlays}, {"createBus", &createBus}, {"findBus", &findBus}, {"readBuses", &readBuses}, {"setBusVolume", &setBusVolume}, {"getBusVolume", &getBusVolume}, {"muteBus", &muteBus}, {"unmuteBus", &unmuteBus}, {"isBusMuted", &isBusMuted}, {"setBusSession", &setBusSession}, {"getBusSession", &getBusSession}, {"isHoldingSession", &isHoldingSession}, {"setBusProcessMode", &setBusProcessMode}, {"getBusProcessMode", &getBusProcessMode}, {"setBusPanningModel", &setBusPanningModel}, {"getBusPanningModel", &getBusPanningModel}, {"addBusEffect", &addBusEffect}, {"removeBusEffect", &removeBusEffect}, {"setListener", &setListener}, {"getListener", &getListener}, {"setSpatialization", &setSpatialization}, {"getSpatialization", &getSpatialization}, {"setSpatializer", &setSpatializer}, {"setHrtfSet", &setHrtfSet}, {"getHeadphones", &getHeadphones}, {"getFormat", &getFormat}, {"getOutputState", &getOutputState}, {"getOutputLatency", &getOutputLatency}, {"isOutputMuted", &isOutputMuted}, {"isInterrupted", &isInterrupted}, {"restartOutput", &restartOutput}, {"openTap", &openTap}, {nullptr, nullptr},
+        static constexpr std::array<luaL_Reg, 77> methods{{
+            {"play", &play}, {"playMusic", &playMusic}, {"playStream", &playStream}, {"stopMusic", &stopMusic}, {"stop", &stop}, {"stopAll", &stopAll}, {"pause", &pause}, {"resume", &resume}, {"isPaused", &isPaused}, {"isActive", &isActive}, {"setVolume", &setVolume}, {"getVolume", &getVolume}, {"setPitch", &setPitch}, {"getPitch", &getPitch}, {"setPan", &setPan}, {"getPan", &getPan}, {"setLowFrequencySend", &setLowFrequencySend}, {"getLowFrequencySend", &getLowFrequencySend}, {"setEmitter", &setEmitter}, {"getEmitter", &getEmitter}, {"setPanningModel", &setPanningModel}, {"getPanningModel", &getPanningModel}, {"getSpatialMix", &getSpatialMix}, {"setCursor", &setCursor}, {"getCursor", &getCursor}, {"addEffect", &addEffect}, {"removeEffect", &removeEffect}, {"setOcclusion", &setOcclusion}, {"getOcclusion", &getOcclusion}, {"setSend", &setSend}, {"getSend", &getSend}, {"setVoiceBus", &setVoiceBus}, {"getVoiceBus", &getVoiceBus}, {"addZone", &addZone}, {"setZone", &setZone}, {"removeZone", &removeZone}, {"setLimit", &setLimit}, {"getLimit", &getLimit}, {"seedVariation", &seedVariation}, {"getVoiceCount", &getVoiceCount}, {"isPlaying", &isPlaying}, {"pauseAll", &pauseAll}, {"resumeAll", &resumeAll}, {"setHoldingPlays", &setHoldingPlays}, {"isHoldingPlays", &isHoldingPlays}, {"createBus", &createBus}, {"findBus", &findBus}, {"readBuses", &readBuses}, {"setBusVolume", &setBusVolume}, {"getBusVolume", &getBusVolume}, {"muteBus", &muteBus}, {"unmuteBus", &unmuteBus}, {"isBusMuted", &isBusMuted}, {"setBusSession", &setBusSession}, {"getBusSession", &getBusSession}, {"isHoldingSession", &isHoldingSession}, {"setBusProcessMode", &setBusProcessMode}, {"getBusProcessMode", &getBusProcessMode}, {"setBusPanningModel", &setBusPanningModel}, {"getBusPanningModel", &getBusPanningModel}, {"addBusEffect", &addBusEffect}, {"removeBusEffect", &removeBusEffect}, {"setListener", &setListener}, {"getListener", &getListener}, {"setSpatialization", &setSpatialization}, {"getSpatialization", &getSpatialization}, {"setSpatializer", &setSpatializer}, {"setHrtfSet", &setHrtfSet}, {"getHeadphones", &getHeadphones}, {"getFormat", &getFormat}, {"getOutputState", &getOutputState}, {"getOutputLatency", &getOutputLatency}, {"isOutputMuted", &isOutputMuted}, {"isInterrupted", &isInterrupted}, {"restartOutput", &restartOutput}, {"openTap", &openTap}, {nullptr, nullptr},
         }};
         return methods.data();
     }
@@ -53,6 +54,20 @@ class MixerClientBinding final {
             const auto sound = readAudioSoundObject(L, 2);
             const auto options = readAudioMixerMusicOptions(L, 3);
             const auto result = client.playMusic(sound, options);
+            haylen::lua::Stack::push(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int playStream(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::audio::MixerClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
+            const auto stream = readAudioSoundStreamObject(L, 2);
+            const auto options = readAudioMixerPlayOptions(L, 3, storage);
+            const auto result = client.playStream(stream, options);
             haylen::lua::Stack::push(L, result);
             return 1;
         });
@@ -1321,6 +1336,15 @@ class MixerClientBinding final {
         }
         haylen::lua::ContractValues::refuseObject(L, index, "haylen.audio.Sound", false);
         return haylen::audio::SoundClient();
+    }
+
+    [[nodiscard]] static haylen::audio::SoundStreamClient readAudioSoundStreamObject(lua_State* L, int index) {
+        HaylenObject object{};
+        if (haylen::lua::ContractValues::testObject(L, index, "haylen.audio.SoundStream", object)) {
+            return haylen::audio::SoundStreamClient(object);
+        }
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.audio.SoundStream", false);
+        return haylen::audio::SoundStreamClient();
     }
 
     [[nodiscard]] static haylen::audio::SpatializerClient::Cone readAudioSpatializerCone(lua_State* L, int index) {

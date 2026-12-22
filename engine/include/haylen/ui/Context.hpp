@@ -16,8 +16,9 @@
 #include <utility>
 #include <vector>
 
-#include "haylen/audio/Mixer.hpp"
+#include "haylen/audio/MixerClient.hpp"
 #include "haylen/audio/Sound.hpp"
+#include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -198,10 +199,10 @@ class Context final {
     using SoundFileSource = std::function<const SoundFile&(std::string_view path)>;
 
     // Plays a sound through the mixer for a node until the node stops the voice or the owner ends, which stops it.
-    using VoiceSource = std::function<audio::Mixer::VoiceId(const audio::Sound& sound, const audio::Mixer::PlayOptions& options, core::Lifetime owner)>;
+    using VoiceSource = std::function<HaylenHandle(const audio::Sound& sound, const audio::MixerClient::PlayOptions& options, core::Lifetime owner)>;
 
     // Returns the mixer of the app, which the voices of the views play through.
-    using MixerSource = std::function<audio::Mixer&()>;
+    using MixerSource = std::function<audio::MixerClient()>;
 
     // Opens a video of the package for a node, which the video plugin keeps current until the node lets it go or ends.
     using VideoOpener = std::function<std::shared_ptr<graphics::Video>(std::string_view path, const graphics::Video::Options& options, core::Lifetime owner)>;
@@ -413,8 +414,8 @@ class Context final {
     [[nodiscard]] const SoundFile& getSoundFile(std::string_view path) const;
 
     // Plays a sound for a node through the mixer, whose voice stops once the owner ends, so a view that goes never leaves its sound playing.
-    audio::Mixer::VoiceId playVoice(const audio::Sound& sound, const audio::Mixer::PlayOptions& options, core::Lifetime owner) const;
-    [[nodiscard]] audio::Mixer& getMixer() const;
+    HaylenHandle playVoice(const audio::Sound& sound, const audio::MixerClient::PlayOptions& options, core::Lifetime owner) const;
+    [[nodiscard]] audio::MixerClient getMixer() const;
 
     // Opens a video of a path of the package `content/` folder for a node, which loads in the background and plays until the node closes it or ends, so a view that goes never leaves its video playing.
     [[nodiscard]] std::shared_ptr<graphics::Video> openVideo(std::string_view path, const graphics::Video::Options& options, core::Lifetime owner) const;

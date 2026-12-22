@@ -6,13 +6,15 @@
 
 #include "audio/SoundData.hpp"
 #include "haylen/assets/Manager.hpp"
-#include "haylen/audio/Audio.hpp"
+#include "haylen/audio/Mixer.hpp"
+#include "haylen/audio/MixerValues.hpp"
+#include "haylen/audio/SoundObject.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::nodes3d {
 
-SoundComponent3D::SoundComponent3D(core::TypeRegistry& types, audio::Audio& sound, assets::Manager& manager) : ComponentType(types.add<Settings>()), audio(sound), assets(manager) {}
+SoundComponent3D::SoundComponent3D(core::TypeRegistry& types, audio::MixerClient sound, assets::Manager& manager) : ComponentType(types.add<Settings>()), mixer(sound), assets(manager) {}
 
 void SoundComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) {
     const core::TypeDescriptor::Flags saved{.serialize = true, .inspect = true};
@@ -33,10 +35,10 @@ void SoundComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) {
 
 // The store makes pools only for the trees of the dimensions that the type supports, which is 3D alone.
 std::unique_ptr<nodes::ComponentPool> SoundComponent3D::createPool(nodes::NodeTree& tree) const {
-    return std::make_unique<Pool>(*this, static_cast<NodeTree3D&>(tree), audio, assets);
+    return std::make_unique<Pool>(*this, static_cast<NodeTree3D&>(tree), mixer, assets);
 }
 
-SoundComponent3D::Pool::Pool(const SoundComponent3D& soundType, NodeTree3D& owner, audio::Audio& sound, assets::Manager& manager) : ComponentPool(soundType), tree(owner), audio(sound), assets(manager) {}
+SoundComponent3D::Pool::Pool(const SoundComponent3D& soundType, NodeTree3D& owner, audio::MixerClient sound, assets::Manager& manager) : ComponentPool(soundType), tree(owner), mixer(sound), assets(manager) {}
 
 SoundComponent3D::Pool::~Pool() {
     for (Entry& entry : entries) {
@@ -65,21 +67,13 @@ void SoundComponent3D::Pool::apply(std::size_t index) {
         sound = settings.sound.empty() ? audio::Sound{} : audio::Sound(assets.load<std::shared_ptr<audio::SoundData>>("sound", settings.sound));
     }
 
-    audio::Mixer& mixer = audio.getMixer();
-    const std::optional<audio::Mixer::BusId> bus = mixer.findBus(settings.bus);
-    if (!bus) {
-        throw std::invalid_argument(std::format("The audio bus \"{}\" of a \"sound3d\" component does not exist. Add the bus first or name another one.", settings.bus));
-    }
+    const HaylenHandle bus = findBus(settings.bus);
+    audio::Mixer::requirePlayOptions({.volume = settings.volume, .pitch = settings.pitch, .loop = settings.loop, .emitter = makeEmitter(entry)});
 
-    Entry checked = entry;
-    checked.bus = *bus;
-    audio::Mixer::requirePlayOptions(makeOptions(checked));
-    audio::Mixer::requireEmitter(makeEmitter(checked));
-
-    const bool changed = settings.sound != entry.soundPath || *bus != entry.bus || settings.loop != entry.loop;
+    const bool changed = settings.sound != entry.soundPath || bus != entry.bus || settings.loop != entry.loop;
     entry.sound = std::move(sound);
     entry.soundPath = settings.sound;
-    entry.bus = *bus;
+    entry.bus = bus;
     entry.loop = settings.loop;
     if (changed) {
         stopVoice(entry);
@@ -100,7 +94,6 @@ void SoundComponent3D::Pool::copy(std::size_t index, const nodes::Node& node) {
 
 void SoundComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
     tree.update();
-    audio::Mixer& mixer = audio.getMixer();
     for (std::size_t index = 0; index < batch.nodes.size(); ++index) {
         Entry& entry = entries[index];
         if (batch.active[index] == 0 || !entry.settings.playing || !entry.sound.isValid()) {
@@ -109,13 +102,14 @@ void SoundComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
         }
 
         if (!entry.begun) {
-            entry.voice = mixer.play(entry.sound, makeOptions(entry));
+            const audio::SoundObject played(entry.sound);
+            entry.voice = mixer.play(played.getClient(), makeOptions(entry));
             entry.begun = true;
             continue;
         }
 
         if (entry.voice && mixer.isActive(*entry.voice)) {
-            mixer.setEmitter(*entry.voice, makeEmitter(entry));
+            mixer.setEmitter(*entry.voice, audio::MixerValues::fromEmitter(makeEmitter(entry)));
         }
     }
 }
@@ -129,13 +123,28 @@ audio::Emitter SoundComponent3D::Pool::makeEmitter(const Entry& entry) {
     return {.space = audio::Emitter::Space::World, .position = entry.node.getWorldPosition(), .velocity = velocity, .direction = direction, .cone = cone};
 }
 
-audio::Mixer::PlayOptions SoundComponent3D::Pool::makeOptions(const Entry& entry) {
-    return {.bus = entry.bus, .volume = entry.settings.volume, .pitch = entry.settings.pitch, .loop = entry.settings.loop, .emitter = makeEmitter(entry)};
+audio::MixerClient::PlayOptions SoundComponent3D::Pool::makeOptions(const Entry& entry) {
+    audio::MixerClient::PlayOptions options = audio::MixerValues::makePlayOptions(entry.bus);
+    options.volume = entry.settings.volume;
+    options.pitch = entry.settings.pitch;
+    options.loop = entry.settings.loop;
+    options.positional = true;
+    options.emitter = audio::MixerValues::fromEmitter(makeEmitter(entry));
+    return options;
+}
+
+HaylenHandle SoundComponent3D::Pool::findBus(const std::string& name) const {
+    const std::optional<HaylenHandle> bus = audio::MixerValues::findBus(mixer, name);
+    if (!bus) {
+        throw std::invalid_argument(std::format("The audio bus \"{}\" of a \"sound3d\" component does not exist. Add the bus first or name another one.", name));
+    }
+
+    return *bus;
 }
 
 void SoundComponent3D::Pool::stopVoice(Entry& entry) {
     if (entry.voice) {
-        audio.getMixer().stop(*entry.voice);
+        mixer.stop(*entry.voice, 0.0F);
     }
 
     entry.voice.reset();

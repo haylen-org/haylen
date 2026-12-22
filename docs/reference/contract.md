@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 148 of the contract.
+The engine follows version 149 of the contract.
 
 ## The context ai
 
@@ -600,6 +600,7 @@ In Lua: the module `haylen.audio` reaches it.
 | --- | --- | --- | --- | --- |
 | `play(sound: object<Sound>, options: struct<PlayOptions>)` | `handle<Voice>` | `frame` | `failed`, `invalid`, `unsupported` | Starts a voice of a sound. When every voice is busy, the voice that is not music with the lowest priority stops to make room, and the limit of the sound may stop one of its own voices or start nothing, which answers a voice that already ended. |
 | `playMusic(sound: object<Sound>, options: struct<MusicOptions>)` | `handle<Voice>` | `frame` | `failed`, `invalid`, `unsupported` | Plays one music track at a time, crossfading from the track before, and returns its voice. Asking for the track that plays keeps its voice and only changes its volume. |
+| `playStream(stream: object<SoundStream>, options: struct<PlayOptions>)` | `handle<Voice>` | `frame` | `failed`, `invalid`, `unsupported` | Starts a voice of a live stream, such as the sound of a video or the samples that a script or a plugin pushes, which never ends by itself and plays until it is stopped. A read of the stream that returns fewer frames than the view holds means that the rest has not arrived yet, so the voice plays silence for them and reads again, and the voice never seeks the stream. |
 | `stopMusic(fadeOut: f32)` | Nothing | `frame` | `invalid` | Fades the music track out and stops it. |
 | `stop(voice: handle<Voice>, fadeOut: f32)` | Nothing | `frame` | `invalid` | Fades a voice out and stops it, which ends it at once. |
 | `stopAll(fadeOut: f32)` | Nothing | `frame` | `invalid` | Fades every voice out and stops it. |

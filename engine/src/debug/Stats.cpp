@@ -7,8 +7,7 @@
 #include <optional>
 
 #include "haylen/assets/Manager.hpp"
-#include "haylen/audio/Audio.hpp"
-#include "haylen/audio/Mixer.hpp"
+#include "haylen/audio/MixerClient.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/SceneManager.hpp"
@@ -63,13 +62,32 @@ void Stats::addTracked(void* user, const void* item) {
     // clang-format on
 }
 
+// The entries of the frame before keep their names, so a frame whose buses did not change allocates nothing.
+void Stats::addBus(void* user, const void* item) {
+    auto& stats = *static_cast<Stats*>(user);
+    const audio::MixerClient::BusStats bus = audio::MixerClient::BusStats::fromC(*static_cast<const HaylenAudioMixerBusStats*>(item));
+    if (stats.busCount == stats.buses.size()) {
+        stats.buses.emplace_back();
+    }
+
+    Bus& entry = stats.buses[stats.busCount++];
+    entry.name.assign(bus.name);
+    entry.voices = bus.voices;
+    entry.playing = bus.playing;
+    entry.paused = bus.paused;
+    entry.processing = bus.processing;
+}
+
 void Stats::update(core::Engine& engine, const Counters& lastFrame) {
     measureFrames(engine);
     const core::Engine::EventLoopPoll& polled = engine.getEventLoopPoll();
     eventLoop = {.budget = std::chrono::duration<double, std::milli>(polled.budget).count(), .ran = polled.ran, .pending = polled.pending, .idle = polled.idleMilliseconds};
     rendering = lastFrame;
     engine.getGraphics().readPools(pools);
-    engine.getService<haylen::audio::Audio>().getMixer().readBusStats(buses);
+    const auto mixer = engine.getClient<audio::MixerClient>();
+    busCount = 0;
+    mixer.readBuses(HaylenSink{.write = &Stats::addBus, .user = this});
+    buses.resize(busCount);
     ObjectCounter::readAll(objects);
 
     memory.lua = engine.getService<DebugPlugin>().getScriptMemory();
@@ -97,7 +115,7 @@ void Stats::update(core::Engine& engine, const Counters& lastFrame) {
     counts.scenes = engine.getService<core::SceneManager>().size();
     counts.tweens = engine.getService<core::TweenManager>().size();
     counts.timers = engine.getService<core::TimerScheduler>().size();
-    counts.voices = engine.getService<haylen::audio::Audio>().getMixer().getVoiceCount();
+    counts.voices = mixer.getVoiceCount();
     counts.assetsCached = engine.getAssets().getCachedCount();
     counts.assetsPending = engine.getAssets().getPendingCount();
     counts.sockets = static_cast<std::size_t>(engine.getClient<net::SocketsClient>().getOpenSocketCount());

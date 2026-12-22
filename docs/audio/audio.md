@@ -184,23 +184,36 @@ A plugin of any language hands the mixer objects of its own:
 - A `haylen.audio.Effect` prepares for the format of the mix and processes blocks of at most 1024 frames on the audio thread. A block that it answers with another size plays as silence, and the frame thread reports it as an error of the engine.
 - A `haylen.audio.Spatializer` gives each positional voice its gain, pan, pitch and filter. It lasts until its owner ends, and the voices then go back to the spatializer of the engine.
 - A `haylen.audio.Decoder` names its extensions, recognizes its files by their first bytes and opens them as streams.
+- A live `haylen.audio.SoundStream`, such as the voice of a call or the output of a synthesizer, plays through `playStream`. A live stream never ends by itself and never seeks. A read that returns fewer frames than it was asked for means that the rest has not arrived yet, so the voice plays silence and reads again. The mixer moves what the stream holds into memory that the audio thread reads in every frame, about a fifth of a second ahead, and releases the stream once its voice ends.
 
-The sounds and the effects that the engine lends, such as the ones that a script holds, come back to the mixer as they are, so they cross the contract without a copy. The C++ layer of the contract wraps every object, so a C++ plugin reaches the mixer through `haylen::audio::MixerClient`:
+The sounds, the audio streams and the effects that the engine lends, such as the ones that a script holds, come back to the mixer as they are, so they cross the contract without a copy. The C++ layer of the contract wraps every object, so a C++ plugin reaches the mixer through `haylen::audio::MixerClient`, which `engine.findClient` returns and which is not present in an app without audio:
 
 ```cpp
+#include "haylen/audio/LiveStream.hpp"
 #include "haylen/audio/MixerClient.hpp"
+#include "haylen/audio/MixerValues.hpp"
+#include "haylen/audio/SoundObject.hpp"
 #include "haylen/core/Engine.hpp"
-#include "haylen/core/Names.hpp"
 
-// Plays the synthesizer of the plugin, a "haylen::audio::SoundProvider", on the bus "sfx".
+// Plays the synthesizer of the plugin, a "haylen::audio::SoundProvider", and a recorded sound of the engine on the bus "sfx", and the samples that a call pushes into an audio stream on the bus "ambience".
 void SynthPlugin::play(haylen::core::Engine& engine) {
-    const haylen::audio::MixerClient mixer(engine.findObject(haylen::core::Names::intern(haylen::audio::MixerClient::kName)));
-    const haylen::audio::MixerClient::PlayOptions options{.bus = mixer.findBus("sfx"), .volume = 1.0F, .pitch = 1.0F};
+    const auto mixer = engine.findClient<haylen::audio::MixerClient>();
+    if (!mixer.isPresent()) {
+        return;
+    }
+
+    const haylen::audio::MixerClient::PlayOptions options = haylen::audio::MixerValues::makePlayOptions(mixer.findBus("sfx"));
     voice = mixer.play(synth.getClient(), options);
+
+    const haylen::audio::SoundObject chime(chimeSound);
+    (void)mixer.play(chime.getClient(), options);
+
+    const haylen::audio::MixerClient::PlayOptions callOptions = haylen::audio::MixerValues::makePlayOptions(mixer.findBus("ambience"));
+    callVoice = mixer.playStream(haylen::audio::LiveStream::lend(callStream), callOptions);
 }
 ```
 
-The options of the contract are plain structs, so a plugin fills every value it needs, such as the volume and the pitch, which play nothing at 0. A bus is the handle that `createBus` or `findBus` returns, and a voice is the same number that `haylen.audio` gives scripts. What a script tells the mixer to do, such as a volume, a stop or a pause, goes through `haylen.audio.Mixer` too, so a plugin that provides the mixer hears it.
+The options of the contract are plain structs, so a plugin fills every value it needs, such as the volume and the pitch, which play nothing at 0. The function `MixerValues::makePlayOptions` fills them with the defaults of the C++ mixer for a bus, and `MixerValues::findBus` answers nothing for a name without a bus, where `findBus` of the client fails with `notFound`. A `SoundObject` lends a `haylen::audio::Sound` to the mixer while it lives, and `LiveStream::lend` lends a `std::shared_ptr<haylen::platform::AudioStream>`, which plays as it is. The parts of the engine outside the audio play through the client the same way: the listeners and the sounds of nodes, the 3D sound occlusion, the sound of videos, the sounds of the UI and the statistics of the debug tools, so they follow a mixer that a plugin provides. A bus is the handle that `createBus` or `findBus` returns, and a voice is the same number that `haylen.audio` gives scripts. What a script tells the mixer to do, such as a volume, a stop or a pause, goes through `haylen.audio.Mixer` too, so a plugin that provides the mixer hears it.
 
 ## Voices
 
@@ -1148,7 +1161,7 @@ The rest of the game completes the picture:
 
 C++ code reaches the same audio through these classes:
 
-- The class `haylen::audio::Mixer` of `haylen/audio/Mixer.hpp`, which the audio of the app owns and `engine.getService<haylen::audio::Audio>().getMixer()` returns, offers voices, buses, music, process modes, effects and positional audio. Its options are the structures `Mixer::PlayOptions` and `Mixer::MusicOptions`. C++ code names a bus by its `Mixer::BusId`, which `Mixer::createBus` returns for a new bus and `Mixer::findBus` returns for a name, and keeps it, while the constants `Mixer::kMaster`, `kMusic`, `kSfx`, `kUi` and `kAmbience` name the buses that every mixer starts with. Names of buses belong to scripts and files, so the Lua API and the settings take names, and `Mixer::getBusName` gives the name of an id. The method `Mixer::play` also takes a `std::shared_ptr<platform::AudioStream>` to play an audio stream.
+- The class `haylen::audio::Mixer` of `haylen/audio/Mixer.hpp`, which the audio of the app owns and `engine.getService<haylen::audio::Audio>().getMixer()` returns, offers voices, buses, music, process modes, effects and positional audio. Its options are the structures `Mixer::PlayOptions` and `Mixer::MusicOptions`. C++ code names a bus by its `Mixer::BusId`, which `Mixer::createBus` returns for a new bus and `Mixer::findBus` returns for a name, and keeps it, while the constants `Mixer::kMaster`, `kMusic`, `kSfx`, `kUi` and `kAmbience` name the buses that every mixer starts with. Names of buses belong to scripts and files, so the Lua API and the settings take names, and `Mixer::getBusName` gives the name of an id. The method `Mixer::play` also takes a `std::shared_ptr<platform::AudioStream>` to play an audio stream. Code that plays through whichever mixer the app chose, the built-in one or the one of a plugin, plays through `haylen::audio::MixerClient` instead, as [the mixer for plugins of any language](#the-mixer-for-plugins-of-any-language) shows.
 - The class `haylen::audio::Sound` of `haylen/audio/Sound.hpp` holds decoded or streamed sound data. The methods `Sound::decode` and `Sound::stream` make it from the `audio::Decoders` of the engine and a `std::shared_ptr<io::PackageReader>` of an encoded file, such as the one `Package::openAssetReader` returns or an `io::MemoryReader` of bytes in memory, and `Sound::fromSamples` makes it from spans of float or 16-bit samples.
 - The class `haylen::audio::Waveform` of `haylen/audio/Waveform.hpp` is the waveform of a whole sound. The method `Waveform::measure` reads a sound into its columns on the thread that calls it, so a task of the task pool runs it, and `Waveform::getColumns` and `Waveform::getRange` read the lowest and the highest sample of a column or of a share of the sound.
 - The effects are `audio::Filter`, `audio::Delay`, `audio::Reverb`, `audio::EarlyReflections`, `audio::Limiter`, `audio::Compressor`, `audio::Distortion`, `audio::Chorus`, `audio::Flanger`, `audio::Gain`, `audio::PitchShift`, `audio::Bitcrusher` and `audio::Analyzer`, made with `std::make_shared` and their settings structures. A chain in C++ is the list of effects in `Mixer::PlayOptions::effects`, or the effects that `Mixer::addBusEffect` adds in order. The frame thread reads an analyzer with `Analyzer::readFrequencies` and `Analyzer::readWaveform` into spans of floats.

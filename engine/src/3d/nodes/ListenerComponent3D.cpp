@@ -2,14 +2,12 @@
 
 #include <utility>
 
-#include "haylen/audio/Audio.hpp"
-#include "haylen/audio/Listener.hpp"
-#include "haylen/audio/Mixer.hpp"
+#include "haylen/audio/SpatializerClient.hpp"
 #include "haylen/math/Quat.hpp"
 
 namespace haylen::nodes3d {
 
-ListenerComponent3D::ListenerComponent3D(core::TypeRegistry& types, audio::Audio& sound) : ComponentType(types.add<Settings>()), audio(sound) {}
+ListenerComponent3D::ListenerComponent3D(core::TypeRegistry& types, audio::MixerClient sound) : ComponentType(types.add<Settings>()), mixer(sound) {}
 
 void ListenerComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) {
     type.name("ListenerComponent3D");
@@ -19,10 +17,10 @@ void ListenerComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) 
 
 // The store makes pools only for the trees of the dimensions that the type supports, which is 3D alone.
 std::unique_ptr<nodes::ComponentPool> ListenerComponent3D::createPool(nodes::NodeTree& tree) const {
-    return std::make_unique<Pool>(*this, static_cast<NodeTree3D&>(tree), audio);
+    return std::make_unique<Pool>(*this, static_cast<NodeTree3D&>(tree), mixer);
 }
 
-ListenerComponent3D::Pool::Pool(const ListenerComponent3D& listenerType, NodeTree3D& owner, audio::Audio& sound) : ComponentPool(listenerType), tree(owner), audio(sound) {}
+ListenerComponent3D::Pool::Pool(const ListenerComponent3D& listenerType, NodeTree3D& owner, audio::MixerClient sound) : ComponentPool(listenerType), tree(owner), mixer(sound) {}
 
 void ListenerComponent3D::Pool::add(const nodes::Node& node) {
     entries.push_back({.node = Node3D::from(node)});
@@ -66,7 +64,7 @@ void ListenerComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
         }
 
         const math::Quat rotation = entry.node.getWorldRotation();
-        audio.getMixer().setListener({.position = position, .forward = rotation.rotate(math::Vec3::forward()), .up = rotation.rotate(math::Vec3::up()), .velocity = velocity});
+        mixer.setListener({.position = position, .forward = rotation.rotate(math::Vec3::forward()), .up = rotation.rotate(math::Vec3::up()), .velocity = velocity});
         placed = true;
     }
 }

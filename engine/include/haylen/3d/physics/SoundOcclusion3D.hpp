@@ -3,11 +3,14 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 #include "haylen/3d/physics/Body.hpp"
 #include "haylen/3d/physics/RayBatch3D.hpp"
-#include "haylen/audio/Mixer.hpp"
+#include "haylen/audio/MixerClient.hpp"
+#include "haylen/audio/SpatializerClient.hpp"
+#include "haylen/contract/HaylenContract.h"
 
 namespace haylen::physics3d {
 
@@ -30,7 +33,7 @@ class SoundOcclusion3D final {
     static constexpr std::size_t kRaysPerVoice = 5;
 
     // Throws `std::invalid_argument` with a sentence that names the option for a `direct` or `reverb` outside 0 to 1 and a negative or infinite `spread` or `smoothing` and a body to ignore that is not a live body of the world, and `std::logic_error` for a destroyed world.
-    SoundOcclusion3D(World& owner, audio::Mixer& sounds, Options settings);
+    SoundOcclusion3D(World& owner, audio::MixerClient sounds, Options settings);
     ~SoundOcclusion3D();
 
     SoundOcclusion3D(const SoundOcclusion3D&) = delete;
@@ -50,22 +53,22 @@ class SoundOcclusion3D final {
     void setOptions(Options value);
 
     // Follows a voice that plays in the world of a 3D scene. Following a voice twice does nothing. Throws `std::invalid_argument` for a voice that does not play in the world, and `std::logic_error` once destroyed.
-    void add(audio::Mixer::VoiceId voice);
+    void add(HaylenHandle voice);
 
     // Stops following the voice, which hears no obstacle again. Removing a voice that the occlusion does not follow does nothing.
-    void remove(audio::Mixer::VoiceId voice);
+    void remove(HaylenHandle voice);
 
-    [[nodiscard]] bool has(audio::Mixer::VoiceId voice) const noexcept;
+    [[nodiscard]] bool has(HaylenHandle voice) const noexcept;
     [[nodiscard]] std::size_t size() const noexcept {
         return voices.size();
     }
 
     // Returns the share of the rays of the voice that hit a body, smoothed, from 0 to 1, or 0 for a voice that the occlusion does not follow.
-    [[nodiscard]] float getBlocked(audio::Mixer::VoiceId voice) const noexcept;
+    [[nodiscard]] float getBlocked(HaylenHandle voice) const noexcept;
 
   private:
     struct Followed {
-        audio::Mixer::VoiceId voice = 0;
+        HaylenHandle voice{};
         float blocked = 0.0F;
     };
 
@@ -78,10 +81,13 @@ class SoundOcclusion3D final {
     // Drops the voices that ended or left the world, and keeps the place of each voice that stays for its rays.
     void dropEnded();
     void aim(std::size_t index, math::Vec3 listener, math::Vec3 target);
-    void clear(audio::Mixer::VoiceId voice) noexcept;
+    void clear(HaylenHandle voice) noexcept;
+
+    // Returns the emitter of a voice that plays in the world, or nothing for a voice that ended or plays elsewhere.
+    [[nodiscard]] std::optional<audio::SpatializerClient::Emitter> findWorldEmitter(HaylenHandle voice) const;
 
     World& world;
-    audio::Mixer& mixer;
+    audio::MixerClient mixer;
     Options options;
     std::uint64_t hook = 0;
     std::vector<Followed> voices;

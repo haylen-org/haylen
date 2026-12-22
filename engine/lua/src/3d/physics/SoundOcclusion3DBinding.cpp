@@ -6,7 +6,7 @@
 #include "3d/physics/World3DQueryBinding.hpp"
 #include "3d/physics/WorldBinding.hpp"
 #include "audio/AudioBinding.hpp"
-#include "haylen/audio/Audio.hpp"
+#include "haylen/audio/MixerClient.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -31,8 +31,8 @@ SoundOcclusion3D& SoundOcclusion3DBinding::check(lua_State* L) {
 // Makes an occlusion with `world:addSoundOcclusion([{direct, reverb, spread, smoothing, mask, sensors, ignore}])` for the mixer of the app. Its user value is the world object.
 int SoundOcclusion3DBinding::addSoundOcclusion(lua_State* L) {
     const std::shared_ptr<haylen::physics3d::World>& world = lua::Userdata::checkShared<haylen::physics3d::World>(L, 1);
-    haylen::audio::Audio* audio = lua::Runtime::getEngine(L).findService<haylen::audio::Audio>();
-    if (audio == nullptr) {
+    const auto mixer = lua::Runtime::getEngine(L).findClient<haylen::audio::MixerClient>();
+    if (!mixer.isPresent()) {
         return luaL_error(L, "The app has no audio, so no sound occlusion can follow its voices. Keep the plugin \"haylen.audio\" in the \"engine\" section of \"haylen.json\".");
     }
 
@@ -51,7 +51,7 @@ int SoundOcclusion3DBinding::addSoundOcclusion(lua_State* L) {
         options.ignore = std::move(filter.ignore);
     }
 
-    lua::Userdata::emplace<ScriptedOcclusion>(L, world, audio->getMixer(), std::move(options));
+    lua::Userdata::emplace<ScriptedOcclusion>(L, world, mixer, std::move(options));
     lua_pushvalue(L, 1);
     lua_setiuservalue(L, -2, 1);
     WorldBinding::keepHelper(L, 1, -1);

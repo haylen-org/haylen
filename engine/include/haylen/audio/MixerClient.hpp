@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `a8283f7252f3331128498baa9e1570bb4065f25e6af9e71a3ba0fc38de2c1ace`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `2787c9fea865141304f2cb531610eb6490cf0071e10d2649269dd2d373f002b2`.
 #pragma once
 
 #include <array>
@@ -9,6 +9,7 @@
 
 #include "haylen/audio/EffectClient.hpp"
 #include "haylen/audio/SoundClient.hpp"
+#include "haylen/audio/SoundStreamClient.hpp"
 #include "haylen/audio/SpatializerClient.hpp"
 #include "haylen/audio/TapClient.hpp"
 #include "haylen/contract/HaylenContract.h"
@@ -375,6 +376,15 @@ class MixerClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->playMusic(self, sound.getObject(), &optionsValue, &result, failure.getError());
         failure.check(code, kName, "playMusic");
+        return result;
+    }
+
+    [[nodiscard]] HaylenHandle playStream(SoundStreamClient stream, const MixerClient::PlayOptions& options) const {
+        const HaylenAudioMixerPlayOptions optionsValue = MixerClient::PlayOptions::toC(options);
+        HaylenHandle result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->playStream(self, stream.getObject(), &optionsValue, &result, failure.getError());
+        failure.check(code, kName, "playStream");
         return result;
     }
 

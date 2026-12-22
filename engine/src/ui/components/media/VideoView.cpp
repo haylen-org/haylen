@@ -5,7 +5,6 @@
 #include <stdexcept>
 
 #include "haylen/2d/graphics/Shape.hpp"
-#include "haylen/audio/Mixer.hpp"
 #include "haylen/graphics/Video.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/ui/Context.hpp"
@@ -121,12 +120,7 @@ void VideoView::followFile(Context& context) {
         return;
     }
 
-    const std::optional<audio::Mixer::BusId> found = context.getMixer().findBus(bus);
-    if (!found) {
-        throw std::invalid_argument("The video view plays the sound of its video through the audio bus \"" + bus + "\", which does not exist. Add it with \"audio.addBus\" first.");
-    }
-
-    const graphics::Video::Options options{.bus = *found, .volume = static_cast<float>(volume), .muted = muted, .loop = loop, .autoplay = playing};
+    const graphics::Video::Options options{.bus = bus, .volume = static_cast<float>(volume), .muted = muted, .loop = loop, .autoplay = playing};
     playback = context.openVideo(video, options, getLifetime());
 }
 

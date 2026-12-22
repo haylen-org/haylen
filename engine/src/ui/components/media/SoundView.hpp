@@ -4,7 +4,7 @@
 #include <string>
 #include <string_view>
 
-#include "haylen/audio/Mixer.hpp"
+#include "haylen/contract/HaylenContract.h"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
@@ -101,7 +101,7 @@ class SoundView final : public Component {
     double duration = 0.0;
     std::shared_ptr<const audio::Waveform> painted;
     double heard = 0.0;
-    audio::Mixer::VoiceId voice = 0;
+    HaylenHandle voice{};
     InteractionState buttonState{};
 };
 

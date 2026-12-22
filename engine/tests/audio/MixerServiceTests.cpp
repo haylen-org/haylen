@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -13,8 +14,10 @@
 #include "haylen/audio/DecoderClient.hpp"
 #include "haylen/audio/DecoderProvider.hpp"
 #include "haylen/audio/DecodersClient.hpp"
+#include "haylen/audio/LiveStream.hpp"
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/audio/MixerClient.hpp"
+#include "haylen/audio/MixerValues.hpp"
 #include "haylen/audio/PanSpatializer.hpp"
 #include "haylen/audio/SoundClient.hpp"
 #include "haylen/audio/SoundProvider.hpp"
@@ -29,6 +32,7 @@
 #include "haylen/core/Names.hpp"
 #include "haylen/io/MemoryReader.hpp"
 #include "haylen/io/PackageReaderClient.hpp"
+#include "haylen/platform/AudioStream.hpp"
 #include "io/LentPackageReader.hpp"
 #include "support/EngineFixture.hpp"
 #include "varn/dataview/DataView.h"
@@ -139,6 +143,18 @@ class MixerServiceTest : public ::testing::Test {
         return fixture.engine().getService<Audio>().getMixer();
     }
 
+    // Mixes a block on this thread, as the audio device would, and returns its loudest sample.
+    [[nodiscard]] float renderPeak() {
+        std::vector<float> block(512 * getMixer().getChannels());
+        getMixer().render(block);
+        float peak = 0.0F;
+        for (const float sample : block) {
+            peak = std::max(peak, std::fabs(sample));
+        }
+
+        return peak;
+    }
+
     [[nodiscard]] static HaylenResult resultOf(const std::function<void()>& call) {
         try {
             call();
@@ -209,6 +225,23 @@ TEST_F(MixerServiceTest, GivesTheVoicesBackToTheSpatializerOfTheEngineAsTheOwner
 
     lifetimes.end(owner);
     EXPECT_NE(std::dynamic_pointer_cast<PanSpatializer>(getMixer().getSpatializer()), nullptr);
+}
+
+// A live stream of the engine plays as it is, and a live stream of a plugin reaches its voice through the frames that the mixer moves for it in every frame.
+TEST_F(MixerServiceTest, PlaysTheLiveStreamsOfTheEngineAndOfPlugins) {
+    const MixerClient::PlayOptions options = MixerValues::makePlayOptions(mixer.findBus("sfx"));
+    auto ring = std::make_shared<platform::AudioStream>(kRate, 1, platform::AudioStream::Format::Float32, kFrames);
+    const std::vector<float> samples(kFrames, 0.25F);
+    ASSERT_EQ(ring->push(std::span<const float>(samples)), kFrames);
+    const HaylenHandle own = mixer.playStream(LiveStream::lend(ring), options);
+    EXPECT_GT(renderPeak(), 0.0F);
+    mixer.stop(own, 0.0F);
+
+    const HaylenHandle foreign = mixer.playStream((new Tone())->getClient(), options);
+    fixture.frames(1);
+    EXPECT_TRUE(getMixer().isActive(foreign));
+    EXPECT_GT(renderPeak(), 0.0F);
+    mixer.stopAll(0.0F);
 }
 
 } // namespace haylen::audio

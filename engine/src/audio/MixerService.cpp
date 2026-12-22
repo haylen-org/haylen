@@ -1,8 +1,12 @@
 #include "audio/MixerService.hpp"
 
+#include <algorithm>
+#include <cstddef>
+#include <exception>
 #include <format>
 #include <limits>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <utility>
 
@@ -13,6 +17,7 @@
 #include "audio/LentSound.hpp"
 #include "audio/LentTap.hpp"
 #include "core/kernel/LifetimesService.hpp"
+#include "haylen/audio/LiveStream.hpp"
 #include "haylen/audio/MixerValues.hpp"
 #include "haylen/audio/PanSpatializer.hpp"
 #include "haylen/core/ContractError.hpp"
@@ -39,6 +44,7 @@ void MixerService::stop() noexcept {
     }
 
     zoneOwners.clear();
+    pumpedStreams.clear();
     sounds.clear();
     effects.clear();
     busStats.clear();
@@ -56,6 +62,16 @@ void MixerService::update(core::Engine& engine) {
             engine.reportError("An audio effect of a plugin answered a block of another size than it received, which the mixer played as silence.");
         }
     }
+
+    std::erase_if(pumpedStreams, [this](const PumpedStream& pumped) { return !getMixer().isActive(pumped.voice); });
+    for (PumpedStream& pumped : pumpedStreams) {
+        try {
+            pump(pumped);
+        } catch (const std::exception& failure) {
+            engine.reportError(std::format("A live audio stream of a plugin failed to read, so its voice stops. {}", failure.what()));
+            getMixer().stop(pumped.voice);
+        }
+    }
 }
 
 HaylenHandle MixerService::play(SoundClient sound, const MixerClient::PlayOptions& options) {
@@ -69,6 +85,38 @@ HaylenHandle MixerService::playMusic(SoundClient sound, const MixerClient::Music
     const std::optional<float> loopEnd = options.loopEnd > 0.0F ? std::optional(options.loopEnd) : std::nullopt;
     const Mixer::MusicOptions converted{.bus = MixerValues::toBus(options.bus), .volume = options.volume, .fade = options.fade, .loop = options.loop, .startAt = options.startAt, .loopStart = options.loopStart, .loopEnd = loopEnd};
     return refuseInvalid([&] { return getMixer().playMusic(played, converted); });
+}
+
+// A stream of the engine plays as it is, and a stream of a plugin plays through a stream of the engine that `update` fills from the next frame on, since the mixing thread reads only what waits in memory.
+HaylenHandle MixerService::playStream(SoundStreamClient stream, const MixerClient::PlayOptions& options) {
+    if (std::shared_ptr<platform::AudioStream> found = LiveStream::find(stream)) {
+        stream.release();
+        const Mixer::PlayOptions converted = toPlayOptions(options);
+        return refuseInvalid([&] { return getMixer().play(found, converted); });
+    }
+
+    auto source = std::make_unique<ContractSoundStream>(stream);
+    const Mixer::PlayOptions converted = toPlayOptions(options);
+    const std::size_t capacity = std::max<std::size_t>(source->getSampleRate() / 5, 1);
+    auto ring = std::make_shared<platform::AudioStream>(source->getSampleRate(), source->getChannels(), platform::AudioStream::Format::Float32, capacity);
+    const Mixer::VoiceId voice = refuseInvalid([&] { return getMixer().play(ring, converted); });
+    pumpedStreams.push_back({.source = std::move(source), .ring = std::move(ring), .voice = voice});
+    return voice;
+}
+
+void MixerService::pump(PumpedStream& pumped) {
+    const std::size_t channels = pumped.ring->getChannels();
+    const std::size_t room = pumped.ring->getCapacity() - pumped.ring->getBufferedFrames();
+    if (room == 0) {
+        return;
+    }
+
+    if (pumpBlock.size() < room * channels) {
+        pumpBlock.resize(room * channels);
+    }
+
+    const std::uint64_t frames = pumped.source->read(std::span<float>(pumpBlock).first(room * channels));
+    (void)pumped.ring->push(std::span<const float>(pumpBlock).first(static_cast<std::size_t>(frames) * channels));
 }
 
 void MixerService::stopMusic(float fadeOut) {

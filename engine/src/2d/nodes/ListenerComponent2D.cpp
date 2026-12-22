@@ -4,13 +4,12 @@
 #include <utility>
 
 #include "haylen/2d/nodes/Placement2D.hpp"
-#include "haylen/audio/Audio.hpp"
-#include "haylen/audio/Listener.hpp"
+#include "haylen/audio/SpatializerClient.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::nodes2d {
 
-ListenerComponent2D::ListenerComponent2D(core::TypeRegistry& types, audio::Audio& sound) : ComponentType(types.add<Settings>()), audio(sound) {}
+ListenerComponent2D::ListenerComponent2D(core::TypeRegistry& types, audio::MixerClient sound) : ComponentType(types.add<Settings>()), mixer(sound) {}
 
 void ListenerComponent2D::Settings::describe(core::TypeBuilder<Settings>& type) {
     type.name("ListenerComponent2D");
@@ -20,10 +19,10 @@ void ListenerComponent2D::Settings::describe(core::TypeBuilder<Settings>& type) 
 
 // The store makes pools only for the trees of the dimensions that the type supports, which is 2D alone.
 std::unique_ptr<nodes::ComponentPool> ListenerComponent2D::createPool(nodes::NodeTree& tree) const {
-    return std::make_unique<Pool>(*this, static_cast<NodeTree2D&>(tree), audio);
+    return std::make_unique<Pool>(*this, static_cast<NodeTree2D&>(tree), mixer);
 }
 
-ListenerComponent2D::Pool::Pool(const ListenerComponent2D& listenerType, NodeTree2D& owner, audio::Audio& sound) : ComponentPool(listenerType), tree(owner), audio(sound) {}
+ListenerComponent2D::Pool::Pool(const ListenerComponent2D& listenerType, NodeTree2D& owner, audio::MixerClient sound) : ComponentPool(listenerType), tree(owner), mixer(sound) {}
 
 void ListenerComponent2D::Pool::add(const nodes::Node&) {
     entries.emplace_back();
@@ -67,13 +66,13 @@ void ListenerComponent2D::Pool::run(nodes::Phase, const Batch& batch) {
             continue;
         }
 
-        const audio::Listener listener{
+        const audio::SpatializerClient::Listener listener{
             .position = {position.x, position.y, 0.0F},
             .forward = math::Vec3::forward(),
             .up = {-std::sin(placement.rotation), std::cos(placement.rotation), 0.0F},
             .velocity = {velocity.x, velocity.y, 0.0F},
         };
-        audio.getMixer().setListener(listener);
+        mixer.setListener(listener);
         placed = true;
     }
 }

@@ -69,6 +69,24 @@ Mixer::Zone MixerValues::toZone(const MixerClient::Zone& value) {
     return zone;
 }
 
+MixerClient::PlayOptions MixerValues::makePlayOptions(HaylenHandle bus) noexcept {
+    const Mixer::PlayOptions defaults;
+    return {.bus = bus, .volume = defaults.volume, .pitch = defaults.pitch, .pitchVariation = defaults.pitchVariation, .pan = defaults.pan, .lowFrequencySend = defaults.lowFrequencySend, .loop = defaults.loop, .fadeIn = defaults.fadeIn, .startAt = defaults.startAt, .positional = false, .emitter = {}, .processMode = defaults.processMode, .effects = {}, .priority = defaults.priority, .loopStart = defaults.loopStart, .loopEnd = 0.0F, .panningModel = defaults.panningModel, .next = nullptr};
+}
+
+// A mixer answers `notFound` for a name without a bus, and every other failure goes on to the caller.
+std::optional<HaylenHandle> MixerValues::findBus(const MixerClient& mixer, std::string_view name) {
+    try {
+        return mixer.findBus(name);
+    } catch (const core::ContractError& error) {
+        if (error.getResult() != HAYLEN_RESULT_NOT_FOUND) {
+            throw;
+        }
+
+        return std::nullopt;
+    }
+}
+
 Mixer::BusId MixerValues::toBus(HaylenHandle bus) {
     if (bus == 0 || bus > std::numeric_limits<std::uint32_t>::max()) {
         throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The handle {} names no bus of the mixer.", bus));

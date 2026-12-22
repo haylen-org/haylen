@@ -12,6 +12,8 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/audio/LiveStream.hpp"
+#include "haylen/audio/MixerValues.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/JobSystem.hpp"
@@ -55,7 +57,7 @@ struct Video::Shared {
     std::vector<float> samples;
 };
 
-Video::Video(core::JobSystem& jobSystem, Device& graphics, ExternalTextures& externalTextures, audio::Mixer& audioMixer, const Options& options) : jobs(jobSystem), device(graphics), mixer(audioMixer), shared(std::make_shared<Shared>()), picture(std::make_shared<ExternalTexture>(0, 0)), bus(options.bus), processMode(options.processMode), volume(options.volume), rate(options.rate), muted(options.muted), loop(options.loop), playing(options.autoplay) {
+Video::Video(core::JobSystem& jobSystem, Device& graphics, ExternalTextures& externalTextures, audio::MixerClient audioMixer, const Options& options) : jobs(jobSystem), device(graphics), mixer(audioMixer), shared(std::make_shared<Shared>()), picture(std::make_shared<ExternalTexture>(0, 0)), processMode(options.processMode), volume(options.volume), rate(options.rate), muted(options.muted), loop(options.loop), playing(options.autoplay) {
     if (!(options.rate >= kMinimumRate && options.rate <= kMaximumRate)) {
         throw std::invalid_argument("The rate of a video must be from 0.25 to 4.");
     }
@@ -65,9 +67,12 @@ Video::Video(core::JobSystem& jobSystem, Device& graphics, ExternalTextures& ext
     }
 
     // The sound starts once the video opened, so a bus that the mixer does not have is refused here, where the app asks for it.
-    if (!mixer.hasBus(bus)) {
-        throw std::invalid_argument("The audio bus of a video must be a bus of the mixer that plays it.");
+    const std::optional<HaylenHandle> found = audio::MixerValues::findBus(mixer, options.bus);
+    if (!found) {
+        throw std::invalid_argument(std::format("The video plays its sound through the audio bus \"{}\", which does not exist. Add it with \"audio.addBus\" first.", options.bus));
     }
+
+    bus = *found;
 
     pictureEntry = core::ScopedConnection(externalTextures.add(picture, {}));
 }
@@ -175,7 +180,7 @@ void Video::play() {
         restartSound();
     }
 
-    mixer.setPaused(voice, false);
+    mixer.resume(voice);
 }
 
 void Video::checkOpen() const {
@@ -188,7 +193,7 @@ void Video::pause() {
     playing = false;
 
     if (voice != 0) {
-        mixer.setPaused(voice, true);
+        mixer.pause(voice);
     }
 }
 
@@ -497,7 +502,7 @@ void Video::reachEnd() {
     atEnd = true;
 
     if (voice != 0) {
-        mixer.setPaused(voice, true);
+        mixer.pause(voice);
     }
 
     ended.emit();
@@ -516,15 +521,19 @@ void Video::restartSound() {
         const std::scoped_lock lock(shared->mutex);
         shared->sound = stream;
     }
-    voice = mixer.play(stream, {.bus = bus, .volume = muted ? 0.0F : volume, .pitch = rate, .processMode = processMode});
+    audio::MixerClient::PlayOptions options = audio::MixerValues::makePlayOptions(bus);
+    options.volume = muted ? 0.0F : volume;
+    options.pitch = rate;
+    options.processMode = processMode;
+    voice = mixer.playStream(audio::LiveStream::lend(stream), options);
     if (!playing) {
-        mixer.setPaused(voice, true);
+        mixer.pause(voice);
     }
 }
 
 void Video::stopSound() {
     if (voice != 0) {
-        mixer.stop(voice);
+        mixer.stop(voice, 0.0F);
         voice = 0;
     }
 

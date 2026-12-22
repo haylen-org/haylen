@@ -7,7 +7,6 @@
 #include <string_view>
 #include <vector>
 
-#include "haylen/audio/Mixer.hpp"
 #include "haylen/core/MemoryClient.hpp"
 #include "haylen/debug/Counters.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
@@ -23,6 +22,15 @@ namespace haylen::debug {
 // A snapshot of what the engine is doing, which the debug overlay shows and `haylen.debug.stats` returns.
 class Stats final {
   public:
+    // What a bus of the mixer plays right now. The counts cover the voices that play through the bus itself, and `processing` tells whether its process mode runs in the current pause state.
+    struct Bus {
+        std::string name;
+        std::size_t voices = 0;
+        std::size_t playing = 0;
+        std::size_t paused = 0;
+        bool processing = true;
+    };
+
     // Frame times in milliseconds over the recent frames, where the one percent low is the average of the slowest one percent of them, the fixed steps of the current frame with the milliseconds of game time it dropped beyond the most steps a frame runs, and the age of the input of the last frame that the window showed, where the GPU device reports it.
     struct Frame {
         double fps = 0.0;
@@ -85,16 +93,20 @@ class Stats final {
     // What the layout of the UI measured, arranged and laid out again in the last frame.
     ui::LayoutStats layout;
     std::vector<graphics::Device::Pool> pools;
-    std::vector<audio::Mixer::BusStats> buses;
+    std::vector<Bus> buses;
     std::vector<ObjectCounter::Snapshot> objects;
 
   private:
     void measureFrames(core::Engine& engine);
     static void addTracked(void* user, const void* item);
+    static void addBus(void* user, const void* item);
     [[nodiscard]] const ObjectCounter::Snapshot* findObject(std::string_view name) const noexcept;
 
     // The frame times of the history, slowest first, which the measure of the frames sorts.
     std::vector<float> frameTimes;
+
+    // The buses that the mixer reported in this frame, which `addBus` writes over the entries of the frame before.
+    std::size_t busCount = 0;
 };
 
 } // namespace haylen::debug

@@ -561,6 +561,12 @@ class Engine final {
         return Client(object);
     }
 
+    // Returns the client of the service of the contract that the class `Client` names in `kName`, which is not present when no plugin provides it.
+    template <typename Client> [[nodiscard]] Client findClient() const {
+        static const HaylenName name = Names::intern(Client::kName);
+        return Client(findObject(name));
+    }
+
     // Stops app updates and shows the error screen until the app is restarted. Script errors end up here, and a `core::AppError` keeps its stack. Only the first error of an app counts.
     void reportError(const std::exception& exception);
     void reportError(const std::string& message);

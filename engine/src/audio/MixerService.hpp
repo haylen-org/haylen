@@ -9,18 +9,21 @@
 #include <vector>
 
 #include "audio/ContractEffect.hpp"
+#include "audio/ContractSoundStream.hpp"
 #include "haylen/audio/Audio.hpp"
 #include "haylen/audio/EffectClient.hpp"
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/audio/MixerClient.hpp"
 #include "haylen/audio/MixerProvider.hpp"
 #include "haylen/audio/SoundClient.hpp"
+#include "haylen/audio/SoundStreamClient.hpp"
 #include "haylen/audio/SpatializerClient.hpp"
 #include "haylen/audio/TapClient.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/ProcessMode.hpp"
 #include "haylen/platform/AudioRouteClient.hpp"
+#include "haylen/platform/AudioStream.hpp"
 
 namespace haylen::core {
 class Engine;
@@ -43,11 +46,12 @@ class MixerService final : public MixerProvider {
     // Lets go of the owner of the spatializer and of the sounds and the effects of plugins once the plugin stops, before the mixer closes.
     void stop() noexcept;
 
-    // Reports each effect of a plugin that answered a block of another size than it received as an error of the engine, once per frame, and forgets the sounds and the effects that ended.
+    // Reports each effect of a plugin that answered a block of another size than it received as an error of the engine, once per frame, forgets the sounds and the effects that ended, and moves the frames that the live streams of plugins hold into the streams that their voices read.
     void update(core::Engine& engine);
 
     [[nodiscard]] HaylenHandle play(SoundClient sound, const MixerClient::PlayOptions& options) override;
     [[nodiscard]] HaylenHandle playMusic(SoundClient sound, const MixerClient::MusicOptions& options) override;
+    [[nodiscard]] HaylenHandle playStream(SoundStreamClient stream, const MixerClient::PlayOptions& options) override;
     void stopMusic(float fadeOut) override;
     void stop(HaylenHandle voice, float fadeOut) override;
     void stopAll(float fadeOut) override;
@@ -140,6 +144,13 @@ class MixerService final : public MixerProvider {
         SoundClient client;
     };
 
+    // A live stream of a plugin that the mixer of the engine plays, whose frames move in every frame into the stream of the engine that its voice reads, which holds a fifth of a second.
+    struct PumpedStream {
+        std::unique_ptr<ContractSoundStream> source;
+        std::shared_ptr<platform::AudioStream> ring;
+        Mixer::VoiceId voice = 0;
+    };
+
     // Runs a call of the mixer and turns the values that it refuses into `invalid`.
     template <typename Call> static auto refuseInvalid(Call&& call);
 
@@ -148,6 +159,9 @@ class MixerService final : public MixerProvider {
     [[nodiscard]] std::shared_ptr<Effect> toEffect(EffectClient effect);
     [[nodiscard]] Mixer::PlayOptions toPlayOptions(const MixerClient::PlayOptions& options);
 
+    // Moves what the live stream of a plugin holds into the room of the stream of its voice.
+    void pump(PumpedStream& pumped);
+
     Audio* audio = nullptr;
     core::LifetimesService* lifetimes = nullptr;
     std::map<std::pair<const void*, void*>, std::weak_ptr<const SoundData>> sounds;
@@ -155,6 +169,10 @@ class MixerService final : public MixerProvider {
     std::vector<Mixer::BusStats> busStats;
     core::Connection spatializerOwner;
     std::map<HaylenHandle, core::Connection> zoneOwners;
+    std::vector<PumpedStream> pumpedStreams;
+
+    // The frames that `pump` moves, which keeps its storage between frames.
+    std::vector<float> pumpBlock;
 };
 
 } // namespace haylen::audio

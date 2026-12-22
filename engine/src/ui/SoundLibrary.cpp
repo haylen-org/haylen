@@ -9,12 +9,13 @@
 
 #include "audio/SoundData.hpp"
 #include "haylen/assets/Manager.hpp"
+#include "haylen/audio/MixerValues.hpp"
 #include "haylen/audio/Waveform.hpp"
 #include "haylen/core/JobSystem.hpp"
 
 namespace haylen::ui {
 
-SoundLibrary::SoundLibrary(assets::Manager& assetManager, audio::Mixer& audioMixer, core::JobSystem& jobSystem) : assets(assetManager), mixer(audioMixer), jobs(jobSystem) {}
+SoundLibrary::SoundLibrary(assets::Manager& assetManager, audio::MixerClient audioMixer, core::JobSystem& jobSystem) : assets(assetManager), mixer(audioMixer), jobs(jobSystem) {}
 
 // The voices of views go with the UI, since no node of a view that stays can play them any more.
 SoundLibrary::~SoundLibrary() {
@@ -47,13 +48,18 @@ void SoundLibrary::play(Theme::Sound role, const Theme::Cue& cue, double now) {
     }
 
     // A theme names its bus, which the app may create after the theme loads.
-    const std::optional<audio::Mixer::BusId> bus = mixer.findBus(cue.bus);
+    const std::optional<HaylenHandle> bus = audio::MixerValues::findBus(mixer, cue.bus);
     if (!bus) {
         throw std::invalid_argument("The UI sound \"" + cue.sound + "\" plays through the audio bus \"" + cue.bus + "\", which does not exist. Add it with \"audio.addBus\" first.");
     }
 
-    mixer.stop(channel.voice, kCutSeconds);
-    channel.voice = mixer.play(file.view.sound, {.bus = *bus, .volume = cue.volume});
+    audio::MixerClient::PlayOptions options = audio::MixerValues::makePlayOptions(*bus);
+    options.volume = cue.volume;
+    if (channel.voice != 0) {
+        mixer.stop(channel.voice, kCutSeconds);
+    }
+
+    channel.voice = mixer.play(file.object.getClient(), options);
     channel.time = now;
 }
 
@@ -73,9 +79,10 @@ const Context::SoundFile& SoundLibrary::findView(std::string_view path) {
 }
 
 // The voices of views that ended leave the list as a new one joins, so the list holds only the voices that may still play.
-audio::Mixer::VoiceId SoundLibrary::playView(const audio::Sound& sound, const audio::Mixer::PlayOptions& options, const core::Lifetime& owner) {
+HaylenHandle SoundLibrary::playView(const audio::Sound& sound, const audio::MixerClient::PlayOptions& options, const core::Lifetime& owner) {
     std::erase_if(viewVoices, [this](const auto& entry) { return !mixer.isActive(entry.first); });
-    const audio::Mixer::VoiceId voice = mixer.play(sound, options);
+    const audio::SoundObject played(sound);
+    const HaylenHandle voice = mixer.play(played.getClient(), options);
     viewVoices.emplace(voice, core::ScopedConnection(owner.onEnd([this, voice] { mixer.stop(voice, kCutSeconds); })));
     return voice;
 }
@@ -101,6 +108,7 @@ void SoundLibrary::request(const std::string& path) {
         done.view.error = failure != nullptr ? failure->what() : std::string();
         if (failure == nullptr) {
             done.view.sound = audio::Sound(loaded.get());
+            done.object = audio::SoundObject(done.view.sound);
             done.view.waveform.reset();
             done.measuring = false;
         }

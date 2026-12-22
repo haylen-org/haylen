@@ -3,27 +3,25 @@
 #include <cstdint>
 #include <memory>
 #include <stdexcept>
-#include <string>
 #include <vector>
 
 #include "3d/physics/jolt/Backend.hpp"
 #include "haylen/3d/physics/SoundOcclusion3D.hpp"
 #include "haylen/3d/physics/World.hpp"
+#include "haylen/audio/Audio.hpp"
 #include "haylen/audio/Mixer.hpp"
+#include "haylen/audio/MixerClient.hpp"
 #include "haylen/audio/Sound.hpp"
-#include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Engine.hpp"
+#include "support/EngineFixture.hpp"
 
 namespace haylen::physics3d {
 
-// Voices of a mixer without a device behind the bodies of a world, which the occlusion hears through the rays it casts after every step.
+// Voices of the mixer of an app behind the bodies of a world, which the occlusion hears through the rays it casts after every step and muffles through the client of the mixer.
 class SoundOcclusion3DTest : public ::testing::Test {
   protected:
     static constexpr float kStep = 1.0F / 60.0F;
     static constexpr std::uint32_t kRate = 48000;
-
-    void TearDown() override {
-        jobs.stop();
-    }
 
     [[nodiscard]] audio::Mixer::VoiceId playAt(math::Vec3 position) {
         const audio::Sound tone = audio::Sound::fromSamples(std::vector<float>(kRate, 0.5F), 1, kRate);
@@ -36,10 +34,11 @@ class SoundOcclusion3DTest : public ::testing::Test {
         }
     }
 
+    test::EngineFixture fixture;
+    audio::Mixer& mixer = fixture.engine().getService<audio::Audio>().getMixer();
+    const audio::MixerClient client = fixture.engine().getClient<audio::MixerClient>();
     jolt::Backend backend;
     World world{{.gravity = {}}, backend};
-    core::JobSystem jobs{[](const std::string& message) { ADD_FAILURE() << message; }};
-    audio::Mixer mixer{{.device = false, .sampleRate = kRate}, jobs};
 };
 
 TEST_F(SoundOcclusion3DTest, MufflesAVoiceThatAWallHidesFromTheListener) {
@@ -48,7 +47,7 @@ TEST_F(SoundOcclusion3DTest, MufflesAVoiceThatAWallHidesFromTheListener) {
     const audio::Mixer::VoiceId hidden = playAt({0.0F, 0.0F, -4.0F});
     const audio::Mixer::VoiceId open = playAt({20.0F, 0.0F, 0.0F});
 
-    SoundOcclusion3D occlusion(world, mixer, {.direct = 0.8F, .reverb = 0.4F, .smoothing = 0.0F});
+    SoundOcclusion3D occlusion(world, client, {.direct = 0.8F, .reverb = 0.4F, .smoothing = 0.0F});
     occlusion.add(hidden);
     occlusion.add(open);
     run(world, 1);
@@ -68,7 +67,7 @@ TEST_F(SoundOcclusion3DTest, SmoothsTheChangeOverTime) {
     world.addBody({.type = Body::Type::Static, .shape = wall, .position = {0.0F, 0.0F, -2.0F}});
     const audio::Mixer::VoiceId hidden = playAt({0.0F, 0.0F, -4.0F});
 
-    SoundOcclusion3D occlusion(world, mixer, {.smoothing = 0.5F});
+    SoundOcclusion3D occlusion(world, client, {.smoothing = 0.5F});
     occlusion.add(hidden);
     run(world, 1);
     const float first = occlusion.getBlocked(hidden);
@@ -85,7 +84,7 @@ TEST_F(SoundOcclusion3DTest, LetsAVoiceGoWhenItEndsOrLeaves) {
     const audio::Mixer::VoiceId hidden = playAt({0.0F, 0.0F, -4.0F});
     const audio::Mixer::VoiceId ending = playAt({0.0F, 1.0F, -4.0F});
 
-    SoundOcclusion3D occlusion(world, mixer, {.smoothing = 0.0F});
+    SoundOcclusion3D occlusion(world, client, {.smoothing = 0.0F});
     occlusion.add(hidden);
     occlusion.add(ending);
     run(world, 1);
@@ -110,12 +109,12 @@ TEST_F(SoundOcclusion3DTest, LetsAVoiceGoWhenItEndsOrLeaves) {
 }
 
 TEST_F(SoundOcclusion3DTest, RefusesVoicesOutsideTheWorldAndOptionsOutOfRange) {
-    SoundOcclusion3D occlusion(world, mixer, {});
+    SoundOcclusion3D occlusion(world, client, {});
     const audio::Mixer::VoiceId flat = mixer.play(audio::Sound::fromSamples(std::vector<float>(kRate, 0.5F), 1, kRate), {.loop = true});
     EXPECT_THROW(occlusion.add(flat), std::invalid_argument);
     EXPECT_THROW(occlusion.setOptions({.direct = 2.0F}), std::invalid_argument);
     EXPECT_THROW(occlusion.setOptions({.spread = -1.0F}), std::invalid_argument);
-    EXPECT_THROW(SoundOcclusion3D(world, mixer, {.smoothing = -1.0F}), std::invalid_argument);
+    EXPECT_THROW(SoundOcclusion3D(world, client, {.smoothing = -1.0F}), std::invalid_argument);
 }
 
 } // namespace haylen::physics3d

@@ -12,8 +12,9 @@
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/audio/Emitter.hpp"
-#include "haylen/audio/Mixer.hpp"
+#include "haylen/audio/MixerClient.hpp"
 #include "haylen/audio/Sound.hpp"
+#include "haylen/contract/HaylenContract.h"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/math/Math.hpp"
@@ -22,10 +23,6 @@
 
 namespace haylen::assets {
 class Manager;
-}
-
-namespace haylen::audio {
-class Audio;
 }
 
 namespace haylen::nodes3d {
@@ -56,15 +53,15 @@ class SoundComponent3D final : public nodes::ComponentType {
         Node3D node{};
         audio::Sound sound{};
         std::string soundPath{};
-        audio::Mixer::BusId bus = audio::Mixer::kSfx;
+        HaylenHandle bus{};
         bool loop = true;
-        std::optional<audio::Mixer::VoiceId> voice{};
+        std::optional<HaylenHandle> voice{};
         bool begun = false;
     };
 
     class Pool final : public nodes::ComponentPool {
       public:
-        Pool(const SoundComponent3D& soundType, NodeTree3D& owner, audio::Audio& sound, assets::Manager& manager);
+        Pool(const SoundComponent3D& soundType, NodeTree3D& owner, audio::MixerClient sound, assets::Manager& manager);
         ~Pool() override;
 
         Pool(const Pool&) = delete;
@@ -91,17 +88,18 @@ class SoundComponent3D final : public nodes::ComponentType {
 
       private:
         [[nodiscard]] static audio::Emitter makeEmitter(const Entry& entry);
-        [[nodiscard]] static audio::Mixer::PlayOptions makeOptions(const Entry& entry);
+        [[nodiscard]] static audio::MixerClient::PlayOptions makeOptions(const Entry& entry);
+        [[nodiscard]] HaylenHandle findBus(const std::string& name) const;
         void stopVoice(Entry& entry);
 
         NodeTree3D& tree;
-        audio::Audio& audio;
+        audio::MixerClient mixer;
         assets::Manager& assets;
         std::vector<Entry> entries;
     };
 
-    // Registers the values of a sound in the types of the engine, plays through the audio service and loads sounds through the assets of the engine.
-    SoundComponent3D(core::TypeRegistry& types, audio::Audio& sound, assets::Manager& manager);
+    // Registers the values of a sound in the types of the engine, plays through the mixer of the app and loads sounds through the assets of the engine.
+    SoundComponent3D(core::TypeRegistry& types, audio::MixerClient sound, assets::Manager& manager);
 
     [[nodiscard]] std::string_view getName() const noexcept override {
         return "sound3d";
@@ -118,7 +116,7 @@ class SoundComponent3D final : public nodes::ComponentType {
     static constexpr std::array<nodes::Dimension, 1> kDimensions{nodes::Dimension::ThreeD};
     static constexpr std::array<nodes::Phase, 1> kPhases{nodes::Phase::LateUpdate};
 
-    audio::Audio& audio;
+    audio::MixerClient mixer;
     assets::Manager& assets;
 };
 

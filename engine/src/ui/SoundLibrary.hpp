@@ -9,8 +9,10 @@
 #include <string_view>
 
 #include "haylen/assets/Handle.hpp"
-#include "haylen/audio/Mixer.hpp"
+#include "haylen/audio/MixerClient.hpp"
 #include "haylen/audio/Sound.hpp"
+#include "haylen/audio/SoundObject.hpp"
+#include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/ScopedConnection.hpp"
@@ -40,7 +42,7 @@ class SoundLibrary final {
     // The columns of the waveform of a sound of a view, enough for a view as wide as a screen.
     static constexpr std::size_t kWaveformColumns = 4096;
 
-    SoundLibrary(assets::Manager& assetManager, audio::Mixer& audioMixer, core::JobSystem& jobSystem);
+    SoundLibrary(assets::Manager& assetManager, audio::MixerClient audioMixer, core::JobSystem& jobSystem);
     ~SoundLibrary();
 
     SoundLibrary(const SoundLibrary&) = delete;
@@ -60,22 +62,23 @@ class SoundLibrary final {
     [[nodiscard]] const Context::SoundFile& findView(std::string_view path);
 
     // Plays the voice of a view, which stops once its owner ends or the library goes.
-    audio::Mixer::VoiceId playView(const audio::Sound& sound, const audio::Mixer::PlayOptions& options, const core::Lifetime& owner);
+    HaylenHandle playView(const audio::Sound& sound, const audio::MixerClient::PlayOptions& options, const core::Lifetime& owner);
 
-    [[nodiscard]] audio::Mixer& getMixer() const noexcept {
+    [[nodiscard]] audio::MixerClient getMixer() const noexcept {
         return mixer;
     }
 
   private:
-    // The sound of a file with its waveform, the load that brings it, which a reload replaces, and whether its waveform measures.
+    // The sound of a file with its waveform, the sound as an object of the mixer, which the plays of the cues share, the load that brings it, which a reload replaces, and whether its waveform measures.
     struct File {
         Context::SoundFile view;
+        audio::SoundObject object;
         std::optional<assets::Handle<std::shared_ptr<audio::SoundData>>> loading;
         bool measuring = false;
     };
 
     struct Channel {
-        audio::Mixer::VoiceId voice = 0;
+        HaylenHandle voice{};
         std::optional<double> time;
     };
 
@@ -85,13 +88,13 @@ class SoundLibrary final {
     void measure(const std::string& path, const audio::Sound& sound);
 
     assets::Manager& assets;
-    audio::Mixer& mixer;
+    audio::MixerClient mixer;
     core::JobSystem& jobs;
     std::map<std::string, File, std::less<>> files;
     std::array<Channel, Theme::kSoundCount> channels{};
 
     // The voices of views with the actions that stop them when their nodes end.
-    std::map<audio::Mixer::VoiceId, core::ScopedConnection> viewVoices;
+    std::map<HaylenHandle, core::ScopedConnection> viewVoices;
 
     // Loads that finish after the library is gone drop their result.
     core::LifetimeSource lifetime;

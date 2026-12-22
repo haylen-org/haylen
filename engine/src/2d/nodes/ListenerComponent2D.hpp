@@ -9,15 +9,12 @@
 #include <vector>
 
 #include "haylen/2d/nodes/NodeTree2D.hpp"
+#include "haylen/audio/MixerClient.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/nodes/ComponentPool.hpp"
 #include "haylen/nodes/ComponentType.hpp"
-
-namespace haylen::audio {
-class Audio;
-}
 
 namespace haylen::nodes2d {
 
@@ -39,7 +36,7 @@ class ListenerComponent2D final : public nodes::ComponentType {
 
     class Pool final : public nodes::ComponentPool {
       public:
-        Pool(const ListenerComponent2D& listenerType, NodeTree2D& owner, audio::Audio& sound);
+        Pool(const ListenerComponent2D& listenerType, NodeTree2D& owner, audio::MixerClient sound);
 
         [[nodiscard]] std::size_t size() const noexcept override {
             return entries.size();
@@ -60,12 +57,12 @@ class ListenerComponent2D final : public nodes::ComponentType {
 
       private:
         NodeTree2D& tree;
-        audio::Audio& audio;
+        audio::MixerClient mixer;
         std::vector<Entry> entries;
     };
 
-    // Registers the values of a listener in the types of the engine, and places the listener of the audio service.
-    ListenerComponent2D(core::TypeRegistry& types, audio::Audio& sound);
+    // Registers the values of a listener in the types of the engine, and places the listener of the mixer of the app.
+    ListenerComponent2D(core::TypeRegistry& types, audio::MixerClient sound);
 
     [[nodiscard]] std::string_view getName() const noexcept override {
         return "listener2d";
@@ -82,7 +79,7 @@ class ListenerComponent2D final : public nodes::ComponentType {
     static constexpr std::array<nodes::Dimension, 1> kDimensions{nodes::Dimension::TwoD};
     static constexpr std::array<nodes::Phase, 1> kPhases{nodes::Phase::LateUpdate};
 
-    audio::Audio& audio;
+    audio::MixerClient mixer;
 };
 
 } // namespace haylen::nodes2d

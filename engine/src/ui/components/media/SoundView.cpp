@@ -4,6 +4,8 @@
 #include <optional>
 #include <stdexcept>
 
+#include "haylen/audio/MixerClient.hpp"
+#include "haylen/audio/MixerValues.hpp"
 #include "haylen/audio/Sound.hpp"
 #include "haylen/audio/Waveform.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
@@ -126,7 +128,7 @@ void SoundView::seekTo(Context& context, double value) {
 
 // A voice that played to its end leaves the view stopped at the start, and a place that the person or the app gave the playhead moves the voice there. The voice takes a start and a move on the audio thread, so the playhead follows the voice only from the next frame, and never while the person holds it.
 void SoundView::followVoice(Context& context, const audio::Sound& file, bool seeking) {
-    audio::Mixer& mixer = context.getMixer();
+    const audio::MixerClient mixer = context.getMixer();
     if (voice != 0 && !mixer.isActive(voice)) {
         voice = 0;
         if (playing) {
@@ -141,12 +143,15 @@ void SoundView::followVoice(Context& context, const audio::Sound& file, bool see
     position = std::clamp(position, 0.0, duration);
     const bool started = playing && voice == 0;
     if (started) {
-        const std::optional<audio::Mixer::BusId> found = mixer.findBus(bus);
+        const std::optional<HaylenHandle> found = audio::MixerValues::findBus(mixer, bus);
         if (!found) {
             throw std::invalid_argument("The sound view plays through the audio bus \"" + bus + "\", which does not exist. Add it with \"audio.addBus\" first.");
         }
 
-        voice = context.playVoice(file, {.bus = *found, .loop = loop, .startAt = static_cast<float>(position)}, getLifetime());
+        audio::MixerClient::PlayOptions options = audio::MixerValues::makePlayOptions(*found);
+        options.loop = loop;
+        options.startAt = static_cast<float>(position);
+        voice = context.playVoice(file, options, getLifetime());
         heard = position;
     }
 
@@ -159,8 +164,13 @@ void SoundView::followVoice(Context& context, const audio::Sound& file, bool see
         mixer.setCursor(voice, static_cast<float>(position));
     }
 
-    if (mixer.isPaused(voice) == playing) {
-        mixer.setPaused(voice, !playing);
+    const bool paused = mixer.isPaused(voice);
+    if (playing && paused) {
+        mixer.resume(voice);
+    }
+
+    if (!playing && !paused) {
+        mixer.pause(voice);
     }
 
     if (!playing) {
@@ -182,7 +192,7 @@ void SoundView::followVoice(Context& context, const audio::Sound& file, bool see
 
 void SoundView::stopVoice(Context& context) {
     if (voice != 0) {
-        context.getMixer().stop(voice);
+        context.getMixer().stop(voice, 0.0F);
         voice = 0;
     }
 }

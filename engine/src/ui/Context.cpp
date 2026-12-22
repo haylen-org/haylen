@@ -405,11 +405,11 @@ const Context::SoundFile& Context::getSoundFile(std::string_view path) const {
     return sources.soundViews(path);
 }
 
-audio::Mixer::VoiceId Context::playVoice(const audio::Sound& sound, const audio::Mixer::PlayOptions& options, core::Lifetime owner) const {
+HaylenHandle Context::playVoice(const audio::Sound& sound, const audio::MixerClient::PlayOptions& options, core::Lifetime owner) const {
     return sources.voices(sound, options, std::move(owner));
 }
 
-audio::Mixer& Context::getMixer() const {
+audio::MixerClient Context::getMixer() const {
     return sources.mixer();
 }
 

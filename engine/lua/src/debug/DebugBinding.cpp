@@ -285,7 +285,7 @@ void DebugBinding::pushStats(lua_State* L, const haylen::debug::Stats& snapshot)
     lua_setfield(L, -2, "pools");
 
     lua_createtable(L, 0, static_cast<int>(snapshot.buses.size()));
-    for (const haylen::audio::Mixer::BusStats& bus : snapshot.buses) {
+    for (const haylen::debug::Stats::Bus& bus : snapshot.buses) {
         lua_createtable(L, 0, 4);
         lua::Stack::push(L, bus.voices);
         lua_setfield(L, -2, "voices");

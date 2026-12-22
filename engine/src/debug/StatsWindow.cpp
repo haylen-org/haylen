@@ -362,7 +362,7 @@ void StatsWindow::updateResources(ui::Gui& gui) {
     showText(gui, "assets", formatLine("Assets cached {}, loading {}", counts.assetsCached, counts.assetsPending));
 
     line.assign("Voices by bus:");
-    for (const audio::Mixer::BusStats& bus : stats.buses) {
+    for (const Stats::Bus& bus : stats.buses) {
         std::format_to(std::back_inserter(line), " {} {}{}", bus.name, bus.voices, bus.processing ? "" : " (paused)");
     }
 

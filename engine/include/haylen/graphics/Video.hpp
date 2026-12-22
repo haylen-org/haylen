@@ -6,7 +6,8 @@
 #include <string>
 #include <vector>
 
-#include "haylen/audio/Mixer.hpp"
+#include "haylen/audio/MixerClient.hpp"
+#include "haylen/contract/HaylenContract.h"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/ProcessMode.hpp"
 #include "haylen/core/ScopedConnection.hpp"
@@ -34,8 +35,9 @@ class Video final {
         Failed,
     };
 
+    // The sound plays through the bus of the mixer that `bus` names.
     struct Options {
-        audio::Mixer::BusId bus = audio::Mixer::kMusic;
+        std::string bus{"music"};
         float volume = 1.0F;
         bool muted = false;
         bool loop = false;
@@ -58,7 +60,7 @@ class Video final {
     static constexpr std::size_t kFramesAhead = 4;
 
     // Throws `std::invalid_argument` for a rate outside `kMinimumRate` to `kMaximumRate`, a volume that is negative or a bus that the mixer does not have. The video loads once `load` hands it the opener of its decoder.
-    Video(core::JobSystem& jobs, Device& device, ExternalTextures& externalTextures, audio::Mixer& mixer, const Options& options);
+    Video(core::JobSystem& jobs, Device& device, ExternalTextures& externalTextures, audio::MixerClient mixer, const Options& options);
 
     // Stops the sound. Decoding that still runs finishes on its worker and lets go of the decoder there.
     ~Video();
@@ -193,17 +195,17 @@ class Video final {
 
     core::JobSystem& jobs;
     Device& device;
-    audio::Mixer& mixer;
+    audio::MixerClient mixer;
     std::shared_ptr<Shared> shared;
     std::shared_ptr<VideoFile> file;
     std::shared_ptr<ExternalTexture> picture;
     core::ScopedConnection pictureEntry;
-    audio::Mixer::BusId bus;
+    HaylenHandle bus{};
     std::string error;
     State state = State::Loading;
     double time = 0.0;
     std::uint64_t frameCount = 0;
-    audio::Mixer::VoiceId voice = 0;
+    HaylenHandle voice{};
     core::ProcessMode processMode;
     float volume;
     float rate;

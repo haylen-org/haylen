@@ -12,7 +12,7 @@
 #include "haylen/2d/nodes/NodeTree2D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/assets/Manager.hpp"
-#include "haylen/audio/Audio.hpp"
+#include "haylen/audio/MixerClient.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/Frames.hpp"
@@ -34,7 +34,7 @@ void NodesPlugin::define(core::PluginDefinition& definition) {
     definition.setName("Nodes");
     definition.provide(*this);
     definition.provide(ComponentTypesClient::kName, componentTypesService->getObject());
-    definition.require(audio::Audio::kService, audioObject, core::PluginDefinition::Need::Optional);
+    definition.require(audio::MixerClient::kName, mixerObject, core::PluginDefinition::Need::Optional);
     definition.hook<&NodesPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&NodesPlugin::fixedUpdate>(core::Stages::kFixedUpdate);
     definition.hook<&NodesPlugin::update>(core::Stages::kUpdate);
@@ -59,11 +59,11 @@ void NodesPlugin::start(core::Engine& engine) {
     }, getLifetime());
     // clang-format on
 
-    // The listeners of 2D and 3D nodes place the listener of whichever audio the app runs and the sounds of 3D nodes play through it, and an app without audio has none.
-    if (audio::Audio* sound = engine.findService<audio::Audio>()) {
-        types.add(std::make_shared<nodes2d::ListenerComponent2D>(engine.getTypes(), *sound));
-        types.add(std::make_shared<nodes3d::ListenerComponent3D>(engine.getTypes(), *sound));
-        types.add(std::make_shared<nodes3d::SoundComponent3D>(engine.getTypes(), *sound, engine.getAssets()));
+    // The listeners of 2D and 3D nodes place the listener of whichever mixer the app runs and the sounds of 3D nodes play through it, and an app without audio has none.
+    if (const audio::MixerClient mixer(mixerObject); mixer.isPresent()) {
+        types.add(std::make_shared<nodes2d::ListenerComponent2D>(engine.getTypes(), mixer));
+        types.add(std::make_shared<nodes3d::ListenerComponent3D>(engine.getTypes(), mixer));
+        types.add(std::make_shared<nodes3d::SoundComponent3D>(engine.getTypes(), mixer, engine.getAssets()));
     }
 }
 

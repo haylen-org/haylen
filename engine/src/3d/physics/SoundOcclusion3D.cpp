@@ -9,13 +9,13 @@
 
 #include "haylen/3d/physics/PhysicsQueryFilter3D.hpp"
 #include "haylen/3d/physics/World.hpp"
-#include "haylen/audio/Emitter.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Ray3D.hpp"
 
 namespace haylen::physics3d {
 
-SoundOcclusion3D::SoundOcclusion3D(World& owner, audio::Mixer& sounds, Options settings) : world(owner), mixer(sounds), options(std::move(settings)) {
+SoundOcclusion3D::SoundOcclusion3D(World& owner, audio::MixerClient sounds, Options settings) : world(owner), mixer(sounds), options(std::move(settings)) {
     if (world.isDestroyed()) {
         throw std::logic_error("The 3D physics world was destroyed.");
     }
@@ -66,13 +66,12 @@ void SoundOcclusion3D::setOptions(Options value) {
     options = std::move(value);
 }
 
-void SoundOcclusion3D::add(audio::Mixer::VoiceId voice) {
+void SoundOcclusion3D::add(HaylenHandle voice) {
     if (hook == 0) {
         throw std::logic_error("The 3D sound occlusion was destroyed.");
     }
 
-    const std::optional<audio::Emitter> emitter = mixer.getEmitter(voice);
-    if (!emitter || emitter->space != audio::Emitter::Space::World) {
+    if (!findWorldEmitter(voice)) {
         throw std::invalid_argument("A 3D sound occlusion follows only a voice that plays in the world of a 3D scene. Give the voice a \"position\" with a \"z\".");
     }
 
@@ -81,7 +80,7 @@ void SoundOcclusion3D::add(audio::Mixer::VoiceId voice) {
     }
 }
 
-void SoundOcclusion3D::remove(audio::Mixer::VoiceId voice) {
+void SoundOcclusion3D::remove(HaylenHandle voice) {
     const auto found = std::ranges::find(voices, voice, &Followed::voice);
     if (found == voices.end()) {
         return;
@@ -91,37 +90,57 @@ void SoundOcclusion3D::remove(audio::Mixer::VoiceId voice) {
     clear(voice);
 }
 
-bool SoundOcclusion3D::has(audio::Mixer::VoiceId voice) const noexcept {
+bool SoundOcclusion3D::has(HaylenHandle voice) const noexcept {
     return std::ranges::find(voices, voice, &Followed::voice) != voices.end();
 }
 
-float SoundOcclusion3D::getBlocked(audio::Mixer::VoiceId voice) const noexcept {
+float SoundOcclusion3D::getBlocked(HaylenHandle voice) const noexcept {
     const auto found = std::ranges::find(voices, voice, &Followed::voice);
     return found != voices.end() ? found->blocked : 0.0F;
 }
 
 // The voice that ends keeps no occlusion to clear, and a voice that still plays sounds open again.
-void SoundOcclusion3D::clear(audio::Mixer::VoiceId voice) noexcept {
-    const std::optional<audio::Emitter> emitter = mixer.getEmitter(voice);
-    if (!emitter || emitter->space != audio::Emitter::Space::World) {
+void SoundOcclusion3D::clear(HaylenHandle voice) noexcept {
+    if (!findWorldEmitter(voice)) {
         return;
     }
 
     mixer.setOcclusion(voice, {});
 }
 
+// A mixer answers `notFound` for the emitter of a voice that is not positional.
+std::optional<audio::SpatializerClient::Emitter> SoundOcclusion3D::findWorldEmitter(HaylenHandle voice) const {
+    if (!mixer.isActive(voice)) {
+        return std::nullopt;
+    }
+
+    try {
+        const audio::SpatializerClient::Emitter emitter = mixer.getEmitter(voice);
+        return emitter.space == audio::SpatializerClient::Space::World ? std::optional(emitter) : std::nullopt;
+    } catch (const core::ContractError& error) {
+        if (error.getResult() != HAYLEN_RESULT_NOT_FOUND) {
+            throw;
+        }
+
+        return std::nullopt;
+    }
+}
+
 void SoundOcclusion3D::dropEnded() {
     targets.clear();
-    // clang-format off
-    std::erase_if(voices, [this](const Followed& followed) {
-        const std::optional<audio::Emitter> emitter = mixer.getEmitter(followed.voice);
-        return !emitter || emitter->space != audio::Emitter::Space::World;
-    });
-    // clang-format on
+    std::size_t kept = 0;
+    for (std::size_t index = 0; index < voices.size(); ++index) {
+        const std::optional<audio::SpatializerClient::Emitter> emitter = findWorldEmitter(voices[index].voice);
+        if (!emitter) {
+            continue;
+        }
 
-    for (const Followed& followed : voices) {
-        targets.push_back(mixer.getEmitter(followed.voice)->position);
+        voices[kept] = voices[index];
+        targets.push_back(emitter->position);
+        ++kept;
     }
+
+    voices.resize(kept);
 }
 
 void SoundOcclusion3D::aim(std::size_t index, math::Vec3 listener, math::Vec3 target) {

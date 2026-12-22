@@ -14,7 +14,7 @@
 
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/assets/Manager.hpp"
-#include "haylen/audio/Audio.hpp"
+#include "haylen/audio/MixerClient.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/FrameClock.hpp"
@@ -141,7 +141,7 @@ void Ui::start(core::Engine& engine, core::Lifetime value, platform::NativeViews
     scaling = engine.getConfig().uiScaling;
     // clang-format off
     images = std::make_unique<ui::ImageLibrary>(engine.getAssets(), engine.getGraphics(), engine.getJobs());
-    sounds = std::make_unique<ui::SoundLibrary>(engine.getAssets(), engine.getService<haylen::audio::Audio>().getMixer(), engine.getJobs());
+    sounds = std::make_unique<ui::SoundLibrary>(engine.getAssets(), engine.getClient<haylen::audio::MixerClient>(), engine.getJobs());
     pixelReads = std::make_unique<ui::PixelReads>();
     videos = std::make_unique<ui::VideoLibrary>(engine);
     text::FontLibrary& library = engine.getService<text::FontLibrary>();
@@ -156,8 +156,8 @@ void Ui::start(core::Engine& engine, core::Lifetime value, platform::NativeViews
         .soundFiles = [this](std::string_view path) { sounds->load(path); },
         .pixels = [this](std::string_view path, int x, int y, ui::Context::PixelRead done, core::Lifetime lifetime) { readPixel(path, x, y, std::move(done), std::move(lifetime)); },
         .soundViews = [this](std::string_view path) -> const ui::Context::SoundFile& { return sounds->findView(path); },
-        .voices = [this](const haylen::audio::Sound& sound, const haylen::audio::Mixer::PlayOptions& options, core::Lifetime lifetime) { return sounds->playView(sound, options, lifetime); },
-        .mixer = [this]() -> haylen::audio::Mixer& { return sounds->getMixer(); },
+        .voices = [this](const haylen::audio::Sound& sound, const haylen::audio::MixerClient::PlayOptions& options, core::Lifetime lifetime) { return sounds->playView(sound, options, lifetime); },
+        .mixer = [this] { return sounds->getMixer(); },
         .videos = [this](std::string_view path, const graphics::Video::Options& options, core::Lifetime lifetime) { return videos->open(path, options, lifetime); },
         .closedVideos = [this](const graphics::Video& video) { videos->close(video); },
     };

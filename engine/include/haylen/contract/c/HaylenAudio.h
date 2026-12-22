@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `e5af85aeddd0c5a540d79fd47b12cdad51852d374fcc3a218a3143c93da1fe5b`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `89cc618f78fe52f8d2edd52be59dfcff0e7427054c92c5a9a19b56e94058542b`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -458,6 +458,8 @@ typedef struct HaylenAudioMixerTable {
     HaylenResult (*play)(void* self, HaylenObject sound, const HaylenAudioMixerPlayOptions* options, HaylenHandle* result, HaylenError* error);
     // Plays one music track at a time, crossfading from the track before, and returns its voice. Asking for the track that plays keeps its voice and only changes its volume.
     HaylenResult (*playMusic)(void* self, HaylenObject sound, const HaylenAudioMixerMusicOptions* options, HaylenHandle* result, HaylenError* error);
+    // Starts a voice of a live stream, such as the sound of a video or the samples that a script or a plugin pushes, which never ends by itself and plays until it is stopped. A read of the stream that returns fewer frames than the view holds means that the rest has not arrived yet, so the voice plays silence for them and reads again, and the voice never seeks the stream.
+    HaylenResult (*playStream)(void* self, HaylenObject stream, const HaylenAudioMixerPlayOptions* options, HaylenHandle* result, HaylenError* error);
     // Fades the music track out and stops it.
     HaylenResult (*stopMusic)(void* self, float fadeOut, HaylenError* error);
     // Fades a voice out and stops it, which ends it at once.
