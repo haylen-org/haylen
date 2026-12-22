@@ -19902,7 +19902,7 @@ O device de Direct3D 12 desenha as passadas de duas vistas pelo instanciamento d
 - **Priority:** medium
 - **Complexity:** 8
 - **Parent:** [KB-054](#kb-054)
-- **Progress:** O compilador fixado já aplica uma exigência só às variantes de uma feature (`@requires multiview feature=stereo`), e falta o lado da engine.
+- **Progress:** O lado do OpenXR está no `main`: uma swapchain de duas camadas nos devices de duas vistas, com as vistas da projeção nas camadas 0 e 1. Falta o núcleo do renderer, a vista de duas camadas com as variantes estéreo de toda a cadeia, na fila da linha de render depois do lado dos devices do [KB-069](#kb-069).
 
 #### Description
 
