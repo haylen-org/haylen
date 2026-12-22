@@ -64,18 +64,22 @@ void Stats::addTracked(void* user, const void* item) {
 
 // The entries of the frame before keep their names, so a frame whose buses did not change allocates nothing.
 void Stats::addBus(void* user, const void* item) {
-    auto& stats = *static_cast<Stats*>(user);
-    const audio::MixerClient::BusStats bus = audio::MixerClient::BusStats::fromC(*static_cast<const HaylenAudioMixerBusStats*>(item));
-    if (stats.busCount == stats.buses.size()) {
-        stats.buses.emplace_back();
-    }
+    // clang-format off
+    platform::BoundaryGuard::run(__func__, [user, item] {
+        auto& stats = *static_cast<Stats*>(user);
+        const audio::MixerClient::BusStats bus = audio::MixerClient::BusStats::fromC(*static_cast<const HaylenAudioMixerBusStats*>(item));
+        if (stats.busCount == stats.buses.size()) {
+            stats.buses.emplace_back();
+        }
 
-    Bus& entry = stats.buses[stats.busCount++];
-    entry.name.assign(bus.name);
-    entry.voices = bus.voices;
-    entry.playing = bus.playing;
-    entry.paused = bus.paused;
-    entry.processing = bus.processing;
+        Bus& entry = stats.buses[stats.busCount++];
+        entry.name.assign(bus.name);
+        entry.voices = bus.voices;
+        entry.playing = bus.playing;
+        entry.paused = bus.paused;
+        entry.processing = bus.processing;
+    });
+    // clang-format on
 }
 
 void Stats::update(core::Engine& engine, const Counters& lastFrame) {
