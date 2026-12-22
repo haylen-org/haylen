@@ -111,7 +111,9 @@ void Services::provide(RuntimePlugin& runtime) {
         .place = [children](std::uint64_t window, const NativeViewClient::Frame& frame, NativeViewsClient::Interaction interaction) { children->place(window, frame, interaction); },
         .forget = [children](std::uint64_t window) { children->forget(window); },
         .blur = [children] { children->blur(); },
-        .commit = [children] { children->commit(); }});
+        .commit = [children] { children->commit(); },
+        .canOverlay = [window] { return window->getApi() == GpuApi::Direct3D11 || window->getApi() == GpuApi::Direct3D12; },
+        .openOverlay = [children] { return children->openOverlay(); }});
     // clang-format on
     runtime.addCapability(pluginViews);
     runtime.provide(port::Provision::of(makers));

@@ -21,16 +21,18 @@
 
 namespace haylen::platform {
 
-// Provides `haylen.platform.NativeViews` on the desktops with the views that the engine parts of plugins make through `haylen.platform.NativeViewMakers`. A view of the `stream` mode is a picture whose frames the plugin pushes into a video stream, and a view of the `layered` mode is a child window of the window of the app, which the platform places, clips and fades with its node through its `Children` once a frame of the engine ended. The child windows lie over the canvas of the window, so the stacking is `above`.
+// Provides `haylen.platform.NativeViews` on the desktops with the views that the engine parts of plugins make through `haylen.platform.NativeViewMakers`. A view of the `stream` mode is a picture whose frames the plugin pushes into a video stream, and a view of the `layered` mode is a child window of the window of the app, which the platform places, clips and fades with its node through its `Children` once a frame of the engine ended. The child windows lie over the canvas of the window, so the stacking is `overlays` where the platform opens an overlay over them, and `above` elsewhere.
 class PluginViews final : public NativeViewsProvider {
   public:
-    // How a platform with child windows places them, all on the frame thread: the window of the app that the children lie in, the place of a child for the frame, a child that goes away, the focus that goes back to the window of the app, and the places of a frame that apply together.
+    // How a platform with child windows places them, all on the frame thread: the window of the app that the children lie in, the place of a child for the frame, a child that goes away, the focus that goes back to the window of the app, the places of a frame that apply together, whether the graphics API of the app draws into overlays over the children, and an overlay.
     struct Children {
         std::function<std::uint64_t()> getParent;
         std::function<void(std::uint64_t window, const NativeViewClient::Frame& frame, NativeViewsClient::Interaction interaction)> place;
         std::function<void(std::uint64_t window)> forget;
         std::function<void()> blur;
         std::function<void()> commit;
+        std::function<bool()> canOverlay;
+        std::function<NativeOverlayClient()> openOverlay;
     };
 
     PluginViews(std::shared_ptr<NativeViewMakersService> registry, Children value);

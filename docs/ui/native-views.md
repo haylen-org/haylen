@@ -204,15 +204,21 @@ A view of the `texture` mode draws itself into a bitmap every time it changes, w
 
 ## Windows and Linux
 
-On Windows and Linux a view comes from the engine part of its plugin, whose maker the desktop part adds, as [desktop native views](../platform/plugins.md#desktop-native-views) describes, and the stacking is `above`, so nothing that the GUIs draw lies over a view.
+On Windows and Linux a view comes from the engine part of its plugin, whose maker the desktop part adds, as [desktop native views](../platform/plugins.md#desktop-native-views) describes. The stacking follows the graphics API that draws the app:
 
-On Windows a view of the `layered` mode is a child window of the window of the app, which the plugin makes. The runtime places every child that moved once the engine finished the frame, in one batch: it gives the child the translation and the scale of the transform of its node in whole pixels, a region cut to the clip of the node with its rounded corners and without the regions where the GUI takes the pointer, and the opacity of its node as a layered window. Linux shows the views of plugins as pictures of the `stream` mode alone. Both have these limits:
+| Graphics API | Stacking | Why |
+| --- | --- | --- |
+| Direct3D 12 and Direct3D 11 | `overlays` | The overlay of each view is a visual of DirectComposition right over its child window, in a target that lies over the children of the window, and the device draws the content of the GUIs over the view into it. |
+| Vulkan and OpenGL on Windows, and every API on Linux | `above` | Vulkan and OpenGL draw into no visual of DirectComposition, so nothing that the GUIs draw lies over a view. |
+
+On Windows a view of the `layered` mode is a child window of the window of the app, which the plugin makes. The runtime places every child that moved once the engine finished the frame, in one batch: it gives the child the translation and the scale of the transform of its node in whole pixels, a region cut to the clip of the node with its rounded corners and without the regions where the GUI takes the pointer, and the opacity of its node as a layered window, and commits the overlays that changed with the same batch. Linux shows the views of plugins as pictures of the `stream` mode alone. Both have these limits:
 
 | Limit | Why |
 | --- | --- |
 | A view of the `layered` mode on Linux fails. | Wayland places a surface of another library inside the window of an app only as a subsurface that the toolkit of that library made, so no window of a plugin joins the window of the app. |
 | A view of the `texture` mode fails. | The desktops draw the windows of plugins only into the window. |
-| Nothing that the GUIs draw lies over a child window, and its edges take no antialiasing. | The child windows lie over the swapchain of the app, and a region of a window holds whole pixels. |
+| With Vulkan and OpenGL nothing that the GUIs draw lies over a child window. | The child windows lie over the swapchain of the app, and only Direct3D draws into the overlays over them. |
+| The edges of a child window take no antialiasing. | A region of a window holds whole pixels. |
 | A child window takes no rotation or shear. | A window of Windows is a rectangle in whole pixels. |
 | A child window keeps every press that lands on it with `cooperative` as with `nativeFirst`, and with `none` it is disabled, so the presses over it reach the window of the app. | Windows hands the mouse to the window under it. |
 | Child windows that overlap keep the order in which their views were made. | The runtime keeps the order of the windows that Windows gave them. |

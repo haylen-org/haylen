@@ -4,9 +4,12 @@
 
 #include <algorithm>
 #include <cmath>
+#include <format>
 
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/Log.hpp"
 #include "runtime/NativeWindow.hpp"
+#include "runtime/windows/CompositionOverlay.hpp"
 
 namespace haylen::platform::windows {
 
@@ -43,12 +46,58 @@ void ChildWindows::forget(std::uint64_t window) {
     children.erase(window);
 }
 
+NativeOverlayClient ChildWindows::openOverlay() {
+    if (composition == nullptr) {
+        startComposition();
+    }
+
+    auto* overlay = new CompositionOverlay(*this, composition, root);
+    return overlay->getClient();
+}
+
+void ChildWindows::markComposed() noexcept {
+    composed = true;
+}
+
+// The target lies over the children of the window, so what the overlays hold covers the child windows.
+void ChildWindows::startComposition() {
+    compositionLibrary.reset(LoadLibraryExW(L"dcomp.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32));
+    if (compositionLibrary == nullptr) {
+        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The overlays of native views need DirectComposition, which this Windows does not have.");
+    }
+
+    const auto create = reinterpret_cast<CreateComposition>(reinterpret_cast<void*>(GetProcAddress(compositionLibrary.get(), "DCompositionCreateDevice2")));
+    if (create == nullptr) {
+        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The overlays of native views need DirectComposition, and \"dcomp.dll\" has no function \"DCompositionCreateDevice2\".");
+    }
+
+    const HWND window = static_cast<HWND>(NativeWindow::getHandle());
+    HRESULT made = create(nullptr, IID_PPV_ARGS(composition.GetAddressOf()));
+    made = SUCCEEDED(made) ? composition->CreateTargetForHwnd(window, TRUE, target.GetAddressOf()) : made;
+    made = SUCCEEDED(made) ? composition->CreateVisual(root.GetAddressOf()) : made;
+    made = SUCCEEDED(made) ? target->SetRoot(root.Get()) : made;
+    if (FAILED(made)) {
+        composition.Reset();
+        target.Reset();
+        root.Reset();
+        throw core::ContractError(HAYLEN_RESULT_FAILED, std::format("DirectComposition could not compose the overlays of the native views of the window (0x{:08X}).", static_cast<unsigned long>(made)));
+    }
+}
+
 void ChildWindows::blur() {
     SetFocus(static_cast<HWND>(NativeWindow::getHandle()));
 }
 
-// The bounds of every child that moved apply in one batch, and then the regions, the opacities and the input of the children that changed.
+// The bounds of every child that moved apply in one batch, and then the regions, the opacities and the input of the children that changed, and the overlays that changed join the composition.
 void ChildWindows::commit() {
+    if (composed) {
+        composed = false;
+        const HRESULT committed = composition->Commit();
+        if (FAILED(committed)) {
+            core::Log::error("DirectComposition could not show the overlays of the native views of plugins (0x{:08X}).", static_cast<unsigned long>(committed));
+        }
+    }
+
     const auto moved = std::ranges::count_if(children, [](const auto& entry) { return entry.second.pending; });
     if (moved == 0) {
         return;

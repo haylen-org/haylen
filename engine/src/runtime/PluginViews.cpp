@@ -14,11 +14,15 @@ PluginViews::PluginViews(std::shared_ptr<NativeViewMakersService> registry, Chil
 PluginViews::PluginViews(std::shared_ptr<NativeViewMakersService> registry, std::string layeredReason) : makers(std::move(registry)), missingChildren(std::move(layeredReason)) {}
 
 NativeViewsClient::Stacking PluginViews::getStacking() noexcept {
-    return NativeViewsClient::Stacking::Above;
+    return children && children->canOverlay() ? NativeViewsClient::Stacking::Overlays : NativeViewsClient::Stacking::Above;
 }
 
 NativeOverlayClient PluginViews::openOverlay() {
-    throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The native views of the desktops lie over the GUIs, so no overlay opens over them.");
+    if (getStacking() != NativeViewsClient::Stacking::Overlays) {
+        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The native views of this window lie over the GUIs, since its graphics API draws into no overlay over them.");
+    }
+
+    return children->openOverlay();
 }
 
 NativeViewClient PluginViews::create(HaylenCallback events, const NativeViewsClient::Options& options) {

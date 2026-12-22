@@ -147,4 +147,17 @@ TEST_F(PluginViewsTest, KeepsOneMakerForEachViewUntilItsOwnerEnds) {
     EXPECT_FALSE(makers->find("maps", "island").has_value());
 }
 
+// The views stack with overlays only while the graphics API of the window draws into overlays over the child windows, and lie over the GUIs otherwise.
+TEST_F(PluginViewsTest, StacksWithOverlaysOnlyWhereTheGraphicsApiDrawsIntoThem) {
+    bool overlays = true;
+    PluginViews::Children children;
+    children.canOverlay = [&overlays] { return overlays; };
+    PluginViews views(makers, children);
+    EXPECT_EQ(views.getStacking(), NativeViewsClient::Stacking::Overlays);
+
+    overlays = false;
+    EXPECT_EQ(views.getStacking(), NativeViewsClient::Stacking::Above);
+    EXPECT_THROW(static_cast<void>(views.openOverlay()), core::ContractError);
+}
+
 } // namespace haylen::platform
