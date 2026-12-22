@@ -364,6 +364,7 @@ An `Animator3D` is the handle of the `animator3d` component of a 3D node, which 
 | `time` | number | read and write | The time in the clip, as `ClipPlayer3D` has it, or the time the next clip starts at while none plays. |
 | `speed` | number | read and write | How fast it plays, negative to play backward. Setting it ends a change that [`animator:fadeSpeed`](#animatorfadespeedspeed-seconds) started. |
 | `paused` | boolean | read and write | Whether the time stands still, for the clip, the clips of the layers and their fades. |
+| `holding` | boolean | read and write | Whether a clip of `'once'` holds its last pose once it ends, `true` by default, or lets go of the pose there, so the bones it moved go back to the rest pose under the layers, while the nodes of its subtree stay where it left them. |
 | `loop` | string | read and write | `'loop'`, `'once'` or `'pingPong'`. Another name raises `The property "loop" of the "animator3d" component takes the name of one of its values.` when set through the component. |
 | `finished` | boolean | read | Whether a clip of `'once'` reached the end it plays toward. |
 | `skeleton` | Skeleton3D or nil | read and write | The skeleton that the tracks of bones move, which many animators share. A new skeleton starts a pose at its rest, and nil takes the pose away. |
@@ -374,7 +375,7 @@ An `Animator3D` is the handle of the `animator3d` component of a 3D node, which 
 
 ### animation3d.animator(component)
 
-Returns the [`Animator3D`](#animator3d) handle of a `Component` of the type `animator3d` of [`haylen.nodes3d`](nodes3d.md), which `node:addComponent('animator3d', properties)` adds. Its properties are `clip` (default `''`, no clip), `time` (default `0`), `speed` (default `1`), `loop` (default `'loop'`) and `paused` (default `false`), and another property raises `The "animator3d" component has no property "<name>".`. A `clip` that the animator lacks waits until a clip of that name joins it. A component of another type raises `An animator handle needs an "animator3d" component.`.
+Returns the [`Animator3D`](#animator3d) handle of a `Component` of the type `animator3d` of [`haylen.nodes3d`](nodes3d.md), which `node:addComponent('animator3d', properties)` adds. Its properties are `clip` (default `''`, no clip), `time` (default `0`), `speed` (default `1`), `loop` (default `'loop'`), `paused` (default `false`) and `holding` (default `true`), and another property raises `The "animator3d" component has no property "<name>".`. A `clip` that the animator lacks waits until a clip of that name joins it. A component of another type raises `An animator handle needs an "animator3d" component.`.
 
 ```lua
 local animation3d = require('haylen.animation3d')
@@ -415,6 +416,8 @@ Adds a layer over the clip of the animator and the layers it holds, which plays 
 | `mask` | table | every bone | The bones that the layer moves by their names, each with a weight from 0 to 1 that multiplies `weight`, such as `{RightArm = 1, RightHand = 1}`. A bone that the mask leaves out keeps what the layers under it wrote. |
 | `loop` | string | `'loop'` | `'loop'`, `'once'` or `'pingPong'`. |
 | `speed` | number | `1` | How fast the clip of the layer plays, negative to play it backward. |
+| `sync` | boolean | `false` | Whether the clip of the layer keeps step with the clip of the animator, at the same share of one pass in every update, so a run layer over a walk keeps the feet of both in step whatever their lengths. |
+| `holding` | boolean | `true` | Whether a clip of `'once'` holds its last pose once it ends, or leaves the bones it moved to the layers under it. |
 
 An empty name raises `A layer of the animator of "<path>" needs a name, which the animator finds it by.`, a name it holds already raises `The animator of "<path>" holds a layer named "<name>" already.`, a clip it lacks raises `The animator of "<path>" holds no clip named "<clip>" for the layer "<name>". Add the clip to the animator first.`, a weight outside 0 to 1 raises `The weight of the layer "<name>" must be from 0 to 1, while it was given <weight>.`, a mask that is no table of numbers by names raises `The mask of a layer is a table of the weights of bones by their names, such as {Spine = 1, Neck = 0.5}.`, a weight of the mask outside 0 to 1 raises `The weight of the bone "<bone>" in the mask of the layer "<name>" must be from 0 to 1, while it was given <weight>.`, a bone that the skeleton lacks raises `The skeleton of the animator of "<path>" has no bone "<bone>", which the mask of the layer "<name>" names.`, and a later `skeleton` without that bone raises the same. A removed clip stops the layers that play it until a clip of the name joins the animator again, and a clone of the node keeps the layers. The layers are no properties of the component, so a loaded animator gets them from the app again. A frame that plays the same layers allocates nothing.
 

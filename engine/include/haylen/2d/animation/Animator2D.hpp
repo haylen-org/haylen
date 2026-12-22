@@ -19,13 +19,14 @@
 #include "haylen/animation/StateGraphPlayer.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Signal.hpp"
+#include "haylen/math/Easing.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/Node.hpp"
 
 namespace haylen::animation2d {
 
-// Handle to the `animator2d` component of a 2D node, which `Animation2DPlugin::getAnimatorType` names. The animator keeps a pose of its skeleton and plays the clips of the skeleton on it by name in the update phase of the nodes plugin: its clip over the rest pose, then its layers over it in order, each mixed by its weight, before it solves the constraints and computes the world transforms of the bones in the space of its node, where the `skeleton2d` component of the node draws the pose. It then hands every track of a plugin that the clips of its skeleton key the value of each of its targets, and a blend node of a plugin sets the weights of the layers it blends before each update samples them. Its events reach the listeners after the update phase, once every animator of the frame moved. The properties `clip`, `time`, `speed`, `loop` and `paused` of the component are the ones of this handle, while the layers and the skeleton are not properties, so a saved animator keeps the name of its clip and gets its skeleton and layers from the app again. Every method throws `std::logic_error` once the node is gone and `std::invalid_argument` once it holds no animator.
+// Handle to the `animator2d` component of a 2D node, which `Animation2DPlugin::getAnimatorType` names. The animator keeps a pose of its skeleton and plays the clips of the skeleton on it by name in the update phase of the nodes plugin: its clip over the rest pose, then its layers over it in order, each mixed by its weight, before it solves the constraints and computes the world transforms of the bones in the space of its node, where the `skeleton2d` component of the node draws the pose. It then hands every track of a plugin that the clips of its skeleton key the value of each of its targets, and a blend node of a plugin sets the weights of the layers it blends before each update samples them. Its events reach the listeners after the update phase, once every animator of the frame moved. The properties `clip`, `time`, `speed`, `loop`, `paused` and `holding` of the component are the ones of this handle, while the layers and the skeleton are not properties, so a saved animator keeps the name of its clip and gets its skeleton and layers from the app again. Every method throws `std::logic_error` once the node is gone and `std::invalid_argument` once it holds no animator.
 class Animator2D final {
   public:
     // A layer over the clip of the animator, which plays a clip of the skeleton of its own and mixes it over the pose by its weight, after the clip of the animator and the layers added before it. A clip of a 2D skeleton moves only the bones and slots that its tracks name, so a layer of an aim moves the arm and leaves the rest to the layers under it.
@@ -40,6 +41,12 @@ class Animator2D final {
         std::map<std::string, float, std::less<>> mask{};
         animation::Loop loop = animation::Loop::Loop;
         float speed = 1.0F;
+
+        // Whether the clip of the layer keeps step with the clip of the animator, at the same share of one pass in every update, so a run layer over a walk keeps the feet of both in step whatever their lengths.
+        bool sync = false;
+
+        // Whether a clip that plays once holds its last pose once it ends, or leaves the parts it moves to the layers under it.
+        bool holding = true;
     };
 
     // A blend node that a plugin adds to `haylen.animation.BlendNodes`, which sets the weights of the layers of the animator that it names, in their order, in every update, from the parameter of the blend that the app moves, such as a blend of walking and running by the speed of a character.
@@ -48,7 +55,7 @@ class Animator2D final {
         std::vector<std::string> layers{};
     };
 
-    // The state of the animator for the snapshots of a simulation: the clip it names, how the next clip starts, and the clip of the animator and of each layer, in their order, with the place of its player, the clip it fades from by name with the place of that player and the fade, the weight and the fade of the weight of each layer, and the parameter of its blend.
+    // The state of the animator for the snapshots of a simulation: the clip it names, how the next clip starts, whether a clip that plays once holds its last pose, and the clip of the animator and of each layer, in their order, with the place of its player, the clip it fades from by name with the place of that player and the fade with its curve, the weight and the fade of the weight of each layer, and the parameter of its blend.
     struct State {
         struct Playback {
             std::optional<ClipPlayer2D::State> player{};
@@ -56,6 +63,8 @@ class Animator2D final {
             std::optional<ClipPlayer2D::State> fadingPlayer{};
             float fade = 0.0F;
             float fadeDuration = 0.0F;
+            math::Easing::Type curve = math::Easing::Type::Linear;
+            bool sync = false;
         };
 
         struct Layer {
@@ -69,6 +78,7 @@ class Animator2D final {
 
         std::string clip{};
         ClipPlayer2D::Options options{};
+        bool holding = true;
         Playback playback{};
         std::vector<Layer> layers{};
         math::Vec2 blendParameter{};
@@ -116,6 +126,10 @@ class Animator2D final {
     [[nodiscard]] animation::Loop getLoop() const;
     void setLoop(animation::Loop value);
     [[nodiscard]] bool isFinished() const;
+
+    // Whether a clip that plays once holds its last pose once it ends, which it does by default, or lets go of the pose there, so the parts it moved go back to the rest pose under the layers.
+    [[nodiscard]] bool isHolding() const;
+    void setHolding(bool value);
 
     // The seconds of the playing clip that played since it started, as `ClipPlayer2D::getElapsed` counts them, or zero while no clip plays.
     [[nodiscard]] float getElapsed() const;
@@ -177,7 +191,7 @@ class Animator2D::StateGraphTarget final : public animation::StateGraphPlayer::T
     [[nodiscard]] float getTime() const override;
     [[nodiscard]] float getElapsed() const override;
     [[nodiscard]] float getCycleDuration() const override;
-    void play(const std::string& clip, float share, float fade) override;
+    void play(const std::string& clip, float share, const animation::StateGraph::Fade& fade) override;
 
   private:
     Animator2D animator;

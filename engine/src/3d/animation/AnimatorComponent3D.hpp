@@ -19,9 +19,11 @@
 #include "haylen/3d/animation/Track3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/animation/AnimationPlugin.hpp"
+#include "haylen/animation/StateGraph.hpp"
 #include "haylen/core/Signal.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeRegistry.hpp"
+#include "haylen/math/Easing.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec4.hpp"
 #include "haylen/nodes/Component.hpp"
@@ -105,6 +107,7 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         std::vector<std::shared_ptr<const Clip3D>> clips{};
         std::string clip{};
         ClipPlayer3D::Options options{};
+        bool holding = true;
         std::unique_ptr<ClipPlayer3D> player{};
 
         // The speed that a change of speed moves to, at a rate of speed per second, which is zero while the speed holds.
@@ -118,13 +121,15 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         std::vector<Layer> layers{};
         std::shared_ptr<Listeners> listeners = std::make_shared<Listeners>();
 
-        // The clip that the playing clip took over from in a crossfade, which plays on without reporting its events and gives way to the playing clip over the seconds of the fade, with its tracks bound to bones and to nodes.
+        // The clip that the playing clip took over from in a crossfade, which plays on without reporting its events and gives way to the playing clip over the seconds of the fade along its curve, following the share of a pass of the playing clip when the fade syncs, with its tracks bound to bones and to nodes.
         std::unique_ptr<ClipPlayer3D> fading{};
         std::vector<BoneTrack> fadingBoneTracks{};
         std::vector<NodeTrack> fadingNodeTracks{};
         std::vector<PluginTrack> fadingPluginTracks{};
         float fade = 0.0F;
         float fadeDuration = 0.0F;
+        math::Easing::Type fadeCurve = math::Easing::Type::Linear;
+        bool fadeSync = false;
 
         // The blend with its blend node, its parameter, and the weights that the blend node writes through a view of them, which the blend makes once.
         std::optional<Animator3D::Blend> blend{};
@@ -150,6 +155,12 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         void setLoop(animation::Loop value) noexcept;
         [[nodiscard]] bool isPaused() const noexcept;
         void setPaused(bool value) noexcept;
+        [[nodiscard]] bool isHolding() const noexcept {
+            return holding;
+        }
+        void setHolding(bool value) noexcept {
+            holding = value;
+        }
 
         // The clip of the name among the clips of the animator, or null.
         [[nodiscard]] std::shared_ptr<const Clip3D> findClip(std::string_view name) const noexcept;
@@ -157,8 +168,8 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         // Starts the clip that the animator names when it holds a clip of that name, binds its tracks and connects its events, or stops playing without one. It ends a crossfade.
         void start();
 
-        // Plays the clip of the name from its start, as `setClip` does, while the clip that played fades out over the seconds, or at once for zero seconds or no clip that played.
-        void crossFade(std::string name, float seconds);
+        // Plays the clip of the name from its start, as `setClip` does, while the clip that played fades out as the fade says, or at once for zero seconds or no clip that played.
+        void crossFade(std::string name, const animation::StateGraph::Fade& fade);
 
         // Gives the animator a skeleton, with a pose at its rest, or takes it away for null, and binds the tracks again.
         void setSkeleton(std::shared_ptr<const Skeleton3D> value);
@@ -200,7 +211,7 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         // Moves the speed of the playing clip toward the speed of a change by the time.
         void advanceSpeed(float deltaSeconds);
 
-        // Moves the clips of the layers and their fades by the time.
+        // Moves the clips of the layers and their fades by the time, a layer that syncs to the share of a pass of the clip of the animator.
         void advanceLayers(float deltaSeconds);
 
         // Moves the clip that fades out and its fade by the time, and lets it go once the fade ends.
@@ -217,6 +228,7 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         void checkMask(const Skeleton3D* checked, std::string_view layer, const Animator3D::Layer& settings) const;
         void connect(ClipPlayer3D& played) const;
         void bindLayer(Layer& layer) const;
+        void writeClip();
         void writeLayers();
         void writeFading();
         [[nodiscard]] float getFadingShare() const noexcept;

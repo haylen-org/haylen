@@ -30,7 +30,7 @@ class Animator2DBinding final {
     static int create(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 5> kLayerFields{"clip", "weight", "mask", "loop", "speed"};
+    static constexpr std::array<std::string_view, 7> kLayerFields{"clip", "weight", "mask", "loop", "speed", "sync", "holding"};
     static constexpr std::array<std::string_view, 1> kTargetFields{"layer"};
     static constexpr std::array<std::string_view, 2> kBlendFields{"node", "layers"};
 
@@ -46,6 +46,8 @@ class Animator2DBinding final {
     static int setSpeed(lua_State* L);
     static int getPaused(lua_State* L);
     static int setPaused(lua_State* L);
+    static int getHolding(lua_State* L);
+    static int setHolding(lua_State* L);
     static int getLoop(lua_State* L);
     static int setLoop(lua_State* L);
     static int finished(lua_State* L);

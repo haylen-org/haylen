@@ -115,6 +115,14 @@ void Animator2D::setPaused(bool value) {
     AnimatorComponent2D::find(component).entry.setPaused(value);
 }
 
+bool Animator2D::isHolding() const {
+    return AnimatorComponent2D::find(component).entry.isHolding();
+}
+
+void Animator2D::setHolding(bool value) {
+    AnimatorComponent2D::find(component).entry.setHolding(value);
+}
+
 animation::Loop Animator2D::getLoop() const {
     return AnimatorComponent2D::find(component).entry.getLoop();
 }
@@ -246,8 +254,8 @@ float Animator2D::StateGraphTarget::getCycleDuration() const {
     return played.playback.player ? played.playback.player->getClip().duration : 0.0F;
 }
 
-// The clip of the state before plays on and fades out over the fade of the transition, while the clip of the new state takes the loop mode of a state.
-void Animator2D::StateGraphTarget::play(const std::string& clip, float share, float fade) {
+// The clip of the state before plays on and fades out as the fade of the transition says, while the clip of the new state takes the loop mode of a state.
+void Animator2D::StateGraphTarget::play(const std::string& clip, float share, const animation::StateGraph::Fade& fade) {
     animator.requireClip(clip);
     AnimatorComponent2D::Entry& entry = AnimatorComponent2D::find(animator.getComponent()).entry;
     if (layer.empty()) {

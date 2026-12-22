@@ -248,7 +248,7 @@ TEST_F(Animator2DTest, MovesOnlyTheBonesOfTheMaskOfALayerAndTheSlotsOnThem) {
     EXPECT_TRUE(std::ranges::all_of(pose->getSlotPose(cape).deform, [](float offset) { return offset == 0.0F; }));
 
     Animator2D::StateGraphTarget target(animator, "hand");
-    target.play("lift", 0.0F, 0.5F);
+    target.play("lift", 0.0F, {.seconds = 0.5F});
     app.frames(15, 1.0 / 60.0);
     test::VectorExpectations::expectNear(boneOf(animator, "body").position, {0.0F, -32.0F});
     EXPECT_TRUE(std::ranges::all_of(pose->getSlotPose(cape).deform, [](float offset) { return offset == 0.0F; }));
@@ -313,6 +313,29 @@ TEST_F(Animator2DTest, CrossfadesTheTransitionsOfAStateGraph) {
     EXPECT_EQ(animator.getLoop(), animation::Loop::Loop);
 }
 
+// A fade along an easing that starts slowly gives the new clip less of the pose early on, and a clip that plays once without holding its last pose lets go of it at its end.
+TEST_F(Animator2DTest, FollowsTheCurveOfAFadeAndLetsGoOfAClipThatEndsWithoutHolding) {
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = getTree();
+    Animator2D animator = addAnimator(tree->add({.name = "Hero"}));
+    animator.setSkeleton(hero());
+    const auto graph = std::make_shared<animation::StateGraph>(animation::StateGraph::parse(core::Json::parse(R"({"parameters": {"lifting": false}, "initial": "wave", "states": {"wave": {"clip": "wave"}, "lift": {"clip": "lift"}}, "transitions": [{"from": "wave", "to": "lift", "when": "lifting", "fade": 0.5, "curve": "quadIn"}]})")));
+    animation::StateGraphPlayer player(graph, std::make_shared<Animator2D::StateGraphTarget>(animator));
+    app.frames(15, 1.0 / 60.0);
+    player.setBoolean("lifting", true);
+    player.update(0.0F);
+    app.frames(20, 1.0 / 60.0);
+    const float lift = 4.0F / 9.0F;
+    EXPECT_NEAR(boneOf(animator, "upper").rotation, kQuarterTurn - kQuarterTurn * (0.25F + 20.0F / 60.0F) * (1.0F - lift), 1e-3F);
+
+    animator.setClip("lift");
+    animator.setLoop(animation::Loop::Once);
+    app.frames(70, 1.0 / 60.0);
+    test::VectorExpectations::expectNear(boneOf(animator, "body").position, {0.0F, -42.0F});
+    animator.setHolding(false);
+    app.frames(1, 1.0 / 60.0);
+    test::VectorExpectations::expectNear(boneOf(animator, "body").position, {0.0F, -32.0F});
+}
+
 TEST_F(Animator2DTest, PlaysTheStatesOfAGraphOnALayer) {
     const std::shared_ptr<nodes2d::NodeTree2D> tree = getTree();
     Animator2D animator = addAnimator(tree->add({.name = "Hero"}), {{"clip", "wave"}});
@@ -337,7 +360,7 @@ TEST_F(Animator2DTest, UpdatesItsCrossfadesAndLayersWithoutAllocating) {
     animator.addLayer("wave", {.clip = "wave", .mask = {{"upper", 1.0F}}});
     animator.fadeLayer("wave", 0.0F, 1.0F);
     Animator2D::StateGraphTarget target(animator);
-    target.play("wave", 0.0F, 1.0F);
+    target.play("wave", 0.0F, {.seconds = 1.0F});
     tree->getComponents().run(nodes::Phase::Update, 1.0F / 60.0F);
 
     const test::AllocationTracker tracker;
@@ -361,7 +384,7 @@ TEST_F(Animator2DTest, RollsBackItsClipCrossfadeAndLayersThroughAPartOfTheSnapsh
     const auto step = [&](std::uint64_t index) {
         part.save(index);
         if (index == 3) {
-            target.play("lift", 0.0F, 0.4F);
+            target.play("lift", 0.0F, {.seconds = 0.4F});
             animator.fadeLayer("flap", 1.0F, 0.3F);
         }
 

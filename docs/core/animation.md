@@ -36,7 +36,7 @@ robot:on('event', function(event) print('3D', event.name, event.time) end)
 
 ## Loop modes and interpolations
 
-The loop mode of a clip says what it does at its ends. A clip of `'loop'` starts again from the other end, a clip of `'once'` stops at its end and reports `complete`, and a clip of `'pingPong'` turns and plays the other way. The same three names serve sprite animations, the clips of skeletons and the clips of 3D.
+The loop mode of a clip says what it does at its ends. A clip of `'loop'` starts again from the other end, a clip of `'once'` stops at its end and reports `complete`, and a clip of `'pingPong'` turns and plays the other way. The same three names serve sprite animations, the clips of skeletons and the clips of 3D. A clip of `'once'` on an animator of either dimension holds its last pose once it ends, unless `holding` of the animator, or of its layer, is `false`: then the animator lets go of the pose at the end, and the bones go back to the rest pose under the layers, as a wave that ends hands the arm back to the walk.
 
 The interpolation of a track says how a value runs from one key to the next: `'step'` holds the value, `'linear'` runs in a straight line, `'cubicSpline'` follows the tangents of the keys and `'bezier'` follows the handles of the keys. The tracks of 3D name it for each track, and the keys of a `.skeleton` file take `'step'`, `'linear'`, an easing or the four numbers of one Bezier curve, which the one solver of `math::Easing::solveCubicBezierTime` turns into time.
 
@@ -75,6 +75,26 @@ end, {owner = self})
 
 A blend space is a state that places clips at points of a vector parameter, such as the direction a character faces, and plays the clip of the point whose direction lies nearest the direction of the vector. Its points name the directions, so a character of 2D takes four or eight points, one for each way it faces, and a turret takes as many as it has clips. To avoid flicker between two points, a blend space keeps its point until the vector turns past the middle between the two points by an eighth of the angle between them. It also keeps its point while the vector is zero, so a character that stops keeps facing the same way. A change of point keeps the share of the pass that the clip reached, so the steps of a walk stay in rhythm.
 
+## Crossfades and sync
+
+A transition with a `fade` crossfades on the targets that blend clips: the clip of the state before plays on without its events and gives way to the new clip over the seconds of the fade. The `curve` of the transition, an [easing](../lua-api/tween.md#easing) such as `'sineInOut'`, shapes how the share of the new clip grows, so a fade can start slowly and settle smoothly. A transition with `sync = true` keeps two clips of one motion in step. The new clip enters at the share of one pass that the clip before reached, and the clip before follows the new clip at the same share until the fade ends. A walk of one second that turns into a run of half a second at the middle of a stride enters the run at the middle of its stride, and the feet never jump.
+
+A layer of an animator syncs the same way with `sync = true`: its clip plays at the share of one pass of the clip of the animator in every update, so a run layer that a blend raises over a walk keeps both strides together whatever their lengths. A clip that follows another moves only in an update that moves the time, so a paused animator holds both, and its events still reach the listeners in the order it passes them.
+
+```lua
+local animation = require('haylen.animation')
+
+local graph = animation.newStateGraph({
+    parameters = {speed = 0},
+    states = {walk = {clip = 'walk'}, run = {clip = 'run'}},
+    transitions = {
+        {from = 'walk', to = 'run', when = 'speed > 3', fade = 0.25, curve = 'sineInOut', sync = true},
+        {from = 'run', to = 'walk', when = 'speed <= 3', fade = 0.25, curve = 'sineInOut', sync = true},
+    },
+})
+animator:addLayer('jog', {clip = 'jog', weight = 0, sync = true})
+```
+
 ## Targets of a state graph
 
 A state graph plays on the animation objects of both dimensions, which each give the player what it needs: whether a clip exists, the time of the clip that plays, the seconds that played and the length of one pass, and a way to play a clip from a share of its pass with a fade.
@@ -83,8 +103,8 @@ A state graph plays on the animation objects of both dimensions, which each give
 | --- | --- | --- |
 | A sprite animator of 2D | Its sprite animations. | None, since frames change at once. |
 | One sprite of an animated batch of 2D | The animations of that sprite. | None. |
-| An animator of 2D, or one of its layers | Its clip, or the clip of that layer. | The `fade` of each transition crossfades. |
-| An animator of 3D | Its clips. | The `fade` of each transition crossfades, on the bones of its pose and on the nodes of its subtree. |
+| An animator of 2D, or one of its layers | Its clip, or the clip of that layer. | The `fade` of each transition crossfades along its `curve`, in step with `sync`. |
+| An animator of 3D | Its clips. | The `fade` of each transition crossfades along its `curve`, in step with `sync`, on the bones of its pose and on the nodes of its subtree. |
 
 ```lua
 local animation = require('haylen.animation')
@@ -127,7 +147,7 @@ scene.push({
 
 ## From C++
 
-The C++ types live in `haylen/animation/`, in the namespace `haylen::animation`: the enums `Loop` and `Interpolation`, the struct `Event` with its `time`, `name` and JSON `data`, the `Playhead`, the `StateGraph`, which `StateGraph::parse` reads from a JSON description, and the `StateGraphPlayer`. A player drives a `StateGraphPlayer::Target`, an interface of five methods that every animator of 2D and 3D implements in its nested `StateGraphTarget`, so a plugin that brings an animator of its own plays state graphs by implementing the same interface. The built-in plugin `AnimationPlugin` keeps the tracks and the blend nodes that plugins add through the services `haylen.animation.Tracks` and `haylen.animation.BlendNodes`, whose interfaces `TrackProvider` and `BlendNodeProvider` have no dimension, as [tracks and blend nodes of plugins](../2d/animation.md#tracks-and-blend-nodes-of-plugins) describes. The player emits `stateChanged` with the state left and the state entered, and `updating` with the seconds of each update before it reads a parameter.
+The C++ types live in `haylen/animation/`, in the namespace `haylen::animation`: the enums `Loop` and `Interpolation`, the struct `Event` with its `time`, `name` and JSON `data`, the `Playhead`, whose `follow` moves a clip to the share of a pass of another, the `StateGraph`, which `StateGraph::parse` reads from a JSON description, and the `StateGraphPlayer`. A player drives a `StateGraphPlayer::Target`, an interface of five methods that every animator of 2D and 3D implements in its nested `StateGraphTarget`, whose `play` takes the `StateGraph::Fade` of the transition with its seconds, `curve` and `sync`, so a plugin that brings an animator of its own plays state graphs by implementing the same interface. The built-in plugin `AnimationPlugin` keeps the tracks and the blend nodes that plugins add through the services `haylen.animation.Tracks` and `haylen.animation.BlendNodes`, whose interfaces `TrackProvider` and `BlendNodeProvider` have no dimension, as [tracks and blend nodes of plugins](../2d/animation.md#tracks-and-blend-nodes-of-plugins) describes. The player emits `stateChanged` with the state left and the state entered, and `updating` with the seconds of each update before it reads a parameter.
 
 ```cpp
 #include <memory>

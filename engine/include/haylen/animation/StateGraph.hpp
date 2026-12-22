@@ -11,6 +11,7 @@
 
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/math/Easing.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::animation {
@@ -74,6 +75,13 @@ class StateGraph final {
         std::size_t right = 0;
     };
 
+    // How a target that blends clips crossfades into the clip of a state: over the seconds, with the share of the new clip following the curve, and, with `sync`, with the new clip entering at the share of one pass that the clip before reached and the clip before following the new clip at the same share until the fade ends, so a walk turns into a run in step.
+    struct Fade {
+        float seconds = 0.0F;
+        math::Easing::Type curve = math::Easing::Type::Linear;
+        bool sync = false;
+    };
+
     // A transition from a state, or from any other state without one, which fires when its condition holds, which is always without a condition, and once the clip of the state has played the exit time, a share of one pass.
     struct Transition {
         std::optional<std::size_t> from;
@@ -81,7 +89,7 @@ class StateGraph final {
         std::optional<std::size_t> condition;
         std::vector<std::size_t> triggers;
         float exitTime = 0.0F;
-        float fade = 0.0F;
+        Fade fade{};
     };
 
     // Reads a description and throws `std::invalid_argument` with a sentence that names the state, the transition or the parameter at fault.

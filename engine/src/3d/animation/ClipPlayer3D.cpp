@@ -69,7 +69,26 @@ void ClipPlayer3D::update(float deltaSeconds) {
         return;
     }
 
-    const bool completes = playhead.move(deltaSeconds * playhead.getSpeed(), clip->getEvents());
+    report(playhead.move(deltaSeconds * playhead.getSpeed(), clip->getEvents()));
+}
+
+float ClipPlayer3D::getShare() const noexcept {
+    return clip->getDuration() > 0.0F ? playhead.getTime() / clip->getDuration() : 0.0F;
+}
+
+void ClipPlayer3D::follow(float share) {
+    if (emitting) {
+        throw std::logic_error("A clip player cannot follow another clip from a listener of its own events.");
+    }
+
+    if (paused) {
+        return;
+    }
+
+    report(playhead.follow(share, clip->getEvents()));
+}
+
+void ClipPlayer3D::report(bool completes) {
     resample();
     const std::span<const std::size_t> passed = playhead.getPassed();
     if (passed.empty() && !completes) {

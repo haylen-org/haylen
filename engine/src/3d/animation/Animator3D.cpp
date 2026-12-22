@@ -134,6 +134,14 @@ void Animator3D::setLoop(animation::Loop value) {
     AnimatorComponent3D::find(component).animator.setLoop(value);
 }
 
+bool Animator3D::isHolding() const {
+    return AnimatorComponent3D::find(component).animator.isHolding();
+}
+
+void Animator3D::setHolding(bool value) {
+    AnimatorComponent3D::find(component).animator.setHolding(value);
+}
+
 bool Animator3D::isFinished() const {
     const AnimatorComponent3D::Animator& animator = AnimatorComponent3D::find(component).animator;
     return animator.player && animator.player->isFinished();
@@ -247,6 +255,7 @@ void Animator3D::save(State& state) const {
     const AnimatorComponent3D::Animator& animator = AnimatorComponent3D::find(component).animator;
     state.clip = animator.clip;
     state.options = animator.options;
+    state.holding = animator.holding;
     state.player = animator.player ? std::optional(animator.player->save()) : std::nullopt;
     state.speedTarget = animator.speedTarget;
     state.speedRate = animator.speedRate;
@@ -259,6 +268,8 @@ void Animator3D::save(State& state) const {
     }
     state.fade = animator.fade;
     state.fadeDuration = animator.fadeDuration;
+    state.fadeCurve = animator.fadeCurve;
+    state.fadeSync = animator.fadeSync;
     state.layers.resize(animator.layers.size());
     for (std::size_t index = 0; index < animator.layers.size(); ++index) {
         const AnimatorComponent3D::Layer& layer = animator.layers[index];
@@ -294,6 +305,7 @@ void Animator3D::restore(const State& state) {
     }
 
     animator.options = state.options;
+    animator.holding = state.holding;
     const bool playsAnother = !animator.player || animator.player->getClip().getName() != state.clip;
     if (animator.clip != state.clip || (state.player && playsAnother)) {
         animator.clip = state.clip;
@@ -333,6 +345,7 @@ std::uint64_t Animator3D::computeStateHash() const {
     hash.mix(animator.options.paused ? 1U : 0U);
     hash.mix(animator.options.time ? 1U : 0U);
     hash.mix(std::bit_cast<std::uint32_t>(animator.options.time.value_or(0.0F)));
+    hash.mix(animator.holding ? 1U : 0U);
     hash.mix(animator.player ? 1U : 0U);
     if (animator.player) {
         animator.player->save().mix(hash);
@@ -349,11 +362,15 @@ std::uint64_t Animator3D::computeStateHash() const {
     }
     hash.mix(std::bit_cast<std::uint32_t>(animator.fade));
     hash.mix(std::bit_cast<std::uint32_t>(animator.fadeDuration));
+    hash.mix(static_cast<std::uint64_t>(animator.fadeCurve));
+    hash.mix(animator.fadeSync ? 1U : 0U);
 
     for (const AnimatorComponent3D::Layer& layer : animator.layers) {
         hash.mix(std::bit_cast<std::uint32_t>(layer.settings.weight));
         hash.mix(std::bit_cast<std::uint32_t>(layer.target));
         hash.mix(std::bit_cast<std::uint32_t>(layer.rate));
+        hash.mix(layer.settings.sync ? 1U : 0U);
+        hash.mix(layer.settings.holding ? 1U : 0U);
         hash.mix(layer.player ? 1U : 0U);
         if (layer.player) {
             layer.player->save().mix(hash);
@@ -390,8 +407,8 @@ float Animator3D::StateGraphTarget::getCycleDuration() const {
     return playing ? playing->getDuration() : 0.0F;
 }
 
-// The clip of the state before plays on and fades out over the fade of the transition, while the clip of the new state takes the loop mode of a state.
-void Animator3D::StateGraphTarget::play(const std::string& clip, float share, float fade) {
+// The clip of the state before plays on and fades out as the fade of the transition says, while the clip of the new state takes the loop mode of a state.
+void Animator3D::StateGraphTarget::play(const std::string& clip, float share, const animation::StateGraph::Fade& fade) {
     animator.requireClip(clip);
     AnimatorComponent3D::Animator& state = AnimatorComponent3D::find(animator.getComponent()).animator;
     state.crossFade(clip, fade);

@@ -213,7 +213,7 @@ float SpriteAnimator2D::StateGraphTarget::getCycleDuration() const {
     return animator->getAnimation(animator->getCurrent()).getCycleDuration();
 }
 
-void SpriteAnimator2D::StateGraphTarget::play(const std::string& clip, float share, float) {
+void SpriteAnimator2D::StateGraphTarget::play(const std::string& clip, float share, const animation::StateGraph::Fade&) {
     animator->play(clip, true);
     animator->seek(share * animator->getAnimation(clip).getCycleDuration());
 }

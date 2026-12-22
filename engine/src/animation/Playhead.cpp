@@ -108,6 +108,23 @@ bool Playhead::move(float amount, std::span<const Event> events) {
     return false;
 }
 
+// A playhead that turns at the ends reaches a time at two places of its cycle, going and coming back, and takes the nearer one.
+bool Playhead::follow(float share, std::span<const Event> events) {
+    const float target = share * duration;
+    if (loop == Loop::Once || duration == 0.0F) {
+        return move(target - phase, events);
+    }
+
+    const float period = getPeriod();
+    float amount = std::remainder(target - phase, period);
+    if (loop == Loop::PingPong) {
+        const float back = std::remainder(period - target - phase, period);
+        amount = std::fabs(back) < std::fabs(amount) ? back : amount;
+    }
+
+    return move(amount, events);
+}
+
 // A move that wraps passes the rest of the cycle, whole cycles and the start of the last one. Only the last passes report their events, and the remainder of a float division keeps the phase exact at any distance.
 void Playhead::moveForward(float amount, std::span<const Event> events) {
     const float period = getPeriod();

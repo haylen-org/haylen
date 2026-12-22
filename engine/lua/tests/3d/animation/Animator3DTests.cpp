@@ -136,6 +136,27 @@ TEST_F(Animator3DTest, ChangesItsSpeedOverSeconds) {
     EXPECT_NE(lua("animator:fadeSpeed(1, -1)").find("changes over a finite number of seconds from zero"), std::string::npos);
 }
 
+// A layer that syncs keeps to the share of a pass of the clip of the animator, and a clip of "once" lets go of the bones at its end without holding.
+TEST_F(Animator3DTest, KeepsLayersInStepAndLetsGoWithoutHolding) {
+    // clang-format off
+    fixture.runLua(R"(
+        reach = animation3d.newClip({name = 'reach', tracks = {animation3d.newTrack({target = 'Hand', property = 'position', type = 'vec3', times = {0, 0.5}, values = {0, 0, 0, 1, 0, 0}})}})
+        stride = animation3d.newClip({name = 'stride', tracks = {animation3d.newTrack({target = 'Hand', property = 'position', type = 'vec3', times = {0, 1}, values = {0, 0, 0, 1, 0, 0}})}})
+        animator.skeleton = arm
+        animator.loop = 'loop'
+        animator:addClip(reach)
+        animator:addClip(stride)
+        animator.clip = 'stride'
+        animator:addLayer('reach', {clip = 'reach', sync = true})
+    )");
+    // clang-format on
+    fixture.frames(24);
+    EXPECT_EQ(lua("return string.format('%.2f', animator:modelMatrix('Hand'):translation().x)"), "0.40");
+    EXPECT_EQ(lua("animator:removeLayer('reach') animator.loop = 'once' animator.holding = false return tostring(animator.holding)"), "false");
+    fixture.frames(60);
+    EXPECT_EQ(lua("return string.format('%s %.2f', tostring(animator.finished), animator:modelMatrix('Hand'):translation().x)"), "true 0.00");
+}
+
 // A script node blends layers by the weights that its function returns once in every frame, as a list or as the share of the second of two inputs, until its owner ends.
 TEST_F(Animator3DTest, BlendsLayersByTheWeightsOfScriptNodes) {
     // clang-format off

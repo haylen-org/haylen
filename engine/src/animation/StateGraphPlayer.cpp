@@ -29,7 +29,7 @@ StateGraphPlayer::StateGraphPlayer(std::shared_ptr<const StateGraph> stateGraph,
         point = graph->pickPoint(start, values, 0);
     }
 
-    playState(false, 0.0F);
+    playState(false, {});
 }
 
 const StateGraph::Parameter& StateGraphPlayer::find(std::string_view name, StateGraph::Kind kind) const {
@@ -76,7 +76,7 @@ math::Vec2 StateGraphPlayer::getVector(std::string_view name) const {
     return {values[slot], values[slot + 1]};
 }
 
-void StateGraphPlayer::playState(bool keepTime, float fade) {
+void StateGraphPlayer::playState(bool keepTime, const StateGraph::Fade& fade) {
     const float cycle = keepTime ? target->getCycleDuration() : 0.0F;
     const float share = cycle > 0.0F ? target->getTime() / cycle : 0.0F;
     const StateGraph::State& state = graph->getStates()[current];
@@ -90,8 +90,8 @@ void StateGraphPlayer::playState(bool keepTime, float fade) {
     target->play(playing, share, fade);
 }
 
-// A blend space starts at the point that lies nearest the direction the player faced in the state before, until its vector turns it.
-void StateGraphPlayer::enterState(std::size_t state, float fade) {
+// A blend space starts at the point that lies nearest the direction the player faced in the state before, until its vector turns it, and a fade that syncs starts the clip at the share of a pass the clip before reached.
+void StateGraphPlayer::enterState(std::size_t state, const StateGraph::Fade& fade) {
     const std::string from = getState();
     current = state;
     stateTime = 0.0F;
@@ -100,7 +100,7 @@ void StateGraphPlayer::enterState(std::size_t state, float fade) {
         point = graph->pickPoint(entered, values, StateGraph::nearestPoint(entered, facing));
     }
 
-    playState(false, fade);
+    playState(fade.sync, fade);
     stateChanged.emit(from, entered.name);
 }
 
@@ -110,7 +110,7 @@ void StateGraphPlayer::enter(std::string_view state) {
         throw std::invalid_argument("The state graph has no state \"" + std::string(state) + "\".");
     }
 
-    enterState(*found, 0.0F);
+    enterState(*found, {});
 }
 
 void StateGraphPlayer::update(float deltaSeconds) {
@@ -121,7 +121,7 @@ void StateGraphPlayer::update(float deltaSeconds) {
         const std::size_t picked = graph->pickPoint(state, values, point);
         if (picked != point) {
             point = picked;
-            playState(true, 0.0F);
+            playState(true, {});
         }
     }
 

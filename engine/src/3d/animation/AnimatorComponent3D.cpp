@@ -32,6 +32,7 @@ void AnimatorComponent3D::Animator::describe(core::TypeBuilder<Animator>& type) 
     type.property<&Animator::getSpeed, &Animator::setSpeed>("speed", saved);
     type.property<&Animator::getLoop, &Animator::setLoop>("loop", saved);
     type.property<&Animator::isPaused, &Animator::setPaused>("paused", saved);
+    type.property<&Animator::isHolding, &Animator::setHolding>("holding", saved);
 }
 
 AnimatorComponent3D::Target AnimatorComponent3D::find(const nodes::Component& component) {
@@ -94,6 +95,7 @@ void AnimatorComponent3D::Pool::copy(std::size_t index, const nodes::Node& node)
     animator->clips = source.clips;
     animator->clip = source.clip;
     animator->options = source.options;
+    animator->holding = source.holding;
     if (source.player) {
         animator->options = {.loop = source.player->getLoop(), .speed = source.player->getSpeed(), .paused = source.player->isPaused(), .time = source.player->getTime()};
     }
@@ -300,9 +302,9 @@ void AnimatorComponent3D::Animator::start() {
 }
 
 // The clip that played goes on from its time in a player of its own, which no listener hears, and the way it played carries over to the new clip as `start` carries it.
-void AnimatorComponent3D::Animator::crossFade(std::string name, float seconds) {
+void AnimatorComponent3D::Animator::crossFade(std::string name, const animation::StateGraph::Fade& with) {
     std::unique_ptr<ClipPlayer3D> leaving;
-    if (seconds > 0.0F && player) {
+    if (with.seconds > 0.0F && player) {
         leaving = std::make_unique<ClipPlayer3D>(player->getClipPointer(), ClipPlayer3D::Options{.loop = player->getLoop(), .speed = player->getSpeed(), .paused = player->isPaused(), .time = player->getTime()});
     }
 
@@ -313,7 +315,9 @@ void AnimatorComponent3D::Animator::crossFade(std::string name, float seconds) {
 
     fading = std::move(leaving);
     fade = 0.0F;
-    fadeDuration = seconds;
+    fadeDuration = with.seconds;
+    fadeCurve = with.curve;
+    fadeSync = with.sync;
     bindTracks(fading->getClip(), fadingBoneTracks, fadingNodeTracks, fadingPluginTracks);
     matchFading();
 }
@@ -439,10 +443,13 @@ void AnimatorComponent3D::Animator::advanceSpeed(float deltaSeconds) {
     player->setSpeed(moved);
 }
 
+// A clip that follows another moves only in an update that moves the time, so a held animator holds both.
 void AnimatorComponent3D::Animator::advanceLayers(float deltaSeconds) {
     const float step = isHeld() ? 0.0F : deltaSeconds;
     for (Layer& layer : layers) {
-        if (layer.player) {
+        if (layer.player && layer.settings.sync && player && step > 0.0F) {
+            layer.player->follow(player->getShare());
+        } else if (layer.player) {
             layer.player->update(step);
         }
 
@@ -461,7 +468,12 @@ void AnimatorComponent3D::Animator::advanceFade(float deltaSeconds) {
     }
 
     const float step = isHeld() ? 0.0F : deltaSeconds;
-    fading->update(step);
+    if (fadeSync && step > 0.0F) {
+        fading->follow(player->getShare());
+    } else {
+        fading->update(step);
+    }
+
     fade += step;
     if (fade >= fadeDuration) {
         fading.reset();
@@ -476,6 +488,8 @@ void AnimatorComponent3D::Animator::advanceFade(float deltaSeconds) {
 void AnimatorComponent3D::Animator::restoreFade(const Animator3D::State& state) {
     fade = state.fade;
     fadeDuration = state.fadeDuration;
+    fadeCurve = state.fadeCurve;
+    fadeSync = state.fadeSync;
     if (!state.player || !state.fadingPlayer) {
         fading.reset();
         fadingBoneTracks.clear();
@@ -675,10 +689,20 @@ std::optional<AnimatorComponent3D::Part> AnimatorComponent3D::Animator::partOf(c
     return std::nullopt;
 }
 
-// The bones start each update from their rest pose, so a bone that no clip moves stands at its rest and an additive layer adds to it once.
+// The bones start each update from their rest pose, so a bone that no clip moves stands at its rest and an additive layer adds to it once, and a clip that played once to its end without holding its last pose leaves them there.
 void AnimatorComponent3D::Animator::writeBones() {
     pose->setRest();
-    const std::span<const float> values = player ? player->getValues() : std::span<const float>();
+    if (player && (holding || !player->isFinished())) {
+        writeClip();
+        writeFading();
+    }
+
+    writeLayers();
+    pose->computeModelMatrices();
+}
+
+void AnimatorComponent3D::Animator::writeClip() {
+    const std::span<const float> values = player->getValues();
     const std::span<math::Transform3D> local = pose->getLocalTransforms();
     for (const BoneTrack& track : boneTracks) {
         const float* value = values.data() + track.offset;
@@ -695,14 +719,10 @@ void AnimatorComponent3D::Animator::writeBones() {
             break;
         }
     }
-
-    writeFading();
-    writeLayers();
-    pose->computeModelMatrices();
 }
 
 float AnimatorComponent3D::Animator::getFadingShare() const noexcept {
-    return fadeDuration > 0.0F ? 1.0F - std::min(1.0F, fade / fadeDuration) : 0.0F;
+    return fadeDuration > 0.0F ? 1.0F - math::Easing::apply(fadeCurve, std::min(1.0F, fade / fadeDuration)) : 0.0F;
 }
 
 // The clip that fades out moves each bone it holds from the value of the playing clip toward its own by the share of the fade that is left, as an override layer does.
@@ -734,7 +754,7 @@ void AnimatorComponent3D::Animator::writeFading() {
 void AnimatorComponent3D::Animator::writeLayers() {
     const std::span<math::Transform3D> local = pose->getLocalTransforms();
     for (const Layer& layer : layers) {
-        if (!layer.player || layer.settings.weight <= 0.0F) {
+        if (!layer.player || layer.settings.weight <= 0.0F || (!layer.settings.holding && layer.player->isFinished())) {
             continue;
         }
 

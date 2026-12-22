@@ -290,7 +290,7 @@ StateGraph StateGraph::parse(const core::Json& description) {
         }
 
         for (const auto& [key, field] : entry.items()) {
-            if (key != "from" && key != "to" && key != "when" && key != "exitTime" && key != "atEnd" && key != "fade") {
+            if (key != "from" && key != "to" && key != "when" && key != "exitTime" && key != "atEnd" && key != "fade" && key != "curve" && key != "sync") {
                 throw std::invalid_argument("The transition " + std::to_string(number) + " has the unknown key \"" + key + "\".");
             }
         }
@@ -319,10 +319,26 @@ StateGraph StateGraph::parse(const core::Json& description) {
         }
 
         transition.exitTime = entry.value("atEnd", false) ? 1.0F : core::JsonNumber::toFloat(entry, "exitTime", 0.0F);
-        transition.fade = core::JsonNumber::toFloat(entry, "fade", 0.0F);
-        if (!(transition.exitTime >= 0.0F && transition.fade >= 0.0F)) {
+        transition.fade.seconds = core::JsonNumber::toFloat(entry, "fade", 0.0F);
+        if (!(transition.exitTime >= 0.0F && transition.fade.seconds >= 0.0F)) {
             throw std::invalid_argument("The transition " + std::to_string(number) + " needs an exit time and a fade of at least 0.");
         }
+
+        if (entry.contains("curve")) {
+            const core::Json& curve = entry.at("curve");
+            const std::optional<math::Easing::Type> eased = curve.is_string() ? core::EnumNames<math::Easing::Type>::fromName(curve.get_ref<const std::string&>()) : std::nullopt;
+            if (!eased) {
+                throw std::invalid_argument("The transition " + std::to_string(number) + " needs a \"curve\" that names an easing, such as \"sineInOut\".");
+            }
+
+            transition.fade.curve = *eased;
+        }
+
+        if (entry.contains("sync") && !entry.at("sync").is_boolean()) {
+            throw std::invalid_argument("The transition " + std::to_string(number) + " needs a \"sync\" of true or false.");
+        }
+
+        transition.fade.sync = entry.value("sync", false);
 
         graph.transitions.push_back(std::move(transition));
     }

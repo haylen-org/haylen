@@ -68,6 +68,9 @@ class Playhead final {
     // Moves the time by `amount` and keeps the indices of the events it passes, which `getPassed` returns until the next move. Returns whether a playhead of `Loop::Once` reached its end with this move. Allocates nothing once the events of one move fit what earlier moves held.
     [[nodiscard]] bool move(float amount, std::span<const Event> events);
 
+    // Moves the time to a share of one pass, from 0 to 1, by the shorter way, around an end for a playhead that loops and through a turn for one that turns at the ends, keeping the events it passes as `move` does, so a clip follows another clip at the same share of a pass. Returns what `move` returns.
+    [[nodiscard]] bool follow(float share, std::span<const Event> events);
+
     [[nodiscard]] State save() const noexcept;
 
     // Takes back a state that `save` copied, without passing the events between, so the next move finds the events as the saved playhead would.

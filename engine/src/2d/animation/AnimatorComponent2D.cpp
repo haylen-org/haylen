@@ -27,6 +27,7 @@ void AnimatorComponent2D::Entry::describe(core::TypeBuilder<Entry>& type) {
     type.property<&Entry::getSpeed, &Entry::setSpeed>("speed", saved);
     type.property<&Entry::getLoop, &Entry::setLoop>("loop", saved);
     type.property<&Entry::isPaused, &Entry::setPaused>("paused", saved);
+    type.property<&Entry::isHolding, &Entry::setHolding>("holding", saved);
 }
 
 AnimatorComponent2D::Target AnimatorComponent2D::find(const nodes::Component& component) {
@@ -60,7 +61,7 @@ void AnimatorComponent2D::deliverEvents() const {
 }
 
 float AnimatorComponent2D::Playback::getMix() const noexcept {
-    return fading && fadeDuration > 0.0F ? std::min(1.0F, fade / fadeDuration) : 1.0F;
+    return fading && fadeDuration > 0.0F ? math::Easing::apply(curve, std::min(1.0F, fade / fadeDuration)) : 1.0F;
 }
 
 void AnimatorComponent2D::Playback::stop() noexcept {
@@ -68,6 +69,8 @@ void AnimatorComponent2D::Playback::stop() noexcept {
     fading.reset();
     fade = 0.0F;
     fadeDuration = 0.0F;
+    curve = math::Easing::Type::Linear;
+    sync = false;
 }
 
 void AnimatorComponent2D::Playback::save(Animator2D::State::Playback& saved) const {
@@ -82,6 +85,8 @@ void AnimatorComponent2D::Playback::save(Animator2D::State::Playback& saved) con
 
     saved.fade = fade;
     saved.fadeDuration = fadeDuration;
+    saved.curve = curve;
+    saved.sync = sync;
 }
 
 void AnimatorComponent2D::Playback::restore(const Animator2D::State::Playback& saved, const std::shared_ptr<const Skeleton2D>& skeleton) {
@@ -93,6 +98,8 @@ void AnimatorComponent2D::Playback::restore(const Animator2D::State::Playback& s
     player->restore(*saved.player);
     fade = saved.fade;
     fadeDuration = saved.fadeDuration;
+    curve = saved.curve;
+    sync = saved.sync;
     if (!saved.fadingPlayer) {
         fading.reset();
         return;
@@ -120,6 +127,8 @@ void AnimatorComponent2D::Playback::mix(core::Fnv1a<std::uint64_t>& hash) const 
 
     hash.mix(std::bit_cast<std::uint32_t>(fade));
     hash.mix(std::bit_cast<std::uint32_t>(fadeDuration));
+    hash.mix(static_cast<std::uint64_t>(curve));
+    hash.mix(sync ? 1U : 0U);
 }
 
 AnimatorComponent2D::Pool::~Pool() {
@@ -151,6 +160,7 @@ void AnimatorComponent2D::Pool::copy(std::size_t index, const nodes::Node& node)
     entry->animation = &animation;
     entry->clip = source.clip;
     entry->options = source.options;
+    entry->holding = source.holding;
     if (source.playback.player) {
         const ClipPlayer2D& played = *source.playback.player;
         entry->options = {.loop = played.getLoop(), .speed = played.getSpeed(), .paused = played.isPaused(), .time = played.getTime()};
@@ -303,9 +313,9 @@ void AnimatorComponent2D::Entry::start() {
 }
 
 // The clip that played goes on from its time in a player of its own, and the way it played carries over to the new clip as `start` carries it.
-void AnimatorComponent2D::Entry::crossFade(std::string name, float seconds) {
+void AnimatorComponent2D::Entry::crossFade(std::string name, const animation::StateGraph::Fade& fade) {
     std::unique_ptr<ClipPlayer2D> leaving;
-    if (seconds > 0.0F && playback.player) {
+    if (fade.seconds > 0.0F && playback.player) {
         const ClipPlayer2D& played = *playback.player;
         leaving = std::make_unique<ClipPlayer2D>(played.getSkeleton(), played.getClip().name, ClipPlayer2D::Options{.loop = played.getLoop(), .speed = played.getSpeed(), .paused = played.isPaused(), .time = played.getTime()});
     }
@@ -316,7 +326,9 @@ void AnimatorComponent2D::Entry::crossFade(std::string name, float seconds) {
     }
 
     playback.fading = std::move(leaving);
-    playback.fadeDuration = seconds;
+    playback.fadeDuration = fade.seconds;
+    playback.curve = fade.curve;
+    playback.sync = fade.sync;
 }
 
 // The tracks and the masks of the layers are found before anything changes, so a skeleton that keys a track that no plugin added or lacks a bone that a mask names leaves the animator as it was.
@@ -454,9 +466,9 @@ void AnimatorComponent2D::Entry::startLayer(Layer& layer) {
     layer.playback.player = std::make_unique<ClipPlayer2D>(skeleton, layer.settings.clip, ClipPlayer2D::Options{.loop = layer.settings.loop, .speed = layer.settings.speed});
 }
 
-void AnimatorComponent2D::Entry::crossFadeLayer(Layer& layer, std::string name, float seconds) {
+void AnimatorComponent2D::Entry::crossFadeLayer(Layer& layer, std::string name, const animation::StateGraph::Fade& fade) {
     std::unique_ptr<ClipPlayer2D> leaving;
-    if (seconds > 0.0F && layer.playback.player) {
+    if (fade.seconds > 0.0F && layer.playback.player) {
         const ClipPlayer2D& played = *layer.playback.player;
         leaving = std::make_unique<ClipPlayer2D>(played.getSkeleton(), played.getClip().name, ClipPlayer2D::Options{.loop = played.getLoop(), .speed = played.getSpeed(), .time = played.getTime()});
     }
@@ -468,7 +480,9 @@ void AnimatorComponent2D::Entry::crossFadeLayer(Layer& layer, std::string name, 
     }
 
     layer.playback.fading = std::move(leaving);
-    layer.playback.fadeDuration = seconds;
+    layer.playback.fadeDuration = fade.seconds;
+    layer.playback.curve = fade.curve;
+    layer.playback.sync = fade.sync;
 }
 
 AnimatorComponent2D::Layer* AnimatorComponent2D::Entry::findLayer(std::string_view name) noexcept {
@@ -495,9 +509,9 @@ bool AnimatorComponent2D::Entry::isHeld() const noexcept {
 
 void AnimatorComponent2D::Entry::advance(float deltaSeconds) {
     const float step = isHeld() ? 0.0F : deltaSeconds;
-    advancePlayback(playback, step);
+    advancePlayback(playback, step, nullptr);
     for (Layer& layer : layers) {
-        advancePlayback(layer.playback, step);
+        advancePlayback(layer.playback, step, layer.settings.sync ? playback.player.get() : nullptr);
         float& weight = layer.settings.weight;
         if (weight < layer.target) {
             weight = std::min(layer.target, weight + layer.rate * step);
@@ -511,13 +525,13 @@ void AnimatorComponent2D::Entry::advance(float deltaSeconds) {
     }
 }
 
-// The events point into the clips of the skeleton, which each pending event keeps alive until its delivery.
-void AnimatorComponent2D::Entry::advancePlayback(Playback& played, float step) {
+// The events point into the clips of the skeleton, which each pending event keeps alive until its delivery. A clip that follows another moves only in an update that moves the time, so a held animator holds both.
+void AnimatorComponent2D::Entry::advancePlayback(Playback& played, float step, const ClipPlayer2D* leader) {
     if (!played.player) {
         return;
     }
 
-    const bool completes = played.player->advance(step);
+    const bool completes = leader != nullptr && step > 0.0F ? played.player->follow(leader->getShare()) : played.player->advance(step);
     const Clip2D& playing = played.player->getClip();
     for (const std::size_t event : played.player->getPassed()) {
         queue->pending.push_back({.listeners = listeners, .skeleton = skeleton, .clip = &playing, .event = &playing.events[event]});
@@ -530,21 +544,28 @@ void AnimatorComponent2D::Entry::advancePlayback(Playback& played, float step) {
         return;
     }
 
-    (void)played.fading->advance(step);
+    if (played.sync && step > 0.0F) {
+        (void)played.fading->follow(played.player->getShare());
+    } else {
+        (void)played.fading->advance(step);
+    }
+
     played.fade += step;
     if (played.fade >= played.fadeDuration) {
         played.fading.reset();
         played.fade = 0.0F;
         played.fadeDuration = 0.0F;
+        played.curve = math::Easing::Type::Linear;
+        played.sync = false;
     }
 }
 
 void AnimatorComponent2D::Entry::sample() {
     pose->setRest();
-    samplePlayback(playback, 1.0F, {});
+    samplePlayback(playback, 1.0F, {}, holding);
     for (const Layer& layer : layers) {
         if (layer.settings.weight > 0.0F) {
-            samplePlayback(layer.playback, layer.settings.weight, layer.mask);
+            samplePlayback(layer.playback, layer.settings.weight, layer.mask, layer.settings.holding);
         }
     }
 
@@ -553,8 +574,8 @@ void AnimatorComponent2D::Entry::sample() {
 }
 
 // A clip that crossfades samples both clips over the pose before it, and the pose becomes their blend by the share of the fade, mixed in by the weight and the mask of the layer.
-void AnimatorComponent2D::Entry::samplePlayback(const Playback& played, float weight, const BoneMask2D& mask) {
-    if (!played.player) {
+void AnimatorComponent2D::Entry::samplePlayback(const Playback& played, float weight, const BoneMask2D& mask, bool holds) {
+    if (!played.player || (!holds && played.player->isFinished())) {
         return;
     }
 
@@ -575,6 +596,7 @@ void AnimatorComponent2D::Entry::samplePlayback(const Playback& played, float we
 void AnimatorComponent2D::Entry::save(Animator2D::State& state) const {
     state.clip = clip;
     state.options = options;
+    state.holding = holding;
     state.blendParameter = blendParameter;
     playback.save(state.playback);
     state.layers.resize(layers.size());
@@ -608,6 +630,7 @@ void AnimatorComponent2D::Entry::restore(const Animator2D::State& state) {
         start();
     }
     options = state.options;
+    holding = state.holding;
     blendParameter = state.blendParameter;
     playback.restore(state.playback, skeleton);
 
@@ -650,6 +673,7 @@ std::uint64_t AnimatorComponent2D::Entry::computeStateHash() const noexcept {
     hash.mix(options.paused ? 1U : 0U);
     hash.mix(options.time ? 1U : 0U);
     hash.mix(std::bit_cast<std::uint32_t>(options.time.value_or(0.0F)));
+    hash.mix(holding ? 1U : 0U);
     hash.mix(std::bit_cast<std::uint32_t>(blendParameter.x));
     hash.mix(std::bit_cast<std::uint32_t>(blendParameter.y));
     playback.mix(hash);
@@ -659,6 +683,8 @@ std::uint64_t AnimatorComponent2D::Entry::computeStateHash() const noexcept {
         hash.mix(std::bit_cast<std::uint32_t>(layer.settings.weight));
         hash.mix(std::bit_cast<std::uint32_t>(layer.target));
         hash.mix(std::bit_cast<std::uint32_t>(layer.rate));
+        hash.mix(layer.settings.sync ? 1U : 0U);
+        hash.mix(layer.settings.holding ? 1U : 0U);
         layer.playback.mix(hash);
     }
 

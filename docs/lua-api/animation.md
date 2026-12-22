@@ -70,7 +70,7 @@ A state graph description is a table, or a JSON file with the same keys, that [`
 | `parameters` | Parameters by name with their starting value: a number, a boolean, `'trigger'`, or a vector such as `{0, 1}`. |
 | `states` | States by name, where no state takes the name `'any'`. Each has `clip`, the clip it plays, or the `points` of a blend space, a list of two points or more that each have `clip` and `at`, a vector that points away from zero, with `by`, the vector parameter whose direction picks the point. |
 | `initial` | The state a player starts in, or the first state by name without one. |
-| `transitions` | A list of transitions, tried in order. Each has `to`, the state it enters, `from`, a state or `'any'` (the default) for every other state, `when`, a condition, `exitTime`, the share of one pass of the clip of the state that must have played (`0` by default), `atEnd = true`, which is an exit time of 1, and `fade`, the seconds a target that blends clips crossfades. |
+| `transitions` | A list of transitions, tried in order. Each has `to`, the state it enters, `from`, a state or `'any'` (the default) for every other state, `when`, a condition, `exitTime`, the share of one pass of the clip of the state that must have played (`0` by default), `atEnd = true`, which is an exit time of 1, `fade`, the seconds a target that blends clips crossfades, `curve`, the [easing](tween.md#easing) that the share of the new clip follows through the fade (`'linear'` by default), and `sync`, which starts the new clip at the share of one pass that the clip before reached and keeps the clip before at the share of the new one until the fade ends, so a walk turns into a run in step (`false` by default). |
 
 A condition compares parameters and numbers with `==`, `~=` (or `!=`), `<`, `<=`, `>` and `>=`. It reads a boolean or a trigger alone, reads the parts of a vector as `name.x` and `name.y`, takes the words `true` and `false`, and joins terms with `and`, `or`, `not` and parentheses, such as `'speed > 0.1 and not crouching'`.
 
@@ -87,6 +87,7 @@ A description with a mistake raises one of these errors, where `<n>` is the numb
 - `The transition <n> must be an object with "from" and "to".` and `The transition <n> has the unknown key "<key>".`
 - `The transition <n> starts from the unknown state "<name>".` and `The transition <n> goes to the unknown state "<name>".`
 - `The transition <n> needs an exit time and a fade of at least 0.`
+- `The transition <n> needs a "curve" that names an easing, such as "sineInOut".` and `The transition <n> needs a "sync" of true or false.`
 - `The condition "<text>" of the transition <n> <problem>.`, where `<problem>` is `ends too early`, `misses a closing parenthesis`, `has an unexpected "<text>"`, `has a number it cannot read, "<text>"`, `names the unknown parameter "<name>"`, `reads the vector "<name>" without ".x" or ".y"` or `reads a component of "<name>", which is no vector`.
 
 ```json
@@ -119,7 +120,7 @@ local graph = animation.newStateGraph({
     states = {idle = {clip = 'idle'}, run = {clip = 'run'}, jump = {clip = 'jump'}},
     initial = 'idle',
     transitions = {
-        {from = 'idle', to = 'run', when = 'speed > 0.1'},
+        {from = 'idle', to = 'run', when = 'speed > 0.1', fade = 0.2, curve = 'sineInOut', sync = true},
         {from = 'run', to = 'idle', when = 'speed <= 0.1'},
         {to = 'jump', when = 'jump'},
         {from = 'jump', to = 'idle', atEnd = true, fade = 0.1},

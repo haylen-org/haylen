@@ -9,6 +9,7 @@
 #include "haylen/animation/StateGraph.hpp"
 #include "haylen/animation/StateGraphPlayer.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/math/Easing.hpp"
 
 namespace haylen::animation {
 
@@ -20,7 +21,7 @@ class StateGraphPlayerTest : public ::testing::Test {
         struct Play {
             std::string clip;
             float share = 0.0F;
-            float fade = 0.0F;
+            StateGraph::Fade fade{};
         };
 
         [[nodiscard]] bool hasClip(std::string_view name) const override {
@@ -35,7 +36,7 @@ class StateGraphPlayerTest : public ::testing::Test {
         [[nodiscard]] float getCycleDuration() const override {
             return 1.0F;
         }
-        void play(const std::string& clip, float share, float fade) override {
+        void play(const std::string& clip, float share, const StateGraph::Fade& fade) override {
             plays.push_back({.clip = clip, .share = share, .fade = fade});
             time = share;
             elapsed = 0.0F;
@@ -95,7 +96,30 @@ TEST_F(StateGraphPlayerTest, WaitsForTheExitTimeOfAClipThatLoops) {
     target->advance(0.2F);
     player.update(0.2F);
     EXPECT_EQ(player.getState(), "rest");
-    EXPECT_FLOAT_EQ(target->plays.back().fade, 0.2F);
+    EXPECT_FLOAT_EQ(target->plays.back().fade.seconds, 0.2F);
+}
+
+TEST_F(StateGraphPlayerTest, HandsTheTargetTheCurveOfAFadeAndEntersAtTheShareOfAFadeThatSyncs) {
+    const std::shared_ptr<const StateGraph> graph = parse(R"({"parameters": {"speed": 0}, "states": {"walk": {"clip": "walk"}, "run": {"clip": "run"}}, "initial": "walk", "transitions": [{"from": "walk", "to": "run", "when": "speed > 2", "fade": 0.3, "curve": "sineInOut", "sync": true}, {"from": "run", "to": "walk", "when": "speed <= 2", "fade": 0.3}]})");
+    const auto target = std::make_shared<RecordingTarget>();
+    StateGraphPlayer player(graph, target);
+
+    // The run enters at the share of a pass the walk reached, with the curve of its fade.
+    target->advance(0.4F);
+    player.setNumber("speed", 3.0F);
+    player.update(0.4F);
+    EXPECT_EQ(target->plays.back().clip, "run");
+    EXPECT_FLOAT_EQ(target->plays.back().share, 0.4F);
+    EXPECT_EQ(target->plays.back().fade.curve, math::Easing::Type::SineInOut);
+    EXPECT_TRUE(target->plays.back().fade.sync);
+
+    // A fade that does not sync starts its clip from the start, along a straight line.
+    target->advance(0.3F);
+    player.setNumber("speed", 1.0F);
+    player.update(0.3F);
+    EXPECT_FLOAT_EQ(target->plays.back().share, 0.0F);
+    EXPECT_EQ(target->plays.back().fade.curve, math::Easing::Type::Linear);
+    EXPECT_FALSE(target->plays.back().fade.sync);
 }
 
 TEST_F(StateGraphPlayerTest, ExplainsBadGraphsAndTargets) {
@@ -114,6 +138,8 @@ TEST_F(StateGraphPlayerTest, ExplainsBadGraphsAndTargets) {
     EXPECT_EQ(error(R"({"states": {"any": {"clip": "idle"}}})"), "No state takes the name \"any\", since a transition from \"any\" leaves every other state.");
     EXPECT_EQ(error(R"({"parameters": {"speed": 0}, "states": {"walk": {"by": "speed", "points": []}}})"), "The blend space of the state \"walk\" needs \"by\", the name of a vector parameter.");
     EXPECT_EQ(error(R"({"parameters": {"move": [0, 0]}, "states": {"walk": {"by": "move", "points": [{"clip": "a", "at": [1, 0]}]}}})"), "The blend space of the state \"walk\" needs a list of two points or more in \"points\".");
+    EXPECT_EQ(error(R"({"states": {"idle": {"clip": "idle"}}, "transitions": [{"to": "idle", "curve": "wobbly"}]})"), "The transition 1 needs a \"curve\" that names an easing, such as \"sineInOut\".");
+    EXPECT_EQ(error(R"({"states": {"idle": {"clip": "idle"}}, "transitions": [{"to": "idle", "sync": 1}]})"), "The transition 1 needs a \"sync\" of true or false.");
     EXPECT_EQ(error(R"({"parameters": {"move": [0, 0]}, "states": {"walk": {"by": "move", "points": [{"clip": "a", "at": [1, 0]}, {"clip": "b", "at": [0, 0]}]}}})"), "The point 2 of the state \"walk\" needs a \"clip\" and \"at\", a vector of two numbers that points away from zero, since a blend space picks its points by their directions.");
 
     const std::shared_ptr<const StateGraph> graph = parse(R"({"states": {"idle": {"clip": "missing"}}})");

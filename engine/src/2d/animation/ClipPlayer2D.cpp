@@ -57,6 +57,14 @@ bool ClipPlayer2D::advance(float deltaSeconds) {
     return !paused && playhead.move(deltaSeconds * playhead.getSpeed(), clip->events);
 }
 
+float ClipPlayer2D::getShare() const noexcept {
+    return clip->duration > 0.0F ? playhead.getTime() / clip->duration : 0.0F;
+}
+
+bool ClipPlayer2D::follow(float share) {
+    return !paused && playhead.follow(share, clip->events);
+}
+
 void ClipPlayer2D::update(float deltaSeconds) {
     if (emitting) {
         throw std::logic_error("A clip player cannot update from a listener of its own events.");

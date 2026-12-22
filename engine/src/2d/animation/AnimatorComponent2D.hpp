@@ -18,10 +18,12 @@
 #include "haylen/2d/animation/Pose2D.hpp"
 #include "haylen/2d/animation/Skeleton2D.hpp"
 #include "haylen/animation/AnimationPlugin.hpp"
+#include "haylen/animation/StateGraph.hpp"
 #include "haylen/core/Fnv1a.hpp"
 #include "haylen/core/Signal.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeRegistry.hpp"
+#include "haylen/math/Easing.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/ComponentPool.hpp"
@@ -58,14 +60,16 @@ class AnimatorComponent2D final : public nodes::ComponentType {
         std::vector<Pending> delivering;
     };
 
-    // A clip that plays, with the clip it took over from in a crossfade, which plays on without reporting its events and gives way to it over the seconds of the fade.
+    // A clip that plays, with the clip it took over from in a crossfade, which plays on without reporting its events and gives way to it over the seconds of the fade along the curve, following the share of a pass of the playing clip when the fade syncs.
     struct Playback {
         std::unique_ptr<ClipPlayer2D> player{};
         std::unique_ptr<ClipPlayer2D> fading{};
         float fade = 0.0F;
         float fadeDuration = 0.0F;
+        math::Easing::Type curve = math::Easing::Type::Linear;
+        bool sync = false;
 
-        // The share of the playing clip in the crossfade, 1 without a clip that fades out.
+        // The share of the playing clip in the crossfade along its curve, 1 without a clip that fades out.
         [[nodiscard]] float getMix() const noexcept;
         void stop() noexcept;
 
@@ -94,6 +98,7 @@ class AnimatorComponent2D final : public nodes::ComponentType {
         const animation::AnimationPlugin* animation = nullptr;
         std::string clip{};
         ClipPlayer2D::Options options{};
+        bool holding = true;
         Playback playback{};
         std::shared_ptr<const Skeleton2D> skeleton{};
         std::shared_ptr<Pose2D> pose{};
@@ -131,6 +136,12 @@ class AnimatorComponent2D final : public nodes::ComponentType {
         void setLoop(animation::Loop value) noexcept;
         [[nodiscard]] bool isPaused() const noexcept;
         void setPaused(bool value) noexcept;
+        [[nodiscard]] bool isHolding() const noexcept {
+            return holding;
+        }
+        void setHolding(bool value) noexcept {
+            holding = value;
+        }
 
         // Whether the skeleton holds a clip of the name.
         [[nodiscard]] bool hasClip(std::string_view name) const noexcept;
@@ -138,8 +149,8 @@ class AnimatorComponent2D final : public nodes::ComponentType {
         // Starts the clip that the animator names when its skeleton holds a clip of that name, or stops playing without one. It ends a crossfade.
         void start();
 
-        // Plays the clip of the name from its start, as `setClip` does, while the clip that played fades out over the seconds, or at once for zero seconds or no clip that played.
-        void crossFade(std::string name, float seconds);
+        // Plays the clip of the name from its start, as `setClip` does, while the clip that played fades out as the fade says, or at once for zero seconds or no clip that played.
+        void crossFade(std::string name, const animation::StateGraph::Fade& fade);
 
         // Gives the animator a skeleton, with a new pose at its rest and the tracks of its channels, or takes it away for null, and starts its clip and the clips of its layers again, with the errors of `Animator2D::setSkeleton`.
         void setSkeleton(std::shared_ptr<const Skeleton2D> value);
@@ -163,7 +174,7 @@ class AnimatorComponent2D final : public nodes::ComponentType {
         void startLayer(Layer& layer);
 
         // Plays the clip of the name on the layer from its start, while the clip of the layer fades out over the seconds, as `crossFade` does for the clip of the animator.
-        void crossFadeLayer(Layer& layer, std::string name, float seconds);
+        void crossFadeLayer(Layer& layer, std::string name, const animation::StateGraph::Fade& fade);
 
         // The layer of the name, or null.
         [[nodiscard]] Layer* findLayer(std::string_view name) noexcept;
@@ -183,9 +194,11 @@ class AnimatorComponent2D final : public nodes::ComponentType {
         // Poses the pose from the rest pose, the clip of the animator and the layers in order, computes its world transforms and hands the tracks their values.
         void sample();
 
-        // Moves a clip and its crossfade by the time, queuing the events that the playing clip passed.
-        void advancePlayback(Playback& played, float step);
-        void samplePlayback(const Playback& played, float weight, const BoneMask2D& mask);
+        // Moves a clip and its crossfade by the time, or to the share of a pass of the leader for a layer that syncs, queuing the events that the playing clip passed.
+        void advancePlayback(Playback& played, float step, const ClipPlayer2D* leader);
+
+        // Mixes a clip with its crossfade over the pose, unless it played once to its end without holding its last pose.
+        void samplePlayback(const Playback& played, float weight, const BoneMask2D& mask, bool holds);
 
         // The state of the animator for the snapshots, with the errors of `Animator2D::restore`.
         void save(Animator2D::State& state) const;

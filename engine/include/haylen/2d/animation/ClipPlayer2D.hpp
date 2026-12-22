@@ -109,8 +109,14 @@ class ClipPlayer2D final {
         return !paused && !playhead.isFinished() && playhead.getSpeed() != 0.0F;
     }
 
+    // The share of one pass of the clip that its time reached, from 0 to 1, or 0 for a clip without length, which a clip that keeps step with this one follows.
+    [[nodiscard]] float getShare() const noexcept;
+
     // Moves the time as `update` does without reporting anything, and returns whether a clip that plays once reached its end, while `getPassed` lists the events of the clip it passed until the next move. Throws `std::invalid_argument` for a time step that is not finite or below zero.
     [[nodiscard]] bool advance(float deltaSeconds);
+
+    // Moves the time to a share of one pass of the clip as `animation::Playhead::follow` does unless paused, without reporting anything, as `advance` does, so the clip keeps step with another clip.
+    [[nodiscard]] bool follow(float share);
     [[nodiscard]] std::span<const std::size_t> getPassed() const noexcept {
         return playhead.getPassed();
     }

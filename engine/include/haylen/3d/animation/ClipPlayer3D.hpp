@@ -109,6 +109,12 @@ class ClipPlayer3D final {
     // Moves the time by `deltaSeconds` times the speed unless paused, samples the clip and then reports the events passed and the end of a clip that plays once. Allocates nothing once the events of one update fit what earlier updates held. Throws `std::invalid_argument` for a time step that is not finite or below zero, and `std::logic_error` when a listener of the player updates it.
     void update(float deltaSeconds);
 
+    // The share of one pass of the clip that its time reached, from 0 to 1, or 0 for a clip without length, which a clip that keeps step with this one follows.
+    [[nodiscard]] float getShare() const noexcept;
+
+    // Moves the time to a share of one pass of the clip as `animation::Playhead::follow` does unless paused, samples the clip and reports what it passed as `update` does, so the clip keeps step with another clip. Throws `std::logic_error` when a listener of the player moves it.
+    void follow(float share);
+
     // Reports each event the player passes.
     core::Signal<const animation::Event&> eventFired;
 
@@ -117,6 +123,9 @@ class ClipPlayer3D final {
 
   private:
     void resample();
+
+    // Samples the clip and reports the events of the last move of the playhead, and the end of a clip that plays once when the move completed it.
+    void report(bool completes);
 
     std::shared_ptr<const Clip3D> clip;
     animation::Playhead playhead;

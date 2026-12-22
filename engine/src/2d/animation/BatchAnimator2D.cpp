@@ -223,7 +223,7 @@ float BatchAnimator2D::StateGraphTarget::getCycleDuration() const {
     return animator->getCycleDuration(member);
 }
 
-void BatchAnimator2D::StateGraphTarget::play(const std::string& clip, float share, float) {
+void BatchAnimator2D::StateGraphTarget::play(const std::string& clip, float share, const animation::StateGraph::Fade&) {
     animator->play(member, clip, true);
     animator->seek(member, share * animator->getCycleDuration(member));
 }

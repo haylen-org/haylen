@@ -107,7 +107,7 @@ class SpriteAnimator2D::StateGraphTarget final : public animation::StateGraphPla
     [[nodiscard]] float getTime() const override;
     [[nodiscard]] float getElapsed() const override;
     [[nodiscard]] float getCycleDuration() const override;
-    void play(const std::string& clip, float share, float fade) override;
+    void play(const std::string& clip, float share, const animation::StateGraph::Fade& fade) override;
 
   private:
     std::shared_ptr<SpriteAnimator2D> animator;

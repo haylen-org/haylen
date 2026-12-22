@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <cmath>
 #include <cstdint>
 #include <functional>
 #include <limits>
@@ -56,6 +57,23 @@ class Animator3DTest : public ::testing::Test {
         std::vector<Track3D> tracks;
         tracks.push_back(Track3D({.target = "Hand", .property = "position", .type = Track3D::Type::Vec3, .times = {0.0F, 1.0F}, .values = {1.0F, 0.0F, 0.0F, 2.0F, 0.0F, 0.0F}}));
         return std::make_shared<const Clip3D>(Clip3D({.name = "reach", .tracks = std::move(tracks)}));
+    }
+
+    // A clip of a stride of the length that moves the hand bone from zero to one meter along x, the same distance whatever the length, as a walk and a run cover one stride.
+    static std::shared_ptr<const Clip3D> pace(std::string name, float seconds) {
+        std::vector<Track3D> tracks;
+        tracks.push_back(Track3D({.target = "Hand", .property = "position", .type = Track3D::Type::Vec3, .times = {0.0F, seconds}, .values = {0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F}}));
+        return std::make_shared<const Clip3D>(Clip3D({.name = std::move(name), .tracks = std::move(tracks)}));
+    }
+
+    // How far the hand of the pose of an animator of the arm reached along x, as of the last update.
+    [[nodiscard]] static float reachOf(const Animator3D& animator) {
+        const Pose3D* pose = animator.getPose();
+        if (pose == nullptr) {
+            throw std::runtime_error("The animator has no pose.");
+        }
+
+        return pose->getModelMatrices()[1].getTranslation().x;
     }
 
     // A clip that holds the root and the hand at one place, for the layers over the reach.
@@ -576,6 +594,66 @@ TEST_F(Animator3DTest, CrossfadesTheTransitionsOfAStateGraph) {
     app.frames(20, 1.0 / 60.0);
     EXPECT_NEAR(hinge.getPosition().y, 0.0F, 1e-5F);
     EXPECT_EQ(animator.getLoop(), animation::Loop::Loop);
+}
+
+TEST_F(Animator3DTest, CrossfadesAWalkIntoARunInStepAlongTheCurveOfTheTransition) {
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = getTree();
+    Animator3D animator = addAnimator(tree->add({.name = "Character"}));
+    animator.setSkeleton(arm());
+    animator.addClip(pace("walk", 1.0F));
+    animator.addClip(pace("run", 0.5F));
+    animator.addClip(hold("stand", {}));
+    const auto graph = std::make_shared<animation::StateGraph>(animation::StateGraph::parse(core::Json::parse(R"({"parameters": {"speed": 0}, "initial": "walk", "states": {"walk": {"clip": "walk"}, "run": {"clip": "run"}, "stand": {"clip": "stand"}}, "transitions": [{"from": "walk", "to": "run", "when": "speed > 2", "fade": 0.25, "curve": "sineInOut", "sync": true}, {"from": "run", "to": "stand", "when": "speed == 0", "fade": 0.5, "curve": "quadIn"}]})")));
+    animation::StateGraphPlayer player(graph, std::make_shared<Animator3D::StateGraphTarget>(animator));
+    app.frames(24, 1.0 / 60.0);
+    EXPECT_NEAR(reachOf(animator), 0.4F, 1e-3F);
+
+    // The run enters at the share of the stride the walk reached and the walk follows it, so the hand moves on at the pace of the run through the whole fade, without a jump.
+    player.setNumber("speed", 3.0F);
+    player.update(0.0F);
+    for (int frame = 1; frame <= 15; ++frame) {
+        app.frames(1, 1.0 / 60.0);
+        EXPECT_NEAR(reachOf(animator), 0.4F + static_cast<float>(frame) / 30.0F, 1e-3F);
+    }
+
+    // Halfway through a fade along an easing that starts slowly, the new clip holds a quarter of the pose.
+    player.setNumber("speed", 0.0F);
+    player.update(0.0F);
+    app.frames(15, 1.0 / 60.0);
+    const float running = std::fmod(0.9F + 15.0F / 30.0F, 1.0F);
+    EXPECT_NEAR(reachOf(animator), running * 0.75F, 1e-3F);
+}
+
+TEST_F(Animator3DTest, KeepsItsLayersInStepAndLetsGoOfClipsThatEndWithoutHolding) {
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = getTree();
+    Animator3D animator = addAnimator(tree->add({.name = "Character"}));
+    animator.setSkeleton(arm());
+    animator.addClip(pace("walk", 1.0F));
+    animator.addClip(pace("run", 0.5F));
+    animator.setClip("walk");
+
+    // A layer that syncs plays its run at the share of the stride of the walk, so it reaches as far as the walk does.
+    animator.addLayer("run", {.clip = "run", .sync = true});
+    app.frames(24, 1.0 / 60.0);
+    EXPECT_NEAR(reachOf(animator), 0.4F, 1e-3F);
+
+    // A layer that plays once without holding leaves the hand to the walk once it ends.
+    animator.removeLayer("run");
+    animator.addLayer("once", {.clip = "run", .loop = animation::Loop::Once, .holding = false});
+    app.frames(15, 1.0 / 60.0);
+    EXPECT_NEAR(reachOf(animator), 0.5F, 1e-3F);
+    app.frames(30, 1.0 / 60.0);
+    EXPECT_NEAR(reachOf(animator), std::fmod(0.4F + 45.0F / 60.0F, 1.0F), 1e-3F);
+
+    // The clip of the animator that plays once holds its last pose, or leaves the bones at their rest without holding.
+    animator.removeLayer("once");
+    animator.setLoop(animation::Loop::Once);
+    app.frames(60, 1.0 / 60.0);
+    EXPECT_NEAR(reachOf(animator), 1.0F, 1e-3F);
+    animator.setHolding(false);
+    app.frames(1, 1.0 / 60.0);
+    EXPECT_NEAR(reachOf(animator), 0.0F, 1e-6F);
+    EXPECT_TRUE(animator.isFinished());
 }
 
 TEST_F(Animator3DTest, RefusesWhatItCannotPlay) {

@@ -31,8 +31,8 @@ class StateGraphPlayer final {
         // The seconds of one pass of the clip playing, which exit times are shares of.
         [[nodiscard]] virtual float getCycleDuration() const = 0;
 
-        // Plays a clip in a loop from a share of one pass, 0 at its start, fading from the clip before over the seconds of the fade where the target blends clips.
-        virtual void play(const std::string& clip, float share, float fade) = 0;
+        // Plays a clip in a loop from a share of one pass, 0 at its start, crossfading from the clip before as the fade says where the target blends clips.
+        virtual void play(const std::string& clip, float share, const StateGraph::Fade& fade) = 0;
     };
 
     // Starts in the initial state. Throws `std::invalid_argument` when the target lacks a clip that a state plays.
@@ -76,8 +76,8 @@ class StateGraphPlayer final {
     [[nodiscard]] const StateGraph::Parameter& find(std::string_view name, StateGraph::Kind kind) const;
 
     // Plays the clip of the current state from its start, or at the share of a pass the clip before it reached.
-    void playState(bool keepTime, float fade);
-    void enterState(std::size_t state, float fade);
+    void playState(bool keepTime, const StateGraph::Fade& fade);
+    void enterState(std::size_t state, const StateGraph::Fade& fade);
 
     std::shared_ptr<const StateGraph> graph;
     std::shared_ptr<Target> target;

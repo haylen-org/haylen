@@ -22,12 +22,13 @@
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Signal.hpp"
+#include "haylen/math/Easing.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/nodes/Component.hpp"
 
 namespace haylen::animation3d {
 
-// Handle to the `animator3d` component of a 3D node, which `Animation3DPlugin::getAnimatorType` names. The animator holds the clips that the app gives it and plays one of them by name in the update phase of the nodes plugin. It writes the position, rotation and scale tracks of the bones of its skeleton into its pose, over the rest pose of the bones that no clip moves, then puts its layers over them in order, and writes the tracks of the nodes of its subtree, found by their names when a clip starts, into the nodes. A track whose property names a track that a plugin added to `haylen.animation.Tracks`, such as `effects.glow`, hands that track its value for its target in every update, and a blend node of a plugin sets the weights of the layers it blends before each update samples them. Its events reach the listeners after the update phase, once every animator of the frame moved. The properties `clip`, `time`, `speed`, `loop` and `paused` of the component are the ones of this handle, while the clips, the layers and the skeleton are not properties, so a saved animator keeps the name of its clip and gets its clips and layers from the app again. Every method throws `std::logic_error` once the node is gone and `std::invalid_argument` once it holds no animator.
+// Handle to the `animator3d` component of a 3D node, which `Animation3DPlugin::getAnimatorType` names. The animator holds the clips that the app gives it and plays one of them by name in the update phase of the nodes plugin. It writes the position, rotation and scale tracks of the bones of its skeleton into its pose, over the rest pose of the bones that no clip moves, then puts its layers over them in order, and writes the tracks of the nodes of its subtree, found by their names when a clip starts, into the nodes. A track whose property names a track that a plugin added to `haylen.animation.Tracks`, such as `effects.glow`, hands that track its value for its target in every update, and a blend node of a plugin sets the weights of the layers it blends before each update samples them. Its events reach the listeners after the update phase, once every animator of the frame moved. The properties `clip`, `time`, `speed`, `loop`, `paused` and `holding` of the component are the ones of this handle, while the clips, the layers and the skeleton are not properties, so a saved animator keeps the name of its clip and gets its clips and layers from the app again. Every method throws `std::logic_error` once the node is gone and `std::invalid_argument` once it holds no animator.
 class Animator3D final {
   public:
     // A layer over the clip of the animator, which plays a clip of its own and puts it over the bones of the skeleton by its weight, after the clip of the animator and the layers added before it. Layers move bones alone, while the tracks of nodes follow the clip of the animator.
@@ -49,6 +50,12 @@ class Animator3D final {
         std::map<std::string, float, std::less<>> mask{};
         animation::Loop loop = animation::Loop::Loop;
         float speed = 1.0F;
+
+        // Whether the clip of the layer keeps step with the clip of the animator, at the same share of one pass in every update, so a run layer over a walk keeps the feet of both in step whatever their lengths.
+        bool sync = false;
+
+        // Whether a clip that plays once holds its last pose once it ends, or leaves the bones to the layers under it.
+        bool holding = true;
     };
 
     // A blend node that a plugin adds to `haylen.animation.BlendNodes`, which sets the weights of the layers of the animator that it names, in their order, in every update, from the parameter of the blend that the app moves, such as a blend of walking and running by the speed of a character.
@@ -57,7 +64,7 @@ class Animator3D final {
         std::vector<std::string> layers{};
     };
 
-    // The state of the animator for the snapshots of a simulation: the clip it names, how the next clip starts, the place of the player of its clip, the speed it moves to with the rate of that change, the clip that it crossfades from by name with the place of its player and the fade, the weight, the fade and the place of the player of each layer, in their order, and the parameter of its blend.
+    // The state of the animator for the snapshots of a simulation: the clip it names, how the next clip starts, whether a clip that plays once holds its last pose, the place of the player of its clip, the speed it moves to with the rate of that change, the clip that it crossfades from by name with the place of its player and the fade with its curve, the weight, the fade and the place of the player of each layer, in their order, and the parameter of its blend.
     struct State {
         struct Layer {
             std::string name{};
@@ -69,6 +76,7 @@ class Animator3D final {
 
         std::string clip{};
         ClipPlayer3D::Options options{};
+        bool holding = true;
         std::optional<ClipPlayer3D::State> player{};
         float speedTarget = 1.0F;
         float speedRate = 0.0F;
@@ -76,6 +84,8 @@ class Animator3D final {
         std::optional<ClipPlayer3D::State> fadingPlayer{};
         float fade = 0.0F;
         float fadeDuration = 0.0F;
+        math::Easing::Type fadeCurve = math::Easing::Type::Linear;
+        bool fadeSync = false;
         std::vector<Layer> layers{};
         math::Vec2 blendParameter{};
     };
@@ -126,6 +136,10 @@ class Animator3D final {
     [[nodiscard]] animation::Loop getLoop() const;
     void setLoop(animation::Loop value);
     [[nodiscard]] bool isFinished() const;
+
+    // Whether a clip that plays once holds its last pose once it ends, which it does by default, or lets go of the pose there, so the bones it moved go back to the rest pose under the layers, while the nodes of its subtree stay where it left them.
+    [[nodiscard]] bool isHolding() const;
+    void setHolding(bool value);
 
     // The values of every track of the playing clip, laid out as `Clip3D::sample` writes them, or none while no clip plays.
     [[nodiscard]] std::span<const float> getValues() const;
@@ -184,7 +198,7 @@ class Animator3D final {
     nodes::Component component;
 };
 
-// The target of a state graph player that plays the clips of the states on an animator, each in a loop, which crossfades from the clip of the state before over the fade of each transition: that clip plays on without reporting its events and gives way to the new clip, on the bones of the pose and on the nodes of the subtree, as an override layer under the layers of the animator does.
+// The target of a state graph player that plays the clips of the states on an animator, each in a loop, which crossfades from the clip of the state before as the fade of each transition says: that clip plays on without reporting its events and gives way to the new clip, on the bones of the pose and on the nodes of the subtree, as an override layer under the layers of the animator does.
 class Animator3D::StateGraphTarget final : public animation::StateGraphPlayer::Target {
   public:
     explicit StateGraphTarget(Animator3D target) : animator(std::move(target)) {}
@@ -193,7 +207,7 @@ class Animator3D::StateGraphTarget final : public animation::StateGraphPlayer::T
     [[nodiscard]] float getTime() const override;
     [[nodiscard]] float getElapsed() const override;
     [[nodiscard]] float getCycleDuration() const override;
-    void play(const std::string& clip, float share, float fade) override;
+    void play(const std::string& clip, float share, const animation::StateGraph::Fade& fade) override;
 
   private:
     Animator3D animator;

@@ -259,7 +259,7 @@ scene.push({
 An animator is a [component](nodes.md#components) of a 3D node, of the type `animator3d`, that plays clips on the node and what lies under it. The node trees run every animator of a tree in one call, in the update phase of the frame, so an app with many animated objects writes no update code for them.
 
 - The animator holds the clips that the app gives it with `addClip`, and plays one of them by its name, the property `clip`. A name whose clip the animator lacks waits until a clip of that name joins it.
-- The properties `time`, `speed`, `loop` and `paused` work as those of a [player](#players). While no clip plays, they set how the next clip starts.
+- The properties `time`, `speed`, `loop` and `paused` work as those of a [player](#players). While no clip plays, they set how the next clip starts. A clip of `'once'` holds its last pose once it ends, unless `holding` is `false`, which lets the bones go back to their rest pose under the layers there.
 - `animator:fadeSpeed(speed, seconds)` moves the speed evenly over the seconds, so a walk slows to a stop or turns to play backward without a jump, and the clips that start while it changes take it on.
 - The [layers](#layers-of-an-animator) of the animator go over its clip with their weights and masks.
 - The `position`, `rotation` and `scale` tracks of the playing clip move the nodes of the subtree of the animator, its own node included, found by their names when the clip starts. A node added later moves once a clip starts again.
@@ -268,7 +268,7 @@ An animator is a [component](nodes.md#components) of a 3D node, of the type `ani
 - An app whose `window.redraw` is `onChange` keeps drawing while an animator plays, and so it does while a clip player or a pose batch that Lua made moves.
 - The events of the clip and the end of a clip that plays once reach the listeners of `animator:on` once the update phase ends, after every animator of the frame moved, so a listener sees the whole scene where the frame left it.
 
-The function `animation3d.animator(component)` returns the `Animator3D` handle of a component, with the members above. A [state graph](../core/animation.md#state-graphs) plays its states on the handle, whose clips crossfade by the `fade` of each transition. The clip of the state before plays on without its events and gives way to the new clip over the fade, on the bones of the pose and on the nodes of the subtree, under the layers of the animator. The component keeps the name of its clip and the way it plays as its properties, so `node:saveComponents()` saves them. The clips, the layers and the skeleton are objects of the app, not properties, and no file names them, so a loaded animator gets them from the app again. Once its clip joins it, it starts at the time it saved.
+The function `animation3d.animator(component)` returns the `Animator3D` handle of a component, with the members above. A [state graph](../core/animation.md#state-graphs) plays its states on the handle, whose clips crossfade by the `fade` of each transition, along its `curve` and in step with `sync`, as [crossfades and sync](../core/animation.md#crossfades-and-sync) explain. The clip of the state before plays on without its events and gives way to the new clip over the fade, on the bones of the pose and on the nodes of the subtree, under the layers of the animator. The component keeps the name of its clip and the way it plays as its properties, so `node:saveComponents()` saves them. The clips, the layers and the skeleton are objects of the app, not properties, and no file names them, so a loaded animator gets them from the app again. Once its clip joins it, it starts at the time it saved.
 
 ```lua
 local animation3d = require('haylen.animation3d')
@@ -300,6 +300,7 @@ An animator stacks layers over its clip, so a character walks on its base clip, 
 - An additive layer, the mode `'additive'`, adds a clip that `clip:toAdditive(reference)` made, as [additive layers](#additive-layers) explain.
 - The `mask` names the bones that the layer moves, each with a weight from 0 to 1, and a bone it leaves out keeps what the layers under it wrote. Without a mask the layer moves every bone.
 - `animator:fadeLayer(name, weight, seconds)` moves the weight evenly over the seconds, so a wave comes in and goes out without a jump, and a paused animator holds the fade with the clips.
+- A layer with `sync = true` plays its clip at the share of one pass of the clip of the animator, so a run layer over a walk keeps the strides together, and a layer of `'once'` with `holding = false` hands the bones back to the layers under it once its clip ends.
 - Layers move bones alone. The tracks of nodes follow the clip of the animator.
 
 ```lua
@@ -352,7 +353,7 @@ animator.blendParameter = m.vec2(speed / 6, 0)
 
 ## Rolling an animator back
 
-A simulation that rolls back, such as a game of rollback over the network, adds each animator to the [snapshots](../lua-api/snapshots.md) as a part. The snapshots keep, for every step, the clip that the animator names, how the next clip starts, the time of its clip, a change of its speed, the clip that a state graph crossfades from with its time and the fade, and the weight, the fade and the time of each layer, and a restore takes them back without the events between, starting the clip again only when another one plays. The next update writes the pose and the nodes of that state, and the steps after the restore pass the same events as the first time. A restore takes back the weights and players of the layers that the app added and never adds or removes one, so an animator with other layers refuses the state.
+A simulation that rolls back, such as a game of rollback over the network, adds each animator to the [snapshots](../lua-api/snapshots.md) as a part. The snapshots keep, for every step, the clip that the animator names, how the next clip starts, the time of its clip, a change of its speed, the clip that a state graph crossfades from with its time and the fade with its curve, whether a clip that plays once holds its last pose, and the weight, the fade and the time of each layer, and a restore takes them back without the events between, starting the clip again only when another one plays. The next update writes the pose and the nodes of that state, and the steps after the restore pass the same events as the first time. A restore takes back the weights and players of the layers that the app added and never adds or removes one, so an animator with other layers refuses the state.
 
 ```lua
 local snapshots = require('haylen.snapshots')
