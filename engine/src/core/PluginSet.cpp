@@ -98,6 +98,13 @@ void PluginSet::remove(std::string_view id) {
         throw Error(Error::Problem::Unknown, std::format("The plugin set holds no plugin \"{}\" to remove.", id));
     }
 
+    const Entry& entry = **found;
+    for (const HaylenServiceProvision& provision : std::span(entry.definition.provisions, entry.definition.provisionCount)) {
+        if ((provision.flags & HAYLEN_PROVISION_WRAPS) == 0) {
+            removedProvisions.emplace_back(getText(provision.service), entry.id);
+        }
+    }
+
     entries.erase(found);
 }
 
@@ -295,9 +302,16 @@ void PluginSet::checkRequirements() const {
             }
 
             const bool optional = (requirement.flags & HAYLEN_REQUIREMENT_OPTIONAL) != 0;
-            if (provider == nullptr && !optional && !kernel->provides(service) && !Engine::provides(service)) {
-                throw Error(Error::Problem::Missing, std::format("The plugin \"{}\" requires the service \"{}\", which no plugin provides. Add a plugin that provides it.", entry->id, service));
+            if (provider != nullptr || optional || kernel->provides(service) || Engine::provides(service)) {
+                continue;
             }
+
+            const auto removed = std::ranges::find(removedProvisions, service, &std::pair<std::string, std::string>::first);
+            if (removed != removedProvisions.end()) {
+                throw Error(Error::Problem::Missing, std::format("The plugin \"{0}\" requires the service \"{1}\", which the plugin \"{2}\" provides, and the app removes \"{2}\". Keep \"{2}\", or add a plugin that provides the service.", entry->id, service, removed->second));
+            }
+
+            throw Error(Error::Problem::Missing, std::format("The plugin \"{}\" requires the service \"{}\", which no plugin provides. Add a plugin that provides it.", entry->id, service));
         }
     }
 }

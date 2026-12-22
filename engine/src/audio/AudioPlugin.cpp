@@ -62,10 +62,11 @@ void AudioPlugin::start(core::Engine& engine) {
     types.add<Mixer::AudioRouteChanged>();
     types.add<Mixer::AudioUnlocked>();
 
+    // The plugins of the decoders, the built-in ones included, start after this one and add the extensions of their formats to the type.
     // clang-format off
     engine.getAssets().addType<std::shared_ptr<audio::SoundData>, std::shared_ptr<audio::SoundData>, audio::SoundData>({
         .name = "sound",
-        .extensions = decoders.getExtensions(),
+        .extensions = {},
         .options = {"stream"},
         .normalize = [](const core::Json& options) { return core::Json{{"stream", options.value("stream", false)}}; },
         .decode = [this](assets::Manager::Request& request) {

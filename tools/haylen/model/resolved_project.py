@@ -3,6 +3,7 @@ from dataclasses import dataclass
 
 from haylen.core.frozen import Frozen
 from haylen.model.app_manifest import AppManifest
+from haylen.model.built_in_plugins import BuiltInPlugins
 from haylen.model.configuration import Configuration
 from haylen.model.engine_part import EnginePart
 from haylen.model.merged_contribution import MergedContribution
@@ -16,7 +17,7 @@ from haylen.model.target import Target
 
 @dataclass(frozen=True)
 class ResolvedProject:
-    """Everything one effective target builds, resolved once from `haylen.json` and the plugins and never changed: the app, the target of its one architecture with the oldest system version that the resolution settled, the SDK slice, the plugins in load order with their parameters, the merged contributions, the settings of the app for the platform, the native libraries, the engine parts of the plugins, the permissions and the oldest system version. Backends consume it and never resolve plugins again. Its paths name inputs that may change, so a backend detects changes before it reuses a preparation."""
+    """Everything one effective target builds, resolved once from `haylen.json` and the plugins and never changed: the app, the target of its one architecture with the oldest system version that the resolution settled, the SDK slice, the plugins in load order with their parameters, the merged contributions, the settings of the app for the platform, the native libraries, the engine parts of the plugins, the optional built-in plugins of the engine that the program links, the permissions and the oldest system version. Backends consume it and never resolve plugins again. Its paths name inputs that may change, so a backend detects changes before it reuses a preparation."""
 
     app: AppManifest
     package: PackageLayout
@@ -30,6 +31,7 @@ class ResolvedProject:
     defaulted_settings: Mapping[str, frozenset[str]]
     native_libraries: tuple[NativeLibrary, ...]
     engine_parts: tuple[EnginePart, ...]
+    built_in_plugins: tuple[BuiltInPlugins.Plugin, ...]
     permissions: Mapping[str, str]
     minimum_system_version: ResolvedValue
 
@@ -64,5 +66,6 @@ class ResolvedProject:
             "settings": self.setting_origins(),
             "nativeLibraries": [{"name": library.name, "owner": library.owner, "static": library.static} for library in self.native_libraries],
             "engineParts": [{"plugin": part.id, "entry": part.entry, "prebuilt": [library.text for library in part.slices]} for part in self.engine_parts],
+            "builtInPlugins": [plugin.id for plugin in self.built_in_plugins],
             "permissions": dict(self.permissions),
         }

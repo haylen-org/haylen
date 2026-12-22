@@ -54,7 +54,7 @@ Backend2D& BackendRegistry2D::getSelected() const {
     }
 
     if (chosen.empty()) {
-        throw std::logic_error("No 2D physics backend is registered.");
+        throw std::invalid_argument("No 2D physics backend runs, so no 2D world can start. Take \"haylen.physics2d.box2d\" out of \"engine.remove\" in \"haylen.json\", or add a plugin with a backend of its own.");
     }
 
     throw std::invalid_argument(std::format("The 2D physics backend \"{}\" that new worlds take is not registered. The registered backends are {}.", chosen, listNames()));

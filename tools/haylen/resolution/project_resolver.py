@@ -11,6 +11,7 @@ from haylen.core.version import Version
 from haylen.extensions.backend_registry import BackendRegistry
 from haylen.model.app_manifest import AppManifest
 from haylen.model.app_target import AppTarget
+from haylen.model.built_in_plugins import BuiltInPlugins
 from haylen.model.configuration import Configuration
 from haylen.model.contribution import Contribution
 from haylen.model.contribution_type import ContributionType
@@ -112,6 +113,7 @@ class ProjectResolver:
                     defaulted_settings=defaulted,
                     native_libraries=native,
                     engine_parts=ProjectResolver.engine_parts(resolved.plugins, prebuilt, built),
+                    built_in_plugins=BuiltInPlugins.kept(app),
                     permissions=permissions,
                     minimum_system_version=effective,
                 )

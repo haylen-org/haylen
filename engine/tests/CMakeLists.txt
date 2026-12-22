@@ -1,3 +1,6 @@
+# The engine tests test every optional plugin of the engine.
+haylen_require_every_plugin("The engine tests")
+
 set(HAYLEN_TEST_SOURCES
   2d/animation/Animator2DTests.cpp
   2d/animation/AtlasBuilderTests.cpp
@@ -617,7 +620,7 @@ set(HAYLEN_TEST_SUPPORT_SOURCES
 
 # The tests of the platform layer of SDL compile the translation of its events, the controllers, which virtual controllers of SDL stand in for, and the requests of fullscreen, which need no window.
 add_library(haylen-test-support OBJECT ${HAYLEN_TEST_SUPPORT_SOURCES})
-target_link_libraries(haylen-test-support PUBLIC haylen::engine haylen-content-writer haylen::headless haylen::gpu SDL3::SDL3-static haylen-harfbuzz haylen-miniaudio haylen-stb haylen-monocypher libzip::zip ZLIB::ZLIB libzstd_static GTest::gtest)
+target_link_libraries(haylen-test-support PUBLIC haylen::engine haylen-plugins haylen-content-writer haylen::headless haylen::gpu SDL3::SDL3-static haylen-harfbuzz haylen-miniaudio haylen-stb haylen-monocypher libzip::zip ZLIB::ZLIB libzstd_static GTest::gtest)
 # The tests reach into the engine's private headers on purpose, to check internals the public API hides.
 target_include_directories(haylen-test-support PUBLIC "${CMAKE_CURRENT_LIST_DIR}" "${HAYLEN_ENGINE_DIR}/src")
 haylen_enable_warnings(haylen-test-support)
@@ -629,8 +632,8 @@ set_target_properties(haylen-tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_
 if(WIN32)
   target_sources(haylen-tests PRIVATE "${HAYLEN_ENGINE_DIR}/src/gpu/windows/AdapterPreferenceExports.cpp")
 endif()
-# The objects of the headless runtime reach only the programs that link it themselves.
-target_link_libraries(haylen-tests PRIVATE haylen-test-support haylen::headless haylen-system-readers)
+# The objects of the headless runtime reach only the programs that link it themselves, and the tests add every optional plugin of the build to their engines.
+target_link_libraries(haylen-tests PRIVATE haylen-test-support haylen-built-in-plugins haylen::headless haylen-system-readers)
 # The tests of the dedicated server run where the server builds, on the desktops.
 if(TARGET haylen-server-runtime)
   target_sources(haylen-tests PRIVATE runtime/server/MetricsTests.cpp runtime/server/OptionsTests.cpp)
@@ -733,9 +736,9 @@ haylen_write_test_paths(haylen-lua-tests ${haylen_test_paths} docs "${haylen_che
 
 # The starter C++ app that the project names builds as a program of the headless player in the scope of the engine, with its compile settings and its pool of links, so a change of the public API that breaks the app fails the build of the tests.
 if(HAYLEN_CPP_TEMPLATE)
-  # The generated project of an app writes the plugins and the native libraries that it links in, and the program of the template links none, as the players of the SDK.
+  # The generated project of an app writes the plugins and the native libraries that it links in, and the program of the template links no plugin of an app and no native library, and every optional plugin of the build, as the players of the SDK.
   add_executable(haylen-cpp-template "${HAYLEN_CPP_TEMPLATE}" "${HAYLEN_ENGINE_DIR}/src/core/AppPlugins.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/native/AppNativeLibraries.cpp")
-  target_link_libraries(haylen-cpp-template PRIVATE haylen::headless-player)
+  target_link_libraries(haylen-cpp-template PRIVATE haylen::headless-player haylen-built-in-plugins)
   set_target_properties(haylen-cpp-template PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
   haylen_enable_warnings(haylen-cpp-template)
 endif()
@@ -867,7 +870,7 @@ if(HAYLEN_BUILD_FUZZERS)
   add_executable(haylen-navmesh-fuzzer fuzz/NavMeshFuzzer.cpp support/DamagedNavMeshes.cpp)
   set_target_properties(haylen-navmesh-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
   target_include_directories(haylen-navmesh-fuzzer PRIVATE "${CMAKE_CURRENT_LIST_DIR}")
-  target_link_libraries(haylen-navmesh-fuzzer PRIVATE haylen::engine)
+  target_link_libraries(haylen-navmesh-fuzzer PRIVATE haylen::engine haylen-plugins)
   target_link_options(haylen-navmesh-fuzzer PRIVATE -fsanitize=fuzzer)
   haylen_enable_warnings(haylen-navmesh-fuzzer)
 
@@ -881,7 +884,7 @@ if(HAYLEN_BUILD_FUZZERS)
   add_executable(haylen-navmesh2d-fuzzer fuzz/NavMesh2DFuzzer.cpp support/DamagedNavMeshes2D.cpp)
   set_target_properties(haylen-navmesh2d-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
   target_include_directories(haylen-navmesh2d-fuzzer PRIVATE "${CMAKE_CURRENT_LIST_DIR}")
-  target_link_libraries(haylen-navmesh2d-fuzzer PRIVATE haylen::engine)
+  target_link_libraries(haylen-navmesh2d-fuzzer PRIVATE haylen::engine haylen-plugins)
   target_link_options(haylen-navmesh2d-fuzzer PRIVATE -fsanitize=fuzzer)
   haylen_enable_warnings(haylen-navmesh2d-fuzzer)
 
@@ -902,7 +905,7 @@ if(HAYLEN_BUILD_FUZZERS)
   add_executable(haylen-gltf-fuzzer fuzz/GltfFuzzer.cpp)
   set_target_properties(haylen-gltf-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
   target_include_directories(haylen-gltf-fuzzer PRIVATE "${HAYLEN_ENGINE_DIR}/src")
-  target_link_libraries(haylen-gltf-fuzzer PRIVATE haylen::engine)
+  target_link_libraries(haylen-gltf-fuzzer PRIVATE haylen::engine haylen-plugins)
   target_link_options(haylen-gltf-fuzzer PRIVATE -fsanitize=fuzzer)
   haylen_enable_warnings(haylen-gltf-fuzzer)
 
@@ -916,21 +919,21 @@ if(HAYLEN_BUILD_FUZZERS)
   add_executable(haylen-physics-shape-fuzzer fuzz/PhysicsShapeFuzzer.cpp support/PhysicsShapeInputs.cpp)
   set_target_properties(haylen-physics-shape-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
   target_include_directories(haylen-physics-shape-fuzzer PRIVATE "${CMAKE_CURRENT_LIST_DIR}" "${HAYLEN_ENGINE_DIR}/src")
-  target_link_libraries(haylen-physics-shape-fuzzer PRIVATE haylen::engine)
+  target_link_libraries(haylen-physics-shape-fuzzer PRIVATE haylen::engine haylen-plugins)
   target_link_options(haylen-physics-shape-fuzzer PRIVATE -fsanitize=fuzzer)
   haylen_enable_warnings(haylen-physics-shape-fuzzer)
 
   add_executable(haylen-portable-state-fuzzer fuzz/PortableStateFuzzer.cpp support/PortableStates3D.cpp)
   set_target_properties(haylen-portable-state-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
   target_include_directories(haylen-portable-state-fuzzer PRIVATE "${CMAKE_CURRENT_LIST_DIR}" "${HAYLEN_ENGINE_DIR}/src")
-  target_link_libraries(haylen-portable-state-fuzzer PRIVATE haylen::engine)
+  target_link_libraries(haylen-portable-state-fuzzer PRIVATE haylen::engine haylen-plugins)
   target_link_options(haylen-portable-state-fuzzer PRIVATE -fsanitize=fuzzer)
   haylen_enable_warnings(haylen-portable-state-fuzzer)
 
   add_executable(haylen-physics-query-fuzzer fuzz/PhysicsQueryFuzzer.cpp support/PhysicsQuery3DInputs.cpp)
   set_target_properties(haylen-physics-query-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
   target_include_directories(haylen-physics-query-fuzzer PRIVATE "${CMAKE_CURRENT_LIST_DIR}" "${HAYLEN_ENGINE_DIR}/src")
-  target_link_libraries(haylen-physics-query-fuzzer PRIVATE haylen::engine)
+  target_link_libraries(haylen-physics-query-fuzzer PRIVATE haylen::engine haylen-plugins)
   target_link_options(haylen-physics-query-fuzzer PRIVATE -fsanitize=fuzzer)
   haylen_enable_warnings(haylen-physics-query-fuzzer)
 endif()

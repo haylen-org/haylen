@@ -151,7 +151,7 @@ The [`haylen.audio` reference](../lua-api/audio.md#audiostream) describes the Lu
 
 ### Sound formats of plugins
 
-The engine reads every sound file through the decoders of the audio plugin, the class `haylen::audio::Decoders` of `haylen/audio/Decoders.hpp`, which C++ finds as the service `haylen.audio.SoundDecoders` and plugins of any language reach as the registry `haylen.audio.Decoders` of the contract. It starts with the decoders of the engine, one of Ogg Vorbis and one of WAV, FLAC and MP3. A decoder picks the files it reads by their first bytes, never by their names, so a file with the wrong extension still plays.
+The engine reads every sound file through the decoders of the audio plugin, the class `haylen::audio::Decoders` of `haylen/audio/Decoders.hpp`, which C++ finds as the service `haylen.audio.SoundDecoders` and plugins of any language reach as the registry `haylen.audio.Decoders` of the contract. The [optional built-in plugins](../core/plugins.md#optional-built-in-plugins) `haylen.audio.vorbis` and `haylen.audio.miniaudio` add the decoders of the engine, one of Ogg Vorbis and one of WAV, FLAC and MP3, so an app whose sounds are all of a format of a plugin removes them in `engine.remove` and ships without their code. A decoder picks the files it reads by their first bytes, never by their names, so a file with the wrong extension still plays.
 
 A C++ plugin adds a format, such as Opus, or reads a format of the engine in its own way, with a `haylen::audio::Decoder` of `haylen/audio/Decoder.hpp`:
 

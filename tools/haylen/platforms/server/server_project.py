@@ -59,7 +59,7 @@ class ServerProject:
         dockerfile, mode = files[ServerProject.DOCKERFILE]
         files[ServerProject.DOCKERFILE] = (dockerfile.decode("utf-8").replace(ServerProject.EXECUTABLE_TOKEN, executable).encode(), mode)
         files[ServerProject.VALUES] = (self.values(executable).encode(), None)
-        files[EnginePartList.FILE] = (EnginePartList.source(self.product.primary.engine_parts).encode(), None)
+        files[EnginePartList.FILE] = (EnginePartList.source(self.product.primary.engine_parts, self.product.primary.built_in_plugins, self.product.app.runs_lua).encode(), None)
         files[LinkedLibraryList.FILE] = (LinkedLibraryList.source({}).encode(), None)
         if self.bootstrap is not None:
             files[ReleaseTool.BOOTSTRAP_FILE] = (self.bootstrap, ReleaseTool.BOOTSTRAP_MODE)

@@ -282,12 +282,6 @@
                 "frameRate": {"type": "number", "exclusiveMinimum": 0, "description": "The frames per second that a session asks the device for, where the device offers it."}
             }
         },
-        "modules": {
-            "type": "array",
-            "description": "The modules of the engine that the app keeps, which the engine applies before any plugin starts. Without the key the app keeps every module.",
-            "uniqueItems": true,
-            "items": {"enum": ["animation2d", "particles2d", "physics2d", "navigation2d", "tiled", "graphics3d", "gltf", "animation3d", "navigation3d", "physics3d"]}
-        },
         "native": {
             "type": "object",
             "description": "The native libraries of the app by name, which Lua loads with \"native.load\".",
@@ -301,7 +295,7 @@
             "properties": {
                 "remove": {
                     "type": "array",
-                    "description": "The ids of the plugins that the app leaves out, such as \"haylen.video\".",
+                    "description": "The ids of the plugins that the app leaves out, such as \"haylen.video\". A removal takes along the optional built-in plugins that build on the plugin, such as \"haylen.physics2d.box2d\" with \"haylen.physics2d\", and the program of the app links none of the optional built-in plugins that it removes, nor the libraries they bring, such as Box2D or Jolt Physics.",
                     "items": {"type": "string", "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)*$"},
                     "uniqueItems": true
                 },

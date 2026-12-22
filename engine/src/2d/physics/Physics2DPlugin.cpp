@@ -13,7 +13,6 @@
 #include "2d/physics/TreeWorlds2D.hpp"
 #include "2d/physics/WorldPart2D.hpp"
 #include "2d/physics/Worlds2DService.hpp"
-#include "2d/physics/box2d/Backend2D.hpp"
 #include "haylen/2d/nodes/NodeTree2D.hpp"
 #include "haylen/2d/physics/Backends2DClient.hpp"
 #include "haylen/2d/physics/Shapes2DClient.hpp"
@@ -56,7 +55,6 @@ void Physics2DPlugin::start(core::Engine& engine) {
     jobs = &engine.getJobs();
     worldsService->start(engine.getKernel().getLifetimes());
     backendsService->start(engine.getKernel().getLifetimes(), *jobs);
-    backends.add(std::make_unique<box2d::Backend2D>());
     defaults.threads = std::min(static_cast<int>(jobs->getWorkerCount()), kDefaultThreads);
     const core::AppConfig& config = engine.getConfig();
     if (const auto section = config.sections.find(kSection); section != config.sections.end()) {

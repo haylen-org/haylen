@@ -22,7 +22,7 @@
 
 namespace haylen::core {
 
-const std::array<std::string_view, 34> AppConfig::kKeys{"name", "identifier", "version", "build", "description", "company", "copyright", "website", "window", "design", "orientation", "fixedRate", "maxFrameTime", "maxFixedSteps", "clearColor", "splash", "lifecycle", "audio", "input", "ui", "debug", "content", "localization", "native", "engine", "modules", "plugins", "category", "kind", "cpp", "platforms", "textures", "models", "xr"};
+const std::array<std::string_view, 33> AppConfig::kKeys{"name", "identifier", "version", "build", "description", "company", "copyright", "website", "window", "design", "orientation", "fixedRate", "maxFrameTime", "maxFixedSteps", "clearColor", "splash", "lifecycle", "audio", "input", "ui", "debug", "content", "localization", "native", "engine", "plugins", "category", "kind", "cpp", "platforms", "textures", "models", "xr"};
 
 content::Delivery AppConfig::Content::getDelivery(std::string_view path) const noexcept {
     for (const Rule& rule : delivery) {
@@ -464,10 +464,6 @@ AppConfig::EnginePlugins AppConfig::readEnginePlugins(const io::Package& package
         plugins = readEngine(*engine);
     }
 
-    if (const std::optional<JsonReader> modules = file.find("modules")) {
-        plugins.modules = readModules(*modules);
-    }
-
     return plugins;
 }
 
@@ -485,19 +481,6 @@ void AppConfig::readKeys(const JsonReader& file, std::span<const std::string_vie
 
         config.sections.emplace(key, value);
     }
-}
-
-std::vector<std::string> AppConfig::readModules(const JsonReader& list) {
-    std::vector<std::string> modules;
-    for (std::string& module : readNames(list, "the name of a module of the engine, such as \"physics3d\"")) {
-        if (std::ranges::find(modules, module) != modules.end()) {
-            throw std::invalid_argument("The \"modules\" list of \"haylen.json\" names the module \"" + module + "\" twice. Name it once.");
-        }
-
-        modules.push_back(std::move(module));
-    }
-
-    return modules;
 }
 
 void AppConfig::requirePluginManifests(const io::Package& package, const AppConfig& config) {
@@ -802,10 +785,6 @@ AppConfig AppConfig::read(const Json& document, std::span<const std::string_view
         config.engine = readEngine(*section);
     }
 
-    if (const std::optional<JsonReader> modules = file.find("modules")) {
-        config.engine.modules = readModules(*modules);
-    }
-
     if (const std::optional<JsonReader> section = file.find("plugins")) {
         readPlugins(*section, config);
     }
@@ -928,10 +907,6 @@ Json AppConfig::toJson() const {
     Json document{
         {"name", name}, {"identifier", identifier}, {"version", version}, {"build", build}, {"description", description}, {"company", company}, {"copyright", copyright}, {"website", website}, {"window", windowJson}, {"design", {{"width", JsonNumber::fromFloat(designSize.x)}, {"height", JsonNumber::fromFloat(designSize.y)}, {"scaling", core::EnumNames<viewport::ScalingPolicy>::name(scaling)}}}, {"orientation", core::EnumNames<platform::Orientation>::name(orientation)}, {"fixedRate", fixedRate}, {"maxFrameTime", maxFrameTime}, {"maxFixedSteps", maxFixedSteps}, {"clearColor", clearColor.toHex()}, {"splash", splashJson}, {"lifecycle", {{"halt", core::EnumNames<Lifecycle::Halt>::name(lifecycle.halt)}, {"muteOnFocusLoss", lifecycle.muteOnFocusLoss}}}, {"audio", {{"session", core::EnumNames<audio::Session::Category>::name(audioSession.category)}, {"mixWithOthers", audioSession.mixWithOthers}, {"latency", core::EnumNames<audio::OutputSettings::Latency>::name(audioOutput.latency)}, {"limiter", audioOutput.limiter}, {"channels", audioOutput.channels ? core::EnumNames<audio::ChannelLayout::Kind>::name(*audioOutput.channels) : std::string_view(kAutoChannels)}}}, {"input", {{"mouseAsTouch", input.mouseAsTouch}, {"touchAsMouse", input.touchAsMouse}, {"scrollSpeed", JsonNumber::fromFloat(input.scrollSpeed)}, {"returnHold", getReturnHoldJson()}}}, {"ui", {{"scaleMode", std::string(core::EnumNames<ui::Scaling::Mode>::name(uiScaling.mode))}, {"scale", JsonNumber::fromFloat(uiScaling.factor)}}}, {"debug", debugJson}, {"content", contentJson}, {"localization", localizationJson}, {"native", native}, {"engine", engineJson}, {"plugins", pluginsJson},
     };
-    if (engine.modules) {
-        document["modules"] = *engine.modules;
-    }
-
     for (const auto& [section, value] : sections) {
         document[section] = value;
     }

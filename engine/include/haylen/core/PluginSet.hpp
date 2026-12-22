@@ -144,6 +144,9 @@ class PluginSet final {
     std::shared_ptr<const io::Package> package;
     std::vector<std::unique_ptr<Entry>> entries;
     std::vector<std::pair<std::string, std::string>> choices;
+
+    // The services of the plugins that left the set, each with the plugin that provided it, so a plugin that requires one names the plugin that the app removed.
+    std::vector<std::pair<std::string, std::string>> removedProvisions;
 };
 
 } // namespace haylen::core

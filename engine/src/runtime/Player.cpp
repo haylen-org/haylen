@@ -392,7 +392,7 @@ Player::App Player::load(const std::function<std::shared_ptr<io::Package>()>& op
         app.package = std::move(source);
         app.application = Process::getCurrent().createApplication();
         const core::AppConfig::EnginePlugins enginePlugins = core::AppConfig::readEnginePlugins(*app.package);
-        app.plugins.emplace(core::Engine::createPlugins(getEngineSetup(), *app.application, enginePlugins, Process::getCurrent().getAppPlugins(), app.package));
+        app.plugins.emplace(core::Engine::createPlugins(getEngineSetup(), *app.application, Process::getCurrent().getBuiltIns(), enginePlugins, Process::getCurrent().getAppPlugins(), app.package));
         app.plugins->check(core::PluginDefinition::Scope::Engine);
         app.config = core::AppConfig::fromPackage(*app.package, app.plugins->getConfigSections());
         app.application->configure(app.config);
@@ -411,7 +411,7 @@ Player::App Player::load(const std::function<std::shared_ptr<io::Package>()>& op
 // A package without files has nothing to play, such as the empty package of a page of the web editor before its first project, so the player shows the empty screen of a stopped app, which runs with the plugins of the engine alone.
 Player::App Player::makeStopped(std::shared_ptr<io::Package> source) {
     App stopped{.package = std::move(source), .config = {}, .application = std::make_unique<StoppedApplication>(), .plugins = std::nullopt, .playing = false};
-    stopped.plugins.emplace(core::Engine::createPlugins(getEngineSetup(), *stopped.application));
+    stopped.plugins.emplace(core::Engine::createPlugins(getEngineSetup(), *stopped.application, Process::getCurrent().getBuiltIns()));
     return stopped;
 }
 
@@ -419,7 +419,7 @@ Player::App Player::makeStopped(std::shared_ptr<io::Package> source) {
 void Player::failLoad(App& app, const std::exception& error) {
     core::Log::error("The app could not be loaded: {}", error.what());
     app.application = std::make_unique<FailedApplication>(std::string("The app could not be loaded. ") + error.what());
-    app.plugins.emplace(core::Engine::createPlugins(getEngineSetup(), *app.application));
+    app.plugins.emplace(core::Engine::createPlugins(getEngineSetup(), *app.application, Process::getCurrent().getBuiltIns()));
 }
 
 // A graphics API that the command line or the web page names wrongly fails the app with the reason on its error screen, which opens through the order of the app.

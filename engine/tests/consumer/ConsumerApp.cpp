@@ -61,5 +61,10 @@ std::span<const haylen::core::AppPlugins::Entry> haylen::core::AppPlugins::getEn
     return {};
 }
 
+// The consumer app draws in 2D alone, so it links no optional plugin of the engine.
+std::span<const haylen::core::AppPlugins::BuiltIn> haylen::core::AppPlugins::getBuiltIns() {
+    return {};
+}
+
 // The consumer app links no native library.
 void haylen::platform::AppNativeLibraries::add(haylen::platform::NativeLibraries&) {}

@@ -1,4 +1,5 @@
 # The GPU tests run the conformance suite of the GPU devices and the reference scenes of the 2D and 3D renderers on every device the build compiled, or on the one that `HAYLEN_TEST_GRAPHICS_API` names, with what the devices add to `HAYLEN_GPU_TEST_SOURCES`, `HAYLEN_GPU_TEST_LIBRARIES` and the offscreen contexts of `HAYLEN_GPU_OFFSCREEN_SOURCES` and `HAYLEN_GPU_OFFSCREEN_LIBRARIES`. They need a GPU, so CTest leaves them to `haylen engine test --gpu`. They also run the tests of the determinism of 2D and 3D physics, so every platform they run on, the web and Android among them, checks their hashes.
+haylen_require_every_plugin("The GPU tests")
 set(haylen_tests_dir "${HAYLEN_ENGINE_DIR}/tests")
 set(haylen_gpu_test_sources
   "${haylen_tests_dir}/2d/physics/DeterminismTests.cpp"
@@ -38,7 +39,8 @@ if(ANDROID)
 else()
   add_executable(haylen-gpu-tests ${haylen_gpu_test_sources})
 endif()
-target_link_libraries(haylen-gpu-tests PRIVATE haylen::engine haylen::headless haylen::gpu ${HAYLEN_GPU_TEST_LIBRARIES} ${HAYLEN_GPU_OFFSCREEN_LIBRARIES})
+# The scenes of the tests play with every optional plugin of the build, such as the 3D renderer and the physics whose determinism they check.
+target_link_libraries(haylen-gpu-tests PRIVATE haylen::engine haylen-built-in-plugins haylen::headless haylen::gpu ${HAYLEN_GPU_TEST_LIBRARIES} ${HAYLEN_GPU_OFFSCREEN_LIBRARIES})
 target_include_directories(haylen-gpu-tests PRIVATE "${haylen_tests_dir}" "${HAYLEN_ENGINE_DIR}/src")
 
 # The surfaces beyond the window are a `CAMetalLayer` on Apple platforms, a hidden window on Windows, a window of X11 on Linux, whose display server the tests reach when one runs, and a canvas of the page on the web.

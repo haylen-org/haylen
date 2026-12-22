@@ -1088,9 +1088,9 @@ local crate = world:addBody({shape = physics3d.newBox({1, 1, 1}), position = {0,
 
 ## Backends
 
-A backend is the physics engine that simulates the worlds. The built-in backend is Jolt Physics, named `jolt`. Jolt is a dependency that the engine pins, and the backend lives in `engine/src/3d/physics/jolt/`, the only place of the engine that includes the headers of Jolt, which a test of the repository checks. The headers of Jolt hold inline functions that use the SIMD instructions Jolt compiles with, so a source that included them with other flags would give one function two codes.
+A backend is the physics engine that simulates the worlds. The built-in backend is Jolt Physics, named `jolt`, which the [optional built-in plugin](../core/plugins.md#optional-built-in-plugins) `haylen.physics3d.jolt` adds to the registry, so an app whose plugin brings another backend removes it in `engine.remove` and ships without Jolt. Jolt is a dependency that the engine pins, and the backend lives in `engine/src/3d/physics/jolt/`, the only place of the engine that includes the headers of Jolt, which a test of the repository checks. The headers of Jolt hold inline functions that use the SIMD instructions Jolt compiles with, so a source that included them with other flags would give one function two codes.
 
-The backends live in the `physics3d::BackendRegistry` of the `physics3d::Physics3DPlugin`. The built-in backend registers there the same way the backend of a plugin does, and new worlds take the backend that the registry selects, the first one registered unless a plugin selects another. A C++ plugin registers its own backend in its `start`, which runs after the one of the built-in plugin, and selects it.
+The backends live in the `physics3d::BackendRegistry` of the `physics3d::Physics3DPlugin`. The plugin `haylen.physics3d.jolt` registers the built-in backend there the same way the backend of any plugin does, and new worlds take the backend that the registry selects, the first one registered unless a plugin selects another. A C++ plugin registers its own backend in its `start`, which runs after the one of the built-in plugins, and selects it.
 
 ```cpp
 void AcmePhysicsPlugin::start(haylen::core::Engine& engine) {

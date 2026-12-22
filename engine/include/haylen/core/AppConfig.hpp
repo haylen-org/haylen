@@ -254,16 +254,15 @@ struct AppConfig {
     // The plugins the app uses by id.
     std::map<std::string, Plugin> plugins;
 
-    // The plugins of the engine that the app removes, such as `haylen.video`, the plugin that it chooses for each service that several plugins provide, and the modules of the engine that it keeps from the top-level `modules` list, such as `physics3d`, every module without the list, which the engine applies to the plugin set of the app before any plugin starts and before any Lua runs.
+    // The plugins of the engine that the app removes, such as `haylen.physics3d`, and the plugin that it chooses for each service that several plugins provide, which the engine applies to the plugin set of the app before any plugin starts and before any Lua runs. The generated project of an app links no optional built-in plugin that the app removes.
     struct EnginePlugins {
         std::vector<std::string> remove;
         std::map<std::string, std::string, std::less<>> choose;
-        std::optional<std::vector<std::string>> modules;
 
         friend bool operator==(const EnginePlugins&, const EnginePlugins&) = default;
     };
 
-    // The `engine` section and the `modules` list of `haylen.json`.
+    // The `engine` section of `haylen.json`.
     EnginePlugins engine;
 
     // The sections of `haylen.json` that the plugins of the app read, such as the `lua` section of the Lua layer and the `physics3d` section of the 3D physics plugin, by name and as `haylen.json` wrote them.
@@ -284,7 +283,7 @@ struct AppConfig {
     // Reads only the plugins that `haylen.json` of the package lists, as `fromPackage` checks them, for a runtime that loads their native parts before it creates the application.
     [[nodiscard]] static std::map<std::string, Plugin> readPlugins(const io::Package& package);
 
-    // Reads only the `engine` section and the `modules` list of `haylen.json` of the package, as `fromPackage` checks them, which the plugin set of the app follows before the plugins read their sections.
+    // Reads only the `engine` section of `haylen.json` of the package, as `fromPackage` checks them, which the plugin set of the app follows before the plugins read their sections.
     [[nodiscard]] static EnginePlugins readEnginePlugins(const io::Package& package);
     [[nodiscard]] Json toJson() const;
 
@@ -298,7 +297,7 @@ struct AppConfig {
         Every,
     };
 
-    static const std::array<std::string_view, 34> kKeys;
+    static const std::array<std::string_view, 33> kKeys;
 
     // Reads a key that holds a number above 0, or a whole number of at least 1, into the target, which keeps its value without the key.
     template <typename Value> static void readPositive(const JsonReader& section, std::string_view key, Value& target);
@@ -313,7 +312,6 @@ struct AppConfig {
     [[nodiscard]] static AppConfig read(const Json& document, std::span<const std::string_view> pluginSections, Sections sections);
     [[nodiscard]] static AppConfig readPackage(const io::Package& package, std::span<const std::string_view> pluginSections, Sections sections);
     static void readKeys(const JsonReader& file, std::span<const std::string_view> pluginSections, Sections sections, AppConfig& config);
-    [[nodiscard]] static std::vector<std::string> readModules(const JsonReader& list);
     static void readPlugins(const JsonReader& section, AppConfig& config);
     [[nodiscard]] static EnginePlugins readEngine(const JsonReader& section);
     static void requirePluginManifests(const io::Package& package, const AppConfig& config);

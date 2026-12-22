@@ -78,6 +78,7 @@ include(haylen-app)
 include(haylen-dependencies)
 
 include(haylen-embed)
+include(haylen-plugins)
 
 set(HAYLEN_ENGINE_SOURCES
   src/2d/animation/Animation2DPlugin.cpp
@@ -149,108 +150,11 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/lighting/Light.cpp
   src/2d/lighting/Occluder.cpp
   src/2d/lighting/ShadowMap.cpp
-  src/2d/navigation/Avoidance2D.cpp
-  src/2d/navigation/BucketGrid2D.cpp
-  src/2d/navigation/ConstrainedTriangulation.cpp
-  src/2d/navigation/Crowd2D.cpp
-  src/2d/navigation/CrowdState2D.cpp
-  src/2d/navigation/DijkstraMap.cpp
-  src/2d/navigation/FlowField.cpp
-  src/2d/navigation/Graph.cpp
-  src/2d/navigation/GraphSearch.cpp
-  src/2d/navigation/Grid.cpp
-  src/2d/navigation/GridSearch.cpp
-  src/2d/navigation/HierarchicalPathfinder.cpp
-  src/2d/navigation/NavGraph2D.cpp
-  src/2d/navigation/NavigationDrawing2D.cpp
-  src/2d/navigation/NavMesh2D.cpp
-  src/2d/navigation/NavMeshFile2D.cpp
-  src/2d/navigation/NavMeshQuery2D.cpp
-  src/2d/navigation/NavMeshSettings2D.cpp
-  src/2d/navigation/NavMeshState2D.cpp
-  src/2d/navigation/NavQueryFilter2D.cpp
-  src/2d/navigation/NavTile2D.cpp
-  src/2d/navigation/ProximityGrid2D.cpp
-  src/2d/navigation/SourceGeometry2D.cpp
-  src/2d/navigation/SteeringAgent2D.cpp
-  src/2d/navigation/TileGrid2D.cpp
-  src/2d/navigation/Wanderer2D.cpp
   src/2d/nodes/ListenerComponent2D.cpp
   src/2d/nodes/Node2D.cpp
   src/2d/nodes/NodeObjects2D.cpp
   src/2d/nodes/NodeTree2D.cpp
   src/2d/nodes/Placement2D.cpp
-  src/2d/particles/Effect.cpp
-  src/2d/particles/Emitter.cpp
-  src/2d/particles/ImageShape.cpp
-  src/2d/particles/Particles2DPlugin.cpp
-  src/2d/particles/ParticlesComponent2D.cpp
-  src/2d/particles/Ribbon.cpp
-  src/2d/particles/System.cpp
-  src/2d/particles/Trail.cpp
-  src/2d/physics/BackendRegistry2D.cpp
-  src/2d/physics/Backends2DService.cpp
-  src/2d/physics/Body2D.cpp
-  src/2d/physics/BodyComponent2D.cpp
-  src/2d/physics/BodyOccluders2D.cpp
-  src/2d/physics/Character2D.cpp
-  src/2d/physics/CollisionCategories2D.cpp
-  src/2d/physics/CollisionShape2D.cpp
-  src/2d/physics/ContactListener2D.cpp
-  src/2d/physics/ContactRules2D.cpp
-  src/2d/physics/ContractBackend2D.cpp
-  src/2d/physics/ContractCharacterMotion2D.cpp
-  src/2d/physics/ContractContactFilter2D.cpp
-  src/2d/physics/ContractSimulation2D.cpp
-  src/2d/physics/ContractTypes2D.cpp
-  src/2d/physics/ContractWorldHelper2D.cpp
-  src/2d/physics/Explosion2D.cpp
-  src/2d/physics/Fluid2D.cpp
-  src/2d/physics/ForceField2D.cpp
-  src/2d/physics/Fracture2D.cpp
-  src/2d/physics/Grabber2D.cpp
-  src/2d/physics/Hearing2D.cpp
-  src/2d/physics/Joint2D.cpp
-  src/2d/physics/JointValidator2D.cpp
-  src/2d/physics/LentBackend2D.cpp
-  src/2d/physics/LentCharacterMotion2D.cpp
-  src/2d/physics/LentContactFilter2D.cpp
-  src/2d/physics/LentSimulation2D.cpp
-  src/2d/physics/Material2D.cpp
-  src/2d/physics/PathPredictor2D.cpp
-  src/2d/physics/Physics2DPlugin.cpp
-  src/2d/physics/QueryJobs2D.cpp
-  src/2d/physics/QueryValidator2D.cpp
-  src/2d/physics/Ragdoll2D.cpp
-  src/2d/physics/RayBatch2D.cpp
-  src/2d/physics/RayDebugDraw2D.cpp
-  src/2d/physics/Rope2D.cpp
-  src/2d/physics/Senses2D.cpp
-  src/2d/physics/Shapes2DService.cpp
-  src/2d/physics/Sight2D.cpp
-  src/2d/physics/Terrain2D.cpp
-  src/2d/physics/TileCollision2D.cpp
-  src/2d/physics/TileLayerCollision2D.cpp
-  src/2d/physics/TopDownVehicle2D.cpp
-  src/2d/physics/TreeWorlds2D.cpp
-  src/2d/physics/ValueValidator2D.cpp
-  src/2d/physics/Vehicle2D.cpp
-  src/2d/physics/World2D.cpp
-  src/2d/physics/WorldPart2D.cpp
-  src/2d/physics/WorldQueries2D.cpp
-  src/2d/physics/WorldSettings2D.cpp
-  src/2d/physics/WorldSlots2D.cpp
-  src/2d/physics/Worlds2DService.cpp
-  src/2d/physics/box2d/Backend2D.cpp
-  src/2d/physics/box2d/BodyParts2D.cpp
-  src/2d/physics/box2d/CharacterMotion2D.cpp
-  src/2d/physics/box2d/ContactFilter2D.cpp
-  src/2d/physics/box2d/Converter2D.cpp
-  src/2d/physics/box2d/DebugDraw2D.cpp
-  src/2d/physics/box2d/Joints2D.cpp
-  src/2d/physics/box2d/Queries2D.cpp
-  src/2d/physics/box2d/Simulation2D.cpp
-  src/2d/physics/box2d/StepTasks2D.cpp
   src/2d/procedural/Autotile.cpp
   src/2d/procedural/CellularAutomaton.cpp
   src/2d/procedural/DrunkardWalk.cpp
@@ -291,235 +195,12 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/tiled/Tileset.cpp
   src/2d/tiled/WangSet.cpp
   src/2d/tiled/World.cpp
-  src/3d/animation/Animator3D.cpp
-  src/3d/animation/AnimatorComponent3D.cpp
-  src/3d/animation/BoneAttachmentComponent3D.cpp
-  src/3d/animation/Clip3D.cpp
-  src/3d/animation/ClipPlayer3D.cpp
-  src/3d/animation/GltfAccessors3D.cpp
-  src/3d/animation/GltfClip3DReader.cpp
-  src/3d/animation/GltfNodeNames3D.cpp
-  src/3d/animation/MorphTargets3D.cpp
-  src/3d/animation/Pose3D.cpp
-  src/3d/animation/PoseBatch3D.cpp
-  src/3d/animation/PoseSampler3D.cpp
-  src/3d/animation/ScriptNodes3D.cpp
-  src/3d/animation/Skeleton3D.cpp
-  src/3d/animation/Skin3D.cpp
-  src/3d/animation/SkinWeights3D.cpp
-  src/3d/animation/Skinning3D.cpp
-  src/3d/animation/Track3D.cpp
-  src/3d/gltf/AccessorReader.cpp
-  src/3d/gltf/AccessorView.cpp
-  src/3d/gltf/DataValidator.cpp
-  src/3d/gltf/Diagnostics.cpp
-  src/3d/gltf/Document.cpp
-  src/3d/gltf/DocumentParser.cpp
-  src/3d/gltf/Extensions.cpp
-  src/3d/gltf/FormatNames.cpp
-  src/3d/gltf/GlbContainer.cpp
-  src/3d/gltf/LinkValidator.cpp
-  src/3d/gltf/Mesh.cpp
-  src/3d/gltf/Node.cpp
-  src/3d/gltf/Reader.cpp
-  src/3d/gltf/UriResolver.cpp
-  src/3d/graphics/AmbientOcclusion3D.cpp
-  src/3d/graphics/Anchor3D.cpp
-  src/3d/graphics/AnchorProbes3D.cpp
-  src/3d/graphics/Bloom3D.cpp
-  src/3d/graphics/Camera3D.cpp
-  src/3d/graphics/CameraEffect3D.cpp
-  src/3d/graphics/CameraControl3D.cpp
-  src/3d/graphics/CameraShake3D.cpp
-  src/3d/graphics/CameraTransition3D.cpp
-  src/3d/graphics/ContactShadows3D.cpp
-  src/3d/graphics/DebugDraw3D.cpp
-  src/3d/graphics/DebugLines3D.cpp
-  src/3d/graphics/Deformations3D.cpp
-  src/3d/graphics/DepthOfField3D.cpp
-  src/3d/graphics/Denoiser3D.cpp
-  src/3d/graphics/EnvironmentBaker3D.cpp
-  src/3d/graphics/Features3D.cpp
-  src/3d/graphics/FlyControl3D.cpp
-  src/3d/graphics/FollowControl3D.cpp
-  src/3d/graphics/Fxaa3D.cpp
-  src/3d/graphics/Gizmo3D.cpp
-  src/3d/graphics/GltfMaterial3D.cpp
-  src/3d/graphics/GltfMesh3D.cpp
-  src/3d/graphics/EnvironmentComponent3D.cpp
-  src/3d/graphics/Lens3D.cpp
-  src/3d/graphics/Impostor3D.cpp
-  src/3d/graphics/MapTexture3D.cpp
-  src/3d/graphics/LensFlares3D.cpp
-  src/3d/graphics/LightClusters3D.cpp
-  src/3d/graphics/LightShafts3D.cpp
-  src/3d/graphics/Material3D.cpp
-  src/3d/graphics/Mesh3D.cpp
-  src/3d/graphics/MeshComponent3D.cpp
-  src/3d/graphics/MeshData3D.cpp
-  src/3d/graphics/MeshDeformation3D.cpp
-  src/3d/graphics/MeshTools3D.cpp
-  src/3d/graphics/Model3D.cpp
-  src/3d/graphics/ModelData3D.cpp
-  src/3d/graphics/ModelInstancer3D.cpp
-  src/3d/graphics/MotionBlur3D.cpp
-  src/3d/graphics/OcclusionVolume3D.cpp
-  src/3d/graphics/OrbitControl3D.cpp
-  src/3d/graphics/Outline3D.cpp
-  src/3d/graphics/PanoramaCapture3D.cpp
-  src/3d/graphics/PlanarCamera3D.cpp
-  src/3d/graphics/PostMaterial3D.cpp
-  src/3d/graphics/Primitives3D.cpp
-  src/3d/graphics/RadialBlur3D.cpp
-  src/3d/graphics/RailControl3D.cpp
-  src/3d/graphics/Renderer3D.cpp
-  src/3d/graphics/RenderSettings3D.cpp
-  src/3d/graphics/RenderWorld3D.cpp
-  src/3d/graphics/SceneTransition3D.cpp
-  src/3d/graphics/ScreenGlobalIllumination3D.cpp
-  src/3d/graphics/ScreenPass3D.cpp
-  src/3d/graphics/ScreenReflections3D.cpp
-  src/3d/graphics/SessionViews3D.cpp
-  src/3d/graphics/ScreenTrace3D.cpp
-  src/3d/graphics/Shaders3D.cpp
-  src/3d/graphics/ShadowAtlas3D.cpp
-  src/3d/graphics/ShadowCache3D.cpp
-  src/3d/graphics/ShadowPlanner3D.cpp
-  src/3d/graphics/Smaa3D.cpp
-  src/3d/graphics/SurfaceMask3D.cpp
-  src/3d/graphics/TangentSpace3D.cpp
-  src/3d/graphics/TemporalAntialiasing3D.cpp
-  src/3d/graphics/TilePlace3D.cpp
-  src/3d/graphics/ViewGizmo3D.cpp
-  src/3d/graphics/ViewLight3D.cpp
-  src/3d/graphics/WaterExclusions3D.cpp
-  src/3d/graphics/WaterWaves3D.cpp
-  src/3d/graphics/Wind3D.cpp
-  src/3d/graphics/XrControllers3D.cpp
-  src/3d/graphics/XrHands3D.cpp
   src/3d/lighting/Environment3D.cpp
-  src/3d/navigation/AreaFilter.cpp
-  src/3d/navigation/Crowd3D.cpp
-  src/3d/navigation/CrowdState.cpp
-  src/3d/navigation/LayerCodec.cpp
-  src/3d/navigation/NavMesh3D.cpp
-  src/3d/navigation/NavMeshFile.cpp
-  src/3d/navigation/NavMeshSettings3D.cpp
-  src/3d/navigation/NavMeshState.cpp
-  src/3d/navigation/NavQueryFilter3D.cpp
-  src/3d/navigation/NavVolume3D.cpp
-  src/3d/navigation/NavVolumeState3D.cpp
-  src/3d/navigation/NavigationDrawing3D.cpp
-  src/3d/navigation/PolygonValidator.cpp
-  src/3d/navigation/RandomPoints.cpp
-  src/3d/navigation/SourceGeometry3D.cpp
-  src/3d/navigation/SteeringAgent3D.cpp
-  src/3d/navigation/TeleportArc3D.cpp
-  src/3d/navigation/TileAssembler.cpp
-  src/3d/navigation/TileBaker.cpp
-  src/3d/navigation/TileGrid.cpp
-  src/3d/navigation/TileIndex.cpp
-  src/3d/navigation/VolumeBaker3D.cpp
-  src/3d/navigation/VolumeSearch3D.cpp
-  src/3d/navigation/Wanderer3D.cpp
   src/3d/nodes/ListenerComponent3D.cpp
   src/3d/nodes/Node3D.cpp
   src/3d/nodes/NodeObjects3D.cpp
   src/3d/nodes/NodeTree3D.cpp
   src/3d/nodes/SoundComponent3D.cpp
-  src/3d/particles/Emitter3D.cpp
-  src/3d/particles/Trail3D.cpp
-  src/3d/physics/Articulation3D.cpp
-  src/3d/physics/ArticulationContacts3D.cpp
-  src/3d/physics/ArticulationDynamics3D.cpp
-  src/3d/physics/ArticulationSolver3D.cpp
-  src/3d/physics/Backend.cpp
-  src/3d/physics/BackendRegistry.cpp
-  src/3d/physics/Boat3D.cpp
-  src/3d/physics/Body.cpp
-  src/3d/physics/BodyComponent3D.cpp
-  src/3d/physics/CastBodies3D.cpp
-  src/3d/physics/Chain3D.cpp
-  src/3d/physics/Character3D.cpp
-  src/3d/physics/CharacterChecks3D.cpp
-  src/3d/physics/CharacterGround3D.cpp
-  src/3d/physics/CollisionCategories.cpp
-  src/3d/physics/CollisionShape3D.cpp
-  src/3d/physics/ComponentValues3D.cpp
-  src/3d/physics/ContactListener3D.cpp
-  src/3d/physics/ContactRules3D.cpp
-  src/3d/physics/Explosion3D.cpp
-  src/3d/physics/ForceField3D.cpp
-  src/3d/physics/Fracture3D.cpp
-  src/3d/physics/GltfGeometry3D.cpp
-  src/3d/physics/GltfPhysics3D.cpp
-  src/3d/physics/GltfPhysicsBuilder3D.cpp
-  src/3d/physics/GltfPhysicsParser3D.cpp
-  src/3d/physics/Grabber3D.cpp
-  src/3d/physics/Hearing3D.cpp
-  src/3d/physics/Joint.cpp
-  src/3d/physics/JointValidator.cpp
-  src/3d/physics/PortableState3D.cpp
-  src/3d/physics/PortableStateError3D.cpp
-  src/3d/physics/QueryJobs3D.cpp
-  src/3d/physics/QueryValidator3D.cpp
-  src/3d/physics/Ragdoll3D.cpp
-  src/3d/physics/RayBatch3D.cpp
-  src/3d/physics/Raycast3D.cpp
-  src/3d/physics/RigidCharacter3D.cpp
-  src/3d/physics/Senses3D.cpp
-  src/3d/physics/ShapeCast3D.cpp
-  src/3d/physics/Sight3D.cpp
-  src/3d/physics/SoftBody3D.cpp
-  src/3d/physics/SoftBodyShape3D.cpp
-  src/3d/physics/SoundOcclusion3D.cpp
-  src/3d/physics/TrackedVehicle3D.cpp
-  src/3d/physics/TreeWorlds3D.cpp
-  src/3d/physics/Vehicle3D.cpp
-  src/3d/physics/VehicleComponent3D.cpp
-  src/3d/physics/VehicleGearbox3D.cpp
-  src/3d/physics/VehicleHelper3D.cpp
-  src/3d/physics/VehicleWheelComponent3D.cpp
-  src/3d/physics/WheeledVehicle3D.cpp
-  src/3d/physics/World.cpp
-  src/3d/physics/WorldPart3D.cpp
-  src/3d/physics/WorldSettings.cpp
-  src/3d/physics/WorldSlots.cpp
-  src/3d/physics/jolt/Backend.cpp
-  src/3d/physics/jolt/BodyEvents3D.cpp
-  src/3d/physics/jolt/CollisionShape3D.cpp
-  src/3d/physics/jolt/ContactFilter.cpp
-  src/3d/physics/jolt/ContactListCollector3D.cpp
-  src/3d/physics/jolt/ContactRecorder3D.cpp
-  src/3d/physics/jolt/DebugRenderer3D.cpp
-  src/3d/physics/jolt/DynamicCharacter3D.cpp
-  src/3d/physics/jolt/GroundReader3D.cpp
-  src/3d/physics/jolt/IgnoredBodies3D.cpp
-  src/3d/physics/jolt/InnerBodies3D.cpp
-  src/3d/physics/jolt/JointRows3D.cpp
-  src/3d/physics/jolt/Joints.cpp
-  src/3d/physics/jolt/Layers.cpp
-  src/3d/physics/jolt/Library.cpp
-  src/3d/physics/jolt/Materials.cpp
-  src/3d/physics/jolt/Queries3D.cpp
-  src/3d/physics/jolt/QueryFilter.cpp
-  src/3d/physics/jolt/RayListCollector3D.cpp
-  src/3d/physics/jolt/ShapeBuilder.cpp
-  src/3d/physics/jolt/ShapeCastListCollector3D.cpp
-  src/3d/physics/jolt/ShapeListCollector3D.cpp
-  src/3d/physics/jolt/Simulation.cpp
-  src/3d/physics/jolt/SoftBodies3D.cpp
-  src/3d/physics/jolt/SoftBodyShape3D.cpp
-  src/3d/physics/jolt/StartVelocities3D.cpp
-  src/3d/physics/jolt/StateHasher.cpp
-  src/3d/physics/jolt/StateReader3D.cpp
-  src/3d/physics/jolt/StateWriter3D.cpp
-  src/3d/physics/jolt/StepAllocator.cpp
-  src/3d/physics/jolt/StepJobs.cpp
-  src/3d/physics/jolt/TrackedConstraint3D.cpp
-  src/3d/physics/jolt/VehicleConstraintBuilder3D.cpp
-  src/3d/physics/jolt/VirtualCharacter3D.cpp
-  src/3d/physics/jolt/WheeledConstraint3D.cpp
   src/3d/spatial/AabbTree3D.cpp
   src/3d/spatial/Bvh.cpp
   src/3d/spatial/BvhNodes.cpp
@@ -527,11 +208,6 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/spatial/KdTree3D.cpp
   src/3d/spatial/MeshBvh.cpp
   src/3d/spatial/Octree.cpp
-  src/3d/terrain/Terrain3D.cpp
-  src/3d/terrain/TerrainLod3D.cpp
-  src/3d/terrain/TerrainScatter3D.cpp
-  src/3d/terrain/TerrainSurface3D.cpp
-  src/3d/terrain/TerrainTiles3D.cpp
   src/ai/AiPlugin.cpp
   src/ai/BehaviorTree.cpp
   src/ai/InfluenceMap.cpp
@@ -593,8 +269,6 @@ set(HAYLEN_ENGINE_SOURCES
   src/audio/LentSoundStream.cpp
   src/audio/LentTap.cpp
   src/audio/Limiter.cpp
-  src/audio/MiniaudioDecoder.cpp
-  src/audio/MiniaudioStream.cpp
   src/audio/OutputSettings.cpp
   src/audio/Mixer.cpp
   src/audio/MixerService.cpp
@@ -618,8 +292,6 @@ set(HAYLEN_ENGINE_SOURCES
   src/audio/StreamSource.cpp
   src/audio/Tap.cpp
   src/audio/TapSet.cpp
-  src/audio/VorbisDecoder.cpp
-  src/audio/VorbisStream.cpp
   src/audio/Waveform.cpp
   src/content/Bootstrap.cpp
   src/content/Compatibility.cpp
@@ -1081,18 +753,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/platform/Window.cpp
   src/platform/WindowRequestsService.cpp
   src/platform/WindowPlacement.cpp
-  src/3d/animation/Animation3DPlugin.cpp
   src/plugins/BuiltInPlugins.cpp
-  src/3d/gltf/GltfPlugin.cpp
-  src/3d/graphics/ContractShader3D.cpp
-  src/3d/graphics/Graphics3DPlugin.cpp
-  src/3d/graphics/Materials3DService.cpp
-  src/3d/graphics/Passes3DService.cpp
-  src/3d/graphics/PostEffects3DService.cpp
-  src/3d/graphics/ToneMappings3DService.cpp
-  src/2d/navigation/Navigation2DPlugin.cpp
-  src/3d/navigation/Navigation3DPlugin.cpp
-  src/3d/physics/Physics3DPlugin.cpp
   src/scenes/PluginScene.cpp
   src/scenes/SceneTypesService.cpp
   src/scenes/ScenesPlugin.cpp
@@ -1495,7 +1156,7 @@ target_include_directories(haylen-engine
 
 target_link_libraries(haylen-engine
   PUBLIC nlohmann_json::nlohmann_json varn-runtime
-  PRIVATE box2d::box2d Jolt Clipper2 haylen-recast haylen-mikktspace haylen-meshoptimizer haylen-xatlas msdfgen::msdfgen-core haylen-harfbuzz haylen-sheenbidi haylen-unibreak haylen-pcre2 haylen-miniaudio haylen-stb haylen-nanosvg haylen-fast-float haylen-monocypher libzip::zip ZLIB::ZLIB libzstd_static webpdecoder
+  PRIVATE Clipper2 msdfgen::msdfgen-core haylen-harfbuzz haylen-sheenbidi haylen-unibreak haylen-pcre2 haylen-miniaudio haylen-stb haylen-nanosvg haylen-fast-float haylen-monocypher libzip::zip ZLIB::ZLIB libzstd_static webpdecoder
 )
 
 if(HAYLEN_QUIC)
@@ -1515,6 +1176,379 @@ if(APPLE)
   target_link_libraries(haylen-engine PRIVATE "-framework Foundation")
 endif()
 
+# The optional built-in plugins, which follow the libraries of their own of `haylen-plugins.cmake`, each after the plugins it builds on.
+haylen_add_plugin(haylen.physics2d CLASS haylen::physics2d::Physics2DPlugin HEADER haylen/2d/physics/Physics2DPlugin.hpp SOURCES
+    src/2d/physics/BackendRegistry2D.cpp
+    src/2d/physics/Backends2DService.cpp
+    src/2d/physics/Body2D.cpp
+    src/2d/physics/BodyComponent2D.cpp
+    src/2d/physics/BodyOccluders2D.cpp
+    src/2d/physics/Character2D.cpp
+    src/2d/physics/CollisionCategories2D.cpp
+    src/2d/physics/CollisionShape2D.cpp
+    src/2d/physics/ContactListener2D.cpp
+    src/2d/physics/ContactRules2D.cpp
+    src/2d/physics/ContractBackend2D.cpp
+    src/2d/physics/ContractCharacterMotion2D.cpp
+    src/2d/physics/ContractContactFilter2D.cpp
+    src/2d/physics/ContractSimulation2D.cpp
+    src/2d/physics/ContractTypes2D.cpp
+    src/2d/physics/ContractWorldHelper2D.cpp
+    src/2d/physics/Explosion2D.cpp
+    src/2d/physics/Fluid2D.cpp
+    src/2d/physics/ForceField2D.cpp
+    src/2d/physics/Fracture2D.cpp
+    src/2d/physics/Grabber2D.cpp
+    src/2d/physics/Hearing2D.cpp
+    src/2d/physics/Joint2D.cpp
+    src/2d/physics/JointValidator2D.cpp
+    src/2d/physics/LentBackend2D.cpp
+    src/2d/physics/LentCharacterMotion2D.cpp
+    src/2d/physics/LentContactFilter2D.cpp
+    src/2d/physics/LentSimulation2D.cpp
+    src/2d/physics/Material2D.cpp
+    src/2d/physics/PathPredictor2D.cpp
+    src/2d/physics/Physics2DPlugin.cpp
+    src/2d/physics/QueryJobs2D.cpp
+    src/2d/physics/QueryValidator2D.cpp
+    src/2d/physics/Ragdoll2D.cpp
+    src/2d/physics/RayBatch2D.cpp
+    src/2d/physics/RayDebugDraw2D.cpp
+    src/2d/physics/Rope2D.cpp
+    src/2d/physics/Senses2D.cpp
+    src/2d/physics/Shapes2DService.cpp
+    src/2d/physics/Sight2D.cpp
+    src/2d/physics/Terrain2D.cpp
+    src/2d/physics/TileCollision2D.cpp
+    src/2d/physics/TileLayerCollision2D.cpp
+    src/2d/physics/TopDownVehicle2D.cpp
+    src/2d/physics/TreeWorlds2D.cpp
+    src/2d/physics/ValueValidator2D.cpp
+    src/2d/physics/Vehicle2D.cpp
+    src/2d/physics/World2D.cpp
+    src/2d/physics/WorldPart2D.cpp
+    src/2d/physics/WorldQueries2D.cpp
+    src/2d/physics/WorldSettings2D.cpp
+    src/2d/physics/WorldSlots2D.cpp
+    src/2d/physics/Worlds2DService.cpp
+)
+haylen_add_plugin(haylen.physics2d.box2d CLASS haylen::physics2d::box2d::Box2DPlugin HEADER haylen/2d/physics/box2d/Box2DPlugin.hpp NEEDS haylen.physics2d LIBRARIES box2d::box2d SOURCES
+    src/2d/physics/box2d/Backend2D.cpp
+    src/2d/physics/box2d/BodyParts2D.cpp
+    src/2d/physics/box2d/Box2DPlugin.cpp
+    src/2d/physics/box2d/CharacterMotion2D.cpp
+    src/2d/physics/box2d/ContactFilter2D.cpp
+    src/2d/physics/box2d/Converter2D.cpp
+    src/2d/physics/box2d/DebugDraw2D.cpp
+    src/2d/physics/box2d/Joints2D.cpp
+    src/2d/physics/box2d/Queries2D.cpp
+    src/2d/physics/box2d/Simulation2D.cpp
+    src/2d/physics/box2d/StepTasks2D.cpp
+)
+haylen_add_plugin(haylen.particles2d CLASS haylen::particles2d::Particles2DPlugin HEADER haylen/2d/particles/Particles2DPlugin.hpp NEEDS haylen.physics2d SOURCES
+    src/2d/particles/Effect.cpp
+    src/2d/particles/Emitter.cpp
+    src/2d/particles/ImageShape.cpp
+    src/2d/particles/Particles2DPlugin.cpp
+    src/2d/particles/ParticlesComponent2D.cpp
+    src/2d/particles/Ribbon.cpp
+    src/2d/particles/System.cpp
+    src/2d/particles/Trail.cpp
+)
+haylen_add_plugin(haylen.navigation2d CLASS haylen::navigation2d::Navigation2DPlugin HEADER haylen/2d/navigation/Navigation2DPlugin.hpp SOURCES
+    src/2d/navigation/Avoidance2D.cpp
+    src/2d/navigation/BucketGrid2D.cpp
+    src/2d/navigation/ConstrainedTriangulation.cpp
+    src/2d/navigation/Crowd2D.cpp
+    src/2d/navigation/CrowdState2D.cpp
+    src/2d/navigation/DijkstraMap.cpp
+    src/2d/navigation/FlowField.cpp
+    src/2d/navigation/Graph.cpp
+    src/2d/navigation/GraphSearch.cpp
+    src/2d/navigation/Grid.cpp
+    src/2d/navigation/GridSearch.cpp
+    src/2d/navigation/HierarchicalPathfinder.cpp
+    src/2d/navigation/NavGraph2D.cpp
+    src/2d/navigation/NavMesh2D.cpp
+    src/2d/navigation/NavMeshFile2D.cpp
+    src/2d/navigation/NavMeshQuery2D.cpp
+    src/2d/navigation/NavMeshSettings2D.cpp
+    src/2d/navigation/NavMeshState2D.cpp
+    src/2d/navigation/NavQueryFilter2D.cpp
+    src/2d/navigation/NavTile2D.cpp
+    src/2d/navigation/Navigation2DPlugin.cpp
+    src/2d/navigation/NavigationDrawing2D.cpp
+    src/2d/navigation/ProximityGrid2D.cpp
+    src/2d/navigation/SourceGeometry2D.cpp
+    src/2d/navigation/SteeringAgent2D.cpp
+    src/2d/navigation/TileGrid2D.cpp
+    src/2d/navigation/Wanderer2D.cpp
+)
+haylen_add_plugin(haylen.gltf CLASS haylen::gltf::GltfPlugin HEADER haylen/3d/gltf/GltfPlugin.hpp SOURCES
+    src/3d/gltf/AccessorReader.cpp
+    src/3d/gltf/AccessorView.cpp
+    src/3d/gltf/DataValidator.cpp
+    src/3d/gltf/Diagnostics.cpp
+    src/3d/gltf/Document.cpp
+    src/3d/gltf/DocumentParser.cpp
+    src/3d/gltf/Extensions.cpp
+    src/3d/gltf/FormatNames.cpp
+    src/3d/gltf/GlbContainer.cpp
+    src/3d/gltf/GltfPlugin.cpp
+    src/3d/gltf/LinkValidator.cpp
+    src/3d/gltf/Mesh.cpp
+    src/3d/gltf/Node.cpp
+    src/3d/gltf/Reader.cpp
+    src/3d/gltf/UriResolver.cpp
+)
+haylen_add_plugin(haylen.animation3d CLASS haylen::animation3d::Animation3DPlugin HEADER haylen/3d/animation/Animation3DPlugin.hpp NEEDS haylen.gltf SOURCES
+    src/3d/animation/Animation3DPlugin.cpp
+    src/3d/animation/Animator3D.cpp
+    src/3d/animation/AnimatorComponent3D.cpp
+    src/3d/animation/BoneAttachmentComponent3D.cpp
+    src/3d/animation/Clip3D.cpp
+    src/3d/animation/ClipPlayer3D.cpp
+    src/3d/animation/GltfAccessors3D.cpp
+    src/3d/animation/GltfClip3DReader.cpp
+    src/3d/animation/GltfNodeNames3D.cpp
+    src/3d/animation/MorphTargets3D.cpp
+    src/3d/animation/Pose3D.cpp
+    src/3d/animation/PoseBatch3D.cpp
+    src/3d/animation/PoseSampler3D.cpp
+    src/3d/animation/ScriptNodes3D.cpp
+    src/3d/animation/Skeleton3D.cpp
+    src/3d/animation/Skin3D.cpp
+    src/3d/animation/SkinWeights3D.cpp
+    src/3d/animation/Skinning3D.cpp
+    src/3d/animation/Track3D.cpp
+)
+# The 3D renderer also draws the particles, trails and ribbons of 3D.
+haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin HEADER haylen/3d/graphics/Graphics3DPlugin.hpp NEEDS haylen.gltf haylen.animation3d LIBRARIES haylen-mikktspace haylen-meshoptimizer haylen-xatlas SOURCES
+    src/3d/graphics/AmbientOcclusion3D.cpp
+    src/3d/graphics/Anchor3D.cpp
+    src/3d/graphics/AnchorProbes3D.cpp
+    src/3d/graphics/Bloom3D.cpp
+    src/3d/graphics/Camera3D.cpp
+    src/3d/graphics/CameraControl3D.cpp
+    src/3d/graphics/CameraEffect3D.cpp
+    src/3d/graphics/CameraShake3D.cpp
+    src/3d/graphics/CameraTransition3D.cpp
+    src/3d/graphics/ContactShadows3D.cpp
+    src/3d/graphics/ContractShader3D.cpp
+    src/3d/graphics/DebugDraw3D.cpp
+    src/3d/graphics/DebugLines3D.cpp
+    src/3d/graphics/Deformations3D.cpp
+    src/3d/graphics/Denoiser3D.cpp
+    src/3d/graphics/DepthOfField3D.cpp
+    src/3d/graphics/EnvironmentBaker3D.cpp
+    src/3d/graphics/EnvironmentComponent3D.cpp
+    src/3d/graphics/Features3D.cpp
+    src/3d/graphics/FlyControl3D.cpp
+    src/3d/graphics/FollowControl3D.cpp
+    src/3d/graphics/Fxaa3D.cpp
+    src/3d/graphics/Gizmo3D.cpp
+    src/3d/graphics/GltfMaterial3D.cpp
+    src/3d/graphics/GltfMesh3D.cpp
+    src/3d/graphics/Graphics3DPlugin.cpp
+    src/3d/graphics/Impostor3D.cpp
+    src/3d/graphics/Lens3D.cpp
+    src/3d/graphics/LensFlares3D.cpp
+    src/3d/graphics/LightClusters3D.cpp
+    src/3d/graphics/LightShafts3D.cpp
+    src/3d/graphics/MapTexture3D.cpp
+    src/3d/graphics/Material3D.cpp
+    src/3d/graphics/Materials3DService.cpp
+    src/3d/graphics/Mesh3D.cpp
+    src/3d/graphics/MeshComponent3D.cpp
+    src/3d/graphics/MeshData3D.cpp
+    src/3d/graphics/MeshDeformation3D.cpp
+    src/3d/graphics/MeshTools3D.cpp
+    src/3d/graphics/Model3D.cpp
+    src/3d/graphics/ModelData3D.cpp
+    src/3d/graphics/ModelInstancer3D.cpp
+    src/3d/graphics/MotionBlur3D.cpp
+    src/3d/graphics/OcclusionVolume3D.cpp
+    src/3d/graphics/OrbitControl3D.cpp
+    src/3d/graphics/Outline3D.cpp
+    src/3d/graphics/PanoramaCapture3D.cpp
+    src/3d/graphics/Passes3DService.cpp
+    src/3d/graphics/PlanarCamera3D.cpp
+    src/3d/graphics/PostEffects3DService.cpp
+    src/3d/graphics/PostMaterial3D.cpp
+    src/3d/graphics/Primitives3D.cpp
+    src/3d/graphics/RadialBlur3D.cpp
+    src/3d/graphics/RailControl3D.cpp
+    src/3d/graphics/RenderSettings3D.cpp
+    src/3d/graphics/RenderWorld3D.cpp
+    src/3d/graphics/Renderer3D.cpp
+    src/3d/graphics/SceneTransition3D.cpp
+    src/3d/graphics/ScreenGlobalIllumination3D.cpp
+    src/3d/graphics/ScreenPass3D.cpp
+    src/3d/graphics/ScreenReflections3D.cpp
+    src/3d/graphics/ScreenTrace3D.cpp
+    src/3d/graphics/SessionViews3D.cpp
+    src/3d/graphics/Shaders3D.cpp
+    src/3d/graphics/ShadowAtlas3D.cpp
+    src/3d/graphics/ShadowCache3D.cpp
+    src/3d/graphics/ShadowPlanner3D.cpp
+    src/3d/graphics/Smaa3D.cpp
+    src/3d/graphics/SurfaceMask3D.cpp
+    src/3d/graphics/TangentSpace3D.cpp
+    src/3d/graphics/TemporalAntialiasing3D.cpp
+    src/3d/graphics/TilePlace3D.cpp
+    src/3d/graphics/ToneMappings3DService.cpp
+    src/3d/graphics/ViewGizmo3D.cpp
+    src/3d/graphics/ViewLight3D.cpp
+    src/3d/graphics/WaterExclusions3D.cpp
+    src/3d/graphics/WaterWaves3D.cpp
+    src/3d/graphics/Wind3D.cpp
+    src/3d/graphics/XrControllers3D.cpp
+    src/3d/graphics/XrHands3D.cpp
+    src/3d/particles/Emitter3D.cpp
+    src/3d/particles/Trail3D.cpp
+)
+haylen_add_plugin(haylen.physics3d CLASS haylen::physics3d::Physics3DPlugin HEADER haylen/3d/physics/Physics3DPlugin.hpp NEEDS haylen.gltf haylen.animation3d SOURCES
+    src/3d/physics/Articulation3D.cpp
+    src/3d/physics/ArticulationContacts3D.cpp
+    src/3d/physics/ArticulationDynamics3D.cpp
+    src/3d/physics/ArticulationSolver3D.cpp
+    src/3d/physics/Backend.cpp
+    src/3d/physics/BackendRegistry.cpp
+    src/3d/physics/Boat3D.cpp
+    src/3d/physics/Body.cpp
+    src/3d/physics/BodyComponent3D.cpp
+    src/3d/physics/CastBodies3D.cpp
+    src/3d/physics/Chain3D.cpp
+    src/3d/physics/Character3D.cpp
+    src/3d/physics/CharacterChecks3D.cpp
+    src/3d/physics/CharacterGround3D.cpp
+    src/3d/physics/CollisionCategories.cpp
+    src/3d/physics/CollisionShape3D.cpp
+    src/3d/physics/ComponentValues3D.cpp
+    src/3d/physics/ContactListener3D.cpp
+    src/3d/physics/ContactRules3D.cpp
+    src/3d/physics/Explosion3D.cpp
+    src/3d/physics/ForceField3D.cpp
+    src/3d/physics/Fracture3D.cpp
+    src/3d/physics/GltfGeometry3D.cpp
+    src/3d/physics/GltfPhysics3D.cpp
+    src/3d/physics/GltfPhysicsBuilder3D.cpp
+    src/3d/physics/GltfPhysicsParser3D.cpp
+    src/3d/physics/Grabber3D.cpp
+    src/3d/physics/Hearing3D.cpp
+    src/3d/physics/Joint.cpp
+    src/3d/physics/JointValidator.cpp
+    src/3d/physics/Physics3DPlugin.cpp
+    src/3d/physics/PortableState3D.cpp
+    src/3d/physics/PortableStateError3D.cpp
+    src/3d/physics/QueryJobs3D.cpp
+    src/3d/physics/QueryValidator3D.cpp
+    src/3d/physics/Ragdoll3D.cpp
+    src/3d/physics/RayBatch3D.cpp
+    src/3d/physics/Raycast3D.cpp
+    src/3d/physics/RigidCharacter3D.cpp
+    src/3d/physics/Senses3D.cpp
+    src/3d/physics/ShapeCast3D.cpp
+    src/3d/physics/Sight3D.cpp
+    src/3d/physics/SoftBody3D.cpp
+    src/3d/physics/SoftBodyShape3D.cpp
+    src/3d/physics/SoundOcclusion3D.cpp
+    src/3d/physics/TrackedVehicle3D.cpp
+    src/3d/physics/TreeWorlds3D.cpp
+    src/3d/physics/Vehicle3D.cpp
+    src/3d/physics/VehicleComponent3D.cpp
+    src/3d/physics/VehicleGearbox3D.cpp
+    src/3d/physics/VehicleHelper3D.cpp
+    src/3d/physics/VehicleWheelComponent3D.cpp
+    src/3d/physics/WheeledVehicle3D.cpp
+    src/3d/physics/World.cpp
+    src/3d/physics/WorldPart3D.cpp
+    src/3d/physics/WorldSettings.cpp
+    src/3d/physics/WorldSlots.cpp
+)
+haylen_add_plugin(haylen.physics3d.jolt CLASS haylen::physics3d::jolt::Jolt3DPlugin HEADER haylen/3d/physics/jolt/Jolt3DPlugin.hpp NEEDS haylen.physics3d LIBRARIES Jolt SOURCES
+    src/3d/physics/jolt/Backend.cpp
+    src/3d/physics/jolt/BodyEvents3D.cpp
+    src/3d/physics/jolt/CollisionShape3D.cpp
+    src/3d/physics/jolt/ContactFilter.cpp
+    src/3d/physics/jolt/ContactListCollector3D.cpp
+    src/3d/physics/jolt/ContactRecorder3D.cpp
+    src/3d/physics/jolt/DebugRenderer3D.cpp
+    src/3d/physics/jolt/DynamicCharacter3D.cpp
+    src/3d/physics/jolt/GroundReader3D.cpp
+    src/3d/physics/jolt/IgnoredBodies3D.cpp
+    src/3d/physics/jolt/InnerBodies3D.cpp
+    src/3d/physics/jolt/JointRows3D.cpp
+    src/3d/physics/jolt/Joints.cpp
+    src/3d/physics/jolt/Jolt3DPlugin.cpp
+    src/3d/physics/jolt/Layers.cpp
+    src/3d/physics/jolt/Library.cpp
+    src/3d/physics/jolt/Materials.cpp
+    src/3d/physics/jolt/Queries3D.cpp
+    src/3d/physics/jolt/QueryFilter.cpp
+    src/3d/physics/jolt/RayListCollector3D.cpp
+    src/3d/physics/jolt/ShapeBuilder.cpp
+    src/3d/physics/jolt/ShapeCastListCollector3D.cpp
+    src/3d/physics/jolt/ShapeListCollector3D.cpp
+    src/3d/physics/jolt/Simulation.cpp
+    src/3d/physics/jolt/SoftBodies3D.cpp
+    src/3d/physics/jolt/SoftBodyShape3D.cpp
+    src/3d/physics/jolt/StartVelocities3D.cpp
+    src/3d/physics/jolt/StateHasher.cpp
+    src/3d/physics/jolt/StateReader3D.cpp
+    src/3d/physics/jolt/StateWriter3D.cpp
+    src/3d/physics/jolt/StepAllocator.cpp
+    src/3d/physics/jolt/StepJobs.cpp
+    src/3d/physics/jolt/TrackedConstraint3D.cpp
+    src/3d/physics/jolt/VehicleConstraintBuilder3D.cpp
+    src/3d/physics/jolt/VirtualCharacter3D.cpp
+    src/3d/physics/jolt/WheeledConstraint3D.cpp
+)
+# The navigation of 3D also holds the terrains, which bake navigation meshes and colliders and draw through the 3D renderer.
+haylen_add_plugin(haylen.navigation3d CLASS haylen::navigation3d::Navigation3DPlugin HEADER haylen/3d/navigation/Navigation3DPlugin.hpp NEEDS haylen.graphics3d haylen.physics3d LIBRARIES haylen-recast SOURCES
+    src/3d/navigation/AreaFilter.cpp
+    src/3d/navigation/Crowd3D.cpp
+    src/3d/navigation/CrowdState.cpp
+    src/3d/navigation/LayerCodec.cpp
+    src/3d/navigation/NavMesh3D.cpp
+    src/3d/navigation/NavMeshFile.cpp
+    src/3d/navigation/NavMeshSettings3D.cpp
+    src/3d/navigation/NavMeshState.cpp
+    src/3d/navigation/NavQueryFilter3D.cpp
+    src/3d/navigation/NavVolume3D.cpp
+    src/3d/navigation/NavVolumeState3D.cpp
+    src/3d/navigation/Navigation3DPlugin.cpp
+    src/3d/navigation/NavigationDrawing3D.cpp
+    src/3d/navigation/PolygonValidator.cpp
+    src/3d/navigation/RandomPoints.cpp
+    src/3d/navigation/SourceGeometry3D.cpp
+    src/3d/navigation/SteeringAgent3D.cpp
+    src/3d/navigation/TeleportArc3D.cpp
+    src/3d/navigation/TileAssembler.cpp
+    src/3d/navigation/TileBaker.cpp
+    src/3d/navigation/TileGrid.cpp
+    src/3d/navigation/TileIndex.cpp
+    src/3d/navigation/VolumeBaker3D.cpp
+    src/3d/navigation/VolumeSearch3D.cpp
+    src/3d/navigation/Wanderer3D.cpp
+    src/3d/terrain/Terrain3D.cpp
+    src/3d/terrain/TerrainLod3D.cpp
+    src/3d/terrain/TerrainScatter3D.cpp
+    src/3d/terrain/TerrainSurface3D.cpp
+    src/3d/terrain/TerrainTiles3D.cpp
+)
+haylen_add_plugin(haylen.audio.miniaudio CLASS haylen::audio::MiniaudioPlugin HEADER haylen/audio/MiniaudioPlugin.hpp LIBRARIES haylen-miniaudio SOURCES
+    src/audio/MiniaudioDecoder.cpp
+    src/audio/MiniaudioPlugin.cpp
+    src/audio/MiniaudioStream.cpp
+)
+haylen_add_plugin(haylen.audio.vorbis CLASS haylen::audio::VorbisPlugin HEADER haylen/audio/VorbisPlugin.hpp LIBRARIES haylen-stb-vorbis SOURCES
+    src/audio/VorbisDecoder.cpp
+    src/audio/VorbisPlugin.cpp
+    src/audio/VorbisStream.cpp
+)
+haylen_add_built_in_plugins()
+
 # The shader packages of 2D, in the folder `2d`, and the filters of the composition of the frame, which every renderer shares, are embedded in the engine, since every app draws through them, and every source declares the variants it compiles with.
 set(shader_dir "${CMAKE_CURRENT_LIST_DIR}/shaders")
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/2d/sprite.glsl" SYMBOL getSpriteShader)
@@ -1532,39 +1566,41 @@ haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/filter.glsl" SYMBOL ge
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/2d/effect.glsl" SYMBOL getEffectShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/2d/light.glsl" SYMBOL getLightShader)
 
-# The shader packages of 3D are files that the SDK installs, of which every app carries the variants that the features of 3D it declares need.
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/mesh3d.glsl")
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/weighted3d.glsl")
-foreach(surface terrain3d water3d foliage3d impostor3d particle3d trail3d)
-  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/${surface}.glsl")
-endforeach()
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/shadowtiles3d.glsl")
-foreach(curve agx aces reinhard cineon neutral none)
-  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/tone/${curve}.glsl" FILE "tone3d-${curve}")
-endforeach()
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/exposure3d.glsl")
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/resolve3d.glsl")
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/occlusion3d.glsl")
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/denoise3d.glsl")
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/contact3d.glsl")
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/reflection3d.glsl")
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/history3d.glsl")
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/sky3d.glsl")
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/environment3d.glsl")
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/taa3d.glsl")
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/fxaa3d.glsl")
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/smaa3d.glsl")
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/scale3d.glsl")
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/mask3d.glsl")
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/present3d.glsl")
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/flare3d.glsl")
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/anchor3d.glsl")
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/outline3d.glsl")
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/debug3d.glsl")
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/shafts3d.glsl")
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/bloom3d.glsl")
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/camera3d.glsl")
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/transition3d.glsl")
+# The shader packages of 3D are files that the SDK installs while the build holds the plugin of 3D graphics, of which every app carries the variants that the features of 3D it declares need.
+if(HAYLEN_PLUGIN_GRAPHICS3D)
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/mesh3d.glsl")
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/weighted3d.glsl")
+  foreach(surface terrain3d water3d foliage3d impostor3d particle3d trail3d)
+    haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/${surface}.glsl")
+  endforeach()
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/shadowtiles3d.glsl")
+  foreach(curve agx aces reinhard cineon neutral none)
+    haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/tone/${curve}.glsl" FILE "tone3d-${curve}")
+  endforeach()
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/exposure3d.glsl")
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/resolve3d.glsl")
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/occlusion3d.glsl")
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/denoise3d.glsl")
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/contact3d.glsl")
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/reflection3d.glsl")
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/history3d.glsl")
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/sky3d.glsl")
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/environment3d.glsl")
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/taa3d.glsl")
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/fxaa3d.glsl")
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/smaa3d.glsl")
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/scale3d.glsl")
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/mask3d.glsl")
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/present3d.glsl")
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/flare3d.glsl")
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/anchor3d.glsl")
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/outline3d.glsl")
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/debug3d.glsl")
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/shafts3d.glsl")
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/bloom3d.glsl")
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/camera3d.glsl")
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/transition3d.glsl")
+endif()
 get_target_property(haylen_shader_files haylen-engine HAYLEN_SHADER_FILES)
 haylen_keep_shader_packages("${HAYLEN_SHADERS_DIR}" ${haylen_shader_files})
 add_custom_target(haylen-shaders ALL DEPENDS ${haylen_shader_files})
@@ -1883,9 +1919,9 @@ endif()
 
 # The player runs any package: a folder or zip from the command line on desktop, or what the page loads through Module.haylen on the web. Every Android app links its own library, `haylen-app`, through `haylen_add_app`.
 if(HAYLEN_BUILD_PLAYER AND (HAYLEN_DESKTOP OR EMSCRIPTEN OR HAYLEN_PORT_PLATFORM))
-  # The players of the SDK link no plugin and no native library of an app and load the libraries of the plugins that "--plugins" names.
+  # The players of the SDK link no plugin and no native library of an app and load the libraries of the plugins that "--plugins" names, while they link every optional built-in plugin of the build.
   add_executable(haylen src/core/AppPlugins.cpp src/platform/native/AppNativeLibraries.cpp)
-  target_link_libraries(haylen PRIVATE haylen::runtime haylen::player)
+  target_link_libraries(haylen PRIVATE haylen::runtime haylen::player haylen-built-in-plugins haylen-built-in-modules)
   # The desktop player sits in `bin` next to the headless player, as in the SDK, so both find the shader packages of 3D in `share` next to it, while the web player keeps its page and its files in a folder of their own. The generator expression keeps multi-config generators such as Xcode and Visual Studio from adding a folder per configuration.
   if(EMSCRIPTEN)
     set_target_properties(haylen PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/haylen/$<0:>")
@@ -1927,7 +1963,7 @@ if(HAYLEN_DESKTOP)
 endif()
 if(HAYLEN_BUILD_PLAYER AND HAYLEN_DESKTOP)
   add_executable(haylen-headless src/core/AppPlugins.cpp src/platform/native/AppNativeLibraries.cpp)
-  target_link_libraries(haylen-headless PRIVATE haylen::headless-player haylen::player)
+  target_link_libraries(haylen-headless PRIVATE haylen::headless-player haylen::player haylen-built-in-plugins haylen-built-in-modules)
   set_target_properties(haylen-headless PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
   haylen_enable_warnings(haylen-headless)
 endif()
@@ -1954,7 +1990,7 @@ if(HAYLEN_DESKTOP)
 endif()
 if(HAYLEN_BUILD_PLAYER AND HAYLEN_DESKTOP)
   add_executable(haylen-server src/core/AppPlugins.cpp src/platform/native/AppNativeLibraries.cpp)
-  target_link_libraries(haylen-server PRIVATE haylen::server haylen::player)
+  target_link_libraries(haylen-server PRIVATE haylen::server haylen::player haylen-built-in-plugins haylen-built-in-modules)
   set_target_properties(haylen-server PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
   haylen_enable_warnings(haylen-server)
 endif()
@@ -1975,12 +2011,13 @@ if(HAYLEN_BUILD_BENCHMARKS AND HAYLEN_DESKTOP)
   # The content benchmark times building, opening and reading a protected release, catalog lookups, the planning of update ranges and the local store, with the largest allocation of each.
   add_executable(haylen-content-benchmark bench/ContentBenchmark.cpp bench/support/BenchmarkMain.cpp)
   target_include_directories(haylen-content-benchmark PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src" "${CMAKE_CURRENT_LIST_DIR}/lua/src")
-  target_link_libraries(haylen-content-benchmark PRIVATE haylen-benchmark-table haylen-content-writer haylen::lua haylen::headless)
+  target_link_libraries(haylen-content-benchmark PRIVATE haylen-benchmark-table haylen-content-writer haylen::lua haylen::headless haylen-built-in-plugins haylen-built-in-modules)
   set_target_properties(haylen-content-benchmark PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
   haylen_enable_warnings(haylen-content-benchmark)
 endif()
 
 if(haylen_benchmarks)
+  haylen_require_every_plugin("The benchmarks")
   # Every benchmark prints its measurements through one table with the percentiles of its runs, which also writes them into the file of results that the tooling reads.
   add_library(haylen-benchmark-table STATIC bench/support/BenchmarkTable.cpp tests/support/Environment.cpp)
   target_include_directories(haylen-benchmark-table PUBLIC "${CMAKE_CURRENT_LIST_DIR}/bench" PRIVATE "${CMAKE_CURRENT_LIST_DIR}/tests")
@@ -2009,7 +2046,7 @@ if(haylen_benchmarks)
   target_link_libraries(haylen-benchmark-gpu PUBLIC haylen::engine haylen::gpu haylen-benchmark-table ${HAYLEN_GPU_OFFSCREEN_LIBRARIES})
   haylen_enable_warnings(haylen-benchmark-gpu)
 
-  # Adds a benchmark from its source in `bench`, which defines `bench::BenchmarkProgram::run`, with the libraries it links. It is a program on a machine, on a simulator and for `adb shell`, the library of the test app of Android for a benchmark that DRAWS, since a program that adb starts reaches the Vulkan driver of some devices only from an app, and the test app of an iOS device for every benchmark, since a device starts no plain executable. The app of an iOS device carries the folder that PACKAGE names in its resources, as the package of the Lua benchmark, which a program reads from the folder of this machine. Its program, library or app sits in the folder `bin` of the tree.
+  # Adds a benchmark from its source in `bench`, which defines `bench::BenchmarkProgram::run`, with the libraries it links and every optional plugin of the build, with their Lua modules for a benchmark that runs Lua. It is a program on a machine, on a simulator and for `adb shell`, the library of the test app of Android for a benchmark that DRAWS, since a program that adb starts reaches the Vulkan driver of some devices only from an app, and the test app of an iOS device for every benchmark, since a device starts no plain executable. The app of an iOS device carries the folder that PACKAGE names in its resources, as the package of the Lua benchmark, which a program reads from the folder of this machine. Its program, library or app sits in the folder `bin` of the tree.
   function(haylen_add_benchmark target source)
     cmake_parse_arguments(PARSE_ARGV 2 benchmark "DRAWS" "PACKAGE" "LIBRARIES")
     set(bench_dir "${HAYLEN_ENGINE_DIR}/bench")
@@ -2073,7 +2110,10 @@ if(haylen_benchmarks)
       set_target_properties(${target} PROPERTIES MACOSX_BUNDLE OFF)
     endif()
     target_include_directories(${target} PRIVATE "${HAYLEN_ENGINE_DIR}/src" "${tests_dir}" "${bench_dir}")
-    target_link_libraries(${target} PRIVATE ${benchmark_LIBRARIES})
+    target_link_libraries(${target} PRIVATE ${benchmark_LIBRARIES} haylen-built-in-plugins)
+    if("haylen::lua" IN_LIST benchmark_LIBRARIES)
+      target_link_libraries(${target} PRIVATE haylen-built-in-modules)
+    endif()
     set_target_properties(${target} PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
     haylen_enable_warnings(${target})
   endfunction()
@@ -2137,7 +2177,7 @@ elseif(HAYLEN_BUILD_TESTS AND HAYLEN_GPU_TESTS_ALONE)
   # The instrumented tests of the Android library `haylen` load the runtime with the Lua player from a library of their own, whose native methods and tree of accessibility they reach as the library of an app holds them.
   if(ANDROID)
     add_library(haylen-android-tests SHARED src/core/AppPlugins.cpp src/platform/native/AppNativeLibraries.cpp)
-    target_link_libraries(haylen-android-tests PRIVATE haylen::runtime haylen::player)
+    target_link_libraries(haylen-android-tests PRIVATE haylen::runtime haylen::player haylen-built-in-plugins haylen-built-in-modules)
     haylen_enable_warnings(haylen-android-tests)
   endif()
 endif()

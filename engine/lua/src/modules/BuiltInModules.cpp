@@ -1,19 +1,14 @@
 #include "modules/BuiltInModules.hpp"
 
+#include <format>
 #include <memory>
+#include <span>
+#include <stdexcept>
+#include <string_view>
 
+#include "haylen/lua/AppModules.hpp"
 #include "haylen/lua/Modules.hpp"
-#include "haylen/lua/modules/Animation3DModule.hpp"
 #include "haylen/lua/modules/AssetsModule.hpp"
-#include "haylen/lua/modules/GltfModule.hpp"
-#include "haylen/lua/modules/Graphics3DModule.hpp"
-#include "haylen/lua/modules/Navigation2DModule.hpp"
-#include "haylen/lua/modules/Navigation3DModule.hpp"
-#include "haylen/lua/modules/Particles2DModule.hpp"
-#include "haylen/lua/modules/Particles3DModule.hpp"
-#include "haylen/lua/modules/Physics2DModule.hpp"
-#include "haylen/lua/modules/Physics3DModule.hpp"
-#include "haylen/lua/modules/Terrain3DModule.hpp"
 #include "modules/AccessibilityModule.hpp"
 #include "modules/AiModule.hpp"
 #include "modules/Animation2DModule.hpp"
@@ -66,7 +61,13 @@
 
 namespace haylen::lua::modules {
 
-void BuiltInModules::registerAll(Modules& modules) {
+void BuiltInModules::registerAll(Modules& modules, std::span<const AppModules::Entry> linked) {
+    for (const AppModules::Entry& entry : linked) {
+        if (AppModules::findPlugin(entry.name).empty()) {
+            throw std::logic_error(std::format("The program of the app links the Lua module \"{}\", which is no module of an optional plugin of this engine. Build the app again with \"haylen app build\".", entry.name));
+        }
+    }
+
     modules.add(std::make_unique<CoreModule>());
     modules.add(std::make_unique<LogModule>());
     modules.add(std::make_unique<ViewportModule>());
@@ -94,32 +95,32 @@ void BuiltInModules::registerAll(Modules& modules) {
     modules.add(std::make_unique<AssetsModule>());
     modules.add(std::make_unique<ContentModule>());
     modules.add(std::make_unique<Animation2DModule>());
-    modules.add(std::make_unique<Particles2DModule>());
+    addLinked(modules, linked, "haylen.particles2d");
     modules.add(std::make_unique<AudioModule>());
     modules.add(std::make_unique<VideoModule>());
     modules.add(std::make_unique<TiledModule>());
-    modules.add(std::make_unique<GltfModule>());
+    addLinked(modules, linked, "haylen.gltf");
     modules.add(std::make_unique<Lighting3DModule>());
-    modules.add(std::make_unique<Graphics3DModule>());
-    modules.add(std::make_unique<Animation3DModule>());
+    addLinked(modules, linked, "haylen.graphics3d");
+    addLinked(modules, linked, "haylen.animation3d");
     modules.add(std::make_unique<NodesModule>());
     modules.add(std::make_unique<Nodes2DModule>());
     modules.add(std::make_unique<Nodes3DModule>());
     modules.add(std::make_unique<Spatial2DModule>());
     modules.add(std::make_unique<Spatial3DModule>());
     modules.add(std::make_unique<Procedural2DModule>());
-    modules.add(std::make_unique<Navigation2DModule>());
-    modules.add(std::make_unique<Navigation3DModule>());
+    addLinked(modules, linked, "haylen.navigation2d");
+    addLinked(modules, linked, "haylen.navigation3d");
     modules.add(std::make_unique<LocalizationModule>());
     modules.add(std::make_unique<ConversationModule>());
     modules.add(std::make_unique<StorageModule>());
     modules.add(std::make_unique<PreferencesModule>());
     modules.add(std::make_unique<DebugModule>());
     modules.add(std::make_unique<HotReloadModule>());
-    modules.add(std::make_unique<Physics2DModule>());
-    modules.add(std::make_unique<Physics3DModule>());
-    modules.add(std::make_unique<Terrain3DModule>());
-    modules.add(std::make_unique<Particles3DModule>());
+    addLinked(modules, linked, "haylen.physics2d");
+    addLinked(modules, linked, "haylen.physics3d");
+    addLinked(modules, linked, "haylen.terrain3d");
+    addLinked(modules, linked, "haylen.particles3d");
     modules.add(std::make_unique<XrModule>());
     modules.add(std::make_unique<UiModule>());
     modules.add(std::make_unique<NetModule>());
@@ -127,6 +128,15 @@ void BuiltInModules::registerAll(Modules& modules) {
     modules.add(std::make_unique<SystemModule>());
     modules.add(std::make_unique<AccessibilityModule>());
     modules.add(std::make_unique<NativeModule>());
+}
+
+// The Lua module of an optional plugin installs at its place among the modules of the engine only when the program links it.
+void BuiltInModules::addLinked(Modules& modules, std::span<const AppModules::Entry> linked, std::string_view name) {
+    for (const AppModules::Entry& entry : linked) {
+        if (entry.name == name) {
+            modules.add(entry.create());
+        }
+    }
 }
 
 } // namespace haylen::lua::modules

@@ -261,9 +261,62 @@ An app removes plugins of the engine and chooses providers in the `engine` secti
 }
 ```
 
-The top-level `modules` list of `haylen.json` keeps only the modules of the engine that it names, such as `["physics3d", "gltf"]`, each the built-in plugin `haylen.<module>`, and the engine removes the plugin of every other module before it applies `remove`. Without the list the app keeps every module.
+A removal takes along the optional built-in plugins that build on the plugin, such as `haylen.physics2d.box2d`, the backend of Box2D, with `haylen.physics2d`. A choice keeps every provider of the service in the set, since the plugin that the app does not choose may provide other services, so an app that replaces a plugin of the engine removes it, and its program then holds none of its code. A removal of a plugin that neither the engine nor the app adds stops the app with a sentence that names `engine.remove`, and a choice of a plugin that does not provide the service fails the check of the set with the problem `Choice`. The Lua module of a removed plugin is left out with it, so `require('haylen.video')` in an app that removes `haylen.video` raises an error that names the plugin. Scripts read the section as `haylen.config.engine`, and the [manifest reference](../reference/haylen-json.md#content-native-libraries-the-engine-and-plugins) lists its keys.
 
-A removal of a plugin that neither the engine nor the app adds stops the app with a sentence that names `engine.remove`, and a choice of a plugin that does not provide the service fails the check of the set with the problem `Choice`. The Lua module of a removed plugin is left out with it, so `require('haylen.video')` in an app that removes `haylen.video` raises an error that names the plugin. Scripts read the section as `haylen.config.engine`, and the [manifest reference](../reference/haylen-json.md#content-native-libraries-the-engine-and-plugins) lists its keys. A built app still links every plugin of the engine.
+### Optional built-in plugins
+
+Some built-in plugins carry code and libraries that many apps never use, so each one is a static library of its own that the app links only while it keeps the plugin. A game in 2D that removes `haylen.graphics3d` and `haylen.physics3d` ships without the 3D renderer, Jolt Physics and the rest of 3D, and an app that brings its own physics backend removes `haylen.physics2d.box2d` and ships without Box2D.
+
+| Plugin | What it holds | Builds on |
+| --- | --- | --- |
+| `haylen.animation3d` | The skeletons, clips and animators of 3D. | `haylen.gltf` |
+| `haylen.audio.miniaudio` | The decoders of WAV, FLAC and MP3 files. | Nothing |
+| `haylen.audio.vorbis` | The decoder of Ogg Vorbis files. | Nothing |
+| `haylen.gltf` | The reader of glTF files. | Nothing |
+| `haylen.graphics3d` | The 3D renderer with the particles, trails and ribbons of 3D. | `haylen.gltf` and `haylen.animation3d` |
+| `haylen.navigation2d` | The navigation meshes, paths and agents of 2D. | Nothing |
+| `haylen.navigation3d` | The navigation of 3D with Recast and the terrains of 3D. | `haylen.graphics3d` and `haylen.physics3d` |
+| `haylen.particles2d` | The particles of 2D. | `haylen.physics2d` |
+| `haylen.physics2d` | The 2D physics worlds and their registry of backends. | Nothing |
+| `haylen.physics2d.box2d` | The backend `box2d` of 2D physics, with Box2D. | `haylen.physics2d` |
+| `haylen.physics3d` | The 3D physics worlds and their registry of backends. | `haylen.gltf` and `haylen.animation3d` |
+| `haylen.physics3d.jolt` | The backend `jolt` of 3D physics, with Jolt Physics. | `haylen.physics3d` |
+
+A program adds the optional plugins that it links through `core::AppPlugins::getBuiltIns`, which it defines once, as it defines `Application::create`, and a program that runs Lua adds their Lua modules through `lua::AppModules::getEntries`. Each entry makes its plugin with `AppPlugins::createBuiltIn<T>` or its module with `AppModules::create<T>`, and the engine places each plugin at its place among the built-ins. The generated project of an app defines both in its `HaylenAppPlugins.cpp` with the plugins that the `remove` of its `engine` section keeps, so the link of the app never takes the code of the others, and `haylen project inspect` lists them. The players, the tests and the benchmarks of a build of the engine link every optional plugin of the build. A Lua module of an optional plugin that the program does not link answers `require` with the error that names the plugin, as the module of a removed plugin does. A C++ project that builds its app itself defines the list with the plugins that it uses:
+
+```cpp
+#include <array>
+#include <span>
+
+#include <haylen/2d/physics/Physics2DPlugin.hpp>
+#include <haylen/2d/physics/box2d/Box2DPlugin.hpp>
+#include <haylen/core/AppPlugins.hpp>
+
+std::span<const haylen::core::AppPlugins::BuiltIn> haylen::core::AppPlugins::getBuiltIns() {
+    static constexpr std::array<BuiltIn, 2> kBuiltIns{{{"haylen.physics2d", &createBuiltIn<haylen::physics2d::Physics2DPlugin>}, {"haylen.physics2d.box2d", &createBuiltIn<haylen::physics2d::box2d::Box2DPlugin>}}};
+    return kBuiltIns;
+}
+```
+
+An app that replaces a backend removes the built-in plugin that brings it and lists the plugin that brings its own. A plugin `acme-physics` whose engine part adds the backend `acme` to the registry `haylen.physics2d.Backends2D` replaces Box2D, and the app ships without Box2D:
+
+```json
+{
+    "engine": {
+        "remove": ["haylen.physics2d.box2d"]
+    },
+    "physics2d": {
+        "backend": "acme"
+    },
+    "plugins": {
+        "acme-physics": {"git": "https://example.com/acme-physics.git", "ref": "main"}
+    }
+}
+```
+
+The removal takes along every optional plugin that builds on the removed one, so removing `haylen.physics2d` removes `haylen.physics2d.box2d` and `haylen.particles2d` too. A plugin that the set keeps and that requires a service of a removed plugin stops the start of the app with a sentence that names both plugins and the service, such as `The plugin "acme-water" requires the service "haylen.physics2d.Physics2D", which the plugin "haylen.physics2d" provides, and the app removes "haylen.physics2d".`. A choice in `engine.choose` only picks which plugin provides a service, so the plugin that the app does not choose still links and keeps its other services, and only `engine.remove` takes the code of a plugin out of the app.
+
+Each optional plugin builds while its CMake option `HAYLEN_PLUGIN_<ID>` is on, which it is by default, such as `HAYLEN_PLUGIN_PHYSICS3D_JOLT` for `haylen.physics3d.jolt`, as the [build guide](../tools/build.md) lists, and every SDK that `haylen sdk build` makes holds them all.
 
 ### Plugins of the app
 

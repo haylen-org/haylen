@@ -16,14 +16,6 @@
 #include "graphics/GraphicsPlugin.hpp"
 #include "haylen/2d/animation/Animation2DPlugin.hpp"
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
-#include "haylen/2d/navigation/Navigation2DPlugin.hpp"
-#include "haylen/2d/particles/Particles2DPlugin.hpp"
-#include "haylen/2d/physics/Physics2DPlugin.hpp"
-#include "haylen/3d/animation/Animation3DPlugin.hpp"
-#include "haylen/3d/gltf/GltfPlugin.hpp"
-#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
-#include "haylen/3d/navigation/Navigation3DPlugin.hpp"
-#include "haylen/3d/physics/Physics3DPlugin.hpp"
 #include "haylen/animation/AnimationPlugin.hpp"
 #include "haylen/audio/AudioPlugin.hpp"
 #include "haylen/core/PluginSet.hpp"
@@ -53,7 +45,28 @@
 
 namespace haylen::plugins {
 
-void BuiltInPlugins::addAll(core::PluginSet& set, const core::Engine::Setup& setup) {
+const std::array<BuiltInPlugins::Optional, 12> BuiltInPlugins::kOptional{{
+    {.id = "haylen.physics2d"},
+    {.id = "haylen.physics2d.box2d", .needs = {"haylen.physics2d"}},
+    {.id = "haylen.particles2d", .needs = {"haylen.physics2d"}},
+    {.id = "haylen.navigation2d"},
+    {.id = "haylen.gltf"},
+    {.id = "haylen.animation3d", .needs = {"haylen.gltf"}},
+    {.id = "haylen.graphics3d", .needs = {"haylen.gltf", "haylen.animation3d"}},
+    {.id = "haylen.physics3d", .needs = {"haylen.gltf", "haylen.animation3d"}},
+    {.id = "haylen.physics3d.jolt", .needs = {"haylen.physics3d"}},
+    {.id = "haylen.navigation3d", .needs = {"haylen.graphics3d", "haylen.physics3d"}},
+    {.id = "haylen.audio.miniaudio"},
+    {.id = "haylen.audio.vorbis"},
+}};
+
+void BuiltInPlugins::addAll(core::PluginSet& set, const core::Engine::Setup& setup, std::span<const core::AppPlugins::BuiltIn> linked) {
+    for (const core::AppPlugins::BuiltIn& builtIn : linked) {
+        if (!isOptional(builtIn.id)) {
+            throw std::logic_error(std::format("The program of the app links the built-in plugin \"{}\", which is no optional plugin of this engine. Build the app again with \"haylen app build\".", builtIn.id));
+        }
+    }
+
     set.addBuiltIn(std::make_unique<viewport::ViewportPlugin>());
     set.addBuiltIn(std::make_unique<storage::StoragePlugin>());
     set.addBuiltIn(std::make_unique<input::InputPlugin>(setup.window.getTextInput()));
@@ -62,29 +75,33 @@ void BuiltInPlugins::addAll(core::PluginSet& set, const core::Engine::Setup& set
     set.addBuiltIn(std::make_unique<graphics::GraphicsPlugin>());
     set.addBuiltIn(std::make_unique<nodes::NodesPlugin>());
     set.addBuiltIn(std::make_unique<graphics2d::Graphics2DPlugin>());
-    set.addBuiltIn(std::make_unique<graphics3d::Graphics3DPlugin>());
+    addLinked(set, linked, "haylen.graphics3d");
     set.addBuiltIn(std::make_unique<content::HttpTransportPlugin>());
     set.addBuiltIn(std::make_unique<content::ContentPlugin>());
     set.addBuiltIn(std::make_unique<text::TextPlugin>());
     set.addBuiltIn(std::make_unique<animation::AnimationPlugin>());
     set.addBuiltIn(std::make_unique<animation2d::Animation2DPlugin>());
-    set.addBuiltIn(std::make_unique<particles2d::Particles2DPlugin>());
+    addLinked(set, linked, "haylen.particles2d");
     set.addBuiltIn(std::make_unique<audio::AudioPlugin>(getAudioSetup(setup)));
+    addLinked(set, linked, "haylen.audio.miniaudio");
+    addLinked(set, linked, "haylen.audio.vorbis");
     set.addBuiltIn(std::make_unique<graphics::VideoPlugin>());
     set.addBuiltIn(std::make_unique<spatial2d::Spatial2DPlugin>());
     set.addBuiltIn(std::make_unique<procedural2d::Procedural2DPlugin>());
     set.addBuiltIn(std::make_unique<tiled::TiledPlugin>());
-    set.addBuiltIn(std::make_unique<gltf::GltfPlugin>());
-    set.addBuiltIn(std::make_unique<animation3d::Animation3DPlugin>());
-    set.addBuiltIn(std::make_unique<navigation2d::Navigation2DPlugin>());
-    set.addBuiltIn(std::make_unique<navigation3d::Navigation3DPlugin>());
+    addLinked(set, linked, "haylen.gltf");
+    addLinked(set, linked, "haylen.animation3d");
+    addLinked(set, linked, "haylen.navigation2d");
+    addLinked(set, linked, "haylen.navigation3d");
     set.addBuiltIn(std::make_unique<localization::LocalizationPlugin>());
     set.addBuiltIn(std::make_unique<conversation::ConversationPlugin>());
     set.addBuiltIn(std::make_unique<ai::AiPlugin>());
     set.addBuiltIn(std::make_unique<debug::DebugPlugin>(setup.launches.getDevelopmentSession(), setup.console));
     set.addBuiltIn(std::make_unique<platform::HotReloadPlugin>(setup.launches.getDevelopmentSession()));
-    set.addBuiltIn(std::make_unique<physics2d::Physics2DPlugin>());
-    set.addBuiltIn(std::make_unique<physics3d::Physics3DPlugin>());
+    addLinked(set, linked, "haylen.physics2d");
+    addLinked(set, linked, "haylen.physics2d.box2d");
+    addLinked(set, linked, "haylen.physics3d");
+    addLinked(set, linked, "haylen.physics3d.jolt");
     set.addBuiltIn(std::make_unique<xr::XrPlugin>());
     set.addBuiltIn(std::make_unique<ui::UiPlugin>());
     set.addBuiltIn(std::make_unique<platform::ReturnHoldPlugin>(setup.launches));
@@ -94,17 +111,33 @@ void BuiltInPlugins::addAll(core::PluginSet& set, const core::Engine::Setup& set
     set.addBuiltIn(std::make_unique<scenes::ScenesPlugin>());
 }
 
-void BuiltInPlugins::keepModules(core::PluginSet& set, std::span<const std::string> modules) {
-    for (const std::string& module : modules) {
-        if (std::ranges::find(kModules, module) == kModules.end()) {
-            throw std::invalid_argument(std::format("The \"modules\" list of \"haylen.json\" names \"{}\", which is no module of the engine. Name \"animation2d\", \"particles2d\", \"physics2d\", \"navigation2d\", \"tiled\", \"graphics3d\", \"gltf\", \"animation3d\", \"navigation3d\" or \"physics3d\".", module));
+bool BuiltInPlugins::isOptional(std::string_view id) noexcept {
+    return std::ranges::find(kOptional, id, &Optional::id) != kOptional.end();
+}
+
+std::vector<std::string> BuiltInPlugins::withDependents(std::span<const std::string> removed) {
+    std::vector<std::string> taken(removed.begin(), removed.end());
+    bool grew = true;
+    while (grew) {
+        grew = false;
+        for (const Optional& optional : kOptional) {
+            const bool taking = std::ranges::find(taken, optional.id) != taken.end();
+            const bool needsTaken = std::ranges::any_of(optional.needs, [&taken](std::string_view need) { return !need.empty() && std::ranges::find(taken, need) != taken.end(); });
+            if (!taking && needsTaken) {
+                taken.emplace_back(optional.id);
+                grew = true;
+            }
         }
     }
 
-    for (const std::string_view module : kModules) {
-        const std::string plugin = std::string("haylen.").append(module);
-        if (std::ranges::find(modules, module) == modules.end() && set.contains(plugin)) {
-            set.remove(plugin);
+    return taken;
+}
+
+// An optional plugin joins the set at its place among the built-ins only when the program links it, so a plugin that the app removes in the "engine" section of "haylen.json" is not in the program at all.
+void BuiltInPlugins::addLinked(core::PluginSet& set, std::span<const core::AppPlugins::BuiltIn> linked, std::string_view id) {
+    for (const core::AppPlugins::BuiltIn& builtIn : linked) {
+        if (builtIn.id == id) {
+            set.addBuiltIn(builtIn.create());
         }
     }
 }

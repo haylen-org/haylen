@@ -105,7 +105,7 @@ class AppleProject:
         native = AppleNativeLibraries(self.context, self.product, self.target, self.folders.build, PrefixMaps.of(self.product, self.folders)).place()
         statics = {library.name: library.symbols for library in native.statics}
         self.tree.write_bytes(LinkedLibraryList.FILE, LinkedLibraryList.source(statics).encode("utf-8"))
-        self.tree.write_bytes(EnginePartList.FILE, EnginePartList.source(self.project.engine_parts).encode("utf-8"))
+        self.tree.write_bytes(EnginePartList.FILE, EnginePartList.source(self.project.engine_parts, self.project.built_in_plugins, self.project.app.runs_lua).encode("utf-8"))
         extensions = dict(AppExtension.target(self.tree, extension, self.target) for extension in self.project.of_type(AppleContributions.APP_EXTENSION))
         self.tree.write_bytes(AppleProject.CONFIG, self.xcconfig().encode("utf-8"))
         spec = self.spec(entitlements, native, extensions)

@@ -91,6 +91,8 @@ class ScriptPlugin final : public haylen::core::Plugin {
     // Installs a module whose plugin the plugin set holds, and otherwise leaves a loader that raises an error naming the plugin.
     void install(Module& module);
     [[nodiscard]] bool holdsPlugin(std::string_view id) const;
+    void refuseUnlinked(lua_State* L);
+    [[nodiscard]] bool hasModule(std::string_view name) const;
     static int refuseModule(lua_State* L);
     void attachBudget(haylen::core::Engine& engine, lua_State* L);
     static int refuseHook(lua_State* L);

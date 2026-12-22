@@ -79,21 +79,22 @@ std::atomic<bool>& Engine::Claim::getClaimed() noexcept {
     return claimed;
 }
 
-PluginSet Engine::createPlugins(const Setup& setup, Application& application, const AppConfig::EnginePlugins& engine, std::span<const AppPlugins::Entry> appPlugins, std::shared_ptr<const io::Package> package) {
+PluginSet Engine::createPlugins(const Setup& setup, Application& application, std::span<const AppPlugins::BuiltIn> builtIns, const AppConfig::EnginePlugins& engine, std::span<const AppPlugins::Entry> appPlugins, std::shared_ptr<const io::Package> package) {
     PluginSet set(setup.kernel);
     set.setPackage(std::move(package));
-    plugins::BuiltInPlugins::addAll(set, setup);
+    plugins::BuiltInPlugins::addAll(set, setup, builtIns);
     for (const AppPlugins::Entry& plugin : appPlugins) {
         set.add(plugin.id, plugin.entry);
     }
 
     application.configurePlugins(set);
 
-    if (engine.modules) {
-        plugins::BuiltInPlugins::keepModules(set, *engine.modules);
-    }
+    // A plugin that the app removes takes the optional plugins that build on it along, and an optional plugin that the program does not link is not in the set to remove.
+    for (const std::string& id : plugins::BuiltInPlugins::withDependents(engine.remove)) {
+        if (!set.contains(id) && plugins::BuiltInPlugins::isOptional(id)) {
+            continue;
+        }
 
-    for (const std::string& id : engine.remove) {
         if (!set.contains(id)) {
             throw std::invalid_argument(std::format("The \"engine.remove\" list of \"haylen.json\" names the plugin \"{}\", which the app does not have. Name a plugin of the engine or of the app, such as \"haylen.video\".", id));
         }

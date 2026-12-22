@@ -15,7 +15,7 @@ class AssetProfilesTest:
 
     def test_reads_the_profiles_and_rules_of_textures_and_models(self, tmp_path):
         models = {"profiles": {"props": {"weld": True, "compress": "meshopt", "levels": [0.5, 0.25], "textures": "ui"}}, "rules": [{"match": "models/**", "profile": "props"}]}
-        app = ToolingFixture(tmp_path).app({"textures": AssetProfilesTest.TEXTURES, "models": models, "xr": {"modes": ["immersiveVr"], "optional": ["handTracking"]}, "modules": ["physics3d"]})
+        app = ToolingFixture(tmp_path).app({"textures": AssetProfilesTest.TEXTURES, "models": models, "xr": {"modes": ["immersiveVr"], "optional": ["handTracking"]}})
 
         manifest = AppManifest.load(app)
 
@@ -42,7 +42,6 @@ class AssetProfilesTest:
         fixture = ToolingFixture(tmp_path)
         for document, key in (
             ({"textures": {"profiles": {"ui": {"formats": {"ios": ["pvrtc"]}}}}}, "textures"),
-            ({"modules": ["physics4d"]}, "modules"),
             ({"xr": {"modes": ["flat"]}}, "xr"),
             ({"physics3d": {"gravity": [0, -9.81]}}, "physics3d"),
             ({"graphics3d": {"quality": "ultra"}}, "graphics3d"),

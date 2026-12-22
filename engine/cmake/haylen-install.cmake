@@ -1,5 +1,5 @@
 # Builds the engine as an SDK that other projects find with `find_package(haylen)`.
-# Every static library the engine needs is merged into one `haylen` library, the runtime into `haylen-runtime`, the Lua layer with the Lua of Varn into `haylen-lua` and, on the desktops, the dedicated server into `haylen-server`, so the package config imports those libraries for the platform the SDK was built for, with the object of the Lua player, which defines the app of a Lua app, and the headers of the native API for native libraries.
+# Every static library the engine needs, the optional built-in plugins included, is merged into one `haylen` library, the runtime into `haylen-runtime`, the Lua layer with the Lua of Varn into `haylen-lua` and, on the desktops, the dedicated server into `haylen-server`, so the package config imports those libraries for the platform the SDK was built for, with the object of the Lua player, which defines the app of a Lua app, and the headers of the native API for native libraries.
 # The SDK installs with `cmake --install <build> --component haylen-sdk`, which leaves out the install rules of the dependencies.
 
 include(GNUInstallDirs)
@@ -86,7 +86,8 @@ set(lua_library "${sdk_libraries}/${CMAKE_STATIC_LIBRARY_PREFIX}haylen-lua${CMAK
 set(server_library "${sdk_libraries}/${CMAKE_STATIC_LIBRARY_PREFIX}haylen-server${CMAKE_STATIC_LIBRARY_SUFFIX}")
 set(sdk_parts engine runtime lua)
 
-haylen_static_closure(haylen-engine engine_archives engine_externals)
+# The engine library carries the optional built-in plugins of the build with their own libraries, whose objects the link of an app takes only for the plugins that the list of its program names.
+haylen_static_closure("haylen-engine;haylen-plugins" engine_archives engine_externals)
 set(engine_inputs "")
 set(built_archives)
 foreach(archive IN LISTS engine_archives)

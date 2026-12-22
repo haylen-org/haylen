@@ -164,19 +164,6 @@ TEST_F(AppConfigTest, ChecksOnlyTheTypesOfTheSectionsOfTheTooling) {
     EXPECT_EQ(refusal(R"({"xr": "immersiveVr"})"), "The key \"xr\" of \"haylen.json\" needs an object, not \"immersiveVr\".");
 }
 
-TEST_F(AppConfigTest, ReadsTheModulesThatTheAppKeeps) {
-    const AppConfig config = AppConfig::fromJson(Json::parse(R"({"modules": ["physics3d", "gltf"]})"));
-    EXPECT_EQ(config.engine.modules, (std::vector<std::string>{"physics3d", "gltf"}));
-    EXPECT_EQ(AppConfig::fromJson(config.toJson()).engine, config.engine);
-    EXPECT_EQ(AppConfig::fromJson(Json::object()).engine.modules, std::nullopt);
-
-    io::MemoryPackage package("app", {{"haylen.json", test::TestFiles::bytes(R"({"modules": []})")}}, kLocation);
-    EXPECT_EQ(AppConfig::readEnginePlugins(package).modules, std::vector<std::string>{});
-
-    EXPECT_EQ(refusal(R"({"modules": "physics3d"})"), "The key \"modules\" of \"haylen.json\" needs a list, not \"physics3d\".");
-    EXPECT_EQ(refusal(R"({"modules": ["gltf", "gltf"]})"), "The \"modules\" list of \"haylen.json\" names the module \"gltf\" twice. Name it once.");
-}
-
 // The description, the company and the copyright that desktops and installers show follow the name of the app until it gives its own, and the website stays empty.
 TEST_F(AppConfigTest, ThePublisherFollowsTheNameUntilTheAppGivesItsOwn) {
     const AppConfig named = AppConfig::fromJson(Json{{"name", "Haylen Island"}});

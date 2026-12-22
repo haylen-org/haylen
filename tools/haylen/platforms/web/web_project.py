@@ -99,7 +99,10 @@ class WebProject:
         files[WebSiteFiles.CONFIG] = ((json.dumps(config, indent=4) + "\n").encode(), None)
 
         files[f"{WebProject.RUNTIME}/CMakeLists.txt"] = (self.cmake().encode(), None)
-        files[f"{WebProject.RUNTIME}/{EnginePartList.FILE}"] = (EnginePartList.source(self.product.primary.engine_parts).encode(), None)
+        files[f"{WebProject.RUNTIME}/{EnginePartList.FILE}"] = (
+            EnginePartList.source(self.product.primary.engine_parts, self.product.primary.built_in_plugins, self.product.app.runs_lua).encode(),
+            None,
+        )
         files[f"{WebProject.RUNTIME}/{LinkedLibraryList.FILE}"] = (LinkedLibraryList.source({}).encode(), None)
         if self.product.configuration is Configuration.DEBUG:
             files[WebSiteFiles.ARCHIVE] = (WebProject.archive(self.product), None)

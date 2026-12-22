@@ -37,7 +37,7 @@ Backend& BackendRegistry::get(std::string_view name) const {
 
 Backend& BackendRegistry::getSelected() const {
     if (selected == nullptr) {
-        throw std::logic_error("No 3D physics backend is registered.");
+        throw std::invalid_argument("No 3D physics backend runs, so no 3D world can start. Take \"haylen.physics3d.jolt\" out of \"engine.remove\" in \"haylen.json\", or add a plugin with a backend of its own.");
     }
 
     return *selected;

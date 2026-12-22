@@ -41,7 +41,7 @@ class VehicleWheelComponent3D;
 
 namespace haylen::physics3d {
 
-// Holds the backends of 3D physics, with the built-in `jolt` registered as the selected one, and the settings that the `physics3d` section of `haylen.json` gives every world. A plugin adds its own backend through `getBackends` in its `start`, which runs after this one, and selects it there. It registers the `body3d`, `vehicle3d` and `vehicleWheel3d` component types of 3D nodes, which build in the physics world of the world of their tree. It keeps the physics world of each `nodes::World` that asks for one. It draws the bodies and joints of every physics world it made for the `physics3d` debug drawing in every view of 3D, which it adds to `haylen.debug.Drawings` while that service runs.
+// Holds the backends of 3D physics, to which the built-in plugin `haylen.physics3d.jolt` adds `jolt`, the selected one unless a plugin selects another, and the settings that the `physics3d` section of `haylen.json` gives every world. A plugin adds its own backend through `getBackends` in its `start`, which runs after this one, and selects it there. It registers the `body3d`, `vehicle3d` and `vehicleWheel3d` component types of 3D nodes, which build in the physics world of the world of their tree. It keeps the physics world of each `nodes::World` that asks for one. It draws the bodies and joints of every physics world it made for the `physics3d` debug drawing in every view of 3D, which it adds to `haylen.debug.Drawings` while that service runs.
 class Physics3DPlugin final : public core::Plugin, public debug::DrawerProvider {
   public:
     // Worlds step on at most this many threads unless their settings ask for more.

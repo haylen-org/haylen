@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <format>
@@ -15,10 +16,8 @@
 #include <vector>
 
 #include "CounterPlugin.h"
-#include "haylen/2d/physics/Physics2DPlugin.hpp"
-#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
-#include "haylen/3d/physics/Physics3DPlugin.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/AppPlugins.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
@@ -195,7 +194,7 @@ TEST_F(EnginePluginsTest, RunsAPluginOfCThroughTheContract) {
 TEST_F(EnginePluginsTest, RefusesTwoProvidersOfAServiceWithoutAChoice) {
     test::EngineFixture fixture;
     test::TestApplication application(nullptr, [](PluginSet& set) { set.add(std::make_unique<Network>()); });
-    const PluginSet set = Engine::createPlugins(platform::Player::getEngineSetup(), application);
+    const PluginSet set = Engine::createPlugins(platform::Player::getEngineSetup(), application, AppPlugins::getBuiltIns());
 
     try {
         set.check(PluginDefinition::Scope::Engine);
@@ -255,29 +254,36 @@ TEST_F(EnginePluginsTest, RemovesAndChoosesThePluginsThatTheEngineSectionOfHayle
     // A removal of a plugin that neither the engine nor the app adds stops the app with the key of "haylen.json".
     test::TestApplication emptyApplication(nullptr, {});
     try {
-        (void)Engine::createPlugins(platform::Player::getEngineSetup(), emptyApplication, {.remove = {"test.missing"}, .choose = {}});
+        (void)Engine::createPlugins(platform::Player::getEngineSetup(), emptyApplication, AppPlugins::getBuiltIns(), {.remove = {"test.missing"}, .choose = {}});
         FAIL() << "The set removed a plugin that it does not hold.";
     } catch (const std::invalid_argument& error) {
         EXPECT_STREQ(error.what(), "The \"engine.remove\" list of \"haylen.json\" names the plugin \"test.missing\", which the app does not have. Name a plugin of the engine or of the app, such as \"haylen.video\".");
     }
 }
 
-TEST_F(EnginePluginsTest, KeepsOnlyTheModulesOfTheEngineThatTheModulesListNames) {
-    const std::map<std::string, std::string> files{{"haylen.json", R"({"name": "Modules", "identifier": "com.haylen.app.modules", "modules": ["physics3d"]})"}};
-    test::EngineFixture fixture(files, std::make_unique<test::TestApplication>(nullptr, nullptr));
+// The optional built-in plugins join the set only where the program links them, at their places among the built-ins, a removal takes the optional plugins that build on the plugin along, and a removal of one that the program leaves out removes nothing.
+TEST_F(EnginePluginsTest, AddsOnlyTheOptionalPluginsThatTheProgramLinks) {
+    test::EngineFixture fixture;
+    test::TestApplication application(nullptr, {});
+    const PluginSet linked = Engine::createPlugins(platform::Player::getEngineSetup(), application, AppPlugins::getBuiltIns());
+    EXPECT_TRUE(linked.contains("haylen.physics3d"));
+    EXPECT_TRUE(linked.contains("haylen.physics3d.jolt"));
 
-    EXPECT_NE(fixture.engine().findService<physics3d::Physics3DPlugin>(), nullptr);
-    EXPECT_EQ(fixture.engine().findService<graphics3d::Graphics3DPlugin>(), nullptr);
-    EXPECT_EQ(fixture.engine().findService<physics2d::Physics2DPlugin>(), nullptr);
-    EXPECT_NE(fixture.engine().findService<graphics::VideoPlugin>(), nullptr);
+    // A removal takes the optional plugins that build on the plugin along.
+    const PluginSet without = Engine::createPlugins(platform::Player::getEngineSetup(), application, AppPlugins::getBuiltIns(), {.remove = {"haylen.physics2d"}, .choose = {}});
+    EXPECT_FALSE(without.contains("haylen.physics2d.box2d"));
+    EXPECT_FALSE(without.contains("haylen.particles2d"));
+    EXPECT_TRUE(without.contains("haylen.physics3d"));
 
-    test::TestApplication emptyApplication(nullptr, {});
-    try {
-        (void)Engine::createPlugins(platform::Player::getEngineSetup(), emptyApplication, {.remove = {}, .choose = {}, .modules = std::vector<std::string>{"physics4d"}});
-        FAIL() << "The set kept a module that the engine does not have.";
-    } catch (const std::invalid_argument& error) {
-        EXPECT_STREQ(error.what(), "The \"modules\" list of \"haylen.json\" names \"physics4d\", which is no module of the engine. Name \"animation2d\", \"particles2d\", \"physics2d\", \"navigation2d\", \"tiled\", \"graphics3d\", \"gltf\", \"animation3d\", \"navigation3d\" or \"physics3d\".");
-    }
+    const std::array<AppPlugins::BuiltIn, 0> none{};
+    const PluginSet left = Engine::createPlugins(platform::Player::getEngineSetup(), application, none, {.remove = {"haylen.physics3d"}, .choose = {}});
+    EXPECT_FALSE(left.contains("haylen.physics3d"));
+    EXPECT_FALSE(left.contains("haylen.physics3d.jolt"));
+    EXPECT_FALSE(left.contains("haylen.audio.vorbis"));
+    EXPECT_TRUE(left.contains("haylen.audio"));
+
+    const std::array<AppPlugins::BuiltIn, 1> unknown{{{.id = "haylen.physics4d", .create = nullptr}}};
+    EXPECT_THROW((void)Engine::createPlugins(platform::Player::getEngineSetup(), application, unknown), std::logic_error);
 }
 
 TEST_F(EnginePluginsTest, StacksWrappersInFrontOfAService) {

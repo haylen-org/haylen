@@ -17,7 +17,7 @@ class Modules final {
     template <typename T> T& add(std::unique_ptr<T> module) {
         checkName(module->getName());
         T& reference = *module;
-        entries.push_back({std::type_index(typeid(T)), std::move(module)});
+        entries.push_back({std::type_index(typeid(reference)), std::move(module)});
         return reference;
     }
 

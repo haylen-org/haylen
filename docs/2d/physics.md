@@ -1177,7 +1177,7 @@ class Ghosts final : public haylen::physics2d::ContactListener2D {
 
 ### Backends
 
-A backend is the physics engine that simulates the worlds. The built-in backend is Box2D, named `box2d`. Box2D is a dependency that the engine pins, and the backend lives in `engine/src/2d/physics/box2d/`, the only place of the engine that includes the headers of Box2D or names its types, which a test of the repository checks.
+A backend is the physics engine that simulates the worlds. The built-in backend is Box2D, named `box2d`, which the [optional built-in plugin](../core/plugins.md#optional-built-in-plugins) `haylen.physics2d.box2d` adds to the registry, so an app whose plugin brings another backend removes it in `engine.remove` and ships without Box2D. Box2D is a dependency that the engine pins, and the backend lives in `engine/src/2d/physics/box2d/`, the only place of the engine that includes the headers of Box2D or names its types, which a test of the repository checks.
 
 The `physics2d::Physics2DPlugin` keeps the backends in its `physics2d::BackendRegistry2D`, where `box2d` joins as any backend of a plugin does. Every new world takes the selected backend. The app picks it by name with the key `backend` of the `physics2d` section of `haylen.json`, and without the key the registry selects the backend it got first, `box2d`. The key names a backend that a plugin adds later, since plugins add their backends once the plugin of 2D physics started, and a world made while the named backend is missing fails with a sentence that lists the registered backends instead of taking another one.
 

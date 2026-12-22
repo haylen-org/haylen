@@ -14,10 +14,14 @@
 #include <utility>
 #include <vector>
 
+#include "audio/MiniaudioDecoder.hpp"
+#include "audio/VorbisDecoder.hpp"
 #include "haylen/audio/Decoders.hpp"
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/audio/Sound.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Lifetime.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/io/MemoryReader.hpp"
 #include "haylen/io/PackageReader.hpp"
 #include "support/TestFiles.hpp"
@@ -43,9 +47,17 @@ class MixerFixture : public ::testing::Test {
         return std::make_shared<io::MemoryReader>(std::make_shared<const std::vector<std::uint8_t>>(std::move(file)));
     }
 
-    // The decoders of the engine, without the decoders of plugins.
+    // The decoders of the engine, without the decoders of plugins, which last as long as the program.
     [[nodiscard]] static const Decoders& getDecoders() {
-        static const Decoders decoders;
+        static core::LifetimeSource& owner = *new core::LifetimeSource();
+        static const Decoders& decoders = addEngineDecoders(*new Decoders(), owner.getLifetime());
+        return decoders;
+    }
+
+    // Adds the decoders of the engine in the order that their built-in plugins add them, so the one of Ogg Vorbis answers first.
+    static Decoders& addEngineDecoders(Decoders& decoders, const core::Lifetime& owner) {
+        (void)decoders.add(std::make_shared<MiniaudioDecoder>(), owner);
+        (void)decoders.add(std::make_shared<VorbisDecoder>(), owner);
         return decoders;
     }
 

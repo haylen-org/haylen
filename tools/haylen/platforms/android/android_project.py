@@ -94,7 +94,7 @@ class AndroidProject:
         files[AndroidProject.LOCAL_PROPERTIES] = self.local_properties().encode()
         files |= AndroidSplash.files(self.product.app)
         files[AndroidNativeBuild.CMAKE_LISTS] = self.native.cmake_lists(release is not None, PrefixMaps.of(self.product, self.folders)).encode()
-        files[AndroidNativeBuild.PLUGINS] = EnginePartList.source(self.product.primary.engine_parts).encode()
+        files[AndroidNativeBuild.PLUGINS] = EnginePartList.source(self.product.primary.engine_parts, self.product.primary.built_in_plugins, self.product.app.runs_lua).encode()
         files[AndroidNativeBuild.LINKED_LIBRARIES] = LinkedLibraryList.source({}).encode()
         files |= self.native.prebuilt_files()
         for destination, source in self.plugins.files().items():

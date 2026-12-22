@@ -58,6 +58,7 @@ class Process final {
 
         std::function<std::unique_ptr<core::Application>()> createApplication = &core::Application::create;
         std::function<void(core::PluginSet& set)> configureProcess = &core::Application::configureProcess;
+        std::function<std::span<const core::AppPlugins::BuiltIn>()> builtIns = &core::AppPlugins::getBuiltIns;
         std::function<std::span<const core::AppPlugins::Entry>()> appPlugins = &core::AppPlugins::getEntries;
         std::function<void(NativeLibraries& libraries)> nativeLibraries = &AppNativeLibraries::add;
 
@@ -100,6 +101,11 @@ class Process final {
     // Why an engine starts for the window of the runtime.
     [[nodiscard]] std::string_view getWindowLaunchReason() const noexcept {
         return windowLaunchReason;
+    }
+
+    // The optional built-in plugins that the program links, which every engine of the process adds at their places among the built-ins.
+    [[nodiscard]] std::span<const core::AppPlugins::BuiltIn> getBuiltIns() const noexcept {
+        return builtIns;
     }
 
     // The plugins of the contract that every engine of the process adds after the built-ins: those that the executable links in, then those of the libraries that the player loaded.
@@ -253,6 +259,7 @@ class Process final {
     std::function<void(core::PluginSet& set)> processPlugins;
     std::string windowLaunchReason;
     PluginLibraries pluginLibraries;
+    std::vector<core::AppPlugins::BuiltIn> builtIns;
     std::vector<core::AppPlugins::Entry> appPlugins;
     std::unique_ptr<Player> player;
     std::atomic<NativeWindow*> window = nullptr;

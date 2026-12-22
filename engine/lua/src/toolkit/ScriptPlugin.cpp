@@ -20,6 +20,7 @@
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/debug/Profiler.hpp"
 #include "haylen/io/Package.hpp"
+#include "haylen/lua/AppModules.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ModulesClient.hpp"
 #include "haylen/lua/Runtime.hpp"
@@ -57,7 +58,7 @@ void ScriptPlugin::define(haylen::core::PluginDefinition& definition) {
 }
 
 ScriptPlugin::ScriptPlugin() : warnings(std::make_unique<Warnings>()), addedModules(std::make_unique<ModulesService>()), publishedServices(std::make_unique<PublishedServices>()), autoloads(std::make_unique<Autoloads>()), jobs(std::make_unique<Jobs>()) {
-    lua::modules::BuiltInModules::registerAll(modules);
+    lua::modules::BuiltInModules::registerAll(modules, AppModules::getEntries());
 }
 
 // The engine lets go of its plugins once every service released the Lua values it held, so the Lua state closes here, after the modules, and the execution budget of development counts the memory that the state frees as it closes.
@@ -92,6 +93,7 @@ void ScriptPlugin::start(haylen::core::Engine& engine) {
     for (std::size_t index = 0; index < modules.size(); ++index) {
         install(modules[index]);
     }
+    refuseUnlinked(L);
 
     addedModules->start(haylen::core::LifetimesClient(lifetimesObject));
     addedModules->attach(L);
@@ -132,15 +134,39 @@ bool ScriptPlugin::holdsPlugin(std::string_view id) const {
     return false;
 }
 
+// The modules of the optional plugins that the program of the app does not link answer `require` with the plugin they need, as the modules of the plugins that the app removes do.
+void ScriptPlugin::refuseUnlinked(lua_State* L) {
+    for (const AppModules::Optional& optional : AppModules::kOptional) {
+        if (!hasModule(optional.name)) {
+            const std::string name(optional.name);
+            Binding::preload(L, name.c_str(), &Binding::native<&ScriptPlugin::refuseModule>);
+        }
+    }
+}
+
+bool ScriptPlugin::hasModule(std::string_view name) const {
+    for (std::size_t index = 0; index < modules.size(); ++index) {
+        if (modules[index].getName() == name) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 // The loader of a module whose plugin the app left out, which `require` calls with the name of the module.
 int ScriptPlugin::refuseModule(lua_State* L) {
     const std::string_view name = luaL_checkstring(L, 1);
     const Modules& added = Runtime::getEngine(L).getService<ScriptPlugin>().modules;
+    std::string plugin(AppModules::findPlugin(name));
     for (std::size_t index = 0; index < added.size(); ++index) {
         if (added[index].getName() == name) {
-            const std::string plugin(added[index].getPlugin());
-            throw std::runtime_error("The Lua module \"" + std::string(name) + "\" needs the plugin \"" + plugin + "\", which this app leaves out. Keep its module in the \"modules\" list of \"haylen.json\" and take \"" + plugin + "\" out of \"engine.remove\" there, or add the plugin in the application.");
+            plugin = std::string(added[index].getPlugin());
         }
+    }
+
+    if (!plugin.empty()) {
+        throw std::runtime_error("The Lua module \"" + std::string(name) + "\" needs the plugin \"" + plugin + "\", which this app leaves out. Take \"" + plugin + "\" out of \"engine.remove\" in \"haylen.json\", or add the plugin in the application.");
     }
 
     // A script can hand the loader to another name, which no module of the engine has.

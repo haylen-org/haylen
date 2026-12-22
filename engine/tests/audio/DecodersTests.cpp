@@ -110,7 +110,7 @@ class DecodersTest : public MixerFixture {
 };
 
 TEST_F(DecodersTest, FindsTheDecoderOfEveryFormatOfTheEngineByItsFirstBytes) {
-    const Decoders decoders;
+    const Decoders& decoders = getDecoders();
     EXPECT_EQ(decoders.getExtensions(), (std::vector<std::string>{".ogg", ".wav", ".flac", ".mp3"}));
 
     for (const std::string name : {"tone.ogg", "notes.ogg", "tone.mp3", "tone-without-header.mp3", "tone.flac"}) {
@@ -136,7 +136,9 @@ TEST_F(DecodersTest, FindsTheDecoderOfEveryFormatOfTheEngineByItsFirstBytes) {
 
 TEST_F(DecodersTest, ReadsTheFilesOfADecoderOfAPluginWhileItsOwnerLives) {
     Decoders decoders;
+    core::LifetimeSource engine;
     core::LifetimeSource plugin;
+    (void)addEngineDecoders(decoders, engine.getLifetime());
     core::Connection connection = decoders.add(std::make_shared<BeepDecoder>(), plugin.getLifetime());
     EXPECT_EQ(decoders.getExtensions().front(), ".beep");
 

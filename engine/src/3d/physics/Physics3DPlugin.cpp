@@ -11,7 +11,6 @@
 #include "3d/physics/VehicleComponent3D.hpp"
 #include "3d/physics/VehicleWheelComponent3D.hpp"
 #include "3d/physics/WorldPart3D.hpp"
-#include "3d/physics/jolt/Backend.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/3d/physics/Body.hpp"
 #include "haylen/3d/physics/Character3D.hpp"
@@ -54,7 +53,6 @@ void Physics3DPlugin::start(core::Engine& engine) {
         categories.readSection(section->second);
     }
 
-    backends.add(std::make_unique<jolt::Backend>());
     core::TypeRegistry& registry = engine.getTypes();
     registry.add<CollisionShape3D>();
     registry.add<World>();

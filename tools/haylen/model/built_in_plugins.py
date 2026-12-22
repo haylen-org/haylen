@@ -1,0 +1,107 @@
+from dataclasses import dataclass
+
+from haylen.model.app_manifest import AppManifest
+
+
+class BuiltInPlugins:
+    """The optional built-in plugins of the engine, which every SDK that `haylen sdk build` makes holds, each a static library of its own in the build of the engine. The program of an app links the ones that the `remove` of the `engine` section of its `haylen.json` keeps, with the Lua modules of those plugins when the app runs Lua, so the code of a removed plugin and of the libraries it brings, such as Box2D, Jolt Physics or Recast, never reaches the app. A removal takes the optional plugins that build on the plugin along, as the engine does."""
+
+    @dataclass(frozen=True)
+    class Module:
+        """A Lua module of an optional plugin, with its class and the public header that declares it."""
+
+        name: str
+        cpp_class: str
+        header: str
+
+    @dataclass(frozen=True)
+    class Plugin:
+        """An optional plugin, with its class, the public header that declares it, the optional plugins whose code it builds on and its Lua modules."""
+
+        id: str
+        cpp_class: str
+        header: str
+        needs: tuple[str, ...]
+        modules: tuple[BuiltInPlugins.Module, ...]
+
+    ALL = (
+        Plugin(
+            "haylen.physics2d",
+            "haylen::physics2d::Physics2DPlugin",
+            "haylen/2d/physics/Physics2DPlugin.hpp",
+            (),
+            (Module("haylen.physics2d", "haylen::lua::modules::Physics2DModule", "haylen/lua/modules/Physics2DModule.hpp"),),
+        ),
+        Plugin("haylen.physics2d.box2d", "haylen::physics2d::box2d::Box2DPlugin", "haylen/2d/physics/box2d/Box2DPlugin.hpp", ("haylen.physics2d",), ()),
+        Plugin(
+            "haylen.particles2d",
+            "haylen::particles2d::Particles2DPlugin",
+            "haylen/2d/particles/Particles2DPlugin.hpp",
+            ("haylen.physics2d",),
+            (Module("haylen.particles2d", "haylen::lua::modules::Particles2DModule", "haylen/lua/modules/Particles2DModule.hpp"),),
+        ),
+        Plugin(
+            "haylen.navigation2d",
+            "haylen::navigation2d::Navigation2DPlugin",
+            "haylen/2d/navigation/Navigation2DPlugin.hpp",
+            (),
+            (Module("haylen.navigation2d", "haylen::lua::modules::Navigation2DModule", "haylen/lua/modules/Navigation2DModule.hpp"),),
+        ),
+        Plugin("haylen.gltf", "haylen::gltf::GltfPlugin", "haylen/3d/gltf/GltfPlugin.hpp", (), (Module("haylen.gltf", "haylen::lua::modules::GltfModule", "haylen/lua/modules/GltfModule.hpp"),)),
+        Plugin(
+            "haylen.animation3d",
+            "haylen::animation3d::Animation3DPlugin",
+            "haylen/3d/animation/Animation3DPlugin.hpp",
+            ("haylen.gltf",),
+            (Module("haylen.animation3d", "haylen::lua::modules::Animation3DModule", "haylen/lua/modules/Animation3DModule.hpp"),),
+        ),
+        Plugin(
+            "haylen.graphics3d",
+            "haylen::graphics3d::Graphics3DPlugin",
+            "haylen/3d/graphics/Graphics3DPlugin.hpp",
+            ("haylen.gltf", "haylen.animation3d"),
+            (
+                Module("haylen.graphics3d", "haylen::lua::modules::Graphics3DModule", "haylen/lua/modules/Graphics3DModule.hpp"),
+                Module("haylen.particles3d", "haylen::lua::modules::Particles3DModule", "haylen/lua/modules/Particles3DModule.hpp"),
+            ),
+        ),
+        Plugin(
+            "haylen.physics3d",
+            "haylen::physics3d::Physics3DPlugin",
+            "haylen/3d/physics/Physics3DPlugin.hpp",
+            ("haylen.gltf", "haylen.animation3d"),
+            (Module("haylen.physics3d", "haylen::lua::modules::Physics3DModule", "haylen/lua/modules/Physics3DModule.hpp"),),
+        ),
+        Plugin("haylen.physics3d.jolt", "haylen::physics3d::jolt::Jolt3DPlugin", "haylen/3d/physics/jolt/Jolt3DPlugin.hpp", ("haylen.physics3d",), ()),
+        Plugin(
+            "haylen.navigation3d",
+            "haylen::navigation3d::Navigation3DPlugin",
+            "haylen/3d/navigation/Navigation3DPlugin.hpp",
+            ("haylen.graphics3d", "haylen.physics3d"),
+            (
+                Module("haylen.navigation3d", "haylen::lua::modules::Navigation3DModule", "haylen/lua/modules/Navigation3DModule.hpp"),
+                Module("haylen.terrain3d", "haylen::lua::modules::Terrain3DModule", "haylen/lua/modules/Terrain3DModule.hpp"),
+            ),
+        ),
+        Plugin("haylen.audio.miniaudio", "haylen::audio::MiniaudioPlugin", "haylen/audio/MiniaudioPlugin.hpp", (), ()),
+        Plugin("haylen.audio.vorbis", "haylen::audio::VorbisPlugin", "haylen/audio/VorbisPlugin.hpp", (), ()),
+    )
+
+    @staticmethod
+    def removed(app: AppManifest) -> frozenset[str]:
+        """The optional plugins that the app leaves out: the ones that the `remove` of the `engine` section of its `haylen.json` names and the ones that build on any of them."""
+        taken = {str(name) for name in app.section("engine").get("remove", ())}
+        grew = True
+        while grew:
+            grew = False
+            for plugin in BuiltInPlugins.ALL:
+                if plugin.id not in taken and taken.intersection(plugin.needs):
+                    taken.add(plugin.id)
+                    grew = True
+        return frozenset(taken)
+
+    @staticmethod
+    def kept(app: AppManifest) -> tuple[BuiltInPlugins.Plugin, ...]:
+        """The optional plugins that the program of the app links, in the order of the engine."""
+        removed = BuiltInPlugins.removed(app)
+        return tuple(plugin for plugin in BuiltInPlugins.ALL if plugin.id not in removed)

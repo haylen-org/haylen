@@ -613,6 +613,10 @@ elseif(HAYLEN_PLATFORM STREQUAL "linux")
   target_link_libraries(haylen-miniaudio PUBLIC ${CMAKE_DL_LIBS} m pthread)
 endif()
 
+# The Ogg Vorbis decoder of stb that miniaudio vendors builds into a library of its own, which only the plugin "haylen.audio.vorbis" links, so an app that removes the plugin holds none of it.
+add_library(haylen-stb-vorbis STATIC "${CMAKE_CURRENT_LIST_DIR}/../src/audio/VorbisImpl.c")
+target_include_directories(haylen-stb-vorbis SYSTEM PUBLIC "${miniaudio_SOURCE_DIR}")
+
 # Polygon references take 64 bits, so a world of any number of tiles keeps enough bits for its tiles and their polygons, and the query filter is virtual, so the filters of `navigation3d` pass polygons by their area. Both change the layout of the headers of Detour, so every source that includes them compiles with them.
 set(recast_dir "${recastnavigation_SOURCE_DIR}")
 file(GLOB recast_sources "${recast_dir}/Recast/Source/*.cpp" "${recast_dir}/Detour/Source/*.cpp" "${recast_dir}/DetourCrowd/Source/*.cpp" "${recast_dir}/DetourTileCache/Source/*.cpp")
@@ -636,7 +640,7 @@ target_include_directories(haylen-xatlas SYSTEM PUBLIC "${xatlas_SOURCE_DIR}/sou
 target_compile_definitions(haylen-xatlas PRIVATE XA_MULTITHREADED=0)
 haylen_disable_warnings(haylen-xatlas)
 
-haylen_check_dependency_memory(haylen-nanosvg haylen-harfbuzz haylen-sheenbidi haylen-unibreak haylen-pcre2 haylen-monocypher haylen-miniaudio haylen-recast haylen-mikktspace haylen-meshoptimizer haylen-xatlas)
+haylen_check_dependency_memory(haylen-nanosvg haylen-harfbuzz haylen-sheenbidi haylen-unibreak haylen-pcre2 haylen-monocypher haylen-miniaudio haylen-stb-vorbis haylen-recast haylen-mikktspace haylen-meshoptimizer haylen-xatlas)
 
 # The loader of volk declares the functions of the surfaces of the windows of each platform, which the Vulkan device makes its swapchains on.
 if("vulkan" IN_LIST HAYLEN_GRAPHICS_APIS)

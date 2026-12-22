@@ -262,5 +262,10 @@ std::span<const haylen::core::AppPlugins::Entry> haylen::core::AppPlugins::getEn
     return {};
 }
 
+// The benchmark draws sprites alone, so it links no optional plugin of the engine.
+std::span<const haylen::core::AppPlugins::BuiltIn> haylen::core::AppPlugins::getBuiltIns() {
+    return {};
+}
+
 // The benchmark links no native library.
 void haylen::platform::AppNativeLibraries::add(haylen::platform::NativeLibraries&) {}

@@ -8,20 +8,9 @@
 #include <utility>
 #include <vector>
 
-#include "audio/MiniaudioDecoder.hpp"
-#include "audio/VorbisDecoder.hpp"
 #include "haylen/io/PackageReader.hpp"
 
 namespace haylen::audio {
-
-// The decoders of the engine have no owner and answer after every decoder that a plugin adds.
-Decoders::Decoders() {
-    for (std::shared_ptr<const Decoder> builtIn : {std::shared_ptr<const Decoder>(std::make_shared<MiniaudioDecoder>()), std::shared_ptr<const Decoder>(std::make_shared<VorbisDecoder>())}) {
-        auto entry = std::make_shared<Entry>();
-        entry->decoder = std::move(builtIn);
-        entries.push_back(std::move(entry));
-    }
-}
 
 core::Connection Decoders::add(std::shared_ptr<const Decoder> decoder, core::Lifetime owner) {
     if (!decoder || decoder->getExtensions().empty()) {
@@ -66,6 +55,10 @@ std::shared_ptr<const Decoder> Decoders::find(io::PackageReader& reader) const {
     std::string extensions;
     for (const std::string& extension : getExtensions()) {
         extensions += (extensions.empty() ? "" : ", ") + extension;
+    }
+
+    if (extensions.empty()) {
+        throw std::runtime_error("Audio data cannot play, because no decoder of sounds runs. Take \"haylen.audio.vorbis\" and \"haylen.audio.miniaudio\" out of \"engine.remove\" in \"haylen.json\", or add a plugin that decodes sounds.");
     }
 
     throw std::runtime_error("Audio data is not a file of a sound format that the engine or a plugin decodes, which are " + extensions + ".");
