@@ -7,6 +7,7 @@
 #include <memory>
 #include <optional>
 #include <set>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -615,6 +616,29 @@ TEST_F(ReaderTest, ReadsTheImageLightOfAScene) {
     ASSERT_EQ(light.specularImages.size(), 2U);
     EXPECT_EQ(light.specularImages[1][0], 6U);
     EXPECT_FALSE(read("cube.glb").scenes.at(0).imageLight);
+}
+
+// The light profiles of `EXT_lights_ies` keep their text, from a buffer view or a `data:` URI, and a node names its profile with the multiplier and the linear color of its light.
+TEST_F(ReaderTest, ReadsTheLightProfilesOfNodes) {
+    const Document document = read("light-profile.glb");
+    ASSERT_EQ(document.lightProfiles.size(), 2U);
+    EXPECT_EQ(document.lightProfiles[0].name, "Desk");
+    EXPECT_EQ(document.lightProfiles[0].storage, Buffer::Storage::BufferView);
+    EXPECT_EQ(document.lightProfiles[1].storage, Buffer::Storage::DataUri);
+    const std::span<const std::uint8_t> desk = document.getLightProfileBytes(0);
+    const std::vector<std::uint8_t> file = bytes("desk-lamp.ies");
+    EXPECT_TRUE(std::ranges::equal(desk, file));
+    const std::span<const std::uint8_t> hall = document.getLightProfileBytes(1);
+    EXPECT_TRUE(std::string(hall.begin(), hall.end()).starts_with("IESNA:LM-63-2002\nTILT=NONE"));
+
+    const std::optional<Node::ProfileLight>& lamp = document.nodes.at(0).profileLight;
+    ASSERT_TRUE(lamp);
+    EXPECT_EQ(lamp->profile, 0U);
+    EXPECT_FLOAT_EQ(lamp->multiplier, 2.0F);
+    EXPECT_EQ(lamp->color, (math::Vec3{1.0F, 0.5F, 0.25F}));
+    ASSERT_TRUE(document.nodes.at(1).profileLight);
+    EXPECT_FLOAT_EQ(document.nodes.at(1).profileLight->multiplier, 1.0F);
+    EXPECT_EQ(document.nodes.at(1).light, 0U);
 }
 
 // A channel of `KHR_animation_pointer` names no node and keeps its pointer, whatever property it names.

@@ -25,6 +25,7 @@
 #include "haylen/3d/animation/Animation3DPlugin.hpp"
 #include "haylen/3d/animation/Clip3D.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
+#include "haylen/3d/graphics/LightProfile3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/ModelData3D.hpp"
 #include "haylen/3d/graphics/SceneTransition3D.hpp"
@@ -131,7 +132,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
 
     mesh = std::make_shared<MeshComponent3D>(engine.getTypes(), animators);
     environment = std::make_shared<EnvironmentComponent3D>(engine.getTypes(), mesh);
-    light = std::make_shared<LightComponent3D>(engine.getTypes(), mesh);
+    light = std::make_shared<LightComponent3D>(engine.getTypes(), mesh, engine.getAssets());
     camera = std::make_shared<CameraComponent3D>(engine.getTypes(), settings.camera);
     meshPicks = renderer.addPickSource("mesh", *mesh, getLifetime());
     if (nodes::NodesPlugin* plugin = engine.findService<nodes::NodesPlugin>()) {
@@ -149,6 +150,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     }
 
     addModelType(engine);
+    addLightProfileType(engine);
     addModelViews(engine);
 }
 
@@ -190,6 +192,23 @@ void Graphics3DPlugin::addModelType(core::Engine& engine) {
             copies->reload(*model, createModel(device, data), engine.findService<nodes::NodesPlugin>());
         },
         .upload = [&device](ModelLoad& load, const assets::Manager::Request&) { return load.upload.step(device); },
+    }, getLifetime());
+    // clang-format on
+}
+
+// A profile reads the text of its IES file on a worker, and the lights that shine by it keep the profile they took, so a file that changes reaches the lights that load it again.
+void Graphics3DPlugin::addLightProfileType(core::Engine& engine) {
+    // clang-format off
+    engine.getAssets().addType<LightProfile3D, LightProfile3D, LightProfile3D>({
+        .name = "lightProfile3d",
+        .extensions = {".ies"},
+        .normalize = [](const core::Json&) { return core::Json::object(); },
+        .decode = [](assets::Manager::Request& request) {
+            const std::string_view text(reinterpret_cast<const char*>(request.bytes.data()), request.bytes.size());
+            return LightProfile3D::fromIes(text, request.path);
+        },
+        .finalize = [](LightProfile3D profile, const assets::Manager::Request&) { return std::make_shared<LightProfile3D>(std::move(profile)); },
+        .view = [](const std::shared_ptr<LightProfile3D>& profile) { return *profile; },
     }, getLifetime());
     // clang-format on
 }

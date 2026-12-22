@@ -802,11 +802,27 @@ void LinkValidator::validateTextures() {
         useView(*image.bufferView, ViewUse::Image, Diagnostics::item("image", index));
     }
 
-    // A buffer view that an image takes as a whole is not divided by accessors.
+    for (std::size_t index = 0; index < document.lightProfiles.size(); ++index) {
+        const LightProfile& profile = document.lightProfiles[index];
+        if (!profile.bufferView) {
+            continue;
+        }
+
+        const BufferView& view = document.bufferViews[*profile.bufferView];
+        if (view.byteStride || view.target) {
+            diagnostics.invalid(Problem::InvalidByteStride, "buffer view " + std::to_string(*profile.bufferView) + " holds light profile " + std::to_string(index) + " and so takes no stride and no target");
+        }
+
+        useView(*profile.bufferView, ViewUse::LightProfile, Diagnostics::item("light profile", index));
+    }
+
+    // A buffer view that an image or a light profile takes as a whole is not divided by accessors.
     for (std::size_t index = 0; index < document.accessors.size(); ++index) {
         const Accessor& accessor = document.accessors[index];
-        if (accessor.bufferView && viewUses[*accessor.bufferView] == ViewUse::Image) {
-            diagnostics.invalid(Problem::UsageConflict, "buffer view " + std::to_string(*accessor.bufferView) + " holds an image and also the elements of accessor " + std::to_string(index));
+        const ViewUse use = accessor.bufferView ? viewUses[*accessor.bufferView] : ViewUse::None;
+        if (use == ViewUse::Image || use == ViewUse::LightProfile) {
+            const std::string_view kind = use == ViewUse::Image ? "an image" : "a light profile";
+            diagnostics.invalid(Problem::UsageConflict, "buffer view " + std::to_string(*accessor.bufferView) + " holds " + std::string(kind) + " and also the elements of accessor " + std::to_string(index));
         }
     }
 }

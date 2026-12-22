@@ -112,6 +112,23 @@ local panel = world:addLight({type = 'rectangle', color = {r = 1, g = 0.95, b = 
 
 The ambient and hemisphere lights reach every surface, so they fill the sides that the other lights miss, as the light that bounces around a real place does. The [rendering guide](rendering.md#lights) explains which lights each view takes.
 
+## Light profiles
+
+A real lamp sends its light unevenly: a desk lamp throws a bright circle down and leaves the ceiling dark, and a wall washer spreads a fan of light along the wall. The makers of lamps measure this and publish it as an IES file of LM-63, a text file with the candela of the lamp along a grid of directions. A point light shines by such a profile through its `profile`, a [`LightProfile3D`](../lua-api/graphics3d.md#lightprofile3d), so the light of a scene looks like the lamps that the scene shows. The `intensity` of the light is then the one of its brightest direction, which the `peakIntensity` of the profile gives for the lamp as it was measured, and every other direction takes its share of it. The vertical angles of the profile run from the `direction` of the light, and its horizontal angles run around the direction from its `widthAxis`, so a profile that is not round turns with the light.
+
+The engine reads the files of LM-63-1995, LM-63-2002 and LM-63-2019 with the photometry of type C, the one of almost every lamp of a building, and of type B, the one of floodlights, and refuses the photometry of type A, which cars use, with a sentence that says to export the file with type C. It samples every file on one grid of 64 vertical and 16 horizontal angles, normalized to the brightest direction, and the light of a surface blends the four nearest directions of the grid, so a profile costs one lookup for each light of a surface. The lights of one world shine by at most 8 different profiles, and any number of lights may share one. An IES file of the package loads as the asset `lightProfile3d`, which the `light3d` component of a node takes by its path, and `graphics3d.newLightProfile` reads the text of a file that the app downloaded.
+
+```lua
+local assets = require('haylen.assets')
+
+local profile = assets.load('lightProfile3d', 'lamps/desk.ies')
+local lamp = world:addLight({type = 'point', intensity = profile.peakIntensity, position = m.vec3(0, 2.2, 0), direction = m.vec3(0, -1, 0), range = 12, profile = profile})
+local hall = tree:add({name = 'hall lamp', position = m.vec3(4, 3, 0), rotation = m.fromEuler(m.vec3(-math.pi / 2, 0, 0))})
+hall:addComponent('light3d', {type = 'point', intensity = 900, range = 15, profile = 'lamps/wall-washer.ies'})
+```
+
+A glTF file of `EXT_lights_ies` places profiled lights on its nodes, which a [model](models.md#cameras-and-lights-of-a-file) turns into lights of its nodes.
+
 ## Shadows
 
 A directional, spot or point light casts shadows when its `castsShadows` is `true`. Every instance casts a shadow unless its own `castsShadows` is `false`, which suits a particle or an object of the user interface. Blended and transmissive surfaces cast lighter shadows tinted by what they let through, as the [rendering guide](rendering.md#shadows-of-transparent-surfaces) explains. The `shadowIntensity` of a light softens all of its shadows, the `shadowFaces` of a material picks the faces that cast, and an instance with `shadowOnly` casts its shadow without drawing, as the [rendering guide](rendering.md#shadow-casting) explains. A light whose `shadowMethod` is `'volume'` casts the shadows of the meshes made with `shadowVolume`, and one whose method is `'planar'` flattens every caster onto its `shadowPlane`, such as a floor, as the [rendering guide](rendering.md#planar-shadows) explains.
@@ -295,7 +312,7 @@ In C++, `Graphics3DPlugin::getRenderWorld` gives a `nodes::World` its render wor
 
 ## Lights of nodes
 
-A lamp on a cart, a torch in a hand or the headlights of a car ride on their nodes through the `light3d` component, so no code moves a light each frame. The component holds the options of a light as its properties, such as its `type`, `color`, `intensity` and `range`, and before each frame draws, the engine places its light in the render world of the tree at the node: at the world position of the node, shining along the negative z axis of the node, the way a spot light of a glTF file points. The render world keeps the version of a light that holds still, so a still lamp costs no work. A node that goes off turns its light dark, and the light leaves with its component, its node or its world. A model places every light of the `KHR_lights_punctual` extension of its file this way, as the [models guide](models.md#cameras-and-lights-of-a-file) explains.
+A lamp on a cart, a torch in a hand or the headlights of a car ride on their nodes through the `light3d` component, so no code moves a light each frame. The component holds the options of a light as its properties, such as its `type`, `color`, `intensity` and `range`, and before each frame draws, the engine places its light in the render world of the tree at the node: at the world position of the node, shining along the negative z axis of the node, the way a spot light of a glTF file points. The render world keeps the version of a light that holds still, so a still lamp costs no work. A node that goes off turns its light dark, and the light leaves with its component, its node or its world. A model places every light of the `KHR_lights_punctual` and `EXT_lights_ies` extensions of its file this way, as the [models guide](models.md#cameras-and-lights-of-a-file) explains.
 
 ```lua
 local tween = require('haylen.tween')

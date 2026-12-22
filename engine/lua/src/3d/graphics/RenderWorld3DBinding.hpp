@@ -69,7 +69,7 @@ class RenderWorld3DBinding final {
     static constexpr std::array<std::string_view, 2> kRaycastFields{"layers", "hidden"};
     static constexpr std::array<std::string_view, 1> kTransformFields{"scale"};
     static constexpr std::array<std::string_view, 3> kOccluderFields{"transform", "size", "layers"};
-    static constexpr std::array<std::string_view, 27> kLightFields{"type", "color", "groundColor", "intensity", "position", "direction", "range", "innerConeAngle", "outerConeAngle", "castsShadows", "shadowMethod", "shadowPlane", "shadowCascades", "shadowDistance", "shadowBias", "shadowNormalBias", "shadowFilter", "sourceRadius", "sourceAngle", "shadowBlur", "shadowIntensity", "contactShadows", "lensFlare", "lightShafts", "size", "widthAxis", "visible"};
+    static constexpr std::array<std::string_view, 28> kLightFields{"type", "color", "groundColor", "intensity", "position", "direction", "range", "innerConeAngle", "outerConeAngle", "castsShadows", "shadowMethod", "shadowPlane", "shadowCascades", "shadowDistance", "shadowBias", "shadowNormalBias", "shadowFilter", "sourceRadius", "sourceAngle", "shadowBlur", "shadowIntensity", "contactShadows", "lensFlare", "lightShafts", "size", "widthAxis", "profile", "visible"};
 
     [[nodiscard]] static haylen::graphics3d::RenderWorld3D& checkWorld(lua_State* L, int index);
 

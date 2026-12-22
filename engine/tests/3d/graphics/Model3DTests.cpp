@@ -566,6 +566,32 @@ TEST_F(Model3DTest, PlacesTheCamerasAndLightsOfTheFile) {
     EXPECT_NEAR(world->getLights()[2].direction.z, -0.7071068F, 1e-5F);
 }
 
+// A light of `EXT_lights_ies` shines as a point light by its profile at the peak of the profile times the multiplier of its node, along the negative z axis of the node, and a node with a light of `KHR_lights_punctual` as well places the light of its profile on a child of its own.
+TEST_F(Model3DTest, PlacesTheProfiledLightsOfTheFile) {
+    const Model3D model = load("light-profile.glb");
+    const nodes3d::Node3D root = graphics().instantiate(model, *tree, {}, {});
+    const RenderWorld3D::LightOptions desk = graphics().getLight(root.find("Desk Lamp").findComponent(graphics().getLightType()));
+    EXPECT_EQ(desk.type, RenderWorld3D::LightType::Point);
+    ASSERT_TRUE(desk.profile);
+    EXPECT_FLOAT_EQ(desk.profile->getPeakIntensity(), 800.0F);
+    EXPECT_FLOAT_EQ(desk.intensity, 1600.0F);
+    EXPECT_NEAR(desk.range, std::sqrt(1600.0F / 0.01F), 1e-2F);
+    EXPECT_NEAR(desk.color.getLinear().g, 0.5F, 1e-4F);
+
+    const nodes3d::Node3D hall = root.find("Hall Lamp");
+    EXPECT_FALSE(graphics().getLight(hall.findComponent(graphics().getLightType())).profile);
+    const RenderWorld3D::LightOptions profiled = graphics().getLight(hall.find("Hall Lamp profile").findComponent(graphics().getLightType()));
+    ASSERT_TRUE(profiled.profile);
+    EXPECT_FLOAT_EQ(profiled.intensity, 400.0F);
+
+    app.frames(1);
+    const std::shared_ptr<RenderWorld3D> world = graphics().getRenderWorld(*nodesWorld);
+    ASSERT_EQ(world->getLightCount(), 3U);
+    EXPECT_EQ(world->getLightProfiles().size(), 2U);
+    EXPECT_NEAR(world->getLights()[0].direction.z, -1.0F, 1e-5F);
+    EXPECT_NEAR(world->getLights()[0].widthAxis.x, 1.0F, 1e-5F);
+}
+
 // A track of `mesh3d.tint` writes the tint of the mesh of the node it names through the component, which the instance shows, as the encoded color of the linear color of its keys.
 TEST_F(Model3DTest, AnimatesAPropertyOfTheComponentOfANode) {
     const Model3D model = load("morph.glb");

@@ -3,7 +3,7 @@
 @block haylen_lighting3d
 @include_block haylen_brdf3d
 #ifdef HAYLEN_LIT
-// The lights of the view, at most 2048, which match `RenderSettings3D::kMaxLights`, the most that the light budget of the renderer takes, four vectors each: its position and range, the direction its light travels and its type, its linear color times its intensity with the intensity of its shadows, and the cosine of the outer angle of a spot with the scale of its fade, the first tile of its shadows plus 1 and the channel of the occlusion image that holds its contact shadows, or the linear ground color of a hemisphere times its intensity. The clusters of the lights with a position lie in words of 32 bits: two for each cluster, the first of its lights in the list and their count, and after them the list, the place of each light in 16 bits, two to a word. The linearly transformed cosines of the reflection of GGX that rectangle lights read lie in two layers of 64 by 64 cells across the roughness and down the square root of 1 minus the cosine of the view: the inverse matrix by its entries at the corners in the first layer, and the share of light that the reflection keeps, the share that Fresnel adds at a grazing view and the middle entry of the matrix in the second. A device with storage buffers reads the three from storage buffers, and the others read them from one data image of floats 1024 texels wide, so the lights of a surface take one texture unit: the cells in its first 8 rows, which match `kLtcRows` of the renderer, the vectors one to a texel in the next 8 rows, which match `kLightRows`, and the words under them, two to a texel as their lower and upper halves of 16 bits.
+// The lights of the view, at most 2048, which match `RenderSettings3D::kMaxLights`, the most that the light budget of the renderer takes, four vectors each: its position and range, the direction its light travels and its type, its linear color times its intensity with the intensity of its shadows, and the cosine of the outer angle of a spot with the scale of its fade, the first tile of its shadows plus 1 and the channel of the occlusion image that holds its contact shadows, or the linear ground color of a hemisphere times its intensity, or for a point light with a profile the place of its profile plus 1 and its packed width axis before its shadows. The profiles of the point lights, at most 8, which match `RenderWorld3D::kMaxLightProfiles`, lie before the records of the lights, 256 vectors each: the shares of the peak intensity of a light along 64 vertical angles from its direction to its back, each a row of 16 horizontal angles around a whole turn from its width axis, four to a vector. The clusters of the lights with a position lie in words of 32 bits: two for each cluster, the first of its lights in the list and their count, and after them the list, the place of each light in 16 bits, two to a word. The linearly transformed cosines of the reflection of GGX that rectangle lights read lie in two layers of 64 by 64 cells across the roughness and down the square root of 1 minus the cosine of the view: the inverse matrix by its entries at the corners in the first layer, and the share of light that the reflection keeps, the share that Fresnel adds at a grazing view and the middle entry of the matrix in the second. A device with storage buffers reads the three from storage buffers, and the others read them from one data image of floats 1024 texels wide, so the lights of a surface take one texture unit: the cells in its first 8 rows, which match `kLtcRows` of the renderer, the vectors of the profiles one to a texel in the next 2 rows, which match `kProfileRows`, the vectors of the lights one to a texel in the next 8 rows, which match `kLightRows`, and the words under them, two to a texel as their lower and upper halves of 16 bits.
 #ifdef HAYLEN_STORAGE_BUFFERS
 layout(binding=0) readonly buffer haylen_light_records {
     vec4 haylen_lights[];
@@ -15,8 +15,12 @@ layout(binding=3) readonly buffer haylen_ltc_cells {
     vec4 haylen_ltc[];
 };
 
+vec4 haylen_profile_vector(int vector) {
+    return haylen_lights[vector];
+}
+
 vec4 haylen_light(int index, int part) {
-    return haylen_lights[index * 4 + part];
+    return haylen_lights[2048 + index * 4 + part];
 }
 
 uint haylen_cluster_word(int word) {
@@ -32,14 +36,18 @@ layout(binding=6) uniform texture2D haylen_light_data;
 @sampler_type haylen_light_sampler nonfiltering
 layout(binding=6) uniform sampler haylen_light_sampler;
 
+vec4 haylen_profile_vector(int vector) {
+    return texelFetch(sampler2D(haylen_light_data, haylen_light_sampler), ivec2(vector % 1024, 8 + vector / 1024), 0);
+}
+
 vec4 haylen_light(int index, int part) {
     int texel = index * 4 + part;
-    return texelFetch(sampler2D(haylen_light_data, haylen_light_sampler), ivec2(texel % 1024, 8 + texel / 1024), 0);
+    return texelFetch(sampler2D(haylen_light_data, haylen_light_sampler), ivec2(texel % 1024, 10 + texel / 1024), 0);
 }
 
 uint haylen_cluster_word(int word) {
     int texel = word / 2;
-    vec4 halves = texelFetch(sampler2D(haylen_light_data, haylen_light_sampler), ivec2(texel % 1024, 16 + texel / 1024), 0);
+    vec4 halves = texelFetch(sampler2D(haylen_light_data, haylen_light_sampler), ivec2(texel % 1024, 18 + texel / 1024), 0);
     vec2 pair = (word % 2) == 0 ? halves.xy : halves.zw;
     return uint(pair.x + 0.5) | (uint(pair.y + 0.5) << 16u);
 }
@@ -63,6 +71,37 @@ vec4 haylen_light_color(int index) {
 
 vec4 haylen_light_extra(int index) {
     return haylen_light(index, 3);
+}
+
+// The share of the peak intensity of one sample of a profile, at a row of its vertical angles and a column of its horizontal angles.
+float haylen_profile_sample(int profile, int row, int column) {
+    int place = row * 16 + column;
+    vec4 four = haylen_profile_vector(profile * 256 + place / 4);
+    return dot(four, vec4(equal(ivec4(place % 4), ivec4(0, 1, 2, 3))));
+}
+
+// The width axis of a light with a profile, which its record packs into one number as two whole numbers of 12 bits of the octahedral encoding of the axis.
+vec3 haylen_profile_width(float packed_width) {
+    float high = floor(packed_width / 4096.0);
+    vec2 place = vec2(high, packed_width - high * 4096.0) * (2.0 / 4095.0) - 1.0;
+    vec3 axis = vec3(place, 1.0 - abs(place.x) - abs(place.y));
+    float fold = max(-axis.z, 0.0);
+    axis.xy += vec2(axis.x >= 0.0 ? -fold : fold, axis.y >= 0.0 ? -fold : fold);
+    return normalize(axis);
+}
+
+// The share of the peak intensity that a point light with a profile sends along a direction away from it, by the vertical angle from its direction and the horizontal angle around its direction from its width axis toward the cross product of its direction and its width axis, blended between the four nearest samples as `LightProfile3D::sample` blends them.
+float haylen_light_profile(int profile, vec3 away, vec3 axis, float packed_width) {
+    vec3 width = haylen_profile_width(packed_width);
+    vec3 side = cross(axis, width);
+    float row = acos(clamp(dot(away, axis), -1.0, 1.0)) * (63.0 / 3.14159265);
+    float column = fract(atan(dot(away, side), dot(away, width)) * (1.0 / 6.28318531)) * 16.0;
+    int top = min(int(row), 62);
+    int left = min(int(column), 15);
+    int right = (left + 1) % 16;
+    float upper = mix(haylen_profile_sample(profile, top, left), haylen_profile_sample(profile, top, right), column - float(left));
+    float lower = mix(haylen_profile_sample(profile, top + 1, left), haylen_profile_sample(profile, top + 1, right), column - float(left));
+    return mix(upper, lower, row - float(top));
 }
 
 // A layer of the table of the linearly transformed cosines between its cells, blended from the four nearest, at a place that runs from 0 to 63 along both sides of the table.
@@ -1002,7 +1041,7 @@ float haylen_contact_share(int index) {
 }
 #endif
 
-// The direct light of a point or spot light, which fades with its distance and, for a spot, toward the edge of its cone, and which the shadows of a light that casts them and its contact shadows hold back by the intensity of its shadows.
+// The direct light of a point or spot light, which fades with its distance and, for a spot, toward the edge of its cone, or for a point light with a profile by the share of its peak intensity that the profile sends toward the surface, and which the shadows of a light that casts them and its contact shadows hold back by the intensity of its shadows.
 vec3 haylen_light_point(int index, HaylenLobes lobes, vec3 n, vec3 v, vec3 p, vec3 surface_normal) {
     vec4 place = haylen_light_position(index);
     vec3 to_light = place.xyz - p;
@@ -1014,6 +1053,8 @@ vec3 haylen_light_point(int index, HaylenLobes lobes, vec3 n, vec3 v, vec3 p, ve
     if (type == 2) {
         float along = clamp((dot(-l, haylen_light_direction(index).xyz) - extra.x) * extra.y, 0.0, 1.0);
         fade *= along * along;
+    } else if (type == 1 && extra.x > 0.5) {
+        fade *= haylen_light_profile(int(extra.x + 0.5) - 1, -l, haylen_light_direction(index).xyz, extra.y);
     }
     vec4 light_color = haylen_light_color(index);
 #ifdef HAYLEN_OCCLUSION

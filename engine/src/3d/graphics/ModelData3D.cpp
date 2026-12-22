@@ -3,10 +3,15 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <format>
 #include <limits>
 #include <memory>
+#include <optional>
+#include <span>
+#include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -92,6 +97,57 @@ void ModelData3D::readNodes(const gltf::Document& document) {
 
         nodes.push_back(std::move(node));
     }
+
+    readProfileLights(document);
+}
+
+// A node that places a light of `KHR_lights_punctual` besides the light of its profile, which one node of a tree holds one of, places the light of its profile on a child of its own after the nodes of the file, named after the node with ` profile` after it, so the nodes of the file keep their places.
+void ModelData3D::readProfileLights(const gltf::Document& document) {
+    std::vector<std::optional<LightProfile3D>> profiles(document.lightProfiles.size());
+    for (std::size_t index = 0; index < document.nodes.size(); ++index) {
+        const std::optional<gltf::Node::ProfileLight>& source = document.nodes[index].profileLight;
+        if (!source) {
+            continue;
+        }
+
+        std::optional<LightProfile3D>& profile = profiles[source->profile];
+        if (!profile) {
+            profile = readProfile(document, source->profile);
+        }
+
+        const RenderWorld3D::LightOptions light = readProfileLight(*source, *profile);
+        if (!nodes[index].light) {
+            nodes[index].light = light;
+            continue;
+        }
+
+        nodes[index].children.push_back(nodes.size());
+        nodes.push_back({.name = nodes[index].name + " profile", .parent = index, .light = light});
+    }
+}
+
+// The errors of the text of a profile name its file beside the document, or its place in the document.
+LightProfile3D ModelData3D::readProfile(const gltf::Document& document, std::size_t profile) {
+    const gltf::LightProfile& source = document.lightProfiles[profile];
+    const std::string name = source.path.empty() ? std::format("light profile {} of {}", profile, document.file) : source.path;
+    const std::span<const std::uint8_t> bytes = document.getLightProfileBytes(profile);
+    const std::string_view text(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+    try {
+        return LightProfile3D::fromIes(text, name);
+    } catch (const std::invalid_argument& error) {
+        throw gltf::ReadError(gltf::ReadError::Problem::InvalidLight, error.what());
+    }
+}
+
+// The light of a profile is a point light whose intensity is the one of the brightest direction of the profile times the multiplier of the node, with the linear color of the node, which shines along the negative `z` axis of the node with its width along the `x` axis, and reaches as far as a light of the file without a range.
+RenderWorld3D::LightOptions ModelData3D::readProfileLight(const gltf::Node::ProfileLight& source, const LightProfile3D& profile) {
+    RenderWorld3D::LightOptions options;
+    options.type = RenderWorld3D::LightType::Point;
+    options.color = math::Color::fromLinear({.r = source.color.x, .g = source.color.y, .b = source.color.z, .a = 1.0F});
+    options.intensity = profile.getPeakIntensity() * source.multiplier;
+    options.range = std::max(1.0F, std::sqrt(options.intensity / kLightReachIlluminance));
+    options.profile = profile;
+    return options;
 }
 
 // Each copy is its translation times its rotation times its scale, as the transform of a node is, and an attribute that the node lacks leaves its part of every copy as it is.

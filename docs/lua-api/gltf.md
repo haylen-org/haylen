@@ -120,6 +120,7 @@ Every read takes the most that one file may ask the reader to hold, so a hostile
 | `maxBufferBytes` | integer | 1073741824 | The bytes of every buffer of the file together. |
 | `maxDataUriBytes` | integer | 33554432 | The bytes of one `data:` URI. |
 | `maxImageBytes` | integer | 268435456 | The bytes of one image. |
+| `maxLightProfileBytes` | integer | 16777216 | The bytes of one light profile of `EXT_lights_ies`. |
 | `maxObjects` | integer | 2097152 | The objects of every list of the document together. |
 
 ### Enum names
@@ -165,6 +166,7 @@ A read-only glTF document. Its properties are Lua tables that form one graph: a 
 | `cameras` | list | [Cameras](#cameras). |
 | `lights` | list | [Lights](#lights) of `KHR_lights_punctual`. |
 | `imageLights` | list | [Image lights](#image-lights) of `EXT_lights_image_based`. |
+| `lightProfiles` | list | [Light profiles](#light-profiles) of `EXT_lights_ies`. |
 | `skins` | list | Skins, each `{index, name, inverseBindMatrices, skeleton, joints}`, with an accessor, a node and a list of nodes. |
 | `animations` | list | [Animations](#animations). |
 | `accessors` | list | [Accessors](#accessors). |
@@ -179,7 +181,7 @@ A read-only glTF document. Its properties are Lua tables that form one graph: a 
 
 ### Nodes
 
-A node is `{index, name, children, parent, camera, light, mesh, skin, matrix, translation, rotation, scale, localMatrix, weights, instanceAttributes, lods, lodCoverages, visible, selectable, hoverable}`. The `children` are node tables and `parent` the one node whose children list it, and `light` is the light of `KHR_lights_punctual` that the node places. The `matrix`, a `Mat4`, is there only when the file gives one, and `translation` and `rotation`, a `Vec3` and a `Quat`, and `scale` always hold the transform, split from the matrix when the file gives one. The `localMatrix` is the transform relative to the parent, and `weights` the morph weights that replace those of the mesh, empty when the node keeps them. The `instanceAttributes` map the names of the attributes of the copies of `EXT_mesh_gpu_instancing` to their accessor tables, such as `TRANSLATION`, `ROTATION`, `SCALE` and the attributes of the app that start with an underscore, such as `_ID`, and are empty for a node without copies. The `lods` are the node tables of the lower levels of detail of `MSFT_lod`, each simpler than the one before it, and `lodCoverages` the shares of the screen of `MSFT_screencoverage` in its `extras`, the share below which each level gives way to the next and one more below which the lowest gives way to nothing, both empty without the extension. The booleans `visible`, `selectable` and `hoverable` say whether the node and its descendants show, as `KHR_node_visibility` gives it, and whether a person may select the node and hover over it, as `KHR_node_selectability` and `KHR_node_hoverability` give them, each `true` without its extension.
+A node is `{index, name, children, parent, camera, light, profileLight, mesh, skin, matrix, translation, rotation, scale, localMatrix, weights, instanceAttributes, lods, lodCoverages, visible, selectable, hoverable}`. The `children` are node tables and `parent` the one node whose children list it, and `light` is the light of `KHR_lights_punctual` that the node places. The `profileLight` is the light of `EXT_lights_ies` that the node places, `{profile, multiplier, color}` with the table of its [light profile](#light-profiles), the factor of its candela values and its linear color as a `Vec3`, or nil. The `matrix`, a `Mat4`, is there only when the file gives one, and `translation` and `rotation`, a `Vec3` and a `Quat`, and `scale` always hold the transform, split from the matrix when the file gives one. The `localMatrix` is the transform relative to the parent, and `weights` the morph weights that replace those of the mesh, empty when the node keeps them. The `instanceAttributes` map the names of the attributes of the copies of `EXT_mesh_gpu_instancing` to their accessor tables, such as `TRANSLATION`, `ROTATION`, `SCALE` and the attributes of the app that start with an underscore, such as `_ID`, and are empty for a node without copies. The `lods` are the node tables of the lower levels of detail of `MSFT_lod`, each simpler than the one before it, and `lodCoverages` the shares of the screen of `MSFT_screencoverage` in its `extras`, the share below which each level gives way to the next and one more below which the lowest gives way to nothing, both empty without the extension. The booleans `visible`, `selectable` and `hoverable` say whether the node and its descendants show, as `KHR_node_visibility` gives it, and whether a person may select the node and hover over it, as `KHR_node_selectability` and `KHR_node_hoverability` give them, each `true` without its extension.
 
 ### Meshes
 
@@ -202,6 +204,10 @@ A light is `{index, name, type, color, intensity, range}`, with `spot = {innerCo
 ### Image lights
 
 An image light is `{index, name, rotation, intensity, irradianceCoefficients, specularImageSize, specularImages}`, the light around a scene of `EXT_lights_image_based`. The `rotation` is a `Quat` that turns the light, `irradianceCoefficients` the nine `Vec3` of the spherical harmonics of its irradiance in the order of their bands, `specularImageSize` the side in pixels of the faces of its sharp level, a power of two, and `specularImages` a list of its levels from the sharpest, each a list of six image tables in the order +X, -X, +Y, -Y, +Z and -Z. A [model](../3d/models.md#image-based-light-of-gltf) gives the light of its scene as its `environment`.
+
+### Light profiles
+
+A light profile is `{index, name, storage, bufferView, uri, path}`, the IES file of `EXT_lights_ies` that the point lights of nodes shine by, whose text lies in a buffer view, a file beside the document or a `data:` URI. The `uri` and `path`, the path in the content folder, are those of a profile in a file beside the document, which the reader reads with the buffers and the images. The function [`document:readLightProfile`](#documentreadlightprofileprofile) gives its text, which [`graphics3d.newLightProfile`](graphics3d.md#graphics3dnewlightprofiletext-name) reads.
 
 ### Animations
 
@@ -245,6 +251,15 @@ local gltf = require('haylen.gltf')
 local document = gltf.read('models/ship.glb')
 local indices = document:readUnsigned(document.meshes[1].primitives[1].indices)
 print(#indices / 3)
+```
+
+### document:readLightProfile(profile)
+
+Returns the text of the IES file of a light profile of the document as a string, for a profile of `document.lightProfiles`.
+
+```lua
+local profile = document.lightProfiles[1]
+local light = graphics3d.newLightProfile(document:readLightProfile(profile), profile.name)
 ```
 
 ### document:decodeImage(image, options)

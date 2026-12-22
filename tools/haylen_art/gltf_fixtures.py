@@ -832,6 +832,24 @@ class GltfFixtures:
         files["image-light.glb"] = builder.glb()
 
     @staticmethod
+    def light_profile_files(files: dict) -> None:
+        """Adds the IES file of a desk lamp of type C, whose 800 candela straight down fade to nothing straight up, and two lamps of `EXT_lights_ies`: a desk lamp of that profile in a buffer view, twice as bright in a warm color, and a hall lamp that places a point light of `KHR_lights_punctual` besides a profile of a `data:` URI that is half as bright."""
+        desk = b"IESNA:LM-63-2002\n[TEST] Haylen\n[MANUFAC] Haylen\nTILT=NONE\n1 1000 1 5 1 1 2 0 0 0\n1 1 100\n0 45 90 135 180\n0\n800 600 200 50 0\n"
+        hall = b"IESNA:LM-63-2002\nTILT=NONE\n1 1000 0.5 2 1 1 2 0 0 0\n1 1 100\n0 180\n0\n800 0\n"
+        files["desk-lamp.ies"] = desk
+        builder = GltfBuilder()
+        builder.document["extensionsUsed"] = ["EXT_lights_ies", "KHR_lights_punctual"]
+        profiles = [
+            {"name": "Desk", "bufferView": builder.view(desk), "mimeType": "application/x-ies-lm-63"},
+            {"name": "Hall", "uri": "data:application/x-ies-lm-63;base64," + base64.b64encode(hall).decode()},
+        ]
+        builder.document["extensions"] = {"EXT_lights_ies": {"lights": profiles}, "KHR_lights_punctual": {"lights": [{"name": "Fill", "type": "point", "intensity": 5, "range": 4}]}}
+        builder.add("nodes", {"name": "Desk Lamp", "translation": [0, 2, 0], "extensions": {"EXT_lights_ies": {"light": 0, "multiplier": 2, "color": [1, 0.5, 0.25]}}})
+        builder.add("nodes", {"name": "Hall Lamp", "translation": [3, 3, 0], "extensions": {"KHR_lights_punctual": {"light": 0}, "EXT_lights_ies": {"light": 1}}})
+        builder.add("scenes", {"nodes": [0, 1]})
+        files["light-profile.glb"] = builder.glb()
+
+    @staticmethod
     def animation_pointer_file(files: dict) -> None:
         """Adds a sign, a camera, a lamp and a badge with an animation of `KHR_animation_pointer` over one second that raises the sign, hides it by a step, brightens the lamp from 10 to 30 candela, widens the camera from 0.8 to 1.2 radians, turns the red base color of the material blue, slides its texture half a repeat and animates two properties that no clip keys: the selectability of the badge and a factor of an extension of another vendor."""
         builder = GltfBuilder()
@@ -1084,6 +1102,7 @@ class GltfFixtures:
         GltfFixtures.instancing_file(files)
         GltfFixtures.lod_file(files)
         GltfFixtures.image_light_file(files)
+        GltfFixtures.light_profile_files(files)
         GltfFixtures.animation_pointer_file(files)
         GltfFixtures.manifold_file(files)
         GltfFixtures.meshopt_file(files)

@@ -10,7 +10,7 @@
 
 namespace haylen::graphics3d {
 
-LightComponent3D::LightComponent3D(core::TypeRegistry& types, std::shared_ptr<const MeshComponent3D> meshType) : ComponentType(types.add<Settings>()), meshes(std::move(meshType)) {}
+LightComponent3D::LightComponent3D(core::TypeRegistry& types, std::shared_ptr<const MeshComponent3D> meshType, assets::Manager& manager) : ComponentType(types.add<Settings>()), meshes(std::move(meshType)), assets(manager) {}
 
 void LightComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) {
     using Light = RenderWorld3D::LightOptions;
@@ -40,6 +40,7 @@ void LightComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) {
     type.nested<&Settings::light, &Light::contactShadows>("contactShadows", {.flags = saved});
     type.nested<&Settings::light, &Light::lensFlare>("lensFlare", {.flags = saved});
     type.nested<&Settings::light, &Light::lightShafts>("lightShafts", {.flags = saved});
+    type.field<&Settings::profile>("profile", {.flags = {.serialize = true, .inspect = true, .asset = true}});
     type.nested<&Settings::light, &Light::visible>("visible", {.flags = saved});
 }
 
@@ -73,10 +74,10 @@ void LightComponent3D::setLight(const nodes::Component& component, const RenderW
 
 // The store makes pools only for the trees of the dimensions that the type supports, which is 3D alone.
 std::unique_ptr<nodes::ComponentPool> LightComponent3D::createPool(nodes::NodeTree& tree) const {
-    return std::make_unique<Pool>(*this, static_cast<nodes3d::NodeTree3D&>(tree));
+    return std::make_unique<Pool>(*this, static_cast<nodes3d::NodeTree3D&>(tree), assets);
 }
 
-LightComponent3D::Pool::Pool(const LightComponent3D& lightType, nodes3d::NodeTree3D& owner) : ComponentPool(lightType), meshes(lightType.meshes), tree(owner) {}
+LightComponent3D::Pool::Pool(const LightComponent3D& lightType, nodes3d::NodeTree3D& owner, assets::Manager& manager) : ComponentPool(lightType), meshes(lightType.meshes), tree(owner), assets(manager) {}
 
 LightComponent3D::Pool::~Pool() {
     releaseAll();
@@ -96,9 +97,15 @@ void LightComponent3D::Pool::remove(std::size_t index) {
     entries.pop_back();
 }
 
-// A light that has not joined a world yet takes the checks of the world now, so its values fail where they are written.
+// A light that has not joined a world yet takes the checks of the world now, so its values fail where they are written, and a profile that does not load leaves the light as it was.
 void LightComponent3D::Pool::apply(std::size_t index) {
     Entry& entry = entries[index];
+    if (entry.settings.profile != entry.profilePath) {
+        const std::optional<LightProfile3D> profile = entry.settings.profile.empty() ? std::nullopt : std::optional(assets.load<LightProfile3D>("lightProfile3d", entry.settings.profile));
+        entry.settings.light.profile = profile;
+        entry.profilePath = entry.settings.profile;
+    }
+
     static_cast<void>(RenderWorld3D::checkLight(entry.settings.light));
     if (entry.instance && attached && entry.node.isValid()) {
         place(entry, entry.node.isWorldEnabled());

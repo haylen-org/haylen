@@ -10,7 +10,9 @@
 #include "haylen/3d/animation/Clip3D.hpp"
 #include "haylen/3d/animation/Skeleton3D.hpp"
 #include "haylen/3d/animation/Skin3D.hpp"
+#include "haylen/3d/gltf/Node.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/LightProfile3D.hpp"
 #include "haylen/3d/graphics/MapTexture3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
@@ -71,7 +73,7 @@ class ModelData3D final {
         float farPlane = 0.0F;
     };
 
-    // A node of the file: its name by the rule of `animation3d::GltfNodeNames3D`, which the clips of the file name it by, its parent and children, its transform relative to its parent, its mesh with the skin that bends it, which for a node with the levels of detail of `MSFT_lod` and the shares of the screen of `MSFT_screencoverage` is a mesh of its own whose levels are the meshes of those levels, the morph weights it starts from and the matrices of the copies of `EXT_mesh_gpu_instancing` in its space, which draw the mesh in place of the node itself, its camera, its light of `KHR_lights_punctual` in the units of the render world, whether it is a bone of the skeleton of the model, whether it shows and whether a person may select it and hover over it, as the extensions of visibility, selectability and hoverability give them, and the `extras` of the file.
+    // A node of the file: its name by the rule of `animation3d::GltfNodeNames3D`, which the clips of the file name it by, its parent and children, its transform relative to its parent, its mesh with the skin that bends it, which for a node with the levels of detail of `MSFT_lod` and the shares of the screen of `MSFT_screencoverage` is a mesh of its own whose levels are the meshes of those levels, the morph weights it starts from and the matrices of the copies of `EXT_mesh_gpu_instancing` in its space, which draw the mesh in place of the node itself, its camera, its light of `KHR_lights_punctual` or of `EXT_lights_ies` in the units of the render world, whether it is a bone of the skeleton of the model, whether it shows and whether a person may select it and hover over it, as the extensions of visibility, selectability and hoverability give them, and the `extras` of the file.
     struct Node {
         std::string name{};
         std::optional<std::size_t> parent{};
@@ -138,6 +140,9 @@ class ModelData3D final {
     [[nodiscard]] static std::vector<math::Mat4> readCopies(const gltf::Document& document, std::size_t node);
     [[nodiscard]] static Camera readCamera(const gltf::Camera& camera);
     [[nodiscard]] static RenderWorld3D::LightOptions readLight(const gltf::Light& light);
+    void readProfileLights(const gltf::Document& document);
+    [[nodiscard]] static LightProfile3D readProfile(const gltf::Document& document, std::size_t profile);
+    [[nodiscard]] static RenderWorld3D::LightOptions readProfileLight(const gltf::Node::ProfileLight& source, const LightProfile3D& profile);
     void readSkins(const gltf::Document& document);
     void readMeshes(const gltf::Document& document);
     void readLevels(const gltf::Document& document);

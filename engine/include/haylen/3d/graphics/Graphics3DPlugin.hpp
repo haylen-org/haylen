@@ -162,6 +162,7 @@ class Graphics3DPlugin final : public core::Plugin {
     static void warnOfSkippedParts(const ModelData3D& data);
     void checkMeshComponent(const nodes::Component& component) const;
     void addModelType(core::Engine& engine);
+    void addLightProfileType(core::Engine& engine);
     void addModelViews(core::Engine& engine);
     void checkEnvironmentComponent(const nodes::Component& component) const;
     void checkLightComponent(const nodes::Component& component) const;

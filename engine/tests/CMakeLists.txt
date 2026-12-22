@@ -111,6 +111,7 @@ set(HAYLEN_TEST_SOURCES
   3d/graphics/EnvironmentBaker3DTests.cpp
   3d/graphics/EnvironmentComponent3DTests.cpp
   3d/graphics/LightComponent3DTests.cpp
+  3d/graphics/LightProfile3DTests.cpp
   3d/graphics/MeshComponent3DTests.cpp
   3d/graphics/MeshData3DTests.cpp
   3d/graphics/MeshTools3DTests.cpp

@@ -17,6 +17,7 @@
 #include "haylen/3d/animation/Skinning3D.hpp"
 #include "haylen/3d/gltf/AccessorReader.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
+#include "haylen/3d/graphics/LightProfile3D.hpp"
 #include "haylen/3d/physics/CollisionCategories.hpp"
 #include "haylen/3d/physics/GltfPhysics3D.hpp"
 #include "haylen/3d/physics/World.hpp"
@@ -24,7 +25,7 @@
 
 namespace haylen::gltf {
 
-// Feeds the glTF reader the inputs libFuzzer generates. An input that starts like a GLB file or a JSON object is a whole file, which covers the container, the JSON and the rules of the document. Any other input gives its first byte to pick a document whose shape is fixed and its other bytes to the data of that document: the binary chunk of a GLB file with accessors of every use, so the rules of the data and the reading of accessors run on hostile bytes, or the text of the `data:` URIs of a buffer and an image. A document that reads has every accessor read, every image decoded within 64 pixels every animation made into a clip that samples at times across it and past both ends, every skin made into a skeleton and a skin whose palette bends the vertices of each primitive it bends with 4 and 8 influences, the morph targets of every primitive blended at half their weights, and the physics of its extensions added to a world of a few bodies and taken out again. Only the failures of reading a file, of physics that the world refuses or cannot hold, of decoding an image, of sampling a rotation that a spline passes through zero and of the dual quaternion of a joint whose inverse bind matrix scales an axis to zero may leave, so any other exception, such as a clip or a skin that a valid document does not make, is a bug that the fuzzer reports.
+// Feeds the glTF reader the inputs libFuzzer generates. An input that starts like a GLB file or a JSON object is a whole file, which covers the container, the JSON and the rules of the document. Any other input gives its first byte to pick a document whose shape is fixed and its other bytes to the data of that document: the binary chunk of a GLB file with accessors of every use, so the rules of the data and the reading of accessors run on hostile bytes, or the text of the `data:` URIs of a buffer and an image. A document that reads has every accessor read, every image decoded within 64 pixels, every light profile read from its text and sampled, every animation made into a clip that samples at times across it and past both ends, every skin made into a skeleton and a skin whose palette bends the vertices of each primitive it bends with 4 and 8 influences, the morph targets of every primitive blended at half their weights, and the physics of its extensions added to a world of a few bodies and taken out again. Only the failures of reading a file, of physics that the world refuses or cannot hold, of decoding an image, of reading the text of a light profile, of sampling a rotation that a spline passes through zero and of the dual quaternion of a joint whose inverse bind matrix scales an axis to zero may leave, so any other exception, such as a clip or a skin that a valid document does not make, is a bug that the fuzzer reports.
 class GltfFuzzer final {
   public:
     static void run(std::span<const std::uint8_t> input) {
@@ -60,7 +61,7 @@ class GltfFuzzer final {
     };
 
     // Limits that keep each input fast, which the limits of the reader enforce like any other.
-    static constexpr haylen::gltf::Limits kLimits{.maxJsonBytes = 1U << 16U, .maxBufferBytes = 1U << 20U, .maxDataUriBytes = 1U << 16U, .maxImageBytes = 1U << 16U, .maxObjects = 4096};
+    static constexpr haylen::gltf::Limits kLimits{.maxJsonBytes = 1U << 16U, .maxBufferBytes = 1U << 20U, .maxDataUriBytes = 1U << 16U, .maxImageBytes = 1U << 16U, .maxLightProfileBytes = 1U << 16U, .maxObjects = 4096};
 
     static void read(const std::vector<std::uint8_t>& bytes) {
         try {
@@ -71,6 +72,10 @@ class GltfFuzzer final {
 
             for (std::size_t image = 0; image < document.images.size(); ++image) {
                 decode(document, image);
+            }
+
+            for (std::size_t profile = 0; profile < document.lightProfiles.size(); ++profile) {
+                shine(document, profile);
             }
 
             for (std::size_t animation = 0; animation < document.animations.size(); ++animation) {
@@ -153,6 +158,19 @@ class GltfFuzzer final {
                 clip.sample(clip.getDuration() * static_cast<float>(step) / 8.0F, values, cursors);
             } catch (const std::domain_error&) {}
         }
+    }
+
+    // The text of a light profile may fail only as no IES file that the engine reads, and a profile that reads samples every side of its light.
+    static void shine(const haylen::gltf::Document& document, std::size_t profile) {
+        const std::span<const std::uint8_t> bytes = document.getLightProfileBytes(profile);
+        const std::string_view text(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+        try {
+            const haylen::graphics3d::LightProfile3D read = haylen::graphics3d::LightProfile3D::fromIes(text, "fuzz.ies");
+            for (int step = 0; step <= 8; ++step) {
+                const float angle = 0.4F * static_cast<float>(step);
+                (void)read.sample(angle, angle * 2.0F);
+            }
+        } catch (const std::invalid_argument&) {}
     }
 
     static void decode(const haylen::gltf::Document& document, std::size_t image) {

@@ -58,6 +58,11 @@ Document DocumentParser::parse(const core::Json& root, const Source& source, con
         parser.counts.lights = list != nullptr && list->is_array() ? list->size() : 0;
     }
 
+    if (const core::Json* profiles = parser.findDocumentExtension(kLightProfiles)) {
+        const core::Json* list = parser.find(*profiles, "lights");
+        parser.counts.lightProfiles = list != nullptr && list->is_array() ? list->size() : 0;
+    }
+
     if (const core::Json* packets = parser.findDocumentExtension(kXmp)) {
         const core::Json* list = parser.find(*packets, "packets");
         parser.counts.xmpPackets = list != nullptr && list->is_array() ? list->size() : 0;
@@ -81,6 +86,7 @@ Document DocumentParser::parse(const core::Json& root, const Source& source, con
     parser.readCameras();
     parser.readLights();
     parser.readImageLights();
+    parser.readLightProfiles();
     parser.readVariants();
     parser.readAnimations();
     parser.readScenes();
@@ -1186,6 +1192,17 @@ void DocumentParser::readNodes() {
                 diagnostics.invalid(Problem::MissingProperty, Diagnostics::key(kLightsPunctual, owner) + " lacks the key \"light\"");
             }
         }
+
+        if (const core::Json* light = findObject(node.extensions, kLightProfiles, owner)) {
+            const std::string lightOwner = Diagnostics::key(kLightProfiles, owner);
+            Node::ProfileLight profileLight;
+            profileLight.profile = readIndex(*light, "light", lightOwner, counts.lightProfiles, "light profile");
+            profileLight.multiplier = readOptionalFloat(*light, "multiplier", lightOwner).value_or(1.0F);
+            requireRange(profileLight.multiplier, 0.0, std::numeric_limits<double>::max(), "multiplier", lightOwner);
+            profileLight.color = readColor(*light, "color", lightOwner, {1.0F, 1.0F, 1.0F}, true);
+            node.profileLight = profileLight;
+        }
+
         document.nodes.push_back(std::move(node));
     }
 }
@@ -1406,6 +1423,59 @@ void DocumentParser::readImageLights() {
         light.extras = readExtras(object);
         light.extensions = readExtensions(object, owner);
         document.imageLights.push_back(std::move(light));
+    }
+}
+
+void DocumentParser::readLightProfiles() {
+    const core::Json* profiles = findDocumentExtension(kLightProfiles);
+    if (profiles == nullptr) {
+        return;
+    }
+
+    const std::string holder = Diagnostics::key(kLightProfiles, "the document");
+    const std::vector<const core::Json*> items = readList(*profiles, "lights", "light profile", holder, true);
+    for (std::size_t index = 0; index < items.size(); ++index) {
+        const core::Json& object = *items[index];
+        const std::string owner = Diagnostics::item("light profile", index);
+        LightProfile profile;
+        profile.name = readOptionalString(object, "name", owner).value_or("");
+        const std::optional<std::string> uri = readOptionalString(object, "uri", owner);
+        profile.bufferView = readOptionalIndex(object, "bufferView", owner, counts.bufferViews, "buffer view");
+        if (uri.has_value() == profile.bufferView.has_value()) {
+            diagnostics.invalid(Problem::InvalidValue, owner + " names " + std::string(uri ? "both a URI and a buffer view" : "neither a URI nor a buffer view") + ", while it takes exactly one of them");
+        }
+
+        const std::optional<std::string> mimeType = readOptionalString(object, "mimeType", owner);
+        if (mimeType && *mimeType != LightProfile::kMimeType) {
+            diagnostics.invalid(Problem::InvalidValue, Diagnostics::key("mimeType", owner) + " holds \"" + *mimeType + "\", while a light profile is \"" + std::string(LightProfile::kMimeType) + "\"");
+        }
+
+        if (profile.bufferView) {
+            if (!mimeType) {
+                diagnostics.invalid(Problem::MissingProperty, owner + " lies in a buffer view without the key \"mimeType\" that names its format");
+            }
+
+            profile.storage = Buffer::Storage::BufferView;
+        } else if (UriResolver::isDataUri(*uri)) {
+            const UriResolver::DataUri data = UriResolver::parseDataUri(*uri, owner, diagnostics);
+            if (mimeType && *mimeType != data.mediaType) {
+                diagnostics.invalid(Problem::InvalidValue, "the \"data:\" URI of " + owner + " has the media type \"" + data.mediaType + "\", while the light profile names \"" + *mimeType + "\"");
+            }
+
+            profile.storage = Buffer::Storage::DataUri;
+            profile.uri = *uri;
+        } else {
+            profile.storage = Buffer::Storage::File;
+            profile.uri = *uri;
+            profile.path = UriResolver::resolve(*uri, source.directory, owner, diagnostics);
+            if (!source.filesAllowed) {
+                diagnostics.refuse(Problem::FileOutsideDocument, "names the file \"" + *uri + "\" for " + owner + ", while bytes in memory read no file beside them", "Send the model as a GLB file, which holds its buffers and light profiles.");
+            }
+        }
+
+        profile.extras = readExtras(object);
+        profile.extensions = readExtensions(object, owner);
+        document.lightProfiles.push_back(std::move(profile));
     }
 }
 

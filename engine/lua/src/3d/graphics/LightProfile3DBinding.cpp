@@ -1,0 +1,41 @@
+#include "3d/graphics/LightProfile3DBinding.hpp"
+
+#include <lua.hpp>
+
+#include <string_view>
+
+#include "haylen/lua/Binding.hpp"
+#include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Stack.hpp"
+
+namespace haylen::lua::graphics3d {
+
+using haylen::graphics3d::LightProfile3D;
+
+void LightProfile3DBinding::install(lua_State* L) {
+    lua::ClassBuilder<LightProfile3D>(L).property("peakIntensity", &lua::Binding::native<&getPeakIntensity>).function("sample", &lua::Binding::native<&sample>).meta("__eq", &lua::Userdata::equal<LightProfile3D>).install();
+}
+
+int LightProfile3DBinding::create(lua_State* L) {
+    const auto text = lua::Stack::read<std::string_view>(L, 1);
+    const auto name = lua::Stack::read<std::string_view>(L, 2);
+    push(L, LightProfile3D::fromIes(text, name));
+    return 1;
+}
+
+void LightProfile3DBinding::push(lua_State* L, const LightProfile3D& profile) {
+    lua::Userdata::emplace<LightProfile3D>(L, profile);
+}
+
+int LightProfile3DBinding::getPeakIntensity(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<LightProfile3D>(L, 1).getPeakIntensity());
+    return 1;
+}
+
+int LightProfile3DBinding::sample(lua_State* L) {
+    const LightProfile3D& profile = lua::Userdata::check<LightProfile3D>(L, 1);
+    lua::Stack::push(L, profile.sample(lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)));
+    return 1;
+}
+
+} // namespace haylen::lua::graphics3d

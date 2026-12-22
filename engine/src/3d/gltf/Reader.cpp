@@ -179,6 +179,10 @@ std::vector<std::string> Reader::getExternalFiles() const {
         add(image.storage, image.path);
     }
 
+    for (const LightProfile& profile : document.lightProfiles) {
+        add(profile.storage, profile.path);
+    }
+
     return files;
 }
 
@@ -193,6 +197,10 @@ void Reader::loadResources() {
 
     for (std::size_t index = 0; index < document.images.size(); ++index) {
         loadImage(document.images[index], index);
+    }
+
+    for (std::size_t index = 0; index < document.lightProfiles.size(); ++index) {
+        loadLightProfile(document.lightProfiles[index], index);
     }
 
     file.reset();
@@ -265,6 +273,18 @@ void Reader::loadImage(Image& image, std::size_t index) {
     }
 }
 
+void Reader::loadLightProfile(LightProfile& profile, std::size_t index) {
+    const Diagnostics diagnostics(document.file);
+    const std::string owner = Diagnostics::item("light profile", index);
+    if (profile.storage == Buffer::Storage::DataUri) {
+        const UriResolver::DataUri data = UriResolver::parseDataUri(profile.uri, owner, diagnostics);
+        profile.data = UriResolver::decodeDataUri(data, limits.maxDataUriBytes, owner, diagnostics);
+        profile.uri.clear();
+    } else if (profile.storage == Buffer::Storage::File) {
+        profile.data = readFile(profile.path, owner, limits.maxLightProfileBytes, 0);
+    }
+}
+
 std::vector<std::uint8_t> Reader::readFile(const std::string& path, const std::string& owner, std::uint64_t maxBytes, std::uint64_t needed) {
     const Diagnostics diagnostics(document.file);
     if (!package->assetExists(path)) {
@@ -279,7 +299,7 @@ std::vector<std::uint8_t> Reader::readFile(const std::string& path, const std::s
 
     const std::uint64_t length = needed > 0 ? needed : size;
     if (length > maxBytes) {
-        diagnostics.refuse(Problem::LimitExceeded, "names the file \"" + path + "\" of " + std::to_string(size) + " bytes for " + owner + ", more than the " + std::to_string(maxBytes) + " bytes the reader takes", "Make the image smaller.");
+        diagnostics.refuse(Problem::LimitExceeded, "names the file \"" + path + "\" of " + std::to_string(size) + " bytes for " + owner + ", more than the " + std::to_string(maxBytes) + " bytes the reader takes", "Make the file smaller.");
     }
 
     std::vector<std::uint8_t> bytes(static_cast<std::size_t>(length));

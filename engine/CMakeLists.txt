@@ -1498,12 +1498,14 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/GltfMaterial3D.cpp
     src/3d/graphics/GltfMesh3D.cpp
     src/3d/graphics/Graphics3DPlugin.cpp
+    src/3d/graphics/IesReader3D.cpp
     src/3d/graphics/Impostor3D.cpp
     src/3d/graphics/Lens3D.cpp
     src/3d/graphics/LensFlares3D.cpp
     src/3d/graphics/LightComponent3D.cpp
     src/3d/graphics/LightClusters3D.cpp
     src/3d/graphics/LightCulling3D.cpp
+    src/3d/graphics/LightProfile3D.cpp
     src/3d/graphics/LightShafts3D.cpp
     src/3d/graphics/MapTexture3D.cpp
     src/3d/graphics/Material3D.cpp

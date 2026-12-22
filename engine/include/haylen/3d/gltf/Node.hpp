@@ -14,8 +14,15 @@
 
 namespace haylen::gltf {
 
-// A place in the hierarchy of a scene, with its transform relative to its parent and what it holds: a mesh, with the skin that bends it and the copies of `EXT_mesh_gpu_instancing`, a camera, a light of `KHR_lights_punctual` and its children. A node gives its transform either as a matrix or as translation, rotation and scale, and the reader fills both forms, decomposing a matrix.
+// A place in the hierarchy of a scene, with its transform relative to its parent and what it holds: a mesh, with the skin that bends it and the copies of `EXT_mesh_gpu_instancing`, a camera, a light of `KHR_lights_punctual`, a light of `EXT_lights_ies` and its children. A node gives its transform either as a matrix or as translation, rotation and scale, and the reader fills both forms, decomposing a matrix.
 struct Node {
+    // The point light of a light profile of `EXT_lights_ies` that a node places, shining along the negative `z` axis of the node: the profile of the document, the factor of its candela values and its linear color.
+    struct ProfileLight {
+        std::size_t profile = 0;
+        float multiplier = 1.0F;
+        math::Vec3 color{1.0F, 1.0F, 1.0F};
+    };
+
     std::string name;
     std::vector<std::size_t> children;
 
@@ -23,6 +30,7 @@ struct Node {
     std::optional<std::size_t> parent;
     std::optional<std::size_t> camera;
     std::optional<std::size_t> light;
+    std::optional<ProfileLight> profileLight;
     std::optional<std::size_t> mesh;
     std::optional<std::size_t> skin;
 

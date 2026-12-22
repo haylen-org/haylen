@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <memory>
@@ -16,6 +17,7 @@
 #include "haylen/3d/animation/Pose3D.hpp"
 #include "haylen/3d/animation/Skeleton3D.hpp"
 #include "haylen/3d/animation/Skin3D.hpp"
+#include "haylen/3d/graphics/LightProfile3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
@@ -390,6 +392,41 @@ TEST_F(RenderWorld3DTest, TurnsTheWidthOfARectangleLightAcrossItsDirection) {
     EXPECT_THROW(static_cast<void>(world.addLight({.type = Type::Rectangle, .direction = {0.0F, -1.0F, 0.0F}, .widthAxis = {0.0F, 2.0F, 0.0F}})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(world.addLight({.type = Type::Rectangle, .castsShadows = true})), std::invalid_argument);
     EXPECT_EQ(world.getLightCount(), 1U);
+}
+
+// A point light shines by a profile with its width axis across its direction, the world keeps each profile once while a light shines by it, a light that changes its profile gives the old one back first, and the world refuses a profile on another type of light and past its profiles.
+TEST_F(RenderWorld3DTest, KeepsTheProfilesThatItsPointLightsShineBy) {
+    using Type = RenderWorld3D::LightType;
+    std::vector<LightProfile3D> profiles;
+    for (std::size_t index = 0; index <= RenderWorld3D::kMaxLightProfiles; ++index) {
+        const std::string text = "IESNA:LM-63-2002\nTILT=NONE\n1 1000 1 2 1 1 2 0 0 0\n1 1 100\n0 180\n0\n" + std::to_string(index + 1) + " 0\n";
+        profiles.push_back(LightProfile3D::fromIes(text, "lamps/" + std::to_string(index) + ".ies"));
+    }
+
+    const LightInstance3D lamp = world.addLight({.type = Type::Point, .direction = {0.0F, -1.0F, 0.0F}, .widthAxis = {2.0F, 3.0F, 0.0F}, .profile = profiles[0]});
+    const LightInstance3D twin = world.addLight({.type = Type::Point, .profile = profiles[0]});
+    EXPECT_NEAR(world.getLight(lamp).widthAxis.x, 1.0F, 1e-6F);
+    EXPECT_NEAR(world.getLight(lamp).widthAxis.y, 0.0F, 1e-6F);
+    ASSERT_EQ(world.getLightProfiles().size(), 1U);
+    EXPECT_EQ(world.findLightProfile(profiles[0]), 0U);
+
+    for (std::size_t index = 1; index < RenderWorld3D::kMaxLightProfiles; ++index) {
+        static_cast<void>(world.addLight({.type = Type::Point, .profile = profiles[index]}));
+    }
+
+    EXPECT_THROW(static_cast<void>(world.addLight({.type = Type::Point, .profile = profiles.back()})), std::invalid_argument);
+    RenderWorld3D::LightOptions changed = world.getLight(twin);
+    changed.profile = profiles.back();
+    EXPECT_THROW(world.setLight(twin, changed), std::invalid_argument);
+    EXPECT_EQ(world.getLight(twin).profile, profiles[0]);
+    world.removeLight(lamp);
+    world.setLight(twin, changed);
+    EXPECT_FALSE(world.findLightProfile(profiles[0]).has_value());
+    EXPECT_TRUE(world.findLightProfile(profiles.back()).has_value());
+    EXPECT_EQ(world.getLightProfiles().size(), RenderWorld3D::kMaxLightProfiles);
+
+    EXPECT_THROW(static_cast<void>(world.addLight({.type = Type::Spot, .profile = profiles[1]})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(world.addLight({.type = Type::Point, .widthAxis = {0.0F, -2.0F, 0.0F}, .profile = profiles[1]})), std::invalid_argument);
 }
 
 // The shadows of a light take from 1 to 4 cascades, a distance and biases that can serve, a source and a blur within their ranges, and a spot light that casts shadows stays below a right angle, which one shadow map covers.

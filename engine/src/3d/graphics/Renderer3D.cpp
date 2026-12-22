@@ -48,6 +48,7 @@
 #include "haylen/3d/graphics/Gizmo3D.hpp"
 #include "haylen/3d/graphics/Lens3D.hpp"
 #include "haylen/3d/graphics/LensFlares3D.hpp"
+#include "haylen/3d/graphics/LightProfile3D.hpp"
 #include "haylen/3d/graphics/LightShafts3D.hpp"
 #include "haylen/3d/graphics/MotionBlur3D.hpp"
 #include "haylen/3d/graphics/RadialBlur3D.hpp"
@@ -613,6 +614,10 @@ struct Renderer3D::State {
         std::vector<LightRecord> writtenRecords;
         bool recordsChanged = false;
 
+        // The profiles of the lights of the world that the storage buffer of the records or the data image holds, and their samples.
+        std::vector<LightProfile3D> writtenProfiles;
+        std::vector<float> profileSamples;
+
         // The records and the words of the clusters, in storage buffers on the modern tier, and on the portable tier in one data image, the cells of the table of rectangle lights in its first rows, the records under them and the words under the records as the floats of their halves, whose texels `lightPixels` mirrors so that a frame writes the rows that changed in one region. The words grow to twice their rows while the lists outgrow them.
         graphics::Buffer lightRecordsBuffer;
         graphics::Buffer clusterBuffer;
@@ -1090,10 +1095,16 @@ struct Renderer3D::State {
     static constexpr int kLightRows = static_cast<int>(RenderSettings3D::kMaxLights / kLightRecordsPerRow);
     static_assert(kLightRows == 8);
 
+    // The profiles of the lights of a view lie before its records, in the storage buffer of the records and in the rows of the data image between the table of rectangle lights and the records: each one its samples four to a vector, which the lighting of the shader library reads by the counts of its grid.
+    static constexpr std::size_t kProfileVectors = LightProfile3D::kSampleCount / 4;
+    static constexpr std::size_t kProfilesVectors = RenderWorld3D::kMaxLightProfiles * kProfileVectors;
+    static constexpr int kProfileRows = static_cast<int>(kProfilesVectors / LightClusters3D::kWidth);
+    static_assert(kProfileVectors == 256 && kProfileRows == 2);
+
     // The rows of the words of the clusters of a view whose lights each reach every cluster, which the storage buffer, or the data image with two words to a texel under the records, never outgrows.
     static constexpr std::size_t kMaxClusterWords = static_cast<std::size_t>(LightClusters3D::kTableWords) + (static_cast<std::size_t>(LightClusters3D::kCellCount) * RenderSettings3D::kMaxLights + 1) / 2;
     static constexpr int kMaxClusterRows = static_cast<int>((kMaxClusterWords + LightClusters3D::kWidth - 1) / LightClusters3D::kWidth);
-    static_assert(kLtcRows + kLightRows + (kMaxClusterRows + 1) / 2 <= 2048);
+    static_assert(kLtcRows + kProfileRows + kLightRows + (kMaxClusterRows + 1) / 2 <= 2048);
 
     static constexpr std::size_t kOcclusionSlot = 8;
     static constexpr std::size_t kReflectionsSlot = 11;
@@ -1361,7 +1372,8 @@ struct Renderer3D::State {
     [[nodiscard]] static math::Rect2D placePart(const math::Rect2D& part, const math::Rect2D& destination) noexcept;
     [[nodiscard]] static InstanceRecord makeInstanceRecord(const math::Mat4& model, math::Color tint, const math::Mat4& previous, int directory) noexcept;
     [[nodiscard]] static std::uint64_t getIdentity(const RenderWorld3D::Instances& instances, std::size_t place) noexcept;
-    [[nodiscard]] static std::array<float, 4> getLightExtra(const RenderWorld3D::LightOptions& light) noexcept;
+    [[nodiscard]] static std::array<float, 4> getLightExtra(const RenderWorld3D& world, const RenderWorld3D::LightOptions& light) noexcept;
+    [[nodiscard]] static float packProfileWidth(const math::Vec3& axis) noexcept;
     [[nodiscard]] static MaterialBlock makeMaterialBlock(const Material3D::Options& options, AlphaDraw alpha, float noise) noexcept;
     [[nodiscard]] static ExtensionsBlock makeExtensionsBlock(const Material3D::Options& options) noexcept;
     [[nodiscard]] static TransformRows makeTransformRows(const Material3D::TextureTransform& transform) noexcept;
@@ -1470,6 +1482,7 @@ struct Renderer3D::State {
     void buildClusters(View& view, std::size_t globals, std::size_t taken) const;
     void prepareClusters(View& view);
     [[nodiscard]] int writeLightRecords(View& view);
+    void writeLightProfiles(View& view);
     [[nodiscard]] int writeClusterHalves(View& view, int rows);
     void cacheShadows();
     void prepareShadows();
@@ -2547,7 +2560,12 @@ void Renderer3D::State::bindTexture(gpu::Device::Bindings& bindings, std::size_t
 }
 
 // A spot light gives the cosine of its outer angle and the scale that takes the cosines of its cone from 0 at the outer angle to 1 at the inner one, which grows without bound as the angles meet, so the cone ends at a hard edge. A hemisphere light gives its ground color times its intensity.
-std::array<float, 4> Renderer3D::State::getLightExtra(const RenderWorld3D::LightOptions& light) noexcept {
+std::array<float, 4> Renderer3D::State::getLightExtra(const RenderWorld3D& world, const RenderWorld3D::LightOptions& light) noexcept {
+    if (light.profile) {
+        const std::optional<std::size_t> profile = world.findLightProfile(*light.profile);
+        return {static_cast<float>(profile.value_or(0) + 1), packProfileWidth(light.widthAxis), 0.0F, 0.0F};
+    }
+
     if (light.type == RenderWorld3D::LightType::Spot) {
         const float outer = std::cos(light.outerConeAngle);
         const float spread = std::cos(light.innerConeAngle) - outer;
@@ -2566,6 +2584,23 @@ std::array<float, 4> Renderer3D::State::getLightExtra(const RenderWorld3D::Light
     }
 
     return {};
+}
+
+// The width axis of a light with a profile in one float, which holds two whole numbers of 12 bits of the octahedral encoding of the axis exactly.
+float Renderer3D::State::packProfileWidth(const math::Vec3& axis) noexcept {
+    const float sum = std::abs(axis.x) + std::abs(axis.y) + std::abs(axis.z);
+    float x = axis.x / sum;
+    float y = axis.y / sum;
+    if (axis.z < 0.0F) {
+        const float foldedX = (1.0F - std::abs(y)) * (x >= 0.0F ? 1.0F : -1.0F);
+        const float foldedY = (1.0F - std::abs(x)) * (y >= 0.0F ? 1.0F : -1.0F);
+        x = foldedX;
+        y = foldedY;
+    }
+
+    const float high = std::round((x * 0.5F + 0.5F) * 4095.0F);
+    const float low = std::round((y * 0.5F + 0.5F) * 4095.0F);
+    return high * 4096.0F + low;
 }
 
 // The views and the captures of 3D wait without drawing until the shader packages finished reading on the I/O pool, which their first request starts, so no frame waits for a read.
@@ -3998,7 +4033,7 @@ void Renderer3D::State::writeLights(View& view, std::size_t taken) const {
         record.position = {light.position.x, light.position.y, light.position.z, light.range};
         record.direction = {light.direction.x, light.direction.y, light.direction.z, static_cast<float>(light.type)};
         record.color = {color.r * light.intensity, color.g * light.intensity, color.b * light.intensity, light.shadowIntensity};
-        record.extra = getLightExtra(light);
+        record.extra = getLightExtra(*view.world, light);
     }
 
     const bool occludes = (static_cast<std::uint8_t>(view.outputs.occlusion) & static_cast<std::uint8_t>(gpu::Device::ColorMask::Red)) != 0;
@@ -4164,10 +4199,11 @@ void Renderer3D::State::prepareClusters(View& view) {
         view.lightsBuffer = device.createBuffer(sizeof(LightsBlock), {.usage = {.uniform = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-lights3d"});
         view.writtenLights.reset();
         view.writtenRecords.clear();
+        view.writtenProfiles.clear();
         view.shadowsBuffer = device.createBuffer(sizeof(ShadowPlanner3D::Block), {.usage = {.uniform = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-shadows3d"});
         view.writtenShadows.reset();
         if (storage) {
-            view.lightRecordsBuffer = device.createBuffer(lightBudget * sizeof(LightRecord), {.usage = {.storage = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-lights3d-records"});
+            view.lightRecordsBuffer = device.createBuffer(kProfilesVectors * 4 * sizeof(float) + lightBudget * sizeof(LightRecord), {.usage = {.storage = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-lights3d-records"});
         }
     }
 
@@ -4178,22 +4214,30 @@ void Renderer3D::State::prepareClusters(View& view) {
             const std::size_t bytes = static_cast<std::size_t>(view.clusterRows) * LightClusters3D::kWidth * 4;
             view.clusterBuffer = device.createBuffer(bytes, {.usage = {.storage = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-clusters3d"});
         } else {
-            const int height = kLtcRows + kLightRows + (view.clusterRows + 1) / 2;
+            const int height = kLtcRows + kProfileRows + kLightRows + (view.clusterRows + 1) / 2;
             view.lightImage = device.own(gpu.makeImage({.width = LightClusters3D::kWidth, .height = height, .format = gpu::Device::PixelFormat::Rgba32Float, .kind = gpu::Device::ImageKind::Dynamic, .label = "haylen-lights3d"}));
             view.lightPixels.assign(static_cast<std::size_t>(height) * kLightRowFloats, 0.0F);
             std::ranges::copy(ltcCells, view.lightPixels.begin());
             view.writtenRecords.clear();
+            view.writtenProfiles.clear();
         }
 
         made = true;
     }
 
     view.recordsChanged = view.writtenRecords != view.lightRecords;
+    const std::span<const LightProfile3D> profiles = view.world->getLightProfiles();
+    const bool profilesChanged = !std::ranges::equal(view.writtenProfiles, profiles);
     const bool clustersChanged = made || view.clusters.isChanged();
     if (storage) {
+        if (profilesChanged) {
+            writeLightProfiles(view);
+            device.writeBuffer(view.lightRecordsBuffer, 0, std::as_bytes(std::span(view.profileSamples)));
+        }
+
         const int recordRows = view.recordsChanged ? writeLightRecords(view) : 0;
         if (recordRows > 0) {
-            device.writeBuffer(view.lightRecordsBuffer, 0, std::as_bytes(std::span(view.writtenRecords)));
+            device.writeBuffer(view.lightRecordsBuffer, kProfilesVectors * 4 * sizeof(float), std::as_bytes(std::span(view.writtenRecords)));
         }
 
         if (clustersChanged && computesClusters) {
@@ -4209,14 +4253,21 @@ void Renderer3D::State::prepareClusters(View& view) {
         return;
     }
 
-    // A dynamic image takes one region of a level in a frame, so the rows of the records and of the words that changed go up together, and a new image takes the cells of the table of rectangle lights with them.
-    constexpr int kWordRows = kLtcRows + kLightRows;
+    // A dynamic image takes one region of a level in a frame, so the rows of the profiles, of the records and of the words that changed go up together, and a new image takes the cells of the table of rectangle lights with them.
+    constexpr int kRecordRow = kLtcRows + kProfileRows;
+    constexpr int kWordRows = kRecordRow + kLightRows;
     int firstRow = kWordRows;
     int endRow = 0;
+    if (profilesChanged) {
+        writeLightProfiles(view);
+        firstRow = kLtcRows;
+        endRow = kRecordRow;
+    }
+
     if (view.recordsChanged) {
         const int recordRows = writeLightRecords(view);
-        firstRow = kLtcRows;
-        endRow = kLtcRows + recordRows;
+        firstRow = std::min(firstRow, kRecordRow);
+        endRow = std::max(endRow, kRecordRow + recordRows);
     }
 
     if (clustersChanged) {
@@ -4247,18 +4298,35 @@ int Renderer3D::State::writeLightRecords(View& view) {
         return recordRows;
     }
 
-    const auto target = view.lightPixels.begin() + static_cast<std::ptrdiff_t>(static_cast<std::size_t>(kLtcRows) * kLightRowFloats);
+    const auto target = view.lightPixels.begin() + static_cast<std::ptrdiff_t>(static_cast<std::size_t>(kLtcRows + kProfileRows) * kLightRowFloats);
     std::ranges::copy(bytes, std::as_writable_bytes(std::span(target, view.lightPixels.end())).begin());
     const std::size_t floats = bytes.size() / sizeof(float);
     std::fill(target + static_cast<std::ptrdiff_t>(floats), target + static_cast<std::ptrdiff_t>(static_cast<std::size_t>(recordRows) * kLightRowFloats), 0.0F);
     return recordRows;
 }
 
+// The profiles of the world of a view become the ones it holds, their samples one after another with zeros after the last one, which on the portable tier also fill the rows of the data image before the records.
+void Renderer3D::State::writeLightProfiles(View& view) {
+    const std::span<const LightProfile3D> profiles = view.world->getLightProfiles();
+    view.writtenProfiles.assign(profiles.begin(), profiles.end());
+    view.profileSamples.assign(kProfilesVectors * 4, 0.0F);
+    for (std::size_t profile = 0; profile < profiles.size(); ++profile) {
+        std::ranges::copy(profiles[profile].getSamples(), view.profileSamples.begin() + static_cast<std::ptrdiff_t>(profile * kProfileVectors * 4));
+    }
+
+    stats.uploadedBytes += view.profileSamples.size() * sizeof(float);
+    if (tier == Tier3D::Modern) {
+        return;
+    }
+
+    std::ranges::copy(view.profileSamples, view.lightPixels.begin() + static_cast<std::ptrdiff_t>(static_cast<std::size_t>(kLtcRows) * kLightRowFloats));
+}
+
 // The words of the clusters fill the rows of texels under the records, two words in a texel as the floats of their lower and upper halves, with zeros after the last one, and this returns the count of those rows.
 int Renderer3D::State::writeClusterHalves(View& view, int rows) {
     const std::span<const std::uint16_t> halves = view.clusters.getHalves();
     const int texelRows = (rows + 1) / 2;
-    const auto target = view.lightPixels.begin() + static_cast<std::ptrdiff_t>(static_cast<std::size_t>(kLtcRows + kLightRows) * kLightRowFloats);
+    const auto target = view.lightPixels.begin() + static_cast<std::ptrdiff_t>(static_cast<std::size_t>(kLtcRows + kProfileRows + kLightRows) * kLightRowFloats);
     for (std::size_t index = 0; index < halves.size(); ++index) {
         target[static_cast<std::ptrdiff_t>(index)] = static_cast<float>(halves[index]);
     }

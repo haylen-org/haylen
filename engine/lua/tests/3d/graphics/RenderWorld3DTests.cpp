@@ -150,6 +150,34 @@ TEST_F(RenderWorld3DTest, RectangleLightsTakeTheirSizeAndWidthAxis) {
     EXPECT_NE(lua("panel.size = m.vec2(0, 1)").find("The size of a light must be a finite width and height in meters above 0."), std::string::npos);
 }
 
+// A point light shines by a profile that the asset of an IES file or the text of one gives, which keeps its peak and its samples, and the light component of a node loads its profile by the path of its file.
+TEST_F(RenderWorld3DTest, PointLightsShineByTheProfilesOfIesFiles) {
+    // clang-format off
+    fixture.runLua(R"(
+        assets = require('haylen.assets')
+        desk = assets.load('lightProfile3d', 'desk-lamp.ies')
+        lamp = world:addLight({type = 'point', intensity = desk.peakIntensity, position = m.vec3(0, 2, 0), direction = m.vec3(0, -1, 0), widthAxis = m.vec3(2, 0, 0), profile = desk})
+    )");
+    // clang-format on
+    EXPECT_EQ(lua("return f(desk.peakIntensity, desk:sample(0, 0), desk:sample(math.pi, 0), lamp.widthAxis.x) .. ' ' .. tostring(lamp.profile == desk)"), "800.00 1.00 0.00 1.00 true");
+
+    fixture.runLua("dim = graphics3d.newLightProfile('IESNA:LM-63-2002\\nTILT=NONE\\n1 1000 1 2 1 1 2 0 0 0\\n1 1 100\\n0 180\\n0\\n50 0\\n', 'lamps/dim.ies') lamp.profile = dim");
+    EXPECT_EQ(lua("return f(dim.peakIntensity) .. ' ' .. tostring(lamp.profile == dim) .. ' ' .. tostring(dim == desk)"), "50.00 true false");
+    EXPECT_NE(lua("graphics3d.newLightProfile('TILT=NONE\\n1 1000 1 1 1 3 2 0 0 0\\n1 1 100\\n0\\n0\\n1\\n', 'lamps/car.ies')").find("The IES file \"lamps/car.ies\" gives the photometry of type A, which Haylen does not read, so export it with the photometry of type C."), std::string::npos);
+    EXPECT_NE(lua("lamp.type = 'spot'").find("Only a point light shines by a profile."), std::string::npos);
+
+    // clang-format off
+    fixture.runLua(R"(
+        nodes3d = require('haylen.nodes3d')
+        tree = nodes3d.tree(nodesWorld)
+        hall = tree:add({name = 'hall', position = m.vec3(0, 3, 0)})
+        light = hall:addComponent('light3d', {type = 'point', intensity = 900, profile = 'desk-lamp.ies'})
+    )");
+    // clang-format on
+    fixture.frames(1);
+    EXPECT_EQ(lua("return light:get('profile') .. ' ' .. world.lightCount"), "desk-lamp.ies 2");
+}
+
 TEST_F(RenderWorld3DTest, InstancesReadAndWriteTheirWorld) {
     fixture.runLua("instance = world:add({mesh = mesh, materials = {material}, transform = m.compose({2, 0, 0})})");
     EXPECT_EQ(lua("return world.size .. ' ' .. tostring(instance.valid) .. ' ' .. tostring(world:contains(instance)) .. ' ' .. f(instance.transform:translation().x, instance.bounds.center.x)"), "1 true true 2.00 2.00");

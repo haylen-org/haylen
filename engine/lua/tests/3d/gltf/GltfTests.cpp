@@ -93,6 +93,14 @@ TEST_F(GltfTest, ReadsTheImageLightOfAScene) {
     EXPECT_EQ(fixture.lua("local light = studio.scenes[1].imageLight return light.name .. ' ' .. light.intensity .. ' ' .. #light.irradianceCoefficients .. ' ' .. light.specularImageSize .. ' ' .. #light.specularImages .. ' ' .. light.specularImages[2][1].index .. ' ' .. tostring(gltf.read('cube.glb').scenes[1].imageLight)"), "Studio 2.0 9 16 2 6 nil");
 }
 
+// The light profiles of `EXT_lights_ies` give their storage and their text, which `graphics3d.newLightProfile` reads, and a node names its profile with the multiplier and the color of its light.
+TEST_F(GltfTest, ReadsTheLightProfilesOfNodes) {
+    test::LuaFixture fixture(files());
+    fixture.runLua("gltf = require('haylen.gltf') graphics3d = require('haylen.graphics3d') lamps = gltf.read('light-profile.glb')");
+    EXPECT_EQ(fixture.lua("local desk = lamps.nodes[1].profileLight return desk.profile.name .. ' ' .. desk.profile.storage .. ' ' .. desk.multiplier .. ' ' .. desk.color.y .. ' ' .. lamps.lightProfiles[2].storage .. ' ' .. tostring(lamps.nodes[2].light.name)"), "Desk bufferView 2.0 0.5 dataUri Fill");
+    EXPECT_EQ(fixture.lua("local profile = lamps.lightProfiles[2] return graphics3d.newLightProfile(lamps:readLightProfile(profile), profile.name).peakIntensity"), "400.0");
+}
+
 // The doubles of `KHR_accessor_float64` name their component type and read with every digit, while a float buffer rounds them.
 TEST_F(GltfTest, ReadsTheDoublesOfItsAccessors) {
     test::LuaFixture fixture(files());

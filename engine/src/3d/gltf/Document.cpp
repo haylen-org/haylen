@@ -1,6 +1,7 @@
 #include "haylen/3d/gltf/Document.hpp"
 
 #include <algorithm>
+#include <format>
 #include <stdexcept>
 
 #include "haylen/graphics/Image.hpp"
@@ -28,17 +29,12 @@ const core::Json* Document::findXmpPacket(const core::Json& objectExtensions) co
 
 std::span<const std::uint8_t> Document::getImageBytes(std::size_t image) const {
     const Image& found = images.at(image);
-    if (!found.bufferView) {
-        return found.data;
-    }
+    return getResourceBytes(found.bufferView, found.data, "an image");
+}
 
-    const BufferView& view = bufferViews.at(*found.bufferView);
-    const Buffer& buffer = buffers.at(view.buffer);
-    if (view.byteOffset > buffer.data.size() || view.byteLength > buffer.data.size() - view.byteOffset) {
-        throw std::out_of_range("The buffer view of an image lies outside the bytes of its buffer.");
-    }
-
-    return std::span(buffer.data).subspan(static_cast<std::size_t>(view.byteOffset), static_cast<std::size_t>(view.byteLength));
+std::span<const std::uint8_t> Document::getLightProfileBytes(std::size_t profile) const {
+    const LightProfile& found = lightProfiles.at(profile);
+    return getResourceBytes(found.bufferView, found.data, "a light profile");
 }
 
 graphics::Image Document::decodeImage(std::size_t image, int maxSide) const {
@@ -56,6 +52,20 @@ float Document::getDuration(std::size_t animation) const {
     }
 
     return duration;
+}
+
+std::span<const std::uint8_t> Document::getResourceBytes(const std::optional<std::size_t>& bufferView, std::span<const std::uint8_t> data, std::string_view what) const {
+    if (!bufferView) {
+        return data;
+    }
+
+    const BufferView& view = bufferViews.at(*bufferView);
+    const Buffer& buffer = buffers.at(view.buffer);
+    if (view.byteOffset > buffer.data.size() || view.byteLength > buffer.data.size() - view.byteOffset) {
+        throw std::out_of_range(std::format("The buffer view of {} lies outside the bytes of its buffer.", what));
+    }
+
+    return std::span(buffer.data).subspan(static_cast<std::size_t>(view.byteOffset), static_cast<std::size_t>(view.byteLength));
 }
 
 } // namespace haylen::gltf

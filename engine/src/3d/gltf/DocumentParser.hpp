@@ -37,6 +37,7 @@ class DocumentParser final {
     static constexpr std::string_view kLod = "MSFT_lod";
     static constexpr std::string_view kMeshManifold = "EXT_mesh_manifold";
     static constexpr std::string_view kImageLights = "EXT_lights_image_based";
+    static constexpr std::string_view kLightProfiles = "EXT_lights_ies";
     static constexpr std::string_view kScreenCoverage = "MSFT_screencoverage";
     static constexpr std::string_view kAnimationPointer = "KHR_animation_pointer";
 
@@ -48,6 +49,7 @@ class DocumentParser final {
         std::size_t bufferViews = 0;
         std::size_t cameras = 0;
         std::size_t lights = 0;
+        std::size_t lightProfiles = 0;
         std::size_t images = 0;
         std::size_t materials = 0;
         std::size_t meshes = 0;
@@ -79,6 +81,9 @@ class DocumentParser final {
 
     // Reads the image-based lights of `EXT_lights_image_based`, whose faces must name images of the document.
     void readImageLights();
+
+    // Reads the light profiles of `EXT_lights_ies`, each the text of an IES file in a buffer view, a file beside the document or a `data:` URI.
+    void readLightProfiles();
     void readVariants();
     void readXmpPackets();
 

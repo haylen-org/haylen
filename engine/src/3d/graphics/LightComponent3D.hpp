@@ -5,6 +5,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -14,6 +15,7 @@
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
+#include "haylen/assets/Manager.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/nodes/Component.hpp"
@@ -25,23 +27,25 @@ namespace haylen::graphics3d {
 // The `light3d` component type of 3D nodes: a light of the render world of the world of its tree at the world position of its node, which shines along the negative z axis of its node, with the width of a rectangle light along its x axis. After the scenes update, in every frame, it places the light of every component, so a light follows its node wherever it moves, and the light of a node that is off goes dark. The render world keeps the version of its lights while a light holds still.
 class LightComponent3D final : public nodes::ComponentType {
   public:
-    // The options of the light, whose position, direction and width axis come from the node.
+    // The options of the light, whose position, direction and width axis come from the node, and the package path of the IES file of its profile, which a light without a path keeps as its options give it.
     struct Settings {
         RenderWorld3D::LightOptions light{};
+        std::string profile{};
 
         static void describe(core::TypeBuilder<Settings>& type);
     };
 
-    // One component: its node, its values and its light in the render world of its tree.
+    // One component: its node, its values, its light in the render world of its tree and the path of the profile that its light took last.
     struct Entry {
         nodes3d::Node3D node{};
         Settings settings{};
         std::optional<LightInstance3D> instance{};
+        std::string profilePath{};
     };
 
     class Pool final : public nodes::ComponentPool {
       public:
-        Pool(const LightComponent3D& lightType, nodes3d::NodeTree3D& owner);
+        Pool(const LightComponent3D& lightType, nodes3d::NodeTree3D& owner, assets::Manager& manager);
         ~Pool() override;
         Pool(const Pool&) = delete;
         Pool& operator=(const Pool&) = delete;
@@ -58,7 +62,7 @@ class LightComponent3D final : public nodes::ComponentType {
             return &entries[index].settings;
         }
 
-        // Hands the settings to the light of the component, with the errors of `RenderWorld3D::setLight`.
+        // Hands the settings to the light of the component, with the errors of `RenderWorld3D::setLight`, after it loaded the profile of a path that changed, with the errors of the assets of the engine.
         void apply(std::size_t index) override;
         void copy(std::size_t index, const nodes::Node& node) override;
 
@@ -76,12 +80,13 @@ class LightComponent3D final : public nodes::ComponentType {
 
         std::shared_ptr<const MeshComponent3D> meshes;
         nodes3d::NodeTree3D& tree;
+        assets::Manager& assets;
         std::vector<Entry> entries;
         std::shared_ptr<RenderWorld3D> attached;
     };
 
-    // Registers the values of the type in the types of the engine. The type finds the render world of a tree through the attachments of the type of meshes.
-    LightComponent3D(core::TypeRegistry& types, std::shared_ptr<const MeshComponent3D> meshType);
+    // Registers the values of the type in the types of the engine. The type finds the render world of a tree through the attachments of the type of meshes and loads profiles through the assets of the engine.
+    LightComponent3D(core::TypeRegistry& types, std::shared_ptr<const MeshComponent3D> meshType, assets::Manager& manager);
 
     // The options of a light at the world transform of a node, which shines along its negative z axis, with the width axis along its x axis.
     [[nodiscard]] static RenderWorld3D::LightOptions placeAt(const RenderWorld3D::LightOptions& light, const nodes3d::Node3D& node);
@@ -109,6 +114,7 @@ class LightComponent3D final : public nodes::ComponentType {
     [[nodiscard]] static std::pair<Pool&, std::size_t> locate(const nodes::Component& component);
 
     std::shared_ptr<const MeshComponent3D> meshes;
+    assets::Manager& assets;
 };
 
 } // namespace haylen::graphics3d

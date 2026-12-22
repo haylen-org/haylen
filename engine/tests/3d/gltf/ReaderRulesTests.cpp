@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <functional>
@@ -435,6 +436,28 @@ TEST_F(ReaderRulesTest, RefusesImageLightsThatBreakTheirRules) {
     EXPECT_EQ(lights([light](test::GltfFiles::File& file) { light(file)["rotation"] = core::Json::array({0.0, 0.5, 0.0, 0.5}); }), Problem::NotUnit);
     EXPECT_EQ(lights([light](test::GltfFiles::File& file) { light(file).erase("specularImages"); }), Problem::MissingProperty);
     EXPECT_EQ(lights([](test::GltfFiles::File& file) { file.document["scenes"][0]["extensions"]["EXT_lights_image_based"]["light"] = 1; }), Problem::InvalidIndex);
+}
+
+// A light profile lies in exactly one of a buffer view and a URI with the media type of an IES file, a buffer view names that type, and a node names a profile of the document with a multiplier of 0 or more and a color within 0 and 1.
+TEST_F(ReaderRulesTest, RefusesLightProfilesThatBreakTheirRules) {
+    const auto profiles = [](const Change& change) { return problemOfFile("light-profile.glb", change); };
+    // clang-format off
+    const auto profile = [](test::GltfFiles::File& file, std::size_t index) -> core::Json& {
+        return file.document["extensions"]["EXT_lights_ies"]["lights"][index];
+    };
+    const auto lamp = [](test::GltfFiles::File& file) -> core::Json& {
+        return file.document["nodes"][0]["extensions"]["EXT_lights_ies"];
+    };
+    // clang-format on
+    EXPECT_EQ(profiles([](test::GltfFiles::File&) {}), std::nullopt);
+    EXPECT_EQ(profiles([profile](test::GltfFiles::File& file) { profile(file, 0)["mimeType"] = "text/plain"; }), Problem::InvalidValue);
+    EXPECT_EQ(profiles([profile](test::GltfFiles::File& file) { profile(file, 0).erase("mimeType"); }), Problem::MissingProperty);
+    EXPECT_EQ(profiles([profile](test::GltfFiles::File& file) { profile(file, 1)["bufferView"] = 0; }), Problem::InvalidValue);
+    EXPECT_EQ(profiles([profile](test::GltfFiles::File& file) { profile(file, 1)["mimeType"] = "image/png"; }), Problem::InvalidValue);
+    EXPECT_EQ(profiles([lamp](test::GltfFiles::File& file) { lamp(file)["light"] = 2; }), Problem::InvalidIndex);
+    EXPECT_EQ(profiles([lamp](test::GltfFiles::File& file) { lamp(file).erase("light"); }), Problem::MissingProperty);
+    EXPECT_EQ(profiles([lamp](test::GltfFiles::File& file) { lamp(file)["multiplier"] = -1; }), Problem::InvalidValue);
+    EXPECT_EQ(profiles([lamp](test::GltfFiles::File& file) { lamp(file)["color"] = core::Json::array({1.0, 2.0, 0.0}); }), Problem::InvalidValue);
 }
 
 // The Draco data of a primitive gives every attribute it names with the count of vertices and indices of the accessors, and a primitive that it compresses draws triangles.

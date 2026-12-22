@@ -31,6 +31,7 @@ class LinkValidator final {
         Indices,
         InverseBindMatrices,
         Image,
+        LightProfile,
         Other,
     };
 

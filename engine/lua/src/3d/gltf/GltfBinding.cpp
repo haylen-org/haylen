@@ -167,6 +167,7 @@ haylen::gltf::Limits GltfBinding::readLimits(lua_State* L, int index, Table::Fie
     fields->read("maxBufferBytes", limits.maxBufferBytes);
     fields->read("maxDataUriBytes", limits.maxDataUriBytes);
     fields->read("maxImageBytes", limits.maxImageBytes);
+    fields->read("maxLightProfileBytes", limits.maxLightProfileBytes);
     fields->read("maxObjects", limits.maxObjects);
     return limits;
 }
@@ -480,6 +481,14 @@ int GltfBinding::decodeImage(lua_State* L) {
     const Document& document = lua::Userdata::check<Document>(L, 1);
     const std::size_t image = checkObject(L, 2, "images", document.images.size());
     lua::graphics::ImageBinding::push(L, document.decodeImage(image, lua::graphics::ImageBinding::readMaxSide(L, 3)));
+    return 1;
+}
+
+int GltfBinding::readLightProfile(lua_State* L) {
+    const Document& document = lua::Userdata::check<Document>(L, 1);
+    const std::size_t profile = checkObject(L, 2, "lightProfiles", document.lightProfiles.size());
+    const std::span<const std::uint8_t> bytes = document.getLightProfileBytes(profile);
+    lua_pushlstring(L, reinterpret_cast<const char*>(bytes.data()), bytes.size());
     return 1;
 }
 
@@ -803,6 +812,15 @@ void GltfBinding::fillImage(lua_State* L, int graph, const haylen::gltf::Image& 
     }
 }
 
+void GltfBinding::fillLightProfile(lua_State* L, int graph, const haylen::gltf::LightProfile& profile) {
+    set(L, "storage", profile.storage);
+    setReference(L, graph, "bufferView", "bufferViews", profile.bufferView);
+    if (!profile.uri.empty()) {
+        set(L, "uri", profile.uri);
+        set(L, "path", profile.path);
+    }
+}
+
 void GltfBinding::fillMaterial(lua_State* L, int graph, const haylen::gltf::Material& material) {
     set(L, "baseColorFactor", material.baseColorFactor);
     setTextureInfo(L, graph, "baseColorTexture", material.baseColorTexture);
@@ -975,6 +993,14 @@ void GltfBinding::fillNode(lua_State* L, int graph, const haylen::gltf::Node& no
     setReference(L, graph, "parent", "nodes", node.parent);
     setReference(L, graph, "camera", "cameras", node.camera);
     setReference(L, graph, "light", "lights", node.light);
+    if (node.profileLight) {
+        lua_createtable(L, 0, 3);
+        setReference(L, graph, "profile", "lightProfiles", node.profileLight->profile);
+        set(L, "multiplier", node.profileLight->multiplier);
+        set(L, "color", node.profileLight->color);
+        lua_setfield(L, -2, "profileLight");
+    }
+
     setReference(L, graph, "mesh", "meshes", node.mesh);
     setReference(L, graph, "skin", "skins", node.skin);
     set(L, "matrix", node.matrix);
@@ -1046,7 +1072,7 @@ void GltfBinding::fillDocument(lua_State* L, int graph, const Document& document
 void GltfBinding::buildGraph(lua_State* L, const Document& document) {
     lua_createtable(L, 0, static_cast<int>(kLists.size() + kFields.size()));
     const int graph = lua_gettop(L);
-    const std::array<std::size_t, kLists.size()> sizes{document.accessors.size(), document.animations.size(), document.buffers.size(), document.bufferViews.size(), document.cameras.size(), document.images.size(), document.imageLights.size(), document.lights.size(), document.materials.size(), document.meshes.size(), document.nodes.size(), document.samplers.size(), document.scenes.size(), document.skins.size(), document.textures.size()};
+    const std::array<std::size_t, kLists.size()> sizes{document.accessors.size(), document.animations.size(), document.buffers.size(), document.bufferViews.size(), document.cameras.size(), document.images.size(), document.imageLights.size(), document.lightProfiles.size(), document.lights.size(), document.materials.size(), document.meshes.size(), document.nodes.size(), document.samplers.size(), document.scenes.size(), document.skins.size(), document.textures.size()};
 
     // Every object gets its table first, so the objects can name each other in any order.
     for (std::size_t list = 0; list < kLists.size(); ++list) {
@@ -1107,6 +1133,13 @@ void GltfBinding::buildGraph(lua_State* L, const Document& document) {
         beginObject(L, graph, "imageLights", index, light.name);
         fillImageLight(L, graph, light);
         endObject(L, light.extras, light.extensions);
+    }
+
+    for (std::size_t index = 0; index < document.lightProfiles.size(); ++index) {
+        const haylen::gltf::LightProfile& profile = document.lightProfiles[index];
+        beginObject(L, graph, "lightProfiles", index, profile.name);
+        fillLightProfile(L, graph, profile);
+        endObject(L, profile.extras, profile.extensions);
     }
 
     for (std::size_t index = 0; index < document.lights.size(); ++index) {
@@ -1177,6 +1210,7 @@ void GltfBinding::install(lua_State* L) {
     builder.function("readUnsigned", &lua::Binding::native<&readUnsigned>);
     builder.function("decodeImage", &lua::Binding::native<&decodeImage>);
     builder.function("decodeImageAsync", &lua::Binding::native<&decodeImageAsync>);
+    builder.function("readLightProfile", &lua::Binding::native<&readLightProfile>);
     for (const char* field : kFields) {
         builder.property(field, &lua::Binding::native<&graphField>);
     }

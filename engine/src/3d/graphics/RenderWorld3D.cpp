@@ -590,6 +590,7 @@ RenderWorld3D::Instances RenderWorld3D::getInstances() const noexcept {
 
 LightInstance3D RenderWorld3D::addLight(const LightOptions& options) {
     const LightOptions checked = checkLight(options);
+    takeProfile(checked.profile);
     const auto place = static_cast<std::uint32_t>(lights.size());
     lights.push_back(checked);
     ++lightsVersion;
@@ -604,6 +605,7 @@ void RenderWorld3D::removeLight(LightInstance3D light) {
 
     // The last light moves into the place that the removed one leaves, so the array stays contiguous.
     const std::uint32_t place = lightSlots.getPlace(light.slot);
+    leaveProfile(lights[place].profile);
     const auto last = static_cast<std::uint32_t>(lights.size() - 1);
     if (place != last) {
         lights[place] = lights[last];
@@ -626,8 +628,60 @@ void RenderWorld3D::setLight(LightInstance3D light, const LightOptions& value) {
         return;
     }
 
+    // The light gives its profile back before it takes the new one, so a world of as many profiles as it holds can swap one for another, and takes the old one again when the new one does not fit.
+    if (checked.profile != lights[place].profile) {
+        leaveProfile(lights[place].profile);
+        try {
+            takeProfile(checked.profile);
+        } catch (const std::invalid_argument&) {
+            takeProfile(lights[place].profile);
+            throw;
+        }
+    }
+
     lights[place] = checked;
     ++lightsVersion;
+}
+
+std::optional<std::size_t> RenderWorld3D::findLightProfile(const LightProfile3D& profile) const noexcept {
+    const auto found = std::ranges::find(lightProfiles, profile);
+    if (found == lightProfiles.end()) {
+        return std::nullopt;
+    }
+
+    return static_cast<std::size_t>(found - lightProfiles.begin());
+}
+
+void RenderWorld3D::takeProfile(const std::optional<LightProfile3D>& profile) {
+    if (!profile) {
+        return;
+    }
+
+    if (const std::optional<std::size_t> place = findLightProfile(*profile)) {
+        ++lightProfileUses[*place];
+        return;
+    }
+
+    if (lightProfiles.size() == kMaxLightProfiles) {
+        throw std::invalid_argument(std::format("The lights of a world shine by at most {} different profiles.", kMaxLightProfiles));
+    }
+
+    lightProfiles.push_back(*profile);
+    lightProfileUses.push_back(1);
+}
+
+void RenderWorld3D::leaveProfile(const std::optional<LightProfile3D>& profile) noexcept {
+    if (!profile) {
+        return;
+    }
+
+    const std::optional<std::size_t> place = findLightProfile(*profile);
+    if (!place || --lightProfileUses[*place] > 0) {
+        return;
+    }
+
+    lightProfiles.erase(lightProfiles.begin() + static_cast<std::ptrdiff_t>(*place));
+    lightProfileUses.erase(lightProfileUses.begin() + static_cast<std::ptrdiff_t>(*place));
 }
 
 const RenderWorld3D::LightOptions& RenderWorld3D::getLight(LightInstance3D light) const {
@@ -1141,21 +1195,26 @@ RenderWorld3D::LightOptions RenderWorld3D::checkLight(const LightOptions& value)
         throw std::invalid_argument("The shadow plane of a light must have a finite normal longer than 0 and a finite distance.");
     }
 
+    if (value.profile && value.type != LightType::Point) {
+        throw std::invalid_argument("Only a point light shines by a profile.");
+    }
+
     LightOptions checked = value;
     checked.direction = value.direction / length;
     checked.shadowPlane = math::Plane3D::fromNormal(value.shadowPlane.normal, value.shadowPlane.distance);
-    if (value.type != LightType::Rectangle) {
+    if (value.type != LightType::Rectangle && !value.profile) {
         return checked;
     }
 
-    if (value.castsShadows) {
+    if (value.type == LightType::Rectangle && value.castsShadows) {
         throw std::invalid_argument("A rectangle light casts no shadows, so it cannot ask to cast them.");
     }
 
+    // The width axis of a rectangle light and of a light with a profile turns across the direction, which keeps its direction.
     const math::Vec3 across = value.widthAxis - checked.direction * math::Vec3::dot(value.widthAxis, checked.direction);
     const float acrossLength = across.getLength();
     if (!(std::isfinite(acrossLength) && acrossLength > 1e-4F * std::max(value.widthAxis.getLength(), 1e-30F))) {
-        throw std::invalid_argument("The width axis of a rectangle light must be a finite vector that does not lie along its direction.");
+        throw std::invalid_argument(std::format("The width axis of a {} must be a finite vector that does not lie along its direction.", value.profile ? "light with a profile" : "rectangle light"));
     }
 
     checked.widthAxis = across / acrossLength;

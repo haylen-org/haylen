@@ -5,6 +5,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "haylen/3d/gltf/Accessor.hpp"
@@ -16,6 +17,7 @@
 #include "haylen/3d/gltf/Image.hpp"
 #include "haylen/3d/gltf/ImageLight.hpp"
 #include "haylen/3d/gltf/Light.hpp"
+#include "haylen/3d/gltf/LightProfile.hpp"
 #include "haylen/3d/gltf/Material.hpp"
 #include "haylen/3d/gltf/Mesh.hpp"
 #include "haylen/3d/gltf/Node.hpp"
@@ -49,6 +51,7 @@ struct Document {
     std::vector<Camera> cameras;
     std::vector<Light> lights;
     std::vector<ImageLight> imageLights;
+    std::vector<LightProfile> lightProfiles;
 
     // The names of the variants of the materials of the document, which the extension `KHR_materials_variants` gives and the primitives map to their materials.
     std::vector<std::string> variants;
@@ -67,6 +70,9 @@ struct Document {
     // The encoded bytes of an image, from its buffer view or from what the reader loaded. Throws `std::out_of_range` for an image the document lacks.
     [[nodiscard]] std::span<const std::uint8_t> getImageBytes(std::size_t image) const;
 
+    // The text of a light profile of `EXT_lights_ies`, from its buffer view or from what the reader loaded. Throws `std::out_of_range` for a profile the document lacks.
+    [[nodiscard]] std::span<const std::uint8_t> getLightProfileBytes(std::size_t profile) const;
+
     // Decodes an image through the image decoder of the engine, which refuses an image longer than `maxSide` on a side before it allocates a pixel. Throws `std::out_of_range` for an image the document lacks and `std::runtime_error` for bytes that do not decode.
     [[nodiscard]] graphics::Image decodeImage(std::size_t image, int maxSide) const;
 
@@ -75,6 +81,10 @@ struct Document {
 
     // The length of an animation in seconds, the latest time of the inputs of its samplers. Throws `std::out_of_range` for an animation the document lacks.
     [[nodiscard]] float getDuration(std::size_t animation) const;
+
+  private:
+    // The bytes of a resource of the document, an image or a light profile, from its buffer view, or the bytes that the reader loaded for it.
+    [[nodiscard]] std::span<const std::uint8_t> getResourceBytes(const std::optional<std::size_t>& bufferView, std::span<const std::uint8_t> data, std::string_view what) const;
 };
 
 } // namespace haylen::gltf
