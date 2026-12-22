@@ -32,6 +32,7 @@
 #include "runtime/NativeViewMakersService.hpp"
 #include "runtime/PluginViews.hpp"
 #include "runtime/Process.hpp"
+#include "runtime/SharedContainerService.hpp"
 #include "runtime/SystemFontReader.hpp"
 #include "runtime/SystemFontsService.hpp"
 #include "runtime/UserDataService.hpp"
@@ -104,6 +105,7 @@ void Services::provide(RuntimePlugin& runtime) {
     runtime.provide(port::Provision::of(mainThread));
     runtime.provide(port::Provision::of(std::make_shared<sdl::windows::Messages>(Process::getCurrent().getKernel().getLifetimes().getClient())));
     runtime.provide(port::Provision::of(userData));
+    runtime.provide(port::Provision::of(std::make_shared<SharedContainerService>(&Services::getAppGroupFolder)));
     runtime.provide(port::Provision::of(displays));
     runtime.provide(port::Provision::of(std::make_shared<VideoDecodersService>(&Services::openVideo)));
     // clang-format off
@@ -189,6 +191,19 @@ std::filesystem::path Services::getUserDataDirectory(std::string_view identifier
     std::filesystem::path path(folder);
     CoTaskMemFree(folder);
     return path / std::string(identifier);
+}
+
+// The groups stay on the machine, where every app of the user that names a group finds its folder.
+std::filesystem::path Services::getAppGroupFolder(std::string_view group) {
+    PWSTR folder = nullptr;
+    if (FAILED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &folder))) {
+        CoTaskMemFree(folder);
+        throw std::runtime_error("The local application data folder could not be found.");
+    }
+
+    std::filesystem::path path(folder);
+    CoTaskMemFree(folder);
+    return path / "AppGroups" / std::string(group);
 }
 
 // Downloaded content is large and comes back with a download, so it stays on the machine instead of roaming with the profile.

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cstdint>
 #include <exception>
 #include <memory>
 #include <optional>
@@ -18,13 +19,14 @@
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Reference.hpp"
 #include "haylen/lua/Runtime.hpp"
+#include "haylen/lua/Type.hpp"
 #include "haylen/storage/SaveSlots.hpp"
 #include "haylen/storage/UserStorage.hpp"
 
 struct lua_State;
 
 namespace haylen::lua::storage {
-// Installs `haylen.storage`, which reads and writes the private files of the user and the save slots kept among them, on the frame thread or, with the functions whose names end in `Async`, on the I/O pool.
+// Installs `haylen.storage`, which reads and writes the private files of the user and the save slots kept among them, on the frame thread or, with the functions whose names end in `Async`, on the I/O pool, and the class `SharedStorage` of the files of an app group, whose methods are the file functions of the module.
 class StorageBinding final {
   public:
     // A save slot that the app wrote, valid while the event is delivered.
@@ -38,16 +40,37 @@ class StorageBinding final {
         }
     };
 
+    // The files of an app group, which the storage plugin opens by the name of the group.
+    struct SharedStorage {
+        std::string group;
+    };
+
     static void registerEvents(haylen::core::TypeRegistry& types);
 
     static void install(lua_State* L);
 
   private:
+    // Which storage a file function reads and writes: the storage of the app, whose module functions take the path first, or the storage of an app group, whose methods take the `SharedStorage` first.
+    enum class Target : std::uint8_t {
+        App,
+        Group,
+    };
+
+    // The storage of a call and the index of its first argument after the storage.
+    struct Located {
+        haylen::storage::UserStorage& storage;
+        int first = 1;
+    };
+
     // The section of the resume store that the scripts of the app keep.
     static constexpr std::string_view kResumeSection = "app";
 
     [[nodiscard]] static haylen::storage::UserStorage& getUserStorage(lua_State* L);
     [[nodiscard]] static haylen::storage::SaveSlots& getSaveSlots(lua_State* L);
+    [[nodiscard]] static Located locate(lua_State* L, Target target);
+
+    // The name of a file function in the errors of its promise, such as `storage.readTextAsync` or `SharedStorage:readTextAsync`.
+    [[nodiscard]] static const char* describe(Target target, const char* module, const char* method);
 
     // Converts the Lua value at index to JSON that user storage can write, raising at once for what JSON text cannot hold.
     [[nodiscard]] static haylen::core::Json readStorable(lua_State* L, int index);
@@ -102,15 +125,15 @@ class StorageBinding final {
     static void migrate(lua_State* L, const std::string& slot, int fromVersion);
     static void publishWrite(lua_State* L, const haylen::storage::SaveSlots::Info& info);
 
-    static int readText(lua_State* L);
-    static int writeText(lua_State* L);
-    static int readJson(lua_State* L);
-    static int writeJson(lua_State* L);
-    static int exists(lua_State* L);
-    static int remove(lua_State* L);
-    static int list(lua_State* L);
-    static int flush(lua_State* L);
-    static int root(lua_State* L);
+    template <Target target> static int readText(lua_State* L);
+    template <Target target> static int writeText(lua_State* L);
+    template <Target target> static int readJson(lua_State* L);
+    template <Target target> static int writeJson(lua_State* L);
+    template <Target target> static int exists(lua_State* L);
+    template <Target target> static int remove(lua_State* L);
+    template <Target target> static int list(lua_State* L);
+    template <Target target> static int flush(lua_State* L);
+    template <Target target> static int root(lua_State* L);
     static int setSaveVersion(lua_State* L);
     static int saveVersion(lua_State* L);
     static int addMigration(lua_State* L);
@@ -123,12 +146,12 @@ class StorageBinding final {
     static int slotExists(lua_State* L);
     static int removeSlot(lua_State* L);
     static int listSlots(lua_State* L);
-    static int readTextAsync(lua_State* L);
-    static int writeTextAsync(lua_State* L);
-    static int readJsonAsync(lua_State* L);
-    static int writeJsonAsync(lua_State* L);
-    static int removeAsync(lua_State* L);
-    static int listAsync(lua_State* L);
+    template <Target target> static int readTextAsync(lua_State* L);
+    template <Target target> static int writeTextAsync(lua_State* L);
+    template <Target target> static int readJsonAsync(lua_State* L);
+    template <Target target> static int writeJsonAsync(lua_State* L);
+    template <Target target> static int removeAsync(lua_State* L);
+    template <Target target> static int listAsync(lua_State* L);
     static int writeSlotAsync(lua_State* L);
     static int readSlotAsync(lua_State* L);
     static int slotInfoAsync(lua_State* L);
@@ -136,7 +159,19 @@ class StorageBinding final {
     static int listSlotsAsync(lua_State* L);
     static int setResumeState(lua_State* L);
     static int resumeState(lua_State* L);
+    static int shared(lua_State* L);
+    static int group(lua_State* L);
+    static void installSharedStorage(lua_State* L);
     static int open(lua_State* L);
 };
 
 } // namespace haylen::lua::storage
+
+namespace haylen::lua {
+
+template <> struct Type<haylen::lua::storage::StorageBinding::SharedStorage> {
+    static constexpr const char* kName = "haylen.SharedStorage";
+    using Storage = haylen::lua::storage::StorageBinding::SharedStorage;
+};
+
+} // namespace haylen::lua

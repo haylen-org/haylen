@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c139ddf157ffcad939c21053398461f59ffe89b4eb0096fdaf8934d9d8081185`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0bda2b78649c87c200715ba367b6f4b0293aebc8f6fce0ae8b4f1d038bcd4fea`.
 #pragma once
 
 #include <array>
@@ -132,6 +132,7 @@
 #include "haylen/lua/storage/ResumeStoreClientBinding.hpp"
 #include "haylen/lua/storage/SettingsSectionClientBinding.hpp"
 #include "haylen/lua/storage/SettingsSectionsClientBinding.hpp"
+#include "haylen/lua/storage/SharedContainerClientBinding.hpp"
 #include "haylen/lua/timers/TimersClientBinding.hpp"
 #include "haylen/lua/tweens/EasingClientBinding.hpp"
 #include "haylen/lua/tweens/EasingsClientBinding.hpp"
@@ -294,6 +295,7 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::storage::PreferencesClientBinding::kMetatable, haylen::lua::storage::PreferencesClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::storage::SettingsSectionsClientBinding::kMetatable, haylen::lua::storage::SettingsSectionsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::storage::ResumeStoreClientBinding::kMetatable, haylen::lua::storage::ResumeStoreClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::storage::SharedContainerClientBinding::kMetatable, haylen::lua::storage::SharedContainerClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::storage::SettingsSectionClientBinding::kMetatable, haylen::lua::storage::SettingsSectionClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::tiled::Maps2DClientBinding::kMetatable, haylen::lua::tiled::Maps2DClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::timers::TimersClientBinding::kMetatable, haylen::lua::timers::TimersClientBinding::getMethods());

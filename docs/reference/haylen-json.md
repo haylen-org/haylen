@@ -139,6 +139,14 @@ These fields load the texts of the app before any Lua runs, as the [localization
 | `localization.fallback` | string | The first language of the folder | The language that gives the texts that the current language lacks, and the current language when no language of the app is close to the one wanted. Its file must be in the folder. |
 | `localization.language` | string | Absent | The language that the app starts in, as [`localization.setLanguage`](../lua-api/localization.md#localizationsetlanguagetag) picks it. Without it the app follows the languages of the system. |
 
+## Storage
+
+The storage of the engine reads this field before any Lua runs, as the [storage guide](../core/storage.md#app-groups) explains.
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `storage.appGroups` | list of strings | `[]` | The app groups whose files the app shares with the other apps of its developer and with its extensions, such as `"group.com.example.notes"`, each 1 to 128 letters, digits, dots, dashes or underscores that start with a letter or a digit. The function [`storage.shared`](../lua-api/storage.md#storagesharedgroup) opens only these groups. The Apple backend adds them to `com.apple.security.application-groups` of the entitlements of the app, and the web backend has the page load their databases before the app starts. |
+
 ## Content, native libraries, the engine and plugins
 
 | Field | Type | Default | Meaning |

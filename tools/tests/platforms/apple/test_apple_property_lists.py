@@ -111,6 +111,13 @@ class ApplePropertyListsTest:
         assert AppleFixture.spec(prepared)["targets"]["App"]["settings"]["base"]["CODE_SIGN_ENTITLEMENTS"] == str(prepared.folders.project / AppleProject.ENTITLEMENTS)
         assert not (apple.prepare(apple.app({}, "plain"), "macos").folders.project / AppleProject.ENTITLEMENTS).exists()
 
+    def test_the_app_groups_of_the_storage_join_the_application_groups_of_the_plugins(self, apple):
+        app = apple.app({"storage": {"appGroups": ["group.com.example.notes"]}, "plugins": {"groups": {}}})
+        values = {AppleProject.APPLICATION_GROUPS: ["group.com.example.notes", "group.com.example.shared"]}
+        apple.plugin(app, "groups", {"platforms": ["macos"], "contributions": [{"type": "apple.entitlements", "platforms": ["macos"], "values": values}]})
+        prepared = apple.prepare(app, "macos")
+        assert AppleFixture.plist(prepared, AppleProject.ENTITLEMENTS) == {AppleProject.APPLICATION_GROUPS: ["group.com.example.notes", "group.com.example.shared"]}
+
     def test_the_reasons_of_an_api_type_join_one_entry(self):
         engine = {"NSPrivacyAccessedAPITypes": [{"NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryFileTimestamp", "NSPrivacyAccessedAPITypeReasons": ["C617.1"]}]}
         plugin = {

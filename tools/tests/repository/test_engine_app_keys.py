@@ -7,7 +7,7 @@ from haylen.core.repository import Repository
 
 
 class EngineAppKeysTest:
-    """The engine reads the runtime keys of `haylen.json`, each section in a function `AppConfig::read<Section>` that checks its keys with `requireObject`, the Lua layer reads its `lua` section, each plugin of the engine reads the section that its definition names with `readSection(kSection)`, the 2D physics plugin with the keys of `WorldSettings2D.hpp`, the 3D physics plugin with the keys of `WorldSettings.hpp` and the key of `CollisionCategories.hpp` and the 3D graphics plugin with the keys of `RenderSettings3D.hpp`, and the tooling validates the whole file, so the keys that `AppConfig.cpp`, `Config.cpp`, `WorldSettings2D.hpp`, `WorldSettings.hpp`, `CollisionCategories.hpp` and `RenderSettings3D.hpp` take in each section are the keys of the schema in the same section, and the top level holds the keys of the engine, the sections of the Lua layer and the sections of the plugins."""
+    """The engine reads the runtime keys of `haylen.json`, each section in a function `AppConfig::read<Section>` that checks its keys with `requireObject`, the Lua layer reads its `lua` section, each plugin of the engine reads the section that its definition names with `readSection(kSection)`, the 2D physics plugin with the keys of `WorldSettings2D.hpp`, the 3D physics plugin with the keys of `WorldSettings.hpp` and the key of `CollisionCategories.hpp` and the 3D graphics plugin with the keys of `RenderSettings3D.hpp`, the storage plugin with the keys of `StoragePlugin.hpp`, and the tooling validates the whole file, so the keys that `AppConfig.cpp`, `Config.cpp`, `WorldSettings2D.hpp`, `WorldSettings.hpp`, `CollisionCategories.hpp`, `RenderSettings3D.hpp` and `StoragePlugin.hpp` take in each section are the keys of the schema in the same section, and the top level holds the keys of the engine, the sections of the Lua layer and the sections of the plugins."""
 
     APP_CONFIG = Repository.ENGINE / "src" / "core" / "AppConfig.cpp"
     LUA_CONFIG = Repository.ENGINE / "lua" / "src" / "runtime" / "Config.cpp"
@@ -29,6 +29,8 @@ class EngineAppKeysTest:
     CATEGORIES_KEY = re.compile(r'kKey = "([A-Za-z]+)"')
     RENDER_SETTINGS = Repository.ENGINE / "include" / "haylen" / "3d" / "graphics" / "RenderSettings3D.hpp"
     RENDER_KEYS = re.compile(r"kKeys\{([^}]*)\}")
+    STORAGE_PLUGIN = Repository.ENGINE / "include" / "haylen" / "storage" / "StoragePlugin.hpp"
+    STORAGE_KEYS = re.compile(r"kSectionKeys\{([^}]*)\}")
     PLUGIN_SECTION = re.compile(r'static constexpr std::string_view kSection = "([a-z0-9]+)";')
     SECTION = re.compile(r'^the \\"([a-zA-Z]+)\\" section of')
     # The sections that the tooling alone reads, which the engine checks only for their types.
@@ -36,7 +38,7 @@ class EngineAppKeysTest:
 
     @staticmethod
     def engine_sections() -> dict[tuple[str, ...], set[str]]:
-        """Returns the keys that each section of `AppConfig.cpp` checks with `requireObject` and each `requireKnownKeys` of `Config.cpp` takes, by the path of its section in the schema, with the top level of `AppConfig::kKeys`, the sections that the Lua layer and the plugins of the engine read, the `physics2d` section of `WorldSettings2D::kSectionKeys`, the `physics3d` section of `WorldSettings::kKeys` with `CollisionCategories::kKey` and the `graphics3d` section of `RenderSettings3D::kKeys`."""
+        """Returns the keys that each section of `AppConfig.cpp` checks with `requireObject` and each `requireKnownKeys` of `Config.cpp` takes, by the path of its section in the schema, with the top level of `AppConfig::kKeys`, the sections that the Lua layer and the plugins of the engine read, the `physics2d` section of `WorldSettings2D::kSectionKeys`, the `physics3d` section of `WorldSettings::kKeys` with `CollisionCategories::kKey` the `graphics3d` section of `RenderSettings3D::kKeys` and the `storage` section of `StoragePlugin::kSectionKeys`."""
         sections: dict[tuple[str, ...], set[str]] = {}
         app_config = EngineAppKeysTest.APP_CONFIG.read_text(encoding="utf-8")
         for found in EngineAppKeysTest.SECTION_KEYS.finditer(app_config):
@@ -63,6 +65,9 @@ class EngineAppKeysTest:
         render_keys = EngineAppKeysTest.RENDER_KEYS.search(EngineAppKeysTest.RENDER_SETTINGS.read_text(encoding="utf-8"))
         assert render_keys, "The file RenderSettings3D.hpp defines no RenderSettings3D::kKeys."
         sections[("properties", "graphics3d", "properties")] = set(re.findall(r'"([A-Za-z0-9]+)"', render_keys.group(1)))
+        storage_keys = EngineAppKeysTest.STORAGE_KEYS.search(EngineAppKeysTest.STORAGE_PLUGIN.read_text(encoding="utf-8"))
+        assert storage_keys, "The file StoragePlugin.hpp defines no StoragePlugin::kSectionKeys."
+        sections[("properties", "storage", "properties")] = set(re.findall(r'"([A-Za-z0-9]+)"', storage_keys.group(1)))
         return sections
 
     @staticmethod

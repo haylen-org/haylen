@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `ce1d35bf73c5536ab02cf1e51e224dd1283223cb81c25ee8eb41f24f6516057e`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `5e826b783c2eccff47293af6c6bf14c72566e8b372fb4c10b78b4ee7d484aeb1`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -66,6 +66,15 @@ typedef struct HaylenStorageResumeStoreTable {
     // Returns what the launch found of a section from the run before, which stays the same for the whole run.
     HaylenResult (*getRestored)(void* self, HaylenString section, HaylenStorageResumeStoreRestored* result, HaylenError* error);
 } HaylenStorageResumeStoreTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenStorageSharedContainerTable`.
+static const char HAYLEN_STORAGE_SHARED_CONTAINER_SERVICE[] = "haylen.storage.SharedContainer";
+
+// The folders of the app groups, which the apps of one developer and their extensions, such as a widget, share, so each reads what the others wrote. The runtime of every platform provides it: the container of the application group on Apple platforms, a folder of the app that its own extensions and services share on Android, a folder of each group under the data folder of the user on Windows and Linux, which every app of the user that names the group shares, and a database of each group in the origin of the page on the web, which the apps of one site share.
+typedef struct HaylenStorageSharedContainerTable {
+    // Answers the folder of an app group, which the platform creates when it is missing. A platform that keeps the group from the app, such as an Apple app without the group among its application groups or a web page that did not load the database of the group, answers `denied` with the sentence that says what the app lacks.
+    HaylenResult (*getFolder)(void* self, HaylenString group, HaylenString* result, HaylenError* error);
+} HaylenStorageSharedContainerTable;
 
 #ifdef __cplusplus
 }

@@ -31,6 +31,7 @@ void Device::provide(RuntimePlugin& runtime) {
     runtime.provide(borrow(windowService));
     runtime.provide(borrow(system));
     runtime.provide(borrow(userData));
+    runtime.provide(borrow(appGroups));
     runtime.provide(borrow(systemDisplays));
     runtime.provide(borrow(deviceScreen));
     runtime.provide(borrow(desktop));

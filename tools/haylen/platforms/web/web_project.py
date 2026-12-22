@@ -102,6 +102,8 @@ class WebProject:
         files[splash.file] = (splash.logo.read_bytes(), None)
         files[PluginList.FILE] = (PluginList.encode(self.product.plugins, parts), None)
         config = {"name": self.product.app.name, "identifier": self.product.app.identifier, "transparent": splash.transparent, "splash": splash.describe()}
+        if self.product.app.app_groups:
+            config["appGroups"] = list(self.product.app.app_groups)
         if workers:
             files[WebSiteFiles.SERVICE_WORKER] = (WebProject.service_worker(workers).encode(), None)
             config["serviceWorker"] = WebSiteFiles.SERVICE_WORKER

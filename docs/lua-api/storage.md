@@ -220,6 +220,18 @@ async.spawn(function()
 end)
 ```
 
+#### storage.shared(group)
+
+Returns the [`SharedStorage`](#sharedstorage) of the app group `group`, whose files the app shares with the other apps of its developer and with its extensions, such as a widget that shows what the app wrote. The group must be in `storage.appGroups` of [`haylen.json`](../reference/haylen-json.md#storage), which gives every platform what it needs to hand the app the folder of the group. The function raises at once for a group that the list leaves out or that the platform keeps from the app, such as an Apple app signed without the group. The [storage guide](../core/storage.md#app-groups) tells where each platform keeps the files of a group.
+
+```lua
+local storage = require('haylen.storage')
+
+local shared = storage.shared('group.com.example.notes')
+shared:writeJson('widget/today.json', {title = 'Buy bread', done = false})
+print(shared:exists('widget/today.json')) -- true
+```
+
 ### A tab without its user data
 
 On the web, one tab of a site uses the user data of a page at a time, as the [web runtime](../tools/build.md#the-user-data-of-a-tab) describes. In a tab whose user data another tab holds, the app still runs, but every function of this module, the save slots and `haylen.preferences` included, raises the sentence that says so, such as `Another tab of this site uses its user data, so this page keeps no user data. Close the other tab and load this page again.`. The functions on the I/O pool reject their promises with it, and `storage.root()` raises it too.
@@ -692,6 +704,174 @@ end
 storage.setResumeState({screen = 'menu'})
 ```
 
+## SharedStorage
+
+A `SharedStorage`, named `haylen.SharedStorage` in messages, reads and writes the files of one app group, which [`storage.shared(group)`](#storagesharedgroup) returns. Its methods do what the functions of [Files](#files) and [Files on the I/O pool](#files-on-the-io-pool) do, with the same paths, values, options and errors, in the folder of the group instead of the folder of the app. A file that the app writes there is a file of the group, which the other apps and the extensions of the group read once the write returns, or once the promise of a method on the I/O pool settles.
+
+```lua
+local async = require('async')
+local storage = require('haylen.storage')
+
+local shared = storage.shared('group.com.example.notes')
+async.spawn(function()
+    shared:writeTextAsync('today.txt', 'Buy bread.'):await()
+    print(shared:readTextAsync('today.txt'):await()) -- Buy bread.
+end)
+```
+
+### Properties of SharedStorage
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `group` | string | The app group, as `storage.shared` received it. Read-only. |
+
+### shared:readText(path)
+
+Returns the text of a file of the group, as [`storage.readText`](#storagereadtextpath) does.
+
+```lua
+local shared = require('haylen.storage').shared('group.com.example.notes')
+print(shared:readText('today.txt'))
+```
+
+### shared:writeText(path, text)
+
+Writes the text into a file of the group, as [`storage.writeText`](#storagewritetextpath-text) does.
+
+```lua
+local shared = require('haylen.storage').shared('group.com.example.notes')
+shared:writeText('today.txt', 'Buy bread.')
+```
+
+### shared:readJson(path)
+
+Returns the value of a JSON file of the group, as [`storage.readJson`](#storagereadjsonpath) does.
+
+```lua
+local shared = require('haylen.storage').shared('group.com.example.notes')
+print(shared:readJson('widget/today.json').title)
+```
+
+### shared:writeJson(path, value)
+
+Writes the value into a JSON file of the group, as [`storage.writeJson`](#storagewritejsonpath-value) does.
+
+```lua
+local shared = require('haylen.storage').shared('group.com.example.notes')
+shared:writeJson('widget/today.json', {title = 'Buy bread', done = false})
+```
+
+### shared:exists(path)
+
+Returns whether the group holds the file, as [`storage.exists`](#storageexistspath) does.
+
+```lua
+local shared = require('haylen.storage').shared('group.com.example.notes')
+print(shared:exists('today.txt'))
+```
+
+### shared:remove(path)
+
+Removes a file of the group and returns whether it existed, as [`storage.remove`](#storageremovepath) does.
+
+```lua
+local shared = require('haylen.storage').shared('group.com.example.notes')
+shared:remove('today.txt')
+```
+
+### shared:list(directory)
+
+Returns the files of the group, or of one of its folders, as [`storage.list`](#storagelistdirectory) does.
+
+```lua
+local shared = require('haylen.storage').shared('group.com.example.notes')
+for _, path in ipairs(shared:list('widget')) do
+    print(path)
+end
+```
+
+### shared:flush()
+
+Makes the writes of the group durable where the platform saves only on request, as [`storage.flush`](#storageflush) does.
+
+```lua
+local shared = require('haylen.storage').shared('group.com.example.notes')
+shared:writeText('today.txt', 'Buy bread.')
+shared:flush()
+```
+
+### shared:root()
+
+Returns the absolute path of the folder of the group, as [`storage.root`](#storageroot) does for the folder of the app.
+
+```lua
+local shared = require('haylen.storage').shared('group.com.example.notes')
+print(shared:root())
+```
+
+### shared:readTextAsync(path, options)
+
+Reads the text of a file of the group on the I/O pool, as [`storage.readTextAsync`](#storagereadtextasyncpath-options) does. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool).
+
+```lua
+local async = require('async')
+local shared = require('haylen.storage').shared('group.com.example.notes')
+async.spawn(function()
+    print(shared:readTextAsync('today.txt'):await())
+end)
+```
+
+### shared:writeTextAsync(path, text, options)
+
+Writes the text into a file of the group on the I/O pool, as [`storage.writeTextAsync`](#storagewritetextasyncpath-text-options) does. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool).
+
+```lua
+local shared = require('haylen.storage').shared('group.com.example.notes')
+shared:writeTextAsync('today.txt', 'Buy bread.')
+```
+
+### shared:readJsonAsync(path, options)
+
+Reads the value of a JSON file of the group on the I/O pool, as [`storage.readJsonAsync`](#storagereadjsonasyncpath-options) does. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool).
+
+```lua
+local async = require('async')
+local shared = require('haylen.storage').shared('group.com.example.notes')
+async.spawn(function()
+    print(shared:readJsonAsync('widget/today.json'):await().title)
+end)
+```
+
+### shared:writeJsonAsync(path, value, options)
+
+Writes the value into a JSON file of the group on the I/O pool, as [`storage.writeJsonAsync`](#storagewritejsonasyncpath-value-options) does. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool).
+
+```lua
+local shared = require('haylen.storage').shared('group.com.example.notes')
+shared:writeJsonAsync('widget/today.json', {title = 'Buy bread', done = true})
+```
+
+### shared:removeAsync(path, options)
+
+Removes a file of the group on the I/O pool, as [`storage.removeAsync`](#storageremoveasyncpath-options) does. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool).
+
+```lua
+local shared = require('haylen.storage').shared('group.com.example.notes')
+shared:removeAsync('today.txt')
+```
+
+### shared:listAsync(directory, options)
+
+Lists the files of the group on the I/O pool, as [`storage.listAsync`](#storagelistasyncdirectory-options) does. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool).
+
+```lua
+local async = require('async')
+local shared = require('haylen.storage').shared('group.com.example.notes')
+async.spawn(function()
+    print(#shared:listAsync():await())
+end)
+```
+
 ## Events
 
 The event bus of [`haylen.events`](events.md#engine-events) reports this event of the module.
@@ -725,6 +905,17 @@ These messages come from the files and their paths.
 | `The user storage could not be listed, and the file system reported "<reason>".` | A folder cannot be read while the whole storage is listed. |
 | `The file "<path>" is not valid JSON. Check line <line>, column <column>.` | The file that `storage.readJson` or `storage.readJsonAsync` read is not valid JSON. |
 | `The file "<path>" holds a number too large to read. Check line <line>, column <column>.` | The file that `storage.readJson` or `storage.readJsonAsync` read holds a number beyond the range of numbers that Lua and the engine read. |
+
+These messages come from the app groups.
+
+| Message | Cause |
+| --- | --- |
+| `The app group "<group>" is not a valid identifier. Use 1 to 128 letters, digits, dots, dashes or underscores that start with a letter or a digit, such as "group.com.example.notes".` | The function `storage.shared` received a group with other characters, or an empty or too long one. |
+| `The app group "<group>" is not in "storage.appGroups" of "haylen.json". Add it there, so every platform gives the app its folder.` | The function `storage.shared` received a group that `haylen.json` does not list. |
+| `The app group "<group>" is not among the application groups of the entitlements of the app. List it in "storage.appGroups" of "haylen.json", which adds it to "com.apple.security.application-groups", and sign the app with a profile that holds the group.` | On Apple platforms, the app is signed without the group. |
+| `The page loaded no database of the app group "<group>". List the group in "storage.appGroups" of "haylen.json", whose databases the page loads before the app starts.` | On the web, the page that runs the app did not load the group, such as a page that sets `Module.haylen` by hand without `appGroups`. |
+| `Another tab of this site uses the app group "<group>", so this page shares no files through it. Close the other tab and load this page again.` | On the web, another tab of the site holds the database of the group. |
+| `The folder of the app group "<group>" could not be created, and the file system reported "<reason>".` | The system refused to create the folder of the group. |
 
 These messages come from the conversion of [JSON values](#json-values).
 

@@ -45,6 +45,31 @@ TEST(StorageTest, ReadsAndWritesUserFiles) {
     EXPECT_NE(fixture.lua("storage.writeJson('bad.json', {callback = print})").find("cannot be converted to JSON"), std::string::npos);
 }
 
+TEST(StorageTest, ReadsAndWritesTheFilesOfAnAppGroup) {
+    test::LuaFixture fixture({{"haylen.json", R"({"name": "Haylen Notes", "identifier": "com.haylen.app.notes", "storage": {"appGroups": ["group.com.haylen.app.notes"]}})"}});
+    // clang-format off
+    fixture.runLua(R"(
+        storage = require('haylen.storage')
+        shared = storage.shared('group.com.haylen.app.notes')
+        shared:writeText('today.txt', 'Buy bread.')
+        shared:writeJson('widget/state.json', {count = 2})
+        results = {}
+        require('async').spawn(function()
+            results[#results + 1] = shared:readTextAsync('today.txt'):await()
+            results[#results + 1] = tostring(shared:writeTextAsync('later.txt', 'Call home.'):await())
+            results[#results + 1] = table.concat(shared:listAsync():await(), ',')
+            done = true
+        end)
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return tostring(done)") == "true"; }));
+    EXPECT_EQ(fixture.lua("return table.concat(results, ' | ')"), "Buy bread. | true | later.txt,today.txt,widget/state.json");
+    EXPECT_EQ(fixture.lua("return shared.group .. ' ' .. shared:readJson('widget/state.json').count .. ' ' .. tostring(storage.exists('today.txt'))"), "group.com.haylen.app.notes 2 false");
+    EXPECT_NE(fixture.lua("return shared:root()"), fixture.lua("return storage.root()"));
+    EXPECT_NE(fixture.lua("storage.shared('group.com.haylen.app.other')").find("The app group \"group.com.haylen.app.other\" is not in \"storage.appGroups\" of \"haylen.json\"."), std::string::npos);
+    EXPECT_NE(fixture.lua("storage.shared('../outside')").find("The app group \"../outside\" is not a valid identifier."), std::string::npos);
+}
+
 TEST(StorageTest, SharesTheFolderWithVarnFs) {
     test::LuaFixture fixture;
     // clang-format off

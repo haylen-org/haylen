@@ -30,7 +30,9 @@ class Services final {
     [[nodiscard]] static std::shared_ptr<io::Package> openBundledPackage();
 
   private:
+    [[nodiscard]] static std::filesystem::path getDataHome();
     [[nodiscard]] static std::filesystem::path getUserDataDirectory(std::string_view identifier);
+    [[nodiscard]] static std::filesystem::path getAppGroupFolder(std::string_view group);
     [[nodiscard]] static std::filesystem::path getContentStoreDirectory(std::string_view identifier);
 };
 

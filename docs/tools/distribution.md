@@ -351,7 +351,7 @@ The Apple backend serves macOS, Mac Catalyst, iOS and iPadOS, tvOS and visionOS,
 | `main.m` | Calls `haylen_main` once the classes of the plugins loaded, so the bridge handlers that they register as they load are in place. |
 | `HaylenBridging.h` | Makes `HaylenPlugin.h`, which imports every header of the plugin API, visible to the Swift sources of the plugins. The module of the target is `HaylenApp`, so Objective-C reaches Swift classes through `HaylenApp-Swift.h`. |
 | `Info.plist` | The `Info.plist` of the template, or of the app through `files`, joined with the keys of the engine and the `apple.infoPlist` contributions of the plugins and the app. |
-| `App.entitlements` | The `apple.entitlements` contributions of the plugins and the app, written when there are any. |
+| `App.entitlements` | The application groups of `storage.appGroups` of `haylen.json` in `com.apple.security.application-groups` and the `apple.entitlements` contributions of the plugins and the app, written when there are any. |
 | `PrivacyInfo.xcprivacy` | The [privacy manifest](#privacy-manifest) of the app. |
 | `Assets.xcassets` | The app icon of the template, or of the app through `files`. |
 | `LaunchScreen.storyboard`, `Splash.xcassets` | On iOS, iPadOS, Mac Catalyst and tvOS, the launch screen and its image `splash-logo` and color `splash-background`, as [splash screens](#splash-screens) describe. |

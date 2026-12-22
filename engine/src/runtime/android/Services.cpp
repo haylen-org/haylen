@@ -32,6 +32,7 @@
 #include "runtime/NativeWindow.hpp"
 #include "runtime/Player.hpp"
 #include "runtime/Process.hpp"
+#include "runtime/SharedContainerService.hpp"
 #include "runtime/SystemFontReader.hpp"
 #include "runtime/SystemFontsService.hpp"
 #include "runtime/UserDataService.hpp"
@@ -175,6 +176,7 @@ void Services::provide(RuntimePlugin& runtime, JavaVM& vm) {
     runtime.provide(port::Provision::of(outputs));
     runtime.provide(port::Provision::of(system));
     runtime.provide(port::Provision::of(userData));
+    runtime.provide(port::Provision::of(std::make_shared<SharedContainerService>(&Services::getAppGroupFolder)));
     runtime.provide(port::Provision::of(displays));
     runtime.provide(port::Provision::of(nativeCalls));
     runtime.provide(port::Provision::of(screens));
@@ -217,6 +219,11 @@ std::shared_ptr<io::Package> Services::openBundledPackage() {
 
 std::filesystem::path Services::getUserDataDirectory(std::string_view identifier) {
     return Process::getCurrent().getCapabilities().get<Context>().getFilesFolder() / std::string(identifier);
+}
+
+// Android shares the files of an app only with the extensions and services of the same app, such as its widgets, so the groups live in the folder `app_groups` of the app, which `Context.getDir("groups")` of its Java side names too.
+std::filesystem::path Services::getAppGroupFolder(std::string_view group) {
+    return Process::getCurrent().getCapabilities().get<Context>().getFilesFolder().parent_path() / "app_groups" / std::string(group);
 }
 
 // Downloaded content comes back with a download, so it lives in the folder of the app that Android leaves out of its backups, next to the files folder.

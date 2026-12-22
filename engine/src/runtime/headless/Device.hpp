@@ -65,6 +65,7 @@
 #include "runtime/NativeWindow.hpp"
 #include "runtime/Process.hpp"
 #include "runtime/RuntimePlugin.hpp"
+#include "runtime/SharedContainerService.hpp"
 #include "runtime/SystemFontsService.hpp"
 #include "runtime/cldr/Formatter.hpp"
 #include "runtime/headless/BackgroundAudio.hpp"
@@ -389,6 +390,7 @@ class Device : public NativeWindow {
 
   private:
     WindowService windowService{*this};
+    SharedContainerService appGroups{[this](std::string_view group) { return userData.getFolder() / "app-groups" / std::string(group); }};
 
     // clang-format off
     AccessibilityService screenReader{

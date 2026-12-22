@@ -1,6 +1,6 @@
 # 💾 Storage
 
-This guide explains how an app keeps data between sessions with the context `haylen::storage` and its Lua module `haylen.storage`. It covers the private folder of each app, plain files and when to read them on the I/O pool, save slots with their backups, versions and migrations, copies of slots that move between devices, the moments when data becomes durable, and the resume state that brings the player back after the system ended the app. The [`haylen.storage` reference](../lua-api/storage.md) lists every function, rule and error.
+This guide explains how an app keeps data between sessions with the context `haylen::storage` and its Lua module `haylen.storage`. It covers the private folder of each app, plain files and when to read them on the I/O pool, save slots with their backups, versions and migrations, copies of slots that move between devices, the moments when data becomes durable, the app groups that apps share with their extensions, and the resume state that brings the player back after the system ended the app. The [`haylen.storage` reference](../lua-api/storage.md) lists every function, rule and error.
 
 ## What goes where
 
@@ -13,6 +13,7 @@ An app holds data in a few places, and each one has its own job. The package of 
 | The progress of a game or the documents of an app. | Save slots of the storage folder. | [Save slots](../lua-api/storage.md#save-slots) of `haylen.storage` |
 | Caches, logs, replays and exported data. | Plain files of the storage folder. | [Files](../lua-api/storage.md#files) of `haylen.storage`, or the `fs` module of Varn |
 | The screen the player was on when the system ended the app. | The resume state of the storage folder. | [Resume state](../lua-api/storage.md#resume-state) of `haylen.storage` |
+| What other apps of the developer and the extensions of the app read, such as the text of a widget. | The folder of an app group. | [`storage.shared`](../lua-api/storage.md#storagesharedgroup) |
 
 Every app has a storage folder of its own, named after the `identifier` of its `haylen.json`, in the place that each platform gives apps for their data. The [storage folder](../lua-api/storage.md#the-storage-folder) section lists that place on every platform. Two apps never share a folder, and an app without an identifier gets one that the tooling or the engine makes from where the app runs, so its files stay apart too.
 
@@ -184,6 +185,55 @@ When the app goes to the background, after the listeners of `appBackground` ran,
 
 On the web, the user data of a site belongs to one tab at a time. A second tab still runs the app, but its storage refuses every call with a sentence that says why, as [a tab without its user data](../lua-api/storage.md#a-tab-without-its-user-data) describes. An app that must run in that tab catches the error and goes on without saving.
 
+## App groups
+
+An app group is a folder that several apps of one developer and their extensions share, such as a notes app and the widget that shows its last note. Each app lists the groups it shares in `storage.appGroups` of its [`haylen.json`](../reference/haylen-json.md#storage), and `storage.shared(group)` returns an object with the file functions of the module for the folder of the group. A group that the list leaves out fails on every platform, so a mistake shows on the desktop before it reaches a device.
+
+```json
+{
+    "identifier": "com.example.notes",
+    "storage": {"appGroups": ["group.com.example.notes"]}
+}
+```
+
+```lua
+local storage = require('haylen.storage')
+
+local shared = storage.shared('group.com.example.notes')
+shared:writeJson('widget/today.json', {title = 'Buy bread', done = false})
+```
+
+Each platform keeps the files of a group in its own place, which the service `haylen.storage.SharedContainer` of the runtime answers.
+
+| Platform | Folder of a group | Who shares it |
+| --- | --- | --- |
+| Apple platforms | The container of the application group, which the system answers for a group of `com.apple.security.application-groups` of the entitlements. The Apple backend adds the groups of `storage.appGroups` there, and an app extension of a plugin lists the same groups in its own entitlements. | The apps and the extensions whose entitlements and signing profiles hold the group. |
+| Android | The folder `app_groups/<group>` beside the files of the app, the folder of `Context.getDir("groups")`. | The app with its own widgets, services and other components, since Android shares no private files between apps. |
+| Windows | The folder `AppGroups\<group>` of `%LOCALAPPDATA%`. | Every app of the user that lists the group. |
+| Linux | The folder `app-groups/<group>` of the data folder of the user, `$XDG_DATA_HOME` or `~/.local/share`. | Every app of the user that lists the group. |
+| Web | A database of IndexedDB in the folder `/groups/<group>`, which the page loads before the app starts under a lock of the Web Locks API, as it loads the user data. | The apps of the site that list the group, one tab at a time. |
+
+A group writes and commits its files like the storage folder of the app, and the storage plugin commits them too when the app goes to the background and when it stops. In C++, `StoragePlugin::getSharedStorage(group)` returns the `storage::UserStorage` of a group, and plugins of every language read the folder of a group through `haylen.storage.SharedContainer`.
+
+```cpp
+#include <string>
+
+#include "haylen/core/Engine.hpp"
+#include "haylen/storage/StoragePlugin.hpp"
+
+namespace haylen::app {
+
+class Widget final {
+  public:
+    static void publish(core::Engine& engine, const std::string& title) {
+        storage::UserStorage& shared = engine.getService<storage::StoragePlugin>().getSharedStorage("group.com.example.notes");
+        shared.writeText("widget/title.txt", title);
+    }
+};
+
+}
+```
+
 ## The resume state
 
 Phones and tablets end apps in the background to free memory. The player who comes back sees the app start from scratch, unless the app brings back what they saw. The resume state does that. The app keeps a small value with [`storage.setResumeState`](../lua-api/storage.md#storagesetresumestatevalue) whenever what the player would want back changes, such as the screen, the tab or the open item. The engine writes it only when the app goes to the background and removes it when the app comes back or quits normally, and a restart, such as one after a change of the code in development, keeps it.
@@ -304,13 +354,14 @@ class CameraPlugin final : public core::Plugin {
 
 ### Services of the contract
 
-Plugins of every language reach the storage through three services of the [plugin contract](../tools/contract.md), whose C++ clients the engine generates. A C++ plugin or app takes a client with `core::Engine::getClient`, which throws when no plugin provides the service.
+Plugins of every language reach the storage through four services of the [plugin contract](../tools/contract.md), whose C++ clients the engine generates. A C++ plugin or app takes a client with `core::Engine::getClient`, which throws when no plugin provides the service.
 
 | Service | What it does |
 | --- | --- |
 | `haylen.storage.Preferences` | Reads, writes and removes a preference by its key, with the value as JSON text. A preference that is missing reads as `null`, and text that is not JSON fails with `invalid`. |
 | `haylen.storage.SettingsSections` | Adds a section of the settings, an object of the interface `haylen.storage.SettingsSection` with its `capture` and `apply`, under a key of the preferences and an owner, and captures or applies every section. The section ends with its owner or with `remove`, and it runs with the sections of the subsystems of the engine. |
 | `haylen.storage.ResumeStore` | Keeps the resume state of a named section, such as `app`, which `storage.setResumeState` keeps, and `navigation`, which the router of `haylen.ui` keeps, and returns what the run before left with its age. The built-in store writes each section to `resume/<section>.json` of the storage folder. |
+| `haylen.storage.SharedContainer` | Answers the folder of an app group, which the runtime of every platform provides as [App groups](#app-groups) describes, or `denied` with the sentence of what the app lacks. |
 
 A plugin replaces the resume store when it provides `haylen.storage.ResumeStore` and the app chooses it, such as one that keeps the state in the storage of a platform. The scripts and the navigation then keep their state there, and the storage folder holds no file of it.
 

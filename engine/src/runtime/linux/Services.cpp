@@ -31,6 +31,7 @@
 #include "runtime/NativeViewMakersService.hpp"
 #include "runtime/PluginViews.hpp"
 #include "runtime/Process.hpp"
+#include "runtime/SharedContainerService.hpp"
 #include "runtime/SystemFontReader.hpp"
 #include "runtime/SystemFontsService.hpp"
 #include "runtime/UserDataService.hpp"
@@ -109,6 +110,7 @@ void Services::provide(RuntimePlugin& runtime, const std::shared_ptr<Accessibili
     // clang-format on
     runtime.provide(port::Provision::of(mainThread));
     runtime.provide(port::Provision::of(userData));
+    runtime.provide(port::Provision::of(std::make_shared<SharedContainerService>(&Services::getAppGroupFolder)));
     runtime.provide(port::Provision::of(displays));
     // clang-format off
     runtime.provide(port::Provision::of(std::make_shared<AccessibilityService>(
@@ -177,9 +179,10 @@ std::shared_ptr<io::Package> Services::openBundledPackage() {
     return io::Package::open(directory / "app.zip");
 }
 
-std::filesystem::path Services::getUserDataDirectory(std::string_view identifier) {
+// The data folder of the user, which the XDG Base Directory Specification names.
+std::filesystem::path Services::getDataHome() {
     if (const char* data = std::getenv("XDG_DATA_HOME"); data != nullptr && *data != '\0') {
-        return std::filesystem::path(data) / std::string(identifier);
+        return data;
     }
 
     const char* home = std::getenv("HOME");
@@ -187,7 +190,16 @@ std::filesystem::path Services::getUserDataDirectory(std::string_view identifier
         throw std::runtime_error("The home folder is unknown, so there is no place for user data.");
     }
 
-    return std::filesystem::path(home) / ".local" / "share" / std::string(identifier);
+    return std::filesystem::path(home) / ".local" / "share";
+}
+
+std::filesystem::path Services::getUserDataDirectory(std::string_view identifier) {
+    return getDataHome() / std::string(identifier);
+}
+
+// Every app of the user that names a group finds its folder there.
+std::filesystem::path Services::getAppGroupFolder(std::string_view group) {
+    return getDataHome() / "app-groups" / std::string(group);
 }
 
 // Downloaded content comes back with a download, so it lives among the caches of the user.

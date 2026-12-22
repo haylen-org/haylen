@@ -41,6 +41,7 @@ class Services final {
     [[nodiscard]] static std::optional<Fold> getFold(Activity& activity);
     static void getCutouts(Activity& activity, std::vector<math::Rect2D>& cutouts);
     [[nodiscard]] static std::filesystem::path getUserDataDirectory(std::string_view identifier);
+    [[nodiscard]] static std::filesystem::path getAppGroupFolder(std::string_view group);
     [[nodiscard]] static math::Rect2D getWindowFrame();
     [[nodiscard]] static std::filesystem::path getContentStoreDirectory(std::string_view identifier);
     static void setGamepadMotion(input::GamepadMotion::Sensors sensors);

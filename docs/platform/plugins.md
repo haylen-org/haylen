@@ -2215,6 +2215,23 @@ void MyPluginEngine::openMenu(void* user, const HaylenStruct* arguments) {
 
 On Windows the engine part sees the messages of the window of the app through `haylen.platform.WindowsMessages`, such as the messages of a tray icon or of a device that arrives. It adds a `haylen.platform.WindowsMessageHook` with its owner, whose `message` runs on the frame thread for every message that the queue of the window delivers, with the window, the message and its parameters, and returns `true` to keep a message from the app and the hooks after it. A message that Windows sends to the window procedure directly never reaches the queue, so no hook sees it.
 
+### Files that a plugin shares with the app
+
+A plugin whose native part runs outside the app, such as a widget, an extension of the share sheet or a service of Android, reads and writes the files of an app group, the folder that the app reaches with [`storage.shared`](../lua-api/storage.md#storagesharedgroup). The app lists the group in `storage.appGroups` of `haylen.json`. On Apple platforms the app extension of the plugin lists the same group in `com.apple.security.application-groups` of its own entitlements and reads the folder with `containerURLForSecurityApplicationGroupIdentifier`, and on Android the component reads the folder of `Context.getDir("groups")` with the group as a folder in it. An engine part asks `haylen.storage.SharedContainer` for the folder of a group, which answers it on every platform, as the [storage guide](../core/storage.md#app-groups) lists.
+
+```swift
+import Foundation
+
+final class NotesWidgetReader {
+    static func title() -> String? {
+        guard let folder = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.example.notes") else {
+            return nil
+        }
+        return try? String(contentsOf: folder.appendingPathComponent("widget/title.txt"), encoding: .utf8)
+    }
+}
+```
+
 ### Prebuilt engine parts
 
 A closed plugin ships its engine part as binaries instead of its source. The command [`haylen plugin package`](../reference/commands.md#plugin-package) builds the part for each target with the SDK of the engine, checks that every binary keeps its symbols to itself and writes a copy of the plugin whose engine part names the binaries with `prebuilt`. Apps take that copy like any plugin, and a web editor loads its side module of the web in the dynamic runtime of the web SDK. The binaries run only on the version of the plugin contract that built them, so each release of the engine needs binaries packaged with its SDK, as [prebuilt engine parts](../tools/distribution.md#prebuilt-engine-parts) describes.

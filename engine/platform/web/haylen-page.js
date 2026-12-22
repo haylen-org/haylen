@@ -5997,6 +5997,7 @@ class HaylenWorkerBridge {
             graphicsApi: options.graphicsApi,
             arguments: options.arguments,
             storageNamespace: options.storageNamespace,
+            appGroups: options.appGroups,
             projectBudget: options.projectBudget,
             packageUrl: options.packageUrl ? new URL(options.packageUrl, document.baseURI).href : undefined,
             pluginLibraries: options.pluginLibraries ? options.pluginLibraries.map((library) => ({ ...library, url: new URL(library.url, document.baseURI).href })) : undefined,

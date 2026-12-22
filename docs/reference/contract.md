@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 186 of the contract.
+The engine follows version 187 of the contract.
 
 ## The context ai
 
@@ -7709,6 +7709,18 @@ What the launch found of a section from the run before.
 | --- | --- | --- |
 | `value` | `string` | The JSON text of the state, which is empty when the run before left none. |
 | `age` | `f64` | How many seconds ago the app went to the background with the state. |
+
+### `haylen.storage.SharedContainer`
+
+A singleton service. The folders of the app groups, which the apps of one developer and their extensions, such as a widget, share, so each reads what the others wrote. The runtime of every platform provides it: the container of the application group on Apple platforms, a folder of the app that its own extensions and services share on Android, a folder of each group under the data folder of the user on Windows and Linux, which every app of the user that names the group shares, and a database of each group in the origin of the page on the web, which the apps of one site share. The C++ layer calls it through `storage::SharedContainerClient` and implements it through `storage::SharedContainerProvider`.
+
+Without a provider: This platform keeps no folders of app groups, so the app shares no files with other apps.
+
+In Lua: the module `haylen.storage` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getFolder(group: string)` | `string` | `frame` | `invalid`, `denied`, `failed`, `unsupported` | Answers the folder of an app group, which the platform creates when it is missing. A platform that keeps the group from the app, such as an Apple app without the group among its application groups or a web page that did not load the database of the group, answers `denied` with the sentence that says what the app lacks. |
 
 ## The context tiled
 

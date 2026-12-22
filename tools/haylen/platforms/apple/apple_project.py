@@ -49,6 +49,7 @@ class AppleProject:
     CONFIG = "App.xcconfig"
     INFO_PLIST = "Info.plist"
     ENTITLEMENTS = "App.entitlements"
+    APPLICATION_GROUPS = "com.apple.security.application-groups"
     PRIVACY = "PrivacyInfo.xcprivacy"
     BOOTSTRAP = ReleaseTool.BOOTSTRAP_FILE
     PACKAGE = "app"
@@ -249,7 +250,10 @@ class AppleProject:
         return classes
 
     def write_entitlements(self) -> bool:
-        joined = PropertyLists.join(self.contributed(AppleContributions.ENTITLEMENTS), f'the entitlements of "{self.target.name}"')
+        """Writes the entitlements that the plugins and the app contribute, with the application groups of `storage.appGroups`, and returns whether the app has any."""
+        groups = self.product.app.app_groups
+        layers = [(f'"storage.appGroups" at `{self.product.app.origin}`', {AppleProject.APPLICATION_GROUPS: list(groups)})] if groups else []
+        joined = PropertyLists.join([*layers, *self.contributed(AppleContributions.ENTITLEMENTS)], f'the entitlements of "{self.target.name}"')
         if not joined:
             return False
         self.tree.write_bytes(AppleProject.ENTITLEMENTS, PropertyLists.dumps(joined))

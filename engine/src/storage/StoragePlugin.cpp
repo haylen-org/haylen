@@ -1,6 +1,10 @@
 #include "haylen/storage/StoragePlugin.hpp"
 
+#include <algorithm>
+#include <cstddef>
 #include <exception>
+#include <filesystem>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <tuple>
@@ -13,12 +17,16 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/platform/UserDataClient.hpp"
 #include "haylen/storage/PreferencesClient.hpp"
 #include "haylen/storage/ResumeStoreClient.hpp"
 #include "haylen/storage/SettingsSectionsClient.hpp"
+#include "haylen/storage/SharedContainerClient.hpp"
 #include "haylen/storage/UserStorage.hpp"
+#include "storage/AppGroup.hpp"
 #include "storage/PreferencesService.hpp"
 #include "storage/ResumeStoreService.hpp"
 #include "storage/SettingsSectionsService.hpp"
@@ -38,9 +46,40 @@ void StoragePlugin::define(core::PluginDefinition& definition) {
     definition.provide(ResumeStoreClient::kName, resume->getObject());
     definition.require(platform::BackgroundHoldsClient::kName, holdsObject, core::PluginDefinition::Need::Optional);
     definition.require(core::LifetimesClient::kName, lifetimesObject);
+    definition.require(platform::UserDataClient::kName, userDataObject);
+    definition.require(SharedContainerClient::kName, sharedContainerObject, core::PluginDefinition::Need::Optional);
+    definition.readSection(kSection);
+}
+
+void StoragePlugin::readSection(const core::Engine& engine) {
+    const core::AppConfig& config = engine.getConfig();
+    const auto section = config.sections.find(kSection);
+    if (section == config.sections.end()) {
+        return;
+    }
+
+    const core::JsonReader storage = core::JsonReader::fromSection(section->second, "haylen.json", kSection);
+    storage.requireObject(kSectionKeys);
+    const std::optional<core::JsonReader> groups = storage.find("appGroups");
+    if (!groups) {
+        return;
+    }
+
+    groups->requireList();
+    for (std::size_t index = 0; index < groups->size(); ++index) {
+        std::string group = groups->item(index).readText();
+        AppGroup::check(group);
+        if (std::ranges::find(appGroups, group) != appGroups.end()) {
+            throw std::invalid_argument("The app group \"" + group + "\" appears twice in \"storage.appGroups\" of \"haylen.json\". List each group once.");
+        }
+
+        appGroups.push_back(std::move(group));
+    }
 }
 
 void StoragePlugin::start(core::Engine& engine) {
+    running = &engine;
+    readSection(engine);
     owner = core::LifetimesClient(lifetimesObject).create({});
     saveSlots = std::make_unique<SaveSlots>(engine.getStorage());
     preferences = std::make_unique<Preferences>(engine.getStorage());
@@ -95,6 +134,10 @@ std::shared_ptr<StoragePlugin::AwayWrites> StoragePlugin::writeAway(core::Engine
     }
 
     writes->add(std::string(kFiles), engine.getStorage().queue([] { return std::monostate{}; }, reporting(), UserStorage::Durability::Durable, {}));
+    for (const auto& [group, storage] : sharedStorages) {
+        writes->add("the files of the app group \"" + group + "\"", storage->queue([] { return std::monostate{}; }, reporting(), UserStorage::Durability::Durable, {}));
+    }
+
     const std::vector<core::TaskHandle> tasks = writes->getTasks();
     std::ignore = engine.getJobs().schedule([writes] { writes->finish(); }, {.after = tasks, .pool = core::JobSystem::Pool::Io});
     return writes;
@@ -124,10 +167,19 @@ void StoragePlugin::stop(core::Engine& engine) {
         writes = writeAway(engine, engine.isRestartRequested());
     }
 
-    const std::exception_ptr failure = engine.getStorage().drain();
+    std::exception_ptr failure = engine.getStorage().drain();
+    for (const auto& [group, storage] : sharedStorages) {
+        const std::exception_ptr shared = storage->drain();
+        failure = failure ? failure : shared;
+    }
+
     if (writes) {
         writes->finish();
     }
+
+    sharedStorages.clear();
+    appGroups.clear();
+    running = nullptr;
 
     core::LifetimesClient(lifetimesObject).end(std::exchange(owner, 0));
 
@@ -150,6 +202,41 @@ Preferences& StoragePlugin::getPreferences() {
     }
 
     return *preferences;
+}
+
+std::span<const std::string> StoragePlugin::getAppGroups() const noexcept {
+    return appGroups;
+}
+
+// A group opens once and keeps its storage until the plugin stops, so every caller of a group shares the order of its operations.
+UserStorage& StoragePlugin::getSharedStorage(std::string_view group) {
+    if (running == nullptr) {
+        throw std::logic_error("The storage plugin has not started.");
+    }
+
+    if (const auto found = sharedStorages.find(group); found != sharedStorages.end()) {
+        return *found->second;
+    }
+
+    AppGroup::check(group);
+    if (std::ranges::find(appGroups, group) == appGroups.end()) {
+        throw std::invalid_argument("The app group \"" + std::string(group) + "\" is not in \"storage.appGroups\" of \"haylen.json\". Add it there, so every platform gives the app its folder.");
+    }
+
+    const SharedContainerClient container(sharedContainerObject);
+    std::string folder;
+    try {
+        folder = std::string(container.getFolder(group));
+    } catch (const core::ContractError& error) {
+        throw std::runtime_error(error.what());
+    }
+
+    const platform::UserDataClient userData(userDataObject);
+    const std::filesystem::path path(std::u8string(folder.begin(), folder.end()));
+    auto storage = std::make_unique<UserStorage>(running->getJobs(), path, [userData] { userData.persist(); });
+    UserStorage& opened = *storage;
+    sharedStorages.emplace(std::string(group), std::move(storage));
+    return opened;
 }
 
 // The expiry keeps only a weak reference, so the writes go once the hold ended, whenever the provider lets the expiry go.

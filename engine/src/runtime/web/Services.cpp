@@ -18,6 +18,8 @@
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/content/Bootstrap.hpp"
 #include "haylen/content/BundledPackage.hpp"
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/io/Package.hpp"
@@ -36,6 +38,7 @@
 #include "runtime/AccessibilityService.hpp"
 #include "runtime/NativeWindow.hpp"
 #include "runtime/Process.hpp"
+#include "runtime/SharedContainerService.hpp"
 #include "runtime/UserDataService.hpp"
 #include "runtime/sdl/Runtime.hpp"
 #include "runtime/sdl/WindowService.hpp"
@@ -111,6 +114,10 @@ EM_JS(char*, haylen_js_user_data_root, (), {
 
 EM_JS(char*, haylen_js_user_data_refusal, (), {
     return stringToNewUTF8(Module.haylenRuntime.userData.refusal);
+});
+
+EM_JS(char*, haylen_js_app_group_refusal, (const char* group), {
+    return stringToNewUTF8(Module.haylenRuntime.userData.groupRefusal(UTF8ToString(group)));
 });
 
 EM_JS(int, haylen_js_orientation, (), {
@@ -243,6 +250,7 @@ void Services::provide(RuntimePlugin& runtime, const std::shared_ptr<Page>& page
     runtime.provide(port::Provision::of(outputs));
     runtime.provide(port::Provision::of(system));
     runtime.provide(port::Provision::of(userData));
+    runtime.provide(port::Provision::of(std::make_shared<SharedContainerService>(&Services::getAppGroupFolder)));
     runtime.provide(port::Provision::of(displays));
     runtime.provide(port::Provision::of(nativeCalls));
     runtime.provide(port::Provision::of(screens));
@@ -327,6 +335,18 @@ std::string Services::getUserDataRefusal() {
     std::string sentence(refusal);
     std::free(refusal);
     return sentence;
+}
+
+// The page loads the database of each app group of the app before the app starts, under a lock that one tab of the site holds at a time.
+std::filesystem::path Services::getAppGroupFolder(std::string_view group) {
+    char* refusal = haylen_js_app_group_refusal(std::string(group).c_str());
+    std::string sentence(refusal);
+    std::free(refusal);
+    if (!sentence.empty()) {
+        throw core::ContractError(HAYLEN_RESULT_DENIED, sentence);
+    }
+
+    return std::filesystem::path("/groups") / std::string(group);
 }
 
 // The canvas is the window, and the page gives it no desktop.

@@ -63,6 +63,7 @@ class Services final {
     static void getCutouts(std::vector<math::Rect2D>& cutouts);
     [[nodiscard]] static math::Rect2D getWindowFrame();
     [[nodiscard]] static std::filesystem::path getUserDataDirectory(std::string_view identifier);
+    [[nodiscard]] static std::filesystem::path getAppGroupFolder(std::string_view group);
     static void persistUserData();
     [[nodiscard]] static std::string getUserDataRefusal();
     [[nodiscard]] static SystemInfo getSystemInfo();

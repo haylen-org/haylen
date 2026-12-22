@@ -29,6 +29,11 @@ class UserData final : public UserDataProvider {
         return refusal;
     }
 
+    // The folder of the run, which holds the folders of the apps and the folder `app-groups` of the app groups.
+    [[nodiscard]] const std::filesystem::path& getFolder() const noexcept {
+        return root;
+    }
+
     [[nodiscard]] int getPersists() const noexcept {
         return persists.load();
     }

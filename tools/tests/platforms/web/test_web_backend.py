@@ -55,10 +55,19 @@ class WebBackendTest:
         assert listed == {"plugins": [{"id": "banner", "version": "1.0.0", "parameters": {"color": "#1D3557"}, "module": "plugins/banner/banner.js"}]}
         config = json.loads((project / "config.json").read_text(encoding="utf-8"))
         assert "plugins" not in config
+        assert "appGroups" not in config
         assert config["splash"] == {"logo": "splash.svg", "background": "rgba(0, 0, 0, 1.000)"}
         with zipfile.ZipFile(project / "app.zip") as archive:
             assert "plugins/banner/plugin.json" in archive.namelist()
         assert "haylen_add_app(haylen LUA CONTENT" in (project / WebProject.RUNTIME / "CMakeLists.txt").read_text(encoding="utf-8")
+
+    def test_the_page_loads_the_app_groups_of_the_storage(self, fixture: DesktopFixture):
+        app = fixture.app({"storage": {"appGroups": ["group.com.example.notes"]}}, "notes")
+        product = fixture.resolve(app, "web")
+        project = WebBackend(fixture.context).prepare(product, DesktopFixture.folders(product)).project
+
+        config = json.loads((project / "config.json").read_text(encoding="utf-8"))
+        assert config["appGroups"] == ["group.com.example.notes"]
 
     def test_the_runtime_links_the_engine_parts_of_the_plugins_and_lists_them(self, fixture: DesktopFixture):
         app = fixture.app({"plugins": {"camera-kit": {}}}, "camera")

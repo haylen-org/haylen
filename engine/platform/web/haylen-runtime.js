@@ -829,20 +829,28 @@ class HaylenDownloads {
 
 // User data lives in IndexedDB under `/persistent`, loaded before the app starts so saves are there on the first frame. A page that names `Module.haylen.storageNamespace`, such as an editor that plays many projects, keeps the user data of each namespace in a database of its own, named after its folder `/persistent/<namespace>`, so projects never see each other's data and a page loads only the namespace it plays.
 // The user data of a database belongs to the one tab of the site that holds the lock of the Web Locks API named after its folder, so two tabs never write over each other's data. A page whose database another tab holds keeps no user data: the storage of its apps refuses every call with `refusal`, which `hello` reports too. The lock lasts until the runtime ends or the page goes away.
+// Each app group that `Module.haylen.appGroups` lists, which the web backend takes from `storage.appGroups` of `haylen.json`, is a database of its own in the folder `/groups/<group>`, which every app of the site that lists the group shares, loaded before the app starts under a lock of its own, since IndexedDB answers only asynchronously.
 class HaylenUserData {
     static kNamespace = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+    static kGroup = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 
-    constructor(runtime, storageNamespace) {
+    constructor(runtime, storageNamespace, appGroups) {
         if (storageNamespace !== undefined && (typeof storageNamespace !== "string" || !HaylenUserData.kNamespace.test(storageNamespace))) {
             throw new Error("The field \"Module.haylen.storageNamespace\" must be 1 to 64 letters, digits, dots, dashes or underscores, starting with a letter or a digit.");
+        }
+        if (appGroups !== undefined && (!Array.isArray(appGroups) || !appGroups.every((group) => typeof group === "string" && HaylenUserData.kGroup.test(group)))) {
+            throw new Error("The field \"Module.haylen.appGroups\" must be a list of app groups, each 1 to 128 letters, digits, dots, dashes or underscores, starting with a letter or a digit.");
         }
 
         this.runtime = runtime;
         this.storageNamespace = storageNamespace;
         this.root = storageNamespace === undefined ? "/persistent" : "/persistent/" + storageNamespace;
         this.lock = "haylen-user-data:" + this.root;
+        this.held = this.describeHeld();
+        this.subject = "the user data of this page, so it keeps none";
         this.unlock = null;
         this.refusal = "";
+        this.groups = new Map((appGroups ?? []).map((group) => [group, HaylenUserData.describeGroup(group)]));
     }
 
     describeHeld() {
@@ -850,39 +858,62 @@ class HaylenUserData {
         return holder + ", so this page keeps no user data. Close the other tab and load this page again.";
     }
 
-    take() {
+    static describeGroup(group) {
+        const root = "/groups/" + group;
+        const held = "Another tab of this site uses the app group \"" + group + "\", so this page shares no files through it. Close the other tab and load this page again.";
+        return { root, lock: "haylen-user-data:" + root, held, subject: "the app group \"" + group + "\", so this page shares no files through it", unlock: null, refusal: "" };
+    }
+
+    // Takes the lock of a database, or keeps the sentence of why the page cannot, in its `refusal`.
+    static take(database) {
         if (!navigator.locks) {
-            console.warn("This browser offers no Web Locks API, which browsers give only to secure pages, so the page cannot tell whether another tab of the site writes the same user data.");
-            return Promise.resolve("");
+            return Promise.resolve();
         }
 
         return new Promise((resolve) => {
             const granted = (lock) => {
                 if (lock === null) {
-                    resolve(this.describeHeld());
+                    database.refusal = database.held;
+                    resolve();
                     return undefined;
                 }
 
-                resolve("");
-                return new Promise((release) => (this.unlock = release));
+                resolve();
+                return new Promise((release) => (database.unlock = release));
             };
-            navigator.locks.request(this.lock, { ifAvailable: true }, granted).catch((error) => resolve("The browser refused the lock of the user data of this page, so it keeps none: " + error.message));
+            navigator.locks.request(database.lock, { ifAvailable: true }, granted).catch((error) => {
+                database.refusal = "The browser refused the lock of " + database.subject + ": " + error.message;
+                resolve();
+            });
         });
     }
 
-    // Mounts and loads the database before the app starts, unless another tab holds it.
+    // Takes the locks of the user data and of the app groups, then mounts and loads the databases whose locks this tab holds before the app starts.
     load() {
-        FS.mkdirTree(this.root);
+        if (!navigator.locks) {
+            console.warn("This browser offers no Web Locks API, which browsers give only to secure pages, so the page cannot tell whether another tab of the site writes the same user data.");
+        }
+
+        const databases = [this, ...this.groups.values()];
+        for (const database of databases) {
+            FS.mkdirTree(database.root);
+        }
         this.runtime.holdStart("haylen-user-data", "the user data");
-        this.take().then((refusal) => {
-            this.refusal = refusal;
-            if (refusal !== "") {
-                console.warn(refusal);
+        Promise.all(databases.map((database) => HaylenUserData.take(database))).then(() => {
+            const loaded = databases.filter((database) => database.refusal === "");
+            for (const database of databases) {
+                if (database.refusal !== "") {
+                    console.warn(database.refusal);
+                }
+            }
+            if (loaded.length === 0) {
                 this.runtime.releaseStart("haylen-user-data", "the user data");
                 return;
             }
 
-            FS.mount(IDBFS, {}, this.root);
+            for (const database of loaded) {
+                FS.mount(IDBFS, {}, database.root);
+            }
             FS.syncfs(true, (error) => {
                 if (error) {
                     console.error("Loading user data failed.", error);
@@ -891,6 +922,16 @@ class HaylenUserData {
                 this.runtime.releaseStart("haylen-user-data", "the user data");
             });
         });
+    }
+
+    // Answers why the page keeps an app group from the app, or an empty text for a group whose database it loaded.
+    groupRefusal(group) {
+        const database = this.groups.get(group);
+        if (database === undefined) {
+            return "The page loaded no database of the app group \"" + group + "\". List the group in \"storage.appGroups\" of \"haylen.json\", whose databases the page loads before the app starts.";
+        }
+
+        return database.refusal;
     }
 
     persist() {
@@ -907,9 +948,11 @@ class HaylenUserData {
 
     // The runtime that ends lets the next one, in this tab or another, take the user data.
     release() {
-        if (this.unlock !== null) {
-            this.unlock();
-            this.unlock = null;
+        for (const database of [this, ...this.groups.values()]) {
+            if (database.unlock !== null) {
+                database.unlock();
+                database.unlock = null;
+            }
         }
     }
 }
@@ -1970,7 +2013,7 @@ class HaylenRuntime {
         this.ready = false;
         this.waiting = [];
         this.projectBudget = HaylenRuntime.readProjectBudget(options.projectBudget);
-        this.userData = new HaylenUserData(this, options.storageNamespace);
+        this.userData = new HaylenUserData(this, options.storageNamespace, options.appGroups);
         this.editor = new HaylenEditorHost(this);
         this.sockets = new HaylenSockets();
         this.webTransports = new HaylenWebTransports();

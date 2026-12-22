@@ -1,5 +1,5 @@
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -165,6 +165,12 @@ class AppManifest:
     @property
     def origin(self) -> str:
         return Repository.shown(self.path)
+
+    @property
+    def app_groups(self) -> tuple[str, ...]:
+        """The app groups of `storage.appGroups`, whose folders the app shares with other apps of its developer and with its extensions."""
+        groups = self.section("storage").get("appGroups", ())
+        return tuple(str(group) for group in groups) if isinstance(groups, Sequence) else ()
 
     def section(self, name: str) -> Mapping[str, object]:
         """Returns a section of the document, such as `window`, or an empty one."""

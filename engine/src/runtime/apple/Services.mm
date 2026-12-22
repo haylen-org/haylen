@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <format>
 #include <functional>
 #include <span>
@@ -21,6 +22,8 @@
 #include "content/FolderStoreFiles.hpp"
 #include "haylen/content/Bootstrap.hpp"
 #include "haylen/content/BundledPackage.hpp"
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/io/Package.hpp"
 #include "io/CompositePackage.hpp"
 #include "platform/BoundaryGuard.hpp"
@@ -41,6 +44,7 @@
 #include "runtime/CrashReportsService.hpp"
 #include "runtime/NativeWindow.hpp"
 #include "runtime/Player.hpp"
+#include "runtime/SharedContainerService.hpp"
 #include "runtime/SystemFontsService.hpp"
 #include "runtime/UserDataService.hpp"
 #import "runtime/apple/Accessibility.hpp"
@@ -148,6 +152,7 @@ void Services::provide(RuntimePlugin& runtime) {
     runtime.provide(port::Provision::of(deviceScreen));
     runtime.provide(port::Provision::of(system));
     runtime.provide(port::Provision::of(userData));
+    runtime.provide(port::Provision::of(std::make_shared<SharedContainerService>(&Services::getAppGroupFolder)));
     runtime.provide(port::Provision::of(displays));
     runtime.provide(port::Provision::of(nativeCalls));
     runtime.provide(port::Provision::of(screens));
@@ -309,6 +314,17 @@ std::filesystem::path Services::getUserDataDirectory(std::string_view identifier
 #endif
     NSString* root = NSSearchPathForDirectoriesInDomains(directory, NSUserDomainMask, YES).firstObject;
     return std::filesystem::path(root.UTF8String) / std::string(identifier);
+}
+
+// The container of an application group belongs to the apps and the extensions whose entitlements list the group, and the system answers none for a group that the entitlements of the app leave out.
+std::filesystem::path Services::getAppGroupFolder(std::string_view group) {
+    NSString* name = [[NSString alloc] initWithBytes:group.data() length:group.size() encoding:NSUTF8StringEncoding];
+    NSURL* container = [NSFileManager.defaultManager containerURLForSecurityApplicationGroupIdentifier:name];
+    if (container == nil) {
+        throw core::ContractError(HAYLEN_RESULT_DENIED, "The app group \"" + std::string(group) + "\" is not among the application groups of the entitlements of the app. List it in \"storage.appGroups\" of \"haylen.json\", which adds it to \"com.apple.security.application-groups\", and sign the app with a profile that holds the group.");
+    }
+
+    return std::filesystem::path(container.fileSystemRepresentation);
 }
 
 // Downloaded content comes back with a download, so it stays out of backups, and tvOS keeps it among the caches, which the system may clear.

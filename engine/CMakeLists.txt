@@ -796,6 +796,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/scenes/SceneTypesService.cpp
   src/scenes/ScenesPlugin.cpp
   src/scenes/ScenesService.cpp
+  src/storage/AppGroup.cpp
   src/storage/Preferences.cpp
   src/storage/JsonSettingsSection.cpp
   src/storage/PreferencesService.cpp
@@ -1716,6 +1717,7 @@ add_library(haylen-portable-runtime STATIC
   src/runtime/SystemFontsService.cpp
   src/runtime/AccessibilityService.cpp
   src/runtime/UserDataService.cpp
+  src/runtime/SharedContainerService.cpp
   src/runtime/NativeViewMakersService.cpp
   src/runtime/PluginViews.cpp
   src/runtime/GamepadSlots.cpp

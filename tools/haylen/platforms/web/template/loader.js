@@ -205,6 +205,11 @@ class HaylenLoader {
             Module.haylen.packageData = packageFiles[0];
         }
 
+        // The page loads the database of every app group of the app before it starts.
+        if (config.appGroups) {
+            Module.haylen.appGroups = config.appGroups;
+        }
+
         // Each `?argument=` of the address of the page is a launch argument of the app, in the order of the address.
         Module.haylen.arguments = this.address.getAll("argument");
 

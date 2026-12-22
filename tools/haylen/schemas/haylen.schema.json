@@ -175,6 +175,19 @@
                 "language": {"type": "string"}
             }
         },
+        "storage": {
+            "type": "object",
+            "description": "The storage of the app, which the storage of the engine reads.",
+            "additionalProperties": false,
+            "properties": {
+                "appGroups": {
+                    "type": "array",
+                    "uniqueItems": true,
+                    "items": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"},
+                    "description": "The app groups whose folders the app shares with other apps of its developer and with its extensions, such as \"group.com.example.notes\", which \"storage.shared\" opens: the Apple backend adds them to the application groups of the entitlements of the app and the web backend loads their databases before the app starts."
+                }
+            }
+        },
         "lua": {
             "type": "object",
             "description": "The settings of the Lua of the app, which the Lua layer reads.",
