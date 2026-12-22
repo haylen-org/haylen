@@ -39,6 +39,7 @@
 #include "haylen/3d/graphics/Shaders3D.hpp"
 #include "haylen/3d/graphics/Tier3D.hpp"
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
+#include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Log.hpp"
@@ -834,6 +835,60 @@ TEST_F(Renderer3DTest, DrawsTheBackgroundImageBetweenMaskedAndBlendedSurfaces) {
     camera.clear = Camera3D::Clear::Color;
     fixture.frames(1);
     EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 3);
+}
+
+// An environment bakes its cubes once for each change of its sky, in passes before the views of the frame, and the frame stays incomplete until the GPU hands back the ambient light of a sky that only the GPU knows. A camera that clears to the environment draws its background where no surface lies.
+TEST_F(Renderer3DTest, BakesTheEnvironmentOnceAndDrawsItsBackground) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    camera.clear = Camera3D::Clear::Environment;
+    std::string refusal;
+    // clang-format off
+    drawEachFrame([&](core::Engine&) {
+        try {
+            getRenderer().render(world, camera);
+        } catch (const std::invalid_argument& error) {
+            refusal = error.what();
+        }
+    });
+    // clang-format on
+    fixture.frames(1);
+    EXPECT_EQ(refusal, "A 3D camera that clears to the environment needs an environment, of its own or of the world it draws. Give the camera or the world an environment, or clear to a color.");
+
+    // A sky of 16 pixels draws its six faces, filters the two levels of its reflection cube and integrates its harmonics before the pass of the view.
+    refusal.clear();
+    const lighting3d::Environment3D environment = lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Procedural, .resolution = 16});
+    world->setEnvironment(environment);
+    ASSERT_TRUE(fixture.frameUntil([this] { return getRenderer().getStats().views == 1; }));
+    EXPECT_TRUE(refusal.empty());
+    EXPECT_EQ(getGpu().getLastFrame().passes.size(), 6U + 12U + 1U + 3U);
+    EXPECT_TRUE(getRenderer().isBakingEnvironments());
+    EXPECT_FALSE(fixture.engine().isFrameComplete());
+
+    ASSERT_TRUE(fixture.frameUntil([this] { return !getRenderer().isBakingEnvironments(); }));
+    fixture.frames(1);
+    EXPECT_TRUE(fixture.engine().isFrameComplete());
+    EXPECT_EQ(getGpu().getLastFrame().passes.size(), 3U);
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 2);
+
+    // A change of the intensity of the reflection bakes nothing, and a change of the sky bakes the cubes again.
+    lighting3d::Environment3D::Options options = environment.getOptions();
+    options.reflectionIntensity = 0.5F;
+    lighting3d::Environment3D shared = environment;
+    shared.setOptions(options);
+    fixture.frames(1);
+    EXPECT_EQ(getGpu().getLastFrame().passes.size(), 3U);
+
+    options.sky = lighting3d::Environment3D::Sky::Color;
+    shared.setOptions(options);
+    fixture.frames(1);
+    EXPECT_EQ(getGpu().getLastFrame().passes.size(), 6U + 12U + 3U);
+    EXPECT_FALSE(getRenderer().isBakingEnvironments());
+
+    // The environment of the camera takes the place of the environment of its world.
+    camera.environment = lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Studio, .ambient = lighting3d::Environment3D::Ambient::Hemisphere, .resolution = 16});
+    fixture.frames(1);
+    EXPECT_EQ(getGpu().getLastFrame().passes.size(), 6U + 12U + 3U);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
 // The depth prepass draws the opaque surfaces of a view before the view lights them, and surfaces of the overlay queue stay out of the G-buffer of the effects and out of the shadows.

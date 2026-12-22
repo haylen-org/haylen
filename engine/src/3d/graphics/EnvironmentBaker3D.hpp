@@ -1,0 +1,145 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <vector>
+
+#include "haylen/3d/graphics/Shaders3D.hpp"
+#include "haylen/3d/lighting/Environment3D.hpp"
+#include "haylen/core/LifetimeSource.hpp"
+#include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/FrameComposer.hpp"
+#include "haylen/graphics/GpuObject.hpp"
+#include "haylen/graphics/RenderTarget.hpp"
+
+namespace haylen::graphics3d {
+
+// The bakes of the environments that the views of the renderer draw, on the GPU: the sky of each environment drawn into a cube of half floats with its mip levels, the reflection cube that filters it by the reflection of GGX at a roughness for each of its levels, and the irradiance of its ambient light as nine spherical harmonics. An ambient light of one color or of two halves of a sky has harmonics that the baker works out itself, and the harmonics of any other sky come back from the GPU through a read a few frames later, while the frame stays incomplete. An environment bakes again when its version changes, and one that no view drew for `kKeptFrames` frames lets its cubes go.
+class EnvironmentBaker3D final {
+  public:
+    // What the lit surfaces of a view read of a baked environment: its reflection cube with the count of its mip levels, its reflection intensity, whether it gives ambient light, and the nine spherical harmonics of the illuminance of its ambient light in linear light times its ambient intensity, whose fourth numbers are 0.
+    struct Bake {
+        gpu::Device::Image cube{};
+        int levels = 0;
+        float reflectionIntensity = 0.0F;
+        bool ambient = false;
+        std::array<std::array<float, 4>, 9> irradiance{};
+    };
+
+    static constexpr std::uint64_t kKeptFrames = 120;
+
+    // The format of the cubes, which the device draws into, filters and makes the mip levels of where it bakes environments.
+    static constexpr gpu::Device::PixelFormat kFormat = gpu::Device::PixelFormat::Rgba16Float;
+
+    EnvironmentBaker3D(graphics::Device& graphics, graphics::FrameComposer& frames, const Shaders3D& packages);
+
+    // Whether the device bakes environments, which needs `kFormat`.
+    [[nodiscard]] bool canBake() const;
+
+    // Returns the bake of an environment for a view of the frame, and asks for a bake of its version when its cube holds another, which `bake` records before the views draw, so the cube of a first bake shows in the frame that asks for it. A device that cannot bake returns nothing.
+    [[nodiscard]] std::optional<Bake> request(const lighting3d::Environment3D& environment, std::uint64_t frame);
+
+    // Records the passes of the bakes that the frame asked for, once for each frame.
+    void bake(std::uint64_t frame);
+
+    // Whether an environment that the frame asked for waits for the harmonics of its first bake, which leaves the frame incomplete.
+    [[nodiscard]] bool isWaiting(std::uint64_t frame) const noexcept;
+
+    // Lets go of the cubes of the environments that no view asked for in the last `kKeptFrames` frames.
+    void endFrame(std::uint64_t frame);
+
+  private:
+    // An environment with what its cubes and harmonics hold: the options of its last bake, the frame that last asked for it, the sides and levels of its cubes, what the next `bake` draws again, the count of the reads of its harmonics, which tells a read that a later one replaced, and its harmonics of illuminance without its ambient intensity.
+    struct Entry {
+        lighting3d::Environment3D environment;
+        lighting3d::Environment3D::Options baked{};
+        std::uint32_t bakedVersion = 0;
+        std::uint64_t usedFrame = 0;
+        int resolution = 0;
+        int sourceLevels = 0;
+        int levels = 0;
+        bool bakesSky = false;
+        bool bakesHarmonics = false;
+        bool harmonicsKnown = false;
+        std::uint32_t harmonicsRequest = 0;
+        graphics::GpuObject<gpu::Device::Image> source{};
+        graphics::GpuObject<gpu::Device::Image> cube{};
+        graphics::RenderTarget harmonics{};
+        std::array<std::array<float, 4>, 9> irradiance{};
+    };
+
+    // The blocks of the bake, whose numbers `environment3d.glsl` describes.
+    struct TurnBlock {
+        std::array<float, 4> turn{};
+    };
+
+    struct FaceBlock {
+        std::array<float, 4> settings{};
+        std::array<float, 4> turn{};
+    };
+
+    struct AnalyticBlock {
+        std::array<float, 4> settings{};
+        std::array<float, 4> color{};
+        std::array<float, 4> sunDirection{};
+        std::array<float, 4> sunLight{};
+        std::array<float, 4> zenith{};
+        std::array<float, 4> horizon{};
+        std::array<float, 4> ground{};
+        std::array<std::array<float, 4>, 6> debug{};
+    };
+
+    struct SourceBlock {
+        std::array<float, 4> settings{};
+    };
+
+    struct FilterBlock {
+        std::array<float, 4> settings{};
+    };
+
+    struct HarmonicsBlock {
+        std::array<float, 4> settings{};
+    };
+
+    // The bindings of the programs of the bake: the block of the turn of the vertex stage, the block of the face and the block of each program.
+    static constexpr int kTurnBlock = 1;
+    static constexpr int kFaceBlock = 0;
+    static constexpr int kProgramBlock = 2;
+
+    // The scale of each band of the spherical harmonics of radiance that gives the harmonics of the illuminance that the radiance gives a surface: pi, 2 pi / 3 and pi / 4.
+    static constexpr std::array<float, 9> kIrradianceBands{3.14159265F, 2.09439510F, 2.09439510F, 2.09439510F, 0.78539816F, 0.78539816F, 0.78539816F, 0.78539816F, 0.78539816F};
+
+    // The values of the first two harmonics that the irradiance of a sky of two halves needs, the constant one and the one along the up axis.
+    static constexpr float kConstantHarmonic = 0.282095F;
+    static constexpr float kUpHarmonic = 0.488603F;
+
+    // The side of the faces that the integral of the harmonics reads at most, which a larger sky reads at the mip level of that side.
+    static constexpr int kHarmonicsSide = 32;
+
+    [[nodiscard]] Entry& find(const lighting3d::Environment3D& environment);
+    void prepareImages(Entry& entry, int resolution);
+    void bakeEntry(Entry& entry);
+    void drawSource(const Entry& entry, int face);
+    void filterLevel(const Entry& entry, int level, int face);
+    void drawHarmonics(Entry& entry);
+    void readHarmonics(Entry& entry);
+    void applyAnalyticBindings(const lighting3d::Environment3D::Options& options) const;
+    [[nodiscard]] gpu::Device::Pipeline getPipeline(std::string_view program, std::uint64_t key);
+    void beginFace(gpu::Device::Image image, int level, int face, int side);
+    [[nodiscard]] FaceBlock makeFaceBlock(int face, int side, float rotation) const noexcept;
+
+    // Sets the irradiance of an entry whose ambient light the baker works out itself and tells whether it did.
+    [[nodiscard]] static bool workOutIrradiance(Entry& entry);
+    [[nodiscard]] static std::array<float, 4> toLinear(math::Color color, float scale) noexcept;
+
+    graphics::Device& device;
+    graphics::FrameComposer& composer;
+    const Shaders3D& shaders;
+    const graphics::Shader* shader = nullptr;
+    std::vector<Entry> entries;
+    std::uint64_t bakedFrame = 0;
+    core::LifetimeSource lifetime;
+};
+
+} // namespace haylen::graphics3d

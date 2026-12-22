@@ -73,8 +73,26 @@ vec4 haylen_ltc_lookup(int layer, vec2 place) {
     return mix(top, bottom, share.y);
 }
 
-// The sampler that blends the four nearest texels of one level, which the moments of the shadows read through, since the vertex stage of a skinned or morphed mesh takes the slot of another sampler.
+// The sampler that blends the four nearest texels and the two nearest mip levels, which the moments of the shadows and the reflection cube of the environment read through, since the vertex stage of a skinned or morphed mesh takes the slot of another sampler.
 layout(binding=9) uniform sampler haylen_linear_sampler;
+
+// The reflection cube of the environment of the view: the light of its sky filtered by the reflection of GGX at a roughness that runs from 0 at its first mip level to 1 at its last, whose count of levels less 1 the second number of `haylen_environment` holds. A view without an environment binds a cube of one black texel and gives a reflection intensity of 0.
+layout(binding=16) uniform textureCube haylen_environment_cube;
+
+// The light of the sky of the environment that a direction looks along at a roughness, times the reflection intensity of the environment.
+vec3 haylen_environment_light(vec3 direction, float roughness) {
+    vec3 light = textureLod(samplerCube(haylen_environment_cube, haylen_linear_sampler), direction, roughness * haylen_environment.y).rgb;
+    return light * haylen_environment.x;
+}
+
+// The illuminance that the ambient light of the environment gives a surface that faces a direction, from the nine spherical harmonics of the irradiance of the view, which hold zeros without an environment.
+vec3 haylen_environment_irradiance(vec3 n) {
+    vec3 light = haylen_irradiance[0].rgb * 0.282095;
+    light += haylen_irradiance[1].rgb * (0.488603 * n.y) + haylen_irradiance[2].rgb * (0.488603 * n.z) + haylen_irradiance[3].rgb * (0.488603 * n.x);
+    light += haylen_irradiance[4].rgb * (1.092548 * n.x * n.y) + haylen_irradiance[5].rgb * (1.092548 * n.y * n.z) + haylen_irradiance[6].rgb * (0.315392 * (3.0 * n.z * n.z - 1.0));
+    light += haylen_irradiance[7].rgb * (1.092548 * n.x * n.z) + haylen_irradiance[8].rgb * (0.546274 * (n.x * n.x - n.y * n.y));
+    return max(light, vec3(0.0));
+}
 #endif
 #ifdef HAYLEN_SHADOWS
 // The shadows of the view, at most 132 tiles of the shadow atlas, four cascades of the sun and 128 tiles of spot and point lights, which match `kMaxTiles` of the shadow planner of the renderer: the direction the camera looks along with the count of the cascades of the sun, the far distance of each cascade, the distance where the shadows of the sun end with the scale of their fade and of the blend between cascades, the size of a texel of the atlas with 1 when depth is reversed, and for each tile the matrix from the world to its place in the atlas and its depth, the size in meters of one of its texels, at one meter from the light for a perspective tile, with the biases of the light, the rectangle that keeps its lookups inside it, and its filter: 0 for the percentage-closer filter or 1 for the percentage-closer soft shadows, each with the size of the source of the light, or 2 or 3 for the variance or exponential variance filter with 1 over the range of a spot or point light, or 0 for a cascade, and the two numbers that turn a depth of the tile into a distance from the light.
@@ -157,11 +175,11 @@ float haylen_visibility_smith(float n_dot_l, float n_dot_v, float alpha) {
     return 0.5 / (view_term + light_term);
 }
 
-// The share of the light of a sky of one radiance around the surface that the reflection of GGX sends toward the eye, as a scale of the reflectance at normal incidence and a bias, by an analytic fit of the integral over the hemisphere across the roughness and the angle of the view.
+// The share of the light of a sky of one radiance around the surface that the reflection of GGX sends toward the eye, as a scale of the reflectance at normal incidence and a bias, from the integral over the hemisphere that the second layer of the table of the rectangle lights holds across the roughness and the angle of the view: the share that the reflection keeps and the share of it that Fresnel adds toward a grazing view.
 vec2 haylen_reflect_sky(float n_dot_v, float roughness) {
-    vec4 fit = roughness * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
-    float bias = min(fit.x * fit.x, exp2(-9.28 * n_dot_v)) * fit.x + fit.y;
-    return vec2(-1.04, 1.04) * bias + fit.zw;
+    vec2 cell = vec2(roughness, sqrt(1.0 - clamp(n_dot_v, 0.0, 1.0))) * 63.0;
+    vec2 shares = haylen_ltc_lookup(1, cell).xy;
+    return vec2(shares.x - shares.y, shares.y);
 }
 
 // The share of the reflection of the sky that the occlusion of a point leaves, narrower than the share of its diffuse light, since a smooth surface reflects the sky from one direction.
@@ -1086,6 +1104,16 @@ vec3 haylen_light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base
         }
     }
 
+    // The environment adds the illuminance of its ambient light and the light of its sky along the reflection, filtered at the roughness of the reflection, which the accumulation of the sky keeps as the illuminance of a sky of that radiance.
+    if (haylen_environment.x > 0.0 || haylen_environment.z > 0.0) {
+        ambient += haylen_environment_irradiance(n);
+        sky += haylen_environment_light(reflected, roughness) * kHaylenPi;
+#ifdef HAYLEN_EXTENSIONS
+        coat_sky += haylen_environment_light(coat_reflected, layers.clearcoat_roughness) * kHaylenPi;
+        behind += haylen_environment_irradiance(-n);
+#endif
+    }
+
 #ifdef HAYLEN_OCCLUSION
     occlusion *= mix(1.0, haylen_screen_shares.r, haylen_screen_light.x);
 #endif
@@ -1132,7 +1160,7 @@ vec3 haylen_light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base
 // The share of the half size of the view, from its edges inward, over which the light behind a transmissive surface turns from the copy of the light of the view to the light of the sky, so what bends out of the view never ends at a hard line.
 const float kHaylenTransmissionEdge = 0.1;
 
-// The light of the sky that comes from a direction, the radiance E / pi of the ambient and hemisphere lights of the view, which shows behind a transmissive surface where its light comes from outside the view.
+// The light of the sky that comes from a direction, the radiance E / pi of the ambient and hemisphere lights of the view with the sharp sky of its environment, which shows behind a transmissive surface where its light comes from outside the view.
 vec3 haylen_sky_light(vec3 direction) {
     vec3 sky = vec3(0.0);
     int count = int(haylen_light_counts.x + 0.5);
@@ -1145,7 +1173,7 @@ vec3 haylen_sky_light(vec3 direction) {
             sky += haylen_sky_color(index, direction);
         }
     }
-    return sky / kHaylenPi;
+    return sky / kHaylenPi + haylen_environment_light(direction, 0.0);
 }
 
 // Where the light that leaves the volume of a transmissive surface meets the scene, as a point, or as a direction with a w of 0: on the plane that faces the camera at the distance whose reciprocal the scene gives, inside the volume where the scene lies closer than the point where the light leaves, as the floor of a pool does, and along the light where nothing lies or the light runs away from the plane. The distance that the light crossed inside the volume comes back in `crossed`.

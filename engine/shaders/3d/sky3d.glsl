@@ -1,4 +1,4 @@
-// The sky queue of a 3D view, which draws behind its surfaces at the farthest depth, so only the pixels that no surface covers take it. The program `sky3d_image` shows the background image of the camera as light, fitted to the view, over the clear color.
+// The sky queue of a 3D view, which draws behind its surfaces at the farthest depth, so only the pixels that no surface covers take it. The program `sky3d_image` shows the background image of the camera as light, fitted to the view, over the clear color, and the program `sky3d_environment` shows the background of the environment of the view, its sky blurred by the roughness levels of its reflection cube.
 @include haylen/tone3d.glsl
 
 @vs sky3d_vs
@@ -53,4 +53,37 @@ void main() {
 }
 @end
 
+@fs sky3d_environment_fs
+// The matrix that takes a point of the image of the view in clip space, whose depth it sets to the near plane, to the point of the world of a camera that stands at the origin and turns as the view turns, the scale and offset that take a pixel of the view to that point, the settings: the factor of the light, which holds the intensity of the background and the exposure, 1 for a view of 8 bits, which keeps its light compressed, the mip level of the cube that gives the blur, and 1 for a view whose format holds no light below 0, and the cosine and the sine of the turn of the background around the up axis.
+layout(binding=0) uniform sky3d_environment_params {
+    mat4 to_world;
+    vec4 place;
+    vec4 settings;
+    vec4 turn;
+};
+layout(binding=0) uniform textureCube environment_cube;
+layout(binding=0) uniform sampler environment_sampler;
+
+out vec4 frag_color;
+
+@include_block haylen_gamut3d
+
+void main() {
+    vec2 point = gl_FragCoord.xy * place.xy + place.zw;
+    // The camera of the matrix stands at the origin, so the point on the near plane gives the direction of the pixel.
+    vec4 near = to_world * vec4(point, 1.0, 1.0);
+    vec3 direction = normalize(near.xyz / near.w);
+    vec3 turned = vec3(turn.x * direction.x + turn.y * direction.z, direction.y, -turn.y * direction.x + turn.x * direction.z);
+    vec3 light = textureLod(samplerCube(environment_cube, environment_sampler), turned, settings.z).rgb * settings.x;
+    if (settings.w > 0.5) {
+        light = haylen_fit_gamut(light, vec3(0.2126, 0.7152, 0.0722));
+    }
+    if (settings.y > 0.5) {
+        light = light / (1.0 + light);
+    }
+    frag_color = vec4(light, 1.0);
+}
+@end
+
 @program sky3d_image sky3d_vs sky3d_image_fs
+@program sky3d_environment sky3d_vs sky3d_environment_fs

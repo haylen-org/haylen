@@ -334,6 +334,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/graphics/Deformations3D.cpp
   src/3d/graphics/DepthOfField3D.cpp
   src/3d/graphics/Denoiser3D.cpp
+  src/3d/graphics/EnvironmentBaker3D.cpp
   src/3d/graphics/Features3D.cpp
   src/3d/graphics/FlyControl3D.cpp
   src/3d/graphics/FollowControl3D.cpp
@@ -391,6 +392,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/graphics/Wind3D.cpp
   src/3d/graphics/XrControllers3D.cpp
   src/3d/graphics/XrHands3D.cpp
+  src/3d/lighting/Environment3D.cpp
   src/3d/navigation/AreaFilter.cpp
   src/3d/navigation/Crowd3D.cpp
   src/3d/navigation/CrowdState.cpp
@@ -1532,6 +1534,7 @@ haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/contact3d.glsl")
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/reflection3d.glsl")
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/history3d.glsl")
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/sky3d.glsl")
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/environment3d.glsl")
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/taa3d.glsl")
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/fxaa3d.glsl")
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/smaa3d.glsl")

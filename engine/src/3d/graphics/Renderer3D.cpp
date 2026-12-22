@@ -26,6 +26,7 @@
 #include "3d/graphics/AnchorProbes3D.hpp"
 #include "3d/graphics/DebugLines3D.hpp"
 #include "3d/graphics/Deformations3D.hpp"
+#include "3d/graphics/EnvironmentBaker3D.hpp"
 #include "3d/graphics/LightClusters3D.hpp"
 #include "3d/graphics/OcclusionVolume3D.hpp"
 #include "3d/graphics/Outline3D.hpp"
@@ -222,7 +223,7 @@ struct Renderer3D::State {
         Stream shadowStream{};
     };
 
-    // The lights block of the mesh program, laid out under the std140 rules: the position of the camera with the exposure of the view, the count of the lights without a position, which come first, and of those with one, the row of the view matrix that gives the depth of a point along the camera, the settings of logarithmic depth, the numbers that give the distance of a fragment from its position with logarithmic depth, the settings of the clusters of the lights, and 1 in the first number of the row of the screen when the effects of the view write the ambient occlusion. The third number of the counts is 1 for a view of 8 bits, which keeps its light compressed, and the fourth is 1 for a view whose format holds no light below 0, whose surfaces bring their light into the gamut of sRGB before they write it.
+    // The lights block of the mesh program, laid out under the std140 rules: the position of the camera with the exposure of the view, the count of the lights without a position, which come first, and of those with one, the row of the view matrix that gives the depth of a point along the camera, the settings of logarithmic depth, the numbers that give the distance of a fragment from its position with logarithmic depth, the settings of the clusters of the lights, 1 in the first number of the row of the screen when the effects of the view write the ambient occlusion, and the environment of the view: its reflection intensity, the count of the mip levels of its reflection cube less 1 and 1 when it gives ambient light, with the nine spherical harmonics of the illuminance of its ambient light. The third number of the counts is 1 for a view of 8 bits, which keeps its light compressed, and the fourth is 1 for a view whose format holds no light below 0, whose surfaces bring their light into the gamut of sRGB before they write it.
     struct LightsBlock {
         std::array<float, 4> eye{};
         std::array<float, 4> counts{};
@@ -232,6 +233,8 @@ struct Renderer3D::State {
         std::array<float, 4> clusterTiles{};
         std::array<float, 4> clusterSlices{};
         std::array<float, 4> screen{};
+        std::array<float, 4> environment{};
+        std::array<std::array<float, 4>, 9> irradiance{};
 
         [[nodiscard]] bool operator==(const LightsBlock&) const noexcept = default;
     };
@@ -483,6 +486,7 @@ struct Renderer3D::State {
         Stream stream;
         std::vector<LightCandidate> lightCandidates;
         LightsBlock lights;
+        std::optional<EnvironmentBaker3D::Bake> environment;
         std::vector<LightClusters3D::Light> clusterLights;
         LightClusters3D clusters;
         graphics::Buffer lightsBuffer;
@@ -790,6 +794,13 @@ struct Renderer3D::State {
         std::array<float, 4> farDepth{};
     };
 
+    struct SkyEnvironmentBlock {
+        std::array<float, 16> toWorld{};
+        std::array<float, 4> place{};
+        std::array<float, 4> settings{};
+        std::array<float, 4> turn{};
+    };
+
     // The blocks of the passes of the automatic exposure, whose numbers `exposure3d.glsl` describes.
     struct LuminanceBlock {
         std::array<float, 4> settings{};
@@ -867,6 +878,9 @@ struct Renderer3D::State {
 
     // The slot of the atlas again, whose depths the percentage-closer soft shadows read one by one, past the depth of the view that soft surfaces read. The sampler of single texels serves the light of the screen, those depths and the transmittance map, and the sampler that blends texels serves the moments.
     static constexpr std::size_t kShadowDepthsSlot = 15;
+
+    // The slot of the reflection cube of the environment of the view, which the lit surfaces read through the sampler that blends texels and levels.
+    static constexpr std::size_t kEnvironmentSlot = 16;
     static constexpr std::size_t kNearestSamplerSlot = 8;
     static constexpr std::size_t kLinearSamplerSlot = 9;
 
@@ -1253,6 +1267,8 @@ struct Renderer3D::State {
     void prepareScaleShader();
     void prepareBlackTexel();
     void drawBackground(const View& view);
+    void drawEnvironmentBackground(const View& view);
+    void findEnvironment(View& view, const RenderWorld3D& world, const Camera3D& camera);
     [[nodiscard]] static std::array<float, 4> getBackgroundFit(const Camera3D::Background& background, float viewAspect) noexcept;
     void runEffects(View& view);
     void keepLight(const View& view);
@@ -1263,7 +1279,7 @@ struct Renderer3D::State {
     [[nodiscard]] VertexInputs getVertexInputs(const graphics::Shader& shader, std::string_view program, const Mesh3D& mesh) const;
     [[nodiscard]] gpu::Device::Pipeline getMeshPipeline(const graphics::Shader& shader, const MeshState& meshState, std::uint64_t bits, const Mesh3D& mesh, const View& view);
     [[nodiscard]] gpu::Device::Pipeline getSurfacePipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, const View* prepass, bool adds);
-    [[nodiscard]] gpu::Device::Pipeline getSkyPipeline(int samples, gpu::Device::PixelFormat format);
+    [[nodiscard]] gpu::Device::Pipeline getSkyPipeline(int samples, gpu::Device::PixelFormat format, bool environment);
     [[nodiscard]] bool drawsLight(gpu::Device::PixelFormat format) const noexcept;
     [[nodiscard]] gpu::Device::PixelFormat chooseFormat(const Camera3D& camera) const;
     [[nodiscard]] bool drawsSamples(int samples, gpu::Device::PixelFormat format) const noexcept;
@@ -1404,9 +1420,11 @@ struct Renderer3D::State {
     std::vector<graphics::RenderTarget> depthTargets;
     std::size_t shadowsHeld = 0;
     AnchorProbes3D anchors;
+    EnvironmentBaker3D environments;
+    bool environmentsNoted = false;
 };
 
-Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, std::uint32_t budget) : device(graphics), jobs(workers), composer(frames), shaders(packages), lightBudget(budget), planner(DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, drawsMoments(graphics.getGpu().getCapabilities()), drawsTransmittance(graphics.getGpu().getCapabilities())), shadowCache(planner), anchors(graphics) {
+Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, std::uint32_t budget) : device(graphics), jobs(workers), composer(frames), shaders(packages), lightBudget(budget), planner(DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, drawsMoments(graphics.getGpu().getCapabilities()), drawsTransmittance(graphics.getGpu().getCapabilities())), shadowCache(planner), anchors(graphics), environments(graphics, frames, packages) {
     const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
     depth = DepthConvention3D::of(capabilities);
 
@@ -2252,7 +2270,7 @@ void Renderer3D::State::loadLtcTable() {
         ltcBuffer = device.createBuffer(std::as_bytes(std::span(ltcCells)), {.usage = {.storage = true}, .update = gpu::Device::BufferUpdate::Immutable, .label = "haylen-ltc3d-table"});
     }
 
-    linearSampler = device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
+    linearSampler = device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = true});
 }
 
 // The screen covers the visible area of the frame, and a capture its whole image.
@@ -3378,6 +3396,13 @@ void Renderer3D::State::writeLights(View& view, std::size_t taken) const {
 
     const bool occludes = (static_cast<std::uint8_t>(view.outputs.occlusion) & static_cast<std::uint8_t>(gpu::Device::ColorMask::Red)) != 0;
     block.screen = {occludes ? 1.0F : 0.0F, 0.0F, 0.0F, 0.0F};
+    block.environment = {};
+    block.irradiance = {};
+    if (view.environment) {
+        const EnvironmentBaker3D::Bake& bake = *view.environment;
+        block.environment = {bake.reflectionIntensity, static_cast<float>(bake.levels - 1), bake.ambient ? 1.0F : 0.0F, 0.0F};
+        block.irradiance = bake.irradiance;
+    }
     buildClusters(view, globals, taken);
 }
 
@@ -5065,7 +5090,7 @@ void Renderer3D::State::drawView(const View& view) {
     const std::size_t overlays = weighing ? findOverlays(view) : view.draws.size();
     const std::size_t lastPass = weighing ? view.draws.size() : findLastPass(view, 0, overlays, DrawPass::View);
     Applied applied;
-    bool skyDrawn = view.camera.clear != Camera3D::Clear::Image;
+    bool skyDrawn = view.camera.clear != Camera3D::Clear::Image && view.camera.clear != Camera3D::Clear::Environment;
     DrawPass current = DrawPass::View;
     bool addedCleared = false;
     for (std::size_t index = 0; index < overlays; ++index) {
@@ -5245,7 +5270,7 @@ void Renderer3D::State::beginBlendedPass(const View& view, DrawPass pass, bool c
 // The color of the pass of a view: cleared as the camera says in its first pass and kept in the passes after it, and with several samples, kept for the passes after it, and resolved into the image of the view at the end of its last pass or of a pass that the copy of its light reads, unless a pass of its own resolves them.
 gpu::Device::ColorAttachment Renderer3D::State::getViewColor(const View& view, bool first, bool last, bool resolves) const {
     const Camera3D::Clear clear = view.camera.clear;
-    const bool clearsColor = clear == Camera3D::Clear::Color || clear == Camera3D::Clear::Image;
+    const bool clearsColor = clear == Camera3D::Clear::Color || clear == Camera3D::Clear::Image || clear == Camera3D::Clear::Environment;
     const math::Color background = clearsColor ? getClearLight(view) : math::Color::transparent();
     gpu::Device::ColorAttachment color{.image = view.target.getColorAttachment(0), .load = first && clear != Camera3D::Clear::None ? gpu::Device::Load::Clear : gpu::Device::Load::Keep, .clear = background};
     if (view.samples > 1 && !view.weighted && (last || resolves)) {
@@ -5566,6 +5591,7 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Me
 
     if ((bits & kLitBit) != 0) {
         bindings.samplers[kLinearSamplerSlot] = linearSampler;
+        bindings.textures[kEnvironmentSlot] = view.environment ? view.environment->cube : device.getWhiteTexture(gpu::Device::TextureType::Cube).getResource()->getImage();
     }
 
     const Material3D::Options& options = material.getOptions();
@@ -5814,11 +5840,18 @@ gpu::Device::Pipeline Renderer3D::State::getCasterPipeline(const graphics::Shade
     return keepPipeline(shader, key, program, std::move(made));
 }
 
-// The background image covers the pixels of the view that no opaque or masked surface covers, at the farthest depth, fitted to the aspect of its projection, and draws over the clear color by its alpha.
+// The background image covers the pixels of the view that no opaque or masked surface covers, at the farthest depth, fitted to the aspect of its projection, and draws over the clear color by its alpha. The background of the environment covers them the same way, and a view whose device bakes no environment keeps the clear color there.
 void Renderer3D::State::drawBackground(const View& view) {
     if (!skyShader) {
         skyShader = shaders.get("sky3d");
         skyShader->prepare(device);
+    }
+
+    if (view.camera.clear == Camera3D::Clear::Environment) {
+        if (view.environment) {
+            drawEnvironmentBackground(view);
+        }
+        return;
     }
 
     gpu::Device& gpu = device.getGpu();
@@ -5839,7 +5872,7 @@ void Renderer3D::State::drawBackground(const View& view) {
     };
     const SkyDepthBlock far{.farDepth = {depth.reversedDepth ? 0.0F : 1.0F, 0.0F, 0.0F, 0.0F}};
 
-    gpu.applyPipeline(getSkyPipeline(view.samples, view.format));
+    gpu.applyPipeline(getSkyPipeline(view.samples, view.format, false));
     gpu::Device::Bindings bindings;
     bindTexture(bindings, 0, background.image);
     gpu.applyBindings(bindings);
@@ -5848,6 +5881,63 @@ void Renderer3D::State::drawBackground(const View& view) {
     gpu.draw(0, 3, 1);
     ++stats.drawCalls;
     ++stats.pipelineChanges;
+}
+
+// The background of the environment looks along the direction of each pixel of the whole image that the view draws a part of, through the projection and the turn of the view without its position, into the reflection cube at the level of its blur, turned by its own rotation and lit by its own intensity.
+void Renderer3D::State::drawEnvironmentBackground(const View& view) {
+    gpu::Device& gpu = device.getGpu();
+    const lighting3d::Environment3D::Options& options = (view.camera.environment ? *view.camera.environment : *view.world->getEnvironment()).getOptions();
+    const lighting3d::Environment3D::Background& background = options.background;
+    const EnvironmentBaker3D::Bake& bake = *view.environment;
+
+    math::Mat4 turn = view.viewMatrix;
+    turn.values[12] = 0.0F;
+    turn.values[13] = 0.0F;
+    turn.values[14] = 0.0F;
+    const float nearDepth = depth.reversedDepth ? 1.0F : depth.depthRange == math::Mat4::DepthRange::ZeroToOne ? 0.0F : -1.0F;
+    math::Mat4 nearPlane = math::Mat4::identity();
+    nearPlane.values[10] = nearDepth;
+    const math::Mat4 toWorld = (view.projection * turn).getInverse() * nearPlane;
+
+    const auto tileWidth = static_cast<float>(view.tile.width);
+    const auto tileHeight = static_cast<float>(view.tile.height);
+    SkyEnvironmentBlock block{
+        .place = {2.0F / tileWidth, -2.0F / tileHeight, 2.0F * static_cast<float>(view.tile.x) / tileWidth - 1.0F, 1.0F - 2.0F * static_cast<float>(view.tile.y) / tileHeight},
+        .settings = {background.intensity * view.exposure, view.compresses ? 1.0F : 0.0F, background.blur * static_cast<float>(bake.levels - 1), view.unsignedLight ? 1.0F : 0.0F},
+        .turn = {std::cos(background.rotation), -std::sin(background.rotation), 0.0F, 0.0F},
+    };
+    std::ranges::copy(toWorld.values, block.toWorld.begin());
+    const SkyDepthBlock far{.farDepth = {depth.reversedDepth ? 0.0F : 1.0F, 0.0F, 0.0F, 0.0F}};
+
+    gpu.applyPipeline(getSkyPipeline(view.samples, view.format, true));
+    gpu::Device::Bindings bindings;
+    bindings.textures[0] = bake.cube;
+    bindings.samplers[0] = linearSampler;
+    gpu.applyBindings(bindings);
+    gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&far, 1)));
+    gpu.applyUniforms(kOutputBlock, std::as_bytes(std::span(&block, 1)));
+    gpu.draw(0, 3, 1);
+    ++stats.drawCalls;
+    ++stats.pipelineChanges;
+}
+
+// The camera names the environment of the view, or else its world does, and the view takes the bake of that environment. A device that bakes no environments draws the view without one, which the log says once.
+void Renderer3D::State::findEnvironment(View& view, const RenderWorld3D& world, const Camera3D& camera) {
+    const std::optional<lighting3d::Environment3D>& environment = camera.environment ? camera.environment : world.getEnvironment();
+    if (!environment) {
+        if (camera.clear == Camera3D::Clear::Environment) {
+            throw std::invalid_argument("A 3D camera that clears to the environment needs an environment, of its own or of the world it draws. Give the camera or the world an environment, or clear to a color.");
+        }
+
+        view.environment.reset();
+        return;
+    }
+
+    view.environment = environments.request(*environment, frame);
+    if (!view.environment && !environmentsNoted) {
+        environmentsNoted = true;
+        core::Log::info("This device draws, filters or makes the mip levels of no images of half floats, so 3D views draw without their environments: no sky light, reflections or background of the environment.");
+    }
 }
 
 // The scale and offset of the texture coordinates of the image across the view: the image fills the view when stretched, fills its longer side and loses the edges of the other when it covers, and fills its shorter side with bars along the other when the view contains it.
@@ -5868,9 +5958,9 @@ std::array<float, 4> Renderer3D::State::getBackgroundFit(const Camera3D::Backgro
     return {scale, 1.0F, (1.0F - scale) * 0.5F, 0.0F};
 }
 
-// The pipelines of the background image live with the sky program, one for each count of samples and format, and pass only at the farthest depth, which they do not write.
-gpu::Device::Pipeline Renderer3D::State::getSkyPipeline(int samples, gpu::Device::PixelFormat format) {
-    const std::uint64_t key = static_cast<std::uint64_t>(samples) | (static_cast<std::uint64_t>(format) << 8U);
+// The pipelines of the background image and of the background of the environment live with the sky program, one for each program, count of samples and format, and pass only at the farthest depth, which they do not write.
+gpu::Device::Pipeline Renderer3D::State::getSkyPipeline(int samples, gpu::Device::PixelFormat format, bool environment) {
+    const std::uint64_t key = static_cast<std::uint64_t>(samples) | (static_cast<std::uint64_t>(format) << 8U) | (environment ? 1ULL << 16U : 0U);
     if (const gpu::Device::Pipeline found = skyShader->findPipeline(key); found.isValid()) {
         return found;
     }
@@ -5879,7 +5969,7 @@ gpu::Device::Pipeline Renderer3D::State::getSkyPipeline(int samples, gpu::Device
     gpu::Device::ColorTarget color{.format = format};
     color.blend = {.enabled = true, .sourceColor = Factor::One, .destinationColor = Factor::OneMinusSourceAlpha, .sourceAlpha = Factor::One, .destinationAlpha = Factor::OneMinusSourceAlpha};
     const gpu::Device::DepthStencil depthStencil{.format = depthFormat, .depthCompare = depth.reversedDepth ? gpu::Device::CompareFunction::GreaterEqual : gpu::Device::CompareFunction::LessEqual, .depthWrite = false};
-    const graphics::Shader::Program& program = skyShader->getProgram(device, "sky3d_image");
+    const graphics::Shader::Program& program = skyShader->getProgram(device, environment ? "sky3d_environment" : "sky3d_image");
     graphics::GpuObject<gpu::Device::Pipeline> made = device.own(device.getGpu().makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .depthStencil = depthStencil, .sampleCount = samples, .label = "haylen-sky3d"}));
     return skyShader->keepPipeline(key, std::move(made));
 }
@@ -5938,6 +6028,7 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     view.world = world;
     view.camera = camera;
     view.camera.position = sight.position;
+    findEnvironment(view, *world, camera);
     view.area = sight.area;
     view.scissor = camera.scissor ? placePart(*camera.scissor, destination).intersection(sight.area) : sight.area;
     view.channels = sight.channels;
@@ -6665,6 +6756,10 @@ bool Renderer3D::isReadingShaders() const noexcept {
     return state->waitedForShaders;
 }
 
+bool Renderer3D::isBakingEnvironments() const noexcept {
+    return state->environments.isWaiting(state->frame);
+}
+
 void Renderer3D::addAnchor(const std::shared_ptr<Anchor3D>& anchor) {
     if (!anchor) {
         throw std::invalid_argument("The 3D renderer needs an anchor to measure.");
@@ -7051,6 +7146,7 @@ void Renderer3D::beginFrame(graphics::FrameComposer&) {
     state->localDrawn = false;
     state->stats = {};
     ++state->frame;
+    state->environments.endFrame(state->frame);
 }
 
 void Renderer3D::closeEntry() {}
@@ -7208,6 +7304,7 @@ void Renderer3D::renderOffscreen(graphics::FrameComposer&, std::size_t entry) {
     }
 
     State::View& view = state->views[entry];
+    state->environments.bake(state->frame);
     state->drawShadows(view);
     state->drawSurfaces(view);
     if (view.anchorCamera != nullptr) {
@@ -7349,7 +7446,7 @@ void Renderer3D::composite(graphics::FrameComposer&, std::size_t entry, const gr
     gpu::Device& gpu = current.device.getGpu();
     gpu.applyViewport(view.area);
     gpu.applyScissor(clip);
-    const bool clearsColor = view.camera.clear == Camera3D::Clear::Color || view.camera.clear == Camera3D::Clear::Image;
+    const bool clearsColor = view.camera.clear == Camera3D::Clear::Color || view.camera.clear == Camera3D::Clear::Image || view.camera.clear == Camera3D::Clear::Environment;
     const gpu::SurfaceTurn::Matrix turned = gpu::SurfaceTurn::turnClip(State::kIdentity, gpu.getPassTurns());
     const State::TurnBlock turn{.turn = {turned[0], turned[1], turned[4], turned[5]}};
     if (view.displays) {

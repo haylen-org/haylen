@@ -133,7 +133,7 @@ vec4 haylen_caster_moments(vec3 world_position, float depth_written) {
 @end
 
 @block haylen_view_lights3d
-// The header of the lights of the view: the position of the camera and the exposure of the view, the count of the lights without a position, which come first, and of those with one, with 1 in its third number for a view of 8 bits, the row of the view matrix that gives the depth of a point along the camera, the logarithmic depth of the view, 1 over its near distance, 1 over the base 2 logarithm of its far distance over its near one, and 1 when depth is reversed, the numbers that give the distance of a fragment from its position with logarithmic depth, the clusters of the lights with a position, the size of a tile in pixels, and their near distance, the scale of their slices and their far distance, and 1 in its first number when the effects of the view write the ambient occlusion into the occlusion image.
+// The header of the lights of the view: the position of the camera and the exposure of the view, the count of the lights without a position, which come first, and of those with one, with 1 in its third number for a view of 8 bits, the row of the view matrix that gives the depth of a point along the camera, the logarithmic depth of the view, 1 over its near distance, 1 over the base 2 logarithm of its far distance over its near one, and 1 when depth is reversed, the numbers that give the distance of a fragment from its position with logarithmic depth, the clusters of the lights with a position, the size of a tile in pixels, and their near distance, the scale of their slices and their far distance, and 1 in its first number when the effects of the view write the ambient occlusion into the occlusion image, the environment of the view, its reflection intensity, the count of the mip levels of its reflection cube less 1 and 1 when it gives ambient light, and the nine spherical harmonics of the illuminance of its ambient light, times the ambient intensity.
 #ifndef HAYLEN_CASTER
 layout(binding=3) uniform haylen_surface_lights {
     vec4 haylen_eye;
@@ -144,6 +144,8 @@ layout(binding=3) uniform haylen_surface_lights {
     vec4 haylen_cluster_tiles;
     vec4 haylen_cluster_slices;
     vec4 haylen_screen_light;
+    vec4 haylen_environment;
+    vec4 haylen_irradiance[9];
 };
 
 // The light of a point as the image of the view keeps it: times the exposure of the view, brought into the gamut of sRGB with its hue kept for a view whose format holds no light below 0, such as a color of a texture of Display P3, and compressed as x / (1 + x) for a view of 8 bits, which its output expands, so light above white survives the bytes of its image. The stage pastes `haylen_gamut3d` of `haylen/tone3d.glsl` before it.

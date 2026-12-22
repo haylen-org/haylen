@@ -92,8 +92,8 @@ class Renderer3D final : public graphics::FrameSource {
     // The most occluders of its world that one view tests its instances against, those that cover the most of its sight.
     static constexpr std::size_t kMaxViewOccluders = 8;
 
-    // The header of the lights of one view that its programs read, which the GPU takes again only in a frame that changes it: the camera, the counts, the depth, the distance of a fragment of logarithmic depth, the settings of the clusters and the shares of the light of the screen in eight rows of four numbers.
-    static constexpr std::size_t kLightsBlockSize = 8 * 16;
+    // The header of the lights of one view that its programs read, which the GPU takes again only in a frame that changes it: the camera, the counts, the depth, the distance of a fragment of logarithmic depth, the settings of the clusters, the shares of the light of the screen, the settings of the environment and the nine spherical harmonics of its ambient light in eighteen rows of four numbers.
+    static constexpr std::size_t kLightsBlockSize = 18 * 16;
 
     // The record of each light that the view takes, four rows of four numbers, which the GPU takes again with the header.
     static constexpr std::size_t kLightRecordSize = 4 * 16;
@@ -193,6 +193,9 @@ class Renderer3D final : public graphics::FrameSource {
 
     // Whether a view or a capture of the frame waited for the shader packages of 3D, which start reading on the I/O pool at the first view, group, capture or anchor and keep the views and the captures from drawing until they finished, so no frame waits for a read. The 3D plugin marks such a frame incomplete, so the splash screen stays and an app that redraws on change keeps drawing.
     [[nodiscard]] bool isReadingShaders() const noexcept;
+
+    // Whether a view of the frame drew an environment whose first bake waits for the GPU to hand back the harmonics of its ambient light, which takes a few frames. The 3D plugin marks such a frame incomplete and asks for the next one, so the splash screen stays until the light of the environment is whole.
+    [[nodiscard]] bool isBakingEnvironments() const noexcept;
 
     // Measures how much of the anchor the first view of its camera sees in each frame, from the depth of its G-buffer, which the view then draws in the frames that measure, and hands the share to the anchor a frame or more later. A view measures only when its camera, its world or the point of an anchor changed since it last measured, so a frame that changes nothing measures nothing. The renderer holds the anchor while anything else owns it, and adding it twice changes nothing. Throws `std::invalid_argument` without an anchor.
     void addAnchor(const std::shared_ptr<Anchor3D>& anchor);

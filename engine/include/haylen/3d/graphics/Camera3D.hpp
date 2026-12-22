@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "haylen/3d/graphics/PostSettings3D.hpp"
+#include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/audio/Listener.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/gpu/Device.hpp"
@@ -60,10 +61,11 @@ class Camera3D final {
         Horizontal,
     };
 
-    // What the view holds before it draws: the clear color and the farthest depth, the clear color with the background image over it where no surface lies, the farthest depth over what the destination holds, or what the view drew last.
+    // What the view holds before it draws: the clear color and the farthest depth, the clear color with the background image over it where no surface lies, the background of the environment of the view where no surface lies, the farthest depth over what the destination holds, or what the view drew last.
     enum class Clear : std::uint8_t {
         Color,
         Image,
+        Environment,
         Depth,
         None,
     };
@@ -281,6 +283,9 @@ class Camera3D final {
     math::Color clearColor = math::Color::black();
     Background background{};
 
+    // The environment of the view, which takes the place of the environment of its world for the light, the reflections and the background of what it draws, such as a studio around a product that one camera shows apart from the sky of the scene.
+    std::optional<lighting3d::Environment3D> environment{};
+
     // Whether the view draws the depth of its opaque surfaces before it lights them, so each pixel lights only the surface in front, which pays where many lit surfaces cover each other on a GPU that shades every surface it draws, and costs a second draw of every opaque surface on a GPU that hides what lies behind by itself, as the GPUs of phones and of Apple do.
     bool depthPrepass = false;
 
@@ -435,7 +440,7 @@ template <> struct EnumNames<haylen::graphics3d::Camera3D::AgxLook> : EnumTable<
 };
 
 template <> struct EnumNames<haylen::graphics3d::Camera3D::Clear> : EnumTable<haylen::graphics3d::Camera3D::Clear> {
-    static constexpr std::array<Entry, 4> kNames{{{"color", Value::Color}, {"image", Value::Image}, {"depth", Value::Depth}, {"none", Value::None}}};
+    static constexpr std::array<Entry, 5> kNames{{{"color", Value::Color}, {"image", Value::Image}, {"environment", Value::Environment}, {"depth", Value::Depth}, {"none", Value::None}}};
 };
 
 template <> struct EnumNames<haylen::graphics3d::Camera3D::Transparency> : EnumTable<haylen::graphics3d::Camera3D::Transparency> {

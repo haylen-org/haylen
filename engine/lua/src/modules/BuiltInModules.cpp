@@ -26,6 +26,7 @@
 #include "modules/InputModule.hpp"
 #include "modules/JobsModule.hpp"
 #include "modules/Lighting2DModule.hpp"
+#include "modules/Lighting3DModule.hpp"
 #include "modules/LocalizationModule.hpp"
 #include "modules/LogModule.hpp"
 #include "modules/MathModule.hpp"
@@ -98,6 +99,7 @@ void BuiltInModules::registerAll(Modules& modules) {
     modules.add(std::make_unique<VideoModule>());
     modules.add(std::make_unique<TiledModule>());
     modules.add(std::make_unique<GltfModule>());
+    modules.add(std::make_unique<Lighting3DModule>());
     modules.add(std::make_unique<Graphics3DModule>());
     modules.add(std::make_unique<Animation3DModule>());
     modules.add(std::make_unique<NodesModule>());

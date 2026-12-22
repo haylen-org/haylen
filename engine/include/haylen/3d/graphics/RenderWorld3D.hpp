@@ -16,6 +16,7 @@
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshInstance3D.hpp"
 #include "haylen/3d/graphics/OccluderInstance3D.hpp"
+#include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Mat4.hpp"
@@ -356,6 +357,14 @@ class RenderWorld3D final {
         return timeScale;
     }
 
+    // The environment of the world, whose sky lights and reflects in its lit surfaces and shows behind the views whose cameras clear to the environment, unless a camera names an environment of its own. A world without one takes the light of its ambient and hemisphere lights alone.
+    void setEnvironment(std::optional<lighting3d::Environment3D> value) noexcept {
+        environment = std::move(value);
+    }
+    [[nodiscard]] const std::optional<lighting3d::Environment3D>& getEnvironment() const noexcept {
+        return environment;
+    }
+
     // Moves the time of the world by the seconds times its time scale, which the renderer does once for each frame that draws the world.
     void advanceTime(double seconds) noexcept;
 
@@ -479,6 +488,7 @@ class RenderWorld3D final {
 
     double time = 0.0;
     float timeScale = 1.0F;
+    std::optional<lighting3d::Environment3D> environment{};
 };
 
 } // namespace haylen::graphics3d

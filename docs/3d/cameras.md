@@ -182,6 +182,7 @@ The property `clear` says what the view holds before it draws:
 | --- | --- |
 | `color` | Clears to `clearColor` and to the farthest depth. The default. |
 | `image` | Clears like `color` and then shows the image of `background` where no opaque or masked surface lies, behind the blended surfaces. |
+| `environment` | Clears like `color` and then shows the background of the environment of the camera, or of its world, where no opaque or masked surface lies, behind the blended surfaces, as the [lighting guide](lighting.md#backgrounds) explains. |
 | `depth` | Keeps the colors that the destination holds and clears only the depth, so the view draws over what lies under it, such as a weapon over the world. Its surfaces cover what lies under it by their alpha, and the light of additive surfaces and of glows adds to it, as [views over 2D](rendering.md#views-and-2d-canvases) describe. |
 | `none` | Keeps the colors and the depth that the view drew last. |
 

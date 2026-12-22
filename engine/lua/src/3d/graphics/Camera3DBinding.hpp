@@ -71,6 +71,9 @@ class Camera3DBinding final {
     [[nodiscard]] static haylen::graphics3d::Camera3D::PostMask readPostMask(lua_State* L, int index, const std::string& name);
     static void pushPostEffect(lua_State* L, const haylen::graphics3d::Camera3D::PostEffect& effect);
     static int eyeProjectionMatrix(lua_State* L);
+    // The environment of the camera, which reads `nil` for a camera that takes the environment of its world and takes it away when set to `nil`.
+    static int getEnvironment(lua_State* L);
+    static int setEnvironment(lua_State* L);
     static int getScissor(lua_State* L);
     static int setScissor(lua_State* L);
     static int getAntialiasing(lua_State* L);

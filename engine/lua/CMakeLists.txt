@@ -114,6 +114,7 @@ set(HAYLEN_LUA_SOURCES
   src/3d/graphics/ViewGizmo3DBinding.cpp
   src/3d/graphics/XrControllers3DBinding.cpp
   src/3d/graphics/XrHands3DBinding.cpp
+  src/3d/lighting/Environment3DBinding.cpp
   src/3d/navigation/AgentBinding.cpp
   src/3d/navigation/CrowdBinding.cpp
   src/3d/navigation/GeometryBinding.cpp
@@ -297,6 +298,7 @@ set(HAYLEN_LUA_SOURCES
   src/modules/InputModule.cpp
   src/modules/JobsModule.cpp
   src/modules/Lighting2DModule.cpp
+  src/modules/Lighting3DModule.cpp
   src/modules/LocalizationModule.cpp
   src/modules/LogModule.cpp
   src/modules/MathModule.cpp

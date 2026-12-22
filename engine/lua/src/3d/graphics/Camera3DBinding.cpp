@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+#include "3d/lighting/Environment3DBinding.hpp"
 #include "haylen/3d/graphics/DepthConvention3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
@@ -168,6 +169,23 @@ int Camera3DBinding::setScreen(lua_State* L) {
     fields.read("upperLeft", screen.upperLeft);
     screen.check();
     camera.screen = screen;
+    return 0;
+}
+
+int Camera3DBinding::getEnvironment(lua_State* L) {
+    const std::optional<haylen::lighting3d::Environment3D>& environment = lua::Userdata::check<Camera3D>(L, 1).environment;
+    if (!environment) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    lua::Stack::push(L, *environment);
+    return 1;
+}
+
+int Camera3DBinding::setEnvironment(lua_State* L) {
+    Camera3D& camera = lua::Userdata::check<Camera3D>(L, 1);
+    camera.environment = lua_isnil(L, 3) ? std::nullopt : std::optional(lua::Stack::read<haylen::lighting3d::Environment3D>(L, 3));
     return 0;
 }
 
@@ -682,7 +700,7 @@ int Camera3DBinding::ray(lua_State* L) {
 }
 
 void Camera3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<Camera3D>(L).field<&Camera3D::position>("position").field<&Camera3D::rotation>("rotation").field<&Camera3D::projection>("projection").checkedField<&Camera3D::fieldOfView, &Camera3D::checkFieldOfView>("fieldOfView").field<&Camera3D::fovAxis>("fovAxis").checkedField<&Camera3D::orthographicSize, &Camera3D::checkOrthographicSize>("orthographicSize").property("edges", &getEdges, &lua::Binding::native<&setEdges>).field<&Camera3D::nearPlane>("nearPlane").field<&Camera3D::farPlane>("farPlane").field<&Camera3D::logarithmicDepth>("logarithmicDepth").property("physical", &getPhysical, &lua::Binding::native<&setPhysical>).checkedField<&Camera3D::exposure, &Camera3D::checkExposure>("exposure").property("autoExposure", &getAutoExposure, &lua::Binding::native<&setAutoExposure>).property("post", &lua::Binding::native<&getPost>, &lua::Binding::native<&setPost>).field<&Camera3D::obliquePlane>("obliquePlane").checkedField<&Camera3D::viewport, &Camera3D::checkPart>("viewport").property("scissor", &getScissor, &lua::Binding::native<&setScissor>).field<&Camera3D::layers>("layers").field<&Camera3D::clear>("clear").field<&Camera3D::clearColor>("clearColor").property("background", &getBackground, &lua::Binding::native<&setBackground>).field<&Camera3D::depthPrepass>("depthPrepass").field<&Camera3D::transparency>("transparency").field<&Camera3D::jitter>("jitter").property("antialiasing", &getAntialiasing, &lua::Binding::native<&setAntialiasing>).property("samples", &getSamples, &lua::Binding::native<&setSamples>).checkedField<&Camera3D::resolutionScale, &Camera3D::checkResolutionScale>("resolutionScale").property("colorFormat", &getColorFormat, &lua::Binding::native<&setColorFormat>).field<&Camera3D::outputColorSpace>("outputColorSpace").property("screen", &getScreen, &lua::Binding::native<&setScreen>).property("stereo", &getStereo, &lua::Binding::native<&setStereo>).field<&Camera3D::effects>("effects").property("forward", &lua::Binding::method<&Camera3D::getForward>).property("right", &lua::Binding::method<&Camera3D::getRight>).property("up", &lua::Binding::method<&Camera3D::getUp>).property("worldMatrix", &lua::Binding::method<&Camera3D::getWorldMatrix>).property("viewMatrix", &lua::Binding::method<&Camera3D::getViewMatrix>).method<&Camera3D::getAudioListener>("audioListener").method<&Camera3D::getVerticalFieldOfView>("verticalFieldOfView").method<&Camera3D::getAppliedExposure>("appliedExposure").function("ev100", &lua::Binding::native<&ev100>).method<&Camera3D::getEyePosition>("eyePosition").method<&Camera3D::getEyeViewMatrix>("eyeViewMatrix").function("eyeProjectionMatrix", &lua::Binding::native<&eyeProjectionMatrix>).method<&Camera3D::cut>("cut").function("lookAt", &lua::Binding::native<&lookAt>).function("projectionMatrix", &lua::Binding::native<&projectionMatrix>).function("viewArea", &lua::Binding::native<&viewArea>).function("project", &lua::Binding::native<&project>).function("unproject", &lua::Binding::native<&unproject>).function("ray", &lua::Binding::native<&ray>).install();
+    lua::ClassBuilder<Camera3D>(L).field<&Camera3D::position>("position").field<&Camera3D::rotation>("rotation").field<&Camera3D::projection>("projection").checkedField<&Camera3D::fieldOfView, &Camera3D::checkFieldOfView>("fieldOfView").field<&Camera3D::fovAxis>("fovAxis").checkedField<&Camera3D::orthographicSize, &Camera3D::checkOrthographicSize>("orthographicSize").property("edges", &getEdges, &lua::Binding::native<&setEdges>).field<&Camera3D::nearPlane>("nearPlane").field<&Camera3D::farPlane>("farPlane").field<&Camera3D::logarithmicDepth>("logarithmicDepth").property("physical", &getPhysical, &lua::Binding::native<&setPhysical>).checkedField<&Camera3D::exposure, &Camera3D::checkExposure>("exposure").property("autoExposure", &getAutoExposure, &lua::Binding::native<&setAutoExposure>).property("post", &lua::Binding::native<&getPost>, &lua::Binding::native<&setPost>).field<&Camera3D::obliquePlane>("obliquePlane").checkedField<&Camera3D::viewport, &Camera3D::checkPart>("viewport").property("scissor", &getScissor, &lua::Binding::native<&setScissor>).field<&Camera3D::layers>("layers").field<&Camera3D::clear>("clear").field<&Camera3D::clearColor>("clearColor").property("background", &getBackground, &lua::Binding::native<&setBackground>).property("environment", &getEnvironment, &lua::Binding::native<&setEnvironment>).field<&Camera3D::depthPrepass>("depthPrepass").field<&Camera3D::transparency>("transparency").field<&Camera3D::jitter>("jitter").property("antialiasing", &getAntialiasing, &lua::Binding::native<&setAntialiasing>).property("samples", &getSamples, &lua::Binding::native<&setSamples>).checkedField<&Camera3D::resolutionScale, &Camera3D::checkResolutionScale>("resolutionScale").property("colorFormat", &getColorFormat, &lua::Binding::native<&setColorFormat>).field<&Camera3D::outputColorSpace>("outputColorSpace").property("screen", &getScreen, &lua::Binding::native<&setScreen>).property("stereo", &getStereo, &lua::Binding::native<&setStereo>).field<&Camera3D::effects>("effects").property("forward", &lua::Binding::method<&Camera3D::getForward>).property("right", &lua::Binding::method<&Camera3D::getRight>).property("up", &lua::Binding::method<&Camera3D::getUp>).property("worldMatrix", &lua::Binding::method<&Camera3D::getWorldMatrix>).property("viewMatrix", &lua::Binding::method<&Camera3D::getViewMatrix>).method<&Camera3D::getAudioListener>("audioListener").method<&Camera3D::getVerticalFieldOfView>("verticalFieldOfView").method<&Camera3D::getAppliedExposure>("appliedExposure").function("ev100", &lua::Binding::native<&ev100>).method<&Camera3D::getEyePosition>("eyePosition").method<&Camera3D::getEyeViewMatrix>("eyeViewMatrix").function("eyeProjectionMatrix", &lua::Binding::native<&eyeProjectionMatrix>).method<&Camera3D::cut>("cut").function("lookAt", &lua::Binding::native<&lookAt>).function("projectionMatrix", &lua::Binding::native<&projectionMatrix>).function("viewArea", &lua::Binding::native<&viewArea>).function("project", &lua::Binding::native<&project>).function("unproject", &lua::Binding::native<&unproject>).function("ray", &lua::Binding::native<&ray>).install();
 }
 
 } // namespace haylen::lua::graphics3d

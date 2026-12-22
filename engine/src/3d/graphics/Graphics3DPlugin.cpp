@@ -152,11 +152,11 @@ void Graphics3DPlugin::beginFrame(core::Engine& engine, const core::Plugin::Stag
     renderer.setScreenHeadroom(extendedRange ? engine.getDisplays().getWindowDisplay().headroom : 1.0F);
 }
 
-// The debug drawings fill the views that the app drew before the captures add views of their own, and post the labels of the views on the screen before the debug plugin draws them. A frame whose views or captures wait for the shader packages of 3D shows without them, so it is incomplete and the splash screen stays.
+// The debug drawings fill the views that the app drew before the captures add views of their own, and post the labels of the views on the screen before the debug plugin draws them. A frame whose views or captures wait for the shader packages of 3D shows without them, and a frame whose environment waits for the light of its first bake shows it without its ambient light, so either is incomplete and the splash screen stays.
 void Graphics3DPlugin::renderOverlay(core::Engine& engine, const core::Plugin::StageContext&) {
     renderer.drawDebug();
     renderer.drawCaptures();
-    if (renderer.isReadingShaders()) {
+    if (renderer.isReadingShaders() || renderer.isBakingEnvironments()) {
         engine.getFrames().markIncomplete();
     }
 }
@@ -168,7 +168,7 @@ void Graphics3DPlugin::requestFrames(core::Engine& engine, const core::Plugin::S
 }
 
 bool Graphics3DPlugin::isMoving() const {
-    return renderer.isRunning() && (renderer.isSettling() || renderer.isCapturing() || renderer.isReadingShaders());
+    return renderer.isRunning() && (renderer.isSettling() || renderer.isCapturing() || renderer.isReadingShaders() || renderer.isBakingEnvironments());
 }
 
 const Shaders3D& Graphics3DPlugin::getShaders() const {

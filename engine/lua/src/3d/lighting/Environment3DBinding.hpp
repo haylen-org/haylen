@@ -1,0 +1,56 @@
+#pragma once
+
+#include <array>
+#include <string_view>
+
+#include "haylen/3d/lighting/Environment3D.hpp"
+#include "haylen/lua/Userdata.hpp"
+
+struct lua_State;
+
+namespace haylen::lua {
+
+template <> struct Type<haylen::lighting3d::Environment3D> {
+    static constexpr const char* kName = "haylen.Environment3D";
+    using Storage = haylen::lighting3d::Environment3D;
+};
+
+} // namespace haylen::lua
+
+namespace haylen::lua::lighting3d {
+
+// Installs `haylen.lighting3d` with its `Environment3D` class, whose properties are its options, and every handle of one environment sees what another one sets.
+class Environment3DBinding final {
+  public:
+    static void install(lua_State* L);
+
+  private:
+    static int open(lua_State* L);
+
+    static constexpr std::array<std::string_view, 13> kFields{"sky", "color", "texture", "procedural", "intensity", "rotation", "ambient", "ambientColor", "groundColor", "ambientIntensity", "reflectionIntensity", "background", "resolution"};
+    static constexpr std::array<std::string_view, 6> kProceduralFields{"sunDirection", "sunRadius", "sunIntensity", "zenithColor", "horizonColor", "groundColor"};
+    static constexpr std::array<std::string_view, 3> kBackgroundFields{"blur", "intensity", "rotation"};
+
+    // Creates an environment with `newEnvironment([options])`, whose options are the properties of an environment.
+    static int create(lua_State* L);
+
+    template <auto Field> static int getOption(lua_State* L);
+    template <auto Field> static int setOption(lua_State* L);
+
+    // The texture of a panorama or a cube sky, which reads `nil` for an environment without one and takes it away when set to `nil`.
+    static int getTexture(lua_State* L);
+    static int setTexture(lua_State* L);
+
+    // The procedural sky and the background read as tables, and a table sets them with the defaults for what it leaves out.
+    static int getProcedural(lua_State* L);
+    static int setProcedural(lua_State* L);
+    static int getBackground(lua_State* L);
+    static int setBackground(lua_State* L);
+
+    static void pushProcedural(lua_State* L, const haylen::lighting3d::Environment3D::ProceduralSky& procedural);
+    static void pushBackground(lua_State* L, const haylen::lighting3d::Environment3D::Background& background);
+    [[nodiscard]] static haylen::lighting3d::Environment3D::ProceduralSky readProcedural(lua_State* L, int index);
+    [[nodiscard]] static haylen::lighting3d::Environment3D::Background readBackground(lua_State* L, int index);
+};
+
+} // namespace haylen::lua::lighting3d

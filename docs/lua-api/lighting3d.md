@@ -1,0 +1,73 @@
+# 📖 `haylen.lighting3d`
+
+The module `haylen.lighting3d` makes the environments of 3D worlds and cameras: the sky around a scene, the ambient light and the reflections that it gives the surfaces, and the background that a view shows behind them. The [lighting guide](../3d/lighting.md) explains how an environment lights a scene and what a bake costs.
+
+```lua
+local lighting3d = require('haylen.lighting3d')
+```
+
+## Functions
+
+The module has this function, which the section of what it makes describes.
+
+| Function | Returns | Section |
+| --- | --- | --- |
+| [`lighting3d.newEnvironment(options)`](#lighting3dnewenvironmentoptions) | A new environment | [Environment3D](#environment3d) |
+
+## Environment3D
+
+An `Environment3D` is the sky of a scene with the light that it gives the surfaces. A render world takes one in its property [`environment`](graphics3d.md#renderworld3d), and a camera takes one of its own in its property [`environment`](graphics3d.md#camera3d), which wins over the environment of the world. Two values compare equal with `==` when they are the same environment, and a change through one value reaches every world and camera that holds it.
+
+### lighting3d.newEnvironment(options)
+
+Returns a new environment. The table `options` is optional and takes the keys of the properties, each with its default:
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local lighting3d = require('haylen.lighting3d')
+local m = require('haylen.math')
+local nodes = require('haylen.nodes')
+
+local world = graphics3d.renderWorld(nodes.newWorld())
+world.environment = lighting3d.newEnvironment({
+    sky = 'procedural',
+    procedural = {sunDirection = m.vec3(-0.4, -0.5, -0.77), sunIntensity = 48},
+    ambient = 'sky',
+    background = {blur = 0.2},
+})
+```
+
+### Environment3D properties
+
+Every property reads and writes, and a write takes the checks of `lighting3d.newEnvironment`.
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `sky` | string | `'color'` | `'color'`, `'panorama'`, `'cube'`, `'procedural'`, `'studio'` or `'debug'`, the source of the sky, as the [guide](../3d/lighting.md#skies) explains. |
+| `color` | `Color` | `'#8C9AA8'` | The sRGB color of a `'color'` sky. |
+| `texture` | `Texture` or `nil` | `nil` | The flat panorama of a `'panorama'` sky, twice as wide as it is tall, or the cube of a `'cube'` sky. |
+| `procedural` | table | the defaults of its keys | The procedural sky, which reads and writes as one table: `sunDirection`, a `Vec3` of the way the light of the sun travels, `(-0.3, -0.6, -0.74)` by default, `sunRadius`, the angular radius of the sun in radians, `0.0047` by default, `sunIntensity`, the light of the sun, `64` by default, and the sRGB colors `zenithColor`, `'#3A6FB4'`, `horizonColor`, `'#C9DCEB'`, and `groundColor`, `'#5A5148'`. A table takes the defaults for what it leaves out, and `nil` takes them all back. |
+| `intensity` | number | `1` | The factor of the light of the sky, 0 or more. |
+| `rotation` | number | `0` | The turn of the sky around the up axis in radians. |
+| `ambient` | string | `'sky'` | `'sky'`, `'color'` or `'hemisphere'`, where the ambient light comes from, as the [guide](../3d/lighting.md#ambient-light) explains. |
+| `ambientColor` | `Color` | white | The sRGB color of a `'color'` ambient light, and the color above of a `'hemisphere'` one. |
+| `groundColor` | `Color` | black | The sRGB color below of a `'hemisphere'` ambient light. |
+| `ambientIntensity` | number | `1` | The factor of the ambient light, 0 or more. |
+| `reflectionIntensity` | number | `1` | The factor of the reflection of the sky in the surfaces, 0 or more. |
+| `background` | table | `blur` of `0`, `intensity` of `1` and `rotation` of `0` | The background, which reads and writes as one table: `blur`, from `0`, sharp, to `1`, as blurred as the roughest reflection, `intensity`, the factor of its light, and `rotation`, the turn in radians that it adds to the rotation of the sky. A table takes the defaults for what it leaves out, and `nil` takes them all back. |
+| `resolution` | integer | `256` | The side in pixels of the faces of the cube that the sky bakes into, a power of 2 from 16 to 2048. |
+
+## Errors
+
+| Message | Cause |
+| --- | --- |
+| `Unknown option "<key>".` | Raised by `lighting3d.newEnvironment` and by the tables of `procedural` and `background`. |
+| `An environment with a panorama sky needs a flat texture of the panorama, twice as wide as it is tall.` | Raised for a `'panorama'` sky without a flat `texture`. |
+| `An environment with a cube sky needs a cube texture of six faces.` | Raised for a `'cube'` sky without a cube `texture`. |
+| `The <option> of an environment must be a finite number of at least 0.` | Raised for an `intensity`, `ambientIntensity`, `reflectionIntensity`, background `intensity` or `sunIntensity` below 0 or not finite. |
+| `The rotations of an environment must be finite numbers of radians.` | Raised for a `rotation` of the sky or of the background that is not finite. |
+| `The blur of the background of an environment must be a number from 0, sharp, to 1, as blurred as the roughest reflection.` | Raised for a background `blur` outside its range. |
+| `The sun direction of an environment must be a finite direction with a length, the way its light travels.` | Raised for a `sunDirection` of no length. |
+| `The sun radius of an environment must be an angle above 0 and up to 0.5 radians.` | Raised for a `sunRadius` outside its range. |
+| `The resolution of an environment must be a power of 2 from 16 to 2048, the side of the faces of the cube that its sky bakes into.` | Raised for another `resolution`. |
+| `A 3D camera that clears to the environment needs an environment, of its own or of the world it draws. Give the camera or the world an environment, or clear to a color.` | Raised when a camera that clears to `'environment'` draws a world without an environment and has none of its own. |

@@ -1,0 +1,92 @@
+#include "haylen/3d/lighting/Environment3D.hpp"
+
+#include <atomic>
+#include <bit>
+#include <cmath>
+#include <format>
+#include <stdexcept>
+#include <string_view>
+#include <utility>
+
+#include "haylen/gpu/Device.hpp"
+
+namespace haylen::lighting3d {
+
+// The options of an environment, its number and the version of its last change.
+struct Environment3D::State {
+    Options options;
+    std::uint32_t id = 0;
+    std::uint32_t version = 1;
+
+    // The numbers taken so far, from any thread that makes environments.
+    static std::atomic<std::uint32_t> lastId;
+};
+
+std::atomic<std::uint32_t> Environment3D::State::lastId{0};
+
+Environment3D Environment3D::create(const Options& options) {
+    check(options);
+    auto made = std::make_shared<State>();
+    made->options = options;
+    made->id = ++State::lastId;
+    return Environment3D(std::move(made));
+}
+
+void Environment3D::setOptions(const Options& value) {
+    check(value);
+    state->options = value;
+    ++state->version;
+}
+
+const Environment3D::Options& Environment3D::getOptions() const noexcept {
+    return state->options;
+}
+
+std::uint32_t Environment3D::getId() const noexcept {
+    return state->id;
+}
+
+std::uint32_t Environment3D::getVersion() const noexcept {
+    return state->version;
+}
+
+void Environment3D::check(const Options& options) {
+    const graphics::Texture& texture = options.texture;
+    if (options.sky == Sky::Panorama && (!texture.isValid() || texture.getType() != gpu::Device::TextureType::Flat)) {
+        throw std::invalid_argument("An environment with a panorama sky needs a flat texture of the panorama, twice as wide as it is tall.");
+    }
+
+    if (options.sky == Sky::Cube && (!texture.isValid() || texture.getType() != gpu::Device::TextureType::Cube)) {
+        throw std::invalid_argument("An environment with a cube sky needs a cube texture of six faces.");
+    }
+
+    const std::array<std::pair<float, std::string_view>, 5> intensities{{{options.intensity, "intensity"}, {options.ambientIntensity, "ambient intensity"}, {options.reflectionIntensity, "reflection intensity"}, {options.background.intensity, "background intensity"}, {options.procedural.sunIntensity, "sun intensity"}}};
+    for (const auto& [value, name] : intensities) {
+        if (!std::isfinite(value) || value < 0.0F) {
+            throw std::invalid_argument(std::format("The {} of an environment must be a finite number of at least 0.", name));
+        }
+    }
+
+    if (!std::isfinite(options.rotation) || !std::isfinite(options.background.rotation)) {
+        throw std::invalid_argument("The rotations of an environment must be finite numbers of radians.");
+    }
+
+    if (!std::isfinite(options.background.blur) || options.background.blur < 0.0F || options.background.blur > 1.0F) {
+        throw std::invalid_argument("The blur of the background of an environment must be a number from 0, sharp, to 1, as blurred as the roughest reflection.");
+    }
+
+    const math::Vec3& sun = options.procedural.sunDirection;
+    if (!std::isfinite(sun.x) || !std::isfinite(sun.y) || !std::isfinite(sun.z) || math::Vec3::dot(sun, sun) <= 0.0F) {
+        throw std::invalid_argument("The sun direction of an environment must be a finite direction with a length, the way its light travels.");
+    }
+
+    if (!std::isfinite(options.procedural.sunRadius) || options.procedural.sunRadius <= 0.0F || options.procedural.sunRadius > 0.5F) {
+        throw std::invalid_argument("The sun radius of an environment must be an angle above 0 and up to 0.5 radians.");
+    }
+
+    if (options.resolution < kMinResolution || options.resolution > kMaxResolution || !std::has_single_bit(static_cast<unsigned>(options.resolution))) {
+        throw std::invalid_argument(std::format("The resolution of an environment must be a power of 2 from {} to {}, the side of the faces of the cube that its sky bakes into.", kMinResolution, kMaxResolution));
+    }
+}
+
+} // namespace haylen::lighting3d
