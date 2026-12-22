@@ -48,7 +48,7 @@ layout(binding=0) uniform haylen_surface_view {
 @end
 
 @block haylen_instance3d
-// The data of the instance, which the renderer keeps for every instance of a world, and for every member of a batch: the rows of its world matrix, its tint in linear light, the rows of its world matrix in the frame before, and for a skinned or morphed mesh the first texel of its directory in the deformation image of its world, which the copies of a batch share with their instance. A device with storage buffers keeps the records of 29 floats, which match `kInstanceRecordSize` of the renderer, in a storage buffer, and a vertex buffer that steps once for each instance gives the index of the record of each instance, while the other devices take the records themselves from that vertex buffer.
+// The data of the instance, which the renderer keeps for every instance of a world, and for every member of a batch: the rows of its world matrix, its tint in linear light, the rows of its world matrix in the frame before, the four numbers of its custom data, and for a skinned or morphed mesh the first texel of its directory in the deformation image of its world, which the copies of a batch share with their instance with its custom data. A device with storage buffers keeps the records of 33 floats, which match `kInstanceRecordSize` of the renderer, in a storage buffer, and a vertex buffer that steps once for each instance gives the index of the record of each instance, while the other devices take the records themselves from that vertex buffer.
 #ifdef HAYLEN_STORAGE_BUFFERS
 in uint haylen_instance_index;
 layout(binding=2) readonly buffer haylen_instance_records {
@@ -64,6 +64,7 @@ vec4 haylen_previous_row0;
 vec4 haylen_previous_row1;
 vec4 haylen_previous_row2;
 #endif
+vec4 haylen_instance_custom_data;
 #if defined(HAYLEN_SKIN) || defined(HAYLEN_MORPH) || defined(HAYLEN_PRESKINNED)
 float haylen_instance_deform;
 #endif
@@ -73,7 +74,7 @@ vec4 haylen_instance_vector(int first) {
 }
 
 void haylen_read_instance() {
-    int first = int(haylen_instance_index) * 29;
+    int first = int(haylen_instance_index) * 33;
     haylen_instance_row0 = haylen_instance_vector(first);
     haylen_instance_row1 = haylen_instance_vector(first + 4);
     haylen_instance_row2 = haylen_instance_vector(first + 8);
@@ -83,8 +84,9 @@ void haylen_read_instance() {
     haylen_previous_row1 = haylen_instance_vector(first + 20);
     haylen_previous_row2 = haylen_instance_vector(first + 24);
 #endif
+    haylen_instance_custom_data = haylen_instance_vector(first + 28);
 #if defined(HAYLEN_SKIN) || defined(HAYLEN_MORPH) || defined(HAYLEN_PRESKINNED)
-    haylen_instance_deform = haylen_instance_floats[first + 28];
+    haylen_instance_deform = haylen_instance_floats[first + 32];
 #endif
 }
 #else
@@ -97,6 +99,7 @@ in vec4 haylen_previous_row0;
 in vec4 haylen_previous_row1;
 in vec4 haylen_previous_row2;
 #endif
+in vec4 haylen_instance_custom_data;
 #if defined(HAYLEN_SKIN) || defined(HAYLEN_MORPH) || defined(HAYLEN_PRESKINNED)
 in float haylen_instance_deform;
 #endif

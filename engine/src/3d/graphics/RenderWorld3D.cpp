@@ -23,6 +23,7 @@ MeshInstance3D RenderWorld3D::add(const InstanceOptions& options) {
 
     checkMaterials(options.materials);
     checkTransform(options.transform);
+    checkCustomData(options.customData);
     checkDrawDistance(options.minDistance, options.maxDistance);
     checkLodBias(options.lodBias);
     checkOutline(options.outline);
@@ -36,6 +37,7 @@ MeshInstance3D RenderWorld3D::add(const InstanceOptions& options) {
     sheared.push_back(0);
     placements.emplace_back();
     tints.push_back(options.tint);
+    customData.push_back(options.customData);
     layers.push_back(options.layers);
     stencils.push_back(options.stencil);
     castsShadows.push_back(options.castsShadows ? 1 : 0);
@@ -91,6 +93,7 @@ void RenderWorld3D::remove(MeshInstance3D instance) {
     placements.pop_back();
     bounds.pop_back();
     tints.pop_back();
+    customData.pop_back();
     layers.pop_back();
     stencils.pop_back();
     castsShadows.pop_back();
@@ -233,6 +236,23 @@ void RenderWorld3D::setTint(MeshInstance3D instance, math::Color value) {
 
     tints[place] = value;
     changed.add(place);
+}
+
+void RenderWorld3D::setCustomData(MeshInstance3D instance, math::Vec4 value) {
+    const std::uint32_t place = placeOf(instance);
+    checkCustomData(value);
+    if (customData[place] == value) {
+        return;
+    }
+
+    customData[place] = value;
+    changed.add(place);
+}
+
+void RenderWorld3D::checkCustomData(math::Vec4 value) {
+    if (!std::isfinite(value.x) || !std::isfinite(value.y) || !std::isfinite(value.z) || !std::isfinite(value.w)) {
+        throw std::invalid_argument("The custom data of a mesh instance must hold finite numbers.");
+    }
 }
 
 void RenderWorld3D::setLayers(MeshInstance3D instance, std::uint32_t value) {
@@ -474,6 +494,10 @@ math::Color RenderWorld3D::getTint(MeshInstance3D instance) const {
     return tints[placeOf(instance)];
 }
 
+math::Vec4 RenderWorld3D::getCustomData(MeshInstance3D instance) const {
+    return customData[placeOf(instance)];
+}
+
 std::uint32_t RenderWorld3D::getLayers(MeshInstance3D instance) const {
     return layers[placeOf(instance)];
 }
@@ -585,7 +609,7 @@ const math::Sphere3D& RenderWorld3D::getBounds(MeshInstance3D instance) const {
 }
 
 RenderWorld3D::Instances RenderWorld3D::getInstances() const noexcept {
-    return {.meshes = meshes, .materials = materials, .transforms = transforms, .bounds = bounds, .tints = tints, .layers = layers, .stencils = stencils, .castsShadows = castsShadows, .shadowOnly = shadowOnly, .visible = visible, .slots = instanceSlots.slotOfPlace, .generations = instanceSlots.generationOfSlot, .teleported = teleported, .drawDistances = drawDistances, .lodBiases = lodBiases, .batches = batches, .palettes = palettes, .morphWeights = morphWeights, .deformVersions = deformVersions, .dualQuaternions = dualQuaternions, .outlines = outlines};
+    return {.meshes = meshes, .materials = materials, .transforms = transforms, .bounds = bounds, .tints = tints, .customData = customData, .layers = layers, .stencils = stencils, .castsShadows = castsShadows, .shadowOnly = shadowOnly, .visible = visible, .slots = instanceSlots.slotOfPlace, .generations = instanceSlots.generationOfSlot, .teleported = teleported, .drawDistances = drawDistances, .lodBiases = lodBiases, .batches = batches, .palettes = palettes, .morphWeights = morphWeights, .deformVersions = deformVersions, .dualQuaternions = dualQuaternions, .outlines = outlines};
 }
 
 LightInstance3D RenderWorld3D::addLight(const LightOptions& options) {
@@ -893,6 +917,7 @@ void RenderWorld3D::moveInstance(std::uint32_t from, std::uint32_t to) noexcept 
     placements[to] = placements[from];
     bounds[to] = bounds[from];
     tints[to] = tints[from];
+    customData[to] = customData[from];
     layers[to] = layers[from];
     stencils[to] = stencils[from];
     castsShadows[to] = castsShadows[from];

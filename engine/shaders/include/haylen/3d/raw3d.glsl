@@ -31,7 +31,7 @@ out float haylen_raw_previous_depth;
 flat out vec4 haylen_raw_motion_pixels;
 #endif
 
-// The world matrix of the instance that the vertex belongs to, which reads the data of the instance, so the stage calls it before `haylen_deform` of `haylen/3d/deform3d.glsl`, `haylen_raw_previous_model` and `haylen_raw_tint`.
+// The world matrix of the instance that the vertex belongs to, which reads the data of the instance, so the stage calls it before `haylen_deform` of `haylen/3d/deform3d.glsl`, `haylen_raw_previous_model`, `haylen_raw_tint` and `haylen_raw_custom_data`.
 mat4 haylen_raw_model() {
 #ifdef HAYLEN_STORAGE_BUFFERS
     haylen_read_instance();
@@ -51,6 +51,11 @@ mat4 haylen_raw_previous_model() {
 // The tint of the instance in linear light, which multiplies the color of the surfaces of the engine and which a raw shader takes where it wants it.
 vec4 haylen_raw_tint() {
     return haylen_instance_tint;
+}
+
+// The custom data of the instance, four numbers that the app gives each instance, which a raw shader takes where it wants them.
+vec4 haylen_raw_custom_data() {
+    return haylen_instance_custom_data;
 }
 
 // The time of the world in seconds, and the position of the camera of the pass, or of the light of a shadow map.

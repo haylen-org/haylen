@@ -23,6 +23,7 @@
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Mat4.hpp"
+#include "haylen/math/Vec4.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/ComponentPool.hpp"
 #include "haylen/nodes/ComponentType.hpp"
@@ -35,6 +36,7 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
     // The values of an instance that a component sets, with the meanings of `RenderWorld3D::InstanceOptions`. An instance shows while its component is visible and its node is visible in the hierarchy.
     struct Settings {
         math::Color tint = math::Color::white();
+        math::Vec4 customData{};
         std::uint32_t layers = 0xFFFFFFFFU;
         bool castsShadows = true;
         bool shadowOnly = false;

@@ -186,6 +186,9 @@ TEST_F(RenderWorld3DTest, InstancesReadAndWriteTheirWorld) {
     EXPECT_EQ(lua("return f(instance.tint.g) .. ' ' .. instance.layers .. ' ' .. instance.stencil .. ' ' .. tostring(instance.visible) .. ' ' .. #instance.materials .. ' ' .. tostring(instance.materials[1] == material)"), "1.00 4 7 false 2 true");
     EXPECT_EQ(lua("local plain = world:add({mesh = mesh, materials = {material}}) local marked = world:add({mesh = mesh, materials = {material}, stencil = 255}) local text = plain.stencil .. ' ' .. marked.stencil world:remove(plain) world:remove(marked) return text"), "0 255");
     EXPECT_NE(lua("instance.stencil = 256").find("out of range"), std::string::npos);
+    EXPECT_EQ(lua("local seeded = world:add({mesh = mesh, materials = {material}, customData = m.vec4(0.25, 0, 0, 1)}) local text = f(seeded.customData.x, seeded.customData.w, instance.customData.x) world:remove(seeded) return text"), "0.25 1.00 0.00");
+    EXPECT_EQ(lua("instance.customData = m.vec4(3, 2, 1, 0) return f(instance.customData.x, instance.customData.z)"), "3.00 1.00");
+    EXPECT_NE(lua("instance.customData = m.vec4(0 / 0, 0, 0, 0)").find("The custom data of a mesh instance must hold finite numbers."), std::string::npos);
 
     // A float buffer holds the matrix of each instance by columns, so the translation sits at its 13th to 15th floats.
     fixture.runLua("second = world:add({mesh = mesh, materials = {material}}) buffer = collections.newFloatBuffer(32) for i = 0, 1 do for c = 0, 3 do buffer[i * 16 + c * 5 + 1] = 1 end buffer[i * 16 + 13] = 10 * (i + 1) end world:setTransforms(world:newInstanceList({instance, second}), buffer)");

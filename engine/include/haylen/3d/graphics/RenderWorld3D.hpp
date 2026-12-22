@@ -28,6 +28,7 @@
 #include "haylen/math/Sphere3D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/math/Vec4.hpp"
 
 namespace haylen::animation3d {
 class Pose3D;
@@ -126,6 +127,9 @@ class RenderWorld3D final {
         std::vector<Material3D> materials{};
         math::Mat4 transform = math::Mat4::identity();
         math::Color tint = math::Color::white();
+
+        // Four numbers of the app that the surface shaders and raw shaders of the instance read in their vertex stage, such as a random seed, the health of a unit or the damage of a part, which the copies of its batch share.
+        math::Vec4 customData{};
         std::uint32_t layers = 0xFFFFFFFFU;
 
         // The value from 0 to 255 that the masks of the post chain of a camera compare, such as 1 for the parts of a level that an effect of the lens leaves out.
@@ -203,6 +207,7 @@ class RenderWorld3D final {
         std::span<const math::Mat4> transforms;
         std::span<const math::Sphere3D> bounds;
         std::span<const math::Color> tints;
+        std::span<const math::Vec4> customData;
         std::span<const std::uint32_t> layers;
         std::span<const std::uint8_t> stencils;
         std::span<const std::uint8_t> castsShadows;
@@ -250,6 +255,9 @@ class RenderWorld3D final {
     void setMesh(MeshInstance3D instance, const Mesh3D& value);
     void setMaterials(MeshInstance3D instance, std::vector<Material3D> value);
     void setTint(MeshInstance3D instance, math::Color value);
+
+    // Throws also for numbers that are not finite.
+    void setCustomData(MeshInstance3D instance, math::Vec4 value);
     void setLayers(MeshInstance3D instance, std::uint32_t value);
     void setStencil(MeshInstance3D instance, std::uint8_t value);
     void setCastsShadows(MeshInstance3D instance, bool value);
@@ -282,6 +290,7 @@ class RenderWorld3D final {
     [[nodiscard]] const std::vector<Material3D>& getMaterials(MeshInstance3D instance) const;
     [[nodiscard]] const math::Mat4& getTransform(MeshInstance3D instance) const;
     [[nodiscard]] math::Color getTint(MeshInstance3D instance) const;
+    [[nodiscard]] math::Vec4 getCustomData(MeshInstance3D instance) const;
     [[nodiscard]] std::uint32_t getLayers(MeshInstance3D instance) const;
     [[nodiscard]] std::uint8_t getStencil(MeshInstance3D instance) const;
     [[nodiscard]] bool isCastingShadows(MeshInstance3D instance) const;
@@ -495,6 +504,7 @@ class RenderWorld3D final {
     [[nodiscard]] std::uint32_t placeSkinned(MeshInstance3D instance, std::size_t joints) const;
     void placeDeformation(std::uint32_t place);
     static void checkTransform(const math::Mat4& value);
+    static void checkCustomData(math::Vec4 value);
     [[nodiscard]] static bool isFinite(const math::Mat4& value) noexcept;
 
     // Throws `std::invalid_argument` for a joint whose matrix scales an axis to zero in a palette of an instance that bends by dual quaternions, which holds no rotation for it.
@@ -514,6 +524,7 @@ class RenderWorld3D final {
     std::vector<Placement> placements;
     std::vector<math::Sphere3D> bounds;
     std::vector<math::Color> tints;
+    std::vector<math::Vec4> customData;
     std::vector<std::uint32_t> layers;
     std::vector<std::uint8_t> stencils;
     std::vector<std::uint8_t> castsShadows;

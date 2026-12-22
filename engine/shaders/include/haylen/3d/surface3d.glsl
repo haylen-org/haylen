@@ -100,7 +100,7 @@ flat out float haylen_model_scale;
 out vec3 haylen_stereo_cluster_point;
 #endif
 
-// A vertex of the mesh as the hook of a surface shader takes it: its position in the space of its mesh as the mesh was made, before its skin and morph targets move it, its position, normal and tangent in the world after them, which the hook may change, its two sets of texture coordinates and its color, two values of its own that reach the fragment stage, the world matrix and the tint of its instance, the time of the world in seconds, the position and the axes of the camera, and whether the vertex is the one of the frame before, which the motion of the G-buffer moves through the hook too, so a surface that the hook moves shows its motion.
+// A vertex of the mesh as the hook of a surface shader takes it: its position in the space of its mesh as the mesh was made, before its skin and morph targets move it, its position, normal and tangent in the world after them, which the hook may change, its two sets of texture coordinates and its color, two values of its own that reach the fragment stage, the world matrix, the tint and the custom data of its instance, which reaches the fragment stage only through those two values, the time of the world in seconds, the position and the axes of the camera, and whether the vertex is the one of the frame before, which the motion of the G-buffer moves through the hook too, so a surface that the hook moves shows its motion.
 struct HaylenVertex {
     vec3 object_position;
     vec3 world_position;
@@ -113,6 +113,7 @@ struct HaylenVertex {
     vec4 custom1;
     mat4 model;
     vec4 tint;
+    vec4 custom_data;
     float time;
     vec3 eye;
     vec3 right;
@@ -163,6 +164,7 @@ HaylenVertex haylen_make_vertex(mat4 model, float time, bool previous) {
     v.custom1 = vec4(0.0);
     v.model = model;
     v.tint = haylen_instance_tint;
+    v.custom_data = haylen_instance_custom_data;
     v.time = time;
     v.eye = haylen_view_eye;
     v.right = haylen_view_right;

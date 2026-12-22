@@ -218,7 +218,7 @@ struct Renderer3D::State {
         float outline = -1.0F;
     };
 
-    // The record of an instance in the vertex stream of the instances of its world, or of a copy in the stream of its batch: the three rows of its world matrix, its tint in linear light, the three rows of its world matrix in the frame before and the texel of the directory of its palette and morph weights in the deformation image of its world, which the copies of a batch share with their instance.
+    // The record of an instance in the vertex stream of the instances of its world, or of a copy in the stream of its batch: the three rows of its world matrix, its tint in linear light, the three rows of its world matrix in the frame before, its custom data and the texel of the directory of its palette and morph weights in the deformation image of its world, which the copies of a batch share with their instance.
     struct InstanceRecord {
         std::array<float, 4> row0{};
         std::array<float, 4> row1{};
@@ -227,6 +227,7 @@ struct Renderer3D::State {
         std::array<float, 4> previous0{};
         std::array<float, 4> previous1{};
         std::array<float, 4> previous2{};
+        std::array<float, 4> customData{};
         float deform = 0.0F;
 
         [[nodiscard]] bool operator==(const InstanceRecord&) const noexcept = default;
@@ -1274,7 +1275,7 @@ struct Renderer3D::State {
 
     // The vertex inputs of the surface program, by the attributes of meshes they read, and its inputs of the records of the instances, one row of four floats each and then the one float of the directory of a deformed instance.
     static constexpr std::array<std::pair<MeshData3D::Semantic, std::string_view>, 6> kInputs{{{MeshData3D::Semantic::Position, "position"}, {MeshData3D::Semantic::Normal, "normal"}, {MeshData3D::Semantic::Tangent, "tangent"}, {MeshData3D::Semantic::Uv0, "uv0"}, {MeshData3D::Semantic::Uv1, "uv1"}, {MeshData3D::Semantic::Color, "color"}}};
-    static constexpr std::array<std::string_view, 7> kInstanceInputs{"haylen_instance_row0", "haylen_instance_row1", "haylen_instance_row2", "haylen_instance_tint", "haylen_previous_row0", "haylen_previous_row1", "haylen_previous_row2"};
+    static constexpr std::array<std::string_view, 8> kInstanceInputs{"haylen_instance_row0", "haylen_instance_row1", "haylen_instance_row2", "haylen_instance_tint", "haylen_previous_row0", "haylen_previous_row1", "haylen_previous_row2", "haylen_instance_custom_data"};
     static constexpr std::string_view kDeformInput = "haylen_instance_deform";
 
     // On the modern tier the records of the instances lie in a storage buffer, and the vertex stream of the instances holds the index of the record of each, in 32 bits.
@@ -1370,7 +1371,7 @@ struct Renderer3D::State {
     static void foldTexture(View& view, const graphics::Texture& texture);
     [[nodiscard]] static std::uint64_t fold(std::uint64_t digest, std::uint64_t value) noexcept;
     [[nodiscard]] static math::Rect2D placePart(const math::Rect2D& part, const math::Rect2D& destination) noexcept;
-    [[nodiscard]] static InstanceRecord makeInstanceRecord(const math::Mat4& model, math::Color tint, const math::Mat4& previous, int directory) noexcept;
+    [[nodiscard]] static InstanceRecord makeInstanceRecord(const math::Mat4& model, math::Color tint, math::Vec4 customData, const math::Mat4& previous, int directory) noexcept;
     [[nodiscard]] static std::uint64_t getIdentity(const RenderWorld3D::Instances& instances, std::size_t place) noexcept;
     [[nodiscard]] static std::array<float, 4> getLightExtra(const RenderWorld3D& world, const RenderWorld3D::LightOptions& light) noexcept;
     [[nodiscard]] static float packProfileWidth(const math::Vec3& axis) noexcept;
@@ -2414,7 +2415,7 @@ math::Rect2D Renderer3D::State::placePart(const math::Rect2D& part, const math::
 }
 
 // The record holds the rows of the matrices, whose last rows are those of affine transforms.
-Renderer3D::State::InstanceRecord Renderer3D::State::makeInstanceRecord(const math::Mat4& model, math::Color tint, const math::Mat4& previous, int directory) noexcept {
+Renderer3D::State::InstanceRecord Renderer3D::State::makeInstanceRecord(const math::Mat4& model, math::Color tint, math::Vec4 customData, const math::Mat4& previous, int directory) noexcept {
     const std::array<float, 16>& now = model.values;
     const std::array<float, 16>& before = previous.values;
     return {
@@ -2425,6 +2426,7 @@ Renderer3D::State::InstanceRecord Renderer3D::State::makeInstanceRecord(const ma
         .previous0 = {before[0], before[4], before[8], before[12]},
         .previous1 = {before[1], before[5], before[9], before[13]},
         .previous2 = {before[2], before[6], before[10], before[14]},
+        .customData = {customData.x, customData.y, customData.z, customData.w},
         .deform = static_cast<float>(directory),
     };
 }
@@ -4589,7 +4591,7 @@ void Renderer3D::State::writeInstances(WorldBuffer& buffer, RenderWorld3D& world
             continue;
         }
 
-        buffer.records[place] = makeInstanceRecord(instances.transforms[place], instances.tints[place].getLinear(), buffer.transforms[place], buffer.deformations.getDirectory(place));
+        buffer.records[place] = makeInstanceRecord(instances.transforms[place], instances.tints[place].getLinear(), instances.customData[place], buffer.transforms[place], buffer.deformations.getDirectory(place));
         changedRecords.push_back(place);
         if (instances.batches[place].batched && writeBatch(buffer, instances, place)) {
             buffer.moving.push_back(place);
@@ -4609,7 +4611,7 @@ void Renderer3D::State::writeInstances(WorldBuffer& buffer, RenderWorld3D& world
             buffer.batches[place].transforms.clear();
         }
 
-        buffer.records[place] = makeInstanceRecord(instances.transforms[place], instances.tints[place].getLinear(), buffer.transforms[place], buffer.deformations.getDirectory(place));
+        buffer.records[place] = makeInstanceRecord(instances.transforms[place], instances.tints[place].getLinear(), instances.customData[place], buffer.transforms[place], buffer.deformations.getDirectory(place));
         changedRecords.push_back(place);
         const bool batchMoves = writeBatch(buffer, instances, place);
         if (buffer.transforms[place] != instances.transforms[place] || batchMoves) {
@@ -4670,7 +4672,7 @@ void Renderer3D::State::writeAllInstances(WorldBuffer& buffer, const RenderWorld
     ++recordRevision;
     buffer.revision = recordRevision;
     for (std::uint32_t place = 0; place < world.size(); ++place) {
-        const InstanceRecord record = makeInstanceRecord(instances.transforms[place], instances.tints[place].getLinear(), instances.transforms[place], buffer.deformations.getDirectory(place));
+        const InstanceRecord record = makeInstanceRecord(instances.transforms[place], instances.tints[place].getLinear(), instances.customData[place], instances.transforms[place], buffer.deformations.getDirectory(place));
         std::memcpy(staging.data() + place * kInstanceRecordSize, &record, sizeof(record));
         buffer.records[place] = record;
     }
@@ -4807,6 +4809,7 @@ bool Renderer3D::State::writeBatch(WorldBuffer& buffer, const RenderWorld3D::Ins
     kept.records.resize(count);
     const math::Mat4& model = instances.transforms[place];
     const math::Color tint = instances.tints[place].getLinear();
+    const math::Vec4 customData = instances.customData[place];
     const int directory = buffer.deformations.getDirectory(place);
     bool moves = false;
     for (std::size_t copy = 0; copy < count; ++copy) {
@@ -4814,7 +4817,7 @@ bool Renderer3D::State::writeBatch(WorldBuffer& buffer, const RenderWorld3D::Ins
         const math::Color copyTint = batch.tints.empty() ? math::Color::white() : batch.tints[copy].getLinear();
         const math::Color both{tint.r * copyTint.r, tint.g * copyTint.g, tint.b * copyTint.b, tint.a * copyTint.a};
         const math::Mat4& previous = fresh ? placed : kept.transforms[copy];
-        kept.records[copy] = makeInstanceRecord(placed, both, previous, directory);
+        kept.records[copy] = makeInstanceRecord(placed, both, customData, previous, directory);
         moves = moves || previous != placed;
         kept.transforms[copy] = placed;
     }

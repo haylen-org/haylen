@@ -55,6 +55,7 @@
 #include "haylen/math/Plane3D.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Rect2D.hpp"
+#include "haylen/math/Vec4.hpp"
 #include "math/HalfFloat.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
@@ -67,8 +68,9 @@ namespace haylen::graphics3d {
 // Draws render worlds through cameras on the null device: the passes of a view and of its image on its destination, culling, the lights of a view, the order of the draws, what reaches the GPU, the skinned and morphed meshes, the effects of the views, the convention of depth of each device and the frames that repeat.
 class Renderer3DTest : public ::testing::Test {
   protected:
-    // The float of an instance record that names the directory of its palette and morph weights in the deformation image of its world.
-    static constexpr std::size_t kDirectoryFloat = 28;
+    // The floats of an instance record that hold its custom data and that name the directory of its palette and morph weights in the deformation image of its world.
+    static constexpr std::size_t kCustomDataFloat = 28;
+    static constexpr std::size_t kDirectoryFloat = 32;
 
     // The draws that clear the four cascades of a sun in a pass of the atlas that keeps the tiles of spot and point lights.
     static constexpr int kCascadeClears = 4;
@@ -270,6 +272,11 @@ class Renderer3DTest : public ::testing::Test {
 
     // The directories of the records of the last write of a vertex buffer of the frame that holds exactly `count` records from its start.
     [[nodiscard]] std::vector<float> getDirectories(std::size_t count) {
+        return getRecordFloats(count, kDirectoryFloat);
+    }
+
+    // One float of each record of the last write of a vertex buffer of the frame that holds exactly `count` records from its start.
+    [[nodiscard]] std::vector<float> getRecordFloats(std::size_t count, std::size_t index) {
         std::vector<float> directories;
         for (const gpu::NullDevice::WrittenBuffer& write : getGpu().getLastBufferWrites()) {
             if (write.offset != 0 || write.bytes.size() != count * Renderer3D::kInstanceRecordSize) {
@@ -279,7 +286,7 @@ class Renderer3DTest : public ::testing::Test {
             directories.clear();
             for (std::size_t record = 0; record < count; ++record) {
                 float directory = 0.0F;
-                std::memcpy(&directory, write.bytes.data() + record * Renderer3D::kInstanceRecordSize + kDirectoryFloat * sizeof(float), sizeof(float));
+                std::memcpy(&directory, write.bytes.data() + record * Renderer3D::kInstanceRecordSize + index * sizeof(float), sizeof(float));
                 directories.push_back(directory);
             }
         }
@@ -987,6 +994,24 @@ TEST_F(Renderer3DTest, SendsOnlyTheInstancesThatChanged) {
     EXPECT_EQ(getRenderer().getStats().uploadedBytes, Renderer3D::kInstanceRecordSize);
     fixture.frames(1);
     EXPECT_EQ(getRenderer().getStats().uploadedBytes, 0U);
+}
+
+// The custom data of an instance reaches its record, which a change of it sends again, and numbers that are not finite never reach it.
+TEST_F(Renderer3DTest, WritesTheCustomDataOfEachInstanceIntoItsRecord) {
+    const Material3D material = Material3D::create();
+    const MeshInstance3D first = addAt({-0.5F, 0.0F, 0.0F}, material);
+    const MeshInstance3D second = addAt({0.5F, 0.0F, 0.0F}, material);
+    world->setCustomData(second, {1.0F, 2.0F, 3.0F, 4.0F});
+    renderWorldEachFrame();
+    fixture.frames(1);
+    EXPECT_EQ(getRecordFloats(2, kCustomDataFloat), (std::vector<float>{0.0F, 1.0F}));
+    EXPECT_EQ(getRecordFloats(2, kCustomDataFloat + 3), (std::vector<float>{0.0F, 4.0F}));
+
+    world->setCustomData(first, {5.0F, 0.0F, 0.0F, 0.0F});
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().uploadedBytes, Renderer3D::kInstanceRecordSize);
+    EXPECT_EQ(world->getCustomData(first), (math::Vec4{5.0F, 0.0F, 0.0F, 0.0F}));
+    EXPECT_THROW(world->setCustomData(first, {std::nanf(""), 0.0F, 0.0F, 0.0F}), std::invalid_argument);
 }
 
 // A world that hands over the transform of every instance in every frame, as one that follows bodies at rest does, sends the GPU only the instances that moved.

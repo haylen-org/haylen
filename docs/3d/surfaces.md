@@ -71,6 +71,7 @@ The vertex hook takes a `HaylenVertex` and changes the fields it wants to change
 | `custom0`, `custom1` | `vec4` | Two values of the hook's own, zero by default, which reach the surface hook. |
 | `model` | `mat4` | The world matrix of the instance, or of the copy of a batch. |
 | `tint` | `vec4` | The tint of the instance in linear light. |
+| `custom_data` | `vec4` | The [custom data](#custom-data-of-instances) of the instance, which the copies of a batch share. |
 | `time` | `float` | The time of the world in seconds, or its time in the frame before. |
 | `eye`, `right`, `up` | `vec3` | The position of the camera and its right and up axes in the world. |
 | `previous` | `bool` | Whether this is the vertex of the frame before. |
@@ -335,6 +336,33 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 ```
 
 A fog draws each pixel once, through the faces that face the camera from outside the box and through the faces behind the camera from within it, and moves the depth of the pixel to the start of its segment, so it covers what lies inside the fog and nothing in front of it. The material graphs of [the shader compiler](../tools/build.md#the-shader-compiler) write these contracts from nodes, with the outputs `particle`, `sky` and `fog`, and the shading models with the outputs `toon` and `hair`.
+
+## Custom data of instances
+
+Each mesh instance holds four numbers of the app, its `customData`, which its vertex hook reads as `custom_data` and a raw shader as `haylen_raw_custom_data()`, so one material shows each instance its own way without a material for each, such as the damage of a car, the health of a unit or a random seed that varies the color of each rock. The numbers travel in the record of the instance with its matrix and its tint, so a change sends only that record, and the copies of a batch share the numbers of their instance. The fragment stage reads them through `custom0` or `custom1`, which the vertex hook fills, since every number that reaches the fragment stage takes a slot between the stages, and an app passes only the ones it needs.
+
+```glsl
+@block surface_vertex
+void haylen_vertex(inout HaylenVertex v) {
+    v.custom0 = v.custom_data;
+}
+@end
+
+@block surface_fragment
+void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
+    float damage = f.custom0.x;
+    s.base_color = mix(s.base_color, vec3(0.1), damage);
+    s.roughness = mix(s.roughness, 1.0, damage);
+}
+@end
+```
+
+```lua
+local car = world:add({mesh = body, materials = {paint}, customData = m.vec4(0, 0, 0, 0)})
+car.customData = m.vec4(0.6, 0, 0, 0)
+```
+
+The `mesh3d` component of a node takes the same `customData`, which tweens animate.
 
 ## The time of a world
 
