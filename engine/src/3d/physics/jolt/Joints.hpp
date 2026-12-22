@@ -88,7 +88,7 @@ class Joints final {
         BodyId first = 0;
         std::optional<BodyId> second;
         bool collideConnected = false;
-        std::uint8_t generation = 0;
+        std::uint32_t generation = 0;
         Joint::Motor main{};
         Joint::Motor swing{};
         std::array<Joint::AxisSettings, 6> axes{};
@@ -103,7 +103,7 @@ class Joints final {
         bool solvedNext = false;
     };
 
-    static constexpr JointId kIndexBits = 24;
+    static constexpr JointId kIndexBits = 32;
     static constexpr JointId kIndexMask = (JointId{1} << kIndexBits) - 1;
 
     // A path takes this many samples for each segment of its spline, within these bounds.
@@ -163,6 +163,7 @@ class Joints final {
 
     // The id of the joint in the slot.
     [[nodiscard]] JointId idOf(std::size_t index) const noexcept;
+    [[nodiscard]] static std::size_t indexOf(JointId id) noexcept;
 
     // Gives the constraint the state and targets of the motor in the slot.
     void applyMotor(Record& record, Joint::MotorSlot slot);
@@ -170,7 +171,7 @@ class Joints final {
     JPH::PhysicsSystem& system;
     ContactFilter& contacts;
     std::vector<Record> records;
-    std::vector<JointId> freeSlots;
+    std::vector<std::size_t> freeSlots;
 };
 
 } // namespace haylen::physics3d::jolt

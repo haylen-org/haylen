@@ -124,7 +124,7 @@ int WorldBinding::removeStepHook(lua_State* L) {
 
 // Bodies also go with their world and the garbage collection of their owners, so every step drops the data of the bodies the world saw go.
 void WorldBinding::releaseDestroyedData(lua_State* L, int worldIndex) {
-    std::vector<std::uint32_t> destroyed;
+    std::vector<std::uint64_t> destroyed;
     lua::Userdata::check<World>(L, worldIndex).takeDestroyedBodies(destroyed);
     if (destroyed.empty()) {
         return;
@@ -132,7 +132,7 @@ void WorldBinding::releaseDestroyedData(lua_State* L, int worldIndex) {
 
     lua_getiuservalue(L, worldIndex, 1);
     lua_getfield(L, -1, "data");
-    for (const std::uint32_t id : destroyed) {
+    for (const std::uint64_t id : destroyed) {
         lua_pushnil(L);
         lua_rawseti(L, -2, static_cast<lua_Integer>(id));
     }

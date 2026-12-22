@@ -5207,6 +5207,8 @@ A `Spline3D` is a smooth curve in 3D built from control points, such as a rail, 
 | `length` | number | read | The length of the whole curve. |
 | `segmentCount` | integer | read | The number of pieces between knots, each a polynomial or a ratio of two. |
 | `degree` | integer | read | The degree of the pieces, `1` for linear curves, `2` for quadratic ones and `3` for the other kinds unless a NURBS curve names its own. |
+| `alpha` | number | read | The alpha of a `'catmullRom'` curve, `0.5` for every other kind. |
+| `tension` | number | read | The tension of a `'catmullRom'` curve, `0` for every other kind. |
 | `weights` | list of numbers | read | The weight of each point of the NURBS curve that holds the spline, `1` for every kind but `'nurbs'`. |
 | `knots` | list of numbers | read | The knots of the NURBS curve that holds the spline. |
 

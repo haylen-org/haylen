@@ -10,6 +10,7 @@
 
 #include "haylen/3d/physics/CollisionFilter.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
+#include "haylen/contract/HaylenContract.h"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Box3D.hpp"
@@ -102,6 +103,9 @@ class Body final {
         CollisionFilter filter{};
         Events events{};
 
+        // The structs of the contract that a backend of a plugin reads while it makes the body, such as the material of a solver of its own, which the call borrows. A backend refuses a struct that it does not know and whose writer marks it as required with `core::ContractError` of `HAYLEN_RESULT_UNSUPPORTED`.
+        const HaylenStruct* next = nullptr;
+
         // Throws `std::invalid_argument` with a sentence that names the option for a value that is not finite or out of its range, a shape of another backend than `backend` and a shape or locks that do not suit the type.
         void validate(std::string_view backend) const;
     };
@@ -162,7 +166,7 @@ class Body final {
 
     Body() = default;
     // A handle names its world by the key of its slot and generation, which `World` hands out, and its body by the id of the simulation.
-    Body(World* owner, std::uint64_t worldKey, std::uint32_t bodyId) noexcept : world(owner), key(worldKey), id(bodyId) {}
+    Body(World* owner, std::uint64_t worldKey, std::uint64_t bodyId) noexcept : world(owner), key(worldKey), id(bodyId) {}
 
     static void describe(core::TypeBuilder<Body>& type);
 
@@ -283,7 +287,7 @@ class Body final {
     void removeChild(std::size_t index);
     void setChildTransform(std::size_t index, const Transform& value);
 
-    [[nodiscard]] std::uint32_t getId() const noexcept {
+    [[nodiscard]] std::uint64_t getId() const noexcept {
         return id;
     }
     [[nodiscard]] std::uint64_t getWorldKey() const noexcept {
@@ -318,7 +322,7 @@ class Body final {
 
     World* world = nullptr;
     std::uint64_t key = 0;
-    std::uint32_t id = 0;
+    std::uint64_t id = 0;
 };
 
 } // namespace haylen::physics3d

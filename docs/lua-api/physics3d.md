@@ -1,6 +1,6 @@
 # 📖 `haylen.physics3d`
 
-The module `haylen.physics3d` makes 3D physics worlds in meters, which Jolt Physics simulates unless a plugin selects another backend. This page lists the functions of the module and every member of its worlds, queries, bodies, joints and shapes. The [3D physics guide](../3d/physics.md) explains worlds, steps, threads, limits, shapes, queries and backends.
+The module `haylen.physics3d` makes 3D physics worlds in meters, which Jolt Physics simulates unless the key `backend` of the `physics3d` section of `haylen.json` or a plugin selects another backend. This page lists the functions of the module and every member of its worlds, queries, bodies, joints and shapes. The [3D physics guide](../3d/physics.md) explains worlds, steps, threads, limits, shapes, queries and backends.
 
 ```lua
 local physics3d = require('haylen.physics3d')

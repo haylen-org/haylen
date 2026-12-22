@@ -63,7 +63,7 @@ void WorldSettings::readSection(const core::Json& section) {
     }
 
     for (const auto& [key, value] : section.items()) {
-        if (std::ranges::find(kKeys, key) == kKeys.end() && key != CollisionCategories::kKey) {
+        if (std::ranges::find(kKeys, key) == kKeys.end() && key != CollisionCategories::kKey && key != kBackendKey) {
             throw std::invalid_argument(std::format("Unknown key \"{}\" in the \"physics3d\" section of \"haylen.json\".", key));
         }
     }

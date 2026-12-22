@@ -11,6 +11,7 @@
 
 #include <vector>
 
+#include "3d/physics/jolt/Converter.hpp"
 #include "haylen/3d/physics/Simulation.hpp"
 
 namespace haylen::physics3d::jolt {
@@ -23,7 +24,7 @@ template <typename Base> class BodyCollector3D final : public Base {
     void AddHit(const typename Base::ResultType& result) override {
         const JPH::BodyID body = bodyOf(result);
         if (filter.ShouldCollide(body)) {
-            bodies.push_back(body.GetIndexAndSequenceNumber());
+            bodies.push_back(Converter::fromJoltBody(body));
         }
     }
 

@@ -12,7 +12,7 @@ namespace haylen::math {
 
 Spline3D::Spline3D(std::vector<Vec3> controlPoints) : Spline3D(std::move(controlPoints), Options{}) {}
 
-Spline3D::Spline3D(std::vector<Vec3> controlPoints, const Options& options) : points(std::move(controlPoints)), kind(options.kind), closed(options.closed) {
+Spline3D::Spline3D(std::vector<Vec3> controlPoints, const Options& options) : points(std::move(controlPoints)), kind(options.kind), closed(options.closed), alpha(options.alpha), tension(options.tension) {
     if (kind != Kind::Nurbs && (!options.weights.empty() || !options.knots.empty() || options.degree != 3)) {
         throw std::invalid_argument("Only a NURBS spline takes weights, knots and a degree.");
     }
@@ -26,7 +26,7 @@ Spline3D::Spline3D(std::vector<Vec3> controlPoints, const Options& options) : po
         buildLinear();
         break;
     case Kind::CatmullRom:
-        buildCatmullRom(options.alpha, options.tension);
+        buildCatmullRom();
         break;
     case Kind::QuadraticBezier:
         buildBezier(2);
@@ -149,7 +149,7 @@ void Spline3D::buildLinear() {
 }
 
 // Each segment is the cubic of the pyramid of Barry and Goldman, which its ends and the derivatives there fix, so it becomes a Bezier segment exactly. The tension shortens both derivatives, and open curves extend their ends by mirroring the neighboring point.
-void Spline3D::buildCatmullRom(float alpha, float tension) {
+void Spline3D::buildCatmullRom() {
     if (!(alpha >= 0.0F && alpha <= 1.0F) || !(tension >= 0.0F && tension <= 1.0F)) {
         throw std::invalid_argument("A Catmull-Rom spline needs an alpha and a tension from 0 to 1.");
     }
@@ -166,7 +166,7 @@ void Spline3D::buildCatmullRom(float alpha, float tension) {
         const Vec3 p0 = !closed && segment == 0 ? p1 * 2.0F - p2 : wrappedPoint(index - 1);
         const Vec3 p3 = !closed && segment + 1 == segments ? p2 * 2.0F - p1 : wrappedPoint(index + 2);
 
-        const auto knot = [alpha](Vec3 from, Vec3 to) { return std::max(std::pow(Vec3::distance(from, to), alpha), 1e-4F); };
+        const auto knot = [this](Vec3 from, Vec3 to) { return std::max(std::pow(Vec3::distance(from, to), alpha), 1e-4F); };
         const float t1 = knot(p0, p1);
         const float t2 = t1 + knot(p1, p2);
         const float t3 = t2 + knot(p2, p3);

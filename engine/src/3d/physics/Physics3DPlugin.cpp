@@ -6,21 +6,26 @@
 #include <stdexcept>
 #include <utility>
 
+#include "3d/physics/Backends3DService.hpp"
 #include "3d/physics/BodyComponent3D.hpp"
 #include "3d/physics/TreeWorlds3D.hpp"
 #include "3d/physics/VehicleComponent3D.hpp"
 #include "3d/physics/VehicleWheelComponent3D.hpp"
 #include "3d/physics/WorldPart3D.hpp"
+#include "3d/physics/Worlds3DService.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
+#include "haylen/3d/physics/Backends3DClient.hpp"
 #include "haylen/3d/physics/Body.hpp"
 #include "haylen/3d/physics/Character3D.hpp"
 #include "haylen/3d/physics/Joint.hpp"
 #include "haylen/3d/physics/SoftBody3D.hpp"
 #include "haylen/3d/physics/WheeledVehicle3D.hpp"
+#include "haylen/3d/physics/Worlds3DClient.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Kernel.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/nodes/Component.hpp"
@@ -30,7 +35,7 @@
 
 namespace haylen::physics3d {
 
-Physics3DPlugin::Physics3DPlugin() : treeWorlds(std::make_shared<TreeWorlds3D>()) {}
+Physics3DPlugin::Physics3DPlugin() : worldsService(std::make_unique<Worlds3DService>()), backendsService(std::make_unique<Backends3DService>(backends, *worldsService)), treeWorlds(std::make_shared<TreeWorlds3D>()) {}
 
 Physics3DPlugin::~Physics3DPlugin() = default;
 
@@ -38,6 +43,8 @@ void Physics3DPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.physics3d");
     definition.setName("3D physics");
     definition.provide(*this);
+    definition.provide(Backends3DClient::kName, backendsService->getObject());
+    definition.provide(Worlds3DClient::kName, worldsService->getObject());
     definition.require(debug::DrawingsClient::kName, drawingsObject, core::PluginDefinition::Need::Optional);
     definition.readSection(kSection);
     definition.hook<&Physics3DPlugin::requestFrames>(core::Stages::kPlatform);
@@ -45,12 +52,15 @@ void Physics3DPlugin::define(core::PluginDefinition& definition) {
 
 void Physics3DPlugin::start(core::Engine& engine) {
     running = &engine;
+    worldsService->start(engine.getKernel().getLifetimes());
+    backendsService->start(engine.getKernel().getLifetimes(), engine.getJobs());
     const int workers = static_cast<int>(engine.getJobs().getWorkerCount());
     defaults.threads = std::clamp(workers, 1, kDefaultThreads);
     const core::AppConfig& config = engine.getConfig();
     if (const auto section = config.sections.find(kSection); section != config.sections.end()) {
         defaults.readSection(section->second);
         categories.readSection(section->second);
+        readBackend(section->second);
     }
 
     core::TypeRegistry& registry = engine.getTypes();
@@ -82,8 +92,23 @@ void Physics3DPlugin::stop(core::Engine&) {
         drawings.remove(std::exchange(drawer, 0));
     }
 
+    backendsService->stop();
+    worldsService->stop();
     worlds.clear();
     running = nullptr;
+}
+
+void Physics3DPlugin::readBackend(const core::Json& section) {
+    const auto found = section.find(WorldSettings::kBackendKey);
+    if (found == section.end()) {
+        return;
+    }
+
+    if (!found->is_string() || found->get_ref<const std::string&>().empty()) {
+        throw std::invalid_argument("The value of \"physics3d.backend\" in \"haylen.json\" must be the name of a 3D physics backend, such as \"jolt\".");
+    }
+
+    backends.choose(found->get<std::string>());
 }
 
 std::shared_ptr<World> Physics3DPlugin::getWorld(nodes::World& world) {
@@ -103,6 +128,7 @@ std::shared_ptr<World> Physics3DPlugin::createWorld(nodes::World& world, const W
     auto made = std::make_shared<World>(settings, backend, &running->getJobs());
     world.setPart(kWorldPart, std::make_unique<WorldPart3D>(made));
     worlds.add(made);
+    worldsService->add(made);
     treeWorlds->attach(tree, made);
     return made;
 }

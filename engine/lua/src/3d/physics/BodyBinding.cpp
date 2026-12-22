@@ -166,7 +166,7 @@ template <bool Body::Events::* Field> int BodyBinding::setEvent(lua_State* L) {
     return 0;
 }
 
-void BodyBinding::pushDataSlot(lua_State* L, std::uint32_t id) {
+void BodyBinding::pushDataSlot(lua_State* L, std::uint64_t id) {
     lua_getiuservalue(L, 1, 1);
     lua_getiuservalue(L, -1, 1);
     lua_getfield(L, -1, "data");
@@ -270,14 +270,14 @@ int BodyBinding::setShape(lua_State* L) {
 }
 
 int BodyBinding::getData(lua_State* L) {
-    const std::uint32_t id = check(L, 1).getId();
+    const std::uint64_t id = check(L, 1).getId();
     pushDataSlot(L, id);
     lua_gettable(L, -2);
     return 1;
 }
 
 int BodyBinding::setData(lua_State* L) {
-    const std::uint32_t id = check(L, 1).getId();
+    const std::uint64_t id = check(L, 1).getId();
     pushDataSlot(L, id);
     lua_pushvalue(L, 3);
     lua_settable(L, -3);

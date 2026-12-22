@@ -34,7 +34,7 @@ DynamicCharacter3D::~DynamicCharacter3D() {
         return;
     }
 
-    simulation.releaseCharacterBody(character->GetBodyID().GetIndexAndSequenceNumber());
+    simulation.releaseCharacterBody(Converter::fromJoltBody(character->GetBodyID()));
     character->RemoveFromPhysicsSystem(false);
 }
 
@@ -42,8 +42,8 @@ bool DynamicCharacter3D::hasBody() const noexcept {
     return !character->GetBodyID().IsInvalid();
 }
 
-std::optional<std::uint32_t> DynamicCharacter3D::getBodyId() const {
-    return hasBody() ? std::optional(character->GetBodyID().GetIndexAndSequenceNumber()) : std::nullopt;
+std::optional<std::uint64_t> DynamicCharacter3D::getBodyId() const {
+    return hasBody() ? std::optional(Converter::fromJoltBody(character->GetBodyID())) : std::nullopt;
 }
 
 void DynamicCharacter3D::findGround() {
@@ -78,7 +78,7 @@ bool DynamicCharacter3D::setShape(const std::shared_ptr<const physics3d::Collisi
         return false;
     }
 
-    simulation.setCharacterBodyShape(character->GetBodyID().GetIndexAndSequenceNumber(), value);
+    simulation.setCharacterBodyShape(Converter::fromJoltBody(character->GetBodyID()), value);
     return true;
 }
 

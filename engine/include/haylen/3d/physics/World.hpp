@@ -173,7 +173,7 @@ class World final {
     void collectAwakeBodies(std::vector<Body>& bodies);
 
     // Moves the ids of the bodies destroyed since the last call into `ids`, which lets owners of per-body data release it without scanning every body.
-    void takeDestroyedBodies(std::vector<std::uint32_t>& ids);
+    void takeDestroyedBodies(std::vector<std::uint64_t>& ids);
 
     // The closest hit of a ray, any hit, which stops at the first one it finds and suits a line of sight, or every surface that the ray enters from its start. A ray without end reaches as far as the bodies of the world, and a ray of length zero hits nothing. Queries never change the world, and the ones that fill a list clear it first and allocate nothing once it grew. Every query throws `std::invalid_argument` with a sentence that names what to change for a value out of its range, such as a point farther than a thousand kilometers from the origin or a shape without a volume, and for bodies to ignore that are not live bodies of this world, and `std::logic_error` once the world is destroyed.
     [[nodiscard]] std::optional<RaycastHit3D> raycast(const math::Ray3D& ray, const PhysicsQueryFilter3D& filter = {});
@@ -470,7 +470,7 @@ class World final {
     std::vector<Motion> motions;
     std::vector<Simulation::BodyId> activeBodies;
     std::uint64_t motionStep = 0;
-    std::vector<std::uint32_t> destroyedBodies;
+    std::vector<std::uint64_t> destroyedBodies;
     std::vector<Breakable> breakables;
     std::vector<SoftAttachment> softAttachments;
     std::vector<Simulation::SoftBodyId> softBodyIds;

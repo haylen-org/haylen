@@ -121,13 +121,13 @@ class BodyComponent3D final : public nodes::ComponentType {
         nodes3d::NodeTree3D& tree;
         std::vector<Entry> entries;
         std::shared_ptr<World> attached;
-        std::unordered_map<std::uint32_t, std::size_t> byBody;
+        std::unordered_map<std::uint64_t, std::size_t> byBody;
         std::vector<std::size_t> pending;
         std::vector<std::size_t> building;
-        std::vector<std::uint32_t> following;
+        std::vector<std::uint64_t> following;
         std::vector<Body> awake;
-        std::vector<std::uint32_t> placed;
-        std::vector<std::uint32_t> placing;
+        std::vector<std::uint64_t> placed;
+        std::vector<std::uint64_t> placing;
         std::uint64_t runCount = 0;
     };
 

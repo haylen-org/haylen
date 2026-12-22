@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 191 of the contract.
+The engine follows version 192 of the contract.
 
 ## The context ai
 
@@ -4824,6 +4824,1493 @@ When a hook runs in a step.
 | `after` | After the simulation advanced, where the new positions are known. |
 
 #### The struct `Worlds2D.World` of physics2d
+
+A world that lives.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `world` | `handle<World>` | The world. |
+| `backend` | `string` | The name of the backend that simulates it. |
+
+## The context physics3d
+
+The 3D physics of the engine, which the built-in plugin `haylen.physics3d` provides: the backends that simulate the worlds of an app and make their shapes, which plugins add and the app chooses by name, the simulation of one world with its bodies, joints and soft bodies as handles, the motions of its characters and vehicles, and the step hooks that plugins add to the worlds.
+
+The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.physics3d`.
+
+#### The struct `StatePiece3D` of physics3d
+
+A piece of a saved state.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `data` | `bytes` | The bytes, which the receiver appends to the state. |
+
+#### The struct `BodyTransform3D` of physics3d
+
+The position and the rotation of a body, a character, a wheel or a shape that a query places.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `position` | `vec3` | The position, in meters. |
+| `rotation` | `quat` | The rotation. |
+
+#### The struct `ShapeChild3D` of physics3d
+
+A child of a compound where it stands in the compound.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `shape` | `object<Shape3D>` | The shape of the child. |
+| `position` | `vec3` | The position, in meters. |
+| `rotation` | `quat` | The rotation. |
+
+### `haylen.physics3d.Shape3D`
+
+An interface. A collision shape that a backend made for the bodies of its worlds, which many bodies share and which belongs to no world. The C++ layer calls it through `physics3d::Shape3DClient` and implements it through `physics3d::Shape3DProvider`.
+
+In Lua: Backends make shapes on any thread, where Lua never runs, and scripts make shapes through the functions of `haylen.physics3d`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getFacts()` | `struct<Facts>` | `any` | None | Returns what the shape weighs and where it lies. |
+| `readTriangles(corners: sink<Corner>)` | Nothing | `any` | None | Writes the corners of the triangles that draw the shape into the sink, three for each triangle. |
+| `release()` | Nothing | `any` | None | Lets go of the shape, which every holder that received it calls once. |
+
+#### The struct `Shape3D.Facts` of physics3d
+
+What a shape weighs and where it lies, at the density it was made with.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `bounds` | `box3d` | The box that holds the shape where it stands, in meters. |
+| `centerOfMass` | `vec3` | The center of mass, in meters. |
+| `volume` | `f32` | The volume, in cubic meters. |
+| `mass` | `f32` | The mass, in kilograms. |
+| `solid` | `bool` | Whether the shape encloses a volume, which a dynamic body and a query need. |
+
+#### The struct `Shape3D.Corner` of physics3d
+
+A corner of a triangle.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `point` | `vec3` | The corner, in meters. |
+
+### `haylen.physics3d.SoftBodyShape3D`
+
+An interface. A template of soft bodies that a backend made, which many soft bodies share and which belongs to no world. The C++ layer calls it through `physics3d::SoftBodyShape3DClient` and implements it through `physics3d::SoftBodyShape3DProvider`.
+
+In Lua: Backends make shapes on any thread, where Lua never runs, and scripts make shapes through the functions of `haylen.physics3d`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `release()` | Nothing | `any` | None | Lets go of the template, which every holder that received it calls once. |
+
+### `haylen.physics3d.ContactFilter3D`
+
+An interface. Takes part in the contacts of a simulation on the threads of its step, many at once, as the contact listeners of a world do: it tells whether two bodies whose filters collide may touch and changes the material of a contact that begins or continues. The C++ layer calls it through `physics3d::ContactFilter3DClient` and implements it through `physics3d::ContactFilter3DProvider`.
+
+In Lua: A simulation asks its filter on the threads of its step, where Lua never runs, and scripts refuse contacts through the groups and masks of `haylen.physics3d`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `validate(first: handle<Body>, second: handle<Body>)` | `bool` | `any` | None | Tells whether two bodies may touch in this step. |
+| `adjust(contact: struct<Contact>, material: struct<ContactMaterial>)` | `struct<ContactMaterial>` | `any` | `unsupported` | Returns the material of a contact that begins or continues, which starts as the bodies combine their own. |
+
+#### The enum `ContactFilter3D.ContactKind` of physics3d
+
+What happened to a contact or a body in a step.
+
+| Value | Description |
+| --- | --- |
+| `contactBegin` | Two bodies began to touch. |
+| `contactPersist` | Two bodies still touch. |
+| `contactEnd` | Two bodies stopped touching. |
+| `hit` | Two bodies hit each other faster than the threshold of hits. |
+| `sensorBegin` | A body entered a sensor, which comes first. |
+| `sensorEnd` | A body left a sensor, which comes first. |
+| `wake` | A body woke. |
+| `sleep` | A body fell asleep. |
+
+#### The struct `ContactFilter3D.ContactPoint` of physics3d
+
+A point where two bodies touch.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `point` | `vec3` | The point in the world. |
+| `separation` | `f32` | How far the bodies are apart at the point, negative where they overlap. |
+| `normalImpulse` | `f32` | The impulse that pushes the bodies apart. |
+
+#### The struct `ContactFilter3D.Contact` of physics3d
+
+A contact of two bodies, or an event of one body that names it first.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `kind` | `enum<ContactKind>` | What happened. |
+| `first` | `handle<Body>` | The first body. |
+| `second` | `handle<Body>` | The second body. |
+| `normal` | `vec3` | The direction from the first body to the second. |
+| `speed` | `f32` | The speed of the approach. |
+| `tangentImpulse` | `f32` | The impulse of the friction. |
+| `points` | `list<struct<ContactPoint>>` | The points where the bodies touch. |
+
+#### The struct `ContactFilter3D.ContactMaterial` of physics3d
+
+The friction and restitution of one contact.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `friction` | `f32` | The friction. |
+| `restitution` | `f32` | The bounce. |
+
+### `haylen.physics3d.CharacterMotion3D`
+
+An interface. The motion of a character that a simulation made, which walks on the bodies of its world by its own rules. The C++ layer calls it through `physics3d::CharacterMotion3DClient` and implements it through `physics3d::CharacterMotion3DProvider`.
+
+In Lua: The world moves characters and vehicles on the thread that steps it, and scripts reach them through `haylen.physics3d`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `move(motion: struct<Move>)` | `vec3` | `any` | `unsupported` | Moves the character by its velocity and the gravity over the time and returns the velocity it kept. |
+| `refreshGround()` | Nothing | `any` | None | Finds the ground under the character again where it stands. |
+| `getTransform()` | `struct<BodyTransform3D>` | `any` | None | Returns where the character stands. |
+| `setTransform(value: struct<BodyTransform3D>)` | Nothing | `any` | `unsupported` | Moves the character at once. |
+| `getGround()` | `struct<Ground>` | `any` | None | Returns the ground under the character. |
+| `setShape(shape: object<Shape3D>)` | `bool` | `any` | `invalid` | Gives the character another shape of its backend when it fits where the character stands, and tells whether it fit. |
+| `configure(options: struct<Options>)` | Nothing | `any` | `unsupported` | Takes options that the character checked, keeping its shape and its place. |
+| `getBodyId()` | `handle<Body>` | `any` | None | Returns the body that the character carries, or 0 without one. |
+| `release()` | Nothing | `any` | None | Ends the motion, which the character calls once. |
+
+#### The enum `CharacterMotion3D.GroundState` of physics3d
+
+Where a character stands.
+
+| Value | Description |
+| --- | --- |
+| `onGround` | On ground it can walk on. |
+| `onSteepGround` | On ground too steep to walk on. |
+| `notSupported` | Touching ground that does not hold it. |
+| `inAir` | In the air. |
+
+#### The struct `CharacterMotion3D.Move` of physics3d
+
+The motion of one step.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `velocity` | `vec3` | The velocity it wants. |
+| `gravity` | `vec3` | The gravity. |
+| `deltaSeconds` | `f32` | The time. |
+
+#### The struct `CharacterMotion3D.Ground` of physics3d
+
+The ground under a character.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `state` | `enum<GroundState>` | Where it stands. |
+| `position` | `vec3` | The point of the ground. |
+| `normal` | `vec3` | The normal of the ground. |
+| `velocity` | `vec3` | The velocity of the ground. |
+| `body` | `handle<Body>` | The body of the ground, or 0. |
+
+#### The struct `CharacterMotion3D.Options` of physics3d
+
+A new character.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `shape` | `object<Shape3D>` | The shape. |
+| `position` | `vec3` | The position. |
+| `rotation` | `quat` | The rotation. |
+| `up` | `vec3` | The up direction. |
+| `maxSlopeAngle` | `f32` | The steepest slope it walks on, in radians. |
+| `stepHeight` | `f32` | The highest step it climbs. |
+| `floorDistance` | `f32` | How far down it sticks to the floor. |
+| `mass` | `f32` | The mass. |
+| `strength` | `f32` | The force it pushes with. |
+| `padding` | `f32` | The gap it keeps. |
+| `recoverySpeed` | `f32` | How fast it leaves an overlap. |
+| `predictiveDistance` | `f32` | How far ahead it looks for contacts. |
+| `gravity` | `bool` | Whether gravity pulls it. |
+| `category` | `u32` | Its categories. |
+| `mask` | `u32` | The categories it collides with. |
+| `innerBody` | `bool` | Whether it carries a body that other bodies and queries meet. |
+| `innerShape` | `object<Shape3D>` | The shape of that body, or the shape of the character without one. |
+| `enabled` | `bool` | Whether it takes part in the simulation. |
+
+### `haylen.physics3d.RigidCharacterMotion3D`
+
+An interface. The motion of a rigid character that a simulation made, a dynamic body with its rotation locked. The C++ layer calls it through `physics3d::RigidCharacterMotion3DClient` and implements it through `physics3d::RigidCharacterMotion3DProvider`.
+
+In Lua: The world moves characters and vehicles on the thread that steps it, and scripts reach them through `haylen.physics3d`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `findGround()` | Nothing | `any` | None | Finds the ground under the character. |
+| `getVelocity()` | `vec3` | `any` | None | Returns the velocity. |
+| `setVelocity(value: vec3)` | Nothing | `any` | None | Sets the velocity. |
+| `getTransform()` | `struct<BodyTransform3D>` | `any` | None | Returns where the character stands. |
+| `setTransform(value: struct<BodyTransform3D>)` | Nothing | `any` | `unsupported` | Moves the character at once. |
+| `getGround()` | `struct<CharacterMotion3D.Ground>` | `any` | None | Returns the ground under the character. |
+| `setShape(shape: object<Shape3D>)` | `bool` | `any` | `invalid` | Gives the character another shape of its backend when it fits, and tells whether it fit. |
+| `configure(options: struct<Options>)` | Nothing | `any` | `unsupported` | Takes options that the character checked. |
+| `getBodyId()` | `handle<Body>` | `any` | None | Returns the body that the character carries, or 0 without one. |
+| `release()` | Nothing | `any` | None | Ends the motion, which the character calls once. |
+
+#### The struct `RigidCharacterMotion3D.Options` of physics3d
+
+A new rigid character.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `shape` | `object<Shape3D>` | The shape. |
+| `position` | `vec3` | The position. |
+| `rotation` | `quat` | The rotation. |
+| `up` | `vec3` | The up direction. |
+| `maxSlopeAngle` | `f32` | The steepest slope it stands on. |
+| `mass` | `f32` | The mass. |
+| `friction` | `f32` | The friction. |
+| `gravityScale` | `f32` | The share of the gravity. |
+| `category` | `u32` | Its categories. |
+| `mask` | `u32` | The categories it collides with. |
+
+### `haylen.physics3d.WheeledVehicleMotion3D`
+
+An interface. The motion of a wheeled vehicle that a simulation made on its chassis. The C++ layer calls it through `physics3d::WheeledVehicleMotion3DClient` and implements it through `physics3d::WheeledVehicleMotion3DProvider`.
+
+In Lua: The world moves characters and vehicles on the thread that steps it, and scripts reach them through `haylen.physics3d`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `setInput(value: struct<Input>)` | Nothing | `any` | `unsupported` | Takes what the driver does. |
+| `getEngineRPM()` | `f32` | `any` | None | Returns the turns of the engine each minute. |
+| `getGear()` | `i32` | `any` | None | Returns the gear, negative for the gears backward and 0 for neutral. |
+| `setGear(value: i32)` | Nothing | `any` | None | Shifts to a gear of a manual gearbox. |
+| `getWheel(index: u64)` | `struct<WheelState>` | `any` | None | Returns the state of a wheel. |
+| `release()` | Nothing | `any` | None | Ends the motion, which the vehicle calls once. |
+
+#### The enum `WheeledVehicleMotion3D.GearboxMode` of physics3d
+
+How a gearbox shifts.
+
+| Value | Description |
+| --- | --- |
+| `automatic` | By itself. |
+| `manual` | When the app shifts. |
+
+#### The struct `WheeledVehicleMotion3D.Input` of physics3d
+
+What the driver of a wheeled vehicle does.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `forward` | `f32` | The throttle, negative backward. |
+| `right` | `f32` | The steer, negative to the left. |
+| `brake` | `f32` | The brake. |
+| `handBrake` | `f32` | The hand brake. |
+
+#### The struct `WheeledVehicleMotion3D.WheelState` of physics3d
+
+Where a wheel of a vehicle stands and what it touches.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `transform` | `struct<BodyTransform3D>` | The transform of the wheel. |
+| `contact` | `bool` | Whether it touches the ground. |
+| `ground` | `handle<Body>` | The body it touches, or 0. |
+| `contactPoint` | `vec3` | The point it touches. |
+| `contactNormal` | `vec3` | The normal there. |
+| `suspensionLength` | `f32` | The length of the suspension. |
+| `angularVelocity` | `f32` | The angular velocity. |
+| `steerAngle` | `f32` | The steer. |
+| `longitudinalSlip` | `f32` | The slip along the wheel. |
+| `lateralSlip` | `f32` | The slip across the wheel. |
+
+#### The struct `WheeledVehicleMotion3D.VehicleEngine` of physics3d
+
+The engine of a vehicle.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `maxTorque` | `f32` | The largest torque. |
+| `minRPM` | `f32` | The lowest turns each minute. |
+| `maxRPM` | `f32` | The highest turns each minute. |
+| `inertia` | `f32` | The inertia. |
+| `angularDamping` | `f32` | The damping. |
+
+#### The struct `WheeledVehicleMotion3D.Gearbox` of physics3d
+
+The gearbox of a vehicle.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `mode` | `enum<GearboxMode>` | How it shifts. |
+| `gearRatios` | `list<f32>` | The ratios of the gears forward. |
+| `reverseGearRatios` | `list<f32>` | The ratios of the gears backward. |
+| `switchTime` | `f32` | The seconds of a shift. |
+| `clutchReleaseTime` | `f32` | The seconds the clutch takes. |
+| `switchLatency` | `f32` | The seconds between shifts. |
+| `shiftUpRPM` | `f32` | The turns each minute that shift up. |
+| `shiftDownRPM` | `f32` | The turns each minute that shift down. |
+| `clutchStrength` | `f32` | The strength of the clutch. |
+
+#### The struct `WheeledVehicleMotion3D.Wheel` of physics3d
+
+A wheel of a wheeled vehicle.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `position` | `vec3` | The position on the chassis. |
+| `suspensionDirection` | `vec3` | The direction of the suspension. |
+| `steeringAxis` | `vec3` | The axis it steers around. |
+| `up` | `vec3` | The up direction. |
+| `forward` | `vec3` | The forward direction. |
+| `suspensionMinLength` | `f32` | The shortest suspension. |
+| `suspensionMaxLength` | `f32` | The longest suspension. |
+| `suspensionFrequency` | `f32` | The frequency of the suspension. |
+| `suspensionDamping` | `f32` | The damping of the suspension. |
+| `radius` | `f32` | The radius. |
+| `width` | `f32` | The width. |
+| `maxSteerAngle` | `f32` | The largest steer. |
+| `maxBrakeTorque` | `f32` | The largest torque of the brake. |
+| `maxHandBrakeTorque` | `f32` | The largest torque of the hand brake. |
+| `longitudinalFriction` | `list<vec2>` | The friction along the wheel by its slip. |
+| `lateralFriction` | `list<vec2>` | The friction across the wheel by its slip angle. |
+
+#### The struct `WheeledVehicleMotion3D.Differential` of physics3d
+
+A differential of a wheeled vehicle.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `leftWheel` | `i32` | The left wheel, or -1. |
+| `rightWheel` | `i32` | The right wheel, or -1. |
+| `ratio` | `f32` | The ratio. |
+| `leftRightSplit` | `f32` | The share of the left wheel. |
+| `limitedSlipRatio` | `f32` | The limit of the slip between the wheels. |
+| `engineTorqueRatio` | `f32` | The share of the torque of the engine. |
+
+#### The struct `WheeledVehicleMotion3D.AntiRollBar` of physics3d
+
+A bar that keeps a wheeled vehicle from rolling.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `leftWheel` | `u32` | The left wheel. |
+| `rightWheel` | `u32` | The right wheel. |
+| `stiffness` | `f32` | The stiffness. |
+
+#### The struct `WheeledVehicleMotion3D.Lean` of physics3d
+
+How a vehicle of two wheels leans.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `maxAngle` | `f32` | The largest lean. |
+| `springConstant` | `f32` | The stiffness of the lean. |
+| `springDamping` | `f32` | The damping of the lean. |
+
+#### The struct `WheeledVehicleMotion3D.Options` of physics3d
+
+A new wheeled vehicle on its chassis.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `shape` | `object<Shape3D>` | The shape of the chassis. |
+| `position` | `vec3` | The position. |
+| `rotation` | `quat` | The rotation. |
+| `mass` | `f32` | The mass. |
+| `hasCenterOfMass` | `bool` | Whether `centerOfMass` is set. |
+| `centerOfMass` | `vec3` | The center of mass. |
+| `category` | `u32` | Its categories. |
+| `mask` | `u32` | The categories it collides with. |
+| `up` | `vec3` | The up direction. |
+| `forward` | `vec3` | The forward direction. |
+| `maxPitchRollAngle` | `f32` | The largest pitch or roll. |
+| `wheels` | `list<struct<Wheel>>` | The wheels. |
+| `engine` | `struct<VehicleEngine>` | The engine. |
+| `gearbox` | `struct<Gearbox>` | The gearbox. |
+| `differentials` | `list<struct<Differential>>` | The differentials. |
+| `differentialLimitedSlipRatio` | `f32` | The limit of the slip between the differentials. |
+| `antiRollBars` | `list<struct<AntiRollBar>>` | The anti-roll bars. |
+| `hasLean` | `bool` | Whether `lean` is set. |
+| `lean` | `struct<Lean>` | The lean. |
+| `steeringSpeed` | `f32` | How fast it steers. |
+| `highSpeedLock` | `f32` | The share of the steer that high speed keeps. |
+| `highSpeed` | `f32` | The speed where the lock is whole. |
+
+### `haylen.physics3d.TrackedVehicleMotion3D`
+
+An interface. The motion of a tracked vehicle that a simulation made on its chassis. The C++ layer calls it through `physics3d::TrackedVehicleMotion3DClient` and implements it through `physics3d::TrackedVehicleMotion3DProvider`.
+
+In Lua: The world moves characters and vehicles on the thread that steps it, and scripts reach them through `haylen.physics3d`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `setInput(value: struct<Input>)` | Nothing | `any` | `unsupported` | Takes what the driver does. |
+| `getEngineRPM()` | `f32` | `any` | None | Returns the turns of the engine each minute. |
+| `getGear()` | `i32` | `any` | None | Returns the gear, negative for the gears backward and 0 for neutral. |
+| `setGear(value: i32)` | Nothing | `any` | None | Shifts to a gear of a manual gearbox. |
+| `getWheel(index: u64)` | `struct<WheeledVehicleMotion3D.WheelState>` | `any` | None | Returns the state of a wheel. |
+| `release()` | Nothing | `any` | None | Ends the motion, which the vehicle calls once. |
+
+#### The struct `TrackedVehicleMotion3D.Input` of physics3d
+
+What the driver of a tracked vehicle does.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `forward` | `f32` | The throttle, negative backward. |
+| `leftRatio` | `f32` | The share of the left track. |
+| `rightRatio` | `f32` | The share of the right track. |
+| `brake` | `f32` | The brake. |
+
+#### The struct `TrackedVehicleMotion3D.Wheel` of physics3d
+
+A wheel of a tracked vehicle.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `position` | `vec3` | The position on the chassis. |
+| `suspensionDirection` | `vec3` | The direction of the suspension. |
+| `up` | `vec3` | The up direction. |
+| `forward` | `vec3` | The forward direction. |
+| `suspensionMinLength` | `f32` | The shortest suspension. |
+| `suspensionMaxLength` | `f32` | The longest suspension. |
+| `suspensionFrequency` | `f32` | The frequency of the suspension. |
+| `suspensionDamping` | `f32` | The damping of the suspension. |
+| `radius` | `f32` | The radius. |
+| `width` | `f32` | The width. |
+| `longitudinalFriction` | `f32` | The friction along the track. |
+| `lateralFriction` | `f32` | The friction across the track. |
+
+#### The struct `TrackedVehicleMotion3D.Track` of physics3d
+
+A track of a tracked vehicle.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `wheels` | `list<u32>` | The wheels it runs over. |
+| `drivenWheel` | `u32` | The wheel that drives it. |
+| `inertia` | `f32` | The inertia. |
+| `angularDamping` | `f32` | The damping. |
+| `maxBrakeTorque` | `f32` | The largest torque of the brake. |
+| `differentialRatio` | `f32` | The ratio of its differential. |
+
+#### The struct `TrackedVehicleMotion3D.Options` of physics3d
+
+A new tracked vehicle on its chassis.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `shape` | `object<Shape3D>` | The shape of the chassis. |
+| `position` | `vec3` | The position. |
+| `rotation` | `quat` | The rotation. |
+| `mass` | `f32` | The mass. |
+| `hasCenterOfMass` | `bool` | Whether `centerOfMass` is set. |
+| `centerOfMass` | `vec3` | The center of mass. |
+| `category` | `u32` | Its categories. |
+| `mask` | `u32` | The categories it collides with. |
+| `up` | `vec3` | The up direction. |
+| `forward` | `vec3` | The forward direction. |
+| `maxPitchRollAngle` | `f32` | The largest pitch or roll. |
+| `wheels` | `list<struct<Wheel>>` | The wheels. |
+| `leftTrack` | `struct<Track>` | The left track. |
+| `rightTrack` | `struct<Track>` | The right track. |
+| `engine` | `struct<WheeledVehicleMotion3D.VehicleEngine>` | The engine. |
+| `gearbox` | `struct<WheeledVehicleMotion3D.Gearbox>` | The gearbox. |
+
+### `haylen.physics3d.Simulation3D`
+
+An interface. The simulation of one 3D world, which a backend makes, in meters and seconds. The world checks every value before it reaches the simulation and calls it on the thread that steps the world, so a simulation trusts its input and needs no lock of its own, except the queries, which the threads of a batch run side by side while nothing changes the simulation. A body, a joint and a soft body are handles that name them while they live and never name what comes after them. The C++ layer calls it through `physics3d::Simulation3DClient` and implements it through `physics3d::Simulation3DProvider`.
+
+In Lua: The world calls its simulation on the threads of its steps and queries, where Lua never runs, and scripts reach the simulation through the worlds, bodies and joints of `haylen.physics3d`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `step(deltaSeconds: f32)` | `struct<StepReport>` | `any` | None | Advances the world by the time in the collision steps of its settings, allocating nothing once the lists of its events grew past the most events of a step. |
+| `readEvents(events: sink<ContactFilter3D.Contact>)` | Nothing | `any` | None | Writes the events of the last step into the sink, with those that came between the steps, such as a body that the app woke, by kind and then by bodies, so the same steps repeat the same order. |
+| `setContactFilter(filter: object<ContactFilter3D>)` | Nothing | `any` | None | Takes the filter that takes part in the contacts of the steps, or an object without its table for none, which the world changes only between steps. |
+| `configure(options: struct<Settings>)` | Nothing | `any` | `unsupported` | Takes the settings that change while the world lives, the gravity, the steps, the sleep and the tuning of contacts, while the limits keep the values that the simulation was made with. |
+| `getStats()` | `struct<Stats>` | `any` | None | Returns what the world holds and what its last step cost. |
+| `drawDebug(target: object<debug.DebugDraw>)` | Nothing | `frame` | None | Draws the shapes of the bodies and soft bodies, in colors that tell static, kinematic, dynamic and sleeping bodies apart, and the joints with their limits, in meters. |
+| `shiftOrigin(offset: vec3)` | Nothing | `any` | None | Moves every body, soft body and character by the opposite of the offset, so the point at the offset becomes the origin, without waking a body or changing a velocity. |
+| `computeStateHash()` | `u64` | `any` | None | Hashes the whole state that the simulation advances bit for bit. |
+| `saveState(bytes: sink<StatePiece3D>)` | Nothing | `any` | None | Writes the state that `computeStateHash` covers, with the state of the characters and of the contacts that the events follow, into the sink, in pieces that the caller appends in order. |
+| `restoreState(state: bytes)` | `bool` | `any` | None | Takes back a state that `saveState` wrote in a simulation of the same layout, and returns false for a state it cannot read to its end, after which the simulation may hold a part of it. |
+| `computeLayoutHash()` | `u64` | `any` | None | Hashes which bodies, soft bodies, joints, vehicles and characters the simulation holds, with the type of each body, so a state restores only into a simulation that holds the same. |
+| `addBody(options: struct<BodyOptions>)` | `handle<Body>` | `any` | `invalid`, `unsupported` | Makes a body of options that the world checked, failing with `invalid` and a sentence that says what to change when the simulation cannot hold it, and returns 0 when the world holds `maxBodies` already. |
+| `destroyBody(body: handle<Body>)` | Nothing | `any` | None | Destroys a body with its joints. |
+| `isBodyValid(body: handle<Body>)` | `bool` | `any` | None | Tells whether a body lives. |
+| `getBodyOwner(body: handle<Body>)` | `enum<BodyOwner>` | `any` | None | Returns who a body belongs to. |
+| `setBodyOwner(body: handle<Body>, value: enum<BodyOwner>)` | Nothing | `any` | None | Hands a body to its owner, which it goes with. |
+| `getBodySlot(body: handle<Body>)` | `u64` | `any` | None | Returns the slot of a body below `maxBodies`, where the world keeps its data of the body. |
+| `getBodyType(body: handle<Body>)` | `enum<BodyType>` | `any` | None | Returns how a body moves. |
+| `setBodyType(body: handle<Body>, value: enum<BodyType>)` | Nothing | `any` | None | Changes how a body moves. |
+| `getMotionQuality(body: handle<Body>)` | `enum<MotionQuality>` | `any` | None | Returns how a body moves through what lies on its way. |
+| `setMotionQuality(body: handle<Body>, value: enum<MotionQuality>)` | Nothing | `any` | None | Changes how a body moves through what lies on its way. |
+| `getMotionLocks(body: handle<Body>)` | `struct<MotionLocks>` | `any` | None | Returns the locked axes of a body. |
+| `setMotionLocks(body: handle<Body>, value: struct<MotionLocks>)` | Nothing | `any` | `unsupported` | Locks the axes of a body. |
+| `getBodyTransform(body: handle<Body>)` | `struct<BodyTransform3D>` | `any` | None | Returns where a body stands. |
+| `setBodyTransform(body: handle<Body>, value: struct<BodyTransform3D>)` | Nothing | `any` | `unsupported` | Moves a body at once. |
+| `moveBody(body: handle<Body>, target: struct<BodyTransform3D>, seconds: f32)` | Nothing | `any` | `unsupported` | Moves a kinematic body to a transform over the seconds through its velocities. |
+| `readBodyTransforms(bodies: list<handle<Body>>, values: view)` | Nothing | `any` | None | Copies the transforms of the bodies into the view, seven numbers each: `x`, `y`, `z` and the `x`, `y`, `z` and `w` of the rotation. |
+| `writeBodyTransforms(bodies: list<handle<Body>>, values: view)` | Nothing | `any` | None | Moves the bodies to the transforms of the view, seven numbers each, as `readBodyTransforms` writes them. |
+| `getBodyVector(body: handle<Body>, which: enum<BodyVector>)` | `vec3` | `any` | None | Returns a vector of a body. |
+| `setBodyVector(body: handle<Body>, which: enum<BodyVector>, value: vec3)` | Nothing | `any` | None | Sets a vector of a body. |
+| `getBodyValue(body: handle<Body>, which: enum<BodyValue>)` | `f32` | `any` | None | Returns a number of a body. |
+| `setBodyValue(body: handle<Body>, which: enum<BodyValue>, value: f32)` | Nothing | `any` | None | Sets a number of a body. |
+| `getBodyFlag(body: handle<Body>, which: enum<BodyFlag>)` | `bool` | `any` | None | Returns a switch of a body. |
+| `enableBodyFlag(body: handle<Body>, which: enum<BodyFlag>)` | Nothing | `any` | None | Turns a switch of a body on. |
+| `disableBodyFlag(body: handle<Body>, which: enum<BodyFlag>)` | Nothing | `any` | None | Turns a switch of a body off. |
+| `getCombineRule(body: handle<Body>, which: enum<BodyMaterial>)` | `enum<CombineRule>` | `any` | None | Returns how a part of the material of a body combines. |
+| `setCombineRule(body: handle<Body>, which: enum<BodyMaterial>, value: enum<CombineRule>)` | Nothing | `any` | None | Changes how a part of the material of a body combines. |
+| `resetMass(body: handle<Body>)` | Nothing | `any` | None | Forgets the mass, inertia and center of mass that were set, so the body takes them from its shape again. |
+| `getVelocityAt(body: handle<Body>, point: vec3)` | `vec3` | `any` | None | Returns the velocity of the point of a body in the world. |
+| `getBodyInverseInertia(body: handle<Body>)` | `mat3` | `any` | None | Returns the inverse inertia of a dynamic body in the axes of the world, with nothing on the axes that its locks hold. |
+| `pushBody(body: handle<Body>, push: struct<Push>)` | Nothing | `any` | `unsupported` | Pushes a body. |
+| `getBodyBounds(body: handle<Body>)` | `box3d` | `any` | None | Returns the box that holds a body. |
+| `applyBuoyancy(body: handle<Body>, water: struct<Water>)` | `bool` | `any` | `unsupported` | Floats a dynamic body for the next step and tells whether any of it lies under the surface. |
+| `takeBodyForces(body: handle<Body>)` | `struct<Forces>` | `any` | None | Takes the force and the torque that pushes gave a dynamic body for the next step and clears them, so a helper that moves the body applies them itself. |
+| `addIgnoredPair(first: handle<Body>, second: handle<Body>)` | Nothing | `any` | None | Lets two bodies pass through each other until the pair is removed as often as it was added. |
+| `removeIgnoredPair(first: handle<Body>, second: handle<Body>)` | Nothing | `any` | None | Removes a pair that `addIgnoredPair` added once. |
+| `readJointRows(body: handle<Body>, rows: sink<JointRow>)` | Nothing | `any` | None | Writes the degrees that the enabled joints of a body hold it at, in the order of the slots of the joints, so the solve of an articulation that the body carries holds them with the mass of the whole tree. |
+| `markJointSolved(joint: handle<Joint>, load: struct<Forces>)` | Nothing | `any` | `unsupported` | Tells the world that the solve of an articulation held the joint in this step with the load, so the next step leaves the joint out and reports that load. |
+| `getBodyEvents(body: handle<Body>)` | `struct<Events>` | `any` | None | Returns the events that a body reports. |
+| `setBodyEvents(body: handle<Body>, value: struct<Events>)` | Nothing | `any` | `unsupported` | Changes the events that a body reports. |
+| `getBodyFilter(body: handle<Body>)` | `struct<Filter>` | `any` | None | Returns which bodies a body collides with. |
+| `setBodyFilter(body: handle<Body>, value: struct<Filter>)` | Nothing | `any` | `unsupported` | Changes which bodies a body collides with. |
+| `getBodyShape(body: handle<Body>)` | `object<Shape3D>` | `any` | None | Returns the shape that a body took, or its own copy of a mutable compound, which the caller releases. |
+| `setBodyShape(body: handle<Body>, shape: object<Shape3D>)` | Nothing | `any` | `invalid` | Gives a body another shape of this backend. |
+| `getChildCount(body: handle<Body>)` | `u64` | `any` | None | Returns the children of the own copy of a mutable compound of a body. |
+| `addChild(body: handle<Body>, child: struct<ShapeChild3D>)` | `u64` | `any` | `invalid`, `unsupported` | Adds a child to the own copy of a mutable compound of a body and returns its index. |
+| `removeChild(body: handle<Body>, index: u64)` | Nothing | `any` | None | Removes a child of the own copy of a mutable compound of a body. |
+| `setChildTransform(body: handle<Body>, index: u64, transform: struct<BodyTransform3D>)` | Nothing | `any` | `unsupported` | Moves a child of the own copy of a mutable compound of a body. |
+| `addJoint(options: struct<JointOptions>)` | `handle<Joint>` | `any` | `invalid`, `unsupported` | Makes a joint of options that the world checked, failing with `invalid` and a sentence when the simulation cannot hold it. |
+| `destroyJoint(joint: handle<Joint>)` | Nothing | `any` | None | Destroys a joint. |
+| `isJointValid(joint: handle<Joint>)` | `bool` | `any` | None | Tells whether a joint lives. |
+| `getJointType(joint: handle<Joint>)` | `enum<JointType>` | `any` | None | Returns what a joint holds. |
+| `getJointBodies(joint: handle<Joint>)` | `struct<JointBodies>` | `any` | None | Returns the bodies of a joint. |
+| `isJointEnabled(joint: handle<Joint>)` | `bool` | `any` | None | Tells whether a joint holds its bodies. |
+| `enableJoint(joint: handle<Joint>)` | Nothing | `any` | None | Lets a joint hold its bodies. |
+| `disableJoint(joint: handle<Joint>)` | Nothing | `any` | None | Lets a joint free its bodies. |
+| `getJointPriority(joint: handle<Joint>)` | `i32` | `any` | None | Returns the order that a joint solves in. |
+| `setJointPriority(joint: handle<Joint>, value: i32)` | Nothing | `any` | None | Changes the order that a joint solves in. |
+| `getJointLoad(joint: handle<Joint>)` | `struct<Load>` | `any` | None | Returns the force and torque that held a joint in the last step. |
+| `getJointValue(joint: handle<Joint>, which: enum<JointValue>)` | `f32` | `any` | None | Returns a number of a joint. |
+| `setJointValue(joint: handle<Joint>, which: enum<JointValue>, value: f32)` | Nothing | `any` | None | Sets a number of a joint. |
+| `setJointLimits(joint: handle<Joint>, lower: f32, upper: f32)` | Nothing | `any` | None | Sets both limits of a joint. |
+| `getLimitSpring(joint: handle<Joint>)` | `struct<Spring>` | `any` | None | Returns the spring of the limits of a joint. |
+| `setLimitSpring(joint: handle<Joint>, value: struct<Spring>)` | Nothing | `any` | `unsupported` | Changes the spring of the limits of a joint. |
+| `getJointMotor(joint: handle<Joint>, slot: enum<MotorSlot>)` | `struct<Motor>` | `any` | None | Returns a motor of a joint. |
+| `setJointMotor(joint: handle<Joint>, slot: enum<MotorSlot>, value: struct<Motor>)` | Nothing | `any` | `unsupported` | Changes a motor of a joint. |
+| `getTargetRotation(joint: handle<Joint>)` | `quat` | `any` | None | Returns the rotation that the motors of a joint drive. |
+| `setTargetRotation(joint: handle<Joint>, value: quat)` | Nothing | `any` | None | Changes the rotation that the motors of a joint drive. |
+| `getTargetAngularVelocity(joint: handle<Joint>)` | `vec3` | `any` | None | Returns the angular velocity that the motors of a joint drive. |
+| `setTargetAngularVelocity(joint: handle<Joint>, value: vec3)` | Nothing | `any` | None | Changes the angular velocity that the motors of a joint drive. |
+| `getJointAxis(joint: handle<Joint>, axis: enum<JointAxis>)` | `struct<AxisSettings>` | `any` | None | Returns how a six degrees joint holds an axis. |
+| `setJointAxis(joint: handle<Joint>, axis: enum<JointAxis>, value: struct<AxisSettings>)` | Nothing | `any` | `unsupported` | Changes how a six degrees joint holds an axis. |
+| `createCharacter(options: struct<CharacterMotion3D.Options>)` | `object<CharacterMotion3D>` | `any` | `invalid`, `unsupported` | Makes the motion of a character of options that the character checked, which collides with the bodies whose category its mask takes and with the other characters of the simulation. |
+| `createRigidCharacter(options: struct<RigidCharacterMotion3D.Options>)` | `object<RigidCharacterMotion3D>` | `any` | `invalid`, `unsupported` | Makes the motion of a rigid character of options that the character checked, a dynamic body with its rotation locked. |
+| `createWheeledVehicle(chassis: handle<Body>, options: struct<WheeledVehicleMotion3D.Options>)` | `object<WheeledVehicleMotion3D>` | `any` | `invalid`, `unsupported` | Makes the motion of a wheeled vehicle of options that the vehicle checked on its chassis, a dynamic body that then belongs to the vehicle. |
+| `createTrackedVehicle(chassis: handle<Body>, options: struct<TrackedVehicleMotion3D.Options>)` | `object<TrackedVehicleMotion3D>` | `any` | `invalid`, `unsupported` | Makes the motion of a tracked vehicle of options that the vehicle checked on its chassis. |
+| `addSoftBody(options: struct<SoftBodyOptions>)` | `handle<SoftBody>` | `any` | `invalid`, `unsupported` | Makes a soft body of options that the world checked and returns 0 when the world holds `maxBodies` already, which never reaches the queries, the events or the contact filter. |
+| `destroySoftBody(softBody: handle<SoftBody>)` | Nothing | `any` | None | Destroys a soft body. |
+| `isSoftBodyValid(softBody: handle<SoftBody>)` | `bool` | `any` | None | Tells whether a soft body lives. |
+| `getSoftBodyBounds(softBody: handle<SoftBody>)` | `box3d` | `any` | None | Returns the box that holds a soft body. |
+| `isSoftBodyAwake(softBody: handle<SoftBody>)` | `bool` | `any` | None | Tells whether a soft body is awake. |
+| `wakeSoftBody(softBody: handle<SoftBody>)` | Nothing | `any` | None | Wakes a soft body. |
+| `sleepSoftBody(softBody: handle<SoftBody>)` | Nothing | `any` | None | Puts a soft body to sleep. |
+| `getSoftBodyIterations(softBody: handle<SoftBody>)` | `i32` | `any` | None | Returns the steps of the solver of a soft body. |
+| `setSoftBodyIterations(softBody: handle<SoftBody>, value: i32)` | Nothing | `any` | None | Changes the steps of the solver of a soft body. |
+| `getSoftBodyValue(softBody: handle<SoftBody>, which: enum<SoftBodyValue>)` | `f32` | `any` | None | Returns a number of a soft body. |
+| `setSoftBodyValue(softBody: handle<SoftBody>, which: enum<SoftBodyValue>, value: f32)` | Nothing | `any` | None | Sets a number of a soft body. |
+| `getSoftBodyFilter(softBody: handle<SoftBody>)` | `struct<Filter>` | `any` | None | Returns which bodies a soft body collides with. |
+| `setSoftBodyFilter(softBody: handle<SoftBody>, value: struct<Filter>)` | Nothing | `any` | `unsupported` | Changes which bodies a soft body collides with. |
+| `readSoftBodyVertices(softBody: handle<SoftBody>, which: enum<VertexData>, values: view)` | Nothing | `any` | None | Copies three numbers of each vertex of a soft body into the view. |
+| `writeSoftBodyVelocities(softBody: handle<SoftBody>, values: view)` | Nothing | `any` | None | Gives the vertices of a soft body the velocities of the view, three numbers each. |
+| `isSoftBodyVertexPinned(softBody: handle<SoftBody>, vertex: u32)` | `bool` | `any` | None | Tells whether a vertex of a soft body is pinned. |
+| `pinSoftBodyVertex(softBody: handle<SoftBody>, vertex: u32)` | Nothing | `any` | None | Pins a vertex of a soft body, which stops. |
+| `unpinSoftBodyVertex(softBody: handle<SoftBody>, vertex: u32)` | Nothing | `any` | None | Frees a pinned vertex of a soft body, which takes its share of the mass of the template. |
+| `moveSoftBodyVertex(softBody: handle<SoftBody>, vertex: u32, target: vec3, seconds: f32)` | Nothing | `any` | None | Gives a pinned vertex the velocity that takes it to the target in the seconds. |
+| `blowSoftBody(softBody: handle<SoftBody>, air: struct<Air>)` | Nothing | `any` | `unsupported` | Drags the faces of an awake soft body toward the velocity of the air for the next step, each by the part of its area that faces the air. |
+| `skinSoftBody(softBody: handle<SoftBody>, skin: struct<Skin>)` | Nothing | `any` | `unsupported` | Skins the vertices of a soft body by the matrices of its joints in the world. |
+| `collectSoftBodies(box: box3d, mask: u32, softBodies: sink<SoftBodyEntry>)` | Nothing | `any` | None | Writes the soft bodies whose bounds overlap the box and whose category the mask takes into the sink. |
+| `collectActiveBodies(bodies: sink<BodyEntry>)` | Nothing | `any` | None | Writes the bodies that are awake into the sink. |
+| `collectBodies(bodies: sink<BodyEntry>)` | Nothing | `any` | None | Writes every rigid body into the sink, in the order of their slots. |
+| `collectJoints(joints: sink<JointEntry>)` | Nothing | `any` | None | Writes every joint into the sink, in the order of their slots. |
+| `getBounds()` | `box3d` | `any` | None | Returns the box that holds every body, which is empty without bodies. |
+| `castRay(ray: struct<Ray>, collect: enum<Collect>, filter: struct<QueryFilter>)` | `struct<Hit>` | `any` | `unsupported` | Returns the closest hit of a ray, or any hit, which a query that changes nothing runs on any thread beside the other queries. |
+| `castRayAll(ray: struct<Ray>, filter: struct<QueryFilter>, hits: sink<Hit>)` | Nothing | `any` | `unsupported` | Writes every hit of a ray into the sink, sorted from the start of the ray. |
+| `castShape(cast: struct<ShapeCast>, collect: enum<Collect>, filter: struct<QueryFilter>)` | `struct<Hit>` | `any` | `invalid`, `unsupported` | Returns the closest hit of a shape of this backend that moves, or any hit. |
+| `castShapeAll(cast: struct<ShapeCast>, filter: struct<QueryFilter>, hits: sink<Hit>)` | Nothing | `any` | `invalid`, `unsupported` | Writes every hit of a shape that moves into the sink, sorted from its start. |
+| `collideShape(placed: struct<PlacedShape>, filter: struct<QueryFilter>, hits: sink<Hit>)` | Nothing | `any` | `invalid`, `unsupported` | Writes every part of a body that a shape overlaps where it stands into the sink, with the depth of each overlap. |
+| `collideContacts(placed: struct<PlacedShape>, filter: struct<QueryFilter>, hits: sink<Hit>)` | Nothing | `any` | `invalid`, `unsupported` | Writes the points where a shape touches the parts of the bodies near it into the sink, as the contacts of bodies take them, sorted by body, part and place. |
+| `collidePoint(point: vec3, filter: struct<QueryFilter>, bodies: sink<BodyEntry>)` | Nothing | `any` | `unsupported` | Writes the bodies whose shape holds the point into the sink, each once. |
+| `collideSphere(sphere: struct<Sphere>, filter: struct<QueryFilter>, bodies: sink<BodyEntry>)` | Nothing | `any` | `unsupported` | Writes the bodies whose shape overlaps the sphere into the sink, each once. |
+| `overlapBounds(box: box3d, filter: struct<QueryFilter>, bodies: sink<BodyEntry>)` | Nothing | `any` | `unsupported` | Writes the bodies whose bounds overlap the box into the sink, which the broad phase alone answers. |
+| `release()` | Nothing | `any` | None | Ends the simulation with its bodies, joints and soft bodies, which the world calls once. |
+
+#### The enum `Simulation3D.BodyType` of physics3d
+
+How a body moves.
+
+| Value | Description |
+| --- | --- |
+| `static` | The body never moves. |
+| `kinematic` | The body moves by its velocity and pushes dynamic bodies without feeling them. |
+| `dynamic` | The body moves by the forces and contacts it feels. |
+
+#### The enum `Simulation3D.MotionQuality` of physics3d
+
+How a body moves through what lies on its way.
+
+| Value | Description |
+| --- | --- |
+| `discrete` | The body moves by steps. |
+| `linearCast` | The body sweeps along its motion, so a fast body never passes through a thin one. |
+
+#### The enum `Simulation3D.CombineRule` of physics3d
+
+How the materials of two bodies combine into the material of their contact.
+
+| Value | Description |
+| --- | --- |
+| `average` | The mean of both. |
+| `minimum` | The smaller one. |
+| `multiply` | The product of both. |
+| `maximum` | The larger one. |
+
+#### The enum `Simulation3D.BodyOwner` of physics3d
+
+Who a body belongs to.
+
+| Value | Description |
+| --- | --- |
+| `world` | The world. |
+| `character` | A character that made it and moves it. |
+| `vehicle` | A vehicle that made it and moves it. |
+| `articulation` | An articulation that made it and moves it. |
+
+#### The enum `Simulation3D.BodyVector` of physics3d
+
+A vector of a body.
+
+| Value | Description |
+| --- | --- |
+| `linearVelocity` | The velocity, in meters each second. |
+| `angularVelocity` | The angular velocity, in radians each second. |
+| `centerOfMass` | The center of mass in the body. |
+| `inertia` | The inertia about the axes of the body. |
+| `worldCenter` | The center of mass in the world. |
+
+#### The enum `Simulation3D.BodyValue` of physics3d
+
+A number of a body.
+
+| Value | Description |
+| --- | --- |
+| `mass` | The mass, in kilograms. |
+| `linearDamping` | The damping of the velocity. |
+| `angularDamping` | The damping of the angular velocity. |
+| `gravityScale` | The share of the gravity. |
+| `maxLinearSpeed` | The highest speed, in meters each second. |
+| `maxAngularSpeed` | The highest angular speed, in radians each second. |
+| `friction` | The friction. |
+| `restitution` | The bounce. |
+
+#### The enum `Simulation3D.BodyFlag` of physics3d
+
+A switch of a body.
+
+| Value | Description |
+| --- | --- |
+| `sleepEnabled` | Whether the body falls asleep at rest. |
+| `awake` | Whether the body is awake. |
+| `sensor` | Whether the body only detects what enters it. |
+| `collideWithStatic` | Whether a kinematic body or a sensor detects static bodies. |
+| `enhancedInternalEdgeRemoval` | Whether the body slides over the inner edges of meshes without catching on them. |
+| `enabled` | Whether the body takes part in the simulation. |
+
+#### The enum `Simulation3D.PushKind` of physics3d
+
+How a push moves a body.
+
+| Value | Description |
+| --- | --- |
+| `force` | A force, in newtons, over the next step. |
+| `impulse` | An impulse, in newton seconds, at once. |
+| `torque` | A torque, in newton meters, over the next step. |
+| `angularImpulse` | An angular impulse at once. |
+
+#### The enum `Simulation3D.BodyMaterial` of physics3d
+
+A part of the material of a body.
+
+| Value | Description |
+| --- | --- |
+| `friction` | The friction. |
+| `restitution` | The bounce. |
+
+#### The enum `Simulation3D.JointType` of physics3d
+
+What a joint holds.
+
+| Value | Description |
+| --- | --- |
+| `fixed` | Both bodies as one. |
+| `point` | One point of both bodies. |
+| `distance` | The distance between a point of each body. |
+| `hinge` | A turn around one axis. |
+| `slider` | A slide along one axis. |
+| `cone` | A turn within a cone. |
+| `swingTwist` | A swing within a cone and a twist around its axis. |
+| `sixDof` | Each axis of motion and turn by its own settings. |
+| `path` | A point of the second body along a path of the first one. |
+| `gear` | Two hinges that turn together. |
+| `rackAndPinion` | A hinge and a slider that move together. |
+| `pulley` | Two bodies on a rope over two fixed points. |
+
+#### The enum `Simulation3D.JointAxis` of physics3d
+
+An axis of a six degrees joint.
+
+| Value | Description |
+| --- | --- |
+| `x` | The motion along x. |
+| `y` | The motion along y. |
+| `z` | The motion along z. |
+| `rotationX` | The turn around x. |
+| `rotationY` | The turn around y. |
+| `rotationZ` | The turn around z. |
+
+#### The enum `Simulation3D.AxisMode` of physics3d
+
+How a six degrees joint holds an axis.
+
+| Value | Description |
+| --- | --- |
+| `free` | It holds nothing. |
+| `limited` | It holds the axis between its limits. |
+| `fixed` | It holds the axis still. |
+
+#### The enum `Simulation3D.SpringMode` of physics3d
+
+How a spring is given.
+
+| Value | Description |
+| --- | --- |
+| `frequency` | By its frequency in hertz and its damping ratio. |
+| `stiffness` | By its stiffness and its damping. |
+
+#### The enum `Simulation3D.MotorState` of physics3d
+
+What a motor drives.
+
+| Value | Description |
+| --- | --- |
+| `off` | Nothing. |
+| `velocity` | A velocity. |
+| `position` | A position. |
+
+#### The enum `Simulation3D.PathRotation` of physics3d
+
+How a body on a path turns.
+
+| Value | Description |
+| --- | --- |
+| `free` | Freely. |
+| `aroundTangent` | Only around the tangent of the path. |
+| `aroundNormal` | Only around the normal of the path. |
+| `aroundBinormal` | Only around the binormal of the path. |
+| `withPath` | With the frame of the path. |
+| `fixed` | Not at all. |
+
+#### The enum `Simulation3D.JointValue` of physics3d
+
+A number of a joint.
+
+| Value | Description |
+| --- | --- |
+| `lower` | The lower limit. |
+| `upper` | The upper limit. |
+| `friction` | The friction. |
+| `halfConeAngle` | Half of the angle of the cone. |
+| `planeHalfConeAngle` | Half of the angle of the cone in the plane. |
+| `ratio` | The ratio of a gear, a rack or a pulley. |
+| `angle` | The angle of a hinge. |
+| `position` | The position of a slider. |
+| `length` | The length of a distance joint or a pulley. |
+| `fraction` | The place along a path. |
+
+#### The enum `Simulation3D.MotorSlot` of physics3d
+
+A motor of a joint.
+
+| Value | Description |
+| --- | --- |
+| `main` | The motor of a hinge, a slider or the twist. |
+| `swing` | The motor of the swing. |
+| `x` | The motor along x. |
+| `y` | The motor along y. |
+| `z` | The motor along z. |
+| `rotationX` | The motor around x. |
+| `rotationY` | The motor around y. |
+| `rotationZ` | The motor around z. |
+
+#### The enum `Simulation3D.SplineKind` of physics3d
+
+The kind of the curve of a path.
+
+| Value | Description |
+| --- | --- |
+| `linear` | Straight lines. |
+| `catmullRom` | A Catmull-Rom spline. |
+| `quadraticBezier` | Quadratic Bezier segments. |
+| `bezier` | Cubic Bezier segments. |
+| `bSpline` | A uniform B-spline. |
+| `nurbs` | A NURBS curve. |
+
+#### The enum `Simulation3D.Collect` of physics3d
+
+Which hit of a cast to return.
+
+| Value | Description |
+| --- | --- |
+| `closest` | The closest hit. |
+| `any` | The first hit found. |
+
+#### The enum `Simulation3D.SoftBodyValue` of physics3d
+
+A number of a soft body.
+
+| Value | Description |
+| --- | --- |
+| `pressure` | The pressure inside. |
+| `linearDamping` | The damping of the velocities. |
+| `maxLinearSpeed` | The highest speed. |
+| `gravityScale` | The share of the gravity. |
+| `friction` | The friction. |
+| `restitution` | The bounce. |
+| `vertexRadius` | The radius of each vertex. |
+| `volume` | The volume inside. |
+
+#### The enum `Simulation3D.VertexData` of physics3d
+
+What a reading of the vertices of a soft body holds.
+
+| Value | Description |
+| --- | --- |
+| `position` | The positions. |
+| `velocity` | The velocities. |
+| `normal` | The normals. |
+
+#### The struct `Simulation3D.Settings` of physics3d
+
+The settings of a world, in meters and seconds.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `gravity` | `vec3` | The gravity, in meters each second squared. |
+| `collisionSteps` | `i32` | The collision steps of each step. |
+| `velocitySteps` | `i32` | The steps of the solver of velocities. |
+| `positionSteps` | `i32` | The steps of the solver of positions. |
+| `sleepEnabled` | `bool` | Whether bodies at rest fall asleep. |
+| `timeBeforeSleep` | `f32` | The seconds at rest before a body sleeps. |
+| `sleepVelocity` | `f32` | The speed under which a body rests. |
+| `speculativeContactDistance` | `f32` | How far ahead contacts begin. |
+| `penetrationSlop` | `f32` | How deep bodies overlap without a push. |
+| `restitutionThreshold` | `f32` | The speed under which bodies stop bouncing. |
+| `hitThreshold` | `f32` | The speed above which a contact is a hit. |
+| `maxBodies` | `i32` | The most bodies. |
+| `maxBodyPairs` | `i32` | The most pairs of bodies near each other. |
+| `maxContactConstraints` | `i32` | The most contacts. |
+| `threads` | `i32` | The threads that a step runs on. |
+| `interpolate` | `bool` | Whether the world interpolates the bodies between steps. |
+| `enhancedInternalEdgeRemoval` | `bool` | Whether bodies slide over the inner edges of meshes by default. |
+
+#### The struct `Simulation3D.Stats` of physics3d
+
+What a world holds and what its last step cost.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `bodies` | `i32` | The bodies. |
+| `softBodies` | `i32` | The soft bodies. |
+| `activeBodies` | `i32` | The bodies that are awake. |
+| `stepThreads` | `i32` | The threads of the last step. |
+| `stepMilliseconds` | `f32` | The milliseconds of the last step. |
+| `temporaryMemory` | `u64` | The bytes of the memory of steps. |
+| `temporaryMemoryPeak` | `u64` | The most bytes that a step took. |
+
+#### The struct `Simulation3D.StepReport` of physics3d
+
+The limits that a step ran into, whose contacts it left out.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `bodyPairsFull` | `bool` | Whether the pairs of bodies ran out. |
+| `contactConstraintsFull` | `bool` | Whether the contacts ran out. |
+
+#### The struct `Simulation3D.MotionLocks` of physics3d
+
+The axes that a body cannot move or turn along.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `x` | `bool` | Along x. |
+| `y` | `bool` | Along y. |
+| `z` | `bool` | Along z. |
+| `rotationX` | `bool` | Around x. |
+| `rotationY` | `bool` | Around y. |
+| `rotationZ` | `bool` | Around z. |
+
+#### The struct `Simulation3D.Events` of physics3d
+
+The events that a body reports.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `contact` | `bool` | Contacts that begin and end. |
+| `persist` | `bool` | Contacts that continue. |
+| `hit` | `bool` | Hits. |
+| `sensor` | `bool` | What enters and leaves a sensor. |
+| `sleep` | `bool` | Sleep and wake. |
+
+#### The struct `Simulation3D.Filter` of physics3d
+
+Which bodies collide.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `category` | `u32` | The categories of the body. |
+| `mask` | `u32` | The categories it collides with. |
+| `group` | `i32` | The group, whose bodies never collide with each other when it is not 0. |
+
+#### The struct `Simulation3D.BodyOptions` of physics3d
+
+A new body, whose chain carries the structs that a backend of a plugin reads while it makes the body, such as the material of a solver of its own, which a backend that does not know a struct marked as required refuses with `unsupported`.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `type` | `enum<BodyType>` | How it moves. |
+| `shape` | `object<Shape3D>` | The shape, which the simulation holds while the body has it. |
+| `position` | `vec3` | The position. |
+| `rotation` | `quat` | The rotation. |
+| `linearVelocity` | `vec3` | The velocity. |
+| `angularVelocity` | `vec3` | The angular velocity. |
+| `motionQuality` | `enum<MotionQuality>` | How it moves through what lies on its way. |
+| `locks` | `struct<MotionLocks>` | The locked axes. |
+| `hasMass` | `bool` | Whether `mass` is set, while the shape gives it otherwise. |
+| `mass` | `f32` | The mass. |
+| `hasInertia` | `bool` | Whether `inertia` is set. |
+| `inertia` | `vec3` | The inertia. |
+| `hasCenterOfMass` | `bool` | Whether `centerOfMass` is set. |
+| `centerOfMass` | `vec3` | The center of mass. |
+| `linearDamping` | `f32` | The damping of the velocity. |
+| `angularDamping` | `f32` | The damping of the angular velocity. |
+| `gravityScale` | `f32` | The share of the gravity. |
+| `maxLinearSpeed` | `f32` | The highest speed. |
+| `maxAngularSpeed` | `f32` | The highest angular speed. |
+| `friction` | `f32` | The friction. |
+| `restitution` | `f32` | The bounce. |
+| `frictionCombine` | `enum<CombineRule>` | How the friction combines. |
+| `restitutionCombine` | `enum<CombineRule>` | How the bounce combines. |
+| `sleepEnabled` | `bool` | Whether it falls asleep at rest. |
+| `sensor` | `bool` | Whether it only detects what enters it. |
+| `collideWithStatic` | `bool` | Whether it detects static bodies as a kinematic body or a sensor. |
+| `enhancedInternalEdgeRemoval` | `bool` | Whether it slides over the inner edges of meshes. |
+| `enabled` | `bool` | Whether it takes part in the simulation. |
+| `filter` | `struct<Filter>` | Which bodies it collides with. |
+| `events` | `struct<Events>` | The events it reports. |
+
+#### The struct `Simulation3D.Water` of physics3d
+
+A surface of water that floats a body for the next step.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `surface` | `vec3` | A point of the surface. |
+| `normal` | `vec3` | The normal of the surface. |
+| `buoyancy` | `f32` | The share of the weight of the water that pushes up. |
+| `linearDrag` | `f32` | The drag of the motion. |
+| `angularDrag` | `f32` | The drag of the turn. |
+| `flow` | `vec3` | The velocity of the water. |
+| `gravity` | `vec3` | The gravity of the world. |
+| `deltaSeconds` | `f32` | The time of the next step. |
+| `wake` | `bool` | Whether the push wakes the body. |
+
+#### The struct `Simulation3D.Push` of physics3d
+
+A push of a body.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `kind` | `enum<PushKind>` | How it moves the body. |
+| `value` | `vec3` | The force, impulse, torque or angular impulse. |
+| `hasPoint` | `bool` | Whether `point` is set, while a force or an impulse acts at the center of mass otherwise. |
+| `point` | `vec3` | The point it acts at, in the world. |
+| `wake` | `bool` | Whether it wakes the body, while it acts only on an awake body otherwise. |
+
+#### The struct `Simulation3D.Forces` of physics3d
+
+A force and a torque about the center of mass of a body.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `force` | `vec3` | The force, in newtons. |
+| `torque` | `vec3` | The torque, in newton meters. |
+
+#### The struct `Simulation3D.Spring` of physics3d
+
+A spring.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `mode` | `enum<SpringMode>` | How it is given. |
+| `frequency` | `f32` | The frequency, in hertz. |
+| `stiffness` | `f32` | The stiffness. |
+| `damping` | `f32` | The damping. |
+
+#### The struct `Simulation3D.Motor` of physics3d
+
+A motor of a joint.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `state` | `enum<MotorState>` | What it drives. |
+| `targetVelocity` | `f32` | The velocity it drives. |
+| `targetPosition` | `f32` | The position it drives. |
+| `maxForce` | `f32` | The largest force, in newtons. |
+| `maxTorque` | `f32` | The largest torque, in newton meters. |
+| `spring` | `struct<Spring>` | The spring that drives a position. |
+
+#### The struct `Simulation3D.AxisSettings` of physics3d
+
+How a six degrees joint holds an axis.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `mode` | `enum<AxisMode>` | How it holds the axis. |
+| `lower` | `f32` | The lower limit. |
+| `upper` | `f32` | The upper limit. |
+| `limitSpring` | `struct<Spring>` | The spring of the limits. |
+| `friction` | `f32` | The friction. |
+| `motor` | `struct<Motor>` | The motor. |
+
+#### The struct `Simulation3D.Load` of physics3d
+
+The load that held a joint in the last step.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `force` | `f32` | The force, in newtons. |
+| `torque` | `f32` | The torque, in newton meters. |
+
+#### The struct `Simulation3D.Spline` of physics3d
+
+The curve of a path.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `kind` | `enum<SplineKind>` | The kind. |
+| `points` | `list<vec3>` | The points. |
+| `closed` | `bool` | Whether it closes. |
+| `alpha` | `f32` | The alpha of a Catmull-Rom spline. |
+| `tension` | `f32` | The tension of a Catmull-Rom spline. |
+| `degree` | `i32` | The degree of a NURBS curve. |
+| `weights` | `list<f32>` | The weights of a NURBS curve. |
+| `knots` | `list<f32>` | The knots of a NURBS curve. |
+
+#### The struct `Simulation3D.JointOptions` of physics3d
+
+A new joint, between the first body and the second one or the world.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `type` | `enum<JointType>` | What it holds. |
+| `first` | `handle<Body>` | The first body. |
+| `second` | `handle<Body>` | The second body, or 0 for the world. |
+| `point` | `vec3` | The point it holds. |
+| `hasSecondPoint` | `bool` | Whether `secondPoint` is set. |
+| `secondPoint` | `vec3` | The point of the second body. |
+| `axis` | `vec3` | The axis. |
+| `normal` | `vec3` | The normal. |
+| `secondAxis` | `vec3` | The axis of the second body. |
+| `hasLower` | `bool` | Whether `lower` is set. |
+| `lower` | `f32` | The lower limit. |
+| `hasUpper` | `bool` | Whether `upper` is set. |
+| `upper` | `f32` | The upper limit. |
+| `limitSpring` | `struct<Spring>` | The spring of the limits. |
+| `friction` | `f32` | The friction. |
+| `halfConeAngle` | `f32` | Half of the angle of the cone. |
+| `planeHalfConeAngle` | `f32` | Half of the angle of the cone in the plane. |
+| `motor` | `struct<Motor>` | The main motor. |
+| `swingMotor` | `struct<Motor>` | The motor of the swing. |
+| `targetRotation` | `quat` | The rotation that the motors drive. |
+| `targetAngularVelocity` | `vec3` | The angular velocity that the motors drive. |
+| `axes` | `list<struct<AxisSettings>>` | The six axes of a six degrees joint. |
+| `hasPath` | `bool` | Whether `path` is set. |
+| `path` | `struct<Spline>` | The path. |
+| `pathRotation` | `enum<PathRotation>` | How the body on the path turns. |
+| `pathFraction` | `f32` | Where along the path it starts. |
+| `ratio` | `f32` | The ratio of a gear, a rack or a pulley. |
+| `firstJoint` | `handle<Joint>` | The first joint that a gear or a rack couples. |
+| `secondJoint` | `handle<Joint>` | The second joint that a gear or a rack couples. |
+| `fixedPoint` | `vec3` | The fixed point of the rope of the first body. |
+| `secondFixedPoint` | `vec3` | The fixed point of the rope of the second body. |
+| `priority` | `i32` | The order it solves in. |
+| `velocitySteps` | `i32` | The steps of velocities it asks for. |
+| `positionSteps` | `i32` | The steps of positions it asks for. |
+| `collideConnected` | `bool` | Whether the bodies it holds collide. |
+| `enabled` | `bool` | Whether it holds them. |
+| `hasBreakForce` | `bool` | Whether `breakForce` is set. |
+| `breakForce` | `f32` | The force that breaks it. |
+| `hasBreakTorque` | `bool` | Whether `breakTorque` is set. |
+| `breakTorque` | `f32` | The torque that breaks it. |
+
+#### The struct `Simulation3D.JointRow` of physics3d
+
+A degree that a joint holds a body at, in the world, for the solve of an articulation that the body carries.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `joint` | `handle<Joint>` | The joint. |
+| `other` | `handle<Body>` | The other body, or 0 for the world. |
+| `turn` | `bool` | Whether the row turns the body. |
+| `otherTurn` | `bool` | Whether the row turns the other body. |
+| `point` | `vec3` | The point of the body. |
+| `otherPoint` | `vec3` | The point of the other body. |
+| `direction` | `vec3` | The direction of the body. |
+| `otherDirection` | `vec3` | The direction of the other body. |
+| `depth` | `f32` | How far the measure of the row stands short of where it holds it. |
+| `velocity` | `f32` | The velocity that the row drives the measure at. |
+| `lower` | `f32` | The lower bound of the force. |
+| `upper` | `f32` | The upper bound of the force. |
+| `hasSpring` | `bool` | Whether `spring` is set. |
+| `spring` | `struct<Spring>` | The spring that closes the depth. |
+
+#### The struct `Simulation3D.JointBodies` of physics3d
+
+The bodies of a joint.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `first` | `handle<Body>` | The first body. |
+| `second` | `handle<Body>` | The second body, or 0 for the world. |
+
+#### The struct `Simulation3D.BodyEntry` of physics3d
+
+A body.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `body` | `handle<Body>` | The body. |
+
+#### The struct `Simulation3D.JointEntry` of physics3d
+
+A joint.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `joint` | `handle<Joint>` | The joint. |
+
+#### The struct `Simulation3D.SoftBodyEntry` of physics3d
+
+A soft body.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `softBody` | `handle<SoftBody>` | The soft body. |
+
+#### The struct `Simulation3D.Ray` of physics3d
+
+A ray of a finite length.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `origin` | `vec3` | The start. |
+| `direction` | `vec3` | The direction of unit length. |
+| `length` | `f32` | The length, in meters. |
+
+#### The struct `Simulation3D.Sphere` of physics3d
+
+A sphere.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `center` | `vec3` | The center. |
+| `radius` | `f32` | The radius. |
+
+#### The struct `Simulation3D.QueryFilter` of physics3d
+
+The filter of a query.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `mask` | `u32` | The categories it meets. |
+| `sensors` | `bool` | Whether it meets sensors. |
+| `ignored` | `list<handle<Body>>` | The bodies it skips. |
+
+#### The struct `Simulation3D.Hit` of physics3d
+
+A hit of a query, where a cast fills the fraction along its length and an overlap fills the depth.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `found` | `bool` | Whether there is a hit. |
+| `body` | `handle<Body>` | The body. |
+| `point` | `vec3` | The point. |
+| `normal` | `vec3` | The normal. |
+| `fraction` | `f32` | The fraction along the cast. |
+| `depth` | `f32` | The depth of an overlap. |
+| `child` | `i32` | The child of a compound, or -1. |
+
+#### The struct `Simulation3D.ShapeCast` of physics3d
+
+A shape that moves through the world.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `shape` | `object<Shape3D>` | The shape. |
+| `start` | `struct<BodyTransform3D>` | Where it starts. |
+| `motion` | `vec3` | How far it moves. |
+
+#### The struct `Simulation3D.PlacedShape` of physics3d
+
+A shape where it stands.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `shape` | `object<Shape3D>` | The shape. |
+| `transform` | `struct<BodyTransform3D>` | Where it stands. |
+
+#### The struct `Simulation3D.Air` of physics3d
+
+The air that drags the faces of a soft body for the next step.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `velocity` | `vec3` | The velocity of the air. |
+| `drag` | `f32` | The drag. |
+| `acceleration` | `bool` | Whether the drag is a share of the difference each second, while it is a force for each square meter otherwise. |
+| `deltaSeconds` | `f32` | The time of the next step. |
+
+#### The struct `Simulation3D.Skin` of physics3d
+
+The joints that skin a soft body.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `matrices` | `list<mat4>` | The matrices of the joints in the world. |
+| `hard` | `bool` | Whether the skinned vertices move to their places at once. |
+
+#### The struct `Simulation3D.SoftBodyOptions` of physics3d
+
+A new soft body.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `shape` | `object<SoftBodyShape3D>` | The template. |
+| `position` | `vec3` | The position. |
+| `rotation` | `quat` | The rotation. |
+| `iterations` | `i32` | The steps of its solver. |
+| `pressure` | `f32` | The pressure inside. |
+| `linearDamping` | `f32` | The damping. |
+| `maxLinearSpeed` | `f32` | The highest speed. |
+| `gravityScale` | `f32` | The share of the gravity. |
+| `friction` | `f32` | The friction. |
+| `restitution` | `f32` | The bounce. |
+| `vertexRadius` | `f32` | The radius of each vertex. |
+| `sleepEnabled` | `bool` | Whether it falls asleep at rest. |
+| `doubleSided` | `bool` | Whether its faces collide on both sides. |
+| `filter` | `struct<Filter>` | Which bodies it collides with. |
+
+### `haylen.physics3d.Backend3D`
+
+An interface. A physics engine that simulates 3D worlds by name, such as the built-in `jolt`, and makes the shapes and the templates of soft bodies that the worlds of its own share. The C++ layer calls it through `physics3d::Backend3DClient` and implements it through `physics3d::Backend3DProvider`.
+
+In Lua: Backends simulate on the threads of the steps of their worlds, where Lua never runs, and scripts list them with `physics3d.backends` and choose one with the `backend` option of `physics3d.world`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getName()` | `string` | `any` | None | Returns the name. |
+| `createSimulation(options: struct<Simulation3D.Settings>)` | `object<Simulation3D>` | `any` | `failed`, `unsupported` | Makes the simulation of a new world with settings that the world checked. |
+| `createShape(options: struct<ShapeSettings>)` | `object<Shape3D>` | `any` | `invalid`, `unsupported` | Makes a shape of settings that the engine checked, on any thread, failing with `invalid` and a sentence that says what to change when the backend cannot hold the shape. |
+| `createSoftBodyShape(options: struct<SoftBodyShapeSettings>)` | `object<SoftBodyShape3D>` | `any` | `invalid`, `unsupported` | Makes a template of soft bodies of settings that the engine checked, on any thread. |
+
+#### The enum `Backend3D.ShapeKind` of physics3d
+
+The geometry of a shape.
+
+| Value | Description |
+| --- | --- |
+| `sphere` | A sphere of `radius`. |
+| `box` | A box of `size`, with `convexRadius` when `hasConvexRadius` is set. |
+| `capsule` | A capsule of `height` between the centers of its caps and `radius`. |
+| `taperedCapsule` | A capsule of `height` with `topRadius` and `bottomRadius`. |
+| `cylinder` | A cylinder of `height` and `radius`, with `convexRadius` when `hasConvexRadius` is set. |
+| `taperedCylinder` | A cylinder of `height` with `topRadius` and `bottomRadius`, with `convexRadius` when `hasConvexRadius` is set. |
+| `convexHull` | The hull of `points` with `convexRadius`. |
+| `mesh` | The triangles of `positions`, three numbers for each vertex, and `indices`, three for each triangle. |
+| `heightField` | A grid of `sampleCount` by `sampleCount` `heights`, with `scale`, `offset` and the `holes` of its cells. |
+| `plane` | The half space under the plane of `normal` and `distance`, as large as `halfExtent`. |
+| `staticCompound` | The `children` in one shape that never changes. |
+| `mutableCompound` | The `children` in one shape, of which each body takes its own copy that changes. |
+| `scaled` | The `shape` scaled by `scale`. |
+| `offsetCenterOfMass` | The `shape` with its center of mass moved by `offset`. |
+
+#### The enum `Backend3D.Bend` of physics3d
+
+How the faces of a template resist bending.
+
+| Value | Description |
+| --- | --- |
+| `none` | They bend freely. |
+| `distance` | Through the distance between the far corners of two faces. |
+| `dihedral` | Through the angle between two faces. |
+
+#### The enum `Backend3D.Tether` of physics3d
+
+How the vertices of a template stay near the pinned ones.
+
+| Value | Description |
+| --- | --- |
+| `none` | They stay free. |
+| `straight` | Within the straight distance of the rest shape. |
+| `geodesic` | Within the distance along the faces of the rest shape. |
+
+#### The struct `Backend3D.ShapeSettings` of physics3d
+
+A shape that the engine checked, which takes the fields that its kind names.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `kind` | `enum<ShapeKind>` | The geometry. |
+| `density` | `f32` | The density, in kilograms for each cubic meter. |
+| `radius` | `f32` | The radius, in meters. |
+| `size` | `vec3` | The size of a box, in meters. |
+| `height` | `f32` | The height, in meters. |
+| `topRadius` | `f32` | The radius at the top, in meters. |
+| `bottomRadius` | `f32` | The radius at the bottom, in meters. |
+| `hasConvexRadius` | `bool` | Whether `convexRadius` is set, while the backend chooses one otherwise. |
+| `convexRadius` | `f32` | The radius that rounds the edges, in meters. |
+| `points` | `list<vec3>` | The points of a hull, in meters. |
+| `positions` | `list<f32>` | The vertices of a mesh, three numbers each, in meters. |
+| `indices` | `list<u32>` | The vertices of the triangles of a mesh, three for each triangle. |
+| `heights` | `list<f32>` | The heights of a height field, by rows. |
+| `sampleCount` | `i32` | The samples of a side of a height field. |
+| `scale` | `vec3` | The scale of a height field or of a scaled shape. |
+| `offset` | `vec3` | The offset of a height field or of the center of mass. |
+| `holes` | `list<u32>` | The cells of a height field that hold nothing. |
+| `normal` | `vec3` | The normal of a plane. |
+| `distance` | `f32` | The distance of a plane from the origin, in meters. |
+| `halfExtent` | `f32` | Half of the size of a plane, in meters. |
+| `children` | `list<struct<ShapeChild3D>>` | The children of a compound. |
+| `shape` | `object<Shape3D>` | The shape that a scaled shape or a moved center of mass wraps. |
+
+#### The struct `Backend3D.Edge` of physics3d
+
+An edge of a template.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `first` | `u32` | The first vertex. |
+| `second` | `u32` | The second vertex. |
+| `bend` | `bool` | Whether the edge resists bending instead of stretching. |
+
+#### The struct `Backend3D.SkinWeight` of physics3d
+
+The weight of a joint on a skinned vertex.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `joint` | `u32` | The joint. |
+| `weight` | `f32` | The weight. |
+
+#### The struct `Backend3D.SkinnedVertex` of physics3d
+
+A vertex that the joints of a skeleton hold near their pose.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `vertex` | `u32` | The vertex. |
+| `weights` | `list<struct<SkinWeight>>` | The four weights. |
+| `maxDistance` | `f32` | How far the vertex moves from its skinned place, in meters. |
+| `hasBackStopDistance` | `bool` | Whether `backStopDistance` is set. |
+| `backStopDistance` | `f32` | How far the vertex moves behind its skinned place, in meters. |
+| `backStopRadius` | `f32` | The radius of the sphere that keeps the vertex out, in meters. |
+
+#### The struct `Backend3D.SoftBodyShapeSettings` of physics3d
+
+A template of soft bodies that the engine checked.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `vertices` | `list<vec3>` | The vertices at rest, in meters. |
+| `faces` | `list<u32>` | The vertices of the faces, three for each face. |
+| `edges` | `list<struct<Edge>>` | The edges. |
+| `tetrahedra` | `list<u32>` | The vertices of the tetrahedra, four for each one. |
+| `pinned` | `list<u32>` | The vertices that never move by themselves. |
+| `mass` | `f32` | The mass, in kilograms. |
+| `stretchCompliance` | `f32` | How much the edges stretch. |
+| `shearCompliance` | `f32` | How much the faces shear. |
+| `bend` | `enum<Bend>` | How the faces resist bending. |
+| `bendCompliance` | `f32` | How much the faces bend. |
+| `volumeCompliance` | `f32` | How much the tetrahedra change their volume. |
+| `tether` | `enum<Tether>` | How the vertices stay near the pinned ones. |
+| `tetherStretch` | `f32` | How far past their tether the vertices stretch. |
+| `inverseBinds` | `list<mat4>` | The inverse bind matrices of the joints that skin the template. |
+| `skinned` | `list<struct<SkinnedVertex>>` | The skinned vertices. |
+
+### `haylen.physics3d.StepHook3D`
+
+An interface. A function that runs at one phase of every step of a world, such as a plugin that pushes the bodies of a world before it advances or reads where they went after it. The C++ layer calls it through `physics3d::StepHook3DClient` and implements it through `physics3d::StepHook3DProvider`.
+
+In Lua: Scripts add the hooks of a world with `world:addStepHook` of `haylen.physics3d`, which takes a function.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `run(world: handle<World>, deltaSeconds: f32)` | Nothing | `frame` | `failed` | Runs at the phase of the step. |
+
+### `haylen.physics3d.Backends3D`
+
+A registry service. The backends that simulate the 3D worlds of an app, by name, with the built-in `jolt` among them. The key `physics3d.backend` of `haylen.json` chooses the backend of new worlds and shapes, which is the first one added without it, and a backend that leaves destroys the worlds that it simulates. The C++ layer calls it through `physics3d::Backends3DClient` and implements it through `physics3d::Backends3DProvider`.
+
+In Lua: Backends simulate on the threads of the steps of their worlds, where Lua never runs, and scripts list them with `physics3d.backends` and choose one with the `backend` option of `physics3d.world`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(backend: object<Backend3D>, owner: owner)` | `handle<Backend>` | `frame` | `invalid`, `stale` | Adds a backend under the owner, failing with `invalid` for a name that another backend holds. |
+| `remove(backend: handle<Backend>)` | Nothing | `frame` | `stale` | Removes a backend and destroys the worlds that it simulates. |
+| `find(name: string)` | `object<Backend3D>` | `frame` | `notFound` | Returns the backend of a name, such as the built-in `jolt` that a backend of a plugin wraps, which stays valid while the backend is added. |
+
+### `haylen.physics3d.Worlds3D`
+
+A singleton service. The 3D physics worlds that the plugin made for the worlds of nodes, as handles, with the step hooks that plugins add to them. The C++ layer calls it through `physics3d::Worlds3DClient` and implements it through `physics3d::Worlds3DProvider`.
+
+In Lua: Scripts reach the worlds through `physics3d.world` and add their hooks with `world:addStepHook`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `listWorlds(worlds: sink<World>)` | Nothing | `frame` | None | Writes the worlds that live into the sink. |
+| `addStepHook(world: handle<World>, phase: enum<StepPhase>, hook: object<StepHook3D>, owner: owner)` | `handle<StepHook>` | `frame` | `stale` | Adds a hook that runs at a phase of every step of a world until it is removed, its owner ends or the world ends. |
+| `removeStepHook(hook: handle<StepHook>)` | Nothing | `frame` | `stale` | Removes a hook. |
+
+#### The enum `Worlds3D.StepPhase` of physics3d
+
+When a hook runs in a step.
+
+| Value | Description |
+| --- | --- |
+| `before` | Before the simulation advances, where forces apply. |
+| `after` | After the simulation advanced, where the new positions are known. |
+
+#### The struct `Worlds3D.World` of physics3d
 
 A world that lives.
 

@@ -39,14 +39,14 @@ namespace haylen::physics3d {
 // The simulation of one 3D physics world, which a backend makes for `physics3d::World`. The world checks every value before it reaches the simulation and calls it on the thread that steps the world alone, so a simulation trusts its input and needs no lock of its own.
 class Simulation {
   public:
-    // The id of a body names its slot below `maxBodies` and the generation of the slot, so the id of a destroyed body never names the body that takes its slot.
-    using BodyId = std::uint32_t;
+    // The id of a body names it while it lives and never names a body that comes after it. It is as wide as the handle of a body in the plugin contract, so the ids of a backend of a plugin cross without a table.
+    using BodyId = std::uint64_t;
 
-    // The id of a joint names its slot and the generation of the slot, as the id of a body does.
-    using JointId = std::uint32_t;
+    // The id of a joint names it while it lives, as the id of a body does.
+    using JointId = std::uint64_t;
 
-    // The id of a soft body names its slot and the generation of the slot, as the id of a body does.
-    using SoftBodyId = std::uint32_t;
+    // The id of a soft body names it while it lives, as the id of a body does.
+    using SoftBodyId = std::uint64_t;
 
     // The limits that a step ran into, whose contacts the step left out, which the world reports once each.
     struct StepReport {

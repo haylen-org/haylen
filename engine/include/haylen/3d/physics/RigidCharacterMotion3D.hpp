@@ -37,7 +37,7 @@ class RigidCharacterMotion3D {
     virtual void configure(const RigidCharacter3D::Options& value) = 0;
 
     // The body of the character, or nothing when the simulation holds no room for it.
-    [[nodiscard]] virtual std::optional<std::uint32_t> getBodyId() const = 0;
+    [[nodiscard]] virtual std::optional<std::uint64_t> getBodyId() const = 0;
 };
 
 } // namespace haylen::physics3d

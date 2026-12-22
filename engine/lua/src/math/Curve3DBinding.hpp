@@ -92,6 +92,8 @@ class Curve3DBinding final {
     static int splinePoints(lua_State* L);
     static int splineSegmentCount(lua_State* L);
     static int splineDegree(lua_State* L);
+    static int splineAlpha(lua_State* L);
+    static int splineTension(lua_State* L);
     static int splineWeights(lua_State* L);
     static int splineKnots(lua_State* L);
 

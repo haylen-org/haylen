@@ -30,7 +30,7 @@ class DynamicCharacter3D final : public RigidCharacterMotion3D {
     [[nodiscard]] CharacterGround3D::Found getGround() const override;
     [[nodiscard]] bool setShape(const std::shared_ptr<const physics3d::CollisionShape3D>& value) override;
     void configure(const RigidCharacter3D::Options& value) override;
-    [[nodiscard]] std::optional<std::uint32_t> getBodyId() const override;
+    [[nodiscard]] std::optional<std::uint64_t> getBodyId() const override;
 
   private:
     // How far from the character the ground may lie and still hold it, and how deep a new shape may overlap the geometry, in meters.

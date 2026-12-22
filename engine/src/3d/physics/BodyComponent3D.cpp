@@ -152,7 +152,7 @@ void BodyComponent3D::Pool::forget(std::size_t index) {
         return;
     }
 
-    const std::uint32_t id = entry.body->getId();
+    const std::uint64_t id = entry.body->getId();
     byBody.erase(id);
     std::erase(following, id);
 }
@@ -211,7 +211,7 @@ void BodyComponent3D::Pool::build(std::size_t index, const std::shared_ptr<World
     }
 
     entry.world = world;
-    const std::uint32_t id = entry.body->getId();
+    const std::uint64_t id = entry.body->getId();
     byBody[id] = index;
     if (followsNode(settings)) {
         following.push_back(id);
@@ -224,7 +224,7 @@ void BodyComponent3D::Pool::follow(const Batch& batch) {
         return;
     }
 
-    for (const std::uint32_t id : following) {
+    for (const std::uint64_t id : following) {
         const std::size_t index = byBody.at(id);
         Entry& entry = entries[index];
         if (batch.active[index] != 0) {
@@ -252,7 +252,7 @@ void BodyComponent3D::Pool::placeAwake(World& world, const Batch& batch) {
         placing.push_back(body.getId());
     }
 
-    for (const std::uint32_t id : placed) {
+    for (const std::uint64_t id : placed) {
         const auto found = byBody.find(id);
         if (found == byBody.end()) {
             continue;

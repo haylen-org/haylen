@@ -75,7 +75,7 @@ class Sight3D final {
 
     // A body that the broad phase found near the eye, with the middle of its bounds and its category.
     struct Candidate {
-        std::uint32_t id = 0;
+        std::uint64_t id = 0;
         math::Vec3 point;
         std::uint32_t team = 0;
         bool visible = false;
@@ -85,7 +85,7 @@ class Sight3D final {
     static void checkRange(float value);
     void checkLoseRange(std::optional<float> value) const;
     [[nodiscard]] float getReach() const noexcept;
-    [[nodiscard]] bool wasVisible(std::uint32_t id) const noexcept;
+    [[nodiscard]] bool wasVisible(std::uint64_t id) const noexcept;
 
     Senses3D* senses = nullptr;
     Options options;
@@ -94,9 +94,9 @@ class Sight3D final {
     // What the sight reads in a step: its eye and the direction it looks in the world, the bodies near the eye and the ids of the bodies in view, sorted, which the step reuses.
     math::Vec3 eyePoint;
     math::Vec3 lookDirection;
-    std::vector<std::uint32_t> nearby;
+    std::vector<std::uint64_t> nearby;
     std::vector<Candidate> candidates;
-    std::vector<std::uint32_t> visibleIds;
+    std::vector<std::uint64_t> visibleIds;
 };
 
 } // namespace haylen::physics3d

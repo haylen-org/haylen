@@ -1090,7 +1090,15 @@ local crate = world:addBody({shape = physics3d.newBox({1, 1, 1}), position = {0,
 
 A backend is the physics engine that simulates the worlds. The built-in backend is Jolt Physics, named `jolt`, which the [optional built-in plugin](../core/plugins.md#optional-built-in-plugins) `haylen.physics3d.jolt` adds to the registry, so an app whose plugin brings another backend removes it in `engine.remove` and ships without Jolt. Jolt is a dependency that the engine pins, and the backend lives in `engine/src/3d/physics/jolt/`, the only place of the engine that includes the headers of Jolt, which a test of the repository checks. The headers of Jolt hold inline functions that use the SIMD instructions Jolt compiles with, so a source that included them with other flags would give one function two codes.
 
-The backends live in the `physics3d::BackendRegistry` of the `physics3d::Physics3DPlugin`. The plugin `haylen.physics3d.jolt` registers the built-in backend there the same way the backend of any plugin does, and new worlds take the backend that the registry selects, the first one registered unless a plugin selects another. A C++ plugin registers its own backend in its `start`, which runs after the one of the built-in plugins, and selects it.
+The backends live in the `physics3d::BackendRegistry` of the `physics3d::Physics3DPlugin`. The plugin `haylen.physics3d.jolt` registers the built-in backend there the same way the backend of any plugin does, and new worlds take the backend that the registry selects. The app picks it by name with the key `backend` of the `physics3d` section of `haylen.json`, and without the key the registry selects the backend it got first, `jolt`, unless a plugin selects another. The key names a backend that a plugin adds later, since plugins add their backends once the plugin of 3D physics started, and a world made while the named backend is missing fails with a sentence that lists the registered backends instead of taking another one. A C++ plugin registers its own backend in its `start`, which runs after the one of the built-in plugins, and selects it.
+
+```json
+{
+    "physics3d": {
+        "backend": "acme"
+    }
+}
+```
 
 ```cpp
 void AcmePhysicsPlugin::start(haylen::core::Engine& engine) {
@@ -1122,6 +1130,53 @@ const std::shared_ptr<const haylen::physics3d::CollisionShape3D> walker = acme.c
 A backend implements `physics3d::Backend`, which makes a `physics3d::Simulation` for each world. The world checks every value before it reaches the simulation, keeps the settings, reports the limits and ends the simulation when the world ends, so code that uses a world behaves the same with every backend.
 
 The checks of the world keep every rule that Jolt holds its settings to, so a value that passes them never breaks one. A Debug build compiles the checks of Jolt in too, and a check that fails there is a bug of Haylen: the backend logs `Haylen hit an internal error in its 3D physics` with the expression, the file and the line of the check, and ends the app, so a debugger, a crash report and a fuzzer show where it broke.
+
+### Backends of the plugin contract
+
+A plugin of any language reaches 3D physics through two services of the [plugin contract](../reference/contract.md), which the plugin of 3D physics provides. The registry `haylen.physics3d.Backends3D` adds a backend under an owner, removes it and finds a backend by its name. A backend that `find` returns is the object of its plugin, or a loan of a backend of the engine, such as `jolt`, so a plugin wraps the built-in backend instead of writing a physics engine of its own. When a backend leaves, because the plugin removes it or its owner ends, the worlds that run on it are destroyed before it goes.
+
+A backend of the contract implements the interface `haylen.physics3d.Backend3D`. Its `createShape` and `createSoftBodyShape` make the objects `haylen.physics3d.Shape3D` and `haylen.physics3d.SoftBodyShape3D` from the settings of a shape or a template, which the engine checked first, and its `createSimulation` makes the `haylen.physics3d.Simulation3D` of one world with the settings of the world. The simulation offers what `physics3d::Simulation` offers in C++: bodies, joints and soft bodies as ids that are never 0, characters and vehicles as the objects `CharacterMotion3D`, `RigidCharacterMotion3D`, `WheeledVehicleMotion3D` and `TrackedVehicleMotion3D`, the contact rules of the world through the object `ContactFilter3D` that the world hands it, and the events of a step, which the world reads once the step ends. Every value crosses only after the world checked it, so the simulation of a plugin never sees a value that the engine refuses.
+
+A shape crosses as its object, which the holder releases. A call borrows the shapes that it takes, and the caller keeps them alive while the callee uses them, which for a body lasts while the body has the shape. The engine keeps the settings of every shape that it made through a backend of a plugin as its geometry, so the queries, the debug drawing and the compounds that change read the geometry without asking the backend.
+
+```cpp
+class RelayBackend final : public haylen::physics3d::Backend3DProvider {
+  public:
+    explicit RelayBackend(haylen::physics3d::Backend3DClient inner) noexcept : jolt(inner) {}
+
+    std::string_view getName() noexcept override {
+        return "relay";
+    }
+
+    haylen::physics3d::Simulation3DClient createSimulation(const haylen::physics3d::Simulation3DClient::Settings& settings) override {
+        return jolt.createSimulation(settings);
+    }
+
+    haylen::physics3d::Shape3DClient createShape(const haylen::physics3d::Backend3DClient::ShapeSettings& settings) override {
+        return jolt.createShape(settings);
+    }
+
+    haylen::physics3d::SoftBodyShape3DClient createSoftBodyShape(const haylen::physics3d::Backend3DClient::SoftBodyShapeSettings& settings) override {
+        return jolt.createSoftBodyShape(settings);
+    }
+
+  private:
+    haylen::physics3d::Backend3DClient jolt;
+};
+
+void RelayPlugin::start(haylen::core::Engine& engine) {
+    const auto backends = engine.getClient<haylen::physics3d::Backends3DClient>();
+    owner = engine.getClient<haylen::core::LifetimesClient>().create({});
+    backend = std::make_unique<RelayBackend>(backends.find("jolt"));
+    (void)backends.add(backend->getClient(), owner);
+}
+```
+
+A body takes the structs of the contract that its backend reads in `next` of `Body::Options`, such as the material of a solver of a plugin, which the backend finds in the chain of the options of `addBody`. A struct that the backend does not know is skipped, unless its writer marks it as required, which fails the call with the code `unsupported`, and `jolt` treats every struct that way.
+
+The service `haylen.physics3d.Worlds3D` lists the worlds that the plugin of 3D physics made, with the name of the backend of each one, and adds the step hooks of plugins to a world under an owner. A hook of the interface `haylen.physics3d.StepHook3D` runs before or after the simulation advances, on the thread that steps the world, as `World::addStepHook` does, and leaves when it is removed or its owner ends.
+
+Lua names a backend with the option `backend` of `physics3d.world` and of the functions that make shapes, while backends and hooks are written in C++ or another language that calls C, since a step runs on the workers of the engine, where Lua never runs.
 
 ## x64 processors
 

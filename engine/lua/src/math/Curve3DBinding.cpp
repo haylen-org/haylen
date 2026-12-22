@@ -261,6 +261,16 @@ int Curve3DBinding::splineDegree(lua_State* L) {
     return 1;
 }
 
+int Curve3DBinding::splineAlpha(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<haylen::math::Spline3D>(L, 1).getAlpha());
+    return 1;
+}
+
+int Curve3DBinding::splineTension(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<haylen::math::Spline3D>(L, 1).getTension());
+    return 1;
+}
+
 int Curve3DBinding::splineWeights(lua_State* L) {
     lua::Stack::push(L, lua::Userdata::check<haylen::math::Spline3D>(L, 1).getWeights());
     return 1;
@@ -511,7 +521,7 @@ haylen::math::Vec3 Curve3DBinding::readUp(lua_State* L, int index) {
 }
 
 void Curve3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::math::Spline3D>(L).function("point", &lua::Binding::native<&splinePoint>).function("derivatives", &lua::Binding::native<&splineDerivatives>).function("tangent", &lua::Binding::native<&splineTangent>).function("pointAtDistance", &lua::Binding::native<&splinePointAtDistance>).function("tangentAtDistance", &lua::Binding::native<&splineTangentAtDistance>).function("parameterAtDistance", &lua::Binding::native<&splineParameterAtDistance>).function("closestPoint", &lua::Binding::native<&splineClosestPoint>).function("sample", &lua::Binding::native<&splineSample>).function("sampleEvenly", &lua::Binding::native<&splineSampleEvenly>).function("sampleByDistance", &lua::Binding::native<&splineSampleByDistance>).function("frames", &lua::Binding::native<&splineFrames>).property("length", &splineLength).property("kind", &splineKind).property("closed", &splineClosed).property("points", &splinePoints).property("segmentCount", &splineSegmentCount).property("degree", &splineDegree).property("weights", &splineWeights).property("knots", &splineKnots).install();
+    lua::ClassBuilder<haylen::math::Spline3D>(L).function("point", &lua::Binding::native<&splinePoint>).function("derivatives", &lua::Binding::native<&splineDerivatives>).function("tangent", &lua::Binding::native<&splineTangent>).function("pointAtDistance", &lua::Binding::native<&splinePointAtDistance>).function("tangentAtDistance", &lua::Binding::native<&splineTangentAtDistance>).function("parameterAtDistance", &lua::Binding::native<&splineParameterAtDistance>).function("closestPoint", &lua::Binding::native<&splineClosestPoint>).function("sample", &lua::Binding::native<&splineSample>).function("sampleEvenly", &lua::Binding::native<&splineSampleEvenly>).function("sampleByDistance", &lua::Binding::native<&splineSampleByDistance>).function("frames", &lua::Binding::native<&splineFrames>).property("length", &splineLength).property("kind", &splineKind).property("closed", &splineClosed).property("points", &splinePoints).property("segmentCount", &splineSegmentCount).property("degree", &splineDegree).property("alpha", &splineAlpha).property("tension", &splineTension).property("weights", &splineWeights).property("knots", &splineKnots).install();
 
     lua::ClassBuilder<haylen::math::CurvePath3D>(L).function("point", &lua::Binding::native<&pathPoint>).function("tangent", &lua::Binding::native<&pathTangent>).function("pointAtDistance", &lua::Binding::native<&pathPointAtDistance>).function("tangentAtDistance", &lua::Binding::native<&pathTangentAtDistance>).function("closestPoint", &lua::Binding::native<&pathClosestPoint>).function("sampleEvenly", &lua::Binding::native<&pathSampleEvenly>).function("sampleByDistance", &lua::Binding::native<&pathSampleByDistance>).function("frames", &lua::Binding::native<&pathFrames>).property("length", &pathLength).property("closed", &pathClosed).property("curveCount", &pathCurveCount).property("joins", &pathJoins).install();
 

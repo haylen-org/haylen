@@ -75,11 +75,11 @@ JPH::EPathRotationConstraintType Joints::toJolt(Joint::PathRotation value) noexc
 }
 
 const Joints::Record& Joints::getRecord(JointId id) const {
-    return records[id & kIndexMask];
+    return records[indexOf(id)];
 }
 
 Joints::Record& Joints::getRecord(JointId id) {
-    return records[id & kIndexMask];
+    return records[indexOf(id)];
 }
 
 JPH::Body& Joints::getBody(std::optional<BodyId> id) const {
@@ -87,12 +87,17 @@ JPH::Body& Joints::getBody(std::optional<BodyId> id) const {
         return JPH::Body::sFixedToWorld;
     }
 
-    return *system.GetBodyLockInterfaceNoLock().TryGetBody(JPH::BodyID(*id));
+    return *system.GetBodyLockInterfaceNoLock().TryGetBody(Converter::toJoltBody(*id));
 }
 
 bool Joints::isValid(JointId id) const noexcept {
-    const std::size_t index = id & kIndexMask;
-    return index < records.size() && records[index].constraint != nullptr && records[index].generation == static_cast<std::uint8_t>(id >> kIndexBits);
+    const JointId place = id & kIndexMask;
+    if (place == 0 || place > records.size()) {
+        return false;
+    }
+
+    const Record& record = records[indexOf(id)];
+    return record.constraint != nullptr && record.generation == static_cast<std::uint32_t>(id >> kIndexBits);
 }
 
 void Joints::collect(std::vector<JointId>& ids) const {
@@ -350,10 +355,10 @@ void Joints::destroy(JointId id) {
         contacts.removePair(record.first, *record.second);
     }
 
-    const auto generation = static_cast<std::uint8_t>(record.generation + 1);
+    const std::uint32_t generation = record.generation + 1;
     record = {};
     record.generation = generation;
-    freeSlots.push_back(id & kIndexMask);
+    freeSlots.push_back(indexOf(id));
 }
 
 void Joints::destroyJointsOf(BodyId body) {
@@ -616,8 +621,13 @@ void Joints::setLimits(JointId id, float lower, float upper) {
     system.GetBodyInterfaceNoLock().ActivateConstraint(&constraint);
 }
 
+// The id of a joint holds its place plus one in its low half and the generation of the place in its high half, as a handle of the plugin contract does, so no id of a joint is 0.
 Joints::JointId Joints::idOf(std::size_t index) const noexcept {
-    return (static_cast<JointId>(records[index].generation) << kIndexBits) | static_cast<JointId>(index);
+    return (static_cast<JointId>(records[index].generation) << kIndexBits) | static_cast<JointId>(index + 1);
+}
+
+std::size_t Joints::indexOf(JointId id) noexcept {
+    return static_cast<std::size_t>((id & kIndexMask) - 1);
 }
 
 // Jolt holds the body of a joint to the world as its second body, against the world as its first.

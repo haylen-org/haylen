@@ -370,7 +370,7 @@ TEST_F(PhysicsContact3DTest, KeepsApartThePairsThatTheRulesIgnoreAndGivesTheMate
 // Many threads record the events of a big step at once, and the world hands them out in the order of their bodies, so two runs that step alike report alike.
 TEST_F(PhysicsContact3DTest, ReportsTheSameEventsInTheSameOrderWhateverThreadsRecordThem) {
     core::JobSystem jobs{[](const std::string& error) { FAIL() << error; }};
-    std::vector<std::vector<std::uint32_t>> orders;
+    std::vector<std::vector<std::uint64_t>> orders;
     for (int run = 0; run < 2; ++run) {
         World world({.threads = 4}, backend, &jobs);
         addFloor(world);
@@ -379,7 +379,7 @@ TEST_F(PhysicsContact3DTest, ReportsTheSameEventsInTheSameOrderWhateverThreadsRe
             world.addBody({.shape = pebble, .position = {static_cast<float>(index % 33) * 0.6F - 10.0F, 0.3F + static_cast<float>(index / 33) * 0.5F, 0.0F}});
         }
 
-        std::vector<std::uint32_t> order;
+        std::vector<std::uint64_t> order;
         for (int step = 0; step < 40; ++step) {
             world.step(kStep);
             for (const ContactEvent3D& contact : world.getContactBegins()) {

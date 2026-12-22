@@ -27,6 +27,8 @@
 #include "3d/physics/jolt/TrackedConstraint3D.hpp"
 #include "3d/physics/jolt/VirtualCharacter3D.hpp"
 #include "3d/physics/jolt/WheeledConstraint3D.hpp"
+#include "haylen/3d/physics/Simulation3DClient.hpp"
+#include "haylen/core/ContractChain.hpp"
 
 namespace haylen::physics3d::jolt {
 
@@ -250,7 +252,7 @@ Body::MotionLocks Simulation::fromJolt(JPH::EAllowedDOFs value) noexcept {
 }
 
 JPH::Body& Simulation::getBody(BodyId id) const {
-    return *system.GetBodyLockInterfaceNoLock().TryGetBody(JPH::BodyID(id));
+    return *system.GetBodyLockInterfaceNoLock().TryGetBody(Converter::toJoltBody(id));
 }
 
 Simulation::Record& Simulation::getRecord(BodyId id) {
@@ -262,11 +264,11 @@ const Simulation::Record& Simulation::getRecord(BodyId id) const {
 }
 
 std::size_t Simulation::getBodySlot(BodyId id) const noexcept {
-    return JPH::BodyID(id).GetIndex();
+    return Converter::toJoltBody(id).GetIndex();
 }
 
 bool Simulation::isBodyValid(BodyId id) const noexcept {
-    return system.GetBodyLockInterfaceNoLock().TryGetBody(JPH::BodyID(id)) != nullptr;
+    return system.GetBodyLockInterfaceNoLock().TryGetBody(Converter::toJoltBody(id)) != nullptr;
 }
 
 Simulation::BodyOwner Simulation::getBodyOwner(BodyId id) const noexcept {
@@ -275,7 +277,7 @@ Simulation::BodyOwner Simulation::getBodyOwner(BodyId id) const noexcept {
 }
 
 void Simulation::adoptCharacterBody(const JPH::BodyID& id, std::shared_ptr<const physics3d::CollisionShape3D> shape, std::optional<float> mass) {
-    const BodyId body = id.GetIndexAndSequenceNumber();
+    const BodyId body = Converter::fromJoltBody(id);
     JPH::Body& joltBody = getBody(body);
     const Body::Options defaults{};
     BodyEvents3D::set(joltBody, defaults.events);
@@ -385,11 +387,13 @@ void Simulation::applyMass(BodyId id) {
 }
 
 void Simulation::applyShape(BodyId id) {
-    system.GetBodyInterfaceNoLock().SetShape(JPH::BodyID(id), getJoltShape(getRecord(id)), false, activationOf(id));
+    system.GetBodyInterfaceNoLock().SetShape(Converter::toJoltBody(id), getJoltShape(getRecord(id)), false, activationOf(id));
     applyMass(id);
 }
 
+// The built-in backend reads no struct of a plugin, so it refuses the ones that their writers mark as required.
 std::optional<Simulation::BodyId> Simulation::addBody(const Body::Options& options) {
+    core::ContractChain::requireKnown(options.next, {}, Simulation3DClient::kName, "addBody");
     Record record;
     takeShape(record, options.shape);
     record.mass = options.mass;
@@ -427,7 +431,7 @@ std::optional<Simulation::BodyId> Simulation::addBody(const Body::Options& optio
     BodyEvents3D::set(*body, options.events);
     Materials::setRule(*body, Body::Material::Friction, options.frictionCombine);
     Materials::setRule(*body, Body::Material::Restitution, options.restitutionCombine);
-    const BodyId id = body->GetID().GetIndexAndSequenceNumber();
+    const BodyId id = Converter::fromJoltBody(body->GetID());
     const std::size_t slot = getBodySlot(id);
     if (slot >= records.size()) {
         records.resize(slot + 1);
@@ -445,7 +449,7 @@ void Simulation::destroyBody(BodyId id) {
     joints.destroyJointsOf(id);
     recorder.removeBody(id);
     JPH::BodyInterface& interface = system.GetBodyInterfaceNoLock();
-    const JPH::BodyID body(id);
+    const JPH::BodyID body = Converter::toJoltBody(id);
     if (interface.IsAdded(body)) {
         interface.RemoveBody(body);
     }
@@ -470,7 +474,7 @@ Body::Type Simulation::getBodyType(BodyId id) const {
 // A body that stops moving joins the bodies that never move in the broad phase, and one that starts moving leaves them.
 void Simulation::setBodyType(BodyId id, Body::Type value) {
     JPH::BodyInterface& interface = system.GetBodyInterfaceNoLock();
-    const JPH::BodyID body(id);
+    const JPH::BodyID body = Converter::toJoltBody(id);
     const bool moving = value != Body::Type::Static;
     if (!moving) {
         interface.SetLinearAndAngularVelocity(body, JPH::Vec3::sZero(), JPH::Vec3::sZero());
@@ -486,7 +490,7 @@ Body::MotionQuality Simulation::getMotionQuality(BodyId id) const {
 }
 
 void Simulation::setMotionQuality(BodyId id, Body::MotionQuality value) {
-    system.GetBodyInterfaceNoLock().SetMotionQuality(JPH::BodyID(id), value == Body::MotionQuality::LinearCast ? JPH::EMotionQuality::LinearCast : JPH::EMotionQuality::Discrete);
+    system.GetBodyInterfaceNoLock().SetMotionQuality(Converter::toJoltBody(id), value == Body::MotionQuality::LinearCast ? JPH::EMotionQuality::LinearCast : JPH::EMotionQuality::Discrete);
 }
 
 Body::MotionLocks Simulation::getMotionLocks(BodyId id) const {
@@ -509,11 +513,11 @@ Body::Transform Simulation::getBodyTransform(BodyId id) const {
 }
 
 void Simulation::setBodyTransform(BodyId id, const Body::Transform& value) {
-    system.GetBodyInterfaceNoLock().SetPositionAndRotation(JPH::BodyID(id), Converter::toJolt(value.position), Converter::toJolt(value.rotation), activationOf(id));
+    system.GetBodyInterfaceNoLock().SetPositionAndRotation(Converter::toJoltBody(id), Converter::toJolt(value.position), Converter::toJolt(value.rotation), activationOf(id));
 }
 
 void Simulation::moveBody(BodyId id, const Body::Transform& target, float seconds) {
-    system.GetBodyInterfaceNoLock().MoveKinematic(JPH::BodyID(id), Converter::toJolt(target.position), Converter::toJolt(target.rotation), seconds);
+    system.GetBodyInterfaceNoLock().MoveKinematic(Converter::toJoltBody(id), Converter::toJolt(target.position), Converter::toJolt(target.rotation), seconds);
 }
 
 void Simulation::readBodyTransforms(std::span<const BodyId> ids, std::span<float> values) const {
@@ -537,7 +541,7 @@ void Simulation::writeBodyTransforms(std::span<const BodyId> ids, std::span<cons
     for (std::size_t index = 0; index < ids.size(); ++index) {
         const std::span<const float> source = values.subspan(index * 7, 7);
         const JPH::Quat rotation = JPH::Quat(source[3], source[4], source[5], source[6]).Normalized();
-        interface.SetPositionAndRotation(JPH::BodyID(ids[index]), JPH::RVec3(source[0], source[1], source[2]), rotation, activationOf(ids[index]));
+        interface.SetPositionAndRotation(Converter::toJoltBody(ids[index]), JPH::RVec3(source[0], source[1], source[2]), rotation, activationOf(ids[index]));
     }
 }
 
@@ -565,10 +569,10 @@ void Simulation::setBodyVector(BodyId id, Body::Vector which, math::Vec3 value) 
     JPH::BodyInterface& interface = system.GetBodyInterfaceNoLock();
     switch (which) {
     case Body::Vector::LinearVelocity:
-        interface.SetLinearVelocity(JPH::BodyID(id), Converter::toJolt(value));
+        interface.SetLinearVelocity(Converter::toJoltBody(id), Converter::toJolt(value));
         return;
     case Body::Vector::AngularVelocity:
-        interface.SetAngularVelocity(JPH::BodyID(id), Converter::toJolt(value));
+        interface.SetAngularVelocity(Converter::toJoltBody(id), Converter::toJolt(value));
         return;
     case Body::Vector::CenterOfMass:
         getRecord(id).centerOfMass = value;
@@ -734,7 +738,7 @@ math::Mat3 Simulation::getBodyInverseInertia(BodyId id) const {
 
 void Simulation::pushBody(BodyId id, Body::Push which, math::Vec3 value, std::optional<math::Vec3> point, bool wake) {
     JPH::BodyInterface& interface = system.GetBodyInterfaceNoLock();
-    const JPH::BodyID body(id);
+    const JPH::BodyID body = Converter::toJoltBody(id);
     const JPH::Vec3 amount = Converter::toJolt(value);
     const JPH::EActivation activation = wake ? JPH::EActivation::Activate : JPH::EActivation::DontActivate;
     switch (which) {
@@ -770,7 +774,7 @@ bool Simulation::applyBuoyancy(BodyId id, const Body::Water& water, math::Vec3 g
     const JPH::Vec3 flow = Converter::toJolt(water.flow);
     const JPH::Vec3 pull = Converter::toJolt(gravity);
     if (wake) {
-        return system.GetBodyInterfaceNoLock().ApplyBuoyancyImpulse(JPH::BodyID(id), surface, normal, water.buoyancy, water.linearDrag, water.angularDrag, flow, pull, deltaSeconds);
+        return system.GetBodyInterfaceNoLock().ApplyBuoyancyImpulse(Converter::toJoltBody(id), surface, normal, water.buoyancy, water.linearDrag, water.angularDrag, flow, pull, deltaSeconds);
     }
 
     JPH::Body& body = getBody(id);
@@ -863,7 +867,7 @@ void Simulation::changeCompound(BodyId id, JPH::Vec3 previousCenter) {
         return;
     }
 
-    system.GetBodyInterfaceNoLock().NotifyShapeChanged(JPH::BodyID(id), previousCenter, false, activationOf(id));
+    system.GetBodyInterfaceNoLock().NotifyShapeChanged(Converter::toJoltBody(id), previousCenter, false, activationOf(id));
     applyMass(id);
 }
 
@@ -982,7 +986,7 @@ void Simulation::collectActiveBodies(std::vector<BodyId>& ids) const {
     const JPH::uint count = system.GetNumActiveBodies(JPH::EBodyType::RigidBody);
     const JPH::BodyID* active = system.GetActiveBodiesUnsafe(JPH::EBodyType::RigidBody);
     for (JPH::uint index = 0; index < count; ++index) {
-        ids.push_back(active[index].GetIndexAndSequenceNumber());
+        ids.push_back(Converter::fromJoltBody(active[index]));
     }
 }
 
@@ -993,7 +997,7 @@ void Simulation::collectBodies(std::vector<BodyId>& ids) const {
     for (const JPH::BodyID& id : layoutBodies) {
         const JPH::Body* body = locks.TryGetBody(id);
         if (body != nullptr && !body->IsSoftBody()) {
-            ids.push_back(id.GetIndexAndSequenceNumber());
+            ids.push_back(Converter::fromJoltBody(id));
         }
     }
 }

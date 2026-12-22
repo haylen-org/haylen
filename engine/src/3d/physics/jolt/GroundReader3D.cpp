@@ -23,7 +23,7 @@ CharacterGround3D::Found GroundReader3D::read(const JPH::CharacterBase& characte
 
     const JPH::BodyID body = character.GetGroundBodyID();
     if (!body.IsInvalid()) {
-        ground.body = body.GetIndexAndSequenceNumber();
+        ground.body = Converter::fromJoltBody(body);
     }
 
     return ground;

@@ -30,7 +30,7 @@ struct CharacterGround3D {
         math::Vec3 position{};
         math::Vec3 normal{};
         math::Vec3 velocity{};
-        std::optional<std::uint32_t> body{};
+        std::optional<std::uint64_t> body{};
     };
 
     State state = State::InAir;

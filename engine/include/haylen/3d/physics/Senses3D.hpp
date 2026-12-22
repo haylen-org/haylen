@@ -68,7 +68,7 @@ class Senses3D final {
         float range = 0.0F;
         float loudness = 0.0F;
         std::uint32_t team = 0;
-        std::optional<std::uint32_t> source{};
+        std::optional<std::uint64_t> source{};
     };
 
     // The sights and hearings that one thread of the job system takes at a time in a step.

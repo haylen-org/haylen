@@ -2,6 +2,8 @@
 
 #include <Jolt/Physics/Vehicle/VehicleCollisionTester.h>
 
+#include "3d/physics/jolt/Converter.hpp"
+
 namespace haylen::physics3d::jolt {
 
 void VehicleConstraintBuilder3D::setEngine(JPH::VehicleEngineSettings& target, const VehicleEngine3D& engine) {
@@ -49,7 +51,7 @@ VehicleWheelState3D VehicleConstraintBuilder3D::readWheel(const JPH::VehicleCons
     VehicleWheelState3D state{.transform = {.position = Converter::fromJolt(transform.GetTranslation()), .rotation = Converter::fromJolt(transform.GetQuaternion())}};
     state.contact = wheel.HasContact();
     if (state.contact) {
-        state.groundId = wheel.GetContactBodyID().GetIndexAndSequenceNumber();
+        state.groundId = Converter::fromJoltBody(wheel.GetContactBodyID());
         state.contactPoint = Converter::fromJolt(wheel.GetContactPosition());
         state.contactNormal = Converter::fromJolt(wheel.GetContactNormal());
     }

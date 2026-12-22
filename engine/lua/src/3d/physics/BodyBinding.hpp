@@ -42,7 +42,7 @@ class BodyBinding final {
     static void pushLocks(lua_State* L, const haylen::physics3d::Body::MotionLocks& locks);
 
     // Pushes the data table of the world of the body at index 1 and the key of the body.
-    static void pushDataSlot(lua_State* L, std::uint32_t id);
+    static void pushDataSlot(lua_State* L, std::uint64_t id);
 
     // A property that reads a getter of the body.
     template <auto Getter> static int get(lua_State* L) {

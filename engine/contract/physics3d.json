@@ -1,0 +1,2722 @@
+{
+  "context": "physics3d",
+  "documentation": "The 3D physics of the engine, which the built-in plugin `haylen.physics3d` provides: the backends that simulate the worlds of an app and make their shapes, which plugins add and the app chooses by name, the simulation of one world with its bodies, joints and soft bodies as handles, the motions of its characters and vehicles, and the step hooks that plugins add to the worlds.",
+  "luaModules": ["haylen.physics3d"],
+  "structs": [
+    {
+      "name": "StatePiece3D",
+      "documentation": "A piece of a saved state.",
+      "fields": [
+        {"name": "data", "type": "bytes", "documentation": "The bytes, which the receiver appends to the state."}
+      ]
+    },
+    {
+      "name": "BodyTransform3D",
+      "documentation": "The position and the rotation of a body, a character, a wheel or a shape that a query places.",
+      "fields": [
+        {"name": "position", "type": "vec3", "documentation": "The position, in meters."},
+        {"name": "rotation", "type": "quat", "documentation": "The rotation."}
+      ]
+    },
+    {
+      "name": "ShapeChild3D",
+      "documentation": "A child of a compound where it stands in the compound.",
+      "fields": [
+        {"name": "shape", "type": "object<Shape3D>", "documentation": "The shape of the child."},
+        {"name": "position", "type": "vec3", "documentation": "The position, in meters."},
+        {"name": "rotation", "type": "quat", "documentation": "The rotation."}
+      ]
+    }
+  ],
+  "interfaces": [
+    {
+      "name": "Shape3D",
+      "documentation": "A collision shape that a backend made for the bodies of its worlds, which many bodies share and which belongs to no world.",
+      "lua": {"reason": "Backends make shapes on any thread, where Lua never runs, and scripts make shapes through the functions of `haylen.physics3d`."},
+      "structs": [
+        {
+          "name": "Facts",
+          "documentation": "What a shape weighs and where it lies, at the density it was made with.",
+          "fields": [
+            {"name": "bounds", "type": "box3d", "documentation": "The box that holds the shape where it stands, in meters."},
+            {"name": "centerOfMass", "type": "vec3", "documentation": "The center of mass, in meters."},
+            {"name": "volume", "type": "f32", "documentation": "The volume, in cubic meters."},
+            {"name": "mass", "type": "f32", "documentation": "The mass, in kilograms."},
+            {"name": "solid", "type": "bool", "documentation": "Whether the shape encloses a volume, which a dynamic body and a query need."}
+          ]
+        },
+        {
+          "name": "Corner",
+          "documentation": "A corner of a triangle.",
+          "fields": [
+            {"name": "point", "type": "vec3", "documentation": "The corner, in meters."}
+          ]
+        }
+      ],
+      "functions": [
+        {"name": "getFacts", "documentation": "Returns what the shape weighs and where it lies.", "thread": "any", "errors": [], "parameters": [], "returns": {"type": "struct<Facts>", "documentation": "The facts."}},
+        {
+          "name": "readTriangles",
+          "documentation": "Writes the corners of the triangles that draw the shape into the sink, three for each triangle.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "corners", "type": "sink<Corner>", "documentation": "The sink of the corners."}
+          ]
+        },
+        {"name": "release", "documentation": "Lets go of the shape, which every holder that received it calls once.", "thread": "any", "errors": [], "parameters": []}
+      ]
+    },
+    {
+      "name": "SoftBodyShape3D",
+      "documentation": "A template of soft bodies that a backend made, which many soft bodies share and which belongs to no world.",
+      "lua": {"reason": "Backends make shapes on any thread, where Lua never runs, and scripts make shapes through the functions of `haylen.physics3d`."},
+      "functions": [
+        {"name": "release", "documentation": "Lets go of the template, which every holder that received it calls once.", "thread": "any", "errors": [], "parameters": []}
+      ]
+    },
+    {
+      "name": "ContactFilter3D",
+      "documentation": "Takes part in the contacts of a simulation on the threads of its step, many at once, as the contact listeners of a world do: it tells whether two bodies whose filters collide may touch and changes the material of a contact that begins or continues.",
+      "lua": {"reason": "A simulation asks its filter on the threads of its step, where Lua never runs, and scripts refuse contacts through the groups and masks of `haylen.physics3d`."},
+      "enums": [
+        {
+          "name": "ContactKind",
+          "documentation": "What happened to a contact or a body in a step.",
+          "values": [
+            {"name": "contactBegin", "documentation": "Two bodies began to touch."},
+            {"name": "contactPersist", "documentation": "Two bodies still touch."},
+            {"name": "contactEnd", "documentation": "Two bodies stopped touching."},
+            {"name": "hit", "documentation": "Two bodies hit each other faster than the threshold of hits."},
+            {"name": "sensorBegin", "documentation": "A body entered a sensor, which comes first."},
+            {"name": "sensorEnd", "documentation": "A body left a sensor, which comes first."},
+            {"name": "wake", "documentation": "A body woke."},
+            {"name": "sleep", "documentation": "A body fell asleep."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "ContactPoint",
+          "documentation": "A point where two bodies touch.",
+          "fields": [
+            {"name": "point", "type": "vec3", "documentation": "The point in the world."},
+            {"name": "separation", "type": "f32", "documentation": "How far the bodies are apart at the point, negative where they overlap."},
+            {"name": "normalImpulse", "type": "f32", "documentation": "The impulse that pushes the bodies apart."}
+          ]
+        },
+        {
+          "name": "Contact",
+          "documentation": "A contact of two bodies, or an event of one body that names it first.",
+          "fields": [
+            {"name": "kind", "type": "enum<ContactKind>", "documentation": "What happened."},
+            {"name": "first", "type": "handle<Body>", "documentation": "The first body."},
+            {"name": "second", "type": "handle<Body>", "documentation": "The second body."},
+            {"name": "normal", "type": "vec3", "documentation": "The direction from the first body to the second."},
+            {"name": "speed", "type": "f32", "documentation": "The speed of the approach."},
+            {"name": "tangentImpulse", "type": "f32", "documentation": "The impulse of the friction."},
+            {"name": "points", "type": "list<struct<ContactPoint>>", "documentation": "The points where the bodies touch."}
+          ]
+        },
+        {
+          "name": "ContactMaterial",
+          "documentation": "The friction and restitution of one contact.",
+          "fields": [
+            {"name": "friction", "type": "f32", "documentation": "The friction."},
+            {"name": "restitution", "type": "f32", "documentation": "The bounce."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "validate",
+          "documentation": "Tells whether two bodies may touch in this step.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "first", "type": "handle<Body>", "documentation": "The first body."},
+            {"name": "second", "type": "handle<Body>", "documentation": "The second body."}
+          ],
+          "returns": {"type": "bool", "documentation": "Whether the bodies may touch."}
+        },
+        {
+          "name": "adjust",
+          "documentation": "Returns the material of a contact that begins or continues, which starts as the bodies combine their own.",
+          "thread": "any",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "contact", "type": "struct<Contact>", "documentation": "The contact."},
+            {"name": "material", "type": "struct<ContactMaterial>", "documentation": "The material that the bodies combine."}
+          ],
+          "returns": {"type": "struct<ContactMaterial>", "documentation": "The material of the contact."}
+        }
+      ]
+    },
+    {
+      "name": "CharacterMotion3D",
+      "documentation": "The motion of a character that a simulation made, which walks on the bodies of its world by its own rules.",
+      "lua": {"reason": "The world moves characters and vehicles on the thread that steps it, and scripts reach them through `haylen.physics3d`."},
+      "enums": [
+        {
+          "name": "GroundState",
+          "documentation": "Where a character stands.",
+          "values": [
+            {"name": "onGround", "documentation": "On ground it can walk on."},
+            {"name": "onSteepGround", "documentation": "On ground too steep to walk on."},
+            {"name": "notSupported", "documentation": "Touching ground that does not hold it."},
+            {"name": "inAir", "documentation": "In the air."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Move",
+          "documentation": "The motion of one step.",
+          "fields": [
+            {"name": "velocity", "type": "vec3", "documentation": "The velocity it wants."},
+            {"name": "gravity", "type": "vec3", "documentation": "The gravity."},
+            {"name": "deltaSeconds", "type": "f32", "documentation": "The time."}
+          ]
+        },
+        {
+          "name": "Ground",
+          "documentation": "The ground under a character.",
+          "fields": [
+            {"name": "state", "type": "enum<GroundState>", "documentation": "Where it stands."},
+            {"name": "position", "type": "vec3", "documentation": "The point of the ground."},
+            {"name": "normal", "type": "vec3", "documentation": "The normal of the ground."},
+            {"name": "velocity", "type": "vec3", "documentation": "The velocity of the ground."},
+            {"name": "body", "type": "handle<Body>", "documentation": "The body of the ground, or 0."}
+          ]
+        },
+        {
+          "name": "Options",
+          "documentation": "A new character.",
+          "fields": [
+            {"name": "shape", "type": "object<Shape3D>", "documentation": "The shape."},
+            {"name": "position", "type": "vec3", "documentation": "The position."},
+            {"name": "rotation", "type": "quat", "documentation": "The rotation."},
+            {"name": "up", "type": "vec3", "documentation": "The up direction."},
+            {"name": "maxSlopeAngle", "type": "f32", "documentation": "The steepest slope it walks on, in radians."},
+            {"name": "stepHeight", "type": "f32", "documentation": "The highest step it climbs."},
+            {"name": "floorDistance", "type": "f32", "documentation": "How far down it sticks to the floor."},
+            {"name": "mass", "type": "f32", "documentation": "The mass."},
+            {"name": "strength", "type": "f32", "documentation": "The force it pushes with."},
+            {"name": "padding", "type": "f32", "documentation": "The gap it keeps."},
+            {"name": "recoverySpeed", "type": "f32", "documentation": "How fast it leaves an overlap."},
+            {"name": "predictiveDistance", "type": "f32", "documentation": "How far ahead it looks for contacts."},
+            {"name": "gravity", "type": "bool", "documentation": "Whether gravity pulls it."},
+            {"name": "category", "type": "u32", "documentation": "Its categories."},
+            {"name": "mask", "type": "u32", "documentation": "The categories it collides with."},
+            {"name": "innerBody", "type": "bool", "documentation": "Whether it carries a body that other bodies and queries meet."},
+            {"name": "innerShape", "type": "object<Shape3D>", "documentation": "The shape of that body, or the shape of the character without one."},
+            {"name": "enabled", "type": "bool", "documentation": "Whether it takes part in the simulation."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "move",
+          "documentation": "Moves the character by its velocity and the gravity over the time and returns the velocity it kept.",
+          "thread": "any",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "motion", "type": "struct<Move>", "documentation": "The motion."}
+          ],
+          "returns": {"type": "vec3", "documentation": "The velocity it kept."}
+        },
+        {"name": "refreshGround", "documentation": "Finds the ground under the character again where it stands.", "thread": "any", "errors": [], "parameters": []},
+        {"name": "getTransform", "documentation": "Returns where the character stands.", "thread": "any", "errors": [], "parameters": [], "returns": {"type": "struct<BodyTransform3D>", "documentation": "The transform."}},
+        {
+          "name": "setTransform",
+          "documentation": "Moves the character at once.",
+          "thread": "any",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "value", "type": "struct<BodyTransform3D>", "documentation": "The transform."}
+          ]
+        },
+        {"name": "getGround", "documentation": "Returns the ground under the character.", "thread": "any", "errors": [], "parameters": [], "returns": {"type": "struct<Ground>", "documentation": "The ground."}},
+        {
+          "name": "setShape",
+          "documentation": "Gives the character another shape of its backend when it fits where the character stands, and tells whether it fit.",
+          "thread": "any",
+          "errors": ["invalid"],
+          "parameters": [
+            {"name": "shape", "type": "object<Shape3D>", "documentation": "The shape."}
+          ],
+          "returns": {"type": "bool", "documentation": "Whether the character took the shape."}
+        },
+        {
+          "name": "configure",
+          "documentation": "Takes options that the character checked, keeping its shape and its place.",
+          "thread": "any",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "options", "type": "struct<Options>", "documentation": "The options."}
+          ]
+        },
+        {"name": "getBodyId", "documentation": "Returns the body that the character carries, or 0 without one.", "thread": "any", "errors": [], "parameters": [], "returns": {"type": "handle<Body>", "documentation": "The body, or 0."}},
+        {"name": "release", "documentation": "Ends the motion, which the character calls once.", "thread": "any", "errors": [], "parameters": []}
+      ]
+    },
+    {
+      "name": "RigidCharacterMotion3D",
+      "documentation": "The motion of a rigid character that a simulation made, a dynamic body with its rotation locked.",
+      "lua": {"reason": "The world moves characters and vehicles on the thread that steps it, and scripts reach them through `haylen.physics3d`."},
+      "structs": [
+        {
+          "name": "Options",
+          "documentation": "A new rigid character.",
+          "fields": [
+            {"name": "shape", "type": "object<Shape3D>", "documentation": "The shape."},
+            {"name": "position", "type": "vec3", "documentation": "The position."},
+            {"name": "rotation", "type": "quat", "documentation": "The rotation."},
+            {"name": "up", "type": "vec3", "documentation": "The up direction."},
+            {"name": "maxSlopeAngle", "type": "f32", "documentation": "The steepest slope it stands on."},
+            {"name": "mass", "type": "f32", "documentation": "The mass."},
+            {"name": "friction", "type": "f32", "documentation": "The friction."},
+            {"name": "gravityScale", "type": "f32", "documentation": "The share of the gravity."},
+            {"name": "category", "type": "u32", "documentation": "Its categories."},
+            {"name": "mask", "type": "u32", "documentation": "The categories it collides with."}
+          ]
+        }
+      ],
+      "functions": [
+        {"name": "findGround", "documentation": "Finds the ground under the character.", "thread": "any", "errors": [], "parameters": []},
+        {"name": "getVelocity", "documentation": "Returns the velocity.", "thread": "any", "errors": [], "parameters": [], "returns": {"type": "vec3", "documentation": "The velocity."}},
+        {
+          "name": "setVelocity",
+          "documentation": "Sets the velocity.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "value", "type": "vec3", "documentation": "The velocity."}
+          ]
+        },
+        {"name": "getTransform", "documentation": "Returns where the character stands.", "thread": "any", "errors": [], "parameters": [], "returns": {"type": "struct<BodyTransform3D>", "documentation": "The transform."}},
+        {
+          "name": "setTransform",
+          "documentation": "Moves the character at once.",
+          "thread": "any",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "value", "type": "struct<BodyTransform3D>", "documentation": "The transform."}
+          ]
+        },
+        {"name": "getGround", "documentation": "Returns the ground under the character.", "thread": "any", "errors": [], "parameters": [], "returns": {"type": "struct<CharacterMotion3D.Ground>", "documentation": "The ground."}},
+        {
+          "name": "setShape",
+          "documentation": "Gives the character another shape of its backend when it fits, and tells whether it fit.",
+          "thread": "any",
+          "errors": ["invalid"],
+          "parameters": [
+            {"name": "shape", "type": "object<Shape3D>", "documentation": "The shape."}
+          ],
+          "returns": {"type": "bool", "documentation": "Whether the character took the shape."}
+        },
+        {
+          "name": "configure",
+          "documentation": "Takes options that the character checked.",
+          "thread": "any",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "options", "type": "struct<Options>", "documentation": "The options."}
+          ]
+        },
+        {"name": "getBodyId", "documentation": "Returns the body that the character carries, or 0 without one.", "thread": "any", "errors": [], "parameters": [], "returns": {"type": "handle<Body>", "documentation": "The body, or 0."}},
+        {"name": "release", "documentation": "Ends the motion, which the character calls once.", "thread": "any", "errors": [], "parameters": []}
+      ]
+    },
+    {
+      "name": "WheeledVehicleMotion3D",
+      "documentation": "The motion of a wheeled vehicle that a simulation made on its chassis.",
+      "lua": {"reason": "The world moves characters and vehicles on the thread that steps it, and scripts reach them through `haylen.physics3d`."},
+      "enums": [
+        {
+          "name": "GearboxMode",
+          "documentation": "How a gearbox shifts.",
+          "values": [
+            {"name": "automatic", "documentation": "By itself."},
+            {"name": "manual", "documentation": "When the app shifts."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Input",
+          "documentation": "What the driver of a wheeled vehicle does.",
+          "fields": [
+            {"name": "forward", "type": "f32", "documentation": "The throttle, negative backward."},
+            {"name": "right", "type": "f32", "documentation": "The steer, negative to the left."},
+            {"name": "brake", "type": "f32", "documentation": "The brake."},
+            {"name": "handBrake", "type": "f32", "documentation": "The hand brake."}
+          ]
+        },
+        {
+          "name": "WheelState",
+          "documentation": "Where a wheel of a vehicle stands and what it touches.",
+          "fields": [
+            {"name": "transform", "type": "struct<BodyTransform3D>", "documentation": "The transform of the wheel."},
+            {"name": "contact", "type": "bool", "documentation": "Whether it touches the ground."},
+            {"name": "ground", "type": "handle<Body>", "documentation": "The body it touches, or 0."},
+            {"name": "contactPoint", "type": "vec3", "documentation": "The point it touches."},
+            {"name": "contactNormal", "type": "vec3", "documentation": "The normal there."},
+            {"name": "suspensionLength", "type": "f32", "documentation": "The length of the suspension."},
+            {"name": "angularVelocity", "type": "f32", "documentation": "The angular velocity."},
+            {"name": "steerAngle", "type": "f32", "documentation": "The steer."},
+            {"name": "longitudinalSlip", "type": "f32", "documentation": "The slip along the wheel."},
+            {"name": "lateralSlip", "type": "f32", "documentation": "The slip across the wheel."}
+          ]
+        },
+        {
+          "name": "VehicleEngine",
+          "documentation": "The engine of a vehicle.",
+          "fields": [
+            {"name": "maxTorque", "type": "f32", "documentation": "The largest torque."},
+            {"name": "minRPM", "type": "f32", "documentation": "The lowest turns each minute."},
+            {"name": "maxRPM", "type": "f32", "documentation": "The highest turns each minute."},
+            {"name": "inertia", "type": "f32", "documentation": "The inertia."},
+            {"name": "angularDamping", "type": "f32", "documentation": "The damping."}
+          ]
+        },
+        {
+          "name": "Gearbox",
+          "documentation": "The gearbox of a vehicle.",
+          "fields": [
+            {"name": "mode", "type": "enum<GearboxMode>", "documentation": "How it shifts."},
+            {"name": "gearRatios", "type": "list<f32>", "documentation": "The ratios of the gears forward."},
+            {"name": "reverseGearRatios", "type": "list<f32>", "documentation": "The ratios of the gears backward."},
+            {"name": "switchTime", "type": "f32", "documentation": "The seconds of a shift."},
+            {"name": "clutchReleaseTime", "type": "f32", "documentation": "The seconds the clutch takes."},
+            {"name": "switchLatency", "type": "f32", "documentation": "The seconds between shifts."},
+            {"name": "shiftUpRPM", "type": "f32", "documentation": "The turns each minute that shift up."},
+            {"name": "shiftDownRPM", "type": "f32", "documentation": "The turns each minute that shift down."},
+            {"name": "clutchStrength", "type": "f32", "documentation": "The strength of the clutch."}
+          ]
+        },
+        {
+          "name": "Wheel",
+          "documentation": "A wheel of a wheeled vehicle.",
+          "fields": [
+            {"name": "position", "type": "vec3", "documentation": "The position on the chassis."},
+            {"name": "suspensionDirection", "type": "vec3", "documentation": "The direction of the suspension."},
+            {"name": "steeringAxis", "type": "vec3", "documentation": "The axis it steers around."},
+            {"name": "up", "type": "vec3", "documentation": "The up direction."},
+            {"name": "forward", "type": "vec3", "documentation": "The forward direction."},
+            {"name": "suspensionMinLength", "type": "f32", "documentation": "The shortest suspension."},
+            {"name": "suspensionMaxLength", "type": "f32", "documentation": "The longest suspension."},
+            {"name": "suspensionFrequency", "type": "f32", "documentation": "The frequency of the suspension."},
+            {"name": "suspensionDamping", "type": "f32", "documentation": "The damping of the suspension."},
+            {"name": "radius", "type": "f32", "documentation": "The radius."},
+            {"name": "width", "type": "f32", "documentation": "The width."},
+            {"name": "maxSteerAngle", "type": "f32", "documentation": "The largest steer."},
+            {"name": "maxBrakeTorque", "type": "f32", "documentation": "The largest torque of the brake."},
+            {"name": "maxHandBrakeTorque", "type": "f32", "documentation": "The largest torque of the hand brake."},
+            {"name": "longitudinalFriction", "type": "list<vec2>", "documentation": "The friction along the wheel by its slip."},
+            {"name": "lateralFriction", "type": "list<vec2>", "documentation": "The friction across the wheel by its slip angle."}
+          ]
+        },
+        {
+          "name": "Differential",
+          "documentation": "A differential of a wheeled vehicle.",
+          "fields": [
+            {"name": "leftWheel", "type": "i32", "documentation": "The left wheel, or -1."},
+            {"name": "rightWheel", "type": "i32", "documentation": "The right wheel, or -1."},
+            {"name": "ratio", "type": "f32", "documentation": "The ratio."},
+            {"name": "leftRightSplit", "type": "f32", "documentation": "The share of the left wheel."},
+            {"name": "limitedSlipRatio", "type": "f32", "documentation": "The limit of the slip between the wheels."},
+            {"name": "engineTorqueRatio", "type": "f32", "documentation": "The share of the torque of the engine."}
+          ]
+        },
+        {
+          "name": "AntiRollBar",
+          "documentation": "A bar that keeps a wheeled vehicle from rolling.",
+          "fields": [
+            {"name": "leftWheel", "type": "u32", "documentation": "The left wheel."},
+            {"name": "rightWheel", "type": "u32", "documentation": "The right wheel."},
+            {"name": "stiffness", "type": "f32", "documentation": "The stiffness."}
+          ]
+        },
+        {
+          "name": "Lean",
+          "documentation": "How a vehicle of two wheels leans.",
+          "fields": [
+            {"name": "maxAngle", "type": "f32", "documentation": "The largest lean."},
+            {"name": "springConstant", "type": "f32", "documentation": "The stiffness of the lean."},
+            {"name": "springDamping", "type": "f32", "documentation": "The damping of the lean."}
+          ]
+        },
+        {
+          "name": "Options",
+          "documentation": "A new wheeled vehicle on its chassis.",
+          "fields": [
+            {"name": "shape", "type": "object<Shape3D>", "documentation": "The shape of the chassis."},
+            {"name": "position", "type": "vec3", "documentation": "The position."},
+            {"name": "rotation", "type": "quat", "documentation": "The rotation."},
+            {"name": "mass", "type": "f32", "documentation": "The mass."},
+            {"name": "hasCenterOfMass", "type": "bool", "documentation": "Whether `centerOfMass` is set."},
+            {"name": "centerOfMass", "type": "vec3", "documentation": "The center of mass."},
+            {"name": "category", "type": "u32", "documentation": "Its categories."},
+            {"name": "mask", "type": "u32", "documentation": "The categories it collides with."},
+            {"name": "up", "type": "vec3", "documentation": "The up direction."},
+            {"name": "forward", "type": "vec3", "documentation": "The forward direction."},
+            {"name": "maxPitchRollAngle", "type": "f32", "documentation": "The largest pitch or roll."},
+            {"name": "wheels", "type": "list<struct<Wheel>>", "documentation": "The wheels."},
+            {"name": "engine", "type": "struct<VehicleEngine>", "documentation": "The engine."},
+            {"name": "gearbox", "type": "struct<Gearbox>", "documentation": "The gearbox."},
+            {"name": "differentials", "type": "list<struct<Differential>>", "documentation": "The differentials."},
+            {"name": "differentialLimitedSlipRatio", "type": "f32", "documentation": "The limit of the slip between the differentials."},
+            {"name": "antiRollBars", "type": "list<struct<AntiRollBar>>", "documentation": "The anti-roll bars."},
+            {"name": "hasLean", "type": "bool", "documentation": "Whether `lean` is set."},
+            {"name": "lean", "type": "struct<Lean>", "documentation": "The lean."},
+            {"name": "steeringSpeed", "type": "f32", "documentation": "How fast it steers."},
+            {"name": "highSpeedLock", "type": "f32", "documentation": "The share of the steer that high speed keeps."},
+            {"name": "highSpeed", "type": "f32", "documentation": "The speed where the lock is whole."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "setInput",
+          "documentation": "Takes what the driver does.",
+          "thread": "any",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "value", "type": "struct<Input>", "documentation": "The input."}
+          ]
+        },
+        {"name": "getEngineRPM", "documentation": "Returns the turns of the engine each minute.", "thread": "any", "errors": [], "parameters": [], "returns": {"type": "f32", "documentation": "The turns each minute."}},
+        {"name": "getGear", "documentation": "Returns the gear, negative for the gears backward and 0 for neutral.", "thread": "any", "errors": [], "parameters": [], "returns": {"type": "i32", "documentation": "The gear."}},
+        {
+          "name": "setGear",
+          "documentation": "Shifts to a gear of a manual gearbox.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "value", "type": "i32", "documentation": "The gear."}
+          ]
+        },
+        {
+          "name": "getWheel",
+          "documentation": "Returns the state of a wheel.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "index", "type": "u64", "documentation": "The wheel."}
+          ],
+          "returns": {"type": "struct<WheelState>", "documentation": "The state."}
+        },
+        {"name": "release", "documentation": "Ends the motion, which the vehicle calls once.", "thread": "any", "errors": [], "parameters": []}
+      ]
+    },
+    {
+      "name": "TrackedVehicleMotion3D",
+      "documentation": "The motion of a tracked vehicle that a simulation made on its chassis.",
+      "lua": {"reason": "The world moves characters and vehicles on the thread that steps it, and scripts reach them through `haylen.physics3d`."},
+      "structs": [
+        {
+          "name": "Input",
+          "documentation": "What the driver of a tracked vehicle does.",
+          "fields": [
+            {"name": "forward", "type": "f32", "documentation": "The throttle, negative backward."},
+            {"name": "leftRatio", "type": "f32", "documentation": "The share of the left track."},
+            {"name": "rightRatio", "type": "f32", "documentation": "The share of the right track."},
+            {"name": "brake", "type": "f32", "documentation": "The brake."}
+          ]
+        },
+        {
+          "name": "Wheel",
+          "documentation": "A wheel of a tracked vehicle.",
+          "fields": [
+            {"name": "position", "type": "vec3", "documentation": "The position on the chassis."},
+            {"name": "suspensionDirection", "type": "vec3", "documentation": "The direction of the suspension."},
+            {"name": "up", "type": "vec3", "documentation": "The up direction."},
+            {"name": "forward", "type": "vec3", "documentation": "The forward direction."},
+            {"name": "suspensionMinLength", "type": "f32", "documentation": "The shortest suspension."},
+            {"name": "suspensionMaxLength", "type": "f32", "documentation": "The longest suspension."},
+            {"name": "suspensionFrequency", "type": "f32", "documentation": "The frequency of the suspension."},
+            {"name": "suspensionDamping", "type": "f32", "documentation": "The damping of the suspension."},
+            {"name": "radius", "type": "f32", "documentation": "The radius."},
+            {"name": "width", "type": "f32", "documentation": "The width."},
+            {"name": "longitudinalFriction", "type": "f32", "documentation": "The friction along the track."},
+            {"name": "lateralFriction", "type": "f32", "documentation": "The friction across the track."}
+          ]
+        },
+        {
+          "name": "Track",
+          "documentation": "A track of a tracked vehicle.",
+          "fields": [
+            {"name": "wheels", "type": "list<u32>", "documentation": "The wheels it runs over."},
+            {"name": "drivenWheel", "type": "u32", "documentation": "The wheel that drives it."},
+            {"name": "inertia", "type": "f32", "documentation": "The inertia."},
+            {"name": "angularDamping", "type": "f32", "documentation": "The damping."},
+            {"name": "maxBrakeTorque", "type": "f32", "documentation": "The largest torque of the brake."},
+            {"name": "differentialRatio", "type": "f32", "documentation": "The ratio of its differential."}
+          ]
+        },
+        {
+          "name": "Options",
+          "documentation": "A new tracked vehicle on its chassis.",
+          "fields": [
+            {"name": "shape", "type": "object<Shape3D>", "documentation": "The shape of the chassis."},
+            {"name": "position", "type": "vec3", "documentation": "The position."},
+            {"name": "rotation", "type": "quat", "documentation": "The rotation."},
+            {"name": "mass", "type": "f32", "documentation": "The mass."},
+            {"name": "hasCenterOfMass", "type": "bool", "documentation": "Whether `centerOfMass` is set."},
+            {"name": "centerOfMass", "type": "vec3", "documentation": "The center of mass."},
+            {"name": "category", "type": "u32", "documentation": "Its categories."},
+            {"name": "mask", "type": "u32", "documentation": "The categories it collides with."},
+            {"name": "up", "type": "vec3", "documentation": "The up direction."},
+            {"name": "forward", "type": "vec3", "documentation": "The forward direction."},
+            {"name": "maxPitchRollAngle", "type": "f32", "documentation": "The largest pitch or roll."},
+            {"name": "wheels", "type": "list<struct<Wheel>>", "documentation": "The wheels."},
+            {"name": "leftTrack", "type": "struct<Track>", "documentation": "The left track."},
+            {"name": "rightTrack", "type": "struct<Track>", "documentation": "The right track."},
+            {"name": "engine", "type": "struct<WheeledVehicleMotion3D.VehicleEngine>", "documentation": "The engine."},
+            {"name": "gearbox", "type": "struct<WheeledVehicleMotion3D.Gearbox>", "documentation": "The gearbox."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "setInput",
+          "documentation": "Takes what the driver does.",
+          "thread": "any",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "value", "type": "struct<Input>", "documentation": "The input."}
+          ]
+        },
+        {"name": "getEngineRPM", "documentation": "Returns the turns of the engine each minute.", "thread": "any", "errors": [], "parameters": [], "returns": {"type": "f32", "documentation": "The turns each minute."}},
+        {"name": "getGear", "documentation": "Returns the gear, negative for the gears backward and 0 for neutral.", "thread": "any", "errors": [], "parameters": [], "returns": {"type": "i32", "documentation": "The gear."}},
+        {
+          "name": "setGear",
+          "documentation": "Shifts to a gear of a manual gearbox.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "value", "type": "i32", "documentation": "The gear."}
+          ]
+        },
+        {
+          "name": "getWheel",
+          "documentation": "Returns the state of a wheel.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "index", "type": "u64", "documentation": "The wheel."}
+          ],
+          "returns": {"type": "struct<WheeledVehicleMotion3D.WheelState>", "documentation": "The state."}
+        },
+        {"name": "release", "documentation": "Ends the motion, which the vehicle calls once.", "thread": "any", "errors": [], "parameters": []}
+      ]
+    },
+    {
+      "name": "Simulation3D",
+      "documentation": "The simulation of one 3D world, which a backend makes, in meters and seconds. The world checks every value before it reaches the simulation and calls it on the thread that steps the world, so a simulation trusts its input and needs no lock of its own, except the queries, which the threads of a batch run side by side while nothing changes the simulation. A body, a joint and a soft body are handles that name them while they live and never name what comes after them.",
+      "lua": {"reason": "The world calls its simulation on the threads of its steps and queries, where Lua never runs, and scripts reach the simulation through the worlds, bodies and joints of `haylen.physics3d`."},
+      "enums": [
+        {
+          "name": "BodyType",
+          "documentation": "How a body moves.",
+          "values": [
+            {"name": "static", "documentation": "The body never moves."},
+            {"name": "kinematic", "documentation": "The body moves by its velocity and pushes dynamic bodies without feeling them."},
+            {"name": "dynamic", "documentation": "The body moves by the forces and contacts it feels."}
+          ]
+        },
+        {
+          "name": "MotionQuality",
+          "documentation": "How a body moves through what lies on its way.",
+          "values": [
+            {"name": "discrete", "documentation": "The body moves by steps."},
+            {"name": "linearCast", "documentation": "The body sweeps along its motion, so a fast body never passes through a thin one."}
+          ]
+        },
+        {
+          "name": "CombineRule",
+          "documentation": "How the materials of two bodies combine into the material of their contact.",
+          "values": [
+            {"name": "average", "documentation": "The mean of both."},
+            {"name": "minimum", "documentation": "The smaller one."},
+            {"name": "multiply", "documentation": "The product of both."},
+            {"name": "maximum", "documentation": "The larger one."}
+          ]
+        },
+        {
+          "name": "BodyOwner",
+          "documentation": "Who a body belongs to.",
+          "values": [
+            {"name": "world", "documentation": "The world."},
+            {"name": "character", "documentation": "A character that made it and moves it."},
+            {"name": "vehicle", "documentation": "A vehicle that made it and moves it."},
+            {"name": "articulation", "documentation": "An articulation that made it and moves it."}
+          ]
+        },
+        {
+          "name": "BodyVector",
+          "documentation": "A vector of a body.",
+          "values": [
+            {"name": "linearVelocity", "documentation": "The velocity, in meters each second."},
+            {"name": "angularVelocity", "documentation": "The angular velocity, in radians each second."},
+            {"name": "centerOfMass", "documentation": "The center of mass in the body."},
+            {"name": "inertia", "documentation": "The inertia about the axes of the body."},
+            {"name": "worldCenter", "documentation": "The center of mass in the world."}
+          ]
+        },
+        {
+          "name": "BodyValue",
+          "documentation": "A number of a body.",
+          "values": [
+            {"name": "mass", "documentation": "The mass, in kilograms."},
+            {"name": "linearDamping", "documentation": "The damping of the velocity."},
+            {"name": "angularDamping", "documentation": "The damping of the angular velocity."},
+            {"name": "gravityScale", "documentation": "The share of the gravity."},
+            {"name": "maxLinearSpeed", "documentation": "The highest speed, in meters each second."},
+            {"name": "maxAngularSpeed", "documentation": "The highest angular speed, in radians each second."},
+            {"name": "friction", "documentation": "The friction."},
+            {"name": "restitution", "documentation": "The bounce."}
+          ]
+        },
+        {
+          "name": "BodyFlag",
+          "documentation": "A switch of a body.",
+          "values": [
+            {"name": "sleepEnabled", "documentation": "Whether the body falls asleep at rest."},
+            {"name": "awake", "documentation": "Whether the body is awake."},
+            {"name": "sensor", "documentation": "Whether the body only detects what enters it."},
+            {"name": "collideWithStatic", "documentation": "Whether a kinematic body or a sensor detects static bodies."},
+            {"name": "enhancedInternalEdgeRemoval", "documentation": "Whether the body slides over the inner edges of meshes without catching on them."},
+            {"name": "enabled", "documentation": "Whether the body takes part in the simulation."}
+          ]
+        },
+        {
+          "name": "PushKind",
+          "documentation": "How a push moves a body.",
+          "values": [
+            {"name": "force", "documentation": "A force, in newtons, over the next step."},
+            {"name": "impulse", "documentation": "An impulse, in newton seconds, at once."},
+            {"name": "torque", "documentation": "A torque, in newton meters, over the next step."},
+            {"name": "angularImpulse", "documentation": "An angular impulse at once."}
+          ]
+        },
+        {
+          "name": "BodyMaterial",
+          "documentation": "A part of the material of a body.",
+          "values": [
+            {"name": "friction", "documentation": "The friction."},
+            {"name": "restitution", "documentation": "The bounce."}
+          ]
+        },
+        {
+          "name": "JointType",
+          "documentation": "What a joint holds.",
+          "values": [
+            {"name": "fixed", "documentation": "Both bodies as one."},
+            {"name": "point", "documentation": "One point of both bodies."},
+            {"name": "distance", "documentation": "The distance between a point of each body."},
+            {"name": "hinge", "documentation": "A turn around one axis."},
+            {"name": "slider", "documentation": "A slide along one axis."},
+            {"name": "cone", "documentation": "A turn within a cone."},
+            {"name": "swingTwist", "documentation": "A swing within a cone and a twist around its axis."},
+            {"name": "sixDof", "documentation": "Each axis of motion and turn by its own settings."},
+            {"name": "path", "documentation": "A point of the second body along a path of the first one."},
+            {"name": "gear", "documentation": "Two hinges that turn together."},
+            {"name": "rackAndPinion", "documentation": "A hinge and a slider that move together."},
+            {"name": "pulley", "documentation": "Two bodies on a rope over two fixed points."}
+          ]
+        },
+        {
+          "name": "JointAxis",
+          "documentation": "An axis of a six degrees joint.",
+          "values": [
+            {"name": "x", "documentation": "The motion along x."},
+            {"name": "y", "documentation": "The motion along y."},
+            {"name": "z", "documentation": "The motion along z."},
+            {"name": "rotationX", "documentation": "The turn around x."},
+            {"name": "rotationY", "documentation": "The turn around y."},
+            {"name": "rotationZ", "documentation": "The turn around z."}
+          ]
+        },
+        {
+          "name": "AxisMode",
+          "documentation": "How a six degrees joint holds an axis.",
+          "values": [
+            {"name": "free", "documentation": "It holds nothing."},
+            {"name": "limited", "documentation": "It holds the axis between its limits."},
+            {"name": "fixed", "documentation": "It holds the axis still."}
+          ]
+        },
+        {
+          "name": "SpringMode",
+          "documentation": "How a spring is given.",
+          "values": [
+            {"name": "frequency", "documentation": "By its frequency in hertz and its damping ratio."},
+            {"name": "stiffness", "documentation": "By its stiffness and its damping."}
+          ]
+        },
+        {
+          "name": "MotorState",
+          "documentation": "What a motor drives.",
+          "values": [
+            {"name": "off", "documentation": "Nothing."},
+            {"name": "velocity", "documentation": "A velocity."},
+            {"name": "position", "documentation": "A position."}
+          ]
+        },
+        {
+          "name": "PathRotation",
+          "documentation": "How a body on a path turns.",
+          "values": [
+            {"name": "free", "documentation": "Freely."},
+            {"name": "aroundTangent", "documentation": "Only around the tangent of the path."},
+            {"name": "aroundNormal", "documentation": "Only around the normal of the path."},
+            {"name": "aroundBinormal", "documentation": "Only around the binormal of the path."},
+            {"name": "withPath", "documentation": "With the frame of the path."},
+            {"name": "fixed", "documentation": "Not at all."}
+          ]
+        },
+        {
+          "name": "JointValue",
+          "documentation": "A number of a joint.",
+          "values": [
+            {"name": "lower", "documentation": "The lower limit."},
+            {"name": "upper", "documentation": "The upper limit."},
+            {"name": "friction", "documentation": "The friction."},
+            {"name": "halfConeAngle", "documentation": "Half of the angle of the cone."},
+            {"name": "planeHalfConeAngle", "documentation": "Half of the angle of the cone in the plane."},
+            {"name": "ratio", "documentation": "The ratio of a gear, a rack or a pulley."},
+            {"name": "angle", "documentation": "The angle of a hinge."},
+            {"name": "position", "documentation": "The position of a slider."},
+            {"name": "length", "documentation": "The length of a distance joint or a pulley."},
+            {"name": "fraction", "documentation": "The place along a path."}
+          ]
+        },
+        {
+          "name": "MotorSlot",
+          "documentation": "A motor of a joint.",
+          "values": [
+            {"name": "main", "documentation": "The motor of a hinge, a slider or the twist."},
+            {"name": "swing", "documentation": "The motor of the swing."},
+            {"name": "x", "documentation": "The motor along x."},
+            {"name": "y", "documentation": "The motor along y."},
+            {"name": "z", "documentation": "The motor along z."},
+            {"name": "rotationX", "documentation": "The motor around x."},
+            {"name": "rotationY", "documentation": "The motor around y."},
+            {"name": "rotationZ", "documentation": "The motor around z."}
+          ]
+        },
+        {
+          "name": "SplineKind",
+          "documentation": "The kind of the curve of a path.",
+          "values": [
+            {"name": "linear", "documentation": "Straight lines."},
+            {"name": "catmullRom", "documentation": "A Catmull-Rom spline."},
+            {"name": "quadraticBezier", "documentation": "Quadratic Bezier segments."},
+            {"name": "bezier", "documentation": "Cubic Bezier segments."},
+            {"name": "bSpline", "documentation": "A uniform B-spline."},
+            {"name": "nurbs", "documentation": "A NURBS curve."}
+          ]
+        },
+        {
+          "name": "Collect",
+          "documentation": "Which hit of a cast to return.",
+          "values": [
+            {"name": "closest", "documentation": "The closest hit."},
+            {"name": "any", "documentation": "The first hit found."}
+          ]
+        },
+        {
+          "name": "SoftBodyValue",
+          "documentation": "A number of a soft body.",
+          "values": [
+            {"name": "pressure", "documentation": "The pressure inside."},
+            {"name": "linearDamping", "documentation": "The damping of the velocities."},
+            {"name": "maxLinearSpeed", "documentation": "The highest speed."},
+            {"name": "gravityScale", "documentation": "The share of the gravity."},
+            {"name": "friction", "documentation": "The friction."},
+            {"name": "restitution", "documentation": "The bounce."},
+            {"name": "vertexRadius", "documentation": "The radius of each vertex."},
+            {"name": "volume", "documentation": "The volume inside."}
+          ]
+        },
+        {
+          "name": "VertexData",
+          "documentation": "What a reading of the vertices of a soft body holds.",
+          "values": [
+            {"name": "position", "documentation": "The positions."},
+            {"name": "velocity", "documentation": "The velocities."},
+            {"name": "normal", "documentation": "The normals."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Settings",
+          "documentation": "The settings of a world, in meters and seconds.",
+          "fields": [
+            {"name": "gravity", "type": "vec3", "documentation": "The gravity, in meters each second squared."},
+            {"name": "collisionSteps", "type": "i32", "documentation": "The collision steps of each step."},
+            {"name": "velocitySteps", "type": "i32", "documentation": "The steps of the solver of velocities."},
+            {"name": "positionSteps", "type": "i32", "documentation": "The steps of the solver of positions."},
+            {"name": "sleepEnabled", "type": "bool", "documentation": "Whether bodies at rest fall asleep."},
+            {"name": "timeBeforeSleep", "type": "f32", "documentation": "The seconds at rest before a body sleeps."},
+            {"name": "sleepVelocity", "type": "f32", "documentation": "The speed under which a body rests."},
+            {"name": "speculativeContactDistance", "type": "f32", "documentation": "How far ahead contacts begin."},
+            {"name": "penetrationSlop", "type": "f32", "documentation": "How deep bodies overlap without a push."},
+            {"name": "restitutionThreshold", "type": "f32", "documentation": "The speed under which bodies stop bouncing."},
+            {"name": "hitThreshold", "type": "f32", "documentation": "The speed above which a contact is a hit."},
+            {"name": "maxBodies", "type": "i32", "documentation": "The most bodies."},
+            {"name": "maxBodyPairs", "type": "i32", "documentation": "The most pairs of bodies near each other."},
+            {"name": "maxContactConstraints", "type": "i32", "documentation": "The most contacts."},
+            {"name": "threads", "type": "i32", "documentation": "The threads that a step runs on."},
+            {"name": "interpolate", "type": "bool", "documentation": "Whether the world interpolates the bodies between steps."},
+            {"name": "enhancedInternalEdgeRemoval", "type": "bool", "documentation": "Whether bodies slide over the inner edges of meshes by default."}
+          ]
+        },
+        {
+          "name": "Stats",
+          "documentation": "What a world holds and what its last step cost.",
+          "fields": [
+            {"name": "bodies", "type": "i32", "documentation": "The bodies."},
+            {"name": "softBodies", "type": "i32", "documentation": "The soft bodies."},
+            {"name": "activeBodies", "type": "i32", "documentation": "The bodies that are awake."},
+            {"name": "stepThreads", "type": "i32", "documentation": "The threads of the last step."},
+            {"name": "stepMilliseconds", "type": "f32", "documentation": "The milliseconds of the last step."},
+            {"name": "temporaryMemory", "type": "u64", "documentation": "The bytes of the memory of steps."},
+            {"name": "temporaryMemoryPeak", "type": "u64", "documentation": "The most bytes that a step took."}
+          ]
+        },
+        {
+          "name": "StepReport",
+          "documentation": "The limits that a step ran into, whose contacts it left out.",
+          "fields": [
+            {"name": "bodyPairsFull", "type": "bool", "documentation": "Whether the pairs of bodies ran out."},
+            {"name": "contactConstraintsFull", "type": "bool", "documentation": "Whether the contacts ran out."}
+          ]
+        },
+        {
+          "name": "MotionLocks",
+          "documentation": "The axes that a body cannot move or turn along.",
+          "fields": [
+            {"name": "x", "type": "bool", "documentation": "Along x."},
+            {"name": "y", "type": "bool", "documentation": "Along y."},
+            {"name": "z", "type": "bool", "documentation": "Along z."},
+            {"name": "rotationX", "type": "bool", "documentation": "Around x."},
+            {"name": "rotationY", "type": "bool", "documentation": "Around y."},
+            {"name": "rotationZ", "type": "bool", "documentation": "Around z."}
+          ]
+        },
+        {
+          "name": "Events",
+          "documentation": "The events that a body reports.",
+          "fields": [
+            {"name": "contact", "type": "bool", "documentation": "Contacts that begin and end."},
+            {"name": "persist", "type": "bool", "documentation": "Contacts that continue."},
+            {"name": "hit", "type": "bool", "documentation": "Hits."},
+            {"name": "sensor", "type": "bool", "documentation": "What enters and leaves a sensor."},
+            {"name": "sleep", "type": "bool", "documentation": "Sleep and wake."}
+          ]
+        },
+        {
+          "name": "Filter",
+          "documentation": "Which bodies collide.",
+          "fields": [
+            {"name": "category", "type": "u32", "documentation": "The categories of the body."},
+            {"name": "mask", "type": "u32", "documentation": "The categories it collides with."},
+            {"name": "group", "type": "i32", "documentation": "The group, whose bodies never collide with each other when it is not 0."}
+          ]
+        },
+        {
+          "name": "BodyOptions",
+          "documentation": "A new body, whose chain carries the structs that a backend of a plugin reads while it makes the body, such as the material of a solver of its own, which a backend that does not know a struct marked as required refuses with `unsupported`.",
+          "fields": [
+            {"name": "type", "type": "enum<BodyType>", "documentation": "How it moves."},
+            {"name": "shape", "type": "object<Shape3D>", "documentation": "The shape, which the simulation holds while the body has it."},
+            {"name": "position", "type": "vec3", "documentation": "The position."},
+            {"name": "rotation", "type": "quat", "documentation": "The rotation."},
+            {"name": "linearVelocity", "type": "vec3", "documentation": "The velocity."},
+            {"name": "angularVelocity", "type": "vec3", "documentation": "The angular velocity."},
+            {"name": "motionQuality", "type": "enum<MotionQuality>", "documentation": "How it moves through what lies on its way."},
+            {"name": "locks", "type": "struct<MotionLocks>", "documentation": "The locked axes."},
+            {"name": "hasMass", "type": "bool", "documentation": "Whether `mass` is set, while the shape gives it otherwise."},
+            {"name": "mass", "type": "f32", "documentation": "The mass."},
+            {"name": "hasInertia", "type": "bool", "documentation": "Whether `inertia` is set."},
+            {"name": "inertia", "type": "vec3", "documentation": "The inertia."},
+            {"name": "hasCenterOfMass", "type": "bool", "documentation": "Whether `centerOfMass` is set."},
+            {"name": "centerOfMass", "type": "vec3", "documentation": "The center of mass."},
+            {"name": "linearDamping", "type": "f32", "documentation": "The damping of the velocity."},
+            {"name": "angularDamping", "type": "f32", "documentation": "The damping of the angular velocity."},
+            {"name": "gravityScale", "type": "f32", "documentation": "The share of the gravity."},
+            {"name": "maxLinearSpeed", "type": "f32", "documentation": "The highest speed."},
+            {"name": "maxAngularSpeed", "type": "f32", "documentation": "The highest angular speed."},
+            {"name": "friction", "type": "f32", "documentation": "The friction."},
+            {"name": "restitution", "type": "f32", "documentation": "The bounce."},
+            {"name": "frictionCombine", "type": "enum<CombineRule>", "documentation": "How the friction combines."},
+            {"name": "restitutionCombine", "type": "enum<CombineRule>", "documentation": "How the bounce combines."},
+            {"name": "sleepEnabled", "type": "bool", "documentation": "Whether it falls asleep at rest."},
+            {"name": "sensor", "type": "bool", "documentation": "Whether it only detects what enters it."},
+            {"name": "collideWithStatic", "type": "bool", "documentation": "Whether it detects static bodies as a kinematic body or a sensor."},
+            {"name": "enhancedInternalEdgeRemoval", "type": "bool", "documentation": "Whether it slides over the inner edges of meshes."},
+            {"name": "enabled", "type": "bool", "documentation": "Whether it takes part in the simulation."},
+            {"name": "filter", "type": "struct<Filter>", "documentation": "Which bodies it collides with."},
+            {"name": "events", "type": "struct<Events>", "documentation": "The events it reports."}
+          ]
+        },
+        {
+          "name": "Water",
+          "documentation": "A surface of water that floats a body for the next step.",
+          "fields": [
+            {"name": "surface", "type": "vec3", "documentation": "A point of the surface."},
+            {"name": "normal", "type": "vec3", "documentation": "The normal of the surface."},
+            {"name": "buoyancy", "type": "f32", "documentation": "The share of the weight of the water that pushes up."},
+            {"name": "linearDrag", "type": "f32", "documentation": "The drag of the motion."},
+            {"name": "angularDrag", "type": "f32", "documentation": "The drag of the turn."},
+            {"name": "flow", "type": "vec3", "documentation": "The velocity of the water."},
+            {"name": "gravity", "type": "vec3", "documentation": "The gravity of the world."},
+            {"name": "deltaSeconds", "type": "f32", "documentation": "The time of the next step."},
+            {"name": "wake", "type": "bool", "documentation": "Whether the push wakes the body."}
+          ]
+        },
+        {
+          "name": "Push",
+          "documentation": "A push of a body.",
+          "fields": [
+            {"name": "kind", "type": "enum<PushKind>", "documentation": "How it moves the body."},
+            {"name": "value", "type": "vec3", "documentation": "The force, impulse, torque or angular impulse."},
+            {"name": "hasPoint", "type": "bool", "documentation": "Whether `point` is set, while a force or an impulse acts at the center of mass otherwise."},
+            {"name": "point", "type": "vec3", "documentation": "The point it acts at, in the world."},
+            {"name": "wake", "type": "bool", "documentation": "Whether it wakes the body, while it acts only on an awake body otherwise."}
+          ]
+        },
+        {
+          "name": "Forces",
+          "documentation": "A force and a torque about the center of mass of a body.",
+          "fields": [
+            {"name": "force", "type": "vec3", "documentation": "The force, in newtons."},
+            {"name": "torque", "type": "vec3", "documentation": "The torque, in newton meters."}
+          ]
+        },
+        {
+          "name": "Spring",
+          "documentation": "A spring.",
+          "fields": [
+            {"name": "mode", "type": "enum<SpringMode>", "documentation": "How it is given."},
+            {"name": "frequency", "type": "f32", "documentation": "The frequency, in hertz."},
+            {"name": "stiffness", "type": "f32", "documentation": "The stiffness."},
+            {"name": "damping", "type": "f32", "documentation": "The damping."}
+          ]
+        },
+        {
+          "name": "Motor",
+          "documentation": "A motor of a joint.",
+          "fields": [
+            {"name": "state", "type": "enum<MotorState>", "documentation": "What it drives."},
+            {"name": "targetVelocity", "type": "f32", "documentation": "The velocity it drives."},
+            {"name": "targetPosition", "type": "f32", "documentation": "The position it drives."},
+            {"name": "maxForce", "type": "f32", "documentation": "The largest force, in newtons."},
+            {"name": "maxTorque", "type": "f32", "documentation": "The largest torque, in newton meters."},
+            {"name": "spring", "type": "struct<Spring>", "documentation": "The spring that drives a position."}
+          ]
+        },
+        {
+          "name": "AxisSettings",
+          "documentation": "How a six degrees joint holds an axis.",
+          "fields": [
+            {"name": "mode", "type": "enum<AxisMode>", "documentation": "How it holds the axis."},
+            {"name": "lower", "type": "f32", "documentation": "The lower limit."},
+            {"name": "upper", "type": "f32", "documentation": "The upper limit."},
+            {"name": "limitSpring", "type": "struct<Spring>", "documentation": "The spring of the limits."},
+            {"name": "friction", "type": "f32", "documentation": "The friction."},
+            {"name": "motor", "type": "struct<Motor>", "documentation": "The motor."}
+          ]
+        },
+        {
+          "name": "Load",
+          "documentation": "The load that held a joint in the last step.",
+          "fields": [
+            {"name": "force", "type": "f32", "documentation": "The force, in newtons."},
+            {"name": "torque", "type": "f32", "documentation": "The torque, in newton meters."}
+          ]
+        },
+        {
+          "name": "Spline",
+          "documentation": "The curve of a path.",
+          "fields": [
+            {"name": "kind", "type": "enum<SplineKind>", "documentation": "The kind."},
+            {"name": "points", "type": "list<vec3>", "documentation": "The points."},
+            {"name": "closed", "type": "bool", "documentation": "Whether it closes."},
+            {"name": "alpha", "type": "f32", "documentation": "The alpha of a Catmull-Rom spline."},
+            {"name": "tension", "type": "f32", "documentation": "The tension of a Catmull-Rom spline."},
+            {"name": "degree", "type": "i32", "documentation": "The degree of a NURBS curve."},
+            {"name": "weights", "type": "list<f32>", "documentation": "The weights of a NURBS curve."},
+            {"name": "knots", "type": "list<f32>", "documentation": "The knots of a NURBS curve."}
+          ]
+        },
+        {
+          "name": "JointOptions",
+          "documentation": "A new joint, between the first body and the second one or the world.",
+          "fields": [
+            {"name": "type", "type": "enum<JointType>", "documentation": "What it holds."},
+            {"name": "first", "type": "handle<Body>", "documentation": "The first body."},
+            {"name": "second", "type": "handle<Body>", "documentation": "The second body, or 0 for the world."},
+            {"name": "point", "type": "vec3", "documentation": "The point it holds."},
+            {"name": "hasSecondPoint", "type": "bool", "documentation": "Whether `secondPoint` is set."},
+            {"name": "secondPoint", "type": "vec3", "documentation": "The point of the second body."},
+            {"name": "axis", "type": "vec3", "documentation": "The axis."},
+            {"name": "normal", "type": "vec3", "documentation": "The normal."},
+            {"name": "secondAxis", "type": "vec3", "documentation": "The axis of the second body."},
+            {"name": "hasLower", "type": "bool", "documentation": "Whether `lower` is set."},
+            {"name": "lower", "type": "f32", "documentation": "The lower limit."},
+            {"name": "hasUpper", "type": "bool", "documentation": "Whether `upper` is set."},
+            {"name": "upper", "type": "f32", "documentation": "The upper limit."},
+            {"name": "limitSpring", "type": "struct<Spring>", "documentation": "The spring of the limits."},
+            {"name": "friction", "type": "f32", "documentation": "The friction."},
+            {"name": "halfConeAngle", "type": "f32", "documentation": "Half of the angle of the cone."},
+            {"name": "planeHalfConeAngle", "type": "f32", "documentation": "Half of the angle of the cone in the plane."},
+            {"name": "motor", "type": "struct<Motor>", "documentation": "The main motor."},
+            {"name": "swingMotor", "type": "struct<Motor>", "documentation": "The motor of the swing."},
+            {"name": "targetRotation", "type": "quat", "documentation": "The rotation that the motors drive."},
+            {"name": "targetAngularVelocity", "type": "vec3", "documentation": "The angular velocity that the motors drive."},
+            {"name": "axes", "type": "list<struct<AxisSettings>>", "documentation": "The six axes of a six degrees joint."},
+            {"name": "hasPath", "type": "bool", "documentation": "Whether `path` is set."},
+            {"name": "path", "type": "struct<Spline>", "documentation": "The path."},
+            {"name": "pathRotation", "type": "enum<PathRotation>", "documentation": "How the body on the path turns."},
+            {"name": "pathFraction", "type": "f32", "documentation": "Where along the path it starts."},
+            {"name": "ratio", "type": "f32", "documentation": "The ratio of a gear, a rack or a pulley."},
+            {"name": "firstJoint", "type": "handle<Joint>", "documentation": "The first joint that a gear or a rack couples."},
+            {"name": "secondJoint", "type": "handle<Joint>", "documentation": "The second joint that a gear or a rack couples."},
+            {"name": "fixedPoint", "type": "vec3", "documentation": "The fixed point of the rope of the first body."},
+            {"name": "secondFixedPoint", "type": "vec3", "documentation": "The fixed point of the rope of the second body."},
+            {"name": "priority", "type": "i32", "documentation": "The order it solves in."},
+            {"name": "velocitySteps", "type": "i32", "documentation": "The steps of velocities it asks for."},
+            {"name": "positionSteps", "type": "i32", "documentation": "The steps of positions it asks for."},
+            {"name": "collideConnected", "type": "bool", "documentation": "Whether the bodies it holds collide."},
+            {"name": "enabled", "type": "bool", "documentation": "Whether it holds them."},
+            {"name": "hasBreakForce", "type": "bool", "documentation": "Whether `breakForce` is set."},
+            {"name": "breakForce", "type": "f32", "documentation": "The force that breaks it."},
+            {"name": "hasBreakTorque", "type": "bool", "documentation": "Whether `breakTorque` is set."},
+            {"name": "breakTorque", "type": "f32", "documentation": "The torque that breaks it."}
+          ]
+        },
+        {
+          "name": "JointRow",
+          "documentation": "A degree that a joint holds a body at, in the world, for the solve of an articulation that the body carries.",
+          "fields": [
+            {"name": "joint", "type": "handle<Joint>", "documentation": "The joint."},
+            {"name": "other", "type": "handle<Body>", "documentation": "The other body, or 0 for the world."},
+            {"name": "turn", "type": "bool", "documentation": "Whether the row turns the body."},
+            {"name": "otherTurn", "type": "bool", "documentation": "Whether the row turns the other body."},
+            {"name": "point", "type": "vec3", "documentation": "The point of the body."},
+            {"name": "otherPoint", "type": "vec3", "documentation": "The point of the other body."},
+            {"name": "direction", "type": "vec3", "documentation": "The direction of the body."},
+            {"name": "otherDirection", "type": "vec3", "documentation": "The direction of the other body."},
+            {"name": "depth", "type": "f32", "documentation": "How far the measure of the row stands short of where it holds it."},
+            {"name": "velocity", "type": "f32", "documentation": "The velocity that the row drives the measure at."},
+            {"name": "lower", "type": "f32", "documentation": "The lower bound of the force."},
+            {"name": "upper", "type": "f32", "documentation": "The upper bound of the force."},
+            {"name": "hasSpring", "type": "bool", "documentation": "Whether `spring` is set."},
+            {"name": "spring", "type": "struct<Spring>", "documentation": "The spring that closes the depth."}
+          ]
+        },
+        {
+          "name": "JointBodies",
+          "documentation": "The bodies of a joint.",
+          "fields": [
+            {"name": "first", "type": "handle<Body>", "documentation": "The first body."},
+            {"name": "second", "type": "handle<Body>", "documentation": "The second body, or 0 for the world."}
+          ]
+        },
+        {
+          "name": "BodyEntry",
+          "documentation": "A body.",
+          "fields": [
+            {"name": "body", "type": "handle<Body>", "documentation": "The body."}
+          ]
+        },
+        {
+          "name": "JointEntry",
+          "documentation": "A joint.",
+          "fields": [
+            {"name": "joint", "type": "handle<Joint>", "documentation": "The joint."}
+          ]
+        },
+        {
+          "name": "SoftBodyEntry",
+          "documentation": "A soft body.",
+          "fields": [
+            {"name": "softBody", "type": "handle<SoftBody>", "documentation": "The soft body."}
+          ]
+        },
+        {
+          "name": "Ray",
+          "documentation": "A ray of a finite length.",
+          "fields": [
+            {"name": "origin", "type": "vec3", "documentation": "The start."},
+            {"name": "direction", "type": "vec3", "documentation": "The direction of unit length."},
+            {"name": "length", "type": "f32", "documentation": "The length, in meters."}
+          ]
+        },
+        {
+          "name": "Sphere",
+          "documentation": "A sphere.",
+          "fields": [
+            {"name": "center", "type": "vec3", "documentation": "The center."},
+            {"name": "radius", "type": "f32", "documentation": "The radius."}
+          ]
+        },
+        {
+          "name": "QueryFilter",
+          "documentation": "The filter of a query.",
+          "fields": [
+            {"name": "mask", "type": "u32", "documentation": "The categories it meets."},
+            {"name": "sensors", "type": "bool", "documentation": "Whether it meets sensors."},
+            {"name": "ignored", "type": "list<handle<Body>>", "documentation": "The bodies it skips."}
+          ]
+        },
+        {
+          "name": "Hit",
+          "documentation": "A hit of a query, where a cast fills the fraction along its length and an overlap fills the depth.",
+          "fields": [
+            {"name": "found", "type": "bool", "documentation": "Whether there is a hit."},
+            {"name": "body", "type": "handle<Body>", "documentation": "The body."},
+            {"name": "point", "type": "vec3", "documentation": "The point."},
+            {"name": "normal", "type": "vec3", "documentation": "The normal."},
+            {"name": "fraction", "type": "f32", "documentation": "The fraction along the cast."},
+            {"name": "depth", "type": "f32", "documentation": "The depth of an overlap."},
+            {"name": "child", "type": "i32", "documentation": "The child of a compound, or -1."}
+          ]
+        },
+        {
+          "name": "ShapeCast",
+          "documentation": "A shape that moves through the world.",
+          "fields": [
+            {"name": "shape", "type": "object<Shape3D>", "documentation": "The shape."},
+            {"name": "start", "type": "struct<BodyTransform3D>", "documentation": "Where it starts."},
+            {"name": "motion", "type": "vec3", "documentation": "How far it moves."}
+          ]
+        },
+        {
+          "name": "PlacedShape",
+          "documentation": "A shape where it stands.",
+          "fields": [
+            {"name": "shape", "type": "object<Shape3D>", "documentation": "The shape."},
+            {"name": "transform", "type": "struct<BodyTransform3D>", "documentation": "Where it stands."}
+          ]
+        },
+        {
+          "name": "Air",
+          "documentation": "The air that drags the faces of a soft body for the next step.",
+          "fields": [
+            {"name": "velocity", "type": "vec3", "documentation": "The velocity of the air."},
+            {"name": "drag", "type": "f32", "documentation": "The drag."},
+            {"name": "acceleration", "type": "bool", "documentation": "Whether the drag is a share of the difference each second, while it is a force for each square meter otherwise."},
+            {"name": "deltaSeconds", "type": "f32", "documentation": "The time of the next step."}
+          ]
+        },
+        {
+          "name": "Skin",
+          "documentation": "The joints that skin a soft body.",
+          "fields": [
+            {"name": "matrices", "type": "list<mat4>", "documentation": "The matrices of the joints in the world."},
+            {"name": "hard", "type": "bool", "documentation": "Whether the skinned vertices move to their places at once."}
+          ]
+        },
+        {
+          "name": "SoftBodyOptions",
+          "documentation": "A new soft body.",
+          "fields": [
+            {"name": "shape", "type": "object<SoftBodyShape3D>", "documentation": "The template."},
+            {"name": "position", "type": "vec3", "documentation": "The position."},
+            {"name": "rotation", "type": "quat", "documentation": "The rotation."},
+            {"name": "iterations", "type": "i32", "documentation": "The steps of its solver."},
+            {"name": "pressure", "type": "f32", "documentation": "The pressure inside."},
+            {"name": "linearDamping", "type": "f32", "documentation": "The damping."},
+            {"name": "maxLinearSpeed", "type": "f32", "documentation": "The highest speed."},
+            {"name": "gravityScale", "type": "f32", "documentation": "The share of the gravity."},
+            {"name": "friction", "type": "f32", "documentation": "The friction."},
+            {"name": "restitution", "type": "f32", "documentation": "The bounce."},
+            {"name": "vertexRadius", "type": "f32", "documentation": "The radius of each vertex."},
+            {"name": "sleepEnabled", "type": "bool", "documentation": "Whether it falls asleep at rest."},
+            {"name": "doubleSided", "type": "bool", "documentation": "Whether its faces collide on both sides."},
+            {"name": "filter", "type": "struct<Filter>", "documentation": "Which bodies it collides with."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "step",
+          "documentation": "Advances the world by the time in the collision steps of its settings, allocating nothing once the lists of its events grew past the most events of a step.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "deltaSeconds", "type": "f32", "documentation": "The time of the step."}
+          ],
+          "returns": {"type": "struct<StepReport>", "documentation": "The limits that the step ran into."}
+        },
+        {
+          "name": "readEvents",
+          "documentation": "Writes the events of the last step into the sink, with those that came between the steps, such as a body that the app woke, by kind and then by bodies, so the same steps repeat the same order.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "events", "type": "sink<ContactFilter3D.Contact>", "documentation": "The sink of the events."}
+          ]
+        },
+        {
+          "name": "setContactFilter",
+          "documentation": "Takes the filter that takes part in the contacts of the steps, or an object without its table for none, which the world changes only between steps.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "filter", "type": "object<ContactFilter3D>", "documentation": "The filter, which the world keeps until it hands another one."}
+          ]
+        },
+        {
+          "name": "configure",
+          "documentation": "Takes the settings that change while the world lives, the gravity, the steps, the sleep and the tuning of contacts, while the limits keep the values that the simulation was made with.",
+          "thread": "any",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "options", "type": "struct<Settings>", "documentation": "The settings."}
+          ]
+        },
+        {"name": "getStats", "documentation": "Returns what the world holds and what its last step cost.", "thread": "any", "errors": [], "parameters": [], "returns": {"type": "struct<Stats>", "documentation": "The statistics."}},
+        {
+          "name": "drawDebug",
+          "documentation": "Draws the shapes of the bodies and soft bodies, in colors that tell static, kinematic, dynamic and sleeping bodies apart, and the joints with their limits, in meters.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "target", "type": "object<debug.DebugDraw>", "documentation": "The drawing."}
+          ]
+        },
+        {
+          "name": "shiftOrigin",
+          "documentation": "Moves every body, soft body and character by the opposite of the offset, so the point at the offset becomes the origin, without waking a body or changing a velocity.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "offset", "type": "vec3", "documentation": "The offset."}
+          ]
+        },
+        {"name": "computeStateHash", "documentation": "Hashes the whole state that the simulation advances bit for bit.", "thread": "any", "errors": [], "parameters": [], "returns": {"type": "u64", "documentation": "The hash."}},
+        {
+          "name": "saveState",
+          "documentation": "Writes the state that `computeStateHash` covers, with the state of the characters and of the contacts that the events follow, into the sink, in pieces that the caller appends in order.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "bytes", "type": "sink<StatePiece3D>", "documentation": "The sink of the pieces."}
+          ]
+        },
+        {
+          "name": "restoreState",
+          "documentation": "Takes back a state that `saveState` wrote in a simulation of the same layout, and returns false for a state it cannot read to its end, after which the simulation may hold a part of it.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "state", "type": "bytes", "documentation": "The state."}
+          ],
+          "returns": {"type": "bool", "documentation": "Whether the simulation took the whole state."}
+        },
+        {"name": "computeLayoutHash", "documentation": "Hashes which bodies, soft bodies, joints, vehicles and characters the simulation holds, with the type of each body, so a state restores only into a simulation that holds the same.", "thread": "any", "errors": [], "parameters": [], "returns": {"type": "u64", "documentation": "The hash."}},
+        {
+          "name": "addBody",
+          "documentation": "Makes a body of options that the world checked, failing with `invalid` and a sentence that says what to change when the simulation cannot hold it, and returns 0 when the world holds `maxBodies` already.",
+          "thread": "any",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "options", "type": "struct<BodyOptions>", "documentation": "The body."}
+          ],
+          "returns": {"type": "handle<Body>", "documentation": "The body, or 0."}
+        },
+        {
+          "name": "destroyBody",
+          "documentation": "Destroys a body with its joints.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "body", "type": "handle<Body>", "documentation": "The body."}
+          ]
+        },
+        {
+          "name": "isBodyValid",
+          "documentation": "Tells whether a body lives.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "body", "type": "handle<Body>", "documentation": "The body."}
+          ],
+          "returns": {"type": "bool", "documentation": "Whether it lives."}
+        },
+        {
+          "name": "getBodyOwner",
+          "documentation": "Returns who a body belongs to.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "body", "type": "handle<Body>", "documentation": "The body."}
+          ],
+          "returns": {"type": "enum<BodyOwner>", "documentation": "The value."}
+        },
+        {
+          "name": "setBodyOwner",
+          "documentation": "Hands a body to its owner, which it goes with.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "body", "type": "handle<Body>", "documentation": "The body."},
+            {"name": "value", "type": "enum<BodyOwner>", "documentation": "The value."}
+          ]
+        },
+        {
+          "name": "getBodySlot",
+          "documentation": "Returns the slot of a body below `maxBodies`, where the world keeps its data of the body.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "body", "type": "handle<Body>", "documentation": "The body."}
+          ],
+          "returns": {"type": "u64", "documentation": "The slot."}
+        },
+        {
+          "name": "getBodyType",
+          "documentation": "Returns how a body moves.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "body", "type": "handle<Body>", "documentation": "The body."}
+          ],
+          "returns": {"type": "enum<BodyType>", "documentation": "The value."}
+        },
+        {
+          "name": "setBodyType",
+          "documentation": "Changes how a body moves.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "body", "type": "handle<Body>", "documentation": "The body."},
+            {"name": "value", "type": "enum<BodyType>", "documentation": "The value."}
+          ]
+        },
+        {
+          "name": "getMotionQuality",
+          "documentation": "Returns how a body moves through what lies on its way.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "body", "type": "handle<Body>", "documentation": "The body."}
+          ],
+          "returns": {"type": "enum<MotionQuality>", "documentation": "The value."}
+        },
+        {
+          "name": "setMotionQuality",
+          "documentation": "Changes how a body moves through what lies on its way.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "body", "type": "handle<Body>", "documentation": "The body."},
+            {"name": "value", "type": "enum<MotionQuality>", "documentation": "The value."}
+          ]
+        },
+        {
+          "name": "getMotionLocks",
+          "documentation": "Returns the locked axes of a body.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "body", "type": "handle<Body>", "documentation": "The body."}
+          ],
+          "returns": {"type": "struct<MotionLocks>", "documentation": "The value."}
+        },
+        {
+          "name": "setMotionLocks",
+          "documentation": "Locks the axes of a body.",
+          "thread": "any",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "body", "type": "handle<Body>", "documentation": "The body."},
+            {"name": "value", "type": "struct<MotionLocks>", "documentation": "The value."}
+          ]
+        },
+        {
+          "name": "getBodyTransform",
+          "documentation": "Returns where a body stands.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "body", "type": "handle<Body>", "documentation": "The body."}
+          ],
+          "returns": {"type": "struct<BodyTransform3D>", "documentation": "The value."}
+        },
+        {
+          "name": "setBodyTransform",
+          "documentation": "Moves a body at once.",
+          "thread": "any",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "body", "type": "handle<Body>", "documentation": "The body."},
+            {"name": "value", "type": "struct<BodyTransform3D>", "documentation": "The value."}
+          ]
+        },
+        {
+          "name": "moveBody",
+          "documentation": "Moves a kinematic body to a transform over the seconds through its velocities.",
+          "thread": "any",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "body", "type": "handle<Body>", "documentation": "The body."},
+            {"name": "target", "type": "struct<BodyTransform3D>", "documentation": "Where it goes."},
+            {"name": "seconds", "type": "f32", "documentation": "The seconds of the move."}
+          ]
+        },
+        {
+          "name": "readBodyTransforms",
+          "documentation": "Copies the transforms of the bodies into the view, seven numbers each: `x`, `y`, `z` and the `x`, `y`, `z` and `w` of the rotation.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "bodies", "type": "list<handle<Body>>", "documentation": "The bodies."},
+            {"name": "values", "type": "view", "documentation": "The numbers, seven for each body."}
+          ]
+        },
+        {
+          "name": "writeBodyTransforms",
+          "documentation": "Moves the bodies to the transforms of the view, seven numbers each, as `readBodyTransforms` writes them.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "bodies", "type": "list<handle<Body>>", "documentation": "The bodies."},
+            {"name": "values", "type": "view", "documentation": "The numbers, seven for each body."}
+          ]
+        },
+        {
+          "name": "getBodyVector",
+          "documentation": "Returns a vector of a body.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "body", "type": "handle<Body>", "documentation": "The body."},
+            {"name": "which", "type": "enum<BodyVector>", "documentation": "The vector."}
+          ],
+          "returns": {"type": "vec3", "documentation": "The value."}
+        },
+        {
+          "name": "setBodyVector",
+          "documentation": "Sets a vector of a body.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "body", "type": "handle<Body>", "documentation": "The body."},
+            {"name": "which", "type": "enum<BodyVector>", "documentation": "The vector."},
+            {"name": "value", "type": "vec3", "documentation": "The value."}
+          ]
+        },
+        {
+          "name": "getBodyValue",
+          "documentation": "Returns a number of a body.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "body", "type": "handle<Body>", "documentation": "The body."},
+            {"name": "which", "type": "enum<BodyValue>", "documentation": "The number."}
+          ],
+          "returns": {"type": "f32", "documentation": "The value."}
+        },
+        {
+          "name": "setBodyValue",
+          "documentation": "Sets a number of a body.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "body", "type": "handle<Body>", "documentation": "The body."},
+            {"name": "which", "type": "enum<BodyValue>", "documentation": "The number."},
+            {"name": "value", "type": "f32", "documentation": "The value."}
+          ]
+        },
+        {
+          "name": "getBodyFlag",
+          "documentation": "Returns a switch of a body.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "body", "type": "handle<Body>", "documentation": "The body."},
+            {"name": "which", "type": "enum<BodyFlag>", "documentation": "The switch."}
+          ],
+          "returns": {"type": "bool", "documentation": "Whether it is on."}
+        },
+        {
+          "name": "enableBodyFlag",
+          "documentation": "Turns a switch of a body on.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "body", "type": "handle<Body>", "documentation": "The body."},
+            {"name": "which", "type": "enum<BodyFlag>", "documentation": "The switch."}
+          ]
+        },
+        {
+          "name": "disableBodyFlag",
+          "documentation": "Turns a switch of a body off.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "body", "type": "handle<Body>", "documentation": "The body."},
+            {"name": "which", "type": "enum<BodyFlag>", "documentation": "The switch."}
+          ]
+        },
+        {
+          "name": "getCombineRule",
+          "documentation": "Returns how a part of the material of a body combines.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "body", "type": "handle<Body>", "documentation": "The body."},
+            {"name": "which", "type": "enum<BodyMaterial>", "documentation": "The part of the material."}
+          ],
+          "returns": {"type": "enum<CombineRule>", "documentation": "The value."}
+        },
+        {
+          "name": "setCombineRule",
+          "documentation": "Changes how a part of the material of a body combines.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "body", "type": "handle<Body>", "documentation": "The body."},
+            {"name": "which", "type": "enum<BodyMaterial>", "documentation": "The part of the material."},
+            {"name": "value", "type": "enum<CombineRule>", "documentation": "The value."}
+          ]
+        },
+        {
+          "name": "resetMass",
+          "documentation": "Forgets the mass, inertia and center of mass that were set, so the body takes them from its shape again.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "body", "type": "handle<Body>", "documentation": "The body."}
+          ]
+        },
+        {
+          "name": "getVelocityAt",
+          "documentation": "Returns the velocity of the point of a body in the world.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "body", "type": "handle<Body>", "documentation": "The body."},
+            {"name": "point", "type": "vec3", "documentation": "The point."}
+          ],
+          "returns": {"type": "vec3", "documentation": "The velocity."}
+        },
+        {
+          "name": "getBodyInverseInertia",
+          "documentation": "Returns the inverse inertia of a dynamic body in the axes of the world, with nothing on the axes that its locks hold.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "body", "type": "handle<Body>", "documentation": "The body."}
+          ],
+          "returns": {"type": "mat3", "documentation": "The inverse inertia."}
+        },
+        {
+          "name": "pushBody",
+          "documentation": "Pushes a body.",
+          "thread": "any",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "body", "type": "handle<Body>", "documentation": "The body."},
+            {"name": "push", "type": "struct<Push>", "documentation": "The push."}
+          ]
+        },
+        {
+          "name": "getBodyBounds",
+          "documentation": "Returns the box that holds a body.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "body", "type": "handle<Body>", "documentation": "The body."}
+          ],
+          "returns": {"type": "box3d", "documentation": "The box."}
+        },
+        {
+          "name": "applyBuoyancy",
+          "documentation": "Floats a dynamic body for the next step and tells whether any of it lies under the surface.",
+          "thread": "any",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "body", "type": "handle<Body>", "documentation": "The body."},
+            {"name": "water", "type": "struct<Water>", "documentation": "The water."}
+          ],
+          "returns": {"type": "bool", "documentation": "Whether a part of the body is under the surface."}
+        },
+        {
+          "name": "takeBodyForces",
+          "documentation": "Takes the force and the torque that pushes gave a dynamic body for the next step and clears them, so a helper that moves the body applies them itself.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "body", "type": "handle<Body>", "documentation": "The body."}
+          ],
+          "returns": {"type": "struct<Forces>", "documentation": "The force and the torque."}
+        },
+        {
+          "name": "addIgnoredPair",
+          "documentation": "Lets two bodies pass through each other until the pair is removed as often as it was added.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "first", "type": "handle<Body>", "documentation": "The first body."},
+            {"name": "second", "type": "handle<Body>", "documentation": "The second body."}
+          ]
+        },
+        {
+          "name": "removeIgnoredPair",
+          "documentation": "Removes a pair that `addIgnoredPair` added once.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "first", "type": "handle<Body>", "documentation": "The first body."},
+            {"name": "second", "type": "handle<Body>", "documentation": "The second body."}
+          ]
+        },
+        {
+          "name": "readJointRows",
+          "documentation": "Writes the degrees that the enabled joints of a body hold it at, in the order of the slots of the joints, so the solve of an articulation that the body carries holds them with the mass of the whole tree.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "body", "type": "handle<Body>", "documentation": "The body."},
+            {"name": "rows", "type": "sink<JointRow>", "documentation": "The sink of the rows."}
+          ]
+        },
+        {
+          "name": "markJointSolved",
+          "documentation": "Tells the world that the solve of an articulation held the joint in this step with the load, so the next step leaves the joint out and reports that load.",
+          "thread": "any",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "joint", "type": "handle<Joint>", "documentation": "The joint."},
+            {"name": "load", "type": "struct<Forces>", "documentation": "The force and the torque."}
+          ]
+        },
+        {
+          "name": "getBodyEvents",
+          "documentation": "Returns the events that a body reports.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "body", "type": "handle<Body>", "documentation": "The body."}
+          ],
+          "returns": {"type": "struct<Events>", "documentation": "The value."}
+        },
+        {
+          "name": "setBodyEvents",
+          "documentation": "Changes the events that a body reports.",
+          "thread": "any",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "body", "type": "handle<Body>", "documentation": "The body."},
+            {"name": "value", "type": "struct<Events>", "documentation": "The value."}
+          ]
+        },
+        {
+          "name": "getBodyFilter",
+          "documentation": "Returns which bodies a body collides with.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "body", "type": "handle<Body>", "documentation": "The body."}
+          ],
+          "returns": {"type": "struct<Filter>", "documentation": "The value."}
+        },
+        {
+          "name": "setBodyFilter",
+          "documentation": "Changes which bodies a body collides with.",
+          "thread": "any",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "body", "type": "handle<Body>", "documentation": "The body."},
+            {"name": "value", "type": "struct<Filter>", "documentation": "The value."}
+          ]
+        },
+        {
+          "name": "getBodyShape",
+          "documentation": "Returns the shape that a body took, or its own copy of a mutable compound, which the caller releases.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "body", "type": "handle<Body>", "documentation": "The body."}
+          ],
+          "returns": {"type": "object<Shape3D>", "documentation": "The shape."}
+        },
+        {
+          "name": "setBodyShape",
+          "documentation": "Gives a body another shape of this backend.",
+          "thread": "any",
+          "errors": ["invalid"],
+          "parameters": [
+            {"name": "body", "type": "handle<Body>", "documentation": "The body."},
+            {"name": "shape", "type": "object<Shape3D>", "documentation": "The shape."}
+          ]
+        },
+        {
+          "name": "getChildCount",
+          "documentation": "Returns the children of the own copy of a mutable compound of a body.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "body", "type": "handle<Body>", "documentation": "The body."}
+          ],
+          "returns": {"type": "u64", "documentation": "The children."}
+        },
+        {
+          "name": "addChild",
+          "documentation": "Adds a child to the own copy of a mutable compound of a body and returns its index.",
+          "thread": "any",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "body", "type": "handle<Body>", "documentation": "The body."},
+            {"name": "child", "type": "struct<ShapeChild3D>", "documentation": "The child."}
+          ],
+          "returns": {"type": "u64", "documentation": "The index."}
+        },
+        {
+          "name": "removeChild",
+          "documentation": "Removes a child of the own copy of a mutable compound of a body.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "body", "type": "handle<Body>", "documentation": "The body."},
+            {"name": "index", "type": "u64", "documentation": "The index of the child."}
+          ]
+        },
+        {
+          "name": "setChildTransform",
+          "documentation": "Moves a child of the own copy of a mutable compound of a body.",
+          "thread": "any",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "body", "type": "handle<Body>", "documentation": "The body."},
+            {"name": "index", "type": "u64", "documentation": "The index of the child."},
+            {"name": "transform", "type": "struct<BodyTransform3D>", "documentation": "Where it stands in the compound."}
+          ]
+        },
+        {
+          "name": "addJoint",
+          "documentation": "Makes a joint of options that the world checked, failing with `invalid` and a sentence when the simulation cannot hold it.",
+          "thread": "any",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "options", "type": "struct<JointOptions>", "documentation": "The joint."}
+          ],
+          "returns": {"type": "handle<Joint>", "documentation": "The joint."}
+        },
+        {
+          "name": "destroyJoint",
+          "documentation": "Destroys a joint.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "joint", "type": "handle<Joint>", "documentation": "The joint."}
+          ]
+        },
+        {
+          "name": "isJointValid",
+          "documentation": "Tells whether a joint lives.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "joint", "type": "handle<Joint>", "documentation": "The joint."}
+          ],
+          "returns": {"type": "bool", "documentation": "Whether it lives."}
+        },
+        {
+          "name": "getJointType",
+          "documentation": "Returns what a joint holds.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "joint", "type": "handle<Joint>", "documentation": "The joint."}
+          ],
+          "returns": {"type": "enum<JointType>", "documentation": "The type."}
+        },
+        {
+          "name": "getJointBodies",
+          "documentation": "Returns the bodies of a joint.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "joint", "type": "handle<Joint>", "documentation": "The joint."}
+          ],
+          "returns": {"type": "struct<JointBodies>", "documentation": "The bodies."}
+        },
+        {
+          "name": "isJointEnabled",
+          "documentation": "Tells whether a joint holds its bodies.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "joint", "type": "handle<Joint>", "documentation": "The joint."}
+          ],
+          "returns": {"type": "bool", "documentation": "Whether it holds them."}
+        },
+        {
+          "name": "enableJoint",
+          "documentation": "Lets a joint hold its bodies.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "joint", "type": "handle<Joint>", "documentation": "The joint."}
+          ]
+        },
+        {
+          "name": "disableJoint",
+          "documentation": "Lets a joint free its bodies.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "joint", "type": "handle<Joint>", "documentation": "The joint."}
+          ]
+        },
+        {
+          "name": "getJointPriority",
+          "documentation": "Returns the order that a joint solves in.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "joint", "type": "handle<Joint>", "documentation": "The joint."}
+          ],
+          "returns": {"type": "i32", "documentation": "The value."}
+        },
+        {
+          "name": "setJointPriority",
+          "documentation": "Changes the order that a joint solves in.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "joint", "type": "handle<Joint>", "documentation": "The joint."},
+            {"name": "value", "type": "i32", "documentation": "The value."}
+          ]
+        },
+        {
+          "name": "getJointLoad",
+          "documentation": "Returns the force and torque that held a joint in the last step.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "joint", "type": "handle<Joint>", "documentation": "The joint."}
+          ],
+          "returns": {"type": "struct<Load>", "documentation": "The load."}
+        },
+        {
+          "name": "getJointValue",
+          "documentation": "Returns a number of a joint.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "joint", "type": "handle<Joint>", "documentation": "The joint."},
+            {"name": "which", "type": "enum<JointValue>", "documentation": "The number."}
+          ],
+          "returns": {"type": "f32", "documentation": "The value."}
+        },
+        {
+          "name": "setJointValue",
+          "documentation": "Sets a number of a joint.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "joint", "type": "handle<Joint>", "documentation": "The joint."},
+            {"name": "which", "type": "enum<JointValue>", "documentation": "The number."},
+            {"name": "value", "type": "f32", "documentation": "The value."}
+          ]
+        },
+        {
+          "name": "setJointLimits",
+          "documentation": "Sets both limits of a joint.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "joint", "type": "handle<Joint>", "documentation": "The joint."},
+            {"name": "lower", "type": "f32", "documentation": "The lower limit."},
+            {"name": "upper", "type": "f32", "documentation": "The upper limit."}
+          ]
+        },
+        {
+          "name": "getLimitSpring",
+          "documentation": "Returns the spring of the limits of a joint.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "joint", "type": "handle<Joint>", "documentation": "The joint."}
+          ],
+          "returns": {"type": "struct<Spring>", "documentation": "The value."}
+        },
+        {
+          "name": "setLimitSpring",
+          "documentation": "Changes the spring of the limits of a joint.",
+          "thread": "any",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "joint", "type": "handle<Joint>", "documentation": "The joint."},
+            {"name": "value", "type": "struct<Spring>", "documentation": "The value."}
+          ]
+        },
+        {
+          "name": "getJointMotor",
+          "documentation": "Returns a motor of a joint.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "joint", "type": "handle<Joint>", "documentation": "The joint."},
+            {"name": "slot", "type": "enum<MotorSlot>", "documentation": "The motor."}
+          ],
+          "returns": {"type": "struct<Motor>", "documentation": "The value."}
+        },
+        {
+          "name": "setJointMotor",
+          "documentation": "Changes a motor of a joint.",
+          "thread": "any",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "joint", "type": "handle<Joint>", "documentation": "The joint."},
+            {"name": "slot", "type": "enum<MotorSlot>", "documentation": "The motor."},
+            {"name": "value", "type": "struct<Motor>", "documentation": "The value."}
+          ]
+        },
+        {
+          "name": "getTargetRotation",
+          "documentation": "Returns the rotation that the motors of a joint drive.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "joint", "type": "handle<Joint>", "documentation": "The joint."}
+          ],
+          "returns": {"type": "quat", "documentation": "The value."}
+        },
+        {
+          "name": "setTargetRotation",
+          "documentation": "Changes the rotation that the motors of a joint drive.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "joint", "type": "handle<Joint>", "documentation": "The joint."},
+            {"name": "value", "type": "quat", "documentation": "The value."}
+          ]
+        },
+        {
+          "name": "getTargetAngularVelocity",
+          "documentation": "Returns the angular velocity that the motors of a joint drive.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "joint", "type": "handle<Joint>", "documentation": "The joint."}
+          ],
+          "returns": {"type": "vec3", "documentation": "The value."}
+        },
+        {
+          "name": "setTargetAngularVelocity",
+          "documentation": "Changes the angular velocity that the motors of a joint drive.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "joint", "type": "handle<Joint>", "documentation": "The joint."},
+            {"name": "value", "type": "vec3", "documentation": "The value."}
+          ]
+        },
+        {
+          "name": "getJointAxis",
+          "documentation": "Returns how a six degrees joint holds an axis.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "joint", "type": "handle<Joint>", "documentation": "The joint."},
+            {"name": "axis", "type": "enum<JointAxis>", "documentation": "The axis."}
+          ],
+          "returns": {"type": "struct<AxisSettings>", "documentation": "The value."}
+        },
+        {
+          "name": "setJointAxis",
+          "documentation": "Changes how a six degrees joint holds an axis.",
+          "thread": "any",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "joint", "type": "handle<Joint>", "documentation": "The joint."},
+            {"name": "axis", "type": "enum<JointAxis>", "documentation": "The axis."},
+            {"name": "value", "type": "struct<AxisSettings>", "documentation": "The value."}
+          ]
+        },
+        {
+          "name": "createCharacter",
+          "documentation": "Makes the motion of a character of options that the character checked, which collides with the bodies whose category its mask takes and with the other characters of the simulation.",
+          "thread": "any",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "options", "type": "struct<CharacterMotion3D.Options>", "documentation": "The character."}
+          ],
+          "returns": {"type": "object<CharacterMotion3D>", "documentation": "The motion, which the character releases."}
+        },
+        {
+          "name": "createRigidCharacter",
+          "documentation": "Makes the motion of a rigid character of options that the character checked, a dynamic body with its rotation locked.",
+          "thread": "any",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "options", "type": "struct<RigidCharacterMotion3D.Options>", "documentation": "The character."}
+          ],
+          "returns": {"type": "object<RigidCharacterMotion3D>", "documentation": "The motion, which the character releases."}
+        },
+        {
+          "name": "createWheeledVehicle",
+          "documentation": "Makes the motion of a wheeled vehicle of options that the vehicle checked on its chassis, a dynamic body that then belongs to the vehicle.",
+          "thread": "any",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "chassis", "type": "handle<Body>", "documentation": "The chassis."},
+            {"name": "options", "type": "struct<WheeledVehicleMotion3D.Options>", "documentation": "The vehicle."}
+          ],
+          "returns": {"type": "object<WheeledVehicleMotion3D>", "documentation": "The motion, which the vehicle releases."}
+        },
+        {
+          "name": "createTrackedVehicle",
+          "documentation": "Makes the motion of a tracked vehicle of options that the vehicle checked on its chassis.",
+          "thread": "any",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "chassis", "type": "handle<Body>", "documentation": "The chassis."},
+            {"name": "options", "type": "struct<TrackedVehicleMotion3D.Options>", "documentation": "The vehicle."}
+          ],
+          "returns": {"type": "object<TrackedVehicleMotion3D>", "documentation": "The motion, which the vehicle releases."}
+        },
+        {
+          "name": "addSoftBody",
+          "documentation": "Makes a soft body of options that the world checked and returns 0 when the world holds `maxBodies` already, which never reaches the queries, the events or the contact filter.",
+          "thread": "any",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "options", "type": "struct<SoftBodyOptions>", "documentation": "The soft body."}
+          ],
+          "returns": {"type": "handle<SoftBody>", "documentation": "The soft body, or 0."}
+        },
+        {
+          "name": "destroySoftBody",
+          "documentation": "Destroys a soft body.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "softBody", "type": "handle<SoftBody>", "documentation": "The soft body."}
+          ]
+        },
+        {
+          "name": "isSoftBodyValid",
+          "documentation": "Tells whether a soft body lives.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "softBody", "type": "handle<SoftBody>", "documentation": "The soft body."}
+          ],
+          "returns": {"type": "bool", "documentation": "Whether it lives."}
+        },
+        {
+          "name": "getSoftBodyBounds",
+          "documentation": "Returns the box that holds a soft body.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "softBody", "type": "handle<SoftBody>", "documentation": "The soft body."}
+          ],
+          "returns": {"type": "box3d", "documentation": "The box."}
+        },
+        {
+          "name": "isSoftBodyAwake",
+          "documentation": "Tells whether a soft body is awake.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "softBody", "type": "handle<SoftBody>", "documentation": "The soft body."}
+          ],
+          "returns": {"type": "bool", "documentation": "Whether it is awake."}
+        },
+        {
+          "name": "wakeSoftBody",
+          "documentation": "Wakes a soft body.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "softBody", "type": "handle<SoftBody>", "documentation": "The soft body."}
+          ]
+        },
+        {
+          "name": "sleepSoftBody",
+          "documentation": "Puts a soft body to sleep.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "softBody", "type": "handle<SoftBody>", "documentation": "The soft body."}
+          ]
+        },
+        {
+          "name": "getSoftBodyIterations",
+          "documentation": "Returns the steps of the solver of a soft body.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "softBody", "type": "handle<SoftBody>", "documentation": "The soft body."}
+          ],
+          "returns": {"type": "i32", "documentation": "The value."}
+        },
+        {
+          "name": "setSoftBodyIterations",
+          "documentation": "Changes the steps of the solver of a soft body.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "softBody", "type": "handle<SoftBody>", "documentation": "The soft body."},
+            {"name": "value", "type": "i32", "documentation": "The value."}
+          ]
+        },
+        {
+          "name": "getSoftBodyValue",
+          "documentation": "Returns a number of a soft body.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "softBody", "type": "handle<SoftBody>", "documentation": "The soft body."},
+            {"name": "which", "type": "enum<SoftBodyValue>", "documentation": "The number."}
+          ],
+          "returns": {"type": "f32", "documentation": "The value."}
+        },
+        {
+          "name": "setSoftBodyValue",
+          "documentation": "Sets a number of a soft body.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "softBody", "type": "handle<SoftBody>", "documentation": "The soft body."},
+            {"name": "which", "type": "enum<SoftBodyValue>", "documentation": "The number."},
+            {"name": "value", "type": "f32", "documentation": "The value."}
+          ]
+        },
+        {
+          "name": "getSoftBodyFilter",
+          "documentation": "Returns which bodies a soft body collides with.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "softBody", "type": "handle<SoftBody>", "documentation": "The soft body."}
+          ],
+          "returns": {"type": "struct<Filter>", "documentation": "The value."}
+        },
+        {
+          "name": "setSoftBodyFilter",
+          "documentation": "Changes which bodies a soft body collides with.",
+          "thread": "any",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "softBody", "type": "handle<SoftBody>", "documentation": "The soft body."},
+            {"name": "value", "type": "struct<Filter>", "documentation": "The value."}
+          ]
+        },
+        {
+          "name": "readSoftBodyVertices",
+          "documentation": "Copies three numbers of each vertex of a soft body into the view.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "softBody", "type": "handle<SoftBody>", "documentation": "The soft body."},
+            {"name": "which", "type": "enum<VertexData>", "documentation": "What to copy."},
+            {"name": "values", "type": "view", "documentation": "The numbers, three for each vertex."}
+          ]
+        },
+        {
+          "name": "writeSoftBodyVelocities",
+          "documentation": "Gives the vertices of a soft body the velocities of the view, three numbers each.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "softBody", "type": "handle<SoftBody>", "documentation": "The soft body."},
+            {"name": "values", "type": "view", "documentation": "The numbers, three for each vertex."}
+          ]
+        },
+        {
+          "name": "isSoftBodyVertexPinned",
+          "documentation": "Tells whether a vertex of a soft body is pinned.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "softBody", "type": "handle<SoftBody>", "documentation": "The soft body."},
+            {"name": "vertex", "type": "u32", "documentation": "The vertex."}
+          ],
+          "returns": {"type": "bool", "documentation": "Whether it is pinned."}
+        },
+        {
+          "name": "pinSoftBodyVertex",
+          "documentation": "Pins a vertex of a soft body, which stops.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "softBody", "type": "handle<SoftBody>", "documentation": "The soft body."},
+            {"name": "vertex", "type": "u32", "documentation": "The vertex."}
+          ]
+        },
+        {
+          "name": "unpinSoftBodyVertex",
+          "documentation": "Frees a pinned vertex of a soft body, which takes its share of the mass of the template.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "softBody", "type": "handle<SoftBody>", "documentation": "The soft body."},
+            {"name": "vertex", "type": "u32", "documentation": "The vertex."}
+          ]
+        },
+        {
+          "name": "moveSoftBodyVertex",
+          "documentation": "Gives a pinned vertex the velocity that takes it to the target in the seconds.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "softBody", "type": "handle<SoftBody>", "documentation": "The soft body."},
+            {"name": "vertex", "type": "u32", "documentation": "The vertex."},
+            {"name": "target", "type": "vec3", "documentation": "Where it goes."},
+            {"name": "seconds", "type": "f32", "documentation": "The seconds of the move."}
+          ]
+        },
+        {
+          "name": "blowSoftBody",
+          "documentation": "Drags the faces of an awake soft body toward the velocity of the air for the next step, each by the part of its area that faces the air.",
+          "thread": "any",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "softBody", "type": "handle<SoftBody>", "documentation": "The soft body."},
+            {"name": "air", "type": "struct<Air>", "documentation": "The air."}
+          ]
+        },
+        {
+          "name": "skinSoftBody",
+          "documentation": "Skins the vertices of a soft body by the matrices of its joints in the world.",
+          "thread": "any",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "softBody", "type": "handle<SoftBody>", "documentation": "The soft body."},
+            {"name": "skin", "type": "struct<Skin>", "documentation": "The joints."}
+          ]
+        },
+        {
+          "name": "collectSoftBodies",
+          "documentation": "Writes the soft bodies whose bounds overlap the box and whose category the mask takes into the sink.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "box", "type": "box3d", "documentation": "The box."},
+            {"name": "mask", "type": "u32", "documentation": "The categories."},
+            {"name": "softBodies", "type": "sink<SoftBodyEntry>", "documentation": "The sink of the soft bodies."}
+          ]
+        },
+        {
+          "name": "collectActiveBodies",
+          "documentation": "Writes the bodies that are awake into the sink.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "bodies", "type": "sink<BodyEntry>", "documentation": "The sink of the bodies."}
+          ]
+        },
+        {
+          "name": "collectBodies",
+          "documentation": "Writes every rigid body into the sink, in the order of their slots.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "bodies", "type": "sink<BodyEntry>", "documentation": "The sink of the bodies."}
+          ]
+        },
+        {
+          "name": "collectJoints",
+          "documentation": "Writes every joint into the sink, in the order of their slots.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "joints", "type": "sink<JointEntry>", "documentation": "The sink of the joints."}
+          ]
+        },
+        {"name": "getBounds", "documentation": "Returns the box that holds every body, which is empty without bodies.", "thread": "any", "errors": [], "parameters": [], "returns": {"type": "box3d", "documentation": "The box."}},
+        {
+          "name": "castRay",
+          "documentation": "Returns the closest hit of a ray, or any hit, which a query that changes nothing runs on any thread beside the other queries.",
+          "thread": "any",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "ray", "type": "struct<Ray>", "documentation": "The ray."},
+            {"name": "collect", "type": "enum<Collect>", "documentation": "Which hit to return."},
+            {"name": "filter", "type": "struct<QueryFilter>", "documentation": "The filter."}
+          ],
+          "returns": {"type": "struct<Hit>", "documentation": "The hit."}
+        },
+        {
+          "name": "castRayAll",
+          "documentation": "Writes every hit of a ray into the sink, sorted from the start of the ray.",
+          "thread": "any",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "ray", "type": "struct<Ray>", "documentation": "The ray."},
+            {"name": "filter", "type": "struct<QueryFilter>", "documentation": "The filter."},
+            {"name": "hits", "type": "sink<Hit>", "documentation": "The sink of the hits."}
+          ]
+        },
+        {
+          "name": "castShape",
+          "documentation": "Returns the closest hit of a shape of this backend that moves, or any hit.",
+          "thread": "any",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "cast", "type": "struct<ShapeCast>", "documentation": "The shape and its motion."},
+            {"name": "collect", "type": "enum<Collect>", "documentation": "Which hit to return."},
+            {"name": "filter", "type": "struct<QueryFilter>", "documentation": "The filter."}
+          ],
+          "returns": {"type": "struct<Hit>", "documentation": "The hit."}
+        },
+        {
+          "name": "castShapeAll",
+          "documentation": "Writes every hit of a shape that moves into the sink, sorted from its start.",
+          "thread": "any",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "cast", "type": "struct<ShapeCast>", "documentation": "The shape and its motion."},
+            {"name": "filter", "type": "struct<QueryFilter>", "documentation": "The filter."},
+            {"name": "hits", "type": "sink<Hit>", "documentation": "The sink of the hits."}
+          ]
+        },
+        {
+          "name": "collideShape",
+          "documentation": "Writes every part of a body that a shape overlaps where it stands into the sink, with the depth of each overlap.",
+          "thread": "any",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "placed", "type": "struct<PlacedShape>", "documentation": "The shape where it stands."},
+            {"name": "filter", "type": "struct<QueryFilter>", "documentation": "The filter."},
+            {"name": "hits", "type": "sink<Hit>", "documentation": "The sink of the hits."}
+          ]
+        },
+        {
+          "name": "collideContacts",
+          "documentation": "Writes the points where a shape touches the parts of the bodies near it into the sink, as the contacts of bodies take them, sorted by body, part and place.",
+          "thread": "any",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "placed", "type": "struct<PlacedShape>", "documentation": "The shape where it stands."},
+            {"name": "filter", "type": "struct<QueryFilter>", "documentation": "The filter."},
+            {"name": "hits", "type": "sink<Hit>", "documentation": "The sink of the hits."}
+          ]
+        },
+        {
+          "name": "collidePoint",
+          "documentation": "Writes the bodies whose shape holds the point into the sink, each once.",
+          "thread": "any",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "point", "type": "vec3", "documentation": "The point."},
+            {"name": "filter", "type": "struct<QueryFilter>", "documentation": "The filter."},
+            {"name": "bodies", "type": "sink<BodyEntry>", "documentation": "The sink of the bodies."}
+          ]
+        },
+        {
+          "name": "collideSphere",
+          "documentation": "Writes the bodies whose shape overlaps the sphere into the sink, each once.",
+          "thread": "any",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "sphere", "type": "struct<Sphere>", "documentation": "The sphere."},
+            {"name": "filter", "type": "struct<QueryFilter>", "documentation": "The filter."},
+            {"name": "bodies", "type": "sink<BodyEntry>", "documentation": "The sink of the bodies."}
+          ]
+        },
+        {
+          "name": "overlapBounds",
+          "documentation": "Writes the bodies whose bounds overlap the box into the sink, which the broad phase alone answers.",
+          "thread": "any",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "box", "type": "box3d", "documentation": "The box."},
+            {"name": "filter", "type": "struct<QueryFilter>", "documentation": "The filter."},
+            {"name": "bodies", "type": "sink<BodyEntry>", "documentation": "The sink of the bodies."}
+          ]
+        },
+        {"name": "release", "documentation": "Ends the simulation with its bodies, joints and soft bodies, which the world calls once.", "thread": "any", "errors": [], "parameters": []}
+      ]
+    },
+    {
+      "name": "Backend3D",
+      "documentation": "A physics engine that simulates 3D worlds by name, such as the built-in `jolt`, and makes the shapes and the templates of soft bodies that the worlds of its own share.",
+      "lua": {"reason": "Backends simulate on the threads of the steps of their worlds, where Lua never runs, and scripts list them with `physics3d.backends` and choose one with the `backend` option of `physics3d.world`."},
+      "enums": [
+        {
+          "name": "ShapeKind",
+          "documentation": "The geometry of a shape.",
+          "values": [
+            {"name": "sphere", "documentation": "A sphere of `radius`."},
+            {"name": "box", "documentation": "A box of `size`, with `convexRadius` when `hasConvexRadius` is set."},
+            {"name": "capsule", "documentation": "A capsule of `height` between the centers of its caps and `radius`."},
+            {"name": "taperedCapsule", "documentation": "A capsule of `height` with `topRadius` and `bottomRadius`."},
+            {"name": "cylinder", "documentation": "A cylinder of `height` and `radius`, with `convexRadius` when `hasConvexRadius` is set."},
+            {"name": "taperedCylinder", "documentation": "A cylinder of `height` with `topRadius` and `bottomRadius`, with `convexRadius` when `hasConvexRadius` is set."},
+            {"name": "convexHull", "documentation": "The hull of `points` with `convexRadius`."},
+            {"name": "mesh", "documentation": "The triangles of `positions`, three numbers for each vertex, and `indices`, three for each triangle."},
+            {"name": "heightField", "documentation": "A grid of `sampleCount` by `sampleCount` `heights`, with `scale`, `offset` and the `holes` of its cells."},
+            {"name": "plane", "documentation": "The half space under the plane of `normal` and `distance`, as large as `halfExtent`."},
+            {"name": "staticCompound", "documentation": "The `children` in one shape that never changes."},
+            {"name": "mutableCompound", "documentation": "The `children` in one shape, of which each body takes its own copy that changes."},
+            {"name": "scaled", "documentation": "The `shape` scaled by `scale`."},
+            {"name": "offsetCenterOfMass", "documentation": "The `shape` with its center of mass moved by `offset`."}
+          ]
+        },
+        {
+          "name": "Bend",
+          "documentation": "How the faces of a template resist bending.",
+          "values": [
+            {"name": "none", "documentation": "They bend freely."},
+            {"name": "distance", "documentation": "Through the distance between the far corners of two faces."},
+            {"name": "dihedral", "documentation": "Through the angle between two faces."}
+          ]
+        },
+        {
+          "name": "Tether",
+          "documentation": "How the vertices of a template stay near the pinned ones.",
+          "values": [
+            {"name": "none", "documentation": "They stay free."},
+            {"name": "straight", "documentation": "Within the straight distance of the rest shape."},
+            {"name": "geodesic", "documentation": "Within the distance along the faces of the rest shape."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "ShapeSettings",
+          "documentation": "A shape that the engine checked, which takes the fields that its kind names.",
+          "fields": [
+            {"name": "kind", "type": "enum<ShapeKind>", "documentation": "The geometry."},
+            {"name": "density", "type": "f32", "documentation": "The density, in kilograms for each cubic meter."},
+            {"name": "radius", "type": "f32", "documentation": "The radius, in meters."},
+            {"name": "size", "type": "vec3", "documentation": "The size of a box, in meters."},
+            {"name": "height", "type": "f32", "documentation": "The height, in meters."},
+            {"name": "topRadius", "type": "f32", "documentation": "The radius at the top, in meters."},
+            {"name": "bottomRadius", "type": "f32", "documentation": "The radius at the bottom, in meters."},
+            {"name": "hasConvexRadius", "type": "bool", "documentation": "Whether `convexRadius` is set, while the backend chooses one otherwise."},
+            {"name": "convexRadius", "type": "f32", "documentation": "The radius that rounds the edges, in meters."},
+            {"name": "points", "type": "list<vec3>", "documentation": "The points of a hull, in meters."},
+            {"name": "positions", "type": "list<f32>", "documentation": "The vertices of a mesh, three numbers each, in meters."},
+            {"name": "indices", "type": "list<u32>", "documentation": "The vertices of the triangles of a mesh, three for each triangle."},
+            {"name": "heights", "type": "list<f32>", "documentation": "The heights of a height field, by rows."},
+            {"name": "sampleCount", "type": "i32", "documentation": "The samples of a side of a height field."},
+            {"name": "scale", "type": "vec3", "documentation": "The scale of a height field or of a scaled shape."},
+            {"name": "offset", "type": "vec3", "documentation": "The offset of a height field or of the center of mass."},
+            {"name": "holes", "type": "list<u32>", "documentation": "The cells of a height field that hold nothing."},
+            {"name": "normal", "type": "vec3", "documentation": "The normal of a plane."},
+            {"name": "distance", "type": "f32", "documentation": "The distance of a plane from the origin, in meters."},
+            {"name": "halfExtent", "type": "f32", "documentation": "Half of the size of a plane, in meters."},
+            {"name": "children", "type": "list<struct<ShapeChild3D>>", "documentation": "The children of a compound."},
+            {"name": "shape", "type": "object<Shape3D>", "documentation": "The shape that a scaled shape or a moved center of mass wraps."}
+          ]
+        },
+        {
+          "name": "Edge",
+          "documentation": "An edge of a template.",
+          "fields": [
+            {"name": "first", "type": "u32", "documentation": "The first vertex."},
+            {"name": "second", "type": "u32", "documentation": "The second vertex."},
+            {"name": "bend", "type": "bool", "documentation": "Whether the edge resists bending instead of stretching."}
+          ]
+        },
+        {
+          "name": "SkinWeight",
+          "documentation": "The weight of a joint on a skinned vertex.",
+          "fields": [
+            {"name": "joint", "type": "u32", "documentation": "The joint."},
+            {"name": "weight", "type": "f32", "documentation": "The weight."}
+          ]
+        },
+        {
+          "name": "SkinnedVertex",
+          "documentation": "A vertex that the joints of a skeleton hold near their pose.",
+          "fields": [
+            {"name": "vertex", "type": "u32", "documentation": "The vertex."},
+            {"name": "weights", "type": "list<struct<SkinWeight>>", "documentation": "The four weights."},
+            {"name": "maxDistance", "type": "f32", "documentation": "How far the vertex moves from its skinned place, in meters."},
+            {"name": "hasBackStopDistance", "type": "bool", "documentation": "Whether `backStopDistance` is set."},
+            {"name": "backStopDistance", "type": "f32", "documentation": "How far the vertex moves behind its skinned place, in meters."},
+            {"name": "backStopRadius", "type": "f32", "documentation": "The radius of the sphere that keeps the vertex out, in meters."}
+          ]
+        },
+        {
+          "name": "SoftBodyShapeSettings",
+          "documentation": "A template of soft bodies that the engine checked.",
+          "fields": [
+            {"name": "vertices", "type": "list<vec3>", "documentation": "The vertices at rest, in meters."},
+            {"name": "faces", "type": "list<u32>", "documentation": "The vertices of the faces, three for each face."},
+            {"name": "edges", "type": "list<struct<Edge>>", "documentation": "The edges."},
+            {"name": "tetrahedra", "type": "list<u32>", "documentation": "The vertices of the tetrahedra, four for each one."},
+            {"name": "pinned", "type": "list<u32>", "documentation": "The vertices that never move by themselves."},
+            {"name": "mass", "type": "f32", "documentation": "The mass, in kilograms."},
+            {"name": "stretchCompliance", "type": "f32", "documentation": "How much the edges stretch."},
+            {"name": "shearCompliance", "type": "f32", "documentation": "How much the faces shear."},
+            {"name": "bend", "type": "enum<Bend>", "documentation": "How the faces resist bending."},
+            {"name": "bendCompliance", "type": "f32", "documentation": "How much the faces bend."},
+            {"name": "volumeCompliance", "type": "f32", "documentation": "How much the tetrahedra change their volume."},
+            {"name": "tether", "type": "enum<Tether>", "documentation": "How the vertices stay near the pinned ones."},
+            {"name": "tetherStretch", "type": "f32", "documentation": "How far past their tether the vertices stretch."},
+            {"name": "inverseBinds", "type": "list<mat4>", "documentation": "The inverse bind matrices of the joints that skin the template."},
+            {"name": "skinned", "type": "list<struct<SkinnedVertex>>", "documentation": "The skinned vertices."}
+          ]
+        }
+      ],
+      "functions": [
+        {"name": "getName", "documentation": "Returns the name.", "thread": "any", "errors": [], "parameters": [], "returns": {"type": "string", "documentation": "The name, such as `jolt`."}},
+        {
+          "name": "createSimulation",
+          "documentation": "Makes the simulation of a new world with settings that the world checked.",
+          "thread": "any",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "options", "type": "struct<Simulation3D.Settings>", "documentation": "The settings of the world."}
+          ],
+          "returns": {"type": "object<Simulation3D>", "documentation": "The simulation, which the world releases once it ends."}
+        },
+        {
+          "name": "createShape",
+          "documentation": "Makes a shape of settings that the engine checked, on any thread, failing with `invalid` and a sentence that says what to change when the backend cannot hold the shape.",
+          "thread": "any",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "options", "type": "struct<ShapeSettings>", "documentation": "The shape."}
+          ],
+          "returns": {"type": "object<Shape3D>", "documentation": "The shape, which its holder releases."}
+        },
+        {
+          "name": "createSoftBodyShape",
+          "documentation": "Makes a template of soft bodies of settings that the engine checked, on any thread.",
+          "thread": "any",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "options", "type": "struct<SoftBodyShapeSettings>", "documentation": "The template."}
+          ],
+          "returns": {"type": "object<SoftBodyShape3D>", "documentation": "The template, which its holder releases."}
+        }
+      ]
+    },
+    {
+      "name": "StepHook3D",
+      "documentation": "A function that runs at one phase of every step of a world, such as a plugin that pushes the bodies of a world before it advances or reads where they went after it.",
+      "lua": {"reason": "Scripts add the hooks of a world with `world:addStepHook` of `haylen.physics3d`, which takes a function."},
+      "functions": [
+        {
+          "name": "run",
+          "documentation": "Runs at the phase of the step.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "world", "type": "handle<World>", "documentation": "The world that steps."},
+            {"name": "deltaSeconds", "type": "f32", "documentation": "The time of the step."}
+          ]
+        }
+      ]
+    }
+  ],
+  "services": [
+    {
+      "name": "Backends3D",
+      "kind": "registry",
+      "documentation": "The backends that simulate the 3D worlds of an app, by name, with the built-in `jolt` among them. The key `physics3d.backend` of `haylen.json` chooses the backend of new worlds and shapes, which is the first one added without it, and a backend that leaves destroys the worlds that it simulates.",
+      "lua": {"reason": "Backends simulate on the threads of the steps of their worlds, where Lua never runs, and scripts list them with `physics3d.backends` and choose one with the `backend` option of `physics3d.world`."},
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a backend under the owner, failing with `invalid` for a name that another backend holds.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "backend", "type": "object<Backend3D>", "documentation": "The backend."},
+            {"name": "owner", "type": "owner", "documentation": "The owner, whose end removes the backend."}
+          ],
+          "returns": {"type": "handle<Backend>", "documentation": "The handle that removes the backend."}
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a backend and destroys the worlds that it simulates.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "backend", "type": "handle<Backend>", "documentation": "The handle that `add` returned."}
+          ]
+        },
+        {
+          "name": "find",
+          "documentation": "Returns the backend of a name, such as the built-in `jolt` that a backend of a plugin wraps, which stays valid while the backend is added.",
+          "thread": "frame",
+          "errors": ["notFound"],
+          "parameters": [
+            {"name": "name", "type": "string", "documentation": "The name."}
+          ],
+          "returns": {"type": "object<Backend3D>", "documentation": "The backend."}
+        }
+      ]
+    },
+    {
+      "name": "Worlds3D",
+      "kind": "singleton",
+      "documentation": "The 3D physics worlds that the plugin made for the worlds of nodes, as handles, with the step hooks that plugins add to them.",
+      "lua": {"reason": "Scripts reach the worlds through `physics3d.world` and add their hooks with `world:addStepHook`."},
+      "enums": [
+        {
+          "name": "StepPhase",
+          "documentation": "When a hook runs in a step.",
+          "values": [
+            {"name": "before", "documentation": "Before the simulation advances, where forces apply."},
+            {"name": "after", "documentation": "After the simulation advanced, where the new positions are known."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "World",
+          "documentation": "A world that lives.",
+          "fields": [
+            {"name": "world", "type": "handle<World>", "documentation": "The world."},
+            {"name": "backend", "type": "string", "documentation": "The name of the backend that simulates it."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "listWorlds",
+          "documentation": "Writes the worlds that live into the sink.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "worlds", "type": "sink<World>", "documentation": "The sink of the worlds."}
+          ]
+        },
+        {
+          "name": "addStepHook",
+          "documentation": "Adds a hook that runs at a phase of every step of a world until it is removed, its owner ends or the world ends.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "world", "type": "handle<World>", "documentation": "The world."},
+            {"name": "phase", "type": "enum<StepPhase>", "documentation": "When the hook runs."},
+            {"name": "hook", "type": "object<StepHook3D>", "documentation": "The hook."},
+            {"name": "owner", "type": "owner", "documentation": "The owner, whose end removes the hook."}
+          ],
+          "returns": {"type": "handle<StepHook>", "documentation": "The handle that removes the hook."}
+        },
+        {
+          "name": "removeStepHook",
+          "documentation": "Removes a hook.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "hook", "type": "handle<StepHook>", "documentation": "The handle that `addStepHook` returned."}
+          ]
+        }
+      ]
+    }
+  ]
+}

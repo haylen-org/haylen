@@ -232,7 +232,7 @@ void World::collectAwakeBodies(std::vector<Body>& bodies) {
     }
 }
 
-void World::takeDestroyedBodies(std::vector<std::uint32_t>& ids) {
+void World::takeDestroyedBodies(std::vector<std::uint64_t>& ids) {
     ids.insert(ids.end(), destroyedBodies.begin(), destroyedBodies.end());
     destroyedBodies.clear();
 }

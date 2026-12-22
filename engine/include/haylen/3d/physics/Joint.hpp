@@ -142,7 +142,7 @@ class Joint final {
 
     Joint() = default;
     // A handle names its world by the key of its slot and generation and its joint by the id of the simulation.
-    Joint(World* owner, std::uint64_t worldKey, std::uint32_t jointId) noexcept : world(owner), key(worldKey), id(jointId) {}
+    Joint(World* owner, std::uint64_t worldKey, std::uint64_t jointId) noexcept : world(owner), key(worldKey), id(jointId) {}
 
     static void describe(core::TypeBuilder<Joint>& type);
 
@@ -215,7 +215,7 @@ class Joint final {
     [[nodiscard]] AxisSettings getAxis(Axis axis) const;
     void setAxis(Axis axis, const AxisSettings& value);
 
-    [[nodiscard]] std::uint32_t getId() const noexcept {
+    [[nodiscard]] std::uint64_t getId() const noexcept {
         return id;
     }
     [[nodiscard]] std::uint64_t getWorldKey() const noexcept {
@@ -237,7 +237,7 @@ class Joint final {
 
     World* world = nullptr;
     std::uint64_t key = 0;
-    std::uint32_t id = 0;
+    std::uint64_t id = 0;
 };
 
 // Every point and axis is in world space as the bodies stand when the joint is made, and the second point of a joint that names none is the first one. The angles, positions, limits and motors measure the second body against the first, and the body against the world in a joint to the world. The axis is the axis of a hinge, a slider, the twist of a cone or a swing twist joint and the `x` of a six degrees of freedom joint, and the normal is perpendicular to it, the direction of the angle 0 of a hinge and the `y` of a six degrees of freedom joint. Unset limits leave a hinge, a slider and a twist free and keep a distance joint and a pulley at their length when made. A path joint moves the second body along a spline that moves with the first, starting at the share of the path `pathFraction`. A gear turns the first body around `axis` and the second around `secondAxis`, the first one `ratio` times for each turn of the second, and a rack and pinion turns its pinion, the first body, around `axis` and moves its rack, the second, along `secondAxis`, by `ratio` radians for each meter. Each takes its hinges, or its hinge and its slider, as `joints`, so it never drifts from them. A pulley runs from `point` on the first body over `fixedPoint` and `secondFixedPoint` to `secondPoint` on the second, and its `ratio` weighs the second rope against the first. A joint with a break force or torque is destroyed by the first step that loads it past one of them, and the world records the break.

@@ -73,6 +73,13 @@ class Spline3D final {
     [[nodiscard]] bool isClosed() const noexcept {
         return closed;
     }
+    // The alpha and the tension of a Catmull-Rom spline, which every other kind keeps at their defaults.
+    [[nodiscard]] float getAlpha() const noexcept {
+        return alpha;
+    }
+    [[nodiscard]] float getTension() const noexcept {
+        return tension;
+    }
     [[nodiscard]] int getDegree() const noexcept {
         return degree;
     }
@@ -118,7 +125,7 @@ class Spline3D final {
     static constexpr float kCloseTolerance = 1e-4F;
 
     void buildLinear();
-    void buildCatmullRom(float alpha, float tension);
+    void buildCatmullRom();
     void buildBezier(int segmentDegree);
     void buildBSpline();
     void buildNurbs(const Options& options);
@@ -132,6 +139,8 @@ class Spline3D final {
     std::vector<Vec3> points;
     Kind kind;
     bool closed;
+    float alpha = 0.5F;
+    float tension = 0.0F;
     int degree = 3;
     std::vector<Vec3> controls;
     std::vector<float> weights;

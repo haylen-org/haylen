@@ -50,7 +50,7 @@ Simulation::Hit Queries3D::makeHit(const JPH::RRayCast& ray, const JPH::RayCastR
     const JPH::Body& body = *system.GetBodyLockInterfaceNoLock().TryGetBody(result.mBodyID);
     const JPH::RVec3 point = ray.GetPointOnRay(result.mFraction);
     return {
-        .body = result.mBodyID.GetIndexAndSequenceNumber(),
+        .body = Converter::fromJoltBody(result.mBodyID),
         .point = Converter::fromJolt(point),
         .normal = Converter::fromJolt(body.GetWorldSpaceSurfaceNormal(result.mSubShapeID2, point)),
         .fraction = result.mFraction,
@@ -62,7 +62,7 @@ Simulation::Hit Queries3D::makeHit(const JPH::RRayCast& ray, const JPH::RayCastR
 Simulation::Hit Queries3D::makeHit(const JPH::CollideShapeResult& result, float fraction) const {
     const JPH::Body& body = *system.GetBodyLockInterfaceNoLock().TryGetBody(result.mBodyID2);
     return {
-        .body = result.mBodyID2.GetIndexAndSequenceNumber(),
+        .body = Converter::fromJoltBody(result.mBodyID2),
         .point = Converter::fromJolt(result.mContactPointOn2),
         .normal = Converter::fromJolt((-result.mPenetrationAxis).NormalizedOr(JPH::Vec3::sZero())),
         .fraction = fraction,

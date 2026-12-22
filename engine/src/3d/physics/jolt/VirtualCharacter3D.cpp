@@ -48,13 +48,13 @@ VirtualCharacter3D::~VirtualCharacter3D() {
     characters.Remove(character);
     const JPH::BodyID inner = character->GetInnerBodyID();
     if (!inner.IsInvalid()) {
-        simulation.releaseCharacterBody(inner.GetIndexAndSequenceNumber());
+        simulation.releaseCharacterBody(Converter::fromJoltBody(inner));
     }
 }
 
-std::optional<std::uint32_t> VirtualCharacter3D::getBodyId() const {
+std::optional<std::uint64_t> VirtualCharacter3D::getBodyId() const {
     const JPH::BodyID inner = character->GetInnerBodyID();
-    return inner.IsInvalid() ? std::nullopt : std::optional(inner.GetIndexAndSequenceNumber());
+    return inner.IsInvalid() ? std::nullopt : std::optional(Converter::fromJoltBody(inner));
 }
 
 void VirtualCharacter3D::configure(const Character3D::Options& value) {
@@ -132,7 +132,7 @@ bool VirtualCharacter3D::setShape(const std::shared_ptr<const physics3d::Collisi
     }
 
     shape = value;
-    const std::optional<std::uint32_t> inner = getBodyId();
+    const std::optional<std::uint64_t> inner = getBodyId();
     if (innerFollowsShape && inner) {
         character->SetInnerBodyShape(&CollisionShape3D::of(*value));
         simulation.setCharacterBodyShape(*inner, value);

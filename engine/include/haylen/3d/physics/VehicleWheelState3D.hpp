@@ -13,7 +13,7 @@ struct VehicleWheelState3D {
     Body::Transform transform{};
     bool contact = false;
     std::optional<Body> ground{};
-    std::optional<std::uint32_t> groundId{};
+    std::optional<std::uint64_t> groundId{};
     math::Vec3 contactPoint{};
     math::Vec3 contactNormal{};
     float suspensionLength = 0.0F;

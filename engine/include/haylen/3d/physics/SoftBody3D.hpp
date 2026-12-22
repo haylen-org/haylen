@@ -66,7 +66,7 @@ class SoftBody3D final {
 
     SoftBody3D() = default;
     // A handle names its world by the key of its slot and generation and its soft body by the id of the simulation.
-    SoftBody3D(World* owner, std::uint64_t worldKey, std::uint32_t softBodyId) noexcept : world(owner), key(worldKey), id(softBodyId) {}
+    SoftBody3D(World* owner, std::uint64_t worldKey, std::uint64_t softBodyId) noexcept : world(owner), key(worldKey), id(softBodyId) {}
 
     static void describe(core::TypeBuilder<SoftBody3D>& type);
 
@@ -135,7 +135,7 @@ class SoftBody3D final {
     // Moves the skinned vertices of the template to where the joints carry them, from the matrices of the joints in the world, one for each inverse bind, so cloth follows the character it is skinned to and simulates within the distance each vertex allows. A hard skin places every skinned vertex at its skinned place, which a soft body needs once when it starts or after a teleport. Throws `std::invalid_argument` for a count of matrices other than the joints of the template.
     void skin(std::span<const math::Mat4> joints, bool hard = false);
 
-    [[nodiscard]] std::uint32_t getId() const noexcept {
+    [[nodiscard]] std::uint64_t getId() const noexcept {
         return id;
     }
     [[nodiscard]] std::uint64_t getWorldKey() const noexcept {
@@ -159,7 +159,7 @@ class SoftBody3D final {
 
     World* world = nullptr;
     std::uint64_t key = 0;
-    std::uint32_t id = 0;
+    std::uint64_t id = 0;
 };
 
 } // namespace haylen::physics3d

@@ -29,7 +29,7 @@ JPH::BodyID ContactRecorder3D::secondOf(std::uint64_t key) noexcept {
 
 // The normal of Jolt points the way that moves the second body out of the first, and the bodies close in where the second moves against it relative to the first, with the velocities that the bodies had as the collision step began.
 Simulation::Event ContactRecorder3D::describe(const JPH::Body& first, const JPH::Body& second, const JPH::ContactManifold& manifold) const {
-    Simulation::Event contact{.first = first.GetID().GetIndexAndSequenceNumber(), .second = second.GetID().GetIndexAndSequenceNumber(), .normal = Converter::fromJolt(manifold.mWorldSpaceNormal)};
+    Simulation::Event contact{.first = Converter::fromJoltBody(first.GetID()), .second = Converter::fromJoltBody(second.GetID()), .normal = Converter::fromJolt(manifold.mWorldSpaceNormal)};
     const auto count = static_cast<JPH::uint>(std::min<std::size_t>(manifold.mRelativeContactPointsOn1.size(), ContactEvent3D::kMaxPoints));
     for (JPH::uint index = 0; index < count; ++index) {
         const JPH::RVec3 onFirst = manifold.GetWorldSpaceContactPointOn1(index);
@@ -152,8 +152,8 @@ void ContactRecorder3D::checkWokenPairs(const JPH::BodyLockInterfaceNoLock& bodi
 std::uint64_t ContactRecorder3D::findDeadline(std::uint64_t key) const {
     std::uint64_t deadline = 0;
     for (const JPH::BodyID body : {firstOf(key), secondOf(key)}) {
-        const auto found = std::ranges::lower_bound(woken, body.GetIndexAndSequenceNumber(), {}, &Wake::body);
-        if (found != woken.end() && found->body == body.GetIndexAndSequenceNumber()) {
+        const auto found = std::ranges::lower_bound(woken, Converter::fromJoltBody(body), {}, &Wake::body);
+        if (found != woken.end() && found->body == Converter::fromJoltBody(body)) {
             deadline = deadline == 0 ? found->deadline : std::min(deadline, found->deadline);
         }
     }
@@ -166,8 +166,8 @@ void ContactRecorder3D::beginStep() noexcept {
 }
 
 JPH::ValidateResult ContactRecorder3D::OnContactValidate(const JPH::Body& first, const JPH::Body& second, JPH::RVec3Arg, const JPH::CollideShapeResult&) {
-    const Simulation::BodyId firstId = first.GetID().GetIndexAndSequenceNumber();
-    const Simulation::BodyId secondId = second.GetID().GetIndexAndSequenceNumber();
+    const Simulation::BodyId firstId = Converter::fromJoltBody(first.GetID());
+    const Simulation::BodyId secondId = Converter::fromJoltBody(second.GetID());
     const bool refused = joined.isJoined(firstId, secondId) || (handler != nullptr && !handler->validate(firstId, secondId));
     return refused ? JPH::ValidateResult::RejectAllContactsForThisBodyPair : JPH::ValidateResult::AcceptAllContactsForThisBodyPair;
 }
@@ -191,8 +191,8 @@ void ContactRecorder3D::OnContactAdded(const JPH::Body& first, const JPH::Body& 
         return;
     }
 
-    contact.first = first.GetID().GetIndexAndSequenceNumber();
-    contact.second = second.GetID().GetIndexAndSequenceNumber();
+    contact.first = Converter::fromJoltBody(first.GetID());
+    contact.second = Converter::fromJoltBody(second.GetID());
     if (sensor && !first.IsSensor()) {
         std::swap(contact.first, contact.second);
     }
@@ -279,11 +279,11 @@ void ContactRecorder3D::OnBodyActivated(const JPH::BodyID& body, JPH::uint64 use
     const std::scoped_lock lock(mutex);
     // A body that wakes in a step or between steps is awake for the whole next step.
     if (asleepPairs[body.GetIndex()] > 0) {
-        woken.push_back({.body = body.GetIndexAndSequenceNumber(), .deadline = step + 1});
+        woken.push_back({.body = Converter::fromJoltBody(body), .deadline = step + 1});
     }
 
     if (BodyEvents3D::get(userData).sleep) {
-        pending.push_back({.event = {.kind = Kind::Wake, .first = body.GetIndexAndSequenceNumber()}});
+        pending.push_back({.event = {.kind = Kind::Wake, .first = Converter::fromJoltBody(body)}});
     }
 }
 
@@ -293,7 +293,7 @@ void ContactRecorder3D::OnBodyDeactivated(const JPH::BodyID& body, JPH::uint64 u
     }
 
     const std::scoped_lock lock(mutex);
-    pending.push_back({.event = {.kind = Kind::Sleep, .first = body.GetIndexAndSequenceNumber()}});
+    pending.push_back({.event = {.kind = Kind::Sleep, .first = Converter::fromJoltBody(body)}});
 }
 
 // The threads of a step record in any order, so the events take the order of their kinds and bodies, which the same steps repeat.
@@ -335,7 +335,7 @@ void ContactRecorder3D::endStep(const JPH::PhysicsSystem& system) {
 
 void ContactRecorder3D::removeBody(Simulation::BodyId id) {
     const std::scoped_lock lock(mutex);
-    const JPH::BodyID body(id);
+    const JPH::BodyID body = Converter::toJoltBody(id);
     if (asleepPairs[body.GetIndex()] == 0) {
         return;
     }

@@ -34,6 +34,8 @@ class NodeTree3D;
 
 namespace haylen::physics3d {
 class TreeWorlds3D;
+class Backends3DService;
+class Worlds3DService;
 class BodyComponent3D;
 class VehicleComponent3D;
 class VehicleWheelComponent3D;
@@ -41,7 +43,7 @@ class VehicleWheelComponent3D;
 
 namespace haylen::physics3d {
 
-// Holds the backends of 3D physics, to which the built-in plugin `haylen.physics3d.jolt` adds `jolt`, the selected one unless a plugin selects another, and the settings that the `physics3d` section of `haylen.json` gives every world. A plugin adds its own backend through `getBackends` in its `start`, which runs after this one, and selects it there. It registers the `body3d`, `vehicle3d` and `vehicleWheel3d` component types of 3D nodes, which build in the physics world of the world of their tree. It keeps the physics world of each `nodes::World` that asks for one. It draws the bodies and joints of every physics world it made for the `physics3d` debug drawing in every view of 3D, which it adds to `haylen.debug.Drawings` while that service runs.
+// Holds the backends of 3D physics, to which the built-in plugin `haylen.physics3d.jolt` adds `jolt`, the selected one unless a plugin selects another or the key `backend` of the `physics3d` section of `haylen.json` chooses one by its name, and the settings that the section gives every world. A plugin adds its own backend through `getBackends` in its `start`, which runs after this one, and selects it there, or through the service `haylen.physics3d.Backends3D` of the plugin contract, which this plugin provides with `haylen.physics3d.Worlds3D`, which hands plugins the worlds it makes with their step hooks. It registers the `body3d`, `vehicle3d` and `vehicleWheel3d` component types of 3D nodes, which build in the physics world of the world of their tree. It keeps the physics world of each `nodes::World` that asks for one. It draws the bodies and joints of every physics world it made for the `physics3d` debug drawing in every view of 3D, which it adds to `haylen.debug.Drawings` while that service runs.
 class Physics3DPlugin final : public core::Plugin, public debug::DrawerProvider {
   public:
     // Worlds step on at most this many threads unless their settings ask for more.
@@ -121,11 +123,16 @@ class Physics3DPlugin final : public core::Plugin, public debug::DrawerProvider 
     // Whether a world has awake bodies, which move at its next step.
     [[nodiscard]] bool isMoving() const;
 
+    // Chooses the backend that `physics3d.backend` of `haylen.json` names. Throws `std::invalid_argument` for a value that is no name.
+    void readBackend(const core::Json& section);
+
     // Worlds draw in the views of 3D, whose units are meters.
     void draw(debug::DebugDrawClient target) override;
 
     core::Engine* running = nullptr;
     BackendRegistry backends;
+    std::unique_ptr<Worlds3DService> worldsService;
+    std::unique_ptr<Backends3DService> backendsService;
     WorldSettings defaults;
     CollisionCategories categories;
     core::LiveObjects<World> worlds;

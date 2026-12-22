@@ -1,0 +1,42 @@
+#pragma once
+
+#include <memory>
+#include <string>
+#include <string_view>
+
+#include "haylen/3d/physics/Backend.hpp"
+#include "haylen/3d/physics/Backend3DClient.hpp"
+#include "haylen/3d/physics/Simulation.hpp"
+#include "haylen/3d/physics/WorldSettings.hpp"
+
+namespace haylen::core {
+class JobSystem;
+}
+
+namespace haylen::physics3d {
+
+// A backend that a plugin adds through `haylen.physics3d.Backends3D`, whose simulations reach the plugin through `haylen.physics3d.Simulation3D` and whose shapes keep the settings the engine made them of.
+class ContractBackend3D final : public Backend {
+  public:
+    // Throws `std::invalid_argument` for a backend without a name.
+    explicit ContractBackend3D(Backend3DClient backend);
+
+    [[nodiscard]] Backend3DClient getClient() const noexcept {
+        return client;
+    }
+
+    [[nodiscard]] std::string_view getName() const noexcept override;
+
+    // The plugin runs the simulation on the jobs of the engine through `haylen.core.Jobs`, so the job system of the world does not cross. A plugin that answers `invalid` throws `std::invalid_argument`.
+    [[nodiscard]] std::unique_ptr<Simulation> createSimulation(const WorldSettings& settings, core::JobSystem* jobs) override;
+
+  protected:
+    [[nodiscard]] std::shared_ptr<const CollisionShape3D> buildShape(const CollisionShape3D::Settings& settings) const override;
+    [[nodiscard]] std::shared_ptr<const SoftBodyShape3D> buildSoftBodyShape(const SoftBodyShape3D::Settings& settings) const override;
+
+  private:
+    Backend3DClient client;
+    std::string name;
+};
+
+} // namespace haylen::physics3d

@@ -1469,6 +1469,7 @@ haylen_add_plugin(haylen.physics3d CLASS haylen::physics3d::Physics3DPlugin HEAD
     src/3d/physics/ArticulationSolver3D.cpp
     src/3d/physics/Backend.cpp
     src/3d/physics/BackendRegistry.cpp
+    src/3d/physics/Backends3DService.cpp
     src/3d/physics/Boat3D.cpp
     src/3d/physics/Body.cpp
     src/3d/physics/BodyComponent3D.cpp
@@ -1482,6 +1483,16 @@ haylen_add_plugin(haylen.physics3d CLASS haylen::physics3d::Physics3DPlugin HEAD
     src/3d/physics/ComponentValues3D.cpp
     src/3d/physics/ContactListener3D.cpp
     src/3d/physics/ContactRules3D.cpp
+    src/3d/physics/ContractBackend3D.cpp
+    src/3d/physics/ContractCharacterMotion3D.cpp
+    src/3d/physics/ContractContactFilter3D.cpp
+    src/3d/physics/ContractRigidCharacterMotion3D.cpp
+    src/3d/physics/ContractShape3D.cpp
+    src/3d/physics/ContractSimulation3D.cpp
+    src/3d/physics/ContractSoftBodyShape3D.cpp
+    src/3d/physics/ContractTrackedVehicleMotion3D.cpp
+    src/3d/physics/ContractTypes3D.cpp
+    src/3d/physics/ContractWheeledVehicleMotion3D.cpp
     src/3d/physics/Explosion3D.cpp
     src/3d/physics/ForceField3D.cpp
     src/3d/physics/Fracture3D.cpp
@@ -1493,6 +1504,15 @@ haylen_add_plugin(haylen.physics3d CLASS haylen::physics3d::Physics3DPlugin HEAD
     src/3d/physics/Hearing3D.cpp
     src/3d/physics/Joint.cpp
     src/3d/physics/JointValidator.cpp
+    src/3d/physics/LentBackend3D.cpp
+    src/3d/physics/LentCharacterMotion3D.cpp
+    src/3d/physics/LentContactFilter3D.cpp
+    src/3d/physics/LentRigidCharacterMotion3D.cpp
+    src/3d/physics/LentShape3D.cpp
+    src/3d/physics/LentSimulation3D.cpp
+    src/3d/physics/LentSoftBodyShape3D.cpp
+    src/3d/physics/LentTrackedVehicleMotion3D.cpp
+    src/3d/physics/LentWheeledVehicleMotion3D.cpp
     src/3d/physics/Physics3DPlugin.cpp
     src/3d/physics/PortableState3D.cpp
     src/3d/physics/PortableStateError3D.cpp
@@ -1518,6 +1538,7 @@ haylen_add_plugin(haylen.physics3d CLASS haylen::physics3d::Physics3DPlugin HEAD
     src/3d/physics/WheeledVehicle3D.cpp
     src/3d/physics/World.cpp
     src/3d/physics/WorldPart3D.cpp
+    src/3d/physics/Worlds3DService.cpp
     src/3d/physics/WorldSettings.cpp
     src/3d/physics/WorldSlots.cpp
 )

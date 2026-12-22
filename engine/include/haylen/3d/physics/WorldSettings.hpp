@@ -39,7 +39,10 @@ struct WorldSettings {
     // The keys of the settings, as `haylen.json` and the options of a world name them.
     static constexpr std::array<std::string_view, 17> kKeys{"gravity", "collisionSteps", "velocitySteps", "positionSteps", "sleepEnabled", "timeBeforeSleep", "sleepVelocity", "speculativeContactDistance", "penetrationSlop", "restitutionThreshold", "hitThreshold", "maxBodies", "maxBodyPairs", "maxContactConstraints", "threads", "interpolate", "enhancedInternalEdgeRemoval"};
 
-    // Reads the `physics3d` section of `haylen.json` over these settings and checks them, leaving its `categories` to `CollisionCategories`. Throws `std::invalid_argument` with a sentence that names the key as `haylen.json` writes it, such as `physics3d.velocitySteps`.
+    // The key of the backend in the `physics3d` section of `haylen.json`, which the plugin `haylen.physics3d` reads and the settings leave to it.
+    static constexpr std::string_view kBackendKey = "backend";
+
+    // Reads the `physics3d` section of `haylen.json` over these settings and checks them, leaving its `categories` to `CollisionCategories` and its `backend` to the plugin. Throws `std::invalid_argument` with a sentence that names the key as `haylen.json` writes it, such as `physics3d.velocitySteps`.
     void readSection(const core::Json& section);
 
     // Throws `std::invalid_argument` for a value out of its range, with a sentence that names the setting with the prefix and the place, such as `physics3d.` and ` in "haylen.json"`, or neither.

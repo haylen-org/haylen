@@ -68,7 +68,7 @@ float Sight3D::getReach() const noexcept {
     return options.loseRange.value_or(options.range);
 }
 
-bool Sight3D::wasVisible(std::uint32_t id) const noexcept {
+bool Sight3D::wasVisible(std::uint64_t id) const noexcept {
     return std::ranges::binary_search(visibleIds, id);
 }
 

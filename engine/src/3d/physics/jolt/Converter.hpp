@@ -3,6 +3,9 @@
 #include <Jolt/Jolt.h>
 
 #include <Jolt/Geometry/AABox.h>
+#include <Jolt/Physics/Body/BodyID.h>
+
+#include <cstdint>
 
 #include "haylen/math/Box3D.hpp"
 #include "haylen/math/Mat4.hpp"
@@ -35,6 +38,14 @@ class Converter final {
     }
     [[nodiscard]] static math::Box3D fromJolt(const JPH::AABox& value) noexcept {
         return {fromJolt(value.mMin), fromJolt(value.mMax)};
+    }
+
+    // The id of a body of the engine is the id of its body of Jolt plus one, so no id of a body is 0, as no handle of the plugin contract is.
+    [[nodiscard]] static std::uint64_t fromJoltBody(const JPH::BodyID& value) noexcept {
+        return std::uint64_t{value.GetIndexAndSequenceNumber()} + 1;
+    }
+    [[nodiscard]] static JPH::BodyID toJoltBody(std::uint64_t id) noexcept {
+        return JPH::BodyID(static_cast<JPH::uint32>(id - 1));
     }
 };
 

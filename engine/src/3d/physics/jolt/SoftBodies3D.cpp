@@ -32,7 +32,7 @@ std::optional<SoftBodies3D::SoftBodyId> SoftBodies3D::add(const SoftBody3D::Opti
         return std::nullopt;
     }
 
-    const SoftBodyId id = body->GetID().GetIndexAndSequenceNumber();
+    const SoftBodyId id = Converter::fromJoltBody(body->GetID());
     const std::size_t slot = body->GetID().GetIndex();
     if (slot >= records.size()) {
         records.resize(slot + 1);
@@ -58,7 +58,7 @@ std::optional<SoftBodies3D::SoftBodyId> SoftBodies3D::add(const SoftBody3D::Opti
 
 void SoftBodies3D::destroy(SoftBodyId id) {
     JPH::BodyInterface& interface = system.GetBodyInterfaceNoLock();
-    const JPH::BodyID body(id);
+    const JPH::BodyID body = Converter::toJoltBody(id);
     interface.RemoveBody(body);
     interface.DestroyBody(body);
     getRecord(id) = {};
@@ -66,7 +66,7 @@ void SoftBodies3D::destroy(SoftBodyId id) {
 }
 
 bool SoftBodies3D::isValid(SoftBodyId id) const noexcept {
-    const JPH::Body* body = system.GetBodyLockInterfaceNoLock().TryGetBody(JPH::BodyID(id));
+    const JPH::Body* body = system.GetBodyLockInterfaceNoLock().TryGetBody(Converter::toJoltBody(id));
     return body != nullptr && body->IsSoftBody();
 }
 
@@ -75,14 +75,14 @@ std::size_t SoftBodies3D::countActiveVertices() const {
     const JPH::BodyID* ids = system.GetActiveBodiesUnsafe(JPH::EBodyType::SoftBody);
     std::size_t vertices = 0;
     for (JPH::uint index = 0; index < active; ++index) {
-        vertices += getMotion(ids[index].GetIndexAndSequenceNumber()).GetVertices().size();
+        vertices += getMotion(Converter::fromJoltBody(ids[index])).GetVertices().size();
     }
 
     return vertices;
 }
 
 JPH::Body& SoftBodies3D::getBody(SoftBodyId id) const {
-    return *system.GetBodyLockInterfaceNoLock().TryGetBody(JPH::BodyID(id));
+    return *system.GetBodyLockInterfaceNoLock().TryGetBody(Converter::toJoltBody(id));
 }
 
 JPH::SoftBodyMotionProperties& SoftBodies3D::getMotion(SoftBodyId id) const {
@@ -90,15 +90,15 @@ JPH::SoftBodyMotionProperties& SoftBodies3D::getMotion(SoftBodyId id) const {
 }
 
 SoftBodies3D::Record& SoftBodies3D::getRecord(SoftBodyId id) {
-    return records[JPH::BodyID(id).GetIndex()];
+    return records[Converter::toJoltBody(id).GetIndex()];
 }
 
 const SoftBodies3D::Record& SoftBodies3D::getRecord(SoftBodyId id) const {
-    return records[JPH::BodyID(id).GetIndex()];
+    return records[Converter::toJoltBody(id).GetIndex()];
 }
 
 void SoftBodies3D::wake(SoftBodyId id) {
-    system.GetBodyInterfaceNoLock().ActivateBody(JPH::BodyID(id));
+    system.GetBodyInterfaceNoLock().ActivateBody(Converter::toJoltBody(id));
 }
 
 std::shared_ptr<const physics3d::SoftBodyShape3D> SoftBodies3D::getShape(SoftBodyId id) const {
@@ -116,11 +116,11 @@ bool SoftBodies3D::isAwake(SoftBodyId id) const {
 void SoftBodies3D::setAwake(SoftBodyId id, bool value) {
     JPH::BodyInterface& interface = system.GetBodyInterfaceNoLock();
     if (value) {
-        interface.ActivateBody(JPH::BodyID(id));
+        interface.ActivateBody(Converter::toJoltBody(id));
         return;
     }
 
-    interface.DeactivateBody(JPH::BodyID(id));
+    interface.DeactivateBody(Converter::toJoltBody(id));
 }
 
 int SoftBodies3D::getIterations(SoftBodyId id) const {
@@ -195,7 +195,7 @@ CollisionFilter SoftBodies3D::getFilter(SoftBodyId id) const {
 
 void SoftBodies3D::setFilter(SoftBodyId id, const CollisionFilter& value) {
     getRecord(id).filter = value;
-    system.GetBodyInterfaceNoLock().SetObjectLayer(JPH::BodyID(id), layers.getLayer(value, Layers::Part::Soft));
+    system.GetBodyInterfaceNoLock().SetObjectLayer(Converter::toJoltBody(id), layers.getLayer(value, Layers::Part::Soft));
     wake(id);
 }
 

@@ -10,24 +10,35 @@
 
 namespace haylen::physics3d {
 
-// The backends that can simulate the 3D worlds of the app by name, and the one that new worlds take. The first backend added is the selected one until `select` names another.
+// The backends that can simulate the 3D worlds of the app by name, and the one that new worlds take: the backend that `choose` or `select` names, or the first backend added while none is named.
 class BackendRegistry final {
   public:
     // Throws `std::invalid_argument` when a backend of the same name is registered already.
     void add(std::unique_ptr<Backend> backend);
 
+    // Names the backend that new worlds take once it is added, such as the one that `physics3d.backend` of `haylen.json` names before the plugin that adds it starts.
+    void choose(std::string name);
+
     // Throws `std::invalid_argument` with the names of the registered backends when none has the name.
     void select(std::string_view name);
+
+    // Removes the backend of the name, which the worlds that it simulates must not outlive. A removed backend that new worlds took stays named, so they take no other backend in its place. Throws `std::invalid_argument` with the names of the registered backends when none has the name.
+    void remove(std::string_view name);
+
     [[nodiscard]] Backend& get(std::string_view name) const;
 
-    // Throws `std::logic_error` when no backend is registered.
+    // Throws `std::logic_error` when no backend is registered, and `std::invalid_argument` with the names of the registered backends when the named one is not among them.
     [[nodiscard]] Backend& getSelected() const;
 
     [[nodiscard]] bool contains(std::string_view name) const;
     [[nodiscard]] std::vector<std::string> getNames() const;
 
   private:
+    // The names of the registered backends in quotes, joined by commas.
+    [[nodiscard]] std::string listNames() const;
+
     std::map<std::string, std::unique_ptr<Backend>, std::less<>> backends;
+    std::string chosen;
     Backend* selected = nullptr;
 };
 

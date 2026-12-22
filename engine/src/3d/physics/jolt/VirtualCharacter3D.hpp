@@ -35,7 +35,7 @@ class VirtualCharacter3D final : public CharacterMotion3D {
     [[nodiscard]] CharacterGround3D::Found getGround() const override;
     [[nodiscard]] bool setShape(const std::shared_ptr<const physics3d::CollisionShape3D>& value) override;
     void configure(const Character3D::Options& value) override;
-    [[nodiscard]] std::optional<std::uint32_t> getBodyId() const override;
+    [[nodiscard]] std::optional<std::uint64_t> getBodyId() const override;
 
     // Writes where the character stands, how it turns and how it moves, and takes them back from a saved state with its contacts found again there.
     void saveState(JPH::StreamOut& stream) const;
