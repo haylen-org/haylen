@@ -24,9 +24,6 @@ class ContractLayer final : public Layer {
     [[nodiscard]] bool isAnimating() const override;
 
   private:
-    [[nodiscard]] static LayerClient::PointerPhase toPhase(PointerEvent::Kind kind) noexcept;
-    [[nodiscard]] static std::uint32_t toModifiers(const input::KeyModifiers& modifiers) noexcept;
-
     LayerClient client;
     int order;
     Context& context;

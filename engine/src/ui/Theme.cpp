@@ -883,6 +883,40 @@ bool Theme::isSameImage(const std::optional<Image>& first, const std::optional<I
 }
 
 // A token whose value differs is marked, and so is a kind whose component style or one of whose variants reads from a different table, compared by the tables they were read from.
+Theme::KindStyles Theme::KindStyles::fromJson(const core::Json& styles, std::string_view kind) {
+    KindStyles read;
+    if (styles.is_null()) {
+        return read;
+    }
+
+    const std::string name(kind);
+    if (!styles.is_object()) {
+        throw std::invalid_argument("The styles of the component kind \"" + name + "\" must be an object with its \"style\" and its \"variants\".");
+    }
+
+    for (const auto& [key, value] : styles.items()) {
+        if (key == "style") {
+            read.style = std::make_shared<const ComponentStyle>(ComponentStyle::fromJson(value, name + ".style"));
+        } else if (key == "variants") {
+            readVariants(value, name, read);
+        } else {
+            throw std::invalid_argument("The styles of the component kind \"" + name + "\" take \"style\" and \"variants\", not \"" + key + "\".");
+        }
+    }
+
+    return read;
+}
+
+void Theme::KindStyles::readVariants(const core::Json& variants, const std::string& kind, KindStyles& read) {
+    if (!variants.is_object()) {
+        throw std::invalid_argument("The \"variants\" of the component kind \"" + kind + "\" must map the name of each variant to its style, such as \"{primary = {background = 'accent'}}\".");
+    }
+
+    for (const auto& [variant, value] : variants.items()) {
+        read.variants.insert_or_assign(variant, std::make_shared<const ComponentStyle>(ComponentStyle::fromJson(value, kind + ".variants." + variant)));
+    }
+}
+
 Theme::Changes Theme::compare(const Theme& from, const Theme& to) {
     Changes changes;
     for (std::size_t index = 0; index < kColorCount; ++index) {

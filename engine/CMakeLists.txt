@@ -982,6 +982,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/ContractAccessibility.cpp
   src/ui/ContractLanguageProvider.cpp
   src/ui/ContractComponent.cpp
+  src/ui/ContractChildren.cpp
+  src/ui/ContractInput.cpp
   src/ui/ContractLayer.cpp
   src/ui/ContractPainter.cpp
   src/ui/DisplayList.cpp

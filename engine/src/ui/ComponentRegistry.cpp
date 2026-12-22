@@ -42,12 +42,30 @@ const std::string& ComponentRegistry::checkName(const std::string& kind) {
     return kind;
 }
 
+// A replacement whose connection ended gives the name back to the built-in kind, which another kind may then replace.
+const std::string& ComponentRegistry::checkReplaced(const std::string& kind) {
+    const auto builtIn = kinds.find(kind);
+    if (builtIn == kinds.end() || builtIn->second.added != nullptr) {
+        throw std::invalid_argument("The component kind \"" + kind + "\" replaces a built-in kind, but no built-in kind has that name.");
+    }
+
+    const auto found = replacements.find(kind);
+    if (found != replacements.end() && !found->second.isLive()) {
+        replacements.erase(found);
+    } else if (found != replacements.end()) {
+        throw std::invalid_argument("The built-in component kind \"" + kind + "\" is already replaced by another kind.");
+    }
+
+    return kind;
+}
+
 core::Connection ComponentRegistry::add(std::string kind, Kind description, core::Lifetime lifetime) {
     if (description.type == nullptr || !description.create) {
         throw std::invalid_argument("The component kind \"" + kind + "\" needs the registered type of its properties and the function that makes its nodes.");
     }
 
-    auto descriptor = std::make_shared<KindDescriptor>(checkName(kind), common.get());
+    const std::string& name = description.replaces ? checkReplaced(kind) : checkName(kind);
+    auto descriptor = std::make_shared<KindDescriptor>(name, common.get());
     descriptor->type = description.type;
     descriptor->parts = common->parts;
     descriptor->parts.insert(descriptor->parts.end(), description.parts.begin(), description.parts.end());
@@ -79,7 +97,8 @@ core::Connection ComponentRegistry::add(std::string kind, Kind description, core
 
     auto added = std::make_shared<Added>();
     added->owner = std::move(lifetime);
-    kinds.emplace(std::move(kind), Entry{.descriptor = std::move(descriptor), .create = std::move(description.create), .added = added});
+    std::map<std::string, Entry, std::less<>>& entries = description.replaces ? replacements : kinds;
+    entries.emplace(std::move(kind), Entry{.descriptor = std::move(descriptor), .create = std::move(description.create), .added = added});
     return core::Connection(added);
 }
 
@@ -157,6 +176,11 @@ core::Variant ComponentRegistry::readValue(const core::TypeDescriptor::Property&
 }
 
 const ComponentRegistry::Entry* ComponentRegistry::findLive(std::string_view kind) const {
+    const auto replaced = replacements.find(kind);
+    if (replaced != replacements.end() && replaced->second.isLive()) {
+        return &replaced->second;
+    }
+
     const auto found = kinds.find(kind);
     if (found == kinds.end() || !found->second.isLive()) {
         return nullptr;
@@ -197,11 +221,13 @@ const KindDescriptor* ComponentRegistry::findKind(std::string_view kind) const {
 }
 
 void ComponentRegistry::changeTheme(const Theme::Changes& changes, std::uint64_t revision) {
-    for (const auto& [name, entry] : kinds) {
-        KindDescriptor::ThemeUse& use = entry.descriptor->getThemeUse();
-        const bool styled = std::ranges::find(changes.kinds, name) != changes.kinds.end();
-        if (styled || use.reads.intersects(changes.tokens)) {
-            use.revision = revision;
+    for (const auto* entries : {&kinds, &replacements}) {
+        for (const auto& [name, entry] : *entries) {
+            KindDescriptor::ThemeUse& use = entry.descriptor->getThemeUse();
+            const bool styled = std::ranges::find(changes.kinds, name) != changes.kinds.end();
+            if (styled || use.reads.intersects(changes.tokens)) {
+                use.revision = revision;
+            }
         }
     }
 }

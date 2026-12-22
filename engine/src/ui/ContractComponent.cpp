@@ -1,30 +1,114 @@
 #include "ui/ContractComponent.hpp"
 
+#include <bit>
+#include <utility>
+
+#include "haylen/core/ContractError.hpp"
+#include "haylen/core/EnumNames.hpp"
+#include "haylen/ui/InteractionState.hpp"
+#include "haylen/ui/NodeState.hpp"
 #include "haylen/ui/paint/PaintContext.hpp"
+#include "ui/ContractAccessibility.hpp"
+#include "ui/ContractChildren.hpp"
+#include "ui/ContractInput.hpp"
 #include "ui/ContractPainter.hpp"
 
 namespace haylen::ui {
 
 ContractComponent::~ContractComponent() {
-    kind.destroy(object);
+    kind.component.destroy(object);
+}
+
+// A node of a control takes the pointers that land on it, as every control does.
+PointerCoverage ContractComponent::getPointerCoverage() const noexcept {
+    return kind.control.isPresent() ? PointerCoverage::Take : Component::getPointerCoverage();
+}
+
+void ContractComponent::handlePointer(InputContext&, const PointerEvent& event) {
+    if (kind.control.isPresent()) {
+        kind.control.handlePointer(object, ContractInput::toPointer(event));
+    }
+}
+
+bool ContractComponent::handleKey(InputContext&, const KeyEvent& event) {
+    return kind.control.isPresent() && kind.control.handleKey(object, ContractInput::toKey(event));
+}
+
+bool ContractComponent::handleAction(InputContext&, const ActionEvent& event) {
+    return kind.control.isPresent() && kind.control.handleAction(object, ContractInput::toAction(event));
+}
+
+bool ContractComponent::describeAccessibility(Context&, platform::AccessibilityElement& element) const {
+    if (!kind.control.isPresent()) {
+        return false;
+    }
+
+    Description description(element);
+    return kind.control.describe(object, description.getClient());
 }
 
 // A side that the layout leaves open reaches the kind as a negative length, as the contract describes.
-math::Vec2 ContractComponent::measureContent(LayoutContext&, const Constraints& constraints) {
+math::Vec2 ContractComponent::measureContent(LayoutContext& layout, const Constraints& constraints) {
     const float width = constraints.isWidthBounded() ? constraints.getAvailableWidth() : -1.0F;
     const float height = constraints.isHeightBounded() ? constraints.getAvailableHeight() : -1.0F;
-    return kind.measure(object, {width, height});
+    placed.assign(getChildren().size(), false);
+    ContractChildren children(getChildren(), layout, placed);
+    return kind.component.measure(object, {width, height}, children.getClient());
 }
 
-void ContractComponent::arrangeContent(LayoutContext&, const math::Rect2D& content) {
-    kind.arrange(object, content);
+// A child that the kind leaves where it was lies over the whole content.
+void ContractComponent::arrangeContent(LayoutContext& layout, const math::Rect2D& content) {
+    placed.assign(getChildren().size(), false);
+    ContractChildren children(getChildren(), layout, placed);
+    kind.component.arrange(object, content, children.getClient());
+    for (std::size_t index = 0; index < placed.size(); ++index) {
+        if (!placed[index]) {
+            getChildren()[index]->arrange(layout, content);
+        }
+    }
 }
 
-void ContractComponent::render(Context&, const math::Rect2D&) {}
+// The states that the control decides join those that the UI sets for the frame, so the styles of the parts follow them.
+void ContractComponent::render(Context&, const math::Rect2D&) {
+    static_assert(InteractionState::kStateCount == core::EnumNames<NodeState>::kNames.size(), "The states of the contract are the states of the nodes of the UI, in their order.");
+    if (!kind.control.isPresent()) {
+        return;
+    }
+
+    std::uint32_t states = kind.control.getStates(object);
+    if ((states >> InteractionState::kStateCount) != 0U) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "A kind of node of a plugin reported a state that the UI does not know.");
+    }
+
+    while (states != 0U) {
+        const auto state = static_cast<unsigned>(std::countr_zero(states));
+        states &= states - 1U;
+        addInteraction(static_cast<InteractionState::State>(state));
+    }
+}
 
 void ContractComponent::paint(PaintContext& paintContext, Painter& painter) {
     ContractPainter drawing(painter, paintContext.getContext());
-    kind.paint(object, drawing.getClient(), paintContext.getContent());
+    kind.component.paint(object, drawing.getClient(), paintContext.getContent());
+}
+
+// The element of the node keeps the id, the parent and the place that the UI gave it.
+void ContractComponent::Description::add(const platform::AccessibilityClient::Element& described) {
+    if (std::exchange(added, true)) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "A kind of node of a plugin describes each node with one element.");
+    }
+
+    const std::uint64_t id = element.id;
+    const std::uint64_t parent = element.parent;
+    const math::Rect2D bounds = element.bounds;
+    const math::Rect2D box = element.box;
+    const math::Vec2 offset = element.offset;
+    ContractAccessibility::read(described, element);
+    element.id = id;
+    element.parent = parent;
+    element.bounds = bounds;
+    element.box = box;
+    element.offset = offset;
 }
 
 } // namespace haylen::ui

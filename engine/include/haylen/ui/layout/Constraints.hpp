@@ -36,6 +36,9 @@ class Constraints final {
     [[nodiscard]] static Constraints exactly(math::Vec2 size) noexcept;
     [[nodiscard]] static Constraints atMost(math::Vec2 size) noexcept;
 
+    // At most each side of a room, where a negative side leaves that side open, as the kinds of plugins give a room through the contract.
+    [[nodiscard]] static Constraints fromRoom(math::Vec2 room) noexcept;
+
     [[nodiscard]] Mode getWidthMode() const noexcept {
         return width.mode;
     }

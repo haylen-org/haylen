@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `7b71beb01a348201e67e0b357f2d30ae3a19a1c376d7e30418c11cca61fb3a62`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `911468d7c122e235bc203e53d9367d5226c5525c3abbb66ee214a28d4307d821`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -41,15 +42,20 @@ class ComponentKindsProvider {
         return {};
     }
 
-    [[nodiscard]] virtual HaylenHandle add(std::string_view kind, std::uint32_t type, ComponentKindClient component, HaylenOwner owner) = 0;
+    [[nodiscard]] virtual HaylenHandle add(std::string_view kind, const ComponentKindsClient::Description& description, ComponentKindClient component, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle component) = 0;
 
   protected:
     ComponentKindsProvider() = default;
 
   private:
-    static HaylenResult addEntry(void* self, HaylenString kind, uint32_t type, HaylenObject component, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ComponentKindsClient::kName, "add", {}}, [&] { *result = static_cast<ComponentKindsProvider*>(self)->add(haylen::core::ContractValues::fromC(kind), type, ComponentKindClient(component), owner); });
+    static HaylenResult addEntry(void* self, HaylenString kind, const HaylenUiComponentKindsDescription* description, HaylenObject component, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ComponentKindsClient::kName, "add", {{description == nullptr ? nullptr : &description->header, HAYLEN_UI_COMPONENT_KINDS_DESCRIPTION_TYPE, "haylen.ui.ComponentKinds.Description"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(description->header.next, static_cast<ComponentKindsProvider*>(self)->getKnownChains(), ComponentKindsClient::kName, "add");
+            *result = static_cast<ComponentKindsProvider*>(self)->add(haylen::core::ContractValues::fromC(kind), ComponentKindsClient::Description::fromC(*description), ComponentKindClient(component), owner);
+        });
+        // clang-format on
     }
 
     static HaylenResult removeEntry(void* self, HaylenHandle component, HaylenError* error) noexcept {

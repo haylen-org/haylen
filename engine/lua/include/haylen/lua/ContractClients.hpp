@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ccf6c68088a03ae3ea8950c40e6ef02293f2a46d8c59289af0c2f053ce4aec19`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0241748d2979c58161955b073d5d9645e819f4c8915a80b011f01a92f35c9724`.
 #pragma once
 
 #include <array>
@@ -141,6 +141,8 @@
 #include "haylen/lua/ui/AccessibilityElementsClientBinding.hpp"
 #include "haylen/lua/ui/AccessibilityProviderClientBinding.hpp"
 #include "haylen/lua/ui/AccessibilityProvidersClientBinding.hpp"
+#include "haylen/lua/ui/ComponentChildrenClientBinding.hpp"
+#include "haylen/lua/ui/ComponentControlClientBinding.hpp"
 #include "haylen/lua/ui/ComponentKindClientBinding.hpp"
 #include "haylen/lua/ui/ComponentKindsClientBinding.hpp"
 #include "haylen/lua/ui/GuisClientBinding.hpp"
@@ -314,6 +316,8 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::ui::LanguageProvidersClientBinding::kMetatable, haylen::lua::ui::LanguageProvidersClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::ui::PainterClientBinding::kMetatable, haylen::lua::ui::PainterClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::ui::ComponentKindClientBinding::kMetatable, haylen::lua::ui::ComponentKindClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::ui::ComponentChildrenClientBinding::kMetatable, haylen::lua::ui::ComponentChildrenClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::ui::ComponentControlClientBinding::kMetatable, haylen::lua::ui::ComponentControlClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::ui::LayerClientBinding::kMetatable, haylen::lua::ui::LayerClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::ui::AccessibilityElementsClientBinding::kMetatable, haylen::lua::ui::AccessibilityElementsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::ui::AccessibilityProviderClientBinding::kMetatable, haylen::lua::ui::AccessibilityProviderClientBinding::getMethods());
@@ -448,7 +452,7 @@ class ContractClients final {
     static constexpr std::array<std::string_view, 3> kScenesSceneTypes{"name", "type", "owner"};
     static constexpr std::array<std::string_view, 3> kStorageSettingsSections{"key", "section", "owner"};
     static constexpr std::array<std::string_view, 3> kTweensEasings{"name", "easing", "owner"};
-    static constexpr std::array<std::string_view, 4> kUiComponentKinds{"kind", "type", "component", "owner"};
+    static constexpr std::array<std::string_view, 4> kUiComponentKinds{"kind", "description", "component", "owner"};
     static constexpr std::array<std::string_view, 3> kUiLayers{"layer", "order", "owner"};
     static constexpr std::array<std::string_view, 3> kUiAccessibilityProviders{"label", "provider", "owner"};
     static constexpr std::array<std::string_view, 3> kUiTextInputSessions{"field", "session", "owner"};

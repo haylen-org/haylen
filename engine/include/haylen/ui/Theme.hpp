@@ -669,6 +669,12 @@ class Theme final {
     struct KindStyles {
         std::shared_ptr<const ComponentStyle> style;
         std::map<std::string, std::shared_ptr<const ComponentStyle>, std::less<>> variants;
+
+        // Reads the styles that a kind added while the app runs brings: nothing, or an object with the `style` of the kind and its `variants` by name, in the form of the component styles of a theme. Throws `std::invalid_argument` for any other value.
+        [[nodiscard]] static KindStyles fromJson(const core::Json& styles, std::string_view kind);
+
+      private:
+        static void readVariants(const core::Json& variants, const std::string& kind, KindStyles& read);
     };
 
     // The styles of the kinds by their names, and the styles of the classes.

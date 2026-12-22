@@ -19,13 +19,89 @@
           "documentation": "Inside the area of a node of another GUI, such as the middle between the bars of an app, where only the navigation mounts the GUI of a screen."
         }
       ]
+    },
+    {
+      "name": "NodeState",
+      "documentation": "A state of a node that picks the styles of its parts, which a kind of a plugin reports as the bit `1 << value`.",
+      "values": [
+        {
+          "name": "hovered",
+          "documentation": "A mouse or a pen is over the node."
+        },
+        {
+          "name": "pressed",
+          "documentation": "A pointer, a key or a button presses the node."
+        },
+        {
+          "name": "focused",
+          "documentation": "The node holds the focus."
+        },
+        {
+          "name": "focusVisible",
+          "documentation": "The node holds the focus and its ring shows."
+        },
+        {
+          "name": "focusWithin",
+          "documentation": "A node inside the node holds the focus."
+        },
+        {
+          "name": "selected",
+          "documentation": "The node is selected."
+        },
+        {
+          "name": "checked",
+          "documentation": "The node is checked or on."
+        },
+        {
+          "name": "indeterminate",
+          "documentation": "The node is partly checked."
+        },
+        {
+          "name": "expanded",
+          "documentation": "The node is open, such as a menu that shows its items."
+        },
+        {
+          "name": "disabled",
+          "documentation": "The node takes no input."
+        },
+        {
+          "name": "readOnly",
+          "documentation": "The value of the node shows without changing."
+        },
+        {
+          "name": "invalid",
+          "documentation": "The value of the node is not valid."
+        },
+        {
+          "name": "editing",
+          "documentation": "The node edits its value."
+        },
+        {
+          "name": "empty",
+          "documentation": "The node holds no value."
+        },
+        {
+          "name": "dragging",
+          "documentation": "The node moves with a drag."
+        },
+        {
+          "name": "dropTarget",
+          "documentation": "A drag holds a payload over the node that the node takes."
+        },
+        {
+          "name": "loading",
+          "documentation": "The node waits for what it shows."
+        }
+      ]
     }
   ],
   "interfaces": [
     {
       "name": "Painter",
       "documentation": "What a kind of node or a layer of a plugin draws with, in units of the UI, which the UI hands it for the duration of the call that paints. The UI records what it draws and replays it in the place of the node or the layer, inside the clips of the areas that scroll around it.",
-      "lua": {"module": "haylen.plugins"},
+      "lua": {
+        "module": "haylen.plugins"
+      },
       "functions": [
         {
           "name": "fillRect",
@@ -210,8 +286,10 @@
     },
     {
       "name": "ComponentKind",
-      "documentation": "A kind of node that a plugin adds to the UI, such as a gauge or a waveform, whose nodes lay out and paint with the nodes of the built-in kinds. Each node holds an object of the registered type of the kind, which the kind makes and destroys, and whose properties the trees of the GUIs set through the accessors of the type. The object of the kind stays usable until it destroyed the last node it made.",
-      "lua": {"module": "haylen.ui"},
+      "documentation": "A kind of node that a plugin adds to the UI, such as a gauge, a waveform or a container that lays its children out in a way of its own, whose nodes lay out and paint with the nodes of the built-in kinds. Each node holds an object of the registered type of the kind, which the kind makes and destroys, and whose properties the trees of the GUIs set through the accessors of the type. The object of the kind stays usable until it destroyed the last node it made.",
+      "lua": {
+        "module": "haylen.ui"
+      },
       "functions": [
         {
           "name": "create",
@@ -248,7 +326,7 @@
         },
         {
           "name": "measure",
-          "documentation": "Returns the size that the content of the node takes within the room that the layout offers.",
+          "documentation": "Returns the size that the content of the node takes within the room that the layout offers, measuring the children that it lays out through `children`.",
           "thread": "frame",
           "errors": [
             "failed"
@@ -263,6 +341,11 @@
               "name": "available",
               "type": "vec2",
               "documentation": "The room for the content, where a negative side leaves that side open."
+            },
+            {
+              "name": "children",
+              "type": "object<ComponentChildren>",
+              "documentation": "The children of the node, valid during the call."
             }
           ],
           "returns": {
@@ -272,7 +355,7 @@
         },
         {
           "name": "arrange",
-          "documentation": "Hears where the content of the node lies once the layout placed it.",
+          "documentation": "Hears where the content of the node lies once the layout placed it, and places each of its children inside it through `children`. A child that the kind does not place lies over the whole content.",
           "thread": "frame",
           "errors": [
             "failed"
@@ -287,12 +370,17 @@
               "name": "bounds",
               "type": "rect",
               "documentation": "The area of the content in units of the UI."
+            },
+            {
+              "name": "children",
+              "type": "object<ComponentChildren>",
+              "documentation": "The children of the node, valid during the call."
             }
           ]
         },
         {
           "name": "paint",
-          "documentation": "Paints the content of the node, which the UI records again only after a property of the node changed or its layout moved it.",
+          "documentation": "Paints the content of the node under its children, which the UI records again only after a property of the node changed, its states changed or its layout moved it.",
           "thread": "frame",
           "errors": [
             "failed"
@@ -331,9 +419,202 @@
       ]
     },
     {
+      "name": "ComponentChildren",
+      "documentation": "The children of a node of a kind of a plugin, which the UI hands the kind while it measures and arranges the node, in the order of the tree.",
+      "lua": {
+        "module": "haylen.ui"
+      },
+      "functions": [
+        {
+          "name": "getCount",
+          "documentation": "Returns how many children the node has.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "u32",
+            "documentation": "The number of children."
+          }
+        },
+        {
+          "name": "measure",
+          "documentation": "Measures a child within a room, which lays out its own children.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "index",
+              "type": "u32",
+              "documentation": "The place of the child, from 0."
+            },
+            {
+              "name": "available",
+              "type": "vec2",
+              "documentation": "The room for the child, where a negative side leaves that side open."
+            }
+          ],
+          "returns": {
+            "type": "vec2",
+            "documentation": "The size that the child takes, its margins included."
+          }
+        },
+        {
+          "name": "place",
+          "documentation": "Places a child once the node knows where its content lies, which arranges the children of the child.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "index",
+              "type": "u32",
+              "documentation": "The place of the child, from 0."
+            },
+            {
+              "name": "bounds",
+              "type": "rect",
+              "documentation": "The area of the child in units of the UI, its margins included."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ComponentControl",
+      "documentation": "What makes the nodes of a kind of a plugin a control: the pointers, keys and navigation actions that reach them, the states that pick the styles of their parts and what screen readers read of them. The focus reaches a node of a kind whose description makes it focusable, the screen readers act on it through the focus as a keyboard does, and a press, a hover and the focus set their states by themselves.",
+      "lua": {
+        "module": "haylen.ui"
+      },
+      "functions": [
+        {
+          "name": "handlePointer",
+          "documentation": "Hears a pointer that the node won, from its press to its release, and the mouse or a pen that enters and leaves it. A node of a control wins the tap of a pointer that goes down on it, while an area that scrolls around it takes a pointer that travels past the slop.",
+          "thread": "frame",
+          "errors": [
+            "failed",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "node",
+              "type": "instance",
+              "documentation": "The object of the node."
+            },
+            {
+              "name": "event",
+              "type": "struct<Layer.Pointer>",
+              "documentation": "The event, in units of the UI."
+            }
+          ]
+        },
+        {
+          "name": "handleKey",
+          "documentation": "Hears a key while the focus is on the node or on a node inside it, which goes on to the node around it unless the node takes it.",
+          "thread": "frame",
+          "errors": [
+            "failed",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "node",
+              "type": "instance",
+              "documentation": "The object of the node."
+            },
+            {
+              "name": "event",
+              "type": "struct<Layer.Key>",
+              "documentation": "The event."
+            }
+          ],
+          "returns": {
+            "type": "bool",
+            "documentation": "Whether the node took the key, which ends its way out."
+          }
+        },
+        {
+          "name": "handleAction",
+          "documentation": "Hears a navigation action while the focus is on the node or on a node inside it, such as `accept` from a key, a gamepad, a remote or a screen reader that activates the node.",
+          "thread": "frame",
+          "errors": [
+            "failed",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "node",
+              "type": "instance",
+              "documentation": "The object of the node."
+            },
+            {
+              "name": "event",
+              "type": "struct<Layer.Action>",
+              "documentation": "The event."
+            }
+          ],
+          "returns": {
+            "type": "bool",
+            "documentation": "Whether the node took the action, which ends its way out and keeps the focus from moving with it."
+          }
+        },
+        {
+          "name": "getStates",
+          "documentation": "Returns the states of the node that the kind decides, such as `checked` or `loading`, which the UI reads as it draws the node and which pick the styles of its parts with the states that the UI sets.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "node",
+              "type": "instance",
+              "documentation": "The object of the node."
+            }
+          ],
+          "returns": {
+            "type": "u32",
+            "documentation": "The states, the bits of `NodeState`."
+          }
+        },
+        {
+          "name": "describe",
+          "documentation": "Describes the node to screen readers with one element, whose role, label, value, hint, states and actions the node takes, while the UI gives it its id, its parent and its bounds.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "unsupported",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "node",
+              "type": "instance",
+              "documentation": "The object of the node."
+            },
+            {
+              "name": "elements",
+              "type": "object<AccessibilityElements>",
+              "documentation": "Where the kind adds the element of the node, valid during the call."
+            }
+          ],
+          "returns": {
+            "type": "bool",
+            "documentation": "Whether the node is an element of its own. A node that is none lets its children join the element around it."
+          }
+        }
+      ]
+    },
+    {
       "name": "Layer",
       "documentation": "A layer of a plugin in the layer stack of the UI, which draws above or below the GUIs of the app by its order and hears the input that the layers above it leave, such as the GUI of a tool that a plugin draws itself. The first layer that takes an event ends its way down, and a layer that takes a press keeps every later event of that pointer, key or action until it is released.",
-      "lua": {"module": "haylen.plugins"},
+      "lua": {
+        "module": "haylen.plugins"
+      },
       "structs": [
         {
           "name": "Pointer",
@@ -658,7 +939,9 @@
     {
       "name": "AccessibilityElements",
       "documentation": "Where an accessibility provider adds the elements that screen readers read for what it draws, which the UI hands it for the duration of the call.",
-      "lua": {"module": "haylen.plugins"},
+      "lua": {
+        "module": "haylen.plugins"
+      },
       "functions": [
         {
           "name": "add",
@@ -681,7 +964,9 @@
     {
       "name": "AccessibilityProvider",
       "documentation": "What screen readers read for something that a plugin draws without nodes of the UI, such as a layer of its own or a game in a play area, and how it answers their actions.",
-      "lua": {"module": "haylen.plugins"},
+      "lua": {
+        "module": "haylen.plugins"
+      },
       "functions": [
         {
           "name": "describe",
@@ -727,7 +1012,9 @@
     {
       "name": "TextInputSession",
       "documentation": "A field of text that a plugin draws itself, such as a field of a layer of its own, which edits through the text input of the platform with its input methods and its on-screen keyboard while its session lasts.",
-      "lua": {"module": "haylen.plugins"},
+      "lua": {
+        "module": "haylen.plugins"
+      },
       "functions": [
         {
           "name": "edit",
@@ -777,7 +1064,9 @@
     {
       "name": "LanguageProvider",
       "documentation": "A source of the language services of the code editors of a language, such as a client of the Language Server Protocol that a plugin brings: the suggestions that complete the word at the caret, the hint of a word, the signature of a call, the code actions of a selection, the edits that format the text and the diagnostics of the text. The editor asks it only for the services that its capabilities name, each request with an id, the revision of the text and the whole text, and the provider answers each request once through its callback on the frame thread, in the call or in a later frame. The editor cancels a request that a newer one or an edit left behind and drops its answer.",
-      "lua": {"module": "haylen.ui"},
+      "lua": {
+        "module": "haylen.ui"
+      },
       "enums": [
         {
           "name": "Service",
@@ -1318,7 +1607,9 @@
       "name": "Guis",
       "kind": "singleton",
       "documentation": "The GUIs of the app, each a tree of nodes that the UI lays out, draws and hands the input of the player.",
-      "lua": {"module": "haylen.ui"},
+      "lua": {
+        "module": "haylen.ui"
+      },
       "structs": [
         {
           "name": "Mount",
@@ -1454,7 +1745,9 @@
       "name": "Themes",
       "kind": "singleton",
       "documentation": "The themes that the GUIs draw with, among which the app picks the theme on screen by name.",
-      "lua": {"module": "haylen.ui"},
+      "lua": {
+        "module": "haylen.ui"
+      },
       "structs": [
         {
           "name": "Change",
@@ -1519,7 +1812,9 @@
       "name": "Navigation",
       "kind": "singleton",
       "documentation": "The navigation between the screens of the app: its stacks, tabs, splits, presentations and messages.",
-      "lua": {"module": "haylen.ui"},
+      "lua": {
+        "module": "haylen.ui"
+      },
       "functions": [
         {
           "name": "canGoBack",
@@ -1567,28 +1862,31 @@
     {
       "name": "ComponentKinds",
       "kind": "registry",
-      "documentation": "The kinds of nodes that plugins add to the UI, which the trees of the GUIs name like the built-in kinds, such as `{\"kind\": \"gauge\", \"level\": 0.5}`.",
-      "lua": {"module": "haylen.ui"},
+      "documentation": "The kinds of nodes that plugins add to the UI, which the trees of the GUIs name like the built-in kinds, such as `{\"kind\": \"gauge\", \"level\": 0.5}`, and the kinds that replace a built-in kind of the same name while they live.",
+      "lua": {
+        "module": "haylen.ui"
+      },
       "functions": [
         {
           "name": "add",
-          "documentation": "Adds a kind under an owner whose end removes it, after which trees no longer build it while its nodes on screen stay until their GUI unmounts. Every property of the registered type becomes a property of the kind, which lays the node out again and paints it when it changes.",
+          "documentation": "Adds a kind under an owner whose end removes it, after which trees no longer build it while its nodes on screen stay until their GUI unmounts. Every property of the registered type becomes a property of the kind, which lays the node out again and paints it when it changes. A kind that replaces a built-in kind builds every node of that name until it leaves, when the built-in kind builds them again.",
           "thread": "frame",
           "errors": [
             "invalid",
             "notFound",
-            "stale"
+            "stale",
+            "unsupported"
           ],
           "parameters": [
             {
               "name": "kind",
               "type": "string",
-              "documentation": "The name of the kind in `camelCase`, which no other kind takes, such as `gauge`."
+              "documentation": "The name of the kind in `camelCase`, which no other kind takes unless the description replaces the built-in kind of that name, such as `gauge` or `button`."
             },
             {
-              "name": "type",
-              "type": "u32",
-              "documentation": "The id of the registered type of the objects of the nodes, which `haylen.core.Types` gave."
+              "name": "description",
+              "type": "struct<Description>",
+              "documentation": "What the nodes of the kind are."
             },
             {
               "name": "component",
@@ -1621,13 +1919,58 @@
             }
           ]
         }
+      ],
+      "structs": [
+        {
+          "name": "Description",
+          "documentation": "What the nodes of a kind are: the type of their properties, the children they hold, the parts and variants that styles name, whether the focus reaches them and what makes them a control.",
+          "fields": [
+            {
+              "name": "type",
+              "type": "u32",
+              "documentation": "The id of the registered type of the objects of the nodes, which `haylen.core.Types` gave."
+            },
+            {
+              "name": "childLimit",
+              "type": "u32",
+              "documentation": "How many children a node holds, where 0 makes a leaf."
+            },
+            {
+              "name": "parts",
+              "type": "list<string>",
+              "documentation": "The names of the parts that the styles of the theme give a look, such as `track` and `knob`, which the painter of the node draws."
+            },
+            {
+              "name": "styles",
+              "type": "variant",
+              "documentation": "The style of the kind, a map with the `style` of the kind and its `variants` by name, in the form of the component styles of a theme, which the styles of the theme apply over, or nothing."
+            },
+            {
+              "name": "focusable",
+              "type": "bool",
+              "documentation": "Whether the focus reaches the nodes, from the keys, the gamepads, the remotes, a press and the screen readers."
+            },
+            {
+              "name": "replaces",
+              "type": "bool",
+              "documentation": "Whether the kind replaces the built-in kind of its name while it lives."
+            },
+            {
+              "name": "control",
+              "type": "object<ComponentControl>",
+              "documentation": "What makes the nodes a control, or an absent object for nodes that only lay out and paint."
+            }
+          ]
+        }
       ]
     },
     {
       "name": "Layers",
       "kind": "registry",
       "documentation": "The layers that plugins add to the layer stack of the UI.",
-      "lua": {"module": "haylen.plugins"},
+      "lua": {
+        "module": "haylen.plugins"
+      },
       "functions": [
         {
           "name": "add",
@@ -1680,7 +2023,9 @@
       "name": "AccessibilityProviders",
       "kind": "registry",
       "documentation": "The providers of what screen readers read for what plugins draw without nodes of the UI.",
-      "lua": {"module": "haylen.plugins"},
+      "lua": {
+        "module": "haylen.plugins"
+      },
       "functions": [
         {
           "name": "add",
@@ -1733,7 +2078,9 @@
       "name": "TextInputSessions",
       "kind": "registry",
       "documentation": "The fields of text that plugins draw themselves, which take the text input of the platform from the fields of the GUIs while their session lasts, one at a time.",
-      "lua": {"module": "haylen.plugins"},
+      "lua": {
+        "module": "haylen.plugins"
+      },
       "functions": [
         {
           "name": "add",
@@ -1809,7 +2156,9 @@
       "name": "LanguageProviders",
       "kind": "registry",
       "documentation": "The providers of the language services of the code editors, each for the name of a language that the editors take from their `language` or the extension of their document. The provider added last for a language answers, and the one before it answers again once it leaves.",
-      "lua": {"module": "haylen.ui"},
+      "lua": {
+        "module": "haylen.ui"
+      },
       "functions": [
         {
           "name": "add",

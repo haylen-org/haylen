@@ -1,21 +1,28 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `eac162a546276c3ec5cd058204f99659b25e3d60700cb5ddf68c4b95e1d339d5`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `08945b983a804c5882793277d8674cc0b027c87e23fe93f1a9c70ed56478fb9c`.
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <lua.hpp>
 #include <memory>
+#include <span>
 
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/Reference.hpp"
 #include "haylen/lua/Stack.hpp"
+#include "haylen/lua/VariantConverter.hpp"
+#include "haylen/lua/ui/ScriptedComponentControl.hpp"
 #include "haylen/lua/ui/ScriptedComponentKind.hpp"
+#include "haylen/ui/ComponentControlClient.hpp"
 #include "haylen/ui/ComponentKindClient.hpp"
 #include "haylen/ui/ComponentKindsClient.hpp"
 
 namespace haylen::lua::ui {
 
-// The client of the service `haylen.ui.ComponentKinds` for scripts, a userdata whose methods call the functions of the object that the C++ layer handed over. The kinds of nodes that plugins add to the UI, which the trees of the GUIs name like the built-in kinds, such as `{"kind": "gauge", "level": 0.5}`.
+// The client of the service `haylen.ui.ComponentKinds` for scripts, a userdata whose methods call the functions of the object that the C++ layer handed over. The kinds of nodes that plugins add to the UI, which the trees of the GUIs name like the built-in kinds, such as `{"kind": "gauge", "level": 0.5}`, and the kinds that replace a built-in kind of the same name while they live.
 class ComponentKindsClientBinding final {
   public:
     static constexpr const char* kMetatable = "haylen.ui.ComponentKinds";
@@ -37,11 +44,11 @@ class ComponentKindsClientBinding final {
             const haylen::ui::ComponentKindsClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             haylen::lua::ContractValues::Storage storage;
             const auto kind = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
-            const auto type = haylen::lua::Stack::read<std::uint32_t>(L, 3);
+            const auto description = readUiComponentKindsDescription(L, 3, storage);
             const auto component = readUiComponentKindObject(L, 4, storage);
             const auto owner = haylen::lua::ContractValues::readOwner(L, 5);
             storage.keepUntilEnd(L, owner);
-            const auto result = client.add(kind, type, component, owner);
+            const auto result = client.add(kind, description, component, owner);
             haylen::lua::Stack::push(L, result);
             return 1;
         });
@@ -59,6 +66,35 @@ class ComponentKindsClientBinding final {
         // clang-format on
     }
 
+    [[nodiscard]] static std::span<const HaylenString> readStringList(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
+        luaL_checktype(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        const auto count = static_cast<std::size_t>(luaL_len(L, table));
+        const std::span<HaylenString> items = storage.makeItems<HaylenString>(count);
+        for (std::size_t position = 0; position < count; ++position) {
+            lua_rawgeti(L, table, static_cast<lua_Integer>(position + 1));
+            items[position] = haylen::core::ContractValues::toC(storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)));
+            lua_pop(L, 1);
+        }
+        return items;
+    }
+
+    [[nodiscard]] static haylen::ui::ComponentControlClient readUiComponentControlObject(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
+        HaylenObject object{};
+        if (haylen::lua::ContractValues::testObject(L, index, "haylen.ui.ComponentControl", object)) {
+            return haylen::ui::ComponentControlClient(object);
+        }
+        if (lua_istable(L, index)) {
+            auto provider = std::make_unique<haylen::lua::ui::ScriptedComponentControl>();
+            provider->bindTable(haylen::lua::Reference(L, index));
+            const HaylenObject made = provider->getProvidedObject();
+            storage.keepProvider(std::move(provider));
+            return haylen::ui::ComponentControlClient(made);
+        }
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.ui.ComponentControl", true);
+        return haylen::ui::ComponentControlClient();
+    }
+
     [[nodiscard]] static haylen::ui::ComponentKindClient readUiComponentKindObject(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
         HaylenObject object{};
         if (haylen::lua::ContractValues::testObject(L, index, "haylen.ui.ComponentKind", object)) {
@@ -73,6 +109,48 @@ class ComponentKindsClientBinding final {
         }
         haylen::lua::ContractValues::refuseObject(L, index, "haylen.ui.ComponentKind", true);
         return haylen::ui::ComponentKindClient();
+    }
+
+    [[nodiscard]] static haylen::ui::ComponentKindsClient::Description readUiComponentKindsDescription(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
+        luaL_checktype(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        haylen::ui::ComponentKindsClient::Description result;
+        lua_getfield(L, table, "type");
+        if (!lua_isnil(L, -1)) {
+            result.type = haylen::lua::Stack::read<std::uint32_t>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "childLimit");
+        if (!lua_isnil(L, -1)) {
+            result.childLimit = haylen::lua::Stack::read<std::uint32_t>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "parts");
+        if (!lua_isnil(L, -1)) {
+            result.parts = readStringList(L, -1, storage);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "styles");
+        if (!lua_isnil(L, -1)) {
+            result.styles = haylen::lua::VariantConverter::read(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "focusable");
+        if (!lua_isnil(L, -1)) {
+            result.focusable = haylen::lua::Stack::read<bool>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "replaces");
+        if (!lua_isnil(L, -1)) {
+            result.replaces = haylen::lua::Stack::read<bool>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "control");
+        if (!lua_isnil(L, -1)) {
+            result.control = readUiComponentControlObject(L, -1, storage);
+        }
+        lua_pop(L, 1);
+        return result;
     }
 };
 

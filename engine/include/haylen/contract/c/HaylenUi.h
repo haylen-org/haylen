@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `a087b5af74f32f28292c5f176e0de5c830fe535b301ffd04035cea71e7dcff95`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `4d8a4325ec6645d9fd551712beb52c76895c89b05f4d3c854338a9156b7d7ed0`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -13,6 +13,9 @@ extern "C" {
 
 // Where a GUI lays out its root: inside the safe area, over the whole visible screen, or inside the area of a node of another GUI, such as the middle between the bars of an app.
 enum HaylenUiPlacement { HAYLEN_UI_PLACEMENT_SAFE = 0, HAYLEN_UI_PLACEMENT_SCREEN = 1, HAYLEN_UI_PLACEMENT_REGION = 2 };
+
+// A state of a node that picks the styles of its parts, which a kind of a plugin reports as the bit `1 << value`.
+enum HaylenUiNodeState { HAYLEN_UI_NODE_STATE_HOVERED = 0, HAYLEN_UI_NODE_STATE_PRESSED = 1, HAYLEN_UI_NODE_STATE_FOCUSED = 2, HAYLEN_UI_NODE_STATE_FOCUS_VISIBLE = 3, HAYLEN_UI_NODE_STATE_FOCUS_WITHIN = 4, HAYLEN_UI_NODE_STATE_SELECTED = 5, HAYLEN_UI_NODE_STATE_CHECKED = 6, HAYLEN_UI_NODE_STATE_INDETERMINATE = 7, HAYLEN_UI_NODE_STATE_EXPANDED = 8, HAYLEN_UI_NODE_STATE_DISABLED = 9, HAYLEN_UI_NODE_STATE_READ_ONLY = 10, HAYLEN_UI_NODE_STATE_INVALID = 11, HAYLEN_UI_NODE_STATE_EDITING = 12, HAYLEN_UI_NODE_STATE_EMPTY = 13, HAYLEN_UI_NODE_STATE_DRAGGING = 14, HAYLEN_UI_NODE_STATE_DROP_TARGET = 15, HAYLEN_UI_NODE_STATE_LOADING = 16 };
 
 // What the UI tells of a node that a kind makes.
 typedef struct HaylenUiComponentKindNode {
@@ -254,6 +257,22 @@ typedef struct HaylenUiThemesChange {
 // The id of the type of `HaylenUiThemesChange`, the hash of `haylen.ui.Themes.Change`.
 static const uint64_t HAYLEN_UI_THEMES_CHANGE_TYPE = 0x8565ADC308768722ULL;
 
+// What the nodes of a kind are: the type of their properties, the children they hold, the parts and variants that styles name, whether the focus reaches them and what makes them a control.
+typedef struct HaylenUiComponentKindsDescription {
+    HaylenStruct header;
+    uint32_t type;
+    uint32_t childLimit;
+    const HaylenString* parts;
+    size_t partsCount;
+    HaylenVariant styles;
+    bool focusable;
+    bool replaces;
+    HaylenObject control;
+} HaylenUiComponentKindsDescription;
+
+// The id of the type of `HaylenUiComponentKindsDescription`, the hash of `haylen.ui.ComponentKinds.Description`.
+static const uint64_t HAYLEN_UI_COMPONENT_KINDS_DESCRIPTION_TYPE = 0xF079A1390B5E2AD4ULL;
+
 // What a kind of node or a layer of a plugin draws with, in units of the UI, which the UI hands it for the duration of the call that paints. The UI records what it draws and replays it in the place of the node or the layer, inside the clips of the areas that scroll around it.
 typedef struct HaylenUiPainterTable {
     // Fills a rectangle whose corners round by a radius.
@@ -274,19 +293,43 @@ typedef struct HaylenUiPainterTable {
     HaylenResult (*popClip)(void* self, HaylenError* error);
 } HaylenUiPainterTable;
 
-// A kind of node that a plugin adds to the UI, such as a gauge or a waveform, whose nodes lay out and paint with the nodes of the built-in kinds. Each node holds an object of the registered type of the kind, which the kind makes and destroys, and whose properties the trees of the GUIs set through the accessors of the type. The object of the kind stays usable until it destroyed the last node it made.
+// A kind of node that a plugin adds to the UI, such as a gauge, a waveform or a container that lays its children out in a way of its own, whose nodes lay out and paint with the nodes of the built-in kinds. Each node holds an object of the registered type of the kind, which the kind makes and destroys, and whose properties the trees of the GUIs set through the accessors of the type. The object of the kind stays usable until it destroyed the last node it made.
 typedef struct HaylenUiComponentKindTable {
     // Makes the object of a new node.
     HaylenResult (*create)(void* self, const HaylenUiComponentKindNode* options, HaylenInstance* result, HaylenError* error);
     // Destroys the object of a node that left its GUI.
     void (*destroy)(void* self, HaylenInstance node);
-    // Returns the size that the content of the node takes within the room that the layout offers.
-    HaylenResult (*measure)(void* self, HaylenInstance node, HaylenVec2 available, HaylenVec2* result, HaylenError* error);
-    // Hears where the content of the node lies once the layout placed it.
-    HaylenResult (*arrange)(void* self, HaylenInstance node, HaylenRect bounds, HaylenError* error);
-    // Paints the content of the node, which the UI records again only after a property of the node changed or its layout moved it.
+    // Returns the size that the content of the node takes within the room that the layout offers, measuring the children that it lays out through `children`.
+    HaylenResult (*measure)(void* self, HaylenInstance node, HaylenVec2 available, HaylenObject children, HaylenVec2* result, HaylenError* error);
+    // Hears where the content of the node lies once the layout placed it, and places each of its children inside it through `children`. A child that the kind does not place lies over the whole content.
+    HaylenResult (*arrange)(void* self, HaylenInstance node, HaylenRect bounds, HaylenObject children, HaylenError* error);
+    // Paints the content of the node under its children, which the UI records again only after a property of the node changed, its states changed or its layout moved it.
     HaylenResult (*paint)(void* self, HaylenInstance node, HaylenObject painter, HaylenRect bounds, HaylenError* error);
 } HaylenUiComponentKindTable;
+
+// The children of a node of a kind of a plugin, which the UI hands the kind while it measures and arranges the node, in the order of the tree.
+typedef struct HaylenUiComponentChildrenTable {
+    // Returns how many children the node has.
+    uint32_t (*getCount)(void* self);
+    // Measures a child within a room, which lays out its own children.
+    HaylenResult (*measure)(void* self, uint32_t index, HaylenVec2 available, HaylenVec2* result, HaylenError* error);
+    // Places a child once the node knows where its content lies, which arranges the children of the child.
+    HaylenResult (*place)(void* self, uint32_t index, HaylenRect bounds, HaylenError* error);
+} HaylenUiComponentChildrenTable;
+
+// What makes the nodes of a kind of a plugin a control: the pointers, keys and navigation actions that reach them, the states that pick the styles of their parts and what screen readers read of them. The focus reaches a node of a kind whose description makes it focusable, the screen readers act on it through the focus as a keyboard does, and a press, a hover and the focus set their states by themselves.
+typedef struct HaylenUiComponentControlTable {
+    // Hears a pointer that the node won, from its press to its release, and the mouse or a pen that enters and leaves it. A node of a control wins the tap of a pointer that goes down on it, while an area that scrolls around it takes a pointer that travels past the slop.
+    HaylenResult (*handlePointer)(void* self, HaylenInstance node, const HaylenUiLayerPointer* event, HaylenError* error);
+    // Hears a key while the focus is on the node or on a node inside it, which goes on to the node around it unless the node takes it.
+    HaylenResult (*handleKey)(void* self, HaylenInstance node, const HaylenUiLayerKey* event, bool* result, HaylenError* error);
+    // Hears a navigation action while the focus is on the node or on a node inside it, such as `accept` from a key, a gamepad, a remote or a screen reader that activates the node.
+    HaylenResult (*handleAction)(void* self, HaylenInstance node, const HaylenUiLayerAction* event, bool* result, HaylenError* error);
+    // Returns the states of the node that the kind decides, such as `checked` or `loading`, which the UI reads as it draws the node and which pick the styles of its parts with the states that the UI sets.
+    HaylenResult (*getStates)(void* self, HaylenInstance node, uint32_t* result, HaylenError* error);
+    // Describes the node to screen readers with one element, whose role, label, value, hint, states and actions the node takes, while the UI gives it its id, its parent and its bounds.
+    HaylenResult (*describe)(void* self, HaylenInstance node, HaylenObject elements, bool* result, HaylenError* error);
+} HaylenUiComponentControlTable;
 
 // A layer of a plugin in the layer stack of the UI, which draws above or below the GUIs of the app by its order and hears the input that the layers above it leave, such as the GUI of a tool that a plugin draws itself. The first layer that takes an event ends its way down, and a layer that takes a press keeps every later event of that pointer, key or action until it is released.
 typedef struct HaylenUiLayerTable {
@@ -392,10 +435,10 @@ typedef struct HaylenUiNavigationTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenUiComponentKindsTable`.
 static const char HAYLEN_UI_COMPONENT_KINDS_SERVICE[] = "haylen.ui.ComponentKinds";
 
-// The kinds of nodes that plugins add to the UI, which the trees of the GUIs name like the built-in kinds, such as `{"kind": "gauge", "level": 0.5}`.
+// The kinds of nodes that plugins add to the UI, which the trees of the GUIs name like the built-in kinds, such as `{"kind": "gauge", "level": 0.5}`, and the kinds that replace a built-in kind of the same name while they live.
 typedef struct HaylenUiComponentKindsTable {
-    // Adds a kind under an owner whose end removes it, after which trees no longer build it while its nodes on screen stay until their GUI unmounts. Every property of the registered type becomes a property of the kind, which lays the node out again and paints it when it changes.
-    HaylenResult (*add)(void* self, HaylenString kind, uint32_t type, HaylenObject component, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Adds a kind under an owner whose end removes it, after which trees no longer build it while its nodes on screen stay until their GUI unmounts. Every property of the registered type becomes a property of the kind, which lays the node out again and paints it when it changes. A kind that replaces a built-in kind builds every node of that name until it leaves, when the built-in kind builds them again.
+    HaylenResult (*add)(void* self, HaylenString kind, const HaylenUiComponentKindsDescription* description, HaylenObject component, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
     // Removes a kind.
     HaylenResult (*remove)(void* self, HaylenHandle component, HaylenError* error);
 } HaylenUiComponentKindsTable;

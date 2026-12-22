@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 204 of the contract.
+The engine follows version 205 of the contract.
 
 ## The context ai
 
@@ -10598,6 +10598,30 @@ Where a GUI lays out its root: inside the safe area, over the whole visible scre
 | `screen` | Over the whole visible screen. |
 | `region` | Inside the area of a node of another GUI, such as the middle between the bars of an app, where only the navigation mounts the GUI of a screen. |
 
+#### The enum `NodeState` of ui
+
+A state of a node that picks the styles of its parts, which a kind of a plugin reports as the bit `1 << value`.
+
+| Value | Description |
+| --- | --- |
+| `hovered` | A mouse or a pen is over the node. |
+| `pressed` | A pointer, a key or a button presses the node. |
+| `focused` | The node holds the focus. |
+| `focusVisible` | The node holds the focus and its ring shows. |
+| `focusWithin` | A node inside the node holds the focus. |
+| `selected` | The node is selected. |
+| `checked` | The node is checked or on. |
+| `indeterminate` | The node is partly checked. |
+| `expanded` | The node is open, such as a menu that shows its items. |
+| `disabled` | The node takes no input. |
+| `readOnly` | The value of the node shows without changing. |
+| `invalid` | The value of the node is not valid. |
+| `editing` | The node edits its value. |
+| `empty` | The node holds no value. |
+| `dragging` | The node moves with a drag. |
+| `dropTarget` | A drag holds a payload over the node that the node takes. |
+| `loading` | The node waits for what it shows. |
+
 ### `haylen.ui.Painter`
 
 An interface. What a kind of node or a layer of a plugin draws with, in units of the UI, which the UI hands it for the duration of the call that paints. The UI records what it draws and replays it in the place of the node or the layer, inside the clips of the areas that scroll around it. The C++ layer calls it through `ui::PainterClient` and implements it through `ui::PainterProvider`.
@@ -10617,7 +10641,7 @@ In Lua: the module `haylen.plugins` reaches it.
 
 ### `haylen.ui.ComponentKind`
 
-An interface. A kind of node that a plugin adds to the UI, such as a gauge or a waveform, whose nodes lay out and paint with the nodes of the built-in kinds. Each node holds an object of the registered type of the kind, which the kind makes and destroys, and whose properties the trees of the GUIs set through the accessors of the type. The object of the kind stays usable until it destroyed the last node it made. The C++ layer calls it through `ui::ComponentKindClient` and implements it through `ui::ComponentKindProvider`.
+An interface. A kind of node that a plugin adds to the UI, such as a gauge, a waveform or a container that lays its children out in a way of its own, whose nodes lay out and paint with the nodes of the built-in kinds. Each node holds an object of the registered type of the kind, which the kind makes and destroys, and whose properties the trees of the GUIs set through the accessors of the type. The object of the kind stays usable until it destroyed the last node it made. The C++ layer calls it through `ui::ComponentKindClient` and implements it through `ui::ComponentKindProvider`.
 
 In Lua: the module `haylen.ui` reaches it.
 
@@ -10625,9 +10649,9 @@ In Lua: the module `haylen.ui` reaches it.
 | --- | --- | --- | --- | --- |
 | `create(options: struct<Node>)` | `instance` | `frame` | `failed`, `unsupported` | Makes the object of a new node. |
 | `destroy(node: instance)` | Nothing | `frame` | None | Destroys the object of a node that left its GUI. |
-| `measure(node: instance, available: vec2)` | `vec2` | `frame` | `failed` | Returns the size that the content of the node takes within the room that the layout offers. |
-| `arrange(node: instance, bounds: rect)` | Nothing | `frame` | `failed` | Hears where the content of the node lies once the layout placed it. |
-| `paint(node: instance, painter: object<Painter>, bounds: rect)` | Nothing | `frame` | `failed` | Paints the content of the node, which the UI records again only after a property of the node changed or its layout moved it. |
+| `measure(node: instance, available: vec2, children: object<ComponentChildren>)` | `vec2` | `frame` | `failed` | Returns the size that the content of the node takes within the room that the layout offers, measuring the children that it lays out through `children`. |
+| `arrange(node: instance, bounds: rect, children: object<ComponentChildren>)` | Nothing | `frame` | `failed` | Hears where the content of the node lies once the layout placed it, and places each of its children inside it through `children`. A child that the kind does not place lies over the whole content. |
+| `paint(node: instance, painter: object<Painter>, bounds: rect)` | Nothing | `frame` | `failed` | Paints the content of the node under its children, which the UI records again only after a property of the node changed, its states changed or its layout moved it. |
 
 #### The struct `ComponentKind.Node` of ui
 
@@ -10636,6 +10660,32 @@ What the UI tells of a node that a kind makes.
 | Field | Type | Description |
 | --- | --- | --- |
 | `kind` | `string` | The name of the kind of the node, which tells the kinds apart when one object of a plugin serves several. |
+
+### `haylen.ui.ComponentChildren`
+
+An interface. The children of a node of a kind of a plugin, which the UI hands the kind while it measures and arranges the node, in the order of the tree. The C++ layer calls it through `ui::ComponentChildrenClient` and implements it through `ui::ComponentChildrenProvider`.
+
+In Lua: the module `haylen.ui` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getCount()` | `u32` | `frame` | None | Returns how many children the node has. |
+| `measure(index: u32, available: vec2)` | `vec2` | `frame` | `invalid`, `failed` | Measures a child within a room, which lays out its own children. |
+| `place(index: u32, bounds: rect)` | Nothing | `frame` | `invalid`, `failed` | Places a child once the node knows where its content lies, which arranges the children of the child. |
+
+### `haylen.ui.ComponentControl`
+
+An interface. What makes the nodes of a kind of a plugin a control: the pointers, keys and navigation actions that reach them, the states that pick the styles of their parts and what screen readers read of them. The focus reaches a node of a kind whose description makes it focusable, the screen readers act on it through the focus as a keyboard does, and a press, a hover and the focus set their states by themselves. The C++ layer calls it through `ui::ComponentControlClient` and implements it through `ui::ComponentControlProvider`.
+
+In Lua: the module `haylen.ui` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `handlePointer(node: instance, event: struct<Layer.Pointer>)` | Nothing | `frame` | `failed`, `unsupported` | Hears a pointer that the node won, from its press to its release, and the mouse or a pen that enters and leaves it. A node of a control wins the tap of a pointer that goes down on it, while an area that scrolls around it takes a pointer that travels past the slop. |
+| `handleKey(node: instance, event: struct<Layer.Key>)` | `bool` | `frame` | `failed`, `unsupported` | Hears a key while the focus is on the node or on a node inside it, which goes on to the node around it unless the node takes it. |
+| `handleAction(node: instance, event: struct<Layer.Action>)` | `bool` | `frame` | `failed`, `unsupported` | Hears a navigation action while the focus is on the node or on a node inside it, such as `accept` from a key, a gamepad, a remote or a screen reader that activates the node. |
+| `getStates(node: instance)` | `u32` | `frame` | `failed` | Returns the states of the node that the kind decides, such as `checked` or `loading`, which the UI reads as it draws the node and which pick the styles of its parts with the states that the UI sets. |
+| `describe(node: instance, elements: object<AccessibilityElements>)` | `bool` | `frame` | `invalid`, `unsupported`, `failed` | Describes the node to screen readers with one element, whose role, label, value, hint, states and actions the node takes, while the UI gives it its id, its parent and its bounds. |
 
 ### `haylen.ui.Layer`
 
@@ -11021,14 +11071,28 @@ In Lua: the module `haylen.ui` reaches it.
 
 ### `haylen.ui.ComponentKinds`
 
-A registry service. The kinds of nodes that plugins add to the UI, which the trees of the GUIs name like the built-in kinds, such as `{"kind": "gauge", "level": 0.5}`. The C++ layer calls it through `ui::ComponentKindsClient` and implements it through `ui::ComponentKindsProvider`.
+A registry service. The kinds of nodes that plugins add to the UI, which the trees of the GUIs name like the built-in kinds, such as `{"kind": "gauge", "level": 0.5}`, and the kinds that replace a built-in kind of the same name while they live. The C++ layer calls it through `ui::ComponentKindsClient` and implements it through `ui::ComponentKindsProvider`.
 
 In Lua: the module `haylen.ui` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `add(kind: string, type: u32, component: object<ComponentKind>, owner: owner)` | `handle<ComponentKind>` | `frame` | `invalid`, `notFound`, `stale` | Adds a kind under an owner whose end removes it, after which trees no longer build it while its nodes on screen stay until their GUI unmounts. Every property of the registered type becomes a property of the kind, which lays the node out again and paints it when it changes. |
+| `add(kind: string, description: struct<Description>, component: object<ComponentKind>, owner: owner)` | `handle<ComponentKind>` | `frame` | `invalid`, `notFound`, `stale`, `unsupported` | Adds a kind under an owner whose end removes it, after which trees no longer build it while its nodes on screen stay until their GUI unmounts. Every property of the registered type becomes a property of the kind, which lays the node out again and paints it when it changes. A kind that replaces a built-in kind builds every node of that name until it leaves, when the built-in kind builds them again. |
 | `remove(component: handle<ComponentKind>)` | Nothing | `frame` | `stale` | Removes a kind. |
+
+#### The struct `ComponentKinds.Description` of ui
+
+What the nodes of a kind are: the type of their properties, the children they hold, the parts and variants that styles name, whether the focus reaches them and what makes them a control.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `type` | `u32` | The id of the registered type of the objects of the nodes, which `haylen.core.Types` gave. |
+| `childLimit` | `u32` | How many children a node holds, where 0 makes a leaf. |
+| `parts` | `list<string>` | The names of the parts that the styles of the theme give a look, such as `track` and `knob`, which the painter of the node draws. |
+| `styles` | `variant` | The style of the kind, a map with the `style` of the kind and its `variants` by name, in the form of the component styles of a theme, which the styles of the theme apply over, or nothing. |
+| `focusable` | `bool` | Whether the focus reaches the nodes, from the keys, the gamepads, the remotes, a press and the screen readers. |
+| `replaces` | `bool` | Whether the kind replaces the built-in kind of its name while it lives. |
+| `control` | `object<ComponentControl>` | What makes the nodes a control, or an absent object for nodes that only lay out and paint. |
 
 ### `haylen.ui.Layers`
 

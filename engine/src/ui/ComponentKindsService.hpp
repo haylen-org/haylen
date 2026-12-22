@@ -6,6 +6,7 @@
 #include "core/ConnectionHandles.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/ui/ComponentKindClient.hpp"
+#include "haylen/ui/ComponentKindsClient.hpp"
 #include "haylen/ui/ComponentKindsProvider.hpp"
 
 namespace haylen::core {
@@ -16,7 +17,7 @@ namespace haylen::ui {
 
 class Ui;
 
-// The provider of `haylen.ui.ComponentKinds`, which adds the kinds of nodes of plugins to the component kinds of the UI. A kind leaves once it is removed or its owner ends.
+// The provider of `haylen.ui.ComponentKinds`, which adds the kinds of nodes of plugins to the component kinds of the UI, a kind that replaces a built-in kind among them. A kind leaves once it is removed or its owner ends.
 class ComponentKindsService final : public ComponentKindsProvider {
   public:
     explicit ComponentKindsService(Ui& owner) noexcept : ui(owner) {}
@@ -26,7 +27,7 @@ class ComponentKindsService final : public ComponentKindsProvider {
         engine = &owner;
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view kind, std::uint32_t type, ComponentKindClient component, HaylenOwner owner) override;
+    [[nodiscard]] HaylenHandle add(std::string_view kind, const ComponentKindsClient::Description& description, ComponentKindClient component, HaylenOwner owner) override;
     void remove(HaylenHandle component) override;
 
   private:

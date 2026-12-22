@@ -82,29 +82,22 @@ int ComponentKindBinding::add(lua_State* L) {
     return 1;
 }
 
+// The options `style` and `variants` are the styles of the kind in the form that kinds of plugins give them through the contract.
 haylen::ui::Theme::KindStyles ComponentKindBinding::readStyles(const lua::Options& fields, std::string_view kind) {
-    haylen::ui::Theme::KindStyles styles;
     std::optional<haylen::core::Json> style;
-    fields.read("style", style);
-    if (style) {
-        styles.style = std::make_shared<const haylen::ui::ComponentStyle>(haylen::ui::ComponentStyle::fromJson(*style, std::string(kind) + ".style"));
-    }
-
     std::optional<haylen::core::Json> variants;
+    fields.read("style", style);
     fields.read("variants", variants);
-    if (!variants) {
-        return styles;
+    haylen::core::Json styles;
+    if (style) {
+        styles["style"] = std::move(*style);
     }
 
-    if (!variants->is_object()) {
-        throw std::invalid_argument("The \"variants\" of the component kind \"" + std::string(kind) + "\" must map the name of each variant to its style, such as \"{primary = {background = 'accent'}}\".");
+    if (variants) {
+        styles["variants"] = std::move(*variants);
     }
 
-    for (const auto& [variant, value] : variants->items()) {
-        styles.variants.insert_or_assign(variant, std::make_shared<const haylen::ui::ComponentStyle>(haylen::ui::ComponentStyle::fromJson(value, std::string(kind) + ".variants." + variant)));
-    }
-
-    return styles;
+    return haylen::ui::Theme::KindStyles::fromJson(styles, kind);
 }
 
 std::string ComponentKindBinding::getTypeName(std::string_view kind) {

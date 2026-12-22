@@ -36,12 +36,16 @@
 #include "haylen/ui/AccessibilityElementsClient.hpp"
 #include "haylen/ui/AccessibilityProviderProvider.hpp"
 #include "haylen/ui/AccessibilityProvidersClient.hpp"
+#include "haylen/ui/ComponentChildrenClient.hpp"
+#include "haylen/ui/ComponentControlProvider.hpp"
 #include "haylen/ui/ComponentKindProvider.hpp"
 #include "haylen/ui/ComponentKindsClient.hpp"
 #include "haylen/ui/GuisClient.hpp"
+#include "haylen/ui/InteractionState.hpp"
 #include "haylen/ui/LayerProvider.hpp"
 #include "haylen/ui/LayersClient.hpp"
 #include "haylen/ui/NavigationClient.hpp"
+#include "haylen/ui/NodeState.hpp"
 #include "haylen/ui/PainterClient.hpp"
 #include "haylen/ui/TextInputSessionProvider.hpp"
 #include "haylen/ui/TextInputSessionsClient.hpp"
@@ -96,10 +100,10 @@ class UiServicesTest : public ::testing::Test, public test::UiFixture {
         void destroy(HaylenInstance) noexcept override {
             ++destroyed;
         }
-        [[nodiscard]] math::Vec2 measure(HaylenInstance node, math::Vec2) override {
+        [[nodiscard]] math::Vec2 measure(HaylenInstance node, math::Vec2, ComponentChildrenClient) override {
             return {static_cast<float>(static_cast<const Dial*>(node.pointer)->level) * 20.0F, 30.0F};
         }
-        void arrange(HaylenInstance node, math::Rect2D bounds) override {
+        void arrange(HaylenInstance node, math::Rect2D bounds, ComponentChildrenClient) override {
             static_cast<Dial*>(node.pointer)->arranged = bounds;
         }
         void paint(HaylenInstance, PainterClient painter, math::Rect2D bounds) override {
@@ -110,6 +114,77 @@ class UiServicesTest : public ::testing::Test, public test::UiFixture {
         std::uint32_t type = 0;
         std::deque<Dial> dials;
         int destroyed = 0;
+    };
+
+    // The object of a node of the shelf kind: whether its switch is on and the phases of the pointers it heard.
+    struct Shelf {
+        bool on = false;
+        std::vector<LayerClient::PointerPhase> phases;
+    };
+
+    // A kind of nodes that lays its children out in a row from the end to the start, as a plugin lays out a container of its own.
+    class ShelfKind final : public ComponentKindProvider {
+      public:
+        explicit ShelfKind(std::uint32_t shelfType) noexcept : type(shelfType) {}
+
+        [[nodiscard]] HaylenInstance create(const ComponentKindClient::Node&) override {
+            shelves.emplace_back();
+            return {.type = type, .pointer = &shelves.back()};
+        }
+        void destroy(HaylenInstance) noexcept override {}
+        [[nodiscard]] math::Vec2 measure(HaylenInstance, math::Vec2 available, ComponentChildrenClient children) override {
+            math::Vec2 size{};
+            for (std::uint32_t index = 0; index < children.getCount(); ++index) {
+                const math::Vec2 child = children.measure(index, {-1.0F, available.y});
+                size = {size.x + child.x, std::max(size.y, child.y)};
+            }
+
+            return size;
+        }
+        void arrange(HaylenInstance, math::Rect2D bounds, ComponentChildrenClient children) override {
+            float end = bounds.x + bounds.width;
+            for (std::uint32_t index = 0; index < children.getCount(); ++index) {
+                const math::Vec2 child = children.measure(index, {-1.0F, bounds.height});
+                end -= child.x;
+                children.place(index, {end, bounds.y, child.x, child.y});
+            }
+        }
+        void paint(HaylenInstance, PainterClient, math::Rect2D) override {}
+
+        std::uint32_t type = 0;
+        std::deque<Shelf> shelves;
+    };
+
+    // The control of the shelf kind: a switch that the accept action turns on, which reads as one to screen readers and checks the node for its styles.
+    class ShelfControl final : public ComponentControlProvider {
+      public:
+        void handlePointer(HaylenInstance node, const LayerClient::Pointer& event) override {
+            static_cast<Shelf*>(node.pointer)->phases.push_back(event.phase);
+        }
+        [[nodiscard]] bool handleKey(HaylenInstance, const LayerClient::Key&) override {
+            return false;
+        }
+        [[nodiscard]] bool handleAction(HaylenInstance node, const LayerClient::Action& event) override {
+            if (event.action != LayerClient::NavigationAction::Accept) {
+                return false;
+            }
+
+            if (event.down) {
+                auto& shelf = *static_cast<Shelf*>(node.pointer);
+                shelf.on = !shelf.on;
+            }
+
+            return true;
+        }
+        [[nodiscard]] std::uint32_t getStates(HaylenInstance node) override {
+            return static_cast<const Shelf*>(node.pointer)->on ? 1U << static_cast<std::uint32_t>(NodeState::Checked) : 0U;
+        }
+        [[nodiscard]] bool describe(HaylenInstance node, AccessibilityElementsClient elements) override {
+            const bool on = static_cast<const Shelf*>(node.pointer)->on;
+            const std::uint32_t checked = on ? 1U << static_cast<std::uint32_t>(platform::AccessibilityClient::State::Checked) : 0U;
+            elements.add({.role = platform::AccessibilityClient::Role::Switch, .label = "Shelf", .states = checked, .actions = platform::AccessibilityElement::Activate});
+            return true;
+        }
     };
 
     // A layer of a plugin over an area, which takes the pointer there, keeps the phases it heard and paints its area.
@@ -183,6 +258,11 @@ class UiServicesTest : public ::testing::Test, public test::UiFixture {
         const std::array<HaylenCoreTypesProperty, 1> properties{core::TypesClient::Property::toC({.name = "level", .kind = core::TypesClient::Kind::Number, .access = core::TypesClient::Access::ReadWrite})};
         const core::TypesClient types = getEngine().getClient<core::TypesClient>();
         return types.add({.name = "test.Dial", .category = core::TypesClient::Category::Object, .properties = properties}, accessors.getClient());
+    }
+
+    [[nodiscard]] std::uint32_t addShelfType() {
+        const core::TypesClient types = getEngine().getClient<core::TypesClient>();
+        return types.add({.name = "test.Shelf", .category = core::TypesClient::Category::Object}, accessors.getClient());
     }
 
     [[nodiscard]] bool drewColor(math::Color color) {
@@ -285,7 +365,7 @@ TEST_F(UiServicesTest, AddsAKindOfNodesThatAPluginMeasuresAndPaints) {
     const auto kinds = getEngine().getClient<ComponentKindsClient>();
     const HaylenOwner owner = lifetimes.create({});
     DialKind kind(addDialType());
-    const HaylenHandle handle = kinds.add("dial", kind.type, kind.getClient(), owner);
+    const HaylenHandle handle = kinds.add("dial", {.type = kind.type}, kind.getClient(), owner);
 
     auto gui = mount(R"({"kind": "column", "align": "start", "children": [{"kind": "dial", "id": "volume", "level": 3}]})");
     frames(2);
@@ -326,8 +406,62 @@ TEST_F(UiServicesTest, RefusesAKindThatTakesTheNameOfAnotherOrNamesNoType) {
     frames(1);
     const auto kinds = getEngine().getClient<ComponentKindsClient>();
     DialKind kind(addDialType());
-    EXPECT_EQ(resultOf([&] { (void)kinds.add("button", kind.type, kind.getClient(), 0); }), HAYLEN_RESULT_INVALID);
-    EXPECT_EQ(resultOf([&] { (void)kinds.add("gauge", 1'000'000U, kind.getClient(), 0); }), HAYLEN_RESULT_NOT_FOUND);
+    EXPECT_EQ(resultOf([&] { (void)kinds.add("button", {.type = kind.type}, kind.getClient(), 0); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { (void)kinds.add("gauge", {.type = 1'000'000U}, kind.getClient(), 0); }), HAYLEN_RESULT_NOT_FOUND);
+    EXPECT_EQ(resultOf([&] { (void)kinds.add("gauge", {.type = kind.type, .replaces = true}, kind.getClient(), 0); }), HAYLEN_RESULT_INVALID);
+}
+
+// A kind of a plugin lays out the children of its nodes, takes the focus, the pointer and the navigation actions as a control, sets the states that pick its styles and tells screen readers what it is.
+TEST_F(UiServicesTest, AddsAContainerKindThatIsAControl) {
+    frames(1);
+    getEngine().getAccessibility().setTreeEnabled(true);
+    const auto kinds = getEngine().getClient<ComponentKindsClient>();
+    ShelfKind kind(addShelfType());
+    ShelfControl control;
+    const HaylenHandle handle = kinds.add("shelf", {.type = kind.type, .childLimit = 2, .focusable = true, .control = control.getClient()}, kind.getClient(), 0);
+
+    auto gui = mount(R"({"kind": "column", "align": "start", "children": [{"kind": "shelf", "id": "shelf", "children": [{"kind": "spacer", "id": "first", "width": 40, "height": 30}, {"kind": "spacer", "id": "second", "width": 60, "height": 30}]}]})");
+    frames(2);
+    ASSERT_EQ(kind.shelves.size(), 1U);
+    EXPECT_FLOAT_EQ(getBounds(*gui, "shelf").width, 100.0F);
+    EXPECT_FLOAT_EQ(getBounds(*gui, "first").x - getBounds(*gui, "shelf").x, 60.0F);
+    EXPECT_FLOAT_EQ(getBounds(*gui, "second").x, getBounds(*gui, "shelf").x);
+
+    click(*gui, "shelf");
+    frames(2);
+    EXPECT_TRUE(isFocused(*gui, "shelf"));
+    EXPECT_FALSE(kind.shelves.front().phases.empty());
+
+    key(input::Key::Enter);
+    frames(2);
+    EXPECT_TRUE(kind.shelves.front().on);
+    EXPECT_TRUE(getComponent(*gui, "shelf").getInteraction().has(InteractionState::State::Checked));
+    const platform::AccessibilityElement& element = getElement("Shelf");
+    EXPECT_EQ(element.role, platform::AccessibilityElement::Role::Switch);
+    EXPECT_TRUE(element.has(platform::AccessibilityElement::Checked));
+    kinds.remove(handle);
+}
+
+// A kind of a plugin that replaces a built-in kind builds the nodes of its name until it leaves, when the built-in kind builds them again.
+TEST_F(UiServicesTest, ReplacesABuiltInKindWhileItLives) {
+    frames(1);
+    const auto lifetimes = getEngine().getClient<core::LifetimesClient>();
+    const auto kinds = getEngine().getClient<ComponentKindsClient>();
+    const HaylenOwner owner = lifetimes.create({});
+    DialKind kind(addDialType());
+    static_cast<void>(kinds.add("button", {.type = kind.type, .replaces = true}, kind.getClient(), owner));
+    EXPECT_EQ(resultOf([&] { (void)kinds.add("button", {.type = kind.type, .replaces = true}, kind.getClient(), 0); }), HAYLEN_RESULT_INVALID);
+
+    auto replaced = mount(R"({"kind": "column", "align": "start", "children": [{"kind": "button", "id": "dial", "level": 2}]})");
+    frames(2);
+    ASSERT_EQ(kind.dials.size(), 1U);
+    EXPECT_FLOAT_EQ(getBounds(*replaced, "dial").width, 40.0F);
+
+    lifetimes.end(owner);
+    auto builtIn = mount(R"({"kind": "button", "id": "play", "text": "Play"})");
+    frames(2);
+    EXPECT_EQ(kind.dials.size(), 1U);
+    EXPECT_GT(getBounds(*builtIn, "play").width, 0.0F);
 }
 
 // A layer of a plugin takes the pointer from the GUIs under it and paints over them until it is removed.

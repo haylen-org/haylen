@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `82cb3544940b92ec4c80ba7a24a294cb4118ac97c225e9d78de01032003a1015`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `dddcca1b8f29f760485b79373d272b03da8a0fa9605d4db8fcf71d3be445ef93`.
 #pragma once
 
 #include <array>
@@ -10,13 +10,15 @@
 #include "haylen/lua/Reference.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
+#include "haylen/lua/ui/ScriptedComponentChildren.hpp"
 #include "haylen/lua/ui/ScriptedPainter.hpp"
+#include "haylen/ui/ComponentChildrenClient.hpp"
 #include "haylen/ui/ComponentKindClient.hpp"
 #include "haylen/ui/PainterClient.hpp"
 
 namespace haylen::lua::ui {
 
-// The client of the interface `haylen.ui.ComponentKind` for scripts, a userdata whose methods call the functions of the object that the C++ layer handed over. A kind of node that a plugin adds to the UI, such as a gauge or a waveform, whose nodes lay out and paint with the nodes of the built-in kinds. Each node holds an object of the registered type of the kind, which the kind makes and destroys, and whose properties the trees of the GUIs set through the accessors of the type. The object of the kind stays usable until it destroyed the last node it made.
+// The client of the interface `haylen.ui.ComponentKind` for scripts, a userdata whose methods call the functions of the object that the C++ layer handed over. A kind of node that a plugin adds to the UI, such as a gauge, a waveform or a container that lays its children out in a way of its own, whose nodes lay out and paint with the nodes of the built-in kinds. Each node holds an object of the registered type of the kind, which the kind makes and destroys, and whose properties the trees of the GUIs set through the accessors of the type. The object of the kind stays usable until it destroyed the last node it made.
 class ComponentKindClientBinding final {
   public:
     static constexpr const char* kMetatable = "haylen.ui.ComponentKind";
@@ -63,9 +65,11 @@ class ComponentKindClientBinding final {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::ui::ComponentKindClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
             const auto node = haylen::lua::ContractValues::readInstance(L, 2);
             const auto available = haylen::lua::Stack::read<haylen::math::Vec2>(L, 3);
-            const auto result = client.measure(node, available);
+            const auto children = readUiComponentChildrenObject(L, 4, storage);
+            const auto result = client.measure(node, available, children);
             haylen::lua::Stack::push(L, result);
             return 1;
         });
@@ -76,9 +80,11 @@ class ComponentKindClientBinding final {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::ui::ComponentKindClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
             const auto node = haylen::lua::ContractValues::readInstance(L, 2);
             const auto bounds = haylen::lua::Stack::read<haylen::math::Rect2D>(L, 3);
-            client.arrange(node, bounds);
+            const auto children = readUiComponentChildrenObject(L, 4, storage);
+            client.arrange(node, bounds, children);
             return 0;
         });
         // clang-format on
@@ -96,6 +102,22 @@ class ComponentKindClientBinding final {
             return 0;
         });
         // clang-format on
+    }
+
+    [[nodiscard]] static haylen::ui::ComponentChildrenClient readUiComponentChildrenObject(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
+        HaylenObject object{};
+        if (haylen::lua::ContractValues::testObject(L, index, "haylen.ui.ComponentChildren", object)) {
+            return haylen::ui::ComponentChildrenClient(object);
+        }
+        if (lua_istable(L, index)) {
+            auto provider = std::make_unique<haylen::lua::ui::ScriptedComponentChildren>();
+            provider->bindTable(haylen::lua::Reference(L, index));
+            const HaylenObject made = provider->getProvidedObject();
+            storage.keepProvider(std::move(provider));
+            return haylen::ui::ComponentChildrenClient(made);
+        }
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.ui.ComponentChildren", true);
+        return haylen::ui::ComponentChildrenClient();
     }
 
     [[nodiscard]] static haylen::ui::ComponentKindClient::Node readUiComponentKindNode(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {

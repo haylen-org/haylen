@@ -20,6 +20,9 @@ class ContractAccessibility final : public AccessibilityProvider {
     void describe(AccessibilityTree& tree, const Context& context) override;
     bool perform(std::uint64_t id, platform::AccessibilityElement::Action action) override;
 
+    // Copies what an element of the contract tells into an element of the engine, whose storage it reuses. Throws `core::ContractError` with `invalid` for a role or a live setting that screen readers do not know.
+    static void read(const platform::AccessibilityClient::Element& described, platform::AccessibilityElement& element);
+
   private:
     // Where the plugin adds its elements while it describes them, into one element whose storage every element reuses.
     class Elements final : public AccessibilityElementsProvider {

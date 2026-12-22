@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `b4a6f5c6671ef14e732b6c7e27e265c360064dad7f2ebccf6615ef512c994b4c`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `88bcca03aa23e6dc830cad103bea70257168cc59c47ca5d43d227683772ba8f2`.
 #pragma once
 
 #include <cstdint>
@@ -10,11 +10,12 @@
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/ui/ComponentChildrenClient.hpp"
 #include "haylen/ui/PainterClient.hpp"
 
 namespace haylen::ui {
 
-// The client of the interface `haylen.ui.ComponentKind`, which calls the table of its provider. A kind of node that a plugin adds to the UI, such as a gauge or a waveform, whose nodes lay out and paint with the nodes of the built-in kinds. Each node holds an object of the registered type of the kind, which the kind makes and destroys, and whose properties the trees of the GUIs set through the accessors of the type. The object of the kind stays usable until it destroyed the last node it made.
+// The client of the interface `haylen.ui.ComponentKind`, which calls the table of its provider. A kind of node that a plugin adds to the UI, such as a gauge, a waveform or a container that lays its children out in a way of its own, whose nodes lay out and paint with the nodes of the built-in kinds. Each node holds an object of the registered type of the kind, which the kind makes and destroys, and whose properties the trees of the GUIs set through the accessors of the type. The object of the kind stays usable until it destroyed the last node it made.
 class ComponentKindClient final {
   public:
     // What the UI tells of a node that a kind makes.
@@ -62,17 +63,17 @@ class ComponentKindClient final {
         table->destroy(self, node);
     }
 
-    [[nodiscard]] haylen::math::Vec2 measure(HaylenInstance node, haylen::math::Vec2 available) const {
+    [[nodiscard]] haylen::math::Vec2 measure(HaylenInstance node, haylen::math::Vec2 available, ComponentChildrenClient children) const {
         HaylenVec2 result{};
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->measure(self, node, haylen::core::ContractValues::toC(available), &result, failure.getError());
+        const HaylenResult code = table->measure(self, node, haylen::core::ContractValues::toC(available), children.getObject(), &result, failure.getError());
         failure.check(code, kName, "measure");
         return haylen::core::ContractValues::fromC(result);
     }
 
-    void arrange(HaylenInstance node, haylen::math::Rect2D bounds) const {
+    void arrange(HaylenInstance node, haylen::math::Rect2D bounds, ComponentChildrenClient children) const {
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->arrange(self, node, haylen::core::ContractValues::toC(bounds), failure.getError());
+        const HaylenResult code = table->arrange(self, node, haylen::core::ContractValues::toC(bounds), children.getObject(), failure.getError());
         failure.check(code, kName, "arrange");
     }
 

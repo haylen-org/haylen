@@ -27,6 +27,19 @@ Constraints Constraints::atMost(math::Vec2 size) noexcept {
     return constraints;
 }
 
+Constraints Constraints::fromRoom(math::Vec2 room) noexcept {
+    Constraints constraints;
+    if (room.x >= 0.0F) {
+        constraints.width = {.minimum = 0.0F, .maximum = room.x, .mode = Mode::AtMost};
+    }
+
+    if (room.y >= 0.0F) {
+        constraints.height = {.minimum = 0.0F, .maximum = room.y, .mode = Mode::AtMost};
+    }
+
+    return constraints;
+}
+
 Constraints::Axis Constraints::deflateAxis(const Axis& axis, float length) noexcept {
     if (axis.mode == Mode::Unbounded) {
         return {.minimum = std::max(0.0F, axis.minimum - length), .maximum = 0.0F, .mode = Mode::Unbounded};

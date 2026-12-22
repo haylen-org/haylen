@@ -1,20 +1,62 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `288c0959ac50c520de34c7cb9382e50bca0a57309b6bfb2760f5a67b3de78147`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `951885325816afd5768c08dbddf03b9d2b7b6f5900eb391d7c39f7f2cdc527e5`.
 #pragma once
 
 #include <cstdint>
+#include <span>
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenUi.h"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
+#include "haylen/core/Variant.hpp"
+#include "haylen/ui/ComponentControlClient.hpp"
 #include "haylen/ui/ComponentKindClient.hpp"
 
 namespace haylen::ui {
 
-// The client of the service `haylen.ui.ComponentKinds`, which calls the table of its provider. The kinds of nodes that plugins add to the UI, which the trees of the GUIs name like the built-in kinds, such as `{"kind": "gauge", "level": 0.5}`.
+// The client of the service `haylen.ui.ComponentKinds`, which calls the table of its provider. The kinds of nodes that plugins add to the UI, which the trees of the GUIs name like the built-in kinds, such as `{"kind": "gauge", "level": 0.5}`, and the kinds that replace a built-in kind of the same name while they live.
 class ComponentKindsClient final {
   public:
+    // What the nodes of a kind are: the type of their properties, the children they hold, the parts and variants that styles name, whether the focus reaches them and what makes them a control.
+    struct Description {
+        std::uint32_t type{};
+        std::uint32_t childLimit{};
+        std::span<const HaylenString> parts{};
+        haylen::core::Variant styles{};
+        bool focusable{};
+        bool replaces{};
+        ComponentControlClient control{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenUiComponentKindsDescription toC(const Description& value) {
+            HaylenUiComponentKindsDescription result{};
+            result.header.type = HAYLEN_UI_COMPONENT_KINDS_DESCRIPTION_TYPE;
+            result.header.next = value.next;
+            result.type = value.type;
+            result.childLimit = value.childLimit;
+            result.parts = value.parts.data();
+            result.partsCount = value.parts.size();
+            result.styles = haylen::core::ContractValues::toC(value.styles);
+            result.focusable = value.focusable;
+            result.replaces = value.replaces;
+            result.control = value.control.getObject();
+            return result;
+        }
+        [[nodiscard]] static Description fromC(const HaylenUiComponentKindsDescription& value) {
+            Description result;
+            result.type = value.type;
+            result.childLimit = value.childLimit;
+            result.parts = value.partsCount == 0 ? std::span<const HaylenString>() : std::span<const HaylenString>(value.parts, value.partsCount);
+            result.styles = haylen::core::ContractValues::fromC(value.styles);
+            result.focusable = value.focusable;
+            result.replaces = value.replaces;
+            result.control = ComponentControlClient(value.control);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
     static constexpr std::string_view kName = "haylen.ui.ComponentKinds";
 
     ComponentKindsClient() = default;
@@ -27,10 +69,11 @@ class ComponentKindsClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(std::string_view kind, std::uint32_t type, ComponentKindClient component, HaylenOwner owner) const {
+    [[nodiscard]] HaylenHandle add(std::string_view kind, const ComponentKindsClient::Description& description, ComponentKindClient component, HaylenOwner owner) const {
+        const HaylenUiComponentKindsDescription descriptionValue = ComponentKindsClient::Description::toC(description);
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->add(self, haylen::core::ContractValues::toC(kind), type, component.getObject(), owner, &result, failure.getError());
+        const HaylenResult code = table->add(self, haylen::core::ContractValues::toC(kind), &descriptionValue, component.getObject(), owner, &result, failure.getError());
         failure.check(code, kName, "add");
         return result;
     }

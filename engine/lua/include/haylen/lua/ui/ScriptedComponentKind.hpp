@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d10f4cf45ebdf4bc0c2202bd22f0394f88d5246a9e88a3ea5b2144bb52a0766e`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `62c73a2b86f2422253fc94674e48cc1ad2dfe374673aeee6f1883a1820c2a3ef`.
 #pragma once
 
 #include <exception>
@@ -9,13 +9,14 @@
 #include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
+#include "haylen/ui/ComponentChildrenClient.hpp"
 #include "haylen/ui/ComponentKindClient.hpp"
 #include "haylen/ui/ComponentKindProvider.hpp"
 #include "haylen/ui/PainterClient.hpp"
 
 namespace haylen::lua::ui {
 
-// The provider of the interface `haylen.ui.ComponentKind` that a Lua table gives, calling the method of the table with the name of each function. A kind of node that a plugin adds to the UI, such as a gauge or a waveform, whose nodes lay out and paint with the nodes of the built-in kinds. Each node holds an object of the registered type of the kind, which the kind makes and destroys, and whose properties the trees of the GUIs set through the accessors of the type. The object of the kind stays usable until it destroyed the last node it made.
+// The provider of the interface `haylen.ui.ComponentKind` that a Lua table gives, calling the method of the table with the name of each function. A kind of node that a plugin adds to the UI, such as a gauge, a waveform or a container that lays its children out in a way of its own, whose nodes lay out and paint with the nodes of the built-in kinds. Each node holds an object of the registered type of the kind, which the kind makes and destroys, and whose properties the trees of the GUIs set through the accessors of the type. The object of the kind stays usable until it destroyed the last node it made.
 class ScriptedComponentKind final : public haylen::ui::ComponentKindProvider, public haylen::lua::ScriptedProvider {
   public:
     ScriptedComponentKind() noexcept : ScriptedProvider(kName) {}
@@ -51,25 +52,29 @@ class ScriptedComponentKind final : public haylen::ui::ComponentKindProvider, pu
         }
     }
 
-    [[nodiscard]] haylen::math::Vec2 measure(HaylenInstance node, haylen::math::Vec2 available) override {
+    [[nodiscard]] haylen::math::Vec2 measure(HaylenInstance node, haylen::math::Vec2 available, haylen::ui::ComponentChildrenClient children) override {
+        haylen::lua::ContractValues::Lent lent;
         haylen::math::Vec2 result{};
         // clang-format off
         runMethod("measure", [&](lua_State* L) {
             haylen::lua::ContractValues::pushInstance(L, node);
             haylen::lua::Stack::push(L, available);
-            callMethod(L, 2, 1);
+            haylen::lua::ContractValues::pushObject(L, children.getObject(), "haylen.ui.ComponentChildren", &lent);
+            callMethod(L, 3, 1);
             result = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1);
         });
         // clang-format on
         return result;
     }
 
-    void arrange(HaylenInstance node, haylen::math::Rect2D bounds) override {
+    void arrange(HaylenInstance node, haylen::math::Rect2D bounds, haylen::ui::ComponentChildrenClient children) override {
+        haylen::lua::ContractValues::Lent lent;
         // clang-format off
         runMethod("arrange", [&](lua_State* L) {
             haylen::lua::ContractValues::pushInstance(L, node);
             haylen::lua::Stack::push(L, bounds);
-            callMethod(L, 2, 0);
+            haylen::lua::ContractValues::pushObject(L, children.getObject(), "haylen.ui.ComponentChildren", &lent);
+            callMethod(L, 3, 0);
         });
         // clang-format on
     }

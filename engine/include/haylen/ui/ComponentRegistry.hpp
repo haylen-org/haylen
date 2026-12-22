@@ -28,13 +28,14 @@ namespace haylen::ui {
 // Holds the kinds of nodes that trees name, each with the description of its properties, parts, states and events, and creates their nodes, so a kind nobody registered is refused by name rather than drawn as nothing. Registering a kind of C++ registers its C++ type and its events in the type registry of the engine, where the inspector and tweens find its properties, and a kind that a plugin or a script adds while the app runs takes its properties from a type that the type registry already holds.
 class ComponentRegistry final {
   public:
-    // A kind that a plugin or a script adds while the app runs: the registered type whose properties its nodes take, read and written through its accessors on the object that `Component::getTarget` of each node returns, the function that makes a node, the parts and states that its styles name, and the style of the kind with the styles of its variants, which the component styles of the theme apply over.
+    // A kind that a plugin or a script adds while the app runs: the registered type whose properties its nodes take, read and written through its accessors on the object that `Component::getTarget` of each node returns, the function that makes a node, the parts and states that its styles name, the style of the kind with the styles of its variants, which the component styles of the theme apply over, and whether it replaces the built-in kind of its name while it lives.
     struct Kind {
         const core::TypeDescriptor* type = nullptr;
         std::function<std::unique_ptr<Component>()> create;
         std::vector<std::string> parts;
         std::vector<std::string> states;
         Theme::KindStyles styles;
+        bool replaces = false;
     };
 
     ComponentRegistry(core::TypeRegistry& typeRegistry, const assets::Manager& assets);
@@ -59,7 +60,7 @@ class ComponentRegistry final {
         return core::Connection(added);
     }
 
-    // Adds a kind of the given name until its owner ends or the connection disconnects, after which trees no longer build it while the nodes it made keep their description. Every property of the type becomes a property of the kind that lays the node out again when it changes. Throws `std::invalid_argument` for a name that a kind holds, the name of a built-in kind among them, for a kind without its type or the function that makes its nodes, for a property of the type that a kind of the UI already takes, such as `width`, and for a style of the kind or of a variant that names a part the kind does not have.
+    // Adds a kind of the given name until its owner ends or the connection disconnects, after which trees no longer build it while the nodes it made keep their description. Every property of the type becomes a property of the kind that lays the node out again when it changes. A kind that replaces a built-in kind builds the nodes of its name until it leaves, when the built-in kind builds them again. Throws `std::invalid_argument` for a name that a kind holds, the name of a built-in kind that the kind does not replace among them, for a replacement of a name that no built-in kind holds or that another replacement holds, for a kind without its type or the function that makes its nodes, for a property of the type that a kind of the UI already takes, such as `width`, and for a style of the kind or of a variant that names a part the kind does not have.
     [[nodiscard]] core::Connection add(std::string kind, Kind description, core::Lifetime lifetime);
 
     [[nodiscard]] std::unique_ptr<Component> create(std::string_view kind) const;
@@ -147,10 +148,13 @@ class ComponentRegistry final {
     }
 
     [[nodiscard]] const std::string& checkName(const std::string& kind);
+    [[nodiscard]] const std::string& checkReplaced(const std::string& kind);
 
     core::TypeRegistry& types;
     std::shared_ptr<KindDescriptor> common;
     std::map<std::string, Entry, std::less<>> kinds;
+    // The kinds that replace built-in kinds of their names while they live.
+    std::map<std::string, Entry, std::less<>> replacements;
     PropertyEditors propertyEditors;
     FilePreviews filePreviews;
 };

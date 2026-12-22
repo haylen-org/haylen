@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `850cf3410603cfa7a5e33b337c7267b23daf72fbd0ac4fd14cb32e42b54f2a8a`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `6da577b96f789ca58aedcdcc6e2ef3195c9a265e9267af549ca2c1d184e04221`.
 #pragma once
 
 #include <cstdint>
@@ -11,6 +11,7 @@
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/ui/ComponentChildrenClient.hpp"
 #include "haylen/ui/ComponentKindClient.hpp"
 #include "haylen/ui/PainterClient.hpp"
 
@@ -45,8 +46,8 @@ class ComponentKindProvider {
 
     [[nodiscard]] virtual HaylenInstance create(const ComponentKindClient::Node& options) = 0;
     virtual void destroy(HaylenInstance node) noexcept = 0;
-    [[nodiscard]] virtual haylen::math::Vec2 measure(HaylenInstance node, haylen::math::Vec2 available) = 0;
-    virtual void arrange(HaylenInstance node, haylen::math::Rect2D bounds) = 0;
+    [[nodiscard]] virtual haylen::math::Vec2 measure(HaylenInstance node, haylen::math::Vec2 available, ComponentChildrenClient children) = 0;
+    virtual void arrange(HaylenInstance node, haylen::math::Rect2D bounds, ComponentChildrenClient children) = 0;
     virtual void paint(HaylenInstance node, PainterClient painter, haylen::math::Rect2D bounds) = 0;
 
   protected:
@@ -66,12 +67,12 @@ class ComponentKindProvider {
         haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, ComponentKindClient::kName, "destroy", {}}, [&]() noexcept { static_cast<ComponentKindProvider*>(self)->destroy(node); });
     }
 
-    static HaylenResult measureEntry(void* self, HaylenInstance node, HaylenVec2 available, HaylenVec2* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ComponentKindClient::kName, "measure", {}}, [&] { *result = haylen::core::ContractValues::toC(static_cast<ComponentKindProvider*>(self)->measure(node, haylen::core::ContractValues::fromC(available))); });
+    static HaylenResult measureEntry(void* self, HaylenInstance node, HaylenVec2 available, HaylenObject children, HaylenVec2* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ComponentKindClient::kName, "measure", {}}, [&] { *result = haylen::core::ContractValues::toC(static_cast<ComponentKindProvider*>(self)->measure(node, haylen::core::ContractValues::fromC(available), ComponentChildrenClient(children))); });
     }
 
-    static HaylenResult arrangeEntry(void* self, HaylenInstance node, HaylenRect bounds, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ComponentKindClient::kName, "arrange", {}}, [&] { static_cast<ComponentKindProvider*>(self)->arrange(node, haylen::core::ContractValues::fromC(bounds)); });
+    static HaylenResult arrangeEntry(void* self, HaylenInstance node, HaylenRect bounds, HaylenObject children, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ComponentKindClient::kName, "arrange", {}}, [&] { static_cast<ComponentKindProvider*>(self)->arrange(node, haylen::core::ContractValues::fromC(bounds), ComponentChildrenClient(children)); });
     }
 
     static HaylenResult paintEntry(void* self, HaylenInstance node, HaylenObject painter, HaylenRect bounds, HaylenError* error) noexcept {
