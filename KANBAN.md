@@ -19713,7 +19713,7 @@ As superfícies da UI (`ui::Surface`, `ui.newSurface`) desenham GUIs em render t
 - [ ] Uma GUI numa saída de outra janela ou tela é lida por leitores de tela, com o foco e as ações pelo navegador de foco da superfície.
 - [ ] Uma GUI num render target dá elementos pela área projetada na tela ou é marcada decorativa pela app.
 - [ ] Views nativas aparecem nas superfícies de saída e, nas de textura, pelos quadros do plugin onde a plataforma entrega quadros.
-- [ ] Testes, Lua e docs (`docs/ui/ui.md`, `docs/lua-api/ui.md`, `docs/ui/accessibility.md`).
+- [ ] Testes, Lua e docs (`docs/ui/ui.md`, `docs/lua-api/ui.md`, `docs/lua-api/accessibility.md`).
 
 #### Attachments
 
