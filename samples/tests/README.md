@@ -1118,6 +1118,7 @@ What the window and the device report, "haylen.system", every event of the platf
 | `PLT-011` | Frame rate | The app aiming for every refresh of the display or for 120, 60, 30 or 24 frames per second, with the frames it played in the last second, a ball that swings by the real time and a mark for each frame. |  |
 | `PLT-012` | Pixel density | The framebuffer capped at 2, 1.5, 1 or 0.5 pixels in each point or taking every pixel of the display, with its size and scale, the points of the window that stay the same, and rings, hairlines and text that soften as the cap lowers. |  |
 | `PLT-013` | Redraw | The app drawing in every frame or only in the frames that something changed in, with the frames it drew in the last second, a mark for each one, a box that a tween slides and a dial whose own code asks for its frames. |  |
+| `PLT-014` | Input age | The time from the moment the platform read the input of a frame until the display showed it, where the graphics API reports it, against the bound of three frames of the display. |  |
 
 #### Plugins (PLG)
 
