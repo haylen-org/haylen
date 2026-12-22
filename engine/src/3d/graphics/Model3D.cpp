@@ -80,6 +80,11 @@ Model3D Model3D::create(graphics::Device& device, const ModelData3D& data) {
     return Model3D(std::move(made));
 }
 
+Model3D Model3D::share(std::shared_ptr<const Model3D> owner) noexcept {
+    const State* shared = owner->state.get();
+    return Model3D(std::shared_ptr<const State>(std::move(owner), shared));
+}
+
 const std::string& Model3D::getFile() const {
     return getState().file;
 }

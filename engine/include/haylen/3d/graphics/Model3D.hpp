@@ -26,6 +26,9 @@ class Model3D final {
     // Makes the model of the data that `ModelData3D::fromGltf` read, on the frame thread: a texture for each texture of the data, a material for each material, with the default material of glTF for the primitives without one, and a mesh for each mesh. Throws as `graphics::Device::createTexture`, `MapTexture3D::create`, `Mesh3D::create` and `Material3D::create` do.
     [[nodiscard]] static Model3D create(graphics::Device& device, const ModelData3D& data);
 
+    // Returns a model that shares the state of the model that `owner` holds and keeps `owner` alive for as long as it lives, such as the asset of a file, which the cache of assets keeps while a model of it lives.
+    [[nodiscard]] static Model3D share(std::shared_ptr<const Model3D> owner) noexcept;
+
     Model3D() = default;
 
     [[nodiscard]] bool isValid() const noexcept {

@@ -164,7 +164,7 @@ void Graphics3DPlugin::addModelType(core::Engine& engine) {
         .finalize = [&device](std::shared_ptr<const ModelData3D> data, const assets::Manager::Request&) {
             return std::make_shared<Model3D>(createModel(device, *data));
         },
-        .view = [](std::shared_ptr<Model3D> model) { return *model; },
+        .view = [](std::shared_ptr<Model3D> model) { return Model3D::share(std::move(model)); },
     }, getLifetime());
     // clang-format on
 }
