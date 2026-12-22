@@ -109,6 +109,9 @@ haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/data/shaders/
 # The reference cases of the 3D renderer read the glTF files of the grid of materials and of the textured cube from the program itself, so every platform reads them without files beside the tests.
 haylen_embed_file(haylen-gpu-tests "${haylen_tests_dir}/data/gltf/content/material-grid.glb" getMaterialGridModel)
 haylen_embed_file(haylen-gpu-tests "${haylen_tests_dir}/data/gltf/content/textured-materials.glb" getTexturedMaterialsModel)
+# The textures of Basis Universal reach every device from the program itself, which transcodes them to the formats that the device samples.
+haylen_embed_file(haylen-gpu-tests "${haylen_tests_dir}/data/images/basis-opaque-etc1s.ktx2" getBasisOpaqueTexture)
+haylen_embed_file(haylen-gpu-tests "${haylen_tests_dir}/data/images/basis-alpha-uastc.ktx2" getBasisAlphaTexture)
 haylen_enable_warnings(haylen-gpu-tests)
 # The drivers of a laptop with two GPUs read which one the tests want from variables of the executable itself, which the variable `HAYLEN_TEST_GPU_LOW_POWER` turns to the integrated GPU.
 if(WIN32)

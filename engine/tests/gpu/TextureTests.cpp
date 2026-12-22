@@ -7,16 +7,20 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <initializer_list>
 #include <span>
 #include <stdexcept>
 #include <string_view>
 #include <utility>
 #include <vector>
 
+#include "core/EmbeddedFiles.hpp"
 #include "gpu/ImageInfo.hpp"
 #include "gpu/support/CompressedBlocks.hpp"
 #include "gpu/support/GpuFixture.hpp"
 #include "gpu/support/PlatformBuffer.hpp"
+#include "graphics/KtxTexture.hpp"
+#include "haylen/graphics/Image.hpp"
 #include "haylen/math/ColorSpace.hpp"
 #include "support/ContractRule.hpp"
 
@@ -131,6 +135,17 @@ class GpuTextureTest : public test::GpuFixture {
             break;
         }
         return texel;
+    }
+
+    // The texel of a level of RGBA8 in sRGB as the linear values that a draw samples from it.
+    [[nodiscard]] static math::Color readSrgbTexel(std::span<const std::byte> level, std::size_t texel) {
+        const std::span<const std::byte> bytes = level.subspan(texel * 4, 4);
+        std::array<float, 4> channels{};
+        for (std::size_t channel = 0; channel < channels.size(); ++channel) {
+            channels[channel] = static_cast<float>(std::to_integer<int>(bytes[channel])) / 255.0F;
+        }
+
+        return {math::ColorSpace::decodeSrgb(channels[0]), math::ColorSpace::decodeSrgb(channels[1]), math::ColorSpace::decodeSrgb(channels[2]), channels[3]};
     }
 
     // Draws the texture into a target of the size with the program and the sampler, and reads it back.
@@ -356,6 +371,32 @@ TEST_P(GpuTextureTest, SamplesEveryCompressedFormatTheDeviceSupports) {
 
     if (sampled == 0) {
         GTEST_SKIP() << "The GPU of this device samples no block compressed format.";
+    }
+}
+
+// The textures of Basis Universal, opaque in ETC1S with its mipmaps and with alpha in UASTC, transcode to the best format that the device samples, and every level reads back the pixels that the transcode to plain pixels gives, in linear values.
+TEST_P(GpuTextureTest, SamplesTheBasisTexturesThatItTranscodesForTheDevice) {
+    const Device::Sampler sampler = makeSampler(kNearest);
+    for (const std::span<const std::uint8_t> file : {core::EmbeddedFiles::getBasisOpaqueTexture(), core::EmbeddedFiles::getBasisAlphaTexture()}) {
+        const graphics::KtxTexture texture = graphics::KtxTexture::read(file, graphics::Image::kMaxSide, capabilities());
+        const graphics::KtxTexture pixels = graphics::KtxTexture::read(file, graphics::Image::kMaxSide, {});
+        ASSERT_EQ(pixels.format, Device::PixelFormat::Rgba8Srgb);
+        ASSERT_EQ(texture.levels.size(), pixels.levels.size());
+
+        const std::vector<std::span<const std::byte>> levels(texture.levels.begin(), texture.levels.end());
+        const Device::Image image = makeTexture(texture.width, texture.height, levels, texture.format);
+        for (std::size_t level = 0; level < levels.size(); ++level) {
+            const int width = std::max(texture.width >> level, 1);
+            const int height = std::max(texture.height >> level, 1);
+            const Pixels sampled = sample("textured", image, sampler, {static_cast<float>(level), 0.0F, 0.0F, 1.0F}, width, height);
+            for (int y = 0; y < height; ++y) {
+                for (int x = 0; x < width; ++x) {
+                    const auto texel = static_cast<std::size_t>(y * width + x);
+                    const math::Color expected = readSrgbTexel(pixels.levels[level], texel);
+                    EXPECT_TRUE(isNear(sampled.at(x, y), expected, 10)) << core::EnumNames<Device::PixelFormat>::name(texture.format) << ", level " << level << ", texel " << x << ", " << y;
+                }
+            }
+        }
     }
 }
 
