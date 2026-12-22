@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <utility>
 
@@ -21,6 +22,9 @@ class TweenProperty final {
         FromTo,
     };
 
+    // Blends the start and the end of the value at the eased progress in place of the blend of its kind, such as an interpolator that a plugin adds by name.
+    using Interpolator = std::function<Variant(const Variant& from, const Variant& to, float progress)>;
+
     [[nodiscard]] static TweenProperty to(Variant end);
     [[nodiscard]] static TweenProperty from(Variant start);
     [[nodiscard]] static TweenProperty by(Variant offset);
@@ -31,6 +35,10 @@ class TweenProperty final {
     }
     [[nodiscard]] VariantMath::Interpolation getInterpolation() const noexcept {
         return interpolation;
+    }
+
+    void setInterpolator(Interpolator value) noexcept {
+        interpolator = std::move(value);
     }
 
     void setMotion(std::shared_ptr<TweenMotion> value) noexcept {
@@ -65,12 +73,15 @@ class TweenProperty final {
     [[nodiscard]] float getDistance() const;
 
   private:
+    [[nodiscard]] Variant blend(const Variant& from, const Variant& to, float progress) const;
+
     TweenProperty(Mode kind, Variant first, Variant second) : mode(kind), start(std::move(first)), end(std::move(second)) {}
 
     Mode mode;
     Variant start;
     Variant end;
     VariantMath::Interpolation interpolation = VariantMath::Interpolation::Linear;
+    Interpolator interpolator;
     std::shared_ptr<TweenMotion> motion;
     bool begun = false;
 };

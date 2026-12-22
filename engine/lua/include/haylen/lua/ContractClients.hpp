@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ce6c1e46b662215d3c6a370b428cd4f72fda9dfbad4817b58b0664d9a9ea0a21`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `bd934ca3259748de916a5ff7ea26cd5376750d78ab15ec81ac222ed872190282`.
 #pragma once
 
 #include <array>
@@ -155,6 +155,11 @@
 #include "haylen/lua/timers/TimersClientBinding.hpp"
 #include "haylen/lua/tweens/EasingClientBinding.hpp"
 #include "haylen/lua/tweens/EasingsClientBinding.hpp"
+#include "haylen/lua/tweens/InterpolatorClientBinding.hpp"
+#include "haylen/lua/tweens/InterpolatorsClientBinding.hpp"
+#include "haylen/lua/tweens/MotionClientBinding.hpp"
+#include "haylen/lua/tweens/MotionFactoryClientBinding.hpp"
+#include "haylen/lua/tweens/MotionsClientBinding.hpp"
 #include "haylen/lua/tweens/TweensClientBinding.hpp"
 #include "haylen/lua/ui/AccessibilityElementsClientBinding.hpp"
 #include "haylen/lua/ui/AccessibilityProviderClientBinding.hpp"
@@ -348,7 +353,12 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::timers::TimersClientBinding::kMetatable, haylen::lua::timers::TimersClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::tweens::TweensClientBinding::kMetatable, haylen::lua::tweens::TweensClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::tweens::EasingsClientBinding::kMetatable, haylen::lua::tweens::EasingsClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::tweens::InterpolatorsClientBinding::kMetatable, haylen::lua::tweens::InterpolatorsClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::tweens::MotionsClientBinding::kMetatable, haylen::lua::tweens::MotionsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::tweens::EasingClientBinding::kMetatable, haylen::lua::tweens::EasingClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::tweens::InterpolatorClientBinding::kMetatable, haylen::lua::tweens::InterpolatorClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::tweens::MotionClientBinding::kMetatable, haylen::lua::tweens::MotionClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::tweens::MotionFactoryClientBinding::kMetatable, haylen::lua::tweens::MotionFactoryClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::ui::GuisClientBinding::kMetatable, haylen::lua::ui::GuisClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::ui::ThemesClientBinding::kMetatable, haylen::lua::ui::ThemesClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::ui::NavigationClientBinding::kMetatable, haylen::lua::ui::NavigationClientBinding::getMethods());
@@ -466,6 +476,12 @@ class ContractClients final {
         if (registry == "haylen.tweens.Easings") {
             return Contribution{.parameters = kTweensEasings, .owner = 2};
         }
+        if (registry == "haylen.tweens.Interpolators") {
+            return Contribution{.parameters = kTweensInterpolators, .owner = 2};
+        }
+        if (registry == "haylen.tweens.Motions") {
+            return Contribution{.parameters = kTweensMotions, .owner = 2};
+        }
         if (registry == "haylen.ui.NavigationEffects") {
             return Contribution{.parameters = kUiNavigationEffects, .owner = 2};
         }
@@ -527,6 +543,8 @@ class ContractClients final {
     static constexpr std::array<std::string_view, 3> kScenesSceneTypes{"name", "type", "owner"};
     static constexpr std::array<std::string_view, 3> kStorageSettingsSections{"key", "section", "owner"};
     static constexpr std::array<std::string_view, 3> kTweensEasings{"name", "easing", "owner"};
+    static constexpr std::array<std::string_view, 3> kTweensInterpolators{"name", "interpolator", "owner"};
+    static constexpr std::array<std::string_view, 3> kTweensMotions{"name", "factory", "owner"};
     static constexpr std::array<std::string_view, 3> kUiNavigationEffects{"name", "effect", "owner"};
     static constexpr std::array<std::string_view, 3> kUiPresentationStyles{"name", "style", "owner"};
     static constexpr std::array<std::string_view, 3> kUiMessageStyles{"name", "style", "owner"};

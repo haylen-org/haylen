@@ -193,6 +193,14 @@ The tweens of values, which are [`tween.to`](#tweentotarget-seconds-values-optio
 | `speedBased` | boolean | `false` | Reads `seconds` as units per second. The tween finds its duration when it starts, from the longest distance that one of its values travels. |
 | `angles`, `integers`, `colorSpace` | | | As [Values](#values) describes. |
 
+The tweens of [`tween.to`](#tweentotarget-seconds-values-options), `tween.from`, `tween.by` and `tween.fromTo`, and those of a [scheduler](#tweenscheduler), also take the options of [Interpolators and motions](#interpolators-and-motions), which change the way between the start and the end of every value.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `interpolator` | string | none | The name of an interpolator that blends every value of the tween in place of the blend of its kind. |
+| `motion` | string | none | The name of a motion that every value of the tween follows from its start to its end instead of a straight line. |
+| `motionParameters` | any | `nil` | The value that the motion receives for this tween, such as its strength. Without `motion` it raises `The tween option "motionParameters" needs the option "motion" that names the motion it configures.` |
+
 A speed-based tween measures numbers and `Vec2` values in units, colors by the largest change of a channel from `0` to `1`, texts in characters, and paths and Bézier curves by their length. A tween whose values go nowhere ends at once. A speed that is not positive raises `A speed-based tween needs a positive speed.`. A speed-based tween cannot join a timeline, because its duration is only known when it starts.
 
 ### Easing
@@ -251,6 +259,78 @@ local tween = require('haylen.tween')
 
 tween.addEasing('game.snap', {steps = 4})
 tween.removeEasing('game.snap')
+```
+
+### Interpolators and motions
+
+An interpolator blends the start and the end of a value at a progress, in place of the blend of the kind of the value, such as a color in a color space of the app or a text that types itself in a way of its own. A motion is the way that a value travels from its start to its end, such as an arc or a spring, and it may say how far the value travels, so tweens by speed find their duration. The tweens of values take them by name through the options `interpolator`, `motion` and `motionParameters` of [Options](#options), and plugins of every language add them through the services `haylen.tweens.Interpolators` and `haylen.tweens.Motions`. Give the interpolators and motions of an app names with a prefix of their own, such as `game.`, since a plugin adds its own under its id. A tween that already follows one keeps it until the tween ends.
+
+#### tween.addInterpolator(name, interpolate, options)
+
+Adds an interpolator under a name. The function `interpolate(from, to, progress)` returns the value at the eased progress, of the kind of `from`, and stays until its owner ends or [`tween.removeInterpolator`](#tweenremoveinterpolatorname) removes it.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](../core/lifecycle.md#subscription-scopes) | An object whose end removes the interpolator and lets go of its function. |
+
+An empty name raises `An interpolator needs a name.`, and a name that an interpolator already has raises `An interpolator named "<name>" was already added. Give the interpolator another name.`. A function that returns a value of another kind than `from` stops the app with its reason when the tween plays.
+
+```lua
+local tween = require('haylen.tween')
+
+tween.addInterpolator('game.step', function(from, to, t)
+    return t < 0.5 and from or to
+end)
+
+local sign = {glow = 0}
+tween.to(sign, 1, {glow = 1}, {interpolator = 'game.step'})
+```
+
+#### tween.removeInterpolator(name)
+
+Removes an interpolator that `tween.addInterpolator` added. A name that no added interpolator has raises `No interpolator named "<name>" was added.`.
+
+```lua
+local tween = require('haylen.tween')
+
+tween.addInterpolator('game.step', function(from, to, t) return t < 0.5 and from or to end)
+tween.removeInterpolator('game.step')
+```
+
+#### tween.addMotion(name, functions, options)
+
+Adds a motion under a name. The table `functions` holds `evaluate(from, to, progress, parameters)`, which returns the value at the eased progress, and optionally `distance(from, to, parameters)`, which returns how far the value travels, a straight line from the start to the end without it. The `parameters` are the `motionParameters` of the tween. The motion stays until its owner ends or [`tween.removeMotion`](#tweenremovemotionname) removes it.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](../core/lifecycle.md#subscription-scopes) | An object whose end removes the motion and lets go of its functions. |
+
+A table without `evaluate` raises `The motion "<name>" needs the function "evaluate".`, a `distance` that is not a function raises `The field "distance" of the motion "<name>" must be a function.`, another key raises `Unknown option "<key>".`, and a name that a motion already has raises `A motion named "<name>" was already added. Give the motion another name.`. A `distance` that returns anything but a number stops the app with `The function "distance" of the motion "<name>" must return a number.`.
+
+```lua
+local tween = require('haylen.tween')
+local m = require('haylen.math')
+
+tween.addMotion('game.arc', {
+    evaluate = function(from, to, t, height)
+        local point = from + (to - from) * t
+        return m.vec2(point.x, point.y - height * 4 * t * (1 - t))
+    end,
+})
+
+local coin = {position = m.vec2(0, 0)}
+tween.to(coin, 0.8, {position = m.vec2(200, 0)}, {motion = 'game.arc', motionParameters = 80})
+```
+
+#### tween.removeMotion(name)
+
+Removes a motion that `tween.addMotion` added. A name that no added motion has raises `No motion named "<name>" was added.`, and a tween that still follows a removed motion stops the app with `The motion "<name>" was removed while a tween still followed it. Remove it once the tweens that follow it ended.`.
+
+```lua
+local tween = require('haylen.tween')
+
+tween.addMotion('game.line', {evaluate = function(from, to, t) return from + (to - from) * t end})
+tween.removeMotion('game.line')
 ```
 
 ### Ready-made tweens
@@ -884,7 +964,7 @@ print(line.size, line.duration) -- 3 1.5
 
 ## TweenScheduler
 
-A `TweenScheduler`, named `haylen.TweenScheduler` in messages, holds the tweens of a simulation that [`tween.newScheduler`](#tweennewscheduler) makes. Its tweens take the values of [Values](#values) and the options `delay`, `repeatCount`, `loopMode`, `ease`, `owner`, `onComplete`, `angles`, `integers` and `colorSpace` of [Options](#options), and any other option raises `Unknown option "<key>".`. A tween without an `owner` belongs to the scheduler, so it ends once nothing holds the scheduler. The fields of a tween begin in the order of their names, so every player reads them alike, and the properties of engine objects animate without running Lua. A tween offers no `waitAsync`, since the snapshots cannot take back the place where a coroutine waits, and calls its `onComplete` again when a step that it completed in plays again after a restore.
+A `TweenScheduler`, named `haylen.TweenScheduler` in messages, holds the tweens of a simulation that [`tween.newScheduler`](#tweennewscheduler) makes. Its tweens take the values of [Values](#values) and the options `delay`, `repeatCount`, `loopMode`, `ease`, `owner`, `onComplete`, `angles`, `integers`, `colorSpace`, `interpolator`, `motion` and `motionParameters` of [Options](#options), and any other option raises `Unknown option "<key>".`. A tween without an `owner` belongs to the scheduler, so it ends once nothing holds the scheduler. The fields of a tween begin in the order of their names, so every player reads them alike, and the properties of engine objects animate without running Lua. A tween offers no `waitAsync`, since the snapshots cannot take back the place where a coroutine waits, and calls its `onComplete` again when a step that it completed in plays again after a restore.
 
 ### scheduler:to(target, seconds, values, options)
 
@@ -1004,6 +1084,13 @@ These messages come from the functions and methods when they are called.
 | `The option "colorSpace" of "<function>" is invalid: unknown value '<space>'.` | The option `colorSpace` names another space. |
 | `The tween option "field" must be a field name or a list of two number field names.` | The option `field` of a ready-made tween is another value. |
 | `An owner must be a table or a userdata, not <type>.` | The option `owner` is another type. |
+| `There is no interpolator named "<name>". Add the plugin that provides it, or add the interpolator first.` | The option `interpolator` names no interpolator. |
+| `There is no motion named "<name>". Add the plugin that provides it, or add the motion first.` | The option `motion` names no motion. |
+| `The tween option "motionParameters" needs the option "motion" that names the motion it configures.` | A tween gives `motionParameters` without `motion`. |
+| `An interpolator named "<name>" was already added. Give the interpolator another name.` | `tween.addInterpolator` takes a name that an interpolator has, with `motion` in place of `interpolator` for `tween.addMotion`. |
+| `No interpolator named "<name>" was added.` | `tween.removeInterpolator` takes a name of no added interpolator, with `motion` in place of `interpolator` for `tween.removeMotion`. |
+| `The motion "<name>" needs the function "evaluate".` | The table of `tween.addMotion` has no function `evaluate`. |
+| `The field "distance" of the motion "<name>" must be a function.` | The field `distance` of the table of `tween.addMotion` is another value. |
 | `A tween delay cannot be negative.` | The option `delay` is below `0`. |
 | `A tween repeat delay cannot be negative.` | The option `repeatDelay` is below `0`. |
 | `A tween time scale must be a finite number of 0 or more.` | The option or property `timeScale`, or the scale of `tween.setTimeScale`, is negative or not finite. |

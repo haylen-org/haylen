@@ -40,8 +40,10 @@ void TweenProperty::begin(const Variant& current) {
         break;
     }
 
-    // Mixing checks the kinds, and doing it here reports a mismatch when the tween starts instead of in the middle of it.
-    (void)VariantMath::mix(start, end, 0.0F, interpolation);
+    // Mixing checks the kinds, and doing it here reports a mismatch when the tween starts instead of in the middle of it. An interpolator of its own checks the values it blends itself.
+    if (!interpolator) {
+        (void)VariantMath::mix(start, end, 0.0F, interpolation);
+    }
 
     if (motion) {
         motion->prepare(start, end);
@@ -63,10 +65,18 @@ Variant TweenProperty::evaluate(float progress, int loops) const {
         const auto times = static_cast<float>(loops);
         const Variant shiftedStart = VariantMath::add(start, offset, times);
         const Variant shiftedEnd = VariantMath::add(end, offset, times);
-        return motion ? motion->evaluate(shiftedStart, shiftedEnd, progress) : VariantMath::mix(shiftedStart, shiftedEnd, progress, interpolation);
+        return blend(shiftedStart, shiftedEnd, progress);
     }
 
-    return motion ? motion->evaluate(start, end, progress) : VariantMath::mix(start, end, progress, interpolation);
+    return blend(start, end, progress);
+}
+
+Variant TweenProperty::blend(const Variant& from, const Variant& to, float progress) const {
+    if (motion) {
+        return motion->evaluate(from, to, progress);
+    }
+
+    return interpolator ? interpolator(from, to, progress) : VariantMath::mix(from, to, progress, interpolation);
 }
 
 float TweenProperty::getDistance() const {

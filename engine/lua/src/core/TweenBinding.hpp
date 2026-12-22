@@ -55,7 +55,9 @@ class TweenBinding final {
     static constexpr std::array<std::string_view, 6> kTweenFields{"ease", "overwrite", "speedBased", "angles", "integers", "colorSpace"};
     static constexpr std::array<std::string_view, 1> kTimelineFields{"onStep"};
     static constexpr std::array<std::string_view, 9> kStepFields{"delay", "repeatCount", "loopMode", "ease", "owner", "onComplete", "angles", "integers", "colorSpace"};
+    static constexpr std::array<std::string_view, 3> kShapeFields{"interpolator", "motion", "motionParameters"};
     static constexpr std::array<std::string_view, 1> kEasingFields{"owner"};
+    static constexpr std::array<std::string_view, 2> kMotionFunctions{"evaluate", "distance"};
     static constexpr std::array<std::string_view, 1> kStaggerFields{"origin"};
     static constexpr std::array<std::string_view, 1> kFieldFields{"field"};
     static constexpr std::array<std::string_view, 2> kJumpFields{"power", "jumps"};
@@ -108,6 +110,7 @@ class TweenBinding final {
     [[nodiscard]] static std::shared_ptr<haylen::core::PropertyTween> createTween(lua_State* L, float length, const std::optional<lua::Options>& fields, int options, int owner);
     [[nodiscard]] static haylen::math::EasingCurve readEase(lua_State* L, int options, int owner);
     [[nodiscard]] static bool isListed(lua_State* L, int options, const char* list, std::string_view name);
+    static void applyShape(lua_State* L, const std::optional<lua::Options>& fields, haylen::core::TweenProperty& property);
     [[nodiscard]] static haylen::core::VariantMath::Interpolation getInterpolation(lua_State* L, const std::optional<lua::Options>& fields, int options, std::string_view name, haylen::core::Variant::Kind kind);
     [[nodiscard]] static haylen::core::Variant readCurrent(Builder& builder, const std::vector<std::string>& names);
     [[nodiscard]] static haylen::core::Variant readLike(lua_State* L, int index, const haylen::core::Variant& current, std::string_view name);
@@ -176,6 +179,10 @@ class TweenBinding final {
     static int stepSetPaused(lua_State* L);
     static int stepActive(lua_State* L);
     static int removeEasing(lua_State* L);
+    static int addInterpolator(lua_State* L);
+    static int removeInterpolator(lua_State* L);
+    static int addMotion(lua_State* L);
+    static int removeMotion(lua_State* L);
     static int open(lua_State* L);
 
     static int handlePlay(lua_State* L);

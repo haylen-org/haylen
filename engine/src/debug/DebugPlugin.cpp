@@ -29,7 +29,6 @@
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/JobSystem.hpp"
-#include "haylen/core/SceneView.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/debug/Inspector.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
@@ -461,8 +460,7 @@ void DebugPlugin::cycleStatsMode() noexcept {
 
 // The pick of the last frame found its hit among the draws of the scenes of this one, which come before the interface. The GUI of the pick shows in the debug layer of the UI, under the windows of the debug tools, which the UI draws after the GUIs of the app.
 void DebugPlugin::renderUi(core::Engine& engine, const core::Plugin::StageContext& context) {
-    const core::SceneView& view = *context.view;
-    if (!view.current) {
+    if (!context.view->current) {
         return;
     }
 

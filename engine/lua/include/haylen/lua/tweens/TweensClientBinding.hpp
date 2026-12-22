@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2b548358c05597957c35811f4a65c536944f93f6d126a9d13fc3b47644094588`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4c856e84658ada86c17b7945c31cbaa2df75d32060b0c1386855275dd3fa14fb`.
 #pragma once
 
 #include <array>
@@ -13,6 +13,7 @@
 #include "haylen/lua/VariantConverter.hpp"
 #include "haylen/tweens/LoopMode.hpp"
 #include "haylen/tweens/TweenClient.hpp"
+#include "haylen/tweens/TweenTrackClient.hpp"
 #include "haylen/tweens/TweensClient.hpp"
 
 namespace haylen::lua::tweens {
@@ -24,8 +25,9 @@ class TweensClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 16> methods{{
+        static constexpr std::array<luaL_Reg, 17> methods{{
             {"animate", &animate},
+            {"animateTrack", &animateTrack},
             {"cancel", &cancel},
             {"complete", &complete},
             {"pause", &pause},
@@ -56,6 +58,21 @@ class TweensClientBinding final {
             const auto finished = haylen::lua::ContractValues::readCallback(L, 4, &pushCTweensTweensFinished);
             const auto options = readTweensTweensOptions(L, 5, storage);
             const auto result = client.animate(object, property, finished, options);
+            haylen::lua::Stack::push(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int animateTrack(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::tweens::TweensClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
+            const auto track = readTweensTweenTrackObject(L, 2);
+            const auto finished = haylen::lua::ContractValues::readCallback(L, 3, &pushCTweensTweensFinished);
+            const auto options = readTweensTweensOptions(L, 4, storage);
+            const auto result = client.animateTrack(track, finished, options);
             haylen::lua::Stack::push(L, result);
             return 1;
         });
@@ -255,6 +272,15 @@ class TweensClientBinding final {
         return haylen::tweens::TweenClient();
     }
 
+    [[nodiscard]] static haylen::tweens::TweenTrackClient readTweensTweenTrackObject(lua_State* L, int index) {
+        HaylenObject object{};
+        if (haylen::lua::ContractValues::testObject(L, index, "haylen.tweens.TweenTrack", object)) {
+            return haylen::tweens::TweenTrackClient(object);
+        }
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.tweens.TweenTrack", false);
+        return haylen::tweens::TweenTrackClient();
+    }
+
     [[nodiscard]] static haylen::tweens::TweensClient::Completion readTweensTweensCompletion(lua_State* L, int index) {
         luaL_checktype(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
@@ -294,6 +320,21 @@ class TweensClientBinding final {
         lua_getfield(L, table, "ease");
         if (!lua_isnil(L, -1)) {
             result.ease = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "interpolator");
+        if (!lua_isnil(L, -1)) {
+            result.interpolator = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "motion");
+        if (!lua_isnil(L, -1)) {
+            result.motion = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "motionParameters");
+        if (!lua_isnil(L, -1)) {
+            result.motionParameters = haylen::lua::VariantConverter::read(L, -1);
         }
         lua_pop(L, 1);
         lua_getfield(L, table, "repeatCount");

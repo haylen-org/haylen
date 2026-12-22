@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <cstdint>
 #include <format>
 #include <functional>
 #include <memory>
@@ -30,6 +31,7 @@
 #include "haylen/scenes/TransitionClient.hpp"
 #include "haylen/scenes/TransitionObject.hpp"
 #include "haylen/scenes/TransitionProvider.hpp"
+#include "haylen/scenes/ViewsClient.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/RecordingEffect.hpp"
 #include "support/RecordingScene.hpp"
@@ -391,6 +393,33 @@ TEST_F(ScenesTest, AddsAndRemovesTypesOfScenes) {
     (void)types.add("test.Journal", journal.getClient(), typeOwner);
     lifetimes.end(typeOwner);
     EXPECT_EQ(resultOf([&] { (void)scenes.push("test.Journal", change()); }), HAYLEN_RESULT_NOT_FOUND);
+}
+
+// The frame reads its views through `haylen.scenes.Views`: one view of the current scenes on the screen, and during a transition the views that its effect draws, the last one being the view of the effect.
+TEST_F(ScenesTest, HandsTheFrameTheViewsOfItsScenes) {
+    const ViewsClient views(engine->findObject(core::Names::intern(ViewsClient::kName)));
+    ASSERT_TRUE(views.isPresent());
+    (void)scenes.push("test.Journal", change());
+    fixture.frames(1);
+    ASSERT_EQ(views.getCount(), 1U);
+    const ViewsClient::View only = views.beginView(0);
+    views.endView(0);
+    EXPECT_TRUE(only.current);
+    EXPECT_FALSE(only.effect);
+    EXPECT_EQ(resultOf([&] { (void)views.beginView(1); }), HAYLEN_RESULT_INVALID);
+
+    ScenesClient::Change options = change();
+    options.transition = "fade";
+    options.seconds = 0.5F;
+    (void)scenes.replace("test.Journal", options);
+    fixture.frames(1, 0.1);
+    const std::uint32_t count = views.getCount();
+    ASSERT_GT(count, 1U);
+    const ViewsClient::View last = views.beginView(count - 1);
+    views.endView(count - 1);
+    EXPECT_TRUE(last.effect);
+    fixture.frames(6, 0.1);
+    EXPECT_EQ(views.getCount(), 1U);
 }
 
 } // namespace haylen::scenes

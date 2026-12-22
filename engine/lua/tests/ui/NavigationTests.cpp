@@ -9,9 +9,9 @@
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
-#include "haylen/core/SceneView.hpp"
 #include "haylen/core/ScopedConnection.hpp"
 #include "haylen/input/Key.hpp"
+#include "haylen/scenes/ViewsClient.hpp"
 #include "haylen/text/Direction.hpp"
 #include "haylen/ui/Navigation.hpp"
 #include "haylen/ui/NavigationSplit.hpp"
@@ -99,13 +99,10 @@ TEST_F(NavigationTest, RendersTheScreensOnlyInTheCurrentView) {
     frames(2);
     const int rendered = home->renders;
 
-    const haylen::core::SceneView other{};
-    getUi().render(getEngine(), {.view = &other});
+    getUi().render(getEngine(), {.view = haylen::scenes::ViewsClient::View{.index = 0, .current = false, .effect = false, .next = nullptr}});
     EXPECT_EQ(home->renders, rendered);
 
-    haylen::core::SceneView current{};
-    current.current = true;
-    getUi().render(getEngine(), {.view = &current});
+    getUi().render(getEngine(), {.view = haylen::scenes::ViewsClient::View{.index = 0, .current = true, .effect = false, .next = nullptr}});
     EXPECT_EQ(home->renders, rendered + 1);
 }
 

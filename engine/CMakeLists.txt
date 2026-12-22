@@ -394,6 +394,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/FrameClock.cpp
   src/core/FrameQueue.cpp
   src/core/Frames.cpp
+  src/core/InterpolatorRegistry.cpp
   src/core/JobSystem.cpp
   src/core/JsonBytes.cpp
   src/core/JsonNumber.cpp
@@ -428,6 +429,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/MessagePack.cpp
   src/core/MessagePackReader.cpp
   src/core/MessagePackWriter.cpp
+  src/core/MotionRegistry.cpp
   src/core/Names.cpp
   src/core/ParentMode.cpp
   src/core/Plugin.cpp
@@ -834,6 +836,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/scenes/ScenesPlugin.cpp
   src/scenes/ScenesService.cpp
   src/scenes/TransitionObject.cpp
+  src/scenes/ViewsService.cpp
   src/storage/AppGroup.cpp
   src/storage/CloudSaves.cpp
   src/storage/Preferences.cpp
@@ -885,7 +888,11 @@ set(HAYLEN_ENGINE_SOURCES
   src/text/TrueTypeFont.cpp
   src/timers/TimersPlugin.cpp
   src/timers/TimersService.cpp
+  src/tweens/ContractMotion.cpp
+  src/tweens/ContractTrack.cpp
   src/tweens/EasingsService.cpp
+  src/tweens/InterpolatorsService.cpp
+  src/tweens/MotionsService.cpp
   src/tweens/TweenObject.cpp
   src/tweens/TweensPlugin.cpp
   src/tweens/TweensService.cpp

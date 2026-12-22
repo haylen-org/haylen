@@ -11,10 +11,13 @@
 #include <string>
 #include <utility>
 
+#include "core/ScriptedMotion.hpp"
 #include "core/ScriptedScene.hpp"
 #include "core/ScriptedTrack.hpp"
 #include "haylen/core/EasingRegistry.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/InterpolatorRegistry.hpp"
+#include "haylen/core/MotionRegistry.hpp"
 #include "haylen/core/PropertyTrack.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -27,6 +30,7 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/lua/VariantConverter.hpp"
 #include "haylen/tweens/TweenClient.hpp"
 #include "haylen/tweens/TweenObject.hpp"
 #include "modules/TweenModule.hpp"
@@ -276,6 +280,38 @@ haylen::core::VariantMath::Interpolation TweenBinding::getInterpolation(lua_Stat
     }
 
     return haylen::core::VariantMath::Interpolation::Linear;
+}
+
+// The interpolator and the motion that the options name blend every value of the tween in place of the blend of its kind, the motion with the parameters of `motionParameters`.
+void TweenBinding::applyShape(lua_State* L, const std::optional<lua::Options>& fields, haylen::core::TweenProperty& property) {
+    if (!fields) {
+        return;
+    }
+
+    haylen::core::Engine& engine = lua::Runtime::getEngine(L);
+    std::optional<std::string> interpolator;
+    fields->read("interpolator", interpolator);
+    if (interpolator) {
+        property.setInterpolator(engine.getService<haylen::core::InterpolatorRegistry>().resolve(*interpolator));
+    }
+
+    std::optional<std::string> motion;
+    fields->read("motion", motion);
+    haylen::core::Variant parameters;
+    if (fields->push("motionParameters")) {
+        parameters = lua::VariantConverter::read(L, -1);
+        lua_pop(L, 1);
+    }
+
+    if (!motion) {
+        if (!parameters.isNil()) {
+            luaL_error(L, "The tween option \"motionParameters\" needs the option \"motion\" that names the motion it configures.");
+        }
+
+        return;
+    }
+
+    property.setMotion(engine.getService<haylen::core::MotionRegistry>().make(*motion, parameters));
 }
 
 std::optional<std::vector<TweenBinding::NativeField>> TweenBinding::findNativeFields(lua_State* L, int target, const std::vector<std::string>& names) {
@@ -541,7 +577,7 @@ int TweenBinding::startValues(lua_State* L, haylen::core::TweenProperty::Mode mo
     std::optional<lua::Options> fields;
     if (!lua_isnoneornil(L, optionsArgument)) {
         luaL_checktype(L, optionsArgument, LUA_TTABLE);
-        fields = lua::Options(L, optionsArgument, {kCommonFields, kTweenFields});
+        fields = lua::Options(L, optionsArgument, {kCommonFields, kTweenFields, kShapeFields});
         options = optionsArgument;
     }
 
@@ -557,6 +593,7 @@ int TweenBinding::startValues(lua_State* L, haylen::core::TweenProperty::Mode mo
         const haylen::core::Variant current = readCurrent(builder, names);
         haylen::core::TweenProperty property = makeProperty(L, mode, name, current, ends);
         property.setInterpolation(getInterpolation(L, fields, options, name, current.getKind()));
+        applyShape(L, fields, property);
         addProperty(builder, names, std::move(property));
     }
 
@@ -975,6 +1012,69 @@ int TweenBinding::removeEasing(lua_State* L) {
     return 0;
 }
 
+// `tween.addInterpolator(name, interpolate, options)`: the function `interpolate(from, to, progress)` blends a value, and the end of the owner removes the interpolator and lets go of the function.
+int TweenBinding::addInterpolator(lua_State* L) {
+    const std::string name(lua::Stack::read<std::string_view>(L, 1));
+    luaL_checktype(L, 2, LUA_TFUNCTION);
+    const std::optional<lua::Options> fields = lua::Options::find(L, 3, {kEasingFields});
+    const int owner = lua::Owners::pushOwner(L, fields);
+    const haylen::core::Lifetime lifetime = owner == 0 ? haylen::core::Lifetime() : lua::Owners::getLifetime(L, owner);
+    const auto functions = std::make_shared<const ScriptedMotion::Functions>(ScriptedMotion::Functions{.label = "interpolator \"" + name + "\"", .evaluate = std::make_shared<const lua::Owners::Function>(L, 2, owner), .distance = nullptr});
+    const auto shape = std::make_shared<const ScriptedMotion>(lua::Runtime::getMainThread(L), functions, haylen::core::Variant());
+    // clang-format off
+    haylen::core::TweenProperty::Interpolator interpolate = [shape](const haylen::core::Variant& from, const haylen::core::Variant& to, float progress) {
+        return shape->evaluate(from, to, progress);
+    };
+    // clang-format on
+    lua::Runtime::getEngine(L).getService<haylen::core::InterpolatorRegistry>().add(name, std::move(interpolate), lifetime);
+    return 0;
+}
+
+int TweenBinding::removeInterpolator(lua_State* L) {
+    lua::Runtime::getEngine(L).getService<haylen::core::InterpolatorRegistry>().remove(lua::Stack::read<std::string_view>(L, 1));
+    return 0;
+}
+
+// `tween.addMotion(name, {evaluate, distance}, options)`: `evaluate(from, to, progress, parameters)` places a value along the motion and `distance(from, to, parameters)`, when it is given, measures how far it travels for tweens that move by speed. Every tween that follows the motion keeps the parameters of its own options.
+int TweenBinding::addMotion(lua_State* L) {
+    const std::string name(lua::Stack::read<std::string_view>(L, 1));
+    luaL_checktype(L, 2, LUA_TTABLE);
+    const lua::Options given(L, 2, {kMotionFunctions});
+    const std::optional<lua::Options> fields = lua::Options::find(L, 3, {kEasingFields});
+    const int owner = lua::Owners::pushOwner(L, fields);
+    if (!given.push("evaluate") || !lua_isfunction(L, -1)) {
+        luaL_error(L, "The motion \"%s\" needs the function \"evaluate\".", name.c_str());
+    }
+
+    const auto evaluate = std::make_shared<const lua::Owners::Function>(L, lua_gettop(L), owner);
+    lua_pop(L, 1);
+    std::shared_ptr<const lua::Owners::Function> distance;
+    if (given.push("distance")) {
+        if (!lua_isfunction(L, -1)) {
+            luaL_error(L, "The field \"distance\" of the motion \"%s\" must be a function.", name.c_str());
+        }
+
+        distance = std::make_shared<const lua::Owners::Function>(L, lua_gettop(L), owner);
+        lua_pop(L, 1);
+    }
+
+    const auto functions = std::make_shared<const ScriptedMotion::Functions>(ScriptedMotion::Functions{.label = "motion \"" + name + "\"", .evaluate = evaluate, .distance = distance});
+    lua_State* main = lua::Runtime::getMainThread(L);
+    // clang-format off
+    haylen::core::MotionRegistry::Factory factory = [main, functions](const haylen::core::Variant& parameters) {
+        return std::make_shared<ScriptedMotion>(main, functions, parameters);
+    };
+    // clang-format on
+    const haylen::core::Lifetime lifetime = owner == 0 ? haylen::core::Lifetime() : lua::Owners::getLifetime(L, owner);
+    lua::Runtime::getEngine(L).getService<haylen::core::MotionRegistry>().add(name, std::move(factory), lifetime);
+    return 0;
+}
+
+int TweenBinding::removeMotion(lua_State* L) {
+    lua::Runtime::getEngine(L).getService<haylen::core::MotionRegistry>().remove(lua::Stack::read<std::string_view>(L, 1));
+    return 0;
+}
+
 // Shared by `to`, `from`, `by` and `fromTo` of a scheduler: `scheduler:to(target, seconds, values, options)` and `scheduler:fromTo(target, seconds, from, to, options)`. The fields animate in the order of their names, so every player begins them alike, and a tween without an owner belongs to the scheduler, so it ends once nothing holds the scheduler.
 int TweenBinding::startStep(lua_State* L, haylen::core::TweenProperty::Mode mode) {
     haylen::core::TweenScheduler& scheduler = lua::Userdata::check<haylen::core::TweenScheduler>(L, 1);
@@ -990,7 +1090,7 @@ int TweenBinding::startStep(lua_State* L, haylen::core::TweenProperty::Mode mode
     }
 
     const int optionsArgument = pair ? 6 : 5;
-    const std::optional<lua::Options> fields = lua::Options::find(L, optionsArgument, {kStepFields});
+    const std::optional<lua::Options> fields = lua::Options::find(L, optionsArgument, {kStepFields, kShapeFields});
     const int options = fields ? optionsArgument : 0;
     int owner = lua::Owners::pushOwner(L, fields);
     if (owner == 0) {
@@ -1027,6 +1127,7 @@ int TweenBinding::startStep(lua_State* L, haylen::core::TweenProperty::Mode mode
         lua_getfield(L, values, name.c_str());
         haylen::core::TweenProperty property = makeProperty(L, mode, name, current, ends);
         property.setInterpolation(getInterpolation(L, fields, options, name, current.getKind()));
+        applyShape(L, fields, property);
         stepValues.push_back({.access = accessFields(L, target, path), .property = std::move(property)});
     }
 
@@ -1140,7 +1241,7 @@ int TweenBinding::stepActive(lua_State* L) {
 
 int TweenBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"to", &lua::Binding::native<&to>}, {"from", &lua::Binding::native<&from>}, {"by", &lua::Binding::native<&by>}, {"fromTo", &lua::Binding::native<&fromTo>}, {"move", &lua::Binding::native<&move>}, {"scale", &lua::Binding::native<&scale>}, {"rotate", &lua::Binding::native<&rotate>}, {"fade", &lua::Binding::native<&fade>}, {"tint", &lua::Binding::native<&tint>}, {"jump", &lua::Binding::native<&jump>}, {"path", &lua::Binding::native<&path>}, {"bezier", &lua::Binding::native<&bezier>}, {"blink", &lua::Binding::native<&blink>}, {"shake", &lua::Binding::native<&shake>}, {"punch", &lua::Binding::native<&punch>}, {"timeline", &lua::Binding::native<&timeline>}, {"stagger", &lua::Binding::native<&stagger>}, {"cancelTag", &lua::Binding::native<&cancelTag>}, {"completeTag", &lua::Binding::native<&completeTag>}, {"pauseTag", &lua::Binding::native<&pauseTag>}, {"resumeTag", &lua::Binding::native<&resumeTag>}, {"setTimeScale", &lua::Binding::native<&setTimeScale>}, {"timeScale", &lua::Binding::native<&getTimeScale>}, {"cancelTarget", &lua::Binding::native<&cancelTarget>}, {"cancelAll", &lua::Binding::native<&cancelAll>}, {"size", &size}, {"addEasing", &lua::Binding::native<&addEasing>}, {"removeEasing", &lua::Binding::native<&removeEasing>}, {"newScheduler", &lua::Binding::native<&newScheduler>}, {nullptr, nullptr},
+        {"to", &lua::Binding::native<&to>}, {"from", &lua::Binding::native<&from>}, {"by", &lua::Binding::native<&by>}, {"fromTo", &lua::Binding::native<&fromTo>}, {"move", &lua::Binding::native<&move>}, {"scale", &lua::Binding::native<&scale>}, {"rotate", &lua::Binding::native<&rotate>}, {"fade", &lua::Binding::native<&fade>}, {"tint", &lua::Binding::native<&tint>}, {"jump", &lua::Binding::native<&jump>}, {"path", &lua::Binding::native<&path>}, {"bezier", &lua::Binding::native<&bezier>}, {"blink", &lua::Binding::native<&blink>}, {"shake", &lua::Binding::native<&shake>}, {"punch", &lua::Binding::native<&punch>}, {"timeline", &lua::Binding::native<&timeline>}, {"stagger", &lua::Binding::native<&stagger>}, {"cancelTag", &lua::Binding::native<&cancelTag>}, {"completeTag", &lua::Binding::native<&completeTag>}, {"pauseTag", &lua::Binding::native<&pauseTag>}, {"resumeTag", &lua::Binding::native<&resumeTag>}, {"setTimeScale", &lua::Binding::native<&setTimeScale>}, {"timeScale", &lua::Binding::native<&getTimeScale>}, {"cancelTarget", &lua::Binding::native<&cancelTarget>}, {"cancelAll", &lua::Binding::native<&cancelAll>}, {"size", &size}, {"addEasing", &lua::Binding::native<&addEasing>}, {"removeEasing", &lua::Binding::native<&removeEasing>}, {"addInterpolator", &lua::Binding::native<&addInterpolator>}, {"removeInterpolator", &lua::Binding::native<&removeInterpolator>}, {"addMotion", &lua::Binding::native<&addMotion>}, {"removeMotion", &lua::Binding::native<&removeMotion>}, {"newScheduler", &lua::Binding::native<&newScheduler>}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
     return 1;

@@ -15,7 +15,6 @@
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/PluginsClient.hpp"
-#include "haylen/core/SceneView.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/debug/Profiler.hpp"
@@ -265,8 +264,7 @@ void ScriptPlugin::render(haylen::core::Engine&, const haylen::core::Plugin::Sta
 }
 
 void ScriptPlugin::ui(haylen::core::Engine&, const haylen::core::Plugin::StageContext& context) {
-    const haylen::core::SceneView& view = *context.view;
-    if (view.current) {
+    if (context.view->current) {
         autoloads->ui();
     }
 }

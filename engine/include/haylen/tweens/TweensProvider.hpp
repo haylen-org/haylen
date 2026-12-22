@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `bc67706f2ab08482d164171a1ecb03636b6121a49c6b8d16dd4fe292aaca86e7`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `7f482880726837c3333404194c2cd6d94908f117d77354f0d1a1b7c3cf5c41d5`.
 #pragma once
 
 #include <cstdint>
@@ -11,6 +11,7 @@
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/tweens/TweenClient.hpp"
+#include "haylen/tweens/TweenTrackClient.hpp"
 #include "haylen/tweens/TweensClient.hpp"
 
 namespace haylen::tweens {
@@ -43,6 +44,7 @@ class TweensProvider {
     }
 
     [[nodiscard]] virtual HaylenHandle animate(HaylenInstance object, std::string_view property, HaylenCallback finished, const TweensClient::Options& options) = 0;
+    [[nodiscard]] virtual HaylenHandle animateTrack(TweenTrackClient track, HaylenCallback finished, const TweensClient::Options& options) = 0;
     virtual void cancel(HaylenHandle tween) = 0;
     virtual void complete(HaylenHandle tween) = 0;
     virtual void pause(HaylenHandle tween) = 0;
@@ -67,6 +69,15 @@ class TweensProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TweensClient::kName, "animate", {{options == nullptr ? nullptr : &options->header, HAYLEN_TWEENS_TWEENS_OPTIONS_TYPE, "haylen.tweens.Tweens.Options"}}}, [&] {
             haylen::core::ContractChain::requireKnown(options->header.next, static_cast<TweensProvider*>(self)->getKnownChains(), TweensClient::kName, "animate");
             *result = static_cast<TweensProvider*>(self)->animate(object, haylen::core::ContractValues::fromC(property), finished, TweensClient::Options::fromC(*options));
+        });
+        // clang-format on
+    }
+
+    static HaylenResult animateTrackEntry(void* self, HaylenObject track, HaylenCallback finished, const HaylenTweensTweensOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TweensClient::kName, "animateTrack", {{options == nullptr ? nullptr : &options->header, HAYLEN_TWEENS_TWEENS_OPTIONS_TYPE, "haylen.tweens.Tweens.Options"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<TweensProvider*>(self)->getKnownChains(), TweensClient::kName, "animateTrack");
+            *result = static_cast<TweensProvider*>(self)->animateTrack(TweenTrackClient(track), finished, TweensClient::Options::fromC(*options));
         });
         // clang-format on
     }
@@ -133,7 +144,7 @@ class TweensProvider {
     }
 
     [[nodiscard]] static const HaylenTweensTweensTable& getTable() noexcept {
-        static constexpr HaylenTweensTweensTable table{.animate = &TweensProvider::animateEntry, .cancel = &TweensProvider::cancelEntry, .complete = &TweensProvider::completeEntry, .pause = &TweensProvider::pauseEntry, .resume = &TweensProvider::resumeEntry, .cancelTag = &TweensProvider::cancelTagEntry, .play = &TweensProvider::playEntry, .overwrite = &TweensProvider::overwriteEntry, .completeTag = &TweensProvider::completeTagEntry, .pauseTag = &TweensProvider::pauseTagEntry, .resumeTag = &TweensProvider::resumeTagEntry, .cancelAll = &TweensProvider::cancelAllEntry, .setTimeScale = &TweensProvider::setTimeScaleEntry, .getTimeScale = &TweensProvider::getTimeScaleEntry, .getCount = &TweensProvider::getCountEntry};
+        static constexpr HaylenTweensTweensTable table{.animate = &TweensProvider::animateEntry, .animateTrack = &TweensProvider::animateTrackEntry, .cancel = &TweensProvider::cancelEntry, .complete = &TweensProvider::completeEntry, .pause = &TweensProvider::pauseEntry, .resume = &TweensProvider::resumeEntry, .cancelTag = &TweensProvider::cancelTagEntry, .play = &TweensProvider::playEntry, .overwrite = &TweensProvider::overwriteEntry, .completeTag = &TweensProvider::completeTagEntry, .pauseTag = &TweensProvider::pauseTagEntry, .resumeTag = &TweensProvider::resumeTagEntry, .cancelAll = &TweensProvider::cancelAllEntry, .setTimeScale = &TweensProvider::setTimeScaleEntry, .getTimeScale = &TweensProvider::getTimeScaleEntry, .getCount = &TweensProvider::getCountEntry};
         return table;
     }
 };

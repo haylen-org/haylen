@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `29bdadd4dd034dce4b2e5ee8b00183e73d534a963ab26f88678b32076d62acf6`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `013450535de3b709ec415d86e200ac398f1ef95753a773bb761b7386584379f6`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -66,6 +66,17 @@ typedef struct HaylenScenesScenesEffectOptions {
 
 // The id of the type of `HaylenScenesScenesEffectOptions`, the hash of `haylen.scenes.Scenes.EffectOptions`.
 static const uint64_t HAYLEN_SCENES_SCENES_EFFECT_OPTIONS_TYPE = 0x1C91BDF98C12F9CDULL;
+
+// One view of the frame.
+typedef struct HaylenScenesViewsView {
+    HaylenStruct header;
+    uint32_t index;
+    bool current;
+    bool effect;
+} HaylenScenesViewsView;
+
+// The id of the type of `HaylenScenesViewsView`, the hash of `haylen.scenes.Views.View`.
+static const uint64_t HAYLEN_SCENES_VIEWS_VIEW_TYPE = 0x2C36E2AC7A9F6762ULL;
 
 // A type of scene that a plugin adds by name, whose hooks the engine calls for every scene of the type with the handle of the scene, through the states that every scene passes: it loads, enters, is covered while other scenes sit on top, exits and unloads.
 typedef struct HaylenScenesSceneTypeTable {
@@ -177,6 +188,19 @@ typedef struct HaylenScenesEffectsTable {
     // Removes an effect.
     HaylenResult (*remove)(void* self, HaylenHandle factory, HaylenError* error);
 } HaylenScenesEffectsTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenScenesViewsTable`.
+static const char HAYLEN_SCENES_VIEWS_SERVICE[] = "haylen.scenes.Views";
+
+// The views that the frame of the engine renders, in order, each with the scenes that it shows and the image that it renders into, which the frame reads in every frame that draws and hands to the stages `haylen.stage.render` and `haylen.stage.ui` in the `view` of their context. The built-in plugin `haylen.scenes` provides it, and a plugin that runs the scenes of an app itself provides it in place of that plugin. Without a provider the frame renders one view, the current one, onto the screen.
+typedef struct HaylenScenesViewsTable {
+    // The number of views of the frame about to render.
+    uint32_t (*getCount)(void* self);
+    // Opens a view for the stages that run once for each view, with the image that it renders into when it renders into one, until `endView`.
+    HaylenResult (*beginView)(void* self, uint32_t index, HaylenScenesViewsView* result, HaylenError* error);
+    // Closes the view that `beginView` opened.
+    HaylenResult (*endView)(void* self, uint32_t index, HaylenError* error);
+} HaylenScenesViewsTable;
 
 #ifdef __cplusplus
 }

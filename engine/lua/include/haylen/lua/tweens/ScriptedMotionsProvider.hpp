@@ -1,0 +1,51 @@
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1a8b5cc652020a8b52121e450ef9645ab00be80a944752b813bea500f45958d0`.
+#pragma once
+
+#include <lua.hpp>
+#include <string_view>
+
+#include "haylen/lua/ContractValues.hpp"
+#include "haylen/lua/ScriptedProvider.hpp"
+#include "haylen/lua/Stack.hpp"
+#include "haylen/tweens/MotionFactoryClient.hpp"
+#include "haylen/tweens/MotionsProvider.hpp"
+
+namespace haylen::lua::tweens {
+
+// The provider of the service `haylen.tweens.Motions` that a Lua table gives, calling the method of the table with the name of each function. The motions that plugins add by name, which a tween names in `motion` with its parameters, next to the motions of the engine, such as jumps, paths and shakes.
+class ScriptedMotionsProvider final : public haylen::tweens::MotionsProvider, public haylen::lua::ScriptedProvider {
+  public:
+    ScriptedMotionsProvider() noexcept : ScriptedProvider(kName) {}
+
+    static constexpr std::string_view kName = "haylen.tweens.Motions";
+
+    [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
+        return getObject();
+    }
+
+    [[nodiscard]] HaylenHandle add(std::string_view name, haylen::tweens::MotionFactoryClient factory, HaylenOwner owner) override {
+        haylen::lua::ContractValues::Lent lent;
+        HaylenHandle result{};
+        // clang-format off
+        runMethod("add", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, name);
+            haylen::lua::ContractValues::pushObject(L, factory.getObject(), "haylen.tweens.MotionFactory", &lent);
+            haylen::lua::ContractValues::pushOwner(L, owner);
+            callMethod(L, 3, 1);
+            result = haylen::lua::Stack::read<HaylenHandle>(L, -1);
+        });
+        // clang-format on
+        return result;
+    }
+
+    void remove(HaylenHandle factory) override {
+        // clang-format off
+        runMethod("remove", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, factory);
+            callMethod(L, 1, 0);
+        });
+        // clang-format on
+    }
+};
+
+} // namespace haylen::lua::tweens

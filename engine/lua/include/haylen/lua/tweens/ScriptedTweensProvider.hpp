@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `68030bfa9e4768dfbad540451f8b496b411a8a4766239ca0e2089e028e8b7f1a`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b38e9120c4857932c90bff429ac924ed2367dfb722725d8bd685211e1cf5d00b`.
 #pragma once
 
 #include <exception>
@@ -11,6 +11,7 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/VariantConverter.hpp"
 #include "haylen/tweens/TweenClient.hpp"
+#include "haylen/tweens/TweenTrackClient.hpp"
 #include "haylen/tweens/TweensClient.hpp"
 #include "haylen/tweens/TweensProvider.hpp"
 
@@ -36,6 +37,21 @@ class ScriptedTweensProvider final : public haylen::tweens::TweensProvider, publ
             haylen::lua::ContractValues::pushCallback(L, finished, &callTweensTweensFinished);
             pushTweensTweensOptions(L, options);
             callMethod(L, 4, 1);
+            result = haylen::lua::Stack::read<HaylenHandle>(L, -1);
+        });
+        // clang-format on
+        return result;
+    }
+
+    [[nodiscard]] HaylenHandle animateTrack(haylen::tweens::TweenTrackClient track, HaylenCallback finished, const haylen::tweens::TweensClient::Options& options) override {
+        haylen::lua::ContractValues::Lent lent;
+        HaylenHandle result{};
+        // clang-format off
+        runMethod("animateTrack", [&](lua_State* L) {
+            haylen::lua::ContractValues::pushObject(L, track.getObject(), "haylen.tweens.TweenTrack", &lent);
+            haylen::lua::ContractValues::pushCallback(L, finished, &callTweensTweensFinished);
+            pushTweensTweensOptions(L, options);
+            callMethod(L, 3, 1);
             result = haylen::lua::Stack::read<HaylenHandle>(L, -1);
         });
         // clang-format on
@@ -200,7 +216,7 @@ class ScriptedTweensProvider final : public haylen::tweens::TweensProvider, publ
     }
 
     static void pushTweensTweensOptions(lua_State* L, const haylen::tweens::TweensClient::Options& value) {
-        lua_createtable(L, 0, 13);
+        lua_createtable(L, 0, 16);
         haylen::lua::VariantConverter::push(L, value.from);
         lua_setfield(L, -2, "from");
         haylen::lua::VariantConverter::push(L, value.to);
@@ -211,6 +227,12 @@ class ScriptedTweensProvider final : public haylen::tweens::TweensProvider, publ
         lua_setfield(L, -2, "delay");
         haylen::lua::Stack::push(L, value.ease);
         lua_setfield(L, -2, "ease");
+        haylen::lua::Stack::push(L, value.interpolator);
+        lua_setfield(L, -2, "interpolator");
+        haylen::lua::Stack::push(L, value.motion);
+        lua_setfield(L, -2, "motion");
+        haylen::lua::VariantConverter::push(L, value.motionParameters);
+        lua_setfield(L, -2, "motionParameters");
         haylen::lua::Stack::push(L, value.repeatCount);
         lua_setfield(L, -2, "repeatCount");
         haylen::lua::Stack::push(L, value.loopMode);

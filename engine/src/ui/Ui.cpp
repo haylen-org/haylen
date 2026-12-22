@@ -586,7 +586,7 @@ void Ui::deliverAtOnce(ui::Gui& gui, const ui::NodeEvent& event) {
 // Every view draws the GUIs of its scenes, a view that leaves through a transition into its own image before the frame ends, and the current view also the GUIs that belong to no scene, which ends the frame. During an effect that shows both scenes, such as a slide, the GUIs of no scene wait for the view of the effect, which draws them on the screen above it, so the bars of an app stay in place while its pages change. The profiler measures the layout and drawing of the GUIs of every view in the scope `ui` under `render`.
 void Ui::renderUi(core::Engine& engine, const core::Plugin::StageContext& stage) {
     const debug::ProfileScope scope(engine.getProfiler(), "ui");
-    const core::SceneView& view = *stage.view;
+    const core::SceneView& view = engine.getService<core::SceneManager>().getViews().at(stage.view->index);
     ui::Backend& drawing = getBackend();
     if (view.effect && !view.current) {
         drawing.renderPanes(engine.getService<haylen::graphics2d::Renderer2D>(), host.get());

@@ -94,6 +94,7 @@ set(HAYLEN_LUA_SOURCES
   src/core/SceneBinding.cpp
   src/core/ScriptedEffectFactory.cpp
   src/core/ScriptedLoadingView.cpp
+  src/core/ScriptedMotion.cpp
   src/core/ScriptedProcessModeSource.cpp
   src/core/ScriptedScene.cpp
   src/core/ScriptedSnapshotPart.cpp

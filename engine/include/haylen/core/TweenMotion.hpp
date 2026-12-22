@@ -12,6 +12,15 @@ namespace haylen::core {
 // A shape that a tween property follows instead of a straight line between its start and end values. The end value of the property is the destination of jumps, paths and Bézier curves, the strength of shakes and punches, and the hidden value of blinks, which all come back to the start.
 class TweenMotion final {
   public:
+    // The shape of a motion of a plugin or an app, which a motion registry makes for each value that follows it.
+    class Shape {
+      public:
+        virtual ~Shape() = default;
+
+        [[nodiscard]] virtual Variant evaluate(const Variant& from, const Variant& to, float progress) const = 0;
+        [[nodiscard]] virtual float getDistance(const Variant& from, const Variant& to) const = 0;
+    };
+
     // Makes the given number of jumps on the way to the end, each rising `power` units toward negative y, which is up on screen.
     [[nodiscard]] static std::shared_ptr<TweenMotion> jump(float power, int jumps);
 
@@ -33,6 +42,9 @@ class TweenMotion final {
     // Returns the heading in radians of a path motion, for a rotation property that turns along it. The path must belong to a property of the same tween that begins first.
     [[nodiscard]] static std::shared_ptr<TweenMotion> orientation(std::shared_ptr<TweenMotion> followed);
 
+    // Follows the shape of a motion that a plugin or an app added, such as a wobble of its own.
+    [[nodiscard]] static std::shared_ptr<TweenMotion> custom(std::shared_ptr<Shape> shape);
+
     // Measures the geometry once the start and end values are known.
     void prepare(const Variant& from, const Variant& to);
 
@@ -50,6 +62,7 @@ class TweenMotion final {
         Punch,
         Blink,
         Orientation,
+        Custom,
     };
 
     // Samples per path segment for the table that maps distance to position.
@@ -75,6 +88,7 @@ class TweenMotion final {
     std::vector<math::Vec2> nodes;
     std::vector<float> lengths;
     std::shared_ptr<TweenMotion> source;
+    std::shared_ptr<Shape> shape;
 };
 
 } // namespace haylen::core

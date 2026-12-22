@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 229 of the contract.
+The engine follows version 230 of the contract.
 
 ## The context ai
 
@@ -11022,6 +11022,28 @@ In Lua: the module `haylen.scene` reaches it.
 | `add(name: string, factory: object<EffectFactory>, owner: owner)` | `handle<EffectFactory>` | `frame` | `invalid`, `stale` | Adds a factory of an effect under its name and an owner, whose end removes it. |
 | `remove(factory: handle<EffectFactory>)` | Nothing | `frame` | `stale` | Removes an effect. |
 
+### `haylen.scenes.Views`
+
+A singleton service. The views that the frame of the engine renders, in order, each with the scenes that it shows and the image that it renders into, which the frame reads in every frame that draws and hands to the stages `haylen.stage.render` and `haylen.stage.ui` in the `view` of their context. The built-in plugin `haylen.scenes` provides it, and a plugin that runs the scenes of an app itself provides it in place of that plugin. Without a provider the frame renders one view, the current one, onto the screen. The C++ layer calls it through `scenes::ViewsClient` and implements it through `scenes::ViewsProvider`.
+
+In Lua: The frame of the engine reads the views before the hooks of scripts render them, so no script provides or reads them.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getCount()` | `u32` | `frame` | None | The number of views of the frame about to render. |
+| `beginView(index: u32)` | `struct<View>` | `frame` | `invalid` | Opens a view for the stages that run once for each view, with the image that it renders into when it renders into one, until `endView`. |
+| `endView(index: u32)` | Nothing | `frame` | `invalid` | Closes the view that `beginView` opened. |
+
+#### The struct `Views.View` of scenes
+
+One view of the frame.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `index` | `u32` | The place of the view among the views of the frame, from 0. |
+| `current` | `bool` | Whether the view holds the scenes that the app runs, which also draws the loading view, the drawing of the plugins and the interface that belongs to no scene. |
+| `effect` | `bool` | Whether the view draws the effect of a transition before its scenes, onto the screen. |
+
 ## The context spatial2d
 
 The spatial indexes of 2D, which the built-in plugin `haylen.spatial2d` provides: the dynamic tree of boxes, the spatial hash, the k-d tree of circles and the quadtree, which plugins of every language make, fill and query by their handles, each entry known by an id of the plugin.
@@ -11485,6 +11507,52 @@ In Lua: the module `haylen.tween` reaches it.
 | --- | --- | --- | --- | --- |
 | `apply(progress: f32)` | `f32` | `frame` | None | Eases the progress. |
 
+### `haylen.tweens.Interpolator`
+
+An interface. A blend of the start and the end of a value that a plugin adds by name, such as colors in a color space of its own or a value of a type of the plugin, which a tween names in `interpolator` in place of the blend of the kind of the value. The C++ layer calls it through `tweens::InterpolatorClient` and implements it through `tweens::InterpolatorProvider`.
+
+In Lua: the module `haylen.tween` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `interpolate(from: variant, to: variant, progress: f32)` | `variant` | `frame` | `invalid` | Blends the start and the end of the value at the eased progress. |
+
+### `haylen.tweens.Motion`
+
+An interface. A shape that one value of a tween follows from its start to its end instead of a straight line, such as a wobble or a path of the plugin, which its factory makes for each value that a tween animates. The tween releases it once it ends. The C++ layer calls it through `tweens::MotionClient` and implements it through `tweens::MotionProvider`.
+
+In Lua: the module `haylen.tween` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `evaluate(from: variant, to: variant, progress: f32)` | `variant` | `frame` | `invalid` | Computes the value at the eased progress. |
+| `getDistance(from: variant, to: variant)` | `f32` | `frame` | `invalid` | Measures how far the value travels, which a tween that moves at a speed divides by its speed. |
+| `release()` | Nothing | `frame` | None | Lets go of the motion. |
+
+### `haylen.tweens.MotionFactory`
+
+An interface. Makes the motions of one kind that a plugin adds by name, which a tween names in `motion` with the parameters of `motionParameters`. The C++ layer calls it through `tweens::MotionFactoryClient` and implements it through `tweens::MotionFactoryProvider`.
+
+In Lua: the module `haylen.tween` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `make(parameters: variant)` | `object<Motion>` | `frame` | `invalid` | Makes the motion of one value of a tween. |
+
+### `haylen.tweens.TweenTrack`
+
+An interface. The values that a tween writes on one target of a plugin, such as the fields of an object of its own, which `animateTrack` of `haylen.tweens.Tweens` plays with the timing, the easing and the callbacks of a tween. The service releases it once the tween ended. The C++ layer calls it through `tweens::TweenTrackClient` and implements it through `tweens::TweenTrackProvider`.
+
+In Lua: Scripts animate the fields of their tables and objects with `haylen.tween`, which writes them itself, so no script implements a track.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `begin()` | Nothing | `frame` | `failed` | Reads the start and the end of every value from the target, once, when the tween first renders. |
+| `render(progress: f32, loops: i32)` | Nothing | `frame` | `failed` | Writes the values at the eased progress. |
+| `isAlive()` | `bool` | `frame` | None | Whether the target still takes values, which cancels the tween before it writes again once it answers false. |
+| `getDistance()` | `f32` | `frame` | None | The longest distance that a value of the track travels, which a tween that moves at a speed divides by its speed. |
+| `release()` | Nothing | `frame` | None | Lets go of the track. |
+
 ### `haylen.tweens.Tweens`
 
 A singleton service. The tweens of one engine, which advance in the stage `haylen.stage.update`, or in `haylen.stage.fixedUpdate` for tweens that take fixed steps, before the plugins and the scenes. Tweens with a tag share the time scale of their tag. The C++ layer calls it through `tweens::TweensClient` and implements it through `tweens::TweensProvider`.
@@ -11494,6 +11562,7 @@ In Lua: the module `haylen.tween` reaches it.
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `animate(object: instance, property: string, finished: callback<Finished>, options: struct<Options>)` | `handle<Tween>` | `frame` | `invalid`, `stale`, `unsupported` | Plays a tween of a property of an object from the value of `from` to the value of `to`. The callback is released on the frame thread once the tween ended. |
+| `animateTrack(track: object<TweenTrack>, finished: callback<Finished>, options: struct<Options>)` | `handle<Tween>` | `frame` | `invalid`, `stale`, `unsupported` | Plays a tween that writes its values through a track of the caller, with the timing, the easing and the callbacks of the options, whose `from`, `to`, `interpolator` and `motion` the track replaces and stay empty. The track and the callback are released on the frame thread once the tween ended. |
 | `cancel(tween: handle<Tween>)` | Nothing | `frame` | `stale`, `failed` | Cancels a tween where it is, and its callback hears that it did not complete. A callback that fails as it hears the end fails the call. |
 | `complete(tween: handle<Tween>)` | Nothing | `frame` | `stale`, `failed` | Moves a tween to its end at once, and its callback hears that it completed. A callback that fails as it hears the end fails the call. |
 | `pause(tween: handle<Tween>)` | Nothing | `frame` | `stale` | Pauses a tween where it is. |
@@ -11537,6 +11606,9 @@ How a tween plays.
 | `duration` | `f32` | The seconds of one loop, which must be finite and not negative. |
 | `delay` | `f32` | The seconds before the tween starts, which must be finite and not negative. |
 | `ease` | `string` | The name of a standard easing curve, such as `quadOut`, or of a curve of the registry `Easings`, or an empty text for `linear`. |
+| `interpolator` | `string` | The name of an interpolator of the registry `Interpolators`, or an empty text for the blend of the kind of the value. |
+| `motion` | `string` | The name of a motion of the registry `Motions`, or an empty text for a straight line from the start to the end. |
+| `motionParameters` | `variant` | The parameters that the motion is made with. |
 | `repeatCount` | `i32` | How many times the tween repeats after its first loop, or -1 to repeat until it is cancelled. |
 | `loopMode` | `enum<LoopMode>` | How the tween plays its repeats. |
 | `processMode` | `enum<core.ProcessMode>` | How the tween behaves while the game is paused, where `inherit` counts as `pausable`. |
@@ -11556,6 +11628,28 @@ In Lua: the module `haylen.tween` reaches it.
 | --- | --- | --- | --- | --- |
 | `add(name: string, easing: object<Easing>, owner: owner)` | `handle<Easing>` | `frame` | `invalid`, `stale` | Adds an easing curve under an owner, whose end removes it. The name must differ from the standard curves and from every other curve. |
 | `remove(easing: handle<Easing>)` | Nothing | `frame` | `stale` | Removes an easing curve. The tweens that ease with it keep easing with it until they end. |
+
+### `haylen.tweens.Interpolators`
+
+A registry service. The interpolators that plugins add by name, which a tween names in `interpolator` in place of the blend of the kind of its value. The C++ layer calls it through `tweens::InterpolatorsClient` and implements it through `tweens::InterpolatorsProvider`.
+
+In Lua: the module `haylen.tween` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(name: string, interpolator: object<Interpolator>, owner: owner)` | `handle<Interpolator>` | `frame` | `invalid`, `stale` | Adds an interpolator under an owner, whose end removes it. The name must differ from every other interpolator. |
+| `remove(interpolator: handle<Interpolator>)` | Nothing | `frame` | `stale` | Removes an interpolator. The tweens that blend with it keep blending with it until they end. |
+
+### `haylen.tweens.Motions`
+
+A registry service. The motions that plugins add by name, which a tween names in `motion` with its parameters, next to the motions of the engine, such as jumps, paths and shakes. The C++ layer calls it through `tweens::MotionsClient` and implements it through `tweens::MotionsProvider`.
+
+In Lua: the module `haylen.tween` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(name: string, factory: object<MotionFactory>, owner: owner)` | `handle<MotionFactory>` | `frame` | `invalid`, `stale` | Adds the factory of a motion under an owner, whose end removes it. The name must differ from every other motion. |
+| `remove(factory: handle<MotionFactory>)` | Nothing | `frame` | `stale` | Removes a motion. The tweens that follow it keep following it until they end. |
 
 ## The context ui
 

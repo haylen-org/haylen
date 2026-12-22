@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `c16c542d839e8f072cb8e5bea9ce5f37ad248562df2261b1077828c95f6b44ec`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `662cfdba523fcfe4b71c0cb494aa94666c4f4bca268acdbd6abd34c850e563bd`.
 #pragma once
 
 #include <functional>
@@ -15,6 +15,7 @@ class FakeTweensTweens final : public haylen::tweens::TweensProvider {
   public:
     struct Answers {
         std::function<HaylenHandle(HaylenInstance object, std::string_view property, HaylenCallback finished, const haylen::tweens::TweensClient::Options& options)> animate;
+        std::function<HaylenHandle(haylen::tweens::TweenTrackClient track, HaylenCallback finished, const haylen::tweens::TweensClient::Options& options)> animateTrack;
         std::function<void(HaylenHandle tween)> cancel;
         std::function<void(HaylenHandle tween)> complete;
         std::function<void(HaylenHandle tween)> pause;
@@ -38,6 +39,15 @@ class FakeTweensTweens final : public haylen::tweens::TweensProvider {
         calls.emplace_back("animate");
         if (answers.animate) {
             return answers.animate(object, property, finished, options);
+        }
+        haylen::core::ContractCallback(finished).release();
+        return {};
+    }
+
+    [[nodiscard]] HaylenHandle animateTrack(haylen::tweens::TweenTrackClient track, HaylenCallback finished, const haylen::tweens::TweensClient::Options& options) override {
+        calls.emplace_back("animateTrack");
+        if (answers.animateTrack) {
+            return answers.animateTrack(track, finished, options);
         }
         haylen::core::ContractCallback(finished).release();
         return {};

@@ -4,8 +4,8 @@
 #include <cstdint>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/contract/c/HaylenScenes.h"
 #include "haylen/core/Engine.hpp"
-#include "haylen/core/SceneView.hpp"
 #include "haylen/platform/Window.hpp"
 
 namespace haylen::core {
@@ -45,7 +45,7 @@ class FrameRunner final {
     static constexpr std::chrono::nanoseconds kMaximumPollBudget = std::chrono::milliseconds(8);
 
     [[nodiscard]] static std::chrono::nanoseconds getPollBudget(double frameSeconds) noexcept;
-    [[nodiscard]] HaylenStageContext makeStageContext(float delta, float step, const SceneView* view) const noexcept;
+    [[nodiscard]] HaylenStageContext makeStageContext(float delta, float step, const HaylenScenesViewsView* view) const noexcept;
     [[nodiscard]] bool takeRedraw();
     [[nodiscard]] bool isRedrawNeeded() const;
     void render();
@@ -66,8 +66,8 @@ class FrameRunner final {
     int settleFrames = 0;
     std::uint64_t heardEvents = 0;
 
-    // The one view of a frame without the scenes plugin.
-    SceneView singleView{.scenes = {}, .target = {}, .current = true, .effect = false};
+    // The one view of a frame without a provider of `haylen.scenes.Views`, which renders onto the screen.
+    static constexpr HaylenScenesViewsView kSingleView{.header = {.type = HAYLEN_SCENES_VIEWS_VIEW_TYPE, .flags = 0, .next = nullptr}, .index = 0, .current = true, .effect = false};
 
     // Whether the frame that rendered last drew the app complete, which no frame did before the first one rendered.
     bool frameComplete = false;

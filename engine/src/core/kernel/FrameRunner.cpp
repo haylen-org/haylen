@@ -6,9 +6,9 @@
 #include <utility>
 
 #include "core/EngineState.hpp"
-#include "haylen/core/SceneManager.hpp"
 #include "haylen/debug/ProfileScope.hpp"
 #include "haylen/graphics/Viewport.hpp"
+#include "haylen/scenes/ViewsClient.hpp"
 #include "platform/EnginePlatform.hpp"
 
 namespace haylen::core {
@@ -129,7 +129,7 @@ void FrameRunner::runPreUpdateStage(float delta) {
     state.plugins->runStage(PluginScope::Stage::PreUpdate, makeStageContext(delta, 0.0F, nullptr));
 }
 
-HaylenStageContext FrameRunner::makeStageContext(float delta, float step, const SceneView* view) const noexcept {
+HaylenStageContext FrameRunner::makeStageContext(float delta, float step, const HaylenScenesViewsView* view) const noexcept {
     return {.header = {}, .stage = 0, .frame = state.clock.getFrameIndex(), .delta = delta, .step = step, .view = view};
 }
 
@@ -201,24 +201,23 @@ void FrameRunner::render() {
     }
 }
 
-// Each view of the scenes plugin runs the drawing and then the interface of the plugins, the views before the last one of a transition into their own images. Without the scenes plugin the frame has one view, the current one.
+// Each view of `haylen.scenes.Views` runs the drawing and then the interface of the plugins, which the provider opens and closes around them, so the views before the last one of a transition render into their own images. Without a provider the frame has one view, the current one.
 void FrameRunner::renderViews() {
-    graphics::FrameComposer& composer = *state.composer;
     state.plugins->runStage(PluginScope::Stage::PrepareRender, makeStageContext(0.0F, 0.0F, nullptr));
 
-    const SceneManager* scenes = engine.findService<SceneManager>();
-    const std::span<const SceneView> views = scenes != nullptr ? std::span<const SceneView>(scenes->getViews()) : std::span<const SceneView>(&singleView, 1);
-    for (const SceneView& view : views) {
-        if (view.target.isValid()) {
-            composer.beginCapture(view.target, state.config.clearColor);
-        }
+    const scenes::ViewsClient views = engine.findClient<scenes::ViewsClient>();
+    if (!views.isPresent()) {
+        state.plugins->runStage(PluginScope::Stage::Render, makeStageContext(0.0F, 0.0F, &kSingleView));
+        state.plugins->runStage(PluginScope::Stage::Ui, makeStageContext(0.0F, 0.0F, &kSingleView));
+        return;
+    }
 
+    const std::uint32_t count = views.getCount();
+    for (std::uint32_t index = 0; index < count; ++index) {
+        const HaylenScenesViewsView view = scenes::ViewsClient::View::toC(views.beginView(index));
         state.plugins->runStage(PluginScope::Stage::Render, makeStageContext(0.0F, 0.0F, &view));
         state.plugins->runStage(PluginScope::Stage::Ui, makeStageContext(0.0F, 0.0F, &view));
-
-        if (view.target.isValid()) {
-            composer.endCapture();
-        }
+        views.endView(index);
     }
 }
 

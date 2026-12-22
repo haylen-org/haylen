@@ -881,6 +881,84 @@
           ]
         }
       ]
+    },
+    {
+      "name": "Views",
+      "kind": "singleton",
+      "documentation": "The views that the frame of the engine renders, in order, each with the scenes that it shows and the image that it renders into, which the frame reads in every frame that draws and hands to the stages `haylen.stage.render` and `haylen.stage.ui` in the `view` of their context. The built-in plugin `haylen.scenes` provides it, and a plugin that runs the scenes of an app itself provides it in place of that plugin. Without a provider the frame renders one view, the current one, onto the screen.",
+      "lua": {
+        "reason": "The frame of the engine reads the views before the hooks of scripts render them, so no script provides or reads them."
+      },
+      "structs": [
+        {
+          "name": "View",
+          "documentation": "One view of the frame.",
+          "fields": [
+            {
+              "name": "index",
+              "type": "u32",
+              "documentation": "The place of the view among the views of the frame, from 0."
+            },
+            {
+              "name": "current",
+              "type": "bool",
+              "documentation": "Whether the view holds the scenes that the app runs, which also draws the loading view, the drawing of the plugins and the interface that belongs to no scene."
+            },
+            {
+              "name": "effect",
+              "type": "bool",
+              "documentation": "Whether the view draws the effect of a transition before its scenes, onto the screen."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "getCount",
+          "documentation": "The number of views of the frame about to render.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "u32",
+            "documentation": "The number of views."
+          }
+        },
+        {
+          "name": "beginView",
+          "documentation": "Opens a view for the stages that run once for each view, with the image that it renders into when it renders into one, until `endView`.",
+          "thread": "frame",
+          "errors": [
+            "invalid"
+          ],
+          "parameters": [
+            {
+              "name": "index",
+              "type": "u32",
+              "documentation": "The place of the view."
+            }
+          ],
+          "returns": {
+            "type": "struct<View>",
+            "documentation": "The view."
+          }
+        },
+        {
+          "name": "endView",
+          "documentation": "Closes the view that `beginView` opened.",
+          "thread": "frame",
+          "errors": [
+            "invalid"
+          ],
+          "parameters": [
+            {
+              "name": "index",
+              "type": "u32",
+              "documentation": "The place of the view."
+            }
+          ]
+        }
+      ]
     }
   ]
 }

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `ab1e4644f0625cccd82e207a666ffec00a3510acd58ccaea600ac452a5e4cae0`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `53754a44cc9c4df087690a194ab3cf678a9af00f28aa54839eada44bf5dd462e`.
 #pragma once
 
 #include <cstdint>
@@ -13,6 +13,7 @@
 #include "haylen/core/Variant.hpp"
 #include "haylen/tweens/LoopMode.hpp"
 #include "haylen/tweens/TweenClient.hpp"
+#include "haylen/tweens/TweenTrackClient.hpp"
 
 namespace haylen::tweens {
 
@@ -69,6 +70,9 @@ class TweensClient final {
         float duration{};
         float delay{};
         std::string_view ease{};
+        std::string_view interpolator{};
+        std::string_view motion{};
+        haylen::core::Variant motionParameters{};
         std::int32_t repeatCount{};
         LoopMode loopMode{};
         haylen::core::ProcessMode processMode{};
@@ -88,6 +92,9 @@ class TweensClient final {
             result.duration = value.duration;
             result.delay = value.delay;
             result.ease = haylen::core::ContractValues::toC(value.ease);
+            result.interpolator = haylen::core::ContractValues::toC(value.interpolator);
+            result.motion = haylen::core::ContractValues::toC(value.motion);
+            result.motionParameters = haylen::core::ContractValues::toC(value.motionParameters);
             result.repeatCount = value.repeatCount;
             result.loopMode = static_cast<std::uint32_t>(value.loopMode);
             result.processMode = static_cast<std::uint32_t>(value.processMode);
@@ -105,6 +112,9 @@ class TweensClient final {
             result.duration = value.duration;
             result.delay = value.delay;
             result.ease = haylen::core::ContractValues::fromC(value.ease);
+            result.interpolator = haylen::core::ContractValues::fromC(value.interpolator);
+            result.motion = haylen::core::ContractValues::fromC(value.motion);
+            result.motionParameters = haylen::core::ContractValues::fromC(value.motionParameters);
             result.repeatCount = value.repeatCount;
             result.loopMode = static_cast<LoopMode>(value.loopMode);
             result.processMode = static_cast<haylen::core::ProcessMode>(value.processMode);
@@ -136,6 +146,15 @@ class TweensClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->animate(self, object, haylen::core::ContractValues::toC(property), finished, &optionsValue, &result, failure.getError());
         failure.check(code, kName, "animate");
+        return result;
+    }
+
+    [[nodiscard]] HaylenHandle animateTrack(TweenTrackClient track, HaylenCallback finished, const TweensClient::Options& options) const {
+        const HaylenTweensTweensOptions optionsValue = TweensClient::Options::toC(options);
+        HaylenHandle result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->animateTrack(self, track.getObject(), finished, &optionsValue, &result, failure.getError());
+        failure.check(code, kName, "animateTrack");
         return result;
     }
 

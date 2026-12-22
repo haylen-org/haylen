@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `a58cbf2cef85a38409063e24bd5d42ad38eb00cd79ee22122017022d97579628`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `096d262e496e53d477ad7a3665fab66c542ef8341bbfcac4de1cddd413b80f40`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -44,6 +44,9 @@ typedef struct HaylenTweensTweensOptions {
     float duration;
     float delay;
     HaylenString ease;
+    HaylenString interpolator;
+    HaylenString motion;
+    HaylenVariant motionParameters;
     int32_t repeatCount;
     uint32_t loopMode;
     uint32_t processMode;
@@ -93,6 +96,42 @@ typedef struct HaylenTweensEasingTable {
     float (*apply)(void* self, float progress);
 } HaylenTweensEasingTable;
 
+// A blend of the start and the end of a value that a plugin adds by name, such as colors in a color space of its own or a value of a type of the plugin, which a tween names in `interpolator` in place of the blend of the kind of the value.
+typedef struct HaylenTweensInterpolatorTable {
+    // Blends the start and the end of the value at the eased progress.
+    HaylenResult (*interpolate)(void* self, HaylenVariant from, HaylenVariant to, float progress, HaylenVariant* result, HaylenError* error);
+} HaylenTweensInterpolatorTable;
+
+// A shape that one value of a tween follows from its start to its end instead of a straight line, such as a wobble or a path of the plugin, which its factory makes for each value that a tween animates. The tween releases it once it ends.
+typedef struct HaylenTweensMotionTable {
+    // Computes the value at the eased progress.
+    HaylenResult (*evaluate)(void* self, HaylenVariant from, HaylenVariant to, float progress, HaylenVariant* result, HaylenError* error);
+    // Measures how far the value travels, which a tween that moves at a speed divides by its speed.
+    HaylenResult (*getDistance)(void* self, HaylenVariant from, HaylenVariant to, float* result, HaylenError* error);
+    // Lets go of the motion.
+    void (*release)(void* self);
+} HaylenTweensMotionTable;
+
+// Makes the motions of one kind that a plugin adds by name, which a tween names in `motion` with the parameters of `motionParameters`.
+typedef struct HaylenTweensMotionFactoryTable {
+    // Makes the motion of one value of a tween.
+    HaylenResult (*make)(void* self, HaylenVariant parameters, HaylenObject* result, HaylenError* error);
+} HaylenTweensMotionFactoryTable;
+
+// The values that a tween writes on one target of a plugin, such as the fields of an object of its own, which `animateTrack` of `haylen.tweens.Tweens` plays with the timing, the easing and the callbacks of a tween. The service releases it once the tween ended.
+typedef struct HaylenTweensTweenTrackTable {
+    // Reads the start and the end of every value from the target, once, when the tween first renders.
+    HaylenResult (*begin)(void* self, HaylenError* error);
+    // Writes the values at the eased progress.
+    HaylenResult (*render)(void* self, float progress, int32_t loops, HaylenError* error);
+    // Whether the target still takes values, which cancels the tween before it writes again once it answers false.
+    bool (*isAlive)(void* self);
+    // The longest distance that a value of the track travels, which a tween that moves at a speed divides by its speed.
+    float (*getDistance)(void* self);
+    // Lets go of the track.
+    void (*release)(void* self);
+} HaylenTweensTweenTrackTable;
+
 // The qualified name by which plugins provide and require the service whose table is `HaylenTweensTweensTable`.
 static const char HAYLEN_TWEENS_TWEENS_SERVICE[] = "haylen.tweens.Tweens";
 
@@ -100,6 +139,8 @@ static const char HAYLEN_TWEENS_TWEENS_SERVICE[] = "haylen.tweens.Tweens";
 typedef struct HaylenTweensTweensTable {
     // Plays a tween of a property of an object from the value of `from` to the value of `to`. The callback is released on the frame thread once the tween ended.
     HaylenResult (*animate)(void* self, HaylenInstance object, HaylenString property, HaylenCallback finished, const HaylenTweensTweensOptions* options, HaylenHandle* result, HaylenError* error);
+    // Plays a tween that writes its values through a track of the caller, with the timing, the easing and the callbacks of the options, whose `from`, `to`, `interpolator` and `motion` the track replaces and stay empty. The track and the callback are released on the frame thread once the tween ended.
+    HaylenResult (*animateTrack)(void* self, HaylenObject track, HaylenCallback finished, const HaylenTweensTweensOptions* options, HaylenHandle* result, HaylenError* error);
     // Cancels a tween where it is, and its callback hears that it did not complete. A callback that fails as it hears the end fails the call.
     HaylenResult (*cancel)(void* self, HaylenHandle tween, HaylenError* error);
     // Moves a tween to its end at once, and its callback hears that it completed. A callback that fails as it hears the end fails the call.
@@ -140,6 +181,28 @@ typedef struct HaylenTweensEasingsTable {
     // Removes an easing curve. The tweens that ease with it keep easing with it until they end.
     HaylenResult (*remove)(void* self, HaylenHandle easing, HaylenError* error);
 } HaylenTweensEasingsTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenTweensInterpolatorsTable`.
+static const char HAYLEN_TWEENS_INTERPOLATORS_SERVICE[] = "haylen.tweens.Interpolators";
+
+// The interpolators that plugins add by name, which a tween names in `interpolator` in place of the blend of the kind of its value.
+typedef struct HaylenTweensInterpolatorsTable {
+    // Adds an interpolator under an owner, whose end removes it. The name must differ from every other interpolator.
+    HaylenResult (*add)(void* self, HaylenString name, HaylenObject interpolator, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes an interpolator. The tweens that blend with it keep blending with it until they end.
+    HaylenResult (*remove)(void* self, HaylenHandle interpolator, HaylenError* error);
+} HaylenTweensInterpolatorsTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenTweensMotionsTable`.
+static const char HAYLEN_TWEENS_MOTIONS_SERVICE[] = "haylen.tweens.Motions";
+
+// The motions that plugins add by name, which a tween names in `motion` with its parameters, next to the motions of the engine, such as jumps, paths and shakes.
+typedef struct HaylenTweensMotionsTable {
+    // Adds the factory of a motion under an owner, whose end removes it. The name must differ from every other motion.
+    HaylenResult (*add)(void* self, HaylenString name, HaylenObject factory, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a motion. The tweens that follow it keep following it until they end.
+    HaylenResult (*remove)(void* self, HaylenHandle factory, HaylenError* error);
+} HaylenTweensMotionsTable;
 
 #ifdef __cplusplus
 }

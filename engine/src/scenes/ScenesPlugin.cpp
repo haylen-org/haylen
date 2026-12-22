@@ -10,6 +10,7 @@
 #include "haylen/scenes/EffectsClient.hpp"
 #include "haylen/scenes/SceneTypesClient.hpp"
 #include "haylen/scenes/ScenesClient.hpp"
+#include "haylen/scenes/ViewsClient.hpp"
 
 namespace haylen::scenes {
 
@@ -20,6 +21,7 @@ void ScenesPlugin::define(core::PluginDefinition& definition) {
     definition.provide(ScenesClient::kName, scenesService.getObject());
     definition.provide(SceneTypesClient::kName, typesService.getObject());
     definition.provide(EffectsClient::kName, effectsService.getObject());
+    definition.provide(ViewsClient::kName, viewsService.getObject());
     definition.hook<&ScenesPlugin::followChange>(core::Stages::kPlatform);
     definition.hook<&ScenesPlugin::stepScenes>(core::Stages::kFixedUpdate, {.before = {"haylen.tweens", "haylen.nodes", "haylen.lua"}, .after = {}});
     definition.hook<&ScenesPlugin::updateScenes>(core::Stages::kUpdate, {.before = {}, .after = {"haylen.lua"}});
@@ -37,6 +39,7 @@ void ScenesPlugin::start(core::Engine& engine) {
     typesService.start(owners);
     scenesService.start(engine, owners);
     effectsService.start(owners.getClient());
+    viewsService.start(engine);
 
     core::EventBus& events = engine.getEvents();
     const core::EventBus::Options first{.channel = {}, .priority = core::EventBus::kBeforeApp, .once = false, .owner = getLifetime(), .filter = {}};
@@ -83,7 +86,7 @@ void ScenesPlugin::prepareViews(core::Engine& engine, const core::Plugin::StageC
 
 // During a transition the last view draws the effect on the screen before its own scenes.
 void ScenesPlugin::renderScenes(core::Engine&, const core::Plugin::StageContext& context) {
-    const core::SceneView& view = *context.view;
+    const core::SceneView& view = manager.getViews().at(context.view->index);
     if (view.effect) {
         manager.renderTransition(view);
     }
@@ -92,7 +95,7 @@ void ScenesPlugin::renderScenes(core::Engine&, const core::Plugin::StageContext&
 }
 
 void ScenesPlugin::renderInterfaces(core::Engine&, const core::Plugin::StageContext& context) {
-    manager.ui(*context.view);
+    manager.ui(manager.getViews().at(context.view->index));
 }
 
 } // namespace haylen::scenes

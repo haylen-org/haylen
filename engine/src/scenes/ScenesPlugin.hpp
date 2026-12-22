@@ -6,10 +6,11 @@
 #include "scenes/EffectsService.hpp"
 #include "scenes/SceneTypesService.hpp"
 #include "scenes/ScenesService.hpp"
+#include "scenes/ViewsService.hpp"
 
 namespace haylen::scenes {
 
-// The built-in plugin `haylen.scenes`, which owns the stack of scenes of an engine. The scenes on top take their fixed steps before the plugins and their updates after them, update once more before the late update of the plugins, and draw their world and their interface in each view of the frame before the plugins draw theirs, while a change asks for frames until it ends. C++ reaches the stack as the service `core::SceneManager`, and plugins of every language through `haylen.scenes.Scenes`, `haylen.scenes.SceneTypes` and `haylen.scenes.Effects`.
+// The built-in plugin `haylen.scenes`, which owns the stack of scenes of an engine. The scenes on top take their fixed steps before the plugins and their updates after them, update once more before the late update of the plugins, and draw their world and their interface in each view of the frame before the plugins draw theirs, while a change asks for frames until it ends. C++ reaches the stack as the service `core::SceneManager`, and plugins of every language through `haylen.scenes.Scenes`, `haylen.scenes.SceneTypes` and `haylen.scenes.Effects`, while the frame reads its views through `haylen.scenes.Views`.
 class ScenesPlugin final : public core::Plugin {
   public:
     void define(core::PluginDefinition& definition) override;
@@ -29,6 +30,7 @@ class ScenesPlugin final : public core::Plugin {
     SceneTypesService typesService;
     ScenesService scenesService{manager, typesService};
     EffectsService effectsService{manager};
+    ViewsService viewsService{manager};
 };
 
 } // namespace haylen::scenes

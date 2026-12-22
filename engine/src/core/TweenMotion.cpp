@@ -104,6 +104,16 @@ math::Vec2 TweenMotion::vector(const Variant& value) {
     return value.getVec2();
 }
 
+std::shared_ptr<TweenMotion> TweenMotion::custom(std::shared_ptr<Shape> shape) {
+    if (!shape) {
+        throw std::invalid_argument("A motion of its own needs a shape.");
+    }
+
+    auto motion = std::shared_ptr<TweenMotion>(new TweenMotion(Kind::Custom));
+    motion->shape = std::move(shape);
+    return motion;
+}
+
 void TweenMotion::prepare(const Variant& from, const Variant& to) {
     if (kind == Kind::Jump || kind == Kind::Bezier) {
         (void)vector(from);
@@ -242,6 +252,8 @@ Variant TweenMotion::evaluate(const Variant& from, const Variant& to, float prog
     }
     case Kind::Orientation:
         return Variant::fromNumber(static_cast<double>(source->pathHeading(progress)));
+    case Kind::Custom:
+        return shape->evaluate(from, to, progress);
     }
 
     return from;
@@ -269,6 +281,8 @@ float TweenMotion::getDistance(const Variant& from, const Variant& to) const {
         return static_cast<float>(count);
     case Kind::Orientation:
         return 0.0F;
+    case Kind::Custom:
+        return shape->getDistance(from, to);
     case Kind::Jump:
         break;
     }

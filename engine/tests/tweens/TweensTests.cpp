@@ -1,7 +1,9 @@
 #include <gtest/gtest.h>
 
+#include <cstdint>
 #include <functional>
 #include <memory>
+#include <stdexcept>
 #include <string_view>
 #include <vector>
 
@@ -10,9 +12,11 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/EasingRegistry.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/InterpolatorRegistry.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/MotionReduction.hpp"
+#include "haylen/core/MotionRegistry.hpp"
 #include "haylen/core/Names.hpp"
 #include "haylen/core/ProcessMode.hpp"
 #include "haylen/core/ProcessModeSourceProvider.hpp"
@@ -26,16 +30,22 @@
 #include "haylen/core/Variant.hpp"
 #include "haylen/tweens/EasingProvider.hpp"
 #include "haylen/tweens/EasingsClient.hpp"
+#include "haylen/tweens/InterpolatorProvider.hpp"
+#include "haylen/tweens/InterpolatorsClient.hpp"
 #include "haylen/tweens/LoopMode.hpp"
+#include "haylen/tweens/MotionFactoryProvider.hpp"
+#include "haylen/tweens/MotionProvider.hpp"
+#include "haylen/tweens/MotionsClient.hpp"
 #include "haylen/tweens/TweenClient.hpp"
 #include "haylen/tweens/TweenObject.hpp"
 #include "haylen/tweens/TweenProvider.hpp"
+#include "haylen/tweens/TweenTrackProvider.hpp"
 #include "haylen/tweens/TweensClient.hpp"
 #include "support/EngineFixture.hpp"
 
 namespace haylen::tweens {
 
-// The tweens that plugins of every language play through `haylen.tweens.Tweens` and the easing curves they add through `haylen.tweens.Easings`: a tween animates a property that a registered type marks with `animate`, asks for the frames it plays in, ends with its object or its owner, releases its callback once and refuses what it cannot play.
+// The tweens that plugins of every language play through `haylen.tweens.Tweens`, the easing curves, interpolators and motions they add through `haylen.tweens.Easings`, `Interpolators` and `Motions`, and the tracks of their own that they animate: a tween animates a property that a registered type marks with `animate`, asks for the frames it plays in, ends with its object or its owner, releases its callback once and refuses what it cannot play.
 class TweensTest : public ::testing::Test {
   protected:
     class Lamp final {
@@ -65,6 +75,76 @@ class TweensTest : public ::testing::Test {
         [[nodiscard]] float apply(float progress) noexcept override {
             return progress * progress;
         }
+    };
+
+    // Holds the start of a value until half of the tween and then jumps to its end.
+    class Step final : public InterpolatorProvider {
+      public:
+        [[nodiscard]] const core::Variant& interpolate(const core::Variant& from, const core::Variant& to, float progress) override {
+            value = progress < 0.5F ? from : to;
+            return value;
+        }
+
+        core::Variant value;
+    };
+
+    // Travels the straight line from the start of a value to its end times the factor that the tween gives the motion.
+    class Scaled final : public MotionProvider {
+      public:
+        explicit Scaled(double by, int& counter) noexcept : factor(by), releases(counter) {}
+
+        [[nodiscard]] const core::Variant& evaluate(const core::Variant& from, const core::Variant& to, float progress) override {
+            const double start = from.getNumber();
+            value = core::Variant::fromNumber(start + ((to.getNumber() - start) * progress * factor));
+            return value;
+        }
+        [[nodiscard]] float getDistance(const core::Variant& from, const core::Variant& to) override {
+            return static_cast<float>((to.getNumber() - from.getNumber()) * factor);
+        }
+        void release() noexcept override {
+            ++releases;
+        }
+
+      private:
+        double factor;
+        int& releases;
+        core::Variant value;
+    };
+
+    // Makes a motion of `Scaled` for each value of a tween, with the factor of its parameters.
+    class ScaledFactory final : public MotionFactoryProvider {
+      public:
+        [[nodiscard]] MotionClient make(const core::Variant& parameters) override {
+            made.push_back(std::make_unique<Scaled>(parameters.getNumber(), releases));
+            return made.back()->getClient();
+        }
+
+        std::vector<std::unique_ptr<Scaled>> made;
+        int releases = 0;
+    };
+
+    // A track of a plugin, which writes the progress of its tween into a value of its own.
+    class Meter final : public TweenTrackProvider {
+      public:
+        void begin() override {
+            ++begins;
+        }
+        void render(float value, std::int32_t) override {
+            progress = value;
+        }
+        [[nodiscard]] bool isAlive() noexcept override {
+            return true;
+        }
+        [[nodiscard]] float getDistance() noexcept override {
+            return 1.0F;
+        }
+        void release() noexcept override {
+            ++releases;
+        }
+
+        int begins = 0;
+        float progress = 0.0F;
+        int releases = 0;
     };
 
     // A tween of another implementation, which the service of the engine refuses and releases.
@@ -156,7 +236,7 @@ class TweensTest : public ::testing::Test {
     }
 
     [[nodiscard]] TweensClient::Options optionsTo(double value) const {
-        return {.from = core::Variant(), .to = core::Variant::fromNumber(value), .duration = 1.0F, .delay = 0.0F, .ease = "", .repeatCount = 0, .loopMode = LoopMode::Restart, .processMode = core::ProcessMode::Inherit, .parent = {}, .unscaled = false, .tag = "", .target = target, .owner = 0, .next = nullptr};
+        return {.from = core::Variant(), .to = core::Variant::fromNumber(value), .duration = 1.0F, .delay = 0.0F, .ease = "", .interpolator = "", .motion = "", .motionParameters = core::Variant(), .repeatCount = 0, .loopMode = LoopMode::Restart, .processMode = core::ProcessMode::Inherit, .parent = {}, .unscaled = false, .tag = "", .target = target, .owner = 0, .next = nullptr};
     }
 
     [[nodiscard]] HaylenCallback record() {
@@ -347,6 +427,82 @@ TEST_F(TweensTest, EasesWithTheCurvesThatPluginsAdd) {
     (void)easings.add("test.square", square.getClient(), owner);
     lifetimes.end(owner);
     EXPECT_EQ(engine->getService<core::EasingRegistry>().find("test.square"), nullptr);
+}
+
+// An interpolator that a plugin adds blends the values of the tweens that name it in place of the blend of their kind, and goes with its owner.
+TEST_F(TweensTest, BlendsWithTheInterpolatorsThatPluginsAdd) {
+    const InterpolatorsClient interpolators(engine->findObject(core::Names::intern(InterpolatorsClient::kName)));
+    ASSERT_TRUE(interpolators.isPresent());
+    Step step;
+    const HaylenOwner owner = lifetimes.create({.parent = 0, .next = nullptr});
+    const HaylenHandle added = interpolators.add("test.step", step.getClient(), owner);
+
+    Lamp lamp;
+    TweensClient::Options options = optionsTo(8.0);
+    options.interpolator = "test.step";
+    (void)tweens.animate(instanceOf(lamp), "brightness", {}, options);
+    fixture.frames(3, 0.125);
+    EXPECT_DOUBLE_EQ(lamp.brightness, 0.0);
+    fixture.frames(1, 0.125);
+    EXPECT_DOUBLE_EQ(lamp.brightness, 8.0);
+
+    EXPECT_EQ(resultOf([&] { (void)interpolators.add("test.step", step.getClient(), owner); }), HAYLEN_RESULT_INVALID);
+    interpolators.remove(added);
+    EXPECT_THROW((void)engine->getService<core::InterpolatorRegistry>().resolve("test.step"), std::invalid_argument);
+    EXPECT_EQ(resultOf([&] { (void)tweens.animate(instanceOf(lamp), "brightness", {}, options); }), HAYLEN_RESULT_INVALID);
+
+    (void)interpolators.add("test.step", step.getClient(), owner);
+    lifetimes.end(owner);
+    EXPECT_THROW((void)engine->getService<core::InterpolatorRegistry>().resolve("test.step"), std::invalid_argument);
+}
+
+// A motion that a plugin adds moves the values of the tweens that name it with the parameters of each tween, and every value releases the motion that the plugin made for it once its tween ends.
+TEST_F(TweensTest, MovesAlongTheMotionsThatPluginsAdd) {
+    const MotionsClient motions(engine->findObject(core::Names::intern(MotionsClient::kName)));
+    ASSERT_TRUE(motions.isPresent());
+    ScaledFactory factory;
+    const HaylenOwner owner = lifetimes.create({.parent = 0, .next = nullptr});
+    const HaylenHandle added = motions.add("test.scaled", factory.getClient(), owner);
+
+    Lamp lamp;
+    TweensClient::Options options = optionsTo(8.0);
+    options.motion = "test.scaled";
+    options.motionParameters = core::Variant::fromNumber(0.5);
+    (void)tweens.animate(instanceOf(lamp), "brightness", record(), options);
+    ASSERT_EQ(factory.made.size(), 1U);
+    fixture.frames(4, 0.125);
+    EXPECT_DOUBLE_EQ(lamp.brightness, 2.0);
+    fixture.frames(4, 0.125);
+    EXPECT_DOUBLE_EQ(lamp.brightness, 4.0);
+    EXPECT_EQ(endings, std::vector<bool>{true});
+    EXPECT_EQ(factory.releases, 1);
+
+    motions.remove(added);
+    EXPECT_THROW((void)engine->getService<core::MotionRegistry>().make("test.scaled", core::Variant::fromNumber(1.0)), std::invalid_argument);
+    lifetimes.end(owner);
+}
+
+// A track of a plugin takes the progress of its tween, and the tween releases it once, when it ends or when the service refuses it.
+TEST_F(TweensTest, AnimatesTheTracksOfPlugins) {
+    Meter meter;
+    TweensClient::Options options = optionsTo(8.0);
+    options.to = core::Variant();
+    (void)tweens.animateTrack(meter.getClient(), record(), options);
+    fixture.frames(4, 0.125);
+    EXPECT_EQ(meter.begins, 1);
+    EXPECT_FLOAT_EQ(meter.progress, 0.5F);
+    fixture.frames(4, 0.125);
+    EXPECT_FLOAT_EQ(meter.progress, 1.0F);
+    EXPECT_EQ(endings, std::vector<bool>{true});
+    EXPECT_EQ(meter.releases, 1);
+
+    Meter refused;
+    options.motion = "test.scaled";
+    EXPECT_EQ(resultOf([&] { (void)tweens.animateTrack(refused.getClient(), {}, options); }), HAYLEN_RESULT_INVALID);
+    options.motion = "";
+    options.target = 0;
+    EXPECT_EQ(resultOf([&] { (void)tweens.animateTrack(refused.getClient(), {}, options); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(refused.releases, 2);
 }
 
 } // namespace haylen::tweens
