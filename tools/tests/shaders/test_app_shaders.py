@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from haylen.core.errors.build_error import BuildError
+from haylen.core.errors.shader_error import ShaderError
 from haylen.core.host import Host
 from haylen.core.process import Process
 from haylen.core.repository import Repository
@@ -126,7 +127,7 @@ class AppShadersTest:
 
         assert AppShaders.sources(PackageLayout.of(app, {}, True)) == [shaders / "glow.glsl"]
         digest = AppShaders.source_digest(PackageLayout.of(app, {}, True))
-        AppShaders(fixture.context, AppShadersTest.EVERY_FEATURE).compile(gone, gone.with_suffix(".shader"), None, "")
+        AppShaders(fixture.context, AppShadersTest.EVERY_FEATURE).compile(gone, gone.with_suffix(".shader"), None, "", "content/shaders/gone.glsl")
         assert not gone.with_suffix(".shader").exists()
         monkeypatch.undo()
         assert AppShaders.source_digest(PackageLayout.of(app, {}, True)) == digest, "A source that goes away adds nothing to the digest of the sources."
@@ -233,15 +234,15 @@ class AppShadersTest:
         ]
         for name in ("soft", "glow", "lines", "lava", "mist", "stars"):
             recorded.clear()
-            AppShaders(fixture.context, AppShadersTest.EVERY_FEATURE).compile(shaders / f"{name}.glsl", shaders / f"{name}.shader", None, "")
+            AppShaders(fixture.context, AppShadersTest.EVERY_FEATURE).compile(shaders / f"{name}.glsl", shaders / f"{name}.shader", None, "", "content/shaders/test.glsl")
             assert recorded[recorded.index("--include") + 1] == str(AppShaders.LIBRARY)
             assert "--variant" not in recorded
         with pytest.raises(BuildError, match=re.escape('"haylen_post3d_vs" from "haylen/post3d.glsl"')):
-            AppShaders(fixture.context, AppShadersTest.EVERY_FEATURE).compile(shaders / "other.glsl", shaders / "other.shader", None, "")
+            AppShaders(fixture.context, AppShadersTest.EVERY_FEATURE).compile(shaders / "other.glsl", shaders / "other.shader", None, "", "content/shaders/test.glsl")
         with pytest.raises(BuildError, match=re.escape('"haylen/surface3d.glsl" declares the program of every surface shader')):
-            AppShaders(fixture.context, AppShadersTest.EVERY_FEATURE).compile(shaders / "twice.glsl", shaders / "twice.shader", None, "")
+            AppShaders(fixture.context, AppShadersTest.EVERY_FEATURE).compile(shaders / "twice.glsl", shaders / "twice.shader", None, "", "content/shaders/test.glsl")
         with pytest.raises(BuildError, match=re.escape('must declare exactly one "@program", named "raw3d"')):
-            AppShaders(fixture.context, AppShadersTest.EVERY_FEATURE).compile(shaders / "misnamed.glsl", shaders / "misnamed.shader", None, "")
+            AppShaders(fixture.context, AppShadersTest.EVERY_FEATURE).compile(shaders / "misnamed.glsl", shaders / "misnamed.shader", None, "", "content/shaders/test.glsl")
 
     @pytest.mark.skipif(sys.platform == "win32", reason="The compiler of the test is a script with a shebang.")
     def test_the_shaders_of_3d_leave_out_the_variants_of_the_features_of_3d_that_the_app_lacks(self, tmp_path, monkeypatch):
@@ -277,6 +278,21 @@ class AppShadersTest:
         assert not (shaders / "glow.shader").exists(), "The app folder keeps its sources alone."
 
     @pytest.mark.skipif(sys.platform == "win32", reason="The compiler of the test is a script with a shebang.")
+    @pytest.mark.skipif(sys.platform == "win32", reason="The compiler of the test is a script with a shebang.")
+    def test_a_shader_that_does_not_compile_names_its_package_path_and_the_line_of_its_first_problem(self, tmp_path, monkeypatch):
+        fixture = ToolingFixture(tmp_path)
+        app = AppShadersTest.app(fixture, monkeypatch)
+        compiler = fixture.folder / "haylen-shaderc"
+        failing = "import sys\nprint('library.glsl:4:1: error: The block is missing.', file=sys.stderr)\nprint(sys.argv[1] + ':12:3: error: The name is unknown.', file=sys.stderr)\nsys.exit(1)\n"
+        compiler.write_text(f"#!{sys.executable}\n{failing}", encoding="utf-8")
+        package = PackageLayout.of(app, {}, True)
+
+        with pytest.raises(ShaderError) as raised:
+            AppShaders(fixture.context, AppShadersTest.EVERY_FEATURE).update(package)
+        assert (raised.value.path, raised.value.line, raised.value.problem) == ("content/shaders/glow.glsl", 12, "The name is unknown.")
+        assert "library.glsl:4:1: error: The block is missing." in raised.value.details, "The terminal shows every line that the compiler names."
+        assert not AppShadersTest.compiled(app, "glow").exists()
+
     def test_the_shaders_of_the_content_of_a_plugin_compile_into_the_import_cache_and_name_the_plugin_when_they_fail(self, tmp_path, monkeypatch):
         fixture = ToolingFixture(tmp_path)
         app = AppShadersTest.app(fixture, monkeypatch)

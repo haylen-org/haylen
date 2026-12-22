@@ -17,6 +17,7 @@ from haylen.content.asset_ids import AssetIds
 from haylen.content.content_tool import ContentTool
 from haylen.core.errors.development_error import DevelopmentError
 from haylen.core.errors.haylen_error import HaylenError
+from haylen.core.errors.shader_error import ShaderError
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 from haylen.development.debug_relay import DebugRelay
@@ -74,6 +75,8 @@ class DevelopmentServer:
         # A token of hexadecimal digits, which a person also types on the remote of a TV.
         self.token = os.urandom(6).hex()
         self.revision = 0
+        # Whether the last compilation of the shaders failed, so the next one that passes tells the apps to resume.
+        self.shaders_failed = False
         self.clients: list[DevelopmentClient] = []
         # The revision of the last reload report of each app, so a report of an earlier revision that arrives late never prints over a newer one.
         self.reported: dict[DevelopmentClient, int] = {}
@@ -303,9 +306,10 @@ class DevelopmentServer:
                     seen_sources = sources
                     self.convert_sources()
             digest = AppShaders.source_digest(self.layout)
+            recovered = False
             if digest != seen:
                 seen = digest
-                self.compile_shaders()
+                recovered = self.compile_shaders()
             images = AppTextures.source_digest(self.layout)
             if images != seen_images:
                 seen_images = images
@@ -318,14 +322,27 @@ class DevelopmentServer:
                 changed, removed = self.scan()
                 if changed or removed:
                     self.broadcast(changed, removed)
+            # The apps resume once they hold the packages that compiled again.
+            if recovered:
+                self.send_all(json.dumps({"type": "shadersCompiled"}).encode())
 
-    def compile_shaders(self) -> None:
+    def compile_shaders(self) -> bool:
+        """Compiles the shaders whose sources changed, shows the apps the file and line of a shader that does not compile, and returns whether every shader compiled after a compilation that failed."""
         try:
             AppShaders(self.context, self.content_tool.shader_features(self.folder), self.sdk).update(self.layout)
+        except ShaderError as error:
+            self.terminal.error(error.message, error.details)
+            self.shaders_failed = True
+            self.send_all(json.dumps({"type": "shaderError", "path": error.path, "line": error.line, "message": error.problem}).encode())
+            return False
         except HaylenError as error:
             self.terminal.error(error.message, error.details)
-            message = {"type": "shaderError", "path": "content/shaders", "message": f"{error.message} {error.details}".strip()}
-            self.send_all(json.dumps(message).encode())
+            self.shaders_failed = True
+            self.send_all(json.dumps({"type": "shaderError", "path": "content/shaders", "line": 0, "message": error.message}).encode())
+            return False
+        recovered = self.shaders_failed
+        self.shaders_failed = False
+        return recovered
 
     def convert_sources(self) -> None:
         try:

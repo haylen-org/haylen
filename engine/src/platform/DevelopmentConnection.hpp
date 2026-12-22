@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/AppError.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
@@ -50,6 +51,9 @@ class DevelopmentConnection final {
     static void reportFailure(const std::string& message);
 
     [[nodiscard]] static bool isBatch(const core::Json& message);
+
+    // The failure of a shader that the server could not compile, as a syntax error of the source file of the package at the line of its first error.
+    [[nodiscard]] static core::AppError readShaderError(const core::JsonReader& reader);
 
     void sendHello();
     void sendReloadRules();

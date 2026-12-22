@@ -208,11 +208,15 @@ class HotReloadPlugin final : public core::Plugin {
 
     void finish(const Report& report);
 
+    // Shows the failure of a source that the development server builds, or resumes the app once every source built again when that failure is the error that shows.
+    void applyBuildResult(core::Engine& engine, std::optional<core::AppError> failure);
+
     DevelopmentSession* session;
     Scripts* scripts = nullptr;
     std::chrono::steady_clock::time_point lastScan;
     std::vector<std::shared_ptr<HandlerEntry>> handlers;
     bool rulesChanged = false;
+    std::optional<core::AppError> buildFailure;
     std::unique_ptr<ReloadHandlersService> handlersService;
     std::unique_ptr<DebugChannelService> debugChannel;
 };

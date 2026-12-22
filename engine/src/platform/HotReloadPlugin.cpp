@@ -185,10 +185,32 @@ void HotReloadPlugin::beginFrame(core::Engine& engine, const core::Plugin::Stage
         }
     }
 
+    for (std::optional<core::AppError>& failure : session->takeBuildResults()) {
+        applyBuildResult(engine, std::move(failure));
+    }
+
     // What a reload changed shows in the next frame, also in an app that redraws on change.
     const DevelopmentSession::Changes changes = session->takeChanges();
     if (!changes.paths.empty()) {
         apply(engine, changes);
+        engine.requestRedraw();
+    }
+}
+
+// A shader that does not compile stops the app on the error screen at its file and line, while the package keeps the shader package that compiled last, and the app resumes once the shaders compiled again, after the server pushed their packages, unless another error shows.
+void HotReloadPlugin::applyBuildResult(core::Engine& engine, std::optional<core::AppError> failure) {
+    if (failure) {
+        engine.reportError(*failure);
+        buildFailure = std::move(failure);
+        engine.requestRedraw();
+        return;
+    }
+
+    const core::AppError* shown = engine.getError();
+    const bool showsFailure = buildFailure && shown != nullptr && std::string_view(shown->what()) == buildFailure->what();
+    buildFailure.reset();
+    if (showsFailure && engine.clearError()) {
+        core::Log::info("The app resumed once its shaders compiled again.");
         engine.requestRedraw();
     }
 }

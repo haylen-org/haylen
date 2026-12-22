@@ -3,8 +3,11 @@
 #include <algorithm>
 #include <cstdint>
 #include <exception>
+#include <format>
+#include <limits>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 #include <tuple>
 #include <utility>
@@ -144,7 +147,12 @@ void DevelopmentConnection::receive(std::string_view data, bool binary) {
     }
 
     if (type == "shaderError") {
-        core::Log::error("The shader \"{}\" did not compile: {}", reader.readText("path", ""), reader.readText("message", ""));
+        session.addBuildResult(readShaderError(reader));
+        return;
+    }
+
+    if (type == "shadersCompiled") {
+        session.addBuildResult(std::nullopt);
         return;
     }
 
@@ -198,6 +206,17 @@ void DevelopmentConnection::listCommands() {
         }
     }, this);
     // clang-format on
+}
+
+// A failure names the package path of the source and the problem that the compiler found, with the line of the problem when the compiler gives one, or line 0 when the failure belongs to no line, such as a shader that declares no program.
+core::AppError DevelopmentConnection::readShaderError(const core::JsonReader& reader) {
+    const std::string path = reader.readText("path", "");
+    const std::string message = reader.readText("message", "");
+    const int line = static_cast<int>(std::clamp<std::int64_t>(reader.readInteger("line", 0), 0, std::numeric_limits<int>::max()));
+    const std::string text = line > 0 ? std::format("{}:{}: {}", path, line, message) : std::format("{}: {}", path, message);
+    core::AppError error(text, {.message = message, .file = path, .line = line});
+    error.setCode(core::AppError::Code::Syntax);
+    return error;
 }
 
 // A batch lists files with their paths, and may list removed paths, the session of the server and its revision.

@@ -10,6 +10,7 @@ from unittest import mock
 
 import pytest
 
+from haylen.core.errors.shader_error import ShaderError
 from haylen.core.repository import Repository
 from haylen.development.debug_relay import DebugRelay
 from haylen.development.development_server import DevelopmentServer
@@ -66,8 +67,11 @@ print(json.dumps({"message": "result", "result": {"files": [source.stem + ".glb"
 """
 
     @staticmethod
-    def compile_shader(shaders: AppShaders, source: Path, output: Path, port_tool: Path | None, owner: str) -> None:
-        output.write_text("shader:" + source.read_text(encoding="utf-8"), encoding="utf-8")
+    def compile_shader(shaders: AppShaders, source: Path, output: Path, port_tool: Path | None, owner: str, path: str) -> None:
+        text = source.read_text(encoding="utf-8")
+        if "broken" in text:
+            raise ShaderError("The shader does not compile.", path=path, line=3, problem="The name is unknown.")
+        output.write_text("shader:" + text, encoding="utf-8")
 
     @pytest.mark.skipif(sys.platform == "win32", reason="Windows starts no script by the interpreter that its first line names, which the importer of the test is.")
     @staticmethod
@@ -113,6 +117,31 @@ print(json.dumps({"message": "result", "result": {"files": [source.stem + ".glb"
         assert "content/crate.obj" not in files
         assert json.loads(files[PackageLayout.ASSET_IDS].read_text(encoding="utf-8")) == {"ids": {"hero": "hero.png"}}
         assert "content/hero.png.id" not in files
+
+    def test_a_shader_that_does_not_compile_reaches_the_apps_with_its_file_and_line_until_it_compiles_again(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(Repository, "APPS", tmp_path / "apps")
+        monkeypatch.setattr(ShaderCompiler, "identity", staticmethod(lambda context: b"pinned"))
+        monkeypatch.setattr(AppShaders, "compile", DevelopmentServerTest.compile_shader)
+        fixture = ToolingFixture(tmp_path)
+        fixture.sdk()
+        app = fixture.app({})
+        layout = fixture.resolve(app).package
+        server = DevelopmentServer(fixture.context, layout, DevelopmentServer.hash_files(layout.files()), RecordingContentTool(fixture.context))
+        sent: list[dict] = []
+        monkeypatch.setattr(server, "send_all", lambda message: sent.append(json.loads(message)) or 1)
+        shader = app / "content" / "shaders" / "glow.glsl"
+        shader.parent.mkdir(parents=True)
+
+        shader.write_text("@program glow\n", encoding="utf-8")
+        assert not server.compile_shaders(), "A compilation that passes after none that failed tells the apps nothing."
+        shader.write_text("@program glow\nbroken\n", encoding="utf-8")
+        assert not server.compile_shaders()
+        assert sent == [{"type": "shaderError", "path": "content/shaders/glow.glsl", "line": 3, "message": "The name is unknown."}]
+        assert layout.files()["content/shaders/glow.shader"].read_text(encoding="utf-8") == "shader:@program glow\n", "The package keeps the shader that compiled last."
+
+        shader.write_text("@program glow\nfixed\n", encoding="utf-8")
+        assert server.compile_shaders(), "The compilation that passes after a failure tells the apps to resume."
+        assert not server.compile_shaders()
 
     def test_only_files_of_the_package_count(self):
         for path in ("haylen.json", "haylen-asset-ids.json", "source/scenes/level.lua", "content/hero.png", "plugins/ads/plugin.json", "plugins/ads/source/init.lua", "plugins/ads/content/banner.png"):

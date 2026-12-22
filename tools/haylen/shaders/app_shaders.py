@@ -5,7 +5,7 @@ import re
 from pathlib import Path
 from typing import ClassVar
 
-from haylen.core.errors.build_error import BuildError
+from haylen.core.errors.shader_error import ShaderError
 from haylen.core.host import Host
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
@@ -35,6 +35,8 @@ class AppShaders:
     RECORD = "haylen-shaders.json"
     # The bound of one compilation, which writes every variant of a source and runs the shader tool of a port on each stage.
     COMPILE_SECONDS = 600
+    # A problem that the compiler reports, as `<file>:<line>:<column>: error: <problem>` or `<file>: error: <problem>` for a problem of no line.
+    PROBLEM = re.compile(r"^(?P<file>.+?)(?::(?P<line>\d+):\d+)?: error: (?P<problem>.+)$", re.MULTILINE)
 
     def __init__(self, context: ToolingContext, features: ShaderFeatures, sdk: SelectedSdk | None = None) -> None:
         self.context = context
@@ -132,7 +134,7 @@ class AppShaders:
             entry = {"inputs": inputs, "package": AppShaders.package_digest(output)}
             if entry["package"] is None or record.get(name) != entry:
                 output.parent.mkdir(parents=True, exist_ok=True)
-                self.compile(source, output, port_tool, AppShaders.owner(prefix))
+                self.compile(source, output, port_tool, AppShaders.owner(prefix), str(package.to_package(source)))
                 entry["package"] = AppShaders.package_digest(output)
                 compiled.append(source)
             if entry["package"] is not None:
@@ -176,32 +178,45 @@ class AppShaders:
         """Names the plugin of a shader in a message, or nothing for a shader of the app."""
         return f' of the plugin "{prefix[1:-1]}"' if prefix else ""
 
-    def compile(self, source: Path, output: Path, port_tool: Path | None, owner: str) -> None:
+    @staticmethod
+    def problem(source: Path, path: str, output: str) -> tuple[int, str]:
+        """The line of the first problem that the compiler reports in the source and that problem, or line 0 with the first problem it reports elsewhere, such as in a file that the source includes, which names that file and its line, or with no sentence of its own when it reports none."""
+        problems = list(AppShaders.PROBLEM.finditer(output))
+        for found in problems:
+            if Path(found["file"]).resolve() == source.resolve():
+                return int(found["line"] or 0), found["problem"].strip()
+        if problems:
+            found = problems[0]
+            where = f"{Repository.shown(Path(found['file']))}:{found['line']}" if found["line"] else Repository.shown(Path(found["file"]))
+            return 0, f'{found["problem"].strip()} It lies at "{where}".'
+        return 0, f'The shader "{path}" does not compile.'
+
+    def compile(self, source: Path, output: Path, port_tool: Path | None, owner: str, path: str) -> None:
         try:
             text = source.read_text(encoding="utf-8")
         except FileNotFoundError:
             return
         declared = AppShaders.PROGRAM.findall(text)
         if AppShaders.SURFACE.search(text) and declared:
-            raise BuildError(
-                f'The surface shader `{Repository.shown(source)}`{owner} declares a "@program", while "haylen/surface3d.glsl" declares the program of every surface shader. Remove its "@program" line.'
-            )
+            rule = 'declares a "@program", while "haylen/surface3d.glsl" declares the program of every surface shader. Remove its "@program" line.'
+            raise ShaderError(f"The surface shader `{Repository.shown(source)}`{owner} {rule}", path=path, line=0, problem=f"The surface shader {rule}")
         raw = AppShaders.RAW.search(text) is not None
         if raw and (len(declared) != 1 or declared[0][0] != AppShaders.RAW_PROGRAM):
-            raise BuildError(f'The raw shader `{Repository.shown(source)}`{owner} must declare exactly one "@program", named "raw3d", that pairs its vertex and fragment stages.')
+            rule = 'must declare exactly one "@program", named "raw3d", that pairs its vertex and fragment stages.'
+            raise ShaderError(f"The raw shader `{Repository.shown(source)}`{owner} {rule}", path=path, line=0, problem=f"The raw shader {rule}")
         if not raw and not AppShaders.SURFACE.search(text) and (len(declared) != 1 or declared[0][1] not in AppShaders.KINDS):
-            raise BuildError(
-                f'The shader `{Repository.shown(source)}`{owner} must declare exactly one "@program" whose vertex shader is "haylen_vs" from "haylen/material.glsl", "haylen_output3d_vs" from "haylen/output3d.glsl" or "haylen_post3d_vs" from "haylen/post3d.glsl", include "haylen/surface3d.glsl" for a surface of 3D, or include "haylen/raw3d.glsl" and declare the program "raw3d" for a raw shader of 3D.'
-            )
+            kinds = 'exactly one "@program" whose vertex shader is "haylen_vs" from "haylen/material.glsl", "haylen_output3d_vs" from "haylen/output3d.glsl" or "haylen_post3d_vs" from "haylen/post3d.glsl", include "haylen/surface3d.glsl" for a surface of 3D, or include "haylen/raw3d.glsl" and declare the program "raw3d" for a raw shader of 3D.'
+            raise ShaderError(f"The shader `{Repository.shown(source)}`{owner} must declare {kinds}", path=path, line=0, problem=f"The shader must declare {kinds}")
         port = self.port_arguments(port_tool) if port_tool is not None else []
         # A surface or raw shader leaves out the variants of the features of 3D that the app does not draw with, as the content tool keeps the shaders of 3D of the engine.
         without = [part for feature in self.features.left_out for part in ("--without", feature)] if raw or AppShaders.SURFACE.search(text) else []
         command = [str(ShaderCompiler.path(self.context)), str(source.resolve()), "--output", str(output.resolve()), "--include", str(AppShaders.LIBRARY), *port, *without]
         compiled = self.context.process.attempt(command, seconds=AppShaders.COMPILE_SECONDS)
         if compiled.code != 0:
-            raise BuildError(
-                f"The shader `{Repository.shown(source)}`{owner} does not compile, and the Haylen shader compiler names the lines below.", details=f"{compiled.text}{compiled.error_text}".strip()
-            )
+            output_text = f"{compiled.text}{compiled.error_text}".strip()
+            line, problem = AppShaders.problem(source, path, output_text)
+            message = f"The shader `{Repository.shown(source)}`{owner} does not compile, and the Haylen shader compiler names the lines below."
+            raise ShaderError(message, path=path, line=line, problem=problem, details=output_text)
         self.context.terminal.success(f"Compiled `{Repository.shown(source)}` into `{Repository.shown(output)}`.")
 
     def port_arguments(self, tool: Path) -> list[str]:

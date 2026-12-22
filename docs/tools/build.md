@@ -25,7 +25,7 @@ Every command takes three options, before or after its words:
 | `--json` | Prints the result of the command as one JSON document on the standard output, and its steps and the output of the tools that it prints, such as with `--verbose`, on the error output, so the standard output holds the document alone, for continuous integration and editors. |
 | `--jobs` | The parallel jobs of the builds, one less than the processors of this machine by default. |
 
-With `--json`, a command that succeeds prints `{"ok": true, "result": {...}}`, whose result the [command reference](../reference/commands.md) describes for each command. A command that fails prints `{"ok": false, "error": {...}}` and exits with the code 1. The error holds its `code`, such as `incompatibleSdk`, `missingToolchain`, `unsupportedTarget`, `invalidManifest`, `invalidContribution`, `invalidAssetId` or `buildFailed`, its `message`, and, when it has them, its `origin`, the manifest or plugin it comes from, and its `details`, the output of the tool that failed.
+With `--json`, a command that succeeds prints `{"ok": true, "result": {...}}`, whose result the [command reference](../reference/commands.md) describes for each command. A command that fails prints `{"ok": false, "error": {...}}` and exits with the code 1. The error holds its `code`, such as `incompatibleSdk`, `missingToolchain`, `unsupportedTarget`, `invalidManifest`, `invalidContribution`, `invalidAssetId`, `buildFailed` or `shaderFailed`, for a shader that does not compile, its `message`, and, when it has them, its `origin`, the manifest or plugin it comes from, and its `details`, the output of the tool that failed.
 
 ```sh
 haylen --json sdk list

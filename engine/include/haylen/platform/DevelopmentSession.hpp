@@ -13,6 +13,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/AppError.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/io/PackageWatcher.hpp"
 #include "haylen/platform/WindowClient.hpp"
@@ -155,6 +156,14 @@ class DevelopmentSession final {
         return std::exchange(restartRequested, false);
     }
 
+    // Records how a source that the development server builds for the app turned out, such as a shader: the failure of one that does not compile, or no failure once every source built again after one, which the frame thread takes in order.
+    void addBuildResult(std::optional<core::AppError> failure) {
+        buildResults.push_back(std::move(failure));
+    }
+    [[nodiscard]] std::vector<std::optional<core::AppError>> takeBuildResults() noexcept {
+        return std::exchange(buildResults, {});
+    }
+
   private:
     WindowClient window;
     bool haltable;
@@ -169,6 +178,7 @@ class DevelopmentSession final {
     std::int64_t scans = 0;
     std::vector<Reporter> reporters;
     bool restartRequested = false;
+    std::vector<std::optional<core::AppError>> buildResults;
 
     // The extension talks to its client through the connection, so it goes first.
     std::unique_ptr<Extension> extension;
