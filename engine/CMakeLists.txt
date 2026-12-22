@@ -1627,7 +1627,7 @@ haylen_add_plugin(haylen.navigation3d CLASS haylen::navigation3d::Navigation3DPl
     src/3d/terrain/TerrainSurface3D.cpp
     src/3d/terrain/TerrainTiles3D.cpp
 )
-haylen_add_plugin(haylen.navigation3d.recast CLASS haylen::navigation3d::recast::Recast3DPlugin HEADER haylen/3d/navigation/recast/Recast3DPlugin.hpp NEEDS haylen.navigation3d LIBRARIES haylen-recast SOURCES
+haylen_add_plugin(haylen.navigation3d.recast CLASS haylen::navigation3d::recast::Recast3DPlugin HEADER haylen/3d/navigation/recast/Recast3DPlugin.hpp NEEDS haylen.navigation3d LIBRARIES haylen-recast libzstd_static SOURCES
     src/3d/navigation/recast/AreaFilter.cpp
     src/3d/navigation/recast/Backend3D.cpp
     src/3d/navigation/recast/CrowdBackend3D.cpp
