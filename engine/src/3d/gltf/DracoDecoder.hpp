@@ -14,14 +14,15 @@
 
 namespace draco {
 class Mesh;
-}
+class MeshDecoder;
+} // namespace draco
 
 namespace haylen::gltf {
 
-// Decodes the meshes that the extension `KHR_draco_mesh_compression` compresses into the accessors of the attributes and the indices of their primitives, after the reader loaded the buffers and before it checks the data of the accessors. The decoded data goes into one buffer after the buffers of the file, with one buffer view for each accessor, and a primitive drawn as a strip of triangles becomes a list, since a Draco mesh holds its triangles one by one. It refuses data that does not decode, an attribute or a count that the data does not give, and an accessor that two compressed meshes fill.
+// Decodes the meshes that the extension `KHR_draco_mesh_compression` compresses into the accessors of the attributes and the indices of their primitives, after the reader loaded the buffers and before it checks the data of the accessors. The decoded data goes into one buffer after the buffers of the file, with one buffer view for each accessor, and a primitive drawn as a strip of triangles becomes a list, since a Draco mesh holds its triangles one by one. It refuses data that does not decode, an attribute or a count that the data does not give, and an accessor that two compressed meshes fill. It returns the tolerance of the bounds of every accessor: the largest difference that the quantization of Draco leaves between the decoded data of an attribute and the data that the file was made from, whose bounds the file holds, and zero for every other accessor.
 class DracoDecoder final {
   public:
-    static void decode(Document& document, const Limits& limits, const Diagnostics& diagnostics);
+    [[nodiscard]] static std::vector<double> decode(Document& document, const Limits& limits, const Diagnostics& diagnostics);
 
   private:
     // One accessor that a decoded mesh fills, from the attribute with an id of the Draco data of a buffer view, or from its triangles, with the place of its bytes in the buffer of decoded data.
@@ -34,13 +35,20 @@ class DracoDecoder final {
         std::uint32_t byteStride = 0;
     };
 
+    // A decoded mesh with the decoder that keeps the quantized form of its attributes, which tells how far the quantization moved their values.
+    struct Decoded {
+        std::unique_ptr<draco::MeshDecoder> decoder;
+        std::unique_ptr<draco::Mesh> mesh;
+    };
+
     DracoDecoder(Document& target, const Limits& readerLimits, const Diagnostics& documentDiagnostics);
 
     void collect();
     void addFill(std::size_t accessor, std::size_t bufferView, std::optional<std::uint32_t> attribute, const std::string& owner);
     // Places the bytes of every accessor in the buffer of decoded data and returns its length, within what the reader takes.
     [[nodiscard]] std::uint64_t layOut();
-    [[nodiscard]] std::unique_ptr<draco::Mesh> decodeMesh(std::size_t bufferView) const;
+    [[nodiscard]] Decoded decodeMesh(std::size_t bufferView) const;
+    [[nodiscard]] static double getTolerance(Decoded& decoded, const Fill& fill);
     void fillAttribute(const draco::Mesh& mesh, const Fill& fill, std::span<std::uint8_t> target) const;
     void fillIndices(const draco::Mesh& mesh, const Fill& fill, std::span<std::uint8_t> target) const;
     template <typename T> void writeAttribute(const draco::Mesh& mesh, const Fill& fill, std::span<std::uint8_t> target) const;

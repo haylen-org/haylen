@@ -5,6 +5,7 @@
 #include <limits>
 #include <stdexcept>
 #include <utility>
+#include <vector>
 
 #include "3d/gltf/DataValidator.hpp"
 #include "3d/gltf/Diagnostics.hpp"
@@ -203,8 +204,8 @@ Document Reader::finish() {
     loadResources();
     const Diagnostics diagnostics(document.file);
     MeshoptDecoder::decode(document, diagnostics);
-    DracoDecoder::decode(document, limits, diagnostics);
-    DataValidator::validate(document, diagnostics);
+    const std::vector<double> boundsTolerances = DracoDecoder::decode(document, limits, diagnostics);
+    DataValidator::validate(document, diagnostics, boundsTolerances);
     return std::move(document);
 }
 

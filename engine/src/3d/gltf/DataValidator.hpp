@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -11,10 +12,10 @@
 
 namespace haylen::gltf {
 
-// Checks the rules of glTF 2.0 about the data that accessors hold, in one pass over each accessor: finite floats, bounds that match the data, unit normals, tangents and rotations, colors within their range, indices that name a vertex and are never the value that restarts a strip, inverse bind matrices without projection, times that grow from zero, sparse indices that grow and stay below the count, and joints and weights that name joints of the skin, never twice for one vertex, with weights that sum to one. The thresholds of the lengths and the sums are those of the official validator of glTF.
+// Checks the rules of glTF 2.0 about the data that accessors hold, in one pass over each accessor: finite floats, bounds that match the data, unit normals, tangents and rotations, colors within their range, indices that name a vertex and are never the value that restarts a strip, inverse bind matrices without projection, times that grow from zero, sparse indices that grow and stay below the count, and joints and weights that name joints of the skin, never twice for one vertex, with weights that sum to one. The bounds of an accessor that a compressed mesh fills match its data within the tolerance that the decoder gives for it, since compression may store the data in steps. The thresholds of the lengths and the sums are those of the official validator of glTF.
 class DataValidator final {
   public:
-    static void validate(const Document& document, const Diagnostics& diagnostics);
+    static void validate(const Document& document, const Diagnostics& diagnostics, std::span<const double> boundsTolerances);
 
   private:
     // What one accessor must obey, with the use that asked for each rule, which its message names.
@@ -31,7 +32,7 @@ class DataValidator final {
         std::uint64_t joints = 0;
     };
 
-    DataValidator(const Document& target, const Diagnostics& documentDiagnostics);
+    DataValidator(const Document& target, const Diagnostics& documentDiagnostics, std::span<const double> tolerances);
 
     void collect();
     void validateSparse(std::size_t accessor) const;
@@ -44,6 +45,7 @@ class DataValidator final {
     const Document& document;
     const Diagnostics& diagnostics;
     std::vector<Checks> checks;
+    std::span<const double> boundsTolerances;
 };
 
 } // namespace haylen::gltf

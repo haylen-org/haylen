@@ -1,9 +1,14 @@
 #include "3d/gltf/DracoDecoder.hpp"
 
+#include <draco/attributes/attribute_octahedron_transform.h>
+#include <draco/attributes/attribute_quantization_transform.h>
 #include <draco/compression/decode.h>
+#include <draco/compression/mesh/mesh_edgebreaker_decoder.h>
+#include <draco/compression/mesh/mesh_sequential_decoder.h>
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstring>
 #include <limits>
 #include <utility>
@@ -15,11 +20,12 @@ using Component = Accessor::ComponentType;
 
 DracoDecoder::DracoDecoder(Document& target, const Limits& readerLimits, const Diagnostics& documentDiagnostics) : document(target), limits(readerLimits), diagnostics(documentDiagnostics) {}
 
-void DracoDecoder::decode(Document& document, const Limits& limits, const Diagnostics& diagnostics) {
+std::vector<double> DracoDecoder::decode(Document& document, const Limits& limits, const Diagnostics& diagnostics) {
+    std::vector<double> tolerances(document.accessors.size(), 0.0);
     DracoDecoder decoder(document, limits, diagnostics);
     decoder.collect();
     if (decoder.fills.empty()) {
-        return;
+        return tolerances;
     }
 
     Buffer decoded;
@@ -36,7 +42,7 @@ void DracoDecoder::decode(Document& document, const Limits& limits, const Diagno
     }
 
     for (const std::size_t view : views) {
-        const std::unique_ptr<draco::Mesh> mesh = decoder.decodeMesh(view);
+        Decoded mesh = decoder.decodeMesh(view);
         for (const Fill& fill : decoder.fills) {
             if (fill.bufferView != view) {
                 continue;
@@ -45,9 +51,10 @@ void DracoDecoder::decode(Document& document, const Limits& limits, const Diagno
             const Accessor& accessor = document.accessors[fill.accessor];
             const std::span<std::uint8_t> target = std::span(decoded.data).subspan(static_cast<std::size_t>(fill.byteOffset), static_cast<std::size_t>(accessor.count * fill.byteStride));
             if (fill.attribute) {
-                decoder.fillAttribute(*mesh, fill, target);
+                decoder.fillAttribute(*mesh.mesh, fill, target);
+                tolerances[fill.accessor] = getTolerance(mesh, fill);
             } else {
-                decoder.fillIndices(*mesh, fill, target);
+                decoder.fillIndices(*mesh.mesh, fill, target);
             }
         }
     }
@@ -76,6 +83,8 @@ void DracoDecoder::decode(Document& document, const Limits& limits, const Diagno
             }
         }
     }
+
+    return tolerances;
 }
 
 void DracoDecoder::collect() {
@@ -134,18 +143,59 @@ std::uint64_t DracoDecoder::layOut() {
     return length;
 }
 
-std::unique_ptr<draco::Mesh> DracoDecoder::decodeMesh(std::size_t bufferView) const {
+// The decoder of the method that the header names decodes the mesh and keeps the quantized form of its attributes, which the decoder of the whole format drops.
+DracoDecoder::Decoded DracoDecoder::decodeMesh(std::size_t bufferView) const {
     const BufferView& view = document.bufferViews[bufferView];
     const std::span<const std::uint8_t> bytes = std::span<const std::uint8_t>(document.buffers[view.buffer].data).subspan(static_cast<std::size_t>(view.byteOffset), static_cast<std::size_t>(view.byteLength));
     draco::DecoderBuffer buffer;
     buffer.Init(reinterpret_cast<const char*>(bytes.data()), bytes.size());
-    draco::Decoder decoder;
-    draco::StatusOr<std::unique_ptr<draco::Mesh>> mesh = decoder.DecodeMeshFromBuffer(&buffer);
-    if (!mesh.ok()) {
-        diagnostics.invalid(Problem::CompressedData, "the Draco data of buffer view " + std::to_string(bufferView) + " does not decode into a mesh");
+    const std::string problem = "the Draco data of buffer view " + std::to_string(bufferView) + " does not decode into a mesh";
+
+    draco::DecoderBuffer headerBuffer(buffer);
+    draco::DracoHeader header;
+    if (!draco::PointCloudDecoder::DecodeHeader(&headerBuffer, &header).ok() || header.encoder_type != draco::TRIANGULAR_MESH) {
+        diagnostics.invalid(Problem::CompressedData, problem);
     }
 
-    return std::move(mesh).value();
+    Decoded decoded;
+    if (header.encoder_method == draco::MESH_EDGEBREAKER_ENCODING) {
+        decoded.decoder = std::make_unique<draco::MeshEdgebreakerDecoder>();
+    } else if (header.encoder_method == draco::MESH_SEQUENTIAL_ENCODING) {
+        decoded.decoder = std::make_unique<draco::MeshSequentialDecoder>();
+    } else {
+        diagnostics.invalid(Problem::CompressedData, problem);
+    }
+
+    decoded.mesh = std::make_unique<draco::Mesh>();
+    const draco::DecoderOptions options;
+    if (!decoded.decoder->Decode(options, &buffer, decoded.mesh.get()).ok()) {
+        diagnostics.invalid(Problem::CompressedData, problem);
+    }
+
+    return decoded;
+}
+
+// Quantization stores each component in steps of the range of the attribute, so a decoded value lies within one step of the value that the file was made from. Normals on the octahedron move each of its two coordinates by at most half a step of its grid, which moves the point on the octahedron by at most the square root of 1.5 steps, and turning that point into a unit vector stretches the difference by at most the square root of 3.
+double DracoDecoder::getTolerance(Decoded& decoded, const Fill& fill) {
+    const int id = decoded.mesh->GetAttributeIdByUniqueId(*fill.attribute);
+    const draco::PointAttribute* portable = decoded.decoder->GetPortableAttribute(id);
+    if (portable == nullptr || portable->GetAttributeTransformData() == nullptr) {
+        return 0.0;
+    }
+
+    draco::AttributeQuantizationTransform quantization;
+    if (quantization.InitFromAttribute(*portable)) {
+        const double steps = static_cast<double>((1U << static_cast<std::uint32_t>(quantization.quantization_bits())) - 1U);
+        return static_cast<double>(quantization.range()) / steps;
+    }
+
+    draco::AttributeOctahedronTransform octahedron;
+    if (octahedron.InitFromAttribute(*portable)) {
+        const double steps = static_cast<double>((1U << static_cast<std::uint32_t>(octahedron.quantization_bits())) - 1U);
+        return std::sqrt(4.5) * 2.0 / steps;
+    }
+
+    return 0.0;
 }
 
 void DracoDecoder::fillAttribute(const draco::Mesh& mesh, const Fill& fill, std::span<std::uint8_t> target) const {

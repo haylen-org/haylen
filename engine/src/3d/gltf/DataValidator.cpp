@@ -14,10 +14,10 @@ namespace haylen::gltf {
 
 using Problem = ReadError::Problem;
 
-DataValidator::DataValidator(const Document& target, const Diagnostics& documentDiagnostics) : document(target), diagnostics(documentDiagnostics), checks(target.accessors.size()) {}
+DataValidator::DataValidator(const Document& target, const Diagnostics& documentDiagnostics, std::span<const double> tolerances) : document(target), diagnostics(documentDiagnostics), checks(target.accessors.size()), boundsTolerances(tolerances) {}
 
-void DataValidator::validate(const Document& document, const Diagnostics& diagnostics) {
-    DataValidator validator(document, diagnostics);
+void DataValidator::validate(const Document& document, const Diagnostics& diagnostics, std::span<const double> boundsTolerances) {
+    DataValidator validator(document, diagnostics, boundsTolerances);
     validator.collect();
     for (std::size_t accessor = 0; accessor < document.accessors.size(); ++accessor) {
         validator.validateSparse(accessor);
@@ -203,9 +203,10 @@ void DataValidator::validateAccessor(std::size_t accessor) const {
     view.forEach(visit);
 
     // The bounds of floats match the data as floats, and the bounds of integers match the stored integers, also of normalized ones.
+    const double tolerance = boundsTolerances[accessor];
     for (std::size_t component = 0; component < components; ++component) {
-        const bool minimumDiffers = !found.min.empty() && found.min[component] != lowest[component];
-        const bool maximumDiffers = !found.max.empty() && found.max[component] != highest[component];
+        const bool minimumDiffers = !found.min.empty() && std::abs(found.min[component] - lowest[component]) > tolerance;
+        const bool maximumDiffers = !found.max.empty() && std::abs(found.max[component] - highest[component]) > tolerance;
         if (minimumDiffers || maximumDiffers) {
             const std::string bound = minimumDiffers ? "\"min\"" : "\"max\"";
             const double declared = minimumDiffers ? found.min[component] : found.max[component];

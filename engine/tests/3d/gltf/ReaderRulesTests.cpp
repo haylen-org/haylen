@@ -364,6 +364,13 @@ TEST_F(ReaderRulesTest, RefusesMeshesOfDracoThatBreakTheirRules) {
     EXPECT_EQ(draco([](test::GltfFiles::File& file) { std::ranges::fill(file.binary, std::uint8_t{0}); }), Problem::CompressedData);
 }
 
+// The bounds of an attribute of Draco hold the data that the file was made from, so they match the decoded data within one step of its quantization and no further.
+TEST_F(ReaderRulesTest, ChecksTheBoundsOfMeshesOfDracoWithinTheStepsOfTheirQuantization) {
+    const auto bounds = [](double offset) { return problemOfFile("mesh-draco.glb", [offset](test::GltfFiles::File& file) { file.document["accessors"][0]["max"] = {0.5 + offset, 0.5, 0.5 - offset}; }); };
+    EXPECT_EQ(bounds(0.00002), std::nullopt);
+    EXPECT_EQ(bounds(0.01), Problem::BoundsMismatch);
+}
+
 // The count of vertices fits the mode that joins them.
 TEST_F(ReaderRulesTest, RefusesVertexCountsThatTheModeCannotJoin) {
     EXPECT_EQ(problemOf([](test::GltfFiles::File& file) { file.document["meshes"][0]["primitives"][0]["mode"] = 1; }), Problem::VertexCount);
