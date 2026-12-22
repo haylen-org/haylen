@@ -19949,7 +19949,7 @@ O device de Direct3D 12 desenha as passadas de duas vistas pelo instanciamento d
 - **Priority:** medium
 - **Complexity:** 8
 - **Parent:** [KB-054](#kb-054)
-- **Progress:** Na `main`: a passada de duas vistas nos dois olhos de uma sessão XR com superfícies, céu e tone mapping, pela feature `stereoViews` (shader `stereo`) com variantes estéreo dos programas de superfície, céu, partículas, água, terreno e saída, o par de olhos de `SessionViews3D` em camadas de uma imagem, a escolha de cada quadro entre juntar e desenhar cada olho e as estatísticas `stereoViews`, além da swapchain OpenXR de duas camadas. Faltam os efeitos, o antialiasing e o G-buffer em estéreo.
+- **Progress:** Na `main`: a passada de duas vistas nos dois olhos de uma sessão XR com superfícies, céu e tone mapping pela feature `stereoViews`, os efeitos de pós, o antialiasing, a exposição automática compartilhada pelos dois olhos, a escala de resolução e a codificação das cores em passadas de duas vistas, o G-buffer em estéreo com o antialiasing temporal, a profundidade de campo e o borrão de movimento, a busca de variantes pelo conjunto de features e a swapchain OpenXR de duas camadas. Faltam os efeitos de tela com a oclusão, reflexos e luz indireta por camada, as sombras de volumes de luz e planares, as superfícies macias, contornos, máscaras, âncoras e o teste de profundidade das linhas de depuração, a profundidade logarítmica, o fundo por olho com `sky3d_depth`, a transparência ponderada, a transmissão e a luz somada.
 
 #### Description
 
