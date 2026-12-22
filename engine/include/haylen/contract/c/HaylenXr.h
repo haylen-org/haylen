@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `a067f0300b0f84e6fec528ef1770e11064b833563f1077998a84860ccacaf5eb`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `df188c5f2cf713ac7a9daacd6a0bfc26f26213c42dee17676c68be6b776765ab`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -64,6 +64,9 @@ enum HaylenXrSessionHandedness { HAYLEN_XR_SESSION_HANDEDNESS_NONE = 0, HAYLEN_X
 
 // Where the ray that a source of input aims with comes from.
 enum HaylenXrSessionTargetRayMode { HAYLEN_XR_SESSION_TARGET_RAY_MODE_GAZE = 0, HAYLEN_XR_SESSION_TARGET_RAY_MODE_TRACKED_POINTER = 1, HAYLEN_XR_SESSION_TARGET_RAY_MODE_SCREEN = 2, HAYLEN_XR_SESSION_TARGET_RAY_MODE_TRANSIENT_POINTER = 3 };
+
+// How the display of the device mixes the views with the world around the person.
+enum HaylenXrSessionBlendMode { HAYLEN_XR_SESSION_BLEND_MODE_OPAQUE = 0, HAYLEN_XR_SESSION_BLEND_MODE_ADDITIVE = 1, HAYLEN_XR_SESSION_BLEND_MODE_ALPHA_BLEND = 2 };
 
 // The pixels of the color of the image of a view.
 enum HaylenXrSessionColorFormat { HAYLEN_XR_SESSION_COLOR_FORMAT_RGBA8 = 0, HAYLEN_XR_SESSION_COLOR_FORMAT_RGBA8_SRGB = 1, HAYLEN_XR_SESSION_COLOR_FORMAT_BGRA8 = 2, HAYLEN_XR_SESSION_COLOR_FORMAT_RGBA16_FLOAT = 3 };
@@ -188,6 +191,75 @@ typedef struct HaylenXrSessionInputSource {
 // The id of the type of `HaylenXrSessionInputSource`, the hash of `haylen.xr.Session.InputSource`.
 static const uint64_t HAYLEN_XR_SESSION_INPUT_SOURCE_TYPE = 0x26B66AFB8395B38DULL;
 
+// Which way a plane of the world lies.
+enum HaylenXrTrackingPlaneAlignment { HAYLEN_XR_TRACKING_PLANE_ALIGNMENT_HORIZONTAL = 0, HAYLEN_XR_TRACKING_PLANE_ALIGNMENT_VERTICAL = 1, HAYLEN_XR_TRACKING_PLANE_ALIGNMENT_ARBITRARY = 2 };
+
+// A joint of a hand.
+typedef struct HaylenXrTrackingJoint {
+    HaylenStruct header;
+    HaylenXrSessionLocation location;
+    float radius;
+} HaylenXrTrackingJoint;
+
+// The id of the type of `HaylenXrTrackingJoint`, the hash of `haylen.xr.Tracking.Joint`.
+static const uint64_t HAYLEN_XR_TRACKING_JOINT_TYPE = 0x58874FA422B7E109ULL;
+
+// A hand of the person that the runtime tracks.
+typedef struct HaylenXrTrackingHand {
+    HaylenStruct header;
+    uint32_t handedness;
+    float pinch;
+    HaylenXrSessionLocation aim;
+} HaylenXrTrackingHand;
+
+// The id of the type of `HaylenXrTrackingHand`, the hash of `haylen.xr.Tracking.Hand`.
+static const uint64_t HAYLEN_XR_TRACKING_HAND_TYPE = 0xBA3CA7B9F600BCFEULL;
+
+// A flat surface of the world around the person.
+typedef struct HaylenXrTrackingPlane {
+    HaylenStruct header;
+    uint64_t id;
+    HaylenXrSessionPose pose;
+    uint32_t alignment;
+    HaylenString label;
+} HaylenXrTrackingPlane;
+
+// The id of the type of `HaylenXrTrackingPlane`, the hash of `haylen.xr.Tracking.Plane`.
+static const uint64_t HAYLEN_XR_TRACKING_PLANE_TYPE = 0xBFBB7E64ECE5D69FULL;
+
+// A mesh of the surfaces of the world around the person.
+typedef struct HaylenXrTrackingSceneMesh {
+    HaylenStruct header;
+    uint64_t id;
+    HaylenXrSessionPose pose;
+    HaylenString label;
+} HaylenXrTrackingSceneMesh;
+
+// The id of the type of `HaylenXrTrackingSceneMesh`, the hash of `haylen.xr.Tracking.SceneMesh`.
+static const uint64_t HAYLEN_XR_TRACKING_SCENE_MESH_TYPE = 0xA45D8BB3E9CD98DCULL;
+
+// A place fixed to the world, which the runtime follows as it learns more of the world.
+typedef struct HaylenXrTrackingAnchor {
+    HaylenStruct header;
+    uint64_t id;
+    HaylenXrSessionLocation location;
+    HaylenString persistentId;
+    HaylenString label;
+} HaylenXrTrackingAnchor;
+
+// The id of the type of `HaylenXrTrackingAnchor`, the hash of `haylen.xr.Tracking.Anchor`.
+static const uint64_t HAYLEN_XR_TRACKING_ANCHOR_TYPE = 0xE979FD76AF31989EULL;
+
+// A feature of a runtime that an extension needs.
+typedef struct HaylenXrExtensionFeature {
+    HaylenStruct header;
+    HaylenString name;
+    bool required;
+} HaylenXrExtensionFeature;
+
+// The id of the type of `HaylenXrExtensionFeature`, the hash of `haylen.xr.Extension.Feature`.
+static const uint64_t HAYLEN_XR_EXTENSION_FEATURE_TYPE = 0xCDB21D74C4AF9ADFULL;
+
 // A runtime of XR, which a plugin adds to `Runtimes`: it tells whether it runs a mode of session and opens the sessions of that mode. The engine asks the runtimes in the order they were added, the last one first, so a plugin that adds a runtime for a mode serves that mode before the runtimes of the engine.
 typedef struct HaylenXrRuntimeTable {
     // Returns the name of the runtime, such as `inline` or `webXr`, which the answers of the engine name.
@@ -195,7 +267,7 @@ typedef struct HaylenXrRuntimeTable {
     // Tells whether the runtime runs a mode, and calls the callback once on the frame thread with the answer, at once or once the system answered.
     HaylenResult (*getSupport)(void* self, uint32_t mode, HaylenCallback done, HaylenError* error);
     // Opens a session and answers it at once in the state `idle`, which reports its states from then on through the callback on the frame thread, such as `ready` once the system made it, or why the runtime could not open it.
-    HaylenResult (*open)(void* self, const HaylenXrRuntimeRequest* request, HaylenCallback events, HaylenObject* result, HaylenError* error);
+    HaylenResult (*open)(void* self, const HaylenXrRuntimeRequest* request, HaylenCallback events, HaylenObject tracking, HaylenObject* result, HaylenError* error);
 } HaylenXrRuntimeTable;
 
 // A session of XR that a runtime opened, which reports its states through the callback that `open` took, on the frame thread. While the session runs, the platform plays the frames of the engine at the pace of the runtime, and in every frame the engine reads the frame of the runtime with `beginFrame` before the app updates, the views of that frame with `getView` and the places of its spaces with `locate`, all at the moment that the frame shows, and hands the frame back with `endFrame` once it drew. The one who opened it lets it go once with `release`, which ends the session without reporting anything more, and no call reaches it after that.
@@ -230,6 +302,24 @@ typedef struct HaylenXrSessionTable {
     HaylenResult (*getInputProfile)(void* self, uint32_t index, HaylenString* result, HaylenError* error);
     // Runs the motor of a source of input for a while, where a strength of 0 stops it.
     HaylenResult (*pulse)(void* self, uint64_t input, float strength, float seconds, HaylenError* error);
+    // Returns how many features the runtime enabled for the session, of those that the request named and those that the extensions of the app asked for.
+    uint32_t (*getFeatureCount)(void* self);
+    // Returns a feature that the runtime enabled for the session, by the name of the runtime, such as `hand-tracking` of WebXR.
+    HaylenResult (*getFeature)(void* self, uint32_t index, HaylenString* result, HaylenError* error);
+    // Returns how many ways of mixing the views with the world the device of the session offers.
+    uint32_t (*getBlendModeCount)(void* self);
+    // Returns a way of mixing the views with the world that the device of the session offers.
+    HaylenResult (*getOfferedBlendMode)(void* self, uint32_t index, uint32_t* result, HaylenError* error);
+    // Returns how the device mixes the views of the frames with the world.
+    uint32_t (*getBlendMode)(void* self);
+    // Mixes the views of the next frames with the world in another of the ways that the device offers.
+    HaylenResult (*setBlendMode)(void* self, uint32_t mode, HaylenError* error);
+    // Fixes a place of the space of the session to the world, which the runtime follows as it learns more of the world and publishes with `Tracking.setAnchor` under the number that it returns, while a runtime that tracks no anchors answers `unsupported` and the engine keeps the place where it is.
+    HaylenResult (*addAnchor)(void* self, const HaylenXrSessionPose* pose, uint64_t* result, HaylenError* error);
+    // Lets go of an anchor that `addAnchor` made, which the runtime no longer follows nor publishes.
+    HaylenResult (*removeAnchor)(void* self, uint64_t anchor, HaylenError* error);
+    // Returns a handle of the system behind the session by its name, such as `openxr.instance`, `openxr.session` or `openxr.getInstanceProcAddr`, which the extensions of plugins call the API of the system with, as the guide of XR lists for every runtime.
+    HaylenResult (*getNative)(void* self, HaylenString name, uint64_t* result, HaylenError* error);
     // Hands the frame of `beginFrame` back to the runtime once the engine drew it.
     HaylenResult (*endFrame)(void* self, HaylenError* error);
     // Returns how many frame rates the runtime offers the session, 0 where it picks the rate itself.
@@ -252,6 +342,40 @@ typedef struct HaylenXrSessionTable {
     void (*release)(void* self);
 } HaylenXrSessionTable;
 
+// Where a runtime or an extension publishes what it tracks of a session of XR: the hands of the person and the planes, the meshes and the anchors of the world around them, in the space of the session at the moment that the frame of `beginFrame` shows. The engine makes one for every runtime and every extension of each session, so the numbers of the planes, the meshes and the anchors of one never meet those of another, and keeps what each one published until it publishes it again, removes it or the session ends. Every call comes from the frame thread while the session begins its frame, from the runtime inside `beginFrame` or from an extension inside its `update`.
+typedef struct HaylenXrTrackingTable {
+    // Publishes a hand that the runtime tracks in the frame.
+    HaylenResult (*setHand)(void* self, const HaylenXrTrackingHand* hand, const HaylenXrTrackingJoint* joints, size_t jointsCount, HaylenError* error);
+    // Tells that the runtime no longer tracks a hand.
+    void (*removeHand)(void* self, uint32_t handedness);
+    // Publishes a plane of the world, which the runtime found or changed.
+    HaylenResult (*setPlane)(void* self, const HaylenXrTrackingPlane* plane, const HaylenVec2* polygon, size_t polygonCount, HaylenError* error);
+    // Tells that the runtime no longer tracks a plane.
+    HaylenResult (*removePlane)(void* self, uint64_t id, HaylenError* error);
+    // Publishes a mesh of the world, which the runtime found or changed.
+    HaylenResult (*setMesh)(void* self, const HaylenXrTrackingSceneMesh* mesh, const HaylenVec3* vertices, size_t verticesCount, const uint32_t* indices, size_t indicesCount, HaylenError* error);
+    // Tells that the runtime no longer tracks a mesh.
+    HaylenResult (*removeMesh)(void* self, uint64_t id, HaylenError* error);
+    // Publishes where an anchor is in the frame.
+    HaylenResult (*setAnchor)(void* self, const HaylenXrTrackingAnchor* anchor, HaylenError* error);
+    // Tells that an anchor is gone, such as a persistent anchor that the person erased.
+    HaylenResult (*removeAnchor)(void* self, uint64_t id, HaylenError* error);
+} HaylenXrTrackingTable;
+
+// An extension of the sessions of XR, which a plugin adds to `Extensions` for a feature that a runtime offers behind a permission or an extension of its API, such as the joints of the hands, the planes and the meshes of the world, persistent anchors, the gaze, the face or the body. Before a runtime opens a session, the engine asks every extension for the features of that runtime that it needs, and adds them to the request, so a runtime of OpenXR enables the extensions of its API and a browser asks for the features of WebXR. Once the session opened, the extension reaches the system through the handles of `Session.getNative`, reads what it tracks in every frame and publishes it through the `Tracking` that it received, which the app reads as the hands, planes, meshes and anchors of the session. The plugin owns the permission of the feature and asks for it through the permission contract before the app opens the session.
+typedef struct HaylenXrExtensionTable {
+    // Returns the name of the extension, which the messages of the engine show.
+    HaylenString (*getName)(void* self);
+    // Writes the features that the extension needs of a runtime for a session of a mode, none where the extension does nothing on that runtime.
+    void (*listFeatures)(void* self, HaylenString runtime, uint32_t mode, HaylenSink features);
+    // Tells that a session opened with the features that the extension asked for, which `Session.getFeature` lists where the runtime enabled them.
+    HaylenResult (*start)(void* self, HaylenObject session, HaylenObject tracking, HaylenError* error);
+    // Tells that the session began a frame, which the extension reads what it tracks for and publishes before the app updates.
+    HaylenResult (*update)(void* self, HaylenObject session, const HaylenXrSessionFrame* frame, HaylenError* error);
+    // Tells that the session ended, so the extension lets go of what it holds of it.
+    void (*stop)(void* self, HaylenObject session);
+} HaylenXrExtensionTable;
+
 // The qualified name by which plugins provide and require the service whose table is `HaylenXrRuntimesTable`.
 static const char HAYLEN_XR_RUNTIMES_SERVICE[] = "haylen.xr.Runtimes";
 
@@ -262,6 +386,17 @@ typedef struct HaylenXrRuntimesTable {
     // Removes a runtime, so the engine no longer asks it, while a session that it opened ends.
     HaylenResult (*remove)(void* self, HaylenHandle runtime, HaylenError* error);
 } HaylenXrRuntimesTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenXrExtensionsTable`.
+static const char HAYLEN_XR_EXTENSIONS_SERVICE[] = "haylen.xr.Extensions";
+
+// The extensions of the sessions of XR that plugins add, which every session that opens after an extension was added asks for its features and tells of its frames.
+typedef struct HaylenXrExtensionsTable {
+    // Adds an extension under an owner, whose end removes it.
+    HaylenResult (*add)(void* self, HaylenObject extension, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes an extension, which hears of no session anymore after it heard `stop` for every session that it started with.
+    HaylenResult (*remove)(void* self, HaylenHandle extension, HaylenError* error);
+} HaylenXrExtensionsTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenXrSystemRuntimeTable`.
 static const char HAYLEN_XR_SYSTEM_RUNTIME_SERVICE[] = "haylen.xr.SystemRuntime";

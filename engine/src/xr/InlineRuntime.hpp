@@ -7,6 +7,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Engine.hpp"
 #include "haylen/xr/RuntimeProvider.hpp"
+#include "haylen/xr/TrackingClient.hpp"
 #include "xr/InlineSession.hpp"
 
 namespace haylen::xr {
@@ -20,7 +21,7 @@ class InlineRuntime final : public RuntimeProvider {
 
     [[nodiscard]] std::string_view getName() noexcept override;
     void getSupport(RuntimeClient::Mode mode, HaylenCallback done) override;
-    [[nodiscard]] SessionClient open(const RuntimeClient::Request& request, HaylenCallback events) override;
+    [[nodiscard]] SessionClient open(const RuntimeClient::Request& request, HaylenCallback events, TrackingClient tracking) override;
 
     // Moves every session to the state of the app and its clock by the seconds of the frame, once in every frame before the sessions begin it.
     void update(float delta);

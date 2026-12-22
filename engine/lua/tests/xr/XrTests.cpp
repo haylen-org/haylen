@@ -3,14 +3,16 @@
 #include <string>
 
 #include "haylen/core/Engine.hpp"
+#include "haylen/xr/ExtensionsClient.hpp"
 #include "haylen/xr/RuntimesClient.hpp"
 #include "haylen/xr/Session.hpp"
 #include "support/LuaFixture.hpp"
+#include "support/TestXrExtension.hpp"
 #include "support/TestXrRuntime.hpp"
 
 namespace haylen::lua::xr {
 
-// The Lua face of XR: the support of a mode, the session that `requestSessionAsync` answers with its state, views, layers, sources of input and bounds, the rig that carries it through the world, the events of its states and the refusals of the runtimes.
+// The Lua face of XR: the support of a mode, the session that `requestSessionAsync` answers with its state, views, layers, sources of input, bounds, blend modes and what its runtime and extensions track, the rig that carries it through the world, the events of its states and the refusals of the runtimes.
 class XrTest : public ::testing::Test {};
 
 TEST_F(XrTest, OpensAnInlineSessionAndReadsItsViewInTheFrame) {
@@ -216,6 +218,54 @@ TEST_F(XrTest, MovesARigAroundTheHeadAndMeasuresTheBoundsOfTheArea) {
     runtime.bounds = {{-1.0F, -1.0F}, {1.0F, -1.0F}, {1.0F, 1.0F}, {-1.0F, 1.0F}};
     provided->reportBounds();
     EXPECT_EQ(fixture.lua("return #session.bounds .. ' ' .. areas[1] .. ' ' .. session:boundsDistance(m.vec3(0, 1.6, 0.5))"), "4 4.0 0.5");
+    fixture.runLua("session:close()");
+    provided->report(haylen::xr::Session::State::Ended);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+// What an extension tracks reaches the session as hands with their joints by name, which a render world draws, planes, meshes whose indices count from 1 and anchors, each with its event, and an anchor of the app stays where the app put it on a runtime that tracks no anchors.
+TEST_F(XrTest, ReadsWhatTheExtensionsTrackAndKeepsTheAnchorsOfTheApp) {
+    test::LuaFixture fixture;
+    test::TestXrRuntime runtime;
+    runtime.grant(haylen::xr::Session::Mode::ImmersiveAr);
+    static_cast<void>(fixture.engine().getClient<haylen::xr::RuntimesClient>().add(runtime.getClient(), 0));
+    test::TestXrExtension extension;
+    static_cast<void>(fixture.engine().getClient<haylen::xr::ExtensionsClient>().add(extension.getClient(), 0));
+    // clang-format off
+    fixture.runLua(R"(
+        xr, async, events, m = require('haylen.xr'), require('async'), require('haylen.events'), require('haylen.math')
+        heard, owner = {}, {}
+        events.on('xrPlaneChanged', function(changed) heard[#heard + 1] = 'plane ' .. changed.change end)
+        events.on('xrHandChanged', function(changed) heard[#heard + 1] = changed.handedness .. ' ' .. tostring(changed.tracked) end)
+        events.on('xrAnchorChanged', function(changed) heard[#heard + 1] = 'anchor ' .. changed.change end)
+        async.spawn(function() session = xr.requestSessionAsync({mode = 'immersiveAr'}):await() end)
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([&runtime] { return runtime.getSession() != nullptr; }));
+    test::TestXrRuntime::Session* provided = runtime.getSession();
+    ASSERT_NE(provided, nullptr);
+    provided->report(haylen::xr::Session::State::Focused);
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return session ~= nil and #session.planes") == "1"; }));
+    EXPECT_EQ(fixture.lua("return table.concat(session.features, ' ') .. ', ' .. table.concat(session.blendModes, ' ') .. ', ' .. session.blendMode"), "plane-detection hand-tracking, opaque additive alphaBlend, opaque");
+    fixture.runLua("session.blendMode = 'alphaBlend'");
+    EXPECT_EQ(fixture.lua("return session.blendMode"), "alphaBlend");
+    EXPECT_EQ(fixture.lua("local left, right = session.hands[1], session.hands[2] return left.handedness .. ' ' .. tostring(left.tracked) .. ' ' .. right.handedness .. ' ' .. right.pinch .. ' ' .. tostring(right.joints.littleTip.position) .. ' ' .. string.format('%.3f', right.joints.wrist.radius)"), "left false right 0.5 Vec3(0.25, 1.0, -0.3) 0.008");
+    EXPECT_EQ(fixture.lua("local plane = session.planes[1] return plane.id .. ' ' .. plane.label .. ' ' .. plane.alignment .. ' ' .. #plane.polygon .. ' ' .. tostring(plane.polygon[3])"), "1 floor horizontal 4 Vec2(1.0, 1.0)");
+    EXPECT_EQ(fixture.lua("local mesh = session.sceneMeshes[1] return mesh.label .. ' ' .. #mesh.positions .. ' ' .. mesh.positions[4] .. ' ' .. table.concat(mesh.indices, ' ')"), "wall 9 1.0 1 2 3");
+    EXPECT_EQ(fixture.lua("local anchor = session.anchors[1] return #session.anchors .. ' ' .. anchor.persistentId .. ' ' .. tostring(anchor.addedByApp) .. ' ' .. tostring(anchor.position)"), "1 kitchen false Vec3(2.0, 0.0, -1.0)");
+    EXPECT_NE(fixture.lua("session.anchors[1]:remove()").find("which takes it out itself."), std::string::npos);
+
+    fixture.runLua("graphics3d = require('haylen.graphics3d') world = graphics3d.renderWorld(require('haylen.nodes').newWorld()) hands = graphics3d.newXrHands(world, {bones = false}) hands:update(session, graphics3d.newCamera())");
+    EXPECT_EQ(fixture.lua("return world.size .. ' ' .. tostring(hands.joints) .. ' ' .. tostring(hands.bones)"), "100 true false");
+    EXPECT_NE(fixture.lua("graphics3d.newXrHands(world, {rays = true})").find("Unknown option \"rays\"."), std::string::npos);
+
+    fixture.runLua("placed = session:addAnchor({position = m.vec3(0, 1, -2), owner = owner})");
+    fixture.frames(1);
+    EXPECT_EQ(fixture.lua("return #session.anchors .. ' ' .. tostring(placed.addedByApp) .. ' ' .. tostring(placed.tracked) .. ' ' .. tostring(placed.position)"), "2 true true Vec3(0.0, 1.0, -2.0)");
+    EXPECT_NE(fixture.lua("session:addAnchor({scale = 2})").find("Unknown option \"scale\"."), std::string::npos);
+    fixture.runLua("owner = nil collectgarbage()");
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return #session.anchors") == "1"; }));
+    EXPECT_EQ(fixture.lua("return tostring(placed.removed) .. ', ' .. table.concat(heard, ', ')"), "true, right true, plane added, anchor added, anchor added, anchor removed");
     fixture.runLua("session:close()");
     provided->report(haylen::xr::Session::State::Ended);
     EXPECT_EQ(fixture.engine().getError(), nullptr);

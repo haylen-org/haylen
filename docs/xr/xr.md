@@ -1,6 +1,6 @@
 # 🥽 XR
 
-This guide explains how XR works in Haylen: the runtimes that run sessions, the modes and spaces of a session, the states it goes through, the frame that a runtime predicts for each frame of the app, how the 3D renderer draws the views of a session into the images of its runtime, how a rig moves the person through the world in comfort and where the play area ends, the runtime `inline` that every window has, the runtime `webXr` of the web and how a plugin adds a runtime of its own. The [`haylen.xr` reference](../lua-api/xr.md) lists every function and option.
+This guide explains how XR works in Haylen: the runtimes that run sessions, the modes and spaces of a session, the states it goes through, the frame that a runtime predicts for each frame of the app, how the 3D renderer draws the views of a session into the images of its runtime, the hands, planes, meshes and anchors that a session tracks, how the device mixes the views with the world, how a rig moves the person through the world in comfort and where the play area ends, the runtime `inline` that every window has, the runtime `webXr` of the web, and how a plugin adds a runtime of its own or extends the runtimes with an extension. The [`haylen.xr` reference](../lua-api/xr.md) lists every function and option.
 
 ## Runtimes
 
@@ -218,6 +218,59 @@ function Scene:update(dt)
 end
 ```
 
+## Hands, planes, meshes and anchors
+
+A session tracks the world around the person through its runtime and through the extensions of XR that plugins add, which the section [extensions](#extensions) explains. All of them publish into the same four lists of the session, so the app reads one hand, one floor or one anchor the same way whoever found it.
+
+- The `hands` are the left hand and then the right hand, each with its 26 joints of the hand skeleton of XR by name, from `palm` and `wrist` to `littleTip`, how far it pinches, from `0` to `1`, and the ray it aims with. A hand that nobody tracks has `tracked` false.
+- The `planes` are the flat surfaces of the world, such as the floor, a wall or a table, each with its pose, whose `y` axis is its normal, its alignment, a label such as `floor`, and its outline in the `x` and `z` of its pose.
+- The `sceneMeshes` are the meshes of the surfaces of the world, such as a room with its furniture, whose `revision` grows whenever the mesh changes, so the app builds a mesh or a collider of it again only for a new revision.
+- The `anchors` are places fixed to the world that the runtime follows as it learns more of the world, so what the app places at one stays where the person saw it.
+
+Each list tells of its changes through the events `xrHandChanged`, `xrPlaneChanged`, `xrSceneMeshChanged` and `xrAnchorChanged`, once a frame before the app updates. The app adds anchors with `session:addAnchor`, which belong to an owner and end with it. A runtime that tracks no anchors, such as `inline`, keeps an anchor of the app where the app put it, so an app places what it shows the same way on every device. The runtime and the extensions publish anchors of their own too, such as the persistent anchors of earlier sessions, whose `persistentId` names them, or an image that the runtime found, whose `label` names it, and only they take those out.
+
+The function `graphics3d.newXrHands(world, options)` of Lua, `graphics3d::XrHands3D` in C++, draws the tracked hands in a render world, with a sphere for each joint and a cylinder for each bone, and the tips of the thumb and the index finger light up as the hand pinches.
+
+```lua
+local events = require('haylen.events')
+local graphics3d = require('haylen.graphics3d')
+
+function Scene:enter()
+    self.hands = graphics3d.newXrHands(self.world)
+    events.on('xrPlaneChanged', function(changed)
+        if changed.change == 'added' then
+            self:placeTableOn(changed.id)
+        end
+    end, {owner = self})
+end
+
+function Scene:placeTableOn(id)
+    for _, plane in ipairs(self.session.planes) do
+        if plane.id == id and plane.label == 'floor' then
+            self.table = self.session:addAnchor({position = plane.position, owner = self})
+        end
+    end
+end
+
+function Scene:update(dt)
+    self.hands:update(self.session, self.camera)
+    local pinch = self.session.hands[2].pinch
+    self.grabbing = pinch > 0.8
+end
+```
+
+## Blend modes
+
+A device mixes the views of a session with the world behind them in one of three ways, which `session.blendModes` lists: `opaque` for a headset that shows only the views, `additive` for glasses that add their light to the world, where black shows as the world itself, and `alphaBlend` for a device that shows the world through its cameras where the views are transparent. The app reads `session.blendMode` to choose how it draws, such as a sky in `opaque` and a transparent background otherwise, and sets it where the runtime offers more than one mode. A runtime that keeps its mode raises its sentence for another one, as WebXR does, whose browser picks the mode of the device.
+
+```lua
+if session.blendMode == 'opaque' then
+    camera.background = sky
+else
+    camera.clearColor = m.color(0, 0, 0, 0)
+end
+```
+
 ## Comfort and the play area
 
 A rig carries the space of a session through the world of the app, so the person moves through a world larger than the room without walking: `xr.newRig(options)` in Lua and `xr::Rig` in C++. It holds the place of the floor of the space of the session in the world, its turn about the vertical axis and a lift of the height of the eyes. A camera that takes `rig.origin` and `rig.rotation` as its position and rotation draws the session from where the rig stands, and the views, the controllers and the layers follow it, since they all hang from that camera. Every motion of the rig happens around the head of the person, which `session.viewer` reads from the views of the frame, so a turn keeps the head where it is and a teleport puts the feet on the point.
@@ -312,9 +365,22 @@ The session draws through the graphics API of the app, and asks the browser for 
 
 While a session shows, its animation frames play the frames of the app, since a headset may give the page no other frames, and the views of each frame come from the pose of the viewer in the space of the session, with the field of view of each eye and the size of its viewport. A hidden session gives the frames back to the page. The sources of input are the `inputSources` of the session, each with its target ray space and its grip space located in the space of the session in every animation frame, and the buttons and axes of its gamepad where the gamepad has the mapping `xr-standard`. The select and the squeeze of a source without a gamepad, such as the gaze or a tap on the screen, come from the events `selectstart`, `selectend`, `squeezestart` and `squeezeend`. A source is a hand where the browser gives it an `XRHand`. The motor of a controller runs through `pulse` of its haptic actuator, or `playEffect` of its vibration actuator where the browser offers that one. The frame rates of the session are the ones that the browser offers, and the device takes one of them asynchronously. The bounds are the `boundsGeometry` of the space `bounded-floor`, which the session reports once it runs and again after each `reset` of that space.
 
+The runtime publishes what the browser tracks in every animation frame. A hand comes from the `XRHand` of a source, with the 25 joints of WebXR, where the palm is halfway along the metacarpal of the middle finger, and its pinch from the gap between the tips of the thumb and the index finger. The planes come from the `detectedPlanes` of the frame, with the feature `plane-detection`, the meshes from its `detectedMeshes`, with the feature `mesh-detection`, and the anchors from its `trackedAnchors`, with the feature `anchors`, under which `session:addAnchor` makes an anchor through `createAnchor` of the frame. A session without the feature `anchors` keeps the anchors of the app where the app put them. The labels of the browser, such as `wall` or `ceiling`, keep their names, with dashes turned into the names of the engine. The blend mode is the `environmentBlendMode` of the session, which the browser picks.
+
+The web module of a plugin reaches WebXR through `context.xr` of its `HaylenPluginContext`: `context.xr.addFeatures(names, {required})` adds features of WebXR to every session that the page asks for, optional by default, and `context.xr.on('frame', listener)` calls the listener with `{session, frame, space}` in every animation frame of a session, before the engine plays its frame, so a plugin reads a module of WebXR that the engine does not read, such as hit tests or the light of the world.
+
+```js
+export default class LightEstimation {
+    start(context) {
+        context.xr.addFeatures(['light-estimation']);
+        context.xr.on('frame', ({ frame }) => this.read(frame));
+    }
+}
+```
+
 ## Runtimes of plugins
 
-A plugin adds a runtime through the registry `haylen.xr.Runtimes` of the plugin contract, in C, C++ or Lua. In C++ the runtime derives `xr::RuntimeProvider` and its sessions derive `xr::SessionProvider`. A runtime answers `getSupport` once through its callback, opens a session in the state `idle` and reports every later state through the callback of the session on the frame thread. Its first state after `idle` answers the request, and the kinds `denied`, `unsupported` and `failed` of the event of a session refuse the request with the message of the runtime.
+A plugin adds a runtime through the registry `haylen.xr.Runtimes` of the plugin contract, in C, C++ or Lua. In C++ the runtime derives `xr::RuntimeProvider` and its sessions derive `xr::SessionProvider`. A runtime answers `getSupport` once through its callback, opens a session in the state `idle` and reports every later state through the callback of the session on the frame thread. Its first state after `idle` answers the request, and the kinds `denied`, `unsupported` and `failed` of the event of a session refuse the request with the message of the runtime. The session publishes what the runtime tracks through the `xr::TrackingClient` that `open` hands it, with `setHand`, `setPlane`, `setMesh` and `setAnchor` and their `remove` calls, under numbers of its own, and the engine gives each a number of the app. A runtime that tracks no anchors answers `addAnchor` with `unsupported`, and the engine keeps the anchors of the app itself.
 
 ```cpp
 class HeadsetRuntime final : public haylen::xr::RuntimeProvider {
@@ -329,7 +395,7 @@ class HeadsetRuntime final : public haylen::xr::RuntimeProvider {
         answer.invoke(haylen::xr::RuntimeClient::Support::toC({.state = state}).header);
     }
 
-    haylen::xr::SessionClient open(const haylen::xr::RuntimeClient::Request& request, HaylenCallback events) override;
+    haylen::xr::SessionClient open(const haylen::xr::RuntimeClient::Request& request, HaylenCallback events, haylen::xr::TrackingClient tracking) override;
 };
 ```
 
@@ -338,6 +404,47 @@ The plugin adds it once it starts, under an owner of `haylen.core.Lifetimes`, so
 ```cpp
 owner = engine.getClient<haylen::core::LifetimesClient>().create({});
 handle = engine.getClient<haylen::xr::RuntimesClient>().add(headset.getClient(), owner);
+```
+
+## Extensions
+
+An extension of XR adds to the runtimes what they do not track themselves, such as the hands of a camera, the planes of a vendor or the persistent anchors of a cloud service, without being a runtime of its own. A plugin adds it through the registry `haylen.xr.Extensions` of the plugin contract, in C, C++ or Lua. When a session opens, the engine asks every extension for the features that it needs of the runtime with `listFeatures`, each required or optional, and joins them to the features of the app. Once the session opens, it calls `start` with the session and an `xr::TrackingClient` of the extension, `update` in every frame once the runtime predicted it, and `stop` when the session or the extension ends, which takes out everything that it published. An extension that throws in a frame leaves the session, and the app sees its sentence as an error of the engine.
+
+An extension reaches the objects of the runtime through `getNative` of the session, which answers the handle of a name that the runtime documents, such as the session and the instance of the system, and `notFound` for a name that it does not know. The runtimes `inline` and `simulator` and the runtime `webXr` hand out none, since a page reaches WebXR through `context.xr` of its web module.
+
+```cpp
+class PlanesExtension final : public haylen::xr::ExtensionProvider {
+  public:
+    std::string_view getName() noexcept override {
+        return "planes";
+    }
+
+    void listFeatures(std::string_view, haylen::xr::RuntimeClient::Mode, HaylenSink features) noexcept override {
+        const HaylenXrExtensionFeature planes = haylen::xr::ExtensionClient::Feature::toC({.name = "plane-detection", .required = false});
+        features.write(features.user, &planes);
+    }
+
+    void start(haylen::xr::SessionClient session, haylen::xr::TrackingClient published) override {
+        tracking = published;
+    }
+
+    void update(haylen::xr::SessionClient, const haylen::xr::SessionClient::Frame&) override {
+        tracking->setPlane({.id = 1, .pose = floorPose, .alignment = haylen::xr::TrackingClient::PlaneAlignment::Horizontal, .label = "floor"}, floorOutline);
+    }
+
+    void stop(haylen::xr::SessionClient) noexcept override {
+        tracking.reset();
+    }
+
+  private:
+    std::optional<haylen::xr::TrackingClient> tracking;
+};
+```
+
+The plugin adds it once it starts, under an owner, as it adds a runtime.
+
+```cpp
+handle = engine.getClient<haylen::xr::ExtensionsClient>().add(planes.getClient(), owner);
 ```
 
 ## C++
@@ -360,7 +467,7 @@ void render(haylen::core::Engine& engine) {
 }
 ```
 
-A rig of C++ is an `xr::Rig` that the app keeps, whose reduced motion the app hands it from `Engine::getAccessibility`, and the events of the bounds are `xr::Xr::BoundsChanged` and `xr::Xr::BoundsCrossed`.
+A rig of C++ is an `xr::Rig` that the app keeps, whose reduced motion the app hands it from `Engine::getAccessibility`, the events of the bounds are `xr::Xr::BoundsChanged` and `xr::Xr::BoundsCrossed`, and the events of what the session tracks are `xr::Xr::HandChanged`, `PlaneChanged`, `SceneMeshChanged` and `AnchorChanged`.
 
 ```cpp
 void update(haylen::core::Engine& engine, float seconds) {

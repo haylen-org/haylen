@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `44c46f23e00001649bd493c536c2fd000c169e7fded4984e6d0e2f4a145150e9`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `91e0d8a00448d969bc33d331c272895cd0ead92130a60c16c3abb9ef5527e7be`.
 #pragma once
 
 #include <array>
@@ -12,6 +12,7 @@
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/xr/SessionClient.hpp"
+#include "haylen/xr/TrackingClient.hpp"
 
 namespace haylen::xr {
 
@@ -109,11 +110,11 @@ class RuntimeClient final {
         failure.check(code, kName, "getSupport");
     }
 
-    [[nodiscard]] SessionClient open(const RuntimeClient::Request& request, HaylenCallback events) const {
+    [[nodiscard]] SessionClient open(const RuntimeClient::Request& request, HaylenCallback events, TrackingClient tracking) const {
         const HaylenXrRuntimeRequest requestValue = RuntimeClient::Request::toC(request);
         HaylenObject result{};
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->open(self, &requestValue, events, &result, failure.getError());
+        const HaylenResult code = table->open(self, &requestValue, events, tracking.getObject(), &result, failure.getError());
         failure.check(code, kName, "open");
         return SessionClient(result);
     }

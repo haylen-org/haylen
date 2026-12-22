@@ -26,7 +26,7 @@ void InlineRuntime::getSupport(RuntimeClient::Mode mode, HaylenCallback done) {
     answer.invoke(RuntimeClient::Support::toC(support).header);
 }
 
-SessionClient InlineRuntime::open(const RuntimeClient::Request& request, HaylenCallback events) {
+SessionClient InlineRuntime::open(const RuntimeClient::Request& request, HaylenCallback events, TrackingClient) {
     core::ContractCallback holder(events);
     if (request.mode != RuntimeClient::Mode::Inline) {
         throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The runtime \"inline\" has no immersive sessions.");

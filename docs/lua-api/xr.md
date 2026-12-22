@@ -68,7 +68,7 @@ Returns the sessions of the app that have not ended, in the order the app asked 
 
 ## XrSession
 
-A session of XR. Its properties are read-only, besides `foveation`.
+A session of XR. Its properties are read-only, besides `foveation` and `blendMode`.
 
 | Property | Type | Meaning |
 | --- | --- | --- |
@@ -84,6 +84,13 @@ A session of XR. Its properties are read-only, besides `foveation`.
 | `frameRates` | list of numbers | The frame rates that the runtime offers, empty where it picks the rate itself. |
 | `foveation` | number | How much the edges of the views lose of their resolution, from `0` for none to `1` for the most that the runtime offers. Setting it raises the sentence of a runtime without foveation, such as `inline`. |
 | `inputSources` | list of tables | The sources of input of the frame, such as the controllers, the hands, the gaze or a finger on the screen, each a table with `id`, the number of the source, `device`, the id of its input device that `input.rumbleDevice` takes, absent where the app removed the input plugin, `handedness`, `'none'`, `'left'` or `'right'`, `targetRayMode`, `'gaze'`, `'trackedPointer'`, `'screen'` or `'transientPointer'`, `hand`, whether the source is a tracked hand with no controller in it, `profile`, the kind of its controller or `''`, `aim`, the location of its ray, and `grip`, the location of the hand that holds it, absent for a source that nobody holds. Each location is `{tracked, position, orientation}` in the space of the session, as the [XR guide](../xr/xr.md#sources-of-input) explains with the controls that the action map reads. |
+| `features` | list of strings | The features that the runtime enabled for the session, such as `'hand-tracking'` or `'anchors'`, from those that the app and the extensions of XR asked for. |
+| `blendModes` | list of strings | The ways that the device mixes the views with the world behind them, `'opaque'` for a headset that shows only the views, `'additive'` for glasses that add their light to the world and `'alphaBlend'` for a device that shows the world through its cameras where the views are transparent. |
+| `blendMode` | string | The blend mode of the frames, one of `blendModes`. Setting it to another mode raises the sentence of a runtime that keeps its mode, such as WebXR. |
+| `hands` | list of tables | The left hand and then the right hand, each `{handedness, tracked, pinch, aim, joints}`: `pinch` from `0` to `1` as the thumb and the index finger meet, `aim` the location of the ray it aims with, and `joints` the 26 joints of the hand skeleton of XR by name, from `palm` and `wrist` to `littleTip`, each `{tracked, position, orientation, radius}` in meters. A hand that no runtime or extension tracks has `tracked` false, as the [XR guide](../xr/xr.md#hands-planes-meshes-and-anchors) explains. |
+| `planes` | list of tables | The flat surfaces of the world that the runtime and the extensions track, each `{id, position, orientation, alignment, label, polygon}`, whose `alignment` is `'horizontal'`, `'vertical'` or `'arbitrary'`, `label` what it is, such as `'floor'`, or `''`, and `polygon` the outline as a list of `Vec2` in the `x` and `z` of its pose, whose `y` axis is its normal. |
+| `sceneMeshes` | list of tables | The meshes of the surfaces of the world, each `{id, revision, position, orientation, label, positions, indices}`, whose `positions` hold three numbers for each vertex and whose `indices` count the vertices from 1, three for each triangle, as [`graphics3d.newMesh`](graphics3d.md) takes them. The `revision` grows whenever the mesh changes. |
+| `anchors` | list of `XrAnchor` | The anchors of the session, those that the app added and those that the runtime and the extensions publish. |
 | `layers` | list of `XrLayer` | The composition layers of the session that were not removed, in the order they were added, the lowest first. |
 | `viewer` | table or nil | Where the head of the person is in the space of the session in the frame that the app updates, `{position, orientation}`: the middle of the views, turned as the first view. It is nil before the first frame. |
 | `bounds` | list of `Vec2` | The bounds of the area that the person set up to walk in, a polygon on the floor of the space `stage` whose points are its `x` and its `z` in meters. The list is empty where the runtime knows no bounds or the session did not ask for `stage`, as the [XR guide](../xr/xr.md#comfort-and-the-play-area) explains. |
@@ -154,6 +161,23 @@ Adds a composition layer over the views of the session and over its layers, and 
 local video = session:addLayer({kind = 'equirect', layout = 'stereoLeftRight', pixelWidth = 3840, pixelHeight = 1920, owner = self})
 ```
 
+### session:addAnchor(options)
+
+Fixes a place of the space of the session in the world and returns it as an `XrAnchor`. The runtime follows the anchor as it learns more of the world, and a runtime that tracks no anchors keeps it where the app put it. Every option is optional.
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `position` | `Vec3(0, 0, 0)` | The place of the anchor in the space of the session in meters. |
+| `orientation` | The identity | The turn of the anchor, a `Quat`. |
+| `owner` | The default owner | The owner whose end removes the anchor. |
+
+```lua
+local hit = world:raycast(ray)
+if hit then
+    self.lamp = session:addAnchor({position = hit.point, owner = self})
+end
+```
+
 ### session:close()
 
 Asks the runtime to end the session, which reports `stopping` and then `ended`.
@@ -188,6 +212,24 @@ end
 ### layer:remove()
 
 Removes the layer, which shows no more from the next frame on. Removing it again changes nothing.
+
+## XrAnchor
+
+A place fixed to the world, which `session:addAnchor` added or the runtime or an extension of XR publishes. Its properties are read-only.
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `id` | integer | The number of the anchor, which no other anchor of the session takes. |
+| `tracked` | boolean | `true` while the runtime knows where the anchor is. |
+| `position`, `orientation` | `Vec3`, `Quat` | Where the anchor is in the space of the session in the frame that the app updates. |
+| `persistentId` | string | The name that the anchor keeps across sessions, or `''` for an anchor of this session alone. |
+| `label` | string | What the anchor marks, such as the name of an image that the runtime found, or `''`. |
+| `addedByApp` | boolean | `true` for an anchor that the app added, which only then removes it. |
+| `removed` | boolean | `true` once the anchor left its session. |
+
+### anchor:remove()
+
+Removes an anchor that the app added. Removing it again changes nothing. An anchor of the runtime or of an extension raises its sentence, since they take it out themselves.
 
 ## XrRig
 
@@ -277,6 +319,10 @@ The sessions publish these events on [`haylen.events`](events.md#engine-events).
 | --- | --- | --- |
 | `xrSessionStateChanged` | A session took another state. | `{state, mode}` |
 | `xrBoundsChanged` | The runtime of a session has other bounds of the area, such as once the session runs or after the person set the area up again. | `{area}`, the area inside the bounds in square meters, `0` once the runtime knows none |
+| `xrHandChanged` | A hand is tracked or lost. | `{handedness, tracked}` |
+| `xrPlaneChanged` | A plane was added, changed or removed. | `{id, change}`, with `change` `'added'`, `'changed'` or `'removed'` |
+| `xrSceneMeshChanged` | A mesh of the world was added, changed or removed. | `{id, change}` |
+| `xrAnchorChanged` | An anchor was added, changed or removed. | `{id, change}` |
 | `xrBoundsCrossed` | The head of the person stands on the other side of the bounds than before, which the session tells first once it knows on which side the head is. | `{inside}` |
 
 ## Errors
@@ -302,6 +348,10 @@ The sessions publish these events on [`haylen.events`](events.md#engine-events).
 | `The XR layer was removed, so it takes no shape.` | A property of a removed layer was set. |
 | `A cube layer has an image for each of its six faces. Draw them through "faceTarget".` | The property `target` was read on a cube layer. |
 | `Only a cube layer has faces. Draw the other layers through "target".` | The method `layer:faceTarget` ran on a layer that is no cube. |
+| `The session of XR ended, so it takes no blend mode.` | The property `blendMode` was set on an ended session. |
+| `The session of XR does not run, so it takes no anchor. Add anchors while its state is "running", "visible" or "focused".` | The method `session:addAnchor` ran on a session that does not run. |
+| `An XR session holds at most 256 anchors. Remove an anchor before adding another.` | The method `session:addAnchor` ran on a session with 256 anchors. |
+| `The anchor comes from the runtime of XR or an extension of a plugin, which takes it out itself.` | The method `anchor:remove` ran on an anchor that the app did not add. |
 | `The session of XR has no bounds. Ask for the space "stage" when the session opens, on a runtime that knows the area that the person walks in.` | The method `session:boundsDistance` ran on a session without bounds. |
 | `The XR session drew no frame yet, so the rig does not know where the head of the person is. Steer the rig once the session runs.` | A method of `XrRig` that takes a session ran before its first frame. |
 | `The "snapAngle" of a rig of XR is an angle in radians above 0.` | The option or property `snapAngle` took 0 or less. |

@@ -900,6 +900,8 @@ class HaylenPluginContext {
         this.VarnDataView = this.page.payloads.viewClass;
         this.overlay = { add: (element, placement) => this.page.overlays.add(id, element, placement) };
         this.views = { add: (name, factory) => this.page.nativeViews.add(id, name, factory) };
+        // The features of WebXR that the plugin needs, which every session asks the browser for, and the frames of the sessions, which the plugin reads what the engine does not track from, such as hit tests, the estimate of the light or the depth.
+        this.xr = { addFeatures: (names, options) => this.page.xr.addFeatures(id, names, options), on: (event, listener) => this.page.xr.on(id, event, listener) };
     }
 
     addHandler(method, handler) {
@@ -4582,11 +4584,38 @@ class HaylenPageXr {
     static kInputNumbers = 29;
     static kHandedness = { none: 0, left: 1, right: 2 };
     static kTargetRayModes = { gaze: 0, "tracked-pointer": 1, screen: 2, "transient-pointer": 3 };
+    static kPlaneAlignments = { horizontal: 0, vertical: 1 };
+
+    // The joints of a hand of WebXR in the order of the hand skeleton of XR, which starts with the palm that WebXR lacks.
+    static kJoints = ["wrist", "thumb-metacarpal", "thumb-phalanx-proximal", "thumb-phalanx-distal", "thumb-tip", "index-finger-metacarpal", "index-finger-phalanx-proximal", "index-finger-phalanx-intermediate", "index-finger-phalanx-distal", "index-finger-tip", "middle-finger-metacarpal", "middle-finger-phalanx-proximal", "middle-finger-phalanx-intermediate", "middle-finger-phalanx-distal", "middle-finger-tip", "ring-finger-metacarpal", "ring-finger-phalanx-proximal", "ring-finger-phalanx-intermediate", "ring-finger-phalanx-distal", "ring-finger-tip", "pinky-finger-metacarpal", "pinky-finger-phalanx-proximal", "pinky-finger-phalanx-intermediate", "pinky-finger-phalanx-distal", "pinky-finger-tip"];
+
+    // The kinds of the records of what the page tracks in a frame, as the engine reads them.
+    static kRecords = { hand: 1, handLost: 2, plane: 3, planeLost: 4, mesh: 5, meshLost: 6, anchor: 7, anchorLost: 8 };
+
+    // The gap between the tips of the thumb and the index finger past which a hand does not pinch at all, in meters.
+    static kPinchGap = 0.04;
 
     constructor(page) {
         this.page = page;
         this.sessions = new Map();
         this.failure = "";
+        this.pluginFeatures = [];
+        this.frameListeners = [];
+    }
+
+    // The web module of a plugin asks for features of WebXR, which the sessions that open from then on ask the browser for, as required features with "required" and as optional ones otherwise.
+    addFeatures(plugin, names, options = {}) {
+        for (const name of names) {
+            this.pluginFeatures.push({ plugin, name, required: options.required === true });
+        }
+    }
+
+    on(plugin, event, listener) {
+        if (event !== "frame") {
+            throw new Error("The XR of the page has no event \"" + event + "\" for the plugin \"" + plugin + "\". Listen to \"frame\".");
+        }
+
+        this.frameListeners.push({ plugin, listener });
     }
 
     // Tells why the page runs no session of a mode, or nothing when the browser may run one.
@@ -4646,12 +4675,13 @@ class HaylenPageXr {
             return;
         }
 
-        const entry = { session: null, context, api, binding: null, layer: null, colorFormat: "", composition: [], nextLayer: 1, inputs: new Map(), nextInput: 1, lingering: [], left: [], space, spaces: new Map(), names: new Map(), viewScale: 1, frame: null, pose: null, time: 0, held: false, closing: false, released: false, ended: false };
+        const entry = { session: null, context, api, binding: null, layer: null, colorFormat: "", composition: [], nextLayer: 1, inputs: new Map(), nextInput: 1, lingering: [], left: [], space, spaces: new Map(), names: new Map(), viewScale: 1, frame: null, pose: null, time: 0, held: false, closing: false, released: false, ended: false, hands: new Set(), planes: new Map(), meshes: new Map(), anchors: new Map(), nextTracked: 1, tracking: [], labels: [] };
         this.sessions.set(id, entry);
         const type = HaylenPageXr.kSpaces[space];
         const others = Object.values(HaylenPageXr.kSpaces).filter((other) => other !== type);
         const binding = api === "webGpu" ? ["webgpu"] : [];
-        const options = { requiredFeatures: [type, ...binding, ...HaylenPageXr.features(required)], optionalFeatures: [...others, "layers", ...HaylenPageXr.features(optional)] };
+        const plugins = (needed) => this.pluginFeatures.filter((feature) => feature.required === needed).map((feature) => feature.name);
+        const options = { requiredFeatures: [type, ...binding, ...HaylenPageXr.features(required), ...plugins(true)], optionalFeatures: [...others, "layers", ...HaylenPageXr.features(optional), ...plugins(false)] };
         navigator.xr.requestSession(HaylenPageXr.kModes[mode], options).then(
             (session) => this.start(id, entry, session),
             (error) => this.refuse(id, error),
@@ -4771,6 +4801,15 @@ class HaylenPageXr {
 
         entry.frame = frame;
         entry.time = time;
+        const space = entry.spaces.get(entry.space);
+        for (const { plugin, listener } of this.frameListeners) {
+            try {
+                listener({ session: entry.session, frame, space });
+            } catch (error) {
+                console.error("The web module of the plugin \"" + plugin + "\" failed in a frame of WebXR: " + error.message);
+            }
+        }
+
         this.page.callEngine("haylen_web_xr_play_frame", [], []);
         entry.frame = null;
         entry.pose = null;
@@ -5155,6 +5194,220 @@ class HaylenPageXr {
     time(id) {
         const entry = this.sessions.get(id);
         return entry === undefined ? 0 : entry.time;
+    }
+
+    // Gathers what the session tracks in the frame as records of numbers, each starting with its kind, and answers how many numbers they hold, or -1 outside an animation frame. Hands, planes and anchors tell their poses in every frame, while a mesh comes again only when the browser changed it.
+    trackingSize(id) {
+        const entry = this.sessions.get(id);
+        if (entry === undefined || entry.frame === null) {
+            return -1;
+        }
+
+        entry.tracking.length = 0;
+        entry.labels.length = 0;
+        const base = entry.spaces.get(entry.space);
+        HaylenPageXr.trackHands(entry, entry.frame, base);
+        HaylenPageXr.trackPlanes(entry, entry.frame, base);
+        HaylenPageXr.trackMeshes(entry, entry.frame, base);
+        HaylenPageXr.trackAnchors(entry, entry.frame, base);
+        return entry.tracking.length;
+    }
+
+    readTracking(id, values) {
+        const entry = this.sessions.get(id);
+        if (entry !== undefined) {
+            values.set(entry.tracking);
+        }
+    }
+
+    label(id, index) {
+        return this.sessions.get(id)?.labels[index] ?? "";
+    }
+
+    // The labels of WebXR take dashes, such as "global-mesh", which the engine writes in camelCase.
+    static labelOf(entry, name) {
+        if (!name) {
+            return -1;
+        }
+
+        entry.labels.push(name.replace(/-([a-z])/g, (dash, letter) => letter.toUpperCase()));
+        return entry.labels.length - 1;
+    }
+
+    static writeLocation(values, pose) {
+        if (!pose) {
+            values.push(0, 0, 0, 0, 0, 0, 0, 1);
+            return;
+        }
+
+        const { position, orientation } = pose.transform;
+        values.push(pose.emulatedPosition ? 0 : 1, position.x, position.y, position.z, orientation.x, orientation.y, orientation.z, orientation.w);
+    }
+
+    // The palm, which WebXR lacks, lies halfway along the metacarpal of the middle finger with its turn, and a hand pinches fully once the tips of the thumb and the index finger touch, and not at all once they stand apart by "kPinchGap".
+    static trackHands(entry, frame, base) {
+        const seen = new Set();
+        for (const source of entry.session.inputSources) {
+            if (!source.hand || !frame.getJointPose || seen.has(source.handedness)) {
+                continue;
+            }
+
+            const joints = HaylenPageXr.kJoints.map((name) => frame.getJointPose(source.hand.get(name), base));
+            if (joints.some((joint) => !joint)) {
+                continue;
+            }
+
+            seen.add(source.handedness);
+            const values = entry.tracking;
+            values.push(HaylenPageXr.kRecords.hand, HaylenPageXr.kHandedness[source.handedness]);
+            const [thumb, index] = [joints[4], joints[9]];
+            const gap = Math.hypot(thumb.transform.position.x - index.transform.position.x, thumb.transform.position.y - index.transform.position.y, thumb.transform.position.z - index.transform.position.z) - thumb.radius - index.radius;
+            values.push(Math.min(Math.max(1 - gap / HaylenPageXr.kPinchGap, 0), 1));
+            HaylenPageXr.writeLocation(values, frame.getPose(source.targetRaySpace, base));
+            const [metacarpal, proximal] = [joints[10].transform, joints[11].transform];
+            const palm = { emulatedPosition: false, transform: { position: { x: (metacarpal.position.x + proximal.position.x) / 2, y: (metacarpal.position.y + proximal.position.y) / 2, z: (metacarpal.position.z + proximal.position.z) / 2 }, orientation: metacarpal.orientation } };
+            HaylenPageXr.writeLocation(values, palm);
+            values.push(joints[10].radius);
+            for (const joint of joints) {
+                HaylenPageXr.writeLocation(values, joint);
+                values.push(joint.radius);
+            }
+        }
+
+        for (const handedness of entry.hands) {
+            if (!seen.has(handedness)) {
+                entry.tracking.push(HaylenPageXr.kRecords.handLost, HaylenPageXr.kHandedness[handedness]);
+            }
+        }
+
+        entry.hands = seen;
+    }
+
+    static trackPlanes(entry, frame, base) {
+        const detected = frame.detectedPlanes ?? new Set();
+        for (const [plane, key] of entry.planes) {
+            if (!detected.has(plane)) {
+                entry.planes.delete(plane);
+                entry.tracking.push(HaylenPageXr.kRecords.planeLost, key);
+            }
+        }
+
+        for (const plane of detected) {
+            const pose = frame.getPose(plane.planeSpace, base);
+            if (!pose || plane.polygon.length < 3) {
+                continue;
+            }
+
+            if (!entry.planes.has(plane)) {
+                entry.planes.set(plane, entry.nextTracked++);
+            }
+
+            const values = entry.tracking;
+            values.push(HaylenPageXr.kRecords.plane, entry.planes.get(plane));
+            HaylenPageXr.writeLocation(values, pose);
+            values.push(HaylenPageXr.kPlaneAlignments[plane.orientation] ?? 2, HaylenPageXr.labelOf(entry, plane.semanticLabel), plane.polygon.length);
+            for (const point of plane.polygon) {
+                values.push(point.x, point.z);
+            }
+        }
+    }
+
+    static trackMeshes(entry, frame, base) {
+        const detected = frame.detectedMeshes ?? new Set();
+        for (const [mesh, known] of entry.meshes) {
+            if (!detected.has(mesh)) {
+                entry.meshes.delete(mesh);
+                entry.tracking.push(HaylenPageXr.kRecords.meshLost, known.key);
+            }
+        }
+
+        for (const mesh of detected) {
+            const known = entry.meshes.get(mesh) ?? { key: entry.nextTracked++, changed: -1 };
+            const pose = frame.getPose(mesh.meshSpace, base);
+            if (!pose || known.changed === mesh.lastChangedTime) {
+                continue;
+            }
+
+            known.changed = mesh.lastChangedTime;
+            entry.meshes.set(mesh, known);
+            const values = entry.tracking;
+            values.push(HaylenPageXr.kRecords.mesh, known.key);
+            HaylenPageXr.writeLocation(values, pose);
+            values.push(HaylenPageXr.labelOf(entry, mesh.semanticLabel), mesh.vertices.length / 3, mesh.indices.length);
+            for (const value of mesh.vertices) {
+                values.push(value);
+            }
+
+            for (const value of mesh.indices) {
+                values.push(value);
+            }
+        }
+    }
+
+    // An anchor tells its pose once the browser made it, and leaves once the browser lost it for good or could not make it.
+    static trackAnchors(entry, frame, base) {
+        for (const [key, kept] of entry.anchors) {
+            if (kept.failed || (kept.anchor && !frame.trackedAnchors?.has(kept.anchor))) {
+                entry.anchors.delete(key);
+                entry.tracking.push(HaylenPageXr.kRecords.anchorLost, key);
+                continue;
+            }
+
+            if (kept.anchor) {
+                entry.tracking.push(HaylenPageXr.kRecords.anchor, key);
+                HaylenPageXr.writeLocation(entry.tracking, frame.getPose(kept.anchor.anchorSpace, base));
+            }
+        }
+    }
+
+    // Answers the number of the anchor, 0 for a session without the feature "anchors" and -1 outside an animation frame.
+    addAnchor(id, values) {
+        const entry = this.sessions.get(id);
+        if (entry === undefined || entry.frame === null) {
+            return -1;
+        }
+
+        if (!entry.frame.createAnchor) {
+            return 0;
+        }
+
+        const key = entry.nextTracked++;
+        const kept = { anchor: null, failed: false };
+        entry.anchors.set(key, kept);
+        const pose = new XRRigidTransform({ x: values[0], y: values[1], z: values[2] }, { x: values[3], y: values[4], z: values[5], w: values[6] });
+        entry.frame.createAnchor(pose, entry.spaces.get(entry.space)).then(
+            (anchor) => {
+                if (entry.anchors.get(key) === kept) {
+                    kept.anchor = anchor;
+                } else {
+                    anchor.delete();
+                }
+            },
+            (error) => {
+                kept.failed = true;
+                console.warn("The browser did not make an anchor of WebXR: " + error.message);
+            },
+        );
+        return key;
+    }
+
+    removeAnchor(id, key) {
+        const kept = this.sessions.get(id)?.anchors.get(key);
+        if (kept === undefined) {
+            return 0;
+        }
+
+        this.sessions.get(id).anchors.delete(key);
+        kept.anchor?.delete();
+        return 1;
+    }
+
+    enabledFeatures(id) {
+        return this.sessions.get(id)?.session?.enabledFeatures?.join(",") ?? "";
+    }
+
+    blendMode(id) {
+        return this.sessions.get(id)?.session?.environmentBlendMode ?? "opaque";
     }
 
     // Answers 1 for a tracked pose, 0 for a pose that the browser emulates or lacks, -1 outside an animation frame and -2 for a space that the browser did not grant.

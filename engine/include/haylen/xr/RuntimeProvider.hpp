@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `09bafc3dc76becd54e231dcd99761dcf6520c7d00d9c4b2ccae6e3d420823a61`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `abcd4fa1710af141d9337cc0c905714a6250aa343cbeaa5251e058af0fb63fa5`.
 #pragma once
 
 #include <cstdint>
@@ -12,6 +12,7 @@
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/xr/RuntimeClient.hpp"
 #include "haylen/xr/SessionClient.hpp"
+#include "haylen/xr/TrackingClient.hpp"
 
 namespace haylen::xr {
 
@@ -44,7 +45,7 @@ class RuntimeProvider {
 
     [[nodiscard]] virtual std::string_view getName() noexcept = 0;
     virtual void getSupport(RuntimeClient::Mode mode, HaylenCallback done) = 0;
-    [[nodiscard]] virtual SessionClient open(const RuntimeClient::Request& request, HaylenCallback events) = 0;
+    [[nodiscard]] virtual SessionClient open(const RuntimeClient::Request& request, HaylenCallback events, TrackingClient tracking) = 0;
 
   protected:
     RuntimeProvider() = default;
@@ -58,11 +59,11 @@ class RuntimeProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, RuntimeClient::kName, "getSupport", {}}, [&] { static_cast<RuntimeProvider*>(self)->getSupport(static_cast<RuntimeClient::Mode>(mode), done); });
     }
 
-    static HaylenResult openEntry(void* self, const HaylenXrRuntimeRequest* request, HaylenCallback events, HaylenObject* result, HaylenError* error) noexcept {
+    static HaylenResult openEntry(void* self, const HaylenXrRuntimeRequest* request, HaylenCallback events, HaylenObject tracking, HaylenObject* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, RuntimeClient::kName, "open", {{request == nullptr ? nullptr : &request->header, HAYLEN_XR_RUNTIME_REQUEST_TYPE, "haylen.xr.Runtime.Request"}}}, [&] {
             haylen::core::ContractChain::requireKnown(request->header.next, static_cast<RuntimeProvider*>(self)->getKnownChains(), RuntimeClient::kName, "open");
-            *result = static_cast<RuntimeProvider*>(self)->open(RuntimeClient::Request::fromC(*request), events).getObject();
+            *result = static_cast<RuntimeProvider*>(self)->open(RuntimeClient::Request::fromC(*request), events, TrackingClient(tracking)).getObject();
         });
         // clang-format on
     }

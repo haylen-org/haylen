@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <limits>
 #include <optional>
 #include <stdexcept>
@@ -12,15 +13,20 @@
 
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractValues.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/input/ControlKind.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Segment2D.hpp"
 #include "xr/InputDevice.hpp"
+#include "xr/TrackingSource.hpp"
 
 namespace haylen::xr {
 
-Session::Session(Mode value, Space place, std::string name, core::Lifetime holder, graphics::Device& device, input::DevicesClient registry) : mode(value), space(place), runtime(std::move(name)), owner(std::move(holder)), graphics(device), images(device), devices(registry) {}
+Session::Session(Mode value, Space place, std::string name, core::Lifetime holder, graphics::Device& device, input::DevicesClient registry) : mode(value), space(place), runtime(std::move(name)), owner(std::move(holder)), graphics(device), images(device), devices(registry) {
+    hands[0].handedness = Handedness::Left;
+    hands[1].handedness = Handedness::Right;
+}
 
 Session::~Session() {
     release();
@@ -133,6 +139,354 @@ void Session::setFoveation(float level) const {
     client.setFoveation(level);
 }
 
+std::vector<std::string> Session::getFeatures() const {
+    std::vector<std::string> features;
+    if (!client.isPresent()) {
+        return features;
+    }
+
+    const std::uint32_t count = client.getFeatureCount();
+    features.reserve(count);
+    for (std::uint32_t index = 0; index < count; ++index) {
+        features.emplace_back(client.getFeature(index));
+    }
+
+    return features;
+}
+
+std::vector<Session::BlendMode> Session::getBlendModes() const {
+    std::vector<BlendMode> modes;
+    if (!client.isPresent()) {
+        return modes;
+    }
+
+    const std::uint32_t count = client.getBlendModeCount();
+    modes.reserve(count);
+    for (std::uint32_t index = 0; index < count; ++index) {
+        modes.push_back(client.getOfferedBlendMode(index));
+    }
+
+    return modes;
+}
+
+Session::BlendMode Session::getBlendMode() const noexcept {
+    return client.isPresent() ? client.getBlendMode() : BlendMode::Opaque;
+}
+
+void Session::setBlendMode(BlendMode value) const {
+    if (!client.isPresent()) {
+        throw std::logic_error("The session of XR ended, so it takes no blend mode.");
+    }
+
+    client.setBlendMode(value);
+}
+
+// A runtime that tracks no anchors answers `unsupported`, and the anchor then keeps the pose that the app gave it, which is where the app saw it in this frame.
+std::shared_ptr<Anchor> Session::addAnchor(const Pose& pose, core::Lifetime holder) {
+    if (!client.isPresent() || !isRunning()) {
+        throw std::logic_error("The session of XR does not run, so it takes no anchor. Add anchors while its state is \"running\", \"visible\" or \"focused\".");
+    }
+
+    if (anchors.size() >= kMaxAnchors) {
+        throw std::invalid_argument("An XR session holds at most 256 anchors. Remove an anchor before adding another.");
+    }
+
+    const std::uint64_t id = nextId++;
+    Origin origin{.source = Anchor::kKeptSource, .key = id};
+    try {
+        origin = {.source = 0, .key = client.addAnchor(pose)};
+    } catch (const core::ContractError& error) {
+        if (error.getResult() != HAYLEN_RESULT_UNSUPPORTED) {
+            throw;
+        }
+    }
+
+    std::shared_ptr<Anchor> anchor(new Anchor(*this, id, origin, true, std::move(holder)));
+    anchor->location = {.tracked = true, .pose = pose};
+    anchors.push_back(anchor);
+    changes.push_back({.kind = TrackingChange::Kind::Anchor, .change = Change::Added, .id = id});
+    return anchor;
+}
+
+// The runtime forgets an anchor of its own at once, while the app may still hold the anchor, which stays where it was last.
+void Session::removeAnchor(Anchor& anchor) noexcept {
+    if (anchor.origin.source == 0 && anchor.addedByApp && client.isPresent()) {
+        client.removeAnchor(anchor.origin.key);
+    }
+
+    anchor.session = nullptr;
+    changes.push_back({.kind = TrackingChange::Kind::Anchor, .change = Change::Removed, .id = anchor.id});
+    std::erase_if(anchors, [&anchor](const std::shared_ptr<Anchor>& entry) { return entry.get() == &anchor; });
+}
+
+void Session::collectAnchors() noexcept {
+    for (std::size_t index = anchors.size(); index > 0; --index) {
+        const std::shared_ptr<Anchor> anchor = anchors[index - 1];
+        if (anchor->addedByApp && anchor->owner.isEnded()) {
+            removeAnchor(*anchor);
+        }
+    }
+}
+
+void Session::attach(HaylenHandle handle, const ExtensionClient& extension) {
+    Attachment& attachment = attachments.emplace_back(Attachment{.handle = handle, .client = extension, .tracking = std::make_unique<TrackingSource>(*this, nextSource++)});
+    try {
+        extension.start(client, attachment.tracking->getClient());
+    } catch (...) {
+        attachments.pop_back();
+        throw;
+    }
+}
+
+void Session::detach(HaylenHandle handle) noexcept {
+    const auto found = std::ranges::find(attachments, handle, &Attachment::handle);
+    if (found == attachments.end()) {
+        return;
+    }
+
+    const Attachment attachment = std::move(*found);
+    attachments.erase(found);
+    attachment.client.stop(client);
+    dropSource(attachment.tracking->getSource());
+}
+
+// An extension that fails a frame leaves the session with what it published, and its failure reaches the app as an error of the engine, while the other extensions go on.
+void Session::updateExtensions(const SessionClient::Frame& frame) {
+    for (std::size_t index = 0; index < attachments.size();) {
+        const Attachment& attachment = attachments[index];
+        try {
+            attachment.client.update(client, frame);
+            ++index;
+        } catch (const core::ContractError& error) {
+            const std::string message = std::format("The extension \"{}\" of XR failed a frame and left the session. {}", attachment.client.getName(), error.what());
+            detach(attachment.handle);
+            if (reporter) {
+                reporter(message);
+            }
+        }
+    }
+}
+
+// A hand that the runtime and an extension both publish takes what came last, and only the source that published it last loses it.
+void Session::trackHand(std::uint32_t source, const TrackingClient::Hand& hand, std::span<const HaylenXrTrackingJoint> joints) {
+    if (hand.handedness == Handedness::None) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "A hand of XR is the left or the right hand.");
+    }
+
+    if (joints.size() != Hand::kJoints) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("A hand of XR has 26 joints in the order of the hand skeleton of XR, while {} came.", joints.size()));
+    }
+
+    if (!std::isfinite(hand.pinch) || hand.pinch < 0.0F || hand.pinch > 1.0F) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The pinch of a hand of XR runs from 0 to 1.");
+    }
+
+    const std::size_t side = hand.handedness == Handedness::Left ? 0 : 1;
+    Hand& target = hands[side];
+    target.pinch = hand.pinch;
+    target.aim = hand.aim;
+    for (std::size_t index = 0; index < Hand::kJoints; ++index) {
+        target.joints[index] = TrackingClient::Joint::fromC(joints[index]);
+    }
+
+    handSources[side] = source;
+    if (!target.tracked) {
+        target.tracked = true;
+        changes.push_back({.kind = TrackingChange::Kind::Hand, .change = Change::Added, .handedness = hand.handedness});
+    }
+}
+
+void Session::loseHand(std::uint32_t source, Handedness handedness) noexcept {
+    if (handedness == Handedness::None) {
+        return;
+    }
+
+    const std::size_t side = handedness == Handedness::Left ? 0 : 1;
+    Hand& target = hands[side];
+    if (!target.tracked || handSources[side] != source) {
+        return;
+    }
+
+    target.tracked = false;
+    changes.push_back({.kind = TrackingChange::Kind::Hand, .change = Change::Removed, .handedness = handedness});
+}
+
+// A plane changes for the app when its outline, its alignment or its label change, while its pose follows the tracking in every frame.
+void Session::trackPlane(std::uint32_t source, const TrackingClient::Plane& plane, std::span<const HaylenVec2> polygon) {
+    if (polygon.size() < 3) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The outline of a plane of XR needs at least three points.");
+    }
+
+    const Origin origin{.source = source, .key = plane.id};
+    const auto known = std::ranges::find(planeOrigins, origin);
+    const bool added = known == planeOrigins.end();
+    if (added) {
+        planes.emplace_back().id = nextId++;
+        planeOrigins.push_back(origin);
+    }
+
+    Plane& target = added ? planes.back() : planes[static_cast<std::size_t>(known - planeOrigins.begin())];
+    const auto same = [](math::Vec2 kept, HaylenVec2 given) { return kept == core::ContractValues::fromC(given); };
+    const bool changed = target.alignment != plane.alignment || target.label != plane.label || !std::ranges::equal(target.polygon, polygon, same);
+    target.pose = plane.pose;
+    if (!added && !changed) {
+        return;
+    }
+
+    target.alignment = plane.alignment;
+    target.label.assign(plane.label);
+    target.polygon.resize(polygon.size());
+    std::ranges::transform(polygon, target.polygon.begin(), [](HaylenVec2 point) { return core::ContractValues::fromC(point); });
+    changes.push_back({.kind = TrackingChange::Kind::Plane, .change = added ? Change::Added : Change::Changed, .id = target.id});
+}
+
+void Session::losePlane(std::uint32_t source, std::uint64_t key) {
+    const auto known = std::ranges::find(planeOrigins, Origin{.source = source, .key = key});
+    if (known == planeOrigins.end()) {
+        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, "The plane of XR was never published, or it was removed.");
+    }
+
+    const auto index = known - planeOrigins.begin();
+    changes.push_back({.kind = TrackingChange::Kind::Plane, .change = Change::Removed, .id = planes[static_cast<std::size_t>(index)].id});
+    planes.erase(planes.begin() + index);
+    planeOrigins.erase(known);
+}
+
+// Every mesh that a source publishes again is a mesh that changed, with a revision of its own.
+void Session::trackMesh(std::uint32_t source, const TrackingClient::SceneMesh& mesh, std::span<const HaylenVec3> vertices, std::span<const std::uint32_t> indices) {
+    if (indices.size() % 3 != 0) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "A mesh of XR takes three indices for each triangle.");
+    }
+
+    if (std::ranges::any_of(indices, [&vertices](std::uint32_t index) { return index >= vertices.size(); })) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "An index of a mesh of XR names a vertex that the mesh does not have.");
+    }
+
+    const Origin origin{.source = source, .key = mesh.id};
+    const auto known = std::ranges::find(meshOrigins, origin);
+    const bool added = known == meshOrigins.end();
+    if (added) {
+        meshes.emplace_back().id = nextId++;
+        meshOrigins.push_back(origin);
+    }
+
+    SceneMesh& target = added ? meshes.back() : meshes[static_cast<std::size_t>(known - meshOrigins.begin())];
+    ++target.revision;
+    target.pose = mesh.pose;
+    target.label.assign(mesh.label);
+    target.vertices.resize(vertices.size());
+    std::ranges::transform(vertices, target.vertices.begin(), [](HaylenVec3 point) { return core::ContractValues::fromC(point); });
+    target.indices.assign(indices.begin(), indices.end());
+    changes.push_back({.kind = TrackingChange::Kind::SceneMesh, .change = added ? Change::Added : Change::Changed, .id = target.id});
+}
+
+void Session::loseMesh(std::uint32_t source, std::uint64_t key) {
+    const auto known = std::ranges::find(meshOrigins, Origin{.source = source, .key = key});
+    if (known == meshOrigins.end()) {
+        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, "The mesh of XR was never published, or it was removed.");
+    }
+
+    const auto index = known - meshOrigins.begin();
+    changes.push_back({.kind = TrackingChange::Kind::SceneMesh, .change = Change::Removed, .id = meshes[static_cast<std::size_t>(index)].id});
+    meshes.erase(meshes.begin() + index);
+    meshOrigins.erase(known);
+}
+
+// An anchor that the runtime follows for the app arrives under the number that the runtime gave it, and every other one is an anchor of the runtime or an extension, which changes for the app when the runtime loses it or finds it again.
+void Session::trackAnchor(std::uint32_t source, const TrackingClient::Anchor& anchor) {
+    const Origin origin{.source = source, .key = anchor.id};
+    const auto known = std::ranges::find(anchors, origin, [](const std::shared_ptr<Anchor>& entry) { return entry->origin; });
+    if (known == anchors.end()) {
+        if (anchors.size() >= kMaxAnchors) {
+            throw core::ContractError(HAYLEN_RESULT_INVALID, "An XR session holds at most 256 anchors, so it takes no other one.");
+        }
+
+        std::shared_ptr<Anchor> added(new Anchor(*this, nextId++, origin, false, {}));
+        added->location = anchor.location;
+        added->persistentId.assign(anchor.persistentId);
+        added->label.assign(anchor.label);
+        anchors.push_back(added);
+        changes.push_back({.kind = TrackingChange::Kind::Anchor, .change = Change::Added, .id = added->id});
+        return;
+    }
+
+    Anchor& target = **known;
+    const bool changed = target.location.tracked != anchor.location.tracked || target.persistentId != anchor.persistentId || target.label != anchor.label;
+    target.location = anchor.location;
+    if (changed) {
+        target.persistentId.assign(anchor.persistentId);
+        target.label.assign(anchor.label);
+        changes.push_back({.kind = TrackingChange::Kind::Anchor, .change = Change::Changed, .id = target.id});
+    }
+}
+
+// An anchor that the runtime took out for the app is gone for the app too.
+void Session::loseAnchor(std::uint32_t source, std::uint64_t key) {
+    const auto known = std::ranges::find(anchors, Origin{.source = source, .key = key}, [](const std::shared_ptr<Anchor>& entry) { return entry->origin; });
+    if (known == anchors.end()) {
+        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, "The anchor of XR was never published, or it was removed.");
+    }
+
+    const std::shared_ptr<Anchor> anchor = *known;
+    anchor->session = nullptr;
+    anchors.erase(known);
+    changes.push_back({.kind = TrackingChange::Kind::Anchor, .change = Change::Removed, .id = anchor->id});
+}
+
+// What a source published leaves with it, while the anchors that the app added through the runtime stay with the app.
+void Session::dropSource(std::uint32_t source) noexcept {
+    for (std::size_t side = 0; side < hands.size(); ++side) {
+        loseHand(source, hands[side].handedness);
+    }
+
+    for (std::size_t index = planeOrigins.size(); index > 0; --index) {
+        if (planeOrigins[index - 1].source == source) {
+            changes.push_back({.kind = TrackingChange::Kind::Plane, .change = Change::Removed, .id = planes[index - 1].id});
+            planes.erase(planes.begin() + static_cast<std::ptrdiff_t>(index - 1));
+            planeOrigins.erase(planeOrigins.begin() + static_cast<std::ptrdiff_t>(index - 1));
+        }
+    }
+
+    for (std::size_t index = meshOrigins.size(); index > 0; --index) {
+        if (meshOrigins[index - 1].source == source) {
+            changes.push_back({.kind = TrackingChange::Kind::SceneMesh, .change = Change::Removed, .id = meshes[index - 1].id});
+            meshes.erase(meshes.begin() + static_cast<std::ptrdiff_t>(index - 1));
+            meshOrigins.erase(meshOrigins.begin() + static_cast<std::ptrdiff_t>(index - 1));
+        }
+    }
+
+    for (std::size_t index = anchors.size(); index > 0; --index) {
+        const std::shared_ptr<Anchor> anchor = anchors[index - 1];
+        if (anchor->origin.source == source && !anchor->addedByApp) {
+            anchor->session = nullptr;
+            changes.push_back({.kind = TrackingChange::Kind::Anchor, .change = Change::Removed, .id = anchor->id});
+            anchors.erase(anchors.begin() + static_cast<std::ptrdiff_t>(index - 1));
+        }
+    }
+}
+
+// The session tells every extension that it ended and forgets all it tracked, without changes for the app, which hears that the session ended.
+void Session::dropTracking() noexcept {
+    while (!attachments.empty()) {
+        const Attachment attachment = std::move(attachments.back());
+        attachments.pop_back();
+        attachment.client.stop(client);
+    }
+
+    for (const std::shared_ptr<Anchor>& anchor : anchors) {
+        anchor->session = nullptr;
+    }
+
+    anchors.clear();
+    planes.clear();
+    planeOrigins.clear();
+    meshes.clear();
+    meshOrigins.clear();
+    hands[0].tracked = false;
+    hands[1].tracked = false;
+    changes.clear();
+}
+
 // A runtime that composes no layers answers `unsupported`, and the layer then draws into images of the engine that the 3D renderer lays into the views.
 std::shared_ptr<Layer> Session::addLayer(const Layer::Shape& shape, core::Lifetime holder) {
     if (!client.isPresent()) {
@@ -213,9 +567,11 @@ HaylenCallback Session::makeEvents(const std::shared_ptr<Session>& session) {
 }
 
 // The runtime may report the first states while it opens the session, which the session applies before it holds its client.
-void Session::open(const std::shared_ptr<Session>& session, const RuntimeClient& source, const RuntimeClient::Request& request, Listener value) {
+void Session::open(const std::shared_ptr<Session>& session, const RuntimeClient& source, const RuntimeClient::Request& request, Listener value, Reporter failures) {
     session->listener = std::move(value);
-    session->client = source.open(request, makeEvents(session));
+    session->reporter = std::move(failures);
+    session->runtimeTracking = std::make_unique<TrackingSource>(*session, 0);
+    session->client = source.open(request, makeEvents(session), session->runtimeTracking->getClient());
 }
 
 // A session that ended reports nothing more, so what its runtime sends after that is dropped.
@@ -266,6 +622,7 @@ void Session::beginFrame() {
     readLayers();
     readInputs();
     followBounds();
+    updateExtensions(frame);
     begun = true;
 }
 
@@ -418,9 +775,12 @@ void Session::release() noexcept {
 
     dropLayers();
     dropInputs();
+    dropTracking();
     images.clear();
     std::exchange(client, {}).release();
+    runtimeTracking.reset();
     listener = {};
+    reporter = {};
     state = State::Ended;
     bounds.clear();
     insideBounds.reset();

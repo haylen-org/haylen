@@ -113,6 +113,7 @@ set(HAYLEN_LUA_SOURCES
   src/3d/graphics/ViewEffect3DBinding.cpp
   src/3d/graphics/ViewGizmo3DBinding.cpp
   src/3d/graphics/XrControllers3DBinding.cpp
+  src/3d/graphics/XrHands3DBinding.cpp
   src/3d/navigation/AgentBinding.cpp
   src/3d/navigation/CrowdBinding.cpp
   src/3d/navigation/GeometryBinding.cpp
@@ -421,6 +422,7 @@ set(HAYLEN_LUA_SOURCES
   src/ui/TransformBinding.cpp
   src/ui/UiBinding.cpp
   src/viewport/ViewportBinding.cpp
+  src/xr/AnchorBinding.cpp
   src/xr/LayerBinding.cpp
   src/xr/RigBinding.cpp
   src/xr/SessionBinding.cpp

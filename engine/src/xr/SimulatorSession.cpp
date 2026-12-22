@@ -116,6 +116,36 @@ void SimulatorSession::pulse(std::uint64_t, float, float) {
     throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The controllers of the runtime \"simulator\" have no motors.");
 }
 
+std::string_view SimulatorSession::getFeature(std::uint32_t) {
+    throw core::ContractError(HAYLEN_RESULT_INVALID, "The runtime \"simulator\" enables no features.");
+}
+
+SessionClient::BlendMode SimulatorSession::getOfferedBlendMode(std::uint32_t index) {
+    if (index > 0) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The runtime \"simulator\" offers one blend mode, \"opaque\".");
+    }
+
+    return SessionClient::BlendMode::Opaque;
+}
+
+void SimulatorSession::setBlendMode(SessionClient::BlendMode mode) {
+    if (mode != SessionClient::BlendMode::Opaque) {
+        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The runtime \"simulator\" draws into the window, which shows no world behind it, so its blend mode is \"opaque\".");
+    }
+}
+
+std::uint64_t SimulatorSession::addAnchor(const SessionClient::Pose&) {
+    throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The runtime \"simulator\" tracks no world, so the engine keeps its anchors where the app put them.");
+}
+
+void SimulatorSession::removeAnchor(std::uint64_t) {
+    throw core::ContractError(HAYLEN_RESULT_INVALID, "The runtime \"simulator\" holds no anchors.");
+}
+
+std::uint64_t SimulatorSession::getNative(std::string_view) {
+    throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, "The runtime \"simulator\" runs in the engine, so it has no handles of the system.");
+}
+
 void SimulatorSession::close() noexcept {
     states.close();
 }

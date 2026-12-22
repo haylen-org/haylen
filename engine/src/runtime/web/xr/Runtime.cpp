@@ -56,14 +56,14 @@ void Runtime::getSupport(haylen::xr::RuntimeClient::Mode mode, HaylenCallback do
 }
 
 // The page answers the request of the session later, since browsers ask the person and start the session asynchronously, so every state and every refusal reaches the session through its events.
-haylen::xr::SessionClient Runtime::open(const haylen::xr::RuntimeClient::Request& request, HaylenCallback events) {
+haylen::xr::SessionClient Runtime::open(const haylen::xr::RuntimeClient::Request& request, HaylenCallback events, haylen::xr::TrackingClient tracking) {
     core::ContractCallback callback(events);
     if (!onPage) {
         throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kWorkerReason));
     }
 
     const std::uint64_t id = nextSession++;
-    auto session = std::make_unique<Session>(*this, id, std::move(callback));
+    auto session = std::make_unique<Session>(*this, id, std::move(callback), tracking);
     haylen::xr::SessionClient client = session->getClient();
     sessions.emplace(id, std::move(session));
 

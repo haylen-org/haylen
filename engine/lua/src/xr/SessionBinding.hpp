@@ -20,7 +20,7 @@ template <> struct Type<haylen::xr::Session> {
 
 namespace haylen::lua::xr {
 
-// Installs the `XrSession` class of `haylen.xr`, a session of XR that `xr.requestSessionAsync` answers, with its state, the views of the frame that the app updates, the spaces it locates and the bounds of the area that the person walks in.
+// Installs the `XrSession` class of `haylen.xr`, a session of XR that `xr.requestSessionAsync` answers, with its state, the views of the frame that the app updates, the spaces it locates, the bounds of the area that the person walks in, and the hands, planes, meshes and anchors that its runtime and the extensions of XR track.
 class SessionBinding final {
   public:
     static void install(lua_State* L);
@@ -30,8 +30,10 @@ class SessionBinding final {
 
   private:
     static constexpr std::array<std::string_view, 1> kOwnerOptions{"owner"};
+    static constexpr std::array<std::string_view, 2> kAnchorOptions{"position", "orientation"};
 
     static void pushLocation(lua_State* L, const haylen::xr::Session::Location& location);
+    static void pushHand(lua_State* L, const haylen::xr::Hand& hand);
 
     static int mode(lua_State* L);
     static int space(lua_State* L);
@@ -55,6 +57,15 @@ class SessionBinding final {
     static int stats(lua_State* L);
     static int addLayer(lua_State* L);
     static int layers(lua_State* L);
+    static int features(lua_State* L);
+    static int blendModes(lua_State* L);
+    static int blendMode(lua_State* L);
+    static int setBlendMode(lua_State* L);
+    static int hands(lua_State* L);
+    static int planes(lua_State* L);
+    static int sceneMeshes(lua_State* L);
+    static int anchors(lua_State* L);
+    static int addAnchor(lua_State* L);
     static int close(lua_State* L);
 };
 

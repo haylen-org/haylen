@@ -118,6 +118,7 @@ set(HAYLEN_TEST_SOURCES
   3d/graphics/RenderWorld3DTests.cpp
   3d/graphics/SceneTransition3DTests.cpp
   3d/graphics/XrControllers3DTests.cpp
+  3d/graphics/XrHands3DTests.cpp
   3d/navigation/CrowdTests.cpp
   3d/navigation/NavMeshTests.cpp
   3d/navigation/NavVolume3DTests.cpp

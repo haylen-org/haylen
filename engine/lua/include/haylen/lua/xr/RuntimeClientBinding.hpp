@@ -1,17 +1,21 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `5d873e8ddc172b9bd2db6b1390dfb90313395cd4a71fd3cfbd3ca31892f9db35`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a65ce72e834a15568e141c863dd40e9a24dedbe75adce4ae411c1151adcd1ae1`.
 #pragma once
 
 #include <array>
 #include <cstddef>
 #include <lua.hpp>
+#include <memory>
 #include <span>
 
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
+#include "haylen/lua/Reference.hpp"
 #include "haylen/lua/Stack.hpp"
+#include "haylen/lua/xr/ScriptedTracking.hpp"
 #include "haylen/xr/RuntimeClient.hpp"
 #include "haylen/xr/SessionClient.hpp"
+#include "haylen/xr/TrackingClient.hpp"
 
 namespace haylen::lua::xr {
 
@@ -62,7 +66,8 @@ class RuntimeClientBinding final {
             haylen::lua::ContractValues::Storage storage;
             const auto request = readXrRuntimeRequest(L, 2, storage);
             const auto events = haylen::lua::ContractValues::readCallback(L, 3, &pushCXrSessionEvent);
-            const auto result = client.open(request, events);
+            const auto tracking = readXrTrackingObject(L, 4, storage);
+            const auto result = client.open(request, events, tracking);
             haylen::lua::ContractValues::pushObject(L, result.getObject(), "haylen.xr.Session");
             return 1;
         });
@@ -133,6 +138,22 @@ class RuntimeClientBinding final {
         }
         lua_pop(L, 1);
         return result;
+    }
+
+    [[nodiscard]] static haylen::xr::TrackingClient readXrTrackingObject(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
+        HaylenObject object{};
+        if (haylen::lua::ContractValues::testObject(L, index, "haylen.xr.Tracking", object)) {
+            return haylen::xr::TrackingClient(object);
+        }
+        if (lua_istable(L, index)) {
+            auto provider = std::make_unique<haylen::lua::xr::ScriptedTracking>();
+            provider->bindTable(haylen::lua::Reference(L, index));
+            const HaylenObject made = provider->getProvidedObject();
+            storage.keepProvider(std::move(provider));
+            return haylen::xr::TrackingClient(made);
+        }
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.xr.Tracking", true);
+        return haylen::xr::TrackingClient();
     }
 };
 

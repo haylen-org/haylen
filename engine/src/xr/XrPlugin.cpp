@@ -7,6 +7,7 @@
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/input/DevicesClient.hpp"
+#include "haylen/xr/ExtensionsClient.hpp"
 #include "haylen/xr/RuntimesClient.hpp"
 #include "haylen/xr/SystemRuntimeClient.hpp"
 
@@ -17,6 +18,7 @@ void XrPlugin::define(core::PluginDefinition& definition) {
     definition.setName("XR");
     definition.provide(xr);
     definition.provide(RuntimesClient::kName, xr.getObject());
+    definition.provide(ExtensionsClient::kName, xr.getExtensions().getObject());
     definition.require(core::LifetimesClient::kName, lifetimesObject);
     definition.require(SystemRuntimeClient::kName, systemObject, core::PluginDefinition::Need::Optional);
     definition.require(input::DevicesClient::kName, devicesObject, core::PluginDefinition::Need::Optional);

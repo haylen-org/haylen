@@ -106,6 +106,36 @@ void InlineSession::pulse(std::uint64_t, float, float) {
     throw core::ContractError(HAYLEN_RESULT_INVALID, "The runtime \"inline\" has no sources of input.");
 }
 
+std::string_view InlineSession::getFeature(std::uint32_t) {
+    throw core::ContractError(HAYLEN_RESULT_INVALID, "The runtime \"inline\" enables no features.");
+}
+
+SessionClient::BlendMode InlineSession::getOfferedBlendMode(std::uint32_t index) {
+    if (index > 0) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The runtime \"inline\" offers one blend mode, \"opaque\".");
+    }
+
+    return SessionClient::BlendMode::Opaque;
+}
+
+void InlineSession::setBlendMode(SessionClient::BlendMode mode) {
+    if (mode != SessionClient::BlendMode::Opaque) {
+        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The runtime \"inline\" draws into the window, which shows no world behind it, so its blend mode is \"opaque\".");
+    }
+}
+
+std::uint64_t InlineSession::addAnchor(const SessionClient::Pose&) {
+    throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The runtime \"inline\" tracks no world, so the engine keeps its anchors where the app put them.");
+}
+
+void InlineSession::removeAnchor(std::uint64_t) {
+    throw core::ContractError(HAYLEN_RESULT_INVALID, "The runtime \"inline\" holds no anchors.");
+}
+
+std::uint64_t InlineSession::getNative(std::string_view) {
+    throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, "The runtime \"inline\" runs in the engine, so it has no handles of the system.");
+}
+
 void InlineSession::close() noexcept {
     states.close();
 }

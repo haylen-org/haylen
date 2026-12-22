@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -13,14 +14,21 @@
 #include <vector>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/input/DevicesClient.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/xr/Anchor.hpp"
+#include "haylen/xr/ExtensionClient.hpp"
+#include "haylen/xr/Hand.hpp"
 #include "haylen/xr/Layer.hpp"
+#include "haylen/xr/Plane.hpp"
 #include "haylen/xr/RuntimeClient.hpp"
 #include "haylen/xr/RuntimeImages.hpp"
+#include "haylen/xr/SceneMesh.hpp"
 #include "haylen/xr/SessionClient.hpp"
+#include "haylen/xr/TrackingClient.hpp"
 
 namespace haylen::graphics {
 class Device;
@@ -29,6 +37,7 @@ class Device;
 namespace haylen::xr {
 
 class InputDevice;
+class TrackingSource;
 class Xr;
 
 // A session of XR that a runtime opened for the app, which `Xr::requestSession` answers once the system made it. It keeps what the runtime reports, its state and, in every frame while it runs, the frame of the runtime with its views, all predicted for the moment that the frame shows, and the images that the views draw into, which the XR plugin reads before the app updates, so the app never draws with a pose of the frame before. The session ends when the runtime ends it, when the app closes it, when its owner ends or when the engine stops, and lets its runtime go once it ended.
@@ -43,6 +52,14 @@ class Session final {
     using Target = SessionClient::Target;
     using Handedness = SessionClient::Handedness;
     using TargetRayMode = SessionClient::TargetRayMode;
+    using BlendMode = SessionClient::BlendMode;
+
+    // What happened to a hand, a plane, a mesh or an anchor that the session tracks in the frame that began last.
+    enum class Change : std::uint8_t {
+        Added,
+        Changed,
+        Removed,
+    };
 
     // A source of input of the session, such as a controller, a hand, the gaze or a finger on a screen, in the frame that the app updates: its state from the runtime, the profile of its controller and the input device of `haylen.input.Devices` that the action map reads its buttons, triggers, sticks and touches through, 0 where the app runs without the input plugin.
     struct InputSource {
@@ -165,6 +182,44 @@ class Session final {
         return stats;
     }
 
+    // The features that the runtime enabled for the session by their names in the runtime, of those that the app and the extensions of plugins asked for, empty once the session ended.
+    [[nodiscard]] std::vector<std::string> getFeatures() const;
+
+    // The ways of mixing the views with the world that the device of the session offers, empty once the session ended.
+    [[nodiscard]] std::vector<BlendMode> getBlendModes() const;
+
+    // How the device mixes the views of the frames with the world, so an app clears its views with a transparent color where the world shows through, `opaque` once the session ended.
+    [[nodiscard]] BlendMode getBlendMode() const noexcept;
+
+    // Mixes the views of the next frames with the world in another of the ways that the device offers. Throws `core::ContractError` for a mode that the device does not offer, and `std::logic_error` for a session that ended.
+    void setBlendMode(BlendMode value) const;
+
+    // The two hands of the person, the left one first, which are tracked while a runtime or an extension of a plugin publishes them.
+    [[nodiscard]] std::span<const Hand> getHands() const noexcept {
+        return hands;
+    }
+
+    // The planes of the world that the runtime and the extensions publish, in the order they found them.
+    [[nodiscard]] std::span<const Plane> getPlanes() const noexcept {
+        return planes;
+    }
+
+    // The meshes of the world that the runtime and the extensions publish, in the order they found them.
+    [[nodiscard]] std::span<const SceneMesh> getSceneMeshes() const noexcept {
+        return meshes;
+    }
+
+    // The anchors that the app added and those that the runtime and the extensions publish, in the order they came.
+    [[nodiscard]] std::span<const std::shared_ptr<Anchor>> getAnchors() const noexcept {
+        return anchors;
+    }
+
+    // Fixes a pose of the space of the session at the moment that the frame shows to the world, which the runtime follows where it tracks anchors and which stays where it is otherwise. The anchor belongs to the owner and ends with it, with the session or once the app removes it. Throws `std::invalid_argument` for a session that holds `kMaxAnchors` anchors already, `core::ContractError` for a pose that the runtime refuses, and `std::logic_error` for a session that does not run.
+    [[nodiscard]] std::shared_ptr<Anchor> addAnchor(const Pose& pose, core::Lifetime holder);
+
+    // The most anchors of one session, as the runtimes of headsets keep them.
+    static constexpr std::size_t kMaxAnchors = 256;
+
     // Adds a composition layer of the shape over the views of the session and over its layers, which the runtime composes where it composes layers and the 3D renderer draws into the views otherwise. The layer belongs to the owner and ends with it, with the session or once the app removes it. Throws what `Layer::check` throws, `std::invalid_argument` for a session that holds `Layer::kMaxLayers` layers already, `core::ContractError` for a shape that the runtime refuses, and `std::logic_error` for a session that ended.
     [[nodiscard]] std::shared_ptr<Layer> addLayer(const Layer::Shape& shape, core::Lifetime holder);
 
@@ -183,15 +238,69 @@ class Session final {
     // The controls of the input device of a source of input.
     static constexpr std::size_t kInputControls = 14;
 
-    // What the session tells the service that opened it: each event of the runtime, after the session applied it.
+    friend class Anchor;
+    friend class TrackingSource;
+
+    // What the session tells the service that opened it: each event of the runtime, after the session applied it, and each failure of an extension, which leaves the session.
     using Listener = std::function<void(Session&, const SessionClient::Event&)>;
+    using Reporter = std::function<void(const std::string& message)>;
+
+    // What happened to something that the session tracks, which the XR plugin publishes once every session began its frame.
+    struct TrackingChange {
+        enum class Kind : std::uint8_t {
+            Hand,
+            Plane,
+            SceneMesh,
+            Anchor,
+        };
+
+        Kind kind = Kind::Hand;
+        Change change = Change::Added;
+        std::uint64_t id = 0;
+        Handedness handedness = Handedness::None;
+    };
+
+    // Where a plane, a mesh or an anchor comes from: the runtime, source 0, or an extension, and the number that it publishes it under.
+    using Origin = Anchor::Origin;
+
+    // An extension of a plugin that the session told it opened, with the source that it publishes through.
+    struct Attachment {
+        HaylenHandle handle = 0;
+        ExtensionClient client;
+        std::unique_ptr<TrackingSource> tracking;
+    };
 
     Session(Mode value, Space place, std::string name, core::Lifetime holder, graphics::Device& device, input::DevicesClient registry);
 
     [[nodiscard]] static HaylenCallback makeEvents(const std::shared_ptr<Session>& session);
 
-    static void open(const std::shared_ptr<Session>& session, const RuntimeClient& source, const RuntimeClient::Request& request, Listener value);
+    static void open(const std::shared_ptr<Session>& session, const RuntimeClient& source, const RuntimeClient::Request& request, Listener value, Reporter failures);
     void apply(const SessionClient::Event& event);
+
+    // Tells an extension that the session opened, which publishes through a source of its own from then on. Throws what the extension throws.
+    void attach(HaylenHandle handle, const ExtensionClient& extension);
+
+    // Tells an extension that the session ended for it and takes out what it published.
+    void detach(HaylenHandle handle) noexcept;
+    void updateExtensions(const SessionClient::Frame& frame);
+
+    void trackHand(std::uint32_t source, const TrackingClient::Hand& hand, std::span<const HaylenXrTrackingJoint> joints);
+    void loseHand(std::uint32_t source, Handedness handedness) noexcept;
+    void trackPlane(std::uint32_t source, const TrackingClient::Plane& plane, std::span<const HaylenVec2> polygon);
+    void losePlane(std::uint32_t source, std::uint64_t key);
+    void trackMesh(std::uint32_t source, const TrackingClient::SceneMesh& mesh, std::span<const HaylenVec3> vertices, std::span<const std::uint32_t> indices);
+    void loseMesh(std::uint32_t source, std::uint64_t key);
+    void trackAnchor(std::uint32_t source, const TrackingClient::Anchor& anchor);
+    void loseAnchor(std::uint32_t source, std::uint64_t key);
+    void dropSource(std::uint32_t source) noexcept;
+    void removeAnchor(Anchor& anchor) noexcept;
+    void collectAnchors() noexcept;
+    void dropTracking() noexcept;
+
+    // The changes of what the session tracks since the XR plugin took them last, which it takes to publish them.
+    [[nodiscard]] std::vector<TrackingChange>& getTrackingChanges() noexcept {
+        return changes;
+    }
     void beginFrame();
     void countFrame(double shownAt) noexcept;
     void readLayers();
@@ -234,6 +343,7 @@ class Session final {
     input::DevicesClient devices;
     SessionClient client;
     Listener listener;
+    Reporter reporter;
     State state = State::Idle;
     double displayTime = 0.0;
     bool shown = false;
@@ -248,6 +358,26 @@ class Session final {
     std::optional<bool> crossing;
     std::map<HaylenHandle, std::unique_ptr<InputDevice>> inputDevices;
     FrameStats stats;
+    std::unique_ptr<TrackingSource> runtimeTracking;
+    std::vector<Attachment> attachments;
+    std::uint32_t nextSource = 1;
+    std::uint64_t nextId = 1;
+    std::array<Hand, 2> hands{};
+    std::array<std::uint32_t, 2> handSources{};
+    std::vector<Plane> planes;
+    std::vector<Origin> planeOrigins;
+    std::vector<SceneMesh> meshes;
+    std::vector<Origin> meshOrigins;
+    std::vector<std::shared_ptr<Anchor>> anchors;
+    std::vector<TrackingChange> changes;
 };
 
 } // namespace haylen::xr
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::xr::Session::Change> : EnumTable<haylen::xr::Session::Change> {
+    static constexpr std::array<Entry, 3> kNames{{{"added", Value::Added}, {"changed", Value::Changed}, {"removed", Value::Removed}}};
+};
+
+} // namespace haylen::core

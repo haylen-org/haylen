@@ -85,6 +85,27 @@ class SimulatorSession final : public SessionProvider {
     [[nodiscard]] SessionClient::InputSource getInputSource(std::uint32_t index) override;
     [[nodiscard]] std::string_view getInputProfile(std::uint32_t index) override;
     void pulse(std::uint64_t input, float strength, float seconds) override;
+
+    [[nodiscard]] std::uint32_t getFeatureCount() noexcept override {
+        return 0;
+    }
+
+    [[nodiscard]] std::string_view getFeature(std::uint32_t index) override;
+
+    [[nodiscard]] std::uint32_t getBlendModeCount() noexcept override {
+        return 1;
+    }
+
+    [[nodiscard]] SessionClient::BlendMode getOfferedBlendMode(std::uint32_t index) override;
+
+    [[nodiscard]] SessionClient::BlendMode getBlendMode() noexcept override {
+        return SessionClient::BlendMode::Opaque;
+    }
+
+    void setBlendMode(SessionClient::BlendMode mode) override;
+    [[nodiscard]] std::uint64_t addAnchor(const SessionClient::Pose& pose) override;
+    void removeAnchor(std::uint64_t anchor) override;
+    [[nodiscard]] std::uint64_t getNative(std::string_view name) override;
     void close() noexcept override;
     void release() noexcept override;
 

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `92890e7902c39e9a63cccf826eb24714c7118cb13ef9ed49f064619ab16f9878`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `122450d7aaee7af7f4219d39a980f74e80e03290abfde8864c1e1dcf2e5655be`.
 #pragma once
 
 #include <cstddef>
@@ -17,6 +17,7 @@
 #include "haylen/xr/RuntimeClient.hpp"
 #include "haylen/xr/RuntimeProvider.hpp"
 #include "haylen/xr/SessionClient.hpp"
+#include "haylen/xr/TrackingClient.hpp"
 
 namespace haylen::lua::xr {
 
@@ -57,13 +58,15 @@ class ScriptedRuntime final : public haylen::xr::RuntimeProvider, public haylen:
         // clang-format on
     }
 
-    [[nodiscard]] haylen::xr::SessionClient open(const haylen::xr::RuntimeClient::Request& request, HaylenCallback events) override {
+    [[nodiscard]] haylen::xr::SessionClient open(const haylen::xr::RuntimeClient::Request& request, HaylenCallback events, haylen::xr::TrackingClient tracking) override {
+        haylen::lua::ContractValues::Lent lent;
         haylen::xr::SessionClient result{};
         // clang-format off
         runMethod("open", [&](lua_State* L) {
             pushXrRuntimeRequest(L, request);
             haylen::lua::ContractValues::pushCallback(L, events, &callXrSessionEvent);
-            callMethod(L, 2, 1);
+            haylen::lua::ContractValues::pushObject(L, tracking.getObject(), "haylen.xr.Tracking", &lent);
+            callMethod(L, 3, 1);
             result = readXrSessionObject(L, -1, objects);
         });
         // clang-format on

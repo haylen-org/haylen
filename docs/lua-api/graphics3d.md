@@ -56,6 +56,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.newGizmo(options)`](#graphics3dnewgizmooptions) | A new transform gizmo | [Gizmo3D](#gizmo3d) |
 | [`graphics3d.newViewGizmo(options)`](#graphics3dnewviewgizmooptions) | A new view gizmo | [ViewGizmo3D](#viewgizmo3d) |
 | [`graphics3d.newXrControllers(world, options)`](#graphics3dnewxrcontrollersworld-options) | New controllers of XR | [XrControllers3D](#xrcontrollers3d) |
+| [`graphics3d.newXrHands(world, options)`](#graphics3dnewxrhandsworld-options) | New hands of XR | [XrHands3D](#xrhands3d) |
 | [`graphics3d.newAmbientOcclusion(options)`](#graphics3dnewambientocclusionoptions) | A new ambient occlusion | [AmbientOcclusion3D](#ambientocclusion3d) |
 | [`graphics3d.newContactShadows(options)`](#graphics3dnewcontactshadowsoptions) | New contact shadows | [ContactShadows3D](#contactshadows3d) |
 | [`graphics3d.newScreenReflections(options)`](#graphics3dnewscreenreflectionsoptions) | New reflections of the screen | [ScreenReflections3D](#screenreflections3d) |
@@ -2943,6 +2944,32 @@ for _, ray in ipairs(controllers.rays) do
         self:select(ray.hit.instance)
     end
 end
+graphics3d.renderSession(world, session, camera)
+```
+
+## XrHands3D
+
+The hands that an XR session tracks in a render world, a sphere of the radius of each joint of the hand skeleton of XR, or 8 millimeters where the runtime reports none, and a cylinder of half the radius of its thinner joint for each bone between two joints. The tips of the thumb and of the index finger take the active color as the hand pinches. A hand shows while it is tracked and the session runs. Its meshes are unlit, cast no shadow and are not pickable, so rays and raycasts never meet them, and they leave the world with the hands. The [XR guide](../xr/xr.md#hands-planes-meshes-and-anchors) explains where hands come from.
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `joints` | boolean | `true` | Whether the joints show. |
+| `bones` | boolean | `true` | Whether the bones show. |
+
+### graphics3d.newXrHands(world, options)
+
+Returns new [`XrHands3D`](#xrhands3d) that draw into the `RenderWorld3D` `world`. The table `options` takes the properties `joints` and `bones`, `layers`, the layers of the meshes of the hands, all by default, `color`, the color of the hands, and `activeColor`, the color that the tips take as the hand pinches. An unknown option raises `Unknown option "<key>".`
+
+```lua
+local hands = graphics3d.newXrHands(world, {color = m.color(0.9, 0.8, 0.7)})
+```
+
+### hands:update(session, camera)
+
+Places the joints and the bones of the hands of the frame of the `Session` `session` through the `Camera3D` `camera`, which places the space of the session in the world as [`graphics3d.renderSession`](#graphics3drendersessionworld-session-camera-options) does, and hides a hand that is not tracked, or both while the session does not run. The app calls it in every frame before it draws the session.
+
+```lua
+hands:update(session, camera)
 graphics3d.renderSession(world, session, camera)
 ```
 

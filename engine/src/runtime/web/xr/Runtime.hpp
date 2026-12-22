@@ -40,7 +40,7 @@ class Runtime final : public haylen::xr::RuntimeProvider {
     }
 
     void getSupport(haylen::xr::RuntimeClient::Mode mode, HaylenCallback done) override;
-    [[nodiscard]] haylen::xr::SessionClient open(const haylen::xr::RuntimeClient::Request& request, HaylenCallback events) override;
+    [[nodiscard]] haylen::xr::SessionClient open(const haylen::xr::RuntimeClient::Request& request, HaylenCallback events, haylen::xr::TrackingClient tracking) override;
 
     // The page answers a question of `getSupport` and reports what happens to a session.
     void answer(std::uint64_t question, std::string_view state, std::string_view reason);

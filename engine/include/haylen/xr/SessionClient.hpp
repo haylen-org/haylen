@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `e91661109b15c6f5f0945ca1bb6930301386197501133884b57fd2fdad5c85fb`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `615cfa3eaab69b21feaf1192050623d3c5b4ec9d3febc09e62fa8539117c59c6`.
 #pragma once
 
 #include <array>
@@ -87,6 +87,13 @@ class SessionClient final {
         TrackedPointer,
         Screen,
         TransientPointer,
+    };
+
+    // How the display of the device mixes the views with the world around the person.
+    enum class BlendMode : std::uint32_t {
+        Opaque,
+        Additive,
+        AlphaBlend,
     };
 
     // The pixels of the color of the image of a view.
@@ -517,6 +524,63 @@ class SessionClient final {
         failure.check(code, kName, "pulse");
     }
 
+    [[nodiscard]] std::uint32_t getFeatureCount() const noexcept {
+        return table->getFeatureCount(self);
+    }
+
+    [[nodiscard]] std::string_view getFeature(std::uint32_t index) const {
+        HaylenString result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getFeature(self, index, &result, failure.getError());
+        failure.check(code, kName, "getFeature");
+        return haylen::core::ContractValues::fromC(result);
+    }
+
+    [[nodiscard]] std::uint32_t getBlendModeCount() const noexcept {
+        return table->getBlendModeCount(self);
+    }
+
+    [[nodiscard]] SessionClient::BlendMode getOfferedBlendMode(std::uint32_t index) const {
+        uint32_t result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getOfferedBlendMode(self, index, &result, failure.getError());
+        failure.check(code, kName, "getOfferedBlendMode");
+        return static_cast<SessionClient::BlendMode>(result);
+    }
+
+    [[nodiscard]] SessionClient::BlendMode getBlendMode() const noexcept {
+        return static_cast<SessionClient::BlendMode>(table->getBlendMode(self));
+    }
+
+    void setBlendMode(SessionClient::BlendMode mode) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setBlendMode(self, static_cast<std::uint32_t>(mode), failure.getError());
+        failure.check(code, kName, "setBlendMode");
+    }
+
+    [[nodiscard]] std::uint64_t addAnchor(const SessionClient::Pose& pose) const {
+        const HaylenXrSessionPose poseValue = SessionClient::Pose::toC(pose);
+        uint64_t result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->addAnchor(self, &poseValue, &result, failure.getError());
+        failure.check(code, kName, "addAnchor");
+        return result;
+    }
+
+    void removeAnchor(std::uint64_t anchor) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->removeAnchor(self, anchor, failure.getError());
+        failure.check(code, kName, "removeAnchor");
+    }
+
+    [[nodiscard]] std::uint64_t getNative(std::string_view name) const {
+        uint64_t result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getNative(self, haylen::core::ContractValues::toC(name), &result, failure.getError());
+        failure.check(code, kName, "getNative");
+        return result;
+    }
+
     void endFrame() const {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->endFrame(self, failure.getError());
@@ -608,6 +672,10 @@ template <> struct EnumNames<haylen::xr::SessionClient::Handedness> : EnumTable<
 
 template <> struct EnumNames<haylen::xr::SessionClient::TargetRayMode> : EnumTable<haylen::xr::SessionClient::TargetRayMode> {
     static constexpr std::array<Entry, 4> kNames{{{"gaze", Value::Gaze}, {"trackedPointer", Value::TrackedPointer}, {"screen", Value::Screen}, {"transientPointer", Value::TransientPointer}}};
+};
+
+template <> struct EnumNames<haylen::xr::SessionClient::BlendMode> : EnumTable<haylen::xr::SessionClient::BlendMode> {
+    static constexpr std::array<Entry, 3> kNames{{{"opaque", Value::Opaque}, {"additive", Value::Additive}, {"alphaBlend", Value::AlphaBlend}}};
 };
 
 template <> struct EnumNames<haylen::xr::SessionClient::ColorFormat> : EnumTable<haylen::xr::SessionClient::ColorFormat> {

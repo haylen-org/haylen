@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `67662755eee8e0ed997c3702533efef463008dcfaf8c59f1f8d26041f103a4e5`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2d5d446ddcd3c347a088bb4f87a8118f1283e3c536724784353c94b574dc64a8`.
 #pragma once
 
 #include <array>
@@ -149,10 +149,13 @@
 #include "haylen/lua/ui/TextInputSessionsClientBinding.hpp"
 #include "haylen/lua/ui/ThemesClientBinding.hpp"
 #include "haylen/lua/viewport/ViewportClientBinding.hpp"
+#include "haylen/lua/xr/ExtensionClientBinding.hpp"
+#include "haylen/lua/xr/ExtensionsClientBinding.hpp"
 #include "haylen/lua/xr/RuntimeClientBinding.hpp"
 #include "haylen/lua/xr/RuntimesClientBinding.hpp"
 #include "haylen/lua/xr/SessionClientBinding.hpp"
 #include "haylen/lua/xr/SystemRuntimeClientBinding.hpp"
+#include "haylen/lua/xr/TrackingClientBinding.hpp"
 
 namespace haylen::lua {
 
@@ -308,9 +311,12 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::ui::LanguageProviderClientBinding::kMetatable, haylen::lua::ui::LanguageProviderClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::viewport::ViewportClientBinding::kMetatable, haylen::lua::viewport::ViewportClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::xr::RuntimesClientBinding::kMetatable, haylen::lua::xr::RuntimesClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::xr::ExtensionsClientBinding::kMetatable, haylen::lua::xr::ExtensionsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::xr::SystemRuntimeClientBinding::kMetatable, haylen::lua::xr::SystemRuntimeClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::xr::RuntimeClientBinding::kMetatable, haylen::lua::xr::RuntimeClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::xr::SessionClientBinding::kMetatable, haylen::lua::xr::SessionClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::xr::TrackingClientBinding::kMetatable, haylen::lua::xr::TrackingClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::xr::ExtensionClientBinding::kMetatable, haylen::lua::xr::ExtensionClientBinding::getMethods());
     }
 
     // What a plugin file gives to contribute to the registry of the name, or nothing for a name that is no registry whose `add` takes an owner.
@@ -402,6 +408,9 @@ class ContractClients final {
         if (registry == "haylen.xr.Runtimes") {
             return Contribution{.parameters = kXrRuntimes, .owner = 1};
         }
+        if (registry == "haylen.xr.Extensions") {
+            return Contribution{.parameters = kXrExtensions, .owner = 1};
+        }
         return std::nullopt;
     }
 
@@ -435,6 +444,7 @@ class ContractClients final {
     static constexpr std::array<std::string_view, 3> kUiTextInputSessions{"field", "session", "owner"};
     static constexpr std::array<std::string_view, 4> kUiLanguageProviders{"language", "provider", "capabilities", "owner"};
     static constexpr std::array<std::string_view, 2> kXrRuntimes{"runtime", "owner"};
+    static constexpr std::array<std::string_view, 2> kXrExtensions{"extension", "owner"};
 };
 
 } // namespace haylen::lua

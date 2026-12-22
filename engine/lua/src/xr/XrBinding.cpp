@@ -17,6 +17,7 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "runtime/Owners.hpp"
+#include "xr/AnchorBinding.hpp"
 #include "xr/LayerBinding.hpp"
 #include "xr/RigBinding.hpp"
 #include "xr/SessionBinding.hpp"

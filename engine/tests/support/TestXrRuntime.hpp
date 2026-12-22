@@ -1,7 +1,9 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <set>
@@ -20,13 +22,16 @@
 #include "haylen/platform/GpuApi.hpp"
 #include "haylen/xr/RuntimeProvider.hpp"
 #include "haylen/xr/SessionProvider.hpp"
+#include "haylen/xr/TrackingClient.hpp"
 
 namespace haylen::test {
 
-// A runtime of XR named `test` that a test drives: it grants the modes the test names, opens one session at a time that reports only the states the test makes it report, and counts the frames that the engine begins and ends. Each frame shows 0.0125 seconds after the one before, or later by the periods that a test makes it miss. Its two views stand 0.064 meters apart, each moved along x by the count of frames that began, so a test tells which frame a view comes from, and draw side by side into one image of 2048 by 1024 pixels with its depth, which a test of a real GPU device names in `image`. It composes layers only once a test lets it, each into one image of its own, or six faces of one cube image, whose handle is `kLayerColor` plus the number of the layer. Its sources of input are those that a test lists in `inputs`, and it records the pulses that their motors run. Its bounds are those that a test lists in `bounds` and reports with `Session::reportBounds`.
+// A runtime of XR named `test` that a test drives: it grants the modes the test names, opens one session at a time that reports only the states the test makes it report, and counts the frames that the engine begins and ends. Each frame shows 0.0125 seconds after the one before, or later by the periods that a test makes it miss. Its two views stand 0.064 meters apart, each moved along x by the count of frames that began, so a test tells which frame a view comes from, and draw side by side into one image of 2048 by 1024 pixels with its depth, which a test of a real GPU device names in `image`. It composes layers only once a test lets it, each into one image of its own, or six faces of one cube image, whose handle is `kLayerColor` plus the number of the layer. Its sources of input are those that a test lists in `inputs`, and it records the pulses that their motors run. Its bounds are those that a test lists in `bounds` and reports with `Session::reportBounds`. It enables every feature that the request names, offers the three blend modes, hands out `kNativeSession` as its handle `test.session`, follows the anchors of the app only once a test lets it, publishing each 0.01 meters above where the app put it, as a runtime that learned more of the world, and publishes in every frame what the function `track` of a test publishes.
 class TestXrRuntime final : public xr::RuntimeProvider {
   public:
     static constexpr std::uint64_t kLayerColor = 0x7E57'1000;
+    static constexpr std::uint64_t kNativeSession = 0x7E57'5E55;
+    static constexpr std::array<xr::SessionClient::BlendMode, 3> kBlendModes{xr::SessionClient::BlendMode::Opaque, xr::SessionClient::BlendMode::Additive, xr::SessionClient::BlendMode::AlphaBlend};
 
     // The image that both views draw into, by its graphics API and the handles of its color and its depth, which the null device takes as they come.
     struct Image {
@@ -50,7 +55,7 @@ class TestXrRuntime final : public xr::RuntimeProvider {
 
     class Session final : public xr::SessionProvider {
       public:
-        Session(TestXrRuntime& owner, core::ContractCallback callback) : runtime(owner), events(std::move(callback)) {}
+        Session(TestXrRuntime& owner, core::ContractCallback callback, xr::TrackingClient published, std::vector<std::string> enabled) : runtime(owner), events(std::move(callback)), tracking(published), features(std::move(enabled)) {}
 
         [[nodiscard]] xr::SessionClient::State getState() noexcept override {
             return state;
@@ -58,6 +63,15 @@ class TestXrRuntime final : public xr::RuntimeProvider {
 
         [[nodiscard]] xr::SessionClient::Frame beginFrame() override {
             ++runtime.begins;
+            for (const auto& [id, pose] : anchors) {
+                const xr::SessionClient::Pose refined{.position = pose.position + math::Vec3{0.0F, 0.01F, 0.0F}, .orientation = pose.orientation};
+                tracking.setAnchor({.id = id, .location = {.tracked = true, .pose = refined}});
+            }
+
+            if (runtime.track) {
+                runtime.track(tracking);
+            }
+
             return {.displayTime = static_cast<double>(runtime.begins + runtime.missed) * 0.0125, .shouldRender = state != xr::SessionClient::State::Running, .viewCount = 2};
         }
 
@@ -199,6 +213,67 @@ class TestXrRuntime final : public xr::RuntimeProvider {
             runtime.pulses.push_back({.input = input, .strength = strength, .seconds = seconds});
         }
 
+        [[nodiscard]] std::uint32_t getFeatureCount() noexcept override {
+            return static_cast<std::uint32_t>(features.size());
+        }
+
+        [[nodiscard]] std::string_view getFeature(std::uint32_t index) override {
+            if (index >= features.size()) {
+                throw core::ContractError(HAYLEN_RESULT_INVALID, "The test runtime has no such feature.");
+            }
+
+            return features[index];
+        }
+
+        [[nodiscard]] std::uint32_t getBlendModeCount() noexcept override {
+            return static_cast<std::uint32_t>(kBlendModes.size());
+        }
+
+        [[nodiscard]] xr::SessionClient::BlendMode getOfferedBlendMode(std::uint32_t index) override {
+            if (index >= kBlendModes.size()) {
+                throw core::ContractError(HAYLEN_RESULT_INVALID, "The test runtime offers three blend modes.");
+            }
+
+            return kBlendModes[index];
+        }
+
+        [[nodiscard]] xr::SessionClient::BlendMode getBlendMode() noexcept override {
+            return blendMode;
+        }
+
+        void setBlendMode(xr::SessionClient::BlendMode mode) override {
+            blendMode = mode;
+        }
+
+        [[nodiscard]] std::uint64_t addAnchor(const xr::SessionClient::Pose& pose) override {
+            if (!runtime.tracksAnchors) {
+                throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The test runtime tracks no anchors.");
+            }
+
+            ++runtime.anchorCount;
+            anchors.emplace_back(runtime.anchorCount, pose);
+            return runtime.anchorCount;
+        }
+
+        void removeAnchor(std::uint64_t anchor) override {
+            if (std::erase_if(anchors, [anchor](const auto& entry) { return entry.first == anchor; }) == 0) {
+                throw core::ContractError(HAYLEN_RESULT_INVALID, "The test runtime has no such anchor.");
+            }
+        }
+
+        [[nodiscard]] std::uint64_t getNative(std::string_view name) override {
+            if (name != "test.session") {
+                throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, "The test runtime has only the handle \"test.session\".");
+            }
+
+            return kNativeSession;
+        }
+
+        // The anchors of the app that the session follows, by their numbers.
+        [[nodiscard]] const std::vector<std::pair<std::uint64_t, xr::SessionClient::Pose>>& getAnchors() const noexcept {
+            return anchors;
+        }
+
         // The layers that the session composes, by their numbers.
         [[nodiscard]] const std::vector<std::pair<std::uint64_t, xr::SessionClient::LayerShape>>& getLayers() const noexcept {
             return layers;
@@ -246,7 +321,11 @@ class TestXrRuntime final : public xr::RuntimeProvider {
 
         TestXrRuntime& runtime;
         core::ContractCallback events;
+        xr::TrackingClient tracking;
+        std::vector<std::string> features;
         std::vector<std::pair<std::uint64_t, xr::SessionClient::LayerShape>> layers;
+        std::vector<std::pair<std::uint64_t, xr::SessionClient::Pose>> anchors;
+        xr::SessionClient::BlendMode blendMode = xr::SessionClient::BlendMode::Opaque;
         std::vector<math::Vec2> readBounds;
         xr::SessionClient::State state = xr::SessionClient::State::Idle;
         float rate = 72.0F;
@@ -278,14 +357,16 @@ class TestXrRuntime final : public xr::RuntimeProvider {
         answer.invoke(xr::RuntimeClient::Support::toC(support).header);
     }
 
-    [[nodiscard]] xr::SessionClient open(const xr::RuntimeClient::Request& value, HaylenCallback callback) override {
+    [[nodiscard]] xr::SessionClient open(const xr::RuntimeClient::Request& value, HaylenCallback callback, xr::TrackingClient tracking) override {
         core::ContractCallback holder(callback);
         request = Request{.mode = value.mode, .space = value.space, .required = read(value.required), .optional = read(value.optional)};
         if (failure) {
             throw core::ContractError(HAYLEN_RESULT_FAILED, *failure);
         }
 
-        session = std::make_unique<Session>(*this, std::move(holder));
+        std::vector<std::string> enabled = request->required;
+        enabled.insert(enabled.end(), request->optional.begin(), request->optional.end());
+        session = std::make_unique<Session>(*this, std::move(holder), tracking, std::move(enabled));
         return session->getClient();
     }
 
@@ -324,6 +405,13 @@ class TestXrRuntime final : public xr::RuntimeProvider {
 
     // Whether the sessions compose their layers, and otherwise they answer `unsupported` and the 3D renderer draws the layers.
     bool composesLayers = false;
+
+    // Whether the sessions follow the anchors of the app, and otherwise they answer `unsupported` and the engine keeps the anchors.
+    bool tracksAnchors = false;
+    std::uint64_t anchorCount = 0;
+
+    // What the sessions publish in every frame besides the anchors of the app.
+    std::function<void(const xr::TrackingClient& tracking)> track;
 
   private:
     [[nodiscard]] static std::vector<std::string> read(std::span<const HaylenString> values) {

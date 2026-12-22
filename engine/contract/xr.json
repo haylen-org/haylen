@@ -74,7 +74,8 @@
           "errors": ["invalid", "unsupported", "failed"],
           "parameters": [
             {"name": "request", "type": "struct<Request>", "documentation": "The session that the app asks for."},
-            {"name": "events", "type": "callback<Session.Event>", "documentation": "The callback that receives what happens to the session, which the session releases with itself."}
+            {"name": "events", "type": "callback<Session.Event>", "documentation": "The callback that receives what happens to the session, which the session releases with itself."},
+            {"name": "tracking", "type": "object<Tracking>", "documentation": "Where the runtime publishes the hands, the planes, the meshes and the anchors that it tracks for the session, which stays valid until the session is released."}
           ],
           "returns": {"type": "object<Session>", "documentation": "The session, which the caller releases."}
         }
@@ -166,6 +167,15 @@
             {"name": "trackedPointer", "documentation": "A controller or a hand that the runtime tracks, along the direction that it points."},
             {"name": "screen", "documentation": "A finger on the screen of a phone that shows the session, from the camera through the place it touches."},
             {"name": "transientPointer", "documentation": "A pointer that exists only while the person acts with it, such as a pinch that the system aims with the eyes, whose ray starts where the system decides."}
+          ]
+        },
+        {
+          "name": "BlendMode",
+          "documentation": "How the display of the device mixes the views with the world around the person.",
+          "values": [
+            {"name": "opaque", "documentation": "The views hide the world, as a headset of virtual reality shows them."},
+            {"name": "additive", "documentation": "The display adds the light of the views to the world, so black shows the world as it is, as a headset with clear lenses shows them."},
+            {"name": "alphaBlend", "documentation": "The views lie over the world with the alpha of their pixels, so a transparent pixel shows the world, as the passthrough of a headset or the camera of a phone shows it."}
           ]
         },
         {
@@ -425,6 +435,76 @@
           ]
         },
         {
+          "name": "getFeatureCount",
+          "documentation": "Returns how many features the runtime enabled for the session, of those that the request named and those that the extensions of the app asked for.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "u32", "documentation": "The features that the session has."}
+        },
+        {
+          "name": "getFeature",
+          "documentation": "Returns a feature that the runtime enabled for the session, by the name of the runtime, such as `hand-tracking` of WebXR.",
+          "thread": "frame",
+          "errors": ["invalid"],
+          "parameters": [{"name": "index", "type": "u32", "documentation": "The feature, from 0 to the count of `getFeatureCount`."}],
+          "returns": {"type": "string", "documentation": "The name of the feature."}
+        },
+        {
+          "name": "getBlendModeCount",
+          "documentation": "Returns how many ways of mixing the views with the world the device of the session offers.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "u32", "documentation": "The blend modes that the device offers, at least 1."}
+        },
+        {
+          "name": "getOfferedBlendMode",
+          "documentation": "Returns a way of mixing the views with the world that the device of the session offers.",
+          "thread": "frame",
+          "errors": ["invalid"],
+          "parameters": [{"name": "index", "type": "u32", "documentation": "The blend mode, from 0 to the count of `getBlendModeCount`."}],
+          "returns": {"type": "enum<BlendMode>", "documentation": "The blend mode."}
+        },
+        {
+          "name": "getBlendMode",
+          "documentation": "Returns how the device mixes the views of the frames with the world.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "enum<BlendMode>", "documentation": "The blend mode of the frames."}
+        },
+        {
+          "name": "setBlendMode",
+          "documentation": "Mixes the views of the next frames with the world in another of the ways that the device offers.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [{"name": "mode", "type": "enum<BlendMode>", "documentation": "One of the blend modes that the device offers."}]
+        },
+        {
+          "name": "addAnchor",
+          "documentation": "Fixes a place of the space of the session to the world, which the runtime follows as it learns more of the world and publishes with `Tracking.setAnchor` under the number that it returns, while a runtime that tracks no anchors answers `unsupported` and the engine keeps the place where it is.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported", "failed"],
+          "parameters": [{"name": "pose", "type": "struct<Pose>", "documentation": "The place and the turn of the anchor in the space of the session at the moment that the frame of `beginFrame` shows."}],
+          "returns": {"type": "u64", "documentation": "The number of the anchor, which no other anchor that the runtime publishes takes."}
+        },
+        {
+          "name": "removeAnchor",
+          "documentation": "Lets go of an anchor that `addAnchor` made, which the runtime no longer follows nor publishes.",
+          "thread": "frame",
+          "errors": ["invalid"],
+          "parameters": [{"name": "anchor", "type": "u64", "documentation": "The number of the anchor."}]
+        },
+        {
+          "name": "getNative",
+          "documentation": "Returns a handle of the system behind the session by its name, such as `openxr.instance`, `openxr.session` or `openxr.getInstanceProcAddr`, which the extensions of plugins call the API of the system with, as the guide of XR lists for every runtime.",
+          "thread": "frame",
+          "errors": ["notFound"],
+          "parameters": [{"name": "name", "type": "string", "documentation": "The name of the handle."}],
+          "returns": {"type": "u64", "documentation": "The handle, a pointer or a number of the system as the API of the system takes it."}
+        },
+        {
           "name": "endFrame",
           "documentation": "Hands the frame of `beginFrame` back to the runtime once the engine drew it.",
           "thread": "frame",
@@ -499,6 +579,201 @@
           "parameters": []
         }
       ]
+    },
+    {
+      "name": "Tracking",
+      "documentation": "Where a runtime or an extension publishes what it tracks of a session of XR: the hands of the person and the planes, the meshes and the anchors of the world around them, in the space of the session at the moment that the frame of `beginFrame` shows. The engine makes one for every runtime and every extension of each session, so the numbers of the planes, the meshes and the anchors of one never meet those of another, and keeps what each one published until it publishes it again, removes it or the session ends. Every call comes from the frame thread while the session begins its frame, from the runtime inside `beginFrame` or from an extension inside its `update`.",
+      "lua": {"module": "haylen.xr"},
+      "enums": [
+        {
+          "name": "PlaneAlignment",
+          "documentation": "Which way a plane of the world lies.",
+          "values": [
+            {"name": "horizontal", "documentation": "A plane that lies flat, such as the floor, a table or the ceiling."},
+            {"name": "vertical", "documentation": "A plane that stands upright, such as a wall or a door."},
+            {"name": "arbitrary", "documentation": "A plane at another angle, such as a ramp."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Joint",
+          "documentation": "A joint of a hand.",
+          "fields": [
+            {"name": "location", "type": "struct<Session.Location>", "documentation": "Where the joint is in the space of the session, whose negative z axis points along the bone toward the tip of the finger and whose y axis points out of the back of the hand."},
+            {"name": "radius", "type": "f32", "documentation": "The distance in meters from the joint to the skin."}
+          ]
+        },
+        {
+          "name": "Hand",
+          "documentation": "A hand of the person that the runtime tracks.",
+          "fields": [
+            {"name": "handedness", "type": "enum<Session.Handedness>", "documentation": "Which hand it is, `left` or `right`."},
+            {"name": "pinch", "type": "f32", "documentation": "How far the tips of the thumb and the index finger close on each other, from 0 to 1 when they touch."},
+            {"name": "aim", "type": "struct<Session.Location>", "documentation": "The ray that the hand points with, which starts at the place of the pose and runs along the negative z axis of its turn, untracked where the runtime aims no ray with the hand."}
+          ]
+        },
+        {
+          "name": "Plane",
+          "documentation": "A flat surface of the world around the person.",
+          "fields": [
+            {"name": "id", "type": "u64", "documentation": "The number of the plane, which stays the same while the runtime tracks it."},
+            {"name": "pose", "type": "struct<Session.Pose>", "documentation": "The middle of the plane in the space of the session, whose y axis is the normal of the plane."},
+            {"name": "alignment", "type": "enum<PlaneAlignment>", "documentation": "Which way the plane lies."},
+            {"name": "label", "type": "string", "documentation": "What the plane is in camelCase, such as `floor`, `wall`, `ceiling` or `table`, empty where the runtime does not tell it."}
+          ]
+        },
+        {
+          "name": "SceneMesh",
+          "documentation": "A mesh of the surfaces of the world around the person.",
+          "fields": [
+            {"name": "id", "type": "u64", "documentation": "The number of the mesh, which stays the same while the runtime tracks it."},
+            {"name": "pose", "type": "struct<Session.Pose>", "documentation": "Where the origin of the vertices is in the space of the session."},
+            {"name": "label", "type": "string", "documentation": "What the mesh is in camelCase, such as `wall`, `couch` or `table`, empty where the runtime does not tell it."}
+          ]
+        },
+        {
+          "name": "Anchor",
+          "documentation": "A place fixed to the world, which the runtime follows as it learns more of the world.",
+          "fields": [
+            {"name": "id", "type": "u64", "documentation": "The number of the anchor, the one that `Session.addAnchor` returned for an anchor that the app made."},
+            {"name": "location", "type": "struct<Session.Location>", "documentation": "Where the anchor is in the space of the session, untracked while the runtime does not know where it is."},
+            {"name": "persistentId", "type": "string", "documentation": "The name that the anchor keeps across sessions and devices, empty for an anchor of this session alone."},
+            {"name": "label", "type": "string", "documentation": "What the anchor marks, such as the name of an image that the runtime found, empty for an anchor that marks nothing of its own."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "setHand",
+          "documentation": "Publishes a hand that the runtime tracks in the frame.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "hand", "type": "struct<Hand>", "documentation": "The hand."},
+            {"name": "joints", "type": "list<struct<Joint>>", "documentation": "The 26 joints of the hand in the order of the hand skeleton of XR: the palm, the wrist, then the metacarpal, the proximal, the distal and the tip of the thumb, then the metacarpal, the proximal, the intermediate, the distal and the tip of the index, the middle, the ring and the little finger."}
+          ]
+        },
+        {
+          "name": "removeHand",
+          "documentation": "Tells that the runtime no longer tracks a hand.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [{"name": "handedness", "type": "enum<Session.Handedness>", "documentation": "The hand."}]
+        },
+        {
+          "name": "setPlane",
+          "documentation": "Publishes a plane of the world, which the runtime found or changed.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "plane", "type": "struct<Plane>", "documentation": "The plane."},
+            {"name": "polygon", "type": "list<vec2>", "documentation": "The outline of the plane in the x and z of its pose, at least three points in either order."}
+          ]
+        },
+        {
+          "name": "removePlane",
+          "documentation": "Tells that the runtime no longer tracks a plane.",
+          "thread": "frame",
+          "errors": ["notFound"],
+          "parameters": [{"name": "id", "type": "u64", "documentation": "The number of the plane."}]
+        },
+        {
+          "name": "setMesh",
+          "documentation": "Publishes a mesh of the world, which the runtime found or changed.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "mesh", "type": "struct<SceneMesh>", "documentation": "The mesh."},
+            {"name": "vertices", "type": "list<vec3>", "documentation": "The vertices in the space of its pose."},
+            {"name": "indices", "type": "list<u32>", "documentation": "Three vertices for each triangle, whose front faces run counter-clockwise."}
+          ]
+        },
+        {
+          "name": "removeMesh",
+          "documentation": "Tells that the runtime no longer tracks a mesh.",
+          "thread": "frame",
+          "errors": ["notFound"],
+          "parameters": [{"name": "id", "type": "u64", "documentation": "The number of the mesh."}]
+        },
+        {
+          "name": "setAnchor",
+          "documentation": "Publishes where an anchor is in the frame.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [{"name": "anchor", "type": "struct<Anchor>", "documentation": "The anchor."}]
+        },
+        {
+          "name": "removeAnchor",
+          "documentation": "Tells that an anchor is gone, such as a persistent anchor that the person erased.",
+          "thread": "frame",
+          "errors": ["notFound"],
+          "parameters": [{"name": "id", "type": "u64", "documentation": "The number of the anchor."}]
+        }
+      ]
+    },
+    {
+      "name": "Extension",
+      "documentation": "An extension of the sessions of XR, which a plugin adds to `Extensions` for a feature that a runtime offers behind a permission or an extension of its API, such as the joints of the hands, the planes and the meshes of the world, persistent anchors, the gaze, the face or the body. Before a runtime opens a session, the engine asks every extension for the features of that runtime that it needs, and adds them to the request, so a runtime of OpenXR enables the extensions of its API and a browser asks for the features of WebXR. Once the session opened, the extension reaches the system through the handles of `Session.getNative`, reads what it tracks in every frame and publishes it through the `Tracking` that it received, which the app reads as the hands, planes, meshes and anchors of the session. The plugin owns the permission of the feature and asks for it through the permission contract before the app opens the session.",
+      "lua": {"module": "haylen.xr"},
+      "structs": [
+        {
+          "name": "Feature",
+          "documentation": "A feature of a runtime that an extension needs.",
+          "fields": [
+            {"name": "name", "type": "string", "documentation": "The name of the feature as the runtime knows it, such as the extension `XR_EXT_hand_tracking` of OpenXR or the feature `hand-tracking` of WebXR."},
+            {"name": "required", "type": "bool", "documentation": "Whether the session fails to open without it, while a feature that is not required is used where the runtime has it."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "getName",
+          "documentation": "Returns the name of the extension, which the messages of the engine show.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "string", "documentation": "The name."}
+        },
+        {
+          "name": "listFeatures",
+          "documentation": "Writes the features that the extension needs of a runtime for a session of a mode, none where the extension does nothing on that runtime.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "runtime", "type": "string", "documentation": "The name of the runtime, such as `openXr` or `webXr`."},
+            {"name": "mode", "type": "enum<Runtime.Mode>", "documentation": "The mode of the session."},
+            {"name": "features", "type": "sink<Feature>", "documentation": "The sink of the features."}
+          ]
+        },
+        {
+          "name": "start",
+          "documentation": "Tells that a session opened with the features that the extension asked for, which `Session.getFeature` lists where the runtime enabled them.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "session", "type": "object<Session>", "documentation": "The session, which the extension only reads from and never closes nor releases."},
+            {"name": "tracking", "type": "object<Tracking>", "documentation": "Where the extension publishes what it tracks of the session, which stays valid until `stop`."}
+          ]
+        },
+        {
+          "name": "update",
+          "documentation": "Tells that the session began a frame, which the extension reads what it tracks for and publishes before the app updates.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "session", "type": "object<Session>", "documentation": "The session."},
+            {"name": "frame", "type": "struct<Session.Frame>", "documentation": "The frame that the session began."}
+          ]
+        },
+        {
+          "name": "stop",
+          "documentation": "Tells that the session ended, so the extension lets go of what it holds of it.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [{"name": "session", "type": "object<Session>", "documentation": "The session."}]
+        }
+      ]
     }
   ],
   "services": [
@@ -525,6 +800,32 @@
           "thread": "frame",
           "errors": ["stale"],
           "parameters": [{"name": "runtime", "type": "handle<Runtime>", "documentation": "The handle of the runtime."}]
+        }
+      ]
+    },
+    {
+      "name": "Extensions",
+      "kind": "registry",
+      "documentation": "The extensions of the sessions of XR that plugins add, which every session that opens after an extension was added asks for its features and tells of its frames.",
+      "lua": {"module": "haylen.xr"},
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds an extension under an owner, whose end removes it.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "extension", "type": "object<Extension>", "documentation": "The extension, which stays valid while it is added."},
+            {"name": "owner", "type": "owner", "documentation": "The owner of the extension, or 0 for an extension that stays until it is removed."}
+          ],
+          "returns": {"type": "handle<Extension>", "documentation": "The handle of the extension, which `remove` takes."}
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes an extension, which hears of no session anymore after it heard `stop` for every session that it started with.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [{"name": "extension", "type": "handle<Extension>", "documentation": "The handle of the extension."}]
         }
       ]
     },

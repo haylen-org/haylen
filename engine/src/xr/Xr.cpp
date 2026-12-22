@@ -16,6 +16,7 @@
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/math/Geometry2D.hpp"
+#include "platform/BoundaryGuard.hpp"
 
 namespace haylen::xr {
 
@@ -76,9 +77,20 @@ void Xr::start(core::Engine& value, core::LifetimesClient lifetimes, input::Devi
     alive = std::make_unique<core::LifetimeSource>();
     runtimes.emplace(RuntimesClient::kName, lifetimes);
     runtimes->setLeaving([this](HaylenHandle handle) { std::erase(order, handle); });
+    // clang-format off
+    extensions.start(lifetimes, [this](HaylenHandle handle) {
+        for (const std::shared_ptr<Session>& session : sessions) {
+            session->detach(handle);
+        }
+    });
+    // clang-format on
     value.getTypes().add<SessionStateChanged>();
     value.getTypes().add<BoundsChanged>();
     value.getTypes().add<BoundsCrossed>();
+    value.getTypes().add<HandChanged>();
+    value.getTypes().add<PlaneChanged>();
+    value.getTypes().add<SceneMeshChanged>();
+    value.getTypes().add<AnchorChanged>();
 }
 
 // The sessions end without reporting anything more, so no listener of the app runs while the engine stops.
@@ -90,28 +102,54 @@ void Xr::stop() noexcept {
     }
 
     sessions.clear();
+    extensions.stop();
     order.clear();
     runtimes.reset();
     engine = nullptr;
 }
 
-// Every running session reads the frame of its runtime before the app updates, so the app updates and draws with the poses that the runtime predicts for the moment this frame shows, and the crossings of the bounds reach the listeners once every session began its frame, since a listener may open or close sessions.
+// Every running session reads the frame of its runtime and its extensions before the app updates, so the app updates and draws with the poses that the runtime predicts for the moment this frame shows, and the crossings of the bounds and the changes of what the sessions track reach the listeners once every session began its frame, since a listener may open or close sessions.
 void Xr::beginFrames() {
     crossings.clear();
+    trackingChanges.clear();
     for (const std::shared_ptr<Session>& session : sessions) {
-        if (!session->isRunning()) {
-            continue;
+        if (session->isRunning()) {
+            session->beginFrame();
         }
 
-        session->beginFrame();
         const std::optional<bool> crossing = session->takeBoundsCrossing();
         if (crossing) {
             crossings.push_back({.inside = *crossing});
         }
+
+        std::vector<Session::TrackingChange>& changes = session->getTrackingChanges();
+        trackingChanges.insert(trackingChanges.end(), changes.begin(), changes.end());
+        changes.clear();
     }
 
     for (const BoundsCrossed& crossed : crossings) {
         engine->getEvents().emit(crossed);
+    }
+
+    publishTracking();
+}
+
+void Xr::publishTracking() {
+    for (const Session::TrackingChange& change : trackingChanges) {
+        switch (change.kind) {
+        case Session::TrackingChange::Kind::Hand:
+            engine->getEvents().emit(HandChanged{.handedness = change.handedness, .tracked = change.change != Session::Change::Removed});
+            break;
+        case Session::TrackingChange::Kind::Plane:
+            engine->getEvents().emit(PlaneChanged{.id = change.id, .change = change.change});
+            break;
+        case Session::TrackingChange::Kind::SceneMesh:
+            engine->getEvents().emit(SceneMeshChanged{.id = change.id, .change = change.change});
+            break;
+        case Session::TrackingChange::Kind::Anchor:
+            engine->getEvents().emit(AnchorChanged{.id = change.id, .change = change.change});
+            break;
+        }
     }
 }
 
@@ -128,6 +166,7 @@ void Xr::collect() {
             session->release();
         } else {
             session->collectLayers();
+            session->collectAnchors();
         }
     }
 
@@ -188,27 +227,73 @@ void Xr::finish(const std::shared_ptr<Inquiry>& inquiry) {
     inquiry->done({.state = state, .message = std::move(message)}, std::nullopt);
 }
 
+// The features that the extensions need join those of the app, each once, and a feature that one of them requires is required.
 void Xr::open(const Session::Options& options, Session::Space space, const RuntimeClient& runtime, const core::Lifetime& owner, OpeningDone done) {
-    std::vector<HaylenString> required;
-    std::vector<HaylenString> optional;
+    const std::string_view name = runtime.getName();
+    std::vector<Feature> features;
     for (const std::string& feature : options.required) {
-        required.push_back(core::ContractValues::toC(std::string_view(feature)));
+        features.push_back({.name = feature, .required = true});
     }
 
     for (const std::string& feature : options.optional) {
-        optional.push_back(core::ContractValues::toC(std::string_view(feature)));
+        features.push_back({.name = feature, .required = false});
+    }
+
+    for (const Extensions::Entry& extension : extensions.getOrder()) {
+        extension.client.listFeatures(name, options.mode, HaylenSink{.write = &Xr::collectFeature, .user = &features});
+    }
+
+    std::vector<HaylenString> required;
+    std::vector<HaylenString> optional;
+    for (std::size_t index = 0; index < features.size(); ++index) {
+        const Feature& feature = features[index];
+        const auto same = [&feature](const Feature& other) { return other.name == feature.name; };
+        const bool first = std::ranges::find_if(features, same) == features.begin() + static_cast<std::ptrdiff_t>(index);
+        if (!first) {
+            continue;
+        }
+
+        const bool needed = std::ranges::any_of(features, [&same](const Feature& other) { return same(other) && other.required; });
+        (needed ? required : optional).push_back(core::ContractValues::toC(std::string_view(feature.name)));
     }
 
     const RuntimeClient::Request request{.mode = options.mode, .space = space, .required = required, .optional = optional};
-    std::shared_ptr<Session> session(new Session(options.mode, space, std::string(runtime.getName()), owner, engine->getGraphics(), devices));
+    std::shared_ptr<Session> session(new Session(options.mode, space, std::string(name), owner, engine->getGraphics(), devices));
     sessions.push_back(session);
     pending.push_back({.session = session, .done = std::move(done)});
     try {
-        Session::open(session, runtime, request, [this](Session& target, const SessionClient::Event& event) { hear(target, event); });
+        Session::open(session, runtime, request, [this](Session& target, const SessionClient::Event& event) { hear(target, event); }, [this](const std::string& message) { engine->reportError(message); });
     } catch (const core::ContractError& error) {
         const auto kind = error.getResult() == HAYLEN_RESULT_FAILED ? SessionClient::EventKind::Failed : SessionClient::EventKind::Unsupported;
         session->apply({.kind = kind, .state = Session::State::Ended, .message = error.what()});
+        return;
     }
+
+    attachExtensions(*session);
+}
+
+// An extension that fails to start leaves the session, and its failure reaches the app as an error of the engine, while the session opens with the other extensions.
+void Xr::attachExtensions(Session& session) {
+    for (const Extensions::Entry& extension : extensions.getOrder()) {
+        if (session.getState() == Session::State::Ended) {
+            return;
+        }
+
+        try {
+            session.attach(extension.handle, extension.client);
+        } catch (const core::ContractError& error) {
+            engine->reportError(std::format("The extension \"{}\" of XR failed to start with a session. {}", extension.client.getName(), error.what()));
+        }
+    }
+}
+
+void Xr::collectFeature(void* user, const void* item) {
+    // clang-format off
+    platform::BoundaryGuard::run(__func__, [user, item] {
+        const ExtensionClient::Feature feature = ExtensionClient::Feature::fromC(*static_cast<const HaylenXrExtensionFeature*>(item));
+        static_cast<std::vector<Feature>*>(user)->push_back({.name = std::string(feature.name), .required = feature.required});
+    });
+    // clang-format on
 }
 
 // Every state and every change of the bounds reaches the bus, and the first state that the session reports, or why it has none, answers the request that opened it.

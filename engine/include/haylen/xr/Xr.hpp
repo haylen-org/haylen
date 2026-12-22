@@ -19,6 +19,7 @@
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/input/DevicesClient.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
+#include "haylen/xr/Extensions.hpp"
 #include "haylen/xr/RuntimeClient.hpp"
 #include "haylen/xr/RuntimesProvider.hpp"
 #include "haylen/xr/Session.hpp"
@@ -29,7 +30,7 @@ class Engine;
 
 namespace haylen::xr {
 
-// The XR of an app, which the built-in plugin `haylen.xr` provides: the runtimes of XR that the engine, the platform and plugins add, as the registry `haylen.xr.Runtimes`, and the sessions that the app opens on them. A question for a mode asks the runtimes from the one added last to the first, and the first that grants the mode, or that grants it once the person agrees, answers it, so a plugin that adds a runtime serves its modes before the runtimes of the engine. While a session runs, the plugin asks the engine for every frame and reads the frame of the runtime before the app updates.
+// The XR of an app, which the built-in plugin `haylen.xr` provides: the runtimes of XR that the engine, the platform and plugins add, as the registry `haylen.xr.Runtimes`, the extensions of plugins, as the registry `haylen.xr.Extensions`, and the sessions that the app opens on them. A question for a mode asks the runtimes from the one added last to the first, and the first that grants the mode, or that grants it once the person agrees, answers it, so a plugin that adds a runtime serves its modes before the runtimes of the engine. While a session runs, the plugin asks the engine for every frame and reads the frame of the runtime before the app updates.
 class Xr final : public RuntimesProvider {
   public:
     static constexpr std::string_view kService = "haylen.xr.Xr";
@@ -59,6 +60,46 @@ class Xr final : public RuntimesProvider {
 
         static void describe(core::TypeBuilder<BoundsCrossed>& type) {
             type.name("XrBoundsCrossed").category(core::TypeDescriptor::Category::Event).field<&BoundsCrossed::inside>("inside");
+        }
+    };
+
+    // The event of a hand of the person that a session tracks from now on, or no longer, which scripts hear as `xrHandChanged`.
+    struct HandChanged {
+        Session::Handedness handedness = Session::Handedness::None;
+        bool tracked = false;
+
+        static void describe(core::TypeBuilder<HandChanged>& type) {
+            type.name("XrHandChanged").category(core::TypeDescriptor::Category::Event).field<&HandChanged::handedness>("handedness").field<&HandChanged::tracked>("tracked");
+        }
+    };
+
+    // The event of a plane of the world that a session found, that changed its outline, its alignment or its label, or that the session lost, which scripts hear as `xrPlaneChanged`.
+    struct PlaneChanged {
+        std::uint64_t id = 0;
+        Session::Change change = Session::Change::Added;
+
+        static void describe(core::TypeBuilder<PlaneChanged>& type) {
+            type.name("XrPlaneChanged").category(core::TypeDescriptor::Category::Event).field<&PlaneChanged::id>("id").field<&PlaneChanged::change>("change");
+        }
+    };
+
+    // The event of a mesh of the world that a session found, that changed or that the session lost, which scripts hear as `xrSceneMeshChanged`.
+    struct SceneMeshChanged {
+        std::uint64_t id = 0;
+        Session::Change change = Session::Change::Added;
+
+        static void describe(core::TypeBuilder<SceneMeshChanged>& type) {
+            type.name("XrSceneMeshChanged").category(core::TypeDescriptor::Category::Event).field<&SceneMeshChanged::id>("id").field<&SceneMeshChanged::change>("change");
+        }
+    };
+
+    // The event of an anchor that a session added, that the runtime lost or found again, or that left the session, which scripts hear as `xrAnchorChanged`.
+    struct AnchorChanged {
+        std::uint64_t id = 0;
+        Session::Change change = Session::Change::Added;
+
+        static void describe(core::TypeBuilder<AnchorChanged>& type) {
+            type.name("XrAnchorChanged").category(core::TypeDescriptor::Category::Event).field<&AnchorChanged::id>("id").field<&AnchorChanged::change>("change");
         }
     };
 
@@ -93,6 +134,11 @@ class Xr final : public RuntimesProvider {
         return sessions;
     }
 
+    // The extensions of plugins, which every session that opens asks for the features of its runtime and tells of its frames.
+    [[nodiscard]] Extensions& getExtensions() noexcept {
+        return extensions;
+    }
+
     [[nodiscard]] HaylenHandle add(RuntimeClient runtime, HaylenOwner owner) override;
     void remove(HaylenHandle runtime) override;
 
@@ -115,6 +161,12 @@ class Xr final : public RuntimesProvider {
         std::function<void(const platform::SystemAnswer& answer, std::optional<RuntimeClient> runtime)> done;
     };
 
+    // A feature of a runtime that an extension needs.
+    struct Feature {
+        std::string name;
+        bool required = false;
+    };
+
     // A request whose session the runtime still opens, which answers once the session reports its first state.
     struct Pending {
         std::shared_ptr<Session> session;
@@ -127,6 +179,9 @@ class Xr final : public RuntimesProvider {
     void inquire(Session::Mode mode, const core::Lifetime& owner, std::function<void(const platform::SystemAnswer& answer, std::optional<RuntimeClient> runtime)> done);
     void open(const Session::Options& options, Session::Space space, const RuntimeClient& runtime, const core::Lifetime& owner, OpeningDone done);
     void hear(Session& session, const SessionClient::Event& event);
+    void attachExtensions(Session& session);
+    void publishTracking();
+    static void collectFeature(void* user, const void* item);
     void answer(Session& session, Opening opening);
     [[nodiscard]] std::vector<RuntimeClient> getOrder() const;
 
@@ -137,6 +192,8 @@ class Xr final : public RuntimesProvider {
     std::vector<std::shared_ptr<Session>> sessions;
     std::vector<Pending> pending;
     std::vector<BoundsCrossed> crossings;
+    std::vector<Session::TrackingChange> trackingChanges;
+    Extensions extensions;
     std::unique_ptr<core::LifetimeSource> alive;
 };
 

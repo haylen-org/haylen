@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 147 of the contract.
+The engine follows version 148 of the contract.
 
 ## The context ai
 
@@ -7148,7 +7148,7 @@ In Lua: the module `haylen.xr` reaches it.
 | --- | --- | --- | --- | --- |
 | `getName()` | `string` | `frame` | None | Returns the name of the runtime, such as `inline` or `webXr`, which the answers of the engine name. |
 | `getSupport(mode: enum<Mode>, done: callback<Support>)` | Nothing | `frame` | `failed` | Tells whether the runtime runs a mode, and calls the callback once on the frame thread with the answer, at once or once the system answered. |
-| `open(request: struct<Request>, events: callback<Session.Event>)` | `object<Session>` | `frame` | `invalid`, `unsupported`, `failed` | Opens a session and answers it at once in the state `idle`, which reports its states from then on through the callback on the frame thread, such as `ready` once the system made it, or why the runtime could not open it. |
+| `open(request: struct<Request>, events: callback<Session.Event>, tracking: object<Tracking>)` | `object<Session>` | `frame` | `invalid`, `unsupported`, `failed` | Opens a session and answers it at once in the state `idle`, which reports its states from then on through the callback on the frame thread, such as `ready` once the system made it, or why the runtime could not open it. |
 
 #### The enum `Runtime.Mode` of xr
 
@@ -7214,6 +7214,15 @@ In Lua: the module `haylen.xr` reaches it.
 | `getInputSource(index: u32)` | `struct<InputSource>` | `frame` | `invalid` | Returns the state of a source of input of the frame that `beginFrame` read. |
 | `getInputProfile(index: u32)` | `string` | `frame` | `invalid` | Returns the profile of a source of input of the frame that `beginFrame` read, the name of the kind of controller in the registry of input profiles of XR, such as `oculus-touch-v3` or `generic-trigger-squeeze-thumbstick`, empty where the runtime does not tell it. |
 | `pulse(input: u64, strength: f32, seconds: f32)` | Nothing | `frame` | `invalid`, `unsupported`, `failed` | Runs the motor of a source of input for a while, where a strength of 0 stops it. |
+| `getFeatureCount()` | `u32` | `frame` | None | Returns how many features the runtime enabled for the session, of those that the request named and those that the extensions of the app asked for. |
+| `getFeature(index: u32)` | `string` | `frame` | `invalid` | Returns a feature that the runtime enabled for the session, by the name of the runtime, such as `hand-tracking` of WebXR. |
+| `getBlendModeCount()` | `u32` | `frame` | None | Returns how many ways of mixing the views with the world the device of the session offers. |
+| `getOfferedBlendMode(index: u32)` | `enum<BlendMode>` | `frame` | `invalid` | Returns a way of mixing the views with the world that the device of the session offers. |
+| `getBlendMode()` | `enum<BlendMode>` | `frame` | None | Returns how the device mixes the views of the frames with the world. |
+| `setBlendMode(mode: enum<BlendMode>)` | Nothing | `frame` | `invalid`, `unsupported` | Mixes the views of the next frames with the world in another of the ways that the device offers. |
+| `addAnchor(pose: struct<Pose>)` | `u64` | `frame` | `invalid`, `unsupported`, `failed` | Fixes a place of the space of the session to the world, which the runtime follows as it learns more of the world and publishes with `Tracking.setAnchor` under the number that it returns, while a runtime that tracks no anchors answers `unsupported` and the engine keeps the place where it is. |
+| `removeAnchor(anchor: u64)` | Nothing | `frame` | `invalid` | Lets go of an anchor that `addAnchor` made, which the runtime no longer follows nor publishes. |
+| `getNative(name: string)` | `u64` | `frame` | `notFound` | Returns a handle of the system behind the session by its name, such as `openxr.instance`, `openxr.session` or `openxr.getInstanceProcAddr`, which the extensions of plugins call the API of the system with, as the guide of XR lists for every runtime. |
 | `endFrame()` | Nothing | `frame` | `failed` | Hands the frame of `beginFrame` back to the runtime once the engine drew it. |
 | `getFrameRateCount()` | `u32` | `frame` | None | Returns how many frame rates the runtime offers the session, 0 where it picks the rate itself. |
 | `getOfferedFrameRate(index: u32)` | `f32` | `frame` | `invalid` | Returns a frame rate that the runtime offers the session. |
@@ -7315,6 +7324,16 @@ Where the ray that a source of input aims with comes from.
 | `trackedPointer` | A controller or a hand that the runtime tracks, along the direction that it points. |
 | `screen` | A finger on the screen of a phone that shows the session, from the camera through the place it touches. |
 | `transientPointer` | A pointer that exists only while the person acts with it, such as a pinch that the system aims with the eyes, whose ray starts where the system decides. |
+
+#### The enum `Session.BlendMode` of xr
+
+How the display of the device mixes the views with the world around the person.
+
+| Value | Description |
+| --- | --- |
+| `opaque` | The views hide the world, as a headset of virtual reality shows them. |
+| `additive` | The display adds the light of the views to the world, so black shows the world as it is, as a headset with clear lenses shows them. |
+| `alphaBlend` | The views lie over the world with the alpha of their pixels, so a transparent pixel shows the world, as the passthrough of a headset or the camera of a phone shows it. |
 
 #### The enum `Session.ColorFormat` of xr
 
@@ -7448,6 +7467,107 @@ The state of a source of input, such as a controller, a hand, the gaze or a fing
 | `buttons` | `u32` | The buttons that are down, one bit each: 1 the trigger, 2 the squeeze, 4 the touchpad, 8 the thumbstick, 16 the primary button, 32 the secondary button and 64 the menu button. |
 | `touches` | `u32` | The buttons that a finger touches, with the bits of `buttons`, on a source whose buttons sense a touch. |
 
+### `haylen.xr.Tracking`
+
+An interface. Where a runtime or an extension publishes what it tracks of a session of XR: the hands of the person and the planes, the meshes and the anchors of the world around them, in the space of the session at the moment that the frame of `beginFrame` shows. The engine makes one for every runtime and every extension of each session, so the numbers of the planes, the meshes and the anchors of one never meet those of another, and keeps what each one published until it publishes it again, removes it or the session ends. Every call comes from the frame thread while the session begins its frame, from the runtime inside `beginFrame` or from an extension inside its `update`. The C++ layer calls it through `xr::TrackingClient` and implements it through `xr::TrackingProvider`.
+
+In Lua: the module `haylen.xr` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `setHand(hand: struct<Hand>, joints: list<struct<Joint>>)` | Nothing | `frame` | `invalid`, `unsupported` | Publishes a hand that the runtime tracks in the frame. |
+| `removeHand(handedness: enum<Session.Handedness>)` | Nothing | `frame` | None | Tells that the runtime no longer tracks a hand. |
+| `setPlane(plane: struct<Plane>, polygon: list<vec2>)` | Nothing | `frame` | `invalid`, `unsupported` | Publishes a plane of the world, which the runtime found or changed. |
+| `removePlane(id: u64)` | Nothing | `frame` | `notFound` | Tells that the runtime no longer tracks a plane. |
+| `setMesh(mesh: struct<SceneMesh>, vertices: list<vec3>, indices: list<u32>)` | Nothing | `frame` | `invalid`, `unsupported` | Publishes a mesh of the world, which the runtime found or changed. |
+| `removeMesh(id: u64)` | Nothing | `frame` | `notFound` | Tells that the runtime no longer tracks a mesh. |
+| `setAnchor(anchor: struct<Anchor>)` | Nothing | `frame` | `invalid`, `unsupported` | Publishes where an anchor is in the frame. |
+| `removeAnchor(id: u64)` | Nothing | `frame` | `notFound` | Tells that an anchor is gone, such as a persistent anchor that the person erased. |
+
+#### The enum `Tracking.PlaneAlignment` of xr
+
+Which way a plane of the world lies.
+
+| Value | Description |
+| --- | --- |
+| `horizontal` | A plane that lies flat, such as the floor, a table or the ceiling. |
+| `vertical` | A plane that stands upright, such as a wall or a door. |
+| `arbitrary` | A plane at another angle, such as a ramp. |
+
+#### The struct `Tracking.Joint` of xr
+
+A joint of a hand.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `location` | `struct<Session.Location>` | Where the joint is in the space of the session, whose negative z axis points along the bone toward the tip of the finger and whose y axis points out of the back of the hand. |
+| `radius` | `f32` | The distance in meters from the joint to the skin. |
+
+#### The struct `Tracking.Hand` of xr
+
+A hand of the person that the runtime tracks.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `handedness` | `enum<Session.Handedness>` | Which hand it is, `left` or `right`. |
+| `pinch` | `f32` | How far the tips of the thumb and the index finger close on each other, from 0 to 1 when they touch. |
+| `aim` | `struct<Session.Location>` | The ray that the hand points with, which starts at the place of the pose and runs along the negative z axis of its turn, untracked where the runtime aims no ray with the hand. |
+
+#### The struct `Tracking.Plane` of xr
+
+A flat surface of the world around the person.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `id` | `u64` | The number of the plane, which stays the same while the runtime tracks it. |
+| `pose` | `struct<Session.Pose>` | The middle of the plane in the space of the session, whose y axis is the normal of the plane. |
+| `alignment` | `enum<PlaneAlignment>` | Which way the plane lies. |
+| `label` | `string` | What the plane is in camelCase, such as `floor`, `wall`, `ceiling` or `table`, empty where the runtime does not tell it. |
+
+#### The struct `Tracking.SceneMesh` of xr
+
+A mesh of the surfaces of the world around the person.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `id` | `u64` | The number of the mesh, which stays the same while the runtime tracks it. |
+| `pose` | `struct<Session.Pose>` | Where the origin of the vertices is in the space of the session. |
+| `label` | `string` | What the mesh is in camelCase, such as `wall`, `couch` or `table`, empty where the runtime does not tell it. |
+
+#### The struct `Tracking.Anchor` of xr
+
+A place fixed to the world, which the runtime follows as it learns more of the world.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `id` | `u64` | The number of the anchor, the one that `Session.addAnchor` returned for an anchor that the app made. |
+| `location` | `struct<Session.Location>` | Where the anchor is in the space of the session, untracked while the runtime does not know where it is. |
+| `persistentId` | `string` | The name that the anchor keeps across sessions and devices, empty for an anchor of this session alone. |
+| `label` | `string` | What the anchor marks, such as the name of an image that the runtime found, empty for an anchor that marks nothing of its own. |
+
+### `haylen.xr.Extension`
+
+An interface. An extension of the sessions of XR, which a plugin adds to `Extensions` for a feature that a runtime offers behind a permission or an extension of its API, such as the joints of the hands, the planes and the meshes of the world, persistent anchors, the gaze, the face or the body. Before a runtime opens a session, the engine asks every extension for the features of that runtime that it needs, and adds them to the request, so a runtime of OpenXR enables the extensions of its API and a browser asks for the features of WebXR. Once the session opened, the extension reaches the system through the handles of `Session.getNative`, reads what it tracks in every frame and publishes it through the `Tracking` that it received, which the app reads as the hands, planes, meshes and anchors of the session. The plugin owns the permission of the feature and asks for it through the permission contract before the app opens the session. The C++ layer calls it through `xr::ExtensionClient` and implements it through `xr::ExtensionProvider`.
+
+In Lua: the module `haylen.xr` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getName()` | `string` | `frame` | None | Returns the name of the extension, which the messages of the engine show. |
+| `listFeatures(runtime: string, mode: enum<Runtime.Mode>, features: sink<Feature>)` | Nothing | `frame` | None | Writes the features that the extension needs of a runtime for a session of a mode, none where the extension does nothing on that runtime. |
+| `start(session: object<Session>, tracking: object<Tracking>)` | Nothing | `frame` | `failed` | Tells that a session opened with the features that the extension asked for, which `Session.getFeature` lists where the runtime enabled them. |
+| `update(session: object<Session>, frame: struct<Session.Frame>)` | Nothing | `frame` | `failed`, `unsupported` | Tells that the session began a frame, which the extension reads what it tracks for and publishes before the app updates. |
+| `stop(session: object<Session>)` | Nothing | `frame` | None | Tells that the session ended, so the extension lets go of what it holds of it. |
+
+#### The struct `Extension.Feature` of xr
+
+A feature of a runtime that an extension needs.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name of the feature as the runtime knows it, such as the extension `XR_EXT_hand_tracking` of OpenXR or the feature `hand-tracking` of WebXR. |
+| `required` | `bool` | Whether the session fails to open without it, while a feature that is not required is used where the runtime has it. |
+
 ### `haylen.xr.Runtimes`
 
 A registry service. The runtimes of XR that the engine, the platforms and plugins add, which the engine asks for the modes of sessions, the runtime added last first. The C++ layer calls it through `xr::RuntimesClient` and implements it through `xr::RuntimesProvider`.
@@ -7458,6 +7578,17 @@ In Lua: the module `haylen.xr` reaches it.
 | --- | --- | --- | --- | --- |
 | `add(runtime: object<Runtime>, owner: owner)` | `handle<Runtime>` | `frame` | `invalid`, `stale` | Adds a runtime under an owner, whose end removes it. |
 | `remove(runtime: handle<Runtime>)` | Nothing | `frame` | `stale` | Removes a runtime, so the engine no longer asks it, while a session that it opened ends. |
+
+### `haylen.xr.Extensions`
+
+A registry service. The extensions of the sessions of XR that plugins add, which every session that opens after an extension was added asks for its features and tells of its frames. The C++ layer calls it through `xr::ExtensionsClient` and implements it through `xr::ExtensionsProvider`.
+
+In Lua: the module `haylen.xr` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(extension: object<Extension>, owner: owner)` | `handle<Extension>` | `frame` | `invalid`, `stale` | Adds an extension under an owner, whose end removes it. |
+| `remove(extension: handle<Extension>)` | Nothing | `frame` | `stale` | Removes an extension, which hears of no session anymore after it heard `stop` for every session that it started with. |
 
 ### `haylen.xr.SystemRuntime`
 

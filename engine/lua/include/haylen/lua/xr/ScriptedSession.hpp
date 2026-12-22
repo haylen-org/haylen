@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c1b09506876e8a47f328a3d354261e18c779459adac5f46828cca576d4b5cc84`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ac9349fffc0fa843cdf01318e560945074ab906186c3337352023b4042d589dc`.
 #pragma once
 
 #include <exception>
@@ -209,6 +209,118 @@ class ScriptedSession final : public haylen::xr::SessionProvider, public haylen:
             callMethod(L, 3, 0);
         });
         // clang-format on
+    }
+
+    [[nodiscard]] std::uint32_t getFeatureCount() noexcept override {
+        std::uint32_t result{};
+        try {
+            // clang-format off
+            runMethod("getFeatureCount", [&](lua_State* L) {
+                callMethod(L, 0, 1);
+                result = haylen::lua::Stack::read<std::uint32_t>(L, -1);
+            });
+            // clang-format on
+        } catch (const std::exception& failure) {
+            reportFailure(failure);
+        }
+        return result;
+    }
+
+    [[nodiscard]] std::string_view getFeature(std::uint32_t index) override {
+        results.clear();
+        std::string_view result{};
+        // clang-format off
+        runMethod("getFeature", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, index);
+            callMethod(L, 1, 1);
+            result = results.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
+        });
+        // clang-format on
+        return result;
+    }
+
+    [[nodiscard]] std::uint32_t getBlendModeCount() noexcept override {
+        std::uint32_t result{};
+        try {
+            // clang-format off
+            runMethod("getBlendModeCount", [&](lua_State* L) {
+                callMethod(L, 0, 1);
+                result = haylen::lua::Stack::read<std::uint32_t>(L, -1);
+            });
+            // clang-format on
+        } catch (const std::exception& failure) {
+            reportFailure(failure);
+        }
+        return result;
+    }
+
+    [[nodiscard]] haylen::xr::SessionClient::BlendMode getOfferedBlendMode(std::uint32_t index) override {
+        haylen::xr::SessionClient::BlendMode result{};
+        // clang-format off
+        runMethod("getOfferedBlendMode", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, index);
+            callMethod(L, 1, 1);
+            result = haylen::lua::Stack::read<haylen::xr::SessionClient::BlendMode>(L, -1);
+        });
+        // clang-format on
+        return result;
+    }
+
+    [[nodiscard]] haylen::xr::SessionClient::BlendMode getBlendMode() noexcept override {
+        haylen::xr::SessionClient::BlendMode result{};
+        try {
+            // clang-format off
+            runMethod("getBlendMode", [&](lua_State* L) {
+                callMethod(L, 0, 1);
+                result = haylen::lua::Stack::read<haylen::xr::SessionClient::BlendMode>(L, -1);
+            });
+            // clang-format on
+        } catch (const std::exception& failure) {
+            reportFailure(failure);
+        }
+        return result;
+    }
+
+    void setBlendMode(haylen::xr::SessionClient::BlendMode mode) override {
+        // clang-format off
+        runMethod("setBlendMode", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, mode);
+            callMethod(L, 1, 0);
+        });
+        // clang-format on
+    }
+
+    [[nodiscard]] std::uint64_t addAnchor(const haylen::xr::SessionClient::Pose& pose) override {
+        std::uint64_t result{};
+        // clang-format off
+        runMethod("addAnchor", [&](lua_State* L) {
+            pushXrSessionPose(L, pose);
+            callMethod(L, 1, 1);
+            result = haylen::lua::Stack::read<std::uint64_t>(L, -1);
+        });
+        // clang-format on
+        return result;
+    }
+
+    void removeAnchor(std::uint64_t anchor) override {
+        // clang-format off
+        runMethod("removeAnchor", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, anchor);
+            callMethod(L, 1, 0);
+        });
+        // clang-format on
+    }
+
+    [[nodiscard]] std::uint64_t getNative(std::string_view name) override {
+        std::uint64_t result{};
+        // clang-format off
+        runMethod("getNative", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, name);
+            callMethod(L, 1, 1);
+            result = haylen::lua::Stack::read<std::uint64_t>(L, -1);
+        });
+        // clang-format on
+        return result;
     }
 
     void endFrame() override {

@@ -17,9 +17,11 @@
 #include "haylen/input/MouseButton.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
+#include "haylen/xr/ExtensionsClient.hpp"
 #include "haylen/xr/RuntimesClient.hpp"
 #include "haylen/xr/Xr.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/TestXrExtension.hpp"
 #include "support/TestXrRuntime.hpp"
 
 namespace haylen::xr {
@@ -152,6 +154,140 @@ TEST_F(XrTest, OpensTheSessionOnTheRuntimeAddedLastAndReadsItsFrameBeforeTheAppU
     session->requestFrameRate(90.0F);
     EXPECT_FLOAT_EQ(session->getFrameRate(), 90.0F);
     EXPECT_THROW(session->requestFrameRate(60.0F), core::ContractError);
+}
+
+// An extension of a plugin asks the runtime for its features, reads the handle of the system once the session opened and publishes the hands, planes, meshes and anchors that the app reads, and what it published leaves with it.
+TEST_F(XrTest, AsksTheExtensionsForTheirFeaturesAndPublishesWhatTheyTrack) {
+    test::EngineFixture fixture;
+    core::Engine& engine = fixture.engine();
+    test::TestXrRuntime runtime;
+    runtime.grant(Session::Mode::ImmersiveAr);
+    add(engine, runtime);
+    test::TestXrExtension extension;
+    const HaylenHandle added = engine.getClient<ExtensionsClient>().add(extension.getClient(), 0);
+    std::vector<Xr::PlaneChanged> planes;
+    std::vector<Xr::HandChanged> hands;
+    const core::ScopedConnection heardPlanes(engine.getEvents().on<Xr::PlaneChanged>([&planes](const Xr::PlaneChanged& changed, core::EventBus::Event&) { planes.push_back(changed); }));
+    const core::ScopedConnection heardHands(engine.getEvents().on<Xr::HandChanged>([&hands](const Xr::HandChanged& changed, core::EventBus::Event&) { hands.push_back(changed); }));
+
+    request(engine, {.mode = Session::Mode::ImmersiveAr, .optional = {"anchors", "hand-tracking"}});
+    ASSERT_TRUE(runtime.request.has_value());
+    EXPECT_EQ(runtime.request->required, (std::vector<std::string>{"plane-detection"}));
+    EXPECT_EQ(runtime.request->optional, (std::vector<std::string>{"anchors", "hand-tracking"}));
+    EXPECT_EQ(extension.starts, 1);
+    EXPECT_EQ(extension.native, test::TestXrRuntime::kNativeSession);
+
+    test::TestXrRuntime::Session* provided = runtime.getSession();
+    ASSERT_NE(provided, nullptr);
+    provided->report(Session::State::Focused);
+    ASSERT_TRUE(opening.has_value());
+    ASSERT_NE(opening->session, nullptr);
+    const std::shared_ptr<Session> session = opening->session;
+    EXPECT_EQ(session->getFeatures().size(), 3U);
+    fixture.frames(2);
+    EXPECT_EQ(extension.updates, 2);
+    EXPECT_FALSE(session->getHands()[0].tracked);
+    ASSERT_TRUE(session->getHands()[1].tracked);
+    EXPECT_FLOAT_EQ(session->getHands()[1].pinch, 0.5F);
+    EXPECT_FLOAT_EQ(session->getHands()[1].getJoint(Hand::Joint::LittleTip).location.pose.position.x, 0.25F);
+    ASSERT_EQ(session->getPlanes().size(), 1U);
+    EXPECT_EQ(session->getPlanes()[0].label, "floor");
+    EXPECT_EQ(session->getPlanes()[0].polygon.size(), 4U);
+    ASSERT_EQ(session->getSceneMeshes().size(), 1U);
+    EXPECT_EQ(session->getSceneMeshes()[0].revision, 2U);
+    ASSERT_EQ(session->getAnchors().size(), 1U);
+    EXPECT_EQ(session->getAnchors()[0]->getPersistentId(), "kitchen");
+    EXPECT_FALSE(session->getAnchors()[0]->isAddedByApp());
+    EXPECT_THROW(session->getAnchors()[0]->remove(), std::logic_error);
+    ASSERT_EQ(planes.size(), 1U);
+    EXPECT_EQ(planes[0].change, Session::Change::Added);
+    ASSERT_EQ(hands.size(), 1U);
+    EXPECT_EQ(hands[0].handedness, Session::Handedness::Right);
+    EXPECT_TRUE(hands[0].tracked);
+
+    engine.getClient<ExtensionsClient>().remove(added);
+    EXPECT_EQ(extension.stops, 1);
+    EXPECT_FALSE(session->getHands()[1].tracked);
+    EXPECT_TRUE(session->getPlanes().empty());
+    EXPECT_TRUE(session->getSceneMeshes().empty());
+    EXPECT_TRUE(session->getAnchors().empty());
+    fixture.frames(1);
+    EXPECT_EQ(extension.updates, 2);
+    ASSERT_EQ(planes.size(), 2U);
+    EXPECT_EQ(planes[1].change, Session::Change::Removed);
+    ASSERT_EQ(hands.size(), 2U);
+    EXPECT_FALSE(hands[1].tracked);
+}
+
+// An extension that fails a frame leaves the session with what it published, and the app sees its failure as an error of the engine.
+TEST_F(XrTest, TakesOutAnExtensionThatFailsAFrameAndReportsWhy) {
+    test::EngineFixture fixture;
+    core::Engine& engine = fixture.engine();
+    test::TestXrRuntime runtime;
+    runtime.grant(Session::Mode::ImmersiveVr);
+    add(engine, runtime);
+    test::TestXrExtension extension;
+    (void)engine.getClient<ExtensionsClient>().add(extension.getClient(), 0);
+    request(engine, {.mode = Session::Mode::ImmersiveVr});
+    test::TestXrRuntime::Session* provided = runtime.getSession();
+    ASSERT_NE(provided, nullptr);
+    provided->report(Session::State::Focused);
+    ASSERT_TRUE(opening.has_value());
+    ASSERT_NE(opening->session, nullptr);
+    fixture.frames(1);
+    ASSERT_EQ(opening->session->getPlanes().size(), 1U);
+
+    extension.failure = "The camera of the headset is off.";
+    fixture.frames(1);
+    EXPECT_EQ(extension.stops, 1);
+    EXPECT_TRUE(opening->session->getPlanes().empty());
+    const core::AppError* error = engine.getError();
+    ASSERT_NE(error, nullptr);
+    EXPECT_NE(error->getMessage().find("The extension \"test\" of XR failed a frame"), std::string::npos);
+    EXPECT_NE(error->getMessage().find("The camera of the headset is off."), std::string::npos);
+}
+
+// The anchors of the app follow the runtime where it tracks anchors and stay where the app put them elsewhere, and the device mixes the views with the world in the mode that the app picks of those it offers.
+TEST_F(XrTest, KeepsTheAnchorsOfTheAppAndTheBlendModeOfTheDevice) {
+    test::EngineFixture fixture;
+    core::Engine& engine = fixture.engine();
+    test::TestXrRuntime runtime;
+    runtime.grant(Session::Mode::ImmersiveAr);
+    add(engine, runtime);
+    request(engine, {.mode = Session::Mode::ImmersiveAr});
+    test::TestXrRuntime::Session* provided = runtime.getSession();
+    ASSERT_NE(provided, nullptr);
+    provided->report(Session::State::Focused);
+    ASSERT_TRUE(opening.has_value());
+    ASSERT_NE(opening->session, nullptr);
+    const std::shared_ptr<Session> session = opening->session;
+    EXPECT_EQ(session->getBlendModes().size(), 3U);
+    session->setBlendMode(Session::BlendMode::AlphaBlend);
+    EXPECT_EQ(session->getBlendMode(), Session::BlendMode::AlphaBlend);
+    fixture.frames(1);
+
+    const Session::Pose pose{.position = math::Vec3{0.0F, 1.0F, -2.0F}, .orientation = math::Quat::identity()};
+    const std::shared_ptr<Anchor> kept = session->addAnchor(pose, {});
+    runtime.tracksAnchors = true;
+    core::LifetimeSource holder;
+    const std::shared_ptr<Anchor> followed = session->addAnchor(pose, holder.getLifetime());
+    EXPECT_TRUE(kept->isAddedByApp());
+    EXPECT_NE(kept->getId(), followed->getId());
+    ASSERT_EQ(provided->getAnchors().size(), 1U);
+    fixture.frames(1);
+    EXPECT_FLOAT_EQ(kept->getLocation().pose.position.y, 1.0F);
+    EXPECT_FLOAT_EQ(followed->getLocation().pose.position.y, 1.01F);
+    EXPECT_EQ(session->getAnchors().size(), 2U);
+
+    kept->remove();
+    EXPECT_TRUE(kept->isRemoved());
+    EXPECT_EQ(provided->getAnchors().size(), 1U);
+    const std::shared_ptr<Anchor> owned = followed;
+    holder.end();
+    fixture.frames(1);
+    EXPECT_TRUE(owned->isRemoved());
+    EXPECT_TRUE(provided->getAnchors().empty());
+    EXPECT_TRUE(session->getAnchors().empty());
 }
 
 // The app lowers the size of the views and sets their foveation through the runtime, and the frames that show late count the periods of the frame rate that they missed.

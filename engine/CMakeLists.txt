@@ -390,6 +390,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/graphics/WaterWaves3D.cpp
   src/3d/graphics/Wind3D.cpp
   src/3d/graphics/XrControllers3D.cpp
+  src/3d/graphics/XrHands3D.cpp
   src/3d/navigation/AreaFilter.cpp
   src/3d/navigation/Crowd3D.cpp
   src/3d/navigation/CrowdState.cpp
@@ -1366,6 +1367,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/Widgets.cpp
   src/viewport/ViewportPlugin.cpp
   src/viewport/ViewportService.cpp
+  src/xr/Anchor.cpp
+  src/xr/Extensions.cpp
   src/xr/InlineRuntime.cpp
   src/xr/InlineSession.cpp
   src/xr/InputDevice.cpp
@@ -1375,6 +1378,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/xr/Session.cpp
   src/xr/SimulatorRuntime.cpp
   src/xr/SimulatorSession.cpp
+  src/xr/TrackingSource.cpp
   src/xr/WindowSessionStates.cpp
   src/xr/Xr.cpp
   src/xr/XrPlugin.cpp

@@ -16,11 +16,13 @@
 #include <utility>
 
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/xr/Hand.hpp"
 #include "runtime/web/xr/Runtime.hpp"
 
 // clang-format off
@@ -160,6 +162,35 @@ EM_JS(int, haylen_js_xr_pulse, (double id, double input, double strength, double
     return Module.haylenRuntime.page.xr.pulse(id, input, strength, milliseconds);
 });
 
+// What the session tracks takes two calls, one that gathers the records and tells their size and one that copies them into the memory of the engine.
+EM_JS(int, haylen_js_xr_tracking_size, (double id), {
+    return Module.haylenRuntime.page.xr.trackingSize(id);
+});
+
+EM_JS(void, haylen_js_xr_tracking_read, (double id, double* values, int count), {
+    Module.haylenRuntime.page.xr.readTracking(id, HEAPF64.subarray(values >> 3, (values >> 3) + count));
+});
+
+EM_JS(char*, haylen_js_xr_tracking_label, (double id, int index), {
+    return stringToNewUTF8(Module.haylenRuntime.page.xr.label(id, index));
+});
+
+EM_JS(double, haylen_js_xr_add_anchor, (double id, const float* values), {
+    return Module.haylenRuntime.page.xr.addAnchor(id, HEAPF32.subarray(values >> 2, (values >> 2) + 7));
+});
+
+EM_JS(int, haylen_js_xr_remove_anchor, (double id, double anchor), {
+    return Module.haylenRuntime.page.xr.removeAnchor(id, anchor);
+});
+
+EM_JS(char*, haylen_js_xr_features, (double id), {
+    return stringToNewUTF8(Module.haylenRuntime.page.xr.enabledFeatures(id));
+});
+
+EM_JS(char*, haylen_js_xr_blend_mode, (double id), {
+    return stringToNewUTF8(Module.haylenRuntime.page.xr.blendMode(id));
+});
+
 EM_JS(void, haylen_js_xr_end, (double id), {
     Module.haylenRuntime.page.xr.end(id);
 });
@@ -171,7 +202,7 @@ EM_JS(void, haylen_js_xr_release, (double id), {
 
 namespace haylen::platform::web::xr {
 
-Session::Session(Runtime& owner, std::uint64_t value, core::ContractCallback callback) : runtime(owner), id(value), events(std::move(callback)) {}
+Session::Session(Runtime& owner, std::uint64_t value, core::ContractCallback callback, haylen::xr::TrackingClient published) : runtime(owner), id(value), events(std::move(callback)), tracking(published) {}
 
 // A session that shows nothing, hidden or before its first animation frame, plays the frame of the engine without views.
 haylen::xr::SessionClient::Frame Session::beginFrame() {
@@ -181,7 +212,194 @@ haylen::xr::SessionClient::Frame Session::beginFrame() {
     const double time = haylen_js_xr_time(static_cast<double>(id)) / 1000.0;
     const int inputs = haylen_js_xr_inputs(static_cast<double>(id), inputValues.data(), static_cast<int>(kMaxInputs));
     inputCount = inputs > 0 ? static_cast<std::uint32_t>(inputs) : 0;
+    publishTracking();
     return {.displayTime = time, .shouldRender = viewCount > 0, .viewCount = viewCount};
+}
+
+// The records hold only what the browser tracks in this frame, so a frame outside an animation frame of the session publishes nothing and keeps what came before.
+void Session::publishTracking() {
+    const int size = haylen_js_xr_tracking_size(static_cast<double>(id));
+    if (size <= 0) {
+        return;
+    }
+
+    trackingValues.resize(static_cast<std::size_t>(size));
+    haylen_js_xr_tracking_read(static_cast<double>(id), trackingValues.data(), size);
+    std::size_t at = 0;
+    while (at < trackingValues.size()) {
+        const double kind = trackingValues[at];
+        const double number = *readNumbers(at + 1, 1);
+        if (kind == kHandRecord) {
+            at = publishHand(at + 1);
+        } else if (kind == kPlaneRecord) {
+            at = publishPlane(at + 1);
+        } else if (kind == kMeshRecord) {
+            at = publishMesh(at + 1);
+        } else if (kind == kAnchorRecord) {
+            const haylen::xr::SessionClient::Location location = readLocation(readNumbers(at + 2, kLocationNumbers));
+            tracking.setAnchor({.id = static_cast<std::uint64_t>(number), .location = location});
+            at += 2 + kLocationNumbers;
+        } else if (kind == kHandLostRecord) {
+            tracking.removeHand(number == 1.0 ? haylen::xr::SessionClient::Handedness::Left : haylen::xr::SessionClient::Handedness::Right);
+            at += 2;
+        } else if (kind == kPlaneLostRecord) {
+            tracking.removePlane(static_cast<std::uint64_t>(number));
+            at += 2;
+        } else if (kind == kMeshLostRecord) {
+            tracking.removeMesh(static_cast<std::uint64_t>(number));
+            at += 2;
+        } else if (kind == kAnchorLostRecord) {
+            tracking.removeAnchor(static_cast<std::uint64_t>(number));
+            at += 2;
+        } else {
+            throw core::ContractError(HAYLEN_RESULT_FAILED, "The page wrote a record of what WebXR tracks that this version of Haylen does not know.");
+        }
+    }
+}
+
+// A hand holds its side, its pinch, the location of its aim and the location and radius of each of its joints, the palm first.
+std::size_t Session::publishHand(std::size_t at) {
+    constexpr std::size_t kJointNumbers = kLocationNumbers + 1;
+    const double* hand = readNumbers(at, 2 + kLocationNumbers + haylen::xr::Hand::kJoints * kJointNumbers);
+    const auto handedness = hand[0] == 1.0 ? haylen::xr::SessionClient::Handedness::Left : haylen::xr::SessionClient::Handedness::Right;
+    joints.resize(haylen::xr::Hand::kJoints);
+    for (std::size_t index = 0; index < joints.size(); ++index) {
+        const double* joint = hand + 2 + kLocationNumbers + index * kJointNumbers;
+        joints[index] = haylen::xr::TrackingClient::Joint::toC({.location = readLocation(joint), .radius = static_cast<float>(joint[kLocationNumbers])});
+    }
+
+    tracking.setHand({.handedness = handedness, .pinch = static_cast<float>(hand[1]), .aim = readLocation(hand + 2)}, joints);
+    return at + 2 + kLocationNumbers + haylen::xr::Hand::kJoints * kJointNumbers;
+}
+
+// A plane holds its number, its location, its alignment, its label and its outline in the x and z of its pose.
+std::size_t Session::publishPlane(std::size_t at) {
+    const double* plane = readNumbers(at, 4 + kLocationNumbers);
+    const auto count = static_cast<std::size_t>(plane[3 + kLocationNumbers]);
+    const double* points = readNumbers(at + 4 + kLocationNumbers, count * 2);
+    polygon.resize(count);
+    for (std::size_t index = 0; index < count; ++index) {
+        polygon[index] = core::ContractValues::toC(math::Vec2{static_cast<float>(points[index * 2]), static_cast<float>(points[(index * 2) + 1])});
+    }
+
+    const std::array alignments{haylen::xr::TrackingClient::PlaneAlignment::Horizontal, haylen::xr::TrackingClient::PlaneAlignment::Vertical, haylen::xr::TrackingClient::PlaneAlignment::Arbitrary};
+    const auto alignment = alignments[std::min(static_cast<std::size_t>(plane[1 + kLocationNumbers]), alignments.size() - 1)];
+    const std::string label = readLabel(plane[2 + kLocationNumbers]);
+    tracking.setPlane({.id = static_cast<std::uint64_t>(plane[0]), .pose = readLocation(plane + 1).pose, .alignment = alignment, .label = label}, polygon);
+    return at + 4 + kLocationNumbers + count * 2;
+}
+
+// A mesh holds its number, its location, its label, the counts of its vertices and indices, and then them.
+std::size_t Session::publishMesh(std::size_t at) {
+    const double* mesh = readNumbers(at, 4 + kLocationNumbers);
+    const auto vertexCount = static_cast<std::size_t>(mesh[2 + kLocationNumbers]);
+    const auto indexCount = static_cast<std::size_t>(mesh[3 + kLocationNumbers]);
+    const double* data = readNumbers(at + 4 + kLocationNumbers, (vertexCount * 3) + indexCount);
+    vertices.resize(vertexCount);
+    for (std::size_t index = 0; index < vertexCount; ++index) {
+        vertices[index] = core::ContractValues::toC(math::Vec3{static_cast<float>(data[index * 3]), static_cast<float>(data[(index * 3) + 1]), static_cast<float>(data[(index * 3) + 2])});
+    }
+
+    indices.resize(indexCount);
+    for (std::size_t index = 0; index < indexCount; ++index) {
+        indices[index] = static_cast<std::uint32_t>(data[(vertexCount * 3) + index]);
+    }
+
+    const std::string label = readLabel(mesh[1 + kLocationNumbers]);
+    tracking.setMesh({.id = static_cast<std::uint64_t>(mesh[0]), .pose = readLocation(mesh + 1).pose, .label = label}, vertices, indices);
+    return at + 4 + kLocationNumbers + (vertexCount * 3) + indexCount;
+}
+
+std::string Session::readLabel(double index) const {
+    if (index < 0.0) {
+        return {};
+    }
+
+    const std::unique_ptr<char, decltype(&std::free)> text(haylen_js_xr_tracking_label(static_cast<double>(id), static_cast<int>(index)), &std::free);
+    return text.get();
+}
+
+// A record that runs past the numbers that the page wrote is damaged, which this version of Haylen did not write.
+const double* Session::readNumbers(std::size_t at, std::size_t count) const {
+    if (at + count > trackingValues.size()) {
+        throw core::ContractError(HAYLEN_RESULT_FAILED, "The page wrote a damaged record of what WebXR tracks.");
+    }
+
+    return trackingValues.data() + at;
+}
+
+// The browser tells the features of a session once it started, which no longer change.
+std::uint32_t Session::getFeatureCount() noexcept {
+    if (!featuresRead && state != haylen::xr::SessionClient::State::Idle) {
+        const std::unique_ptr<char, decltype(&std::free)> text(haylen_js_xr_features(static_cast<double>(id)), &std::free);
+        const std::string_view line(text.get());
+        for (std::size_t start = 0; start < line.size();) {
+            const std::size_t comma = std::min(line.find(',', start), line.size());
+            features.emplace_back(line.substr(start, comma - start));
+            start = comma + 1;
+        }
+
+        featuresRead = true;
+    }
+
+    return static_cast<std::uint32_t>(features.size());
+}
+
+std::string_view Session::getFeature(std::uint32_t index) {
+    if (index >= getFeatureCount()) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The session of WebXR has no feature " + std::to_string(index) + ".");
+    }
+
+    return features[index];
+}
+
+haylen::xr::SessionClient::BlendMode Session::getOfferedBlendMode(std::uint32_t index) {
+    if (index > 0) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The device of a session of WebXR offers one blend mode, the one that the browser picks.");
+    }
+
+    return getBlendMode();
+}
+
+haylen::xr::SessionClient::BlendMode Session::getBlendMode() noexcept {
+    const std::unique_ptr<char, decltype(&std::free)> text(haylen_js_xr_blend_mode(static_cast<double>(id)), &std::free);
+    const std::string_view name(text.get());
+    if (name == "additive") {
+        return haylen::xr::SessionClient::BlendMode::Additive;
+    }
+
+    return name == "alpha-blend" ? haylen::xr::SessionClient::BlendMode::AlphaBlend : haylen::xr::SessionClient::BlendMode::Opaque;
+}
+
+void Session::setBlendMode(haylen::xr::SessionClient::BlendMode mode) {
+    if (mode != getBlendMode()) {
+        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "WebXR mixes the views with the world in the one blend mode of the device, which the browser picks.");
+    }
+}
+
+// The browser makes the anchor a moment later, and until then the engine keeps it where the app put it.
+std::uint64_t Session::addAnchor(const haylen::xr::SessionClient::Pose& pose) {
+    const std::array<float, 7> numbers{pose.position.x, pose.position.y, pose.position.z, pose.orientation.x, pose.orientation.y, pose.orientation.z, pose.orientation.w};
+    const double key = haylen_js_xr_add_anchor(static_cast<double>(id), numbers.data());
+    if (key == 0.0) {
+        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The session of WebXR has no feature \"anchors\", so the engine keeps its anchors where the app put them. Name \"anchors\" among the optional features of the session.");
+    }
+
+    if (key < 0.0) {
+        throw core::ContractError(HAYLEN_RESULT_FAILED, "The browser makes anchors of WebXR only inside a frame of the session.");
+    }
+
+    return static_cast<std::uint64_t>(key);
+}
+
+void Session::removeAnchor(std::uint64_t anchor) {
+    if (haylen_js_xr_remove_anchor(static_cast<double>(id), static_cast<double>(anchor)) == 0) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The session of WebXR has no anchor " + std::to_string(anchor) + ".");
+    }
+}
+
+std::uint64_t Session::getNative(std::string_view) {
+    throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, "The session of WebXR lives on the page, so it has no handles in the engine. The web module of a plugin reaches it through \"context.xr\".");
 }
 
 haylen::xr::SessionClient::View Session::getView(std::uint32_t index) {

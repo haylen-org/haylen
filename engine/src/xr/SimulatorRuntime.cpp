@@ -26,7 +26,7 @@ void SimulatorRuntime::getSupport(RuntimeClient::Mode mode, HaylenCallback done)
     answer.invoke(RuntimeClient::Support::toC({.state = RuntimeClient::SupportState::Unsupported, .reason = reason}).header);
 }
 
-SessionClient SimulatorRuntime::open(const RuntimeClient::Request& request, HaylenCallback events) {
+SessionClient SimulatorRuntime::open(const RuntimeClient::Request& request, HaylenCallback events, TrackingClient) {
     core::ContractCallback holder(events);
     if (request.mode != RuntimeClient::Mode::ImmersiveVr) {
         throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The runtime \"simulator\" runs only \"immersiveVr\".");

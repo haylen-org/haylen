@@ -6,8 +6,10 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <string>
 #include <vector>
 
+#include "haylen/core/EnumNames.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
@@ -17,6 +19,7 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "runtime/Owners.hpp"
+#include "xr/AnchorBinding.hpp"
 #include "xr/LayerBinding.hpp"
 
 namespace haylen::lua::xr {
@@ -244,13 +247,162 @@ int SessionBinding::layers(lua_State* L) {
     return 1;
 }
 
+int SessionBinding::features(lua_State* L) {
+    const std::vector<std::string> names = lua::Userdata::check<haylen::xr::Session>(L, 1).getFeatures();
+    lua::Stack::push(L, names);
+    return 1;
+}
+
+int SessionBinding::blendModes(lua_State* L) {
+    const std::vector<haylen::xr::Session::BlendMode> modes = lua::Userdata::check<haylen::xr::Session>(L, 1).getBlendModes();
+    lua::Stack::push(L, modes);
+    return 1;
+}
+
+int SessionBinding::blendMode(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<haylen::xr::Session>(L, 1).getBlendMode());
+    return 1;
+}
+
+int SessionBinding::setBlendMode(lua_State* L) {
+    lua::Userdata::check<haylen::xr::Session>(L, 1).setBlendMode(lua::Stack::read<haylen::xr::Session::BlendMode>(L, 3));
+    return 0;
+}
+
+// A hand is `{handedness, tracked, pinch, aim, joints}`, where `aim` is `{tracked, position, orientation}` and `joints` holds each joint of the hand skeleton by its name as `{tracked, position, orientation, radius}`.
+void SessionBinding::pushHand(lua_State* L, const haylen::xr::Hand& hand) {
+    lua_createtable(L, 0, 5);
+    lua::Stack::push(L, hand.handedness);
+    lua_setfield(L, -2, "handedness");
+    lua::Stack::push(L, hand.tracked);
+    lua_setfield(L, -2, "tracked");
+    lua::Stack::push(L, hand.pinch);
+    lua_setfield(L, -2, "pinch");
+    pushLocation(L, hand.aim);
+    lua_setfield(L, -2, "aim");
+
+    lua_createtable(L, 0, static_cast<int>(haylen::xr::Hand::kJoints));
+    for (std::size_t index = 0; index < haylen::xr::Hand::kJoints; ++index) {
+        const haylen::xr::TrackingClient::Joint& joint = hand.joints[index];
+        lua::Stack::push(L, haylen::core::EnumNames<haylen::xr::Hand::Joint>::name(static_cast<haylen::xr::Hand::Joint>(index)));
+        pushLocation(L, joint.location);
+        lua::Stack::push(L, joint.radius);
+        lua_setfield(L, -2, "radius");
+        lua_rawset(L, -3);
+    }
+
+    lua_setfield(L, -2, "joints");
+}
+
+// Answers the left hand and then the right hand, each untracked while no runtime or extension follows it.
+int SessionBinding::hands(lua_State* L) {
+    const std::span<const haylen::xr::Hand> all = lua::Userdata::check<haylen::xr::Session>(L, 1).getHands();
+    lua_createtable(L, static_cast<int>(all.size()), 0);
+    for (std::size_t index = 0; index < all.size(); ++index) {
+        pushHand(L, all[index]);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    return 1;
+}
+
+// Each plane is `{id, position, orientation, alignment, label, polygon}`, whose `polygon` is a list of `Vec2` in the `x` and `z` of its pose.
+int SessionBinding::planes(lua_State* L) {
+    const std::span<const haylen::xr::Plane> all = lua::Userdata::check<haylen::xr::Session>(L, 1).getPlanes();
+    lua_createtable(L, static_cast<int>(all.size()), 0);
+    for (std::size_t index = 0; index < all.size(); ++index) {
+        const haylen::xr::Plane& plane = all[index];
+        lua_createtable(L, 0, 6);
+        lua::Stack::push(L, plane.id);
+        lua_setfield(L, -2, "id");
+        pushPose(L, plane.pose);
+        lua::Stack::push(L, plane.alignment);
+        lua_setfield(L, -2, "alignment");
+        lua::Stack::push(L, plane.label);
+        lua_setfield(L, -2, "label");
+        lua::Stack::push(L, plane.polygon);
+        lua_setfield(L, -2, "polygon");
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    return 1;
+}
+
+// Each mesh is `{id, revision, position, orientation, label, positions, indices}`, whose `positions` hold three numbers for each vertex and whose `indices` count the vertices from 1, as the meshes of `haylen.graphics3d` take them.
+int SessionBinding::sceneMeshes(lua_State* L) {
+    const std::span<const haylen::xr::SceneMesh> all = lua::Userdata::check<haylen::xr::Session>(L, 1).getSceneMeshes();
+    lua_createtable(L, static_cast<int>(all.size()), 0);
+    for (std::size_t index = 0; index < all.size(); ++index) {
+        const haylen::xr::SceneMesh& mesh = all[index];
+        lua_createtable(L, 0, 7);
+        lua::Stack::push(L, mesh.id);
+        lua_setfield(L, -2, "id");
+        lua::Stack::push(L, mesh.revision);
+        lua_setfield(L, -2, "revision");
+        pushPose(L, mesh.pose);
+        lua::Stack::push(L, mesh.label);
+        lua_setfield(L, -2, "label");
+
+        lua_createtable(L, static_cast<int>(mesh.vertices.size() * 3), 0);
+        lua_Integer slot = 1;
+        for (const haylen::math::Vec3& vertex : mesh.vertices) {
+            lua_pushnumber(L, vertex.x);
+            lua_rawseti(L, -2, slot++);
+            lua_pushnumber(L, vertex.y);
+            lua_rawseti(L, -2, slot++);
+            lua_pushnumber(L, vertex.z);
+            lua_rawseti(L, -2, slot++);
+        }
+
+        lua_setfield(L, -2, "positions");
+
+        lua_createtable(L, static_cast<int>(mesh.indices.size()), 0);
+        for (std::size_t corner = 0; corner < mesh.indices.size(); ++corner) {
+            lua_pushinteger(L, static_cast<lua_Integer>(mesh.indices[corner]) + 1);
+            lua_rawseti(L, -2, static_cast<lua_Integer>(corner + 1));
+        }
+
+        lua_setfield(L, -2, "indices");
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    return 1;
+}
+
+int SessionBinding::anchors(lua_State* L) {
+    const std::span<const std::shared_ptr<haylen::xr::Anchor>> all = lua::Userdata::check<haylen::xr::Session>(L, 1).getAnchors();
+    lua_createtable(L, static_cast<int>(all.size()), 0);
+    for (std::size_t index = 0; index < all.size(); ++index) {
+        lua::Userdata::emplace<haylen::xr::Anchor>(L, all[index]);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    return 1;
+}
+
+// The anchor belongs to the owner of the options, or to the default owner, and ends with it.
+int SessionBinding::addAnchor(lua_State* L) {
+    haylen::xr::Session& session = lua::Userdata::check<haylen::xr::Session>(L, 1);
+    const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kAnchorOptions, kOwnerOptions});
+    haylen::xr::Session::Pose pose{};
+    if (fields) {
+        fields->read("position", pose.position);
+        fields->read("orientation", pose.orientation);
+    }
+
+    const int owner = lua::Owners::pushOwner(L, fields);
+    const haylen::core::Lifetime lifetime = owner != 0 ? lua::Owners::getLifetime(L, owner) : haylen::core::Lifetime{};
+    lua::Userdata::emplace<haylen::xr::Anchor>(L, session.addAnchor(pose, lifetime));
+    return 1;
+}
+
 int SessionBinding::close(lua_State* L) {
     lua::Userdata::check<haylen::xr::Session>(L, 1).close();
     return 0;
 }
 
 void SessionBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::xr::Session>(L).property("mode", &mode).property("space", &space).property("state", &state).property("runtime", &runtime).property("running", &running).property("displayTime", &displayTime).property("shown", &shown).property("views", &views).property("frameRate", &frameRate).property("frameRates", &frameRates).property("layers", &layers).property("inputSources", &inputSources).property("viewer", &viewer).property("bounds", &bounds).property("foveation", &foveation, &lua::Binding::native<&setFoveation>).function("locate", &lua::Binding::native<&locate>).function("boundsDistance", &lua::Binding::native<&boundsDistance>).function("requestFrameRate", &lua::Binding::native<&requestFrameRate>).function("requestViewScale", &lua::Binding::native<&requestViewScale>).function("stats", &lua::Binding::native<&stats>).function("addLayer", &lua::Binding::native<&addLayer>).function("close", &lua::Binding::native<&close>).meta("__eq", &lua::Userdata::equal<haylen::xr::Session>).install();
+    lua::ClassBuilder<haylen::xr::Session>(L).property("mode", &mode).property("space", &space).property("state", &state).property("runtime", &runtime).property("running", &running).property("displayTime", &displayTime).property("shown", &shown).property("views", &views).property("frameRate", &frameRate).property("frameRates", &frameRates).property("layers", &layers).property("inputSources", &inputSources).property("viewer", &viewer).property("bounds", &bounds).property("foveation", &foveation, &lua::Binding::native<&setFoveation>).property("features", &features).property("blendModes", &blendModes).property("blendMode", &blendMode, &lua::Binding::native<&setBlendMode>).property("hands", &hands).property("planes", &planes).property("sceneMeshes", &sceneMeshes).property("anchors", &anchors).function("locate", &lua::Binding::native<&locate>).function("boundsDistance", &lua::Binding::native<&boundsDistance>).function("requestFrameRate", &lua::Binding::native<&requestFrameRate>).function("requestViewScale", &lua::Binding::native<&requestViewScale>).function("stats", &lua::Binding::native<&stats>).function("addLayer", &lua::Binding::native<&addLayer>).function("addAnchor", &lua::Binding::native<&addAnchor>).function("close", &lua::Binding::native<&close>).meta("__eq", &lua::Userdata::equal<haylen::xr::Session>).install();
 }
 
 } // namespace haylen::lua::xr
