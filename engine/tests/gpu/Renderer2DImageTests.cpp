@@ -15,6 +15,7 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -55,6 +56,7 @@
 #include "haylen/text/FontLibrary.hpp"
 #include "haylen/text/Layout.hpp"
 #include "haylen/text/Style.hpp"
+#include "haylen/text/TrueTypeFont.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
@@ -322,6 +324,43 @@ TEST_P(GpuRenderer2DTest, DrawsText) {
         renderer.drawText(*engine.getService<text::FontLibrary>().getDefaultFont(), "Every API\ndraws alike", {8.0F, 52.0F}, {.size = 16.0F, .outlineWidth = 1.5F, .outlineColor = math::Color::black(), .shadowOffset = {2.0F, 2.0F}, .shadowColor = math::Color{0.0F, 0.0F, 0.0F, 0.5F}});
     });
     // clang-format on
+}
+
+// A font places each glyph in its atlas the first time a text uses it, so where the glyphs of a text sit depends on what the font drew before. The same text draws the same pixels from a font that draws it first and from a font whose atlas holds other glyphs before them, plain, outlined and turned.
+TEST_P(GpuRenderer2DTest, DrawsTheSameTextWhereverItsGlyphsSitInTheAtlas) {
+    const std::span<const std::uint8_t> data = core::EmbeddedFiles::getDefaultFont();
+    graphics::Device& graphics = fixture->engine().getGraphics();
+    text::TrueTypeFont fresh(graphics, std::vector<std::uint8_t>(data.begin(), data.end()));
+    text::TrueTypeFont used(graphics, std::vector<std::uint8_t>(data.begin(), data.end()));
+    (void)used.layout("Jumpy wizards quickly vex the bold fox 0123456789", {.size = 24.0F});
+
+    const std::string_view content = "Haylen draws";
+    const text::Style plain{.size = 21.0F, .color = math::Color::white()};
+    const text::Style outlined{.size = 17.0F, .color = math::Color::fromHex(0xF2AA4CFFU), .outlineWidth = 1.5F, .outlineColor = math::Color::black()};
+    const std::shared_ptr<const text::Layout> freshLayout = fresh.layout(content, plain);
+    const std::shared_ptr<const text::Layout> usedLayout = used.layout(content, plain);
+    ASSERT_FALSE(freshLayout->glyphs.empty());
+    ASSERT_EQ(freshLayout->glyphs.size(), usedLayout->glyphs.size());
+    EXPECT_NE(freshLayout->glyphs.front().source, usedLayout->glyphs.front().source);
+
+    std::optional<graphics::Image> fromFresh;
+    std::optional<graphics::Image> fromUsed;
+    for (const auto& [font, image] : {std::pair{&fresh, &fromFresh}, std::pair{&used, &fromUsed}}) {
+        // clang-format off
+        readScene("atlas placement", [font, content, &plain, &outlined](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
+            renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0x101820FFU)});
+            renderer.drawText(*font, content, {6.3F, 10.6F}, plain);
+            renderer.drawText(*font, content, {9.7F, 48.2F}, outlined);
+            renderer.pushTransform(math::Transform2D::compose({14.0F, 84.0F}, 0.21F, {1.0F, 1.0F}));
+            renderer.drawText(*font, content, {0.0F, 0.0F}, plain);
+            renderer.popTransform();
+        }, *image);
+        // clang-format on
+    }
+
+    ASSERT_TRUE(fromFresh.has_value() && fromUsed.has_value());
+    const test::ImageComparison::Result result = test::ImageComparison::compare(*fromFresh, *fromUsed, 0);
+    EXPECT_EQ(result.differing, 0) << "The pixels differ by up to " << result.largest << " 255ths.";
 }
 
 // A lit canvas with an ambient light, a point light whose occluder casts a shadow, and a colored spot light.

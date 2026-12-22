@@ -73,6 +73,10 @@ flat out vec4 haylen_shape_border;
 #endif
 flat out float haylen_output_premultiply;
 out vec2 haylen_output_point;
+#ifdef HAYLEN_TEXT
+// The corner of the quad of a glyph from 0 to 1, which depends only on where the quad lies, so the fragment stage finds the same spot of the glyph wherever its atlas holds it.
+out vec2 haylen_glyph_corner;
+#endif
 
 // Decodes a two's complement byte of the instance parameters.
 float haylen_signed_byte(float value) {
@@ -150,6 +154,7 @@ void haylen_vertex_main() {
     haylen_text_style = vec3(instance_parameters.x * 0.5, instance_parameters.y * 0.25, instance_parameters.w * 0.5);
     vec2 texel = corner;
     vec4 source = instance_uv;
+    haylen_glyph_corner = corner;
 #else
     float flags = floor(instance_parameters.x * 255.0 + 0.5);
     haylen_text_style = vec3(0.0);
@@ -215,6 +220,9 @@ flat in vec4 haylen_source;
 flat in vec4 haylen_data;
 #ifdef HAYLEN_BATCH
 flat in float haylen_texture_index;
+#endif
+#ifdef HAYLEN_TEXT
+in vec2 haylen_glyph_corner;
 #endif
 
 #ifdef HAYLEN_SHAPE
@@ -474,10 +482,31 @@ vec4 haylen_draw_sprite() {
     return haylen_tint(texel);
 }
 
-// The distance field of the glyph at a point, moved inside the texels of the source of the glyph. Glyphs join the atlas of the text programs while the app runs, so the atlas has a single level, which the lookups of a glyph read without the slopes that would pick one. The other programs read their texture like any lookup, and pass no texels.
+#ifdef HAYLEN_TEXT
+// The texels of the glyph of the draw in its atlas, its smallest corner in `xy` and its largest in `zw`. The instance carries the source in 16 bits for each side of the atlas, which lands within a small part of a texel of the glyph, so rounding gives back its whole texels.
+vec4 haylen_glyph_texels() {
+    return floor(haylen_source * haylen_texture_size().xyxy + 0.5);
+}
+
+// A point of the draw in texels from the corner of its glyph. The point of the draw itself comes from the corner of the quad and the whole size of the glyph alone, so it lands on the same spot of the glyph wherever the atlas holds it, and a point that a material moves away from it keeps the move in texels.
+vec2 haylen_glyph_point(vec2 point, vec4 texels) {
+    return haylen_glyph_corner * (texels.zw - texels.xy) + (point - uv) * haylen_texture_size();
+}
+#endif
+
+// The distance field of the glyph at a point. A text program reads it at a point in texels from the corner of the glyph, kept half a texel inside the glyph, and blends the four texels around the point itself, so the weights of the texels follow only from the point in the glyph, and one text draws the same pixels wherever its glyphs sit in the atlas and on every GPU, whose filtering rounds its weights its own way. The other programs read their texture like any lookup at the point, and pass the source of the draw as the texels of the glyph.
 float haylen_text_field(vec2 point, vec4 texels) {
 #ifdef HAYLEN_TEXT
-    return textureLod(sampler2D(sprite_texture, sprite_sampler), clamp(point, texels.xy, texels.zw), 0.0).r;
+    vec2 inside = clamp(point, vec2(0.5), texels.zw - texels.xy - 0.5) - 0.5;
+    vec2 cell = floor(inside);
+    vec2 share = inside - cell;
+    ivec2 first = ivec2(texels.xy + cell);
+    ivec2 second = min(first + 1, ivec2(texels.zw) - 1);
+    float top_left = texelFetch(sampler2D(sprite_texture, sprite_sampler), first, 0).r;
+    float top_right = texelFetch(sampler2D(sprite_texture, sprite_sampler), ivec2(second.x, first.y), 0).r;
+    float bottom_left = texelFetch(sampler2D(sprite_texture, sprite_sampler), ivec2(first.x, second.y), 0).r;
+    float bottom_right = texelFetch(sampler2D(sprite_texture, sprite_sampler), second, 0).r;
+    return mix(mix(top_left, top_right, share.x), mix(bottom_left, bottom_right, share.x), share.y);
 #else
     return haylen_texture(haylen_inside(point)).r;
 #endif
@@ -495,20 +524,22 @@ float haylen_text_smoothing(vec2 point, vec4 texels) {
 // A glyph of a text atlas, which stores a signed distance field whose edge is 0.5, filled with the draw color and outlined with the flash color. The text program of the engine compiles once more with `HAYLEN_TEXT_PLAIN` for the glyphs without an outline, a synthetic bold or softness, which most text is, since a modest GPU does the work of the outline and the softness for every glyph that a branch would skip. A synthetic bold spreads the glyph along its baseline by a share of its quad to each side, the union of the glyph moved left and moved right, so its strokes widen while the gaps above and below them, such as the one between the dot of an i and its stem, stay as open as the font draws them. The softness widens the edge into a blur for soft shadows and glows. With the smoothing of the edge on screen the outline and the softness shrink together to stop a sixteenth of the field short of 0, which the border of the quad of the glyph reaches, so a glyph never shows its quad at any size. The fill covers the outline in premultiplied colors, so each coverage counts once, and the result returns to straight colors.
 vec4 haylen_text(vec2 point) {
 #ifdef HAYLEN_TEXT
-    vec4 texels = haylen_source_texels();
+    vec4 texels = haylen_glyph_texels();
+    vec2 at = haylen_glyph_point(point, texels);
 #else
-    vec4 texels = vec4(0.0);
+    vec4 texels = haylen_source;
+    vec2 at = point;
 #endif
-    float distance = haylen_text_field(point, texels);
+    float distance = haylen_text_field(at, texels);
 #ifdef HAYLEN_TEXT_PLAIN
-    float smoothing = max(haylen_text_smoothing(point, texels) * 0.7, 0.0001);
+    float smoothing = max(haylen_text_smoothing(at, texels) * 0.7, 0.0001);
     return vec4(color.rgb, color.a * smoothstep(0.5 - smoothing, 0.5 + smoothing, distance));
 #else
     if (haylen_text_style.y > 0.0) {
-        vec2 spread = vec2(haylen_text_style.y * (haylen_source.z - haylen_source.x), 0.0);
-        distance = max(haylen_text_field(point - spread, texels), haylen_text_field(point + spread, texels));
+        vec2 spread = vec2(haylen_text_style.y * (texels.z - texels.x), 0.0);
+        distance = max(haylen_text_field(at - spread, texels), haylen_text_field(at + spread, texels));
     }
-    float smoothing = max(haylen_text_smoothing(point, texels) * 0.7, 0.0001);
+    float smoothing = max(haylen_text_smoothing(at, texels) * 0.7, 0.0001);
 
     // A glyph without a visible outline and without softness is its fill alone.
     if (haylen_flash.a <= 0.0 && haylen_text_style.z <= 0.0) {
