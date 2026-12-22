@@ -3,7 +3,6 @@
 #include <cstdint>
 
 #include "debug/PickRegistry.hpp"
-#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/2d/TypeConverter2D.hpp"
@@ -59,7 +58,7 @@ int SpriteBinding::setPartMask(lua_State* L) {
 
 int SpriteBinding::draw(lua_State* L) {
     const haylen::graphics2d::Sprite& sprite = lua::Userdata::check<haylen::graphics2d::Sprite>(L, 1);
-    haylen::graphics2d::Renderer2D& renderer = lua::Runtime::getEngine(L).getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
+    haylen::graphics2d::Renderer2D& renderer = lua::Runtime::getEngine(L).getService<haylen::graphics2d::Renderer2D>();
     renderer.draw(sprite);
     if (renderer.isPicking()) {
         offerPick(L, renderer, sprite);

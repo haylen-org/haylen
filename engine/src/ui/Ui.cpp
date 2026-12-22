@@ -12,7 +12,7 @@
 #include <utility>
 #include <vector>
 
-#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/audio/Audio.hpp"
 #include "haylen/core/Engine.hpp"
@@ -475,7 +475,7 @@ void Ui::publishNativeViews(core::Engine& engine) {
     const graphics::Viewport& viewport = engine.getService<graphics::Viewport>();
     const math::Vec2 origin = viewport.toFramebuffer(backend->toDesign({}));
     const math::Vec2 unit = viewport.toFramebuffer(backend->toDesign({1.0F, 1.0F}));
-    nativeViews->publish({.origin = origin, .scale = unit - origin}, engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer(), *backend);
+    nativeViews->publish({.origin = origin, .scale = unit - origin}, engine.getService<haylen::graphics2d::Renderer2D>(), *backend);
 }
 
 math::Rect2D Ui::toFramebuffer(const graphics::Viewport& viewport, const math::Rect2D& rect) const {
@@ -550,7 +550,7 @@ void Ui::renderUi(core::Engine& engine, const core::Plugin::StageContext& stage)
     const core::SceneView& view = *stage.view;
     ui::Backend& drawing = getBackend();
     if (view.effect && !view.current) {
-        drawing.renderPanes(engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer(), host.get());
+        drawing.renderPanes(engine.getService<haylen::graphics2d::Renderer2D>(), host.get());
         return;
     }
     if (!drawing.isFrameActive()) {
@@ -559,7 +559,7 @@ void Ui::renderUi(core::Engine& engine, const core::Plugin::StageContext& stage)
 
     if (!drawBegun) {
         drawBegun = true;
-        pixelReads->render(engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer(), engine.getGraphics());
+        pixelReads->render(engine.getService<haylen::graphics2d::Renderer2D>(), engine.getGraphics());
         drawing.noticeSafeArea(engine.getService<graphics::Viewport>());
         nativeViews->beginFrame();
         host->beginDraw();

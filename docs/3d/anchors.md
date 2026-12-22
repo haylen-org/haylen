@@ -98,7 +98,7 @@ The UI never depends on 3D. It offers the extension point `ui::GuiAnchor` (`hayl
 void Labels::start(haylen::core::Engine& engine, const std::shared_ptr<haylen::ui::Gui>& tag) {
     const haylen::graphics3d::Anchor3D::Options options{.offset = {0.0F, 1.8F, 0.0F}, .occlusion = haylen::graphics3d::Anchor3D::Occlusion::Fade};
     anchor = std::make_shared<haylen::graphics3d::Anchor3D>(camera, haylen::math::Vec3{0.0F, 0.0F, 0.0F}, options);
-    engine.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().addAnchor(anchor);
+    engine.getService<haylen::graphics3d::Renderer3D>().addAnchor(anchor);
     tag->setAnchor(anchor);
 }
 ```

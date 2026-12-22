@@ -10,7 +10,6 @@
 #include "3d/graphics/RenderWorld3DBinding.hpp"
 #include "3d/graphics/ViewEffect3DBinding.hpp"
 #include "3d/nodes/Nodes3DBinding.hpp"
-#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -86,7 +85,7 @@ int Anchor3DBinding::create(lua_State* L) {
     }
 
     const std::shared_ptr<Anchor3D> anchor = std::make_shared<Anchor3D>(camera, std::move(target), options);
-    lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().addAnchor(anchor);
+    lua::Runtime::getEngine(L).getService<haylen::graphics3d::Renderer3D>().addAnchor(anchor);
     lua::Userdata::emplace<Anchor3D>(L, anchor);
     const int created = lua_gettop(L);
     lua::Userdata::setField(L, created, "camera", 1);

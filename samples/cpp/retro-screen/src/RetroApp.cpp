@@ -2,10 +2,8 @@
 #include <string>
 
 #include "RetroScreen.hpp"
-#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
-#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshInstance3D.hpp"
@@ -80,13 +78,13 @@ class RetroApp final : public haylen::core::Application {
         }
 
         void render(haylen::core::Engine& engine) override {
-            engine.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().render(world, camera);
+            engine.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
         }
 
         void ui(haylen::core::Engine& engine) override {
             using haylen::math::Color;
             using haylen::math::Vec2;
-            haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
+            haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
             haylen::text::Font& font = *engine.getService<haylen::text::FontLibrary>().getDefaultFont();
             const haylen::math::Rect2D safe = engine.getService<haylen::graphics::Viewport>().getSafeRect();
             renderer.beginScreen();

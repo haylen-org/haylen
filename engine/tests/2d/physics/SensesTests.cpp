@@ -9,7 +9,6 @@
 
 #include "2d/physics/box2d/Backend2D.hpp"
 #include "haylen/2d/graphics/DebugDraw2D.hpp"
-#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/Hearing2D.hpp"
@@ -137,7 +136,7 @@ TEST_F(Senses2DTest, DrawsTheConeAndTheLinesToTheBodiesInView) {
 
     // clang-format off
     fixture.engine().getService<core::SceneManager>().push(std::make_shared<test::DrawingScene>([&sight](haylen::core::Engine& engine) {
-        graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
+        graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
         renderer.beginWorld(haylen::graphics2d::Camera{});
         graphics2d::DebugDraw2D drawing(renderer, *engine.getService<haylen::text::FontLibrary>().getDefaultFont(), {.layer = 10});
         sight.debugDraw(drawing.getClient());
@@ -146,7 +145,7 @@ TEST_F(Senses2DTest, DrawsTheConeAndTheLinesToTheBodiesInView) {
     // The line to the thief adds to what the cone draws.
     // clang-format off
     const auto drawn = [&fixture] {
-        const graphics2d::Renderer2D::Stats stats = fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats();
+        const graphics2d::Renderer2D::Stats stats = fixture.engine().getService<haylen::graphics2d::Renderer2D>().getStats();
         return stats.vertices + stats.instances;
     };
     // clang-format on

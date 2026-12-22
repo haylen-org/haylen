@@ -10,7 +10,6 @@
 #include <vector>
 
 #include "haylen/2d/graphics/Camera.hpp"
-#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
@@ -123,7 +122,7 @@ class DebugServicesTest : public ::testing::Test {
     void drawFrame() {
         // clang-format off
         fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([](core::Engine& engine) {
-            graphics2d::Renderer2D& renderer = engine.getService<graphics2d::Graphics2DPlugin>().getRenderer();
+            graphics2d::Renderer2D& renderer = engine.getService<graphics2d::Renderer2D>();
             const graphics2d::Camera camera;
             renderer.beginWorld(camera);
             renderer.drawCircle({10.0F, 10.0F}, 4.0F, math::Color::white());

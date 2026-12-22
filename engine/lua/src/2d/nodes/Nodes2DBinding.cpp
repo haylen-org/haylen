@@ -88,8 +88,9 @@ int Nodes2DBinding::add(lua_State* L) {
 // Draws into the open canvas and returns how many components it drew and left out. While a pick looks for its hit, the tree tells the inspector which Lua value its tags name.
 int Nodes2DBinding::treeDraw(lua_State* L) {
     NodeTree2D& tree = checkTree(L, 1);
-    haylen::graphics2d::Graphics2DPlugin& graphics = lua::Runtime::getEngine(L).getService<haylen::graphics2d::Graphics2DPlugin>();
-    if (graphics.getRenderer().isPickSearching()) {
+    haylen::core::Engine& engine = lua::Runtime::getEngine(L);
+    haylen::graphics2d::Graphics2DPlugin& graphics = engine.getService<haylen::graphics2d::Graphics2DPlugin>();
+    if (engine.getService<haylen::graphics2d::Renderer2D>().isPickSearching()) {
         lua::debug::PickRegistry::remember(L, 1, haylen::debug::Picking::ownerOf(&tree), &lua::Binding::native<&pickNode>);
     }
 

@@ -9,7 +9,6 @@
 
 #include "2d/graphics/StrokeBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
-#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/2d/TypeConverter2D.hpp"
@@ -105,7 +104,7 @@ int PathBinding::fill(lua_State* L) {
         // clang-format on
     }
 
-    lua::Runtime::getEngine(L).getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().fillPath(path, style, order, haylen::math::Transform2D::compose(position, rotation, scale));
+    lua::Runtime::getEngine(L).getService<haylen::graphics2d::Renderer2D>().fillPath(path, style, order, haylen::math::Transform2D::compose(position, rotation, scale));
     return 0;
 }
 
@@ -154,7 +153,7 @@ int PathBinding::stroke(lua_State* L) {
     }
 
     style.dashes = dashes;
-    lua::Runtime::getEngine(L).getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().strokePath(path, style, order, haylen::math::Transform2D::compose(position, rotation, scale));
+    lua::Runtime::getEngine(L).getService<haylen::graphics2d::Renderer2D>().strokePath(path, style, order, haylen::math::Transform2D::compose(position, rotation, scale));
     return 0;
 }
 

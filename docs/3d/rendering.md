@@ -1016,7 +1016,7 @@ The same material in C++ names its passes in its options:
 #include <memory>
 #include <utility>
 
-#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
+#include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/graphics/PostMaterial3D.hpp"
 
 using haylen::graphics3d::PostMaterial3D;
@@ -1025,7 +1025,7 @@ PostMaterial3D::Options options{.shader = shader, .stage = PostMaterial3D::Stage
 auto glow = std::make_shared<PostMaterial3D>(engine.getGraphics(), std::move(options));
 const std::array<float, 1> strength{0.6F};
 glow->set("strength", strength);
-engine.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().addPostEffect("glow", glow, getLifetime());
+engine.getService<haylen::graphics3d::Renderer3D>().addPostEffect("glow", glow, getLifetime());
 ```
 
 ### Masks of effects
@@ -1126,7 +1126,7 @@ A plugin writes an effect in C++ as a `graphics3d::ViewEffect3D`. It tells how i
 ```cpp
 #include "haylen/3d/graphics/Denoiser3D.hpp"
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
-#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
+#include "haylen/3d/graphics/Renderer3D.hpp"
 
 class Haze final : public haylen::graphics3d::ViewEffect3D {
   public:
@@ -1151,7 +1151,7 @@ class Haze final : public haylen::graphics3d::ViewEffect3D {
 };
 
 void HazePlugin::start(haylen::core::Engine& engine) {
-    haylen::graphics3d::Renderer3D& renderer = engine.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer();
+    haylen::graphics3d::Renderer3D& renderer = engine.getService<haylen::graphics3d::Renderer3D>();
     connection = renderer.addEffect("haze", std::make_shared<Haze>(engine.getGraphics()));
 }
 ```
@@ -1228,14 +1228,14 @@ The views of a frame skip what their cameras cannot see, sort their draws and ch
 
 ## From C++
 
-`graphics3d::Graphics3DPlugin` owns `graphics3d::Renderer3D`, a `graphics::FrameSource` of the frame composer, as the [rendering guide](../graphics/rendering.md) of both dimensions explains. A renderer of a plugin reaches it through the plugin.
+`graphics3d::Graphics3DPlugin` runs `graphics3d::Renderer3D`, a `graphics::FrameSource` of the frame composer, as the [rendering guide](../graphics/rendering.md) of both dimensions explains, and provides it as the source-only service `haylen.graphics3d.Renderer3D`, which a plugin finds with `engine.getService<graphics3d::Renderer3D>()`.
 
 ```cpp
 #include "haylen/core/Engine.hpp"
-#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
+#include "haylen/3d/graphics/Renderer3D.hpp"
 
 void MyScene::render(haylen::core::Engine& engine) {
-    haylen::graphics3d::Renderer3D& renderer = engine.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer();
+    haylen::graphics3d::Renderer3D& renderer = engine.getService<haylen::graphics3d::Renderer3D>();
     renderer.render(world, camera, {.order = 0});
 }
 ```

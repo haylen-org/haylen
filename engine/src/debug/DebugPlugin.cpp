@@ -22,8 +22,8 @@
 #include "debug/WindowFrame.hpp"
 #include "debug/WindowsService.hpp"
 #include "haylen/2d/graphics/DebugDraw2D.hpp"
-#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
-#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
+#include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/FrameClock.hpp"
@@ -108,7 +108,7 @@ void DebugPlugin::start(core::Engine& engine) {
     statsDisplay.setItems(engine.getConfig().debug.statsItems);
     setObjectEvents(engine.getConfig().debug.objectEvents);
     drawings.insert(engine.getConfig().debug.drawings.begin(), engine.getConfig().debug.drawings.end());
-    overlay = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().addCanvasOverlay([this, &engine](graphics2d::Renderer2D& renderer) { drawOverlay(engine, renderer); });
+    overlay = engine.getService<haylen::graphics2d::Renderer2D>().addCanvasOverlay([this, &engine](graphics2d::Renderer2D& renderer) { drawOverlay(engine, renderer); });
 
     statsWindow = std::make_shared<debug::StatsWindow>(engine, *this);
     inspectorWindow = std::make_shared<debug::InspectorWindow>(*this, inspector, development);
@@ -117,9 +117,9 @@ void DebugPlugin::start(core::Engine& engine) {
 
     // Only development gives the renderers something to offer their draws to, so outside it no draw ever offers itself. An app that leaves out the 3D graphics has no 3D views to pick in.
     if (development) {
-        engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().setPicking(&picker);
-        if (graphics3d::Graphics3DPlugin* graphics = engine.findService<graphics3d::Graphics3DPlugin>()) {
-            graphics->getRenderer().setPicking(&picker);
+        engine.getService<haylen::graphics2d::Renderer2D>().setPicking(&picker);
+        if (graphics3d::Renderer3D* renderer = engine.findService<graphics3d::Renderer3D>()) {
+            renderer->setPicking(&picker);
         }
     }
 }
@@ -151,14 +151,14 @@ void DebugPlugin::stop(core::Engine& engine) {
     inspectorVisible = false;
     picking = false;
     picker.clear();
-    engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().setPicking(nullptr);
-    if (graphics3d::Graphics3DPlugin* graphics = engine.findService<graphics3d::Graphics3DPlugin>()) {
-        graphics->getRenderer().setPicking(nullptr);
+    engine.getService<haylen::graphics2d::Renderer2D>().setPicking(nullptr);
+    if (graphics3d::Renderer3D* renderer = engine.findService<graphics3d::Renderer3D>()) {
+        renderer->setPicking(nullptr);
     }
 
     detachTrace();
     trace.reset();
-    engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().removeCanvasOverlay(overlay);
+    engine.getService<haylen::graphics2d::Renderer2D>().removeCanvasOverlay(overlay);
     setObjectEvents(false);
     core::Log::removeListener(listener);
     removeMonitors([](const MonitorEntry&) { return true; });

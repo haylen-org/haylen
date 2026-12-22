@@ -7,7 +7,6 @@
 #include <vector>
 
 #include "haylen/2d/graphics/Camera.hpp"
-#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/TileLayer.hpp"
 #include "haylen/assets/Manager.hpp"
@@ -68,8 +67,8 @@ TEST_F(TileLayer2DTest, KeepsSparseChunksAndBakesOnlyChangedOnes) {
     // clang-format off
     const auto draw = [&](haylen::math::Vec2 offset) {
         return test::FrameRenderer::renderOnce(fixture, [&](haylen::core::Engine& engine) {
-            engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().beginWorld(camera);
-            layer.draw(engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer(), {}, offset);
+            engine.getService<haylen::graphics2d::Renderer2D>().beginWorld(camera);
+            layer.draw(engine.getService<haylen::graphics2d::Renderer2D>(), {}, offset);
         });
     };
     // clang-format on
@@ -103,8 +102,8 @@ TEST_F(TileLayer2DTest, DrawsOnlyTheChunksInViewWithoutAllocating) {
     std::size_t inside = 0;
     // clang-format off
     fixture.engine().getService<haylen::core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](haylen::core::Engine& engine) {
-        engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().beginWorld(camera);
-        const haylen::math::Rect2D view = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getCanvasBounds();
+        engine.getService<haylen::graphics2d::Renderer2D>().beginWorld(camera);
+        const haylen::math::Rect2D view = engine.getService<haylen::graphics2d::Renderer2D>().getCanvasBounds();
         inside = 0;
         for (int row = 0; row < 16; ++row) {
             for (int column = 0; column < 16; ++column) {
@@ -112,13 +111,13 @@ TEST_F(TileLayer2DTest, DrawsOnlyTheChunksInViewWithoutAllocating) {
             }
         }
 
-        layer.draw(engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer());
+        layer.draw(engine.getService<haylen::graphics2d::Renderer2D>());
     }));
     // clang-format on
     fixture.frames(3);
     EXPECT_GT(inside, 0U);
     EXPECT_LT(inside, 256U);
-    EXPECT_EQ(fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats().sprites, inside * 256U);
+    EXPECT_EQ(fixture.engine().getService<haylen::graphics2d::Renderer2D>().getStats().sprites, inside * 256U);
     EXPECT_EQ(layer.getBatchCount(), inside);
 
     const test::AllocationTracker tracker;
@@ -136,10 +135,10 @@ TEST_F(TileLayer2DTest, DrawsFramesAtTheirSizeOrTheSizeOfTheirSource) {
     std::vector<haylen::math::Vec2> sizes;
     // clang-format off
     test::FrameRenderer::renderOnce(fixture, [&](haylen::core::Engine& engine) {
-        engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().beginWorld(camera);
-        layer.draw(engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer());
+        engine.getService<haylen::graphics2d::Renderer2D>().beginWorld(camera);
+        layer.draw(engine.getService<haylen::graphics2d::Renderer2D>());
         sizes.clear();
-        engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().visitDrawn([&sizes](const haylen::graphics2d::Renderer2D::Drawn& drawn) { sizes.push_back(drawn.corners[2] - drawn.corners[0]); });
+        engine.getService<haylen::graphics2d::Renderer2D>().visitDrawn([&sizes](const haylen::graphics2d::Renderer2D::Drawn& drawn) { sizes.push_back(drawn.corners[2] - drawn.corners[0]); });
     });
     // clang-format on
     // The chunk bakes into one batch, which reaches from the 16 unit tile of the first cell to the end of the 40 by 24 unit frame of the second.
@@ -215,7 +214,7 @@ TEST_F(TileLayer2DTest, BuildsLayersFromLua) {
     fixture.frames(1);
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
     EXPECT_EQ(fixture.lua("return layer:cell(0, 0) .. ' ' .. layer:cell(-2, 1) .. ' ' .. layer:cell(300, 300) .. ' ' .. layer.chunkCount .. ' ' .. layer.batchCount"), "2 1 2 3 3");
-    EXPECT_EQ(fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats().sprites, 20U);
+    EXPECT_EQ(fixture.engine().getService<haylen::graphics2d::Renderer2D>().getStats().sprites, 20U);
 
     fixture.runLua("layer:clear()");
     EXPECT_EQ(fixture.lua("return layer.chunkCount .. ' ' .. layer:cell(0, 0)"), "0 0");

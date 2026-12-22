@@ -461,9 +461,8 @@ class Garage final : public haylen::core::Scene {
     }
 
     void render(haylen::core::Engine& engine) override {
-        haylen::graphics2d::Graphics2DPlugin& graphics = engine.getService<haylen::graphics2d::Graphics2DPlugin>();
-        graphics.getRenderer().beginWorld(camera);
-        (void)graphics.drawTree(*tree);
+        engine.getService<haylen::graphics2d::Renderer2D>().beginWorld(camera);
+        (void)engine.getService<haylen::graphics2d::Graphics2DPlugin>().drawTree(*tree);
     }
 
   private:

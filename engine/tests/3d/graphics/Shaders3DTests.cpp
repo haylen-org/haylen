@@ -51,7 +51,7 @@ class Shaders3DTest : public ::testing::Test {
         camera.position = {0.0F, 0.0F, 10.0F};
         // clang-format off
         fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([world, camera](core::Engine& engine) {
-            engine.getService<graphics3d::Graphics3DPlugin>().getRenderer().render(world, camera);
+            engine.getService<graphics3d::Renderer3D>().render(world, camera);
         }));
         // clang-format on
     }
@@ -86,7 +86,7 @@ class Shaders3DTest : public ::testing::Test {
         camera.position = {0.0F, 0.0F, 10.0F};
         // clang-format off
         fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([world, camera](core::Engine& engine) {
-            engine.getService<graphics3d::Graphics3DPlugin>().getRenderer().render(world, camera);
+            engine.getService<graphics3d::Renderer3D>().render(world, camera);
         }));
         // clang-format on
         const Shaders3D& shaders = fixture.engine().getService<graphics3d::Graphics3DPlugin>().getShaders();
@@ -111,7 +111,7 @@ TEST_F(Shaders3DTest, ReadsNoPackageBeforeTheFirstViewAndReadsThemOffTheFrameThr
     EXPECT_FALSE(shaders.isLoaded());
 
     // While the packages read, the view draws nothing and its frames are incomplete.
-    const Renderer3D& renderer = fixture.engine().getService<graphics3d::Graphics3DPlugin>().getRenderer();
+    const Renderer3D& renderer = fixture.engine().getService<graphics3d::Renderer3D>();
     recording->holdReads("haylen-shaders/");
     drawMesh(fixture, makeMesh(fixture.engine(), false));
     fixture.frames(2);

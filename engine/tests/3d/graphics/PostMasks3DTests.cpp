@@ -8,7 +8,6 @@
 
 #include "gpu/NullDevice.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
-#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/PostMaterial3D.hpp"
@@ -48,13 +47,13 @@ class PostMasks3DTest : public ::testing::Test {
         output = getRenderer().addPostEffect("palette", std::make_shared<PostMaterial3D>(fixture.engine().getGraphics(), PostMaterial3D::Options{.shader = shader, .stage = PostEffect3D::Stage::Output}));
         // clang-format off
         fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this](core::Engine& engine) {
-            engine.getService<graphics3d::Graphics3DPlugin>().getRenderer().render(world, camera);
+            engine.getService<graphics3d::Renderer3D>().render(world, camera);
         }));
         // clang-format on
     }
 
     [[nodiscard]] Renderer3D& getRenderer() {
-        return fixture.engine().getService<graphics3d::Graphics3DPlugin>().getRenderer();
+        return fixture.engine().getService<graphics3d::Renderer3D>();
     }
 
     // The passes and the draws of the frame that the device committed last.
@@ -165,14 +164,14 @@ TEST(PostMasks3DDeviceTest, SkipsAMaskedEffectWhereTheDeviceSamplesNoDepth) {
     static_cast<void>(world->add({.mesh = Mesh3D::create(fixture.engine().getGraphics(), Primitives3D::box({})), .materials = {Material3D::create()}}));
     fixture.package().setFile("content/shaders/post-scanlines.shader", test::MaterialShaders::postScanlines());
     const graphics::Shader shader = fixture.engine().getAssets().load<graphics::Shader>("shader", "shaders/post-scanlines.shader");
-    Renderer3D& renderer = fixture.engine().getService<graphics3d::Graphics3DPlugin>().getRenderer();
+    Renderer3D& renderer = fixture.engine().getService<graphics3d::Renderer3D>();
     const core::Connection connection = renderer.addPostEffect("scanlines", std::make_shared<PostMaterial3D>(fixture.engine().getGraphics(), PostMaterial3D::Options{.shader = shader}));
     Camera3D camera;
     camera.position = {0.0F, 1.0F, 6.0F};
     camera.post.effects = {{.name = "scanlines", .mask = Camera3D::PostMask{}}};
     // clang-format off
     fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&world, &camera](core::Engine& engine) {
-        engine.getService<graphics3d::Graphics3DPlugin>().getRenderer().render(world, camera);
+        engine.getService<graphics3d::Renderer3D>().render(world, camera);
     }));
     // clang-format on
     fixture.frames(2);

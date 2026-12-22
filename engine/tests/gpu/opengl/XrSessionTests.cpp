@@ -13,7 +13,6 @@
 #include "gpu/support/LoggedErrors.hpp"
 #include "gpu/support/OffscreenSurface.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
-#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
@@ -148,7 +147,7 @@ TEST_P(GpuXrSessionTest, DrawsEachEyeIntoItsHalfOfTheImageOfTheRuntime) {
     // clang-format off
     engine.getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this, &session, &camera, &runtime](core::Engine& drawing) {
         camera.position = {-static_cast<float>(runtime.begins), -1.6F, 0.0F};
-        drawing.getService<graphics3d::Graphics3DPlugin>().getRenderer().renderSession(world, *session, camera);
+        drawing.getService<graphics3d::Renderer3D>().renderSession(world, *session, camera);
     }));
     // clang-format on
     fixture->frames(3);

@@ -7,7 +7,6 @@
 #include "haylen/2d/animation/BatchAnimator2D.hpp"
 #include "haylen/2d/animation/SpriteAnimation2D.hpp"
 #include "haylen/2d/graphics/AnimatedBatch2D.hpp"
-#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/animation/Loop.hpp"
 #include "haylen/core/Engine.hpp"
@@ -105,8 +104,8 @@ TEST_F(AnimatedBatch2DTest, DrawsEverySpriteInOneCall) {
 
     // clang-format off
     const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&batch](core::Engine& engine) {
-        engine.getService<graphics2d::Graphics2DPlugin>().getRenderer().beginScreen();
-        batch.draw(engine.getService<graphics2d::Graphics2DPlugin>().getRenderer());
+        engine.getService<graphics2d::Renderer2D>().beginScreen();
+        batch.draw(engine.getService<graphics2d::Renderer2D>());
     });
     // clang-format on
     EXPECT_EQ(stats.sprites, 500U);

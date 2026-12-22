@@ -6,7 +6,7 @@
 
 #include "2d/graphics/FilterBinding.hpp"
 #include "haylen/2d/graphics/Glass.hpp"
-#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/2d/TypeConverter2D.hpp"
@@ -43,7 +43,7 @@ int GlassBinding::drawGlass(lua_State* L) {
         lua_pop(L, 1);
     }
 
-    lua::Runtime::getEngine(L).getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().drawGlass(shape, glass, lua::TypeConverter2D::readDrawOrder(L, 2, {kGlassFields}));
+    lua::Runtime::getEngine(L).getService<haylen::graphics2d::Renderer2D>().drawGlass(shape, glass, lua::TypeConverter2D::readDrawOrder(L, 2, {kGlassFields}));
     return 0;
 }
 

@@ -23,7 +23,6 @@
 #include "haylen/2d/animation/AtlasBuilder.hpp"
 #include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/2d/graphics/Glass.hpp"
-#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Path.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
@@ -280,13 +279,13 @@ class RenderBenchmark final {
         camera.position = {0.0F, 6.0F, 8.0F};
         camera.lookAt({0.0F, 0.0F, -12.0F});
 
-        const int samples = engine.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().getDefaultSamples();
+        const int samples = engine.getService<haylen::graphics3d::Renderer3D>().getDefaultSamples();
         for (const int count : {1, samples}) {
             camera.samples = count;
             const std::string name = count == 1 ? std::string("3D view, 768 lit boxes with shadows, 1 sample") : std::format("3D view, 768 lit boxes with shadows, {} samples", count);
             // clang-format off
             measure(engine, gpu, name, [world, camera](core::Engine& current) {
-                current.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().render(world, camera);
+                current.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
             });
             // clang-format on
         }
@@ -296,7 +295,7 @@ class RenderBenchmark final {
         occluded.effects = {"ambientOcclusion"};
         // clang-format off
         measure(engine, gpu, std::format("3D view, 768 lit boxes with occlusion, {} samples", samples), [world, occluded](core::Engine& current) {
-            current.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().render(world, occluded);
+            current.getService<haylen::graphics3d::Renderer3D>().render(world, occluded);
         });
         // clang-format on
 
@@ -308,7 +307,7 @@ class RenderBenchmark final {
         camera.samples = samples;
         // clang-format off
         measure(engine, gpu, std::format("3D view, 768 lit boxes with outlines, {} samples", samples), [world, camera](core::Engine& current) {
-            current.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().render(world, camera);
+            current.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
         });
         // clang-format on
 
@@ -327,7 +326,7 @@ class RenderBenchmark final {
         camera.samples = samples;
         // clang-format off
         measure(engine, gpu, std::format("lights-1000, 768 lit boxes, {} samples", samples), [world, camera](core::Engine& current) {
-            current.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().render(world, camera);
+            current.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
         });
         // clang-format on
     }
@@ -355,7 +354,7 @@ class RenderBenchmark final {
         camera.lookAt({0.0F, 0.0F, -12.0F});
         // clang-format off
         measure(engine, gpu, "3D view, 100 spots with shadows, still", [world, camera](core::Engine& current) {
-            current.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().render(world, camera);
+            current.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
         });
         // clang-format on
 
@@ -364,7 +363,7 @@ class RenderBenchmark final {
         measure(engine, gpu, "3D view, 100 spots with shadows, 1 box moving", [world, camera, boxes, frame](core::Engine& current) {
             const float lift = 0.5F + 0.2F * static_cast<float>(++*frame % 2);
             world->setTransform(boxes[0], math::Mat4::compose({-10.95F, lift, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}));
-            current.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().render(world, camera);
+            current.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
         });
         measure(engine, gpu, "3D view, 100 spots with shadows, all moving", [world, camera, spots, frame](core::Engine& current) {
             const float sway = ++*frame % 2 == 0 ? 0.05F : -0.05F;
@@ -374,7 +373,7 @@ class RenderBenchmark final {
                 world->setLight(spot, light);
             }
 
-            current.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().render(world, camera);
+            current.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
         });
         // clang-format on
 
@@ -387,7 +386,7 @@ class RenderBenchmark final {
 
             // clang-format off
             measure(engine, gpu, std::format("3D view, 100 spots with {} shadows, still", core::EnumNames<graphics3d::RenderWorld3D::ShadowFilter>::name(filter)), [world, camera](core::Engine& current) {
-                current.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().render(world, camera);
+                current.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
             });
             // clang-format on
         }
@@ -419,7 +418,7 @@ class RenderBenchmark final {
         camera.farPlane = 500.0F;
         // clang-format off
         const auto draw = [world, camera](core::Engine& current) {
-            current.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().render(world, camera);
+            current.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
         };
         // clang-format on
         measure(engine, gpu, "3D view, 10000 rocks of 100 kinds", draw);
@@ -466,10 +465,10 @@ class RenderBenchmark final {
         graphics3d::Camera3D camera;
         camera.position = {0.0F, 5.0F, 10.0F};
         camera.lookAt({0.0F, 0.0F, -10.0F});
-        camera.samples = engine.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().getDefaultSamples();
+        camera.samples = engine.getService<haylen::graphics3d::Renderer3D>().getDefaultSamples();
         // clang-format off
         const auto draw = [world, camera](core::Engine& current) {
-            current.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().render(world, camera);
+            current.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
         };
         // clang-format on
         measure(engine, gpu, "3D water over a bank, hard edge", draw);
@@ -530,7 +529,7 @@ class RenderBenchmark final {
         camera.samples = 1;
         // clang-format off
         measure(engine, gpu, "3D view, batches of 100000 boxes", [world, camera](core::Engine& current) {
-            current.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().render(world, camera);
+            current.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
         });
         measure(engine, gpu, "3D view, batches of 100000 moving boxes", [world, camera, batches](core::Engine& current) {
             const auto frame = static_cast<float>(current.getClock().getFrameIndex());
@@ -542,7 +541,7 @@ class RenderBenchmark final {
                 world->setBatch(boxes, std::span<const float>(copies));
             }
 
-            current.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().render(world, camera);
+            current.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
         });
         // clang-format on
     }
@@ -616,7 +615,7 @@ class RenderBenchmark final {
             }
 
             ++frame;
-            current.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().render(cpuWorld, camera);
+            current.getService<haylen::graphics3d::Renderer3D>().render(cpuWorld, camera);
         });
         measure(engine, gpu, "3D view, 500 characters of 64 joints on GPU", [gpuWorld, camera, figures, palette = std::vector<math::Mat4>(kJoints), frame = 0](core::Engine& current) mutable {
             for (std::size_t index = 0; index < figures.size(); ++index) {
@@ -625,7 +624,7 @@ class RenderBenchmark final {
             }
 
             ++frame;
-            current.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().render(gpuWorld, camera);
+            current.getService<haylen::graphics3d::Renderer3D>().render(gpuWorld, camera);
         });
         // clang-format on
     }
@@ -685,7 +684,7 @@ class RenderBenchmark final {
             world->writeTransforms(*toys, *places, {});
             handOver->milliseconds += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
             ++handOver->calls;
-            current.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().render(world, camera);
+            current.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
         });
         printHandOver(*handOver);
         *handOver = {};
@@ -699,7 +698,7 @@ class RenderBenchmark final {
             world->writeTransforms(*toys, *places, {});
             handOver->milliseconds += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
             ++handOver->calls;
-            current.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().render(world, camera);
+            current.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
         });
         // clang-format on
         printHandOver(*handOver);
@@ -720,7 +719,7 @@ class RenderBenchmark final {
         static_cast<void>(world->addLight({.intensity = 3.0F, .direction = {-1.0F, -2.0F, -1.0F}}));
         static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Hemisphere, .color = {0.55F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.35F, 0.28F, 0.2F, 1.0F}, .intensity = 0.8F}));
 
-        graphics3d::Renderer3D& renderer = engine.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer();
+        graphics3d::Renderer3D& renderer = engine.getService<haylen::graphics3d::Renderer3D>();
         const core::Connection plain = renderer.addEffect("benchmarkPlain", std::make_shared<ScreenLightProbe>(gpu::Device::ColorMask::None));
         const core::Connection screen = renderer.addEffect("benchmarkScreen", std::make_shared<ScreenLightProbe>(gpu::Device::ColorMask::Red));
         graphics3d::Camera3D camera;
@@ -731,7 +730,7 @@ class RenderBenchmark final {
             camera.effects = {effect};
             // clang-format off
             measure(engine, gpu, name, [world, camera](core::Engine& current) {
-                current.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().render(world, camera);
+                current.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
             });
             // clang-format on
         }
@@ -748,7 +747,7 @@ class RenderBenchmark final {
         for (const bool alternate : {false, true}) {
             // clang-format off
             measure(engine, gpu, alternate ? "Sprites, 10000 alternating 4 textures" : "Sprites, 10000 in runs of 4 textures", [&textures, &camera, alternate](core::Engine& current) {
-                graphics2d::Renderer2D& renderer = current.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
+                graphics2d::Renderer2D& renderer = current.getService<haylen::graphics2d::Renderer2D>();
                 renderer.beginWorld(camera);
 
                 for (int index = 0; index < 10000; ++index) {
@@ -770,7 +769,7 @@ class RenderBenchmark final {
         const animation2d::SpriteAtlas atlas = animation2d::AtlasBuilder::finish(std::move(packed), image);
         // clang-format off
         measure(engine, gpu, "Sprites, 10000 alternating 4 atlas frames", [&atlas, &camera](core::Engine& current) {
-            graphics2d::Renderer2D& renderer = current.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
+            graphics2d::Renderer2D& renderer = current.getService<haylen::graphics2d::Renderer2D>();
             renderer.beginWorld(camera);
 
             for (int index = 0; index < 10000; ++index) {
@@ -805,7 +804,7 @@ class RenderBenchmark final {
     static void measureShapes(core::Engine& engine, BenchmarkGpu& gpu) {
         // clang-format off
         measure(engine, gpu, "Shapes, 3000 circles, panels and lines", [](core::Engine& current) {
-            graphics2d::Renderer2D& renderer = current.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
+            graphics2d::Renderer2D& renderer = current.getService<haylen::graphics2d::Renderer2D>();
             renderer.beginScreen();
 
             for (int index = 0; index < 1000; ++index) {
@@ -823,7 +822,7 @@ class RenderBenchmark final {
         for (const bool glass : {false, true}) {
             // clang-format off
             measure(engine, gpu, glass ? "Glass, a bar, a card and a sheet over shapes" : "Glass, the same shapes without the glass", [glass](core::Engine& current) {
-                graphics2d::Renderer2D& renderer = current.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
+                graphics2d::Renderer2D& renderer = current.getService<haylen::graphics2d::Renderer2D>();
                 renderer.beginScreen();
                 for (int index = 0; index < 400; ++index) {
                     const math::Vec2 place{static_cast<float>(index % 20) * 96.0F + 48.0F, static_cast<float>(index / 20) * 54.0F + 27.0F};
@@ -860,7 +859,7 @@ class RenderBenchmark final {
 
         // clang-format off
         measure(engine, gpu, "Paths, 200 kept, filled and stroked", [&paths](core::Engine& current) {
-            graphics2d::Renderer2D& renderer = current.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
+            graphics2d::Renderer2D& renderer = current.getService<haylen::graphics2d::Renderer2D>();
             renderer.beginScreen();
 
             for (std::size_t index = 0; index < paths.size(); ++index) {
@@ -887,7 +886,7 @@ class RenderBenchmark final {
             wave.lineTo({1860.0F, 1000.0F});
             wave.lineTo({100.0F, 1000.0F});
             wave.close();
-            graphics2d::Renderer2D& renderer = current.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
+            graphics2d::Renderer2D& renderer = current.getService<haylen::graphics2d::Renderer2D>();
             renderer.beginScreen();
             renderer.fillPath(wave, {.color = math::Color{0.2F, 0.7F, 0.5F, 1.0F}});
             renderer.strokePath(wave, {.width = 4.0F, .color = math::Color::white(), .join = graphics2d::Stroke::Join::Round});
@@ -904,7 +903,7 @@ class RenderBenchmark final {
 
         // clang-format off
         measure(engine, gpu, "Text, 200 labels that stay", [&labels](core::Engine& current) {
-            graphics2d::Renderer2D& renderer = current.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
+            graphics2d::Renderer2D& renderer = current.getService<haylen::graphics2d::Renderer2D>();
             renderer.beginScreen();
 
             for (std::size_t index = 0; index < labels.size(); ++index) {
@@ -913,7 +912,7 @@ class RenderBenchmark final {
         });
         std::string changing;
         measure(engine, gpu, "Text, 200 labels that change every frame", [&changing](core::Engine& current) {
-            graphics2d::Renderer2D& renderer = current.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
+            graphics2d::Renderer2D& renderer = current.getService<haylen::graphics2d::Renderer2D>();
             renderer.beginScreen();
 
             for (int index = 0; index < 200; ++index) {
@@ -935,7 +934,7 @@ class RenderBenchmark final {
 
             character.clear();
             core::Utf8::append(character, next++);
-            graphics2d::Renderer2D& renderer = current.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
+            graphics2d::Renderer2D& renderer = current.getService<haylen::graphics2d::Renderer2D>();
             renderer.beginScreen();
             renderer.drawText(font, character, {20.0F, 20.0F}, {.size = 32.0F});
         });
@@ -962,7 +961,7 @@ class RenderBenchmark final {
 
         // clang-format off
         measure(engine, gpu, name, [&blocks](core::Engine& current) {
-            graphics2d::Renderer2D& renderer = current.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
+            graphics2d::Renderer2D& renderer = current.getService<haylen::graphics2d::Renderer2D>();
             renderer.beginScreen();
 
             for (std::size_t index = 0; index < blocks.size(); ++index) {

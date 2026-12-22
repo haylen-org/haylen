@@ -9,7 +9,6 @@
 #include <string>
 #include <string_view>
 
-#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/math/Rect2D.hpp"
@@ -83,7 +82,7 @@ class GuiAnchorTest : public ::testing::Test, public test::UiFixture {
     // Runs a frame and counts the instances that the 2D renderer drew in it.
     [[nodiscard]] std::size_t countInstances() {
         frames();
-        return getEngine().getService<graphics2d::Graphics2DPlugin>().getRenderer().getStats().instances;
+        return getEngine().getService<graphics2d::Renderer2D>().getStats().instances;
     }
 };
 

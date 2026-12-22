@@ -11,7 +11,6 @@
 #include <string_view>
 #include <vector>
 
-#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/assets/Manager.hpp"
@@ -104,7 +103,7 @@ TEST_F(ComponentTest, DrawsEveryKind) {
     // clang-format on
     frames(3);
     EXPECT_EQ(getEngine().getError(), nullptr) << getEngine().getError()->what();
-    EXPECT_GT(getEngine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats().instances, 0U);
+    EXPECT_GT(getEngine().getService<haylen::graphics2d::Renderer2D>().getStats().instances, 0U);
 }
 
 // The constructors of Lua make the nodes of the layout, form and status kinds, which the GUI builds and lays out like the nodes of a file.

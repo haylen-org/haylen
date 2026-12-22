@@ -355,7 +355,7 @@ The renderer draws a session with `Renderer3D::renderSession`, from the render h
 
 ```cpp
 void render(haylen::core::Engine& engine) {
-    haylen::graphics3d::Renderer3D& renderer = engine.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer();
+    haylen::graphics3d::Renderer3D& renderer = engine.getService<haylen::graphics3d::Renderer3D>();
     renderer.renderSession(world, *session, camera, {.mirror = true});
 }
 ```

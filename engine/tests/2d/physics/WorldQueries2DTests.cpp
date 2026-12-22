@@ -14,7 +14,6 @@
 
 #include "2d/physics/box2d/Backend2D.hpp"
 #include "haylen/2d/graphics/DebugDraw2D.hpp"
-#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/QueryFilter2D.hpp"
@@ -445,7 +444,7 @@ TEST_F(WorldQueries2DTest, DrawsRaysHitsAndNormalsForDebugging) {
     std::optional<RayDebugDraw2D::Hit> mark;
     // clang-format off
     fixture.engine().getService<core::SceneManager>().push(std::make_shared<test::DrawingScene>([&rays, &mark](haylen::core::Engine& engine) {
-        graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
+        graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
         renderer.beginWorld(haylen::graphics2d::Camera{});
         graphics2d::DebugDraw2D drawing(renderer, *engine.getService<haylen::text::FontLibrary>().getDefaultFont(), {.layer = 10});
         rays.draw(drawing.getClient());
@@ -455,14 +454,14 @@ TEST_F(WorldQueries2DTest, DrawsRaysHitsAndNormalsForDebugging) {
 
     // The collected rays draw once, and a hit adds its dot and normal to a plain ray.
     fixture.frames(1);
-    const auto withCollected = fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats().instances;
+    const auto withCollected = fixture.engine().getService<haylen::graphics2d::Renderer2D>().getStats().instances;
     EXPECT_EQ(rays.size(), 0U);
     fixture.frames(1);
-    const auto missOnly = fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats().instances;
+    const auto missOnly = fixture.engine().getService<haylen::graphics2d::Renderer2D>().getStats().instances;
     mark = RayDebugDraw2D::Hit{.point = {60.0F, 20.0F}, .normal = {-1.0F, 0.0F}};
     fixture.frames(1);
     EXPECT_GT(withCollected, missOnly);
-    EXPECT_GT(fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats().instances, missOnly);
+    EXPECT_GT(fixture.engine().getService<haylen::graphics2d::Renderer2D>().getStats().instances, missOnly);
 }
 
 } // namespace haylen::physics2d

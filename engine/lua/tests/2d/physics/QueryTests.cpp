@@ -2,7 +2,6 @@
 
 #include <string>
 
-#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "support/GiveUpCheck.hpp"
 #include "support/LuaFixture.hpp"
@@ -242,7 +241,7 @@ TEST_F(PhysicsQuery2DTest, DrawsRecordedRaysAndPicksBodiesUnderAScreenPoint) {
     // clang-format on
     fixture.frames(2);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
-    const haylen::graphics2d::Renderer2D::Stats& stats = fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats();
+    const haylen::graphics2d::Renderer2D::Stats& stats = fixture.engine().getService<haylen::graphics2d::Renderer2D>().getStats();
     EXPECT_GT(stats.instances, stats.sprites);
 
     EXPECT_EQ(fixture.lua("camera.position = {200, 0} local x, y = camera:screenToWorld(cx, cy) return bodyNames(world:pick({x, y}))"), "post2");

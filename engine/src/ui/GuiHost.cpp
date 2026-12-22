@@ -10,7 +10,7 @@
 #include <utility>
 
 #include "haylen/2d/graphics/Camera.hpp"
-#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/SceneManager.hpp"
@@ -387,7 +387,7 @@ void GuiHost::drawLeaving(core::Engine& engine, const core::SceneView& view) {
     drawGuis(0, drawnGuis.size(), false);
     focus.suspendTargets(false);
     context.endPane();
-    backend.renderPanes(engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer(), &kLeavingPane);
+    backend.renderPanes(engine.getService<haylen::graphics2d::Renderer2D>(), &kLeavingPane);
 }
 
 // The GUIs of no scene take no input and no focus during an effect that shows both scenes. They draw first, so the GUIs of their regions lay out in the areas of this frame, but they reach the screen only once the effect drew.
@@ -465,7 +465,7 @@ void GuiHost::drawUnder(core::Engine& engine, std::size_t count) {
     }
 
     context.endPane();
-    backend.renderPanes(engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer(), &kUnderPane);
+    backend.renderPanes(engine.getService<haylen::graphics2d::Renderer2D>(), &kUnderPane);
 }
 
 void GuiHost::drawCurrent(core::Engine& engine, const core::SceneView& view, bool safeAreaVisible) {
@@ -507,7 +507,7 @@ void GuiHost::drawCurrent(core::Engine& engine, const core::SceneView& view, boo
 
     // Every layer draws from the bottom, the layers of plugins under the GUIs first, the layer of the GUIs, the layers of plugins over them and the debug tools last.
     layers.removeEnded();
-    layers.draw(context, engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer(), guiLayer);
+    layers.draw(context, engine.getService<haylen::graphics2d::Renderer2D>(), guiLayer);
 }
 
 // The bands outside the safe area and its outline draw over every GUI and every debug window, in a pane of the debug layer that takes no input.

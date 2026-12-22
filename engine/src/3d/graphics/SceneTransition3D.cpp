@@ -1,6 +1,5 @@
 #include "haylen/3d/graphics/SceneTransition3D.hpp"
 
-#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/core/Engine.hpp"
 
@@ -19,7 +18,7 @@ std::optional<gpu::Device::PixelFormat> SceneTransition3D::getDepthFormat() cons
 }
 
 void SceneTransition3D::render(core::Engine& engine, const Frames& frames, float progress) {
-    Renderer3D& renderer = engine.getService<graphics3d::Graphics3DPlugin>().getRenderer();
+    Renderer3D& renderer = engine.getService<graphics3d::Renderer3D>();
     renderer.drawTransition({.kind = kind, .frames = frames, .progress = progress, .color = options.color});
 }
 

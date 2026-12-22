@@ -10,7 +10,6 @@
 #include <string_view>
 #include <vector>
 
-#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/core/Engine.hpp"
@@ -80,7 +79,7 @@ class MessageTest : public ::testing::Test, public test::LuaUiFixture {
     // Runs a frame and returns the blocks of text the renderer drew, the texts of the messages in these tests, from the bottom up.
     [[nodiscard]] std::vector<haylen::math::Rect2D> drawTexts() {
         std::vector<haylen::math::Rect2D> blocks;
-        haylen::graphics2d::Renderer2D& renderer = getEngine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
+        haylen::graphics2d::Renderer2D& renderer = getEngine().getService<haylen::graphics2d::Renderer2D>();
         // clang-format off
         const std::uint64_t overlay = renderer.addCanvasOverlay([&blocks](haylen::graphics2d::Renderer2D& drawing) {
             drawing.visitDrawn([&blocks](const haylen::graphics2d::Renderer2D::Drawn& drawn) {

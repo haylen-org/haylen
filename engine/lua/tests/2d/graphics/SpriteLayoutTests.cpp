@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/SpriteBatch.hpp"
 #include "haylen/2d/graphics/SpriteLayout.hpp"
 #include "support/LuaFixture.hpp"
@@ -104,7 +104,7 @@ TEST(SpriteLayout2DTest, DrawsAndUpdatesSpritesFromBuffersInLua) {
     EXPECT_EQ(fixture.lua("return summary"), "4 10.0,20.0 60.0 0.0 3.0,0.0,3.0");
     fixture.frames(2);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
-    EXPECT_EQ(fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats().sprites, 8U);
+    EXPECT_EQ(fixture.engine().getService<haylen::graphics2d::Renderer2D>().getStats().sprites, 8U);
 
     EXPECT_NE(fixture.lua("graphics2d.beginScreen() graphics2d.drawBatch(graphics.whiteTexture(), buffer, {width = 4})").find("needs the fields each sprite takes"), std::string::npos);
     EXPECT_NE(fixture.lua("batch:writeFields(buffer, {'x', 'depth'})").find("unknown value 'depth'"), std::string::npos);

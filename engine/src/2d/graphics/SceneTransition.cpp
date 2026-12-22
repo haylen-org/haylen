@@ -5,7 +5,6 @@
 #include <cmath>
 #include <cstdint>
 
-#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/ImageBlend.hpp"
 #include "haylen/2d/graphics/MeshVertex.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
@@ -125,7 +124,7 @@ core::SceneManager::Transition SceneTransition::fade(float seconds, math::Color 
 }
 
 void SceneTransition::render(core::Engine& engine, const Frames& frames, float progress) {
-    Renderer2D& renderer = engine.getService<graphics2d::Graphics2DPlugin>().getRenderer();
+    Renderer2D& renderer = engine.getService<graphics2d::Renderer2D>();
     renderer.beginScreen();
     const math::Rect2D area = renderer.getCanvasBounds();
     const float first = std::clamp(progress * 2.0F, 0.0F, 1.0F);

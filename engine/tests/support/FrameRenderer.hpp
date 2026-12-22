@@ -4,7 +4,6 @@
 #include <memory>
 #include <utility>
 
-#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/SceneManager.hpp"
@@ -19,7 +18,7 @@ class FrameRenderer final {
     static graphics2d::Renderer2D::Stats renderOnce(EngineFixture& fixture, std::function<void(core::Engine&)> draw) {
         fixture.engine().getService<core::SceneManager>().replace(std::make_shared<DrawingScene>(std::move(draw)));
         fixture.frames(1);
-        return fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats();
+        return fixture.engine().getService<haylen::graphics2d::Renderer2D>().getStats();
     }
 };
 

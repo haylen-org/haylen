@@ -150,7 +150,7 @@ class NodeBenchmark final {
         const std::shared_ptr<nodes::World> world = engine.getService<nodes::NodesPlugin>().createWorld();
         auto [tree, roots] = makeTree(engine, *world, texture);
         graphics2d::Graphics2DPlugin& graphics = engine.getService<graphics2d::Graphics2DPlugin>();
-        graphics2d::Renderer2D& renderer = graphics.getRenderer();
+        graphics2d::Renderer2D& renderer = engine.getService<graphics2d::Renderer2D>();
         graphics2d::Camera camera;
         camera.anchor = graphics2d::Camera::Anchor::TopLeft;
         const math::Vec2 visible = engine.getService<graphics::Viewport>().getVisibleRect().getSize();

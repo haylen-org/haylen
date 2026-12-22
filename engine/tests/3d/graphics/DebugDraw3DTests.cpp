@@ -12,7 +12,6 @@
 #include "gpu/NullDevice.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/DebugDraw3D.hpp"
-#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/Primitives3D.hpp"
@@ -42,13 +41,13 @@ class DebugDraw3DTest : public ::testing::Test {
         static_cast<void>(world->add({.mesh = box, .materials = {Material3D::create()}}));
         // clang-format off
         fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this](core::Engine& engine) {
-            engine.getService<graphics3d::Graphics3DPlugin>().getRenderer().render(world, camera);
+            engine.getService<graphics3d::Renderer3D>().render(world, camera);
         }));
         // clang-format on
     }
 
     [[nodiscard]] Renderer3D& getRenderer() {
-        return fixture.engine().getService<graphics3d::Graphics3DPlugin>().getRenderer();
+        return fixture.engine().getService<graphics3d::Renderer3D>();
     }
 
     void setDrawing(bool enabled) {

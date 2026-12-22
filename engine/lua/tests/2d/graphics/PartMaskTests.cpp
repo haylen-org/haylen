@@ -9,7 +9,6 @@
 
 #include "2d/graphics/GpuInstance.hpp"
 #include "haylen/2d/graphics/Camera.hpp"
-#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/PartColors.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/SpriteBatch.hpp"
@@ -55,7 +54,7 @@ TEST_F(PartMask2DTest, DrawsRecoloredSpritesAndBatchesInOneCall) {
 
     // clang-format off
     const haylen::graphics2d::Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](haylen::core::Engine& engine) {
-        haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
+        haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
         renderer.beginScreen();
         renderer.draw({.texture = texture, .partColors = {.green = haylen::math::Color::black()}, .order = {.partMask = mask}});
         renderer.drawBatch(texture, sprites, {.partMask = mask}, colors);
@@ -71,8 +70,8 @@ TEST_F(PartMask2DTest, DrawsRecoloredSpritesAndBatchesInOneCall) {
     // clang-format off
     const haylen::graphics2d::Renderer2D::Stats sorted = test::FrameRenderer::renderOnce(fixture, [&](haylen::core::Engine& engine) {
         haylen::graphics2d::Camera camera;
-        engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().beginWorld(camera, {.sort = haylen::graphics2d::Renderer2D::SortMode::Y});
-        engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().drawBatch(texture, sprites, {.partMask = mask});
+        engine.getService<haylen::graphics2d::Renderer2D>().beginWorld(camera, {.sort = haylen::graphics2d::Renderer2D::SortMode::Y});
+        engine.getService<haylen::graphics2d::Renderer2D>().drawBatch(texture, sprites, {.partMask = mask});
     });
     // clang-format on
     EXPECT_EQ(sorted.sprites, 5U);
@@ -83,7 +82,7 @@ TEST_F(PartMask2DTest, DrawsRecoloredSpritesAndBatchesInOneCall) {
 TEST_F(PartMask2DTest, RejectsMaterialsBakedBatchesAndTheirOwnTarget) {
     const haylen::graphics::Texture texture = makeTexture();
     const haylen::graphics::RenderTarget target = fixture.engine().getGraphics().createRenderTarget(16, 16);
-    haylen::graphics2d::Renderer2D& renderer = fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
+    haylen::graphics2d::Renderer2D& renderer = fixture.engine().getService<haylen::graphics2d::Renderer2D>();
     const std::vector<haylen::graphics2d::SpriteInstance> sprites(2);
     const haylen::graphics2d::StaticSpriteBatch baked = renderer.createStaticBatch(texture, sprites);
 

@@ -4,7 +4,7 @@
 #include <cstddef>
 #include <optional>
 
-#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/Viewport.hpp"
@@ -46,7 +46,7 @@ class BackendTest : public ::testing::Test {
         const graphics::Viewport& viewport = getEngine().getService<graphics::Viewport>();
         getEngine().getFrameComposer().beginFrame(viewport, math::Color::black());
         backend->beginFrame(1.0F / 60.0F, viewport, getEngine().getService<input::Input>(), navigation);
-        backend->render(getEngine().getService<graphics2d::Graphics2DPlugin>().getRenderer());
+        backend->render(getEngine().getService<graphics2d::Renderer2D>());
         getEngine().getFrameComposer().endFrame(fixture.device().isTransparent());
     }
 
@@ -127,7 +127,7 @@ TEST_F(BackendTest, ShowsTheCursorThatAControlAsksForInAFrame) {
     getEngine().getFrameComposer().beginFrame(viewport, math::Color::black());
     backend->beginFrame(1.0F / 60.0F, viewport, getEngine().getService<input::Input>(), navigation);
     backend->setCursor(platform::Window::Cursor::IBeam);
-    backend->render(getEngine().getService<graphics2d::Graphics2DPlugin>().getRenderer());
+    backend->render(getEngine().getService<graphics2d::Renderer2D>());
     getEngine().getFrameComposer().endFrame(fixture.device().isTransparent());
     EXPECT_EQ(fixture.device().getCursor(), platform::Window::Cursor::IBeam);
 

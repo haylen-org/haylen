@@ -4,7 +4,6 @@
 
 #include "haylen/2d/animation/ClipPlayer2D.hpp"
 #include "haylen/2d/animation/Pose2D.hpp"
-#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/SkeletonRenderer2D.hpp"
 #include "haylen/core/Engine.hpp"
@@ -41,7 +40,7 @@ TEST_F(SkeletonRenderer2DTest, DrawsNeighbouringSlotsOfOneBlendModeAsOneMesh) {
     // The body, the cape and the fist draw as one mesh of 4, 4 and 4 vertices.
     // clang-format off
     const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&pose, &renderer](core::Engine& engine) {
-        Renderer2D& renderer2d = engine.getService<graphics2d::Graphics2DPlugin>().getRenderer();
+        Renderer2D& renderer2d = engine.getService<graphics2d::Renderer2D>();
         renderer2d.beginScreen();
         pose.computeWorldTransforms();
         renderer.draw(renderer2d, pose);

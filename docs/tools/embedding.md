@@ -261,7 +261,7 @@ class EmbeddingApp final : public haylen::core::Application {
         }
 
         void ui(haylen::core::Engine& engine) override {
-            haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
+            haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
             const haylen::math::Rect2D safe = engine.getService<haylen::graphics::Viewport>().getSafeRect();
             const haylen::math::Vec2 center = safe.getCenter() + haylen::math::Vec2{std::cos(angle), std::sin(angle)} * 200.0F;
             renderer.beginScreen();
@@ -291,7 +291,7 @@ The class `core::Application` has these hooks:
 - `start(Engine&)` runs once the engine is ready.
 - `stop(Engine&)` runs when the app ends.
 
-The class `core::Engine` gives access to every service, such as `getFrameComposer()`, `getAssets()`, `getJobs()` and `getPlatform()`, and to every plugin and the services it provides through the class of the service with `getService`, such as the scene stack of `getService<haylen::core::SceneManager>()`, the timers of `getService<haylen::core::TimerScheduler>()`, the tweens of `getService<haylen::core::TweenManager>()`, the input of `getService<haylen::input::Input>()` the 2D renderer of `getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer()` and the mixer of `getService<haylen::audio::Audio>().getMixer()`. A `core::Scene` has the same callbacks as a Lua scene. A C++ app links nothing of Lua unless the key `lua` of its `cpp` section is `true`, which links the Lua layer, and then it runs Lua by delegating to a `lua::Application`, as the [Lua guide](../core/lua.md#extending-the-engine-from-c) shows. The [distribution guide](distribution.md#c-apps-and-lua) lists what a C++ app has without Lua and with it.
+The class `core::Engine` gives access to every service, such as `getFrameComposer()`, `getAssets()`, `getJobs()` and `getPlatform()`, and to every plugin and the services it provides through the class of the service with `getService`, such as the scene stack of `getService<haylen::core::SceneManager>()`, the timers of `getService<haylen::core::TimerScheduler>()`, the tweens of `getService<haylen::core::TweenManager>()`, the input of `getService<haylen::input::Input>()` the 2D renderer of `getService<haylen::graphics2d::Renderer2D>()` and the mixer of `getService<haylen::audio::Audio>().getMixer()`. A `core::Scene` has the same callbacks as a Lua scene. A C++ app links nothing of Lua unless the key `lua` of its `cpp` section is `true`, which links the Lua layer, and then it runs Lua by delegating to a `lua::Application`, as the [Lua guide](../core/lua.md#extending-the-engine-from-c) shows. The [distribution guide](distribution.md#c-apps-and-lua) lists what a C++ app has without Lua and with it.
 
 ## Plugins of an app
 

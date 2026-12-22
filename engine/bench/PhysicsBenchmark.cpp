@@ -14,7 +14,6 @@
 
 #include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/2d/graphics/DebugDraw2D.hpp"
-#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/Fluid2D.hpp"
@@ -494,7 +493,7 @@ class PhysicsBenchmark final {
         physics2d::World2D world({}, engine.getService<physics2d::Physics2DPlugin>().getBackends().getSelected());
         addPit(world, 2400.0F, 3000.0F);
         (void)addBoxes(world, 2000, 2300.0F, 24.0F);
-        graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
+        graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
         const graphics2d::Camera camera;
         constexpr int kRuns = 60;
         std::vector<double> milliseconds;

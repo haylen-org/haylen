@@ -75,8 +75,8 @@ TEST_F(NodeDrawer2DTest, DrawsVisibleNodesInOneBatchAndCullsTheOthers) {
     NodeDrawer2D::Result result;
     // clang-format off
     const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine&) {
-        getGraphics().getRenderer().beginWorld(camera);
-        const math::Rect2D view = getGraphics().getRenderer().getCanvasBounds();
+        fixture.engine().getService<Renderer2D>().beginWorld(camera);
+        const math::Rect2D view = fixture.engine().getService<Renderer2D>().getCanvasBounds();
         for (int index = 0; index < 10; ++index) {
             inside += view.intersects(math::Rect2D::fromCenter({static_cast<float>(index) * 400.0F, 0.0F}, {16.0F, 16.0F})) ? 1U : 0U;
         }
@@ -154,7 +154,7 @@ TEST_F(NodeDrawer2DTest, CutsFramesFromNinePieces) {
     Camera camera;
     // clang-format off
     const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine&) {
-        getGraphics().getRenderer().beginWorld(camera);
+        fixture.engine().getService<Renderer2D>().beginWorld(camera);
         (void)getGraphics().drawTree(*tree);
     });
     // clang-format on
@@ -178,7 +178,7 @@ TEST_F(NodeDrawer2DTest, DrawsThePoseOfTheAnimatorOfItsNode) {
     // The body, the cape and the fist of the pose draw as one mesh of 4, 4 and 4 vertices.
     // clang-format off
     const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine&) {
-        getGraphics().getRenderer().beginScreen();
+        fixture.engine().getService<Renderer2D>().beginScreen();
         (void)getGraphics().drawTree(*tree);
     });
     // clang-format on

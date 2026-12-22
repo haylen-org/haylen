@@ -11,7 +11,7 @@
 
 #include "core/FloatBufferBinding.hpp"
 #include "haylen/2d/graphics/DebugDraw2D.hpp"
-#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -218,7 +218,7 @@ int OverlapWorldBinding::clear(lua_State* L) {
 int OverlapWorldBinding::debugDraw(lua_State* L) {
     const ScriptedOverlapWorld& scripted = check(L);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    haylen::graphics2d::DebugDraw2D drawing(engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer(), *engine.getService<haylen::text::FontLibrary>().getDefaultFont(), lua::TypeConverter2D::readDrawOrder(L, 2));
+    haylen::graphics2d::DebugDraw2D drawing(engine.getService<haylen::graphics2d::Renderer2D>(), *engine.getService<haylen::text::FontLibrary>().getDefaultFont(), lua::TypeConverter2D::readDrawOrder(L, 2));
     scripted.world.debugDraw(drawing.getClient());
     return 0;
 }

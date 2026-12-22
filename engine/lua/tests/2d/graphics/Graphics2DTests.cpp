@@ -6,7 +6,6 @@
 #include <string>
 #include <vector>
 
-#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -849,7 +848,7 @@ TEST_F(Graphics2DTest, DrawsEveryKindOfDrawWithoutAllocating) {
     const std::size_t empty = measure("");
     EXPECT_EQ(measure(frame), empty);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
-    EXPECT_GT(fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats().sprites, 0U);
+    EXPECT_GT(fixture.engine().getService<haylen::graphics2d::Renderer2D>().getStats().sprites, 0U);
 }
 
 } // namespace haylen::lua::graphics2d

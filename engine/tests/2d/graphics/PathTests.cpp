@@ -13,7 +13,6 @@
 #include "2d/graphics/PolygonMesh.hpp"
 #include "2d/graphics/RendererState.hpp"
 #include "2d/graphics/StrokeBuilder.hpp"
-#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Path.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
@@ -283,7 +282,7 @@ TEST_F(PathCoverage2DTest, StrokesEveryOutlineAndKeepsItsTriangles) {
 // A tinted mesh takes the color with the coverage of each vertex as its alpha, lands where the transform places it and keeps the texture coordinates of its vertices, since render targets keep their top row first as textures do.
 TEST(PathDraw2DTest, TintsAndPlacesTheTrianglesOfAPath) {
     test::EngineFixture fixture;
-    RendererState state{fixture.engine().getGraphics(), fixture.engine().getJobs(), fixture.engine().getFrameComposer(), fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer()};
+    RendererState state{fixture.engine().getGraphics(), fixture.engine().getJobs(), fixture.engine().getFrameComposer(), fixture.engine().getService<haylen::graphics2d::Renderer2D>()};
     state.pixelRect = {0.0F, 0.0F, 100.0F, 100.0F};
     state.visibleRect = {0.0F, 0.0F, 100.0F, 100.0F};
     state.openCanvas({.kind = Canvas::Kind::Screen, .viewSize = {100.0F, 100.0F}});
@@ -315,7 +314,7 @@ TEST(PathDraw2DTest, DrawsPathsEveryFrameWithoutAllocating) {
     const std::array<float, 2> dashes{6.0F, 3.0F};
     // clang-format off
     fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&kept, &rebuilt, &dashes](haylen::core::Engine& engine) {
-        Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
+        Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
         renderer.beginScreen();
         renderer.fillPath(kept, {.color = haylen::math::Color{0.2F, 0.6F, 1.0F, 1.0F}, .rule = Path::FillRule::EvenOdd});
         renderer.strokePath(kept, {.width = 3.0F, .join = Stroke::Join::Round, .dashes = dashes}, {}, haylen::math::Transform2D::compose({200.0F, 100.0F}, 0.3F, {1.5F, 1.5F}));
@@ -330,7 +329,7 @@ TEST(PathDraw2DTest, DrawsPathsEveryFrameWithoutAllocating) {
     // clang-format on
     fixture.frames(3);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
-    EXPECT_EQ(fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats().drawCalls, 1U);
+    EXPECT_EQ(fixture.engine().getService<haylen::graphics2d::Renderer2D>().getStats().drawCalls, 1U);
     const test::AllocationTracker tracker;
     fixture.frames(3);
     EXPECT_EQ(tracker.getTotal(), 0U);
@@ -357,7 +356,7 @@ TEST(PathDraw2DTest, DrawsAPathThatChangesEveryFrameWithoutAllocating) {
         wave.close();
         wave.arc({420.0F, 150.0F}, 30.0F + std::cos(phase) * 10.0F, 0.0F, haylen::math::Math::kTau);
         wave.close();
-        Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
+        Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
         renderer.beginScreen();
         renderer.fillPath(wave, {.color = haylen::math::Color{0.2F, 0.7F, 0.5F, 1.0F}, .rule = Path::FillRule::EvenOdd});
         renderer.strokePath(wave, {.width = 4.0F, .join = Stroke::Join::Round, .dashes = dashes});

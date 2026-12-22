@@ -7,7 +7,6 @@
 #include <optional>
 #include <span>
 
-#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/core/Engine.hpp"
@@ -159,7 +158,7 @@ TEST_F(SmoothEdgeTest, DrawsTheCurvesOfControlsAsShapes) {
     ]})");
     // clang-format on
     frames(2);
-    EXPECT_EQ(getEngine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats().vertices, 0U);
+    EXPECT_EQ(getEngine().getService<haylen::graphics2d::Renderer2D>().getStats().vertices, 0U);
     EXPECT_GE(inspect(getUi()).shapes.size(), 25U);
 }
 

@@ -55,9 +55,11 @@ namespace haylen::graphics3d {
 
 class Anchor3D;
 
-// Draws render worlds through cameras into views, which reach the frame as entries of the frame composer of the engine, ordered with the canvases of 2D and the entries of every other renderer. A view draws its world as the world is when the frame ends: it skips the instances that its camera cannot see, takes the lights that reach what it sees, draws the shadows of the lights that cast them into tiles of one shadow atlas, which keeps the tiles of spot and point lights from frame to frame while nothing they show changes, sorts the opaque and masked surfaces from front to back by pipeline, material and mesh and draws the instances that share a submesh, a mesh and a material in one instanced draw, sorts the blended ones from back to front, and draws them lit in linear light with depth into an image of its own, after the effects of the screen that its camera names ran on its surfaces and wrote the light of its screen, with several samples in each pixel that resolve into one after the view, weighted by their brightness where the device reads them one by one, smooths the edges of its light with the antialiasing that its camera names, runs the effects of the lens that its camera names on it, and then covers its area of the destination in the output color space of its camera through the tone mapping that its camera names. The renderer keeps the data of every instance of a world on the GPU and sends only what changed. A frame that draws what the frame before it drew allocates nothing. Every method runs on the frame thread.
+// Draws render worlds through cameras into views, which reach the frame as entries of the frame composer of the engine, ordered with the canvases of 2D and the entries of every other renderer. A view draws its world as the world is when the frame ends: it skips the instances that its camera cannot see, takes the lights that reach what it sees, draws the shadows of the lights that cast them into tiles of one shadow atlas, which keeps the tiles of spot and point lights from frame to frame while nothing they show changes, sorts the opaque and masked surfaces from front to back by pipeline, material and mesh and draws the instances that share a submesh, a mesh and a material in one instanced draw, sorts the blended ones from back to front, and draws them lit in linear light with depth into an image of its own, after the effects of the screen that its camera names ran on its surfaces and wrote the light of its screen, with several samples in each pixel that resolve into one after the view, weighted by their brightness where the device reads them one by one, smooths the edges of its light with the antialiasing that its camera names, runs the effects of the lens that its camera names on it, and then covers its area of the destination in the output color space of its camera through the tone mapping that its camera names. The renderer keeps the data of every instance of a world on the GPU and sends only what changed. A frame that draws what the frame before it drew allocates nothing. Every method runs on the frame thread. The built-in plugin `haylen.graphics3d` runs the renderer of an engine and provides it as the source-only service `haylen.graphics3d.Renderer3D`, which C++ code finds with `engine.getService<graphics3d::Renderer3D>()`.
 class Renderer3D final : public graphics::FrameSource {
   public:
+    static constexpr std::string_view kService = "haylen.graphics3d.Renderer3D";
+
     // Views reach their destination by order, lowest first, and views and canvases with the same order in the order they began.
     struct ViewOptions {
         int order = 0;
@@ -96,12 +98,17 @@ class Renderer3D final : public graphics::FrameSource {
     // The record of each light that the view takes, four rows of four numbers, which the GPU takes again with the header.
     static constexpr std::size_t kLightRecordSize = 4 * 16;
 
-    // The light budget is the most lights that light the surfaces of one view, from 1 to `RenderSettings3D::kMaxLights`, of which a surface reads every light without a position and only the lights with one whose spheres reach the cluster of the view it lies in. The clusters list each light in 16 bits, and a view whose lights each reach every cluster still lists them in the 2048 rows of a data image that every device holds. Throws `std::invalid_argument` for a budget outside that range.
-    Renderer3D(graphics::Device& device, core::JobSystem& jobs, graphics::FrameComposer& composer, const Shaders3D& shaders, std::uint32_t lightBudget);
+    Renderer3D();
     ~Renderer3D() override;
 
     Renderer3D(const Renderer3D&) = delete;
     Renderer3D& operator=(const Renderer3D&) = delete;
+
+    // Makes the GPU objects and the built-in effects of the renderer on the device, and drops them again, which its plugin does as it starts and stops. A renderer draws only while it runs, so the calls that draw, capture or add to it throw `std::logic_error` before it starts and after it stops. Throws `std::logic_error` when the renderer already runs, and `std::invalid_argument` for a light budget outside its range.
+    // The light budget is the most lights that light the surfaces of one view, from 1 to `RenderSettings3D::kMaxLights`, of which a surface reads every light without a position and only the lights with one whose spheres reach the cluster of the view it lies in. The clusters list each light in 16 bits, and a view whose lights each reach every cluster still lists them in the 2048 rows of a data image that every device holds.
+    void start(graphics::Device& device, core::JobSystem& jobs, graphics::FrameComposer& composer, const Shaders3D& shaders, std::uint32_t lightBudget);
+    void stop() noexcept;
+    [[nodiscard]] bool isRunning() const noexcept;
 
     // Draws the world through the camera into a view of the destination that the frame sends its entries to, the screen or the capture that is open, covering the viewport of the camera, or into a view for each eye of a stereo camera, laid out on the viewport by the layout of its stereo. A viewport that reaches past the destination keeps its projection and draws only the part inside the destination, and a view that lies wholly outside it draws nothing, as does a view of a frame in which the shader packages of 3D still read, which `isReadingShaders` tells. A view into a render target that keeps a depth attachment writes the depth of its opaque and masked surfaces there too, through the projection of its camera, which the first view of the frame into the target clears and where the nearest surface of the views that cover a pixel stays. Throws `std::logic_error` outside the drawing of a frame, and `std::invalid_argument` without a world, for a camera whose fields cannot draw, whose samples the device does not draw with the formats of the views, that names an effect that no connected effect holds, an antialiasing that no connected antialiasing holds, an effect of the lens that no connected one holds or a tone mapping that no connected tone mapping holds or whose connection is blocked, and for a camera with effects on a device that samples no depth image of the format of the views.
     void render(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera, const ViewOptions& options);
@@ -300,6 +307,8 @@ class Renderer3D final : public graphics::FrameSource {
 
   private:
     struct State;
+
+    void requireRunning() const;
 
     std::unique_ptr<State> state;
 };

@@ -6,7 +6,6 @@
 
 #include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/2d/graphics/CameraRig2D.hpp"
-#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/PixelCanvas.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
@@ -220,8 +219,8 @@ TEST_F(CameraRig2DTest, DrawsTheBoxAndTheTargetItFollows) {
     // clang-format off
     const auto vertices = [&] {
         return test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-            engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().beginWorld(camera);
-            rig.drawDebug(engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer(), screen);
+            engine.getService<haylen::graphics2d::Renderer2D>().beginWorld(camera);
+            rig.drawDebug(engine.getService<haylen::graphics2d::Renderer2D>(), screen);
         }).vertices;
     };
     // clang-format on
@@ -242,10 +241,10 @@ TEST(PixelCanvas2DTest, RendersAtWholePixelsAndShiftsByThePartBetween) {
     camera.position = {10.25F, -3.75F};
     // clang-format off
     const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](haylen::core::Engine& engine) {
-        canvas.begin(engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer(), camera, {});
-        engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().drawRect({0.0F, 0.0F, 4.0F, 4.0F}, haylen::math::Color::white());
-        engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().beginScreen();
-        canvas.draw(engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer(), {0.0F, 0.0F, 1280.0F, 720.0F});
+        canvas.begin(engine.getService<haylen::graphics2d::Renderer2D>(), camera, {});
+        engine.getService<haylen::graphics2d::Renderer2D>().drawRect({0.0F, 0.0F, 4.0F, 4.0F}, haylen::math::Color::white());
+        engine.getService<haylen::graphics2d::Renderer2D>().beginScreen();
+        canvas.draw(engine.getService<haylen::graphics2d::Renderer2D>(), {0.0F, 0.0F, 1280.0F, 720.0F});
     });
     // clang-format on
     EXPECT_EQ(fixture.engine().getError(), nullptr);
@@ -254,7 +253,7 @@ TEST(PixelCanvas2DTest, RendersAtWholePixelsAndShiftsByThePartBetween) {
     EXPECT_NEAR(canvas.getFraction().y, 0.25F, 1e-5F);
 
     PixelCanvas blocky(fixture.engine().getGraphics(), 64, 64, {.smooth = false});
-    test::FrameRenderer::renderOnce(fixture, [&](haylen::core::Engine& engine) { blocky.begin(engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer(), camera, {}); });
+    test::FrameRenderer::renderOnce(fixture, [&](haylen::core::Engine& engine) { blocky.begin(engine.getService<haylen::graphics2d::Renderer2D>(), camera, {}); });
     EXPECT_EQ(blocky.getFraction(), haylen::math::Vec2(0.0F, 0.0F));
     EXPECT_THROW(PixelCanvas(fixture.engine().getGraphics(), 0, 10, {}), std::invalid_argument);
 }

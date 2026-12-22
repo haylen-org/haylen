@@ -35,7 +35,7 @@ class NodeTree3D;
 
 namespace haylen::graphics3d {
 
-// Owns the 3D renderer of the engine and the shader packages of 3D that the app declares the features of in the `graphics3d` section of `haylen.json`, which it reads before any Lua runs with the camera that the cameras of the app start from, and adds the renderer to the frame composer as a source of the frame, so the views of 3D take their places among the canvases of 2D, and offers the scene transitions of 3D to the scene manager by their names. A plugin draws in 3D through `getRenderer`. It keeps the render world of each `nodes::World` that asks for one, registers the `mesh3d` component type of 3D nodes, whose instances show in the render world of the world of their tree, and loads the glTF files of the package as the asset type `model3d`, whose models it places in trees of 3D nodes.
+// Owns the 3D renderer of the engine and the shader packages of 3D that the app declares the features of in the `graphics3d` section of `haylen.json`, which it reads before any Lua runs with the camera that the cameras of the app start from, and provides the renderer as the source-only service `haylen.graphics3d.Renderer3D`, which C++ code and plugins find with `engine.getService<graphics3d::Renderer3D>()`, adds it to the frame composer as a source of the frame, so the views of 3D take their places among the canvases of 2D, and offers the scene transitions of 3D to the scene manager by their names. It keeps the render world of each `nodes::World` that asks for one, registers the `mesh3d` component type of 3D nodes, whose instances show in the render world of the world of their tree, and loads the glTF files of the package as the asset type `model3d`, whose models it places in trees of 3D nodes.
 class Graphics3DPlugin final : public core::Plugin {
   public:
     static constexpr std::string_view kService = "haylen.graphics3d.Graphics3D";
@@ -56,7 +56,6 @@ class Graphics3DPlugin final : public core::Plugin {
     void requestFrames(core::Engine& engine, const core::Plugin::StageContext& context);
 
     // Throws `std::logic_error` before the plugin starts and after it stops.
-    [[nodiscard]] Renderer3D& getRenderer() const;
     [[nodiscard]] const Shaders3D& getShaders() const;
 
     // The settings of the `graphics3d` section of `haylen.json`, whose camera every camera that `graphics3d.newCamera` makes starts from.
@@ -102,7 +101,7 @@ class Graphics3DPlugin final : public core::Plugin {
 
     RenderSettings3D settings;
     std::unique_ptr<Shaders3D> shaders;
-    std::unique_ptr<Renderer3D> renderer;
+    Renderer3D renderer;
     std::vector<core::Connection> transitions;
     std::shared_ptr<MeshComponent3D> mesh;
     std::shared_ptr<const nodes::ComponentType> animators;

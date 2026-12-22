@@ -16,7 +16,6 @@
 #include "gpu/NullDevice.hpp"
 #include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/2d/graphics/Filter2D.hpp"
-#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/SceneManager.hpp"
@@ -46,7 +45,7 @@ class Group2DTest : public ::testing::Test {
     [[nodiscard]] Renderer2D::Stats renderGroup(const Renderer2D::GroupOptions& options) {
         // clang-format off
         return test::FrameRenderer::renderOnce(fixture, [this, options](core::Engine& engine) {
-            Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
+            Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
             renderer.beginWorld(camera);
             renderer.drawRect({-60.0F, -60.0F, 120.0F, 120.0F}, math::Color::white());
             renderer.beginGroup(options);
@@ -79,7 +78,7 @@ TEST_F(Group2DTest, RendersGroupsApartAndDrawsThemAsOneImage) {
     std::size_t visited = 0;
     // clang-format off
     const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
+        Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
         text::Font& font = *engine.getService<text::FontLibrary>().getDefaultFont();
         renderer.beginWorld(camera);
         renderer.drawText(font, "Before", {0.0F, 0.0F});
@@ -106,7 +105,7 @@ TEST_F(Group2DTest, NestsGroupsAndMasksWithEveryKindOfDraw) {
     const std::array<math::Vec2, 3> points{{{0.0F, 0.0F}, {8.0F, 0.0F}, {4.0F, 6.0F}}};
     // clang-format off
     const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
+        Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
         renderer.beginWorld(camera);
         renderer.drawMetaballs(points, 4.0F);
         renderer.pushMask({.mode = Renderer2D::MaskMode::Outside, .order = {.layer = 1}});
@@ -133,7 +132,7 @@ TEST_F(Group2DTest, NestsGroupsAndMasksWithEveryKindOfDraw) {
 TEST_F(Group2DTest, DrawsTheCanvasOfAMaskOnTheScreen) {
     // clang-format off
     test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
+        Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
         renderer.beginWorld(camera);
         renderer.drawRect({-50.0F, -50.0F, 100.0F, 100.0F}, math::Color::fromHex(0x0000FFFFU));
         renderer.pushMask({});
@@ -161,7 +160,7 @@ TEST_F(Group2DTest, KeepsTheImageOfAGroupThatComesBackInTheNextFrames) {
     gpu::NullDevice& gpu = fixture.device().getGpu();
     // clang-format off
     const auto drawPlain = [this](core::Engine& engine) {
-        Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
+        Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
         renderer.beginWorld(camera);
         renderer.drawRect({-60.0F, -60.0F, 120.0F, 120.0F}, math::Color::white());
     };
@@ -183,7 +182,7 @@ TEST_F(Group2DTest, KeepsTheImageOfAGroupThatComesBackInTheNextFrames) {
 TEST_F(Group2DTest, ClosesWhatACanvasLeavesOpen) {
     // clang-format off
     const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
+        Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
         renderer.beginWorld(camera);
         renderer.beginGroup({});
         renderer.pushMask({});
@@ -202,7 +201,7 @@ TEST_F(Group2DTest, RejectsCallsThatMatchNothing) {
     std::vector<std::string> errors;
     // clang-format off
     test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
+        Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
         record(errors, [&renderer] { renderer.beginGroup({}); });
         renderer.beginWorld(camera);
         record(errors, [&renderer] { renderer.endGroup(); });
@@ -231,7 +230,7 @@ TEST_F(Group2DTest, RejectsCallsThatMatchNothing) {
 TEST_F(Group2DTest, BlendsAGroupWithACopyOfWhatLiesBelowIt) {
     // clang-format off
     const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
+        Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
         renderer.beginWorld(camera);
         renderer.drawRect({0.0F, 0.0F, 80.0F, 80.0F}, math::Color::white());
         renderer.beginGroup({.order = {.layer = 1, .blend = graphics::BlendMode::Type::Overlay}});
@@ -250,7 +249,7 @@ TEST_F(Group2DTest, KeepsTheModesThatReadWhatLiesBelowForGroups) {
     std::vector<std::string> errors;
     // clang-format off
     test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
+        Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
         renderer.beginWorld(camera, {.ambientLight = math::Color(0.5F, 0.5F, 0.5F, 1.0F)});
         record(errors, [&renderer] { renderer.drawRect({0.0F, 0.0F, 8.0F, 8.0F}, math::Color::white(), {.blend = graphics::BlendMode::Type::Difference}); });
         renderer.beginGroup({.order = {.blend = graphics::BlendMode::Type::SoftLight}});
@@ -267,14 +266,14 @@ TEST_F(Group2DTest, KeepsTheModesThatReadWhatLiesBelowForGroups) {
 TEST_F(Group2DTest, DropsAFrameWhoseGroupsCannotCloseAtItsEnd) {
     // clang-format off
     test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
+        Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
         renderer.beginWorld(camera, {.ambientLight = math::Color(0.5F, 0.5F, 0.5F, 1.0F)});
         renderer.beginGroup({.order = {.blend = graphics::BlendMode::Type::SoftLight}});
         renderer.drawRect({0.0F, 0.0F, 8.0F, 8.0F}, math::Color::white());
     });
     // clang-format on
     ASSERT_NE(fixture.engine().getError(), nullptr);
-    EXPECT_THROW((void)fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().isCanvasLit(), std::logic_error);
+    EXPECT_THROW((void)fixture.engine().getService<haylen::graphics2d::Renderer2D>().isCanvasLit(), std::logic_error);
 }
 
 // The colors of a filter grade the image of the group as it composites, in a variant of the program that only groups with colors take, so they cost no pass and no draw.
@@ -349,7 +348,7 @@ TEST_F(Group2DTest, MasksAGroupByAGradientOrAPicture) {
     std::vector<std::string> errors;
     // clang-format off
     test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
+        Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
         renderer.beginWorld(camera);
         record(errors, [&renderer] { renderer.beginGroup({.mask = Renderer2D::GroupMask{.area = {0.0F, 0.0F, 10.0F, 10.0F}}}); });
         renderer.beginGroup({.mask = Renderer2D::GroupMask{.area = {0.0F, 0.0F, 10.0F, 10.0F}, .gradient = makeFade()}});
@@ -372,7 +371,7 @@ TEST_F(Group2DTest, DrawsABlurredGroupEveryFrameWithoutAllocating) {
     };
     // clang-format off
     fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this, &options](core::Engine& engine) {
-        Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
+        Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
         renderer.beginWorld(camera);
         renderer.drawRect({-80.0F, -80.0F, 160.0F, 160.0F}, math::Color::white());
         renderer.beginGroup(options);
@@ -391,7 +390,7 @@ TEST_F(Group2DTest, DrawsABlurredGroupEveryFrameWithoutAllocating) {
 TEST_F(Group2DTest, DrawsTheSameGroupsEveryFrameWithoutAllocating) {
     // clang-format off
     fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
-        Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
+        Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
         renderer.beginWorld(camera);
         renderer.pushClip({0.0F, 0.0F, 100.0F, 100.0F});
         renderer.pushFade({0.0F, 0.0F, 100.0F, 100.0F}, {.length = 20.0F, .top = 1.0F, .right = 0.5F});

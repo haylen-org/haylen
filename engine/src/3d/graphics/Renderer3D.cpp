@@ -6333,10 +6333,22 @@ gpu::Device::Pipeline Renderer3D::State::getPresentPipeline(const graphics::Fram
 }
 
 // The tone mappings of the engine take their names now and their packages the first time a view draws.
-Renderer3D::Renderer3D(graphics::Device& device, core::JobSystem& jobs, graphics::FrameComposer& composer, const Shaders3D& shaders, std::uint32_t lightBudget) : state(std::make_unique<State>(device, jobs, composer, shaders, lightBudget)) {
+Renderer3D::Renderer3D() = default;
+
+Renderer3D::~Renderer3D() {
+    stop();
+}
+
+void Renderer3D::start(graphics::Device& device, core::JobSystem& jobs, graphics::FrameComposer& composer, const Shaders3D& shaders, std::uint32_t lightBudget) {
+    if (state) {
+        throw std::logic_error("The 3D renderer already runs.");
+    }
+
     if (lightBudget < 1 || lightBudget > RenderSettings3D::kMaxLights) {
         throw std::invalid_argument(std::format("The light budget of the 3D renderer must be a whole number from 1 to {}, not {}.", RenderSettings3D::kMaxLights, lightBudget));
     }
+
+    state = std::make_unique<State>(device, jobs, composer, shaders, lightBudget);
 
     static_cast<void>(addEffect("ambientOcclusion", std::make_shared<AmbientOcclusion3D>(device)));
     static_cast<void>(addEffect("contactShadows", std::make_shared<ContactShadows3D>(device)));
@@ -6357,8 +6369,23 @@ Renderer3D::Renderer3D(graphics::Device& device, core::JobSystem& jobs, graphics
     }
 }
 
-Renderer3D::~Renderer3D() {
+void Renderer3D::stop() noexcept {
+    if (!state) {
+        return;
+    }
+
     state->removeDebugDrawers();
+    state.reset();
+}
+
+bool Renderer3D::isRunning() const noexcept {
+    return state != nullptr;
+}
+
+void Renderer3D::requireRunning() const {
+    if (!state) {
+        throw std::logic_error("The 3D renderer draws only while its plugin runs.");
+    }
 }
 
 // The view takes everything from its camera before it joins the frame, so a camera that cannot draw leaves no entry behind. A stereo camera draws a view for each eye, which lay out on its area by the layout of its stereo, and both eyes are checked before either joins the frame.
@@ -6556,6 +6583,7 @@ void Renderer3D::State::finishCaptureFrame(View& view) {
 }
 
 void Renderer3D::capture(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera, const CaptureOptions& options, CaptureCallback done, core::Lifetime owner) {
+    requireRunning();
     State& current = *state;
     if (!world) {
         throw std::invalid_argument("A capture of a 3D view needs a render world to draw.");
@@ -6604,6 +6632,7 @@ void Renderer3D::capture(std::shared_ptr<RenderWorld3D> world, const Camera3D& c
 }
 
 void Renderer3D::capturePanorama(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera, const PanoramaOptions& options, CaptureCallback done, core::Lifetime owner) {
+    requireRunning();
     PanoramaCapture3D::start(*this, state->jobs, std::move(world), camera, options, std::move(done), std::move(owner));
 }
 
@@ -6654,6 +6683,7 @@ bool Renderer3D::hasAnchor(const Anchor3D& anchor) const noexcept {
 }
 
 void Renderer3D::render(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera, const ViewOptions& options) {
+    requireRunning();
     State& current = *state;
     if (!current.drawing) {
         throw std::logic_error("A 3D view draws only while the frame draws, such as in the render hook of a scene.");
@@ -6740,6 +6770,7 @@ void Renderer3D::drawTransition(const Transition& transition) {
 
 // Every subcamera is checked before the first one draws, so a group that cannot draw adds no view, and the first subcamera that shows in the destination leads the others.
 void Renderer3D::renderGroup(std::shared_ptr<RenderWorld3D> world, const Camera3D& group, std::span<const Camera3D* const> subcameras, const ViewOptions& options) {
+    requireRunning();
     State& current = *state;
     if (!current.drawing) {
         throw std::logic_error("A 3D view draws only while the frame draws, such as in the render hook of a scene.");
@@ -6800,6 +6831,7 @@ void Renderer3D::renderGroup(std::shared_ptr<RenderWorld3D> world, const Camera3
 }
 
 void Renderer3D::renderSession(std::shared_ptr<RenderWorld3D> world, const xr::Session& session, const Camera3D& camera, const SessionOptions& options) {
+    requireRunning();
     State& current = *state;
     if (!current.drawing) {
         throw std::logic_error("A 3D view draws only while the frame draws, such as in the render hook of a scene.");
@@ -6813,6 +6845,7 @@ void Renderer3D::renderSession(std::shared_ptr<RenderWorld3D> world, const xr::S
 }
 
 core::Connection Renderer3D::addEffect(std::string name, std::shared_ptr<ViewEffect3D> effect, core::Lifetime owner) {
+    requireRunning();
     if (name.empty()) {
         throw std::invalid_argument("An effect of 3D views needs a name.");
     }
@@ -6826,6 +6859,7 @@ core::Connection Renderer3D::addEffect(std::string name, std::shared_ptr<ViewEff
 
 // A tone mapping holds the eight programs of the output of a view, which every source of `haylen/output3d.glsl` compiles into.
 core::Connection Renderer3D::addAntialiasing(std::string name, std::shared_ptr<Antialiasing3D> antialiasing, core::Lifetime owner) {
+    requireRunning();
     if (name.empty()) {
         throw std::invalid_argument("An antialiasing of 3D views needs a name.");
     }
@@ -6838,6 +6872,7 @@ core::Connection Renderer3D::addAntialiasing(std::string name, std::shared_ptr<A
 }
 
 core::Connection Renderer3D::addPostEffect(std::string name, std::shared_ptr<PostEffect3D> effect, core::Lifetime owner) {
+    requireRunning();
     if (name.empty()) {
         throw std::invalid_argument("An effect of the lens of 3D views needs a name.");
     }
@@ -6859,6 +6894,7 @@ std::shared_ptr<PostEffect3D> Renderer3D::findPostEffect(std::string_view name) 
 }
 
 core::Connection Renderer3D::addToneMapping(std::string name, graphics::Shader shader, core::Lifetime owner) {
+    requireRunning();
     if (name.empty()) {
         throw std::invalid_argument("A tone mapping of 3D views needs a name.");
     }
@@ -6916,6 +6952,7 @@ MeshInstance3D Renderer3D::getPickInstance(const debug::Picking::Tag& tag) noexc
 }
 
 core::Connection Renderer3D::addPass(std::string name, PassOptions options, core::Lifetime owner) {
+    requireRunning();
     if (name.empty()) {
         throw std::invalid_argument("A pass of 3D views needs a name.");
     }
@@ -6932,6 +6969,7 @@ core::Connection Renderer3D::addPass(std::string name, PassOptions options, core
 }
 
 core::Connection Renderer3D::addPickSource(std::string name, const PickSource& source, core::Lifetime owner) {
+    requireRunning();
     if (name.empty()) {
         throw std::invalid_argument("A source of the picks of 3D views needs a name.");
     }
@@ -7449,6 +7487,7 @@ void Renderer3D::State::removeDebugDrawers() {
 }
 
 core::Connection Renderer3D::addDebugDrawer(std::string name, DebugDrawer drawer, core::Lifetime owner) {
+    requireRunning();
     if (name.empty()) {
         throw std::invalid_argument("A debug drawing of 3D views needs a name, such as \"navigation3d\".");
     }

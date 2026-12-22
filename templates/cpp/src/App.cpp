@@ -3,7 +3,6 @@
 #include <string>
 #include <string_view>
 
-#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/AppConfig.hpp"
@@ -87,7 +86,7 @@ class App final : public haylen::core::Application {
         }
 
         void ui(haylen::core::Engine& engine) override {
-            haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
+            haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
             haylen::text::Font& font = *engine.getService<haylen::text::FontLibrary>().getDefaultFont();
             const haylen::math::Vec2 center = engine.getService<haylen::graphics::Viewport>().getSafeRect().getCenter();
             renderer.beginScreen();

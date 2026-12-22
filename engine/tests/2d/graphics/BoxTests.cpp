@@ -20,7 +20,6 @@
 #include "2d/graphics/RendererState.hpp"
 #include "haylen/2d/graphics/Box2D.hpp"
 #include "haylen/2d/graphics/Camera.hpp"
-#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/core/Engine.hpp"
@@ -95,7 +94,7 @@ class Box2DTest : public ::testing::Test {
     }
 
     test::EngineFixture fixture;
-    RendererState state{fixture.engine().getGraphics(), fixture.engine().getJobs(), fixture.engine().getFrameComposer(), fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer()};
+    RendererState state{fixture.engine().getGraphics(), fixture.engine().getJobs(), fixture.engine().getFrameComposer(), fixture.engine().getService<haylen::graphics2d::Renderer2D>()};
 };
 
 // A box that only rounds its corners alike and draws one solid border records the very instance that the same shape records, in the call of the shapes.
@@ -385,7 +384,7 @@ TEST_F(Box2DTest, RejectsWhatABoxCannotDraw) {
     std::vector<std::string> errors;
     // clang-format off
     test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-        Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
+        Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
         renderer.beginScreen();
         Box2D box;
         box.corners[1].radius = {-1.0F, 2.0F};
@@ -446,7 +445,7 @@ TEST_F(Box2DTest, DrawsEveryVariantOnPlainAndLitCanvases) {
     Camera camera;
     // clang-format off
     test::FrameRenderer::renderOnce(fixture, [&boxes, &camera](core::Engine& engine) {
-        Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
+        Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
         renderer.beginScreen();
         for (std::size_t index = 0; index < boxes.size(); ++index) {
             renderer.drawBox({static_cast<float>(index % 4) * 60.0F, static_cast<float>(index / 4) * 40.0F, 50.0F, 30.0F}, boxes[index], {.layer = static_cast<int>(index)});
@@ -468,7 +467,7 @@ TEST_F(Box2DTest, DrawsEveryVariantOnPlainAndLitCanvases) {
 
     // clang-format off
     const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&elliptical](core::Engine& engine) {
-        Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
+        Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
         renderer.beginScreen();
         for (int index = 0; index < 3; ++index) {
             renderer.drawBox({static_cast<float>(index) * 60.0F, 0.0F, 50.0F, 30.0F}, elliptical);
@@ -505,7 +504,7 @@ TEST_F(Box2DTest, DrawsTheSameBoxesEveryFrameWithoutAllocating) {
 
     // clang-format off
     fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&boxes](core::Engine& engine) {
-        Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
+        Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
         renderer.beginScreen();
         for (std::size_t index = 0; index < boxes.size(); ++index) {
             renderer.drawBox({static_cast<float>(index % 10) * 40.0F, static_cast<float>(index / 10) * 30.0F, 36.0F, 26.0F}, boxes[index]);

@@ -8,7 +8,7 @@
 #include <string_view>
 #include <vector>
 
-#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/debug/Profiler.hpp"
@@ -40,12 +40,12 @@ TEST(DebugPluginTest, CyclesTheStatisticsAndKeepsRecentLines) {
     press(haylen::input::Key::F3);
     EXPECT_EQ(plugin.getStatsMode(), haylen::debug::StatsDisplay::Mode::Compact);
     fixture.frames(3);
-    EXPECT_GT(fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats().instances, 0U);
+    EXPECT_GT(fixture.engine().getService<haylen::graphics2d::Renderer2D>().getStats().instances, 0U);
     press(haylen::input::Key::F3);
     EXPECT_EQ(plugin.getStatsMode(), haylen::debug::StatsDisplay::Mode::Full);
     fixture.frames(3);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
-    EXPECT_GT(fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats().vertices, 0U);
+    EXPECT_GT(fixture.engine().getService<haylen::graphics2d::Renderer2D>().getStats().vertices, 0U);
 
     plugin.setToggleKey(haylen::input::Key::F4);
     press(haylen::input::Key::F3);

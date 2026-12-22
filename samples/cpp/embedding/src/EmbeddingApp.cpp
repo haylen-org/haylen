@@ -2,7 +2,6 @@
 #include <memory>
 #include <numbers>
 
-#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/assets/Manager.hpp"
@@ -44,7 +43,7 @@ class EmbeddingApp final : public haylen::core::Application {
         void ui(haylen::core::Engine& engine) override {
             using haylen::math::Color;
             using haylen::math::Vec2;
-            haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
+            haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
             haylen::text::Font& font = *engine.getService<haylen::text::FontLibrary>().getDefaultFont();
             const haylen::math::Rect2D safe = engine.getService<haylen::graphics::Viewport>().getSafeRect();
             const Vec2 center = safe.getCenter() + Vec2{0.0F, 40.0F};

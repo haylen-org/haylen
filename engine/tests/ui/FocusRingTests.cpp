@@ -9,7 +9,6 @@
 #include <string_view>
 #include <vector>
 
-#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/core/Engine.hpp"
@@ -67,7 +66,7 @@ TEST_F(FocusRingTest, FramesTheFocusWithTheImageOfTheTheme) {
     key(input::Key::Right);
     std::vector<math::Rect2D> frame;
     bool framing = false;
-    graphics2d::Renderer2D& renderer = getEngine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
+    graphics2d::Renderer2D& renderer = getEngine().getService<haylen::graphics2d::Renderer2D>();
     // clang-format off
     const std::uint64_t overlay = renderer.addCanvasOverlay([&](graphics2d::Renderer2D& drawing) {
         frame.clear();

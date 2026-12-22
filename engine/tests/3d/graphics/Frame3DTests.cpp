@@ -21,7 +21,6 @@
 #include "haylen/3d/gltf/Mesh.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
-#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
@@ -209,7 +208,7 @@ class Frame3DTest : public ::testing::Test {
         }
 
         world->setTransforms(placedInstances, placedMatrices);
-        engine.getService<graphics3d::Graphics3DPlugin>().getRenderer().render(world, camera);
+        engine.getService<graphics3d::Renderer3D>().render(world, camera);
     }
 
     [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getAnimatorType() {
@@ -217,7 +216,7 @@ class Frame3DTest : public ::testing::Test {
     }
 
     [[nodiscard]] Renderer3D& getRenderer() {
-        return fixture.engine().getService<graphics3d::Graphics3DPlugin>().getRenderer();
+        return fixture.engine().getService<graphics3d::Renderer3D>();
     }
 
     // A box of the size around its center, whose faces share its eight corners.

@@ -28,7 +28,7 @@ void RetroScreen::start(haylen::core::Engine& engine) {
     material->set("lines", kLines);
     material->set("bleed", kBleed);
 
-    haylen::graphics3d::Renderer3D& renderer = engine.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer();
+    haylen::graphics3d::Renderer3D& renderer = engine.getService<haylen::graphics3d::Renderer3D>();
     renderer.addPostEffect(std::string(kEffect), material, getLifetime());
 }
 

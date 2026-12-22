@@ -9,7 +9,6 @@
 #include "2d/physics/Physics2DBinding.hpp"
 #include "2d/physics/ScriptedOwner.hpp"
 #include "core/FloatBufferBinding.hpp"
-#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/physics/Fluid2D.hpp"
 #include "haylen/core/Engine.hpp"
@@ -153,7 +152,7 @@ int FluidBinding::draw(lua_State* L) {
     }
 
     if (fluid.size() > 0) {
-        lua::Runtime::getEngine(L).getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().drawMetaballs(fluid.getPositions(), ball, style, lua::TypeConverter2D::readDrawOrder(L, 2, {kDrawFields}));
+        lua::Runtime::getEngine(L).getService<haylen::graphics2d::Renderer2D>().drawMetaballs(fluid.getPositions(), ball, style, lua::TypeConverter2D::readDrawOrder(L, 2, {kDrawFields}));
     }
 
     return 0;

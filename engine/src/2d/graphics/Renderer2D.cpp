@@ -126,7 +126,17 @@ float Renderer2D::lowestPoint(std::span<const math::Vec2> points) noexcept {
     return lowest;
 }
 
-Renderer2D::Renderer2D(graphics::Device& device, core::JobSystem& jobs, graphics::FrameComposer& composer) : state(std::make_unique<RendererState>(device, jobs, composer, *this)), submitter(std::make_unique<FrameSubmitter>(*state, composer)) {
+Renderer2D::Renderer2D() = default;
+
+Renderer2D::~Renderer2D() = default;
+
+void Renderer2D::start(graphics::Device& device, core::JobSystem& jobs, graphics::FrameComposer& composer) {
+    if (state) {
+        throw std::logic_error("The 2D renderer already runs.");
+    }
+
+    state = std::make_unique<RendererState>(device, jobs, composer, *this);
+    submitter = std::make_unique<FrameSubmitter>(*state, composer);
     constexpr std::array<float, 8> kCorners = {0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 1.0F, 1.0F, 1.0F};
     state->quad = device.own(device.getGpu().makeBuffer({.data = std::as_bytes(std::span(kCorners)), .usage = {.vertex = true}, .label = "haylen-quad"}));
 
@@ -147,7 +157,20 @@ Renderer2D::Renderer2D(graphics::Device& device, core::JobSystem& jobs, graphics
     state->metaball = device.createTexture(graphics::Image(RendererState::kMetaballTextureSize, RendererState::kMetaballTextureSize, metaballKernel(RendererState::kMetaballTextureSize)), {.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
 }
 
-Renderer2D::~Renderer2D() = default;
+void Renderer2D::stop() noexcept {
+    submitter.reset();
+    state.reset();
+}
+
+bool Renderer2D::isRunning() const noexcept {
+    return state != nullptr;
+}
+
+void Renderer2D::requireRunning() const {
+    if (!state) {
+        throw std::logic_error("The 2D renderer draws only while its plugin runs.");
+    }
+}
 
 void Renderer2D::beginFrame(graphics::FrameComposer& composer) {
     const graphics::Viewport& viewport = composer.getViewport();
@@ -190,6 +213,7 @@ void Renderer2D::endFrame() noexcept {
 }
 
 void Renderer2D::beginWorld(const Camera& camera, const CanvasOptions& options) {
+    requireRunning();
     if (options.clear && !options.ambientLight && !options.postProcess) {
         throw std::invalid_argument("World canvases only support a clear color with lighting or post-processing.");
     }
@@ -204,6 +228,7 @@ void Renderer2D::beginWorld(const Camera& camera, const CanvasOptions& options) 
 }
 
 void Renderer2D::beginScreen(const CanvasOptions& options) {
+    requireRunning();
     if (options.ambientLight || options.postProcess) {
         throw std::invalid_argument("Screen canvases do not support lighting or post-processing.");
     }
@@ -218,6 +243,7 @@ void Renderer2D::beginScreen(const CanvasOptions& options) {
 }
 
 void Renderer2D::beginTarget(const graphics::RenderTarget& target, const Camera& camera, const CanvasOptions& options) {
+    requireRunning();
     if (!target.isValid()) {
         throw std::invalid_argument("A render target canvas needs a valid render target.");
     }
@@ -1477,6 +1503,7 @@ void Renderer2D::popLayerOffset() {
 }
 
 StaticSpriteBatch Renderer2D::createStaticBatch(const graphics::Texture& texture, std::span<const SpriteInstance> sprites) {
+    requireRunning();
     if (!texture.isValid() || sprites.empty()) {
         throw std::invalid_argument("A static batch needs a texture and at least one sprite.");
     }

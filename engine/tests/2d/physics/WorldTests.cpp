@@ -16,7 +16,6 @@
 
 #include "2d/physics/box2d/Backend2D.hpp"
 #include "haylen/2d/graphics/DebugDraw2D.hpp"
-#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
@@ -695,13 +694,13 @@ TEST_F(World2DTest, DrawsDebugShapes) {
 
     // clang-format off
     fixture.engine().getService<core::SceneManager>().push(std::make_shared<test::DrawingScene>([&world](haylen::core::Engine& engine) {
-        engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().beginWorld(haylen::graphics2d::Camera{});
-        graphics2d::DebugDraw2D drawing(engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer(), *engine.getService<haylen::text::FontLibrary>().getDefaultFont(), {.layer = 10});
+        engine.getService<haylen::graphics2d::Renderer2D>().beginWorld(haylen::graphics2d::Camera{});
+        graphics2d::DebugDraw2D drawing(engine.getService<haylen::graphics2d::Renderer2D>(), *engine.getService<haylen::text::FontLibrary>().getDefaultFont(), {.layer = 10});
         world.debugDraw(drawing.getClient());
     }));
     // clang-format on
     fixture.frames(1);
-    const haylen::graphics2d::Renderer2D::Stats& stats = fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats();
+    const haylen::graphics2d::Renderer2D::Stats& stats = fixture.engine().getService<haylen::graphics2d::Renderer2D>().getStats();
     EXPECT_GT(stats.instances, stats.sprites);
 }
 

@@ -5,7 +5,6 @@
 #include <stdexcept>
 
 #include "haylen/2d/graphics/Camera.hpp"
-#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Parallax.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
@@ -224,8 +223,8 @@ TEST_F(Camera2DTest, DrawsItsDebugShapes) {
     // clang-format off
     const auto vertices = [&] {
         return test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-            engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().beginWorld(camera);
-            camera.drawDebug(engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer(), screen);
+            engine.getService<haylen::graphics2d::Renderer2D>().beginWorld(camera);
+            camera.drawDebug(engine.getService<haylen::graphics2d::Renderer2D>(), screen);
         }).vertices;
     };
     // clang-format on
@@ -255,8 +254,8 @@ TEST(Parallax2DTest, ScrollsRepeatsAndStopsOutsideItsLimits) {
     // clang-format off
     const auto sprites = [&] {
         return test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-            engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().beginWorld(camera);
-            layer.draw(engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer(), camera, {.layer = -1});
+            engine.getService<haylen::graphics2d::Renderer2D>().beginWorld(camera);
+            layer.draw(engine.getService<haylen::graphics2d::Renderer2D>(), camera, {.layer = -1});
         }).sprites;
     };
     // clang-format on
@@ -272,7 +271,7 @@ TEST(Parallax2DTest, ScrollsRepeatsAndStopsOutsideItsLimits) {
     layer.source = math::Rect2D{0.0F, 0.0F, 50.0F, 50.0F};
     EXPECT_EQ(sprites(), 132U);
 
-    Renderer2D& renderer = fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
+    Renderer2D& renderer = fixture.engine().getService<haylen::graphics2d::Renderer2D>();
     layer.repeatSize = {};
     layer.size = {0.0F, 10.0F};
     fixture.engine().getService<core::SceneManager>().clear();

@@ -42,6 +42,7 @@ void Graphics3DPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.graphics3d");
     definition.setName("3D graphics");
     definition.provide(*this);
+    definition.provide(renderer);
     definition.readSection(kSection);
     definition.require(nodes::NodesPlugin::kService, nodesObject, core::PluginDefinition::Need::Optional);
     definition.require(debug::DrawingsClient::kName, drawingsObject, core::PluginDefinition::Need::Optional);
@@ -61,14 +62,14 @@ void Graphics3DPlugin::start(core::Engine& engine) {
 
     shaders = std::make_unique<Shaders3D>(settings.features, engine.getPackage(), engine.getJobs());
     graphics::FrameComposer& composer = engine.getFrameComposer();
-    renderer = std::make_unique<Renderer3D>(engine.getGraphics(), engine.getJobs(), composer, *shaders, settings.lights);
-    composer.addSource(*renderer);
-    renderer->setDrawings(debug::DrawingsClient(drawingsObject));
+    renderer.start(engine.getGraphics(), engine.getJobs(), composer, *shaders, settings.lights);
+    composer.addSource(renderer);
+    renderer.setDrawings(debug::DrawingsClient(drawingsObject));
     extendedRange = engine.getGraphics().getGpu().getDynamicRange().extended;
-    renderer->setScreenColorSpace(engine.getGraphics().getGpu().getGamut().displayP3 ? graphics::Texture::ColorSpace::DisplayP3 : graphics::Texture::ColorSpace::Srgb);
+    renderer.setScreenColorSpace(engine.getGraphics().getGpu().getGamut().displayP3 ? graphics::Texture::ColorSpace::DisplayP3 : graphics::Texture::ColorSpace::Srgb);
 
     // The transitions of 3D read the depth of the scenes in the format of 3D views, where the device samples it.
-    const gpu::Device::PixelFormat format = renderer->getDepthFormat();
+    const gpu::Device::PixelFormat format = renderer.getDepthFormat();
     const std::optional<gpu::Device::PixelFormat> depth = engine.getGraphics().getGpu().getCapabilities().getFormat(format).sample ? std::optional(format) : std::nullopt;
     for (const auto& [name, kind] : core::EnumNames<SceneTransition3D::Kind>::kNames) {
         // clang-format off
@@ -85,7 +86,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     }
 
     mesh = std::make_shared<MeshComponent3D>(engine.getTypes(), animators);
-    meshPicks = renderer->addPickSource("mesh", *mesh, getLifetime());
+    meshPicks = renderer.addPickSource("mesh", *mesh, getLifetime());
     if (nodes::NodesPlugin* plugin = engine.findService<nodes::NodesPlugin>()) {
         plugin->getComponentTypes().add(mesh);
     }
@@ -132,27 +133,27 @@ void Graphics3DPlugin::stop(core::Engine& engine) {
 
     transitions.clear();
     meshPicks.disconnect();
-    if (renderer) {
-        engine.getFrameComposer().removeSource(*renderer);
+    if (renderer.isRunning()) {
+        engine.getFrameComposer().removeSource(renderer);
     }
 
-    renderer.reset();
+    renderer.stop();
     shaders.reset();
 }
 
 // The exposure adapts in the real time of the frame, so a paused or slowed game still lets an eye adapt, the effects of the lens follow the motion that the person asked the system for, outlines take the density of the window, and the views on the screen map their light to the headroom of the display of the window where the swapchains hold extended range.
 void Graphics3DPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
-    renderer->setFrameSeconds(static_cast<float>(engine.getClock().getUnscaledDelta()));
-    renderer->setReducedMotion(engine.getAccessibility().getSettings().reducedMotion);
-    renderer->setPixelsPerPoint(engine.getWindow().getDpiScale());
-    renderer->setScreenHeadroom(extendedRange ? engine.getDisplays().getWindowDisplay().headroom : 1.0F);
+    renderer.setFrameSeconds(static_cast<float>(engine.getClock().getUnscaledDelta()));
+    renderer.setReducedMotion(engine.getAccessibility().getSettings().reducedMotion);
+    renderer.setPixelsPerPoint(engine.getWindow().getDpiScale());
+    renderer.setScreenHeadroom(extendedRange ? engine.getDisplays().getWindowDisplay().headroom : 1.0F);
 }
 
 // The debug drawings fill the views that the app drew before the captures add views of their own, and post the labels of the views on the screen before the debug plugin draws them. A frame whose views or captures wait for the shader packages of 3D shows without them, so it is incomplete and the splash screen stays.
 void Graphics3DPlugin::renderOverlay(core::Engine& engine, const core::Plugin::StageContext&) {
-    renderer->drawDebug();
-    renderer->drawCaptures();
-    if (renderer->isReadingShaders()) {
+    renderer.drawDebug();
+    renderer.drawCaptures();
+    if (renderer.isReadingShaders()) {
         engine.getFrames().markIncomplete();
     }
 }
@@ -164,7 +165,7 @@ void Graphics3DPlugin::requestFrames(core::Engine& engine, const core::Plugin::S
 }
 
 bool Graphics3DPlugin::isMoving() const {
-    return renderer && (renderer->isSettling() || renderer->isCapturing() || renderer->isReadingShaders());
+    return renderer.isRunning() && (renderer.isSettling() || renderer.isCapturing() || renderer.isReadingShaders());
 }
 
 const Shaders3D& Graphics3DPlugin::getShaders() const {
@@ -214,14 +215,6 @@ void Graphics3DPlugin::setMesh(const nodes::Component& component, Mesh3D value, 
 
 std::optional<nodes3d::Node3D> Graphics3DPlugin::findNode(const RenderWorld3D& world, MeshInstance3D instance) const {
     return mesh ? mesh->findNode(world, instance) : std::nullopt;
-}
-
-Renderer3D& Graphics3DPlugin::getRenderer() const {
-    if (!renderer) {
-        throw std::logic_error("The 3D renderer draws only while its plugin runs.");
-    }
-
-    return *renderer;
 }
 
 } // namespace haylen::graphics3d

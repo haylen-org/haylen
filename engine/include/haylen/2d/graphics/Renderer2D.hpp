@@ -77,9 +77,11 @@ struct CompositeLook;
 struct GroupScope;
 struct RendererState;
 
-// Records 2D draw commands into canvases during a frame, which reach the frame as entries of the frame composer of the engine, ordered with the entries of every other renderer, and submits them to the GPU when the composer renders the frame.
+// Records 2D draw commands into canvases during a frame, which reach the frame as entries of the frame composer of the engine, ordered with the entries of every other renderer, and submits them to the GPU when the composer renders the frame. The built-in plugin `haylen.graphics2d` runs the renderer of an engine and provides it as the source-only service `haylen.graphics2d.Renderer2D`, which C++ code finds with `engine.getService<graphics2d::Renderer2D>()`.
 class Renderer2D final : public graphics::FrameSource {
   public:
+    static constexpr std::string_view kService = "haylen.graphics2d.Renderer2D";
+
     // The edges of the fades around a draw that the GPU takes at once, two for each of four nested areas that fade along one axis.
     static constexpr std::size_t kMaxFadeEdges = 8;
 
@@ -185,11 +187,16 @@ class Renderer2D final : public graphics::FrameSource {
         std::size_t uploadedBytes = 0;
     };
 
-    Renderer2D(graphics::Device& device, core::JobSystem& jobs, graphics::FrameComposer& composer);
+    Renderer2D();
     ~Renderer2D() override;
 
     Renderer2D(const Renderer2D&) = delete;
     Renderer2D& operator=(const Renderer2D&) = delete;
+
+    // Makes the GPU objects of the renderer on the device, and drops them again, which its plugin does as it starts and stops. A renderer draws only while it runs, so `beginWorld`, `beginScreen`, `beginTarget` and `createStaticBatch` throw `std::logic_error` before it starts and after it stops. Throws `std::logic_error` when the renderer already runs.
+    void start(graphics::Device& device, core::JobSystem& jobs, graphics::FrameComposer& composer);
+    void stop() noexcept;
+    [[nodiscard]] bool isRunning() const noexcept;
 
     // World canvases draw through the camera into its viewport, or across the visible area when it has none. Screen canvases use design coordinates of the visible area. Render target canvases draw through the camera into the target, where a camera viewport is in target pixels. World and render target canvases take lighting and post-processing.
     void beginWorld(const Camera& camera, const CanvasOptions& options = kDefaultCanvas);
@@ -376,6 +383,7 @@ class Renderer2D final : public graphics::FrameSource {
     // A soft circle whose kernel spans this many radii reaches the threshold of 0.5 at its radius, since `(1 - d^2)^2` is 0.5 at `d = sqrt(1 - sqrt(0.5))`.
     static constexpr float kMetaballReach = 1.8477591F;
 
+    void requireRunning() const;
     static void validatePostProcess(const CanvasOptions& options);
     static void checkViewport(const Camera& camera);
     void requireBlendedColor(const graphics::RenderTarget& target) const;

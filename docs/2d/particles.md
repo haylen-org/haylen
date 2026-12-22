@@ -509,8 +509,8 @@ class Campfire final : public haylen::core::Scene {
     }
 
     void render(haylen::core::Engine& engine) override {
-        engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().beginWorld(camera);
-        fire->draw(engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer());
+        engine.getService<haylen::graphics2d::Renderer2D>().beginWorld(camera);
+        fire->draw(engine.getService<haylen::graphics2d::Renderer2D>());
     }
 
   private:

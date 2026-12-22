@@ -9,7 +9,6 @@
 #include <string_view>
 #include <vector>
 
-#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/PluginSet.hpp"
@@ -127,7 +126,7 @@ TEST_F(ImmediateGuiTest, KeepsDrawingWhileItAnimates) {
     EXPECT_EQ(getState().drawnFrames, rested);
 
     click(Plugin::kButton.getCenter());
-    EXPECT_GE(getEngine().getService<graphics2d::Graphics2DPlugin>().getRenderer().getStats().sprites, 2U);
+    EXPECT_GE(getEngine().getService<graphics2d::Renderer2D>().getStats().sprites, 2U);
     frames(Plugin::kGlowFrames + 10);
     EXPECT_GE(getState().drawnFrames - rested, Plugin::kGlowFrames);
     EXPECT_EQ(getState().glow, 0);

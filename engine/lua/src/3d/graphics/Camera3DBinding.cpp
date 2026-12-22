@@ -446,7 +446,7 @@ int Camera3DBinding::setPost(lua_State* L) {
     post.grading = readGrading(L, -1);
     lua_pop(L, 1);
 
-    const haylen::graphics3d::Renderer3D& renderer = lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer();
+    const haylen::graphics3d::Renderer3D& renderer = lua::Runtime::getEngine(L).getService<haylen::graphics3d::Renderer3D>();
     for (std::string& name : names) {
         Camera3D::PostEffect effect{.name = std::move(name)};
         lua_getfield(L, 3, effect.name.c_str());

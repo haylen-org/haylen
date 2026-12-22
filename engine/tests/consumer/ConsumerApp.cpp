@@ -4,7 +4,6 @@
 #include <string>
 #include <string_view>
 
-#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/AppPlugins.hpp"
 #include "haylen/core/Application.hpp"
@@ -36,7 +35,7 @@ class ConsumerApp final : public haylen::core::Application {
         explicit GreetingScene(bool value) : quits(value) {}
 
         void ui(haylen::core::Engine& engine) override {
-            haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
+            haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
             renderer.beginScreen();
             renderer.drawText(*engine.getService<haylen::text::FontLibrary>().getDefaultFont(), "Haylen from another project", engine.getService<haylen::graphics::Viewport>().getSafeRect().getMin(), {.size = 48.0F});
             if (quits) {

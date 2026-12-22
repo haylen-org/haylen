@@ -7,7 +7,7 @@
 #include <stdexcept>
 
 #include "graphics/ImageBinding.hpp"
-#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Runtime.hpp"
@@ -44,7 +44,7 @@ int BoxBinding::drawBox(lua_State* L) {
         // clang-format on
     }
 
-    haylen::graphics2d::Renderer2D& renderer = lua::Runtime::getEngine(L).getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
+    haylen::graphics2d::Renderer2D& renderer = lua::Runtime::getEngine(L).getService<haylen::graphics2d::Renderer2D>();
     renderer.drawBox(rect, scratch, lua::TypeConverter2D::readDrawOrder(L, 2, {kBoxFields}));
     return 0;
 }

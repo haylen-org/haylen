@@ -13,7 +13,6 @@
 #include <vector>
 
 #include "haylen/2d/graphics/Camera.hpp"
-#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/assets/Handle.hpp"
 #include "haylen/assets/LoadError.hpp"
@@ -119,7 +118,7 @@ class SpriteBenchmark final : public core::Application {
         }
 
         void render(core::Engine& engine) override {
-            graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
+            graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
             renderer.beginWorld(camera);
 
             if (kPhases[phaseIndex].baked) {
@@ -171,7 +170,7 @@ class SpriteBenchmark final : public core::Application {
                 sprites[index] = {.position = origins[index], .size = {3.0F, 3.0F}, .color = {0.4F + hue * 0.6F, 0.8F - hue * 0.5F, 1.0F - hue * 0.3F, 1.0F}};
             }
 
-            baked = current.baked ? engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().createStaticBatch(texture, sprites) : graphics2d::StaticSpriteBatch{};
+            baked = current.baked ? engine.getService<haylen::graphics2d::Renderer2D>().createStaticBatch(texture, sprites) : graphics2d::StaticSpriteBatch{};
         }
 
         void loadTextures(core::Engine& engine, int count) {

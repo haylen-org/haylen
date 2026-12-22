@@ -23,14 +23,15 @@ void Graphics2DPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.graphics2d");
     definition.setName("2D graphics");
     definition.provide(*this);
+    definition.provide(renderer);
     definition.require(nodes::NodesPlugin::kService, nodesObject, core::PluginDefinition::Need::Optional);
 }
 
 void Graphics2DPlugin::start(core::Engine& engine) {
     graphics::FrameComposer& composer = engine.getFrameComposer();
-    renderer = std::make_unique<Renderer2D>(engine.getGraphics(), engine.getJobs(), composer);
-    screenCanvas = std::make_unique<ScreenCanvas2D>(*renderer);
-    composer.addSource(*renderer);
+    renderer.start(engine.getGraphics(), engine.getJobs(), composer);
+    screenCanvas = std::make_unique<ScreenCanvas2D>(renderer);
+    composer.addSource(renderer);
     composer.setScreenCanvas(screenCanvas.get());
 
     core::SceneManager& scenes = engine.getService<core::SceneManager>();
@@ -65,24 +66,16 @@ void Graphics2DPlugin::stop(core::Engine& engine) {
 
     graphics::FrameComposer& composer = engine.getFrameComposer();
     composer.setScreenCanvas(nullptr);
-    if (renderer) {
-        composer.removeSource(*renderer);
+    if (renderer.isRunning()) {
+        composer.removeSource(renderer);
     }
 
     screenCanvas.reset();
-    renderer.reset();
-}
-
-Renderer2D& Graphics2DPlugin::getRenderer() const {
-    if (!renderer) {
-        throw std::logic_error("The 2D renderer draws only while its plugin runs.");
-    }
-
-    return *renderer;
+    renderer.stop();
 }
 
 NodeDrawer2D::Result Graphics2DPlugin::drawTree(nodes2d::NodeTree2D& tree) {
-    return drawer.draw(getRenderer(), tree);
+    return drawer.draw(renderer, tree);
 }
 
 void Graphics2DPlugin::setTexture(const nodes::Component& component, const graphics::Texture& texture) const {

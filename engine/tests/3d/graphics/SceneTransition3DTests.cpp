@@ -8,7 +8,6 @@
 
 #include "gpu/NullDevice.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
-#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/Primitives3D.hpp"
@@ -36,14 +35,14 @@ class SceneTransition3DTest : public ::testing::Test {
     }
 
     [[nodiscard]] Renderer3D& getRenderer() {
-        return fixture.engine().getService<graphics3d::Graphics3DPlugin>().getRenderer();
+        return fixture.engine().getService<graphics3d::Renderer3D>();
     }
 
     // A scene that draws the world through the camera.
     [[nodiscard]] std::shared_ptr<core::Scene> makeScene() {
         // clang-format off
         return std::make_shared<test::DrawingScene>([this](core::Engine& engine) {
-            engine.getService<graphics3d::Graphics3DPlugin>().getRenderer().render(world, camera);
+            engine.getService<graphics3d::Renderer3D>().render(world, camera);
         });
         // clang-format on
     }

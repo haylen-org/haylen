@@ -86,17 +86,17 @@ haylen::graphics3d::Renderer3D::ViewOptions Graphics3DBinding::readViewOptions(l
 }
 
 int Graphics3DBinding::colorFormat(lua_State* L) {
-    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().getColorFormat());
+    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::graphics3d::Renderer3D>().getColorFormat());
     return 1;
 }
 
 int Graphics3DBinding::depthFormat(lua_State* L) {
-    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().getDepthFormat());
+    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::graphics3d::Renderer3D>().getDepthFormat());
     return 1;
 }
 
 int Graphics3DBinding::depthConvention(lua_State* L) {
-    const haylen::graphics3d::DepthConvention3D& convention = lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().getDepthConvention();
+    const haylen::graphics3d::DepthConvention3D& convention = lua::Runtime::getEngine(L).getService<haylen::graphics3d::Renderer3D>().getDepthConvention();
     lua_createtable(L, 0, 2);
     lua::Stack::push(L, convention.depthRange);
     lua_setfield(L, -2, "depthRange");
@@ -106,17 +106,17 @@ int Graphics3DBinding::depthConvention(lua_State* L) {
 }
 
 int Graphics3DBinding::defaultSamples(lua_State* L) {
-    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().getDefaultSamples());
+    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::graphics3d::Renderer3D>().getDefaultSamples());
     return 1;
 }
 
 int Graphics3DBinding::capturing(lua_State* L) {
-    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().isCapturing());
+    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::graphics3d::Renderer3D>().isCapturing());
     return 1;
 }
 
 int Graphics3DBinding::settling(lua_State* L) {
-    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().isSettling());
+    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::graphics3d::Renderer3D>().isSettling());
     return 1;
 }
 
@@ -233,7 +233,7 @@ int Graphics3DBinding::newImpostorMesh(lua_State* L) {
 }
 
 int Graphics3DBinding::tier(lua_State* L) {
-    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().getTier());
+    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::graphics3d::Renderer3D>().getTier());
     return 1;
 }
 
@@ -248,7 +248,7 @@ int Graphics3DBinding::render(lua_State* L) {
     const std::shared_ptr<haylen::graphics3d::RenderWorld3D>& world = lua::Userdata::checkShared<haylen::graphics3d::RenderWorld3D>(L, 1);
     const haylen::graphics3d::Camera3D& camera = lua::Userdata::check<haylen::graphics3d::Camera3D>(L, 2);
     const haylen::graphics3d::Renderer3D::ViewOptions options = readViewOptions(L, 3);
-    haylen::graphics3d::Renderer3D& renderer = lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer();
+    haylen::graphics3d::Renderer3D& renderer = lua::Runtime::getEngine(L).getService<haylen::graphics3d::Renderer3D>();
     if (renderer.isPickSearching()) {
         lua::debug::PickRegistry::remember(L, 1, haylen::debug::Picking::ownerOf(world.get()), &lua::Binding::native<&pickInstance>);
     }
@@ -292,7 +292,7 @@ int Graphics3DBinding::renderGroup(lua_State* L) {
         lua_pop(L, 1);
     }
 
-    lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().renderGroup(world, group, std::span(subcameras.data(), count), options);
+    lua::Runtime::getEngine(L).getService<haylen::graphics3d::Renderer3D>().renderGroup(world, group, std::span(subcameras.data(), count), options);
     return 0;
 }
 
@@ -314,7 +314,7 @@ int Graphics3DBinding::renderSession(lua_State* L) {
         // clang-format on
     }
 
-    lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().renderSession(world, session, camera, options);
+    lua::Runtime::getEngine(L).getService<haylen::graphics3d::Renderer3D>().renderSession(world, session, camera, options);
     return 0;
 }
 
@@ -332,7 +332,7 @@ int Graphics3DBinding::capture(lua_State* L) {
     const lua::Promise promise(engine);
     const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
     // clang-format off
-    engine.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().capture(world, camera, options, [promise](std::optional<haylen::graphics3d::Renderer3D::Capture> drawn, const std::string& error) {
+    engine.getService<haylen::graphics3d::Renderer3D>().capture(world, camera, options, [promise](std::optional<haylen::graphics3d::Renderer3D::Capture> drawn, const std::string& error) {
         settleCapture(promise, std::move(drawn), error);
     }, cancellation->getLifetime());
     // clang-format on
@@ -357,7 +357,7 @@ int Graphics3DBinding::capturePanorama(lua_State* L) {
     const lua::Promise promise(engine);
     const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
     // clang-format off
-    engine.getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer().capturePanorama(world, camera, options, [promise](std::optional<haylen::graphics3d::Renderer3D::Capture> drawn, const std::string& error) {
+    engine.getService<haylen::graphics3d::Renderer3D>().capturePanorama(world, camera, options, [promise](std::optional<haylen::graphics3d::Renderer3D::Capture> drawn, const std::string& error) {
         settleCapture(promise, std::move(drawn), error);
     }, cancellation->getLifetime());
     // clang-format on
@@ -395,7 +395,7 @@ int Graphics3DBinding::addEffect(lua_State* L) {
     std::string name = lua::Stack::read<std::string>(L, 1);
     std::shared_ptr<haylen::graphics3d::ViewEffect3D> effect = ViewEffect3DBinding::checkEffect(L, 2);
     const int owner = pushOwner(L, 3);
-    haylen::graphics3d::Renderer3D& renderer = lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer();
+    haylen::graphics3d::Renderer3D& renderer = lua::Runtime::getEngine(L).getService<haylen::graphics3d::Renderer3D>();
     pushConnection(L, owner, renderer.addEffect(std::move(name), std::move(effect), getLifetime(L, owner)));
     return 1;
 }
@@ -404,7 +404,7 @@ int Graphics3DBinding::addAntialiasing(lua_State* L) {
     std::string name = lua::Stack::read<std::string>(L, 1);
     std::shared_ptr<haylen::graphics3d::Antialiasing3D> antialiasing = ViewEffect3DBinding::checkAntialiasing(L, 2);
     const int owner = pushOwner(L, 3);
-    haylen::graphics3d::Renderer3D& renderer = lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer();
+    haylen::graphics3d::Renderer3D& renderer = lua::Runtime::getEngine(L).getService<haylen::graphics3d::Renderer3D>();
     pushConnection(L, owner, renderer.addAntialiasing(std::move(name), std::move(antialiasing), getLifetime(L, owner)));
     return 1;
 }
@@ -413,7 +413,7 @@ int Graphics3DBinding::addPostEffect(lua_State* L) {
     std::string name = lua::Stack::read<std::string>(L, 1);
     std::shared_ptr<haylen::graphics3d::PostEffect3D> effect = lua::PostEffects3D::check(L, 2);
     const int owner = pushOwner(L, 3);
-    haylen::graphics3d::Renderer3D& renderer = lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer();
+    haylen::graphics3d::Renderer3D& renderer = lua::Runtime::getEngine(L).getService<haylen::graphics3d::Renderer3D>();
     pushConnection(L, owner, renderer.addPostEffect(std::move(name), std::move(effect), getLifetime(L, owner)));
     return 1;
 }
@@ -422,7 +422,7 @@ int Graphics3DBinding::addToneMapping(lua_State* L) {
     std::string name = lua::Stack::read<std::string>(L, 1);
     haylen::graphics::Shader shader = lua::Stack::read<haylen::graphics::Shader>(L, 2);
     const int owner = pushOwner(L, 3);
-    haylen::graphics3d::Renderer3D& renderer = lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer();
+    haylen::graphics3d::Renderer3D& renderer = lua::Runtime::getEngine(L).getService<haylen::graphics3d::Renderer3D>();
     pushConnection(L, owner, renderer.addToneMapping(std::move(name), std::move(shader), getLifetime(L, owner)));
     return 1;
 }
@@ -443,7 +443,7 @@ int Graphics3DBinding::addPass(lua_State* L) {
     fields.read("point", options.point);
     fields.read("layers", options.layers);
     const int owner = pushOwner(L, 3);
-    haylen::graphics3d::Renderer3D& renderer = lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer();
+    haylen::graphics3d::Renderer3D& renderer = lua::Runtime::getEngine(L).getService<haylen::graphics3d::Renderer3D>();
     pushConnection(L, owner, renderer.addPass(std::move(name), std::move(options), getLifetime(L, owner)));
     return 1;
 }
@@ -453,7 +453,7 @@ int Graphics3DBinding::addDebugDrawer(lua_State* L) {
     luaL_checktype(L, 2, LUA_TFUNCTION);
     const int owner = pushOwner(L, 3);
     haylen::graphics3d::Renderer3D::DebugDrawer drawer = DebugDraw3DBinding::makeDrawer(L, 2, owner);
-    haylen::graphics3d::Renderer3D& renderer = lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer();
+    haylen::graphics3d::Renderer3D& renderer = lua::Runtime::getEngine(L).getService<haylen::graphics3d::Renderer3D>();
     pushConnection(L, owner, renderer.addDebugDrawer(std::move(name), std::move(drawer), getLifetime(L, owner)));
     return 1;
 }

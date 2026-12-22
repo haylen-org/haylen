@@ -102,7 +102,7 @@ class SurfaceShaders3DTest : public ::testing::Test {
     void renderWorldEachFrame() {
         // clang-format off
         fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this](core::Engine& engine) {
-            engine.getService<graphics3d::Graphics3DPlugin>().getRenderer().render(world, camera);
+            engine.getService<graphics3d::Renderer3D>().render(world, camera);
         }));
         // clang-format on
     }
@@ -196,7 +196,7 @@ TEST_F(SurfaceShaders3DTest, DrawsTheShadowTilesOfHookedCastersInEveryFrame) {
     renderWorldEachFrame();
     ASSERT_NO_THROW(fixture.frames(2));
 
-    const Renderer3D::Stats& stats = fixture.engine().getService<graphics3d::Graphics3DPlugin>().getRenderer().getStats();
+    const Renderer3D::Stats& stats = fixture.engine().getService<graphics3d::Renderer3D>().getStats();
     EXPECT_EQ(stats.shadowTiles, 1U);
     EXPECT_EQ(stats.shadowTilesCached, 0U);
 }
