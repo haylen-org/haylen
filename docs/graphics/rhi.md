@@ -185,6 +185,34 @@ if (device.getCapabilities().indirectDrawCount) {
 }
 ```
 
+### Bundles
+
+A bundle records the draws of a part of a frame that stays the same from frame to frame once, such as the static geometry of a level or a panel of the interface that did not change, and runs them in the passes of later frames with one call, so the CPU of those frames skips the calls it recorded. Between `beginBundle` and `endBundle`, outside a pass, the device takes `applyPipeline`, `applyBindings`, `draw` and `drawIndirect` with the rules of a pass into the attachments that the `BundleDesc` names, and `endBundle` returns the `Bundle`. A pass whose attachments match the bundle runs it with `runBundle`, as often as it needs, and `destroy` ends it.
+
+```cpp
+const std::array<gpu::Device::PixelFormat, 1> formats{gpu::Device::PixelFormat::Rgba8};
+device.beginBundle({.colors = formats, .label = "level"});
+device.applyPipeline(pipeline);
+device.applyBindings(bindings);
+device.draw(0, 36, 200);
+const gpu::Device::Bundle level = device.endBundle();
+
+device.beginPass(pass);
+device.applyViewport(viewport);
+device.runBundle(level);
+device.endPass();
+```
+
+A bundle keeps to what every graphics API records ahead:
+
+- It takes no viewport, scissor, stencil reference, blend color, uniforms of `applyUniforms` or debug group, so it draws with the viewport, the scissor and the values that the pass applied before it, and every uniform block of its programs reads a uniform buffer.
+- Its bindings name no stream buffer, since a stream buffer moves its bytes from frame to frame.
+- It reads its buffers, images and samplers as they are when it runs, so a renderer writes new transforms or colors into a dynamic buffer between frames and records the bundle again only when its draws change.
+- After it, the pass has no pipeline and no bindings, so the next draw applies its own.
+- Running a bundle whose pipeline, buffer, image or sampler was destroyed breaks the contract.
+
+`Capabilities::nativeBundles` tells whether the graphics API records the commands of the bundle once and runs them in each pass, which WebGPU does with its render bundles. Every other device runs the calls that the bundle recorded again in the pass that runs it, through its own commands, with the same pixels. The CPU work that a static part of a frame saves on those devices comes from data that stays on the GPU between frames, such as dynamic buffers of transforms that only change where something moved, and from indirect draws whose counts a compute pass writes, which the renderers keep instead of recording the commands of the graphics API ahead: the secondary command buffers of Vulkan inherit no dynamic state and mix with the commands of their pass only with an extension that few drivers have, the bundles of Direct3D 12 fix the descriptor tables that the device fills for each frame, and the indirect command buffers of Metal read their resources through argument buffers that the shader packages do not carry. The rules check every call of a bundle in each pass that runs it, on every device, so a bundle breaks the contract in the same place everywhere.
+
 ### Attachments
 
 `PassRules` of `engine/src/gpu/PassRules.hpp` checks the attachments of every offscreen pass for every device before the device records anything, so each device refuses the same passes: every attachment is an image of its kind at a mip level and a layer it holds, all of them have one size and one sample count, and each resolve names an image of one sample of the same format and size at its own mip level and layer. The capabilities say what else a pass may ask for:
@@ -617,6 +645,7 @@ The graphics device of the renderers makes the textures that compute programs wr
 | `indirectBuffers` | Whether buffers take the usage `indirect`, the arguments of [indirect draws](#indirect-draws) and dispatches. |
 | `multiDrawIndirect` | Whether one indirect draw runs its records as one command of the graphics API. |
 | `indirectDrawCount` | Whether an indirect draw reads how many records it draws from a buffer that the GPU wrote. |
+| `nativeBundles` | Whether a [bundle](#bundles) runs as commands that the graphics API recorded once, instead of the calls it recorded. |
 | `compute` | Whether the device runs [compute programs](#compute), makes storage images and opens compute passes. |
 | `maxComputeStorageBuffers` | The most storage buffers that a compute stage reads and writes, at most `kMaxStorageBuffers`. |
 | `maxStorageImages` | The most storage images that a compute stage writes, at most `kMaxStorageImages`. |
@@ -752,6 +781,7 @@ A frame capture records every command of the device during some frames into a fi
 - An asynchronous pipeline draws only once it compiled, and the swapchain takes none. The null device compiles every pipeline at once, and `holdPipelines` keeps its asynchronous pipelines compiling until a test lets them finish.
 - A draw comes inside a pass, after a pipeline, its bindings and every uniform block of its program, and reads only indices its buffer holds and records of instances that each buffer of its instances holds past its offset.
 - An indirect draw follows the [rules of indirect draws](#indirect-draws): records and a count inside buffers of the usage `indirect` that are no streams, at offsets and a stride of whole words, a count buffer only with `indirectDrawCount`, indices from offset 0 of their buffer and a pass of one view.
+- A bundle follows the [rules of bundles](#bundles): it records outside a pass into attachments that a pass takes, only pipelines of those attachments, bindings without stream buffers and draws, and runs only in a pass of the same attachments, which then has no pipeline.
 - A buffer follows the [rules of buffers](#buffers): usages that the device has and that serve together, data for an immutable buffer, no copy of a stream buffer, writes, copies and readbacks of whole words inside the buffer, vertex, index and uniform buffers with those usages, uniform buffers at aligned offsets with room for their block, which no `applyUniforms` of the same slot meets, and a storage buffer of the usage `storage` at every storage slot of the program, holding at least the bytes before its array and one record of it.
 - A texture slot takes an image or a view of its type, one that filters never takes a format the device cannot filter, a multisampled slot takes a multisampled color image at a count that its format reads and a slot of one sample takes none, and a pass never samples a mip level and a layer that it draws or resolves into, while it samples a view of the others.
 - Depth stencil attachments and resolves name a mip level and a layer that their image holds, of the size of the pass, a depth attachment takes a layer after the first only with `depthLayers`, a resolve image is no volume, and a depth resolve takes a mode the device has and a format without stencil, as the shared [rules of attachments](#attachments) say.
@@ -825,6 +855,7 @@ The matrix lists what each device reports. "From the GPU" means that the device 
 | Indirect buffers | Every Mac and the A9 and later | Yes | Yes | Yes | From OpenGL ES 3.1 | No | Yes |
 | Indirect records in one command | No | On Direct3D 12 | With the feature `multiDrawIndirect` | Yes | With `GL_EXT_multi_draw_indirect` | No | No |
 | Count of indirect draws from the GPU | No | On Direct3D 12 | On Vulkan 1.2 with the feature `drawIndirectCount`, or with `VK_KHR_draw_indirect_count` | On OpenGL 4.6 or with `GL_ARB_indirect_parameters` | No | No | No |
+| Bundles recorded by the graphics API | No | No | No | No | No | No | Render bundles |
 | Largest uniform block | The largest buffer of the GPU | 65536 bytes | From the GPU, as `maxUniformBufferRange` | From the GPU, as `GL_MAX_UNIFORM_BLOCK_SIZE` | From the GPU, as `GL_MAX_UNIFORM_BLOCK_SIZE` | From the GPU, as `GL_MAX_UNIFORM_BLOCK_SIZE` | From the adapter, at most 65536 bytes |
 | GPU timing | Yes | Yes | Where the queue writes timestamps | Yes | With `GL_EXT_disjoint_timer_query` | With `EXT_disjoint_timer_query_webgl2` | With the feature `timestamp-query` |
 | First row of a render target | Top | Top | Top | Top | Top | Top | Top |

@@ -4,6 +4,7 @@ target_sources(haylen-gpu PRIVATE
   "${CMAKE_CURRENT_LIST_DIR}/Connection.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/Conversions.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/Device.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/DrawEncoder.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/GpuTimer.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/MipmapGenerator.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/PassTimeline.cpp"

@@ -54,6 +54,9 @@ class PipelineRules final {
     // Throws `ContractError` of the rule `Pipeline` for a program that is no compute program, and returns what a device keeps of a compute pipeline, the slots of its program.
     [[nodiscard]] static Description checkCompute(const ProgramSlots::Description& program);
 
+    // Throws `ContractError` of the rule `Bundle` for the attachments of a bundle that no pass draws into on the device, and returns the targets that the pipelines of the bundle draw into.
+    [[nodiscard]] static Targets checkBundle(const Device::BundleDesc& desc, const Device::Capabilities& capabilities);
+
     // Throws `ContractError` of the rule `PipelineCompile` for a pipeline that the device still compiles or failed to compile, which no pass may apply.
     static void requireCompiled(Compile compile);
 

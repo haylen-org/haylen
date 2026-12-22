@@ -133,6 +133,10 @@ void EmbeddedDevice::destroy(Pipeline pipeline) noexcept {
     host.destroy(pipeline);
 }
 
+void EmbeddedDevice::destroy(Bundle bundle) noexcept {
+    host.destroy(bundle);
+}
+
 void EmbeddedDevice::writeBuffer(Buffer buffer, std::size_t offset, std::span<const std::byte> data) {
     host.writeBuffer(buffer, offset, data);
 }
@@ -207,6 +211,18 @@ void EmbeddedDevice::drawIndirect(const IndirectDraws& indirect) {
 
 void EmbeddedDevice::endPass() {
     host.endPass();
+}
+
+void EmbeddedDevice::beginBundle(const BundleDesc& desc) {
+    host.beginBundle(desc);
+}
+
+Device::Bundle EmbeddedDevice::endBundle() {
+    return host.endBundle();
+}
+
+void EmbeddedDevice::runBundle(Bundle bundle) {
+    host.runBundle(bundle);
 }
 
 Device::Pipeline EmbeddedDevice::makeComputePipeline(const ComputePipelineDesc& desc) {

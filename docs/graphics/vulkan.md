@@ -67,6 +67,7 @@ Shader packages carry SPIR-V modules, the `spirv` language, with the descriptor 
 | Largest volume and cube | `maxImageDimension3D` and `maxImageDimensionCube` of the GPU. |
 | Storage buffers | `maxPerStageDescriptorStorageBuffers` of the GPU in each stage, at most 8, each of at most `maxStorageBufferRange`, as descriptors of the type `VK_DESCRIPTOR_TYPE_STORAGE_BUFFER` in the set of the resources. |
 | Indirect draws | One `vkCmdDrawIndirect` or `vkCmdDrawIndexedIndirect` for every record where the GPU has the feature `multiDrawIndirect`, which the device turns on, and one for each record elsewhere. A count buffer draws through `vkCmdDrawIndirectCount` of Vulkan 1.2 with the feature `drawIndirectCount`, or of `VK_KHR_draw_indirect_count` before it. |
+| Bundles | The calls that a bundle recorded, made again in each pass that runs it, into its primary command buffer. |
 | Samples | The counts of 2, 4 and 8 that the image format properties of the GPU give the attachments of each format. |
 | Sample, draw into, blend and filter a format | The format features that the GPU reports for each format, with every use that the device gives the images of each kind: a render target is drawn into, sampled, copied into and read back. |
 | Separate blend for each color target | Where the GPU has the feature `independentBlend`. |

@@ -112,6 +112,10 @@ void OffscreenSwapchain::destroy(Pipeline pipeline) noexcept {
     device->destroy(pipeline);
 }
 
+void OffscreenSwapchain::destroy(Bundle bundle) noexcept {
+    device->destroy(bundle);
+}
+
 void OffscreenSwapchain::writeBuffer(Buffer buffer, std::size_t offset, std::span<const std::byte> data) {
     device->writeBuffer(buffer, offset, data);
 }
@@ -194,6 +198,18 @@ void OffscreenSwapchain::drawIndirect(const IndirectDraws& indirect) {
 
 void OffscreenSwapchain::endPass() {
     device->endPass();
+}
+
+void OffscreenSwapchain::beginBundle(const BundleDesc& desc) {
+    device->beginBundle(desc);
+}
+
+gpu::Device::Bundle OffscreenSwapchain::endBundle() {
+    return device->endBundle();
+}
+
+void OffscreenSwapchain::runBundle(Bundle bundle) {
+    device->runBundle(bundle);
 }
 
 gpu::Device::Pipeline OffscreenSwapchain::makeComputePipeline(const ComputePipelineDesc& desc) {

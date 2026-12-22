@@ -127,6 +127,7 @@
             {"name": "indirectBuffers", "type": "bool", "documentation": "Whether buffers serve as the arguments of indirect draws and dispatches."},
             {"name": "multiDrawIndirect", "type": "bool", "documentation": "Whether one indirect draw runs its records of arguments as one command of the graphics API, while other devices run a command for each record."},
             {"name": "indirectDrawCount", "type": "bool", "documentation": "Whether a count that the GPU wrote into a buffer tells how many records an indirect draw runs."},
+            {"name": "nativeBundles", "type": "bool", "documentation": "Whether a bundle runs as commands that the graphics API recorded once, while other devices run its recorded calls again in each pass."},
             {"name": "compute", "type": "bool", "documentation": "Whether the device runs compute programs."},
             {"name": "maxComputeStorageBuffers", "type": "i32", "documentation": "The most storage buffers that a compute program reads and writes, 0 without compute programs."},
             {"name": "maxStorageImages", "type": "i32", "documentation": "The most storage images that a compute program writes, 0 without compute programs."},

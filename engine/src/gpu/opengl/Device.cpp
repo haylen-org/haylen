@@ -963,6 +963,10 @@ void Device::destroy(Pipeline pipeline) noexcept {
     static_cast<void>(pipelines.remove(pipeline.id));
 }
 
+void Device::destroy(Bundle bundle) noexcept {
+    bundles.destroy(bundle);
+}
+
 void Device::beginFrame() {
     if (frameStarted) {
         return;
@@ -1500,6 +1504,10 @@ void Device::applyPipeline(Pipeline pipeline) {
     rules.requirePass();
     PipelineRecord& record = pipelines.get(pipeline.id);
     rules.applyPipeline(pipeline, record.description);
+    if (bundles.record(pipeline)) {
+        return;
+    }
+
     if (pass.skipped) {
         return;
     }
@@ -1518,6 +1526,10 @@ void Device::applyBindings(const Bindings& bindings) {
     }
 
     rules.applyBindings(bindings, capabilities, [this](Buffer buffer) { return findBuffer(buffer); }, [this](Image image) { return findImage(image); }, [this](Sampler sampler) { return findSampler(sampler); });
+    if (bundles.record(bindings)) {
+        return;
+    }
+
     if (pass.skipped) {
         return;
     }
@@ -1629,7 +1641,7 @@ void Device::applyStencilReference(std::uint8_t value) {
         return;
     }
 
-    rules.requirePass();
+    rules.applyPassState();
 
     if (!pass.skipped) {
         state.applyStencilReference(value);
@@ -1641,7 +1653,7 @@ void Device::applyBlendColor(math::Color value) {
         return;
     }
 
-    rules.requirePass();
+    rules.applyPassState();
 
     if (!pass.skipped) {
         state.applyBlendColor(value);
@@ -1654,6 +1666,10 @@ void Device::draw(int first, int count, int instances) {
     }
 
     rules.draw(first, count, instances);
+    if (bundles.record(RecordedBundles::Draw{.first = first, .count = count, .instances = instances})) {
+        return;
+    }
+
     if (pass.skipped || count == 0 || instances == 0) {
         return;
     }
@@ -1677,6 +1693,10 @@ void Device::drawIndirect(const IndirectDraws& indirect) {
     const BufferRecord& arguments = buffers.get(indirect.arguments.id);
     const BufferRecord* count = indirect.countBuffer.isValid() ? &buffers.get(indirect.countBuffer.id) : nullptr;
     rules.drawIndirect(indirect, arguments.description, count != nullptr ? &count->description : nullptr, capabilities);
+    if (bundles.record(indirect)) {
+        return;
+    }
+
     if (pass.skipped || indirect.count == 0) {
         return;
     }
@@ -1804,6 +1824,33 @@ void Device::endPass() {
 
     debug.checkErrors("a pass");
     applied = nullptr;
+}
+
+void Device::beginBundle(const BundleDesc& desc) {
+    if (isLost()) {
+        return;
+    }
+
+    rules.beginBundle(desc, capabilities);
+    bundles.begin(desc.label);
+}
+
+Device::Bundle Device::endBundle() {
+    if (isLost()) {
+        return {};
+    }
+
+    const PipelineRules::Targets targets = rules.endBundle();
+    return bundles.end(targets);
+}
+
+void Device::runBundle(Bundle bundle) {
+    if (isLost()) {
+        return;
+    }
+
+    const RecordedBundles::Bundle& recorded = bundles.get(bundle);
+    rules.runBundle(recorded.targets, [this, &recorded] { RecordedBundles::replay(*this, recorded); });
 }
 
 // A compute pass binds no framebuffer, and each dispatch ends with a barrier over every kind of access, since OpenGL orders the writes of image units and storage blocks before nothing that reads them later otherwise, whether a dispatch, a draw, a copy or an indirect argument reads them.

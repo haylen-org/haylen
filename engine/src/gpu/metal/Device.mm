@@ -34,6 +34,7 @@
 #include "gpu/PassRules.hpp"
 #include "gpu/PipelineRules.hpp"
 #include "gpu/ProgramSlots.hpp"
+#include "gpu/RecordedBundles.hpp"
 #include "gpu/RetireQueue.hpp"
 #include "gpu/SamplerRules.hpp"
 #include "gpu/SurfaceRules.hpp"
@@ -308,6 +309,7 @@ struct Device::Native {
 
     // The order of the calls of the frame, and the pass that records. A swapchain pass that ended keeps its encoder open while nothing else records, so a swapchain pass that keeps what it drew continues in it.
     FrameRules rules;
+    RecordedBundles bundles;
     EncoderState encoder;
     bool swapchainPass = false;
     bool swapchainPending = false;
@@ -1538,6 +1540,10 @@ void Device::destroy(Pipeline pipeline) noexcept {
     }
 }
 
+void Device::destroy(Bundle bundle) noexcept {
+    native->bundles.destroy(bundle);
+}
+
 // A stream buffer takes the bytes in the region of the frame at once. A dynamic buffer takes them through the upload arena of the frame and a blit between the passes around the write.
 void Device::writeBuffer(Buffer buffer, std::size_t offset, std::span<const std::byte> data) {
     if (isLost()) {
@@ -1846,6 +1852,10 @@ void Device::applyPipeline(Pipeline pipeline) {
     const Native::PipelineEntry& entry = native->pipelines.get(pipeline.id);
     PipelineRules::requireCompiled(entry.compile);
     native->rules.applyPipeline(pipeline, entry.description);
+    if (native->bundles.record(pipeline)) {
+        return;
+    }
+
     const int views = entry.description.program.views;
     native->applied = {.program = entry.program, .primitive = entry.primitive, .indexType = entry.indexType, .indexSize = entry.indexSize, .buffers = entry.buffers, .views = views};
     native->bindingsApplied = false;
@@ -1871,6 +1881,9 @@ void Device::applyBindings(const Bindings& bindings) {
     }
 
     native->rules.applyBindings(bindings, native->capabilities, [this](Buffer buffer) { return native->findBuffer(buffer); }, [this](Image image) { return native->findImage(image); }, [this](Sampler sampler) { return native->findSampler(sampler); });
+    if (native->bundles.record(bindings)) {
+        return;
+    }
 
     if (native->encoder.get() == nil || (native->bindingsApplied && bindings == native->bindings)) {
         return;
@@ -1938,7 +1951,7 @@ void Device::applyStencilReference(std::uint8_t value) {
         return;
     }
 
-    native->rules.requirePass();
+    native->rules.applyPassState();
 
     if (native->encoder.get() != nil) {
         native->encoder.setStencilReference(value);
@@ -1950,7 +1963,7 @@ void Device::applyBlendColor(math::Color value) {
         return;
     }
 
-    native->rules.requirePass();
+    native->rules.applyPassState();
 
     if (native->encoder.get() != nil) {
         native->encoder.setBlendColor(value);
@@ -1963,6 +1976,9 @@ void Device::draw(int first, int count, int instances) {
     }
 
     native->rules.draw(first, count, instances);
+    if (native->bundles.record(RecordedBundles::Draw{.first = first, .count = count, .instances = instances})) {
+        return;
+    }
 
     const id<MTLRenderCommandEncoder> encoder = native->encoder.get();
     if (encoder == nil || count == 0 || instances == 0) {
@@ -1988,6 +2004,9 @@ void Device::drawIndirect(const IndirectDraws& indirect) {
     const Native::BufferEntry& arguments = native->requireBuffer(indirect.arguments);
     const BufferRules::Description* count = indirect.countBuffer.isValid() ? &native->requireBuffer(indirect.countBuffer).description : nullptr;
     native->rules.drawIndirect(indirect, arguments.description, count, native->capabilities);
+    if (native->bundles.record(indirect)) {
+        return;
+    }
 
     const id<MTLRenderCommandEncoder> encoder = native->encoder.get();
     if (encoder == nil) {
@@ -2023,6 +2042,33 @@ void Device::endPass() {
     }
 
     native->encoder.end();
+}
+
+void Device::beginBundle(const BundleDesc& desc) {
+    if (isLost()) {
+        return;
+    }
+
+    native->rules.beginBundle(desc, native->capabilities);
+    native->bundles.begin(desc.label);
+}
+
+gpu::Device::Bundle Device::endBundle() {
+    if (isLost()) {
+        return {};
+    }
+
+    const PipelineRules::Targets targets = native->rules.endBundle();
+    return native->bundles.end(targets);
+}
+
+void Device::runBundle(Bundle bundle) {
+    if (isLost()) {
+        return;
+    }
+
+    const RecordedBundles::Bundle& recorded = native->bundles.get(bundle);
+    native->rules.runBundle(recorded.targets, [this, &recorded] { RecordedBundles::replay(*this, recorded); });
 }
 
 // A compute pass of its own encoder, whose dispatches run one after another, so each one sees what the ones before it wrote, and Metal orders the passes after it behind its writes, since the resources of the device track their hazards.

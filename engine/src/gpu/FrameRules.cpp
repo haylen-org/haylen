@@ -57,12 +57,38 @@ bool FrameRules::drewSurface(int surface) const noexcept {
 void FrameRules::endPass() {
     requirePass();
 
+    if (pass->bundle) {
+        throw ContractError(ContractError::Rule::PassOrder);
+    }
+
     if (debugGroups.size() != pass->debugGroups) {
         throw ContractError(ContractError::Rule::DebugGroup);
     }
 
     pass.reset();
     pipeline.reset();
+}
+
+// A bundle records outside the passes of the frame, so it leaves the order of the passes and their surfaces as they were.
+void FrameRules::beginBundle(const Device::BundleDesc& desc, const Device::Capabilities& capabilities) {
+    requireNoPass();
+
+    const PipelineRules::Targets targets = PipelineRules::checkBundle(desc, capabilities);
+    passLabel.assign(desc.label);
+    pass = OpenPass{.targets = targets, .debugGroups = debugGroups.size(), .bundle = true};
+    pipeline.reset();
+    bindingsApplied = false;
+}
+
+PipelineRules::Targets FrameRules::endBundle() {
+    if (!isRecordingBundle()) {
+        throw ContractError(ContractError::Rule::PassOrder);
+    }
+
+    const PipelineRules::Targets targets = pass->targets;
+    pass.reset();
+    pipeline.reset();
+    return targets;
 }
 
 void FrameRules::requirePass() const {
@@ -225,10 +251,18 @@ void FrameRules::checkNotStored(const Device::ComputeBindings& bindings, const P
 }
 
 void FrameRules::applyRectangle(const math::Rect2D& pixels) const {
-    requirePass();
+    applyPassState();
 
     if (pixels.width < 0.0F || pixels.height < 0.0F) {
         throw ContractError(ContractError::Rule::Draw);
+    }
+}
+
+void FrameRules::applyPassState() const {
+    requirePass();
+
+    if (pass->bundle) {
+        throw ContractError(ContractError::Rule::Bundle);
     }
 }
 
@@ -286,7 +320,14 @@ void FrameRules::bindUniformBuffer(std::size_t slot, const BufferRules::Descript
     }
 
     BufferRules::checkUniform(buffer, offset, pipeline->program.blockSizes[slot]);
+    checkBundled(buffer);
     bufferBlocks |= bit;
+}
+
+void FrameRules::checkBundled(const BufferRules::Description& buffer) const {
+    if (pass->bundle && buffer.update == Device::BufferUpdate::Stream) {
+        throw ContractError(ContractError::Rule::Bundle);
+    }
 }
 
 // A texture slot takes an image or a view that the pass does not draw or resolve into at any mip level and layer the slot reads.
@@ -302,6 +343,10 @@ void FrameRules::checkTexture(Device::Image image, const ImageRules::Description
 
 void FrameRules::applyUniforms(int slot, std::size_t size) {
     const PipelineRules::Description& applied = requirePipeline();
+    if (pass->bundle) {
+        throw ContractError(ContractError::Rule::Bundle);
+    }
+
     if (slot < 0 || slot >= static_cast<int>(Device::kMaxBlocks) || !readsBlock(applied.program, static_cast<std::size_t>(slot))) {
         throw ContractError(ContractError::Rule::Uniforms);
     }
@@ -388,6 +433,10 @@ void FrameRules::requireDrawInputs(const PipelineRules::Description& applied) co
 
 // A group pushed inside a pass or a compute pass closes in that pass, and one pushed between passes closes between passes, the way every graphics API nests them.
 void FrameRules::pushDebugGroup(std::string_view name) {
+    if (isRecordingBundle()) {
+        throw ContractError(ContractError::Rule::Bundle);
+    }
+
     if (name.empty()) {
         throw ContractError(ContractError::Rule::DebugGroup);
     }
@@ -397,6 +446,10 @@ void FrameRules::pushDebugGroup(std::string_view name) {
 }
 
 void FrameRules::popDebugGroup() {
+    if (isRecordingBundle()) {
+        throw ContractError(ContractError::Rule::Bundle);
+    }
+
     if (debugGroups.empty()) {
         throw ContractError(ContractError::Rule::DebugGroup);
     }

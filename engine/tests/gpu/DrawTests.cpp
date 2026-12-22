@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <span>
 #include <stdexcept>
 #include <vector>
@@ -296,6 +297,74 @@ TEST_P(GpuDrawTest, DrawsIndirectRecordsAsTheDrawsThatNameTheirCounts) {
     }
 
     for (const Device::Buffer buffer : {scene.corner, scene.offsets, scene.corners, scene.indices, plain, indexed, count}) {
+        device().destroy(buffer);
+    }
+
+    device().destroy(scene.instanced);
+    device().destroy(scene.indexed);
+}
+
+// A bundle draws the pixels of the calls it recorded in every pass that runs it, from the contents that its buffers hold when it runs.
+TEST_P(GpuDrawTest, DrawsTheCallsOfABundleInEveryPassThatRunsIt) {
+    const std::array<Vertex, 3> corner{{
+        {-1.0F, 0.5F, 0.0F, {0.0F, 0.0F, 1.0F, 1.0F}},
+        {-0.5F, 0.5F, 0.0F, {0.0F, 0.0F, 1.0F, 1.0F}},
+        {-1.0F, 1.0F, 0.0F, {0.0F, 0.0F, 1.0F, 1.0F}},
+    }};
+    const std::array<float, 4> offsets{0.0F, 0.0F, 1.5F, -1.5F};
+    const std::array<std::uint16_t, 6> indices{0, 1, 2, 2, 1, 3};
+    const IndirectScene scene{
+        .instanced = makeColorPipeline("instanced"),
+        .indexed = makeColorPipeline("color", Device::Primitive::Triangles, Device::IndexType::Uint16),
+        .corner = makeVertices(corner),
+        .offsets = device().makeBuffer({.data = std::as_bytes(std::span(offsets)), .usage = {.vertex = true}, .label = "haylen-test-instances"}),
+        .corners = makeVertices(kCorners),
+        .indices = device().makeBuffer({.data = std::as_bytes(std::span(indices)), .usage = {.index = true}, .label = "haylen-test-indices"}),
+    };
+    std::vector<std::byte> blocks(Device::kUniformBufferAlignment);
+    const ColorParams plain{};
+    std::memcpy(blocks.data(), &plain, sizeof(plain));
+    const Device::Buffer uniforms = device().makeBuffer({.data = blocks, .usage = {.uniform = true}, .update = Device::BufferUpdate::Dynamic, .label = "haylen-test-uniforms"});
+
+    beginPass();
+    applyInstances(scene);
+    device().draw(0, 3, 2);
+    applyIndices(scene);
+    device().draw(3, 3, 1);
+    const Pixels named = finish();
+
+    const std::array<Device::PixelFormat, 1> formats{Device::PixelFormat::Rgba8};
+    device().beginBundle({.colors = formats, .label = "haylen-test-bundle"});
+    applyInstances(scene);
+    device().draw(0, 3, 2);
+    device().applyPipeline(scene.indexed);
+    Device::Bindings bindings;
+    bindings.vertexBuffers[0] = scene.corners;
+    bindings.indexBuffer = scene.indices;
+    bindings.uniformBuffers[0] = {.buffer = uniforms};
+    device().applyBindings(bindings);
+    device().draw(3, 3, 1);
+    const Device::Bundle bundle = device().endBundle();
+
+    for (int frame = 0; frame < 2; ++frame) {
+        beginPass();
+        device().runBundle(bundle);
+        const Pixels run = finish();
+        EXPECT_TRUE(isNear(run.at(0, 1), {0.0F, 0.0F, 1.0F, 1.0F}));
+        EXPECT_TRUE(isNear(run.at(7, 0), {0.0F, 1.0F, 0.0F, 1.0F}));
+        EXPECT_EQ(run.bytes, named.bytes);
+    }
+
+    const ColorParams magenta{.tint = {1.0F, 0.0F, 1.0F, 1.0F}};
+    device().writeBuffer(uniforms, 0, std::as_bytes(std::span(&magenta, 1)));
+    beginPass();
+    device().runBundle(bundle);
+    const Pixels tinted = finish();
+    EXPECT_TRUE(isNear(tinted.at(0, 1), {0.0F, 0.0F, 1.0F, 1.0F}));
+    EXPECT_TRUE(isNear(tinted.at(7, 0), math::Color::black()));
+
+    device().destroy(bundle);
+    for (const Device::Buffer buffer : {scene.corner, scene.offsets, scene.corners, scene.indices, uniforms}) {
         device().destroy(buffer);
     }
 

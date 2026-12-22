@@ -53,6 +53,37 @@ PipelineRules::Description PipelineRules::checkCompute(const ProgramSlots::Descr
     return {.program = program};
 }
 
+// The attachments of a bundle take the formats, the samples and the views that the attachments of a pass take.
+PipelineRules::Targets PipelineRules::checkBundle(const Device::BundleDesc& desc, const Device::Capabilities& capabilities) {
+    if (desc.swapchain) {
+        return {.swapchain = true};
+    }
+
+    if (desc.colors.size() > Device::kMaxColorTargets || (desc.colors.empty() && !desc.depthStencil)) {
+        throw ContractError(ContractError::Rule::Bundle);
+    }
+
+    Targets targets{.depthStencil = desc.depthStencil, .sampleCount = desc.sampleCount, .views = desc.views};
+    for (const Device::PixelFormat format : desc.colors) {
+        if (ImageInfo::isDepth(format) || !capabilities.getFormat(format).render || !ImageRules::takesSamples(capabilities, format, desc.sampleCount)) {
+            throw ContractError(ContractError::Rule::Bundle);
+        }
+
+        targets.colors[targets.colorCount++] = format;
+    }
+
+    if (desc.depthStencil && (!ImageInfo::isDepth(*desc.depthStencil) || !ImageRules::takesSamples(capabilities, *desc.depthStencil, desc.sampleCount))) {
+        throw ContractError(ContractError::Rule::Bundle);
+    }
+
+    const bool multiview = desc.views == Device::kMultiviewViews && capabilities.multiview && desc.sampleCount == 1;
+    if (desc.views != 1 && !multiview) {
+        throw ContractError(ContractError::Rule::Bundle);
+    }
+
+    return targets;
+}
+
 void PipelineRules::requireCompiled(Compile compile) {
     if (compile != Compile::Done) {
         throw ContractError(ContractError::Rule::PipelineCompile);

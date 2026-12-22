@@ -387,6 +387,14 @@ class Device {
         friend bool operator==(Pipeline, Pipeline) = default;
     };
 
+    struct Bundle {
+        std::uint64_t id = 0;
+        [[nodiscard]] bool isValid() const noexcept {
+            return id != 0;
+        }
+        friend bool operator==(Bundle, Bundle) = default;
+    };
+
     static constexpr std::size_t kMaxVertexBuffers = 4;
     static constexpr std::size_t kMaxColorTargets = 4;
     static constexpr std::size_t kMaxBlocks = 8;
@@ -537,6 +545,9 @@ class Device {
         // Whether one indirect draw runs its records of arguments as one command of the graphics API, which Direct3D 12, Vulkan with `multiDrawIndirect` and OpenGL 4.3 do, while the other devices run a command for each record with the same result, and whether a count that the GPU wrote tells how many of the records it draws, which Direct3D 12, Vulkan 1.2 or `VK_KHR_draw_indirect_count` and OpenGL 4.6 or `GL_ARB_indirect_parameters` offer. Without the count, a renderer draws the records that the CPU counted.
         bool multiDrawIndirect = false;
         bool indirectDrawCount = false;
+
+        // Whether a bundle runs as commands that the graphics API recorded once, which WebGPU does through its render bundles, while the other devices run the recorded calls again in each pass that runs the bundle, with the same pixels.
+        bool nativeBundles = false;
 
         // Whether the device runs compute programs, which every device of Metal, Direct3D, Vulkan and WebGPU and of OpenGL 4.3 and OpenGL ES 3.1 or newer does and WebGL2 and OpenGL ES 3.0 do not, with the most storage buffers and storage images that a compute program reads and writes, whether it reads the storage images it writes, which the Apple GPUs before the A11 do not, the most invocations of a workgroup along each axis and in all, and the most workgroups that a dispatch runs along each axis.
         bool compute = false;
@@ -923,6 +934,16 @@ class Device {
         std::size_t countOffset = 0;
     };
 
+    // The attachments of the passes that a bundle runs in, which every pipeline that the bundle applies draws into: the swapchain, whatever formats the bundle names, or the formats of its colors and its depth stencil with its sample count and its views.
+    struct BundleDesc {
+        std::span<const PixelFormat> colors{};
+        std::optional<PixelFormat> depthStencil{};
+        int sampleCount = 1;
+        int views = 1;
+        bool swapchain = false;
+        std::string_view label{};
+    };
+
     // A rectangle of the pixels of an image, from the first row and the first column of the pixels it was made with.
     struct Region {
         int x = 0;
@@ -1047,6 +1068,7 @@ class Device {
     virtual void destroy(Sampler sampler) noexcept = 0;
     virtual void destroy(Program program) noexcept = 0;
     virtual void destroy(Pipeline pipeline) noexcept = 0;
+    virtual void destroy(Bundle bundle) noexcept = 0;
 
     // Writes data into a buffer that is not immutable at an offset that is a multiple of 4, outside a pass. A stream buffer takes the write before the passes of the frame that read it, and a frame may write several parts of one stream buffer, each at most once. A dynamic buffer takes writes of whole words at any point between passes, which the passes and copies after them read.
     virtual void writeBuffer(Buffer buffer, std::size_t offset, std::span<const std::byte> data) = 0;
@@ -1076,6 +1098,11 @@ class Device {
     // Draws the records that `indirect` names, on a device with `indirectBuffers`, as `draw` draws with the pipeline, the bindings and the uniforms applied before it, in a pass of one view. The counts come from the GPU, so the device checks only that the records and the count lie inside their buffers.
     virtual void drawIndirect(const IndirectDraws& indirect) = 0;
     virtual void endPass() = 0;
+
+    // A bundle records the draws of a part of a frame that stays the same from frame to frame once, and runs them in the passes of later frames with one call, so the CPU of those frames skips them. Between `beginBundle` and `endBundle`, outside a pass, a bundle takes `applyPipeline`, `applyBindings`, `draw` and `drawIndirect` with the rules of a pass, whose pipelines draw into the attachments that its description names, and no other call. Its bindings name no stream buffer and a uniform buffer for every uniform block of its programs, since their bytes change from frame to frame. A pass whose attachments match the bundle runs it with `runBundle` and leaves it without a pipeline and without bindings, while its viewport, its scissor, its stencil reference and its blend color stay as the pass applied them. A bundle reads the buffers, images and samplers it names as they are when it runs, so a renderer that writes them gives each frame new contents, and records it again only when its draws change. Running a bundle that names a pipeline, a buffer, an image or a sampler that was destroyed breaks the contract.
+    virtual void beginBundle(const BundleDesc& desc) = 0;
+    [[nodiscard]] virtual Bundle endBundle() = 0;
+    virtual void runBundle(Bundle bundle) = 0;
 
     // A compute pass runs dispatches between the passes of a frame, each of them in workgroups of the size of the program along each axis. Each dispatch sees what the dispatches before it wrote, the passes and the compute passes after the pass see what it wrote, and the indirect dispatch reads its three counts of workgroups from a buffer of indirect arguments at an offset that is a multiple of 4, which no writable storage slot of its bindings names.
     virtual void beginComputePass(std::string_view label) = 0;

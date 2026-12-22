@@ -52,6 +52,7 @@ gpu::DeviceClient::Capabilities DeviceService::getCapabilities() noexcept {
         .indirectBuffers = capabilities.indirectBuffers,
         .multiDrawIndirect = capabilities.multiDrawIndirect,
         .indirectDrawCount = capabilities.indirectDrawCount,
+        .nativeBundles = capabilities.nativeBundles,
         .compute = capabilities.compute,
         .maxComputeStorageBuffers = capabilities.maxComputeStorageBuffers,
         .maxStorageImages = capabilities.maxStorageImages,

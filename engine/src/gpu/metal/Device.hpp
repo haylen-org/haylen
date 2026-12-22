@@ -52,6 +52,7 @@ class Device final : public gpu::Device {
     void destroy(Sampler sampler) noexcept override;
     void destroy(Program program) noexcept override;
     void destroy(Pipeline pipeline) noexcept override;
+    void destroy(Bundle bundle) noexcept override;
 
     void writeBuffer(Buffer buffer, std::size_t offset, std::span<const std::byte> data) override;
     void copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destination, std::size_t destinationOffset, std::size_t size) override;
@@ -74,6 +75,9 @@ class Device final : public gpu::Device {
     void draw(int first, int count, int instances) override;
     void drawIndirect(const IndirectDraws& indirect) override;
     void endPass() override;
+    void beginBundle(const BundleDesc& desc) override;
+    [[nodiscard]] Bundle endBundle() override;
+    void runBundle(Bundle bundle) override;
 
     void beginComputePass(std::string_view label) override;
     void applyComputePipeline(Pipeline pipeline) override;

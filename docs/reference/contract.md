@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 177 of the contract.
+The engine follows version 178 of the contract.
 
 ## The context ai
 
@@ -2074,6 +2074,7 @@ What the device can do, from its GPU when it starts, so the values differ betwee
 | `indirectBuffers` | `bool` | Whether buffers serve as the arguments of indirect draws and dispatches. |
 | `multiDrawIndirect` | `bool` | Whether one indirect draw runs its records of arguments as one command of the graphics API, while other devices run a command for each record. |
 | `indirectDrawCount` | `bool` | Whether a count that the GPU wrote into a buffer tells how many records an indirect draw runs. |
+| `nativeBundles` | `bool` | Whether a bundle runs as commands that the graphics API recorded once, while other devices run its recorded calls again in each pass. |
 | `compute` | `bool` | Whether the device runs compute programs. |
 | `maxComputeStorageBuffers` | `i32` | The most storage buffers that a compute program reads and writes, 0 without compute programs. |
 | `maxStorageImages` | `i32` | The most storage images that a compute program writes, 0 without compute programs. |

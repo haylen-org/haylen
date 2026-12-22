@@ -1044,6 +1044,10 @@ void Device::destroy(Pipeline pipeline) noexcept {
     }
 }
 
+void Device::destroy(Bundle bundle) noexcept {
+    bundles.destroy(bundle);
+}
+
 // A stream buffer takes the bytes in the transfer list, before the passes of the frame that read them, and the other buffers take them in the list of the passes at the place of the write.
 void Device::writeBuffer(Buffer buffer, std::size_t offset, std::span<const std::byte> data) {
     if (isLost()) {
@@ -1641,6 +1645,10 @@ void Device::applyPipeline(Pipeline pipeline) {
     rules.requirePass();
     const PipelineRecord& record = pipelines.get(pipeline.id);
     rules.applyPipeline(pipeline, record.description);
+    if (bundles.record(pipeline)) {
+        return;
+    }
+
     if (skipping || bound.pipeline == pipeline.id) {
         return;
     }
@@ -1672,6 +1680,10 @@ void Device::applyBindings(const Bindings& bindings) {
     }
 
     rules.applyBindings(bindings, capabilities, [this](Buffer buffer) { return findBuffer(buffer); }, [this](Image image) { return findImage(image); }, [this](Sampler sampler) { return findSampler(sampler); });
+    if (bundles.record(bindings)) {
+        return;
+    }
+
     if (skipping) {
         return;
     }
@@ -1901,7 +1913,7 @@ void Device::applyStencilReference(std::uint8_t value) {
         return;
     }
 
-    rules.requirePass();
+    rules.applyPassState();
     stencilReference = value;
     if (frameOpen) {
         commands->OMSetStencilRef(stencilReference);
@@ -1913,7 +1925,7 @@ void Device::applyBlendColor(math::Color value) {
         return;
     }
 
-    rules.requirePass();
+    rules.applyPassState();
     blendColor = {value.r, value.g, value.b, value.a};
     if (frameOpen) {
         commands->OMSetBlendFactor(blendColor.data());
@@ -1926,6 +1938,10 @@ void Device::draw(int first, int count, int instances) {
     }
 
     rules.draw(first, count, instances);
+    if (bundles.record(RecordedBundles::Draw{.first = first, .count = count, .instances = instances})) {
+        return;
+    }
+
     if (skipping || count == 0 || instances == 0) {
         return;
     }
@@ -1949,6 +1965,10 @@ void Device::drawIndirect(const IndirectDraws& indirect) {
     BufferRecord& arguments = buffers.get(indirect.arguments.id);
     BufferRecord* count = indirect.countBuffer.isValid() ? &buffers.get(indirect.countBuffer.id) : nullptr;
     rules.drawIndirect(indirect, arguments.description, count != nullptr ? &count->description : nullptr, capabilities);
+    if (bundles.record(indirect)) {
+        return;
+    }
+
     if (skipping || indirect.count == 0) {
         return;
     }
@@ -2013,6 +2033,33 @@ void Device::endPass() {
     }
 
     skipping = false;
+}
+
+void Device::beginBundle(const BundleDesc& desc) {
+    if (isLost()) {
+        return;
+    }
+
+    rules.beginBundle(desc, capabilities);
+    bundles.begin(desc.label);
+}
+
+gpu::Device::Bundle Device::endBundle() {
+    if (isLost()) {
+        return {};
+    }
+
+    const PipelineRules::Targets targets = rules.endBundle();
+    return bundles.end(targets);
+}
+
+void Device::runBundle(Bundle bundle) {
+    if (isLost()) {
+        return;
+    }
+
+    const RecordedBundles::Bundle& recorded = bundles.get(bundle);
+    rules.runBundle(recorded.targets, [this, &recorded] { RecordedBundles::replay(*this, recorded); });
 }
 
 // Each compute pass sets its tables again, as each pass does, and opens with no level of a storage image out of its rest and no buffer that a dispatch wrote.

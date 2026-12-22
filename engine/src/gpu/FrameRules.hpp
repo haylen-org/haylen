@@ -21,7 +21,7 @@
 
 namespace haylen::gpu {
 
-// The order of the calls of a frame against the contract of `Device`, which every device follows the same way by calling it first in each of its entries: passes and compute passes open and close in turn, the swapchain passes into one surface follow one another and keep what a multisampled window drew only right after it, draws happen inside a pass with a pipeline of the attachments of the pass, the bindings its draws read and every uniform block of its program fed once, a draw reads only the indices and the instances that its buffers hold, no draw samples what its pass draws into, a dispatch happens inside a compute pass with a compute pipeline and the bindings it reads, where no texture samples what a storage image slot writes and no buffer that a program writes is bound twice, debug groups balance inside a pass and between passes, writes, copies, mipmaps and readbacks happen between passes, the images of a frame are written once before its passes, no pass draws twice into one mip level and layer, a readback reads nothing that the frame that records wrote, and captures begin and end in turn. A broken call throws `ContractError`, which names the hazard of a call that would race with the GPU with the labels of its pass and of the buffer or image, and nothing the rules keep allocates once a frame repeats the one before it.
+// The order of the calls of a frame against the contract of `Device`, which every device follows the same way by calling it first in each of its entries: passes, compute passes and bundles open and close in turn, a bundle takes only pipelines, bindings without stream buffers and draws and runs in a pass of its attachments, the swapchain passes into one surface follow one another and keep what a multisampled window drew only right after it, draws happen inside a pass with a pipeline of the attachments of the pass, the bindings its draws read and every uniform block of its program fed once, a draw reads only the indices and the instances that its buffers hold, no draw samples what its pass draws into, a dispatch happens inside a compute pass with a compute pipeline and the bindings it reads, where no texture samples what a storage image slot writes and no buffer that a program writes is bound twice, debug groups balance inside a pass and between passes, writes, copies, mipmaps and readbacks happen between passes, the images of a frame are written once before its passes, no pass draws twice into one mip level and layer, a readback reads nothing that the frame that records wrote, and captures begin and end in turn. A broken call throws `ContractError`, which names the hazard of a call that would race with the GPU with the labels of its pass and of the buffer or image, and nothing the rules keep allocates once a frame repeats the one before it.
 class FrameRules final {
   public:
     // Throws `ContractError` of the rule `PassOrder` for a pass that is open, of the rule `Surface` for a swapchain pass into a surface that does not exist, whose samples are none, into a surface that a pass into another surface left in the frame, or that keeps what a multisampled window drew without following its swapchain pass directly, and for an offscreen pass that names a surface, and of the rule `PassAttachments` for a swapchain pass of several views, for attachments that `PassRules` refuses and for two attachments or resolves at one mip level and layer of an image. Returns the size and the sample count of an offscreen pass, or nothing for a swapchain pass. The function `findImage` takes an image and returns its description, or null for an image that does not exist.
@@ -48,8 +48,34 @@ class FrameRules final {
         return extent;
     }
 
-    // Throws `ContractError` of the rule `PassOrder` without a pass, and of the rule `DebugGroup` when a debug group pushed in the pass is still open.
+    // Throws `ContractError` of the rule `PassOrder` without a pass or while a bundle records, and of the rule `DebugGroup` when a debug group pushed in the pass is still open.
     void endPass();
+
+    // Throws `ContractError` of the rule `PassOrder` for a pass, a compute pass or a bundle that is open, and of the rule `Bundle` for attachments that `PipelineRules::checkBundle` refuses. The bundle then takes the pipelines, the bindings and the draws of a pass into its attachments, which count as no pass of the frame, until `endBundle` closes it and returns its targets.
+    void beginBundle(const Device::BundleDesc& desc, const Device::Capabilities& capabilities);
+    [[nodiscard]] PipelineRules::Targets endBundle();
+
+    [[nodiscard]] bool isRecordingBundle() const noexcept {
+        return pass && pass->bundle;
+    }
+
+    // Throws `ContractError` of the rule `PassOrder` without a pass, of the rule `Bundle` while a bundle records, and of the rule `PassAttachments` for a bundle of other targets than the pass. Then runs the calls that `replay` makes with the rules of the pass and leaves the pass without a pipeline and its bindings.
+    template <typename Replay> void runBundle(const PipelineRules::Targets& targets, const Replay& replay) {
+        requirePass();
+        if (pass->bundle) {
+            throw ContractError(ContractError::Rule::Bundle);
+        }
+
+        if (targets != pass->targets) {
+            throw ContractError(ContractError::Rule::PassAttachments);
+        }
+
+        replay();
+        pipeline.reset();
+        bindingsApplied = false;
+        appliedBlocks = 0;
+        bufferBlocks = 0;
+    }
 
     // Closes the pass or the compute pass that a device failed to record after its rules opened it, so the frame goes on between passes.
     void abandonPass() noexcept {
@@ -140,8 +166,11 @@ class FrameRules final {
         return pass.has_value();
     }
 
-    // Throws `ContractError` of the rule `PassOrder` without a pass and of the rule `Draw` for a rectangle of a negative size.
+    // Throws `ContractError` of the rule `PassOrder` without a pass, of the rule `Bundle` while a bundle records and of the rule `Draw` for a rectangle of a negative size.
     void applyRectangle(const math::Rect2D& pixels) const;
+
+    // Throws `ContractError` of the rule `PassOrder` without a pass and of the rule `Bundle` while a bundle records, for the stencil reference and the blend color, which a bundle takes from the pass that runs it.
+    void applyPassState() const;
 
     // Throws `ContractError` of the rule `PassOrder` without a pass and of the rule `PassAttachments` for a pipeline that draws into other attachments than the pass.
     void applyPipeline(Device::Pipeline handle, const PipelineRules::Description& pipeline);
@@ -155,6 +184,7 @@ class FrameRules final {
         for (std::size_t index = 0; index < applied.bufferCount; ++index) {
             const BufferRules::Description& buffer = ObjectRules::require(bindBuffer(bindings.vertexBuffers[index]));
             BufferRules::checkVertex(buffer);
+            checkBundled(buffer);
             checkVertexOffset(bindings.vertexOffsets[index], buffer);
             vertexBytes[index] = buffer.size - static_cast<std::size_t>(bindings.vertexOffsets[index]);
             vertexLabels[index].assign(buffer.label);
@@ -163,6 +193,7 @@ class FrameRules final {
         if (applied.indexType != Device::IndexType::None) {
             const BufferRules::Description& buffer = ObjectRules::require(bindBuffer(bindings.indexBuffer));
             BufferRules::checkIndex(buffer);
+            checkBundled(buffer);
             checkIndexOffset(bindings.indexOffset, buffer);
             indexBytes = buffer.size;
             indexOffset = static_cast<std::size_t>(bindings.indexOffset);
@@ -199,7 +230,7 @@ class FrameRules final {
         bindingsApplied = true;
     }
 
-    // Throws `ContractError` of the rule `PassOrder` without a pass, of the rule `PipelineState` without a pipeline, and of the rule `Uniforms` for a slot that holds no block of the program, bytes of another size than the block, or a block that a uniform buffer of the bindings feeds.
+    // Throws `ContractError` of the rule `PassOrder` without a pass, of the rule `PipelineState` without a pipeline, of the rule `Bundle` while a bundle records, and of the rule `Uniforms` for a slot that holds no block of the program, bytes of another size than the block, or a block that a uniform buffer of the bindings feeds.
     void applyUniforms(int slot, std::size_t size);
 
     // Throws `ContractError` of the rule `PassOrder` without a pass, of the rule `PipelineState` without a pipeline, without the bindings that its draws read or without a uniform block of its program fed, and of the rule `Draw` for a negative first vertex, count or number of instances, and for the hazard of indices or instances past the end of their buffers.
@@ -208,7 +239,7 @@ class FrameRules final {
     // Throws `ContractError` as `draw` does without a pass, a pipeline, its bindings or its uniforms, of the rule `Draw` in a pass of several views, for a pipeline with indices whose bindings read them from an offset, for a negative count, for a count buffer on a device without `indirectDrawCount` and for buffers that `BufferRules::checkIndirectDraw` refuses, and for the hazard of records or a count past the end of their buffers. The count is the description of the count buffer, or null without one.
     void drawIndirect(const Device::IndirectDraws& draws, const BufferRules::Description& arguments, const BufferRules::Description* count, const Device::Capabilities& capabilities) const;
 
-    // Throws `ContractError` of the rule `DebugGroup` for a group without a name, for a pop without a group, and for a pop of a group that was pushed inside the pass or the compute pass when none is open or outside it when one is.
+    // Throws `ContractError` of the rule `Bundle` while a bundle records, and of the rule `DebugGroup` for a group without a name, for a pop without a group, and for a pop of a group that was pushed inside the pass or the compute pass when none is open or outside it when one is.
     void pushDebugGroup(std::string_view name);
     void popDebugGroup();
 
@@ -244,12 +275,13 @@ class FrameRules final {
         int layer = 0;
     };
 
-    // The pass that is open, with the attachments that its pipelines draw into, the mip levels and layers it draws or resolves into and how many debug groups were open when it began. Each attachment draws a layer for each view of the pass, or one layer and the layer of its resolve.
+    // The pass that is open, with the attachments that its pipelines draw into, the mip levels and layers it draws or resolves into, how many debug groups were open when it began and whether it is a bundle that records. Each attachment draws a layer for each view of the pass, or one layer and the layer of its resolve.
     struct OpenPass {
         PipelineRules::Targets targets{};
         std::array<Subresource, (Device::kMaxColorTargets + 1) * std::max(Device::kMultiviewViews, 2)> drawn{};
         std::size_t drawnCount = 0;
         std::size_t debugGroups = 0;
+        bool bundle = false;
     };
 
     template <typename FindImage> static void describeOffscreenPass(const Device::PassDesc& desc, const PassRules::Extent& extent, OpenPass& opened, const FindImage& findImage) {
@@ -336,6 +368,9 @@ class FrameRules final {
     void checkVertexOffset(int offset, const BufferRules::Description& buffer) const;
     void checkIndexOffset(int offset, const BufferRules::Description& buffer) const;
     void bindUniformBuffer(std::size_t slot, const BufferRules::Description& buffer, std::size_t offset);
+
+    // Throws `ContractError` of the rule `Bundle` for a stream buffer that a bundle that records binds, whose bytes move from frame to frame.
+    void checkBundled(const BufferRules::Description& buffer) const;
     void checkTexture(Device::Image image, const ImageRules::Description& description, const ProgramSlots::Texture& slot, const Device::Capabilities& capabilities) const;
     [[nodiscard]] bool drewSurface(int surface) const noexcept;
 

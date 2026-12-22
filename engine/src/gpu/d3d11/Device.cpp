@@ -785,6 +785,10 @@ void Device::destroy(Pipeline pipeline) noexcept {
     }
 }
 
+void Device::destroy(Bundle bundle) noexcept {
+    bundles.destroy(bundle);
+}
+
 void Device::writeBuffer(Buffer buffer, std::size_t offset, std::span<const std::byte> data) {
     if (isLost()) {
         return;
@@ -1342,6 +1346,10 @@ void Device::applyPipeline(Pipeline pipeline) {
     rules.requirePass();
     const PipelineRecord& record = pipelines.get(pipeline.id);
     rules.applyPipeline(pipeline, record.description);
+    if (bundles.record(pipeline)) {
+        return;
+    }
+
     blocksApplied = {};
 
     if (skipping || bound.pipeline == pipeline.id) {
@@ -1393,6 +1401,10 @@ void Device::applyBindings(const Bindings& bindings) {
     }
 
     rules.applyBindings(bindings, capabilities, [this](Buffer buffer) { return findBuffer(buffer); }, [this](Image image) { return findImage(image); }, [this](Sampler sampler) { return findSampler(sampler); });
+    if (bundles.record(bindings)) {
+        return;
+    }
+
     if (skipping) {
         return;
     }
@@ -1586,7 +1598,7 @@ void Device::applyStencilReference(std::uint8_t value) {
         return;
     }
 
-    rules.requirePass();
+    rules.applyPassState();
     stencilReference = value;
     if (!skipping && bound.depthStencil != nullptr) {
         context->OMSetDepthStencilState(bound.depthStencil, stencilReference);
@@ -1598,7 +1610,7 @@ void Device::applyBlendColor(math::Color value) {
         return;
     }
 
-    rules.requirePass();
+    rules.applyPassState();
     blendColor = {value.r, value.g, value.b, value.a};
     if (!skipping && bound.blend != nullptr) {
         context->OMSetBlendState(bound.blend, blendColor.data(), D3D11_DEFAULT_SAMPLE_MASK);
@@ -1611,6 +1623,10 @@ void Device::draw(int first, int count, int instances) {
     }
 
     rules.draw(first, count, instances);
+    if (bundles.record(RecordedBundles::Draw{.first = first, .count = count, .instances = instances})) {
+        return;
+    }
+
     if (skipping || count == 0 || instances == 0) {
         return;
     }
@@ -1632,6 +1648,10 @@ void Device::drawIndirect(const IndirectDraws& indirect) {
     const BufferRecord& arguments = buffers.get(indirect.arguments.id);
     const BufferRules::Description* count = indirect.countBuffer.isValid() ? &buffers.get(indirect.countBuffer.id).description : nullptr;
     rules.drawIndirect(indirect, arguments.description, count, capabilities);
+    if (bundles.record(indirect)) {
+        return;
+    }
+
     if (skipping) {
         return;
     }
@@ -1676,6 +1696,33 @@ void Device::endPass() {
     }
 
     skipping = false;
+}
+
+void Device::beginBundle(const BundleDesc& desc) {
+    if (isLost()) {
+        return;
+    }
+
+    rules.beginBundle(desc, capabilities);
+    bundles.begin(desc.label);
+}
+
+gpu::Device::Bundle Device::endBundle() {
+    if (isLost()) {
+        return {};
+    }
+
+    const PipelineRules::Targets targets = rules.endBundle();
+    return bundles.end(targets);
+}
+
+void Device::runBundle(Bundle bundle) {
+    if (isLost()) {
+        return;
+    }
+
+    const RecordedBundles::Bundle& recorded = bundles.get(bundle);
+    rules.runBundle(recorded.targets, [this, &recorded] { RecordedBundles::replay(*this, recorded); });
 }
 
 // A compute pass binds no render target, since the context refuses to bind an image as a render target and an unordered access view at once, and Direct3D 11 orders the writes of each dispatch before the dispatches, passes and copies after it.

@@ -79,6 +79,10 @@ Device::~Device() {
         wgpuShaderModuleRelease(record.fragment);
     });
     // clang-format on
+    for (const auto& [id, encoded] : renderBundles) {
+        wgpuRenderBundleRelease(encoded.bundle);
+    }
+
     samplers.forEach([](SamplerRecord& record) { wgpuSamplerRelease(record.sampler); });
     images.forEach([this](ImageRecord& record) { releaseImage(record); });
     buffers.forEach([this](BufferRecord& record) { retire(Retired::Kind::Buffer, record.buffer); });
@@ -127,6 +131,7 @@ gpu::Device::Capabilities Device::describeCapabilities(const Connection& connect
     result.maxFragmentStorageBuffers = result.maxVertexStorageBuffers;
     result.maxStorageBufferSize = static_cast<std::size_t>(limits.maxStorageBufferBindingSize);
     result.indirectBuffers = true;
+    result.nativeBundles = true;
     result.maxUniformBlockSize = static_cast<std::size_t>(std::min<std::uint64_t>(limits.maxUniformBufferBindingSize, UploadRing::kMaxBlockSize));
     result.subgroups = connection.hasFeature(WGPUFeatureName_Subgroups);
 
@@ -824,6 +829,9 @@ void Device::destroyRetired(const Retired& object) noexcept {
     case Retired::Kind::ShaderModule:
         wgpuShaderModuleRelease(static_cast<WGPUShaderModule>(object.handle));
         break;
+    case Retired::Kind::Bundle:
+        wgpuRenderBundleRelease(static_cast<WGPURenderBundle>(object.handle));
+        break;
     }
 }
 
@@ -926,6 +934,17 @@ void Device::destroy(Pipeline pipeline) noexcept {
 
         bound = {};
     }
+}
+
+void Device::destroy(Bundle bundle) noexcept {
+    bundles.destroy(bundle);
+    const auto found = renderBundles.find(bundle.id);
+    if (found == renderBundles.end()) {
+        return;
+    }
+
+    retire(Retired::Kind::Bundle, found->second.bundle);
+    renderBundles.erase(found);
 }
 
 void Device::writeBuffer(Buffer buffer, std::size_t offset, std::span<const std::byte> data) {
@@ -1123,6 +1142,7 @@ void Device::beginPass(const PassDesc& desc) {
         beginOffscreenPass(desc, extent);
     }
 
+    draws.open(pass);
     bound = {};
     blocksDirty = true;
     imagesDirty = true;
@@ -1243,16 +1263,29 @@ void Device::applyPipeline(Pipeline pipeline) {
         return;
     }
 
-    rules.requirePass();
-    const PipelineRecord& record = pipelines.get(pipeline.id);
-    PipelineRules::requireCompiled(record.compile);
-    rules.applyPipeline(pipeline, record.description);
+    checkPipeline(pipeline);
+    if (bundles.record(pipeline)) {
+        return;
+    }
+
     if (pass == nullptr) {
         return;
     }
 
+    encodePipeline(pipeline);
+}
+
+void Device::checkPipeline(Pipeline pipeline) {
+    rules.requirePass();
+    const PipelineRecord& record = pipelines.get(pipeline.id);
+    PipelineRules::requireCompiled(record.compile);
+    rules.applyPipeline(pipeline, record.description);
+}
+
+void Device::encodePipeline(Pipeline pipeline) {
+    const PipelineRecord& record = pipelines.get(pipeline.id);
     if (record.pipeline != bound.pipeline) {
-        wgpuRenderPassEncoderSetPipeline(pass, record.pipeline);
+        draws.setPipeline(record.pipeline);
         bound.pipeline = record.pipeline;
     }
 
@@ -1267,11 +1300,23 @@ void Device::applyBindings(const Bindings& value) {
         return;
     }
 
-    rules.applyBindings(value, capabilities, [this](Buffer buffer) { return findBuffer(buffer); }, [this](Image image) { return findImage(image); }, [this](Sampler sampler) { return findSampler(sampler); });
+    checkBindings(value);
+    if (bundles.record(value)) {
+        return;
+    }
+
     if (pass == nullptr) {
         return;
     }
 
+    encodeBindings(value);
+}
+
+void Device::checkBindings(const Bindings& value) {
+    rules.applyBindings(value, capabilities, [this](Buffer buffer) { return findBuffer(buffer); }, [this](Image image) { return findImage(image); }, [this](Sampler sampler) { return findSampler(sampler); });
+}
+
+void Device::encodeBindings(const Bindings& value) {
     const ProgramRecord& program = programs.get(pipelines.get(currentPipeline).program);
     const std::uint32_t fed = getBufferBlocks(program, value);
     for (std::size_t index = 0; index < kMaxVertexBuffers; ++index) {
@@ -1284,7 +1329,7 @@ void Device::applyBindings(const Bindings& value) {
             continue;
         }
 
-        wgpuRenderPassEncoderSetVertexBuffer(pass, static_cast<std::uint32_t>(index), buffer, static_cast<std::uint64_t>(value.vertexOffsets[index]), WGPU_WHOLE_SIZE);
+        draws.setVertexBuffer(static_cast<std::uint32_t>(index), buffer, static_cast<std::uint64_t>(value.vertexOffsets[index]));
         bound.vertexBuffers[index] = buffer;
         bound.vertexOffsets[index] = value.vertexOffsets[index];
     }
@@ -1354,7 +1399,7 @@ void Device::applyStencilReference(std::uint8_t value) {
         return;
     }
 
-    rules.requirePass();
+    rules.applyPassState();
     if (pass != nullptr) {
         wgpuRenderPassEncoderSetStencilReference(pass, value);
     }
@@ -1365,7 +1410,7 @@ void Device::applyBlendColor(math::Color value) {
         return;
     }
 
-    rules.requirePass();
+    rules.applyPassState();
     if (pass != nullptr) {
         const WGPUColor color = Conversions::toColor(value);
         wgpuRenderPassEncoderSetBlendConstant(pass, &color);
@@ -1505,7 +1550,7 @@ void Device::bindBlocks(const ProgramRecord& program) {
         return;
     }
 
-    wgpuRenderPassEncoderSetBindGroup(pass, 0, group, program.blockCount, offsets.data());
+    draws.setBindGroup(0, group, std::span(offsets.data(), program.blockCount));
     bound.blockGroup = group;
     bound.blockOffsets = offsets;
 }
@@ -1536,7 +1581,7 @@ void Device::bindImages(const ProgramRecord& program) {
     }
 
     if (group != bound.imageGroup) {
-        wgpuRenderPassEncoderSetBindGroup(pass, 1, group, 0, nullptr);
+        draws.setBindGroup(1, group, {});
         bound.imageGroup = group;
     }
 }
@@ -1547,7 +1592,7 @@ void Device::bindIndexBuffer(WGPUIndexFormat format) {
         return;
     }
 
-    wgpuRenderPassEncoderSetIndexBuffer(pass, buffer, format, static_cast<std::uint64_t>(bindings.indexOffset), WGPU_WHOLE_SIZE);
+    draws.setIndexBuffer(buffer, format, static_cast<std::uint64_t>(bindings.indexOffset));
     bound.indexBuffer = buffer;
     bound.indexOffset = bindings.indexOffset;
     bound.indexFormat = format;
@@ -1559,7 +1604,19 @@ void Device::draw(int first, int count, int instances) {
     }
 
     rules.draw(first, count, instances);
-    if (pass == nullptr || count == 0 || instances == 0) {
+    if (bundles.record(RecordedBundles::Draw{.first = first, .count = count, .instances = instances})) {
+        return;
+    }
+
+    if (pass == nullptr) {
+        return;
+    }
+
+    encodeDraw(first, count, instances);
+}
+
+void Device::encodeDraw(int first, int count, int instances) {
+    if (count == 0 || instances == 0) {
         return;
     }
 
@@ -1569,27 +1626,40 @@ void Device::draw(int first, int count, int instances) {
     bindImages(program);
 
     if (pipeline.indexFormat == WGPUIndexFormat_Undefined) {
-        wgpuRenderPassEncoderDraw(pass, static_cast<std::uint32_t>(count), static_cast<std::uint32_t>(instances), static_cast<std::uint32_t>(first), 0);
+        draws.draw(static_cast<std::uint32_t>(count), static_cast<std::uint32_t>(instances), static_cast<std::uint32_t>(first));
         return;
     }
 
     bindIndexBuffer(pipeline.indexFormat);
-    wgpuRenderPassEncoderDrawIndexed(pass, static_cast<std::uint32_t>(count), static_cast<std::uint32_t>(instances), static_cast<std::uint32_t>(first), 0, 0);
+    draws.drawIndexed(static_cast<std::uint32_t>(count), static_cast<std::uint32_t>(instances), static_cast<std::uint32_t>(first));
 }
 
-// WebGPU reads one record of arguments for each draw, so the records run one command each.
 void Device::drawIndirect(const IndirectDraws& indirect) {
     if (isLost()) {
         return;
     }
 
-    const BufferRecord& arguments = buffers.get(indirect.arguments.id);
-    const BufferRules::Description* count = indirect.countBuffer.isValid() ? &buffers.get(indirect.countBuffer.id).description : nullptr;
-    rules.drawIndirect(indirect, arguments.description, count, capabilities);
+    checkDrawIndirect(indirect);
+    if (bundles.record(indirect)) {
+        return;
+    }
+
     if (pass == nullptr) {
         return;
     }
 
+    encodeDrawIndirect(indirect);
+}
+
+void Device::checkDrawIndirect(const IndirectDraws& indirect) {
+    const BufferRecord& arguments = buffers.get(indirect.arguments.id);
+    const BufferRules::Description* count = indirect.countBuffer.isValid() ? &buffers.get(indirect.countBuffer.id).description : nullptr;
+    rules.drawIndirect(indirect, arguments.description, count, capabilities);
+}
+
+// WebGPU reads one record of arguments for each draw, so the records run one command each.
+void Device::encodeDrawIndirect(const IndirectDraws& indirect) {
+    const BufferRecord& arguments = buffers.get(indirect.arguments.id);
     const PipelineRecord& pipeline = pipelines.get(currentPipeline);
     const ProgramRecord& program = programs.get(pipeline.program);
     bindBlocks(program);
@@ -1604,9 +1674,9 @@ void Device::drawIndirect(const IndirectDraws& indirect) {
     for (int record = 0; record < indirect.count; ++record) {
         const auto offset = static_cast<std::uint64_t>(indirect.offset + (static_cast<std::size_t>(record) * stride));
         if (indexed) {
-            wgpuRenderPassEncoderDrawIndexedIndirect(pass, arguments.buffer, offset);
+            draws.drawIndexedIndirect(arguments.buffer, offset);
         } else {
-            wgpuRenderPassEncoderDrawIndirect(pass, arguments.buffer, offset);
+            draws.drawIndirect(arguments.buffer, offset);
         }
     }
 }
@@ -1617,11 +1687,136 @@ void Device::endPass() {
     }
 
     rules.endPass();
+    draws.close();
     if (pass != nullptr) {
         wgpuRenderPassEncoderEnd(pass);
         wgpuRenderPassEncoderRelease(pass);
         pass = nullptr;
     }
+}
+
+void Device::beginBundle(const BundleDesc& desc) {
+    if (isLost()) {
+        return;
+    }
+
+    rules.beginBundle(desc, capabilities);
+    bundles.begin(desc.label);
+}
+
+gpu::Device::Bundle Device::endBundle() {
+    if (isLost()) {
+        return {};
+    }
+
+    const PipelineRules::Targets targets = rules.endBundle();
+    const Bundle bundle = bundles.end(targets);
+    renderBundles.emplace(bundle.id, EncodedBundle{.bundle = encodeBundle(bundles.get(bundle)), .samples = swapchainSamples});
+    return bundle;
+}
+
+// The pass checks every call of the bundle against its rules, as if it made them, before the render bundle runs, and WebGPU leaves the pass without a pipeline, bind groups and buffers after it. A bundle of the swapchain that was encoded for canvases of another sample count encodes again with the swapchain pipelines made for the canvases.
+void Device::runBundle(Bundle bundle) {
+    if (isLost()) {
+        return;
+    }
+
+    const RecordedBundles::Bundle& recorded = bundles.get(bundle);
+    rules.runBundle(recorded.targets, [this, &recorded] { checkBundle(recorded); });
+    if (pass == nullptr) {
+        return;
+    }
+
+    EncodedBundle& encoded = renderBundles.at(bundle.id);
+    if (recorded.targets.swapchain && encoded.samples != swapchainSamples) {
+        retire(Retired::Kind::Bundle, encoded.bundle);
+        encoded = {.bundle = encodeBundle(recorded), .samples = swapchainSamples};
+    }
+
+    wgpuRenderPassEncoderExecuteBundles(pass, 1, &encoded.bundle);
+    bound = {};
+    currentPipeline = 0;
+    blocksDirty = true;
+    imagesDirty = true;
+}
+
+void Device::checkBundle(const RecordedBundles::Bundle& recorded) {
+    const BundleChecks checks{.device = *this};
+    for (const RecordedBundles::Command& command : recorded.commands) {
+        std::visit(checks, command);
+    }
+}
+
+// A bundle of the swapchain draws into the format, the depth format and the samples of the canvases, and every command starts from an encoder that holds nothing. The draws go back to the pass, if one is open, once the bundle is encoded.
+WGPURenderBundle Device::encodeBundle(const RecordedBundles::Bundle& recorded) {
+    const PipelineRules::Targets& targets = recorded.targets;
+    std::array<WGPUTextureFormat, kMaxColorTargets> colors{};
+    WGPURenderBundleEncoderDescriptor descriptor = WGPU_RENDER_BUNDLE_ENCODER_DESCRIPTOR_INIT;
+    descriptor.label = Conversions::toText(recorded.label);
+    descriptor.colorFormats = colors.data();
+    if (targets.swapchain) {
+        colors[0] = Conversions::toTextureFormat(swapchainFormat);
+        descriptor.colorFormatCount = 1;
+        descriptor.depthStencilFormat = Conversions::toTextureFormat(Swapchain::kDepthFormat);
+        descriptor.sampleCount = static_cast<std::uint32_t>(swapchainSamples);
+    } else {
+        for (std::size_t index = 0; index < targets.colorCount; ++index) {
+            colors[index] = Conversions::toTextureFormat(targets.colors[index]);
+        }
+
+        descriptor.colorFormatCount = targets.colorCount;
+        descriptor.depthStencilFormat = targets.depthStencil ? Conversions::toTextureFormat(*targets.depthStencil) : WGPUTextureFormat_Undefined;
+        descriptor.sampleCount = static_cast<std::uint32_t>(targets.sampleCount);
+    }
+
+    retired.hold(1).keep();
+    WGPURenderBundleEncoder bundleEncoder = wgpuDeviceCreateRenderBundleEncoder(device, &descriptor);
+    draws.open(bundleEncoder);
+    bound = {};
+    currentPipeline = 0;
+    const BundleCommands commands{.device = *this};
+    for (const RecordedBundles::Command& command : recorded.commands) {
+        std::visit(commands, command);
+    }
+
+    draws.open(pass);
+    WGPURenderBundleDescriptor finished = WGPU_RENDER_BUNDLE_DESCRIPTOR_INIT;
+    finished.label = Conversions::toText(recorded.label);
+    WGPURenderBundle encoded = wgpuRenderBundleEncoderFinish(bundleEncoder, &finished);
+    wgpuRenderBundleEncoderRelease(bundleEncoder);
+    return encoded;
+}
+
+void Device::BundleChecks::operator()(Pipeline pipeline) const {
+    device.checkPipeline(pipeline);
+}
+
+void Device::BundleChecks::operator()(const Bindings& value) const {
+    device.checkBindings(value);
+}
+
+void Device::BundleChecks::operator()(const RecordedBundles::Draw& draw) const {
+    device.rules.draw(draw.first, draw.count, draw.instances);
+}
+
+void Device::BundleChecks::operator()(const IndirectDraws& indirect) const {
+    device.checkDrawIndirect(indirect);
+}
+
+void Device::BundleCommands::operator()(Pipeline pipeline) const {
+    device.encodePipeline(pipeline);
+}
+
+void Device::BundleCommands::operator()(const Bindings& value) const {
+    device.encodeBindings(value);
+}
+
+void Device::BundleCommands::operator()(const RecordedBundles::Draw& draw) const {
+    device.encodeDraw(draw.first, draw.count, draw.instances);
+}
+
+void Device::BundleCommands::operator()(const IndirectDraws& indirect) const {
+    device.encodeDrawIndirect(indirect);
 }
 
 // WebGPU makes the writes of each dispatch visible to the dispatches, passes and copies after it, so a compute pass records its dispatches without barriers of its own.

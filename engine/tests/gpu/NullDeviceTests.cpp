@@ -841,6 +841,68 @@ TEST_F(NullDeviceTest, DrawsTheIndirectRecordsThatLieInsideTheirBuffers) {
     uncounted.commit();
 }
 
+// A bundle records pipelines, bindings without stream buffers and draws once outside a pass, and every pass of its attachments runs them as if it made them, which leaves the pass without a pipeline.
+TEST_F(NullDeviceTest, RunsTheDrawsOfABundleInEveryPassOfItsAttachments) {
+    NullDevice device;
+    const std::array<Device::BlockBinding, 1> blocks{{{.slot = 0, .stages = {.vertex = true}, .size = 32}}};
+    const std::array<Device::ColorTarget, 1> targets{};
+    const Device::Pipeline pipeline = device.makePipeline({.program = device.makeProgram({.blocks = blocks, .label = "tinted"}), .colors = targets, .swapchain = true, .label = "tinted"});
+    const Device::Buffer uniforms = device.makeBuffer({.size = 256, .usage = {.uniform = true}, .update = Device::BufferUpdate::Dynamic, .label = "uniforms"});
+    const Device::Buffer streamed = device.makeBuffer({.size = 256, .usage = {.uniform = true}, .update = Device::BufferUpdate::Stream, .label = "streamed"});
+    const Device::Buffer arguments = device.makeBuffer({.size = 16, .usage = {.indirect = true}, .update = Device::BufferUpdate::Dynamic, .label = "arguments"});
+    const std::array<std::byte, 32> values{};
+    Device::Bindings bindings;
+    bindings.uniformBuffers[0] = {.buffer = uniforms};
+    Device::Bindings streaming;
+    streaming.uniformBuffers[0] = {.buffer = streamed};
+
+    device.beginBundle({.swapchain = true, .label = "static"});
+    device.applyPipeline(pipeline);
+    EXPECT_EQ(test::ContractRule::of([&] { device.applyBindings(streaming); }), gpu::ContractError::Rule::Bundle);
+    device.applyBindings(bindings);
+    EXPECT_EQ(test::ContractRule::of([&] { device.applyUniforms(0, values); }), gpu::ContractError::Rule::Bundle);
+    EXPECT_EQ(test::ContractRule::of([&] { device.applyViewport({.width = 8.0F, .height = 8.0F}); }), gpu::ContractError::Rule::Bundle);
+    EXPECT_EQ(test::ContractRule::of([&] { device.applyStencilReference(1); }), gpu::ContractError::Rule::Bundle);
+    EXPECT_EQ(test::ContractRule::of([&] { device.pushDebugGroup("static"); }), gpu::ContractError::Rule::Bundle);
+    device.draw(0, 6, 2);
+    device.drawIndirect({.arguments = arguments});
+    EXPECT_EQ(test::ContractRule::of([&] { device.endPass(); }), gpu::ContractError::Rule::PassOrder);
+    EXPECT_EQ(test::ContractRule::of([&] { device.beginPass({}); }), gpu::ContractError::Rule::PassOrder);
+    const Device::Bundle bundle = device.endBundle();
+
+    for (int frame = 0; frame < 2; ++frame) {
+        device.beginPass({});
+        device.runBundle(bundle);
+        EXPECT_EQ(test::ContractRule::of([&] { device.draw(0, 3, 1); }), gpu::ContractError::Rule::PipelineState);
+        device.runBundle(bundle);
+        device.endPass();
+        device.commit();
+
+        const NullDevice::PassRecord& pass = device.getLastFrame().passes[0];
+        EXPECT_EQ(pass.bundles, 2);
+        EXPECT_EQ(pass.draws, 4);
+        EXPECT_EQ(pass.indirectDraws, 2);
+        EXPECT_EQ(pass.instances, 4);
+    }
+
+    const Device::Image target = device.makeImage({.width = 8, .height = 8, .kind = Device::ImageKind::RenderTarget, .label = "target"});
+    const std::array<Device::ColorAttachment, 1> colors{{{.image = target}}};
+    device.beginPass({.colors = colors});
+    EXPECT_EQ(test::ContractRule::of([&] { device.runBundle(bundle); }), gpu::ContractError::Rule::PassAttachments);
+    device.endPass();
+
+    const std::array<Device::PixelFormat, 1> depth{Device::PixelFormat::Depth32Float};
+    EXPECT_EQ(test::ContractRule::of([&] { device.beginBundle({.label = "empty"}); }), gpu::ContractError::Rule::Bundle);
+    EXPECT_EQ(test::ContractRule::of([&] { device.beginBundle({.colors = depth, .label = "depth"}); }), gpu::ContractError::Rule::Bundle);
+
+    device.destroy(pipeline);
+    device.beginPass({});
+    EXPECT_EQ(test::ContractRule::of([&] { device.runBundle(bundle); }), gpu::ContractError::Rule::MissingObject);
+    device.endPass();
+    device.commit();
+    device.destroy(bundle);
+}
+
 // A frame writes each part of a dynamic buffer once, at an offset that is a multiple of four, and before a pass binds it, and an indexed draw reads only the indices its buffer holds.
 TEST_F(NullDeviceTest, WritesBuffersBeforeTheirPassesAndDrawsWithinTheirIndices) {
     NullDevice device;

@@ -26,6 +26,7 @@ class ContractError final : public std::logic_error {
         Bindings,
         Uniforms,
         Draw,
+        Bundle,
         Dispatch,
         BufferWrite,
         ImageWrite,

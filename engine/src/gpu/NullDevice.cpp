@@ -111,6 +111,7 @@ void NullDevice::readPools(std::vector<Pool>& pools) const {
         {.name = "samplers", .used = samplers.size(), .size = kSamplerPoolSize},
         {.name = "programs", .used = programs.size(), .size = kProgramPoolSize},
         {.name = "pipelines", .used = pipelines.size(), .size = kPipelinePoolSize},
+        {.name = "bundles", .used = bundles.size(), .size = kBundlePoolSize},
     });
 }
 
@@ -294,6 +295,10 @@ void NullDevice::destroy(Pipeline pipeline) noexcept {
     pipelines.remove(pipeline.id).reset();
 }
 
+void NullDevice::destroy(Bundle bundle) noexcept {
+    bundles.destroy(bundle);
+}
+
 NullDevice::BufferState& NullDevice::getBuffer(Buffer buffer) {
     return buffers.get(buffer.id);
 }
@@ -474,6 +479,7 @@ void NullDevice::recordPass(const PassDesc& desc) {
     record.masks.clear();
     record.draws = 0;
     record.indirectDraws = 0;
+    record.bundles = 0;
     record.instances = 0;
     record.groups.assign(groupPath);
 }
@@ -517,6 +523,10 @@ void NullDevice::applyPipeline(Pipeline pipeline) {
     const PipelineState& state = pipelines.get(pipeline.id);
     PipelineRules::requireCompiled(isPipelineCompiling(pipeline) ? PipelineRules::Compile::Running : PipelineRules::Compile::Done);
     rules.applyPipeline(pipeline, state.description);
+    if (bundles.record(pipeline)) {
+        return;
+    }
+
     appliedPipeline = pipeline.id;
     currentFrame.passes[recordedPasses - 1].masks.push_back(state.firstMask);
 }
@@ -527,6 +537,10 @@ void NullDevice::applyBindings(const Bindings& bindings) {
     }
 
     rules.applyBindings(bindings, features, [this](Buffer buffer) { return bindBuffer(buffer); }, [this](Image image) { return findImage(image); }, [this](Sampler sampler) { return findSampler(sampler); });
+    if (bundles.record(bindings)) {
+        return;
+    }
+
     const PipelineRules::Description& pipeline = pipelines.get(appliedPipeline).description;
     BindingAccesses::forDraw(bindings, pipeline, [this](Buffer buffer, Accesses access) { useBuffer(buffer, access); }, [this](Image image, int mipLevel, Accesses access) { useImage(image, mipLevel, access); });
 }
@@ -554,7 +568,7 @@ void NullDevice::applyStencilReference(std::uint8_t) {
         return;
     }
 
-    rules.requirePass();
+    rules.applyPassState();
 }
 
 void NullDevice::applyBlendColor(math::Color) {
@@ -562,7 +576,7 @@ void NullDevice::applyBlendColor(math::Color) {
         return;
     }
 
-    rules.requirePass();
+    rules.applyPassState();
 }
 
 void NullDevice::draw(int first, int count, int instances) {
@@ -571,6 +585,10 @@ void NullDevice::draw(int first, int count, int instances) {
     }
 
     rules.draw(first, count, instances);
+    if (bundles.record(RecordedBundles::Draw{.first = first, .count = count, .instances = instances})) {
+        return;
+    }
+
     PassRecord& record = currentFrame.passes[recordedPasses - 1];
     ++record.draws;
     record.instances += instances;
@@ -588,6 +606,10 @@ void NullDevice::drawIndirect(const IndirectDraws& indirect) {
 
     const BufferRules::Description* count = indirect.countBuffer.isValid() ? &ObjectRules::require(bindBuffer(indirect.countBuffer)) : nullptr;
     rules.drawIndirect(indirect, ObjectRules::require(bindBuffer(indirect.arguments)), count, features);
+    if (bundles.record(indirect)) {
+        return;
+    }
+
     useBuffer(indirect.arguments, Accesses::of(Accesses::Kind::Indirect));
     if (count != nullptr) {
         useBuffer(indirect.countBuffer, Accesses::of(Accesses::Kind::Indirect));
@@ -604,6 +626,36 @@ void NullDevice::endPass() {
     }
 
     rules.endPass();
+}
+
+void NullDevice::beginBundle(const BundleDesc& desc) {
+    if (isLost()) {
+        return;
+    }
+
+    rules.beginBundle(desc, features);
+    bundles.begin(desc.label);
+}
+
+Device::Bundle NullDevice::endBundle() {
+    if (isLost()) {
+        return {};
+    }
+
+    const PipelineRules::Targets targets = rules.endBundle();
+    requireRoom(bundles.size(), kBundlePoolSize, "The graphics device has no room for another bundle. At most {} recorded parts of frames can exist at once.");
+    return bundles.end(targets);
+}
+
+// The draws of a bundle count among the draws of the pass that runs it, as the calls of the bundle make them again.
+void NullDevice::runBundle(Bundle bundle) {
+    if (isLost()) {
+        return;
+    }
+
+    const RecordedBundles::Bundle& recorded = bundles.get(bundle);
+    rules.runBundle(recorded.targets, [this, &recorded] { RecordedBundles::replay(*this, recorded); });
+    ++currentFrame.passes[recordedPasses - 1].bundles;
 }
 
 void NullDevice::beginComputePass(std::string_view label) {
@@ -750,6 +802,7 @@ void NullDevice::commit() {
         kept.draws = made.draws;
         kept.instances = made.instances;
         kept.indirectDraws = made.indirectDraws;
+        kept.bundles = made.bundles;
         kept.groups.assign(made.groups);
     }
 

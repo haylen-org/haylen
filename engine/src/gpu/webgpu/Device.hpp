@@ -15,6 +15,7 @@
 #include <string_view>
 #include <unordered_map>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "gpu/BufferRules.hpp"
@@ -26,10 +27,12 @@
 #include "gpu/PassRules.hpp"
 #include "gpu/PipelineRules.hpp"
 #include "gpu/ProgramSlots.hpp"
+#include "gpu/RecordedBundles.hpp"
 #include "gpu/RetireQueue.hpp"
 #include "gpu/SamplerRules.hpp"
 #include "gpu/webgpu/BindGroupCache.hpp"
 #include "gpu/webgpu/Connection.hpp"
+#include "gpu/webgpu/DrawEncoder.hpp"
 #include "gpu/webgpu/GpuTimer.hpp"
 #include "gpu/webgpu/MipmapGenerator.hpp"
 #include "gpu/webgpu/Swapchain.hpp"
@@ -84,6 +87,7 @@ class Device final : public gpu::Device {
     void destroy(Sampler sampler) noexcept override;
     void destroy(Program program) noexcept override;
     void destroy(Pipeline pipeline) noexcept override;
+    void destroy(Bundle bundle) noexcept override;
 
     void writeBuffer(Buffer buffer, std::size_t offset, std::span<const std::byte> data) override;
     void copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destination, std::size_t destinationOffset, std::size_t size) override;
@@ -106,6 +110,9 @@ class Device final : public gpu::Device {
     void draw(int first, int count, int instances) override;
     void drawIndirect(const IndirectDraws& indirect) override;
     void endPass() override;
+    void beginBundle(const BundleDesc& desc) override;
+    [[nodiscard]] Bundle endBundle() override;
+    void runBundle(Bundle bundle) override;
 
     void beginComputePass(std::string_view label) override;
     void applyComputePipeline(Pipeline pipeline) override;
@@ -295,6 +302,7 @@ class Device final : public gpu::Device {
             Pipeline,
             ComputePipeline,
             ShaderModule,
+            Bundle,
         };
 
         Kind kind = Kind::Buffer;
@@ -312,6 +320,32 @@ class Device final : public gpu::Device {
         WGPUBindGroup blockGroup = nullptr;
         std::array<std::uint32_t, kMaxBlocks> blockOffsets{};
         WGPUBindGroup imageGroup = nullptr;
+    };
+
+    // The render bundle of a bundle with the samples of the canvases that it was encoded for, which a bundle of the swapchain draws with.
+    struct EncodedBundle {
+        WGPURenderBundle bundle = nullptr;
+        int samples = 1;
+    };
+
+    // The rules of each call of a bundle, which a pass that runs the bundle checks.
+    struct BundleChecks {
+        Device& device;
+
+        void operator()(Pipeline pipeline) const;
+        void operator()(const Bindings& value) const;
+        void operator()(const RecordedBundles::Draw& draw) const;
+        void operator()(const IndirectDraws& indirect) const;
+    };
+
+    // The commands of each call of a bundle, which its render bundle encoder records.
+    struct BundleCommands {
+        Device& device;
+
+        void operator()(Pipeline pipeline) const;
+        void operator()(const Bindings& value) const;
+        void operator()(const RecordedBundles::Draw& draw) const;
+        void operator()(const IndirectDraws& indirect) const;
     };
 
     [[nodiscard]] static Capabilities describeCapabilities(const Connection& connection);
@@ -350,6 +384,15 @@ class Device final : public gpu::Device {
     [[nodiscard]] const ImageRules::Description* findImage(Image image) const noexcept;
     void carryUniforms() noexcept;
     [[nodiscard]] static std::uint32_t getBufferBlocks(const ProgramRecord& program, const Bindings& value) noexcept;
+    void checkPipeline(Pipeline pipeline);
+    void encodePipeline(Pipeline pipeline);
+    void checkBindings(const Bindings& value);
+    void encodeBindings(const Bindings& value);
+    void encodeDraw(int first, int count, int instances);
+    void checkDrawIndirect(const IndirectDraws& indirect);
+    void encodeDrawIndirect(const IndirectDraws& indirect);
+    void checkBundle(const RecordedBundles::Bundle& recorded);
+    [[nodiscard]] WGPURenderBundle encodeBundle(const RecordedBundles::Bundle& recorded);
     void bindBlocks(const ProgramRecord& program);
     void bindImages(const ProgramRecord& program);
     void bindIndexBuffer(WGPUIndexFormat format);
@@ -401,11 +444,16 @@ class Device final : public gpu::Device {
     RetireQueue<Retired> retired;
     std::vector<std::byte> padded;
 
-    // The order of the calls of the frame, the captures that a page never takes, and the encoder of the pass that records, which a swapchain pass of a frame without a canvas to draw into leaves empty.
+    // The order of the calls of the frame, the captures that a page never takes, the encoder of the pass that records, which a swapchain pass of a frame without a canvas to draw into leaves empty, and the encoder that its draws or the draws of a bundle record into.
     FrameRules rules;
     FrameCapture capture{nullptr, kMissingCaptureTool};
     WGPUCommandEncoder encoder = nullptr;
     WGPURenderPassEncoder pass = nullptr;
+    DrawEncoder draws;
+
+    // The calls of the bundles, which every pass that runs one checks, and the render bundles that WebGPU encoded from them.
+    RecordedBundles bundles;
+    std::unordered_map<std::uint64_t, EncodedBundle> renderBundles;
     WGPUComputePassEncoder computePass = nullptr;
     int passWidth = 0;
     int passHeight = 0;

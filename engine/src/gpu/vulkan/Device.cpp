@@ -1950,6 +1950,10 @@ void Device::destroy(Pipeline pipeline) noexcept {
     forgetProgramUse(record->program, nextSerial);
 }
 
+void Device::destroy(Bundle bundle) noexcept {
+    bundles.destroy(bundle);
+}
+
 // A dynamic buffer takes the bytes through the staging arena, in a copy among the passes of the frame.
 void Device::writeBuffer(Buffer buffer, std::size_t offset, std::span<const std::byte> data) {
     if (isLost()) {
@@ -2481,6 +2485,33 @@ void Device::endPass() {
     vk.vkCmdPipelineBarrier(commands, before, after, 0, 0, nullptr, 0, nullptr, static_cast<std::uint32_t>(imageBarriers.size()), imageBarriers.data());
 }
 
+void Device::beginBundle(const BundleDesc& desc) {
+    if (isLost()) {
+        return;
+    }
+
+    rules.beginBundle(desc, capabilities);
+    bundles.begin(desc.label);
+}
+
+gpu::Device::Bundle Device::endBundle() {
+    if (isLost()) {
+        return {};
+    }
+
+    const PipelineRules::Targets targets = rules.endBundle();
+    return bundles.end(targets);
+}
+
+void Device::runBundle(Bundle bundle) {
+    if (isLost()) {
+        return;
+    }
+
+    const RecordedBundles::Bundle& recorded = bundles.get(bundle);
+    rules.runBundle(recorded.targets, [this, &recorded] { RecordedBundles::replay(*this, recorded); });
+}
+
 void Device::endRendering() {
     const VkCommandBuffer commands = frames[frameIndex].graphics;
     if (dynamicRendering) {
@@ -2548,6 +2579,10 @@ void Device::applyPipeline(Pipeline pipeline) {
     rules.requirePass();
     PipelineRecord* record = &pipelines.get(pipeline.id);
     rules.applyPipeline(pipeline, record->description);
+    if (bundles.record(pipeline)) {
+        return;
+    }
+
     if (pass.skipped) {
         return;
     }
@@ -2587,6 +2622,10 @@ void Device::applyBindings(const Bindings& bindings) {
     }
 
     rules.applyBindings(bindings, capabilities, [this](Buffer buffer) { return findBuffer(buffer); }, [this](Image image) { return findImage(image); }, [this](Sampler sampler) { return findSampler(sampler); });
+    if (bundles.record(bindings)) {
+        return;
+    }
+
     if (pass.skipped) {
         return;
     }
@@ -2669,7 +2708,7 @@ void Device::applyStencilReference(std::uint8_t value) {
         return;
     }
 
-    rules.requirePass();
+    rules.applyPassState();
     if (pass.skipped) {
         return;
     }
@@ -2682,7 +2721,7 @@ void Device::applyBlendColor(math::Color value) {
         return;
     }
 
-    rules.requirePass();
+    rules.applyPassState();
     if (pass.skipped) {
         return;
     }
@@ -2697,6 +2736,10 @@ void Device::draw(int first, int count, int instances) {
     }
 
     rules.draw(first, count, instances);
+    if (bundles.record(RecordedBundles::Draw{.first = first, .count = count, .instances = instances})) {
+        return;
+    }
+
     if (pass.skipped || count == 0 || instances == 0) {
         return;
     }
@@ -2720,6 +2763,10 @@ void Device::drawIndirect(const IndirectDraws& indirect) {
     const BufferRecord& arguments = buffers.get(indirect.arguments.id);
     const BufferRecord* count = indirect.countBuffer.isValid() ? &buffers.get(indirect.countBuffer.id) : nullptr;
     rules.drawIndirect(indirect, arguments.description, count != nullptr ? &count->description : nullptr, capabilities);
+    if (bundles.record(indirect)) {
+        return;
+    }
+
     if (pass.skipped || indirect.count == 0) {
         return;
     }
