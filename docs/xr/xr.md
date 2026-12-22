@@ -200,6 +200,19 @@ function Scene:update(dt)
 end
 ```
 
+## Actions of the app
+
+A runtime that keeps bindings of its own, as OpenXR does, reads the actions of the app itself, so the person sees them by name in the screens of the runtime and can move each one to another button. When a session opens, the engine hands the runtime every action of the default action map whose bindings to the controls of the hands all sit in its list `bindings`, carry no dead zone, scale or inversion and name a control that fits its type: a `thumbstick` or a `touchpad` for a `vector` action, and any other control for a `button` or an `axis` action. The runtime binds each one to the same controls of every controller that has them, and the session reads its state in every frame through a [source of the action](../input/input.md#sources-of-actions) that stands in for the layouts `xrLeftHand` and `xrRightHand`. So a button that the person moved away no longer presses the action, while its other bindings, such as keys, still read, and the sources end when the session stops running.
+
+An action whose bindings to the hands use a direction list, a modifier or a control of another kind keeps reading the controls of the hands as the action map binds them, and so does an action that the app defines once the session started, which the runtime cannot add to the bindings it already took. Define the actions before the session opens, so the runtime shows every one of them.
+
+```lua
+local input = require('haylen.input')
+
+input.defineAction({name = 'grab', type = 'button', bindings = {'<xrLeftHand>/squeeze', '<xrRightHand>/squeeze', 'key:g'}})
+input.defineAction({name = 'move', type = 'vector', bindings = {'<xrLeftHand>/thumbstick', 'stick:left'}})
+```
+
 ## Controllers and rays
 
 The function `graphics3d.newXrControllers(world, options)` of Lua, `graphics3d::XrControllers3D` in C++, shows the sources of input of a session in a render world and casts their rays, so an app points at what it shows without drawing a controller of its own. A controller that a hand holds shows the model that the runtime draws for it where the runtime has one, and otherwise a model of a controller made for Haylen at its grip. The model of the runtime is the one that the person knows from the system, a file of glTF that loads on the task pool, whose trigger, buttons and stick the runtime moves and hides in every frame. OpenXR gives it through `XR_EXT_render_model` and `XR_EXT_interaction_render_model`, while WebXR, visionOS and the runtimes `simulator` and `inline` have none, and a file that does not load leaves the model of Haylen with a warning in the log. An app that draws its controllers itself asks for the same models with `session:requestModels(extensions)` and reads them in `session.models` and `session:readModelData(id)`, `xr::Session::requestModels`, `getModels` and `readModelData` in C++. In the model of Haylen the trigger turns, the squeeze moves in, the thumbstick tilts and the buttons sink as the person presses them, and each control that a finger presses or touches lights up. A tracked hand, whose `hand` is `true`, shows no controller. The ray of every source starts at its aim and meets the first pickable mesh of the world within its length, and a beam shows it up to that mesh with a dot where it meets it, while the gaze and a finger on a screen show only the dot. Each frame, `controllers:update(session, camera)` places them through the camera that places the space of the session in the world, and `controllers.rays` lists what each ray met, the same hit that `world:raycast` reports, so a press of the trigger picks the mesh under the ray of its hand. Its meshes are not pickable, so no ray meets a controller.

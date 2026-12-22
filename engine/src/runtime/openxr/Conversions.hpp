@@ -3,6 +3,8 @@
 #include <openxr/openxr.h>
 
 #include <optional>
+#include <span>
+#include <string_view>
 
 #include "haylen/math/Vec4.hpp"
 #include "haylen/xr/SessionClient.hpp"
@@ -39,6 +41,9 @@ class Conversions final {
 
     [[nodiscard]] static std::optional<haylen::xr::SessionClient::BlendMode> toBlendMode(XrEnvironmentBlendMode mode) noexcept;
     [[nodiscard]] static XrEnvironmentBlendMode toXrBlendMode(haylen::xr::SessionClient::BlendMode mode) noexcept;
+
+    // Copies the whole characters of a text of UTF-8 that fit into a name of OpenXR, which ends with a zero byte, such as the name of an action.
+    static void copyText(std::string_view text, std::span<char> target) noexcept;
 
     // How much a hand pinches, from 0 for apart to 1 for touching, by the gap between the tips of the thumb and of the index finger past their radii.
     [[nodiscard]] static float getPinch(const XrHandJointLocationEXT& thumbTip, const XrHandJointLocationEXT& indexTip) noexcept;

@@ -81,6 +81,8 @@ self.session.foveation = 0.67
 
 The runtime reads the controllers through one action set of the engine, whose actions it binds to the controllers of the five common profiles of OpenXR, so the runtime of the headset maps them to the controllers that the person holds. Each hand is one source of input with its aim and its grip, the trigger, the squeeze, the thumbstick, the touchpad, the two buttons of the face and the menu, as the [sources of input](xr.md#sources-of-input) describe, and `input.rumbleDevice` runs the motor of its controller.
 
+Beside it, the action set of the app, named for people by the name of the app, holds one action for each [action of the app](xr.md#actions-of-the-app) that the runtime reads itself, named for people by the name of the action, whose bindings join those of the engine in every profile that has their controls. A `button` or an `axis` action reads a float, which OpenXR gives as 0 or 1 for a button that only clicks, and a `vector` action reads a stick or a touchpad, each from both hands at once, so the screens of the runtime that move an action to another button change what the action reads.
+
 | Profile of OpenXR | Profile of the engine |
 | --- | --- |
 | `/interaction_profiles/khr/simple_controller` | `generic-trigger` |

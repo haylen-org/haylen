@@ -26,6 +26,15 @@
             {"name": "denied", "documentation": "The person or the system refused sessions of the mode to the app."},
             {"name": "unsupported", "documentation": "The runtime has no sessions of the mode, such as a device without a headset."}
           ]
+        },
+        {
+          "name": "ActionType",
+          "documentation": "What an action of the app reads.",
+          "values": [
+            {"name": "button", "documentation": "A value from 0 to 1, such as a trigger or a button."},
+            {"name": "axis", "documentation": "A value from -1 to 1."},
+            {"name": "vector", "documentation": "Two values from -1 to 1, such as a thumbstick."}
+          ]
         }
       ],
       "structs": [
@@ -38,13 +47,24 @@
           ]
         },
         {
+          "name": "ActionBinding",
+          "documentation": "A binding of an action of the action map of the app to a control of the controller of a hand.",
+          "fields": [
+            {"name": "action", "type": "string", "documentation": "The name of the action."},
+            {"name": "type", "type": "enum<ActionType>", "documentation": "What the action reads."},
+            {"name": "handedness", "type": "enum<Session.Handedness>", "documentation": "The hand of the controller, `left` or `right`."},
+            {"name": "control", "type": "string", "documentation": "The control of the standard mapping of XR controllers, such as `trigger`, `thumbstick` or `primaryTouch`."}
+          ]
+        },
+        {
           "name": "Request",
           "documentation": "The session that an app asks for.",
           "fields": [
             {"name": "mode", "type": "enum<Mode>", "documentation": "What the session shows."},
             {"name": "space", "type": "enum<Session.Space>", "documentation": "The space that the poses of the views of the session are in."},
             {"name": "required", "type": "list<string>", "documentation": "The features that the session needs, by the names of the runtime, which the runtime refuses the session without."},
-            {"name": "optional", "type": "list<string>", "documentation": "The features that the session uses where the runtime has them."}
+            {"name": "optional", "type": "list<string>", "documentation": "The features that the session uses where the runtime has them."},
+            {"name": "actions", "type": "list<struct<ActionBinding>>", "documentation": "The bindings of the actions of the app to the controls of the controllers, which a runtime that binds actions itself, such as OpenXR, reads as actions of its own that the person may bind again in the system, while the other runtimes leave them to the controls of the sources of input."}
           ]
         }
       ],
@@ -303,6 +323,14 @@
           ]
         },
         {
+          "name": "ActionState",
+          "documentation": "The state of an action of the app that the runtime reads itself.",
+          "fields": [
+            {"name": "value", "type": "f32", "documentation": "The value of an action of the type `button` or `axis`."},
+            {"name": "vector", "type": "vec2", "documentation": "The values of an action of the type `vector`, with x to the right and y up."}
+          ]
+        },
+        {
           "name": "InputSource",
           "documentation": "The state of a source of input, such as a controller, a hand, the gaze or a finger on a screen, at the moment that the frame of `beginFrame` shows, whose buttons follow the standard mapping of XR controllers: the trigger, the squeeze, the touchpad, the thumbstick, the primary and the secondary buttons of the face and the menu button.",
           "fields": [
@@ -505,6 +533,30 @@
             {"name": "node", "type": "u32", "documentation": "The node, from 0 to the `nodeCount` of the model."}
           ],
           "returns": {"type": "struct<ModelNode>", "documentation": "The state of the node."}
+        },
+        {
+          "name": "getActionCount",
+          "documentation": "Returns the actions of the app that the runtime reads itself from the bindings of the request, none on a runtime that leaves them to the controls of the sources of input.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "u32", "documentation": "The actions, which stay the same while the session lives."}
+        },
+        {
+          "name": "getActionName",
+          "documentation": "Returns the name of an action of the app that the runtime reads itself.",
+          "thread": "frame",
+          "errors": ["invalid"],
+          "parameters": [{"name": "index", "type": "u32", "documentation": "The place of the action, from 0 to the count of `getActionCount`."}],
+          "returns": {"type": "string", "documentation": "The name of the action in the action map of the app."}
+        },
+        {
+          "name": "getActionState",
+          "documentation": "Returns the state of an action of the app in the frame that `beginFrame` read, which rests while the session has no focus.",
+          "thread": "frame",
+          "errors": ["invalid"],
+          "parameters": [{"name": "index", "type": "u32", "documentation": "The place of the action."}],
+          "returns": {"type": "struct<ActionState>", "documentation": "The state of the action."}
         },
         {
           "name": "getFeatureCount",

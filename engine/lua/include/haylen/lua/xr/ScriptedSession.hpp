@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `cb56ad33cdbd6a4cbd9ec6f52201ddf6ac51ba4a4a870e3ef3776aa7df6c3487`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0a5c646e2d33fbecb19ae44f572aefeea750c55dc5de41ebc9e8eb8bf6d2cdfb`.
 #pragma once
 
 #include <cstddef>
@@ -285,6 +285,46 @@ class ScriptedSession final : public haylen::xr::SessionProvider, public haylen:
             haylen::lua::Stack::push(L, node);
             callMethod(L, 2, 1);
             result = readXrSessionModelNode(L, -1);
+        });
+        // clang-format on
+        return result;
+    }
+
+    [[nodiscard]] std::uint32_t getActionCount() noexcept override {
+        std::uint32_t result{};
+        try {
+            // clang-format off
+            runMethod("getActionCount", [&](lua_State* L) {
+                callMethod(L, 0, 1);
+                result = haylen::lua::Stack::read<std::uint32_t>(L, -1);
+            });
+            // clang-format on
+        } catch (const std::exception& failure) {
+            reportFailure(failure);
+        }
+        return result;
+    }
+
+    [[nodiscard]] std::string_view getActionName(std::uint32_t index) override {
+        results.clear();
+        std::string_view result{};
+        // clang-format off
+        runMethod("getActionName", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, index);
+            callMethod(L, 1, 1);
+            result = results.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
+        });
+        // clang-format on
+        return result;
+    }
+
+    [[nodiscard]] haylen::xr::SessionClient::ActionState getActionState(std::uint32_t index) override {
+        haylen::xr::SessionClient::ActionState result{};
+        // clang-format off
+        runMethod("getActionState", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, index);
+            callMethod(L, 1, 1);
+            result = readXrSessionActionState(L, -1);
         });
         // clang-format on
         return result;
@@ -579,6 +619,23 @@ class ScriptedSession final : public haylen::xr::SessionProvider, public haylen:
         lua_setfield(L, -2, "position");
         haylen::lua::Stack::push(L, value.orientation);
         lua_setfield(L, -2, "orientation");
+    }
+
+    [[nodiscard]] static haylen::xr::SessionClient::ActionState readXrSessionActionState(lua_State* L, int index) {
+        luaL_checktype(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        haylen::xr::SessionClient::ActionState result;
+        lua_getfield(L, table, "value");
+        if (!lua_isnil(L, -1)) {
+            result.value = haylen::lua::Stack::read<float>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "vector");
+        if (!lua_isnil(L, -1)) {
+            result.vector = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1);
+        }
+        lua_pop(L, 1);
+        return result;
     }
 
     [[nodiscard]] static haylen::xr::SessionClient::Frame readXrSessionFrame(lua_State* L, int index) {

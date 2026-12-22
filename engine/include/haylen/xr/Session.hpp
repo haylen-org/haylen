@@ -16,6 +16,8 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/input/ActionSources.hpp"
+#include "haylen/input/ControlKind.hpp"
 #include "haylen/input/DevicesClient.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -156,6 +158,31 @@ class Session final {
     // The layout of the input devices of the sources of a hand, `xrLeftHand` or `xrRightHand`, or `xrPointer` for a source without a hand, such as the gaze or a finger on a screen.
     [[nodiscard]] static std::string_view getInputLayout(Handedness handedness) noexcept;
 
+    // A control of the input devices of the sources of input, by its name in their layouts and its kind.
+    struct InputControl {
+        std::string_view name;
+        input::ControlKind kind;
+    };
+
+    // The controls of the input devices of the sources of input, in the order of their values, which follow the standard mapping of XR controllers.
+    static constexpr std::size_t kInputControls = 14;
+    static constexpr std::array<InputControl, kInputControls> kControls{{
+        {.name = "trigger", .kind = input::ControlKind::Button},
+        {.name = "squeeze", .kind = input::ControlKind::Button},
+        {.name = "thumbstick", .kind = input::ControlKind::Vector2},
+        {.name = "touchpad", .kind = input::ControlKind::Vector2},
+        {.name = "thumbstickPress", .kind = input::ControlKind::Button},
+        {.name = "touchpadPress", .kind = input::ControlKind::Button},
+        {.name = "primary", .kind = input::ControlKind::Button},
+        {.name = "secondary", .kind = input::ControlKind::Button},
+        {.name = "menu", .kind = input::ControlKind::Button},
+        {.name = "triggerTouch", .kind = input::ControlKind::Button},
+        {.name = "thumbstickTouch", .kind = input::ControlKind::Button},
+        {.name = "touchpadTouch", .kind = input::ControlKind::Button},
+        {.name = "primaryTouch", .kind = input::ControlKind::Button},
+        {.name = "secondaryTouch", .kind = input::ControlKind::Button},
+    }};
+
     // Where the head of the person is in the space of the session in the frame that the app updates: the middle of the views, turned as the first view, empty before the first frame.
     [[nodiscard]] std::optional<Pose> getViewerPose() const noexcept;
 
@@ -256,9 +283,6 @@ class Session final {
     friend class Xr;
     friend class Layer;
 
-    // The controls of the input device of a source of input.
-    static constexpr std::size_t kInputControls = 14;
-
     friend class Anchor;
     friend class TrackingSource;
 
@@ -291,7 +315,7 @@ class Session final {
         std::unique_ptr<TrackingSource> tracking;
     };
 
-    Session(Mode value, Space place, std::string name, core::Lifetime holder, graphics::Device& device, input::DevicesClient registry);
+    Session(Mode value, Space place, std::string name, core::Lifetime holder, graphics::Device& device, input::DevicesClient registry, input::ActionSources* sources);
 
     [[nodiscard]] static HaylenCallback makeEvents(const std::shared_ptr<Session>& session);
 
@@ -339,6 +363,8 @@ class Session final {
     void writeInputDevice(const InputSource& source);
     void removeInputDevice(HaylenHandle device) noexcept;
     void dropInputs() noexcept;
+    void readActions();
+    void dropActions() noexcept;
     void endFrame();
     void updateLayer(const Layer& layer, const Layer::Shape& shape) const;
     void removeLayer(Layer& layer) noexcept;
@@ -363,6 +389,8 @@ class Session final {
     graphics::Device& graphics;
     RuntimeImages images;
     input::DevicesClient devices;
+    input::ActionSources* actionSources;
+    std::vector<std::uint64_t> actions;
     SessionClient client;
     Listener listener;
     Reporter reporter;

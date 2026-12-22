@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `91e0d8a00448d969bc33d331c272895cd0ead92130a60c16c3abb9ef5527e7be`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `a741e1f42e9ecc7defdd2086ead4fa4e7672e5e641c0c7faee77f7587ec4cc95`.
 #pragma once
 
 #include <array>
@@ -34,6 +34,13 @@ class RuntimeClient final {
         Unsupported,
     };
 
+    // What an action of the app reads.
+    enum class ActionType : std::uint32_t {
+        Button,
+        Axis,
+        Vector,
+    };
+
     // Whether the runtime runs a mode, which stays valid while the callback runs.
     struct Support {
         RuntimeClient::SupportState state{};
@@ -57,12 +64,42 @@ class RuntimeClient final {
         }
     };
 
+    // A binding of an action of the action map of the app to a control of the controller of a hand.
+    struct ActionBinding {
+        std::string_view action{};
+        RuntimeClient::ActionType type{};
+        SessionClient::Handedness handedness{};
+        std::string_view control{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenXrRuntimeActionBinding toC(const ActionBinding& value) noexcept {
+            HaylenXrRuntimeActionBinding result{};
+            result.header.type = HAYLEN_XR_RUNTIME_ACTION_BINDING_TYPE;
+            result.header.next = value.next;
+            result.action = haylen::core::ContractValues::toC(value.action);
+            result.type = static_cast<std::uint32_t>(value.type);
+            result.handedness = static_cast<std::uint32_t>(value.handedness);
+            result.control = haylen::core::ContractValues::toC(value.control);
+            return result;
+        }
+        [[nodiscard]] static ActionBinding fromC(const HaylenXrRuntimeActionBinding& value) noexcept {
+            ActionBinding result;
+            result.action = haylen::core::ContractValues::fromC(value.action);
+            result.type = static_cast<RuntimeClient::ActionType>(value.type);
+            result.handedness = static_cast<SessionClient::Handedness>(value.handedness);
+            result.control = haylen::core::ContractValues::fromC(value.control);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
     // The session that an app asks for.
     struct Request {
         RuntimeClient::Mode mode{};
         SessionClient::Space space{};
         std::span<const HaylenString> required{};
         std::span<const HaylenString> optional{};
+        std::span<const HaylenXrRuntimeActionBinding> actions{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenXrRuntimeRequest toC(const Request& value) noexcept {
@@ -75,6 +112,8 @@ class RuntimeClient final {
             result.requiredCount = value.required.size();
             result.optional = value.optional.data();
             result.optionalCount = value.optional.size();
+            result.actions = value.actions.data();
+            result.actionsCount = value.actions.size();
             return result;
         }
         [[nodiscard]] static Request fromC(const HaylenXrRuntimeRequest& value) noexcept {
@@ -83,6 +122,7 @@ class RuntimeClient final {
             result.space = static_cast<SessionClient::Space>(value.space);
             result.required = value.requiredCount == 0 ? std::span<const HaylenString>() : std::span<const HaylenString>(value.required, value.requiredCount);
             result.optional = value.optionalCount == 0 ? std::span<const HaylenString>() : std::span<const HaylenString>(value.optional, value.optionalCount);
+            result.actions = value.actionsCount == 0 ? std::span<const HaylenXrRuntimeActionBinding>() : std::span<const HaylenXrRuntimeActionBinding>(value.actions, value.actionsCount);
             result.next = value.header.next;
             return result;
         }
@@ -134,6 +174,10 @@ template <> struct EnumNames<haylen::xr::RuntimeClient::Mode> : EnumTable<haylen
 
 template <> struct EnumNames<haylen::xr::RuntimeClient::SupportState> : EnumTable<haylen::xr::RuntimeClient::SupportState> {
     static constexpr std::array<Entry, 4> kNames{{{"granted", Value::Granted}, {"prompt", Value::Prompt}, {"denied", Value::Denied}, {"unsupported", Value::Unsupported}}};
+};
+
+template <> struct EnumNames<haylen::xr::RuntimeClient::ActionType> : EnumTable<haylen::xr::RuntimeClient::ActionType> {
+    static constexpr std::array<Entry, 3> kNames{{{"button", Value::Button}, {"axis", Value::Axis}, {"vector", Value::Vector}}};
 };
 
 } // namespace haylen::core

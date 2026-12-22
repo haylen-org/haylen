@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `122450d7aaee7af7f4219d39a980f74e80e03290abfde8864c1e1dcf2e5655be`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0158e0e41fc38fcd6b13374a58f6d67f77ba539821d04fae1f79c91e05ed0a0c`.
 #pragma once
 
 #include <cstddef>
@@ -96,8 +96,28 @@ class ScriptedRuntime final : public haylen::xr::RuntimeProvider, public haylen:
         }
     }
 
-    static void pushXrRuntimeRequest(lua_State* L, const haylen::xr::RuntimeClient::Request& value) {
+    static void pushXrRuntimeActionBinding(lua_State* L, const haylen::xr::RuntimeClient::ActionBinding& value) {
         lua_createtable(L, 0, 4);
+        haylen::lua::Stack::push(L, value.action);
+        lua_setfield(L, -2, "action");
+        haylen::lua::Stack::push(L, value.type);
+        lua_setfield(L, -2, "type");
+        haylen::lua::Stack::push(L, value.handedness);
+        lua_setfield(L, -2, "handedness");
+        haylen::lua::Stack::push(L, value.control);
+        lua_setfield(L, -2, "control");
+    }
+
+    static void pushXrRuntimeActionBindingList(lua_State* L, std::span<const HaylenXrRuntimeActionBinding> items) {
+        lua_createtable(L, static_cast<int>(items.size()), 0);
+        for (std::size_t position = 0; position < items.size(); ++position) {
+            pushXrRuntimeActionBinding(L, haylen::xr::RuntimeClient::ActionBinding::fromC(items[position]));
+            lua_rawseti(L, -2, static_cast<lua_Integer>(position + 1));
+        }
+    }
+
+    static void pushXrRuntimeRequest(lua_State* L, const haylen::xr::RuntimeClient::Request& value) {
+        lua_createtable(L, 0, 5);
         haylen::lua::Stack::push(L, value.mode);
         lua_setfield(L, -2, "mode");
         haylen::lua::Stack::push(L, value.space);
@@ -106,6 +126,8 @@ class ScriptedRuntime final : public haylen::xr::RuntimeProvider, public haylen:
         lua_setfield(L, -2, "required");
         pushStringList(L, value.optional);
         lua_setfield(L, -2, "optional");
+        pushXrRuntimeActionBindingList(L, value.actions);
+        lua_setfield(L, -2, "actions");
     }
 
     [[nodiscard]] static haylen::xr::RuntimeClient::Support readXrRuntimeSupport(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {

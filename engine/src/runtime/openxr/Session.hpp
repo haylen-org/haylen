@@ -116,6 +116,9 @@ class Session final : public haylen::xr::SessionProvider {
     [[nodiscard]] std::span<const std::byte> getModelData(std::uint64_t model) override;
     [[nodiscard]] std::string_view getModelNodeName(std::uint64_t model, std::uint32_t node) override;
     [[nodiscard]] haylen::xr::SessionClient::ModelNode getModelNode(std::uint64_t model, std::uint32_t node) override;
+    [[nodiscard]] std::uint32_t getActionCount() noexcept override;
+    [[nodiscard]] std::string_view getActionName(std::uint32_t index) override;
+    [[nodiscard]] haylen::xr::SessionClient::ActionState getActionState(std::uint32_t index) override;
 
     [[nodiscard]] std::uint32_t getFeatureCount() noexcept override {
         return static_cast<std::uint32_t>(features.size());

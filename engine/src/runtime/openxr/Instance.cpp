@@ -1,17 +1,17 @@
 #include "runtime/openxr/Instance.hpp"
 
 #include <algorithm>
-#include <cstring>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
 #include "gpu/openxr/Results.hpp"
 #include "haylen/core/Log.hpp"
+#include "runtime/openxr/Conversions.hpp"
 
 namespace haylen::platform::openxr {
 
-Instance::Instance(const Platform& platform, const App& app, std::span<const char* const> graphics, std::span<const char* const> graphicsOptional) {
+Instance::Instance(const Platform& platform, const App& app, std::span<const char* const> graphics, std::span<const char* const> graphicsOptional) : appName(app.name) {
     if (platform.initializeLoader) {
         platform.initializeLoader();
     }
@@ -89,9 +89,8 @@ std::vector<std::string> Instance::listOffered() {
 
 XrInstance Instance::create(const Platform& platform, const App& app, const std::vector<const char*>& enabled) {
     XrApplicationInfo application{.applicationName = {}, .applicationVersion = app.build, .engineName = {}, .engineVersion = 0, .apiVersion = XR_API_VERSION_1_0};
-    const std::size_t nameLength = std::min(app.name.size(), static_cast<std::size_t>(XR_MAX_APPLICATION_NAME_SIZE - 1));
-    std::memcpy(application.applicationName, app.name.data(), nameLength);
-    std::memcpy(application.engineName, "Haylen", sizeof("Haylen"));
+    Conversions::copyText(app.name, application.applicationName);
+    Conversions::copyText("Haylen", application.engineName);
 
     const XrInstanceCreateInfo info{
         .type = XR_TYPE_INSTANCE_CREATE_INFO,

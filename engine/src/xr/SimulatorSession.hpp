@@ -74,6 +74,9 @@ class SimulatorSession final : public SessionProvider {
     [[nodiscard]] std::span<const std::byte> getModelData(std::uint64_t model) override;
     [[nodiscard]] std::string_view getModelNodeName(std::uint64_t model, std::uint32_t node) override;
     [[nodiscard]] SessionClient::ModelNode getModelNode(std::uint64_t model, std::uint32_t node) override;
+    [[nodiscard]] std::uint32_t getActionCount() noexcept override;
+    [[nodiscard]] std::string_view getActionName(std::uint32_t index) override;
+    [[nodiscard]] SessionClient::ActionState getActionState(std::uint32_t index) override;
     [[nodiscard]] std::uint64_t addLayer(const SessionClient::LayerShape& shape) override;
     void updateLayer(std::uint64_t layer, const SessionClient::LayerShape& shape) override;
     [[nodiscard]] SessionClient::Target getLayerTarget(std::uint64_t layer, std::uint32_t face) override;

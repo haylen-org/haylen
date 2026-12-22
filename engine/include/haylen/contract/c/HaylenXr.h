@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `c1c8d8887dcb75657bc0e3c44c3122582f7571f9c415e4db562aac186b9b2863`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `03f3dfc1c91805095685fe00d63180c170f8034478599d9d10a8a35cb5bff8ea`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -17,6 +17,9 @@ enum HaylenXrRuntimeMode { HAYLEN_XR_RUNTIME_MODE_INLINE = 0, HAYLEN_XR_RUNTIME_
 // Whether the runtime runs a mode, in the vocabulary of the answers of the system.
 enum HaylenXrRuntimeSupportState { HAYLEN_XR_RUNTIME_SUPPORT_STATE_GRANTED = 0, HAYLEN_XR_RUNTIME_SUPPORT_STATE_PROMPT = 1, HAYLEN_XR_RUNTIME_SUPPORT_STATE_DENIED = 2, HAYLEN_XR_RUNTIME_SUPPORT_STATE_UNSUPPORTED = 3 };
 
+// What an action of the app reads.
+enum HaylenXrRuntimeActionType { HAYLEN_XR_RUNTIME_ACTION_TYPE_BUTTON = 0, HAYLEN_XR_RUNTIME_ACTION_TYPE_AXIS = 1, HAYLEN_XR_RUNTIME_ACTION_TYPE_VECTOR = 2 };
+
 // Whether the runtime runs a mode, which stays valid while the callback runs.
 typedef struct HaylenXrRuntimeSupport {
     HaylenStruct header;
@@ -27,6 +30,18 @@ typedef struct HaylenXrRuntimeSupport {
 // The id of the type of `HaylenXrRuntimeSupport`, the hash of `haylen.xr.Runtime.Support`.
 static const uint64_t HAYLEN_XR_RUNTIME_SUPPORT_TYPE = 0xD8056A7C3B6CCA7FULL;
 
+// A binding of an action of the action map of the app to a control of the controller of a hand.
+typedef struct HaylenXrRuntimeActionBinding {
+    HaylenStruct header;
+    HaylenString action;
+    uint32_t type;
+    uint32_t handedness;
+    HaylenString control;
+} HaylenXrRuntimeActionBinding;
+
+// The id of the type of `HaylenXrRuntimeActionBinding`, the hash of `haylen.xr.Runtime.ActionBinding`.
+static const uint64_t HAYLEN_XR_RUNTIME_ACTION_BINDING_TYPE = 0xEEDA8027E8127DFFULL;
+
 // The session that an app asks for.
 typedef struct HaylenXrRuntimeRequest {
     HaylenStruct header;
@@ -36,6 +51,8 @@ typedef struct HaylenXrRuntimeRequest {
     size_t requiredCount;
     const HaylenString* optional;
     size_t optionalCount;
+    const HaylenXrRuntimeActionBinding* actions;
+    size_t actionsCount;
 } HaylenXrRuntimeRequest;
 
 // The id of the type of `HaylenXrRuntimeRequest`, the hash of `haylen.xr.Runtime.Request`.
@@ -193,6 +210,16 @@ typedef struct HaylenXrSessionModelNode {
 // The id of the type of `HaylenXrSessionModelNode`, the hash of `haylen.xr.Session.ModelNode`.
 static const uint64_t HAYLEN_XR_SESSION_MODEL_NODE_TYPE = 0xA65741004E88FC09ULL;
 
+// The state of an action of the app that the runtime reads itself.
+typedef struct HaylenXrSessionActionState {
+    HaylenStruct header;
+    float value;
+    HaylenVec2 vector;
+} HaylenXrSessionActionState;
+
+// The id of the type of `HaylenXrSessionActionState`, the hash of `haylen.xr.Session.ActionState`.
+static const uint64_t HAYLEN_XR_SESSION_ACTION_STATE_TYPE = 0x9A73297DA5D7B60BULL;
+
 // The state of a source of input, such as a controller, a hand, the gaze or a finger on a screen, at the moment that the frame of `beginFrame` shows, whose buttons follow the standard mapping of XR controllers: the trigger, the squeeze, the touchpad, the thumbstick, the primary and the secondary buttons of the face and the menu button.
 typedef struct HaylenXrSessionInputSource {
     HaylenStruct header;
@@ -337,6 +364,12 @@ typedef struct HaylenXrSessionTable {
     HaylenResult (*getModelNodeName)(void* self, uint64_t model, uint32_t node, HaylenString* result, HaylenError* error);
     // Returns the state of a node of a model that moves in the frame that `beginFrame` read.
     HaylenResult (*getModelNode)(void* self, uint64_t model, uint32_t node, HaylenXrSessionModelNode* result, HaylenError* error);
+    // Returns the actions of the app that the runtime reads itself from the bindings of the request, none on a runtime that leaves them to the controls of the sources of input.
+    uint32_t (*getActionCount)(void* self);
+    // Returns the name of an action of the app that the runtime reads itself.
+    HaylenResult (*getActionName)(void* self, uint32_t index, HaylenString* result, HaylenError* error);
+    // Returns the state of an action of the app in the frame that `beginFrame` read, which rests while the session has no focus.
+    HaylenResult (*getActionState)(void* self, uint32_t index, HaylenXrSessionActionState* result, HaylenError* error);
     // Returns how many features the runtime enabled for the session, of those that the request named and those that the extensions of the app asked for.
     uint32_t (*getFeatureCount)(void* self);
     // Returns a feature that the runtime enabled for the session, by its camelCase name of the engine, such as `handTracking`.

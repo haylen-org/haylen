@@ -689,4 +689,17 @@ haylen::xr::SessionClient::ModelNode Session::getModelNode(std::uint64_t, std::u
     throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, "WebXR has no models of controllers.");
 }
 
+// WebXR has no actions of its own, so the controllers reach the actions through the controls of their sources of input.
+std::uint32_t Session::getActionCount() noexcept {
+    return 0;
+}
+
+std::string_view Session::getActionName(std::uint32_t) {
+    throw core::ContractError(HAYLEN_RESULT_INVALID, "WebXR reads no actions of the app itself.");
+}
+
+haylen::xr::SessionClient::ActionState Session::getActionState(std::uint32_t) {
+    throw core::ContractError(HAYLEN_RESULT_INVALID, "WebXR reads no actions of the app itself.");
+}
+
 } // namespace haylen::platform::web::xr

@@ -180,4 +180,17 @@ SessionClient::ModelNode InlineSession::getModelNode(std::uint64_t, std::uint32_
     throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, "The runtime \"inline\" has no models of controllers.");
 }
 
+// The runtime "inline" has no controllers, so the action map reads no action through it.
+std::uint32_t InlineSession::getActionCount() noexcept {
+    return 0;
+}
+
+std::string_view InlineSession::getActionName(std::uint32_t) {
+    throw core::ContractError(HAYLEN_RESULT_INVALID, "The runtime \"inline\" reads no actions of the app itself.");
+}
+
+SessionClient::ActionState InlineSession::getActionState(std::uint32_t) {
+    throw core::ContractError(HAYLEN_RESULT_INVALID, "The runtime \"inline\" reads no actions of the app itself.");
+}
+
 } // namespace haylen::xr

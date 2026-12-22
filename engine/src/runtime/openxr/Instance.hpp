@@ -50,6 +50,11 @@ class Instance final {
         return runtimeName;
     }
 
+    // The name of the app, which names the action set of its actions for people.
+    [[nodiscard]] const std::string& getAppName() const noexcept {
+        return appName;
+    }
+
     [[nodiscard]] bool hasExtension(std::string_view name) const noexcept;
 
     // The system of the headset that the runtime shows, or nothing while no headset is connected. Throws `std::runtime_error` for any other failure of the runtime.
@@ -66,6 +71,7 @@ class Instance final {
     Handle<XrInstance, &xrDestroyInstance> instance;
     std::vector<std::string> extensions;
     std::string runtimeName;
+    std::string appName;
 };
 
 } // namespace haylen::platform::openxr

@@ -11,6 +11,8 @@
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/ScopedConnection.hpp"
+#include "haylen/input/ActionMap.hpp"
+#include "haylen/input/ActionMaps.hpp"
 #include "haylen/input/DevicesClient.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/input/Key.hpp"
@@ -20,6 +22,7 @@
 #include "haylen/xr/ExtensionsClient.hpp"
 #include "haylen/xr/RuntimesClient.hpp"
 #include "haylen/xr/Xr.hpp"
+#include "support/ActionBindings.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/TestXrExtension.hpp"
 #include "support/TestXrRuntime.hpp"
@@ -391,6 +394,60 @@ TEST_F(XrTest, ReadsTheSourcesOfInputAsDevicesOfTheirHands) {
     EXPECT_TRUE(session->getInputSources().empty());
     fixture.frames(1);
     EXPECT_TRUE(input.getDevices().empty());
+}
+
+// The actions of the default action map whose bindings to the hands are controls that fit their type, without modifiers, reach the request of the session, while an action with a control of another kind or a binding of one direction keeps reading the controls of the hands. The runtime then answers those actions in place of their bindings to the hands until the session ends, while their keys still read.
+TEST_F(XrTest, LetsTheRuntimeReadTheActionsOfTheAppThatBindTheHands) {
+    using Action = input::ActionMap::Action;
+    test::EngineFixture fixture;
+    core::Engine& engine = fixture.engine();
+    input::ActionMap& map = *engine.getService<input::ActionMaps>().getDefault();
+    map.define({.name = "grab", .type = Action::Type::Button, .bindings = {test::ActionBindings::parse("<xrRightHand>/squeeze"), test::ActionBindings::parse("<xrLeftHand>/squeeze"), test::ActionBindings::parse("key:g")}});
+    map.define({.name = "move", .type = Action::Type::Vector, .bindings = {test::ActionBindings::parse("<xrLeftHand>/thumbstick")}});
+    map.define({.name = "aim", .type = Action::Type::Button, .bindings = {test::ActionBindings::parse("<xrRightHand>/thumbstick")}});
+    map.define({.name = "throttle", .type = Action::Type::Axis, .positive = {test::ActionBindings::parse("<xrRightHand>/trigger")}});
+    test::TestXrRuntime runtime;
+    runtime.grant(Session::Mode::ImmersiveVr);
+    add(engine, runtime);
+    request(engine, {.mode = Session::Mode::ImmersiveVr});
+    test::TestXrRuntime::Session* provided = runtime.getSession();
+    ASSERT_NE(provided, nullptr);
+    ASSERT_TRUE(runtime.request.has_value());
+    const std::vector<test::TestXrRuntime::ActionBinding>& named = runtime.request->actions;
+    ASSERT_EQ(named.size(), 3U);
+    EXPECT_EQ(named[0].action, "grab");
+    EXPECT_EQ(named[0].handedness, Session::Handedness::Right);
+    EXPECT_EQ(named[0].control, "squeeze");
+    EXPECT_EQ(named[1].handedness, Session::Handedness::Left);
+    EXPECT_EQ(named[2].action, "move");
+    EXPECT_EQ(named[2].type, RuntimeClient::ActionType::Vector);
+    EXPECT_EQ(named[2].control, "thumbstick");
+
+    provided->report(Session::State::Focused);
+    ASSERT_TRUE(opening.has_value());
+    const std::shared_ptr<Session> session = opening->session;
+    ASSERT_NE(session, nullptr);
+    runtime.actions = {{"grab", {.value = 1.0F}}, {"move", {.vector = {0.0F, 1.0F}}}};
+    fixture.frames(1);
+    EXPECT_TRUE(map.isDown("grab"));
+    EXPECT_FLOAT_EQ(map.getVector("move").y, 1.0F);
+
+    const SessionClient::Location held{.tracked = true, .pose = {.position = {0.2F, 1.1F, -0.3F}, .orientation = math::Quat::identity()}};
+    const SessionClient::InputSource right{.id = 7, .handedness = Session::Handedness::Right, .targetRayMode = Session::TargetRayMode::TrackedPointer, .aim = held, .hasGrip = true, .grip = held, .squeeze = 1.0F, .buttons = Session::kSqueeze};
+    runtime.inputs = {{.state = right, .profile = "oculus-touch-v3"}};
+    runtime.actions = {{"grab", {}}, {"move", {}}};
+    fixture.frames(1);
+    EXPECT_FALSE(map.isDown("grab"));
+    EXPECT_FLOAT_EQ(map.getVector("move").y, 0.0F);
+    engine.handleEvent({.type = platform::Event::Type::KeyDown, .key = input::Key::G});
+    fixture.frames(1);
+    EXPECT_TRUE(map.isDown("grab"));
+    engine.handleEvent({.type = platform::Event::Type::KeyUp, .key = input::Key::G});
+
+    session->close();
+    provided->report(Session::State::Ended);
+    fixture.frames(1);
+    EXPECT_EQ(engine.getService<input::Input>().getActionSources().find("grab"), nullptr);
 }
 
 // The bounds of the area arrive when the runtime reports them, measure how far a point lies inside them through the space `stage`, and tell the bus when the head of the person, which moves one meter along x in each frame of the test runtime, first stands inside them and when it leaves them.

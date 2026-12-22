@@ -27,7 +27,7 @@
 
 namespace haylen::test {
 
-// A runtime of XR named `test` that a test drives: it grants the modes the test names, opens one session at a time that reports only the states the test makes it report, and counts the frames that the engine begins and ends. Each frame shows 0.0125 seconds after the one before, or later by the periods that a test makes it miss. Its two views stand 0.064 meters apart, each moved along x by the count of frames that began, so a test tells which frame a view comes from, and draw side by side into one image of 2048 by 1024 pixels with its depth, which a test of a real GPU device names in `image`. It composes layers only once a test lets it, each into one image of its own, or six faces of one cube image, whose handle is `kLayerColor` plus the number of the layer. Its sources of input are those that a test lists in `inputs`, and it records the pulses that their motors run. Its models of controllers are those that a test lists in `models`, which it reports once the engine asks for them, keeping the extensions of glTF of the request in `modelExtensions`. Its bounds are those that a test lists in `bounds` and reports with `Session::reportBounds`. It enables every feature that the request names, offers the three blend modes, hands out `kNativeSession` as its handle `test.session`, follows the anchors of the app only once a test lets it, publishing each 0.01 meters above where the app put it, as a runtime that learned more of the world, and publishes in every frame what the function `track` of a test publishes.
+// A runtime of XR named `test` that a test drives: it grants the modes the test names, opens one session at a time that reports only the states the test makes it report, and counts the frames that the engine begins and ends. Each frame shows 0.0125 seconds after the one before, or later by the periods that a test makes it miss. Its two views stand 0.064 meters apart, each moved along x by the count of frames that began, so a test tells which frame a view comes from, and draw side by side into one image of 2048 by 1024 pixels with its depth, which a test of a real GPU device names in `image`. It composes layers only once a test lets it, each into one image of its own, or six faces of one cube image, whose handle is `kLayerColor` plus the number of the layer. Its sources of input are those that a test lists in `inputs`, and it records the pulses that their motors run. Its models of controllers are those that a test lists in `models`, which it reports once the engine asks for them, keeping the extensions of glTF of the request in `modelExtensions`. It reads the actions of the app that a test lists in `actions` itself, as a runtime that binds actions does, and keeps the bindings of the actions that the request named. Its bounds are those that a test lists in `bounds` and reports with `Session::reportBounds`. It enables every feature that the request names, offers the three blend modes, hands out `kNativeSession` as its handle `test.session`, follows the anchors of the app only once a test lets it, publishing each 0.01 meters above where the app put it, as a runtime that learned more of the world, and publishes in every frame what the function `track` of a test publishes.
 class TestXrRuntime final : public xr::RuntimeProvider {
   public:
     static constexpr std::uint64_t kLayerColor = 0x7E57'1000;
@@ -197,6 +197,18 @@ class TestXrRuntime final : public xr::RuntimeProvider {
             return findModel(model).data;
         }
 
+        [[nodiscard]] std::uint32_t getActionCount() noexcept override {
+            return static_cast<std::uint32_t>(runtime.actions.size());
+        }
+
+        [[nodiscard]] std::string_view getActionName(std::uint32_t index) override {
+            return findAction(index).first;
+        }
+
+        [[nodiscard]] xr::SessionClient::ActionState getActionState(std::uint32_t index) override {
+            return findAction(index).second;
+        }
+
         [[nodiscard]] std::string_view getModelNodeName(std::uint64_t model, std::uint32_t node) override {
             return findModelNode(model, node).first;
         }
@@ -342,6 +354,14 @@ class TestXrRuntime final : public xr::RuntimeProvider {
         }
 
       private:
+        [[nodiscard]] const std::pair<std::string, xr::SessionClient::ActionState>& findAction(std::uint32_t index) const {
+            if (index >= runtime.actions.size()) {
+                throw core::ContractError(HAYLEN_RESULT_INVALID, "The test runtime reads no such action.");
+            }
+
+            return runtime.actions[index];
+        }
+
         [[nodiscard]] const Model& findModel(std::uint64_t model) const {
             const auto found = std::ranges::find_if(runtime.models, [model](const Model& entry) { return entry.state.id == model; });
             if (!runtime.modelExtensions || found == runtime.models.end()) {
@@ -391,12 +411,21 @@ class TestXrRuntime final : public xr::RuntimeProvider {
         float foveation = 0.0F;
     };
 
+    // A binding of an action of the app that a request named.
+    struct ActionBinding {
+        std::string action;
+        xr::RuntimeClient::ActionType type = xr::RuntimeClient::ActionType::Button;
+        xr::SessionClient::Handedness handedness = xr::SessionClient::Handedness::None;
+        std::string control;
+    };
+
     // The session that the app asked for last.
     struct Request {
         xr::RuntimeClient::Mode mode = xr::RuntimeClient::Mode::Inline;
         xr::SessionClient::Space space = xr::SessionClient::Space::Viewer;
         std::vector<std::string> required;
         std::vector<std::string> optional;
+        std::vector<ActionBinding> actions;
     };
 
     [[nodiscard]] std::string_view getName() noexcept override {
@@ -417,7 +446,12 @@ class TestXrRuntime final : public xr::RuntimeProvider {
 
     [[nodiscard]] xr::SessionClient open(const xr::RuntimeClient::Request& value, HaylenCallback callback, xr::TrackingClient tracking) override {
         core::ContractCallback holder(callback);
-        request = Request{.mode = value.mode, .space = value.space, .required = read(value.required), .optional = read(value.optional)};
+        request = Request{.mode = value.mode, .space = value.space, .required = read(value.required), .optional = read(value.optional), .actions = {}};
+        for (const HaylenXrRuntimeActionBinding& binding : value.actions) {
+            const xr::RuntimeClient::ActionBinding named = xr::RuntimeClient::ActionBinding::fromC(binding);
+            request->actions.push_back({.action = std::string(named.action), .type = named.type, .handedness = named.handedness, .control = std::string(named.control)});
+        }
+
         if (failure) {
             throw core::ContractError(HAYLEN_RESULT_FAILED, *failure);
         }
@@ -460,6 +494,9 @@ class TestXrRuntime final : public xr::RuntimeProvider {
     // The sources of input of the sessions in every frame, and the pulses of their motors.
     std::vector<Input> inputs;
     std::vector<Pulse> pulses;
+
+    // The actions of the app that the sessions read themselves, by their names, with their states in every frame.
+    std::vector<std::pair<std::string, xr::SessionClient::ActionState>> actions;
 
     // The models of the controllers of the sessions, which they report once the engine asks for them with the extensions of glTF it reads.
     std::vector<Model> models;

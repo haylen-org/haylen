@@ -594,5 +594,18 @@ haylen::xr::SessionClient::ModelNode Session::getModelNode(std::uint64_t, std::u
     throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, "The immersive spaces of visionOS have no models of controllers.");
 }
 
+// The immersive spaces of visionOS have no actions of their own, so their sources of input reach the actions through their controls.
+std::uint32_t Session::getActionCount() noexcept {
+    return 0;
+}
+
+std::string_view Session::getActionName(std::uint32_t) {
+    throw core::ContractError(HAYLEN_RESULT_INVALID, "The immersive spaces of visionOS read no actions of the app themselves.");
+}
+
+haylen::xr::SessionClient::ActionState Session::getActionState(std::uint32_t) {
+    throw core::ContractError(HAYLEN_RESULT_INVALID, "The immersive spaces of visionOS read no actions of the app themselves.");
+}
+
 } // namespace haylen::platform::apple::xr
 #endif

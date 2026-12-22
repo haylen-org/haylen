@@ -342,4 +342,17 @@ SessionClient::ModelNode SimulatorSession::getModelNode(std::uint64_t, std::uint
     throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, "The runtime \"simulator\" has no models of controllers.");
 }
 
+// The controllers that the runtime "simulator" simulates reach the actions through the controls of their sources of input.
+std::uint32_t SimulatorSession::getActionCount() noexcept {
+    return 0;
+}
+
+std::string_view SimulatorSession::getActionName(std::uint32_t) {
+    throw core::ContractError(HAYLEN_RESULT_INVALID, "The runtime \"simulator\" reads no actions of the app itself.");
+}
+
+SessionClient::ActionState SimulatorSession::getActionState(std::uint32_t) {
+    throw core::ContractError(HAYLEN_RESULT_INVALID, "The runtime \"simulator\" reads no actions of the app itself.");
+}
+
 } // namespace haylen::xr

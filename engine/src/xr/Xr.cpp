@@ -15,6 +15,8 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/TypeRegistry.hpp"
+#include "haylen/input/ActionMaps.hpp"
+#include "haylen/input/Input.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "platform/BoundaryGuard.hpp"
 
@@ -257,8 +259,17 @@ void Xr::open(const Session::Options& options, Session::Space space, const Runti
         (needed ? required : optional).push_back(core::ContractValues::toC(std::string_view(feature.name)));
     }
 
-    const RuntimeClient::Request request{.mode = options.mode, .space = space, .required = required, .optional = optional};
-    std::shared_ptr<Session> session(new Session(options.mode, space, std::string(name), owner, engine->getGraphics(), devices));
+    const input::ActionMaps* maps = engine->findService<input::ActionMaps>();
+    const std::vector<RuntimeClient::ActionBinding> bindings = maps != nullptr ? listActions(*maps->getDefault()) : std::vector<RuntimeClient::ActionBinding>{};
+    std::vector<HaylenXrRuntimeActionBinding> actions;
+    for (const RuntimeClient::ActionBinding& binding : bindings) {
+        actions.push_back(RuntimeClient::ActionBinding::toC(binding));
+    }
+
+    input::Input* input = engine->findService<input::Input>();
+    input::ActionSources* sources = input != nullptr ? &input->getActionSources() : nullptr;
+    const RuntimeClient::Request request{.mode = options.mode, .space = space, .required = required, .optional = optional, .actions = actions};
+    std::shared_ptr<Session> session(new Session(options.mode, space, std::string(name), owner, engine->getGraphics(), devices, sources));
     sessions.push_back(session);
     pending.push_back({.session = session, .done = std::move(done)});
     try {
@@ -285,6 +296,63 @@ void Xr::attachExtensions(Session& session) {
             engine->reportError(std::format("The extension \"{}\" of XR failed to start with a session. {}", extension.client.getName(), error.what()));
         }
     }
+}
+
+// The runtime reads an action of the app itself, so the person can move it to another button in the screens of the runtime, when every binding of the action to the controls of the hands is a control of its list of bindings without modifiers that fits its type. Any other action reads the controls of the hands through the standard action set of the session.
+std::vector<RuntimeClient::ActionBinding> Xr::listActions(const input::ActionMap& map) {
+    std::vector<RuntimeClient::ActionBinding> result;
+    for (const std::string& name : map.getNames()) {
+        const input::ActionMap::Action* action = map.findAction(name);
+        if (action == nullptr) {
+            continue;
+        }
+
+        std::vector<RuntimeClient::ActionBinding> found;
+        bool fits = true;
+        for (const std::vector<input::ActionMap::Binding>* list : action->getLists()) {
+            for (const input::ActionMap::Binding& binding : *list) {
+                const std::optional<RuntimeClient::ActionBinding> read = readActionBinding(*action, binding);
+                const bool ofHands = binding.source == input::ActionMap::Binding::Source::Control && (binding.name.starts_with("<xrLeftHand>/") || binding.name.starts_with("<xrRightHand>/"));
+                if (read && list == &action->bindings) {
+                    found.push_back(*read);
+                } else if (ofHands) {
+                    fits = false;
+                }
+            }
+        }
+
+        if (fits) {
+            result.insert(result.end(), found.begin(), found.end());
+        }
+    }
+
+    return result;
+}
+
+std::optional<RuntimeClient::ActionBinding> Xr::readActionBinding(const input::ActionMap::Action& action, const input::ActionMap::Binding& binding) {
+    if (binding.source != input::ActionMap::Binding::Source::Control || binding.hasModifiers()) {
+        return std::nullopt;
+    }
+
+    for (const Session::Handedness handedness : {Session::Handedness::Left, Session::Handedness::Right}) {
+        const std::string prefix = std::format("<{}>/", Session::getInputLayout(handedness));
+        if (!binding.name.starts_with(prefix)) {
+            continue;
+        }
+
+        const std::string_view control = std::string_view(binding.name).substr(prefix.size());
+        const auto entry = std::ranges::find(Session::kControls, control, &Session::InputControl::name);
+        const input::ControlKind kind = action.type == input::ActionMap::Action::Type::Vector ? input::ControlKind::Vector2 : input::ControlKind::Button;
+        if (entry == Session::kControls.end() || entry->kind != kind) {
+            return std::nullopt;
+        }
+
+        using Type = input::ActionMap::Action::Type;
+        const RuntimeClient::ActionType type = action.type == Type::Vector ? RuntimeClient::ActionType::Vector : action.type == Type::Axis ? RuntimeClient::ActionType::Axis : RuntimeClient::ActionType::Button;
+        return RuntimeClient::ActionBinding{.action = action.name, .type = type, .handedness = handedness, .control = control};
+    }
+
+    return std::nullopt;
 }
 
 void Xr::collectFeature(void* user, const void* item) {

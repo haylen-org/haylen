@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -104,6 +105,20 @@ XrEnvironmentBlendMode Conversions::toXrBlendMode(haylen::xr::SessionClient::Ble
     }
 
     return XR_ENVIRONMENT_BLEND_MODE_OPAQUE;
+}
+
+void Conversions::copyText(std::string_view text, std::span<char> target) noexcept {
+    if (target.empty()) {
+        return;
+    }
+
+    std::size_t length = std::min(text.size(), target.size() - 1);
+    while (length < text.size() && length > 0 && (static_cast<unsigned char>(text[length]) & 0xC0U) == 0x80U) {
+        --length;
+    }
+
+    std::memcpy(target.data(), text.data(), length);
+    target[length] = '\0';
 }
 
 float Conversions::getPinch(const XrHandJointLocationEXT& thumbTip, const XrHandJointLocationEXT& indexTip) noexcept {

@@ -30,7 +30,12 @@ Session::Session(Runtime& owner, const Start& start, const haylen::xr::RuntimeCl
     const bool foveated = Foveation::isOffered(instance, binding, start.foveatedImages);
     makeSwapchains(foveated && Foveation::hasMaps(binding));
     readFrameRates();
-    actions = std::make_unique<Actions>(instance, session.get());
+    std::vector<haylen::xr::RuntimeClient::ActionBinding> appBindings;
+    for (const HaylenXrRuntimeActionBinding& entry : request.actions) {
+        appBindings.push_back(haylen::xr::RuntimeClient::ActionBinding::fromC(entry));
+    }
+
+    actions = std::make_unique<Actions>(instance, session.get(), appBindings);
     if (std::ranges::find(features, kHandTracking) != features.end()) {
         hands = std::make_unique<Hands>(instance.get(), session.get());
     }
@@ -624,6 +629,18 @@ std::string_view Session::getInputProfile(std::uint32_t index) {
 
 void Session::pulse(std::uint64_t input, float strength, float seconds) {
     actions->pulse(session.get(), input, strength, seconds);
+}
+
+std::uint32_t Session::getActionCount() noexcept {
+    return actions->getAppActionCount();
+}
+
+std::string_view Session::getActionName(std::uint32_t index) {
+    return actions->getAppActionName(index);
+}
+
+haylen::xr::SessionClient::ActionState Session::getActionState(std::uint32_t index) {
+    return actions->getAppActionState(index);
 }
 
 // A runtime without the extensions of models reports none, so the controllers show the model of the engine.

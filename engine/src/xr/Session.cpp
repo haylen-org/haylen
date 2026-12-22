@@ -23,7 +23,7 @@
 
 namespace haylen::xr {
 
-Session::Session(Mode value, Space place, std::string name, core::Lifetime holder, graphics::Device& device, input::DevicesClient registry) : mode(value), space(place), runtime(std::move(name)), owner(std::move(holder)), graphics(device), images(device), devices(registry) {
+Session::Session(Mode value, Space place, std::string name, core::Lifetime holder, graphics::Device& device, input::DevicesClient registry, input::ActionSources* sources) : mode(value), space(place), runtime(std::move(name)), owner(std::move(holder)), graphics(device), images(device), devices(registry), actionSources(sources) {
     hands[0].handedness = Handedness::Left;
     hands[1].handedness = Handedness::Right;
 }
@@ -658,6 +658,7 @@ void Session::beginFrame() {
 
     readLayers();
     readInputs();
+    readActions();
     readModels();
     followBounds();
     updateExtensions(frame);
@@ -751,11 +752,10 @@ void Session::addInputDevice(InputSource& source) {
         return;
     }
 
-    using Control = input::DevicesClient::Control;
-    using Kind = input::ControlKind;
-    const std::array<HaylenInputDevicesControl, kInputControls> controls{
-        Control::toC({.name = "trigger", .kind = Kind::Button}), Control::toC({.name = "squeeze", .kind = Kind::Button}), Control::toC({.name = "thumbstick", .kind = Kind::Vector2}), Control::toC({.name = "touchpad", .kind = Kind::Vector2}), Control::toC({.name = "thumbstickPress", .kind = Kind::Button}), Control::toC({.name = "touchpadPress", .kind = Kind::Button}), Control::toC({.name = "primary", .kind = Kind::Button}), Control::toC({.name = "secondary", .kind = Kind::Button}), Control::toC({.name = "menu", .kind = Kind::Button}), Control::toC({.name = "triggerTouch", .kind = Kind::Button}), Control::toC({.name = "thumbstickTouch", .kind = Kind::Button}), Control::toC({.name = "touchpadTouch", .kind = Kind::Button}), Control::toC({.name = "primaryTouch", .kind = Kind::Button}), Control::toC({.name = "secondaryTouch", .kind = Kind::Button}),
-    };
+    std::array<HaylenInputDevicesControl, kInputControls> controls{};
+    for (std::size_t index = 0; index < kControls.size(); ++index) {
+        controls[index] = input::DevicesClient::Control::toC({.name = kControls[index].name, .kind = kControls[index].kind});
+    }
 
     auto device = std::make_unique<InputDevice>(client, source.state.id);
     const std::string_view name = source.profile.empty() ? getInputLayout(source.state.handedness) : std::string_view(source.profile);
@@ -792,6 +792,40 @@ void Session::dropInputs() noexcept {
     }
 
     inputs.clear();
+    dropActions();
+}
+
+// The actions that the runtime reads itself take the place of their bindings to the controls of the hands, as sources of the action map that the session keeps while it runs.
+void Session::readActions() {
+    if (actionSources == nullptr) {
+        return;
+    }
+
+    const std::uint32_t count = client.getActionCount();
+    if (actions.size() != count) {
+        dropActions();
+        const std::vector<std::string> layouts{std::string(getInputLayout(Handedness::Left)), std::string(getInputLayout(Handedness::Right))};
+        for (std::uint32_t index = 0; index < count; ++index) {
+            actions.push_back(actionSources->add(std::string(client.getActionName(index)), layouts, owner));
+        }
+    }
+
+    for (std::uint32_t index = 0; index < count; ++index) {
+        const SessionClient::ActionState read = client.getActionState(index);
+        actionSources->update(actions[index], read.value, read.vector);
+    }
+}
+
+void Session::dropActions() noexcept {
+    if (actionSources == nullptr) {
+        return;
+    }
+
+    for (const std::uint64_t source : actions) {
+        actionSources->remove(source);
+    }
+
+    actions.clear();
 }
 
 // A composed layer draws into the image that the runtime hands out for the frame, and into none while the person sees nothing of it.

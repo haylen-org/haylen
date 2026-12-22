@@ -29,6 +29,12 @@ class Profiles final {
         bool right;
     };
 
+    // A control of the input devices of the hands, by its name in the layouts `xrLeftHand` and `xrRightHand`, and the action of the engine that reads it.
+    struct Control {
+        std::string_view name;
+        std::string_view action;
+    };
+
     // An interaction profile of OpenXR with the name of its controllers in the engine and the bindings of the actions to them.
     struct Profile {
         std::string_view path;
@@ -72,6 +78,23 @@ class Profiles final {
         {kSecondary, "Secondary button", XR_ACTION_TYPE_BOOLEAN_INPUT},
         {kSecondaryTouch, "Secondary button touch", XR_ACTION_TYPE_BOOLEAN_INPUT},
         {kMenu, "Menu", XR_ACTION_TYPE_BOOLEAN_INPUT},
+    }};
+
+    static constexpr std::array<Control, 14> kControls{{
+        {"trigger", kTrigger},
+        {"squeeze", kSqueeze},
+        {"thumbstick", kThumbstick},
+        {"touchpad", kTouchpad},
+        {"thumbstickPress", kThumbstickClick},
+        {"touchpadPress", kTouchpadClick},
+        {"primary", kPrimary},
+        {"secondary", kSecondary},
+        {"menu", kMenu},
+        {"triggerTouch", kTriggerTouch},
+        {"thumbstickTouch", kThumbstickTouch},
+        {"touchpadTouch", kTouchpadTouch},
+        {"primaryTouch", kPrimaryTouch},
+        {"secondaryTouch", kSecondaryTouch},
     }};
 
     static constexpr std::array<Binding, 5> kSimple{{
@@ -164,6 +187,9 @@ class Profiles final {
 
     // The index of an action in `kActions`, or the count of actions for a name that is no action.
     [[nodiscard]] static std::size_t findAction(std::string_view name) noexcept;
+
+    // The action of the engine that reads a control of the hands, or an empty name for a name that is no control.
+    [[nodiscard]] static std::string_view findControlAction(std::string_view control) noexcept;
 };
 
 } // namespace haylen::platform::openxr

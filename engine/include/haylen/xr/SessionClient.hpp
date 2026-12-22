@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `8eaa03331e017c2680701a13ca3afea02fa3c7a311f9ced1a01a978f82b17092`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `6352dc0ee119a4ad1d85ec91a01a004a27a34b2e649d402bbe146228398e4a1f`.
 #pragma once
 
 #include <array>
@@ -409,6 +409,29 @@ class SessionClient final {
         }
     };
 
+    // The state of an action of the app that the runtime reads itself.
+    struct ActionState {
+        float value{};
+        haylen::math::Vec2 vector{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenXrSessionActionState toC(const ActionState& value) noexcept {
+            HaylenXrSessionActionState result{};
+            result.header.type = HAYLEN_XR_SESSION_ACTION_STATE_TYPE;
+            result.header.next = value.next;
+            result.value = value.value;
+            result.vector = haylen::core::ContractValues::toC(value.vector);
+            return result;
+        }
+        [[nodiscard]] static ActionState fromC(const HaylenXrSessionActionState& value) noexcept {
+            ActionState result;
+            result.value = value.value;
+            result.vector = haylen::core::ContractValues::fromC(value.vector);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
     // The state of a source of input, such as a controller, a hand, the gaze or a finger on a screen, at the moment that the frame of `beginFrame` shows, whose buttons follow the standard mapping of XR controllers: the trigger, the squeeze, the touchpad, the thumbstick, the primary and the secondary buttons of the face and the menu button.
     struct InputSource {
         std::uint64_t id{};
@@ -621,6 +644,26 @@ class SessionClient final {
         const HaylenResult code = table->getModelNode(self, model, node, &result, failure.getError());
         failure.check(code, kName, "getModelNode");
         return SessionClient::ModelNode::fromC(result);
+    }
+
+    [[nodiscard]] std::uint32_t getActionCount() const noexcept {
+        return table->getActionCount(self);
+    }
+
+    [[nodiscard]] std::string_view getActionName(std::uint32_t index) const {
+        HaylenString result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getActionName(self, index, &result, failure.getError());
+        failure.check(code, kName, "getActionName");
+        return haylen::core::ContractValues::fromC(result);
+    }
+
+    [[nodiscard]] SessionClient::ActionState getActionState(std::uint32_t index) const {
+        HaylenXrSessionActionState result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getActionState(self, index, &result, failure.getError());
+        failure.check(code, kName, "getActionState");
+        return SessionClient::ActionState::fromC(result);
     }
 
     [[nodiscard]] std::uint32_t getFeatureCount() const noexcept {

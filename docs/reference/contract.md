@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 184 of the contract.
+The engine follows version 185 of the contract.
 
 ## The context ai
 
@@ -8457,6 +8457,16 @@ Whether the runtime runs a mode, in the vocabulary of the answers of the system.
 | `denied` | The person or the system refused sessions of the mode to the app. |
 | `unsupported` | The runtime has no sessions of the mode, such as a device without a headset. |
 
+#### The enum `Runtime.ActionType` of xr
+
+What an action of the app reads.
+
+| Value | Description |
+| --- | --- |
+| `button` | A value from 0 to 1, such as a trigger or a button. |
+| `axis` | A value from -1 to 1. |
+| `vector` | Two values from -1 to 1, such as a thumbstick. |
+
 #### The struct `Runtime.Support` of xr
 
 Whether the runtime runs a mode, which stays valid while the callback runs.
@@ -8465,6 +8475,17 @@ Whether the runtime runs a mode, which stays valid while the callback runs.
 | --- | --- | --- |
 | `state` | `enum<SupportState>` | Whether the runtime runs the mode. |
 | `reason` | `string` | The sentence that says why the runtime does not grant the mode and what the person or the developer can do, or an empty text for `granted`. |
+
+#### The struct `Runtime.ActionBinding` of xr
+
+A binding of an action of the action map of the app to a control of the controller of a hand.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `action` | `string` | The name of the action. |
+| `type` | `enum<ActionType>` | What the action reads. |
+| `handedness` | `enum<Session.Handedness>` | The hand of the controller, `left` or `right`. |
+| `control` | `string` | The control of the standard mapping of XR controllers, such as `trigger`, `thumbstick` or `primaryTouch`. |
 
 #### The struct `Runtime.Request` of xr
 
@@ -8476,6 +8497,7 @@ The session that an app asks for.
 | `space` | `enum<Session.Space>` | The space that the poses of the views of the session are in. |
 | `required` | `list<string>` | The features that the session needs, by the names of the runtime, which the runtime refuses the session without. |
 | `optional` | `list<string>` | The features that the session uses where the runtime has them. |
+| `actions` | `list<struct<ActionBinding>>` | The bindings of the actions of the app to the controls of the controllers, which a runtime that binds actions itself, such as OpenXR, reads as actions of its own that the person may bind again in the system, while the other runtimes leave them to the controls of the sources of input. |
 
 ### `haylen.xr.Session`
 
@@ -8506,6 +8528,9 @@ In Lua: the module `haylen.xr` reaches it.
 | `getModelData(model: u64)` | `bytes` | `frame` | `notFound`, `failed` | Returns the file of a model, a binary file of glTF, which stays the same while the runtime offers the model. |
 | `getModelNodeName(model: u64, node: u32)` | `string` | `frame` | `notFound`, `invalid` | Returns the name of a node of a model that moves, the name of the node in its file. |
 | `getModelNode(model: u64, node: u32)` | `struct<ModelNode>` | `frame` | `notFound`, `invalid` | Returns the state of a node of a model that moves in the frame that `beginFrame` read. |
+| `getActionCount()` | `u32` | `frame` | None | Returns the actions of the app that the runtime reads itself from the bindings of the request, none on a runtime that leaves them to the controls of the sources of input. |
+| `getActionName(index: u32)` | `string` | `frame` | `invalid` | Returns the name of an action of the app that the runtime reads itself. |
+| `getActionState(index: u32)` | `struct<ActionState>` | `frame` | `invalid` | Returns the state of an action of the app in the frame that `beginFrame` read, which rests while the session has no focus. |
 | `getFeatureCount()` | `u32` | `frame` | None | Returns how many features the runtime enabled for the session, of those that the request named and those that the extensions of the app asked for. |
 | `getFeature(index: u32)` | `string` | `frame` | `invalid` | Returns a feature that the runtime enabled for the session, by its camelCase name of the engine, such as `handTracking`. |
 | `getBlendModeCount()` | `u32` | `frame` | None | Returns how many ways of mixing the views with the world the device of the session offers. |
@@ -8760,6 +8785,15 @@ The state of a node of a model that moves.
 | --- | --- | --- |
 | `visible` | `bool` | Whether the node shows, while a hidden node hides every node under it too. |
 | `pose` | `struct<Pose>` | The place and the turn of the node in the space of its parent, which take the place of those of the file. |
+
+#### The struct `Session.ActionState` of xr
+
+The state of an action of the app that the runtime reads itself.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `value` | `f32` | The value of an action of the type `button` or `axis`. |
+| `vector` | `vec2` | The values of an action of the type `vector`, with x to the right and y up. |
 
 #### The struct `Session.InputSource` of xr
 

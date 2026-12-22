@@ -1,7 +1,6 @@
 #include "runtime/openxr/Actions.hpp"
 
 #include <algorithm>
-#include <cstring>
 #include <string>
 
 #include "gpu/openxr/Results.hpp"
@@ -11,16 +10,21 @@
 
 namespace haylen::platform::openxr {
 
-Actions::Actions(const Instance& instance, XrSession session) {
+Actions::Actions(const Instance& instance, XrSession session, std::span<const haylen::xr::RuntimeClient::ActionBinding> bindings) {
     for (std::size_t index = 0; index < hands.size(); ++index) {
         hands[index].path = instance.toPath(Profiles::kHands[index]);
     }
 
     makeActions(instance);
+    makeAppActions(instance, bindings);
     suggest(instance);
 
-    const XrActionSet attached = set.get();
-    const XrSessionActionSetsAttachInfo attach{.type = XR_TYPE_SESSION_ACTION_SETS_ATTACH_INFO, .next = nullptr, .countActionSets = 1, .actionSets = &attached};
+    std::vector<XrActionSet> attached{set.get()};
+    if (appSet.isPresent()) {
+        attached.push_back(appSet.get());
+    }
+
+    const XrSessionActionSetsAttachInfo attach{.type = XR_TYPE_SESSION_ACTION_SETS_ATTACH_INFO, .next = nullptr, .countActionSets = static_cast<std::uint32_t>(attached.size()), .actionSets = attached.data()};
     gpu::openxr::Results::check(xrAttachSessionActionSets(session, &attach), "attach the actions of the controllers");
 
     for (Hand& hand : hands) {
@@ -39,8 +43,8 @@ Actions::Actions(const Instance& instance, XrSession session) {
 // Every action reads both hands, so each source of input reads the actions of its own hand.
 void Actions::makeActions(const Instance& instance) {
     XrActionSetCreateInfo setInfo{.type = XR_TYPE_ACTION_SET_CREATE_INFO, .next = nullptr, .actionSetName = {}, .localizedActionSetName = {}, .priority = 0};
-    std::memcpy(setInfo.actionSetName, "haylen", sizeof("haylen"));
-    std::memcpy(setInfo.localizedActionSetName, "Haylen", sizeof("Haylen"));
+    Conversions::copyText("haylen", setInfo.actionSetName);
+    Conversions::copyText("Haylen", setInfo.localizedActionSetName);
     XrActionSet made = XR_NULL_HANDLE;
     gpu::openxr::Results::check(xrCreateActionSet(instance.get(), &setInfo, &made), "make the actions of the controllers");
     set = Handle<XrActionSet, &xrDestroyActionSet>(made);
@@ -49,9 +53,52 @@ void Actions::makeActions(const Instance& instance) {
     for (std::size_t index = 0; index < Profiles::kActions.size(); ++index) {
         const Profiles::Action& action = Profiles::kActions[index];
         XrActionCreateInfo info{.type = XR_TYPE_ACTION_CREATE_INFO, .next = nullptr, .actionName = {}, .actionType = action.type, .countSubactionPaths = static_cast<std::uint32_t>(paths.size()), .subactionPaths = paths.data(), .localizedActionName = {}};
-        std::memcpy(info.actionName, action.name.data(), action.name.size());
-        std::memcpy(info.localizedActionName, action.label.data(), action.label.size());
+        Conversions::copyText(action.name, info.actionName);
+        Conversions::copyText(action.label, info.localizedActionName);
         gpu::openxr::Results::check(xrCreateAction(set.get(), &info, &actions[index]), "make the action \"" + std::string(action.name) + "\" of the controllers");
+    }
+}
+
+// The names of OpenXR take only lowercase letters, so each action of the app is `action-` with its number, and its name for people is the name of the action of the app.
+void Actions::makeAppActions(const Instance& instance, std::span<const haylen::xr::RuntimeClient::ActionBinding> bindings) {
+    for (const haylen::xr::RuntimeClient::ActionBinding& binding : bindings) {
+        const std::string_view input = Profiles::findControlAction(binding.control);
+        const auto hand = std::ranges::find(Profiles::kHandedness, binding.handedness);
+        if (input.empty() || hand == Profiles::kHandedness.end()) {
+            throw core::ContractError(HAYLEN_RESULT_INVALID, "The action \"" + std::string(binding.action) + "\" of the app binds no control of a hand of OpenXR.");
+        }
+
+        const auto named = std::ranges::find(appActions, binding.action, &AppAction::name);
+        const std::size_t action = static_cast<std::size_t>(named - appActions.begin());
+        if (named == appActions.end()) {
+            const XrActionType type = binding.type == haylen::xr::RuntimeClient::ActionType::Vector ? XR_ACTION_TYPE_VECTOR2F_INPUT : XR_ACTION_TYPE_FLOAT_INPUT;
+            appActions.push_back({.name = std::string(binding.action), .type = type, .action = XR_NULL_HANDLE, .state = {}});
+        }
+
+        const AppBinding entry{.action = action, .hand = static_cast<std::size_t>(hand - Profiles::kHandedness.begin()), .input = input};
+        if (std::ranges::find(appBindings, entry) == appBindings.end()) {
+            appBindings.push_back(entry);
+        }
+    }
+
+    if (appActions.empty()) {
+        return;
+    }
+
+    XrActionSetCreateInfo setInfo{.type = XR_TYPE_ACTION_SET_CREATE_INFO, .next = nullptr, .actionSetName = {}, .localizedActionSetName = {}, .priority = 0};
+    Conversions::copyText("app", setInfo.actionSetName);
+    Conversions::copyText(instance.getAppName(), setInfo.localizedActionSetName);
+    XrActionSet made = XR_NULL_HANDLE;
+    gpu::openxr::Results::check(xrCreateActionSet(instance.get(), &setInfo, &made), "make the actions of the app");
+    appSet = Handle<XrActionSet, &xrDestroyActionSet>(made);
+
+    const std::array paths{hands[0].path, hands[1].path};
+    for (std::size_t index = 0; index < appActions.size(); ++index) {
+        AppAction& action = appActions[index];
+        XrActionCreateInfo info{.type = XR_TYPE_ACTION_CREATE_INFO, .next = nullptr, .actionName = {}, .actionType = action.type, .countSubactionPaths = static_cast<std::uint32_t>(paths.size()), .subactionPaths = paths.data(), .localizedActionName = {}};
+        Conversions::copyText("action-" + std::to_string(index + 1), info.actionName);
+        Conversions::copyText(action.name, info.localizedActionName);
+        gpu::openxr::Results::check(xrCreateAction(appSet.get(), &info, &action.action), "make the action \"" + action.name + "\" of the app");
     }
 }
 
@@ -65,6 +112,17 @@ void Actions::suggest(const Instance& instance) const {
                 if (chosen[hand]) {
                     const std::string path = std::string(Profiles::kHands[hand]) + "/" + std::string(binding.path);
                     suggested.push_back({.action = find(binding.action), .binding = instance.toPath(path)});
+                }
+            }
+        }
+
+        // OpenXR keeps only the last suggestion of a profile, so the bindings of the app join those of the engine.
+        for (const AppBinding& app : appBindings) {
+            for (const Profiles::Binding& binding : profile.bindings) {
+                const bool inHand = app.hand == 0 ? binding.left : binding.right;
+                if (binding.action == app.input && inHand) {
+                    const std::string path = std::string(Profiles::kHands[app.hand]) + "/" + std::string(binding.path);
+                    suggested.push_back({.action = appActions[app.action].action, .binding = instance.toPath(path)});
                 }
             }
         }
@@ -92,13 +150,22 @@ void Actions::readProfiles(const Instance& instance, XrSession session) {
 void Actions::read(XrSession session, XrSpace space, XrTime time, bool focused) {
     sources.clear();
     aims = {};
+    for (AppAction& action : appActions) {
+        action.state = {};
+    }
+
     if (!focused) {
         return;
     }
 
-    const XrActiveActionSet active{.actionSet = set.get(), .subactionPath = XR_NULL_PATH};
-    const XrActionsSyncInfo sync{.type = XR_TYPE_ACTIONS_SYNC_INFO, .next = nullptr, .countActiveActionSets = 1, .activeActionSets = &active};
+    std::vector<XrActiveActionSet> active{{.actionSet = set.get(), .subactionPath = XR_NULL_PATH}};
+    if (appSet.isPresent()) {
+        active.push_back({.actionSet = appSet.get(), .subactionPath = XR_NULL_PATH});
+    }
+
+    const XrActionsSyncInfo sync{.type = XR_TYPE_ACTIONS_SYNC_INFO, .next = nullptr, .countActiveActionSets = static_cast<std::uint32_t>(active.size()), .activeActionSets = active.data()};
     gpu::openxr::Results::check(xrSyncActions(session, &sync), "read the controllers");
+    readAppActions(session);
 
     for (std::size_t index = 0; index < hands.size(); ++index) {
         const Hand& hand = hands[index];
@@ -130,6 +197,39 @@ void Actions::read(XrSession session, XrSpace space, XrTime time, bool focused) 
         aims[index] = source.aim;
         sources.push_back(source);
     }
+}
+
+// The state of an action of the app joins both hands, as OpenXR joins the inputs that it binds without a subaction path: the larger value and the longer vector.
+void Actions::readAppActions(XrSession session) {
+    for (AppAction& action : appActions) {
+        const XrActionStateGetInfo info{.type = XR_TYPE_ACTION_STATE_GET_INFO, .next = nullptr, .action = action.action, .subactionPath = XR_NULL_PATH};
+        if (action.type == XR_ACTION_TYPE_VECTOR2F_INPUT) {
+            XrActionStateVector2f vector{.type = XR_TYPE_ACTION_STATE_VECTOR2F, .next = nullptr, .currentState = {.x = 0.0F, .y = 0.0F}, .changedSinceLastSync = XR_FALSE, .lastChangeTime = 0, .isActive = XR_FALSE};
+            gpu::openxr::Results::check(xrGetActionStateVector2f(session, &info, &vector), "read an action of the app");
+            action.state.vector = vector.isActive == XR_TRUE ? math::Vec2{vector.currentState.x, vector.currentState.y} : math::Vec2{};
+            continue;
+        }
+
+        XrActionStateFloat value{.type = XR_TYPE_ACTION_STATE_FLOAT, .next = nullptr, .currentState = 0.0F, .changedSinceLastSync = XR_FALSE, .lastChangeTime = 0, .isActive = XR_FALSE};
+        gpu::openxr::Results::check(xrGetActionStateFloat(session, &info, &value), "read an action of the app");
+        action.state.value = value.isActive == XR_TRUE ? value.currentState : 0.0F;
+    }
+}
+
+std::string_view Actions::getAppActionName(std::uint32_t index) const {
+    return findAppAction(index).name;
+}
+
+haylen::xr::SessionClient::ActionState Actions::getAppActionState(std::uint32_t index) const {
+    return findAppAction(index).state;
+}
+
+const Actions::AppAction& Actions::findAppAction(std::uint32_t index) const {
+    if (index >= appActions.size()) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The session of OpenXR has no action of the app " + std::to_string(index) + ".");
+    }
+
+    return appActions[index];
 }
 
 std::string_view Actions::getProfile(std::uint32_t index) const {

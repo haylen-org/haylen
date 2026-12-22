@@ -17,6 +17,7 @@
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/TypeBuilder.hpp"
+#include "haylen/input/ActionMap.hpp"
 #include "haylen/input/DevicesClient.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
 #include "haylen/xr/Extensions.hpp"
@@ -182,6 +183,8 @@ class Xr final : public RuntimesProvider {
     void attachExtensions(Session& session);
     void publishTracking();
     static void collectFeature(void* user, const void* item);
+    [[nodiscard]] static std::vector<RuntimeClient::ActionBinding> listActions(const input::ActionMap& map);
+    [[nodiscard]] static std::optional<RuntimeClient::ActionBinding> readActionBinding(const input::ActionMap::Action& action, const input::ActionMap::Binding& binding);
     void answer(Session& session, Opening opening);
     [[nodiscard]] std::vector<RuntimeClient> getOrder() const;
 

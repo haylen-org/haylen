@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `b3428d9dc7cdb1283d85ffccf5f389ea50b36ee85c0ec9db1ed3386dfaa496cc`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `3dffcc186f388ae7c63ae6333227ff254eefd48ce7a4c0f6ccfa91081ce3bf15`.
 #pragma once
 
 #include <cstddef>
@@ -64,6 +64,9 @@ class SessionProvider {
     [[nodiscard]] virtual std::span<const std::byte> getModelData(std::uint64_t model) = 0;
     [[nodiscard]] virtual std::string_view getModelNodeName(std::uint64_t model, std::uint32_t node) = 0;
     [[nodiscard]] virtual SessionClient::ModelNode getModelNode(std::uint64_t model, std::uint32_t node) = 0;
+    [[nodiscard]] virtual std::uint32_t getActionCount() noexcept = 0;
+    [[nodiscard]] virtual std::string_view getActionName(std::uint32_t index) = 0;
+    [[nodiscard]] virtual SessionClient::ActionState getActionState(std::uint32_t index) = 0;
     [[nodiscard]] virtual std::uint32_t getFeatureCount() noexcept = 0;
     [[nodiscard]] virtual std::string_view getFeature(std::uint32_t index) = 0;
     [[nodiscard]] virtual std::uint32_t getBlendModeCount() noexcept = 0;
@@ -183,6 +186,18 @@ class SessionProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SessionClient::kName, "getModelNode", {}}, [&] { *result = SessionClient::ModelNode::toC(static_cast<SessionProvider*>(self)->getModelNode(model, node)); });
     }
 
+    static uint32_t getActionCountEntry(void* self) noexcept {
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, SessionClient::kName, "getActionCount", {}}, [&]() noexcept { return static_cast<SessionProvider*>(self)->getActionCount(); });
+    }
+
+    static HaylenResult getActionNameEntry(void* self, uint32_t index, HaylenString* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SessionClient::kName, "getActionName", {}}, [&] { *result = haylen::core::ContractValues::toC(static_cast<SessionProvider*>(self)->getActionName(index)); });
+    }
+
+    static HaylenResult getActionStateEntry(void* self, uint32_t index, HaylenXrSessionActionState* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SessionClient::kName, "getActionState", {}}, [&] { *result = SessionClient::ActionState::toC(static_cast<SessionProvider*>(self)->getActionState(index)); });
+    }
+
     static uint32_t getFeatureCountEntry(void* self) noexcept {
         return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, SessionClient::kName, "getFeatureCount", {}}, [&]() noexcept { return static_cast<SessionProvider*>(self)->getFeatureCount(); });
     }
@@ -269,7 +284,7 @@ class SessionProvider {
     }
 
     [[nodiscard]] static const HaylenXrSessionTable& getTable() noexcept {
-        static constexpr HaylenXrSessionTable table{.getState = &SessionProvider::getStateEntry, .beginFrame = &SessionProvider::beginFrameEntry, .getView = &SessionProvider::getViewEntry, .getTarget = &SessionProvider::getTargetEntry, .addLayer = &SessionProvider::addLayerEntry, .updateLayer = &SessionProvider::updateLayerEntry, .getLayerTarget = &SessionProvider::getLayerTargetEntry, .removeLayer = &SessionProvider::removeLayerEntry, .locate = &SessionProvider::locateEntry, .getBoundsCount = &SessionProvider::getBoundsCountEntry, .getBoundsPoint = &SessionProvider::getBoundsPointEntry, .getInputCount = &SessionProvider::getInputCountEntry, .getInputSource = &SessionProvider::getInputSourceEntry, .getInputProfile = &SessionProvider::getInputProfileEntry, .pulse = &SessionProvider::pulseEntry, .requestModels = &SessionProvider::requestModelsEntry, .getModelCount = &SessionProvider::getModelCountEntry, .getModel = &SessionProvider::getModelEntry, .getModelData = &SessionProvider::getModelDataEntry, .getModelNodeName = &SessionProvider::getModelNodeNameEntry, .getModelNode = &SessionProvider::getModelNodeEntry, .getFeatureCount = &SessionProvider::getFeatureCountEntry, .getFeature = &SessionProvider::getFeatureEntry, .getBlendModeCount = &SessionProvider::getBlendModeCountEntry, .getOfferedBlendMode = &SessionProvider::getOfferedBlendModeEntry, .getBlendMode = &SessionProvider::getBlendModeEntry, .setBlendMode = &SessionProvider::setBlendModeEntry, .addAnchor = &SessionProvider::addAnchorEntry, .removeAnchor = &SessionProvider::removeAnchorEntry, .getNative = &SessionProvider::getNativeEntry, .endFrame = &SessionProvider::endFrameEntry, .getFrameRateCount = &SessionProvider::getFrameRateCountEntry, .getOfferedFrameRate = &SessionProvider::getOfferedFrameRateEntry, .getFrameRate = &SessionProvider::getFrameRateEntry, .requestFrameRate = &SessionProvider::requestFrameRateEntry, .requestViewScale = &SessionProvider::requestViewScaleEntry, .getFoveation = &SessionProvider::getFoveationEntry, .setFoveation = &SessionProvider::setFoveationEntry, .setDepthRange = &SessionProvider::setDepthRangeEntry, .close = &SessionProvider::closeEntry, .release = &SessionProvider::releaseEntry};
+        static constexpr HaylenXrSessionTable table{.getState = &SessionProvider::getStateEntry, .beginFrame = &SessionProvider::beginFrameEntry, .getView = &SessionProvider::getViewEntry, .getTarget = &SessionProvider::getTargetEntry, .addLayer = &SessionProvider::addLayerEntry, .updateLayer = &SessionProvider::updateLayerEntry, .getLayerTarget = &SessionProvider::getLayerTargetEntry, .removeLayer = &SessionProvider::removeLayerEntry, .locate = &SessionProvider::locateEntry, .getBoundsCount = &SessionProvider::getBoundsCountEntry, .getBoundsPoint = &SessionProvider::getBoundsPointEntry, .getInputCount = &SessionProvider::getInputCountEntry, .getInputSource = &SessionProvider::getInputSourceEntry, .getInputProfile = &SessionProvider::getInputProfileEntry, .pulse = &SessionProvider::pulseEntry, .requestModels = &SessionProvider::requestModelsEntry, .getModelCount = &SessionProvider::getModelCountEntry, .getModel = &SessionProvider::getModelEntry, .getModelData = &SessionProvider::getModelDataEntry, .getModelNodeName = &SessionProvider::getModelNodeNameEntry, .getModelNode = &SessionProvider::getModelNodeEntry, .getActionCount = &SessionProvider::getActionCountEntry, .getActionName = &SessionProvider::getActionNameEntry, .getActionState = &SessionProvider::getActionStateEntry, .getFeatureCount = &SessionProvider::getFeatureCountEntry, .getFeature = &SessionProvider::getFeatureEntry, .getBlendModeCount = &SessionProvider::getBlendModeCountEntry, .getOfferedBlendMode = &SessionProvider::getOfferedBlendModeEntry, .getBlendMode = &SessionProvider::getBlendModeEntry, .setBlendMode = &SessionProvider::setBlendModeEntry, .addAnchor = &SessionProvider::addAnchorEntry, .removeAnchor = &SessionProvider::removeAnchorEntry, .getNative = &SessionProvider::getNativeEntry, .endFrame = &SessionProvider::endFrameEntry, .getFrameRateCount = &SessionProvider::getFrameRateCountEntry, .getOfferedFrameRate = &SessionProvider::getOfferedFrameRateEntry, .getFrameRate = &SessionProvider::getFrameRateEntry, .requestFrameRate = &SessionProvider::requestFrameRateEntry, .requestViewScale = &SessionProvider::requestViewScaleEntry, .getFoveation = &SessionProvider::getFoveationEntry, .setFoveation = &SessionProvider::setFoveationEntry, .setDepthRange = &SessionProvider::setDepthRangeEntry, .close = &SessionProvider::closeEntry, .release = &SessionProvider::releaseEntry};
         return table;
     }
 };
