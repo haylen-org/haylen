@@ -95,15 +95,10 @@ class AppleLauncher:
             command = ["xcrun", "devicectl", "device", "process", "launch", "--console", "--device", device.identifier, *variables, bundle.identifier, *run.arguments, *run.launch_arguments]
             run.follow(command, line=AppleLauncher.device_line)
 
-    @staticmethod
-    def watch_app(app: Path) -> Path | None:
-        """The watch app that an iPhone app embeds in its folder `Watch`, or None for an app without a companion."""
-        return next(iter(sorted((app / WatchApp.FOLDER).glob("*.app"))), None)
-
     @contextlib.contextmanager
     def watch_on_simulator(self, simulators: AppleSimulators, phone: dict, app: Path, requested: str | None) -> Iterator[None]:
         """Installs the watch app of an iPhone app on the watch simulator paired with the iPhone simulator, which stays booted while the app runs, as `AppleSimulators.use` keeps a simulator. An iPhone simulator that pairs with no watch leaves the watch app out with a note."""
-        watch_app = AppleLauncher.watch_app(app)
+        watch_app = WatchApp.embedded(app)
         if watch_app is None:
             yield
             return
@@ -121,7 +116,7 @@ class AppleLauncher:
 
     def watch_on_device(self, phone: Device, app: Path, requested: str | None) -> None:
         """Installs the watch app of an iPhone app on the Apple Watch paired with the iPhone, as Xcode does, since watchOS installs it on its own only when the person turned on the automatic installs of apps. An iPhone that pairs with no watch that this Mac reaches leaves the watch app out with a note."""
-        watch_app = AppleLauncher.watch_app(app)
+        watch_app = WatchApp.embedded(app)
         if watch_app is None:
             return
         devices = AppleDevices(self.context)

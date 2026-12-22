@@ -1,4 +1,5 @@
 from collections.abc import Mapping, Sequence
+from pathlib import Path
 
 from haylen.core.errors.invalid_contribution_error import InvalidContributionError
 from haylen.core.frozen import Frozen
@@ -41,6 +42,11 @@ class WatchApp:
         self.signing = signing
         self.config = config
         self.name = str(self.fields["name"])
+
+    @staticmethod
+    def embedded(app: Path) -> Path | None:
+        """The watch app that a built iPhone app embeds in its folder `Watch`, or None for an app without a companion."""
+        return next(iter(sorted((app / WatchApp.FOLDER).glob("*.app"))), None)
 
     @staticmethod
     def bundle_identifier(app: AppManifest) -> str:

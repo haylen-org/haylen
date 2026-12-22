@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import ClassVar
 
 from haylen.core.errors.build_error import BuildError
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.folders import Folders
 from haylen.core.host import Host
@@ -25,17 +26,24 @@ from haylen.platforms.apple.simulator_content_size import SimulatorContentSize
 from haylen.platforms.apple.simulator_menu import SimulatorMenu
 from haylen.platforms.apple.ui_test_results import UiTestResults
 from haylen.platforms.apple.unified_log import UnifiedLog
+from haylen.platforms.apple.watch_app import WatchApp
 from haylen.toolchains.apple_devices import AppleDevices
 from haylen.toolchains.apple_simulators import AppleSimulators
 
 
 class AppleUiTests:
-    """Runs the UI tests of an app on an iOS, tvOS or visionOS simulator or device, or on this Mac as a macOS or a Mac Catalyst app: the app builds for the target through the build that the pipeline hands the backend, and the XCUITest runner of `engine/tests/devices/apple/project.yml` builds with the Swift tests of the folder `ui-tests` of the app and drives the app, taps, clicks, keys, the remote and the system UI included. The runner of the Mac launches the app from the bundle that the run built, since a Mac installs no app for the tests. The run fails on a failed test, and on a simulator also on an error that the engine logged meanwhile, and a run that fails keeps its results through `UiTestResults`, with the diagnostics of a simulator and a sample of the app at each failure there. It uninstalls the app and the runner, and shuts down a simulator that it booted."""
+    """Runs the UI tests of an app on an iOS, tvOS or visionOS simulator or device, or on this Mac as a macOS or a Mac Catalyst app: the app builds for the target through the build that the pipeline hands the backend, and the XCUITest runner of `engine/tests/devices/apple/project.yml` builds with the Swift tests of the folder `ui-tests` of the app and drives the app, taps, clicks, keys, the remote and the system UI included. The runner of the Mac launches the app from the bundle that the run built, since a Mac installs no app for the tests. The run fails on a failed test, and on a simulator also on an error that the engine logged meanwhile, and a run that fails keeps its results through `UiTestResults`, with the diagnostics of a simulator and a sample of the app at each failure there. It uninstalls the app and the runner, and shuts down a simulator that it booted. The tests of `ui-tests/watchos` drive the watch app of a companion on the watch simulator paired with the iPhone simulator after the tests of the iPhone app, and the classes that a run names go to the runner whose folder holds the file of each class."""
 
     # The folder of the tests of the runner inside the folder of the UI tests of an app, with their language and their files.
     RUNNER = "apple"
     LANGUAGE = "Swift"
     PATTERN = "*.swift"
+    SUFFIX = ".swift"
+    # The folder of the tests of the watch app of a companion, which the runner of watchOS drives on the watch simulator paired with the iPhone simulator of the target that `WATCH_PHONE` names, with the target name of their results.
+    WATCH_RUNNER = "watchos"
+    WATCH_SCHEME = "watchOS"
+    WATCH_PHONE = "ios-simulator"
+    WATCH_TARGET = "watchos-simulator"
     # Each simulator platform of the UI tests with the scheme of the runner and the family of its simulators.
     PLATFORMS: ClassVar[dict[str, tuple[str, ...]]] = {"ios-simulator": ("iOS", "iOS"), "tvos-simulator": ("tvOS", "tvOS"), "visionos-simulator": ("visionOS", "xrOS")}
     # Each device platform of the UI tests with the scheme of the runner.
@@ -115,6 +123,9 @@ class AppleUiTests:
         if platform in AppleUiTests.MACS and request.device is not None:
             raise UnsupportedTargetError(f'The UI tests of "{platform}" run on this Mac, so they take no "--device".')
         tests = UiTestFolder.tests(folder, AppleUiTests.RUNNER, AppleUiTests.LANGUAGE, AppleUiTests.PATTERN)
+        watch_tests = UiTestFolder.optional(folder, AppleUiTests.WATCH_RUNNER, AppleUiTests.PATTERN)
+        watch_classes = () if watch_tests is None else UiTestFolder.owned(watch_tests, AppleUiTests.SUFFIX, request.classes)
+        phone_classes = tuple(name for name in request.classes if name not in watch_classes)
 
         # The default architectures of the Mac and of its simulators hold only the processor of this Mac.
         product = build(None)
@@ -132,13 +143,69 @@ class AppleUiTests:
 
         if request.device_farm:
             return self.run_on_farm(product, runner, request.device_farm, UiTestFolder.farm_output(folder, "device-farm-ios"))
+        watch_app = WatchApp.embedded(product.path)
+        if watch_tests is not None and watch_app is None:
+            raise InvalidManifestError(
+                f'The app `{Repository.shown(folder)}` has UI tests of a watch app in `{Repository.shown(watch_tests)}`, while it embeds no watch app. Add the plugin whose "companionApp" brings the watch app, or remove the folder.'
+            )
         runs = {**dict.fromkeys(AppleUiTests.DEVICES, self.run_on_device), **dict.fromkeys(AppleUiTests.MACS, self.run_on_mac)}
         run = runs.get(platform, self.run_on_simulator)
-        name = run(product, platform, request.device, runner, output, request.classes)
-        if any(output.iterdir()):
-            self.context.terminal.info(f"The screenshots of the UI tests are in `{Repository.shown(output)}`.")
-        self.context.terminal.success(f'The UI tests passed on "{name}".')
-        return {"app": str(folder), "target": platform, "device": name, "screenshots": str(output)}
+        result: dict[str, object] = {"app": str(folder), "target": platform, "screenshots": str(output)}
+        if not request.classes or phone_classes:
+            name = run(product, platform, request.device, runner, output, phone_classes)
+            if any(output.iterdir()):
+                self.context.terminal.info(f"The screenshots of the UI tests are in `{Repository.shown(output)}`.")
+            self.context.terminal.success(f'The UI tests passed on "{name}".')
+            result["device"] = name
+        if watch_tests is None or watch_app is None or (request.classes and not watch_classes):
+            return result
+        if platform != AppleUiTests.WATCH_PHONE:
+            self.context.terminal.info(
+                f'The UI tests of the watch app in `{Repository.shown(watch_tests)}` run on the watch simulator paired with an iPhone simulator, so they run with "--target {AppleUiTests.WATCH_PHONE}".'
+            )
+            return result
+        watch = self.run_watch_on_simulator(product, watch_app, request.device, request.watch, watch_tests, watch_classes)
+        self.context.terminal.success(f'The UI tests of the watch app passed on "{watch}".')
+        return {**result, "watch": watch}
+
+    def run_watch_on_simulator(self, product: BuildProduct, watch_app: Path, device: str | None, requested: str | None, tests: Path, classes: Sequence[str]) -> str:
+        """Runs the UI tests of the watch app of a companion on the watch simulator that `--watch` names among the watch simulators paired with the iPhone simulator, or else the one of its active pair, with the iPhone app installed on the iPhone simulator, since the watch app talks to it, such as with a message that wakes it. The runner of watchOS builds with the tests of `ui-tests/watchos` and drives the watch app by its bundle identifier. The run keeps the results of a failure as the other runs do, uninstalls the apps and the runner, and shuts down the simulators that it booted."""
+        simulators = AppleSimulators(self.context)
+        phone = simulators.find("iOS", device, IosDevices.of(product.prepared.product.app))
+        watch = simulators.paired_watch(phone, requested)
+        if watch is None:
+            raise UnsupportedTargetError(
+                f'The iPhone simulator "{phone["name"]}" pairs with no watch simulator, on which the UI tests of the watch app run. Pair one in the Devices and Simulators window of Xcode.'
+            )
+        phone_identifier = plistlib.loads((product.path / "Info.plist").read_bytes())["CFBundleIdentifier"]
+        identifier = plistlib.loads((watch_app / "Info.plist").read_bytes())["CFBundleIdentifier"]
+        runner = Repository.ENGINE_BUILDS / f"{AppleUiTests.WATCH_TARGET}-ui-tests"
+        runner.mkdir(parents=True, exist_ok=True)
+        output = UiTestFolder.output(product.prepared.product.app.folder, AppleUiTests.WATCH_TARGET)
+        self.context.terminal.step(f"Generating the UI test runner of the watch app in `{Repository.shown(runner)}`")
+        AppleUiRunner.generate(self.context, runner, AppleUiTests.generation(self.context.environment, tests, runner, identifier, str(output)))
+        project = AppleUiRunner.simulator_project(runner, AppleUiTests.WATCH_SCHEME, watch["udid"])
+        self.context.terminal.step("Building the UI test runner of the watch app")
+        self.context.process.run(AppleUiRunner.command("build-for-testing", *project))
+
+        results = UiTestResults(runner, AppleUiTests.WATCH_TARGET, watch["name"], classes, datetime.datetime.now())
+        installed = ((phone, phone_identifier), (watch, identifier), (watch, AppleUiRunner.runner(identifier)))
+        try:
+            with simulators.use(phone, "iOS", results.folder), simulators.use(watch, AppleDevices.WATCH, results.folder):
+                simulators.install(phone, product.path)
+                simulators.install(watch, watch_app)
+                self.context.terminal.step(f'Running the UI tests of the watch app on the simulator "{watch["name"]}"')
+                try:
+                    UiTestRun(self.context, answer=results.record).run(AppleUiRunner.command("test-without-building", *project, classes, results.bundle), self.context.environment)
+                finally:
+                    for simulator, installed_identifier in installed:
+                        left = f'The app "{installed_identifier}" stays installed on the simulator "{simulator["name"]}". Uninstall it with "xcrun simctl uninstall {simulator["udid"]} {installed_identifier}".'
+                        self.context.process.settle(["xcrun", "simctl", "uninstall", simulator["udid"], installed_identifier], seconds=AppleUiTests.ANSWER_SECONDS, left=left)
+        except BuildError as error:
+            results.keep(error, self.context.terminal)
+            raise
+        results.discard()
+        return str(watch["name"])
 
     def run_on_simulator(self, product: BuildProduct, platform: str, device: str | None, runner: Path, output: Path, classes: Sequence[str]) -> str:
         """Runs the tests on a simulator, which keeps the results of a failed run with the diagnostics of the simulator and a sample of the app at each failure. The runner builds for the simulator before the simulator boots, since a build needs no running simulator, so the simulator boots on a Mac that no longer compiles and the app installs as soon as the simulator is ready, instead of the simulator running for minutes while the runner builds, during which a runner of CI shut it down."""

@@ -22,10 +22,7 @@ class AppRunCommand(Command):
         Arguments.add_product(parser)
         Arguments.add_previous_release(parser)
         Arguments.add_device(parser)
-        parser.add_argument(
-            "--watch",
-            help='The identifier of the watch that the watch app of a companion installs on, which "haylen devices" lists. The watch paired with the device otherwise, or on Android the only watch that adb reaches.',
-        )
+        Arguments.add_watch(parser)
         ServerArguments.add_address(parser)
         ServerArguments.add_debugger(parser)
         ServerArguments.add_open(parser)

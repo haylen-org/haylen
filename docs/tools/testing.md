@@ -807,6 +807,26 @@ The class `HaylenUiTestCase` starts the app again for each test, with the launch
 | `turnDevice(rotation)` | Turns the emulator until the display takes the rotation, a quarter turn from `0` to `3` from the natural orientation of the device, and skips the test with the reason on a physical device. |
 | `saveScreenshot(name)` | Saves a picture of the window of the app, never the whole screen, in `ui-tests/android` of the build folder of the app. |
 
+### Watches
+
+The watch app of a [companion](distribution.md#companion-apps) runs without the engine, so its tests drive it as any app of its system, in a folder of its own next to the tests of the phone. They run after the tests of the phone in the same run, with the app of the phone installed, since a watch app talks to the app of its phone, such as with a message that wakes it. The option `--ui-test` sends a class to the runner whose folder holds the file of the class, so a run of the classes of the watch alone installs the app of the phone without running its tests, and the option `--watch` names the watch.
+
+- **watchOS.** XCUITest cases in Swift in `ui-tests/watchos`, which derive from `XCTestCase` and drive the watch app by its bundle identifier, the identifier of the app followed by `.watchkitapp`, since watchOS has none of the gestures and the system UI of `HaylenUiTestCase`. The runner of watchOS of `engine/tests/devices/apple/project.yml` drives them on the watch simulator paired with the iPhone simulator of `--target ios-simulator`, the one of its active pair, which the Devices and Simulators window of Xcode pairs.
+- **Wear OS.** UI Automator tests in Kotlin in `ui-tests/wearos`, which build into a runner of their own and instrument the Wear OS app on the watch, since it takes the application id of the app. They run on the only Wear OS watch that adb reaches besides the phone, such as the Wear OS emulator that the Device Manager of Android Studio paired with the phone emulator.
+
+```swift
+import XCTest
+
+final class WatchMessageTests: XCTestCase {
+    func testTheReplyComesFromTheAppOfThePhone() {
+        let watch = XCUIApplication(bundleIdentifier: "com.haylen.app.tests.watchkitapp")
+        watch.launch()
+        watch.buttons["Ask the phone"].tap()
+        XCTAssertTrue(watch.staticTexts["Lua answered"].waitForExistence(timeout: 30))
+    }
+}
+```
+
 ### Windows
 
 The command `haylen app test <app> --target windows` runs on a Windows machine and takes these steps:

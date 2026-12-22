@@ -15,6 +15,7 @@ from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.host import Host
 from haylen.core.process import Process
+from haylen.core.repository import Repository
 from haylen.core.terminal import Terminal
 from haylen.model.configuration import Configuration
 from haylen.model.product_request import ProductRequest
@@ -25,6 +26,7 @@ from haylen.platforms.apple.apple_ui_tests import AppleUiTests
 from haylen.platforms.apple.mac_keyboard import MacKeyboard
 from haylen.platforms.apple.ui_test_results import UiTestResults
 from haylen.platforms.apple.unified_log import UnifiedLog
+from haylen.toolchains.xcodegen import XcodeGen
 from tests.support.phone_simulator import PhoneSimulator
 from tests.support.recorded_commands import RecordedCommands
 
@@ -212,7 +214,7 @@ class AppleUiTestsTest:
 
     def test_the_runner_builds_for_ios_tvos_visionos_and_the_mac_with_the_tests_of_the_app(self):
         spec = (AppleUiRunner.PROJECT / "project.yml").read_text(encoding="utf-8")
-        for scheme in (*(scheme for scheme, _ in AppleUiTests.PLATFORMS.values()), AppleUiTests.MAC_SCHEME):
+        for scheme in (*(scheme for scheme, _ in AppleUiTests.PLATFORMS.values()), AppleUiTests.MAC_SCHEME, AppleUiTests.WATCH_SCHEME):
             assert f"  {scheme}:\n    type: bundle.ui-testing" in spec
         assert "HaylenUIAppPath: ${HAYLEN_UI_APP_PATH}" in spec
         assert AppleUiTests.mac_destination().startswith("platform=macOS,arch=")
@@ -270,3 +272,40 @@ class AppleUiTestsTest:
             tests.run(UiTestRequest(product, "PHONE", (), ()), AppleUiTestsTest.unbuilt)
         with pytest.raises(InvalidManifestError, match=re.escape('has no UI tests for "apple". Write them in Swift')):
             tests.run(UiTestRequest(product, None, (), ()), AppleUiTestsTest.unbuilt)
+
+    @staticmethod
+    def paired(command: list) -> str:
+        """Answers the lists of simctl for an iPhone simulator and the watch simulator of its active pair, both booted."""
+        if command[:4] == ["xcrun", "simctl", "list", "pairs"]:
+            pair = {"watch": {"udid": "WATCH", "name": "Apple Watch Series 11", "state": "Booted"}, "phone": {"udid": "PHONE"}, "state": "(active, connected)"}
+            return json.dumps({"pairs": {"P": pair}})
+        phone = {"udid": "PHONE", "name": "iPhone 18 Pro", "state": "Booted", "deviceTypeIdentifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro"}
+        watch = {"udid": "WATCH", "name": "Apple Watch Series 11", "state": "Booted"}
+        return json.dumps({"devices": {"com.apple.CoreSimulator.SimRuntime.iOS-27-2": [phone], "com.apple.CoreSimulator.SimRuntime.watchOS-27-2": [watch]}})
+
+    def test_the_watch_app_of_a_companion_runs_its_tests_on_the_watch_simulator_paired_with_the_iphone_simulator(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(Repository, "ENGINE_BUILDS", tmp_path / "engine")
+        monkeypatch.setattr(Repository, "APPS", tmp_path / "apps")
+        monkeypatch.setattr(XcodeGen, "path", staticmethod(lambda context: Path("/tools/xcodegen")))
+        recorded = RecordedCommands(tmp_path, answer=AppleUiTestsTest.paired)
+        monkeypatch.setattr(UiTestRun, "run", functools.partialmethod(AppleUiTestsTest.record_tests, recorded))
+        monkeypatch.setattr(recorded.context.process, "attempt", functools.partial(AppleUiTestsTest.record_tool, recorded))
+        app = tmp_path / "Tests.app"
+        watch_app = app / "Watch" / "Tests Watch.app"
+        watch_app.mkdir(parents=True)
+        (app / "Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": "com.haylen.app.tests"}))
+        (watch_app / "Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": "com.haylen.app.tests.watchkitapp"}))
+        manifest = types.SimpleNamespace(platforms={}, folder=tmp_path / "app")
+        product = types.SimpleNamespace(path=app, prepared=types.SimpleNamespace(product=types.SimpleNamespace(app=manifest)))
+
+        watch = AppleUiTests(recorded.context).run_watch_on_simulator(product, watch_app, None, None, tmp_path / "ui-tests" / "watchos", ["WatchMessageTests"])
+
+        assert watch == "Apple Watch Series 11"
+        build = next(command for command in recorded.commands if command[:2] == ["xcodebuild", "build-for-testing"])
+        assert build[build.index("-scheme") + 1 : build.index("-destination") + 2] == ["watchOS", "-destination", "id=WATCH"]
+        installs = [command[3:] for command in recorded.commands if command[2:3] == ["install"]]
+        assert installs == [["PHONE", str(app)], ["WATCH", str(watch_app)]]
+        tests = next(command for command in recorded.commands if command[:2] == ["xcodebuild", "test-without-building"])
+        assert "-only-testing:watchOS/WatchMessageTests" in tests
+        uninstalled = [command[3:] for command in recorded.commands if command[2:3] == ["uninstall"]]
+        assert uninstalled == [["PHONE", "com.haylen.app.tests"], ["WATCH", "com.haylen.app.tests.watchkitapp"], ["WATCH", "com.haylen.app.tests.watchkitapp.uitests.xctrunner"]]

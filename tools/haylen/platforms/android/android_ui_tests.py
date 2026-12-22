@@ -7,6 +7,8 @@ from typing import ClassVar
 
 from haylen.core.errors.build_error import BuildError
 from haylen.core.errors.haylen_error import HaylenError
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.repository import Repository
 from haylen.core.terminal import Terminal
 from haylen.core.tooling_context import ToolingContext
@@ -16,19 +18,23 @@ from haylen.model.ui_test_request import UiTestRequest
 from haylen.pipeline.device_farm_ui_tests import DeviceFarmUiTests
 from haylen.pipeline.ui_test_folder import UiTestFolder
 from haylen.pipeline.ui_test_run import UiTestRun
+from haylen.platforms.android.android_companion import AndroidCompanion
 from haylen.toolchains.android_debug_bridge import AndroidDebugBridge
 from haylen.toolchains.android_sdk import AndroidSdk
 from haylen.toolchains.gradle import Gradle
 
 
 class AndroidUiTests:
-    """Runs the UI tests of an app on an Android device or emulator, or on the phones of Device Farm: the app builds for the ABI of the device through the build that the pipeline hands the backend, and the runner of `engine/tests/devices/android` builds with the Kotlin tests of the folder `ui-tests/android` of the app into a test APK that instruments itself. Its instrumentation drives the installed app through UI Automator, the dialogs, the notifications, the home screen, the recent apps and the back button of the system included. A test that turns the device asks the run in a status of its report, and the run turns the emulator by its accelerometer through the console of the emulator, which an app that follows the sensor obeys, and gives the accelerometer back its reading after the run. The run fails on a failed test, copies back the screenshots of the tests, uninstalls the app and the runner, and shuts down an emulator that it started."""
+    """Runs the UI tests of an app on an Android device or emulator, or on the phones of Device Farm: the app builds for the ABI of the device through the build that the pipeline hands the backend, and the runner of `engine/tests/devices/android` builds with the Kotlin tests of the folder `ui-tests/android` of the app into a test APK that instruments itself. Its instrumentation drives the installed app through UI Automator, the dialogs, the notifications, the home screen, the recent apps and the back button of the system included. A test that turns the device asks the run in a status of its report, and the run turns the emulator by its accelerometer through the console of the emulator, which an app that follows the sensor obeys, and gives the accelerometer back its reading after the run. The run fails on a failed test, copies back the screenshots of the tests, uninstalls the app and the runner, and shuts down an emulator that it started. The tests of `ui-tests/wearos` drive the Wear OS app of a companion on the watch after the tests of the phone, and the classes that a run names go to the runner whose folder holds the file of each class."""
 
     PROJECT = Repository.ENGINE / "tests" / "devices" / "android"
     # The folder of the tests of the runner inside the folder of the UI tests of an app, with their language and their files.
     RUNNER = "android"
     LANGUAGE = "Kotlin"
     PATTERN = "*.kt"
+    SUFFIX = ".kt"
+    # The folder of the tests of the Wear OS app of a companion, which the runner drives on the watch after the tests of the phone.
+    WATCH_RUNNER = "wearos"
     # The test APK of the runner instruments itself, so the device holds only the app and that APK, which takes the identifier of the app with ".test", as Android names the tests of an app, so the runners of two apps never replace each other on a device.
     RUNNER_SUFFIX = ".test"
     INSTRUMENTATION_RUNNER = "androidx.test.runner.AndroidJUnitRunner"
@@ -85,9 +91,9 @@ class AndroidUiTests:
         command: list[object] = [Gradle.path(self.context), "-p", AndroidUiTests.PROJECT, *tasks, f"--max-workers={self.context.jobs}", "--project-cache-dir", builds / "gradle-cache"]
         return [*command, f"-PhaylenUiTests={tests}", f"-PhaylenUiApp={identifier}", f"-PhaylenBuildDirectory={builds}"]
 
-    def build_runner(self, tests: Path, identifier: str) -> Path:
-        """Builds the test APK of the runner with the Kotlin tests of the app, which drives the app of the identifier, and returns it."""
-        builds = Repository.ENGINE_BUILDS / "android-ui-tests"
+    def build_runner(self, tests: Path, identifier: str, name: str = RUNNER) -> Path:
+        """Builds the test APK of the runner with the Kotlin tests of the folder of a runner of the app, which drives the app of the identifier, into a build folder of the runner, and returns it."""
+        builds = Repository.ENGINE_BUILDS / f"{name}-ui-tests"
         self.context.terminal.step(f"Building the UI test runner in `{Repository.shown(builds)}`")
         self.context.process.run(self.gradle(tests, identifier, builds), env=self.context.environment)
         return builds / "runner" / "outputs" / "apk" / "debug" / "runner-debug.apk"
@@ -96,6 +102,9 @@ class AndroidUiTests:
         """Runs the UI tests on the device that the request names, the only one connected or an emulator that the run starts, or on the phones of Device Farm that it names, which run the 64-bit ARM ABI."""
         folder = request.product.app_folder
         tests = UiTestFolder.tests(folder, AndroidUiTests.RUNNER, AndroidUiTests.LANGUAGE, AndroidUiTests.PATTERN)
+        watch_tests = UiTestFolder.optional(folder, AndroidUiTests.WATCH_RUNNER, AndroidUiTests.PATTERN)
+        watch_classes = () if watch_tests is None else UiTestFolder.owned(watch_tests, AndroidUiTests.SUFFIX, request.classes)
+        phone_classes = tuple(name for name in request.classes if name not in watch_classes)
         if request.device_farm:
             product = build((AndroidUiTests.FARM_ABI,))
             runner = self.build_runner(tests, product.prepared.product.app.identifier)
@@ -104,33 +113,79 @@ class AndroidUiTests:
         device = AndroidTestDevice(self.context, self.sdk, request.device)
         product = build((device.abi(),))
         identifier = product.prepared.product.app.identifier
-        runner = self.build_runner(tests, identifier)
+        companion = AndroidCompanion.of(product.prepared.product)
+        if watch_tests is not None and companion is None:
+            raise InvalidManifestError(
+                f'The app `{Repository.shown(folder)}` has UI tests of a Wear OS app in `{Repository.shown(watch_tests)}`, while its build for phones carries no Wear OS app. Add the plugin whose "companionApp" brings it, or remove the folder.'
+            )
+        phone = not request.classes or bool(phone_classes)
+        runner = self.build_runner(tests, identifier) if phone else None
         output = UiTestFolder.output(folder, AndroidUiTests.RUNNER)
+        result: dict[str, object] = {"app": str(folder), "target": request.product.target, "screenshots": str(output)}
         with device as serial:
             name = self.bridge.name(serial)
-            self.context.terminal.step(f'Installing the app and the UI test runner on "{name}"')
-            self.context.process.run(self.bridge.command(serial, "install", "-r", product.path))
-            self.bridge.install_test_app(serial, AndroidUiTests.runner(identifier), runner)
-            self.context.terminal.step(f'Running the UI tests on "{name}"')
-            kept = {setting: self.setting(serial, setting) for setting in AndroidUiTests.SETTINGS}
-            for setting, value in AndroidUiTests.SETTINGS.items():
-                self.context.process.run(self.bridge.command(serial, "shell", "settings", "put", "secure", setting, value))
-            try:
-                self.instrument_on(serial, identifier, request.classes)
-            except BuildError:
-                self.keep_log(serial, output)
-                raise
-            finally:
-                for setting, value in kept.items():
-                    self.restore_setting(serial, setting, value)
-                self.restore_acceleration(serial)
-                self.copy_results(serial, identifier, output)
-                for package in (identifier, AndroidUiTests.runner(identifier)):
-                    self.bridge.uninstall(serial, package)
-        if any(output.iterdir()):
-            self.context.terminal.info(f"The screenshots of the UI tests are in `{Repository.shown(output)}`.")
-        self.context.terminal.success(f'The UI tests passed on "{name}".')
-        return {"app": str(folder), "target": request.product.target, "device": name, "screenshots": str(output)}
+            if runner is not None:
+                self.run_on(serial, name, product, runner, output, phone_classes)
+                if any(output.iterdir()):
+                    self.context.terminal.info(f"The screenshots of the UI tests are in `{Repository.shown(output)}`.")
+                self.context.terminal.success(f'The UI tests passed on "{name}".')
+                result["device"] = name
+            if watch_tests is not None and (not request.classes or watch_classes):
+                watch = self.run_on_watch(serial, product, watch_tests, watch_classes, request.watch)
+                self.context.terminal.success(f'The UI tests of the Wear OS app passed on "{watch}".')
+                result["watch"] = watch
+        return result
+
+    def run_on(self, serial: str, name: str, product: BuildProduct, runner: Path, output: Path, classes: Sequence[str]) -> None:
+        """Runs the tests of the runner of the phone on a device with the settings that the tests need, which it gives back afterwards, and uninstalls the app and the runner."""
+        identifier = product.prepared.product.app.identifier
+        self.context.terminal.step(f'Installing the app and the UI test runner on "{name}"')
+        self.context.process.run(self.bridge.command(serial, "install", "-r", product.path))
+        self.bridge.install_test_app(serial, AndroidUiTests.runner(identifier), runner)
+        self.context.terminal.step(f'Running the UI tests on "{name}"')
+        kept = {setting: self.setting(serial, setting) for setting in AndroidUiTests.SETTINGS}
+        for setting, value in AndroidUiTests.SETTINGS.items():
+            self.context.process.run(self.bridge.command(serial, "shell", "settings", "put", "secure", setting, value))
+        try:
+            self.instrument_on(serial, identifier, classes)
+        except BuildError:
+            self.keep_log(serial, output)
+            raise
+        finally:
+            for setting, value in kept.items():
+                self.restore_setting(serial, setting, value)
+            self.restore_acceleration(serial)
+            self.copy_results(serial, identifier, output)
+            for package in (identifier, AndroidUiTests.runner(identifier)):
+                self.bridge.uninstall(serial, package)
+
+    def run_on_watch(self, phone: str, product: BuildProduct, tests: Path, classes: Sequence[str], requested: str | None) -> str:
+        """Runs the tests of `ui-tests/wearos` on the Wear OS watch that `AndroidDebugBridge.watch` finds, with the app installed on the phone, since the Wear OS app talks to it, such as with a message that wakes it. The Wear OS app takes the application id of the app, so the runner, which builds with the tests of the watch, instruments it on the watch as the runner of the phone instruments the app. The run uninstalls the apps and the runner."""
+        watch = self.bridge.watch(phone, requested)
+        if watch is None:
+            raise UnsupportedTargetError(
+                f"Adb reaches no Wear OS watch, on which the UI tests of `{Repository.shown(tests)}` run. Start the watch emulator paired with the phone, or connect the watch, and run the tests again."
+            )
+        resolved = product.prepared.product
+        identifier = resolved.app.identifier
+        runner = self.build_runner(tests, identifier, AndroidUiTests.WATCH_RUNNER)
+        output = UiTestFolder.output(resolved.app.folder, AndroidUiTests.WATCH_RUNNER)
+        name = self.bridge.name(watch)
+        self.context.terminal.step(f'Installing the app on the phone and the Wear OS app and its UI test runner on "{name}"')
+        self.context.process.run(self.bridge.command(phone, "install", "-r", product.path))
+        self.context.process.run(self.bridge.command(watch, "install", "-r", AndroidCompanion.apk(product.prepared.folders.products, identifier)))
+        self.bridge.install_test_app(watch, AndroidUiTests.runner(identifier), runner)
+        self.context.terminal.step(f'Running the UI tests of the Wear OS app on "{name}"')
+        try:
+            self.instrument_on(watch, identifier, classes)
+        except BuildError:
+            self.keep_log(watch, output)
+            raise
+        finally:
+            self.copy_results(watch, identifier, output)
+            for serial, package in ((watch, identifier), (watch, AndroidUiTests.runner(identifier)), (phone, identifier)):
+                self.bridge.uninstall(serial, package)
+        return name
 
     def setting(self, serial: str, name: str) -> str | None:
         """The value of a secure setting of the device, or None when the device has none."""

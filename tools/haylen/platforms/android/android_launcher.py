@@ -165,27 +165,17 @@ class AndroidLauncher:
         self.context.process.run(self.bridge.command(serial, "install", "-r", product.path))
 
     def install_companion(self, product: BuildProduct, phone: str, requested: str | None) -> None:
-        """Installs the Wear OS app of a companion on the watch that `--watch` names, or else on the only watch that adb reaches besides the phone, since adb does not report which watch the phone pairs with. A run that reaches no watch leaves the watch app out with a note."""
+        """Installs the Wear OS app of a companion on the watch that `AndroidDebugBridge.watch` finds. A run that reaches no watch leaves the watch app out with a note."""
         resolved = product.prepared.product
         companion = AndroidCompanion.of(resolved)
         if companion is None:
             return
-        watches = [serial for serial in self.bridge.devices() if serial != phone and self.bridge.is_watch(serial)]
-        if requested and requested not in watches:
-            raise UnsupportedTargetError(
-                f'The device "{requested}" is no Wear OS watch that adb reaches. Start the watch or its emulator, or name another one with "--watch". {UnsupportedTargetError.DEVICES_HINT}'
-            )
-        if not requested and len(watches) > 1:
-            names = ", ".join(f'"{watch}"' for watch in watches)
-            raise UnsupportedTargetError(
-                f'Name the watch of the Wear OS app "{companion.name}" with "--watch", because adb reaches {len(watches)} watches: {names}. {UnsupportedTargetError.DEVICES_HINT}'
-            )
-        if not requested and not watches:
+        watch = self.bridge.watch(phone, requested)
+        if watch is None:
             self.context.terminal.info(
                 f'Adb reaches no Wear OS watch, so the watch app "{companion.name}" stays out. Start the watch emulator paired with the phone, or connect the watch, and run the app again.'
             )
             return
-        watch = requested or watches[0]
         self.context.terminal.step(f'Installing the watch app "{companion.name}" on "{self.bridge.name(watch)}"')
         self.context.process.run(self.bridge.command(watch, "install", "-r", AndroidCompanion.apk(product.prepared.folders.products, resolved.app.identifier)))
 

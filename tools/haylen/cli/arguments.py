@@ -54,6 +54,13 @@ class Arguments:
         parser.add_argument("--device", help='The identifier of the simulator, emulator or device, which "haylen devices" lists. The default device of the target otherwise.')
 
     @staticmethod
+    def add_watch(parser: argparse.ArgumentParser) -> None:
+        parser.add_argument(
+            "--watch",
+            help='The identifier of the watch of the watch app of a companion, which "haylen devices" lists. The watch paired with the device otherwise, or on Android the only watch that adb reaches.',
+        )
+
+    @staticmethod
     def add_device_farm(parser: argparse.ArgumentParser, subject: str, targets: str) -> None:
         """Adds the devices of AWS Device Farm that a command runs what it names on, instead of a device of this machine."""
         parser.add_argument(

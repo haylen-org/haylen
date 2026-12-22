@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from pathlib import Path
 
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
@@ -20,6 +21,17 @@ class UiTestFolder:
                 f'The app `{Repository.shown(app_folder)}` has no UI tests for "{runner}". Write them in {language} in `{Repository.shown(tests)}`, as the guide of testing describes for "haylen app test".'
             )
         return tests
+
+    @staticmethod
+    def optional(app_folder: Path, runner: str, pattern: str) -> Path | None:
+        """The folder of the tests of a runner that an app may leave out, such as the tests of the watch app of a companion, or None when it holds no test."""
+        tests = app_folder / UiTestFolder.FOLDER / runner
+        return tests if any(tests.glob(pattern)) else None
+
+    @staticmethod
+    def owned(tests: Path, suffix: str, classes: Sequence[str]) -> tuple[str, ...]:
+        """The classes of a run that a folder of tests holds, by the file named after each class, where the part of a name before a slash is the class of one test."""
+        return tuple(name for name in classes if (tests / f"{name.split('/')[0]}{suffix}").is_file())
 
     @staticmethod
     def output(app_folder: Path, name: str) -> Path:

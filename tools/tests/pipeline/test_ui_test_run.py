@@ -71,6 +71,6 @@ class UiTestRunTest:
     def test_every_scheme_runs_its_tests_without_a_debugger(self):
         spec = (Repository.ENGINE / "tests" / "devices" / "apple" / "project.yml").read_text(encoding="utf-8")
         schemes = spec.split("\nschemes:\n")[1]
-        assert re.findall(r"^  (\w+):$", schemes, re.MULTILINE) == ["iOS", "tvOS", "visionOS", "macOS"]
-        assert schemes.count("debugEnabled: false") == 4
+        assert re.findall(r"^  (\w+):$", schemes, re.MULTILINE) == ["iOS", "tvOS", "visionOS", "watchOS", "macOS"]
+        assert schemes.count("debugEnabled: false") == 5
         assert "testTargets" not in spec

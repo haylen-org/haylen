@@ -123,7 +123,7 @@ class AndroidCompanionTest:
         assert installed == [["-s", "emulator-5556", "install", "-r", apk]]
 
         monkeypatch.setattr(fixture.context.process, "capture", functools.partial(AndroidCompanionTest.adb, ("emulator-5556", "emulator-5558")))
-        with pytest.raises(UnsupportedTargetError, match=r'Name the watch of the Wear OS app "Watch" with "--watch", because adb reaches 2 watches: "emulator-5556", "emulator-5558".'):
+        with pytest.raises(UnsupportedTargetError, match=r'Name the watch of the companion with "--watch", because adb reaches 2 watches: "emulator-5556", "emulator-5558".'):
             launcher.install_companion(product, "emulator-5554", None)
         launcher.install_companion(product, "emulator-5554", "emulator-5558")
         assert installed[-1] == ["-s", "emulator-5558", "install", "-r", apk]

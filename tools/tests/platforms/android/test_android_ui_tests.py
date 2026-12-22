@@ -4,12 +4,14 @@ import re
 import sys
 import tarfile
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from haylen.core.clock import Clock
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.process import Process
+from haylen.core.repository import Repository
 from haylen.core.terminal import Terminal
 from haylen.core.tooling_context import ToolingContext
 from haylen.model.configuration import Configuration
@@ -20,7 +22,7 @@ from tests.support.recorded_commands import RecordedCommands
 
 
 class AndroidUiTestsTest:
-    """The Android runner runs its instrumentation against the app, the classes that the run names alone, under a package that names the app, turns the emulator when a test asks, copies the screenshots from the files of the current user of the device, gives every setting it changed its value back, and stops before anything builds when the app has no Kotlin tests."""
+    """The Android runner runs its instrumentation against the app, the classes that the run names alone, under a package that names the app, turns the emulator when a test asks, copies the screenshots from the files of the current user of the device, gives every setting it changed its value back, stops before anything builds when the app has no Kotlin tests, and runs the tests of the Wear OS app of a companion on the watch."""
 
     def test_the_android_runner_builds_with_the_tests_and_the_identifier_of_the_app_and_instruments_itself(self, tmp_path):
         recorded = RecordedCommands(tmp_path)
@@ -135,3 +137,44 @@ class AndroidUiTestsTest:
         tests = AndroidUiTests(RecordedCommands(tmp_path).context)
         with pytest.raises(InvalidManifestError, match=re.escape('has no UI tests for "android". Write them in Kotlin')):
             tests.run(UiTestRequest(product, None, (), ()), lambda architectures: pytest.fail("The run built the app before it found its tests."))
+
+    @staticmethod
+    def watch_adb(command: list) -> str:
+        """Answers adb for a phone emulator and a watch emulator, both ready."""
+        if command[-1] == "devices":
+            return "List of devices attached\nemulator-5554\tdevice\nemulator-5556\tdevice\n"
+        if command[-1] == "ro.build.characteristics":
+            return "nosdcard,watch\n" if command[2] == "emulator-5556" else "emulator\n"
+        if command[-2:] == ["avd", "name"]:
+            return "Wear_Round\nOK\n"
+        return ""
+
+    def test_the_wear_os_app_of_a_companion_runs_its_tests_on_the_watch_with_the_app_on_the_phone(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(Repository, "APPS", tmp_path / "apps")
+        (tmp_path / "sdk" / "platform-tools").mkdir(parents=True)
+        recorded = RecordedCommands(tmp_path, {"ANDROID_HOME": str(tmp_path / "sdk")}, AndroidUiTestsTest.watch_adb)
+        tests = AndroidUiTests(recorded.context)
+        built: list[tuple[Path, str, str]] = []
+        instrumented: list[tuple[str, str, tuple[str, ...]]] = []
+        monkeypatch.setattr(tests, "build_runner", lambda folder, identifier, name: built.append((folder, identifier, name)) or tmp_path / "runner.apk")
+        monkeypatch.setattr(tests, "instrument_on", lambda serial, identifier, classes: instrumented.append((serial, identifier, tuple(classes))))
+        monkeypatch.setattr(tests, "copy_results", lambda serial, identifier, output: None)
+        monkeypatch.setattr(tests.bridge, "install_test_app", lambda serial, package, apk: recorded.run(["install-test", serial, package]))
+        monkeypatch.setattr(tests.bridge, "uninstall", lambda serial, package: recorded.run(["uninstall", serial, package]))
+        app = SimpleNamespace(identifier="com.haylen.app.notes", folder=tmp_path / "notes")
+        products = tmp_path / "products"
+        product = SimpleNamespace(path=products / "app.apk", prepared=SimpleNamespace(product=SimpleNamespace(app=app), folders=SimpleNamespace(products=products)))
+
+        watch = tests.run_on_watch("emulator-5554", product, tmp_path / "notes" / "ui-tests" / "wearos", ("WatchMessageTests",), None)
+
+        assert watch == "Wear_Round"
+        assert built == [(tmp_path / "notes" / "ui-tests" / "wearos", "com.haylen.app.notes", "wearos")]
+        assert instrumented == [("emulator-5556", "com.haylen.app.notes", ("WatchMessageTests",))]
+        installs = [command[1:] if command[0] == "install-test" else command[2:] for command in recorded.commands if "install" in command or command[0] == "install-test"]
+        assert installs == [
+            ["emulator-5554", "install", "-r", str(products / "app.apk")],
+            ["emulator-5556", "install", "-r", str(products / "com.haylen.app.notes-companion.apk")],
+            ["emulator-5556", "com.haylen.app.notes.test"],
+        ]
+        uninstalled = [command[1:] for command in recorded.commands if command[0] == "uninstall"]
+        assert uninstalled == [["emulator-5556", "com.haylen.app.notes"], ["emulator-5556", "com.haylen.app.notes.test"], ["emulator-5554", "com.haylen.app.notes"]]

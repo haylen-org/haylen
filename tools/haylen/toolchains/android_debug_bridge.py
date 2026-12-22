@@ -76,6 +76,20 @@ class AndroidDebugBridge:
         """Whether a device runs Wear OS, whose build characteristics hold `watch`."""
         return AndroidDebugBridge.WATCH in self.property(serial, "ro.build.characteristics").split(",")
 
+    def watch(self, phone: str, requested: str | None) -> str | None:
+        """The Wear OS watch of the companion of an app on a phone: the one that `--watch` names, or else the only watch that adb reaches besides the phone, since adb does not report which watch a phone pairs with, or None when it reaches none."""
+        watches = [serial for serial in self.devices() if serial != phone and self.is_watch(serial)]
+        if requested and requested not in watches:
+            raise UnsupportedTargetError(
+                f'The device "{requested}" is no Wear OS watch that adb reaches. Start the watch or its emulator, or name another one with "--watch". {UnsupportedTargetError.DEVICES_HINT}'
+            )
+        if requested:
+            return requested
+        if len(watches) > 1:
+            names = ", ".join(f'"{watch}"' for watch in watches)
+            raise UnsupportedTargetError(f'Name the watch of the companion with "--watch", because adb reaches {len(watches)} watches: {names}. {UnsupportedTargetError.DEVICES_HINT}')
+        return watches[0] if watches else None
+
     def abi(self, serial: str) -> str:
         """The ABI that a device runs, which must be one that the engine builds for."""
         abi = self.property(serial, "ro.product.cpu.abi")

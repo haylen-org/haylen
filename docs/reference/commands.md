@@ -113,7 +113,7 @@ Result, once the app ends: `product` and `verification`, as for `app build`.
 ### app test
 
 ```sh
-haylen app test [app] --target <name> [--config] [--engine-config] [--architecture] [--profile <name>] [--device <identifier>] [--ui-test <class>] [--device-farm <devices>]
+haylen app test [app] --target <name> [--config] [--engine-config] [--architecture] [--profile <name>] [--device <identifier>] [--watch <identifier>] [--ui-test <class>] [--device-farm <devices>]
 ```
 
 Checks that the backend of the target runs UI tests, then builds the SDK that the target lacks, as for `app prepare`, prepares, builds and verifies the app for the device that the tests run on, unless `--architecture` names the architectures, and runs the UI tests of the app through the backend of the target. The [testing guide](../tools/testing.md#the-ui-tests) explains each runner.
@@ -121,17 +121,20 @@ Checks that the backend of the target runs UI tests, then builds the SDK that th
 | Target | Tests |
 | --- | --- |
 | `ios-simulator`, `tvos-simulator`, `visionos-simulator`, `ios`, `tvos`, `visionos` | The Swift tests of `ui-tests/apple` on the simulator or device of `--device`. |
+| `ios-simulator` with a [companion](../tools/distribution.md#companion-apps) | Then the Swift tests of `ui-tests/watchos` on the watch simulator paired with the iPhone simulator, which drive the watch app. |
 | `macos`, `catalyst` | The Swift tests of `ui-tests/apple` on this Mac, which takes no `--device`. |
 | `android` | The Kotlin tests of `ui-tests/android` on the device of `--device`, the only one connected or an emulator that the command starts. |
+| `android` with a [companion](../tools/distribution.md#companion-apps) | Then the Kotlin tests of `ui-tests/wearos` on the Wear OS watch of `--watch`, or the only one that adb reaches, which drive the Wear OS app. |
 | `windows` | The Python tests of `ui-tests/windows` on this Windows machine, which takes no `--device`. |
 
 | Option | Meaning |
 | --- | --- |
 | `--device` | The simulator, emulator or device, by an identifier that `haylen devices` lists. The default device of the target otherwise. |
-| `--ui-test` | A class of the UI tests to run alone, such as `CameraTests`, which repeats, so a device runs only the tests that need its hardware. Every class runs by default. |
+| `--watch` | The watch of the tests of the watch app of a companion, by an identifier that `haylen devices` lists. The watch paired with the iPhone simulator otherwise, or on Android the only Wear OS watch that adb reaches. |
+| `--ui-test` | A class of the UI tests to run alone, such as `CameraTests`, which repeats, so a device runs only the tests that need its hardware. A class whose file is in the folder of the tests of the watch runs there. Every class runs by default. |
 | `--device-farm` | Runs the UI tests on the phones of AWS Device Farm that this list names, separated by commas, with `--target android` or `ios`, instead of a device of this machine. It takes neither `--device` nor `--ui-test`. |
 
-Result: `app`, `target`, `device` and `screenshots`, the folder of the screenshots of the tests.
+Result: `app`, `target`, `device`, `screenshots`, the folder of the screenshots of the tests, and `watch`, the watch that the tests of the watch app ran on, when they ran. A run whose classes are all tests of the watch has no `device`.
 
 ### app check
 
