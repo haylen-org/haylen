@@ -31,6 +31,7 @@ struct HardwareBuffers::Functions {
     PFNEGLWAITSYNCKHRPROC waitSync = nullptr;
     PFNEGLDUPNATIVEFENCEFDANDROIDPROC dupNativeFence = nullptr;
     PFNGLEGLIMAGETARGETRENDERBUFFERSTORAGEOESPROC imageTargetRenderbuffer = nullptr;
+    PFNGLEGLIMAGETARGETTEXTURE2DOESPROC imageTargetTexture = nullptr;
 
     // The functions of the display of the current context, or none when the display or the context lacks one of the extensions.
     [[nodiscard]] static std::unique_ptr<Functions> load(Context& owner) {
@@ -60,8 +61,9 @@ struct HardwareBuffers::Functions {
         loaded->waitSync = reinterpret_cast<PFNEGLWAITSYNCKHRPROC>(eglGetProcAddress("eglWaitSyncKHR"));
         loaded->dupNativeFence = reinterpret_cast<PFNEGLDUPNATIVEFENCEFDANDROIDPROC>(eglGetProcAddress("eglDupNativeFenceFDANDROID"));
         loaded->imageTargetRenderbuffer = reinterpret_cast<PFNGLEGLIMAGETARGETRENDERBUFFERSTORAGEOESPROC>(eglGetProcAddress("glEGLImageTargetRenderbufferStorageOES"));
+        loaded->imageTargetTexture = reinterpret_cast<PFNGLEGLIMAGETARGETTEXTURE2DOESPROC>(eglGetProcAddress("glEGLImageTargetTexture2DOES"));
 
-        const bool complete = loaded->getNativeClientBuffer != nullptr && loaded->createImage != nullptr && loaded->destroyImage != nullptr && loaded->createSync != nullptr && loaded->destroySync != nullptr && loaded->waitSync != nullptr && loaded->dupNativeFence != nullptr && loaded->imageTargetRenderbuffer != nullptr;
+        const bool complete = loaded->getNativeClientBuffer != nullptr && loaded->createImage != nullptr && loaded->destroyImage != nullptr && loaded->createSync != nullptr && loaded->destroySync != nullptr && loaded->waitSync != nullptr && loaded->dupNativeFence != nullptr && loaded->imageTargetRenderbuffer != nullptr && loaded->imageTargetTexture != nullptr;
         return complete ? std::move(loaded) : nullptr;
     }
 };
@@ -137,14 +139,59 @@ void HardwareBuffers::waitFence(int fence) {
     const EGLSyncKHR sync = functions->createSync(functions->display, EGL_SYNC_NATIVE_FENCE_ANDROID, attributes.data());
     if (sync == EGL_NO_SYNC_KHR) {
         closeFence(fence);
-        throw std::runtime_error("The driver of OpenGL ES refused to wait for the window to let go of a buffer.");
+        throw std::runtime_error("The driver of OpenGL ES refused to wait for the fence of a buffer of the platform.");
     }
 
     const EGLint waited = functions->waitSync(functions->display, sync, 0);
     functions->destroySync(functions->display, sync);
     if (waited != EGL_TRUE) {
-        throw std::runtime_error("The driver of OpenGL ES refused to wait for the window to let go of a buffer.");
+        throw std::runtime_error("The driver of OpenGL ES refused to wait for the fence of a buffer of the platform.");
     }
+}
+
+// The buffer of a producer, such as a frame that a plugin drew, is read as it is, so its size and its format must be those of the frame, and its image keeps the pixels that the producer wrote.
+std::optional<void*> HardwareBuffers::importFrame(std::uint64_t handle, int width, int height, int fence) {
+    auto* buffer = reinterpret_cast<AHardwareBuffer*>(static_cast<std::uintptr_t>(handle));
+    AHardwareBuffer_Desc held{};
+    AHardwareBuffer_describe(buffer, &held);
+    const bool fits = held.width == static_cast<std::uint32_t>(width) && held.height == static_cast<std::uint32_t>(height) && held.layers == 1 && held.format == AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM && (held.usage & AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE) != 0;
+    if (!fits) {
+        return std::nullopt;
+    }
+
+    const std::array<EGLint, 3> attributes{EGL_IMAGE_PRESERVED_KHR, EGL_TRUE, EGL_NONE};
+    const EGLImageKHR image = functions->createImage(functions->display, EGL_NO_CONTEXT, EGL_NATIVE_BUFFER_ANDROID, functions->getNativeClientBuffer(buffer), attributes.data());
+    if (image == EGL_NO_IMAGE_KHR) {
+        throw std::runtime_error("The driver of OpenGL ES refused the buffer of a video frame.");
+    }
+
+    if (fence < 0) {
+        return image;
+    }
+
+    // The producer keeps its fence open until the device lets go of the frame, so the GPU waits for a copy.
+    const int copy = dup(fence);
+    if (copy < 0) {
+        functions->destroyImage(functions->display, image);
+        throw std::runtime_error("Android refused a copy of the fence of a video frame.");
+    }
+
+    try {
+        waitFence(copy);
+    } catch (...) {
+        functions->destroyImage(functions->display, image);
+        throw;
+    }
+
+    return image;
+}
+
+void HardwareBuffers::bindFrame(void* image) {
+    functions->imageTargetTexture(Gl::kTexture2d, image);
+}
+
+void HardwareBuffers::destroyFrame(void* image) noexcept {
+    functions->destroyImage(functions->display, image);
 }
 
 void HardwareBuffers::closeFence(int fence) noexcept {

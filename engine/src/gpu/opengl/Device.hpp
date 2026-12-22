@@ -14,6 +14,7 @@
 
 #include "gpu/BufferRules.hpp"
 #include "gpu/FrameCapture.hpp"
+#include "gpu/FrameHold.hpp"
 #include "gpu/FrameRules.hpp"
 #include "gpu/HandleTable.hpp"
 #include "gpu/ImageInfo.hpp"
@@ -29,6 +30,7 @@
 #include "gpu/opengl/DrawnResolve.hpp"
 #include "gpu/opengl/FramebufferCache.hpp"
 #include "gpu/opengl/GpuTimer.hpp"
+#include "gpu/opengl/HardwareBuffers.hpp"
 #include "gpu/opengl/ScaledDrawable.hpp"
 #include "gpu/opengl/ShaderProgram.hpp"
 #include "gpu/opengl/UniformRing.hpp"
@@ -175,6 +177,10 @@ class Device final : public gpu::Device {
         std::vector<std::uint64_t> views{};
         int layer = 0;
         std::vector<LayeredView> layered{};
+
+        // The image of EGL of a frame of a buffer of the platform, which holds the buffer, and the release of the frame.
+        void* frameImage = nullptr;
+        FrameHold frameHold{};
     };
 
     struct SamplerRecord {
@@ -277,6 +283,7 @@ class Device final : public gpu::Device {
     void leaveDrawable(int next);
     void presentCurrentDrawable();
     void configureWindowFrames();
+    void endFrames() noexcept;
     [[nodiscard]] bool presentsWithWindow();
     [[nodiscard]] bool acquireWindowFrame();
     void endWindowFrame() noexcept;
@@ -314,6 +321,10 @@ class Device final : public gpu::Device {
 
     // The frames of the window that present with its transactions, where the platform hands them, the buffer that the frame draws into, whether the frame asked for one and found none, and whether the frame moves native views.
     std::unique_ptr<WindowFrames> windowFrames;
+
+    // The buffers of the platform that the video frames of producers arrive in, and the releases of the frames that the device let go of with the index of the frame that read them last, which run once the GPU finished that frame.
+    std::unique_ptr<HardwareBuffers> frameBuffers;
+    std::vector<std::pair<std::size_t, FrameHold>> endedFrames;
     std::optional<std::uint32_t> windowFrame;
     bool windowFrameAsked = false;
     bool windowFrameMissing = false;

@@ -83,6 +83,7 @@ Device::Device(Api flavour, const Surface& surface, bool validation) : context(m
     }
 
     surfaceContext->setSwapInterval(surface.vsync ? 1 : 0);
+    frameBuffers = std::make_unique<HardwareBuffers>(*context);
     applyDriverIssues();
     readCapabilities();
     scaleDrawable(surfaceScaled, surfaceSize);
@@ -94,11 +95,23 @@ Device::Device(Api flavour, const Surface& surface, bool validation) : context(m
 }
 
 // The parts of the device are destroyed after it and read whether the objects are gone from the context, which stops asking the window, since a readback may outlive the device.
+// The images of EGL of the video frames belong to the display, so they go even when the context is lost, and the producers take their buffers back with the records once the GPU finished every frame.
 Device::~Device() {
     context->lost = context->isLost();
     context->window = nullptr;
+    // clang-format off
+    images.forEach([&](const ImageRecord& record) {
+        if (record.frameImage != nullptr) {
+            frameBuffers->destroyFrame(record.frameImage);
+        }
+    });
+    // clang-format on
     if (context->lost) {
         return;
+    }
+
+    for (std::size_t slot = 0; slot < kFramesInFlight && frameBuffers->isSupported(); ++slot) {
+        waitForFrame(slot);
     }
 
     for (Gl::Sync& fence : frameFences) {
@@ -214,6 +227,12 @@ void Device::readCapabilities() {
     capabilities.memorylessAttachments = false;
     capabilities.externalImages = true;
     capabilities.externalFramebuffers = true;
+
+    // A context with the extensions of EGL for the buffers of the platform samples the video frames of producers in those buffers.
+    if (frameBuffers->isSupported()) {
+        capabilities.frameImports = static_cast<std::uint8_t>(1U << static_cast<unsigned>(ExternalFrame::Kind::HardwareBuffer));
+        capabilities.frameFormats = static_cast<std::uint8_t>(1U << static_cast<unsigned>(ExternalFrame::Format::Rgba8));
+    }
 
     capabilities.gpuTiming = timer.isAvailable();
 
@@ -661,10 +680,26 @@ Device::Image Device::importImage(const ExternalImage& desc) {
     return {images.add(std::move(record))};
 }
 
-// The device imports no frames of buffers of the platform, as its capabilities tell, so a frame breaks the contract and its release runs at once.
+// A video frame in a buffer of the platform becomes a texture over the image of EGL of the buffer, which the GPU reads once the fence of the producer signals, and the release of the frame runs once the GPU finished the last frame that may read it.
 Device::Image Device::importFrame(ExternalFrame&& desc) {
-    const FrameHold hold(std::move(desc.release));
-    ImageRules::refuseFrame();
+    FrameHold hold(std::move(desc.release));
+    const ImageRules::Description description = ImageRules::checkFrame(desc, capabilities);
+    if (isLost()) {
+        return {};
+    }
+
+    const std::optional<void*> image = frameBuffers->importFrame(desc.handle, desc.width, desc.height, static_cast<int>(desc.fence));
+    if (!image) {
+        ImageRules::refuseFrame();
+    }
+
+    ImageRecord record{.target = Gl::kTexture2d, .pixel = Conversions::getPixel(PixelFormat::Rgba8, gl.isDesktop()), .description = description, .frameImage = *image, .frameHold = std::move(hold)};
+    gl.genTextures(1, &record.name);
+    state.bindTexture(0, Gl::kTexture2d, record.name);
+    frameBuffers->bindFrame(record.frameImage);
+    gl.texParameteri(Gl::kTexture2d, Gl::kTextureMaxLevel, 0);
+    debug.label(Gl::kTexture, record.name, desc.label);
+    return {images.add(std::move(record))};
 }
 
 // A view is a texture of its own that shares the immutable storage of its image over the range of the view, in the format the image is stored in. The layers of a view of a volume are its one layer of slices, and those of a cube or a cube array count faces.
@@ -824,9 +859,9 @@ void Device::destroy(Buffer buffer) noexcept {
     pipelines.forEach([&](PipelineRecord& pipeline) { pipeline.vertexArray->forgetBuffer(record->name); });
 }
 
-// An image deletes its views with it, and a view leaves the views of its image, whose storage stays.
+// An image deletes its views with it, and a view leaves the views of its image, whose storage stays. A video frame lets go of its image of EGL at once, which the driver keeps while the GPU reads it, and of its buffer once the GPU finished the frame that is open.
 void Device::destroy(Image image) noexcept {
-    const std::optional<ImageRecord> record = images.remove(image.id);
+    std::optional<ImageRecord> record = images.remove(image.id);
     if (!record) {
         return;
     }
@@ -848,6 +883,10 @@ void Device::destroy(Image image) noexcept {
 
     framebuffers.forgetImage(image.id);
     deleteImage(*record);
+    if (record->frameImage != nullptr) {
+        frameBuffers->destroyFrame(record->frameImage);
+        endedFrames.emplace_back(frameIndex, std::move(record->frameHold));
+    }
 }
 
 void Device::deleteImage(const ImageRecord& record) noexcept {
@@ -908,10 +947,26 @@ void Device::beginFrame() {
     if (ring) {
         waitForFrame(frameIndex % kFramesInFlight);
         ring->beginFrame(frameIndex);
+        endFrames();
     }
 
     uniformRing.beginFrame(frameIndex);
     timer.beginFrame();
+}
+
+// The fence of the slot of the frame that opens signaled for the frame that ran as many frames ago as there are frames in flight, so the GPU finished every frame up to that one, and the producers of the video frames that those frames read last take their buffers back.
+void Device::endFrames() noexcept {
+    if (frameIndex < kFramesInFlight) {
+        return;
+    }
+
+    const std::size_t finished = frameIndex - kFramesInFlight;
+    const auto pending = std::ranges::find_if(endedFrames, [finished](const auto& ended) { return ended.first > finished; });
+    for (auto ended = endedFrames.begin(); ended != pending; ++ended) {
+        ended->second.end();
+    }
+
+    endedFrames.erase(endedFrames.begin(), pending);
 }
 
 // The regions of the upload ring and of the uniform ring that the frame writes were read by the frame that ran as many frames ago as there are frames in flight, so the CPU waits for its fence, which bounds how far it runs ahead of the GPU.
