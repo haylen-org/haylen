@@ -424,17 +424,24 @@ class GltfFixtures:
 
     @staticmethod
     def camera_file(files: dict) -> None:
-        """Adds cameras of both projections, one perspective without a far plane, and a light of an extension the file uses without requiring it."""
+        """Adds cameras of both projections, one perspective without a far plane, and a point, a spot and a directional light of the extension of lights, which the file uses without requiring it."""
         builder = GltfBuilder()
         builder.document["extensionsUsed"] = ["KHR_lights_punctual"]
-        builder.document["extensions"] = {"KHR_lights_punctual": {"lights": [{"type": "point", "color": [1, 0.9, 0.8], "intensity": 20}]}}
+        lights = [
+            {"name": "Bulb", "type": "point", "color": [1, 0.9, 0.8], "intensity": 20, "range": 12},
+            {"name": "Beam", "type": "spot", "intensity": 40, "spot": {"innerConeAngle": 0.2, "outerConeAngle": 0.6}},
+            {"name": "Sun", "type": "directional", "color": [1, 0.95, 0.9], "intensity": 3},
+        ]
+        builder.document["extensions"] = {"KHR_lights_punctual": {"lights": lights}}
         builder.add("cameras", {"name": "Lens", "type": "perspective", "perspective": {"aspectRatio": 1.5, "yfov": 0.8, "zfar": 100, "znear": 0.1}})
         builder.add("cameras", {"name": "Endless", "type": "perspective", "perspective": {"yfov": 1.0, "znear": 0.05}})
         builder.add("cameras", {"name": "Plan", "type": "orthographic", "orthographic": {"xmag": 4, "ymag": 3, "zfar": 50, "znear": 0}})
         for camera in range(3):
             builder.add("nodes", {"camera": camera, "translation": [0, 0, 5 + camera]})
         builder.add("nodes", {"name": "Lamp", "translation": [0, 3, 0], "extensions": {"KHR_lights_punctual": {"light": 0}}})
-        builder.add("scenes", {"nodes": [0, 1, 2, 3]})
+        builder.add("nodes", {"name": "Spot", "translation": [2, 4, 0], "rotation": [-0.7071068, 0, 0, 0.7071068], "extensions": {"KHR_lights_punctual": {"light": 1}}})
+        builder.add("nodes", {"name": "Sky", "rotation": [-0.3826834, 0, 0, 0.9238795], "extensions": {"KHR_lights_punctual": {"light": 2}}})
+        builder.add("scenes", {"nodes": [0, 1, 2, 3, 4, 5]})
         files["camera-light.gltf"] = GltfBuilder.text(builder.finish(None))
 
     @staticmethod

@@ -14,6 +14,7 @@
 #include "haylen/3d/gltf/BufferView.hpp"
 #include "haylen/3d/gltf/Camera.hpp"
 #include "haylen/3d/gltf/Image.hpp"
+#include "haylen/3d/gltf/Light.hpp"
 #include "haylen/3d/gltf/Material.hpp"
 #include "haylen/3d/gltf/Mesh.hpp"
 #include "haylen/3d/gltf/Node.hpp"
@@ -45,6 +46,7 @@ struct Document {
     std::vector<Sampler> samplers;
     std::vector<Image> images;
     std::vector<Camera> cameras;
+    std::vector<Light> lights;
     std::vector<Skin> skins;
     std::vector<Animation> animations;
     std::vector<Accessor> accessors;

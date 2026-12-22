@@ -62,14 +62,15 @@ TEST_F(GltfTest, ReadsAccessorsAndDecodesImages) {
     EXPECT_NE(fixture.lua("document:decodeImage(document.images[1], {maxSize = 8})").find("image 0 of cube.glb"), std::string::npos);
 }
 
-// Skins, animations, morph targets and cameras cross with their references, their enums as names and their optional values as nil.
-TEST_F(GltfTest, ReadsSkinsAnimationsMorphsAndCameras) {
+// Skins, animations, morph targets, cameras and lights cross with their references, their enums as names and their optional values as nil.
+TEST_F(GltfTest, ReadsSkinsAnimationsMorphsCamerasAndLights) {
     test::LuaFixture fixture(files());
     fixture.runLua("gltf = require('haylen.gltf') character = gltf.read('character.glb') morph = gltf.read('morph.glb') cameras = gltf.read('camera-light.gltf')");
     EXPECT_EQ(fixture.lua("local skin = character.skins[1] return #skin.joints .. ' ' .. skin.joints[1].name .. ' ' .. skin.skeleton.name .. ' ' .. skin.inverseBindMatrices.type .. ' ' .. skin.joints[1].parent.name"), "3 Hip Skeleton mat4 Skeleton");
     EXPECT_EQ(fixture.lua("local animation = character.animations[1] local channel = animation.channels[3] return animation.name .. ' ' .. animation.duration .. ' ' .. channel.path .. ' ' .. channel.node.name .. ' ' .. channel.sampler.interpolation .. ' ' .. tostring(channel.sampler == animation.samplers[3])"), "Wave 1.0 scale Head cubicSpline true");
     EXPECT_EQ(fixture.lua("local mesh = morph.meshes[1] return #mesh.primitives[1].targets .. ' ' .. mesh.weights[2] .. ' ' .. morph.nodes[1].weights[2] .. ' ' .. tostring(mesh.primitives[1].targets[1].POSITION.sparse.count)"), "2 0.5 0.75 1");
-    EXPECT_EQ(fixture.lua("return cameras.cameras[1].type .. ' ' .. cameras.cameras[1].perspective.zfar .. ' ' .. tostring(cameras.cameras[2].perspective.zfar) .. ' ' .. cameras.cameras[3].orthographic.xmag .. ' ' .. cameras.extensionsUsed[1] .. ' ' .. #cameras.extensions.KHR_lights_punctual.lights"), "perspective 100.0 nil 4.0 KHR_lights_punctual 1");
+    EXPECT_EQ(fixture.lua("return cameras.cameras[1].type .. ' ' .. cameras.cameras[1].perspective.zfar .. ' ' .. tostring(cameras.cameras[2].perspective.zfar) .. ' ' .. cameras.cameras[3].orthographic.xmag .. ' ' .. cameras.extensionsUsed[1] .. ' ' .. #cameras.lights"), "perspective 100.0 nil 4.0 KHR_lights_punctual 3");
+    EXPECT_EQ(fixture.lua("local spot = cameras.nodes[5].light return string.format('%s %s %.1f %.1f %s %.1f %s', spot.name, spot.type, spot.intensity, spot.spot.outerConeAngle, tostring(spot.range), cameras.nodes[4].light.range, tostring(cameras.nodes[1].light))"), "Beam spot 40.0 0.6 nil 12.0 nil");
 }
 
 // A file that breaks a rule reaches Lua with the sentence that names the file, and a synchronous read never waits for a file that is not on the device.

@@ -10,6 +10,7 @@
 #include "3d/gltf/UriResolver.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
 #include "haylen/math/Mat4.hpp"
+#include "haylen/math/Math.hpp"
 
 namespace haylen::gltf {
 
@@ -41,6 +42,7 @@ Document DocumentParser::parse(const core::Json& root, const Source& source, con
         .buffers = count("buffers"),
         .bufferViews = count("bufferViews"),
         .cameras = count("cameras"),
+        .lights = 0,
         .images = count("images"),
         .materials = count("materials"),
         .meshes = count("meshes"),
@@ -50,6 +52,11 @@ Document DocumentParser::parse(const core::Json& root, const Source& source, con
         .skins = count("skins"),
         .textures = count("textures"),
     };
+
+    if (const core::Json* lights = parser.findLights()) {
+        const core::Json* list = parser.find(*lights, "lights");
+        parser.counts.lights = list != nullptr && list->is_array() ? list->size() : 0;
+    }
 
     parser.readBuffers();
     parser.readBufferViews();
@@ -62,6 +69,7 @@ Document DocumentParser::parse(const core::Json& root, const Source& source, con
     parser.readNodes();
     parser.readSkins();
     parser.readCameras();
+    parser.readLights();
     parser.readAnimations();
     parser.readScenes();
     parser.document.scene = parser.readOptionalIndex(root, "scene", "the document", parser.counts.scenes, "scene");
@@ -973,6 +981,12 @@ void DocumentParser::readNodes() {
         readNodeTransform(object, owner, node);
         node.extras = readExtras(object);
         node.extensions = readExtensions(object, owner);
+        if (const core::Json* light = findObject(node.extensions, kLightsPunctual, owner)) {
+            node.light = readOptionalIndex(*light, "light", Diagnostics::key(kLightsPunctual, owner), counts.lights, "light");
+            if (!node.light) {
+                diagnostics.invalid(Problem::MissingProperty, Diagnostics::key(kLightsPunctual, owner) + " lacks the key \"light\"");
+            }
+        }
         document.nodes.push_back(std::move(node));
     }
 }
@@ -1069,6 +1083,66 @@ void DocumentParser::readCameras() {
         camera.extras = readExtras(object);
         camera.extensions = readExtensions(object, owner);
         document.cameras.push_back(std::move(camera));
+    }
+}
+
+const core::Json* DocumentParser::findLights() const {
+    const core::Json* extensions = find(root, "extensions");
+    if (extensions == nullptr || !extensions->is_object()) {
+        return nullptr;
+    }
+
+    return findObject(*extensions, kLightsPunctual, "the document");
+}
+
+// The intensity and the range follow the units of the extension, lux for a directional light and candela for the others, and a spot light keeps its cone within a right angle of its direction.
+void DocumentParser::readLights() {
+    const core::Json* lights = findLights();
+    if (lights == nullptr) {
+        return;
+    }
+
+    const std::string holder = Diagnostics::key(kLightsPunctual, "the document");
+    const std::vector<const core::Json*> items = readList(*lights, "lights", "light", holder, true);
+    for (std::size_t index = 0; index < items.size(); ++index) {
+        const core::Json& object = *items[index];
+        const std::string owner = Diagnostics::item("light", index);
+        Light light;
+        light.name = readOptionalString(object, "name", owner).value_or("");
+        const std::string type = readString(object, "type", owner);
+        const std::optional<Light::Type> found = FormatNames::LightTypes::fromName(type);
+        if (!found) {
+            diagnostics.invalid(Problem::InvalidValue, Diagnostics::key("type", owner) + " holds \"" + type + "\", which is not \"directional\", \"point\" or \"spot\"");
+        }
+
+        light.type = *found;
+        light.color = readColor(object, "color", owner, {1.0F, 1.0F, 1.0F}, true);
+        light.intensity = readOptionalFloat(object, "intensity", owner).value_or(1.0F);
+        requireRange(light.intensity, 0.0, std::numeric_limits<double>::max(), "intensity", owner);
+        light.range = readOptionalFloat(object, "range", owner);
+        if (light.range && !(*light.range > 0.0F)) {
+            diagnostics.invalid(Problem::InvalidLight, Diagnostics::key("range", owner) + " is not greater than zero");
+        }
+
+        const core::Json* spot = findObject(object, "spot", owner);
+        if (light.type == Light::Type::Spot && spot == nullptr) {
+            diagnostics.invalid(Problem::MissingProperty, owner + " is a spot light without the key \"spot\"");
+        }
+
+        if (light.type == Light::Type::Spot) {
+            const std::string cone = Diagnostics::key("spot", owner);
+            light.spot.innerConeAngle = readOptionalFloat(*spot, "innerConeAngle", cone).value_or(0.0F);
+            light.spot.outerConeAngle = readOptionalFloat(*spot, "outerConeAngle", cone).value_or(math::Math::kPi / 4.0F);
+            if (!(light.spot.innerConeAngle >= 0.0F && light.spot.innerConeAngle < light.spot.outerConeAngle && light.spot.outerConeAngle <= math::Math::kPi / 2.0F)) {
+                diagnostics.invalid(Problem::InvalidLight, "the cone of " + owner + " does not run from an inner angle of 0 or more to a wider outer angle of at most a right angle");
+            }
+
+            (void)readExtensions(*spot, cone);
+        }
+
+        light.extras = readExtras(object);
+        light.extensions = readExtensions(object, owner);
+        document.lights.push_back(std::move(light));
     }
 }
 

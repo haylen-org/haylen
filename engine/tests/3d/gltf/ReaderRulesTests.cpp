@@ -439,6 +439,28 @@ TEST_F(ReaderRulesTest, RefusesCamerasThatBreakTheirRules) {
     EXPECT_EQ(problemOf(camera({{"type", "orthographic"}, {"orthographic", {{"xmag", 1}, {"ymag", 1}, {"znear", -1}, {"zfar", 1}}}})), Problem::InvalidCamera);
 }
 
+// The lights of `KHR_lights_punctual` have a type of the extension, an intensity of 0 or more, a range above 0 and a spot cone within a right angle, and a node names one of them.
+TEST_F(ReaderRulesTest, RefusesLightsThatBreakTheirRules) {
+    // clang-format off
+    const auto light = [](core::Json value, core::Json node = core::Json::object()) {
+        return [value, node](test::GltfFiles::File& file) {
+            file.document["extensionsUsed"] = core::Json::array({"KHR_lights_punctual"});
+            file.document["extensions"] = {{"KHR_lights_punctual", {{"lights", core::Json::array({value})}}}};
+            file.document["nodes"][0]["extensions"] = {{"KHR_lights_punctual", node.empty() ? core::Json({{"light", 0}}) : node}};
+        };
+    };
+    // clang-format on
+    EXPECT_EQ(problemOf(light({{"type", "spot"}, {"spot", core::Json::object()}})), std::nullopt);
+    EXPECT_EQ(problemOf(light({{"type", "area"}})), Problem::InvalidValue);
+    EXPECT_EQ(problemOf(light({{"type", "point"}, {"intensity", -1}})), Problem::InvalidValue);
+    EXPECT_EQ(problemOf(light({{"type", "point"}, {"range", 0}})), Problem::InvalidLight);
+    EXPECT_EQ(problemOf(light({{"type", "spot"}})), Problem::MissingProperty);
+    EXPECT_EQ(problemOf(light({{"type", "spot"}, {"spot", {{"innerConeAngle", 0.5}, {"outerConeAngle", 0.5}}}})), Problem::InvalidLight);
+    EXPECT_EQ(problemOf(light({{"type", "spot"}, {"spot", {{"outerConeAngle", 2}}}})), Problem::InvalidLight);
+    EXPECT_EQ(problemOf(light({{"type", "directional"}}, {{"light", 1}})), Problem::InvalidIndex);
+    EXPECT_EQ(problemOf(light({{"type", "directional"}}, {{"lamp", 0}})), Problem::MissingProperty);
+}
+
 // The data of accessors obeys the rules of its use: finite floats, bounds that match, unit normals, indices that name a vertex and never restart a strip.
 TEST_F(ReaderRulesTest, RefusesDataThatBreaksTheRulesOfItsUse) {
     // clang-format off

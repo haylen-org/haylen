@@ -668,6 +668,21 @@ void GltfBinding::fillCamera(lua_State* L, const haylen::gltf::Camera& camera) {
     lua_setfield(L, -2, "orthographic");
 }
 
+void GltfBinding::fillLight(lua_State* L, const haylen::gltf::Light& light) {
+    set(L, "type", light.type);
+    set(L, "color", light.color);
+    set(L, "intensity", light.intensity);
+    set(L, "range", light.range);
+    if (light.type != haylen::gltf::Light::Type::Spot) {
+        return;
+    }
+
+    lua_createtable(L, 0, 2);
+    set(L, "innerConeAngle", light.spot.innerConeAngle);
+    set(L, "outerConeAngle", light.spot.outerConeAngle);
+    lua_setfield(L, -2, "spot");
+}
+
 void GltfBinding::fillImage(lua_State* L, int graph, const haylen::gltf::Image& image) {
     set(L, "storage", image.storage);
     setReference(L, graph, "bufferView", "bufferViews", image.bufferView);
@@ -823,6 +838,7 @@ void GltfBinding::fillNode(lua_State* L, int graph, const haylen::gltf::Node& no
     setIndices(L, graph, "children", "nodes", node.children);
     setReference(L, graph, "parent", "nodes", node.parent);
     setReference(L, graph, "camera", "cameras", node.camera);
+    setReference(L, graph, "light", "lights", node.light);
     setReference(L, graph, "mesh", "meshes", node.mesh);
     setReference(L, graph, "skin", "skins", node.skin);
     set(L, "matrix", node.matrix);
@@ -879,7 +895,7 @@ void GltfBinding::fillDocument(lua_State* L, int graph, const Document& document
 void GltfBinding::buildGraph(lua_State* L, const Document& document) {
     lua_createtable(L, 0, static_cast<int>(kLists.size() + kFields.size()));
     const int graph = lua_gettop(L);
-    const std::array<std::size_t, kLists.size()> sizes{document.accessors.size(), document.animations.size(), document.buffers.size(), document.bufferViews.size(), document.cameras.size(), document.images.size(), document.materials.size(), document.meshes.size(), document.nodes.size(), document.samplers.size(), document.scenes.size(), document.skins.size(), document.textures.size()};
+    const std::array<std::size_t, kLists.size()> sizes{document.accessors.size(), document.animations.size(), document.buffers.size(), document.bufferViews.size(), document.cameras.size(), document.images.size(), document.lights.size(), document.materials.size(), document.meshes.size(), document.nodes.size(), document.samplers.size(), document.scenes.size(), document.skins.size(), document.textures.size()};
 
     // Every object gets its table first, so the objects can name each other in any order.
     for (std::size_t list = 0; list < kLists.size(); ++list) {
@@ -933,6 +949,13 @@ void GltfBinding::buildGraph(lua_State* L, const Document& document) {
         beginObject(L, graph, "images", index, image.name);
         fillImage(L, graph, image);
         endObject(L, image.extras, image.extensions);
+    }
+
+    for (std::size_t index = 0; index < document.lights.size(); ++index) {
+        const haylen::gltf::Light& light = document.lights[index];
+        beginObject(L, graph, "lights", index, light.name);
+        fillLight(L, light);
+        endObject(L, light.extras, light.extensions);
     }
 
     for (std::size_t index = 0; index < document.materials.size(); ++index) {

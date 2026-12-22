@@ -12,7 +12,7 @@
 
 namespace haylen::gltf {
 
-// A place in the hierarchy of a scene, with its transform relative to its parent and what it holds: a mesh, with the skin that bends it, a camera and its children. A node gives its transform either as a matrix or as translation, rotation and scale, and the reader fills both forms, decomposing a matrix.
+// A place in the hierarchy of a scene, with its transform relative to its parent and what it holds: a mesh, with the skin that bends it, a camera, a light of `KHR_lights_punctual` and its children. A node gives its transform either as a matrix or as translation, rotation and scale, and the reader fills both forms, decomposing a matrix.
 struct Node {
     std::string name;
     std::vector<std::size_t> children;
@@ -20,6 +20,7 @@ struct Node {
     // The one node whose children list this node, which the reader finds.
     std::optional<std::size_t> parent;
     std::optional<std::size_t> camera;
+    std::optional<std::size_t> light;
     std::optional<std::size_t> mesh;
     std::optional<std::size_t> skin;
 

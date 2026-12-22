@@ -48,7 +48,7 @@ class ReadError final : public std::runtime_error {
         AccessorFormat,
         UsageConflict,
 
-        // Meshes, nodes, skins, animations and cameras.
+        // Meshes, nodes, skins, animations, cameras and lights.
         InvalidAttribute,
         AttributeCount,
         MorphTargets,
@@ -62,6 +62,7 @@ class ReadError final : public std::runtime_error {
         SkinHierarchy,
         AnimationTarget,
         InvalidCamera,
+        InvalidLight,
 
         // Materials and the textures they read.
         TextureSource,

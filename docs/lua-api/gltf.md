@@ -122,6 +122,7 @@ Every read takes the most that one file may ask the reader to hold, so a hostile
 | `wrapS`, `wrapT` | `'clampToEdge'`, `'mirroredRepeat'`, `'repeat'` |
 | `alphaMode` | `'opaque'`, `'mask'`, `'blend'` |
 | `type` of a camera | `'perspective'`, `'orthographic'` |
+| `type` of a light | `'directional'`, `'point'`, `'spot'` |
 | `path` | `'translation'`, `'rotation'`, `'scale'`, `'weights'` |
 | `interpolation` | `'step'`, `'linear'`, `'cubicSpline'` |
 | `target` | `'arrayBuffer'`, `'elementArrayBuffer'` |
@@ -146,6 +147,7 @@ A read-only glTF document. Its properties are Lua tables that form one graph: a 
 | `samplers` | list | Samplers, each `{index, name, magFilter, minFilter, wrapS, wrapT}`, with nil filters that the renderer chooses. |
 | `images` | list | Images, each `{index, name, storage, bufferView, uri, path, mimeType}`. The `uri` and `path`, the path in the content folder, are those of an image in a file beside the document. |
 | `cameras` | list | [Cameras](#cameras). |
+| `lights` | list | [Lights](#lights) of `KHR_lights_punctual`. |
 | `skins` | list | Skins, each `{index, name, inverseBindMatrices, skeleton, joints}`, with an accessor, a node and a list of nodes. |
 | `animations` | list | [Animations](#animations). |
 | `accessors` | list | [Accessors](#accessors). |
@@ -154,11 +156,11 @@ A read-only glTF document. Its properties are Lua tables that form one graph: a 
 | `extensionsUsed` | list | The names of the extensions the file uses. |
 | `extensionsRequired` | list | The names of the extensions the file needs. |
 | `extras` | any | The `extras` of the document. |
-| `extensions` | table or nil | The `extensions` of the document, such as the lights of `KHR_lights_punctual`. |
+| `extensions` | table or nil | The `extensions` of the document. |
 
 ### Nodes
 
-A node is `{index, name, children, parent, camera, mesh, skin, matrix, translation, rotation, scale, localMatrix, weights}`. The `children` are node tables and `parent` the one node whose children list it. The `matrix`, a `Mat4`, is there only when the file gives one, and `translation` and `rotation`, a `Vec3` and a `Quat`, and `scale` always hold the transform, split from the matrix when the file gives one. The `localMatrix` is the transform relative to the parent, and `weights` the morph weights that replace those of the mesh, empty when the node keeps them.
+A node is `{index, name, children, parent, camera, light, mesh, skin, matrix, translation, rotation, scale, localMatrix, weights}`. The `children` are node tables and `parent` the one node whose children list it, and `light` is the light of `KHR_lights_punctual` that the node places. The `matrix`, a `Mat4`, is there only when the file gives one, and `translation` and `rotation`, a `Vec3` and a `Quat`, and `scale` always hold the transform, split from the matrix when the file gives one. The `localMatrix` is the transform relative to the parent, and `weights` the morph weights that replace those of the mesh, empty when the node keeps them.
 
 ### Meshes
 
@@ -173,6 +175,10 @@ A material also holds the layers of the extensions of materials it has, each nil
 ### Cameras
 
 A camera is `{index, name, type}` with `perspective = {aspectRatio, yfov, zfar, znear}`, whose `aspectRatio` and `zfar` may be nil, or `orthographic = {xmag, ymag, zfar, znear}`. Distances are in meters and `yfov` in radians.
+
+### Lights
+
+A light is `{index, name, type, color, intensity, range}`, with `spot = {innerConeAngle, outerConeAngle}` for a spot light. It shines along negative `z` of its node. The `color` is a linear `Vec3`, the `intensity` of a directional light is in lux and that of a point or spot light in candela, `range` in meters is nil for a light without an end, and the angles of the cone are in radians from the direction of the light.
 
 ### Animations
 

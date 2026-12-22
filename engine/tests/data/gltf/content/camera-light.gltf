@@ -10,13 +10,34 @@
     "KHR_lights_punctual": {
       "lights": [
         {
+          "name": "Bulb",
           "type": "point",
           "color": [
             1,
             0.9,
             0.8
           ],
-          "intensity": 20
+          "intensity": 20,
+          "range": 12
+        },
+        {
+          "name": "Beam",
+          "type": "spot",
+          "intensity": 40,
+          "spot": {
+            "innerConeAngle": 0.2,
+            "outerConeAngle": 0.6
+          }
+        },
+        {
+          "name": "Sun",
+          "type": "directional",
+          "color": [
+            1,
+            0.95,
+            0.9
+          ],
+          "intensity": 3
         }
       ]
     }
@@ -88,6 +109,39 @@
           "light": 0
         }
       }
+    },
+    {
+      "name": "Spot",
+      "translation": [
+        2,
+        4,
+        0
+      ],
+      "rotation": [
+        -0.7071068,
+        0,
+        0,
+        0.7071068
+      ],
+      "extensions": {
+        "KHR_lights_punctual": {
+          "light": 1
+        }
+      }
+    },
+    {
+      "name": "Sky",
+      "rotation": [
+        -0.3826834,
+        0,
+        0,
+        0.9238795
+      ],
+      "extensions": {
+        "KHR_lights_punctual": {
+          "light": 2
+        }
+      }
     }
   ],
   "scenes": [
@@ -96,7 +150,9 @@
         0,
         1,
         2,
-        3
+        3,
+        4,
+        5
       ]
     }
   ]

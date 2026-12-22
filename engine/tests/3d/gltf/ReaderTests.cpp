@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -9,6 +10,7 @@
 #include "haylen/3d/gltf/Reader.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/io/Package.hpp"
+#include "haylen/math/Vec3.hpp"
 #include "support/CountingPackage.hpp"
 #include "support/GltfFiles.hpp"
 #include "support/TestFiles.hpp"
@@ -201,8 +203,8 @@ TEST_F(ReaderTest, ReadsMorphTargetsWithSparseData) {
     EXPECT_EQ(AccessorReader::readFloats(document, document.animations.at(0).samplers.at(0).output), (std::vector<float>{0.0F, 1.0F, 1.0F, 0.0F}));
 }
 
-// Cameras keep both projections, a perspective without a far plane or an aspect ratio, and a light of an extension that the file only uses stays readable as its JSON.
-TEST_F(ReaderTest, ReadsCamerasAndKeepsExtensionsItOnlyUses) {
+// Cameras keep both projections, a perspective without a far plane or an aspect ratio, and the lights of `KHR_lights_punctual` keep their types, units and cones with the nodes that place them.
+TEST_F(ReaderTest, ReadsCamerasAndLights) {
     const Document document = read("camera-light.gltf");
     ASSERT_EQ(document.cameras.size(), 3U);
     EXPECT_EQ(document.cameras[0].perspective.aspectRatio, 1.5F);
@@ -212,8 +214,18 @@ TEST_F(ReaderTest, ReadsCamerasAndKeepsExtensionsItOnlyUses) {
     EXPECT_EQ(document.cameras[2].type, Camera::Type::Orthographic);
     EXPECT_EQ(document.cameras[2].orthographic.xmag, 4.0F);
     EXPECT_EQ(document.extensionsUsed, (std::vector<std::string>{"KHR_lights_punctual"}));
-    EXPECT_EQ(document.extensions.at("KHR_lights_punctual").at("lights").size(), 1U);
-    EXPECT_EQ(document.nodes.at(3).extensions.at("KHR_lights_punctual").at("light"), 0);
+    ASSERT_EQ(document.lights.size(), 3U);
+    EXPECT_EQ(document.lights[0].name, "Bulb");
+    EXPECT_EQ(document.lights[0].type, Light::Type::Point);
+    EXPECT_EQ(document.lights[0].intensity, 20.0F);
+    EXPECT_EQ(document.lights[0].range, 12.0F);
+    EXPECT_EQ(document.lights[1].type, Light::Type::Spot);
+    EXPECT_EQ(document.lights[1].spot.outerConeAngle, 0.6F);
+    EXPECT_FALSE(document.lights[2].range.has_value());
+    EXPECT_EQ(document.lights[2].color, (math::Vec3{1.0F, 0.95F, 0.9F}));
+    EXPECT_EQ(document.nodes.at(3).light, std::optional<std::size_t>{0});
+    EXPECT_EQ(document.nodes.at(5).light, std::optional<std::size_t>{2});
+    EXPECT_FALSE(document.nodes.at(0).light.has_value());
 }
 
 // The extensions of the layers of materials read into the values of the material with the defaults of their specifications, and the texture transform into the texture that a layer reads.

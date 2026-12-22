@@ -12,6 +12,7 @@
 #include "haylen/3d/gltf/Animation.hpp"
 #include "haylen/3d/gltf/BufferView.hpp"
 #include "haylen/3d/gltf/Camera.hpp"
+#include "haylen/3d/gltf/Light.hpp"
 #include "haylen/3d/gltf/Material.hpp"
 #include "haylen/3d/gltf/Sampler.hpp"
 #include "haylen/animation/Interpolation.hpp"
@@ -42,6 +43,12 @@ class FormatNames final {
     class CameraTypes final : public core::EnumTable<Camera::Type, CameraTypes> {
       public:
         static constexpr std::array<Entry, 2> kNames{{{"perspective", Value::Perspective}, {"orthographic", Value::Orthographic}}};
+    };
+
+    // The types of the lights of `KHR_lights_punctual`.
+    class LightTypes final : public core::EnumTable<Light::Type, LightTypes> {
+      public:
+        static constexpr std::array<Entry, 3> kNames{{{"directional", Value::Directional}, {"point", Value::Point}, {"spot", Value::Spot}}};
     };
 
     // The interpolations of the samplers of animations, such as `CUBICSPLINE`.

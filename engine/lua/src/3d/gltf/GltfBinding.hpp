@@ -55,7 +55,7 @@ class GltfBinding final {
 
   private:
     // The lists of a document, in the order the graph builds them.
-    static constexpr std::array<const char*, 13> kLists{"accessors", "animations", "buffers", "bufferViews", "cameras", "images", "materials", "meshes", "nodes", "samplers", "scenes", "skins", "textures"};
+    static constexpr std::array<const char*, 14> kLists{"accessors", "animations", "buffers", "bufferViews", "cameras", "images", "lights", "materials", "meshes", "nodes", "samplers", "scenes", "skins", "textures"};
     static constexpr std::array<const char*, 7> kFields{"file", "asset", "scene", "extensionsUsed", "extensionsRequired", "extras", "extensions"};
     static constexpr std::array<std::string_view, 2> kExtensionFields{"owner", "read"};
     static constexpr std::array<std::string_view, 6> kLimitFields{"maxJsonBytes", "maxJsonDepth", "maxBufferBytes", "maxDataUriBytes", "maxImageBytes", "maxObjects"};
@@ -135,6 +135,7 @@ class GltfBinding final {
     static void fillBuffer(lua_State* L, const haylen::gltf::Buffer& buffer);
     static void fillBufferView(lua_State* L, int graph, const haylen::gltf::BufferView& view);
     static void fillCamera(lua_State* L, const haylen::gltf::Camera& camera);
+    static void fillLight(lua_State* L, const haylen::gltf::Light& light);
     static void fillImage(lua_State* L, int graph, const haylen::gltf::Image& image);
     static void fillMaterial(lua_State* L, int graph, const haylen::gltf::Material& material);
     static void fillMaterialLayers(lua_State* L, int graph, const haylen::gltf::Material& material);

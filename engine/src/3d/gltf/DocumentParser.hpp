@@ -30,6 +30,8 @@ class DocumentParser final {
     [[nodiscard]] static Document parse(const core::Json& root, const Source& source, const Limits& limits, const Diagnostics& diagnostics);
 
   private:
+    static constexpr std::string_view kLightsPunctual = "KHR_lights_punctual";
+
     // The counts of the lists of the document, which the indices of every object are checked against before the lists are read.
     struct Counts {
         std::size_t accessors = 0;
@@ -37,6 +39,7 @@ class DocumentParser final {
         std::size_t buffers = 0;
         std::size_t bufferViews = 0;
         std::size_t cameras = 0;
+        std::size_t lights = 0;
         std::size_t images = 0;
         std::size_t materials = 0;
         std::size_t meshes = 0;
@@ -62,6 +65,10 @@ class DocumentParser final {
     void readNodes();
     void readSkins();
     void readCameras();
+    void readLights();
+
+    // The extension of the lights of the document, or null for a file without lights.
+    [[nodiscard]] const core::Json* findLights() const;
     void readAnimations();
     void readScenes();
 
