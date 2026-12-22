@@ -195,6 +195,9 @@ class Process:
         """Hands a tool whose talk broke off its last line and ends it once the grace passes."""
         with contextlib.suppress(OSError, ValueError):
             process.stdin.write(last + "\n")
+
+        # A tool that already ended leaves the line in the buffer of its input, so the close drops it once its flush fails.
+        with contextlib.suppress(OSError, ValueError):
             process.stdin.close()
         try:
             process.wait(Process.GRACE_SECONDS)

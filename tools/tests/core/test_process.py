@@ -1,4 +1,5 @@
 import io
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -81,3 +82,10 @@ class ProcessTest:
             f'Warning: The command "{name}" did not end within 1 seconds, so it was stopped.',
             f"  {left}",
         ]
+
+    def test_a_talk_that_breaks_off_after_the_tool_ended_closes_its_input_without_a_broken_pipe(self):
+        with subprocess.Popen([sys.executable, "-c", "pass"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, bufsize=1) as tool:
+            tool.wait()
+            Process.break_off(tool, '{"message": "cancel"}')
+
+        assert tool.stdin.closed
