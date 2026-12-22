@@ -34,6 +34,14 @@ void Accessibility::announce(std::string_view text, bool interrupt) {
     getTree(static_cast<HWND>(NativeWindow::getHandle())).announce(text, interrupt);
 }
 
+void Accessibility::addHostedWindow(std::uint64_t view, HWND window) {
+    hosts->add(view, window);
+}
+
+void Accessibility::removeHostedWindow(std::uint64_t view) {
+    hosts->remove(view);
+}
+
 void Accessibility::release() noexcept {
     if (tree == nullptr) {
         return;
@@ -47,7 +55,7 @@ void Accessibility::release() noexcept {
 // The window keeps one tree for every app that runs in it, which each app fills with its own elements.
 AccessibilityTree& Accessibility::getTree(HWND window) {
     if (tree == nullptr) {
-        tree = std::make_shared<AccessibilityTree>(window, [](const platform::Accessibility::Request& request) { Process::getCurrent().getSystemState().reportAccessibilityAction(request); });
+        tree = std::make_shared<AccessibilityTree>(window, [](const platform::Accessibility::Request& request) { Process::getCurrent().getSystemState().reportAccessibilityAction(request); }, hosts);
     }
 
     return *tree;

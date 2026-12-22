@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "runtime/windows/AccessibilityElement.hpp"
+#include "runtime/windows/AccessibilityHostedWindow.hpp"
 #include "runtime/windows/AccessibilityTree.hpp"
 
 namespace haylen::platform::windows {
@@ -18,6 +19,8 @@ IFACEMETHODIMP AccessibilityRoot::QueryInterface(REFIID interfaceId, void** obje
         *object = static_cast<IRawElementProviderFragment*>(this);
     } else if (interfaceId == __uuidof(IRawElementProviderFragmentRoot)) {
         *object = static_cast<IRawElementProviderFragmentRoot*>(this);
+    } else if (interfaceId == __uuidof(IRawElementProviderHwndOverride)) {
+        *object = static_cast<IRawElementProviderHwndOverride*>(this);
     } else {
         *object = nullptr;
         return E_NOINTERFACE;
@@ -132,6 +135,17 @@ IFACEMETHODIMP AccessibilityRoot::GetFocus(IRawElementProviderFragment** found) 
     const std::uint64_t focused = owner != nullptr ? owner->getFocused() : 0;
     if (focused != 0) {
         *found = owner->getProvider(focused).Detach();
+    }
+
+    return S_OK;
+}
+
+// UI Automation lists the child windows of the window as siblings of its elements, unless the root names the provider that puts a window in its place, which it does for the windows of native views alone.
+IFACEMETHODIMP AccessibilityRoot::GetOverrideProviderForHwnd(HWND hosted, IRawElementProviderSimple** provider) {
+    *provider = nullptr;
+    const std::shared_ptr<AccessibilityTree> owner = tree.lock();
+    if (owner != nullptr) {
+        *provider = owner->findHostedProvider(hosted).Detach();
     }
 
     return S_OK;

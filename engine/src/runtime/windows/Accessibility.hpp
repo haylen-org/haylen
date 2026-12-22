@@ -3,11 +3,13 @@
 #include <windows.h>
 
 #include <atomic>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string_view>
 
 #include "platform/AccessibilityElements.hpp"
+#include "runtime/windows/AccessibilityHosts.hpp"
 
 namespace haylen::platform::windows {
 
@@ -25,6 +27,10 @@ class Accessibility final {
     void update(const std::shared_ptr<const AccessibilityElements>& elements, const AccessibilityElements::Changes& changes);
     void announce(std::string_view text, bool interrupt);
 
+    // Puts the child window of a native view inside the element of its node, until the view goes away.
+    void addHostedWindow(std::uint64_t view, HWND window);
+    void removeHostedWindow(std::uint64_t view);
+
     // Lets go of the providers as the window is destroyed, so clients that hold one hear that the window is gone, and a later window gets a tree of its own.
     void release() noexcept;
 
@@ -32,6 +38,7 @@ class Accessibility final {
     [[nodiscard]] AccessibilityTree& getTree(HWND window);
 
     std::shared_ptr<AccessibilityTree> tree;
+    std::shared_ptr<AccessibilityHosts> hosts = std::make_shared<AccessibilityHosts>();
     std::atomic<bool> asked = false;
 };
 

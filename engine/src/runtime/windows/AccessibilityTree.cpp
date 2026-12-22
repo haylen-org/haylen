@@ -7,11 +7,12 @@
 
 #include "core/WideText.hpp"
 #include "runtime/windows/AccessibilityElement.hpp"
+#include "runtime/windows/AccessibilityHostedWindow.hpp"
 #include "runtime/windows/AccessibilityRoot.hpp"
 
 namespace haylen::platform::windows {
 
-AccessibilityTree::AccessibilityTree(HWND owner, Performer action) : window(owner), performer(std::move(action)) {}
+AccessibilityTree::AccessibilityTree(HWND owner, Performer action, std::shared_ptr<const AccessibilityHosts> windows) : window(owner), performer(std::move(action)), hosts(std::move(windows)) {}
 
 AccessibilityTree::~AccessibilityTree() = default;
 
@@ -84,6 +85,40 @@ Microsoft::WRL::ComPtr<AccessibilityElement> AccessibilityTree::getProvider(std:
     }
 
     return provider;
+}
+
+Microsoft::WRL::ComPtr<AccessibilityHostedWindow> AccessibilityTree::getHostedProvider(const platform::AccessibilityElement& element) {
+    const HWND hosted = element.nativeView != 0 ? hosts->find(element.nativeView) : nullptr;
+    if (hosted == nullptr) {
+        return nullptr;
+    }
+
+    Microsoft::WRL::ComPtr<AccessibilityHostedWindow> provider;
+    provider.Attach(new AccessibilityHostedWindow(weak_from_this(), element.id, hosted));
+    return provider;
+}
+
+// The node of the view is the element whose field names the view, which the tree finds from the top down.
+Microsoft::WRL::ComPtr<AccessibilityHostedWindow> AccessibilityTree::findHostedProvider(HWND hosted) {
+    const std::uint64_t view = hosts->findView(hosted);
+    if (view == 0) {
+        return nullptr;
+    }
+
+    std::vector<std::uint64_t> pending = getChildren(0);
+    while (!pending.empty()) {
+        const std::uint64_t id = pending.back();
+        pending.pop_back();
+        const std::optional<platform::AccessibilityElement> element = find(id);
+        if (element && element->nativeView == view) {
+            return getHostedProvider(*element);
+        }
+
+        const std::vector<std::uint64_t> children = getChildren(id);
+        pending.insert(pending.end(), children.begin(), children.end());
+    }
+
+    return nullptr;
 }
 
 std::optional<platform::AccessibilityElement> AccessibilityTree::find(std::uint64_t id) const {

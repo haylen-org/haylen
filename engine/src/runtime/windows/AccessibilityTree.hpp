@@ -22,10 +22,12 @@
 #include "haylen/platform/Accessibility.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "platform/AccessibilityElements.hpp"
+#include "runtime/windows/AccessibilityHosts.hpp"
 
 namespace haylen::platform::windows {
 
 class AccessibilityElement;
+class AccessibilityHostedWindow;
 class AccessibilityRoot;
 
 // The tree of accessible elements of a window as UI Automation reads it, through a root provider for the window and one provider for each element that keeps its id across frames. The providers read the elements that the provider of the contract keeps, which take calls from any thread, and the tree keeps of each element only what it last told clients, so an update raises the events of the elements that it changed alone. UI Automation calls the providers from any thread, so the tree guards what it keeps with a lock, and it raises the events of UI Automation outside the lock, since a client may call a provider back while an event goes out.
@@ -33,7 +35,7 @@ class AccessibilityTree final : public std::enable_shared_from_this<Accessibilit
   public:
     using Performer = std::function<void(const platform::Accessibility::Request&)>;
 
-    AccessibilityTree(HWND owner, Performer performer);
+    AccessibilityTree(HWND owner, Performer performer, std::shared_ptr<const AccessibilityHosts> windows);
     ~AccessibilityTree();
 
     AccessibilityTree(const AccessibilityTree&) = delete;
@@ -49,6 +51,12 @@ class AccessibilityTree final : public std::enable_shared_from_this<Accessibilit
 
     [[nodiscard]] Microsoft::WRL::ComPtr<AccessibilityRoot> getRoot();
     [[nodiscard]] Microsoft::WRL::ComPtr<AccessibilityElement> getProvider(std::uint64_t id);
+
+    // The provider of the child window of the native view of an element, the last child of the element, or nothing for an element without one.
+    [[nodiscard]] Microsoft::WRL::ComPtr<AccessibilityHostedWindow> getHostedProvider(const platform::AccessibilityElement& element);
+
+    // The provider of the child window of a native view inside the element of its node, which UI Automation asks the root for in place of the provider that it keeps for the window, or nothing for any other window.
+    [[nodiscard]] Microsoft::WRL::ComPtr<AccessibilityHostedWindow> findHostedProvider(HWND hosted);
 
     // The element with its bounds as the part of it that shows, in pixels of the framebuffer.
     [[nodiscard]] std::optional<platform::AccessibilityElement> find(std::uint64_t id) const;
@@ -93,6 +101,7 @@ class AccessibilityTree final : public std::enable_shared_from_this<Accessibilit
 
     HWND window;
     Performer performer;
+    std::shared_ptr<const AccessibilityHosts> hosts;
     mutable std::mutex mutex;
     std::shared_ptr<const AccessibilityElements> elements;
     // Each element as clients last heard of it, which the events of its next change compare with.

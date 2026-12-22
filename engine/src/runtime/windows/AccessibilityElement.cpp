@@ -11,6 +11,7 @@
 
 #include "core/WideText.hpp"
 #include "platform/BoundaryGuard.hpp"
+#include "runtime/windows/AccessibilityHostedWindow.hpp"
 #include "runtime/windows/AccessibilityRoot.hpp"
 #include "runtime/windows/AccessibilityTextRange.hpp"
 #include "runtime/windows/AccessibilityTree.hpp"
@@ -160,7 +161,7 @@ IFACEMETHODIMP AccessibilityElement::get_HostRawElementProvider(IRawElementProvi
     return S_OK;
 }
 
-// The parent of an element at the top is the root, and the siblings of an element are the children of its parent in their order.
+// The parent of an element at the top is the root, and the siblings of an element are the children of its parent in their order. The child window of the native view of an element follows its children as its last child.
 IFACEMETHODIMP AccessibilityElement::Navigate(NavigateDirection direction, IRawElementProviderFragment** found) {
     *found = nullptr;
     const std::shared_ptr<AccessibilityTree> owner = lockTree();
@@ -180,6 +181,15 @@ IFACEMETHODIMP AccessibilityElement::Navigate(NavigateDirection direction, IRawE
     case NavigateDirection_FirstChild:
     case NavigateDirection_LastChild: {
         const std::vector<std::uint64_t> descendants = owner->getChildren(id);
+        const bool last = direction == NavigateDirection_LastChild || descendants.empty();
+        if (last) {
+            Microsoft::WRL::ComPtr<AccessibilityHostedWindow> hosted = owner->getHostedProvider(*element);
+            if (hosted != nullptr) {
+                *found = hosted.Detach();
+                return S_OK;
+            }
+        }
+
         if (descendants.empty()) {
             return S_OK;
         }
@@ -188,17 +198,26 @@ IFACEMETHODIMP AccessibilityElement::Navigate(NavigateDirection direction, IRawE
     }
     case NavigateDirection_NextSibling:
     case NavigateDirection_PreviousSibling: {
-        const std::vector<std::uint64_t> siblings = owner->getChildren(owner->find(element->parent) ? element->parent : 0);
+        const std::optional<platform::AccessibilityElement> parent = owner->find(element->parent);
+        const std::vector<std::uint64_t> siblings = owner->getChildren(parent ? element->parent : 0);
         const auto position = std::ranges::find(siblings, id);
         if (position == siblings.end()) {
             return S_OK;
         }
 
-        if (direction == NavigateDirection_NextSibling) {
-            return position + 1 != siblings.end() ? returnFragment(*(position + 1), found) : S_OK;
+        if (direction == NavigateDirection_PreviousSibling) {
+            return position != siblings.begin() ? returnFragment(*(position - 1), found) : S_OK;
         }
 
-        return position != siblings.begin() ? returnFragment(*(position - 1), found) : S_OK;
+        if (position + 1 != siblings.end()) {
+            return returnFragment(*(position + 1), found);
+        }
+
+        if (parent) {
+            *found = owner->getHostedProvider(*parent).Detach();
+        }
+
+        return S_OK;
     }
     }
 

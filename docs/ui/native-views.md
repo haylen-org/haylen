@@ -211,7 +211,7 @@ On Windows and Linux a view comes from the engine part of its plugin, whose make
 | Direct3D 12 and Direct3D 11 | `overlays` | The overlay of each view is a child window of its own right over the child window of the view, with the same region, which shows a visual of DirectComposition that the device draws the content of the GUIs over the view into and lets every pointer through. |
 | Vulkan and OpenGL on Windows, and every API on Linux | `above` | Vulkan and OpenGL draw into no visual of DirectComposition, so nothing that the GUIs draw lies over a view. |
 
-On Windows a view of the `layered` mode is a child window of the window of the app, which the plugin makes. The runtime places every child that moved once the engine finished the frame, in one batch: it gives the child the translation and the scale of the transform of its node in whole pixels, a region cut to the clip of the node with its rounded corners and without the regions where the GUI takes the pointer, and the opacity of its node as a layered window, and commits the overlays that changed with the same batch. The children and their overlays stack in the order in which the GUIs drew their views, the first at the bottom, so a view that a GUI draws later lies over the views it drew before, with the overlay of each view between it and the next. Linux shows the views of plugins as pictures of the `stream` mode alone. Both have these limits:
+On Windows a view of the `layered` mode is a child window of the window of the app, which the plugin makes. The runtime places every child that moved once the engine finished the frame, in one batch: it gives the child the translation and the scale of the transform of its node in whole pixels, a region cut to the clip of the node with its rounded corners and without the regions where the GUI takes the pointer, and the opacity of its node as a layered window, and commits the overlays that changed with the same batch. The children and their overlays stack in the order in which the GUIs drew their views, the first at the bottom, so a view that a GUI draws later lies over the views it drew before, with the overlay of each view between it and the next. Narrator reads the child window of a view inside the element of its node, as its last child. Linux shows the views of plugins as pictures of the `stream` mode alone. Both have these limits:
 
 | Limit | Why |
 | --- | --- |
@@ -221,7 +221,6 @@ On Windows a view of the `layered` mode is a child window of the window of the a
 | The edges of a child window take no antialiasing. | A region of a window holds whole pixels. |
 | A child window takes no rotation or shear. | A window of Windows is a rectangle in whole pixels. |
 | A child window keeps every press that lands on it with `cooperative` as with `nativeFirst`, and with `none` it is disabled, so the presses over it reach the window of the app. | Windows hands the mouse to the window under it. |
-| Narrator reaches a child window as a child of the window of the app, apart from the element of its node. | The elements of the GUIs are fragments of the window of the app, which hold no window of their own. |
 
 ## The web
 

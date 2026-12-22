@@ -60,11 +60,11 @@ void PluginViews::hearPlayer(const core::EmbeddingClient::Report& report) {
     views.children->commit();
 }
 
-PluginViews::PluginView::PluginView(PluginViews& owner, const NativeViewsClient::Options& options, core::ContractCallback events) : views(owner), mode(options.mode), interaction(options.interaction), listener(std::move(events)) {}
+PluginViews::PluginView::PluginView(PluginViews& owner, const NativeViewsClient::Options& options, core::ContractCallback events) : views(owner), id(options.id), mode(options.mode), interaction(options.interaction), listener(std::move(events)) {}
 
 PluginViews::PluginView::~PluginView() {
     if (window != 0) {
-        views.children->forget(window);
+        views.children->forget(id, window);
     }
 
     if (content) {
@@ -91,6 +91,7 @@ void PluginViews::PluginView::start(NativeViewMakerClient maker, const NativeVie
         throw core::ContractError(HAYLEN_RESULT_FAILED, std::format("The native view \"{}\" of the plugin \"{}\" made no child window for the layered mode.", options.view, options.plugin));
     }
 
+    views.children->adopt(id, window);
     report({.kind = NativeViewsClient::EventKind::Ready});
 }
 

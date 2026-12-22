@@ -12,8 +12,8 @@ namespace haylen::platform::windows {
 
 class AccessibilityTree;
 
-// The provider of UI Automation for the window of the app, the root of its fragment of elements. The window itself names it and places it, through the provider that UI Automation keeps for every window, and the root lists the elements at the top, finds the element under a point and tells which one holds the focus.
-class AccessibilityRoot final : public IRawElementProviderSimple, public IRawElementProviderFragment, public IRawElementProviderFragmentRoot {
+// The provider of UI Automation for the window of the app, the root of its fragment of elements. The window itself names it and places it, through the provider that UI Automation keeps for every window, and the root lists the elements at the top, finds the element under a point, tells which one holds the focus and puts the child window of each native view inside the element of its node.
+class AccessibilityRoot final : public IRawElementProviderSimple, public IRawElementProviderFragment, public IRawElementProviderFragmentRoot, public IRawElementProviderHwndOverride {
   public:
     explicit AccessibilityRoot(std::weak_ptr<AccessibilityTree> owner) noexcept;
 
@@ -38,6 +38,8 @@ class AccessibilityRoot final : public IRawElementProviderSimple, public IRawEle
 
     IFACEMETHODIMP ElementProviderFromPoint(double x, double y, IRawElementProviderFragment** found) override;
     IFACEMETHODIMP GetFocus(IRawElementProviderFragment** found) override;
+
+    IFACEMETHODIMP GetOverrideProviderForHwnd(HWND hosted, IRawElementProviderSimple** provider) override;
 
   private:
     ~AccessibilityRoot() = default;

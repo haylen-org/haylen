@@ -108,8 +108,12 @@ void Services::provide(RuntimePlugin& runtime) {
     // clang-format off
     const auto pluginViews = std::make_shared<PluginViews>(makers, PluginViews::Children{
         .getParent = &ChildWindows::getParent,
+        .adopt = [accessibility](std::uint64_t view, std::uint64_t window) { accessibility->addHostedWindow(view, reinterpret_cast<HWND>(window)); },
         .place = [children](std::uint64_t window, const NativeViewClient::Frame& frame, NativeViewsClient::Interaction interaction) { children->place(window, frame, interaction); },
-        .forget = [children](std::uint64_t window) { children->forget(window); },
+        .forget = [children, accessibility](std::uint64_t view, std::uint64_t window) {
+            accessibility->removeHostedWindow(view);
+            children->forget(window);
+        },
         .blur = [children] { children->blur(); },
         .commit = [children] { children->commit(); },
         .canOverlay = [window] { return window->getApi() == GpuApi::Direct3D11 || window->getApi() == GpuApi::Direct3D12; },

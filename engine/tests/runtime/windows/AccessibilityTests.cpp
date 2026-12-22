@@ -12,6 +12,7 @@
 #include "haylen/platform/AccessibilityClient.hpp"
 #include "platform/AccessibilityElements.hpp"
 #include "runtime/windows/AccessibilityElement.hpp"
+#include "runtime/windows/AccessibilityHosts.hpp"
 #include "runtime/windows/AccessibilityRoot.hpp"
 #include "runtime/windows/AccessibilityTree.hpp"
 
@@ -23,7 +24,7 @@ class WindowsAccessibilityTest : public ::testing::Test {
     using Role = platform::AccessibilityElement::Role;
     using Fragment = Microsoft::WRL::ComPtr<IRawElementProviderFragment>;
 
-    WindowsAccessibilityTest() : tree(std::make_shared<AccessibilityTree>(nullptr, [this](const platform::Accessibility::Request& request) { requests.push_back(request); })) {
+    WindowsAccessibilityTest() : tree(std::make_shared<AccessibilityTree>(nullptr, [this](const platform::Accessibility::Request& request) { requests.push_back(request); }, hosts)) {
         show(makeElements(true), 2);
     }
 
@@ -31,7 +32,7 @@ class WindowsAccessibilityTest : public ::testing::Test {
     void show(const std::vector<platform::AccessibilityElement>& shown, std::uint64_t focused) {
         std::vector<HaylenPlatformAccessibilityElement> values;
         for (const platform::AccessibilityElement& element : shown) {
-            values.push_back(AccessibilityClient::Element::toC({.id = element.id, .parent = element.parent, .bounds = element.bounds, .role = AccessibilityElements::toContract(element.role), .label = element.label, .value = element.value, .hint = element.hint, .states = element.states, .actions = element.actions, .live = static_cast<AccessibilityClient::Live>(element.live), .graphemes = element.text.graphemes, .wordStarts = element.text.wordStarts, .lineStarts = element.text.lineStarts, .selectionStart = element.text.selectionStart, .selectionEnd = element.text.selectionEnd}));
+            values.push_back(AccessibilityClient::Element::toC({.id = element.id, .parent = element.parent, .bounds = element.bounds, .role = AccessibilityElements::toContract(element.role), .label = element.label, .value = element.value, .hint = element.hint, .states = element.states, .actions = element.actions, .live = static_cast<AccessibilityClient::Live>(element.live), .nativeView = element.nativeView, .graphemes = element.text.graphemes, .wordStarts = element.text.wordStarts, .lineStarts = element.text.lineStarts, .selectionStart = element.text.selectionStart, .selectionEnd = element.text.selectionEnd}));
         }
 
         const AccessibilityElements::Changes changes = elements->apply({.elements = values, .replaces = true, .focused = focused});
@@ -149,6 +150,7 @@ class WindowsAccessibilityTest : public ::testing::Test {
 
     std::vector<platform::Accessibility::Request> requests;
     std::shared_ptr<AccessibilityElements> elements = std::make_shared<AccessibilityElements>();
+    std::shared_ptr<AccessibilityHosts> hosts = std::make_shared<AccessibilityHosts>();
     std::shared_ptr<AccessibilityTree> tree;
 };
 
@@ -172,6 +174,36 @@ TEST_F(WindowsAccessibilityTest, NavigatesTheElementsFromTheRoot) {
     Microsoft::WRL::ComPtr<IUnknown> rootIdentity;
     ASSERT_HRESULT_SUCCEEDED(root.As(&rootIdentity));
     EXPECT_EQ(parent.Get(), rootIdentity.Get());
+}
+
+// The child window of a native view follows the elements of its node as its last child, and the root names that provider in place of the one that UI Automation keeps for the window, so Narrator reads the view inside its node.
+TEST_F(WindowsAccessibilityTest, PutsTheWindowOfANativeViewInsideTheElementOfItsNode) {
+    const HWND window = GetDesktopWindow();
+    hosts->add(9, window);
+    std::vector<platform::AccessibilityElement> shown = makeElements(true);
+    shown[0].nativeView = 9;
+    show(shown, 2);
+
+    const Fragment group = navigate(tree->getRoot().Get(), NavigateDirection_FirstChild);
+    ASSERT_TRUE(group);
+    const Fragment hosted = navigate(group.Get(), NavigateDirection_LastChild);
+    ASSERT_TRUE(hosted);
+    EXPECT_EQ(readName(navigate(hosted.Get(), NavigateDirection_Parent).Get()), L"Settings");
+    EXPECT_EQ(readName(navigate(hosted.Get(), NavigateDirection_PreviousSibling).Get()), L"Volume");
+    EXPECT_FALSE(navigate(hosted.Get(), NavigateDirection_NextSibling));
+    const Fragment afterVolume = navigate(getElement(4).Get(), NavigateDirection_NextSibling);
+    ASSERT_TRUE(afterVolume);
+    EXPECT_EQ(readName(navigate(afterVolume.Get(), NavigateDirection_Parent).Get()), L"Settings");
+
+    Microsoft::WRL::ComPtr<IRawElementProviderSimple> overridden;
+    ASSERT_HRESULT_SUCCEEDED(tree->getRoot()->GetOverrideProviderForHwnd(window, &overridden));
+    EXPECT_TRUE(overridden);
+    Microsoft::WRL::ComPtr<IRawElementProviderSimple> other;
+    ASSERT_HRESULT_SUCCEEDED(tree->getRoot()->GetOverrideProviderForHwnd(nullptr, &other));
+    EXPECT_FALSE(other);
+
+    hosts->remove(9);
+    EXPECT_EQ(readName(navigate(group.Get(), NavigateDirection_LastChild).Get()), L"Volume");
 }
 
 TEST_F(WindowsAccessibilityTest, GivesEachKindItsControlTypeAndPatterns) {
