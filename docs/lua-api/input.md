@@ -1253,35 +1253,13 @@ end
 
 #### input.addActionSource(action, layouts, options)
 
-Adds a source of an action of the app for a system that keeps bindings of its own, and returns its number. While the source is there, every action map reads the action from it in place of the bindings of the action to the controls of the layouts that the list `layouts` names, as the [input guide](../input/input.md#sources-of-actions) describes. The table `options` takes `owner`, whose end removes the source. A layout that is not a name raises `The layouts of a source of an action are names of layouts of devices, and entry <n> is not one.`.
+Adds a source of an action of the app for a system that keeps bindings of its own and returns it as an [`ActionSource`](#actionsource). While the source is there, every action map reads the action from it in place of the bindings of the action to the controls of the layouts that the list `layouts` names, as the [input guide](../input/input.md#sources-of-actions) describes. The table `options` takes `owner`, whose end removes the source. A layout that is not a name raises `The layouts of a source of an action are names of layouts of devices, and entry <n> is not one.`.
 
 ```lua
 local input = require('haylen.input')
 
 local source = input.addActionSource('jump', {'xrLeftHand', 'xrRightHand'}, {owner = self})
-input.updateActionSource(source, 1)
-```
-
-#### input.updateActionSource(source, value, vector)
-
-Sets what a source of an action reads from the next frame on: `value` for a button or an axis, and the `vector` for a vector action, `(0, 0)` when it is missing. A source that is gone keeps nothing.
-
-```lua
-local input = require('haylen.input')
-
-local source = input.addActionSource('move', {'xrLeftHand'})
-input.updateActionSource(source, 0, {0.5, 0})
-```
-
-#### input.removeActionSource(source)
-
-Removes a source of an action, so the action reads its bindings again.
-
-```lua
-local input = require('haylen.input')
-
-local source = input.addActionSource('jump', {'xrRightHand'})
-input.removeActionSource(source)
+source:update(1)
 ```
 
 ### Text fields of the app
@@ -1892,6 +1870,41 @@ The face buttons are named by their place, so `south` is the bottom button whate
 | Menu buttons | `back`, `start`, `guide` |
 | Directional pad | `dpadUp`, `dpadDown`, `dpadLeft`, `dpadRight` |
 | Axes | `leftX`, `leftY`, `rightX`, `rightY`, `leftTrigger`, `rightTrigger` |
+
+## ActionSource
+
+An `ActionSource`, named `haylen.ActionSource` in messages, is a source of an action that [`input.addActionSource`](#inputaddactionsourceaction-layouts-options) added.
+
+### source:update(value, vector)
+
+Sets what the source reads from the next frame on: `value` for a button or an axis, and the `vector` for a vector action, `(0, 0)` when it is missing. A source that is removed keeps nothing.
+
+```lua
+local input = require('haylen.input')
+
+local source = input.addActionSource('move', {'xrLeftHand'})
+source:update(0, {0.5, 0})
+```
+
+### source:remove()
+
+Removes the source, so the action reads its bindings again.
+
+```lua
+local input = require('haylen.input')
+
+local source = input.addActionSource('jump', {'xrRightHand'})
+source:remove()
+print(source.removed) -- true
+```
+
+### Properties
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `action` | string | The name of the action that the source reads. Read-only. |
+| `layouts` | list | The layouts of the devices that the source stands in for. Read-only. |
+| `removed` | boolean | Whether the source is gone, removed or ended with its owner. Read-only. |
 
 ## GamepadMotionRequest
 

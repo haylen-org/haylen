@@ -144,6 +144,7 @@ set(HAYLEN_LUA_SOURCES
   src/graphics/ShaderValueBinding.cpp
   src/graphics/VideoBinding.cpp
   src/input/ActionMapBinding.cpp
+  src/input/ActionSourceBinding.cpp
   src/input/GamepadMotionBinding.cpp
   src/input/InputBinding.cpp
   src/input/InputEventsBinding.cpp

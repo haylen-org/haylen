@@ -35,6 +35,10 @@ void ActionSources::remove(std::uint64_t source) noexcept {
     std::erase_if(entries, [source](const Entry& entry) { return entry.source.id == source; });
 }
 
+bool ActionSources::contains(std::uint64_t source) const noexcept {
+    return std::ranges::any_of(entries, [source](const Entry& entry) { return entry.source.id == source && !entry.owner.isEnded(); });
+}
+
 const ActionSources::Source* ActionSources::find(std::string_view action) const noexcept {
     for (const Entry& entry : entries) {
         if (entry.source.action == action && !entry.owner.isEnded()) {

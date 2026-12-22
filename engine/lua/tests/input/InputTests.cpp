@@ -899,7 +899,7 @@ TEST_F(InputTest, ReadsAndRumblesTheDevicesOfPlugins) {
     EXPECT_NE(lua("input.rumbleDevice(" + std::to_string(id) + ")").find("was removed or its owner ended"), std::string::npos);
 }
 
-// A source of an action stands in for the bindings of the action to the controls of its layouts until its owner ends.
+// A source of an action stands in for the bindings of the action to the controls of its layouts until it is removed or its owner ends.
 TEST_F(InputTest, ReadsTheSourcesOfActionsInPlaceOfTheirBindings) {
     const haylen::input::DevicesClient devices(fixture.engine().findObject(haylen::core::Names::intern(haylen::input::DevicesClient::kName)));
     const std::array<HaylenInputDevicesControl, 1> controls{haylen::input::DevicesClient::Control::toC({.name = "brake", .kind = haylen::input::ControlKind::Axis})};
@@ -909,18 +909,19 @@ TEST_F(InputTest, ReadsTheSourcesOfActionsInPlaceOfTheirBindings) {
     devices.write(id, values);
     lua("input.loadActions({actions = {{name = 'stop', type = 'button', bindings = {'<pedals>/brake'}}}}) holder = {} source = input.addActionSource('stop', {'pedals'}, {owner = holder})");
     fixture.frames(1);
-    EXPECT_EQ(lua("return tostring(input.down('stop'))"), "false");
+    EXPECT_EQ(lua("return tostring(input.down('stop')) .. ' ' .. source.action .. ' ' .. source.layouts[1] .. ' ' .. tostring(source.removed)"), "false stop pedals false");
 
-    lua("input.updateActionSource(source, 1)");
+    lua("source:update(1)");
     fixture.frames(1);
     EXPECT_EQ(lua("return tostring(input.down('stop'))"), "true");
 
-    lua("input.updateActionSource(source, 0) holder = nil collectgarbage()");
+    lua("source:update(0) holder = nil collectgarbage()");
     fixture.frames(2);
-    EXPECT_EQ(lua("return tostring(input.down('stop'))"), "true");
-    lua("local removed = input.addActionSource('stop', {'pedals'}) input.removeActionSource(removed)");
+    EXPECT_EQ(lua("return tostring(input.down('stop')) .. ' ' .. tostring(source.removed)"), "true true");
+
+    lua("removed = input.addActionSource('stop', {'pedals'}) removed:remove()");
     fixture.frames(1);
-    EXPECT_EQ(lua("return tostring(input.down('stop'))"), "true");
+    EXPECT_EQ(lua("return tostring(input.down('stop')) .. ' ' .. tostring(removed.removed)"), "true true");
     EXPECT_NE(lua("input.addActionSource('stop', {1})").find("entry 1 is not one"), std::string::npos);
     devices.remove(id);
 }

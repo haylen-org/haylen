@@ -103,9 +103,6 @@ class InputBinding final {
     static int controlPressed(lua_State* L);
     static int controlReleased(lua_State* L);
     static int rumbleDevice(lua_State* L);
-    static int addActionSource(lua_State* L);
-    static int updateActionSource(lua_State* L);
-    static int removeActionSource(lua_State* L);
     static int gamepadDown(lua_State* L);
     static int gamepadPressed(lua_State* L);
     static int gamepadReleased(lua_State* L);

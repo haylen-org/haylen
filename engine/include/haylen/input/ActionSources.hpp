@@ -31,6 +31,9 @@ class ActionSources final {
 
     void remove(std::uint64_t source) noexcept;
 
+    // Whether a source is there, which it is until `remove` takes it out or its owner ends.
+    [[nodiscard]] bool contains(std::uint64_t source) const noexcept;
+
     // The first source of an action whose owner did not end, or null.
     [[nodiscard]] const Source* find(std::string_view action) const noexcept;
 
