@@ -572,6 +572,9 @@ class Device {
         std::uint8_t frameImports = 0;
         std::uint8_t frameFormats = 0;
 
+        // The kinds of frames whose images, whatever their format, bind only at the frame slots of programs, as the external textures of WebGPU do, as bits of each `ExternalFrame::Kind`.
+        std::uint8_t slottedFrameImports = 0;
+
         // Whether the device draws into images of an owner outside it with the foveation that the owner gives them, which the device of Metal has and the device of Vulkan has on a GPU with maps of the density of fragments.
         bool foveatedImages = false;
 
@@ -589,6 +592,9 @@ class Device {
         }
         [[nodiscard]] constexpr bool hasFrameImport(ExternalFrame::Kind kind) const noexcept {
             return (frameImports & (1U << static_cast<unsigned>(kind))) != 0;
+        }
+        [[nodiscard]] constexpr bool isSlottedFrameImport(ExternalFrame::Kind kind) const noexcept {
+            return (slottedFrameImports & (1U << static_cast<unsigned>(kind))) != 0;
         }
         [[nodiscard]] constexpr bool hasFrameFormat(ExternalFrame::Format format) const noexcept {
             return (frameFormats & (1U << static_cast<unsigned>(format))) != 0;

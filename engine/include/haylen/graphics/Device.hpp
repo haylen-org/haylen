@@ -144,6 +144,9 @@ class Device final {
     [[nodiscard]] static std::string getFrameRefusal(gpu::Api api, gpu::Device::ExternalFrame::Kind kind);
     [[nodiscard]] static std::string getFrameRefusal(gpu::Api api, gpu::Device::ExternalFrame::Format format);
 
+    // The kinds of the frames that a device with the capabilities draws, as the bits of `gpu::Device::Capabilities::frameImports`: those that it imports and whose images the programs of the renderers sample at plain texture slots, which leaves out the kinds that bind only at the frame slots of programs.
+    [[nodiscard]] static std::uint8_t getFrameImports(const gpu::Device::Capabilities& capabilities) noexcept;
+
     // The formats of the frames that a device with the capabilities draws, as the bits of `gpu::Device::Capabilities::frameFormats`: those that it imports and that the programs of the renderers sample as colors, which are the frames of RGBA and BGRA pixels.
     [[nodiscard]] static std::uint8_t getFrameFormats(const gpu::Device::Capabilities& capabilities) noexcept;
 

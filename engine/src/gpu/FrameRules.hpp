@@ -224,7 +224,7 @@ class FrameRules final {
             const ProgramSlots::Texture& slot = applied.program.textures[index];
             const Device::Image image = bindings.textures[slot.slot];
             const ImageRules::Description& description = ObjectRules::require(findImage(image));
-            if (description.isVideo() && (applied.program.frameTextures & (1U << slot.slot)) == 0) {
+            if (description.needsFrameSlot() && (applied.program.frameTextures & (1U << slot.slot)) == 0) {
                 throw ContractError(ContractError::Rule::Bindings);
             }
 

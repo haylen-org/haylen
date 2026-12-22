@@ -29,6 +29,7 @@ class ImageRules final {
         Device::ExternalFrame::Format frameFormat = Device::ExternalFrame::Format::Rgba8;
         Device::ExternalFrame::Matrix frameMatrix = Device::ExternalFrame::Matrix::Bt709;
         Device::ExternalFrame::Range frameRange = Device::ExternalFrame::Range::Video;
+        bool slotted = false;
         Device::Image viewed{};
         int baseMipLevel = 0;
         int baseLayer = 0;
@@ -41,6 +42,11 @@ class ImageRules final {
         // Whether the image is a frame of video, whose luma and chroma lie in two planes that only the slot of a stream frame samples.
         [[nodiscard]] bool isVideo() const noexcept {
             return frame && Device::ExternalFrame::isVideo(frameFormat);
+        }
+
+        // Whether only the slot of a stream frame samples the image, a frame of video or a frame of a kind that the device binds only there.
+        [[nodiscard]] bool needsFrameSlot() const noexcept {
+            return isVideo() || slotted;
         }
 
         [[nodiscard]] constexpr ImageInfo::Extent getLevelExtent(int level) const noexcept {

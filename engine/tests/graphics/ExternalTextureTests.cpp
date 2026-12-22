@@ -149,7 +149,7 @@ TEST_F(ExternalTextureTest, RefusesAKindOfBufferThatTheGraphicsApiDoesNotImport)
     core::JobSystem jobs([](const std::string& error) { ADD_FAILURE() << error; });
     Device device(std::make_unique<gpu::NullDevice>(gpu::Language::None, capabilities, gpu::Api::Vulkan), jobs);
     ExternalTexture picture(0, 0);
-    const std::string refusal = "The graphics API \"vulkan\" of this device does not import the hardware buffers of Android, so it cannot show the frame without a copy. Push the pixels of the frame instead.";
+    const std::string refusal = "The graphics API \"vulkan\" of this device does not show the hardware buffers of Android, so it cannot show the frame without a copy. Push the pixels of the frame instead.";
 
     EXPECT_FALSE(picture.importsFrames(gpu::Device::ExternalFrame::Kind::PixelBuffer, gpu::Device::ExternalFrame::Format::Rgba8)) << "No engine drew the texture yet.";
     picture.push(makeBuffer(gpu::Device::ExternalFrame::Kind::HardwareBuffer, 4, releases, 0.0));

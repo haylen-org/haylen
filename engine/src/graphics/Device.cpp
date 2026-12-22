@@ -744,7 +744,7 @@ void Device::replaceTexture(const Texture& texture, gpu::Device::ExternalFrame&&
         refuseFrame(frame, std::format("A frame of a buffer of the platform must be from 1 to {} pixels on each side, the largest texture of this device.", getMaxTextureSize()));
     }
 
-    if (!gpu.getCapabilities().hasFrameImport(frame.kind)) {
+    if ((getFrameImports(gpu.getCapabilities()) & (1U << static_cast<unsigned>(frame.kind))) == 0) {
         refuseFrame(frame, getFrameRefusal(gpu.getApi(), frame.kind));
     }
 
@@ -767,11 +767,15 @@ void Device::replaceTexture(const Texture& texture, gpu::Device::ExternalFrame&&
 }
 
 std::string Device::getFrameRefusal(gpu::Api api, gpu::Device::ExternalFrame::Kind kind) {
-    return std::format("The graphics API \"{}\" of this device does not import {}, so it cannot show the frame without a copy. Push the pixels of the frame instead.", core::EnumNames<gpu::Api>::name(api), kFrameKindPhrases[static_cast<std::size_t>(kind)]);
+    return std::format("The graphics API \"{}\" of this device does not show {}, so it cannot show the frame without a copy. Push the pixels of the frame instead.", core::EnumNames<gpu::Api>::name(api), kFrameKindPhrases[static_cast<std::size_t>(kind)]);
 }
 
 std::string Device::getFrameRefusal(gpu::Api api, gpu::Device::ExternalFrame::Format format) {
     return std::format("The graphics API \"{}\" of this device does not draw {}, so it cannot show the frame without a copy. Push the frame in a format that it draws, or its pixels.", core::EnumNames<gpu::Api>::name(api), kFrameFormatPhrases[static_cast<std::size_t>(format)]);
+}
+
+std::uint8_t Device::getFrameImports(const gpu::Device::Capabilities& capabilities) noexcept {
+    return capabilities.frameImports & static_cast<std::uint8_t>(~capabilities.slottedFrameImports);
 }
 
 std::uint8_t Device::getFrameFormats(const gpu::Device::Capabilities& capabilities) noexcept {

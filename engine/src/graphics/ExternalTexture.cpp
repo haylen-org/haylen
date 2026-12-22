@@ -149,7 +149,7 @@ void ExternalTexture::learnImports(Device& device) {
     const gpu::Device& gpu = device.getGpu();
     api.store(gpu.getApi());
     const gpu::Device::Capabilities& capabilities = gpu.getCapabilities();
-    imports.store(capabilities.frameImports | (static_cast<std::uint32_t>(Device::getFrameFormats(capabilities)) << kFormatShift) | kImportsKnown);
+    imports.store(Device::getFrameImports(capabilities) | (static_cast<std::uint32_t>(Device::getFrameFormats(capabilities)) << kFormatShift) | kImportsKnown);
 }
 
 void ExternalTexture::release(gpu::Device::ExternalFrame& frame) noexcept {
