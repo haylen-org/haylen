@@ -509,7 +509,7 @@ export class NativeDemo {
         return { checksum, size: bytes.length, mark: "NATIVE", language: NativeDemoShared.kLanguage };
     }
 
-    // A canvas animates the picture 30 times per second, and the video stream copies each frame into the texture of the app.
+    // A canvas animates the picture 30 times per second, and the video stream hands each frame to the GPU as a `VideoFrame` of the canvas where the graphics API of the app samples it without reading its pixels, and copies its pixels elsewhere.
     startVideo() {
         const video = this.video;
         this.stopVideo();
@@ -518,7 +518,7 @@ export class NativeDemo {
             NativeDemoPicture.draw(video.canvas, video.frame++ / NativeDemoShared.kFramesPerSecond);
             video.stream.push(video.canvas);
         }, 1000 / NativeDemoShared.kFramesPerSecond);
-        return { width: video.canvas.width, height: video.canvas.height, fps: NativeDemoShared.kFramesPerSecond, format: "RGBA", thread: "main", language: NativeDemoShared.kLanguage };
+        return { width: video.canvas.width, height: video.canvas.height, fps: NativeDemoShared.kFramesPerSecond, format: "RGBA", thread: "main", buffers: "videoFrame", language: NativeDemoShared.kLanguage };
     }
 
     // Synthesizes a sine wave a tenth of a second ahead of the clock of the page, which the audio stream copies into its ring.

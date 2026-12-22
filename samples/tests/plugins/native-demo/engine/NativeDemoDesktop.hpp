@@ -4,6 +4,7 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -13,6 +14,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include "NativeDemoGpuFrames.hpp"
 #include "NativeDemoServices.hpp"
 #include "NativeDemoStore.hpp"
 #include "NativeDemoViews.hpp"
@@ -61,6 +63,9 @@ class NativeDemoDesktop final {
     static constexpr std::string_view kPlatform = "linux";
 #endif
     static constexpr std::size_t kMaxWaits = 32;
+
+    // The names of the kinds of buffers of the video, in the order of `HaylenPlatformVideoStreamBufferKind`.
+    static constexpr std::array<std::string_view, 5> kBufferKinds{"pixelBuffer", "hardwareBuffer", "videoFrame", "sharedHandle", "dmaBuf"};
     static constexpr int kMaxFrameSide = 2048;
 
     // The tone of the audio stream, 16-bit mono samples a tenth of a second ahead of the clock.
@@ -127,7 +132,7 @@ class NativeDemoDesktop final {
 
     [[nodiscard]] varn_dataview* findView(const Call& call, const Json& token) const;
 
-    void playVideo(unsigned generation, HaylenObject stream) const;
+    void playVideo(unsigned generation, HaylenObject stream, std::shared_ptr<NativeDemoGpuFrames> frames) const;
     void playTone(unsigned generation, HaylenObject stream, double frequency) const;
     void sendBursts(unsigned generation, int count, int limit) const;
     void sendTicks(unsigned generation, double seconds) const;

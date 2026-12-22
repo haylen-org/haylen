@@ -226,13 +226,13 @@ class NativeDemoPlugin : HaylenPlugin() {
         bursts = null
     }
 
-    // The picture pushes RGBA bitmaps into the video stream `island` and the tone pushes floats into the audio stream `tone`, each from a thread of its own, which the app reads through `handle:videoStream` and `handle:audioStream`.
+    // The picture pushes RGBA hardware buffers or bitmaps into the video stream `island` and the tone pushes floats into the audio stream `tone`, each from a thread of its own, which the app reads through `handle:videoStream` and `handle:audioStream`.
     private fun registerStreams() {
         context.addHandler("startVideo") { _, reply ->
             val stream = context.openVideoStream("island", HaylenVideoStream.Options(HaylenVideoStream.Format.RGBA8, NativeDemoVideo.WIDTH, NativeDemoVideo.HEIGHT))
             video?.stop()
             video = NativeDemoVideo(stream)
-            reply.success(JSONObject().put("width", NativeDemoVideo.WIDTH).put("height", NativeDemoVideo.HEIGHT).put("fps", NativeDemoVideo.FPS).put("format", "RGBA").put("thread", "a HandlerThread").put("language", LANGUAGE))
+            reply.success(JSONObject().put("width", NativeDemoVideo.WIDTH).put("height", NativeDemoVideo.HEIGHT).put("fps", NativeDemoVideo.FPS).put("format", "RGBA").put("thread", "a HandlerThread").put("buffers", NativeDemoVideo.buffers).put("language", LANGUAGE))
         }
 
         context.addHandler("stopVideo") { _, reply ->

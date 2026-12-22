@@ -116,7 +116,7 @@ function demo.engineReportAsync(report)
     return handle:callAsync('engineReport', report)
 end
 
--- Starts the picture of the island with its waves moving, which the native part draws 30 times per second into the video stream `island`, and answers with `{width, height, fps, format, language}`.
+-- Starts the picture of the island with its waves moving, which the native part draws 30 times per second into the video stream `island`, and answers with `{width, height, fps, format, thread, buffers, language}`, where `buffers` names the kind of the buffers of the GPU that it draws into, `pixelBuffer`, `hardwareBuffer`, `videoFrame`, `sharedHandle` or `dmaBuf`, or says why it hands over pixels.
 function demo.startVideoAsync()
     return handle:callAsync('startVideo')
 end

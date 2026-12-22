@@ -2,7 +2,7 @@ import CoreGraphics
 import CoreVideo
 import Foundation
 
-// The picture of the demo in the video stream, with its waves moving and its sun floating, which CoreGraphics draws 30 times per second into pixel buffers on a dispatch queue of its own and pushes into the stream, the way a camera or a video decoder delivers its frames.
+// The picture of the demo in the video stream, with its waves moving and its sun floating, which CoreGraphics draws 30 times per second into pixel buffers on a dispatch queue of its own and pushes into the stream, the way a camera or a video decoder delivers its frames. The buffers live in IOSurfaces that Metal samples, so the engine shows them without a copy.
 final class NativeDemoVideo {
     static let width = 320
     static let height = 180
@@ -15,7 +15,7 @@ final class NativeDemoVideo {
 
     init(stream: HaylenVideoStream) {
         self.stream = stream
-        let attributes = [kCVPixelBufferPixelFormatTypeKey: kCVPixelFormatType_32BGRA, kCVPixelBufferWidthKey: Self.width, kCVPixelBufferHeightKey: Self.height] as CFDictionary
+        let attributes = [kCVPixelBufferPixelFormatTypeKey: kCVPixelFormatType_32BGRA, kCVPixelBufferWidthKey: Self.width, kCVPixelBufferHeightKey: Self.height, kCVPixelBufferIOSurfacePropertiesKey: [String: Any](), kCVPixelBufferMetalCompatibilityKey: true] as CFDictionary
         CVPixelBufferPoolCreate(nil, nil, attributes, &pool)
         timer.schedule(deadline: .now(), repeating: 1.0 / Double(Self.fps))
         timer.setEventHandler { [unowned self] in

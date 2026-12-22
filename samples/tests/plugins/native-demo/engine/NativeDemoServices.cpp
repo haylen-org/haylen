@@ -18,15 +18,17 @@ void NativeDemoServices::require(std::span<HaylenServiceRequirement, kRequiremen
         {HAYLEN_PLATFORM_NATIVE_HANDLES_SERVICE, &handles},
         {HAYLEN_PLATFORM_NATIVE_CALLS_SERVICE, &calls},
         {HAYLEN_PLATFORM_NATIVE_VIEW_MAKERS_SERVICE, &viewMakers},
+        {HAYLEN_GPU_DEVICE_SERVICE, &gpu},
     }};
     for (std::size_t index = 0; index < services.size(); ++index) {
         requirements[index] = {.service = text(services[index].first), .flags = 0, .resolved = services[index].second};
     }
 
-    // Only a platform that hands out the handles of its window has them, only a platform with native parts in a language of its own answers calls in them, and only Windows and Linux show the native views of engine parts.
+    // Only a platform that hands out the handles of its window has them, only a platform with native parts in a language of its own answers calls in them, only Windows and Linux show the native views of engine parts, and only an app with a GPU has a graphics device.
     requirements[8].flags = HAYLEN_REQUIREMENT_OPTIONAL;
     requirements[9].flags = HAYLEN_REQUIREMENT_OPTIONAL;
     requirements[10].flags = HAYLEN_REQUIREMENT_OPTIONAL;
+    requirements[11].flags = HAYLEN_REQUIREMENT_OPTIONAL;
 }
 
 bool NativeDemoServices::hasPlatformPart() const {
@@ -156,6 +158,17 @@ HaylenPlatformNativeHandlesHandles NativeDemoServices::getWindow() const {
     return window;
 }
 
+std::uint64_t NativeDemoServices::getGpuAdapter() const {
+    if (gpu.table == nullptr) {
+        return 0;
+    }
+
+    HaylenGpuNativeHandles device{};
+    device.header.type = HAYLEN_GPU_NATIVE_HANDLES_TYPE;
+    static_cast<const HaylenGpuDeviceTable*>(gpu.table)->getNativeHandles(gpu.self, &device);
+    return device.adapter;
+}
+
 std::optional<HaylenObject> NativeDemoServices::openVideo(std::string_view name, std::uint32_t format, std::uint32_t width, std::uint32_t height) const {
     HaylenPlatformStreamsVideoOptions options{};
     options.header.type = HAYLEN_PLATFORM_STREAMS_VIDEO_OPTIONS_TYPE;
@@ -198,6 +211,10 @@ void NativeDemoServices::pushVideo(HaylenObject stream, std::span<const std::uin
     frame.stride = stride;
     frame.timestamp = timestamp;
     static_cast<const HaylenPlatformVideoStreamTable*>(stream.table)->push(stream.self, &frame, nullptr);
+}
+
+bool NativeDemoServices::importsGpuFrames(HaylenObject stream, std::uint32_t kind) {
+    return static_cast<const HaylenPlatformVideoStreamTable*>(stream.table)->importsGpuFrames(stream.self, kind, HAYLEN_PLATFORM_VIDEO_STREAM_BUFFER_FORMAT_BGRA8);
 }
 
 void NativeDemoServices::pushAudio(HaylenObject stream, std::span<const std::int16_t> samples) {

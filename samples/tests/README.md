@@ -448,11 +448,12 @@ Custom fragment shaders compiled into ".shader" files: materials on sprites and 
 
 #### Video (VID)
 
-Video files decoded by the decoder of each platform into a texture that sprites and the UI draw, with their sound through the mixer. The tests are in `source/categories/video/`, and the clip in `content/video/`, which `tools/video/generate-content.py` draws.
+Video files decoded by the decoder of each platform into a texture that sprites and the UI draw, with their sound through the mixer, and the frames of plugins on the GPU. The tests are in `source/categories/video/`, and the clip in `content/video/`, which `tools/video/generate-content.py` draws.
 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
 | `VID-001` | Video playback | A clip that plays, pauses, seeks, loops and changes its rate and volume, drawn as sprites and as an image of the UI, with its sound on the music bus. | linux, headless |
+| `VID-002` | Frames without a copy | The video of the native part of the demo plugin in buffers of the GPU, shown at full resolution with its frame time and how many frames came without a copy. | headless |
 
 ### Graphics 3D
 

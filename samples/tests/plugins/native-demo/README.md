@@ -283,7 +283,7 @@ demo.burstAsync(100, 30)
 
 ### demo.startVideoAsync(), demo.stopVideoAsync(), demo.videoStream()
 
-The method `startVideo` opens the video stream `island` and draws the picture into it 30 times per second with its waves moving and its sun floating, and answers with `{width, height, fps, format, language}`: BGRA frames of 320 by 180 pixels from a thread of the engine part on the desktops, BGRA `CVPixelBuffer`s of 320 by 180 pixels drawn with CoreGraphics on a dispatch queue on Apple platforms, RGBA `Bitmap`s of 320 by 180 pixels drawn with a `Canvas` on a `HandlerThread` on Android, and a `<canvas>` of 320 by 180 pixels that the video stream of `context.openVideoStream` copies on the web. The method `stopVideo` stops the frames. The function `videoStream()` returns the [external texture](../../../../docs/lua-api/graphics.md#externaltexture) of the video stream, or `nil` until the native part opened it.
+The method `startVideo` opens the video stream `island` and draws the picture into it 30 times per second with its waves moving and its sun floating, and answers with `{width, height, fps, format, thread, buffers, language}`, where `buffers` names the kind of the buffers of the GPU that the frames come in, or says why they come as pixels. The engine part on the desktops draws BGRA frames of 320 by 180 pixels on a thread of its own into shared textures of Direct3D 11 on the GPU of the app on Windows and into linear DMA-BUFs of GBM on Linux, and pushes pixels until the graphics API of the app says that it imports them, or where it imports none. Apple platforms draw BGRA `CVPixelBuffer`s over IOSurfaces with CoreGraphics on a dispatch queue, Android 13 and later draw RGBA hardware buffers of an `ImageReader` with the GPU on a `HandlerThread` and earlier versions RGBA `Bitmap`s with a `Canvas`, and the web hands over a `<canvas>` of 320 by 180 pixels, whose `VideoFrame` WebGL2 samples on the GPU. The method `stopVideo` stops the frames. The function `videoStream()` returns the [external texture](../../../../docs/lua-api/graphics.md#externaltexture) of the video stream, or `nil` until the native part opened it.
 
 ```lua
 local async = require('async')
@@ -682,7 +682,7 @@ end)
 | `native-demo.generatedImageAsync` | `{width, height}` | `{png, width, height, drawnWith, language}` with the bytes of `png` |
 | `native-demo.captureFrameAsync` | `{width, height}` | `{frame, width, height, index, language}` with the data view `frame` |
 | `native-demo.checksumViewAsync` | `{view}` with a data view | `{checksum, size, mark, language}`, after it wrote `mark` into the view |
-| `native-demo.startVideoAsync`, `native-demo.stopVideoAsync` | `{}` | `{width, height, fps, format, thread, language}`, and `null` |
+| `native-demo.startVideoAsync`, `native-demo.stopVideoAsync` | `{}` | `{width, height, fps, format, thread, buffers, language}`, and `null` |
 | `native-demo.startToneAsync`, `native-demo.stopToneAsync` | `{frequency}`, and `{}` | `{frequency, sampleRate, channels, format, language}`, and `null` |
 | `native-demo.burstAsync` | `{count, ticks}` | `{count, ticks, language}` |
 | `native-demo.computeAsync` | `{limit}` | `{primes, thread, detail, language}` |

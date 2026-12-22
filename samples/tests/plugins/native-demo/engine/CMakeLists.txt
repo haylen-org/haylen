@@ -1,4 +1,4 @@
-# The engine part of the Native Demo plugin, a plugin of the engine contract that every app of the plugin links in and that the desktop player and "haylen-headless" load as a library. The tooling builds the target "haylen-plugin-native-demo" against the SDK of the engine, whose target "haylen::native" gives it the headers of the contract and nlohmann/json. Its desktop half answers the methods and screens of the plugin on macOS, Windows and Linux, with the confirm screen in Objective-C++ with AppKit on macOS, Win32 on Windows and Xlib on Linux, and makes its native views on Windows and Linux, with the child window of the island in Win32 on Windows. The other systems take the half of the folder "unavailable", since the native part of the plugin in the language of each of them answers there, and the desktops without child windows of plugins take the window of the island from that folder too.
+# The engine part of the Native Demo plugin, a plugin of the engine contract that every app of the plugin links in and that the desktop player and "haylen-headless" load as a library. The tooling builds the target "haylen-plugin-native-demo" against the SDK of the engine, whose target "haylen::native" gives it the headers of the contract and nlohmann/json. Its desktop half answers the methods and screens of the plugin on macOS, Windows and Linux, with the confirm screen in Objective-C++ with AppKit on macOS, Win32 on Windows and Xlib on Linux, and makes its native views on Windows and Linux, with the child window of the island in Win32 on Windows, and hands its video over in buffers of the GPU. The other systems take the half of the folder "unavailable", since the native part of the plugin in the language of each of them answers there, and the desktops without child windows of plugins take the window of the island from that folder too.
 cmake_minimum_required(VERSION 3.28...4.4)
 project(native-demo-engine LANGUAGES CXX)
 
@@ -16,8 +16,19 @@ if(NOT HAYLEN_DESKTOP)
 endif()
 
 find_package(Threads REQUIRED)
-target_sources(haylen-plugin-native-demo PRIVATE NativeDemoDesktop.cpp NativeDemoIslandView.cpp NativeDemoPicture.cpp NativeDemoPng.cpp NativeDemoStore.cpp NativeDemoViews.cpp)
+target_sources(haylen-plugin-native-demo PRIVATE NativeDemoDesktop.cpp NativeDemoGpuFrames.cpp NativeDemoIslandView.cpp NativeDemoPicture.cpp NativeDemoPng.cpp NativeDemoStore.cpp NativeDemoViews.cpp)
 target_link_libraries(haylen-plugin-native-demo PRIVATE Threads::Threads)
+# The buffers of the video are the shared textures of Direct3D 11 on Windows, the DMA-BUFs of GBM, which the part loads when the video starts, on Linux and the pixel buffers of CoreVideo on macOS.
+if(HAYLEN_PLATFORM STREQUAL "windows")
+  target_sources(haylen-plugin-native-demo PRIVATE windows/NativeDemoGpuFrames.cpp)
+  target_link_libraries(haylen-plugin-native-demo PRIVATE d3d11 dxgi)
+elseif(HAYLEN_PLATFORM STREQUAL "linux")
+  target_sources(haylen-plugin-native-demo PRIVATE linux/NativeDemoGpuFrames.cpp)
+  target_link_libraries(haylen-plugin-native-demo PRIVATE ${CMAKE_DL_LIBS})
+else()
+  target_sources(haylen-plugin-native-demo PRIVATE apple/NativeDemoGpuFrames.cpp)
+  target_link_libraries(haylen-plugin-native-demo PRIVATE "-framework CoreVideo" "-framework CoreFoundation")
+endif()
 if(HAYLEN_PLATFORM STREQUAL "macos")
   enable_language(OBJCXX)
   target_sources(haylen-plugin-native-demo PRIVATE NativeDemoScreen.mm)

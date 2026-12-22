@@ -10,6 +10,7 @@
 
 #include <haylen/contract/HaylenContract.h>
 #include <haylen/contract/c/HaylenCore.h>
+#include <haylen/contract/c/HaylenGpu.h>
 #include <haylen/contract/c/HaylenPlatform.h>
 
 namespace native_demo {
@@ -30,7 +31,7 @@ class NativeDemoServices final {
         std::int64_t line = 0;
     };
 
-    static constexpr std::size_t kRequirementCount = 11;
+    static constexpr std::size_t kRequirementCount = 12;
 
     // Fills the requirements of the services with the places where the engine writes their providers.
     void require(std::span<HaylenServiceRequirement, kRequirementCount> requirements);
@@ -65,9 +66,15 @@ class NativeDemoServices final {
     // The native handles of the window of the app, whose system is none before it opens.
     [[nodiscard]] HaylenPlatformNativeHandlesHandles getWindow() const;
 
+    // The GPU of the app as the native handles of its graphics device name it, on which the part makes the buffers of its video, or 0 without a device, on the frame thread.
+    [[nodiscard]] std::uint64_t getGpuAdapter() const;
+
     [[nodiscard]] std::optional<HaylenObject> openVideo(std::string_view name, std::uint32_t format, std::uint32_t width, std::uint32_t height) const;
     [[nodiscard]] std::optional<HaylenObject> openAudio(std::string_view name, std::uint32_t sampleRate, std::uint32_t channels, std::uint32_t format, std::uint32_t capacity) const;
     static void pushVideo(HaylenObject stream, std::span<const std::uint8_t> pixels, std::uint32_t width, std::uint32_t height, std::uint32_t stride, double timestamp);
+
+    // Whether the graphics API of the app samples frames of BGRA8 in buffers of the kind without a copy, which stays `false` until the app drew the stream.
+    [[nodiscard]] static bool importsGpuFrames(HaylenObject stream, std::uint32_t kind);
     static void pushAudio(HaylenObject stream, std::span<const std::int16_t> samples);
 
     // A new view of `size` bytes with one reference of the part, or nothing when the memory ran out.
@@ -94,6 +101,7 @@ class NativeDemoServices final {
     HaylenObject handles{};
     HaylenObject calls{};
     HaylenObject viewMakers{};
+    HaylenObject gpu{};
     HaylenOwner owner = 0;
     std::array<std::uint32_t, 3> errorProperties{};
 };

@@ -88,6 +88,7 @@ final class NativeDemoPlugin: NSObject, HaylenPlugin, UNUserNotificationCenterDe
         let fps: Int
         let format: String
         let thread: String
+        let buffers: String
         let language: String
     }
 
@@ -324,7 +325,7 @@ final class NativeDemoPlugin: NSObject, HaylenPlugin, UNUserNotificationCenterDe
             }
             self.video?.stop()
             self.video = NativeDemoVideo(stream: stream)
-            return VideoStarted(width: NativeDemoVideo.width, height: NativeDemoVideo.height, fps: NativeDemoVideo.fps, format: "BGRA", thread: "a dispatch queue", language: Self.language)
+            return VideoStarted(width: NativeDemoVideo.width, height: NativeDemoVideo.height, fps: NativeDemoVideo.fps, format: "BGRA", thread: "a dispatch queue", buffers: "pixelBuffer", language: Self.language)
         }
 
         context.addHandler("stopVideo") { [unowned self] (_: Empty) async throws -> Empty in

@@ -5,6 +5,8 @@
 #include <cmath>
 #include <exception>
 #include <numbers>
+#include <stdexcept>
+#include <string>
 #include <thread>
 
 #include "NativeDemoPicture.hpp"
@@ -415,8 +417,18 @@ void NativeDemoDesktop::startVideo(const Call& call) {
         return;
     }
 
-    std::thread(&NativeDemoDesktop::playVideo, this, generation, *stream).detach();
-    succeed(call.id, {{"width", NativeDemoPicture::kVideoWidth}, {"height", NativeDemoPicture::kVideoHeight}, {"fps", NativeDemoPicture::kFramesPerSecond}, {"format", "BGRA"}, {"thread", "a thread of the part"}, {"language", kLanguage}});
+    // The video hands its frames over in buffers of the GPU of the app where the system makes them, and the answer names their kind or why there are none.
+    std::shared_ptr<NativeDemoGpuFrames> frames;
+    std::string buffers;
+    try {
+        frames = std::make_shared<NativeDemoGpuFrames>(services.getGpuAdapter(), NativeDemoPicture::kVideoWidth, NativeDemoPicture::kVideoHeight);
+        buffers = kBufferKinds.at(frames->getKind());
+    } catch (const std::runtime_error& failure) {
+        buffers = failure.what();
+    }
+
+    std::thread(&NativeDemoDesktop::playVideo, this, generation, *stream, frames).detach();
+    succeed(call.id, {{"width", NativeDemoPicture::kVideoWidth}, {"height", NativeDemoPicture::kVideoHeight}, {"fps", NativeDemoPicture::kFramesPerSecond}, {"format", "BGRA"}, {"thread", "a thread of the part"}, {"buffers", buffers}, {"language", kLanguage}});
 }
 
 void NativeDemoDesktop::stopVideo(const Call& call) {
@@ -575,14 +587,19 @@ void NativeDemoDesktop::openApp(const Call& call) {
 #endif
 }
 
-// Pushes a frame of the picture into the video stream 30 times per second, with the seconds since the start as its timestamp.
-void NativeDemoDesktop::playVideo(unsigned generation, HaylenObject stream) const {
+// Pushes a frame of the picture into the video stream 30 times per second, with the seconds since the start as its timestamp, in a buffer of the GPU once the graphics API of the app samples it, which skips a frame while the engine holds every buffer, and as pixels before.
+void NativeDemoDesktop::playVideo(unsigned generation, HaylenObject stream, std::shared_ptr<NativeDemoGpuFrames> frames) const {
     std::vector<std::uint8_t> pixels(static_cast<std::size_t>(NativeDemoPicture::kVideoWidth) * NativeDemoPicture::kVideoHeight * 4);
     const auto started = std::chrono::steady_clock::now();
     for (int frame = 0; isCurrent(Work::Video, generation); ++frame) {
         NativeDemoPicture::drawIsland(pixels, NativeDemoPicture::kVideoWidth, NativeDemoPicture::kVideoHeight, frame, true);
         const std::chrono::duration<double> elapsed = std::chrono::steady_clock::now() - started;
-        NativeDemoServices::pushVideo(stream, pixels, NativeDemoPicture::kVideoWidth, NativeDemoPicture::kVideoHeight, NativeDemoPicture::kVideoWidth * 4, elapsed.count());
+        if (frames && NativeDemoServices::importsGpuFrames(stream, frames->getKind())) {
+            (void)frames->push(stream, pixels, elapsed.count());
+        } else {
+            NativeDemoServices::pushVideo(stream, pixels, NativeDemoPicture::kVideoWidth, NativeDemoPicture::kVideoHeight, NativeDemoPicture::kVideoWidth * 4, elapsed.count());
+        }
+
         std::this_thread::sleep_until(started + std::chrono::duration<double>(static_cast<double>(frame + 1) / NativeDemoPicture::kFramesPerSecond));
     }
 }
