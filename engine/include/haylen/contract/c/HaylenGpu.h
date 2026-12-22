@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `68047326b899557bd442ebf82dc459819604ee3e21d5476675122ecd0072575a`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `1ec0fed394f55a0abc59836eb6412b667883511f9f9ffa9f341ba88282aae7d0`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -21,6 +21,30 @@ enum HaylenGpuLanguage { HAYLEN_GPU_LANGUAGE_NONE = 0, HAYLEN_GPU_LANGUAGE_METAL
 
 // The tool of a graphics API that records the commands of frames into a capture file, which its debugger opens.
 enum HaylenGpuCaptureTool { HAYLEN_GPU_CAPTURE_TOOL_NONE = 0, HAYLEN_GPU_CAPTURE_TOOL_METAL_FRAME_CAPTURE = 1, HAYLEN_GPU_CAPTURE_TOOL_RENDER_DOC = 2, HAYLEN_GPU_CAPTURE_TOOL_PIX = 3 };
+
+// The window system that a context of OpenGL or OpenGL ES of a GPU device belongs to, whose handles a runtime that shares the context takes.
+enum HaylenGpuWindowing { HAYLEN_GPU_WINDOWING_NONE = 0, HAYLEN_GPU_WINDOWING_WGL = 1, HAYLEN_GPU_WINDOWING_GLX = 2, HAYLEN_GPU_WINDOWING_EGL = 3 };
+
+// The objects of the graphics API that a GPU device draws with, as the API of the system takes them, such as a pointer or a handle, which a runtime that draws with the same GPU takes, such as the XR runtime of the system when it opens a session. A field that the graphics API of the device does not have is 0.
+typedef struct HaylenGpuNativeHandles {
+    HaylenStruct header;
+    uint32_t api;
+    uint64_t instance;
+    uint64_t physicalDevice;
+    uint64_t device;
+    uint64_t queue;
+    uint32_t queueFamily;
+    uint32_t queueIndex;
+    uint32_t windowing;
+    uint64_t display;
+    uint64_t config;
+    uint64_t context;
+    uint64_t drawable;
+    uint64_t visual;
+} HaylenGpuNativeHandles;
+
+// The id of the type of `HaylenGpuNativeHandles`, the hash of `haylen.gpu.NativeHandles`.
+static const uint64_t HAYLEN_GPU_NATIVE_HANDLES_TYPE = 0x52DFCAADD5633338ULL;
 
 // What the device can do, from its GPU when it starts, so the values differ between machines. The sizes are in pixels and the bytes are bytes.
 typedef struct HaylenGpuDeviceCapabilities {
@@ -68,6 +92,8 @@ typedef struct HaylenGpuDeviceTable {
     void (*getCapabilities)(void* self, HaylenGpuDeviceCapabilities* result);
     // Returns the tool that captures the frames of the device, or `none` with the sentence that says what is missing in the message of the error `unsupported`.
     HaylenResult (*getCaptureTool)(void* self, uint32_t* result, HaylenError* error);
+    // Returns the objects of the graphics API that the device draws with, which stay the same while the device lives.
+    void (*getNativeHandles)(void* self, HaylenGpuNativeHandles* result);
 } HaylenGpuDeviceTable;
 
 #ifdef __cplusplus

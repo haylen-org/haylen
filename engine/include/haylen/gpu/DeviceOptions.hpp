@@ -2,8 +2,10 @@
 
 #include <array>
 #include <cstdint>
+#include <memory>
 
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/gpu/DeviceRequirements.hpp"
 
 namespace haylen::gpu {
 
@@ -27,8 +29,11 @@ struct DeviceOptions {
     // Whether the swapchains of the device show the colors of Display P3, whose red and green reach further than those of sRGB, with the curve of sRGB. A swapchain of standard range then takes encoded colors of Display P3, and one of extended range already holds them as colors of sRGB below 0 and above 1. A device whose system shows no Display P3 makes swapchains of sRGB, as `Device::getGamut` tells.
     bool displayP3 = false;
 
-    // Whether the device draws the sessions of the XR device of the system, which the WebGPU device asks of the adapter of the browser, so a session of WebXR draws through the binding of WebXR and WebGPU. The other devices draw every session that the runtime of their platform opens.
+    // Whether the device draws the sessions of the XR device of the system. The WebGPU device asks it of the adapter of the browser, so a session of WebXR draws through the binding of WebXR and WebGPU, and on Windows, Linux and Android the OpenXR runtime of the system hands the device its requirements when the app turns on `xr.openXr`. The devices of Apple platforms draw every session that the runtime of their platform opens.
     bool xrCompatible = false;
+
+    // What a runtime that draws with the device asks of it before it exists, such as the XR runtime of the system, or none.
+    std::shared_ptr<const DeviceRequirements> requirements;
 };
 
 } // namespace haylen::gpu

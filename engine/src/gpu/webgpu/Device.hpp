@@ -55,6 +55,7 @@ class Device final : public gpu::Device {
     [[nodiscard]] Language getLanguage() const noexcept override;
     [[nodiscard]] Api getApi() const noexcept override;
     [[nodiscard]] const Capabilities& getCapabilities() const noexcept override;
+    [[nodiscard]] NativeHandles getNativeHandles() const noexcept override;
     [[nodiscard]] std::string getAdapterName() const override;
     [[nodiscard]] std::optional<double> getGpuFrameSeconds() const noexcept override;
 

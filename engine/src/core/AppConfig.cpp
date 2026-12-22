@@ -332,7 +332,7 @@ AppConfig::Plugin AppConfig::readPlugin(const JsonReader& entry, const std::stri
     return plugin;
 }
 
-// The tooling builds the app from `category`, `kind`, `cpp`, `platforms`, `textures`, `models` and `xr`, so the engine checks only their values and types.
+// The tooling builds the app from `category`, `kind`, `cpp`, `platforms`, `textures` and `models`, so the engine checks only their values and types.
 void AppConfig::requireToolingSections(const JsonReader& file) {
     if (const std::optional<JsonReader> category = file.find("category")) {
         (void)category->readName<Category>();
@@ -342,7 +342,7 @@ void AppConfig::requireToolingSections(const JsonReader& file) {
         (void)kind->readName<Kind>();
     }
 
-    for (const std::string_view key : {"cpp", "textures", "models", "xr"}) {
+    for (const std::string_view key : {"cpp", "textures", "models"}) {
         if (const std::optional<JsonReader> section = file.find(key)) {
             section->requireObject();
         }
@@ -673,6 +673,15 @@ void AppConfig::readUi(const JsonReader& section, AppConfig& config) {
     }
 }
 
+// The tooling declares the sessions of `modes`, `required`, `optional`, `referenceSpace` and `frameRate` in the projects of the targets, so the engine reads only how it reaches the runtime of the system.
+void AppConfig::readXr(const JsonReader& section, AppConfig& config) {
+    section.requireObject({"modes", "required", "optional", "referenceSpace", "frameRate", "openXr", "openXrExtensions"});
+    section.readInto("openXr", config.xr.openXr);
+    if (const std::optional<JsonReader> extensions = section.find("openXrExtensions")) {
+        config.xr.openXrExtensions = readNames(*extensions, "the name of an extension of OpenXR, such as \"XR_FB_passthrough\"");
+    }
+}
+
 void AppConfig::readDebug(const JsonReader& section, AppConfig& config) {
     section.requireObject({"stats", "statsItems", "drawings", "objectEvents", "console", "safeArea", "fold", "showSafeArea", "xrSimulator"});
     section.readInto("stats", config.debug.stats);
@@ -775,6 +784,10 @@ AppConfig AppConfig::read(const Json& document, std::span<const std::string_view
 
     if (const std::optional<JsonReader> section = file.find("debug")) {
         readDebug(*section, config);
+    }
+
+    if (const std::optional<JsonReader> section = file.find("xr")) {
+        readXr(*section, config);
     }
 
     if (const std::optional<JsonReader> section = file.find("native")) {
@@ -907,6 +920,8 @@ Json AppConfig::toJson() const {
     Json document{
         {"name", name}, {"identifier", identifier}, {"version", version}, {"build", build}, {"description", description}, {"company", company}, {"copyright", copyright}, {"website", website}, {"window", windowJson}, {"design", {{"width", JsonNumber::fromFloat(designSize.x)}, {"height", JsonNumber::fromFloat(designSize.y)}, {"scaling", core::EnumNames<viewport::ScalingPolicy>::name(scaling)}}}, {"orientation", core::EnumNames<platform::Orientation>::name(orientation)}, {"fixedRate", fixedRate}, {"maxFrameTime", maxFrameTime}, {"maxFixedSteps", maxFixedSteps}, {"clearColor", clearColor.toHex()}, {"splash", splashJson}, {"lifecycle", {{"halt", core::EnumNames<Lifecycle::Halt>::name(lifecycle.halt)}, {"muteOnFocusLoss", lifecycle.muteOnFocusLoss}}}, {"audio", {{"session", core::EnumNames<audio::Session::Category>::name(audioSession.category)}, {"mixWithOthers", audioSession.mixWithOthers}, {"latency", core::EnumNames<audio::OutputSettings::Latency>::name(audioOutput.latency)}, {"limiter", audioOutput.limiter}, {"channels", audioOutput.channels ? core::EnumNames<audio::ChannelLayout::Kind>::name(*audioOutput.channels) : std::string_view(kAutoChannels)}}}, {"input", {{"mouseAsTouch", input.mouseAsTouch}, {"touchAsMouse", input.touchAsMouse}, {"scrollSpeed", JsonNumber::fromFloat(input.scrollSpeed)}, {"returnHold", getReturnHoldJson()}}}, {"ui", {{"scaleMode", std::string(core::EnumNames<ui::Scaling::Mode>::name(uiScaling.mode))}, {"scale", JsonNumber::fromFloat(uiScaling.factor)}}}, {"debug", debugJson}, {"content", contentJson}, {"localization", localizationJson}, {"native", native}, {"engine", engineJson}, {"plugins", pluginsJson},
     };
+    document["xr"] = {{"openXr", xr.openXr}, {"openXrExtensions", xr.openXrExtensions}};
+
     for (const auto& [section, value] : sections) {
         document[section] = value;
     }

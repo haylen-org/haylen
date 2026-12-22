@@ -221,9 +221,22 @@ The engine never generates mip levels on the CPU in the place of the GPU. A form
 | WebGPU | A `WGPUTexture`, which the device keeps a reference to while the image lives. | Takes textures, such as the images of `XRGPUBinding`. |
 | Metal | An `id<MTLTexture>`. | Refuses them until a runtime of an Apple platform hands the device its images. |
 | Vulkan | A `VkImage` that its owner made on the `VkDevice` of the device, such as an image of a swapchain of an OpenXR session, in the layout of a color or a depth attachment, where it rests between the passes that draw into it, since its owner hands it in that layout and takes it back in it. | Takes textures and the faces of cubes. |
-| Direct3D 12 and 11 | An `ID3D12Resource` or an `ID3D11Texture2D`. | Refuses them until a runtime of the platform hands the device its images. |
+| Direct3D 12 and 11 | An `ID3D12Resource` or an `ID3D11Texture2D`, such as an image of a swapchain of an OpenXR session. On Direct3D 12 it rests in the state of a render target or of depth writes between the passes that draw into it, since its owner hands it in that state. | Takes textures and the faces of cubes. |
 
 `graphics::Device::importRenderTarget(RenderTarget::External)` gives the renderers a render target over a color image and an optional depth image of the same size, which a [capture of the frame](rendering.md#frame-composition) draws into like any render target. A device without `Capabilities::externalImages`, or without `externalFramebuffers` for a framebuffer, refuses the import with `gpu::ContractError`, and the renderers check the capability first and name the graphics API in their sentence.
+
+### Runtimes that draw with the device
+
+A runtime that composes what the device draws on the same GPU, such as the [OpenXR runtime](../xr/openxr.md) of the system, needs two things of the device. Before the device exists, it names what the device must meet in the `requirements` of `gpu::DeviceOptions`, a `gpu::DeviceRequirements`: the name of the runtime for the sentences of the errors, the oldest version of the graphics API that it takes, the adapter of DXGI that Direct3D draws on, and on Vulkan the calls that make the instance and the device of Vulkan, so the runtime adds the extensions that it composes with. A device that cannot meet them throws `std::runtime_error` with a sentence that names the runtime, so the player tries the next graphics API of the app. Once the device exists, `getNativeHandles()` returns its objects as a `gpu::NativeHandles`, which the service `haylen.gpu.Device` of the plugin contract hands plugins of every language too: the instance, the physical device, the device and the queue of Vulkan, the device and the queue of Direct3D, and the display, the configuration and the context of OpenGL with the window system that `gpu::Windowing` names. A field that the graphics API does not have is 0.
+
+```cpp
+const haylen::gpu::NativeHandles handles = engine.getClient<haylen::gpu::DeviceClient>().getNativeHandles();
+if (handles.api == haylen::gpu::Api::Vulkan) {
+    auto* device = reinterpret_cast<VkDevice>(handles.device);
+}
+```
+
+A runtime wraps the device of a graphics API through the registry `gpu::Devices`, as the section [writing a device](#writing-a-device) shows, and hands the device its options with the requirements before it makes the device under its wrapper.
 
 ## Reading pixels and bytes back
 

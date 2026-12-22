@@ -190,6 +190,10 @@ const gpu::Device::Capabilities& Device::getCapabilities() const noexcept {
     return capabilities;
 }
 
+NativeHandles Device::getNativeHandles() const noexcept {
+    return {.api = Api::WebGpu, .device = reinterpret_cast<std::uintptr_t>(device)};
+}
+
 std::string Device::getAdapterName() const {
     return connection->getAdapterName();
 }

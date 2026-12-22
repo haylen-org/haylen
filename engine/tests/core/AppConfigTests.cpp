@@ -164,6 +164,20 @@ TEST_F(AppConfigTest, ChecksOnlyTheTypesOfTheSectionsOfTheTooling) {
     EXPECT_EQ(refusal(R"({"xr": "immersiveVr"})"), "The key \"xr\" of \"haylen.json\" needs an object, not \"immersiveVr\".");
 }
 
+TEST_F(AppConfigTest, ReadsWhetherTheAppReachesTheXrRuntimeOfTheSystemThroughOpenXr) {
+    const AppConfig plain = AppConfig::fromJson(Json::object());
+    EXPECT_FALSE(plain.xr.openXr);
+    EXPECT_TRUE(plain.xr.openXrExtensions.empty());
+
+    const AppConfig config = AppConfig::fromJson(Json::parse(R"({"xr": {"modes": ["immersiveVr"], "openXr": true, "openXrExtensions": ["XR_FB_passthrough"]}})"));
+    EXPECT_TRUE(config.xr.openXr);
+    EXPECT_EQ(config.xr.openXrExtensions, std::vector<std::string>{"XR_FB_passthrough"});
+    EXPECT_EQ(AppConfig::fromJson(config.toJson()).xr.openXrExtensions, config.xr.openXrExtensions);
+    EXPECT_EQ(refusal(R"({"xr": {"openXr": "yes"}})"), "The key \"xr.openXr\" of \"haylen.json\" needs true or false, not \"yes\".");
+    EXPECT_THROW((void)AppConfig::fromJson(Json::parse(R"({"xr": {"openXrExtensions": [""]}})")), std::invalid_argument);
+    EXPECT_THROW((void)AppConfig::fromJson(Json::parse(R"({"xr": {"runtime": "openXr"}})")), std::invalid_argument);
+}
+
 // The description, the company and the copyright that desktops and installers show follow the name of the app until it gives its own, and the website stays empty.
 TEST_F(AppConfigTest, ThePublisherFollowsTheNameUntilTheAppGivesItsOwn) {
     const AppConfig named = AppConfig::fromJson(Json{{"name", "Haylen Island"}});

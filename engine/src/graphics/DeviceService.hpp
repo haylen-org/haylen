@@ -22,6 +22,7 @@ class DeviceService final : public gpu::DeviceProvider {
     [[nodiscard]] gpu::Language getLanguage() noexcept override;
     [[nodiscard]] gpu::DeviceClient::Capabilities getCapabilities() noexcept override;
     [[nodiscard]] gpu::CaptureTool getCaptureTool() override;
+    [[nodiscard]] gpu::NativeHandles getNativeHandles() noexcept override;
 
   private:
     Device* device = nullptr;

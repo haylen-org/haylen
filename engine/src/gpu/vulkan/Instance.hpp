@@ -6,14 +6,15 @@
 
 #include <volk.h>
 
+#include "haylen/gpu/DeviceRequirements.hpp"
 #include "haylen/gpu/Surface.hpp"
 
 namespace haylen::gpu::vulkan {
 
-// The Vulkan instance of a device. It opens the Vulkan loader of the system at run time, so nothing of Vulkan is needed to build or start the engine, turns on the extensions that make surfaces of the windows of the platform and the labels of GPU debuggers, and, when the device validates, the validation layers, whose messages become errors of the engine log.
+// The Vulkan instance of a device. It opens the Vulkan loader of the system at run time, so nothing of Vulkan is needed to build or start the engine, turns on the extensions that make surfaces of the windows of the platform and the labels of GPU debuggers, and, when the device validates, the validation layers, whose messages become errors of the engine log. A runtime that draws with the device and whose requirements make the instance adds the extensions it needs to them.
 class Instance final {
   public:
-    explicit Instance(bool validation);
+    Instance(bool validation, const DeviceRequirements* requirements);
     ~Instance();
     Instance(const Instance&) = delete;
     Instance& operator=(const Instance&) = delete;
@@ -42,6 +43,8 @@ class Instance final {
     static constexpr const char* kValidationLayer = "VK_LAYER_KHRONOS_validation";
 
     static void openLoader();
+    [[nodiscard]] static std::uint32_t chooseApiVersion(std::uint32_t loaderVersion, const DeviceRequirements* requirements);
+    [[nodiscard]] static VkResult create(const VkInstanceCreateInfo& info, const DeviceRequirements* requirements, VkInstance& made);
     [[nodiscard]] static bool hasExtension(std::span<const VkExtensionProperties> available, const char* name);
     [[nodiscard]] static bool hasLayer(const char* name);
     static VKAPI_ATTR VkBool32 VKAPI_CALL report(VkDebugUtilsMessageSeverityFlagBitsEXT severity, VkDebugUtilsMessageTypeFlagsEXT types, const VkDebugUtilsMessengerCallbackDataEXT* data, void* user);

@@ -98,6 +98,14 @@ endif()
 set(HAYLEN_PLATFORM "${HAYLEN_PLATFORM}" CACHE INTERNAL "Platform the engine is built for.")
 set(HAYLEN_DESKTOP "${HAYLEN_DESKTOP}" CACHE INTERNAL "Whether the platform is a desktop.")
 
+# Windows, Linux and Android reach the XR runtimes of their headsets through OpenXR, whose loader the engine links, while Apple platforms have their own frameworks of XR, the web has WebXR and a port brings the runtime of its platform.
+if(HAYLEN_PLATFORM MATCHES "^(windows|linux|android)$")
+  set(HAYLEN_OPENXR ON)
+else()
+  set(HAYLEN_OPENXR OFF)
+endif()
+set(HAYLEN_OPENXR "${HAYLEN_OPENXR}" CACHE INTERNAL "Whether the engine reaches the XR runtime of the system through OpenXR.")
+
 # Lua is compiled as C++ by Varn, so a Lua error unwinds as a C++ exception and a yield jumps back to its resume with `_longjmp`, and the browser build uses the native exceptions and the native `longjmp` of WebAssembly that Varn builds with. Every target of the browser build compiles with the SIMD instructions of WebAssembly too, which every browser that the web build supports runs, since the inline functions of the standard library take vector types of their own with them, and two objects compiled with and without them give one function two signatures.
 if(EMSCRIPTEN)
   add_compile_options(-fwasm-exceptions -sSUPPORT_LONGJMP=wasm -msimd128)

@@ -6,6 +6,7 @@
 
     <!-- Phones, tablets and TVs run the app unless `platforms.android.manifest.features` of `haylen.json` requires a feature, so by default it needs neither a touchscreen nor a screen orientation, and it takes gamepads and TV remotes. -->
 {{FEATURES}}
+{{QUERIES}}
 
     <!-- Back reaches `HaylenActivity` through its `OnBackPressedCallback`, which Android 13 and later call through the back callbacks of the window that `enableOnBackInvokedCallback` turns on, so the system plays its predictive back animation when back leaves the app. -->
     <application
@@ -27,6 +28,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+{{IMMERSIVE}}
             </intent-filter>
         </activity>
 {{PLUGINS}}

@@ -79,6 +79,11 @@ const Device::Capabilities& NullDevice::getCapabilities() const noexcept {
     return features;
 }
 
+// The device of the headless platform draws through no graphics API, so it has no handles whatever API it reports.
+NativeHandles NullDevice::getNativeHandles() const noexcept {
+    return {};
+}
+
 std::string NullDevice::getAdapterName() const {
     return {};
 }

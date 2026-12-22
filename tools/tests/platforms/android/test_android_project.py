@@ -105,6 +105,23 @@ class AndroidProjectTest:
         assert 'android:icon="@mipmap/own"' in text
         assert 'android:largeHeap="true"' in text
 
+    def test_the_manifest_declares_what_the_loader_of_openxr_needs_only_when_the_app_reaches_openxr(self, tmp_path):
+        fixture = AndroidFixture(tmp_path)
+        plain = (fixture.prepare(fixture.resolve(fixture.app({}, "plain")), "plain").project / "app" / "src" / "main" / "AndroidManifest.xml").read_text(encoding="utf-8")
+        assert "org.khronos.openxr" not in plain
+        assert "android.hardware.vr.headtracking" not in plain
+
+        project = fixture.prepare(
+            fixture.resolve(fixture.app({"xr": {"openXr": True}, "platforms": {"android": {"manifest": {"removedPermissions": ["org.khronos.openxr.permission.OPENXR_SYSTEM"]}}}}))
+        ).project
+        manifest = (project / "app" / "src" / "main" / "AndroidManifest.xml").read_text(encoding="utf-8")
+        assert '<uses-permission android:name="org.khronos.openxr.permission.OPENXR" />' in manifest
+        assert '<uses-permission android:name="org.khronos.openxr.permission.OPENXR_SYSTEM" tools:node="remove" />' in manifest
+        assert '<provider android:authorities="org.khronos.openxr.runtime_broker;org.khronos.openxr.system_runtime_broker" />' in manifest
+        assert '<action android:name="org.khronos.openxr.OpenXRRuntimeService" />' in manifest
+        assert '<category android:name="org.khronos.openxr.intent.category.IMMERSIVE_HMD" />' in manifest
+        assert '<uses-feature android:name="android.hardware.vr.headtracking" android:required="false" />' in manifest
+
     def test_the_url_schemes_of_plugins_open_the_link_activity_of_the_links_library(self, tmp_path):
         fixture = AndroidFixture(tmp_path)
         plain = fixture.prepare(fixture.resolve(fixture.app({}, "plain")), "plain").project

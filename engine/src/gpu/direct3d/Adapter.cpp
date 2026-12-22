@@ -1,5 +1,10 @@
 #include "gpu/direct3d/Adapter.hpp"
 
+#include <algorithm>
+#include <cstdint>
+#include <format>
+#include <stdexcept>
+
 #include "core/WideText.hpp"
 #include "gpu/direct3d/HResult.hpp"
 #include "haylen/core/Log.hpp"
@@ -50,14 +55,37 @@ std::vector<ComPtr<IDXGIAdapter1>> Adapter::list(IDXGIFactory6& factory, bool lo
     return adapters;
 }
 
-std::vector<ComPtr<IDXGIAdapter1>> Adapter::choose(IDXGIFactory6& factory, DeviceOptions::Adapter preference) {
-    if (preference != DeviceOptions::Adapter::Software) {
-        return list(factory, preference == DeviceOptions::Adapter::LowPower);
+std::vector<ComPtr<IDXGIAdapter1>> Adapter::choose(IDXGIFactory6& factory, const DeviceOptions& options) {
+    std::vector<ComPtr<IDXGIAdapter1>> adapters;
+    if (options.requirements != nullptr && options.requirements->adapter) {
+        const std::uint64_t named = *options.requirements->adapter;
+        const LUID luid{.LowPart = static_cast<DWORD>(named & 0xFFFFFFFFU), .HighPart = static_cast<LONG>(named >> 32U)};
+        ComPtr<IDXGIAdapter1> adapter;
+        if (FAILED(factory.EnumAdapterByLuid(luid, IID_PPV_ARGS(adapter.GetAddressOf())))) {
+            throw std::runtime_error(std::format("{} composes with a GPU that Windows does not list.", options.requirements->owner));
+        }
+
+        adapters.push_back(std::move(adapter));
+        return adapters;
     }
 
-    std::vector<ComPtr<IDXGIAdapter1>> adapters;
+    if (options.adapter != DeviceOptions::Adapter::Software) {
+        return list(factory, options.adapter == DeviceOptions::Adapter::LowPower);
+    }
+
     adapters.push_back(getSoftware(factory));
     return adapters;
+}
+
+// A feature level is its major version in the fourth hexadecimal digit and its minor version in the third, as `D3D_FEATURE_LEVEL_11_1` is `0xb100`.
+D3D_FEATURE_LEVEL Adapter::getOldestLevel(const DeviceOptions& options, D3D_FEATURE_LEVEL oldest) noexcept {
+    if (options.requirements == nullptr) {
+        return oldest;
+    }
+
+    const DeviceRequirements::Version& version = options.requirements->oldest;
+    const auto asked = static_cast<D3D_FEATURE_LEVEL>((version.major << 12) | (version.minor << 8));
+    return std::max(asked, oldest);
 }
 
 ComPtr<IDXGIAdapter1> Adapter::getSoftware(IDXGIFactory6& factory) {

@@ -1,0 +1,232 @@
+#include "runtime/openxr/Runtime.hpp"
+
+#include <exception>
+#include <vector>
+
+#include "gpu/openxr/Bindings.hpp"
+#include "gpu/openxr/Results.hpp"
+#include "haylen/core/AppConfig.hpp"
+#include "haylen/core/ContractCallback.hpp"
+#include "haylen/core/ContractError.hpp"
+#include "haylen/core/EnumNames.hpp"
+#include "haylen/core/Log.hpp"
+#include "haylen/gpu/Devices.hpp"
+#include "haylen/port/Provision.hpp"
+#include "runtime/Player.hpp"
+#include "runtime/Process.hpp"
+#include "runtime/openxr/DeviceProvider.hpp"
+
+namespace haylen::platform::openxr {
+
+void Runtime::provide(RuntimePlugin& plugin, Instance::Platform platform) {
+    const auto runtime = std::make_shared<Runtime>(std::move(platform));
+    plugin.addCapability(runtime);
+    plugin.provide(port::Provision::of(std::make_shared<System>(runtime)));
+    for (const gpu::Api api : gpu::Devices::getApis()) {
+        std::unique_ptr<gpu::openxr::Binding> binding = gpu::openxr::Bindings::make(api);
+        if (binding == nullptr) {
+            continue;
+        }
+
+        runtime->bindings.emplace(api, std::move(binding));
+        gpu::Devices::add(api, std::make_unique<DeviceProvider>(*runtime, api), runtime->devices.getLifetime());
+    }
+}
+
+// The instance starts once, the first time the app needs it, so an app that never reaches OpenXR never starts the runtime of a headset.
+Instance* Runtime::reach() {
+    if (instance != nullptr || attempted) {
+        return instance.get();
+    }
+
+    attempted = true;
+    const core::AppConfig& config = Player::getOpeningConfig();
+    std::vector<const char*> graphics;
+    for (const auto& [api, binding] : bindings) {
+        graphics.push_back(binding->getExtension());
+    }
+
+    try {
+        instance = std::make_unique<Instance>(platform, Instance::App{.name = config.name, .build = config.build, .extensions = config.xr.openXrExtensions}, graphics);
+        core::Log::info("The app reaches the OpenXR runtime \"{}\".", instance->getRuntimeName());
+    } catch (const std::exception& error) {
+        failure = error.what();
+        core::Log::warning("{}", failure);
+    }
+
+    return instance.get();
+}
+
+std::shared_ptr<const gpu::DeviceRequirements> Runtime::require(gpu::Api api) {
+    deviceFailure.clear();
+    if (!Player::getOpeningConfig().xr.openXr) {
+        return nullptr;
+    }
+
+    const Instance* reached = reach();
+    if (reached == nullptr) {
+        return nullptr;
+    }
+
+    gpu::openxr::Binding& binding = *bindings.at(api);
+    const std::string_view name = core::EnumNames<gpu::Api>::name(api);
+    if (!reached->hasExtension(binding.getExtension())) {
+        deviceFailure = "The OpenXR runtime \"" + reached->getRuntimeName() + "\" draws with no device of the graphics API \"" + std::string(name) + "\" that the app draws through.";
+        core::Log::warning("{}", deviceFailure);
+        return nullptr;
+    }
+
+    try {
+        system = reached->findSystem();
+        if (!system) {
+            deviceFailure = "No headset was connected to the OpenXR runtime \"" + reached->getRuntimeName() + "\" when the app started. Connect the headset and start the app again.";
+            core::Log::info("{}", deviceFailure);
+            return nullptr;
+        }
+
+        return std::make_shared<const gpu::DeviceRequirements>(binding.require(reached->get(), *system));
+    } catch (const std::exception& error) {
+        deviceFailure = error.what();
+        core::Log::warning("{}", deviceFailure);
+        return nullptr;
+    }
+}
+
+// Every reason that a mode does not run is a sentence for the app, since the runtime asks the person nothing.
+std::optional<std::string> Runtime::findRefusal(haylen::xr::RuntimeClient::Mode mode) {
+    if (mode == haylen::xr::RuntimeClient::Mode::Inline) {
+        return "The OpenXR runtime shows sessions only in the headset, and the runtime \"inline\" of the engine shows the inline ones.";
+    }
+
+    if (!Player::getOpeningConfig().xr.openXr) {
+        return "The app does not reach the OpenXR runtime of the system. Set \"xr.openXr\" of \"haylen.json\" to true to show it in a headset.";
+    }
+
+    if (lost) {
+        return "The OpenXR runtime stopped. Start the app again to show it in a headset.";
+    }
+
+    const Instance* reached = reach();
+    if (reached == nullptr) {
+        return failure;
+    }
+
+    if (!reached->findSystem()) {
+        return "No headset is connected to the OpenXR runtime \"" + reached->getRuntimeName() + "\". Connect the headset and ask again.";
+    }
+
+    const gpu::Device* device = Player::getGpuDevice();
+    if (device == nullptr || !deviceApi || *deviceApi != device->getApi()) {
+        return deviceFailure.empty() ? "The graphics device of the app started without the OpenXR runtime. Connect the headset and start the app again." : deviceFailure;
+    }
+
+    if (session != nullptr) {
+        return "The OpenXR runtime runs one session at a time, and the app has one already.";
+    }
+
+    return std::nullopt;
+}
+
+void Runtime::getSupport(haylen::xr::RuntimeClient::Mode mode, HaylenCallback done) {
+    const core::ContractCallback answer(done);
+    const std::optional<std::string> refusal = findRefusal(mode);
+    const haylen::xr::RuntimeClient::SupportState state = refusal ? haylen::xr::RuntimeClient::SupportState::Unsupported : haylen::xr::RuntimeClient::SupportState::Granted;
+    const std::string_view reason = refusal ? std::string_view(*refusal) : std::string_view();
+    const haylen::xr::RuntimeClient::Support support{.state = state, .reason = reason};
+    answer.invoke(haylen::xr::RuntimeClient::Support::toC(support).header);
+}
+
+// The runtime reports the states of the session through its events, which the runtime hears once every frame of the player finished.
+haylen::xr::SessionClient Runtime::open(const haylen::xr::RuntimeClient::Request& request, HaylenCallback events, haylen::xr::TrackingClient tracking) {
+    core::ContractCallback callback(events);
+    if (const std::optional<std::string> refusal = findRefusal(request.mode)) {
+        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, *refusal);
+    }
+
+    const gpu::Device& device = *Player::getGpuDevice();
+    const Session::Start start{.instance = *instance, .system = *system, .binding = *bindings.at(device.getApi()), .handles = device.getNativeHandles()};
+    session = std::make_unique<Session>(*this, start, request, std::move(callback), tracking);
+    listen();
+    return session->getClient();
+}
+
+void Runtime::forget() noexcept {
+    session.reset();
+}
+
+void Runtime::listen() {
+    if (!listening) {
+        Process::getCurrent().getEmbedding().listen(core::ContractCallback::make<core::EmbeddingClient::Report>(&Runtime::hearPlayer), {});
+        listening = true;
+    }
+}
+
+void Runtime::hearPlayer(const core::EmbeddingClient::Report& report) {
+    if (report.kind != core::EmbeddingClient::ReportKind::FrameFinished) {
+        return;
+    }
+
+    if (Runtime* runtime = Process::getCurrent().getCapabilities().find<Runtime>()) {
+        runtime->pollEvents();
+    }
+}
+
+void Runtime::pollEvents() {
+    if (instance == nullptr) {
+        return;
+    }
+
+    XrEventDataBuffer event{.type = XR_TYPE_EVENT_DATA_BUFFER, .next = nullptr, .varying = {}};
+    XrResult result = xrPollEvent(instance->get(), &event);
+    while (result == XR_SUCCESS) {
+        handle(event);
+        event = {.type = XR_TYPE_EVENT_DATA_BUFFER, .next = nullptr, .varying = {}};
+        result = xrPollEvent(instance->get(), &event);
+    }
+
+    gpu::openxr::Results::check(result, "report its events");
+}
+
+// The events of a session that the engine already released find no session, since the runtime may report them after the release.
+void Runtime::handle(const XrEventDataBuffer& event) {
+    switch (event.type) {
+    case XR_TYPE_EVENT_DATA_SESSION_STATE_CHANGED: {
+        const auto& changed = reinterpret_cast<const XrEventDataSessionStateChanged&>(event);
+        if (session != nullptr && session->getHandle() == changed.session) {
+            session->changeState(changed.state);
+        }
+
+        break;
+    }
+    case XR_TYPE_EVENT_DATA_REFERENCE_SPACE_CHANGE_PENDING: {
+        const auto& changed = reinterpret_cast<const XrEventDataReferenceSpaceChangePending&>(event);
+        if (session != nullptr && session->getHandle() == changed.session && changed.referenceSpaceType == XR_REFERENCE_SPACE_TYPE_STAGE) {
+            session->changeBounds();
+        }
+
+        break;
+    }
+    case XR_TYPE_EVENT_DATA_INTERACTION_PROFILE_CHANGED: {
+        const auto& changed = reinterpret_cast<const XrEventDataInteractionProfileChanged&>(event);
+        if (session != nullptr && session->getHandle() == changed.session) {
+            session->changeProfiles();
+        }
+
+        break;
+    }
+    case XR_TYPE_EVENT_DATA_INSTANCE_LOSS_PENDING:
+        lost = true;
+        if (session != nullptr) {
+            session->lose();
+        }
+
+        break;
+    case XR_TYPE_EVENT_DATA_EVENTS_LOST:
+        core::Log::warning("The OpenXR runtime dropped {} of its events, since the app heard them too late.", reinterpret_cast<const XrEventDataEventsLost&>(event).lostEventCount);
+        break;
+    default:
+        break;
+    }
+}
+
+} // namespace haylen::platform::openxr

@@ -37,7 +37,7 @@ using Microsoft::WRL::ComPtr;
 std::unique_ptr<gpu::Device> Device::create(const std::optional<Surface>& target, const DeviceOptions& options) {
     ComPtr<IDXGIFactory6> dxgiFactory = direct3d::Adapter::createFactory(options.validation);
     std::string reasons;
-    for (ComPtr<IDXGIAdapter1>& card : direct3d::Adapter::choose(*dxgiFactory.Get(), options.adapter)) {
+    for (ComPtr<IDXGIAdapter1>& card : direct3d::Adapter::choose(*dxgiFactory.Get(), options)) {
         const std::string name = direct3d::Adapter::getName(*card.Get());
         try {
             return std::make_unique<Device>(dxgiFactory, std::move(card), target, options);
@@ -50,7 +50,7 @@ std::unique_ptr<gpu::Device> Device::create(const std::optional<Surface>& target
 }
 
 Device::Device(ComPtr<IDXGIFactory6> dxgiFactory, ComPtr<IDXGIAdapter1> card, const std::optional<Surface>& target, const DeviceOptions& options) : factory(std::move(dxgiFactory)), adapter(std::move(card)), extendedRangeAsked(options.extendedRange), displayP3Asked(options.displayP3) {
-    createDevice(options.validation);
+    createDevice(options.validation, direct3d::Adapter::getOldestLevel(options, D3D_FEATURE_LEVEL_11_0));
     extendedRange = extendedRangeAsked && direct3d::Swapchain::canShowExtendedRange(*factory.Get(), *device.Get());
     capture = FrameCapture(renderdoc::Capturer::find(device.Get()), renderdoc::Capturer::kMissing);
     readCapabilities();
@@ -84,26 +84,31 @@ Device::~Device() {
     chains.clear();
 }
 
-// Validation asks for the debug layer, which only the Graphics Tools of Windows bring, so a machine without them runs the device unvalidated and says so.
-void Device::createDevice(bool validation) {
+// Validation asks for the debug layer, which only the Graphics Tools of Windows bring, so a machine without them runs the device unvalidated and says so. The device asks for the feature levels from the newest down to the oldest that it takes.
+void Device::createDevice(bool validation, D3D_FEATURE_LEVEL oldest) {
     static constexpr std::array<D3D_FEATURE_LEVEL, 2> kLevels{D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0};
+    const auto levelCount = static_cast<UINT>(std::ranges::count_if(kLevels, [oldest](D3D_FEATURE_LEVEL level) { return level >= oldest; }));
+    if (levelCount == 0) {
+        throw std::runtime_error("Direct3D 11 runs at no feature level that the runtime that draws with it takes.");
+    }
+
     UINT flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT;
     ComPtr<ID3D11Device> made;
     ComPtr<ID3D11DeviceContext> immediate;
 
     HRESULT result = E_FAIL;
     if (validation) {
-        result = D3D11CreateDevice(adapter.Get(), D3D_DRIVER_TYPE_UNKNOWN, nullptr, flags | D3D11_CREATE_DEVICE_DEBUG, kLevels.data(), static_cast<UINT>(kLevels.size()), D3D11_SDK_VERSION, made.GetAddressOf(), nullptr, immediate.GetAddressOf());
+        result = D3D11CreateDevice(adapter.Get(), D3D_DRIVER_TYPE_UNKNOWN, nullptr, flags | D3D11_CREATE_DEVICE_DEBUG, kLevels.data(), levelCount, D3D11_SDK_VERSION, made.GetAddressOf(), nullptr, immediate.GetAddressOf());
         if (FAILED(result)) {
             core::Log::warning("Direct3D 11 runs without its debug layer, because {}. Add the optional feature \"Graphics Tools\" of Windows to validate it.", HResult::describe(result));
         }
     }
 
     if (FAILED(result)) {
-        result = D3D11CreateDevice(adapter.Get(), D3D_DRIVER_TYPE_UNKNOWN, nullptr, flags, kLevels.data(), static_cast<UINT>(kLevels.size()), D3D11_SDK_VERSION, made.GetAddressOf(), nullptr, immediate.GetAddressOf());
+        result = D3D11CreateDevice(adapter.Get(), D3D_DRIVER_TYPE_UNKNOWN, nullptr, flags, kLevels.data(), levelCount, D3D11_SDK_VERSION, made.GetAddressOf(), nullptr, immediate.GetAddressOf());
     }
 
-    HResult::check(result, "start Direct3D 11 at feature level 11_0");
+    HResult::check(result, "start Direct3D 11 at the feature level that it needs");
     if (FAILED(made.As(&device)) || FAILED(immediate.As(&context))) {
         throw std::runtime_error("Windows lacks the runtime of Direct3D 11.4, which Windows 10 version 1703 and later have.");
     }
@@ -155,6 +160,7 @@ void Device::readCapabilities() {
     capabilities.maxFragmentStorageBuffers = static_cast<int>(kMaxStorageBuffers);
     capabilities.maxStorageBufferSize = std::size_t{D3D11_REQ_RESOURCE_SIZE_IN_MEGABYTES_EXPRESSION_A_TERM} * 1024 * 1024;
     capabilities.indirectBuffers = true;
+    capabilities.externalImages = true;
     capabilities.maxUniformBlockSize = kMaxBlockSize;
 
     // Images sample through the view of their format, depth images draw through the view of their depth, the driver generates the mip levels of the color formats that it marks for it, and a format takes a sample count where the GPU draws into it with that many samples and, for a color, resolves it.
@@ -207,6 +213,10 @@ gpu::Api Device::getApi() const noexcept {
 
 const gpu::Device::Capabilities& Device::getCapabilities() const noexcept {
     return capabilities;
+}
+
+NativeHandles Device::getNativeHandles() const noexcept {
+    return {.api = Api::Direct3D11, .device = reinterpret_cast<std::uintptr_t>(device.Get())};
 }
 
 std::string Device::getAdapterName() const {
@@ -423,9 +433,43 @@ gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
     return {images.add(std::move(record))};
 }
 
-// No runtime of this platform hands the device the images of its graphics API yet, so it draws into none, as `Capabilities::externalImages` tells.
-gpu::Device::Image Device::importImage(const ExternalImage&) {
-    ImageRules::refuseExternal();
+// The image keeps a reference to the texture of the runtime, and its one attachment writes the layer or the face of the texture that the runtime names.
+gpu::Device::Image Device::importImage(const ExternalImage& desc) {
+    if (isLost()) {
+        return {};
+    }
+
+    const ImageRules::Description description = ImageRules::checkExternal(desc, capabilities);
+    const bool arrayed = desc.kind == ExternalImage::Kind::Cube || desc.layers > 1;
+    const auto slice = static_cast<UINT>(desc.layer);
+    ImageRecord record{.description = description};
+    record.resource = reinterpret_cast<ID3D11Texture2D*>(static_cast<std::uintptr_t>(desc.handle));
+
+    Attachment attachment{};
+    if (ImageInfo::isDepth(desc.format)) {
+        D3D11_DEPTH_STENCIL_VIEW_DESC view{};
+        view.Format = Formats::getDepthFormat(desc.format);
+        view.ViewDimension = arrayed ? D3D11_DSV_DIMENSION_TEXTURE2DARRAY : D3D11_DSV_DIMENSION_TEXTURE2D;
+        if (arrayed) {
+            view.Texture2DArray = {.MipSlice = 0, .FirstArraySlice = slice, .ArraySize = 1};
+        }
+
+        HResult::check(device->CreateDepthStencilView(record.resource.Get(), &view, attachment.depth.GetAddressOf()), "create the depth stencil view of an image of a runtime");
+        setName(*attachment.depth.Get(), desc.label);
+    } else {
+        D3D11_RENDER_TARGET_VIEW_DESC view{};
+        view.Format = Formats::getViewFormat(desc.format);
+        view.ViewDimension = arrayed ? D3D11_RTV_DIMENSION_TEXTURE2DARRAY : D3D11_RTV_DIMENSION_TEXTURE2D;
+        if (arrayed) {
+            view.Texture2DArray = {.MipSlice = 0, .FirstArraySlice = slice, .ArraySize = 1};
+        }
+
+        HResult::check(device->CreateRenderTargetView(record.resource.Get(), &view, attachment.color.GetAddressOf()), "create the render target view of an image of a runtime");
+        setName(*attachment.color.Get(), desc.label);
+    }
+
+    record.attachments.push_back(std::move(attachment));
+    return {images.add(std::move(record))};
 }
 
 // The view shares the resource of its image, which keeps the id of the view, so destroying the image destroys the view with it. The image takes room for the id before the view exists, so a view that the table holds always joins its image.

@@ -34,10 +34,10 @@
 namespace haylen::gpu::vulkan {
 
 std::unique_ptr<gpu::Device> Device::create(const std::optional<Surface>& surface, const DeviceOptions& options) {
-    return std::make_unique<Device>(surface, Settings{.validation = options.validation, .adapter = options.adapter, .extendedRange = options.extendedRange, .displayP3 = options.displayP3});
+    return std::make_unique<Device>(surface, Settings{.validation = options.validation, .adapter = options.adapter, .extendedRange = options.extendedRange, .displayP3 = options.displayP3, .requirements = options.requirements});
 }
 
-Device::Device(const std::optional<Surface>& surface, const Settings& settings) : instance(std::make_unique<Instance>(settings.validation)), chains(makeChains(*instance, surface)), context(std::make_unique<Context>(*instance, chains.front()->swapchain ? chains.front()->swapchain->getSurface() : VK_NULL_HANDLE, settings.adapter)), layouts(*context), descriptors(*context, releases), renderPasses(*context, releases), stagingMemory(*context, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, "haylen-staging"), uniformMemory(*context, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, "haylen-uniforms"), staging(stagingMemory, kStagingChunkSize, kFramesInFlight), uniforms(uniformMemory, kUniformChunkSize, kFramesInFlight), readbacks(*context), prepared(std::make_shared<PreparedModules>(*context)), vk(context->getFunctions()), dynamicRendering(settings.dynamicRendering && context->hasDynamicRendering()) {
+Device::Device(const std::optional<Surface>& surface, const Settings& settings) : instance(std::make_unique<Instance>(settings.validation, settings.requirements.get())), chains(makeChains(*instance, surface)), context(std::make_unique<Context>(*instance, chains.front()->swapchain ? chains.front()->swapchain->getSurface() : VK_NULL_HANDLE, settings.adapter, settings.requirements.get())), layouts(*context), descriptors(*context, releases), renderPasses(*context, releases), stagingMemory(*context, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, "haylen-staging"), uniformMemory(*context, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, "haylen-uniforms"), staging(stagingMemory, kStagingChunkSize, kFramesInFlight), uniforms(uniformMemory, kUniformChunkSize, kFramesInFlight), readbacks(*context), prepared(std::make_shared<PreparedModules>(*context)), vk(context->getFunctions()), dynamicRendering(settings.dynamicRendering && context->hasDynamicRendering()) {
     try {
         const VkPipelineCacheCreateInfo cacheInfo{.sType = VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO, .pNext = nullptr, .flags = 0, .initialDataSize = 0, .pInitialData = nullptr};
         Context::check(vk.vkCreatePipelineCache(context->getDevice(), &cacheInfo, nullptr, &pipelineCache), "make its pipeline cache");
@@ -307,6 +307,10 @@ gpu::Api Device::getApi() const noexcept {
 
 const gpu::Device::Capabilities& Device::getCapabilities() const noexcept {
     return capabilities;
+}
+
+NativeHandles Device::getNativeHandles() const noexcept {
+    return {.api = Api::Vulkan, .instance = Context::toHandle(context->getInstance()), .physicalDevice = Context::toHandle(context->getPhysicalDevice()), .device = Context::toHandle(context->getDevice()), .queue = Context::toHandle(context->getQueue()), .queueFamily = context->getQueueFamily(), .queueIndex = 0};
 }
 
 std::string Device::getAdapterName() const {

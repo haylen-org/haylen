@@ -33,6 +33,7 @@
 #include "runtime/SystemFontReader.hpp"
 #include "runtime/SystemFontsService.hpp"
 #include "runtime/UserDataService.hpp"
+#include "runtime/openxr/Runtime.hpp"
 #include "runtime/sdl/Clipboard.hpp"
 #include "runtime/sdl/Runtime.hpp"
 #include "runtime/sdl/WindowService.hpp"
@@ -102,6 +103,7 @@ void Services::provide(RuntimePlugin& runtime) {
     runtime.provide(port::Provision::of(std::make_shared<SystemFontsService>(&Fonts::find, &SystemFontReader::read)));
     runtime.provide(port::Provision::of(std::make_shared<Links>()));
     runtime.provide(port::Provision::of(std::make_shared<AudioRoute>()));
+    openxr::Runtime::provide(runtime, {});
 
     const auto makers = std::make_shared<NativeViewMakersService>(Process::getCurrent().getKernel().getLifetimes().getClient());
     const auto children = std::make_shared<ChildWindows>();

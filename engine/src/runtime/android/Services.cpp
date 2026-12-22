@@ -51,6 +51,7 @@
 #include "runtime/android/Jni.hpp"
 #include "runtime/android/NativeViews.hpp"
 #include "runtime/android/Network.hpp"
+#include "runtime/android/OpenXr.hpp"
 #include "runtime/android/Outputs.hpp"
 #include "runtime/android/PluginBackgroundTasks.hpp"
 #include "runtime/android/PluginDisplays.hpp"
@@ -63,6 +64,7 @@
 #include "runtime/android/TurnScreen.hpp"
 #include "runtime/android/VideoDecoder.hpp"
 #include "runtime/android/WindowService.hpp"
+#include "runtime/openxr/Runtime.hpp"
 #include "varn/http/HttpClientFailureNote.h"
 
 namespace haylen::platform::android {
@@ -103,6 +105,7 @@ void Services::provide(RuntimePlugin& runtime, JavaVM& vm) {
     runtime.addCapability(backgroundTime);
     runtime.addCapability(std::make_shared<PluginDisplays>(androidRuntime, androidOutputs));
     runtime.addCapability(std::make_shared<PluginBackgroundTasks>(jni));
+    openxr::Runtime::provide(runtime, OpenXr::makePlatform(std::make_shared<OpenXr>(vm, androidRuntime)));
 
     // clang-format off
     const auto system = std::make_shared<SystemService>("android", [androidSystem] { return androidSystem->getInfo(); }, [activity] { return !activity->isTelevision(); }, [] { return true; });

@@ -48,6 +48,7 @@
 #include "runtime/linux/Theme.hpp"
 #include "runtime/linux/TimeZone.hpp"
 #include "runtime/linux/X11ChildWindows.hpp"
+#include "runtime/openxr/Runtime.hpp"
 #include "runtime/sdl/Clipboard.hpp"
 #include "runtime/sdl/Runtime.hpp"
 #include "runtime/sdl/WindowService.hpp"
@@ -110,6 +111,7 @@ void Services::provide(RuntimePlugin& runtime, const std::shared_ptr<Accessibili
     runtime.provide(port::Provision::of(std::make_shared<Links>()));
     const auto audioRoute = std::make_shared<AudioRoute>();
     runtime.provide(port::Provision::of(audioRoute));
+    openxr::Runtime::provide(runtime, {});
 
     const auto makers = std::make_shared<NativeViewMakersService>(Process::getCurrent().getKernel().getLifetimes().getClient());
     const auto children = std::make_shared<X11ChildWindows>();

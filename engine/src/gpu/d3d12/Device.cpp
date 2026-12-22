@@ -37,7 +37,7 @@ using Microsoft::WRL::ComPtr;
 std::unique_ptr<gpu::Device> Device::create(const std::optional<Surface>& target, const DeviceOptions& options) {
     ComPtr<IDXGIFactory6> dxgiFactory = direct3d::Adapter::createFactory(options.validation);
     std::string reasons;
-    for (ComPtr<IDXGIAdapter1>& card : direct3d::Adapter::choose(*dxgiFactory.Get(), options.adapter)) {
+    for (ComPtr<IDXGIAdapter1>& card : direct3d::Adapter::choose(*dxgiFactory.Get(), options)) {
         const std::string name = direct3d::Adapter::getName(*card.Get());
         try {
             return std::make_unique<Device>(dxgiFactory, std::move(card), target, options);
@@ -71,7 +71,7 @@ void Device::enableDebugLayers(bool validation) {
 }
 
 Device::Device(ComPtr<IDXGIFactory6> dxgiFactory, ComPtr<IDXGIAdapter1> card, const std::optional<Surface>& target, const DeviceOptions& options) : factory(std::move(dxgiFactory)), adapter(std::move(card)), dred(options.validation), extendedRangeAsked(options.extendedRange), displayP3Asked(options.displayP3) {
-    createDevice(options.validation);
+    createDevice(options.validation, direct3d::Adapter::getOldestLevel(options, D3D_FEATURE_LEVEL_11_0));
     extendedRange = extendedRangeAsked && direct3d::Swapchain::canShowExtendedRange(*factory.Get(), *queue.Get());
     captureFrames();
     readCapabilities();
@@ -114,9 +114,9 @@ Device::~Device() {
     chains.clear();
 }
 
-void Device::createDevice(bool validation) {
+void Device::createDevice(bool validation, D3D_FEATURE_LEVEL oldest) {
     enableDebugLayers(validation);
-    HResult::check(D3D12CreateDevice(adapter.Get(), D3D_FEATURE_LEVEL_11_0, IID_PPV_ARGS(device.GetAddressOf())), "start Direct3D 12 at feature level 11_0");
+    HResult::check(D3D12CreateDevice(adapter.Get(), oldest, IID_PPV_ARGS(device.GetAddressOf())), "start Direct3D 12 at the feature level that it needs");
     adapterName = direct3d::Adapter::getName(*adapter.Get());
 
     D3D12_FEATURE_DATA_ROOT_SIGNATURE signature{.HighestVersion = D3D_ROOT_SIGNATURE_VERSION_1_1};
@@ -179,6 +179,7 @@ void Device::readCapabilities() {
     capabilities.maxFragmentStorageBuffers = static_cast<int>(kMaxStorageBuffers);
     capabilities.maxStorageBufferSize = std::size_t{D3D12_REQ_RESOURCE_SIZE_IN_MEGABYTES_EXPRESSION_A_TERM} * 1024 * 1024;
     capabilities.indirectBuffers = true;
+    capabilities.externalImages = true;
     capabilities.maxUniformBlockSize = static_cast<std::size_t>(D3D12_REQ_CONSTANT_BUFFER_ELEMENT_COUNT) * 16;
 
     // A pass resolves its depth through `ResolveSubresourceRegion`, which the first tier of programmable sample positions brings and which takes the smallest or the largest of the samples of every depth format, since Direct3D 12 has no resolve of the first sample.
@@ -239,6 +240,10 @@ gpu::Api Device::getApi() const noexcept {
 
 const gpu::Device::Capabilities& Device::getCapabilities() const noexcept {
     return capabilities;
+}
+
+NativeHandles Device::getNativeHandles() const noexcept {
+    return {.api = Api::Direct3D12, .device = reinterpret_cast<std::uintptr_t>(device.Get()), .queue = reinterpret_cast<std::uintptr_t>(queue.Get())};
 }
 
 std::string Device::getAdapterName() const {
@@ -590,6 +595,22 @@ UINT Device::getSubresource(const ImageRules::Description& description, int mipL
     return static_cast<UINT>(mipLevel) + (slice * levels) + (plane * levels * layers);
 }
 
+// The image of a runtime is one layer of its texture of one mip level.
+UINT Device::getSubresource(const ImageRecord& image, int mipLevel, int layer, UINT plane) noexcept {
+    if (!image.description.external) {
+        return getSubresource(image.description, mipLevel, layer, plane);
+    }
+
+    return image.externalLayer + (plane * image.externalLayers);
+}
+
+// An image of a runtime rests in the state of the passes that draw into it, so its passes move it nowhere.
+void Device::addTransition(std::array<D3D12_RESOURCE_BARRIER, kMaxPassBarriers>& barriers, UINT& count, ID3D12Resource* resource, D3D12_RESOURCE_STATES before, D3D12_RESOURCE_STATES after, UINT subresource) noexcept {
+    if (before != after) {
+        barriers[count++] = makeTransition(resource, before, after, subresource);
+    }
+}
+
 // The pixels go into upload memory at the footprints that Direct3D 12 lays out for each subresource, and the transfer list copies them into the image, which it moves out of its state and back. Each span holds every layer of its mip level, and subresources count layers apart by the mip levels of the image.
 void Device::stagePixels(const ImageRecord& image, std::span<const std::span<const std::byte>> levels) {
     const D3D12_RESOURCE_DESC desc = image.resource->GetDesc();
@@ -674,9 +695,51 @@ gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
     return made;
 }
 
-// No runtime of this platform hands the device the images of its graphics API yet, so it draws into none, as `Capabilities::externalImages` tells.
-gpu::Device::Image Device::importImage(const ExternalImage&) {
-    ImageRules::refuseExternal();
+// The image is the texture of a runtime, which keeps it in the state of a render target or of depth writes between the frames that draw into it, so the image rests in that state, and its one attachment writes the layer or the face of the texture that the runtime names.
+gpu::Device::Image Device::importImage(const ExternalImage& desc) {
+    if (isLost()) {
+        return {};
+    }
+
+    const ImageRules::Description description = ImageRules::checkExternal(desc, capabilities);
+    const bool depth = ImageInfo::isDepth(desc.format);
+    const bool arrayed = desc.kind == ExternalImage::Kind::Cube || desc.layers > 1;
+    const auto slice = static_cast<UINT>(desc.layer);
+
+    RetireQueue<Garbage>::Hold room = garbage.hold();
+    ImageRecord record{.description = description};
+    record.resource = reinterpret_cast<ID3D12Resource*>(static_cast<std::uintptr_t>(desc.handle));
+    record.home = depth ? D3D12_RESOURCE_STATE_DEPTH_WRITE : D3D12_RESOURCE_STATE_RENDER_TARGET;
+    record.externalLayer = slice;
+    record.externalLayers = static_cast<UINT>(desc.layers);
+
+    Attachment attachment{};
+    if (depth) {
+        D3D12_DEPTH_STENCIL_VIEW_DESC view{};
+        view.Format = Formats::getDepthFormat(desc.format);
+        view.ViewDimension = arrayed ? D3D12_DSV_DIMENSION_TEXTURE2DARRAY : D3D12_DSV_DIMENSION_TEXTURE2D;
+        if (arrayed) {
+            view.Texture2DArray = {.MipSlice = 0, .FirstArraySlice = slice, .ArraySize = 1};
+        }
+
+        attachment.handle = depthViews->allocate();
+        device->CreateDepthStencilView(record.resource.Get(), &view, attachment.handle);
+    } else {
+        D3D12_RENDER_TARGET_VIEW_DESC view{};
+        view.Format = Formats::getViewFormat(desc.format);
+        view.ViewDimension = arrayed ? D3D12_RTV_DIMENSION_TEXTURE2DARRAY : D3D12_RTV_DIMENSION_TEXTURE2D;
+        if (arrayed) {
+            view.Texture2DArray = {.MipSlice = 0, .FirstArraySlice = slice, .ArraySize = 1, .PlaneSlice = 0};
+        }
+
+        attachment.handle = targetViews->allocate();
+        device->CreateRenderTargetView(record.resource.Get(), &view, attachment.handle);
+    }
+
+    record.attachments.push_back(attachment);
+    const Image made{images.add(std::move(record))};
+    room.keep();
+    return made;
 }
 
 // The view shares the resource of its image and rests in its state, and the image keeps the id of the view, so destroying the image destroys the view with it. The image takes room for the id before the view exists, so a view that the table holds always joins its image.
@@ -850,8 +913,10 @@ void Device::destroy(Image image) noexcept {
         }
     }
 
+    // An image of a runtime has no view that shaders read.
     DescriptorHeap* attachmentHeap = record->description.kind == ImageKind::DepthStencil ? depthViews.get() : targetViews.get();
-    garbage.retire({.object = std::move(record->resource), .heap = textureViews.get(), .handle = record->view, .levelViews = std::move(record->levelViews), .attachmentHeap = attachmentHeap, .attachments = std::move(record->attachments)}, fenceValue + 1);
+    DescriptorHeap* viewHeap = record->description.external ? nullptr : textureViews.get();
+    garbage.retire({.object = std::move(record->resource), .heap = viewHeap, .handle = record->view, .levelViews = std::move(record->levelViews), .attachmentHeap = attachmentHeap, .attachments = std::move(record->attachments)}, fenceValue + 1);
 }
 
 void Device::destroy(Sampler sampler) noexcept {
@@ -1295,9 +1360,9 @@ void Device::beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& e
         const ColorAttachment& attachment = desc.colors[index];
         ImageRecord& image = images.get(attachment.image.id);
         const ImageRules::Description& target = image.description;
-        const UINT subresource = getSubresource(target, attachment.mipLevel, attachment.layer);
-        barriers[barrierCount++] = makeTransition(image.resource.Get(), image.home, D3D12_RESOURCE_STATE_RENDER_TARGET, subresource);
-        pass.endBarriers[pass.endBarrierCount++] = makeTransition(image.resource.Get(), D3D12_RESOURCE_STATE_RENDER_TARGET, image.home, subresource);
+        const UINT subresource = getSubresource(image, attachment.mipLevel, attachment.layer);
+        addTransition(barriers, barrierCount, image.resource.Get(), image.home, D3D12_RESOURCE_STATE_RENDER_TARGET, subresource);
+        addTransition(pass.endBarriers, pass.endBarrierCount, image.resource.Get(), D3D12_RESOURCE_STATE_RENDER_TARGET, image.home, subresource);
 
         D3D12_RENDER_PASS_RENDER_TARGET_DESC& color = colors[index];
         color.cpuDescriptor = getAttachment(image, attachment.mipLevel, attachment.layer);
@@ -1310,9 +1375,9 @@ void Device::beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& e
         }
 
         const ImageRecord& resolve = images.get(attachment.resolve.id);
-        const UINT resolved = getSubresource(resolve.description, attachment.resolveMipLevel, attachment.resolveLayer);
-        barriers[barrierCount++] = makeTransition(resolve.resource.Get(), resolve.home, D3D12_RESOURCE_STATE_RESOLVE_DEST, resolved);
-        pass.endBarriers[pass.endBarrierCount++] = makeTransition(resolve.resource.Get(), D3D12_RESOURCE_STATE_RESOLVE_DEST, resolve.home, resolved);
+        const UINT resolved = getSubresource(resolve, attachment.resolveMipLevel, attachment.resolveLayer);
+        addTransition(barriers, barrierCount, resolve.resource.Get(), resolve.home, D3D12_RESOURCE_STATE_RESOLVE_DEST, resolved);
+        addTransition(pass.endBarriers, pass.endBarrierCount, resolve.resource.Get(), D3D12_RESOURCE_STATE_RESOLVE_DEST, resolve.home, resolved);
         // An empty source rectangle resolves the whole subresource, the only resolve that GPUs without programmable sample positions take.
         pass.resolves[index] = {.SrcSubresource = subresource, .DstSubresource = resolved, .DstX = 0, .DstY = 0, .SrcRect = {.left = 0, .top = 0, .right = 0, .bottom = 0}};
         color.EndingAccess.Type = D3D12_RENDER_PASS_ENDING_ACCESS_TYPE_RESOLVE;
@@ -1328,9 +1393,9 @@ void Device::beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& e
         const bool resolves = attachment.resolve.isValid();
         const D3D12_RESOURCE_STATES ended = resolves ? D3D12_RESOURCE_STATE_RESOLVE_SOURCE : D3D12_RESOURCE_STATE_DEPTH_WRITE;
         for (UINT plane = 0; plane < (stencil ? 2U : 1U); ++plane) {
-            const UINT subresource = getSubresource(target, attachment.mipLevel, attachment.layer, plane);
-            barriers[barrierCount++] = makeTransition(image.resource.Get(), image.home, D3D12_RESOURCE_STATE_DEPTH_WRITE, subresource);
-            pass.endBarriers[pass.endBarrierCount++] = makeTransition(image.resource.Get(), ended, image.home, subresource);
+            const UINT subresource = getSubresource(image, attachment.mipLevel, attachment.layer, plane);
+            addTransition(barriers, barrierCount, image.resource.Get(), image.home, D3D12_RESOURCE_STATE_DEPTH_WRITE, subresource);
+            addTransition(pass.endBarriers, pass.endBarrierCount, image.resource.Get(), ended, image.home, subresource);
         }
 
         const auto access = [](Load load) { return load == Load::Clear ? D3D12_RENDER_PASS_BEGINNING_ACCESS_TYPE_CLEAR : (load == Load::Keep ? D3D12_RENDER_PASS_BEGINNING_ACCESS_TYPE_PRESERVE : D3D12_RENDER_PASS_BEGINNING_ACCESS_TYPE_DISCARD); };
@@ -1347,15 +1412,18 @@ void Device::beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& e
         // The rules let only a depth format without stencil resolve, by the smallest or the largest of its samples, so the depth plane alone resolves, through the format that samples the typeless images.
         if (resolves) {
             const ImageRecord& resolve = images.get(attachment.resolve.id);
-            const UINT resolved = getSubresource(resolve.description, attachment.resolveMipLevel, attachment.resolveLayer);
-            pass.endBarriers[pass.endBarrierCount++] = makeTransition(resolve.resource.Get(), D3D12_RESOURCE_STATE_RESOLVE_DEST, resolve.home, resolved);
+            const UINT resolved = getSubresource(resolve, attachment.resolveMipLevel, attachment.resolveLayer);
+            addTransition(pass.endBarriers, pass.endBarrierCount, resolve.resource.Get(), D3D12_RESOURCE_STATE_RESOLVE_DEST, resolve.home, resolved);
             const UINT samples = getSubresource(target, attachment.mipLevel, attachment.layer);
             const D3D12_RESOLVE_MODE mode = attachment.resolveMode == DepthResolve::Max ? D3D12_RESOLVE_MODE_MAX : D3D12_RESOLVE_MODE_MIN;
             pass.depthResolution = {.samples = image.resource.Get(), .samplesSubresource = samples, .image = resolve.resource.Get(), .subresource = resolved, .home = resolve.home, .format = Formats::getViewFormat(target.format), .mode = mode};
         }
     }
 
-    commands->ResourceBarrier(barrierCount, barriers.data());
+    if (barrierCount > 0) {
+        commands->ResourceBarrier(barrierCount, barriers.data());
+    }
+
     commands->BeginRenderPass(static_cast<UINT>(desc.colors.size()), colors.data(), desc.depthStencil ? &depth : nullptr, D3D12_RENDER_PASS_FLAG_NONE);
     setViewportAndScissor(extent.width, extent.height);
 }

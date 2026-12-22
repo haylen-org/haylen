@@ -15,7 +15,7 @@ namespace haylen::gpu::vulkan {
 std::once_flag Instance::loaderOpened;
 VkResult Instance::loaderResult = VK_ERROR_INITIALIZATION_FAILED;
 
-Instance::Instance(bool validation) {
+Instance::Instance(bool validation, const DeviceRequirements* requirements) {
     openLoader();
 
     if (loaderResult != VK_SUCCESS) {
@@ -31,7 +31,7 @@ Instance::Instance(bool validation) {
         throw std::runtime_error("The Vulkan loader of this machine is older than Vulkan 1.1, which the Vulkan device needs.");
     }
 
-    apiVersion = std::min<std::uint32_t>(loaderVersion, VK_API_VERSION_1_3);
+    apiVersion = chooseApiVersion(loaderVersion, requirements);
 
     std::uint32_t count = 0;
     vkEnumerateInstanceExtensionProperties(nullptr, &count, nullptr);
@@ -85,7 +85,7 @@ Instance::Instance(bool validation) {
         .enabledExtensionCount = static_cast<std::uint32_t>(extensions.size()),
         .ppEnabledExtensionNames = extensions.data(),
     };
-    const VkResult result = vkCreateInstance(&info, nullptr, &handle);
+    const VkResult result = create(info, requirements, handle);
     if (result != VK_SUCCESS) {
         throw std::runtime_error(std::format("The Vulkan instance could not be created ({}).", Conversions::describe(result)));
     }
@@ -113,6 +113,33 @@ Instance::~Instance() {
 
 void Instance::openLoader() {
     std::call_once(loaderOpened, [] { loaderResult = volkInitialize(); });
+}
+
+// The device runs up to Vulkan 1.3, from the oldest version that a runtime that draws with it takes.
+std::uint32_t Instance::chooseApiVersion(std::uint32_t loaderVersion, const DeviceRequirements* requirements) {
+    const std::uint32_t chosen = std::min<std::uint32_t>(loaderVersion, VK_API_VERSION_1_3);
+    if (requirements == nullptr) {
+        return chosen;
+    }
+
+    const DeviceRequirements::Version& oldest = requirements->oldest;
+    const std::uint32_t needed = std::max(VK_MAKE_API_VERSION(0, oldest.major, oldest.minor, 0), VK_API_VERSION_1_1);
+    if (chosen < needed) {
+        throw std::runtime_error(std::format("{} takes Vulkan {}.{} or later, which the Vulkan loader of this machine does not offer.", requirements->owner, VK_API_VERSION_MAJOR(needed), VK_API_VERSION_MINOR(needed)));
+    }
+
+    return chosen;
+}
+
+VkResult Instance::create(const VkInstanceCreateInfo& info, const DeviceRequirements* requirements, VkInstance& made) {
+    if (requirements == nullptr || !requirements->vulkan) {
+        return vkCreateInstance(&info, nullptr, &made);
+    }
+
+    void* instance = nullptr;
+    const std::int32_t result = requirements->vulkan->createInstance(&info, reinterpret_cast<DeviceRequirements::Vulkan::Function>(vkGetInstanceProcAddr), &instance);
+    made = static_cast<VkInstance>(instance);
+    return static_cast<VkResult>(result);
 }
 
 bool Instance::hasExtension(std::span<const VkExtensionProperties> available, const char* name) {

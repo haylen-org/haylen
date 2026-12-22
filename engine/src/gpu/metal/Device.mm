@@ -712,6 +712,10 @@ const gpu::Device::Capabilities& Device::getCapabilities() const noexcept {
     return native->capabilities;
 }
 
+NativeHandles Device::getNativeHandles() const noexcept {
+    return {.api = Api::Metal, .device = reinterpret_cast<std::uintptr_t>((__bridge void*)native->device), .queue = reinterpret_cast<std::uintptr_t>((__bridge void*)native->queue)};
+}
+
 std::string Device::getAdapterName() const {
     return native->device.name.UTF8String;
 }

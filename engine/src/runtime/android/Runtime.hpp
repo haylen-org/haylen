@@ -66,6 +66,11 @@ class Runtime final {
         return graphics;
     }
 
+    // The Java object of the activity attached to the app, or null while none is, on the frame thread.
+    [[nodiscard]] jobject getJavaActivity() const noexcept {
+        return activity != nullptr ? activity->javaGameActivity : nullptr;
+    }
+
     // End the app after the current frame and finish the activity, where a requested quit first tells the app that the window closes. They run on the frame thread.
     void requestQuit() noexcept {
         quitRequested = true;

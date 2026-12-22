@@ -62,6 +62,9 @@ class Device final : public gpu::Device {
         // Asks for swapchains of eight bits a channel in the color space of Display P3 for a device of standard range, where the loader and the surface offer them.
         bool displayP3 = false;
 
+        // What a runtime that draws with the device asks of it, such as the XR runtime of the system, or none.
+        std::shared_ptr<const DeviceRequirements> requirements;
+
         // Draws with dynamic rendering where the GPU has it. Turned off, the device records render passes on every GPU, which tests use to run that path where dynamic rendering exists.
         bool dynamicRendering = true;
     };
@@ -75,6 +78,7 @@ class Device final : public gpu::Device {
     [[nodiscard]] Language getLanguage() const noexcept override;
     [[nodiscard]] Api getApi() const noexcept override;
     [[nodiscard]] const Capabilities& getCapabilities() const noexcept override;
+    [[nodiscard]] NativeHandles getNativeHandles() const noexcept override;
     [[nodiscard]] std::string getAdapterName() const override;
     [[nodiscard]] std::optional<double> getGpuFrameSeconds() const noexcept override;
     [[nodiscard]] std::optional<double> getInputAge() const noexcept override;

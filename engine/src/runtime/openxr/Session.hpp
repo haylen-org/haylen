@@ -1,0 +1,195 @@
+#pragma once
+
+#include <openxr/openxr.h>
+
+#include <array>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "gpu/openxr/Binding.hpp"
+#include "haylen/core/ContractCallback.hpp"
+#include "haylen/gpu/Device.hpp"
+#include "haylen/gpu/NativeHandles.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "haylen/xr/RuntimeClient.hpp"
+#include "haylen/xr/SessionClient.hpp"
+#include "haylen/xr/SessionProvider.hpp"
+#include "haylen/xr/TrackingClient.hpp"
+#include "runtime/openxr/Actions.hpp"
+#include "runtime/openxr/Handle.hpp"
+#include "runtime/openxr/Hands.hpp"
+#include "runtime/openxr/Instance.hpp"
+
+namespace haylen::platform::openxr {
+
+class Runtime;
+
+// A session of OpenXR on the GPU device of the app, with the stereo views of the headset. Each eye draws into the images of a swapchain of its own at the size that the runtime recommends, whose share that the scale of the views asks for the projection layer of the frame shows. The runtime paces the frames through `xrWaitFrame` in `beginFrame`, and the frame of the engine ends the frame of the runtime once the engine submitted what it drew. It reads the controllers through the actions of the engine, the hands through `XR_EXT_hand_tracking` where the app or an extension asks for the feature `handTracking`, the bounds of the space `stage` and the refresh rates of the display through `XR_FB_display_refresh_rate`. It composes no layers and keeps no anchors, which the engine then draws and keeps itself, and has no foveation.
+class Session final : public haylen::xr::SessionProvider {
+  public:
+    // What the session starts with: the instance and the system of the runtime, the binding of the graphics API of the device and the objects of the device.
+    struct Start {
+        const Instance& instance;
+        XrSystemId system = XR_NULL_SYSTEM_ID;
+        gpu::openxr::Binding& binding;
+        gpu::NativeHandles handles;
+    };
+
+    // The features that a session of OpenXR may grant besides the spaces, whose names are features too.
+    static constexpr std::string_view kHandTracking = "handTracking";
+
+    // Starts the session and its swapchains, actions and hands. Throws `core::ContractError` with `unsupported` for a required feature or a space that the headset does not have, and `std::runtime_error` with a sentence for a runtime that refuses the session.
+    Session(Runtime& owner, const Start& start, const haylen::xr::RuntimeClient::Request& request, core::ContractCallback callback, haylen::xr::TrackingClient published);
+
+    [[nodiscard]] XrSession getHandle() const noexcept {
+        return session.get();
+    }
+
+    // Follows a state that the runtime reports for the session.
+    void changeState(XrSessionState value) noexcept;
+
+    // Ends the session for the engine once the runtime is about to lose it.
+    void lose() noexcept;
+
+    // Reads the bounds of the space `stage` again and tells the engine, as the runtime reports a change of that space.
+    void changeBounds() noexcept;
+
+    // Reads which controllers the person holds again, as the runtime reports.
+    void changeProfiles() noexcept;
+
+    [[nodiscard]] haylen::xr::SessionClient::State getState() noexcept override {
+        return state;
+    }
+
+    [[nodiscard]] haylen::xr::SessionClient::Frame beginFrame() override;
+    [[nodiscard]] haylen::xr::SessionClient::View getView(std::uint32_t index) override;
+    [[nodiscard]] haylen::xr::SessionClient::Target getTarget(std::uint32_t index) override;
+    [[nodiscard]] std::uint64_t addLayer(const haylen::xr::SessionClient::LayerShape& shape) override;
+    void updateLayer(std::uint64_t layer, const haylen::xr::SessionClient::LayerShape& shape) override;
+    [[nodiscard]] haylen::xr::SessionClient::Target getLayerTarget(std::uint64_t layer, std::uint32_t face) override;
+    void removeLayer(std::uint64_t layer) override;
+    [[nodiscard]] haylen::xr::SessionClient::Location locate(haylen::xr::SessionClient::Space target, haylen::xr::SessionClient::Space base) override;
+
+    [[nodiscard]] std::uint32_t getBoundsCount() noexcept override {
+        return static_cast<std::uint32_t>(bounds.size());
+    }
+
+    [[nodiscard]] haylen::math::Vec2 getBoundsPoint(std::uint32_t index) override;
+    [[nodiscard]] std::uint32_t getInputCount() noexcept override;
+    [[nodiscard]] haylen::xr::SessionClient::InputSource getInputSource(std::uint32_t index) override;
+    [[nodiscard]] std::string_view getInputProfile(std::uint32_t index) override;
+    void pulse(std::uint64_t input, float strength, float seconds) override;
+
+    [[nodiscard]] std::uint32_t getFeatureCount() noexcept override {
+        return static_cast<std::uint32_t>(features.size());
+    }
+
+    [[nodiscard]] std::string_view getFeature(std::uint32_t index) override;
+
+    [[nodiscard]] std::uint32_t getBlendModeCount() noexcept override {
+        return static_cast<std::uint32_t>(blendModes.size());
+    }
+
+    [[nodiscard]] haylen::xr::SessionClient::BlendMode getOfferedBlendMode(std::uint32_t index) override;
+    [[nodiscard]] haylen::xr::SessionClient::BlendMode getBlendMode() noexcept override;
+    void setBlendMode(haylen::xr::SessionClient::BlendMode mode) override;
+    [[nodiscard]] std::uint64_t addAnchor(const haylen::xr::SessionClient::Pose& pose) override;
+    void removeAnchor(std::uint64_t anchor) override;
+    [[nodiscard]] std::uint64_t getNative(std::string_view name) override;
+    void endFrame() override;
+
+    [[nodiscard]] std::uint32_t getFrameRateCount() noexcept override {
+        return static_cast<std::uint32_t>(frameRates.size());
+    }
+
+    [[nodiscard]] float getOfferedFrameRate(std::uint32_t index) override;
+    [[nodiscard]] float getFrameRate() noexcept override;
+    void requestFrameRate(float rate) override;
+    void requestViewScale(float scale) override;
+
+    [[nodiscard]] float getFoveation() noexcept override {
+        return 0.0F;
+    }
+
+    void setFoveation(float level) override;
+    void close() noexcept override;
+    void release() noexcept override;
+
+  private:
+    // The swapchain of one eye, with its images as the handles that the device draws into and the image that the frame holds.
+    struct Eye {
+        Handle<XrSwapchain, &xrDestroySwapchain> swapchain;
+        std::vector<std::uint64_t> images;
+        std::uint32_t width = 0;
+        std::uint32_t height = 0;
+        std::uint32_t acquired = 0;
+        bool held = false;
+    };
+
+    // The view configuration of a headset, one view for each eye.
+    static constexpr XrViewConfigurationType kViews = XR_VIEW_CONFIGURATION_TYPE_PRIMARY_STEREO;
+
+    // The formats that the views draw in, the first one that the runtime offers.
+    static constexpr std::array<gpu::Device::PixelFormat, 2> kFormats{gpu::Device::PixelFormat::Rgba8Srgb, gpu::Device::PixelFormat::Rgba16Float};
+
+    void readSpaces();
+    void grantFeatures(const haylen::xr::RuntimeClient::Request& request);
+    [[nodiscard]] bool grants(std::string_view name) const;
+    [[nodiscard]] bool tracksHands() const;
+    void readBlendModes(haylen::xr::RuntimeClient::Mode mode);
+    void makeSwapchains();
+    void readFrameRates();
+    [[nodiscard]] XrSpace findSpace(haylen::xr::SessionClient::Space value);
+    void begin();
+    void finish();
+    void locateViews();
+    void acquireImages();
+    void releaseImages();
+    void readBounds();
+    void report(haylen::xr::SessionClient::State value) noexcept;
+    void fail(std::string_view message) noexcept;
+    void send(const haylen::xr::SessionClient::Event& event) noexcept;
+    [[nodiscard]] std::uint32_t getScaled(std::uint32_t size) const noexcept;
+
+    template <typename T> [[nodiscard]] T load(const char* name) const {
+        PFN_xrVoidFunction function = nullptr;
+        gpu::openxr::Results::check(xrGetInstanceProcAddr(instance.get(), name, &function), "find a function of its extensions");
+        return reinterpret_cast<T>(function);
+    }
+
+    Runtime& runtime;
+    const Instance& instance;
+    XrSystemId system;
+    gpu::openxr::Binding& binding;
+    core::ContractCallback events;
+    haylen::xr::TrackingClient tracking;
+    haylen::xr::SessionClient::Space space;
+    haylen::xr::SessionClient::State state = haylen::xr::SessionClient::State::Idle;
+    Handle<XrSession, &xrDestroySession> session;
+    std::vector<XrReferenceSpaceType> offeredSpaces;
+    std::array<Handle<XrSpace, &xrDestroySpace>, 5> spaces;
+    std::vector<std::string> features;
+    std::vector<XrEnvironmentBlendMode> blendModes;
+    XrEnvironmentBlendMode blendMode = XR_ENVIRONMENT_BLEND_MODE_OPAQUE;
+    gpu::Device::PixelFormat format = gpu::Device::PixelFormat::Rgba8Srgb;
+    std::vector<Eye> eyes;
+    std::vector<XrView> views;
+    std::uint32_t viewCount = 0;
+    float viewScale = 1.0F;
+    XrFrameState frame{.type = XR_TYPE_FRAME_STATE, .next = nullptr, .predictedDisplayTime = 0, .predictedDisplayPeriod = 0, .shouldRender = XR_FALSE};
+    bool frameOpen = false;
+    bool rendering = false;
+    bool running = false;
+    std::vector<XrCompositionLayerProjectionView> projected;
+    std::vector<haylen::math::Vec2> bounds;
+    std::vector<float> frameRates;
+    PFN_xrGetDisplayRefreshRateFB getRefreshRate = nullptr;
+    PFN_xrRequestDisplayRefreshRateFB requestRefreshRate = nullptr;
+    std::unique_ptr<Actions> actions;
+    std::unique_ptr<Hands> hands;
+};
+
+} // namespace haylen::platform::openxr

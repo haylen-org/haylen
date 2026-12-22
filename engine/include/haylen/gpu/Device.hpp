@@ -18,6 +18,7 @@
 #include "haylen/gpu/Api.hpp"
 #include "haylen/gpu/CaptureTool.hpp"
 #include "haylen/gpu/Language.hpp"
+#include "haylen/gpu/NativeHandles.hpp"
 #include "haylen/gpu/Surface.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Mat4.hpp"
@@ -837,6 +838,9 @@ class Device {
     [[nodiscard]] virtual Language getLanguage() const noexcept = 0;
     [[nodiscard]] virtual Api getApi() const noexcept = 0;
     [[nodiscard]] virtual const Capabilities& getCapabilities() const noexcept = 0;
+
+    // The objects of the graphics API that the device draws with, which a runtime that draws with the same GPU takes, such as the XR runtime of the system.
+    [[nodiscard]] virtual NativeHandles getNativeHandles() const noexcept = 0;
 
     // The name of the GPU as its API reports it, or an empty text where it reports none.
     [[nodiscard]] virtual std::string getAdapterName() const = 0;

@@ -59,6 +59,37 @@
         {"name": "renderDoc", "documentation": "RenderDoc, which writes an `.rdc` file."},
         {"name": "pix", "documentation": "PIX, which writes a `.wpix` file."}
       ]
+    },
+    {
+      "name": "Windowing",
+      "documentation": "The window system that a context of OpenGL or OpenGL ES of a GPU device belongs to, whose handles a runtime that shares the context takes.",
+      "values": [
+        {"name": "none", "documentation": "No context of OpenGL or OpenGL ES, as on the other graphics APIs."},
+        {"name": "wgl", "documentation": "WGL of Windows."},
+        {"name": "glx", "documentation": "GLX of X11."},
+        {"name": "egl", "documentation": "EGL, as on Android and Wayland."}
+      ]
+    }
+  ],
+  "structs": [
+    {
+      "name": "NativeHandles",
+      "documentation": "The objects of the graphics API that a GPU device draws with, as the API of the system takes them, such as a pointer or a handle, which a runtime that draws with the same GPU takes, such as the XR runtime of the system when it opens a session. A field that the graphics API of the device does not have is 0.",
+      "fields": [
+        {"name": "api", "type": "enum<Api>", "documentation": "The graphics API of the handles."},
+        {"name": "instance", "type": "u64", "documentation": "The `VkInstance` of Vulkan."},
+        {"name": "physicalDevice", "type": "u64", "documentation": "The `VkPhysicalDevice` of Vulkan."},
+        {"name": "device", "type": "u64", "documentation": "The `VkDevice` of Vulkan, the `ID3D11Device` or the `ID3D12Device` of Direct3D, the `id<MTLDevice>` of Metal or the `WGPUDevice` of WebGPU."},
+        {"name": "queue", "type": "u64", "documentation": "The queue that the device submits its frames to: the `VkQueue` of Vulkan, the `ID3D12CommandQueue` of Direct3D 12 or the `id<MTLCommandQueue>` of Metal."},
+        {"name": "queueFamily", "type": "u32", "documentation": "The family of the queue of Vulkan."},
+        {"name": "queueIndex", "type": "u32", "documentation": "The index of the queue of Vulkan in its family."},
+        {"name": "windowing", "type": "enum<Windowing>", "documentation": "The window system of the context of OpenGL or OpenGL ES."},
+        {"name": "display", "type": "u64", "documentation": "The `HDC` of WGL, the `Display` of GLX or the `EGLDisplay` of EGL."},
+        {"name": "config", "type": "u64", "documentation": "The `GLXFBConfig` of GLX or the `EGLConfig` of EGL."},
+        {"name": "context", "type": "u64", "documentation": "The `HGLRC` of WGL, the `GLXContext` of GLX or the `EGLContext` of EGL."},
+        {"name": "drawable", "type": "u64", "documentation": "The `GLXDrawable` of GLX."},
+        {"name": "visual", "type": "u64", "documentation": "The id of the visual of X11 of GLX."}
+      ]
     }
   ],
   "services": [
@@ -133,6 +164,14 @@
           "errors": ["unsupported"],
           "parameters": [],
           "returns": {"type": "enum<CaptureTool>", "documentation": "The capture tool."}
+        },
+        {
+          "name": "getNativeHandles",
+          "documentation": "Returns the objects of the graphics API that the device draws with, which stay the same while the device lives.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "struct<NativeHandles>", "documentation": "The handles, whose fields that the graphics API does not have are 0."}
         }
       ]
     }

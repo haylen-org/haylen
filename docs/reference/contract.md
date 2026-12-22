@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 157 of the contract.
+The engine follows version 158 of the contract.
 
 ## The context ai
 
@@ -1956,6 +1956,37 @@ The tool of a graphics API that records the commands of frames into a capture fi
 | `renderDoc` | RenderDoc, which writes an `.rdc` file. |
 | `pix` | PIX, which writes a `.wpix` file. |
 
+#### The enum `Windowing` of gpu
+
+The window system that a context of OpenGL or OpenGL ES of a GPU device belongs to, whose handles a runtime that shares the context takes.
+
+| Value | Description |
+| --- | --- |
+| `none` | No context of OpenGL or OpenGL ES, as on the other graphics APIs. |
+| `wgl` | WGL of Windows. |
+| `glx` | GLX of X11. |
+| `egl` | EGL, as on Android and Wayland. |
+
+#### The struct `NativeHandles` of gpu
+
+The objects of the graphics API that a GPU device draws with, as the API of the system takes them, such as a pointer or a handle, which a runtime that draws with the same GPU takes, such as the XR runtime of the system when it opens a session. A field that the graphics API of the device does not have is 0.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `api` | `enum<Api>` | The graphics API of the handles. |
+| `instance` | `u64` | The `VkInstance` of Vulkan. |
+| `physicalDevice` | `u64` | The `VkPhysicalDevice` of Vulkan. |
+| `device` | `u64` | The `VkDevice` of Vulkan, the `ID3D11Device` or the `ID3D12Device` of Direct3D, the `id<MTLDevice>` of Metal or the `WGPUDevice` of WebGPU. |
+| `queue` | `u64` | The queue that the device submits its frames to: the `VkQueue` of Vulkan, the `ID3D12CommandQueue` of Direct3D 12 or the `id<MTLCommandQueue>` of Metal. |
+| `queueFamily` | `u32` | The family of the queue of Vulkan. |
+| `queueIndex` | `u32` | The index of the queue of Vulkan in its family. |
+| `windowing` | `enum<Windowing>` | The window system of the context of OpenGL or OpenGL ES. |
+| `display` | `u64` | The `HDC` of WGL, the `Display` of GLX or the `EGLDisplay` of EGL. |
+| `config` | `u64` | The `GLXFBConfig` of GLX or the `EGLConfig` of EGL. |
+| `context` | `u64` | The `HGLRC` of WGL, the `GLXContext` of GLX or the `EGLContext` of EGL. |
+| `drawable` | `u64` | The `GLXDrawable` of GLX. |
+| `visual` | `u64` | The id of the visual of X11 of GLX. |
+
 ### `haylen.gpu.Device`
 
 A singleton service. The GPU device that draws every frame of the app, as the plugin `haylen.graphics` started it. A device that the engine replaces after a loss keeps its graphics API, so what this service answers stays the same while the app runs. The C++ layer calls it through `gpu::DeviceClient` and implements it through `gpu::DeviceProvider`.
@@ -1970,6 +2001,7 @@ In Lua: Scripts read the graphics API, the capabilities and the capture tool of 
 | `getLanguage()` | `enum<Language>` | `frame` | None | Returns the shader language that the device runs, whose code of a shader package it reads. |
 | `getCapabilities()` | `struct<Capabilities>` | `frame` | None | Returns what the device can do. |
 | `getCaptureTool()` | `enum<CaptureTool>` | `frame` | `unsupported` | Returns the tool that captures the frames of the device, or `none` with the sentence that says what is missing in the message of the error `unsupported`. |
+| `getNativeHandles()` | `struct<NativeHandles>` | `frame` | None | Returns the objects of the graphics API that the device draws with, which stay the same while the device lives. |
 
 #### The struct `Device.Capabilities` of gpu
 

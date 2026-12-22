@@ -18,7 +18,8 @@ class SdlConditionsTest:
             "defined(__APPLE__) && !TARGET_OS_OSX": "SDL reports the states of the app of UIKit as events.",
         },
         "GlContext.cpp": {
-            "defined(_WIN32)": "SDL hands on the answers of `wglGetProcAddress` that are no address.",
+            "defined(_WIN32)": "SDL hands on the answers of `wglGetProcAddress` that are no address, and the device context of the window of Windows that SDL opened.",
+            "defined(__linux__)": "The EGL objects that SDL made on Linux, or the properties of the window of X11 that SDL opened.",
             "defined(__EMSCRIPTEN__)": "The context that SDL makes on a page is a WebGL2 context, which the browser may lose.",
         },
         "GlContext.hpp": {

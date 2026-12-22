@@ -152,6 +152,12 @@ struct AppConfig {
         bool xrSimulator = true;
     };
 
+    // What the engine reads of the `xr` object, whose other keys only the tooling reads: whether the app reaches the XR runtime of the system through OpenXR on Windows, Linux and Android, and the extensions of OpenXR that the instance enables besides those of the engine where the runtime offers them, such as one that a plugin reaches through the handles of the session.
+    struct Xr {
+        bool openXr = false;
+        std::vector<std::string> openXrExtensions;
+    };
+
     // How the content of a protected release reaches the device, from the `content` object: the server of its updates and downloads, and the files that need not be on the device before the app starts.
     struct Content {
         // The publication tree that serves the updates of the content and the files that download, with its address ending in a slash and the update channel. While updates are off, the server still serves the files that download.
@@ -234,6 +240,7 @@ struct AppConfig {
     ui::Scaling uiScaling{};
 
     Debug debug{};
+    Xr xr{};
     Content content{};
     Localization localization{};
 
@@ -335,6 +342,7 @@ struct AppConfig {
     [[nodiscard]] Json getReturnHoldJson() const;
     static void readUi(const JsonReader& section, AppConfig& config);
     static void readDebug(const JsonReader& section, AppConfig& config);
+    static void readXr(const JsonReader& section, AppConfig& config);
     [[nodiscard]] static Content::Updates readUpdates(const JsonReader& section);
     [[nodiscard]] static Content::Rule readDeliveryRule(const JsonReader& section, std::string_view groups);
     static void readContent(const JsonReader& section, AppConfig& config);

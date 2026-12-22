@@ -19,6 +19,15 @@ target_sources(haylen-gpu PRIVATE
   "${CMAKE_CURRENT_LIST_DIR}/VertexArray.cpp"
 )
 
+# Linux completes the handles of a context of GLX with its framebuffer configuration and its visual, which a runtime that composes what the context draws binds to and whose list GLX hands out in memory of Xlib.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  find_package(X11 REQUIRED)
+  target_sources(haylen-gpu PRIVATE "${CMAKE_CURRENT_LIST_DIR}/GlxConfig.cpp")
+  target_link_libraries(haylen-gpu PRIVATE X11::X11)
+else()
+  target_sources(haylen-gpu PRIVATE "${CMAKE_CURRENT_LIST_DIR}/unavailable/GlxConfig.cpp")
+endif()
+
 # Desktops and Android capture the frames of OpenGL through RenderDoc, while browsers offer no capture tool to the page.
 if(NOT EMSCRIPTEN)
   include("${CMAKE_CURRENT_LIST_DIR}/../renderdoc/renderdoc.cmake")

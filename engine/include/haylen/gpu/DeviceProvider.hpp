@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `3071d479caed6406abe6d0f000a1affbce07bb3b73cc674531792c2cb7315faf`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `0153ff602ebb0079739ae135c4d314e685e81633ecea2480007da5322c66031c`.
 #pragma once
 
 #include <cstdint>
@@ -11,6 +11,7 @@
 #include "haylen/gpu/CaptureTool.hpp"
 #include "haylen/gpu/DeviceClient.hpp"
 #include "haylen/gpu/Language.hpp"
+#include "haylen/gpu/NativeHandles.hpp"
 
 namespace haylen::gpu {
 
@@ -45,6 +46,7 @@ class DeviceProvider {
     [[nodiscard]] virtual Language getLanguage() noexcept = 0;
     [[nodiscard]] virtual DeviceClient::Capabilities getCapabilities() noexcept = 0;
     [[nodiscard]] virtual CaptureTool getCaptureTool() = 0;
+    [[nodiscard]] virtual NativeHandles getNativeHandles() noexcept = 0;
 
   protected:
     DeviceProvider() = default;
@@ -66,8 +68,12 @@ class DeviceProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DeviceClient::kName, "getCaptureTool", {}}, [&] { *result = static_cast<std::uint32_t>(static_cast<DeviceProvider*>(self)->getCaptureTool()); });
     }
 
+    static void getNativeHandlesEntry(void* self, HaylenGpuNativeHandles* result) noexcept {
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, DeviceClient::kName, "getNativeHandles", {}}, [&]() noexcept { *result = NativeHandles::toC(static_cast<DeviceProvider*>(self)->getNativeHandles()); });
+    }
+
     [[nodiscard]] static const HaylenGpuDeviceTable& getTable() noexcept {
-        static constexpr HaylenGpuDeviceTable table{.getApi = &DeviceProvider::getApiEntry, .getLanguage = &DeviceProvider::getLanguageEntry, .getCapabilities = &DeviceProvider::getCapabilitiesEntry, .getCaptureTool = &DeviceProvider::getCaptureToolEntry};
+        static constexpr HaylenGpuDeviceTable table{.getApi = &DeviceProvider::getApiEntry, .getLanguage = &DeviceProvider::getLanguageEntry, .getCapabilities = &DeviceProvider::getCapabilitiesEntry, .getCaptureTool = &DeviceProvider::getCaptureToolEntry, .getNativeHandles = &DeviceProvider::getNativeHandlesEntry};
         return table;
     }
 };

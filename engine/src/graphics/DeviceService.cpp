@@ -66,4 +66,8 @@ gpu::CaptureTool DeviceService::getCaptureTool() {
     return support.tool;
 }
 
+gpu::NativeHandles DeviceService::getNativeHandles() noexcept {
+    return getGpu().getNativeHandles();
+}
+
 } // namespace haylen::graphics

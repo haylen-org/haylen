@@ -1724,6 +1724,11 @@ add_library(haylen-system-readers STATIC
 )
 target_include_directories(haylen-system-readers PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src")
 target_link_libraries(haylen-system-readers PUBLIC haylen-portable-runtime)
+# The conversions and the controller profiles of the OpenXR runtime read only the types of OpenXR, so the tests of the hosts that build OpenXR reach them without a headset.
+if(HAYLEN_OPENXR)
+  target_sources(haylen-system-readers PRIVATE src/runtime/openxr/Conversions.cpp src/runtime/openxr/Profiles.cpp)
+  target_link_libraries(haylen-system-readers PUBLIC OpenXR::headers)
+endif()
 haylen_enable_warnings(haylen-system-readers)
 haylen_enable_coverage(haylen-system-readers)
 
@@ -1841,6 +1846,14 @@ else()
   list(APPEND HAYLEN_RUNTIME_SOURCES src/runtime/linux/Accessibility.cpp src/runtime/linux/AccessibilitySettings.cpp src/runtime/linux/AudioPorts.cpp src/runtime/linux/AudioRoute.cpp src/runtime/linux/Battery.cpp src/runtime/linux/X11ChildWindows.cpp src/runtime/linux/X11Desktop.cpp src/runtime/linux/Fonts.cpp src/runtime/linux/Glib.cpp src/runtime/linux/Languages.cpp src/runtime/linux/Links.cpp src/runtime/linux/Main.cpp src/runtime/linux/Memory.cpp src/runtime/linux/Network.cpp src/runtime/linux/PowerSaving.cpp src/runtime/linux/Services.cpp src/runtime/linux/SessionBus.cpp src/runtime/linux/Signal.cpp src/runtime/linux/System.cpp src/runtime/linux/Theme.cpp src/runtime/linux/TimeZone.cpp src/runtime/linux/ToldElements.cpp)
 endif()
 
+# The runtime `openXr` of Windows, Linux and Android shows the immersive sessions of an app in the headset of the OpenXR runtime of the system, and its part of Android names the virtual machine and the activity of the app to the loader of OpenXR.
+if(HAYLEN_OPENXR)
+  list(APPEND HAYLEN_RUNTIME_SOURCES src/runtime/openxr/Actions.cpp src/runtime/openxr/DeviceProvider.cpp src/runtime/openxr/Hands.cpp src/runtime/openxr/Instance.cpp src/runtime/openxr/Runtime.cpp src/runtime/openxr/Session.cpp)
+  if(ANDROID)
+    list(APPEND HAYLEN_RUNTIME_SOURCES src/runtime/android/OpenXr.cpp)
+  endif()
+endif()
+
 # Every platform but Android runs apps through the platform layer of SDL, which the web replaces with the worker layer in a dedicated worker. The application delegate of macOS is the runtime's own, so SDL leaves the menus, the quit requests and the events of plugins to it, the scene delegate of UIKit derives from the one of SDL, which runs the app in its scene, and the view controller of the window answers UIKit with the status bar of the app.
 if(NOT ANDROID AND NOT HAYLEN_PORT_PLATFORM)
   list(APPEND HAYLEN_RUNTIME_SOURCES src/runtime/sdl/Events.cpp src/runtime/sdl/FullscreenRequest.cpp src/runtime/sdl/GlContext.cpp src/runtime/sdl/Hints.cpp src/runtime/sdl/Keys.cpp src/runtime/sdl/OutputPlacement.cpp src/runtime/sdl/OutputWindows.cpp src/runtime/sdl/PostedEvents.cpp src/runtime/sdl/Runtime.cpp src/runtime/sdl/Window.cpp src/runtime/sdl/WindowService.cpp)
@@ -1883,6 +1896,10 @@ endif()
 # The Android host is GameActivity, whose static library holds the native side of the activity, its context of OpenGL ES comes from EGL, and its video decoder resamples the sound of codecs whose rate differs from their track with miniaudio.
 if(ANDROID)
   target_link_libraries(haylen-runtime PRIVATE haylen-game-activity haylen-miniaudio EGL android log)
+endif()
+# The headers of OpenXR declare the structs of Android, which the runtime of Android hands the loader, only with the definition of the platform.
+if(HAYLEN_OPENXR AND ANDROID)
+  target_compile_definitions(haylen-runtime PRIVATE XR_USE_PLATFORM_ANDROID)
 endif()
 haylen_enable_warnings(haylen-runtime)
 if(NOT HAYLEN_PORT_PLATFORM)

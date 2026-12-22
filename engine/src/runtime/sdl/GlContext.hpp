@@ -2,6 +2,7 @@
 
 #include <SDL3/SDL_video.h>
 
+#include <cstdint>
 #include <string>
 
 #include "haylen/gpu/GlContext.hpp"
@@ -22,6 +23,7 @@ class GlContext final : public gpu::GlContext {
     void swapBuffers() override;
     void setSwapInterval(int value) override;
     [[nodiscard]] void* getProcAddress(const char* name) override;
+    [[nodiscard]] gpu::NativeHandles getNativeHandles() const override;
 
 #if defined(__EMSCRIPTEN__)
     // Whether the browser holds the WebGL2 context of the canvas lost, how many times the browser lost it, also the losses that it already restored, and readies the restored context for a new device with its extensions enabled again, as `platform::web::GlContextLoss` describes.
@@ -32,6 +34,8 @@ class GlContext final : public gpu::GlContext {
 #endif
 
   private:
+    [[nodiscard]] static std::uint64_t toHandle(const void* pointer) noexcept;
+
     SDL_Window* window;
     SDL_GLContext context;
     bool owned = true;

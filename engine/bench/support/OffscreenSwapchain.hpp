@@ -27,6 +27,7 @@ class OffscreenSwapchain final : public gpu::Device {
     [[nodiscard]] gpu::Language getLanguage() const noexcept override;
     [[nodiscard]] gpu::Api getApi() const noexcept override;
     [[nodiscard]] const Capabilities& getCapabilities() const noexcept override;
+    [[nodiscard]] gpu::NativeHandles getNativeHandles() const noexcept override;
     [[nodiscard]] std::string getAdapterName() const override;
     [[nodiscard]] std::optional<double> getGpuFrameSeconds() const noexcept override;
     [[nodiscard]] std::optional<double> getInputAge() const noexcept override;

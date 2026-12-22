@@ -24,6 +24,10 @@ const gpu::Device::Capabilities& OffscreenSwapchain::getCapabilities() const noe
     return device->getCapabilities();
 }
 
+gpu::NativeHandles OffscreenSwapchain::getNativeHandles() const noexcept {
+    return device->getNativeHandles();
+}
+
 std::string OffscreenSwapchain::getAdapterName() const {
     return device->getAdapterName();
 }

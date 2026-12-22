@@ -646,6 +646,10 @@ if(HAYLEN_QUIC)
   target_sources(haylen-tests PRIVATE net/quic/QuicAddressTests.cpp net/quic/WebTransportServerTests.cpp)
   target_link_libraries(haylen-tests PRIVATE ngtcp2_crypto_ossl_static ngtcp2_static OpenSSL::SSL OpenSSL::Crypto)
 endif()
+# The tests of the OpenXR runtime run where the engine builds OpenXR, and check what needs no headset.
+if(HAYLEN_OPENXR)
+  target_sources(haylen-tests PRIVATE runtime/openxr/ConversionsTests.cpp runtime/openxr/ProfilesTests.cpp)
+endif()
 # The tests of the backend of Box2D read the limits of its simulation, whose header includes Box2D.
 target_link_libraries(haylen-tests PRIVATE box2d::box2d)
 # The queue of the compilations of Direct3D holds plain threads, so its tests run on every desktop, with its source from the GPU library on Windows and compiled into the tests elsewhere.

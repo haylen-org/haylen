@@ -13,7 +13,7 @@ from haylen.platforms.android.android_template import AndroidTemplate
 
 
 class AndroidManifestFile:
-    """Writes the manifest of the app module from the template: the permissions that every app gets unless `platforms.android.manifest.removedPermissions` of `haylen.json` names them, which the merged manifest then leaves out whichever library brings them, and the ones the app adds, the features that the app uses, which it requires only where `features` says so, the attributes of the application, the category of `category` where Android has one, the game mode of a game and the ones the app gives, the attributes of the activity, the status bar, the library that the activity loads, the provider that starts the native parts of the plugins and the link activity with the URL schemes of the `urlScheme` contributions."""
+    """Writes the manifest of the app module from the template: the permissions that every app gets unless `platforms.android.manifest.removedPermissions` of `haylen.json` names them, which the merged manifest then leaves out whichever library brings them, and the ones the app adds, the features that the app uses, which it requires only where `features` says so, the attributes of the application, the category of `category` where Android has one, the game mode of a game and the ones the app gives, the attributes of the activity, the status bar, the library that the activity loads, the provider that starts the native parts of the plugins, the link activity with the URL schemes of the `urlScheme` contributions and, for an app that turns on `xr.openXr`, what the loader of OpenXR needs to find the runtime of a headset."""
 
     PATH = "app/src/main/AndroidManifest.xml"
     # The permissions of the template, which network access, the network events, the rumble of gamepads and the local network need.
@@ -27,6 +27,12 @@ class AndroidManifestFile:
         "android.software.leanback": False,
         "android.hardware.gamepad": False,
     }
+    # The permissions of the broker of OpenXR runtimes, which Android grants at the install without asking and which the loader of OpenXR needs to reach the runtime of the headset.
+    OPEN_XR_PERMISSIONS = ("org.khronos.openxr.permission.OPENXR", "org.khronos.openxr.permission.OPENXR_SYSTEM")
+    # The feature of the head tracking of headsets, which an app of OpenXR uses without requiring it, so phones and tablets still run it.
+    OPEN_XR_FEATURES: ClassVar[dict[str, bool]] = {"android.hardware.vr.headtracking": False}
+    # The category under which the launchers of headsets list the apps that start immersive.
+    OPEN_XR_CATEGORY = "org.khronos.openxr.intent.category.IMMERSIVE_HMD"
     # The attributes of the activity that the engine needs, each with the reason, which `activityAttributes` of the section may repeat but not change.
     FIXED_ACTIVITY: ClassVar[dict[str, tuple[str, ...]]] = {
         "name": ("dev.haylen.HaylenActivity", "the engine, whose activity runs the app,"),
@@ -90,6 +96,29 @@ class AndroidManifestFile:
         return {**owned, **{name: AndroidTemplate.xml(str(value)) for name, value in given.items()}}
 
     @staticmethod
+    def uses_open_xr(product: ResolvedProduct) -> bool:
+        return product.app.section("xr").get("openXr", False) is True
+
+    @staticmethod
+    def open_xr_queries() -> str:
+        """The queries that let the loader of OpenXR see the broker of runtimes, the runtimes and their API layers, which the visibility of packages of Android hides from an app otherwise."""
+        return "\n".join(
+            [
+                "",
+                "    <!-- The loader of OpenXR finds the runtime of the headset and its API layers through the broker of runtimes, which Android shows the app only through these queries. -->",
+                "    <queries>",
+                '        <provider android:authorities="org.khronos.openxr.runtime_broker;org.khronos.openxr.system_runtime_broker" />',
+                "        <intent>",
+                '            <action android:name="org.khronos.openxr.OpenXRRuntimeService" />',
+                "        </intent>",
+                "        <intent>",
+                '            <action android:name="org.khronos.openxr.OpenXRApiLayerService" />',
+                "        </intent>",
+                "    </queries>",
+            ]
+        )
+
+    @staticmethod
     def url_schemes(product: ResolvedProduct) -> tuple[str, ...]:
         """The schemes of the `urlScheme` contributions, whose links open the app."""
         return tuple(str(contribution.field("scheme")) for contribution in product.primary.of_type(CoreContributions.URL_SCHEME))
@@ -144,7 +173,9 @@ class AndroidManifestFile:
         if both:
             raise InvalidManifestError(f'The section "platforms.android.manifest" of `{app.origin}` both adds and removes the permission "{both[0]}". Keep it in one of the lists.', origin=app.origin)
 
-        permissions = {name: name for name in AndroidManifestFile.DEFAULT_PERMISSIONS} | added
+        open_xr = AndroidManifestFile.uses_open_xr(product)
+        defaults = AndroidManifestFile.DEFAULT_PERMISSIONS + (AndroidManifestFile.OPEN_XR_PERMISSIONS if open_xr else ())
+        permissions = {name: name for name in defaults} | added
         lines = [AndroidManifestFile.permission_line(entry) for name, entry in permissions.items() if name not in removed]
         lines += [f'    <uses-permission android:name="{AndroidTemplate.xml(permission)}" tools:node="remove" />' for permission in removed]
 
@@ -164,12 +195,14 @@ class AndroidManifestFile:
         for name, value in manifest.get("applicationAttributes", {}).items():
             attributes[name] = AndroidTemplate.xml(str(value))
 
-        features = {**AndroidManifestFile.DEFAULT_FEATURES, **manifest.get("features", {})}
+        features = {**AndroidManifestFile.DEFAULT_FEATURES, **(AndroidManifestFile.OPEN_XR_FEATURES if open_xr else {}), **manifest.get("features", {})}
         tokens = {
             "PERMISSIONS": "\n".join(lines),
             "FEATURES": "\n".join(f'    <uses-feature android:name="{AndroidTemplate.xml(name)}" android:required="{str(required).lower()}" />' for name, required in features.items()),
             "APPLICATION_ATTRIBUTES": "\n".join(f'        android:{name}="{value}"' for name, value in attributes.items()),
             "ACTIVITY_ATTRIBUTES": "\n".join(f'            android:{name}="{value}"' for name, value in AndroidManifestFile.activity_attributes(product, manifest).items()),
+            "QUERIES": AndroidManifestFile.open_xr_queries() if open_xr else "",
+            "IMMERSIVE": f'                <category android:name="{AndroidManifestFile.OPEN_XR_CATEGORY}" />' if open_xr else "",
             "LIBRARY": library,
             "STATUS_BAR": str(app.section("window").get("statusBar", "hidden")),
             "PLUGINS": AndroidManifestFile.provider(product),

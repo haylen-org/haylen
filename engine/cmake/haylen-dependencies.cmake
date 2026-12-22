@@ -206,6 +206,20 @@ if(ANDROID)
   )
 endif()
 
+# The OpenXR loader of Khronos finds the XR runtime of the system on Windows, Linux and Android, such as the one of a headset that a computer drives or the one of a standalone headset, and the engine links it as a static library without its API layers, tests and samples, with the JSON reader that it bundles, so an app carries the loader in its own binary.
+if(HAYLEN_OPENXR)
+  CPMAddPackage(
+    NAME OpenXR
+    VERSION 1.1.65
+    URL "https://github.com/KhronosGroup/OpenXR-SDK/archive/refs/tags/release-1.1.65.tar.gz"
+    URL_HASH SHA256=27aa797baf680c5f836b6138e78e59e2f72d6becfef6d4587ed9a57756d6d3b3
+    OPTIONS "BUILD_LOADER ON" "DYNAMIC_LOADER OFF" "BUILD_API_LAYERS OFF" "BUILD_TESTS OFF" "BUILD_CONFORMANCE_TESTS OFF" "BUILD_SDK_TESTS OFF" "BUILD_WITH_SYSTEM_JSONCPP OFF"
+    EXCLUDE_FROM_ALL YES
+    SYSTEM YES
+  )
+  haylen_disable_warnings(openxr_loader)
+endif()
+
 CPMAddPackage(
   NAME stb
   URL "https://github.com/nothings/stb/archive/d14d46f6b44456eb88beac58cba833a4135d4c89.tar.gz"

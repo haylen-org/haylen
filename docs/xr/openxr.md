@@ -1,0 +1,100 @@
+# 🥽 OpenXR
+
+This guide explains the runtime `openXr`, which shows the immersive sessions of an app in a headset on Windows, Linux and Android through the OpenXR runtime of the system: how an app turns it on, which graphics APIs draw a session, what a session of OpenXR offers, the controllers and hands it reads and the objects that a plugin reaches through it. The [XR guide](xr.md) explains sessions, states and frames, and the [`haylen.xr` reference](../lua-api/xr.md) lists every function.
+
+## Turning it on
+
+OpenXR is the standard of Khronos through which an app talks to the software of a headset, such as the software of a headset that a PC streams to, or the system of a headset that runs Android. The engine links the loader of OpenXR on Windows, Linux and Android, and the loader finds the runtime that the software of the headset made active. An app reaches it only when `xr.openXr` of its `haylen.json` is `true`, since the first call of the loader starts the runtime of the headset, which an app that never shows XR should not start.
+
+```json
+{
+    "xr": {
+        "modes": ["immersiveVr"],
+        "optional": ["handTracking"],
+        "referenceSpace": "localFloor",
+        "openXr": true
+    }
+}
+```
+
+The runtime joins the other runtimes of the engine as the runtime of the platform, which the platform hands the engine through the service `haylen.xr.SystemRuntime`, so the app asks for a session as on every platform.
+
+```lua
+local async = require('async')
+local xr = require('haylen.xr')
+
+function Scene:enterHeadset()
+    async.spawn(function()
+        local session, message, failure = xr.requestSessionAsync({mode = 'immersiveVr', space = 'localFloor', owner = self}):await()
+        if failure then
+            self.status.text = message
+            return
+        end
+
+        self.session = session
+        print('The session runs on ' .. session.runtime .. '.')
+    end)
+end
+```
+
+The runtime grants the mode `immersiveVr` on every headset, and `immersiveAr` on a headset that shows the world through its views, such as one that shows its cameras or glasses that add their light to the world. It answers `unsupported` with the reason in every other case: an app without `xr.openXr`, a machine without an active OpenXR runtime, a runtime that draws with none of the graphics APIs of the app, a headset that was not connected when the app started, a device that started without what the runtime needs, which the log tells, and a second session while one is open.
+
+## The GPU device
+
+A runtime of OpenXR composes the images of the app on the GPU of the headset, so it names what the GPU device of the app needs before the device exists: the adapter, the oldest version of the graphics API and, on Vulkan, the instance and the device that the runtime makes with the extensions it composes with. The runtime therefore starts once, when the player starts the device of the app, and asks the runtime for the headset then. Connect the headset and start its software before you start the app, since a headset that connects later reaches the app only once it starts again.
+
+| Platform | Graphics APIs | Binding |
+| --- | --- | --- |
+| Windows | Vulkan, Direct3D 12, Direct3D 11 and OpenGL | `XR_KHR_vulkan_enable2`, `XR_KHR_D3D12_enable`, `XR_KHR_D3D11_enable` and `XR_KHR_opengl_enable` through WGL. |
+| Linux | Vulkan and OpenGL | `XR_KHR_vulkan_enable2`, and `XR_KHR_opengl_enable` through GLX on X11. A window on Wayland draws OpenGL through EGL, which OpenXR does not bind, so an app on Wayland draws its sessions through Vulkan. |
+| Android | Vulkan and OpenGL ES | `XR_KHR_vulkan_enable2`, and `XR_KHR_opengl_es_enable` through EGL. |
+
+The device draws each eye into the images of a swapchain of the runtime, one swapchain for each eye at the size that the runtime recommends, through the import of images of other owners, as the [render hardware interface](../graphics/rhi.md#images-of-other-owners) describes. A device that cannot meet what the runtime needs, such as a GPU whose Vulkan is older than the runtime takes, fails with a sentence that names the runtime, and the player tries the next graphics API of the app.
+
+The runtime paces the frames of the app while a session runs, since its wait for the next frame holds the frame until the headset wants it. On a PC, the window of the app still shows its frames too, so an app that shows its sessions in a headset whose refresh is faster than the monitor sets `window.vsync` of `haylen.json` to `false`, and the headset alone paces its frames.
+
+## What a session offers
+
+A session of OpenXR has the spaces `viewer`, `local`, `localFloor`, `stage` and `unbounded` where the runtime offers them, and a session that asks for a space that the runtime does not offer fails with the reason. The bounds of a session in the space `stage` are the rectangle of the play area that the person set up, which the session reports again when the person changes it. The feature `handTracking` needs `XR_EXT_hand_tracking`, and the name of a space is a feature that the session grants where the runtime offers that space. A session that requires a feature that the runtime does not grant fails.
+
+The blend modes of the session are those that the headset offers, and the app picks one with `session.blendMode`. The frame rates come from `XR_FB_display_refresh_rate` where the runtime has it, so `session:requestFrameRate(rate)` asks the headset for one of `session.frameRates`, and a runtime without it keeps its own. The scale of the views shrinks the part of each image that the views draw into. Composition layers, anchors that the runtime keeps and foveation are not part of the runtime of the engine, so `session:addLayer` and `session.foveation` raise their sentence, and the engine keeps the anchors of the app where the app put them.
+
+The extensions that the engine enables where the runtime offers them are `XR_EXT_hand_tracking`, `XR_FB_display_refresh_rate`, `XR_EXT_local_floor` and `XR_MSFT_unbounded_reference_space`, besides the binding of the graphics API. The list `xr.openXrExtensions` of `haylen.json` enables more, such as `XR_FB_passthrough`, which a plugin then reaches through the handles of the session, and the log names each one that the runtime does not offer.
+
+## Controllers and hands
+
+The runtime reads the controllers through one action set of the engine, whose actions it binds to the controllers of the five common profiles of OpenXR, so the runtime of the headset maps them to the controllers that the person holds. Each hand is one source of input with its aim and its grip, the trigger, the squeeze, the thumbstick, the touchpad, the two buttons of the face and the menu, as the [sources of input](xr.md#sources-of-input) describe, and `input.rumbleDevice` runs the motor of its controller.
+
+| Profile of OpenXR | Profile of the engine |
+| --- | --- |
+| `/interaction_profiles/khr/simple_controller` | `generic-trigger` |
+| `/interaction_profiles/oculus/touch_controller` | `oculus-touch` |
+| `/interaction_profiles/valve/index_controller` | `valve-index` |
+| `/interaction_profiles/htc/vive_controller` | `htc-vive` |
+| `/interaction_profiles/microsoft/motion_controller` | `microsoft-mixed-reality` |
+
+A source exists only while the runtime binds a profile to its hand, and its profile follows the controller that the person picks up. A trigger or a squeeze presses past half of its travel. A session with the feature `handTracking` publishes the 26 joints of each hand that the runtime tracks into `session.hands`, in the order of the hand skeleton of XR, with the pinch from the gap between the tips of the thumb and the index finger past their radii, and the aim of the source of the same hand.
+
+## Objects for plugins
+
+An extension of XR of a plugin reaches the objects of OpenXR through `getNative` of the session, as the [extensions](xr.md#extensions) of XR describe, by these names:
+
+| Name | Object |
+| --- | --- |
+| `openXr.instance` | The `XrInstance`. |
+| `openXr.session` | The `XrSession`. |
+| `openXr.systemId` | The `XrSystemId` of the headset. |
+| `openXr.space` | The `XrSpace` of the space of the session. |
+| `openXr.getInstanceProcAddr` | The function `xrGetInstanceProcAddr` of the loader, which finds the functions of the extensions. |
+
+```cpp
+void PassthroughExtension::start(haylen::xr::SessionClient session, haylen::xr::TrackingClient) {
+    auto* instance = reinterpret_cast<XrInstance>(session.getNative("openXr.instance"));
+    auto* getProcAddress = reinterpret_cast<PFN_xrGetInstanceProcAddr>(session.getNative("openXr.getInstanceProcAddr"));
+    getProcAddress(instance, "xrCreatePassthroughFB", reinterpret_cast<PFN_xrVoidFunction*>(&createPassthrough));
+}
+```
+
+## Android
+
+On Android, the instance takes the virtual machine of Java and the activity of the app, which the loader needs to find the runtime of the headset. The Android project of an app with `xr.openXr` declares what the loader needs: the permissions `org.khronos.openxr.permission.OPENXR` and `org.khronos.openxr.permission.OPENXR_SYSTEM`, which Android grants at the install, the queries that let the loader see the broker of runtimes, the category `org.khronos.openxr.intent.category.IMMERSIVE_HMD`, under which the launcher of a headset lists the app, and the feature `android.hardware.vr.headtracking`, which the app uses without requiring it, so the same app still runs on phones and tablets. The section `platforms.android.manifest` of `haylen.json` removes or requires them like the other entries of the manifest.

@@ -1,0 +1,67 @@
+#pragma once
+
+#include <openxr/openxr.h>
+
+#include <array>
+#include <cstdint>
+#include <functional>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "runtime/openxr/Handle.hpp"
+
+namespace haylen::platform::openxr {
+
+// The instance of OpenXR of the process, which the loader of OpenXR makes with the active runtime of the system and keeps while the process lives. It enables the extensions that bind the graphics APIs of the build, those of the platform, the optional ones that the engine reads where the runtime offers them and those that the app names in `xr.openXrExtensions` of `haylen.json`.
+class Instance final {
+  public:
+    // What the platform adds to the instance: the extensions that it requires, the start of the loader before its first call and the struct that it chains to the creation of the instance, such as the virtual machine and the activity of Android.
+    struct Platform {
+        std::vector<std::string> extensions;
+        std::function<void()> initializeLoader;
+        std::function<const void*()> describe;
+    };
+
+    // What the app adds: its name and its build, which the runtime shows, and the extensions of `xr.openXrExtensions`.
+    struct App {
+        std::string name;
+        std::uint32_t build = 0;
+        std::vector<std::string> extensions;
+    };
+
+    // The extensions of OpenXR that the engine reads where the runtime offers them: the joints of the hands, the refresh rates of the display, the space `localFloor` and the space `unbounded`.
+    static constexpr std::array<std::string_view, 4> kOptional{XR_EXT_HAND_TRACKING_EXTENSION_NAME, XR_FB_DISPLAY_REFRESH_RATE_EXTENSION_NAME, XR_EXT_LOCAL_FLOOR_EXTENSION_NAME, XR_MSFT_UNBOUNDED_REFERENCE_SPACE_EXTENSION_NAME};
+
+    // Makes the instance with the extensions of the graphics APIs that the runtime offers. Throws `std::runtime_error` with a sentence for a machine without an active runtime, a runtime that offers none of the graphics extensions or a runtime that refuses the instance.
+    Instance(const Platform& platform, const App& app, std::span<const char* const> graphics);
+
+    [[nodiscard]] XrInstance get() const noexcept {
+        return instance.get();
+    }
+
+    [[nodiscard]] const std::string& getRuntimeName() const noexcept {
+        return runtimeName;
+    }
+
+    [[nodiscard]] bool hasExtension(std::string_view name) const noexcept;
+
+    // The system of the headset that the runtime shows, or nothing while no headset is connected. Throws `std::runtime_error` for any other failure of the runtime.
+    [[nodiscard]] std::optional<XrSystemId> findSystem() const;
+
+    // Reads the path of OpenXR as its text, such as the path of an interaction profile.
+    [[nodiscard]] std::string toText(XrPath path) const;
+    [[nodiscard]] XrPath toPath(std::string_view text) const;
+
+  private:
+    [[nodiscard]] static std::vector<std::string> listOffered();
+    [[nodiscard]] static XrInstance create(const Platform& platform, const App& app, const std::vector<const char*>& enabled);
+
+    Handle<XrInstance, &xrDestroyInstance> instance;
+    std::vector<std::string> extensions;
+    std::string runtimeName;
+};
+
+} // namespace haylen::platform::openxr

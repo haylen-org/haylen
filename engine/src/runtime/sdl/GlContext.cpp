@@ -86,4 +86,26 @@ void* GlContext::getProcAddress(const char* name) {
     return address;
 }
 
+// SDL draws OpenGL through WGL on Windows, and on Linux through EGL or through GLX of X11, whose configuration the OpenGL device finds from the context. The other systems hand their contexts to no runtime.
+gpu::NativeHandles GlContext::getNativeHandles() const {
+#if defined(_WIN32)
+    const SDL_PropertiesID properties = SDL_GetWindowProperties(window);
+    return {.windowing = gpu::Windowing::Wgl, .display = toHandle(SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WIN32_HDC_POINTER, nullptr)), .context = toHandle(context)};
+#elif defined(__linux__)
+    if (const SDL_EGLDisplay display = SDL_EGL_GetCurrentDisplay(); display != nullptr) {
+        return {.windowing = gpu::Windowing::Egl, .display = toHandle(display), .config = toHandle(SDL_EGL_GetCurrentConfig()), .context = toHandle(context), .drawable = toHandle(SDL_EGL_GetWindowSurface(window))};
+    }
+
+    const SDL_PropertiesID properties = SDL_GetWindowProperties(window);
+    const auto drawable = static_cast<std::uint64_t>(SDL_GetNumberProperty(properties, SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0));
+    return {.windowing = gpu::Windowing::Glx, .display = toHandle(SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_X11_DISPLAY_POINTER, nullptr)), .context = toHandle(context), .drawable = drawable};
+#else
+    return {};
+#endif
+}
+
+std::uint64_t GlContext::toHandle(const void* pointer) noexcept {
+    return static_cast<std::uint64_t>(reinterpret_cast<std::uintptr_t>(pointer));
+}
+
 } // namespace haylen::platform::sdl

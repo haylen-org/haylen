@@ -18,7 +18,42 @@
 
 namespace haylen::gpu::vulkan {
 
-Context::Context(const Instance& owner, VkSurfaceKHR surface, DeviceOptions::Adapter preference) : instance(owner.getHandle()) {
+Context::Context(const Instance& owner, VkSurfaceKHR surface, DeviceOptions::Adapter preference, const DeviceRequirements* requirements) : instance(owner.getHandle()) {
+    const Candidate best = choose(surface, preference, requirements);
+    physicalDevice = best.device;
+    queueFamily = best.queueFamily;
+    vkGetPhysicalDeviceProperties(physicalDevice, &properties);
+    apiVersion = std::min(properties.apiVersion, owner.getApiVersion());
+
+    const DriverIssues::Driver driver{.api = gpu::Api::Vulkan, .renderer = properties.deviceName, .versionNumber = properties.driverVersion};
+    const std::optional<std::string_view> unnamed = DriverIssues::find(driver, DriverIssues::Issue::NoObjectNames);
+    if (owner.hasDebugUtils() && unnamed) {
+        core::Log::info("The Vulkan device works around its driver. {}", *unnamed);
+    }
+
+    namesObjects = owner.hasDebugUtils() && !unnamed;
+
+    createDevice(requirements);
+    createAllocator();
+}
+
+Context::~Context() {
+    vmaDestroyAllocator(allocator);
+    functions.vkDestroyDevice(device, nullptr);
+}
+
+// A runtime that makes the device names its GPU, which must still draw and present, and otherwise the device rates every GPU.
+Context::Candidate Context::choose(VkSurfaceKHR surface, DeviceOptions::Adapter preference, const DeviceRequirements* requirements) const {
+    if (requirements != nullptr && requirements->vulkan) {
+        const auto named = static_cast<VkPhysicalDevice>(requirements->vulkan->getPhysicalDevice(instance));
+        const Candidate rated = rate(named, surface, preference);
+        if (rated.score < 0) {
+            throw std::runtime_error(rated.avoided.empty() ? std::format("{} composes with a GPU that does not run Vulkan 1.1 or present to the window.", requirements->owner) : std::string(rated.avoided));
+        }
+
+        return rated;
+    }
+
     std::uint32_t count = 0;
     vkEnumeratePhysicalDevices(instance, &count, nullptr);
     std::vector<VkPhysicalDevice> devices(count);
@@ -43,26 +78,7 @@ Context::Context(const Instance& owner, VkSurfaceKHR surface, DeviceOptions::Ada
         throw std::runtime_error(surface == VK_NULL_HANDLE ? "No GPU of this machine runs Vulkan 1.1." : "No GPU of this machine runs Vulkan 1.1 and presents to the window.");
     }
 
-    physicalDevice = best.device;
-    queueFamily = best.queueFamily;
-    vkGetPhysicalDeviceProperties(physicalDevice, &properties);
-    apiVersion = std::min(properties.apiVersion, owner.getApiVersion());
-
-    const DriverIssues::Driver driver{.api = gpu::Api::Vulkan, .renderer = properties.deviceName, .versionNumber = properties.driverVersion};
-    const std::optional<std::string_view> unnamed = DriverIssues::find(driver, DriverIssues::Issue::NoObjectNames);
-    if (owner.hasDebugUtils() && unnamed) {
-        core::Log::info("The Vulkan device works around its driver. {}", *unnamed);
-    }
-
-    namesObjects = owner.hasDebugUtils() && !unnamed;
-
-    createDevice();
-    createAllocator();
-}
-
-Context::~Context() {
-    vmaDestroyAllocator(allocator);
-    functions.vkDestroyDevice(device, nullptr);
+    return best;
 }
 
 // A GPU needs Vulkan 1.1, a driver without a known issue that rules Vulkan out and a queue that draws, and presents to the surface when there is one.
@@ -119,7 +135,7 @@ int Context::score(VkPhysicalDeviceType type, DeviceOptions::Adapter preference)
     }
 }
 
-void Context::createDevice() {
+void Context::createDevice(const DeviceRequirements* requirements) {
     std::uint32_t count = 0;
     vkEnumerateDeviceExtensionProperties(physicalDevice, nullptr, &count, nullptr);
     std::vector<VkExtensionProperties> available(count);
@@ -277,7 +293,7 @@ void Context::createDevice() {
         .ppEnabledExtensionNames = extensions.data(),
         .pEnabledFeatures = nullptr,
     };
-    check(vkCreateDevice(physicalDevice, &info, nullptr, &device), "create its logical device");
+    check(create(info, requirements), "create its logical device");
     volkLoadDeviceTable(&functions, device);
     functions.vkGetDeviceQueue(device, queueFamily, 0, &queue);
 
@@ -287,6 +303,17 @@ void Context::createDevice() {
     timestampBits = families[queueFamily].timestampValidBits;
 
     depthStencilFormat = hasFormatFeatures(VK_FORMAT_D24_UNORM_S8_UINT, VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT) ? VK_FORMAT_D24_UNORM_S8_UINT : VK_FORMAT_D32_SFLOAT_S8_UINT;
+}
+
+VkResult Context::create(const VkDeviceCreateInfo& info, const DeviceRequirements* requirements) {
+    if (requirements == nullptr || !requirements->vulkan) {
+        return vkCreateDevice(physicalDevice, &info, nullptr, &device);
+    }
+
+    void* made = nullptr;
+    const std::int32_t result = requirements->vulkan->createDevice(physicalDevice, &info, reinterpret_cast<DeviceRequirements::Vulkan::Function>(vkGetInstanceProcAddr), &made);
+    device = static_cast<VkDevice>(made);
+    return static_cast<VkResult>(result);
 }
 
 // The allocator finds the functions of Vulkan itself through the two entry points of the loader.

@@ -26,6 +26,7 @@ class EglContext final : public gpu::GlContext {
     void setSwapInterval(int value) override;
     [[nodiscard]] void* getProcAddress(const char* name) override;
     [[nodiscard]] std::string showDisplayP3() override;
+    [[nodiscard]] gpu::NativeHandles getNativeHandles() const override;
 
     // Draws into the window from now on, which it may already do. Throws `std::runtime_error` when EGL cannot make a surface of it.
     void attachWindow(ANativeWindow& window);

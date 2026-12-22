@@ -236,4 +236,8 @@ bool EglContext::hasExtension(const char* name) const {
     return false;
 }
 
+gpu::NativeHandles EglContext::getNativeHandles() const {
+    return {.windowing = gpu::Windowing::Egl, .display = reinterpret_cast<std::uintptr_t>(display), .config = reinterpret_cast<std::uintptr_t>(config), .context = reinterpret_cast<std::uintptr_t>(context)};
+}
+
 } // namespace haylen::platform::android

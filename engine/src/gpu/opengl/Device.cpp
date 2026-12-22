@@ -17,6 +17,7 @@
 #include "gpu/ImageRules.hpp"
 #include "gpu/MappedReadback.hpp"
 #include "gpu/SurfaceRules.hpp"
+#include "gpu/opengl/GlxConfig.hpp"
 #include "gpu/opengl/Staging.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/gpu/ContractError.hpp"
@@ -34,12 +35,25 @@ std::unique_ptr<gpu::Device> Device::create(Api flavour, const std::optional<Sur
     }
 
     auto device = std::make_unique<Device>(flavour, *surface, options.validation);
+    if (options.requirements != nullptr) {
+        device->checkVersion(*options.requirements);
+    }
+
     if (options.displayP3) {
         device->displayP3Asked = true;
         device->displayP3Missing = surface->gl->showDisplayP3();
     }
 
     return device;
+}
+
+// The context exists before the device, so a version that the runtime that draws with it does not take fails the device, and the platform tries the next graphics API.
+void Device::checkVersion(const DeviceRequirements& requirements) const {
+    const Gl::Features& features = gl.getFeatures();
+    const DeviceRequirements::Version version{.major = features.majorVersion, .minor = features.minorVersion};
+    if (version < requirements.oldest) {
+        throw std::runtime_error(std::format("{} takes OpenGL {}.{} or later, and the context of the window runs version {}.{}.", requirements.owner, requirements.oldest.major, requirements.oldest.minor, version.major, version.minor));
+    }
 }
 
 std::shared_ptr<Context> Device::makeContext(Api flavour, const Surface& surface) {
@@ -377,6 +391,13 @@ Api Device::getApi() const noexcept {
 
 const Device::Capabilities& Device::getCapabilities() const noexcept {
     return capabilities;
+}
+
+NativeHandles Device::getNativeHandles() const noexcept {
+    NativeHandles handles = surfaceContext->getNativeHandles();
+    handles.api = api;
+    GlxConfig::complete(handles, *surfaceContext);
+    return handles;
 }
 
 std::string Device::getAdapterName() const {

@@ -63,6 +63,7 @@ class Device final : public gpu::Device {
     [[nodiscard]] Language getLanguage() const noexcept override;
     [[nodiscard]] Api getApi() const noexcept override;
     [[nodiscard]] const Capabilities& getCapabilities() const noexcept override;
+    [[nodiscard]] NativeHandles getNativeHandles() const noexcept override;
     [[nodiscard]] std::string getAdapterName() const override;
     [[nodiscard]] std::optional<double> getGpuFrameSeconds() const noexcept override;
     [[nodiscard]] std::optional<double> getInputAge() const noexcept override;
@@ -183,6 +184,9 @@ class Device final : public gpu::Device {
         std::vector<D3D12_CPU_DESCRIPTOR_HANDLE> levelViews{};
         // The state that every subresource of the image rests in between the passes, copies and generations of mip levels that use it.
         D3D12_RESOURCE_STATES home = kShaderResource;
+        // The layer of the texture of a runtime that the image draws into, and the layers of that texture.
+        UINT externalLayer = 0;
+        UINT externalLayers = 1;
     };
 
     struct SamplerRecord {
@@ -288,7 +292,7 @@ class Device final : public gpu::Device {
         bool presented = false;
     };
 
-    void createDevice(bool validation);
+    void createDevice(bool validation, D3D_FEATURE_LEVEL oldest);
     void readCapabilities();
     void openFrame();
     void checkFrame(HRESULT result, std::string_view action);
@@ -322,6 +326,8 @@ class Device final : public gpu::Device {
     [[nodiscard]] D3D12_CPU_DESCRIPTOR_HANDLE getAttachment(ImageRecord& image, int mipLevel, int layer);
     [[nodiscard]] D3D12_CPU_DESCRIPTOR_HANDLE makeTextureView(ID3D12Resource& resource, const ImageRules::Description& description);
     [[nodiscard]] static UINT getSubresource(const ImageRules::Description& description, int mipLevel, int layer, UINT plane = 0) noexcept;
+    [[nodiscard]] static UINT getSubresource(const ImageRecord& image, int mipLevel, int layer, UINT plane = 0) noexcept;
+    static void addTransition(std::array<D3D12_RESOURCE_BARRIER, kMaxPassBarriers>& barriers, UINT& count, ID3D12Resource* resource, D3D12_RESOURCE_STATES before, D3D12_RESOURCE_STATES after, UINT subresource) noexcept;
     void stagePixels(const ImageRecord& image, std::span<const std::span<const std::byte>> levels);
     void stageRegion(const ImageRecord& image, const ImageWrite& write);
     void makeLevelViews(ImageRecord& image);

@@ -57,6 +57,7 @@ class Device final : public gpu::Device {
     [[nodiscard]] Language getLanguage() const noexcept override;
     [[nodiscard]] Api getApi() const noexcept override;
     [[nodiscard]] const Capabilities& getCapabilities() const noexcept override;
+    [[nodiscard]] NativeHandles getNativeHandles() const noexcept override;
     [[nodiscard]] std::string getAdapterName() const override;
     [[nodiscard]] std::optional<double> getGpuFrameSeconds() const noexcept override;
     [[nodiscard]] std::optional<double> getInputAge() const noexcept override;
@@ -276,7 +277,7 @@ class Device final : public gpu::Device {
         bool presented = false;
     };
 
-    void createDevice(bool validation);
+    void createDevice(bool validation, D3D_FEATURE_LEVEL oldest);
     void readCapabilities();
     void openFrame();
     void loseDevice(HRESULT reason);

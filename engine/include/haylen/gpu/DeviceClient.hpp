@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `1b15bfd1d3be40ca9af2bfcf7760f634337e86dcff417fb62288f44f17d44505`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `be808b4c37d84bc26183ab616cab161f45ae39b75898ffb0f2a6df832b7fc7c1`.
 #pragma once
 
 #include <cstdint>
@@ -12,6 +12,7 @@
 #include "haylen/gpu/Api.hpp"
 #include "haylen/gpu/CaptureTool.hpp"
 #include "haylen/gpu/Language.hpp"
+#include "haylen/gpu/NativeHandles.hpp"
 
 namespace haylen::gpu {
 
@@ -155,6 +156,15 @@ class DeviceClient final {
         const HaylenResult code = table->getCaptureTool(self, &result, failure.getError());
         failure.check(code, kName, "getCaptureTool");
         return static_cast<CaptureTool>(result);
+    }
+
+    [[nodiscard]] NativeHandles getNativeHandles() const noexcept {
+        if (table == nullptr) {
+            return {};
+        }
+        HaylenGpuNativeHandles result{};
+        table->getNativeHandles(self, &result);
+        return NativeHandles::fromC(result);
     }
 
   private:

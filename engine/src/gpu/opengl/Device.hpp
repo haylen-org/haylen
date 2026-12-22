@@ -56,6 +56,7 @@ class Device final : public gpu::Device {
     [[nodiscard]] Language getLanguage() const noexcept override;
     [[nodiscard]] Api getApi() const noexcept override;
     [[nodiscard]] const Capabilities& getCapabilities() const noexcept override;
+    [[nodiscard]] NativeHandles getNativeHandles() const noexcept override;
     [[nodiscard]] std::string getAdapterName() const override;
     [[nodiscard]] std::optional<double> getGpuFrameSeconds() const noexcept override;
 
@@ -206,6 +207,7 @@ class Device final : public gpu::Device {
     };
 
     [[nodiscard]] static std::shared_ptr<Context> makeContext(Api flavour, const Surface& surface);
+    void checkVersion(const DeviceRequirements& requirements) const;
     [[nodiscard]] static std::uintptr_t toAddress(const void* pointer) noexcept;
     [[nodiscard]] static std::size_t readUniformAlignment(const Gl& functions);
     static void copyPixels(std::byte* destination, std::span<const std::byte> source, bool swapsRedBlue) noexcept;
