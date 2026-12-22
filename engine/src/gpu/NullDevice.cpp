@@ -40,6 +40,7 @@ Device::Capabilities NullDevice::getDefaultCapabilities() noexcept {
     capabilities.multiview = true;
     capabilities.compute = true;
     capabilities.frameImports = kFrameImports;
+    capabilities.frameFormats = kFrameFormats;
     capabilities.maxComputeStorageBuffers = static_cast<int>(kMaxStorageBuffers);
     capabilities.maxStorageImages = static_cast<int>(kMaxStorageImages);
     capabilities.readableStorageImages = true;

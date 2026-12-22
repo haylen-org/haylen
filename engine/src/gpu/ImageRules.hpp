@@ -67,7 +67,7 @@ class ImageRules final {
     // Throws `ContractError` of the rule `Image` for a frame of a buffer of the platform on a device that imports none.
     [[noreturn]] static void refuseFrame();
 
-    // Throws `ContractError` of the rule `Image` for a frame of a kind that the device does not import, without a handle, of a size the device does not sample, of a format other than `Rgba8` and `Bgra8`, with a fence where its kind has none, or a DMA-BUF whose rows are shorter than its width, and returns what a device keeps of it, a texture of one mip level that draws sample and that nothing views, writes or draws into.
+    // Throws `ContractError` of the rule `Image` for a frame of a kind or a format that the device does not import, without a handle, of a size the device does not sample, of video of an odd size, in `Bgra8` from a hardware buffer of Android, which holds none, with a fence where its kind has none, with a chroma handle that is no plane of a DMA-BUF of video, or a DMA-BUF whose rows are shorter than its width, and returns what a device keeps of it, a texture of one mip level that draws sample and that nothing views, writes or draws into.
     [[nodiscard]] static Description checkFrame(const Device::ExternalFrame& frame, const Device::Capabilities& capabilities);
 
     // Throws `ContractError` of the rule `View` for a view that the device lacks, of an image that is a view, is multisampled, is transient, belongs to an owner outside the device or is a frame of a buffer of the platform, of another type than its image allows or of a range that the image does not hold, and returns what a device keeps of the view.

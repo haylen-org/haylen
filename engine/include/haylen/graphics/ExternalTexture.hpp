@@ -43,7 +43,7 @@ class ExternalTexture final {
     // Takes the frame from any thread and hands back in `frame` the storage of an older one, so a producer that fills the frame it got back allocates nothing once the sizes settle. A newer frame replaces one that the app has not received yet. Throws `std::invalid_argument` for a size that is not positive or pixels that do not fill it.
     void push(Frame& frame);
 
-    // Takes the frame of a buffer from any thread. A newer frame replaces one that the app has not received yet, whose release runs on the thread of the push. Throws `std::invalid_argument` for a size that is not positive, or once an engine drew the texture, for a kind of buffer that its graphics API does not import, whose message names the kind and the API, and runs the release of the frame before it throws.
+    // Takes the frame of a buffer from any thread. A newer frame replaces one that the app has not received yet, whose release runs on the thread of the push. Throws `std::invalid_argument` for a size that is not positive, or once an engine drew the texture, for a kind of buffer or a format that its graphics API does not import, whose message names the kind or the format and the API, and runs the release of the frame before it throws.
     void push(BufferFrame&& frame);
 
     // Whether a frame arrived that the next update uploads.
@@ -88,8 +88,9 @@ class ExternalTexture final {
         Buffer,
     };
 
-    // The bit of `imports` that tells that an engine drew the texture, after which the bits of the kinds of buffers that its graphics API imports are known.
-    static constexpr std::uint16_t kImportsKnown = 0x100;
+    // The bit of `imports` that tells that an engine drew the texture, after which the bits of the kinds of buffers that its graphics API imports, and above them the bits of the formats, are known.
+    static constexpr std::uint32_t kImportsKnown = 0x10000;
+    static constexpr unsigned kFormatShift = 8;
 
     void createTexture(Device& device);
     void learnImports(Device& device);
@@ -101,8 +102,8 @@ class ExternalTexture final {
     BufferFrame latestBuffer;
     Arrival fresh = Arrival::None;
 
-    // The kinds of buffers that the graphics API of the last engine that drew the texture imports, with `kImportsKnown`, and that API, which a push of a buffer reads on its own thread.
-    std::atomic<std::uint16_t> imports = 0;
+    // The kinds of buffers and the formats that the graphics API of the last engine that drew the texture imports, with `kImportsKnown`, and that API, which a push of a buffer reads on its own thread.
+    std::atomic<std::uint32_t> imports = 0;
     std::atomic<gpu::Api> api = gpu::Api::None;
 
     Frame shown;

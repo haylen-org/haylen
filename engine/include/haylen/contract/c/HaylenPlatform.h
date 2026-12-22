@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `91a60bdaf43da986e3fddc901c734ae45c4aa1b63563146e0455621f51f5904b`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e8717e7d4e5e922f8a8a7a4dac2d250689cf7c80bb110cf2ce53fd0eda7313f2`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -223,8 +223,14 @@ static const uint64_t HAYLEN_PLATFORM_VIDEO_DECODER_AUDIO_TYPE = 0x32E96262E263E
 // The buffers of the platforms that hold frames on the GPU.
 enum HaylenPlatformVideoStreamBufferKind { HAYLEN_PLATFORM_VIDEO_STREAM_BUFFER_KIND_PIXEL_BUFFER = 0, HAYLEN_PLATFORM_VIDEO_STREAM_BUFFER_KIND_HARDWARE_BUFFER = 1, HAYLEN_PLATFORM_VIDEO_STREAM_BUFFER_KIND_VIDEO_FRAME = 2, HAYLEN_PLATFORM_VIDEO_STREAM_BUFFER_KIND_SHARED_HANDLE = 3, HAYLEN_PLATFORM_VIDEO_STREAM_BUFFER_KIND_DMA_BUF = 4 };
 
-// The pixel formats of the buffers of frames on the GPU, four bytes per pixel in one plane.
-enum HaylenPlatformVideoStreamBufferFormat { HAYLEN_PLATFORM_VIDEO_STREAM_BUFFER_FORMAT_RGBA8 = 0, HAYLEN_PLATFORM_VIDEO_STREAM_BUFFER_FORMAT_BGRA8 = 1 };
+// The pixel formats of the buffers of frames on the GPU: colors of four bytes per pixel in one plane, or video in a luma plane and a chroma plane of half the width and height.
+enum HaylenPlatformVideoStreamBufferFormat { HAYLEN_PLATFORM_VIDEO_STREAM_BUFFER_FORMAT_RGBA8 = 0, HAYLEN_PLATFORM_VIDEO_STREAM_BUFFER_FORMAT_BGRA8 = 1, HAYLEN_PLATFORM_VIDEO_STREAM_BUFFER_FORMAT_NV12 = 2, HAYLEN_PLATFORM_VIDEO_STREAM_BUFFER_FORMAT_P010 = 3 };
+
+// The colors of the primaries that the luma and chroma of a video frame encode.
+enum HaylenPlatformVideoStreamColorMatrix { HAYLEN_PLATFORM_VIDEO_STREAM_COLOR_MATRIX_BT601 = 0, HAYLEN_PLATFORM_VIDEO_STREAM_COLOR_MATRIX_BT709 = 1, HAYLEN_PLATFORM_VIDEO_STREAM_COLOR_MATRIX_BT2020 = 2 };
+
+// The span of the values of the luma and chroma of a video frame.
+enum HaylenPlatformVideoStreamColorRange { HAYLEN_PLATFORM_VIDEO_STREAM_COLOR_RANGE_VIDEO = 0, HAYLEN_PLATFORM_VIDEO_STREAM_COLOR_RANGE_FULL = 1 };
 
 // A frame of the stream in a buffer of the platform, which the graphics device samples without a copy. The producer keeps the buffer as it is until the callback of `pushGpuFrame` hears that the engine let go of it.
 typedef struct HaylenPlatformVideoStreamGpuFrame {
@@ -234,8 +240,13 @@ typedef struct HaylenPlatformVideoStreamGpuFrame {
     uint32_t width;
     uint32_t height;
     uint32_t format;
+    uint32_t matrix;
+    uint32_t range;
     uint32_t stride;
     uint32_t offset;
+    int64_t chromaHandle;
+    uint32_t chromaStride;
+    uint32_t chromaOffset;
     uint64_t modifier;
     int64_t fence;
     uint64_t fenceValue;

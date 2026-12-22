@@ -71,9 +71,11 @@ void StreamsService::Video::pushGpuFrame(const VideoStreamClient::GpuFrame& fram
         throw core::ContractError(HAYLEN_RESULT_INVALID, "A video frame in a buffer of the platform names a kind of buffer that this version of Haylen does not know.");
     }
 
-    if (frame.format != VideoStreamClient::BufferFormat::Rgba8 && frame.format != VideoStreamClient::BufferFormat::Bgra8) {
+    // The formats, matrices and ranges of the contract follow the order of those of the graphics device.
+    const bool known = frame.format <= VideoStreamClient::BufferFormat::P010 && frame.matrix <= VideoStreamClient::ColorMatrix::Bt2020 && frame.range <= VideoStreamClient::ColorRange::Full;
+    if (!known) {
         release(callback, timestamp);
-        throw core::ContractError(HAYLEN_RESULT_INVALID, "A video frame in a buffer of the platform names a pixel format that this version of Haylen does not know.");
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "A video frame in a buffer of the platform names a pixel format, a color matrix or a color range that this version of Haylen does not know.");
     }
 
     if (frame.width == 0 || frame.height == 0) {
@@ -87,9 +89,14 @@ void StreamsService::Video::pushGpuFrame(const VideoStreamClient::GpuFrame& fram
         .handle = frame.handle,
         .width = static_cast<int>(std::min<std::uint32_t>(frame.width, std::numeric_limits<int>::max())),
         .height = static_cast<int>(std::min<std::uint32_t>(frame.height, std::numeric_limits<int>::max())),
-        .format = frame.format == VideoStreamClient::BufferFormat::Rgba8 ? gpu::Device::PixelFormat::Rgba8 : gpu::Device::PixelFormat::Bgra8,
+        .format = static_cast<gpu::Device::ExternalFrame::Format>(frame.format),
+        .matrix = static_cast<gpu::Device::ExternalFrame::Matrix>(frame.matrix),
+        .range = static_cast<gpu::Device::ExternalFrame::Range>(frame.range),
         .stride = frame.stride,
         .offset = frame.offset,
+        .chromaHandle = frame.chromaHandle,
+        .chromaStride = frame.chromaStride,
+        .chromaOffset = frame.chromaOffset,
         .modifier = frame.modifier,
         .fence = frame.fence,
         .fenceValue = frame.fenceValue,

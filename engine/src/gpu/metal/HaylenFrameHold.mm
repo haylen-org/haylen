@@ -3,13 +3,13 @@
 #include <utility>
 
 @implementation HaylenFrameHold {
-    id texture;
+    NSArray* textures;
     haylen::gpu::FrameHold hold;
 }
 
-- (instancetype)initWithTexture:(id)value hold:(haylen::gpu::FrameHold)release {
+- (instancetype)initWithTextures:(NSArray*)value hold:(haylen::gpu::FrameHold)release {
     self = [super init];
-    texture = value;
+    textures = value;
     hold = std::move(release);
     return self;
 }

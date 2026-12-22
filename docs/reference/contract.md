@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 168 of the contract.
+The engine follows version 169 of the contract.
 
 ## The context ai
 
@@ -4925,12 +4925,33 @@ The buffers of the platforms that hold frames on the GPU.
 
 #### The enum `VideoStream.BufferFormat` of platform
 
-The pixel formats of the buffers of frames on the GPU, four bytes per pixel in one plane.
+The pixel formats of the buffers of frames on the GPU: colors of four bytes per pixel in one plane, or video in a luma plane and a chroma plane of half the width and height.
 
 | Value | Description |
 | --- | --- |
 | `rgba8` | Red, green, blue and alpha, one byte each. |
 | `bgra8` | Blue, green, red and alpha, one byte each. |
+| `nv12` | Video of 8 bits, a byte of luma per pixel and the two bytes of the blue and red chroma of each block of two by two pixels. |
+| `p010` | Video of 10 bits in the high bits of 16, as `nv12` lays them out with two bytes for each value. |
+
+#### The enum `VideoStream.ColorMatrix` of platform
+
+The colors of the primaries that the luma and chroma of a video frame encode.
+
+| Value | Description |
+| --- | --- |
+| `bt601` | The matrix of standard definition video, ITU-R BT.601. |
+| `bt709` | The matrix of high definition video, ITU-R BT.709. |
+| `bt2020` | The matrix of ultra high definition video, ITU-R BT.2020. |
+
+#### The enum `VideoStream.ColorRange` of platform
+
+The span of the values of the luma and chroma of a video frame.
+
+| Value | Description |
+| --- | --- |
+| `video` | Luma from 16 to 235 and chroma from 16 to 240 in 8 bits, as video carries them. |
+| `full` | Every value of their bits, as cameras often write them. |
 
 #### The struct `VideoStream.GpuFrame` of platform
 
@@ -4943,8 +4964,13 @@ A frame of the stream in a buffer of the platform, which the graphics device sam
 | `width` | `u32` | The width in pixels. |
 | `height` | `u32` | The height in pixels. |
 | `format` | `enum<BufferFormat>` | The pixel format of the buffer, whatever the format of the stream. |
-| `stride` | `u32` | The bytes from the start of one row of a DMA-BUF to the start of the next, and 0 for the other kinds. |
-| `offset` | `u32` | The bytes before the first pixel of a DMA-BUF, and 0 for the other kinds. |
+| `matrix` | `enum<ColorMatrix>` | The matrix of the colors of a frame of video, and `bt601` for the colors of the other formats, which ignore it. |
+| `range` | `enum<ColorRange>` | The range of the values of a frame of video, and `video` for the colors of the other formats, which ignore it. |
+| `stride` | `u32` | The bytes from the start of one row of the first plane of a DMA-BUF to the start of the next, and 0 for the other kinds. |
+| `offset` | `u32` | The bytes before the first pixel of the first plane of a DMA-BUF, and 0 for the other kinds. |
+| `chromaHandle` | `i64` | The file descriptor of the chroma plane of a DMA-BUF of video, and -1 where it shares the file descriptor of `handle` and for the other kinds. |
+| `chromaStride` | `u32` | The bytes from the start of one row of the chroma plane of a DMA-BUF of video to the start of the next, and 0 for the other kinds. |
+| `chromaOffset` | `u32` | The bytes before the chroma plane of a DMA-BUF of video in its file, and 0 for the other kinds. |
 | `modifier` | `u64` | The format modifier of the layout of a DMA-BUF, and 0 for linear rows and the other kinds. |
 | `fence` | `i64` | What the GPU waits for before it reads the frame, -1 for a frame that its producer finished: a sync file descriptor of Android or Linux or the NT handle of a shared fence of Direct3D, which the producer closes once the callback of `pushGpuFrame` runs. |
 | `fenceValue` | `u64` | The value that a shared fence of Direct3D reaches once the frame is done, and 0 for the other fences. |

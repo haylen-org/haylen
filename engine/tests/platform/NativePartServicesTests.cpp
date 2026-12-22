@@ -190,7 +190,13 @@ TEST_F(NativePartServicesTest, HandsTheBuffersOfGpuFramesBackToThePlugin) {
     frame.kind = static_cast<VideoStreamClient::BufferKind>(9);
     frame.timestamp = 4.0;
     EXPECT_THROW(video.pushGpuFrame(frame, hearReleases(released)), core::ContractError);
-    EXPECT_EQ(released, (std::vector<double>{1.0, 3.0, 4.0}));
+
+    frame.kind = VideoStreamClient::BufferKind::HardwareBuffer;
+    frame.format = VideoStreamClient::BufferFormat::Nv12;
+    frame.matrix = static_cast<VideoStreamClient::ColorMatrix>(7);
+    frame.timestamp = 5.0;
+    EXPECT_THROW(video.pushGpuFrame(frame, hearReleases(released)), core::ContractError);
+    EXPECT_EQ(released, (std::vector<double>{1.0, 3.0, 4.0, 5.0}));
 }
 
 TEST_F(NativePartServicesTest, HaltsTheAppWhileACoverLasts) {

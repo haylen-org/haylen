@@ -35,8 +35,9 @@ class NullDevice final : public Device {
   public:
     static constexpr int kMaxImageSize = 16 * 1024;
 
-    // The bits of every kind of `ExternalFrame::Kind`, which the null device imports.
+    // The bits of every kind of `ExternalFrame::Kind` and every format of `ExternalFrame::Format`, which the null device imports.
     static constexpr std::uint8_t kFrameImports = 0x1F;
+    static constexpr std::uint8_t kFrameFormats = 0x0F;
     static constexpr int kMaxArrayLayers = 2048;
     static constexpr int kMaxVolumeSize = 2048;
 
@@ -110,7 +111,7 @@ class NullDevice final : public Device {
     // A device that runs a shader language asks every program for code in it, which tests use to see what a package lacks, the capabilities say what the engine may use, and the API is the one it reports, such as the API of a port that runs the engine on it before its own device draws. A device with a capture tool records when captures begin and end, and returns the path a capture would have with the extension `.capture`, without writing it.
     explicit NullDevice(Language runs = Language::None, const Capabilities& capabilities = getDefaultCapabilities(), Api reported = Api::None, CaptureTool tool = CaptureTool::None);
 
-    // The capabilities of a device that renders every format with up to 8 samples, blends into all but the 32-bit floats, resolves multisampled render targets, reads the samples of multisampled color images, has storage and indirect buffers and runs compute programs, but blends every color of a pipeline alike, as OpenGL ES does, and imports frames of every kind of buffer, since it never reads them.
+    // The capabilities of a device that renders every format with up to 8 samples, blends into all but the 32-bit floats, resolves multisampled render targets, reads the samples of multisampled color images, has storage and indirect buffers and runs compute programs, but blends every color of a pipeline alike, as OpenGL ES does, and imports frames of every kind of buffer in every format, since it never reads them.
     [[nodiscard]] static Capabilities getDefaultCapabilities() noexcept;
 
     [[nodiscard]] Language getLanguage() const noexcept override;

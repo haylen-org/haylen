@@ -174,4 +174,42 @@ TEST_F(ExternalTextureTest, RefusesAKindOfBufferThatTheGraphicsApiDoesNotImport)
     EXPECT_EQ(releases.load(), 2);
 }
 
+// A frame of video in two planes, which the programs of the renderers do not sample as colors, goes back to the producer with a sentence that names the format, at the update and once the device is known at the push.
+TEST_F(ExternalTextureTest, RefusesAFormatThatTheRenderersDoNotDraw) {
+    std::atomic<int> releases = 0;
+    core::JobSystem jobs([](const std::string& error) { ADD_FAILURE() << error; });
+    Device device(std::make_unique<gpu::NullDevice>(gpu::Language::None, gpu::NullDevice::getDefaultCapabilities(), gpu::Api::Direct3D11), jobs);
+    ExternalTexture picture(0, 0);
+    const std::string refusal = "The graphics API \"direct3D11\" of this device does not draw frames of 10-bit video in two planes, so it cannot show the frame without a copy. Push the frame in a format that it draws, or its pixels.";
+
+    ExternalTexture::BufferFrame deep = makeBuffer(gpu::Device::ExternalFrame::Kind::SharedHandle, 4, releases, 0.0);
+    deep.frame.format = gpu::Device::ExternalFrame::Format::P010;
+    picture.push(std::move(deep));
+    try {
+        (void)picture.update(device);
+        ADD_FAILURE() << "The update shows a format that the renderers do not draw.";
+    } catch (const std::invalid_argument& error) {
+        EXPECT_EQ(error.what(), refusal);
+    }
+
+    EXPECT_EQ(releases.load(), 1);
+
+    ExternalTexture::BufferFrame again = makeBuffer(gpu::Device::ExternalFrame::Kind::SharedHandle, 4, releases, 1.0);
+    again.frame.format = gpu::Device::ExternalFrame::Format::P010;
+    try {
+        picture.push(std::move(again));
+        ADD_FAILURE() << "The push takes a format that the renderers of the last update do not draw.";
+    } catch (const std::invalid_argument& error) {
+        EXPECT_EQ(error.what(), refusal);
+    }
+
+    EXPECT_EQ(releases.load(), 2);
+
+    ExternalTexture::BufferFrame colors = makeBuffer(gpu::Device::ExternalFrame::Kind::SharedHandle, 4, releases, 2.0);
+    colors.frame.format = gpu::Device::ExternalFrame::Format::Bgra8;
+    picture.push(std::move(colors));
+    EXPECT_TRUE(picture.update(device));
+    EXPECT_EQ(picture.getTexture(device).getResource()->getFormat(), gpu::Device::PixelFormat::Bgra8);
+}
+
 } // namespace haylen::graphics

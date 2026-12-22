@@ -61,7 +61,7 @@ PlatformBuffer::~PlatformBuffer() = default;
 gpu::Device::ExternalFrame PlatformBuffer::makeFrame() {
     CVPixelBufferRef buffer = CVPixelBufferRetain(native->buffer);
     // clang-format off
-    return {.kind = bufferKind, .handle = reinterpret_cast<std::uintptr_t>(buffer), .width = bufferWidth, .height = bufferHeight, .format = gpu::Device::PixelFormat::Bgra8, .release = [this, buffer]() {
+    return {.kind = bufferKind, .handle = reinterpret_cast<std::uintptr_t>(buffer), .width = bufferWidth, .height = bufferHeight, .format = gpu::Device::ExternalFrame::Format::Bgra8, .release = [this, buffer]() {
         CVPixelBufferRelease(buffer);
         ++releases;
     }};

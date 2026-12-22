@@ -22,9 +22,9 @@ class NullDeviceTest : public ::testing::Test {
         return device.makeImage({.width = 2, .height = 2, .kind = Device::ImageKind::Dynamic, .label = "dynamic"});
     }
 
-    // A frame of 8 by 4 pixels of a buffer of the kind with the fence, whose release counts in `releases`.
-    [[nodiscard]] static Device::ExternalFrame makeFrame(Device::ExternalFrame::Kind kind, std::int64_t fence, int& releases) {
-        return {.kind = kind, .handle = 1, .width = 8, .height = 4, .format = Device::PixelFormat::Bgra8, .fence = fence, .release = [&releases]() { ++releases; }};
+    // A frame of 8 by 4 pixels of a buffer of the kind in the format with the fence, whose release counts in `releases`.
+    [[nodiscard]] static Device::ExternalFrame makeFrame(Device::ExternalFrame::Kind kind, Device::ExternalFrame::Format format, std::int64_t fence, int& releases) {
+        return {.kind = kind, .handle = 1, .width = 8, .height = 4, .format = format, .fence = fence, .release = [&releases]() { ++releases; }};
     }
 
     // Draws one pass into the swapchain with a pipeline that writes the color channels.
@@ -160,11 +160,11 @@ TEST_F(NullDeviceTest, ImportsTheFoveationOfAnOwnerOnlyWhereItHasTheCapability) 
     EXPECT_NO_THROW((void)plain.importImage({.handle = 1, .width = 64, .height = 64, .format = Device::PixelFormat::Rgba16Float, .label = "plain"}));
 }
 
-// A frame of a buffer of the platform becomes a texture that the device lets go of when it ends, and a frame that breaks the contract runs its release before the device refuses it.
+// A frame of a buffer of the platform, in colors or in planes of video, becomes a texture that the device lets go of when it ends, and a frame that breaks the contract runs its release before the device refuses it.
 TEST_F(NullDeviceTest, ImportsFramesOfBuffersWithinTheContract) {
     NullDevice device;
     int releases = 0;
-    const Device::Image image = device.importFrame(makeFrame(Device::ExternalFrame::Kind::HardwareBuffer, 3, releases));
+    const Device::Image image = device.importFrame(makeFrame(Device::ExternalFrame::Kind::HardwareBuffer, Device::ExternalFrame::Format::Nv12, 3, releases));
     EXPECT_EQ(device.getFrameImageCount(), 1U);
     EXPECT_EQ(releases, 0);
     EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeView({.image = image, .label = "frame"}); }), gpu::ContractError::Rule::View);
@@ -172,15 +172,28 @@ TEST_F(NullDeviceTest, ImportsFramesOfBuffersWithinTheContract) {
     EXPECT_EQ(device.getFrameImageCount(), 0U);
     EXPECT_EQ(releases, 1);
 
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.importFrame(makeFrame(Device::ExternalFrame::Kind::PixelBuffer, 3, releases)); }), gpu::ContractError::Rule::Image);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.importFrame(makeFrame(Device::ExternalFrame::Kind::DmaBuf, -1, releases)); }), gpu::ContractError::Rule::Image);
-    EXPECT_EQ(releases, 3);
+    EXPECT_EQ(test::ContractRule::of([&] { (void)device.importFrame(makeFrame(Device::ExternalFrame::Kind::PixelBuffer, Device::ExternalFrame::Format::Bgra8, 3, releases)); }), gpu::ContractError::Rule::Image);
+    EXPECT_EQ(test::ContractRule::of([&] { (void)device.importFrame(makeFrame(Device::ExternalFrame::Kind::DmaBuf, Device::ExternalFrame::Format::Bgra8, -1, releases)); }), gpu::ContractError::Rule::Image);
+    EXPECT_EQ(test::ContractRule::of([&] { (void)device.importFrame(makeFrame(Device::ExternalFrame::Kind::HardwareBuffer, Device::ExternalFrame::Format::Bgra8, -1, releases)); }), gpu::ContractError::Rule::Image);
+    Device::ExternalFrame odd = makeFrame(Device::ExternalFrame::Kind::PixelBuffer, Device::ExternalFrame::Format::P010, -1, releases);
+    odd.width = 7;
+    EXPECT_EQ(test::ContractRule::of([&] { (void)device.importFrame(std::move(odd)); }), gpu::ContractError::Rule::Image);
+    Device::ExternalFrame chroma = makeFrame(Device::ExternalFrame::Kind::PixelBuffer, Device::ExternalFrame::Format::Nv12, -1, releases);
+    chroma.chromaHandle = 4;
+    EXPECT_EQ(test::ContractRule::of([&] { (void)device.importFrame(std::move(chroma)); }), gpu::ContractError::Rule::Image);
+    Device::ExternalFrame planes = makeFrame(Device::ExternalFrame::Kind::DmaBuf, Device::ExternalFrame::Format::Nv12, -1, releases);
+    planes.stride = 8;
+    planes.chromaHandle = 4;
+    planes.chromaStride = 8;
+    const Device::Image video = device.importFrame(std::move(planes));
+    device.destroy(video);
+    EXPECT_EQ(releases, 7);
 
     Device::Capabilities capabilities = NullDevice::getDefaultCapabilities();
-    capabilities.frameImports = 0;
+    capabilities.frameFormats = static_cast<std::uint8_t>(1U << static_cast<unsigned>(Device::ExternalFrame::Format::Rgba8));
     NullDevice plain(Language::None, capabilities);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)plain.importFrame(makeFrame(Device::ExternalFrame::Kind::VideoFrame, -1, releases)); }), gpu::ContractError::Rule::Image);
-    EXPECT_EQ(releases, 4);
+    EXPECT_EQ(test::ContractRule::of([&] { (void)plain.importFrame(makeFrame(Device::ExternalFrame::Kind::VideoFrame, Device::ExternalFrame::Format::Nv12, -1, releases)); }), gpu::ContractError::Rule::Image);
+    EXPECT_EQ(releases, 8);
 }
 
 // Every draw needs a pass and a pipeline, and the record of the last frame says what each pass cleared to and wrote.

@@ -98,6 +98,7 @@ struct Device::Native {
         NSArray<id<MTLTexture>>* levels = nil;
         std::vector<LayeredView> layered;
         HaylenFrameHold* frame = nil;
+        id<MTLTexture> chroma = nil;
     };
 
     struct BlockSlot {
@@ -202,6 +203,15 @@ struct Device::Native {
     [[nodiscard]] static Capabilities describe(id<MTLDevice> metal);
     [[nodiscard]] static bool hasTileMemory(id<MTLDevice> metal);
     [[nodiscard]] static NSString* toText(std::string_view text);
+    [[nodiscard]] static OSType toPixelBufferFormat(const ExternalFrame& frame) noexcept;
+
+    // The pixel formats of Core Video of each format of `ExternalFrame::Format`, in the video range and in the full range.
+    static constexpr std::array<std::array<OSType, 2>, 4> kPixelBufferFormats{{
+        {kCVPixelFormatType_32RGBA, kCVPixelFormatType_32RGBA},
+        {kCVPixelFormatType_32BGRA, kCVPixelFormatType_32BGRA},
+        {kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange},
+        {kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange, kCVPixelFormatType_420YpCbCr10BiPlanarFullRange},
+    }};
     [[nodiscard]] static std::string describeError(id<MTLCommandBuffer> commands);
     [[nodiscard]] static bool isLostError(NSInteger code) noexcept;
     static void complete(Signals& state, id<MTLCommandBuffer> commands, std::uint64_t frame);
@@ -405,6 +415,7 @@ gpu::Device::Capabilities Device::Native::describe(id<MTLDevice> metal) {
     // The textures of other owners are those of the compositor of visionOS, whose foveation is a rate map of one layer, and the frames of plugins come in pixel buffers over IOSurfaces.
     made.externalImages = true;
     made.frameImports = static_cast<std::uint8_t>(1U << static_cast<unsigned>(ExternalFrame::Kind::PixelBuffer));
+    made.frameFormats = 0x0F;
     made.foveatedImages = [metal supportsRasterizationRateMapWithLayerCount:1];
 
     bool bc = false;
@@ -1157,7 +1168,7 @@ gpu::Device::Image Device::importImage(const ExternalImage& desc) {
     return Image{native->images.add(std::move(entry))};
 }
 
-// Core Video makes a texture over the IOSurface of the pixel buffer, which holds the buffer while the device keeps the texture, so the GPU samples the pixels of the producer without a copy.
+// Core Video makes a texture over each plane of the IOSurface of the pixel buffer, which holds the buffer while the device keeps the textures, so the GPU samples the pixels of the producer without a copy. Video keeps its luma and its chroma in two textures, which the programs that sample a frame convert.
 gpu::Device::Image Device::importFrame(ExternalFrame&& desc) {
     FrameHold hold(std::move(desc.release));
     if (isLost()) {
@@ -1167,21 +1178,30 @@ gpu::Device::Image Device::importFrame(ExternalFrame&& desc) {
     const ImageRules::Description description = ImageRules::checkFrame(desc, native->capabilities);
     auto* buffer = static_cast<CVPixelBufferRef>(reinterpret_cast<void*>(static_cast<std::uintptr_t>(desc.handle)));
     const bool sized = std::cmp_equal(CVPixelBufferGetWidth(buffer), desc.width) && std::cmp_equal(CVPixelBufferGetHeight(buffer), desc.height);
-    const OSType expected = desc.format == PixelFormat::Bgra8 ? kCVPixelFormatType_32BGRA : kCVPixelFormatType_32RGBA;
-    if (CVPixelBufferGetIOSurface(buffer) == nullptr || !sized || CVPixelBufferGetPixelFormatType(buffer) != expected) {
+    if (CVPixelBufferGetIOSurface(buffer) == nullptr || !sized || CVPixelBufferGetPixelFormatType(buffer) != Native::toPixelBufferFormat(desc)) {
         ImageRules::refuseFrame();
     }
 
+    const bool video = ExternalFrame::isVideo(desc.format);
+    const bool deep = desc.format == ExternalFrame::Format::P010;
+    const std::array<MTLPixelFormat, 2> formats = video ? std::array{deep ? MTLPixelFormatR16Unorm : MTLPixelFormatR8Unorm, deep ? MTLPixelFormatRG16Unorm : MTLPixelFormatRG8Unorm} : std::array{Formats::toPixelFormat(description.format), MTLPixelFormatInvalid};
     CVMetalTextureCacheRef cache = native->getTextureCache();
-    CVMetalTextureRef made = nullptr;
-    const CVReturn result = CVMetalTextureCacheCreateTextureFromImage(kCFAllocatorDefault, cache, buffer, nil, Formats::toPixelFormat(desc.format), static_cast<std::size_t>(desc.width), static_cast<std::size_t>(desc.height), 0, &made);
-    if (result != kCVReturnSuccess || made == nullptr) {
-        throw std::runtime_error(std::format("Metal could not show a pixel buffer of {} by {} pixels as a texture, and Core Video answered {}.", desc.width, desc.height, result));
+    NSMutableArray* planes = [NSMutableArray arrayWithCapacity:2];
+    for (std::size_t plane = 0; plane < (video ? 2U : 1U); ++plane) {
+        const std::size_t width = plane == 0 ? static_cast<std::size_t>(desc.width) : static_cast<std::size_t>(desc.width / 2);
+        const std::size_t height = plane == 0 ? static_cast<std::size_t>(desc.height) : static_cast<std::size_t>(desc.height / 2);
+        CVMetalTextureRef made = nullptr;
+        const CVReturn result = CVMetalTextureCacheCreateTextureFromImage(kCFAllocatorDefault, cache, buffer, nil, formats[plane], width, height, plane, &made);
+        if (result != kCVReturnSuccess || made == nullptr) {
+            throw std::runtime_error(std::format("Metal could not show a pixel buffer of {} by {} pixels as a texture, and Core Video answered {}.", desc.width, desc.height, result));
+        }
+
+        [planes addObject:(__bridge_transfer id)made];
     }
 
-    const id texture = (__bridge_transfer id)made;
-    Native::ImageEntry entry{.texture = CVMetalTextureGetTexture(made), .description = description, .views = {}};
-    entry.frame = [[HaylenFrameHold alloc] initWithTexture:texture hold:std::move(hold)];
+    Native::ImageEntry entry{.texture = CVMetalTextureGetTexture((__bridge CVMetalTextureRef)planes[0]), .description = description, .views = {}};
+    entry.chroma = video ? CVMetalTextureGetTexture((__bridge CVMetalTextureRef)planes[1]) : nil;
+    entry.frame = [[HaylenFrameHold alloc] initWithTextures:planes hold:std::move(hold)];
     if (native->labels && !desc.label.empty()) {
         entry.texture.label = Native::toText(desc.label);
     }
@@ -1190,6 +1210,12 @@ gpu::Device::Image Device::importFrame(ExternalFrame&& desc) {
     const std::uint64_t image = native->images.add(std::move(entry));
     room.keep();
     return {image};
+}
+
+// The pixel buffers of video name their range in their format, and their matrix in an attachment that the programs read from the frame.
+OSType Device::Native::toPixelBufferFormat(const ExternalFrame& frame) noexcept {
+    const std::size_t range = frame.range == ExternalFrame::Range::Full ? 1U : 0U;
+    return kPixelBufferFormats[static_cast<std::size_t>(frame.format)][range];
 }
 
 // A view is a texture view of Metal of the same pixel format, which changes the type of a cube or a cube array to a 2D array of its faces without a usage of its own. Metal counts the faces of cubes as slices, as the contract counts layers, and a volume as one slice.

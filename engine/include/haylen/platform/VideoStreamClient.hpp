@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `bfb4f71d3005084528605f1b11934703d40be344514d33da79830d34ee8a6592`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `ac9cb67524ef3fa0b03ea823bf5283331ea3ce91955908ae7b26d3513b890e4a`.
 #pragma once
 
 #include <array>
@@ -27,10 +27,25 @@ class VideoStreamClient final {
         DmaBuf,
     };
 
-    // The pixel formats of the buffers of frames on the GPU, four bytes per pixel in one plane.
+    // The pixel formats of the buffers of frames on the GPU: colors of four bytes per pixel in one plane, or video in a luma plane and a chroma plane of half the width and height.
     enum class BufferFormat : std::uint32_t {
         Rgba8,
         Bgra8,
+        Nv12,
+        P010,
+    };
+
+    // The colors of the primaries that the luma and chroma of a video frame encode.
+    enum class ColorMatrix : std::uint32_t {
+        Bt601,
+        Bt709,
+        Bt2020,
+    };
+
+    // The span of the values of the luma and chroma of a video frame.
+    enum class ColorRange : std::uint32_t {
+        Video,
+        Full,
     };
 
     // A frame of the stream in a buffer of the platform, which the graphics device samples without a copy. The producer keeps the buffer as it is until the callback of `pushGpuFrame` hears that the engine let go of it.
@@ -40,8 +55,13 @@ class VideoStreamClient final {
         std::uint32_t width{};
         std::uint32_t height{};
         VideoStreamClient::BufferFormat format{};
+        VideoStreamClient::ColorMatrix matrix{};
+        VideoStreamClient::ColorRange range{};
         std::uint32_t stride{};
         std::uint32_t offset{};
+        std::int64_t chromaHandle{};
+        std::uint32_t chromaStride{};
+        std::uint32_t chromaOffset{};
         std::uint64_t modifier{};
         std::int64_t fence{};
         std::uint64_t fenceValue{};
@@ -57,8 +77,13 @@ class VideoStreamClient final {
             result.width = value.width;
             result.height = value.height;
             result.format = static_cast<std::uint32_t>(value.format);
+            result.matrix = static_cast<std::uint32_t>(value.matrix);
+            result.range = static_cast<std::uint32_t>(value.range);
             result.stride = value.stride;
             result.offset = value.offset;
+            result.chromaHandle = value.chromaHandle;
+            result.chromaStride = value.chromaStride;
+            result.chromaOffset = value.chromaOffset;
             result.modifier = value.modifier;
             result.fence = value.fence;
             result.fenceValue = value.fenceValue;
@@ -72,8 +97,13 @@ class VideoStreamClient final {
             result.width = value.width;
             result.height = value.height;
             result.format = static_cast<VideoStreamClient::BufferFormat>(value.format);
+            result.matrix = static_cast<VideoStreamClient::ColorMatrix>(value.matrix);
+            result.range = static_cast<VideoStreamClient::ColorRange>(value.range);
             result.stride = value.stride;
             result.offset = value.offset;
+            result.chromaHandle = value.chromaHandle;
+            result.chromaStride = value.chromaStride;
+            result.chromaOffset = value.chromaOffset;
             result.modifier = value.modifier;
             result.fence = value.fence;
             result.fenceValue = value.fenceValue;
@@ -175,7 +205,15 @@ template <> struct EnumNames<haylen::platform::VideoStreamClient::BufferKind> : 
 };
 
 template <> struct EnumNames<haylen::platform::VideoStreamClient::BufferFormat> : EnumTable<haylen::platform::VideoStreamClient::BufferFormat> {
-    static constexpr std::array<Entry, 2> kNames{{{"rgba8", Value::Rgba8}, {"bgra8", Value::Bgra8}}};
+    static constexpr std::array<Entry, 4> kNames{{{"rgba8", Value::Rgba8}, {"bgra8", Value::Bgra8}, {"nv12", Value::Nv12}, {"p010", Value::P010}}};
+};
+
+template <> struct EnumNames<haylen::platform::VideoStreamClient::ColorMatrix> : EnumTable<haylen::platform::VideoStreamClient::ColorMatrix> {
+    static constexpr std::array<Entry, 3> kNames{{{"bt601", Value::Bt601}, {"bt709", Value::Bt709}, {"bt2020", Value::Bt2020}}};
+};
+
+template <> struct EnumNames<haylen::platform::VideoStreamClient::ColorRange> : EnumTable<haylen::platform::VideoStreamClient::ColorRange> {
+    static constexpr std::array<Entry, 2> kNames{{{"video", Value::Video}, {"full", Value::Full}}};
 };
 
 } // namespace haylen::core

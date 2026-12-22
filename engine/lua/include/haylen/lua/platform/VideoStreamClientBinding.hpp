@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d726e4ae15f7ef88128475b55a573329d4bcd88ecdbc41760138a841b22e30b8`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `93dc609ecff0511cded206bf7b548d88defa1a593ce7050bc7ffff8c431feb8d`.
 #pragma once
 
 #include <array>
@@ -122,6 +122,16 @@ class VideoStreamClientBinding final {
             result.format = haylen::lua::Stack::read<haylen::platform::VideoStreamClient::BufferFormat>(L, -1);
         }
         lua_pop(L, 1);
+        lua_getfield(L, table, "matrix");
+        if (!lua_isnil(L, -1)) {
+            result.matrix = haylen::lua::Stack::read<haylen::platform::VideoStreamClient::ColorMatrix>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "range");
+        if (!lua_isnil(L, -1)) {
+            result.range = haylen::lua::Stack::read<haylen::platform::VideoStreamClient::ColorRange>(L, -1);
+        }
+        lua_pop(L, 1);
         lua_getfield(L, table, "stride");
         if (!lua_isnil(L, -1)) {
             result.stride = haylen::lua::Stack::read<std::uint32_t>(L, -1);
@@ -130,6 +140,21 @@ class VideoStreamClientBinding final {
         lua_getfield(L, table, "offset");
         if (!lua_isnil(L, -1)) {
             result.offset = haylen::lua::Stack::read<std::uint32_t>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "chromaHandle");
+        if (!lua_isnil(L, -1)) {
+            result.chromaHandle = haylen::lua::Stack::read<std::int64_t>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "chromaStride");
+        if (!lua_isnil(L, -1)) {
+            result.chromaStride = haylen::lua::Stack::read<std::uint32_t>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "chromaOffset");
+        if (!lua_isnil(L, -1)) {
+            result.chromaOffset = haylen::lua::Stack::read<std::uint32_t>(L, -1);
         }
         lua_pop(L, 1);
         lua_getfield(L, table, "modifier");

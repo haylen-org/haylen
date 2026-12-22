@@ -3,7 +3,9 @@
 #import "haylen/platform/apple/HaylenVideoStream.h"
 
 #include <memory>
+#include <optional>
 
+#include "haylen/gpu/Device.hpp"
 #include "haylen/platform/VideoStream.hpp"
 
 NS_ASSUME_NONNULL_BEGIN
@@ -12,6 +14,9 @@ NS_ASSUME_NONNULL_BEGIN
 @interface HaylenVideoStream ()
 
 - (instancetype)initWithStream:(std::shared_ptr<haylen::platform::VideoStream>)stream;
+
+// The frame of a pixel buffer that a stream shows without a copy, with its format, matrix and range but without its buffer, or nothing for a pixel format that no stream shows.
++ (std::optional<haylen::gpu::Device::ExternalFrame>)describePixelBuffer:(CVPixelBufferRef)pixelBuffer;
 
 @end
 

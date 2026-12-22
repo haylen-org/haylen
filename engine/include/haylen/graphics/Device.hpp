@@ -137,11 +137,15 @@ class Device final {
     // Replaces the image of a texture with one prepared for it, such as an asset that reloads. Throws `std::invalid_argument` as `replaceTexture` does, and for half floats in place of a dynamic texture.
     void replaceTexture(const Texture& texture, const TextureImage& image);
 
-    // Shows a frame of a buffer of the platform, such as a frame of a camera that a plugin pushes, in a flat dynamic texture in place of its image, without copying its pixels, until an image of pixels replaces it. The texture takes the size and the format of the frame and no memory of the engine. Throws `std::invalid_argument` for a texture that is no flat dynamic texture, a frame larger than the textures of the device or of a kind of buffer that the graphics API of the device does not import, whose message names the kind and the API, and runs the release of the frame before it throws.
+    // Shows a frame of a buffer of the platform, such as a frame of a camera that a plugin pushes, in a flat dynamic texture in place of its image, without copying its pixels, until an image of pixels replaces it. The texture takes the size and the format of the frame and no memory of the engine. Throws `std::invalid_argument` for a texture that is no flat dynamic texture, a frame larger than the textures of the device, of a kind of buffer that the graphics API of the device does not import or of a format outside `getFrameFormats`, whose message names the kind or the format and the API, and runs the release of the frame before it throws.
     void replaceTexture(const Texture& texture, gpu::Device::ExternalFrame&& frame);
 
-    // The sentence that refuses a frame of a kind of buffer that a graphics API does not import, which names the kind and the API.
+    // The sentence that refuses a frame of a kind of buffer that a graphics API does not import or of a format that it does not draw, which names the kind or the format and the API.
     [[nodiscard]] static std::string getFrameRefusal(gpu::Api api, gpu::Device::ExternalFrame::Kind kind);
+    [[nodiscard]] static std::string getFrameRefusal(gpu::Api api, gpu::Device::ExternalFrame::Format format);
+
+    // The formats of the frames that a device with the capabilities draws, as the bits of `gpu::Device::Capabilities::frameFormats`: those that it imports and that the programs of the renderers sample as colors, which are the frames of RGBA and BGRA pixels.
+    [[nodiscard]] static std::uint8_t getFrameFormats(const gpu::Device::Capabilities& capabilities) noexcept;
 
     // Creates a texture whose pixels change in place with `updateTexture`, such as an image an app paints each frame. Its pixels reach the GPU with the next upload.
     [[nodiscard]] Texture createDynamicTexture(const Image& image, Texture::Options options = {});
@@ -280,6 +284,12 @@ class Device final {
 
     // The words for each kind of buffer of `gpu::Device::ExternalFrame::Kind`, in its order, which the refusals of frames name.
     static constexpr std::array<std::string_view, 5> kFrameKindPhrases{"the pixel buffers of Apple platforms", "the hardware buffers of Android", "the video frames of a web page", "the shared textures of Direct3D", "the DMA-BUFs of Linux"};
+
+    // The words for each format of `gpu::Device::ExternalFrame::Format`, in its order, which the refusals of frames name.
+    static constexpr std::array<std::string_view, 4> kFrameFormatPhrases{"frames of RGBA pixels", "frames of BGRA pixels", "frames of 8-bit video in two planes", "frames of 10-bit video in two planes"};
+
+    // The bits of the formats of frames that the programs of the renderers sample.
+    static constexpr std::uint8_t kSampledFrameFormats = (1U << static_cast<unsigned>(gpu::Device::ExternalFrame::Format::Rgba8)) | (1U << static_cast<unsigned>(gpu::Device::ExternalFrame::Format::Bgra8));
 
     std::unique_ptr<DeviceState> state;
 };

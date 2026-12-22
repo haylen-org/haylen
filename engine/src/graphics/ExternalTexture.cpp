@@ -57,11 +57,17 @@ void ExternalTexture::push(BufferFrame&& frame) {
         throw std::invalid_argument("A frame of an external texture needs a positive width and height.");
     }
 
-    const std::uint16_t known = imports.load();
-    const auto bit = static_cast<std::uint16_t>(1U << static_cast<unsigned>(frame.frame.kind));
-    if ((known & kImportsKnown) != 0 && (known & bit) == 0) {
+    const std::uint32_t known = imports.load();
+    const std::uint32_t kind = 1U << static_cast<unsigned>(frame.frame.kind);
+    const std::uint32_t format = 1U << (static_cast<unsigned>(frame.frame.format) + kFormatShift);
+    if ((known & kImportsKnown) != 0 && (known & kind) == 0) {
         release(frame.frame);
         throw std::invalid_argument(Device::getFrameRefusal(api.load(), frame.frame.kind));
+    }
+
+    if ((known & kImportsKnown) != 0 && (known & format) == 0) {
+        release(frame.frame);
+        throw std::invalid_argument(Device::getFrameRefusal(api.load(), frame.frame.format));
     }
 
     BufferFrame dropped;
@@ -133,7 +139,8 @@ void ExternalTexture::showBuffer(Device& device, BufferFrame&& arriving) {
 void ExternalTexture::learnImports(Device& device) {
     const gpu::Device& gpu = device.getGpu();
     api.store(gpu.getApi());
-    imports.store(static_cast<std::uint16_t>(gpu.getCapabilities().frameImports | kImportsKnown));
+    const gpu::Device::Capabilities& capabilities = gpu.getCapabilities();
+    imports.store(capabilities.frameImports | (static_cast<std::uint32_t>(Device::getFrameFormats(capabilities)) << kFormatShift) | kImportsKnown);
 }
 
 void ExternalTexture::release(gpu::Device::ExternalFrame& frame) noexcept {

@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <utility>
 
 #include "haylen/core/Log.hpp"
@@ -11,7 +12,6 @@ using haylen::core::Log;
 using haylen::platform::BoundaryGuard;
 using haylen::platform::VideoStream;
 using ExternalFrame = haylen::gpu::Device::ExternalFrame;
-using PixelFormat = haylen::gpu::Device::PixelFormat;
 
 @implementation HaylenVideoStream {
     std::shared_ptr<VideoStream> stream;
@@ -44,21 +44,66 @@ using PixelFormat = haylen::gpu::Device::PixelFormat;
 - (BOOL)pushPixelBuffer:(CVPixelBufferRef)pixelBuffer timestamp:(NSTimeInterval)timestamp {
     // clang-format off
     return BoundaryGuard::run(__func__, NO, [&]() -> BOOL {
-        const OSType type = CVPixelBufferGetPixelFormatType(pixelBuffer);
         const std::size_t width = CVPixelBufferGetWidth(pixelBuffer);
         const std::size_t height = CVPixelBufferGetHeight(pixelBuffer);
-        const bool format = type == kCVPixelFormatType_32BGRA || type == kCVPixelFormatType_32RGBA;
-        if (CVPixelBufferGetIOSurface(pixelBuffer) == nullptr || !format || !std::in_range<int>(width) || !std::in_range<int>(height)) {
-            Log::error("A video stream shows a pixel buffer without a copy only over an IOSurface in the 32-bit BGRA or RGBA pixel format, so the frame was dropped. Make the buffer in a pool of pixel buffers with the properties of an IOSurface, as the camera does, or push its pixels with \"push(_:width:height:stride:timestamp:)\".");
+        std::optional<ExternalFrame> frame = [HaylenVideoStream describePixelBuffer:pixelBuffer];
+        if (CVPixelBufferGetIOSurface(pixelBuffer) == nullptr || !frame || !std::in_range<int>(width) || !std::in_range<int>(height)) {
+            Log::error("A video stream shows a pixel buffer without a copy only over an IOSurface in the 32-bit BGRA or RGBA pixel format or in video of 8 or 10 bits in two planes, so the frame was dropped. Make the buffer in a pool of pixel buffers with the properties of an IOSurface, as the camera does, or push its pixels with \"push(_:width:height:stride:timestamp:)\".");
             return NO;
         }
 
         CVPixelBufferRetain(pixelBuffer);
-        ExternalFrame frame{.kind = ExternalFrame::Kind::PixelBuffer, .handle = reinterpret_cast<std::uintptr_t>(pixelBuffer), .width = static_cast<int>(width), .height = static_cast<int>(height), .format = type == kCVPixelFormatType_32BGRA ? PixelFormat::Bgra8 : PixelFormat::Rgba8, .release = [pixelBuffer]() { CVPixelBufferRelease(pixelBuffer); }};
-        stream->push(std::move(frame), timestamp);
+        frame->handle = reinterpret_cast<std::uintptr_t>(pixelBuffer);
+        frame->width = static_cast<int>(width);
+        frame->height = static_cast<int>(height);
+        frame->release = [pixelBuffer]() { CVPixelBufferRelease(pixelBuffer); };
+        stream->push(std::move(*frame), timestamp);
         return YES;
     });
     // clang-format on
+}
+
+// The format and the range of a pixel buffer come from its pixel format, and the matrix of its video from its attachment, which the camera and the decoders of the system set, or BT.709 without one.
++ (std::optional<ExternalFrame>)describePixelBuffer:(CVPixelBufferRef)pixelBuffer {
+    ExternalFrame frame{.kind = ExternalFrame::Kind::PixelBuffer};
+    switch (CVPixelBufferGetPixelFormatType(pixelBuffer)) {
+    case kCVPixelFormatType_32RGBA:
+        frame.format = ExternalFrame::Format::Rgba8;
+        break;
+    case kCVPixelFormatType_32BGRA:
+        frame.format = ExternalFrame::Format::Bgra8;
+        break;
+    case kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange:
+        frame.format = ExternalFrame::Format::Nv12;
+        break;
+    case kCVPixelFormatType_420YpCbCr8BiPlanarFullRange:
+        frame.format = ExternalFrame::Format::Nv12;
+        frame.range = ExternalFrame::Range::Full;
+        break;
+    case kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange:
+        frame.format = ExternalFrame::Format::P010;
+        break;
+    case kCVPixelFormatType_420YpCbCr10BiPlanarFullRange:
+        frame.format = ExternalFrame::Format::P010;
+        frame.range = ExternalFrame::Range::Full;
+        break;
+    default:
+        return std::nullopt;
+    }
+
+    const CFTypeRef matrix = CVBufferCopyAttachment(pixelBuffer, kCVImageBufferYCbCrMatrixKey, nullptr);
+    if (matrix == nullptr) {
+        return frame;
+    }
+
+    if (CFEqual(matrix, kCVImageBufferYCbCrMatrix_ITU_R_601_4)) {
+        frame.matrix = ExternalFrame::Matrix::Bt601;
+    } else if (CFEqual(matrix, kCVImageBufferYCbCrMatrix_ITU_R_2020)) {
+        frame.matrix = ExternalFrame::Matrix::Bt2020;
+    }
+
+    CFRelease(matrix);
+    return frame;
 }
 
 @end

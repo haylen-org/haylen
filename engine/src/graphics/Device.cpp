@@ -748,12 +748,16 @@ void Device::replaceTexture(const Texture& texture, gpu::Device::ExternalFrame&&
         refuseFrame(frame, getFrameRefusal(gpu.getApi(), frame.kind));
     }
 
-    const gpu::Device::PixelFormat format = frame.format;
+    if ((getFrameFormats(gpu.getCapabilities()) & (1U << static_cast<unsigned>(frame.format))) == 0) {
+        refuseFrame(frame, getFrameRefusal(gpu.getApi(), frame.format));
+    }
+
+    const gpu::Device::ExternalFrame::Format frameFormat = frame.format;
     const int width = frame.width;
     const int height = frame.height;
     resource->image = state->own(gpu.importFrame(std::move(frame)));
     TextureUploads::discard(*resource, 0);
-    resource->format = format;
+    resource->format = frameFormat == gpu::Device::ExternalFrame::Format::Bgra8 ? gpu::Device::PixelFormat::Bgra8 : gpu::Device::PixelFormat::Rgba8;
     resource->width = width;
     resource->height = height;
     resource->mipLevels = 1;
@@ -764,6 +768,14 @@ void Device::replaceTexture(const Texture& texture, gpu::Device::ExternalFrame&&
 
 std::string Device::getFrameRefusal(gpu::Api api, gpu::Device::ExternalFrame::Kind kind) {
     return std::format("The graphics API \"{}\" of this device does not import {}, so it cannot show the frame without a copy. Push the pixels of the frame instead.", core::EnumNames<gpu::Api>::name(api), kFrameKindPhrases[static_cast<std::size_t>(kind)]);
+}
+
+std::string Device::getFrameRefusal(gpu::Api api, gpu::Device::ExternalFrame::Format format) {
+    return std::format("The graphics API \"{}\" of this device does not draw {}, so it cannot show the frame without a copy. Push the frame in a format that it draws, or its pixels.", core::EnumNames<gpu::Api>::name(api), kFrameFormatPhrases[static_cast<std::size_t>(format)]);
+}
+
+std::uint8_t Device::getFrameFormats(const gpu::Device::Capabilities& capabilities) noexcept {
+    return capabilities.frameFormats & kSampledFrameFormats;
 }
 
 void Device::refuseFrame(gpu::Device::ExternalFrame& frame, const std::string& message) {
