@@ -1,6 +1,5 @@
 #pragma once
 
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -9,7 +8,6 @@
 #include <utility>
 
 #include "haylen/core/Connection.hpp"
-#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/MotionReduction.hpp"
 #include "haylen/core/ProcessMode.hpp"
@@ -17,6 +15,11 @@
 #include "haylen/debug/ObjectCounter.hpp"
 #include "haylen/debug/TrackedObject.hpp"
 #include "haylen/tweens/LoopMode.hpp"
+#include "haylen/tweens/TweenClient.hpp"
+
+namespace haylen::tweens {
+class TweenObject;
+}
 
 namespace haylen::core {
 
@@ -87,11 +90,7 @@ class Tween : public Connection::Link, public std::enable_shared_from_this<Tween
     [[nodiscard]] ProcessMode resolveProcessMode() const;
 
     // The time that advances a root tween: the scaled time of the frames, the real time that ignores the time scale, or the fixed steps of physics.
-    enum class TimeSource : std::uint8_t {
-        Scaled,
-        Unscaled,
-        FixedStep,
-    };
+    using TimeSource = tweens::TweenClient::TimeSource;
 
     void setTimeSource(TimeSource value) noexcept {
         timeSource = value;
@@ -158,6 +157,9 @@ class Tween : public Connection::Link, public std::enable_shared_from_this<Tween
 
     // Stops the tween for good. It runs the `cancel` callback, emits `finished` with `false`, and a tween in a timeline leaves it. The cancel that removes a tween that just completed emits nothing more.
     void cancel();
+
+    // Cancels the tween when it animates the target, or the tweens of a timeline that do. Returns whether the tween itself was cancelled.
+    virtual bool cancelTarget(const Lifetime& target);
 
     [[nodiscard]] bool isPlaying() const noexcept {
         return !cancelled && !paused && !completed;
@@ -230,9 +232,6 @@ class Tween : public Connection::Link, public std::enable_shared_from_this<Tween
     // Lets go of what only playing needs, once the tween ended for good.
     virtual void releasePlayback() noexcept;
 
-    // Cancels the tween when it animates the target, or the tweens of a timeline that do. Returns whether the tween itself was cancelled.
-    virtual bool cancelTarget(const Lifetime& target);
-
     // Gives up the fields that a newer tween now animates on the same targets, cancelling whatever is left with nothing to animate.
     virtual void yieldTo(const PropertyTween& newer);
 
@@ -246,6 +245,7 @@ class Tween : public Connection::Link, public std::enable_shared_from_this<Tween
   private:
     friend class Timeline;
     friend class TweenManager;
+    friend class tweens::TweenObject;
 
     struct Position {
         int loop = 0;
@@ -301,10 +301,6 @@ class Tween : public Connection::Link, public std::enable_shared_from_this<Tween
     bool atStart = true;
 
     debug::TrackedObject tracked{counter};
-};
-
-template <> struct EnumNames<Tween::TimeSource> : EnumTable<Tween::TimeSource> {
-    static constexpr std::array<Entry, 3> kNames{{{"scaled", Value::Scaled}, {"unscaled", Value::Unscaled}, {"fixedStep", Value::FixedStep}}};
 };
 
 } // namespace haylen::core

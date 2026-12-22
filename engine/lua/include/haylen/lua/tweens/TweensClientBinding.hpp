@@ -1,16 +1,18 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `70c96c9ff9045b159f0058b3dfb7e519f31a1843574f1bee0474f0059ba77c63`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2b548358c05597957c35811f4a65c536944f93f6d126a9d13fc3b47644094588`.
 #pragma once
 
 #include <array>
 #include <lua.hpp>
 
 #include "haylen/core/ProcessMode.hpp"
+#include "haylen/core/ProcessModeSourceClient.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/VariantConverter.hpp"
 #include "haylen/tweens/LoopMode.hpp"
+#include "haylen/tweens/TweenClient.hpp"
 #include "haylen/tweens/TweensClient.hpp"
 
 namespace haylen::lua::tweens {
@@ -22,13 +24,19 @@ class TweensClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 10> methods{{
+        static constexpr std::array<luaL_Reg, 16> methods{{
             {"animate", &animate},
             {"cancel", &cancel},
             {"complete", &complete},
             {"pause", &pause},
             {"resume", &resume},
             {"cancelTag", &cancelTag},
+            {"play", &play},
+            {"overwrite", &overwrite},
+            {"completeTag", &completeTag},
+            {"pauseTag", &pauseTag},
+            {"resumeTag", &resumeTag},
+            {"cancelAll", &cancelAll},
             {"setTimeScale", &setTimeScale},
             {"getTimeScale", &getTimeScale},
             {"getCount", &getCount},
@@ -110,6 +118,76 @@ class TweensClientBinding final {
         // clang-format on
     }
 
+    static int play(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::tweens::TweensClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto tween = readTweensTweenObject(L, 2);
+            const auto result = client.play(tween);
+            haylen::lua::Stack::push(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int overwrite(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::tweens::TweensClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto tween = haylen::lua::Stack::read<HaylenHandle>(L, 2);
+            client.overwrite(tween);
+            return 0;
+        });
+        // clang-format on
+    }
+
+    static int completeTag(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::tweens::TweensClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
+            const auto tag = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
+            const auto options = readTweensTweensCompletion(L, 3);
+            client.completeTag(tag, options);
+            return 0;
+        });
+        // clang-format on
+    }
+
+    static int pauseTag(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::tweens::TweensClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
+            const auto tag = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
+            client.pauseTag(tag);
+            return 0;
+        });
+        // clang-format on
+    }
+
+    static int resumeTag(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::tweens::TweensClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
+            const auto tag = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
+            client.resumeTag(tag);
+            return 0;
+        });
+        // clang-format on
+    }
+
+    static int cancelAll(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::tweens::TweensClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            client.cancelAll();
+            return 0;
+        });
+        // clang-format on
+    }
+
     static int setTimeScale(lua_State* L) {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
@@ -159,6 +237,36 @@ class TweensClientBinding final {
         lua_setfield(L, -2, "completed");
     }
 
+    [[nodiscard]] static haylen::core::ProcessModeSourceClient readCoreProcessModeSourceObject(lua_State* L, int index) {
+        HaylenObject object{};
+        if (haylen::lua::ContractValues::testObject(L, index, "haylen.core.ProcessModeSource", object)) {
+            return haylen::core::ProcessModeSourceClient(object);
+        }
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.core.ProcessModeSource", false);
+        return haylen::core::ProcessModeSourceClient();
+    }
+
+    [[nodiscard]] static haylen::tweens::TweenClient readTweensTweenObject(lua_State* L, int index) {
+        HaylenObject object{};
+        if (haylen::lua::ContractValues::testObject(L, index, "haylen.tweens.Tween", object)) {
+            return haylen::tweens::TweenClient(object);
+        }
+        haylen::lua::ContractValues::refuseObject(L, index, "haylen.tweens.Tween", false);
+        return haylen::tweens::TweenClient();
+    }
+
+    [[nodiscard]] static haylen::tweens::TweensClient::Completion readTweensTweensCompletion(lua_State* L, int index) {
+        luaL_checktype(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        haylen::tweens::TweensClient::Completion result;
+        lua_getfield(L, table, "withCallbacks");
+        if (!lua_isnil(L, -1)) {
+            result.withCallbacks = haylen::lua::Stack::read<bool>(L, -1);
+        }
+        lua_pop(L, 1);
+        return result;
+    }
+
     [[nodiscard]] static haylen::tweens::TweensClient::Options readTweensTweensOptions(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
         luaL_checktype(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
@@ -201,6 +309,11 @@ class TweensClientBinding final {
         lua_getfield(L, table, "processMode");
         if (!lua_isnil(L, -1)) {
             result.processMode = haylen::lua::Stack::read<haylen::core::ProcessMode>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "parent");
+        if (!lua_isnil(L, -1)) {
+            result.parent = readCoreProcessModeSourceObject(L, -1);
         }
         lua_pop(L, 1);
         lua_getfield(L, table, "unscaled");

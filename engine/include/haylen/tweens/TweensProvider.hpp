@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `d9eaf107ad066770d204186c26338c5c722690c902441e5d2116b62e5a6e614e`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `bc67706f2ab08482d164171a1ecb03636b6121a49c6b8d16dd4fe292aaca86e7`.
 #pragma once
 
 #include <cstdint>
@@ -10,6 +10,7 @@
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
+#include "haylen/tweens/TweenClient.hpp"
 #include "haylen/tweens/TweensClient.hpp"
 
 namespace haylen::tweens {
@@ -47,6 +48,12 @@ class TweensProvider {
     virtual void pause(HaylenHandle tween) = 0;
     virtual void resume(HaylenHandle tween) = 0;
     virtual void cancelTag(std::string_view tag) = 0;
+    [[nodiscard]] virtual HaylenHandle play(TweenClient tween) = 0;
+    virtual void overwrite(HaylenHandle tween) = 0;
+    virtual void completeTag(std::string_view tag, const TweensClient::Completion& options) = 0;
+    virtual void pauseTag(std::string_view tag) = 0;
+    virtual void resumeTag(std::string_view tag) = 0;
+    virtual void cancelAll() = 0;
     virtual void setTimeScale(std::string_view tag, float scale) = 0;
     [[nodiscard]] virtual float getTimeScale(std::string_view tag) noexcept = 0;
     [[nodiscard]] virtual std::uint32_t getCount() noexcept = 0;
@@ -84,6 +91,35 @@ class TweensProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TweensClient::kName, "cancelTag", {}}, [&] { static_cast<TweensProvider*>(self)->cancelTag(haylen::core::ContractValues::fromC(tag)); });
     }
 
+    static HaylenResult playEntry(void* self, HaylenObject tween, HaylenHandle* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TweensClient::kName, "play", {}}, [&] { *result = static_cast<TweensProvider*>(self)->play(TweenClient(tween)); });
+    }
+
+    static HaylenResult overwriteEntry(void* self, HaylenHandle tween, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TweensClient::kName, "overwrite", {}}, [&] { static_cast<TweensProvider*>(self)->overwrite(tween); });
+    }
+
+    static HaylenResult completeTagEntry(void* self, HaylenString tag, const HaylenTweensTweensCompletion* options, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TweensClient::kName, "completeTag", {{options == nullptr ? nullptr : &options->header, HAYLEN_TWEENS_TWEENS_COMPLETION_TYPE, "haylen.tweens.Tweens.Completion"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<TweensProvider*>(self)->getKnownChains(), TweensClient::kName, "completeTag");
+            static_cast<TweensProvider*>(self)->completeTag(haylen::core::ContractValues::fromC(tag), TweensClient::Completion::fromC(*options));
+        });
+        // clang-format on
+    }
+
+    static HaylenResult pauseTagEntry(void* self, HaylenString tag, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TweensClient::kName, "pauseTag", {}}, [&] { static_cast<TweensProvider*>(self)->pauseTag(haylen::core::ContractValues::fromC(tag)); });
+    }
+
+    static HaylenResult resumeTagEntry(void* self, HaylenString tag, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TweensClient::kName, "resumeTag", {}}, [&] { static_cast<TweensProvider*>(self)->resumeTag(haylen::core::ContractValues::fromC(tag)); });
+    }
+
+    static HaylenResult cancelAllEntry(void* self, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TweensClient::kName, "cancelAll", {}}, [&] { static_cast<TweensProvider*>(self)->cancelAll(); });
+    }
+
     static HaylenResult setTimeScaleEntry(void* self, HaylenString tag, float scale, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TweensClient::kName, "setTimeScale", {}}, [&] { static_cast<TweensProvider*>(self)->setTimeScale(haylen::core::ContractValues::fromC(tag), scale); });
     }
@@ -97,7 +133,7 @@ class TweensProvider {
     }
 
     [[nodiscard]] static const HaylenTweensTweensTable& getTable() noexcept {
-        static constexpr HaylenTweensTweensTable table{.animate = &TweensProvider::animateEntry, .cancel = &TweensProvider::cancelEntry, .complete = &TweensProvider::completeEntry, .pause = &TweensProvider::pauseEntry, .resume = &TweensProvider::resumeEntry, .cancelTag = &TweensProvider::cancelTagEntry, .setTimeScale = &TweensProvider::setTimeScaleEntry, .getTimeScale = &TweensProvider::getTimeScaleEntry, .getCount = &TweensProvider::getCountEntry};
+        static constexpr HaylenTweensTweensTable table{.animate = &TweensProvider::animateEntry, .cancel = &TweensProvider::cancelEntry, .complete = &TweensProvider::completeEntry, .pause = &TweensProvider::pauseEntry, .resume = &TweensProvider::resumeEntry, .cancelTag = &TweensProvider::cancelTagEntry, .play = &TweensProvider::playEntry, .overwrite = &TweensProvider::overwriteEntry, .completeTag = &TweensProvider::completeTagEntry, .pauseTag = &TweensProvider::pauseTagEntry, .resumeTag = &TweensProvider::resumeTagEntry, .cancelAll = &TweensProvider::cancelAllEntry, .setTimeScale = &TweensProvider::setTimeScaleEntry, .getTimeScale = &TweensProvider::getTimeScaleEntry, .getCount = &TweensProvider::getCountEntry};
         return table;
     }
 };

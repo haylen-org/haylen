@@ -27,6 +27,7 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/Type.hpp"
 #include "haylen/math/EasingCurve.hpp"
+#include "haylen/tweens/TweensClient.hpp"
 #include "runtime/Owners.hpp"
 #include "toolkit/WeakReference.hpp"
 
@@ -100,7 +101,9 @@ class TweenBinding final {
         }
     }
 
-    static void start(lua_State* L, const std::shared_ptr<haylen::core::Tween>& tween, const std::optional<lua::Options>& fields, int owner);
+    // Plays the tween through `haylen.tweens.Tweens`, ties it to its owner and pushes its handle. A tween of properties, which `property` names, takes the `overwrite` of its options.
+    static void start(lua_State* L, const std::shared_ptr<haylen::core::Tween>& tween, const std::shared_ptr<haylen::core::PropertyTween>& property, const std::optional<lua::Options>& fields, int owner);
+    [[nodiscard]] static haylen::tweens::TweensClient getClient(lua_State* L);
 
     [[nodiscard]] static std::shared_ptr<haylen::core::PropertyTween> createTween(lua_State* L, float length, const std::optional<lua::Options>& fields, int options, int owner);
     [[nodiscard]] static haylen::math::EasingCurve readEase(lua_State* L, int options, int owner);
@@ -109,7 +112,6 @@ class TweenBinding final {
     [[nodiscard]] static haylen::core::Variant readCurrent(Builder& builder, const std::vector<std::string>& names);
     [[nodiscard]] static haylen::core::Variant readLike(lua_State* L, int index, const haylen::core::Variant& current, std::string_view name);
     static void addProperty(Builder& builder, const std::vector<std::string>& names, haylen::core::TweenProperty property);
-    static void applyOverwrite(const std::optional<lua::Options>& fields, lua_State* L, const haylen::core::PropertyTween& tween);
     static void finishTracks(Builder& builder);
     [[nodiscard]] static std::optional<std::vector<NativeField>> findNativeFields(lua_State* L, int target, const std::vector<std::string>& names);
     // The names of the components that a path reaches into, such as `x` of `position.x`, or none for a value without components.

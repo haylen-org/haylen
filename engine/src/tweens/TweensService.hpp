@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string_view>
 #include <unordered_map>
@@ -11,6 +12,7 @@
 #include "haylen/core/Tween.hpp"
 #include "haylen/core/TweenManager.hpp"
 #include "haylen/core/TweenProperty.hpp"
+#include "haylen/tweens/TweenClient.hpp"
 #include "haylen/tweens/TweensClient.hpp"
 #include "haylen/tweens/TweensProvider.hpp"
 
@@ -39,6 +41,12 @@ class TweensService final : public TweensProvider {
     void pause(HaylenHandle tween) override;
     void resume(HaylenHandle tween) override;
     void cancelTag(std::string_view tag) override;
+    [[nodiscard]] HaylenHandle play(TweenClient tween) override;
+    void overwrite(HaylenHandle tween) override;
+    void completeTag(std::string_view tag, const TweensClient::Completion& options) override;
+    void pauseTag(std::string_view tag) override;
+    void resumeTag(std::string_view tag) override;
+    void cancelAll() override;
     void setTimeScale(std::string_view tag, float scale) override;
     [[nodiscard]] float getTimeScale(std::string_view tag) noexcept override;
     [[nodiscard]] std::uint32_t getCount() noexcept override;
@@ -47,16 +55,23 @@ class TweensService final : public TweensProvider {
     void forgetEnded();
 
   private:
+    // A tween that the service started, with the tween of properties that `overwrite` takes when the tween is one.
+    struct Played {
+        std::weak_ptr<core::Tween> tween;
+        std::weak_ptr<core::PropertyTween> property;
+    };
+
+    [[nodiscard]] HaylenHandle keep(const std::shared_ptr<core::Tween>& tween, const std::shared_ptr<core::PropertyTween>& property);
     [[nodiscard]] const core::TypeDescriptor& requireObject(HaylenInstance object) const;
     [[nodiscard]] static core::TweenProperty toProperty(const TweensClient::Options& options);
-    [[nodiscard]] std::shared_ptr<core::PropertyTween> makeTween(const core::TypeDescriptor& type, void* object, std::string_view property, const TweensClient::Options& options) const;
+    [[nodiscard]] std::shared_ptr<core::PropertyTween> makeTween(const core::TypeDescriptor& type, void* object, std::string_view property, const TweensClient::Options& options, std::function<core::ProcessMode()> parentMode) const;
     [[nodiscard]] std::shared_ptr<core::Tween> find(HaylenHandle tween) const;
 
     core::TweenManager& tweens;
     const core::EasingRegistry& easings;
     const core::TypeRegistry* types = nullptr;
     const core::LifetimesService* lifetimes = nullptr;
-    std::unordered_map<HaylenHandle, std::weak_ptr<core::Tween>> started;
+    std::unordered_map<HaylenHandle, Played> started;
     HaylenHandle next = 1;
 };
 

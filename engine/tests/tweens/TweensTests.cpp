@@ -2,6 +2,7 @@
 
 #include <functional>
 #include <memory>
+#include <string_view>
 #include <vector>
 
 #include "haylen/contract/HaylenContract.h"
@@ -11,8 +12,14 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/LifetimesClient.hpp"
+#include "haylen/core/MotionReduction.hpp"
 #include "haylen/core/Names.hpp"
 #include "haylen/core/ProcessMode.hpp"
+#include "haylen/core/ProcessModeSourceProvider.hpp"
+#include "haylen/core/PropertyTrack.hpp"
+#include "haylen/core/PropertyTween.hpp"
+#include "haylen/core/Timeline.hpp"
+#include "haylen/core/TweenProperty.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/core/TypeRegistry.hpp"
@@ -20,6 +27,9 @@
 #include "haylen/tweens/EasingProvider.hpp"
 #include "haylen/tweens/EasingsClient.hpp"
 #include "haylen/tweens/LoopMode.hpp"
+#include "haylen/tweens/TweenClient.hpp"
+#include "haylen/tweens/TweenObject.hpp"
+#include "haylen/tweens/TweenProvider.hpp"
 #include "haylen/tweens/TweensClient.hpp"
 #include "support/EngineFixture.hpp"
 
@@ -57,6 +67,56 @@ class TweensTest : public ::testing::Test {
         }
     };
 
+    // A tween of another implementation, which the service of the engine refuses and releases.
+    class Foreign final : public TweenProvider {
+      public:
+        [[nodiscard]] std::string_view getTag() noexcept override {
+            return {};
+        }
+        [[nodiscard]] core::ProcessMode getProcessMode() noexcept override {
+            return core::ProcessMode::Pausable;
+        }
+        [[nodiscard]] TweenClient::TimeSource getTimeSource() noexcept override {
+            return TweenClient::TimeSource::Scaled;
+        }
+        [[nodiscard]] core::MotionReduction getMotionReduction() noexcept override {
+            return core::MotionReduction::Keep;
+        }
+        [[nodiscard]] bool isPlaying() noexcept override {
+            return true;
+        }
+        [[nodiscard]] bool isAlive() noexcept override {
+            return true;
+        }
+        [[nodiscard]] bool isOwnerEnded() noexcept override {
+            return false;
+        }
+        void advance(float) override {}
+        void complete(bool) override {}
+        void cancel() override {}
+        void pause() noexcept override {}
+        void resume() noexcept override {}
+        void release() noexcept override {
+            ++releases;
+        }
+
+        int releases = 0;
+    };
+
+    // The mode of a parent that a test changes.
+    class ParentSource final : public core::ProcessModeSourceProvider {
+      public:
+        [[nodiscard]] core::ProcessMode getProcessMode() noexcept override {
+            return mode;
+        }
+        void release() noexcept override {
+            ++releases;
+        }
+
+        core::ProcessMode mode = core::ProcessMode::Always;
+        int releases = 0;
+    };
+
     // Counts the releases of the callbacks that hold it.
     class Witness final {
       public:
@@ -87,8 +147,16 @@ class TweensTest : public ::testing::Test {
         return {.type = lamps->getId(), .pointer = &lamp};
     }
 
+    // Makes a tween of the engine that animates the brightness of the lamp to the value in one second.
+    [[nodiscard]] std::shared_ptr<core::PropertyTween> makeTween(Lamp& lamp, double value) const {
+        auto tween = std::make_shared<core::PropertyTween>(1.0F);
+        tween->addTrack(core::PropertyTrack::forProperty(*lamps, &lamp, "brightness", lampOwner.getLifetime(), core::TweenProperty::to(core::Variant::fromNumber(value))));
+        tween->setTag("lights");
+        return tween;
+    }
+
     [[nodiscard]] TweensClient::Options optionsTo(double value) const {
-        return {.from = core::Variant(), .to = core::Variant::fromNumber(value), .duration = 1.0F, .delay = 0.0F, .ease = "", .repeatCount = 0, .loopMode = LoopMode::Restart, .processMode = core::ProcessMode::Inherit, .unscaled = false, .tag = "", .target = target, .owner = 0, .next = nullptr};
+        return {.from = core::Variant(), .to = core::Variant::fromNumber(value), .duration = 1.0F, .delay = 0.0F, .ease = "", .repeatCount = 0, .loopMode = LoopMode::Restart, .processMode = core::ProcessMode::Inherit, .parent = {}, .unscaled = false, .tag = "", .target = target, .owner = 0, .next = nullptr};
     }
 
     [[nodiscard]] HaylenCallback record() {
@@ -113,6 +181,7 @@ class TweensTest : public ::testing::Test {
     TweensClient tweens;
     core::LifetimesClient lifetimes;
     HaylenOwner target = 0;
+    core::LifetimeSource lampOwner;
     std::vector<bool> endings;
     int releases = 0;
 };
@@ -200,6 +269,56 @@ TEST_F(TweensTest, EndsATweenWithItsObjectAndRefusesWhatItCannotPlay) {
     lamp.lit = false;
     EXPECT_EQ(resultOf([&] { (void)tweens.animate(instanceOf(lamp), "brightness", record(), optionsTo(8.0)); }), HAYLEN_RESULT_STALE);
     EXPECT_EQ(releases, 7);
+}
+
+// The service plays the tweens that the engine made whole, such as the tweens of scripts, makes one the only tween of its fields and acts on every tween of a tag, while it refuses a tween of another implementation.
+TEST_F(TweensTest, PlaysTheTweensOfTheEngineAndActsOnTheirTags) {
+    Lamp lamp;
+    const std::shared_ptr<core::PropertyTween> older = makeTween(lamp, 8.0);
+    (void)tweens.play(TweenObject::lend(older));
+    const HaylenHandle newer = tweens.play(TweenObject::lend(makeTween(lamp, 16.0)));
+    tweens.overwrite(newer);
+    EXPECT_FALSE(older->isAlive());
+    EXPECT_EQ(tweens.getCount(), 1U);
+
+    fixture.frames(4, 0.125);
+    EXPECT_DOUBLE_EQ(lamp.brightness, 8.0);
+    tweens.pauseTag("lights");
+    fixture.frames(2, 0.125);
+    EXPECT_DOUBLE_EQ(lamp.brightness, 8.0);
+    tweens.resumeTag("lights");
+    tweens.completeTag("lights", {.withCallbacks = true, .next = nullptr});
+    EXPECT_DOUBLE_EQ(lamp.brightness, 16.0);
+
+    const std::shared_ptr<core::PropertyTween> cancelled = makeTween(lamp, 0.0);
+    (void)tweens.play(TweenObject::lend(cancelled));
+    tweens.cancelAll();
+    EXPECT_FALSE(cancelled->isAlive());
+
+    const HaylenHandle timeline = tweens.play(TweenObject::lend(std::make_shared<core::Timeline>()));
+    EXPECT_EQ(resultOf([&] { tweens.overwrite(timeline); }), HAYLEN_RESULT_UNSUPPORTED);
+    Foreign foreign;
+    EXPECT_EQ(resultOf([&] { (void)tweens.play(foreign.getClient()); }), HAYLEN_RESULT_UNSUPPORTED);
+    EXPECT_EQ(foreign.releases, 1);
+}
+
+// A tween of the mode `inherit` follows the mode of its parent in every update and releases it once it ended.
+TEST_F(TweensTest, FollowsTheModeOfItsParent) {
+    Lamp lamp;
+    ParentSource parent;
+    TweensClient::Options options = optionsTo(8.0);
+    options.parent = parent.getClient();
+    (void)tweens.animate(instanceOf(lamp), "brightness", {}, options);
+    engine->setPaused(true);
+    fixture.frames(4, 0.125);
+    EXPECT_DOUBLE_EQ(lamp.brightness, 4.0);
+    parent.mode = core::ProcessMode::Pausable;
+    fixture.frames(4, 0.125);
+    EXPECT_DOUBLE_EQ(lamp.brightness, 4.0);
+
+    parent.mode = core::ProcessMode::Always;
+    fixture.frames(5, 0.125);
+    EXPECT_EQ(parent.releases, 1);
 }
 
 // A curve that a plugin adds eases the tweens that name it, from plugins and from C++, and goes with its owner.

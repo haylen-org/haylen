@@ -28,6 +28,24 @@
           "documentation": "Never runs."
         }
       ]
+    },
+    {
+      "name": "MotionReduction",
+      "documentation": "What a tween or a scene transition does while the system asks for reduced motion: it keeps playing as it is, plays in a quarter of its time, or skips to its end.",
+      "values": [
+        {
+          "name": "keep",
+          "documentation": "Keeps playing as it is."
+        },
+        {
+          "name": "shorten",
+          "documentation": "Plays in a quarter of its time."
+        },
+        {
+          "name": "skip",
+          "documentation": "Skips to its end."
+        }
+      ]
     }
   ],
   "stages": [

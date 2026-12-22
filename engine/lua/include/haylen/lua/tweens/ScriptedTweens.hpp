@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1251f61f897af1443cb4bbb925428f66865b296c39133e055527cf5cd24fe171`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `5f999fce7e65a76af92c1bdb852b9f7cad219fb5301d16c47425baafaa7295c0`.
 #pragma once
 
 #include <exception>
@@ -10,6 +10,7 @@
 #include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/VariantConverter.hpp"
+#include "haylen/tweens/TweenClient.hpp"
 #include "haylen/tweens/TweensClient.hpp"
 #include "haylen/tweens/TweensProvider.hpp"
 
@@ -86,6 +87,64 @@ class ScriptedTweens final : public haylen::tweens::TweensProvider, public hayle
         // clang-format on
     }
 
+    [[nodiscard]] HaylenHandle play(haylen::tweens::TweenClient tween) override {
+        haylen::lua::ContractValues::Lent lent;
+        HaylenHandle result{};
+        // clang-format off
+        runMethod("play", [&](lua_State* L) {
+            haylen::lua::ContractValues::pushObject(L, tween.getObject(), "haylen.tweens.Tween", &lent);
+            callMethod(L, 1, 1);
+            result = haylen::lua::Stack::read<HaylenHandle>(L, -1);
+        });
+        // clang-format on
+        return result;
+    }
+
+    void overwrite(HaylenHandle tween) override {
+        // clang-format off
+        runMethod("overwrite", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, tween);
+            callMethod(L, 1, 0);
+        });
+        // clang-format on
+    }
+
+    void completeTag(std::string_view tag, const haylen::tweens::TweensClient::Completion& options) override {
+        // clang-format off
+        runMethod("completeTag", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, tag);
+            pushTweensTweensCompletion(L, options);
+            callMethod(L, 2, 0);
+        });
+        // clang-format on
+    }
+
+    void pauseTag(std::string_view tag) override {
+        // clang-format off
+        runMethod("pauseTag", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, tag);
+            callMethod(L, 1, 0);
+        });
+        // clang-format on
+    }
+
+    void resumeTag(std::string_view tag) override {
+        // clang-format off
+        runMethod("resumeTag", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, tag);
+            callMethod(L, 1, 0);
+        });
+        // clang-format on
+    }
+
+    void cancelAll() override {
+        // clang-format off
+        runMethod("cancelAll", [&](lua_State* L) {
+            callMethod(L, 0, 0);
+        });
+        // clang-format on
+    }
+
     void setTimeScale(std::string_view tag, float scale) override {
         // clang-format off
         runMethod("setTimeScale", [&](lua_State* L) {
@@ -134,8 +193,14 @@ class ScriptedTweens final : public haylen::tweens::TweensProvider, public hayle
         callback.invoke(converted.header);
     }
 
+    static void pushTweensTweensCompletion(lua_State* L, const haylen::tweens::TweensClient::Completion& value) {
+        lua_createtable(L, 0, 1);
+        haylen::lua::Stack::push(L, value.withCallbacks);
+        lua_setfield(L, -2, "withCallbacks");
+    }
+
     static void pushTweensTweensOptions(lua_State* L, const haylen::tweens::TweensClient::Options& value) {
-        lua_createtable(L, 0, 12);
+        lua_createtable(L, 0, 13);
         haylen::lua::VariantConverter::push(L, value.from);
         lua_setfield(L, -2, "from");
         haylen::lua::VariantConverter::push(L, value.to);
@@ -152,6 +217,8 @@ class ScriptedTweens final : public haylen::tweens::TweensProvider, public hayle
         lua_setfield(L, -2, "loopMode");
         haylen::lua::Stack::push(L, value.processMode);
         lua_setfield(L, -2, "processMode");
+        haylen::lua::ContractValues::pushObject(L, value.parent.getObject(), "haylen.core.ProcessModeSource");
+        lua_setfield(L, -2, "parent");
         haylen::lua::Stack::push(L, value.unscaled);
         lua_setfield(L, -2, "unscaled");
         haylen::lua::Stack::push(L, value.tag);

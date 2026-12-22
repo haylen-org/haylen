@@ -56,6 +56,7 @@ class LuaReachTest:
             "haylen/core/NamedRegistry.hpp": "The services of C++ keep the entries that plugins add by name with it, and Lua names those entries in the options of what uses them.",
             "haylen/core/ObjectPool.hpp": "Lua pools its own values with `collections.newPool`.",
             "haylen/core/StartHolds.hpp": "The holds of the start of an app end before its Lua runs.",
+            "haylen/core/TweenManager.hpp": "Scripts play their tweens through the service `haylen.tweens.Tweens`, which the manager stands behind.",
             "haylen/core/VariantHash.hpp": "The parts of the snapshots mix their values into the hashes of steps with it, and Lua reads those hashes through `snapshots.hash`.",
             "haylen/debug/TraceSpan.hpp": "Threads of C++ record their spans with it, and Lua records its scopes with `debug.beginScope` and `debug.endScope`.",
             "haylen/gpu/ContractError.hpp": "Only a bug of the engine or of a port breaks the contract of a GPU device, which Lua never calls.",

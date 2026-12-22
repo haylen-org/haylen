@@ -3,6 +3,172 @@
   "documentation": "The tweens of the engine, which the built-in plugin `haylen.tweens` provides: animations of the properties that types of the type registry mark with `animate`, on scaled or real time and by the process mode that decides how each one behaves while the game is paused, with the easing curves that plugins add by name.",
   "interfaces": [
     {
+      "name": "Tween",
+      "documentation": "A tween that its maker built whole and that a service of tweens plays, such as a tween of scripts with its tracks, its timeline and its callbacks. The service decides when it advances by its time source, its process mode, the time scale of its tag and the reduced motion of the system.",
+      "lua": {
+        "reason": "Scripts make their tweens with `haylen.tween`, which hands them to the service, so no script implements one."
+      },
+      "enums": [
+        {
+          "name": "TimeSource",
+          "documentation": "The clock that advances a tween.",
+          "values": [
+            {
+              "name": "scaled",
+              "documentation": "The time of the frame, which the time scale of the engine scales."
+            },
+            {
+              "name": "unscaled",
+              "documentation": "The real time of the frame."
+            },
+            {
+              "name": "fixedStep",
+              "documentation": "The fixed step of the app, in the stage `haylen.stage.fixedUpdate`."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "getTag",
+          "documentation": "Returns the tag of the tween, or an empty text for none.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "string",
+            "documentation": "The tag, which stays valid until the tween changes it."
+          }
+        },
+        {
+          "name": "getProcessMode",
+          "documentation": "Returns the mode that the tween follows now, where `inherit` counts as `pausable`.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "enum<core.ProcessMode>",
+            "documentation": "The mode."
+          }
+        },
+        {
+          "name": "getTimeSource",
+          "documentation": "Returns the clock that advances the tween.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "enum<TimeSource>",
+            "documentation": "The clock."
+          }
+        },
+        {
+          "name": "getMotionReduction",
+          "documentation": "Returns what the tween does while the system asks for reduced motion.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "enum<core.MotionReduction>",
+            "documentation": "What the tween does."
+          }
+        },
+        {
+          "name": "isPlaying",
+          "documentation": "Tells whether the tween plays, which it does not while it is paused or once it ended.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "bool",
+            "documentation": "Whether the tween plays."
+          }
+        },
+        {
+          "name": "isAlive",
+          "documentation": "Tells whether the tween has not ended, or has ended and stays to play again.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "bool",
+            "documentation": "Whether the tween lives."
+          }
+        },
+        {
+          "name": "isOwnerEnded",
+          "documentation": "Tells whether the owner of the tween ended, which cancels the tween before it advances again.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "bool",
+            "documentation": "Whether the owner ended."
+          }
+        },
+        {
+          "name": "advance",
+          "documentation": "Advances the tween by the seconds, which the service scaled already. A callback of the tween that fails fails the call.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "seconds",
+              "type": "f32",
+              "documentation": "The seconds, 0 or more."
+            }
+          ]
+        },
+        {
+          "name": "complete",
+          "documentation": "Moves the tween to its end at once. A callback of the tween that fails as it hears the end fails the call.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "withCallbacks",
+              "type": "bool",
+              "documentation": "Whether the callbacks of the tween hear the end."
+            }
+          ]
+        },
+        {
+          "name": "cancel",
+          "documentation": "Cancels the tween where it is. A callback of the tween that fails as it hears the end fails the call.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": []
+        },
+        {
+          "name": "pause",
+          "documentation": "Pauses the tween where it is.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        },
+        {
+          "name": "resume",
+          "documentation": "Lets the paused tween run again from where it stood.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        },
+        {
+          "name": "release",
+          "documentation": "Lets go of the tween, which its service calls once the tween ended.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        }
+      ]
+    },
+    {
       "name": "Easing",
       "documentation": "An easing curve that a plugin adds by name, which maps the progress of a tween from 0 to 1 onto eased progress.",
       "lua": {"module": "haylen.tween"},
@@ -34,6 +200,17 @@
       "documentation": "The tweens of one engine, which advance in the stage `haylen.stage.update`, or in `haylen.stage.fixedUpdate` for tweens that take fixed steps, before the plugins and the scenes. Tweens with a tag share the time scale of their tag.",
       "lua": {"module": "haylen.tween"},
       "structs": [
+        {
+          "name": "Completion",
+          "documentation": "How tweens move to their end at once.",
+          "fields": [
+            {
+              "name": "withCallbacks",
+              "type": "bool",
+              "documentation": "Whether the callbacks of the tweens hear the end."
+            }
+          ]
+        },
         {
           "name": "Finished",
           "documentation": "What the callback of a tween receives once the tween ends.",
@@ -93,6 +270,11 @@
               "name": "processMode",
               "type": "enum<core.ProcessMode>",
               "documentation": "How the tween behaves while the game is paused, where `inherit` counts as `pausable`."
+            },
+            {
+              "name": "parent",
+              "type": "object<core.ProcessModeSource>",
+              "documentation": "The mode that a tween of the mode `inherit` follows, such as the mode of the scene that owns it, which the tween releases once it ended, also when the call fails, or null for none."
             },
             {
               "name": "unscaled",
@@ -230,6 +412,103 @@
               "documentation": "The tag."
             }
           ]
+        },
+        {
+          "name": "play",
+          "documentation": "Plays a tween that its maker built whole, such as a tween of scripts with its tracks, its timeline and its callbacks. The tween starts in the next update.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "tween",
+              "type": "object<Tween>",
+              "documentation": "The tween, which the service keeps and releases once the tween ended, also when the call fails."
+            }
+          ],
+          "returns": {
+            "type": "handle<Tween>",
+            "documentation": "The handle of the tween, which the functions of the service take."
+          }
+        },
+        {
+          "name": "overwrite",
+          "documentation": "Makes a tween the only one that animates its fields, so every other tween gives up the same fields of the same targets and a tween left with nothing to animate is cancelled.",
+          "thread": "frame",
+          "errors": [
+            "stale",
+            "unsupported",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "tween",
+              "type": "handle<Tween>",
+              "documentation": "The tween."
+            }
+          ]
+        },
+        {
+          "name": "completeTag",
+          "documentation": "Moves every tween with the tag to its end at once. A callback of a tween that fails as it hears the end fails the call.",
+          "thread": "frame",
+          "errors": [
+            "failed",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "tag",
+              "type": "string",
+              "documentation": "The tag."
+            },
+            {
+              "name": "options",
+              "type": "struct<Completion>",
+              "documentation": "How the tweens complete."
+            }
+          ]
+        },
+        {
+          "name": "pauseTag",
+          "documentation": "Pauses every tween with the tag where it is.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "tag",
+              "type": "string",
+              "documentation": "The tag."
+            }
+          ]
+        },
+        {
+          "name": "resumeTag",
+          "documentation": "Lets every paused tween with the tag run again from where it stood.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "tag",
+              "type": "string",
+              "documentation": "The tag."
+            }
+          ]
+        },
+        {
+          "name": "cancelAll",
+          "documentation": "Cancels every tween. A callback of a tween that fails as it hears the end fails the call.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": []
         },
         {
           "name": "setTimeScale",

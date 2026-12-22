@@ -853,6 +853,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/timers/TimersPlugin.cpp
   src/timers/TimersService.cpp
   src/tweens/EasingsService.cpp
+  src/tweens/TweenObject.cpp
   src/tweens/TweensPlugin.cpp
   src/tweens/TweensService.cpp
   src/ui/accessibility/AccessibilityProviders.cpp

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `16ff19680ff8ad0dd3f01f1694cf77db4b1deffb3fcdc72d779c1b58e33b6b2c`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `ab1e4644f0625cccd82e207a666ffec00a3510acd58ccaea600ac452a5e4cae0`.
 #pragma once
 
 #include <cstdint>
@@ -9,14 +9,36 @@
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/ProcessMode.hpp"
+#include "haylen/core/ProcessModeSourceClient.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/tweens/LoopMode.hpp"
+#include "haylen/tweens/TweenClient.hpp"
 
 namespace haylen::tweens {
 
 // The client of the service `haylen.tweens.Tweens`, which calls the table of its provider. The tweens of one engine, which advance in the stage `haylen.stage.update`, or in `haylen.stage.fixedUpdate` for tweens that take fixed steps, before the plugins and the scenes. Tweens with a tag share the time scale of their tag.
 class TweensClient final {
   public:
+    // How tweens move to their end at once.
+    struct Completion {
+        bool withCallbacks{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenTweensTweensCompletion toC(const Completion& value) noexcept {
+            HaylenTweensTweensCompletion result{};
+            result.header.type = HAYLEN_TWEENS_TWEENS_COMPLETION_TYPE;
+            result.header.next = value.next;
+            result.withCallbacks = value.withCallbacks;
+            return result;
+        }
+        [[nodiscard]] static Completion fromC(const HaylenTweensTweensCompletion& value) noexcept {
+            Completion result;
+            result.withCallbacks = value.withCallbacks;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
     // What the callback of a tween receives once the tween ends.
     struct Finished {
         HaylenHandle tween{};
@@ -50,6 +72,7 @@ class TweensClient final {
         std::int32_t repeatCount{};
         LoopMode loopMode{};
         haylen::core::ProcessMode processMode{};
+        haylen::core::ProcessModeSourceClient parent{};
         bool unscaled{};
         std::string_view tag{};
         HaylenOwner target{};
@@ -68,6 +91,7 @@ class TweensClient final {
             result.repeatCount = value.repeatCount;
             result.loopMode = static_cast<std::uint32_t>(value.loopMode);
             result.processMode = static_cast<std::uint32_t>(value.processMode);
+            result.parent = value.parent.getObject();
             result.unscaled = value.unscaled;
             result.tag = haylen::core::ContractValues::toC(value.tag);
             result.target = value.target;
@@ -84,6 +108,7 @@ class TweensClient final {
             result.repeatCount = value.repeatCount;
             result.loopMode = static_cast<LoopMode>(value.loopMode);
             result.processMode = static_cast<haylen::core::ProcessMode>(value.processMode);
+            result.parent = haylen::core::ProcessModeSourceClient(value.parent);
             result.unscaled = value.unscaled;
             result.tag = haylen::core::ContractValues::fromC(value.tag);
             result.target = value.target;
@@ -142,6 +167,45 @@ class TweensClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->cancelTag(self, haylen::core::ContractValues::toC(tag), failure.getError());
         failure.check(code, kName, "cancelTag");
+    }
+
+    [[nodiscard]] HaylenHandle play(TweenClient tween) const {
+        HaylenHandle result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->play(self, tween.getObject(), &result, failure.getError());
+        failure.check(code, kName, "play");
+        return result;
+    }
+
+    void overwrite(HaylenHandle tween) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->overwrite(self, tween, failure.getError());
+        failure.check(code, kName, "overwrite");
+    }
+
+    void completeTag(std::string_view tag, const TweensClient::Completion& options) const {
+        const HaylenTweensTweensCompletion optionsValue = TweensClient::Completion::toC(options);
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->completeTag(self, haylen::core::ContractValues::toC(tag), &optionsValue, failure.getError());
+        failure.check(code, kName, "completeTag");
+    }
+
+    void pauseTag(std::string_view tag) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->pauseTag(self, haylen::core::ContractValues::toC(tag), failure.getError());
+        failure.check(code, kName, "pauseTag");
+    }
+
+    void resumeTag(std::string_view tag) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->resumeTag(self, haylen::core::ContractValues::toC(tag), failure.getError());
+        failure.check(code, kName, "resumeTag");
+    }
+
+    void cancelAll() const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->cancelAll(self, failure.getError());
+        failure.check(code, kName, "cancelAll");
     }
 
     void setTimeScale(std::string_view tag, float scale) const {

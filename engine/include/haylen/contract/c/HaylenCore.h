@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `62c54969c8511446651c6f1e6ff1cb9d36464d04a9ef7d29413f8252016eec09`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `8b840e47d7940399e626a6c591af2f5d8cde66d208102968f0b962b236e5b46f`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -45,6 +45,9 @@ static const char HAYLEN_STAGE_END_FRAME[] = "haylen.stage.endFrame";
 
 // How something behaves while the engine is paused. Scenes, autoloads, timers, tweens and sounds each have one. The mode `inherit` takes the mode of the parent, such as the scene below on the stack or the scene that owns a tween, and resolves to `pausable` at the root.
 enum HaylenCoreProcessMode { HAYLEN_CORE_PROCESS_MODE_INHERIT = 0, HAYLEN_CORE_PROCESS_MODE_PAUSABLE = 1, HAYLEN_CORE_PROCESS_MODE_WHEN_PAUSED = 2, HAYLEN_CORE_PROCESS_MODE_ALWAYS = 3, HAYLEN_CORE_PROCESS_MODE_DISABLED = 4 };
+
+// What a tween or a scene transition does while the system asks for reduced motion: it keeps playing as it is, plays in a quarter of its time, or skips to its end.
+enum HaylenCoreMotionReduction { HAYLEN_CORE_MOTION_REDUCTION_KEEP = 0, HAYLEN_CORE_MOTION_REDUCTION_SHORTEN = 1, HAYLEN_CORE_MOTION_REDUCTION_SKIP = 2 };
 
 // What a run of a hook receives.
 typedef struct HaylenCoreStageHookContext {

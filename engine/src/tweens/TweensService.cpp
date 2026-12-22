@@ -2,26 +2,31 @@
 
 #include <cmath>
 #include <format>
+#include <functional>
 #include <stdexcept>
 #include <string>
 #include <utility>
 
+#include "core/ParentMode.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/PropertyTrack.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/core/TypeRegistry.hpp"
+#include "haylen/tweens/TweenObject.hpp"
 
 namespace haylen::tweens {
 
-// The callback is held before anything can fail, so a refused tween releases it too, and the slot of the tween holds it until the tween goes, which the frame thread does.
+// The callback and the parent are held before anything can fail, so a refused tween releases them too, and the slot of the tween holds the callback until the tween goes, which the frame thread does.
 HaylenHandle TweensService::animate(HaylenInstance object, std::string_view property, HaylenCallback finished, const TweensClient::Options& options) {
     auto callback = std::make_shared<core::ContractCallback>(finished);
+    std::function<core::ProcessMode()> parentMode = core::ParentMode::follow(options.parent);
     const core::TypeDescriptor& type = requireObject(object);
-    std::shared_ptr<core::PropertyTween> tween = makeTween(type, object.pointer, property, options);
+    std::shared_ptr<core::PropertyTween> tween = makeTween(type, object.pointer, property, options, std::move(parentMode));
 
-    const HaylenHandle id = next++;
+    // The handle that `keep` gives the tween once the manager took it.
+    const HaylenHandle id = next;
     if (callback->isPresent()) {
         // clang-format off
         tween->finished.connect([callback, id](bool completed) {
@@ -32,8 +37,7 @@ HaylenHandle TweensService::animate(HaylenInstance object, std::string_view prop
     }
 
     tweens.add(tween);
-    started.emplace(id, tween);
-    return id;
+    return keep(tween, tween);
 }
 
 void TweensService::cancel(HaylenHandle tween) {
@@ -56,6 +60,46 @@ void TweensService::cancelTag(std::string_view tag) {
     tweens.cancelTag(tag);
 }
 
+// The service of the engine plays the tweens that the engine made as they are, and a tween of another implementation animates through `animate`.
+HaylenHandle TweensService::play(TweenClient tween) {
+    const TweenObject* lent = TweenObject::find(tween);
+    const std::shared_ptr<core::Tween> played = lent != nullptr ? lent->getTween() : nullptr;
+    const std::shared_ptr<core::PropertyTween> property = lent != nullptr ? lent->getPropertyTween() : nullptr;
+    tween.release();
+    if (!played) {
+        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The tweens of the engine play only the tweens that the engine made, so a plugin animates the properties of its objects with \"animate\".");
+    }
+
+    tweens.add(played);
+    return keep(played, property);
+}
+
+void TweensService::overwrite(HaylenHandle tween) {
+    const std::shared_ptr<core::Tween> playing = find(tween);
+    const std::shared_ptr<core::PropertyTween> property = started.at(tween).property.lock();
+    if (!property) {
+        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::format("The tween {} animates no properties of its own, so no other tween gives any up to it.", tween));
+    }
+
+    tweens.overwrite(*property);
+}
+
+void TweensService::completeTag(std::string_view tag, const TweensClient::Completion& options) {
+    tweens.completeTag(tag, options.withCallbacks);
+}
+
+void TweensService::pauseTag(std::string_view tag) {
+    tweens.pauseTag(tag, true);
+}
+
+void TweensService::resumeTag(std::string_view tag) {
+    tweens.pauseTag(tag, false);
+}
+
+void TweensService::cancelAll() {
+    tweens.cancelAll();
+}
+
 void TweensService::setTimeScale(std::string_view tag, float scale) {
     if (!std::isfinite(scale) || scale < 0.0F) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, "The time scale of a tag must be a finite number of 0 or more.");
@@ -73,7 +117,13 @@ std::uint32_t TweensService::getCount() noexcept {
 }
 
 void TweensService::forgetEnded() {
-    std::erase_if(started, [](const auto& entry) { return entry.second.expired() || !entry.second.lock()->isAlive(); });
+    std::erase_if(started, [](const auto& entry) { return entry.second.tween.expired() || !entry.second.tween.lock()->isAlive(); });
+}
+
+HaylenHandle TweensService::keep(const std::shared_ptr<core::Tween>& tween, const std::shared_ptr<core::PropertyTween>& property) {
+    const HaylenHandle id = next++;
+    started.emplace(id, Played{.tween = tween, .property = property});
+    return id;
 }
 
 const core::TypeDescriptor& TweensService::requireObject(HaylenInstance object) const {
@@ -108,7 +158,7 @@ core::TweenProperty TweensService::toProperty(const TweensClient::Options& optio
 }
 
 // The owner of the object ends the tween before it writes into an object that is gone, so a tween without one is refused.
-std::shared_ptr<core::PropertyTween> TweensService::makeTween(const core::TypeDescriptor& type, void* object, std::string_view property, const TweensClient::Options& options) const {
+std::shared_ptr<core::PropertyTween> TweensService::makeTween(const core::TypeDescriptor& type, void* object, std::string_view property, const TweensClient::Options& options, std::function<core::ProcessMode()> parentMode) const {
     if (options.target == 0) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, "A tween needs the owner of its object in \"target\", so it never writes into an object that is gone.");
     }
@@ -125,6 +175,7 @@ std::shared_ptr<core::PropertyTween> TweensService::makeTween(const core::TypeDe
         tween->setRepeatCount(options.repeatCount);
         tween->setLoopMode(options.loopMode);
         tween->setProcessMode(options.processMode);
+        tween->setParentMode(std::move(parentMode));
         tween->setTimeSource(options.unscaled ? core::Tween::TimeSource::Unscaled : core::Tween::TimeSource::Scaled);
         tween->setTag(std::string(options.tag));
         tween->setOwner(owner);
@@ -143,7 +194,7 @@ std::shared_ptr<core::PropertyTween> TweensService::makeTween(const core::TypeDe
 // The tween is held while the call acts on it, since a tween that is cancelled may leave the manager inside the call.
 std::shared_ptr<core::Tween> TweensService::find(HaylenHandle tween) const {
     const auto found = started.find(tween);
-    const std::shared_ptr<core::Tween> playing = found != started.end() ? found->second.lock() : nullptr;
+    const std::shared_ptr<core::Tween> playing = found != started.end() ? found->second.tween.lock() : nullptr;
     if (!playing || !playing->isAlive()) {
         throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The tween {} ended or was never started.", tween));
     }
