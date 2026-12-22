@@ -18,7 +18,7 @@ from haylen.model.plugin_part import PluginPart
 
 @dataclass(frozen=True)
 class PluginManifest:
-    """The `plugin.json` of a plugin folder, read and checked once: the oldest version of the plugin contract it was written for, its identity, the platforms it supports, its parts, its native libraries, which Lua loads with `native.load` until the engine part takes their place, the plugins it depends on, the permissions it owns, its parameters and its typed contributions. The engine reads its version, its dependencies and the defaults of its parameters from the package."""
+    """The `plugin.json` of a plugin folder, read and checked once: the oldest version of the plugin contract it was written for, its identity, the platforms it supports, its parts, its native libraries, which Lua loads with `native.load`, the plugins it depends on, the permissions it owns, its parameters and its typed contributions. The engine reads its version, its dependencies and the defaults of its parameters from the package."""
 
     FILE = "plugin.json"
     # A placeholder of a parameter in a value of a contribution. Build settings such as `$(NAME)` and shell expansions such as `${BUILD_DIR%/Build/*}` are no placeholders.
@@ -89,6 +89,14 @@ class PluginManifest:
     def entry(self) -> str:
         """The entry of the plugin contract that the engine part of the plugin exports, `haylen_plugin_` and the id with underscores."""
         return "haylen_plugin_" + self.id.replace("-", "_")
+
+    def contract_problem(self, engine: int) -> str | None:
+        """The sentence that refuses the plugin when it was written for a newer version of the plugin contract than the one of the engine, with both versions, or nothing when the engine serves it."""
+        if self.contract <= engine:
+            return None
+        return (
+            f'The plugin "{self.id}" was written for version {self.contract} of the plugin contract, and this Haylen has version {engine}. Update Haylen, or take a version of the plugin for this one.'
+        )
 
     @property
     def origin(self) -> str:

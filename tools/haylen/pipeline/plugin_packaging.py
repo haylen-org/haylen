@@ -35,6 +35,9 @@ class PluginPackaging:
 
     def package(self, folder: Path, targets: tuple[str, ...], architectures: tuple[str, ...] | None, output: Path) -> PrebuiltEnginePart:
         manifest = PluginManifest.load(folder)
+        problem = manifest.contract_problem(ContractDescription.recorded_version(Repository.ENGINE / "contract"))
+        if problem is not None:
+            raise InvalidManifestError(problem, origin=manifest.origin)
         part = manifest.parts.get(PluginPart.ENGINE)
         if part is None or part.field("cmake") is None:
             raise InvalidManifestError(

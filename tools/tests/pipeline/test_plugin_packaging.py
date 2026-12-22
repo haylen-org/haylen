@@ -7,6 +7,7 @@ import pytest
 
 from haylen.contract.contract_description import ContractDescription
 from haylen.core.clock import Clock
+from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.errors.invalid_option_error import InvalidOptionError
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
@@ -94,3 +95,16 @@ class PluginPackagingTest:
             PluginPackagingTest.packaging(fixture, PluginPackagingTest.PrebuildBackend, monkeypatch).package(plugin, ("fake",), None, plugin / "out")
         with pytest.raises(InvalidOptionError, match=re.escape('The backend "fake" of "fake" builds no prebuilt engine parts.')):
             PluginPackagingTest.packaging(fixture, FakeBackend, monkeypatch).package(plugin, ("fake",), None, tmp_path / "out")
+
+    def test_refuses_a_plugin_written_for_a_newer_contract_and_names_both_versions(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+        fixture = ToolingFixture(tmp_path)
+        engine = ContractDescription.recorded_version(Repository.ENGINE / "contract")
+        plugin = PluginPackagingTest.plugin(fixture)
+        document = json.loads((plugin / "plugin.json").read_text(encoding="utf-8"))
+        document["contract"] = engine + 1
+        (plugin / "plugin.json").write_text(json.dumps(document), encoding="utf-8")
+
+        expected = f'The plugin "maps" was written for version {engine + 1} of the plugin contract, and this Haylen has version {engine}.'
+        with pytest.raises(InvalidManifestError, match=re.escape(expected)):
+            PluginPackagingTest.packaging(fixture, PluginPackagingTest.PrebuildBackend, monkeypatch).package(plugin, ("fake",), None, tmp_path / "out")
+        assert not (tmp_path / "out").exists()

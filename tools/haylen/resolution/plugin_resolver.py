@@ -49,10 +49,9 @@ class PluginResolver:
             if manifest.id != reference.id:
                 problems.append(f'The key "plugins.{reference.id}" names `{manifest.origin}`, whose id is "{manifest.id}". List the plugin under the id of its "{PluginManifest.FILE}".')
                 continue
-            if manifest.contract > self.contract:
-                problems.append(
-                    f'The plugin "{manifest.id}" was written for version {manifest.contract} of the plugin contract, and this Haylen has version {self.contract}. Update Haylen, or take a version of the plugin for this one.'
-                )
+            problem = manifest.contract_problem(self.contract)
+            if problem is not None:
+                problems.append(problem)
                 continue
             loaded[reference.id] = (reference, manifest)
 
