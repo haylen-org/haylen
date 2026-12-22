@@ -26,7 +26,7 @@ Waveform Waveform::measure(const Sound& sound, std::size_t columns) {
     const std::shared_ptr<const SoundData::Content> content = sound.getData()->getContent();
     Waveform waveform;
     waveform.columns.assign(columns, {.low = std::numeric_limits<float>::max(), .high = std::numeric_limits<float>::lowest()});
-    if (content->reader == nullptr) {
+    if (!content->openStream) {
         waveform.add(content->samples, content->channels, 0, content->frames);
         waveform.finish();
         return waveform;
@@ -38,13 +38,13 @@ Waveform Waveform::measure(const Sound& sound, std::size_t columns) {
     const std::span<float> whole = std::span(chunk).first(framesPerChunk * content->channels);
     std::uint64_t frames = content->frames;
     if (frames == 0) {
-        const std::unique_ptr<Decoder::Stream> counting = content->decoder->open(content->reader);
+        const std::unique_ptr<Decoder::Stream> counting = content->openStream();
         for (std::uint64_t read = counting->read(whole); read > 0; read = counting->read(whole)) {
             frames += read;
         }
     }
 
-    const std::unique_ptr<Decoder::Stream> stream = content->decoder->open(content->reader);
+    const std::unique_ptr<Decoder::Stream> stream = content->openStream();
     std::uint64_t first = 0;
     while (first < frames) {
         const std::uint64_t read = stream->read(whole);
