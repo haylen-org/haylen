@@ -346,6 +346,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/graphics/Gizmo3D.cpp
   src/3d/graphics/GltfMaterial3D.cpp
   src/3d/graphics/GltfMesh3D.cpp
+  src/3d/graphics/EnvironmentComponent3D.cpp
   src/3d/graphics/Lens3D.cpp
   src/3d/graphics/Impostor3D.cpp
   src/3d/graphics/MapTexture3D.cpp

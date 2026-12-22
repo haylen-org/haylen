@@ -27,7 +27,7 @@ class Environment3DBinding final {
   private:
     static int open(lua_State* L);
 
-    static constexpr std::array<std::string_view, 13> kFields{"sky", "color", "texture", "procedural", "intensity", "rotation", "ambient", "ambientColor", "groundColor", "ambientIntensity", "reflectionIntensity", "background", "resolution"};
+    static constexpr std::array<std::string_view, 14> kFields{"sky", "color", "texture", "faces", "procedural", "intensity", "rotation", "ambient", "ambientColor", "groundColor", "ambientIntensity", "reflectionIntensity", "background", "resolution"};
     static constexpr std::array<std::string_view, 6> kProceduralFields{"sunDirection", "sunRadius", "sunIntensity", "zenithColor", "horizonColor", "groundColor"};
     static constexpr std::array<std::string_view, 3> kBackgroundFields{"blur", "intensity", "rotation"};
 
@@ -41,6 +41,10 @@ class Environment3DBinding final {
     static int getTexture(lua_State* L);
     static int setTexture(lua_State* L);
 
+    // The six textures of a sky of faces, a list in the order +X, -X, +Y, -Y, +Z and -Z, which reads `nil` for an environment without them and takes them away when set to `nil`.
+    static int getFaces(lua_State* L);
+    static int setFaces(lua_State* L);
+
     // The procedural sky and the background read as tables, and a table sets them with the defaults for what it leaves out.
     static int getProcedural(lua_State* L);
     static int setProcedural(lua_State* L);
@@ -49,6 +53,7 @@ class Environment3DBinding final {
 
     static void pushProcedural(lua_State* L, const haylen::lighting3d::Environment3D::ProceduralSky& procedural);
     static void pushBackground(lua_State* L, const haylen::lighting3d::Environment3D::Background& background);
+    [[nodiscard]] static std::array<haylen::graphics::Texture, 6> readFaces(lua_State* L, int index);
     [[nodiscard]] static haylen::lighting3d::Environment3D::ProceduralSky readProcedural(lua_State* L, int index);
     [[nodiscard]] static haylen::lighting3d::Environment3D::Background readBackground(lua_State* L, int index);
 };

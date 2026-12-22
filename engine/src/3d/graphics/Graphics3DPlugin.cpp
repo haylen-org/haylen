@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 
+#include "3d/graphics/EnvironmentComponent3D.hpp"
 #include "3d/graphics/Materials3DService.hpp"
 #include "3d/graphics/MeshComponent3D.hpp"
 #include "3d/graphics/ModelInstancer3D.hpp"
@@ -105,9 +106,11 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     }
 
     mesh = std::make_shared<MeshComponent3D>(engine.getTypes(), animators);
+    environment = std::make_shared<EnvironmentComponent3D>(engine.getTypes(), mesh);
     meshPicks = renderer.addPickSource("mesh", *mesh, getLifetime());
     if (nodes::NodesPlugin* plugin = engine.findService<nodes::NodesPlugin>()) {
         plugin->getComponentTypes().add(mesh);
+        plugin->getComponentTypes().add(environment);
     }
 
     addModelType(engine);
@@ -234,6 +237,26 @@ void Graphics3DPlugin::setMesh(const nodes::Component& component, Mesh3D value, 
     }
 
     MeshComponent3D::setMesh(component, std::move(value), std::move(materials));
+}
+
+std::shared_ptr<const nodes::ComponentType> Graphics3DPlugin::getEnvironmentType() const noexcept {
+    return environment;
+}
+
+void Graphics3DPlugin::setEnvironment(const nodes::Component& component, std::optional<lighting3d::Environment3D> value) const {
+    checkEnvironmentComponent(component);
+    EnvironmentComponent3D::setEnvironment(component, std::move(value));
+}
+
+std::optional<lighting3d::Environment3D> Graphics3DPlugin::getEnvironment(const nodes::Component& component) const {
+    checkEnvironmentComponent(component);
+    return EnvironmentComponent3D::getEnvironment(component);
+}
+
+void Graphics3DPlugin::checkEnvironmentComponent(const nodes::Component& component) const {
+    if (component.getType() != environment) {
+        throw std::invalid_argument("An environment of a node needs a component of the type \"environment3d\".");
+    }
 }
 
 std::optional<nodes3d::Node3D> Graphics3DPlugin::findNode(const RenderWorld3D& world, MeshInstance3D instance) const {

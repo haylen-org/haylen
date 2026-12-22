@@ -15,7 +15,7 @@
 
 namespace haylen::graphics3d {
 
-// The bakes of the environments that the views of the renderer draw, on the GPU: the sky of each environment drawn into a cube of half floats with its mip levels, the reflection cube that filters it by the reflection of GGX at a roughness for each of its levels, and the irradiance of its ambient light as nine spherical harmonics. An ambient light of one color or of two halves of a sky has harmonics that the baker works out itself, and the harmonics of any other sky come back from the GPU through a read a few frames later, while the frame stays incomplete. An environment bakes again when its version changes, and one that no view drew for `kKeptFrames` frames lets its cubes go.
+// The bakes of the environments that the views of the renderer draw, on the GPU: the sky of each environment drawn into a cube of half floats with its mip levels, the reflection cube that filters it by the reflection of GGX at a roughness for each of its levels, and the irradiance of its ambient light as nine spherical harmonics. An ambient light of one color or of two halves of a sky has harmonics that the baker works out itself, and the harmonics of any other sky come back from the GPU through a read a few frames later, while the frame stays incomplete. The cubes and the harmonics hold the sky without its rotation, which the views apply as they read them, so turning a sky bakes nothing. An environment bakes again when its sky or its ambient light changes, and one that no view drew for `kKeptFrames` frames lets its cubes go.
 class EnvironmentBaker3D final {
   public:
     // What the lit surfaces of a view read of a baked environment: its reflection cube with the count of its mip levels, its reflection intensity, whether it gives ambient light, and the nine spherical harmonics of the illuminance of its ambient light in linear light times its ambient intensity, whose fourth numbers are 0.
@@ -49,6 +49,9 @@ class EnvironmentBaker3D final {
     // Lets go of the cubes of the environments that no view asked for in the last `kKeptFrames` frames.
     void endFrame(std::uint64_t frame);
 
+    // The harmonics of the illuminance of a bake for its sky turned around the up axis by an angle in radians, as the views of a turned sky read them, since the cubes and the harmonics of a bake hold the sky without its rotation.
+    [[nodiscard]] static std::array<std::array<float, 4>, 9> turnIrradiance(const std::array<std::array<float, 4>, 9>& irradiance, float rotation) noexcept;
+
   private:
     // An environment with what its cubes and harmonics hold: the options of its last bake, the frame that last asked for it, the sides and levels of its cubes, what the next `bake` draws again, the count of the reads of its harmonics, which tells a read that a later one replaced, and its harmonics of illuminance without its ambient intensity.
     struct Entry {
@@ -76,7 +79,6 @@ class EnvironmentBaker3D final {
 
     struct FaceBlock {
         std::array<float, 4> settings{};
-        std::array<float, 4> turn{};
     };
 
     struct AnalyticBlock {
@@ -107,6 +109,9 @@ class EnvironmentBaker3D final {
     static constexpr int kFaceBlock = 0;
     static constexpr int kProgramBlock = 2;
 
+    // The scales of the harmonics of second order in the order xy, yz, 3z^2 - 1, xz and x^2 - y^2.
+    static constexpr std::array<float, 5> kSecondOrder{1.092548F, 1.092548F, 0.315392F, 1.092548F, 0.546274F};
+
     // The scale of each band of the spherical harmonics of radiance that gives the harmonics of the illuminance that the radiance gives a surface: pi, 2 pi / 3 and pi / 4.
     static constexpr std::array<float, 9> kIrradianceBands{3.14159265F, 2.09439510F, 2.09439510F, 2.09439510F, 0.78539816F, 0.78539816F, 0.78539816F, 0.78539816F, 0.78539816F};
 
@@ -127,7 +132,7 @@ class EnvironmentBaker3D final {
     void applyAnalyticBindings(const lighting3d::Environment3D::Options& options) const;
     [[nodiscard]] gpu::Device::Pipeline getPipeline(std::string_view program, std::uint64_t key);
     void beginFace(gpu::Device::Image image, int level, int face, int side);
-    [[nodiscard]] FaceBlock makeFaceBlock(int face, int side, float rotation) const noexcept;
+    [[nodiscard]] static FaceBlock makeFaceBlock(int face, int side) noexcept;
 
     // Sets the irradiance of an entry whose ambient light the baker works out itself and tells whether it did.
     [[nodiscard]] static bool workOutIrradiance(Entry& entry);

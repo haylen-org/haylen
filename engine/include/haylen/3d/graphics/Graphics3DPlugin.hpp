@@ -13,6 +13,7 @@
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
+#include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeProperties3D.hpp"
 #include "haylen/core/Connection.hpp"
@@ -20,8 +21,9 @@
 #include "haylen/core/PluginDefinition.hpp"
 
 namespace haylen::graphics3d {
+class EnvironmentComponent3D;
 class MeshComponent3D;
-}
+} // namespace haylen::graphics3d
 
 namespace haylen::nodes {
 class Component;
@@ -40,7 +42,7 @@ class Passes3DService;
 class PostEffects3DService;
 class ToneMappings3DService;
 
-// Owns the 3D renderer of the engine and the shader packages of 3D that the app declares the features of in the `graphics3d` section of `haylen.json`, which it reads before any Lua runs with the camera that the cameras of the app start from, and provides the renderer as the source-only service `haylen.graphics3d.Renderer3D`, which C++ code and plugins find with `engine.getService<graphics3d::Renderer3D>()`, adds it to the frame composer as a source of the frame, so the views of 3D take their places among the canvases of 2D, offers the scene transitions of 3D to the scene manager by their names, and provides `haylen.graphics3d.Materials3D`, `haylen.graphics3d.Passes3D`, `haylen.graphics3d.PostEffects3D` and `haylen.graphics3d.ToneMappings3D`, through which plugins of every language add materials, passes, effects of the post chain and tone mappings to the renderer. It keeps the render world of each `nodes::World` that asks for one, registers the `mesh3d` component type of 3D nodes, whose instances show in the render world of the world of their tree, and loads the glTF files of the package as the asset type `model3d`, whose models it places in trees of 3D nodes.
+// Owns the 3D renderer of the engine and the shader packages of 3D that the app declares the features of in the `graphics3d` section of `haylen.json`, which it reads before any Lua runs with the camera that the cameras of the app start from, and provides the renderer as the source-only service `haylen.graphics3d.Renderer3D`, which C++ code and plugins find with `engine.getService<graphics3d::Renderer3D>()`, adds it to the frame composer as a source of the frame, so the views of 3D take their places among the canvases of 2D, offers the scene transitions of 3D to the scene manager by their names, and provides `haylen.graphics3d.Materials3D`, `haylen.graphics3d.Passes3D`, `haylen.graphics3d.PostEffects3D` and `haylen.graphics3d.ToneMappings3D`, through which plugins of every language add materials, passes, effects of the post chain and tone mappings to the renderer. It keeps the render world of each `nodes::World` that asks for one, registers the `mesh3d` component type of 3D nodes, whose instances show in the render world of the world of their tree, and the `environment3d` component type, whose environment surrounds that render world, and loads the glTF files of the package as the asset type `model3d`, whose models it places in trees of 3D nodes.
 class Graphics3DPlugin final : public core::Plugin {
   public:
     static constexpr std::string_view kService = "haylen.graphics3d.Graphics3D";
@@ -95,6 +97,11 @@ class Graphics3DPlugin final : public core::Plugin {
     [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getMeshType() const noexcept;
     void setMesh(const nodes::Component& component, Mesh3D mesh, std::vector<Material3D> materials) const;
 
+    // The `environment3d` component type, and the environment that a component of it gives the render world of its tree, or none. Throws `std::invalid_argument` for a component of another type, and as `nodes::Component` does once its node is gone.
+    [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getEnvironmentType() const noexcept;
+    void setEnvironment(const nodes::Component& component, std::optional<lighting3d::Environment3D> environment) const;
+    [[nodiscard]] std::optional<lighting3d::Environment3D> getEnvironment(const nodes::Component& component) const;
+
     // Places a model in a tree under a root node of the properties, a child of the parent or a root of the tree for an invalid parent, named after the file of the model when the properties name nothing, as `ModelInstancer3D` describes, and returns the root. Every instance shares the meshes, materials and clips of the model. Throws `std::logic_error` for a model with a skeleton or animations when the app leaves out the plugin `haylen.animation3d`, and as `nodes3d::NodeTree3D::add` does, leaving the tree as it was.
     nodes3d::Node3D instantiate(const Model3D& model, nodes3d::NodeTree3D& tree, const nodes3d::Node3D& parent, nodes3d::NodeProperties3D properties) const;
 
@@ -106,6 +113,7 @@ class Graphics3DPlugin final : public core::Plugin {
 
   private:
     void addModelType(core::Engine& engine);
+    void checkEnvironmentComponent(const nodes::Component& component) const;
 
     // A view that adapts its exposure keeps moving it, a capture draws over several frames and a view waits for the shader packages of 3D to read, so an app that redraws on change keeps drawing while one does.
     [[nodiscard]] bool isMoving() const;
@@ -119,6 +127,7 @@ class Graphics3DPlugin final : public core::Plugin {
     std::unique_ptr<ToneMappings3DService> toneMappingsService;
     std::vector<core::Connection> transitions;
     std::shared_ptr<MeshComponent3D> mesh;
+    std::shared_ptr<EnvironmentComponent3D> environment;
     std::shared_ptr<const nodes::ComponentType> animators;
     std::shared_ptr<const nodes::ComponentType> boneAttachments;
     core::Connection meshPicks;

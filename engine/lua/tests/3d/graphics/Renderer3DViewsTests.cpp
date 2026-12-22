@@ -114,4 +114,24 @@ TEST_F(Renderer3DViewsTest, CapturesAPanoramaInItsLayout) {
     EXPECT_NE(lua("graphics3d.capturePanoramaAsync(world, camera, {quality = 1})").find("Unknown option \"quality\"."), std::string::npos);
 }
 
+// A sky draws the faces of a cube in the next frame and resolves with the environment that holds them as a sky of faces, while its options take their checks.
+TEST_F(Renderer3DViewsTest, CapturesASkyIntoAnEnvironment) {
+    // clang-format off
+    fixture.runLua(R"(
+        async = require('async')
+        lighting3d = require('haylen.lighting3d')
+        garage = lighting3d.newEnvironment({sky = 'studio'})
+        async.spawn(function()
+            local captured = graphics3d.captureSkyAsync(world, camera, garage, {resolution = 4}):await()
+            done = string.format('%s %s %d %dx%d', tostring(captured == garage), captured.sky, #captured.faces, captured.faces[1].width, captured.faces[6].height)
+        end)
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([this] { return lua("return done") != "nil" || fixture.engine().getError() != nullptr; }, std::chrono::seconds(60)));
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+    EXPECT_EQ(lua("return done"), "true faces 6 4x4");
+    EXPECT_NE(lua("graphics3d.captureSkyAsync(world, camera, garage, {resolution = 0})").find("The resolution of a captured sky must be from 1 to 2048 pixels."), std::string::npos);
+    EXPECT_NE(lua("graphics3d.captureSkyAsync(world, camera, garage, {size = 4})").find("Unknown option \"size\"."), std::string::npos);
+}
+
 } // namespace haylen::lua::graphics3d

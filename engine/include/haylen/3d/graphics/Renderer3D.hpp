@@ -92,8 +92,8 @@ class Renderer3D final : public graphics::FrameSource {
     // The most occluders of its world that one view tests its instances against, those that cover the most of its sight.
     static constexpr std::size_t kMaxViewOccluders = 8;
 
-    // The header of the lights of one view that its programs read, which the GPU takes again only in a frame that changes it: the camera, the counts, the depth, the distance of a fragment of logarithmic depth, the settings of the clusters, the shares of the light of the screen, the settings of the environment and the nine spherical harmonics of its ambient light in eighteen rows of four numbers.
-    static constexpr std::size_t kLightsBlockSize = 18 * 16;
+    // The header of the lights of one view that its programs read, which the GPU takes again only in a frame that changes it: the camera, the counts, the depth, the distance of a fragment of logarithmic depth, the settings of the clusters, the shares of the light of the screen, the settings and the turn of the environment and the nine spherical harmonics of its ambient light in nineteen rows of four numbers.
+    static constexpr std::size_t kLightsBlockSize = 19 * 16;
 
     // The record of each light that the view takes, four rows of four numbers, which the GPU takes again with the header.
     static constexpr std::size_t kLightRecordSize = 4 * 16;
@@ -186,6 +186,16 @@ class Renderer3D final : public graphics::FrameSource {
     // The pixels that each view of a panorama draws past its part, and the count of the slices of each eye of a stereo panorama around the horizon.
     static constexpr int kPanoramaMargin = 32;
     static constexpr int kPanoramaSlices = 24;
+
+    // The side in pixels of each face of a sky that `captureSky` draws.
+    struct SkyOptions {
+        int resolution = 256;
+    };
+
+    using SkyCallback = std::function<void(const std::string& error)>;
+
+    // Draws the world in the six directions of its axes around the position of the camera into six images of linear light in the next frame, which become the faces of the sky of the environment, and calls `done` on the frame thread with an empty sentence once the environment holds them, or with the sentence that says why it could not. Each face is a view of a right angle with the settings of the camera, without its turn, its exposure, its automatic exposure, its post chain with the tone mapping, its effects of the screen, its antialiasing, its stereo, its viewport and its scissor, so the faces hold the light of the world as the views that read the environment take it, such as the surroundings that a shiny object reflects where it stands. The environment becomes a sky of faces with its other options as they were and bakes the faces as it bakes every sky. Throws `std::invalid_argument` without a world, for a resolution outside 1 to `lighting3d::Environment3D::kMaxResolution`, a camera with an oblique plane or a background image, on a device that draws no 3D views into images of half floats, and for every camera that `render` refuses.
+    void captureSky(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera, lighting3d::Environment3D environment, const SkyOptions& options, SkyCallback done, core::Lifetime owner = {});
 
     // Draws the next frame of the capture that runs, which the 3D plugin calls once in every frame after the app drew, and whether a capture waits or runs, which keeps an app that redraws on change drawing.
     void drawCaptures();

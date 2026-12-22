@@ -43,9 +43,10 @@ Every property reads and writes, and a write takes the checks of `lighting3d.new
 
 | Property | Type | Default | Description |
 | --- | --- | --- | --- |
-| `sky` | string | `'color'` | `'color'`, `'panorama'`, `'cube'`, `'procedural'`, `'studio'` or `'debug'`, the source of the sky, as the [guide](../3d/lighting.md#skies) explains. |
+| `sky` | string | `'color'` | `'color'`, `'panorama'`, `'cube'`, `'faces'`, `'procedural'`, `'studio'` or `'debug'`, the source of the sky, as the [guide](../3d/lighting.md#skies) explains. |
 | `color` | `Color` | `'#8C9AA8'` | The sRGB color of a `'color'` sky. |
 | `texture` | `Texture` or `nil` | `nil` | The flat panorama of a `'panorama'` sky, twice as wide as it is tall, or the cube of a `'cube'` sky. |
+| `faces` | list of six `Texture` or `nil` | `nil` | The six square flat textures of one size of a `'faces'` sky, in the order +X, -X, +Y, -Y, +Z and -Z, each what a camera at the middle of the cube sees along the axis of its face with a field of view of 90 degrees, such as the faces that [`graphics3d.captureSkyAsync`](graphics3d.md#graphics3dcaptureskyasyncworld-camera-environment-options) draws. `nil` takes them away. |
 | `procedural` | table | the defaults of its keys | The procedural sky, which reads and writes as one table: `sunDirection`, a `Vec3` of the way the light of the sun travels, `(-0.3, -0.6, -0.74)` by default, `sunRadius`, the angular radius of the sun in radians, `0.0047` by default, `sunIntensity`, the light of the sun, `64` by default, and the sRGB colors `zenithColor`, `'#3A6FB4'`, `horizonColor`, `'#C9DCEB'`, and `groundColor`, `'#5A5148'`. A table takes the defaults for what it leaves out, and `nil` takes them all back. |
 | `intensity` | number | `1` | The factor of the light of the sky, 0 or more. |
 | `rotation` | number | `0` | The turn of the sky around the up axis in radians. |
@@ -64,6 +65,9 @@ Every property reads and writes, and a write takes the checks of `lighting3d.new
 | `Unknown option "<key>".` | Raised by `lighting3d.newEnvironment` and by the tables of `procedural` and `background`. |
 | `An environment with a panorama sky needs a flat texture of the panorama, twice as wide as it is tall.` | Raised for a `'panorama'` sky without a flat `texture`. |
 | `An environment with a cube sky needs a cube texture of six faces.` | Raised for a `'cube'` sky without a cube `texture`. |
+| `An environment with a sky of faces needs six square flat textures of one size, the faces +X, -X, +Y, -Y, +Z and -Z.` | Raised for a `'faces'` sky whose `faces` are missing, not square and flat, or of different sizes. |
+| `The faces of an environment need a list of six textures, the faces +X, -X, +Y, -Y, +Z and -Z.` | Raised for `faces` that are not a list of six textures. |
+| `The texture of the sky of an environment must hold linear light or colors of sRGB, not colors of Display P3.` | Raised for a `texture` or `faces` of a sky in the colors of Display P3. |
 | `The <option> of an environment must be a finite number of at least 0.` | Raised for an `intensity`, `ambientIntensity`, `reflectionIntensity`, background `intensity` or `sunIntensity` below 0 or not finite. |
 | `The rotations of an environment must be finite numbers of radians.` | Raised for a `rotation` of the sky or of the background that is not finite. |
 | `The blur of the background of an environment must be a number from 0, sharp, to 1, as blurred as the roughest reflection.` | Raised for a background `blur` outside its range. |

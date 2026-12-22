@@ -50,6 +50,20 @@ std::uint32_t Environment3D::getVersion() const noexcept {
     return state->version;
 }
 
+// The faces need one size, so the bake reads each at the same scale.
+void Environment3D::checkFaces(const std::array<graphics::Texture, 6>& faces) {
+    const int side = faces[0].isValid() ? faces[0].getWidth() : 0;
+    for (const graphics::Texture& face : faces) {
+        if (!face.isValid() || face.getType() != gpu::Device::TextureType::Flat || face.getWidth() != side || face.getHeight() != side) {
+            throw std::invalid_argument("An environment with a sky of faces needs six square flat textures of one size, the faces +X, -X, +Y, -Y, +Z and -Z.");
+        }
+
+        if (face.getColorSpace() == graphics::Texture::ColorSpace::DisplayP3) {
+            throw std::invalid_argument("The texture of the sky of an environment must hold linear light or colors of sRGB, not colors of Display P3.");
+        }
+    }
+}
+
 void Environment3D::check(const Options& options) {
     const graphics::Texture& texture = options.texture;
     if (options.sky == Sky::Panorama && (!texture.isValid() || texture.getType() != gpu::Device::TextureType::Flat)) {
@@ -58,6 +72,15 @@ void Environment3D::check(const Options& options) {
 
     if (options.sky == Sky::Cube && (!texture.isValid() || texture.getType() != gpu::Device::TextureType::Cube)) {
         throw std::invalid_argument("An environment with a cube sky needs a cube texture of six faces.");
+    }
+
+    if (options.sky == Sky::Faces) {
+        checkFaces(options.faces);
+    }
+
+    const bool readsTexture = options.sky == Sky::Panorama || options.sky == Sky::Cube;
+    if (readsTexture && texture.getColorSpace() == graphics::Texture::ColorSpace::DisplayP3) {
+        throw std::invalid_argument("The texture of the sky of an environment must hold linear light or colors of sRGB, not colors of Display P3.");
     }
 
     const std::array<std::pair<float, std::string_view>, 5> intensities{{{options.intensity, "intensity"}, {options.ambientIntensity, "ambient intensity"}, {options.reflectionIntensity, "reflection intensity"}, {options.background.intensity, "background intensity"}, {options.procedural.sunIntensity, "sun intensity"}}};

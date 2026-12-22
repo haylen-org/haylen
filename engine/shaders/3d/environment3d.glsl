@@ -1,11 +1,10 @@
-// The programs that bake the environment of 3D views, each drawing one face of a cube at one mip level through a triangle that covers it: `environment3d_analytic` draws the sky of one color, of a procedural sun over a ground, of a studio or of the debug faces, `environment3d_panorama` resamples a panorama around the whole sphere, `environment3d_cube` resamples a cube, `environment3d_filter` filters the sky by the reflection of GGX at the roughness of a mip level, and `environment3d_harmonics` writes the nine spherical harmonics of the light of the sky, one to a pixel. Every sky turns around the up axis by its rotation and scales its light by its intensity.
+// The programs that bake the environment of 3D views, each drawing one face of a cube at one mip level through a triangle that covers it: `environment3d_analytic` draws the sky of one color, of a procedural sun over a ground, of a studio or of the debug faces, `environment3d_panorama` resamples a panorama around the whole sphere, `environment3d_cube` resamples a cube, `environment3d_faces` resamples the image of a face that a camera at the middle of the cube sees, `environment3d_filter` filters the sky by the reflection of GGX at the roughness of a mip level, and `environment3d_harmonics` writes the nine spherical harmonics of the light of the sky, one to a pixel. Every sky scales its light by its intensity, and the views turn the cubes by the rotation of the sky as they read them, so a turn bakes nothing.
 @include haylen/screen.glsl
 
 @block environment3d_face
-// The face that the pass draws, in the order +X, -X, +Y, -Y, +Z and -Z, the side of the face in pixels, and the cosine and the sine of the turn of the sky around the up axis.
+// The face that the pass draws, in the order +X, -X, +Y, -Y, +Z and -Z, and the side of the face in pixels.
 layout(binding=0) uniform environment3d_face_params {
     vec4 face_settings;
-    vec4 face_turn;
 };
 
 const float kPi = 3.14159265358979;
@@ -31,11 +30,6 @@ vec3 face_direction(int face, vec2 pixel, float side) {
         return normalize(vec3(u, -v, 1.0));
     }
     return normalize(vec3(-u, -v, -1.0));
-}
-
-// The direction of the sky that a direction of the world looks along, turned back by the rotation of the sky around the up axis.
-vec3 sky_direction(vec3 direction) {
-    return vec3(face_turn.x * direction.x + face_turn.y * direction.z, direction.y, -face_turn.y * direction.x + face_turn.x * direction.z);
 }
 @end
 
@@ -104,7 +98,7 @@ vec3 debug_sky(vec3 direction) {
 }
 
 void main() {
-    vec3 direction = sky_direction(face_direction(int(face_settings.x), gl_FragCoord.xy, face_settings.y));
+    vec3 direction = face_direction(int(face_settings.x), gl_FragCoord.xy, face_settings.y);
     int kind = int(sky_settings.x + 0.5);
     vec3 light = sky_color.rgb;
     if (kind == 1) {
@@ -130,7 +124,7 @@ layout(binding=0) uniform sampler panorama_sampler;
 out vec4 frag_light;
 
 void main() {
-    vec3 direction = sky_direction(face_direction(int(face_settings.x), gl_FragCoord.xy, face_settings.y));
+    vec3 direction = face_direction(int(face_settings.x), gl_FragCoord.xy, face_settings.y);
     // The panorama runs around the up axis from -z across its width and from straight up to straight down along its height.
     vec2 place = vec2(atan(direction.x, -direction.z) / (2.0 * kPi) + 0.5, acos(clamp(direction.y, -1.0, 1.0)) / kPi);
     vec3 light = textureLod(sampler2D(panorama, panorama_sampler), place, 0.0).rgb;
@@ -152,8 +146,29 @@ layout(binding=0) uniform sampler cube_sampler;
 out vec4 frag_light;
 
 void main() {
-    vec3 direction = sky_direction(face_direction(int(face_settings.x), gl_FragCoord.xy, face_settings.y));
+    vec3 direction = face_direction(int(face_settings.x), gl_FragCoord.xy, face_settings.y);
     vec3 light = textureLod(samplerCube(cube, cube_sampler), direction, 0.0).rgb;
+    if (source_settings.y > 0.5) {
+        light = mix(light / 12.92, pow((light + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), light));
+    }
+    frag_light = vec4(light * source_settings.x, 1.0);
+}
+@end
+
+@fs environment3d_faces_fs
+@include_block environment3d_face
+layout(binding=2) uniform environment3d_source_params {
+    vec4 source_settings;
+};
+layout(binding=0) uniform texture2D face_image;
+layout(binding=0) uniform sampler face_sampler;
+
+out vec4 frag_light;
+
+// The image of the camera that looks along the axis of the face has its right where the face of the cube has its left, since the faces of a cube run the other way around, so the image reads mirrored across its width with its rows from the top as the face.
+void main() {
+    vec2 place = vec2(1.0 - gl_FragCoord.x / face_settings.y, gl_FragCoord.y / face_settings.y);
+    vec3 light = textureLod(sampler2D(face_image, face_sampler), place, 0.0).rgb;
     if (source_settings.y > 0.5) {
         light = mix(light / 12.92, pow((light + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), light));
     }
@@ -310,5 +325,6 @@ void main() {
 @program environment3d_analytic screen_vs environment3d_analytic_fs
 @program environment3d_panorama screen_vs environment3d_panorama_fs
 @program environment3d_cube screen_vs environment3d_cube_fs
+@program environment3d_faces screen_vs environment3d_faces_fs
 @program environment3d_filter screen_vs environment3d_filter_fs
 @program environment3d_harmonics screen_vs environment3d_harmonics_fs

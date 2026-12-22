@@ -39,6 +39,8 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.newImpostorMesh()`](#graphics3dnewimpostormesh) | A new mesh on the GPU | [Surface shaders](#surface-shaders) |
 | [`graphics3d.renderWorld(world)`](#graphics3drenderworldworld) | The render world of a world | [RenderWorld3D](#renderworld3d) |
 | [`graphics3d.setMesh(component, mesh, materials)`](#graphics3dsetmeshcomponent-mesh-materials) | Nothing | [The mesh component](#the-mesh-component) |
+| [`graphics3d.setEnvironment(component, environment)`](#graphics3dsetenvironmentcomponent-environment) | Nothing | [The environment component](#the-environment-component) |
+| [`graphics3d.environment(component)`](#graphics3denvironmentcomponent) | An [`Environment3D`](lighting3d.md#environment3d) or `nil` | [The environment component](#the-environment-component) |
 | [`graphics3d.render(world, camera, options)`](#graphics3drenderworld-camera-options) | Nothing | [Views](#views) |
 | [`graphics3d.renderGroup(world, group, subcameras, options)`](#graphics3drendergroupworld-group-subcameras-options) | Nothing | [Views](#views) |
 | [`graphics3d.renderSession(world, session, camera, options)`](#graphics3drendersessionworld-session-camera-options) | Nothing | [Views](#views) |
@@ -52,6 +54,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.maxViewLights()`](#graphics3dmaxviewlights) | A whole number | [Views](#views) |
 | [`graphics3d.captureAsync(world, camera, options)`](#graphics3dcaptureasyncworld-camera-options) | A promise of a table | [Views](#views) |
 | [`graphics3d.capturePanoramaAsync(world, camera, options)`](#graphics3dcapturepanoramaasyncworld-camera-options) | A promise of a table | [Views](#views) |
+| [`graphics3d.captureSkyAsync(world, camera, environment, options)`](#graphics3dcaptureskyasyncworld-camera-environment-options) | A promise of the `Environment3D` | [Views](#views) |
 | [`graphics3d.newAnchor(camera, target, options)`](#graphics3dnewanchorcamera-target-options) | A new anchor | [Anchor3D](#anchor3d) |
 | [`graphics3d.newGizmo(options)`](#graphics3dnewgizmooptions) | A new transform gizmo | [Gizmo3D](#gizmo3d) |
 | [`graphics3d.newViewGizmo(options)`](#graphics3dnewviewgizmooptions) | A new view gizmo | [ViewGizmo3D](#viewgizmo3d) |
@@ -449,6 +452,25 @@ The properties of the `mesh3d` component, which `node:addComponent('mesh3d', opt
 | `visible` | boolean | `true` | Whether the instance shows while its node is visible. |
 | `lodBias` | number | `1` | How early the instance takes its finer levels of detail. |
 
+### The environment component
+
+The `environment3d` component of a [3D node](nodes.md#component) gives the render world of the [world](nodes.md#world) of its tree the [`Environment3D`](lighting3d.md#environment3d) that `setEnvironment` gave it, while its node is on, as the [lighting guide](../3d/lighting.md#environments-on-nodes) explains. The first component of a tree whose node is on and that holds an environment wins, and the turn of its node around the up axis becomes the `environmentRotation` of the world, so the sky turns with its node without a bake. Once no component is on, the world has no environment again. The component has no properties of its own, and a clone of its node holds the same environment.
+
+```lua
+local sky = lighting3d.newEnvironment({sky = 'procedural'})
+local tree = nodes3d.tree(scene.world(self))
+local holder = tree:add({name = 'sky'})
+graphics3d.setEnvironment(holder:addComponent('environment3d'), sky)
+```
+
+#### graphics3d.setEnvironment(component, environment)
+
+Gives a [`Component`](nodes.md#component) of the type `environment3d` the [`Environment3D`](lighting3d.md#environment3d) `environment`, or none for `nil`, which reaches its world in the next frame. A component of another type raises `An environment of a node needs a component of the type "environment3d".`.
+
+#### graphics3d.environment(component)
+
+Returns the [`Environment3D`](lighting3d.md#environment3d) of a [`Component`](nodes.md#component) of the type `environment3d`, or `nil` when it has none. A component of another type raises `An environment of a node needs a component of the type "environment3d".`.
+
 ### Surface shaders
 
 A surface shader gives a material its own look, as the [surface shaders guide](../3d/surfaces.md) explains. The engine brings surfaces for water, foliage, impostors, terrains, particles and trails, and these functions write their uniforms from the types of the engine.
@@ -649,7 +671,7 @@ print(graphics3d.defaultSamples())
 
 #### graphics3d.capturing()
 
-Returns `true` while a capture of [`graphics3d.captureAsync`](#graphics3dcaptureasyncworld-camera-options) or [`graphics3d.capturePanoramaAsync`](#graphics3dcapturepanoramaasyncworld-camera-options) waits or runs, which keeps an app whose `window.redraw` is `onChange` drawing.
+Returns `true` while a capture of [`graphics3d.captureAsync`](#graphics3dcaptureasyncworld-camera-options) , [`graphics3d.capturePanoramaAsync`](#graphics3dcapturepanoramaasyncworld-camera-options) or [`graphics3d.captureSkyAsync`](#graphics3dcaptureskyasyncworld-camera-environment-options) waits or runs, which keeps an app whose `window.redraw` is `onChange` drawing.
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
@@ -753,6 +775,35 @@ local storage = require('haylen.storage')
 async.spawn(function()
     local photo = graphics3d.capturePanoramaAsync(world, camera, {size = 2048}):await()
     storage.writeTextAsync('photos/room.png', photo.image:encodePngAsync():await()):await()
+end)
+```
+
+#### graphics3d.captureSkyAsync(world, camera, environment, options)
+
+Draws the `RenderWorld3D` in the next frame from the position of the `Camera3D`, once along each axis of the world with a field of view of 90 degrees, into six images of linear light in half floats, which become the `faces` of the `Environment3D` as a `'faces'` sky with its other properties as they were, and returns a promise of the environment once it holds them, as the [lighting guide](../3d/lighting.md#skies-captured-from-the-scene) explains. The views keep the settings of the camera and leave out its turn, its `exposure`, its `physical` settings, its `autoExposure`, its `post` chain with the tone mapping, its `effects`, its `antialiasing`, its `stereo`, its `viewport` and its `scissor`. Its owner or its cancellation stops it when they end first, and its promise then rejects with the code `cancelled` and the message `The call "graphics3d.captureSkyAsync" was cancelled.`.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `resolution` | integer | `256` | The side in pixels of each face, from 1 to 2048. |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
+
+A world that is no `RenderWorld3D`, a camera that is no `Camera3D` or an environment that is no `Environment3D` raises an argument error, an unknown option raises `Unknown option "<key>".`, and a camera whose fields cannot draw raises the sentence that `graphics3d.render` raises. These raise their sentences:
+
+- `A capture of a sky needs a render world to draw.`
+- `The resolution of a captured sky must be from 1 to 2048 pixels.`
+- `A sky looks in every direction, so the camera that captures it takes no oblique plane.`
+- `A sky looks in every direction, so the camera that captures it clears to a color instead of a background image, which fits one view.`
+
+```lua
+local async = require('async')
+local graphics3d = require('haylen.graphics3d')
+local lighting3d = require('haylen.lighting3d')
+local m = require('haylen.math')
+
+async.spawn(function()
+    local probe = graphics3d.newCamera({position = m.vec3(0, 1.2, 0)})
+    car.camera.environment = graphics3d.captureSkyAsync(world, probe, lighting3d.newEnvironment(), {resolution = 128}):await()
 end)
 ```
 
@@ -1989,6 +2040,7 @@ What the 3D renderer draws: mesh instances placed in the world in meters and the
 | `time` | number | `0` | The time of the world in seconds, which surface shaders read to move grass, waves and particles, and which every frame that draws the world moves by the time of the frame times `timeScale`, as the [surface shaders guide](../3d/surfaces.md#the-time-of-a-world) explains. A time that is not finite raises `The time of a render world must be a finite number of seconds.` |
 | `timeScale` | number | `1` | How fast the time of the world moves, 0 to hold it still. A scale below 0 or not finite raises `The time scale of a render world must be a finite number of 0 or more.` |
 | `environment` | [`Environment3D`](lighting3d.md#environment3d) or `nil` | `nil` | The sky around the world, which gives its surfaces their ambient light and reflections and the views that clear to `'environment'` their background, unless a camera has an environment of its own, as the [lighting guide](../3d/lighting.md) explains. |
+| `environmentRotation` | number | `0` | A turn in radians around the up axis that adds to the `rotation` of the environment of the world, so worlds that share an environment turn it apart, which an [`environment3d` component](#the-environment-component) sets from the turn of its node. A number that is not finite raises `The environment rotation of a render world must be a finite number of radians.` |
 
 ### graphics3d.renderWorld(world)
 
@@ -3485,6 +3537,7 @@ camera.effects = {'ambientOcclusion', 'wideBounce'}
 | `The texture "<name>" of the shader "<shader>" takes a texture of the kind "<kind>", not one of "<kind>".` | Raised by `material:set`, as its section explains. |
 | `The time of a render world must be a finite number of seconds.` | Raised by [RenderWorld3D](#renderworld3d), as its section explains. |
 | `The time scale of a render world must be a finite number of 0 or more.` | Raised by [RenderWorld3D](#renderworld3d), as its section explains. |
+| `The environment rotation of a render world must be a finite number of radians.` | Raised by [RenderWorld3D](#renderworld3d), as its section explains. |
 | `A mesh instance needs a mesh.` | Raised by `world:add`, as its section explains. |
 | `A mesh instance needs at least one material.` | Raised by `world:add`, as its section explains. |
 | `The item <item> of "materials" is not a material. Make materials with "graphics3d.newMaterial".` | Raised by `world:add`, as its section explains. |
@@ -3512,6 +3565,7 @@ camera.effects = {'ambientOcclusion', 'wideBounce'}
 | `The occluder is not in this render world, since it was removed or belongs to another world.` | Raised by `world:removeOccluder`, as its section explains. |
 | `This occluder belongs to another render world.` | Raised by `world:removeOccluder`, as its section explains. |
 | `A mesh of a node needs a component of the type "mesh3d".` | Raised by `graphics3d.setMesh`, as its section explains. |
+| `An environment of a node needs a component of the type "environment3d".` | Raised by `graphics3d.setEnvironment` and `graphics3d.environment`, as their sections explain. |
 | `A mesh component needs at least one material, and every material must be valid.` | Raised by `graphics3d.setMesh`, as its section explains. |
 | `The model "<file>" has a skeleton or animations, which play through an animator of the plugin "haylen.animation3d". Keep that plugin in the "engine" section of "haylen.json".` | Raised by [Model3D](#model3d), as its section explains. |
 | `The texture <index> that the material <index> of the glTF file "<file>" reads names no image that Haylen reads. Give the texture a PNG, JPEG or WebP image in the tool that made the file.` | Raised by a load of a [Model3D](#model3d) whose texture names no image. |

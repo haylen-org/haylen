@@ -21,6 +21,7 @@
 #include "haylen/3d/graphics/PlanarCamera3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
+#include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/SceneManager.hpp"
@@ -41,7 +42,7 @@
 
 namespace haylen::graphics3d {
 
-// Draws the views of a frame on the null device: group cameras that share one preparation of the world, render targets that keep the depth of their views, mirrors whose material reads their own target, and panoramas.
+// Draws the views of a frame on the null device: group cameras that share one preparation of the world, render targets that keep the depth of their views, mirrors whose material reads their own target, panoramas and skies captured from the world.
 class Renderer3DViewsTest : public ::testing::Test {
   protected:
     void SetUp() override {
@@ -430,6 +431,45 @@ TEST_F(Renderer3DViewsTest, RefusesPanoramasItCannotDraw) {
     EXPECT_EQ(refusal([&] { getRenderer().capturePanorama(world, group, {.layout = Renderer3D::PanoramaLayout::Cube, .size = 4096}, ignore); }), "The size of a panorama must be from 1 to 2730 pixels, so its image stays within 16384 pixels on a side.");
     EXPECT_EQ(refusal([&] { getRenderer().capturePanorama(world, cut, {}, ignore); }), "A panorama looks in every direction, so its camera takes no oblique plane.");
     EXPECT_EQ(refusal([&] { getRenderer().capturePanorama(world, backdrop, {}, ignore); }), "A panorama looks in every direction, so its camera clears to a color instead of a background image, which fits one view.");
+    EXPECT_FALSE(getRenderer().isCapturing());
+}
+
+// A sky draws the six faces of a cube in one frame into images of half floats of the resolution it asks for, which the environment takes as a sky of faces with its other options as they were.
+TEST_F(Renderer3DViewsTest, CapturesASkyIntoTheFacesOfAnEnvironment) {
+    static_cast<void>(addAt({0.0F, 0.0F, -2.0F}, Material3D::create()));
+    const lighting3d::Environment3D environment = lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Studio, .intensity = 2.0F});
+    std::optional<std::string> answer;
+    const core::LifetimeSource owner;
+    getRenderer().captureSky(world, group, environment, {.resolution = 8}, [&answer](const std::string& error) { answer = error; }, owner.getLifetime());
+    EXPECT_TRUE(getRenderer().isCapturing());
+    ASSERT_TRUE(fixture.frameUntil([&answer] { return answer.has_value(); }, std::chrono::seconds(60)));
+    EXPECT_EQ(*answer, "");
+    EXPECT_EQ(getRenderer().getStats().views, 6U);
+    EXPECT_FALSE(getRenderer().isCapturing());
+
+    const lighting3d::Environment3D::Options& options = environment.getOptions();
+    EXPECT_EQ(options.sky, lighting3d::Environment3D::Sky::Faces);
+    EXPECT_EQ(options.intensity, 2.0F);
+    for (const graphics::Texture& face : options.faces) {
+        ASSERT_TRUE(face.isValid());
+        EXPECT_EQ(face.getWidth(), 8);
+        EXPECT_EQ(face.getHeight(), 8);
+        EXPECT_EQ(face.getColorSpace(), graphics::Texture::ColorSpace::Linear);
+    }
+}
+
+// A sky refuses a resolution beyond the largest sky, a camera with an oblique plane or a background image, and a world it cannot draw.
+TEST_F(Renderer3DViewsTest, RefusesSkiesItCannotCapture) {
+    const auto ignore = [](const std::string&) {};
+    const lighting3d::Environment3D environment = lighting3d::Environment3D::create({});
+    Camera3D cut = group;
+    cut.obliquePlane = math::Plane3D{{0.0F, 0.0F, 1.0F}, 0.0F};
+    Camera3D backdrop = group;
+    backdrop.clear = Camera3D::Clear::Image;
+    EXPECT_EQ(refusal([&] { getRenderer().captureSky(nullptr, group, environment, {}, ignore); }), "A capture of a sky needs a render world to draw.");
+    EXPECT_EQ(refusal([&] { getRenderer().captureSky(world, group, environment, {.resolution = 0}, ignore); }), "The resolution of a captured sky must be from 1 to 2048 pixels.");
+    EXPECT_EQ(refusal([&] { getRenderer().captureSky(world, cut, environment, {}, ignore); }), "A sky looks in every direction, so the camera that captures it takes no oblique plane.");
+    EXPECT_EQ(refusal([&] { getRenderer().captureSky(world, backdrop, environment, {}, ignore); }), "A sky looks in every direction, so the camera that captures it clears to a color instead of a background image, which fits one view.");
     EXPECT_FALSE(getRenderer().isCapturing());
 }
 

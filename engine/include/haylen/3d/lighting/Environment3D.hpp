@@ -11,14 +11,15 @@
 
 namespace haylen::lighting3d {
 
-// The surroundings of a 3D world, which a world or a camera takes: the sky that lies around everything, the ambient light that the sky gives every surface, the reflection of the sky in the surfaces, and the background that a view shows behind its surfaces. The sky is one color, a panorama, a cube, a procedural sky of a sun, a studio of soft area lights for products, or a cube of one color for each face to tell the directions apart. The renderer bakes the sky of an environment once for each version into a cube, its reflection filtered by roughness and its ambient light as spherical harmonics, so a change of the options costs a bake and an unchanged environment costs nothing. Environments are values that share their state, so a change through one copy reaches every world and camera that holds it.
+// The surroundings of a 3D world, which a world or a camera takes: the sky that lies around everything, the ambient light that the sky gives every surface, the reflection of the sky in the surfaces, and the background that a view shows behind its surfaces. The sky is one color, a panorama, a cube, a procedural sky of a sun, a studio of soft area lights for products, or a cube of one color for each face to tell the directions apart. The renderer bakes the sky of an environment into a cube, its reflection filtered by roughness and its ambient light as spherical harmonics, once for each change of its sky or its ambient light, so an unchanged environment costs nothing and a change of its rotation, its intensities or its background costs no bake. Environments are values that share their state, so a change through one copy reaches every world and camera that holds it.
 class Environment3D final {
   public:
-    // Where the sky comes from: one color, a panorama around the whole sphere in a flat texture, a cube texture, a procedural sky of a sun over a ground, a studio of soft area lights around a turntable, or a cube of one color for each face in the order of the faces of a cube.
+    // Where the sky comes from: one color, a panorama around the whole sphere in a flat texture, a cube texture, six flat textures of the faces of a cube as a camera at its middle sees them, such as the faces that a capture of the scene draws, a procedural sky of a sun over a ground, a studio of soft area lights around a turntable, or a cube of one color for each face in the order of the faces of a cube.
     enum class Sky : std::uint8_t {
         Color,
         Panorama,
         Cube,
+        Faces,
         Procedural,
         Studio,
         Debug,
@@ -52,11 +53,12 @@ class Environment3D final {
         friend bool operator==(const Background&, const Background&) = default;
     };
 
-    // The options of an environment. The color, the texture and the procedural sky are the sources of the skies that read them, and the intensity scales the light of every source, in the units the exposure of a view takes, nits under a physical camera. The rotation turns the sky around the up axis in radians. The ambient color and the ground color are sRGB, and the ambient intensity and the reflection intensity scale the light that the sky gives the surfaces, apart from the background. The resolution is the side in pixels of the faces of the cube that the sky bakes into, a power of 2 from 16 to 2048.
+    // The options of an environment. The color, the texture, the faces and the procedural sky are the sources of the skies that read them, and the intensity scales the light of every source, in the units the exposure of a view takes, nits under a physical camera. The faces of a sky of faces, in the order +X, -X, +Y, -Y, +Z and -Z, are square flat textures of one size, each the view of a camera at the middle of the cube that looks along the axis of its face with a field of view of 90 degrees and its up along +Y for the faces of x and z, along -Z for +Y and along +Z for -Y. The rotation turns the sky around the up axis in radians as the views read it. The ambient color and the ground color are sRGB, and the ambient intensity and the reflection intensity scale the light that the sky gives the surfaces, apart from the background. The resolution is the side in pixels of the faces of the cube that the sky bakes into, a power of 2 from 16 to 2048.
     struct Options {
         Sky sky = Sky::Color;
         math::Color color = math::Color::fromHex(0x8C9AA8FF);
         graphics::Texture texture{};
+        std::array<graphics::Texture, 6> faces{};
         ProceduralSky procedural{};
         float intensity = 1.0F;
         float rotation = 0.0F;
@@ -74,7 +76,7 @@ class Environment3D final {
     // Throws `std::invalid_argument` with a sentence for options that `setOptions` refuses.
     [[nodiscard]] static Environment3D create(const Options& options);
 
-    // Takes new options, which the next frame bakes. Throws `std::invalid_argument` for a panorama without a flat texture, a cube without a cube texture, a texture in another color space than linear or sRGB, an intensity, a rotation or a blur that is not a finite number in its range, a sun direction without a length, or a resolution that is no power of 2 from 16 to 2048, with a sentence that names the option.
+    // Takes new options, which the next frame bakes. Throws `std::invalid_argument` for a panorama without a flat texture, a cube without a cube texture, a sky of faces without six square flat textures of one size, a texture in another color space than linear or sRGB, an intensity, a rotation or a blur that is not a finite number in its range, a sun direction without a length, or a resolution that is no power of 2 from 16 to 2048, with a sentence that names the option.
     void setOptions(const Options& value);
     [[nodiscard]] const Options& getOptions() const noexcept;
 
@@ -99,6 +101,7 @@ class Environment3D final {
     explicit Environment3D(std::shared_ptr<State> value) noexcept : state(std::move(value)) {}
 
     static void check(const Options& options);
+    static void checkFaces(const std::array<graphics::Texture, 6>& faces);
 
     std::shared_ptr<State> state;
 };
@@ -108,7 +111,7 @@ class Environment3D final {
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::lighting3d::Environment3D::Sky> : EnumTable<haylen::lighting3d::Environment3D::Sky> {
-    static constexpr std::array<Entry, 6> kNames{{{"color", Value::Color}, {"panorama", Value::Panorama}, {"cube", Value::Cube}, {"procedural", Value::Procedural}, {"studio", Value::Studio}, {"debug", Value::Debug}}};
+    static constexpr std::array<Entry, 7> kNames{{{"color", Value::Color}, {"panorama", Value::Panorama}, {"cube", Value::Cube}, {"faces", Value::Faces}, {"procedural", Value::Procedural}, {"studio", Value::Studio}, {"debug", Value::Debug}}};
 };
 
 template <> struct EnumNames<haylen::lighting3d::Environment3D::Ambient> : EnumTable<haylen::lighting3d::Environment3D::Ambient> {

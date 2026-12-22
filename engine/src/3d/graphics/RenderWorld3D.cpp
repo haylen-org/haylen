@@ -651,6 +651,14 @@ void RenderWorld3D::setTimeScale(float value) {
     timeScale = value;
 }
 
+void RenderWorld3D::setEnvironmentRotation(float value) {
+    if (!std::isfinite(value)) {
+        throw std::invalid_argument("The environment rotation of a render world must be a finite number of radians.");
+    }
+
+    environmentRotation = value;
+}
+
 void RenderWorld3D::advanceTime(double seconds) noexcept {
     time += seconds * static_cast<double>(timeScale);
 }

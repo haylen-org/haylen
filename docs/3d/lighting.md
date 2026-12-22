@@ -35,11 +35,12 @@ The option `sky` picks where the light comes from:
 | `color` | One color from every side, the `color` of the environment. |
 | `panorama` | A flat `texture` that covers the whole sphere, twice as wide as it is tall, whose rows run from straight up to straight down and whose middle column looks along negative `z`. |
 | `cube` | A cube `texture` of six faces in the order +X, -X, +Y, -Y, +Z and -Z. |
+| `faces` | Six square flat `faces` in the same order, each what a camera at the middle sees along its axis with a field of view of 90 degrees and its up along +Y, or along -Z for +Y and +Z for -Y, such as the faces of a sky captured from the scene. |
 | `procedural` | A sky of a sun over a ground: the `zenithColor` overhead, the `horizonColor` at the horizon, the `groundColor` below it, and a sun disk of `sunRadius` radians whose light travels along `sunDirection` with `sunIntensity`. |
 | `studio` | A soft gray dome with a large softbox above and in front, a strip light on each side and a dim fill behind, so a product shows broad, clean highlights from every side. |
 | `debug` | One color for each face of the cube, so a reflection shows which way each direction of the sky points. |
 
-The `intensity` scales the light of every sky, in the units that the exposure of a view takes, which are nits under a [physical camera](cameras.md#physical-cameras). The `rotation` turns the sky around the up axis in radians, so the sun of a panorama moves without editing the image. Colors are sRGB, and the textures keep their own color space, linear for an image of high dynamic range and sRGB for a photo.
+The `intensity` scales the light of every sky, in the units that the exposure of a view takes, which are nits under a [physical camera](cameras.md#physical-cameras). The `rotation` turns the sky around the up axis in radians, so the sun of a panorama moves without editing the image. The views turn the sky as they read it, so a sky that turns slowly over a day bakes nothing. Colors are sRGB, and the textures keep their own color space, linear for an image of high dynamic range and sRGB for a photo.
 
 A panorama of high dynamic range, such as a photo of a sky in a Radiance `.hdr` file, keeps the true brightness of the sun and the clouds, so the sun casts a sharp highlight and the sky a soft fill. The asset `texture` loads it as linear half floats.
 
@@ -84,6 +85,42 @@ local environment = lighting3d.newEnvironment({
 })
 ```
 
+## Environments on nodes
+
+A scene built of [nodes](nodes.md) gives its world an environment through the `environment3d` component, so the sky lives in the scene with everything else. The node that holds the component turns the sky: the turn of the node around the up axis adds to the `rotation` of the environment, and the views turn the sky as they read it, so turning the node never bakes. The first component of a tree whose node is on and that holds an environment wins, so a scene switches from day to night by turning one node off and another on. Once no component is on, the world has no environment again.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local lighting3d = require('haylen.lighting3d')
+local m = require('haylen.math')
+local nodes3d = require('haylen.nodes3d')
+local scene = require('haylen.scene')
+
+local tree = nodes3d.tree(scene.world(self))
+local day = tree:add({name = 'day', rotation = m.fromAxisAngle(m.up(), 1.2)})
+graphics3d.setEnvironment(day:addComponent('environment3d'), lighting3d.newEnvironment({sky = 'procedural'}))
+```
+
+The render world keeps that turn in its `environmentRotation`, which an app also sets itself, so two worlds that share one environment show its sky turned apart. A camera with an environment of its own takes the `rotation` of that environment alone.
+
+## Skies captured from the scene
+
+A sky can come from the scene itself, so a shiny car in a garage reflects the walls, the lamps and the open door around it instead of a sky far away. The function [`graphics3d.captureSkyAsync`](../lua-api/graphics3d.md#graphics3dcaptureskyasyncworld-camera-environment-options) draws the world six times in the next frame from the position of a camera, once along each axis of the world with a field of view of 90 degrees, into images of half floats, and the environment becomes a `faces` sky of those images with its other options as they were. The views of the capture keep the settings of the camera, such as its layers, its clear and its near and far planes, and leave out its turn, its exposure, its post chain with the tone mapping, its effects of the screen and its antialiasing, so the faces hold the light of the world as the views that read the environment take it. The promise answers with the environment once it holds the faces, and the next frame bakes them as it bakes every sky.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local lighting3d = require('haylen.lighting3d')
+local m = require('haylen.math')
+
+local probe = graphics3d.newCamera({position = m.vec3(0, 1.2, 0)})
+local garage = lighting3d.newEnvironment()
+graphics3d.captureSkyAsync(world, probe, garage, {resolution = 128}):next(function(environment)
+    car.camera.environment = environment
+end)
+```
+
+A capture costs six views in one frame, so an app captures again only when the scene around the probe changes, such as when a door opens. The C++ function is `Renderer3D::captureSky` of `haylen/3d/graphics/Renderer3D.hpp`, which takes the same world, camera, environment and options and calls its callback with an empty sentence once the environment holds the faces.
+
 ## How the renderer bakes an environment
 
 The renderer turns each environment into three things the first time a view draws it and after each change of its sky:
@@ -92,7 +129,7 @@ The renderer turns each environment into three things the first time a view draw
 - A cube of the reflection, whose mip levels hold the sky filtered by the reflection of GGX at a roughness that grows with each level, so a surface reads its reflection in one lookup.
 - The ambient light as nine spherical harmonics, a few numbers that describe a blurred sky, which the surfaces read without a texture.
 
-A bake draws a few dozen small passes in one frame. The renderer keeps the bake of an environment for as long as a view draws it and lets it go 120 frames after the last view that drew it. A change of the intensities or of the background applies at once without a bake. A change of the ambient light of `color` or `hemisphere` computes its harmonics on the CPU, and a change of the ambient light of the sky reads them back from the GPU a few frames later. While that read waits, the frame counts as incomplete, so the splash screen and a screen of the navigation wait for it.
+A bake draws a few dozen small passes in one frame. The renderer keeps the bake of an environment for as long as a view draws it and lets it go 120 frames after the last view that drew it. A change of the rotation, of the intensities or of the background applies at once without a bake. A change of the ambient light of `color` or `hemisphere` computes its harmonics on the CPU, and a change of the ambient light of the sky reads them back from the GPU a few frames later. While that read waits, the frame counts as incomplete, so the splash screen and a screen of the navigation wait for it.
 
 A device that draws, filters or makes the mip levels of no images of half floats draws its views without their environments, and the log says so once.
 
@@ -115,3 +152,13 @@ world.setEnvironment(Environment3D::create(options));
 ```
 
 A camera takes an environment of its own in its field `environment`, and `Camera3D::Clear::Environment` shows its background.
+
+The 3D graphics plugin holds the `environment3d` component type, which `Graphics3DPlugin::getEnvironmentType` returns, and `Graphics3DPlugin::setEnvironment` gives a component its environment. `RenderWorld3D::setEnvironmentRotation` turns the sky of one world.
+
+```cpp
+#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
+
+haylen::graphics3d::Graphics3DPlugin& graphics = engine.getService<haylen::graphics3d::Graphics3DPlugin>();
+const haylen::nodes::Component component = node.addComponent(graphics.getEnvironmentType());
+graphics.setEnvironment(component, Environment3D::create(options));
+```

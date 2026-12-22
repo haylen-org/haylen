@@ -365,6 +365,12 @@ class RenderWorld3D final {
         return environment;
     }
 
+    // A turn in radians around the up axis that adds to the rotation of the environment of the world, such as the turn of the node of an `environment3d` component, which sets it, so a world turns the sky that it shares with other worlds without a bake. Throws `std::invalid_argument` for a number that is not finite.
+    void setEnvironmentRotation(float value);
+    [[nodiscard]] float getEnvironmentRotation() const noexcept {
+        return environmentRotation;
+    }
+
     // Moves the time of the world by the seconds times its time scale, which the renderer does once for each frame that draws the world.
     void advanceTime(double seconds) noexcept;
 
@@ -489,6 +495,7 @@ class RenderWorld3D final {
     double time = 0.0;
     float timeScale = 1.0F;
     std::optional<lighting3d::Environment3D> environment{};
+    float environmentRotation = 0.0F;
 };
 
 } // namespace haylen::graphics3d

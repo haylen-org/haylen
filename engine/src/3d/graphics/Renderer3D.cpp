@@ -69,6 +69,8 @@
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/math/ColorSpace.hpp"
 #include "haylen/math/Frustum3D.hpp"
+#include "haylen/math/Mat3.hpp"
+#include "haylen/math/Math.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Sphere3D.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -223,7 +225,7 @@ struct Renderer3D::State {
         Stream shadowStream{};
     };
 
-    // The lights block of the mesh program, laid out under the std140 rules: the position of the camera with the exposure of the view, the count of the lights without a position, which come first, and of those with one, the row of the view matrix that gives the depth of a point along the camera, the settings of logarithmic depth, the numbers that give the distance of a fragment from its position with logarithmic depth, the settings of the clusters of the lights, 1 in the first number of the row of the screen when the effects of the view write the ambient occlusion, and the environment of the view: its reflection intensity, the count of the mip levels of its reflection cube less 1 and 1 when it gives ambient light, with the nine spherical harmonics of the illuminance of its ambient light. The third number of the counts is 1 for a view of 8 bits, which keeps its light compressed, and the fourth is 1 for a view whose format holds no light below 0, whose surfaces bring their light into the gamut of sRGB before they write it.
+    // The lights block of the mesh program, laid out under the std140 rules: the position of the camera with the exposure of the view, the count of the lights without a position, which come first, and of those with one, the row of the view matrix that gives the depth of a point along the camera, the settings of logarithmic depth, the numbers that give the distance of a fragment from its position with logarithmic depth, the settings of the clusters of the lights, 1 in the first number of the row of the screen when the effects of the view write the ambient occlusion, and the environment of the view: its reflection intensity, the count of the mip levels of its reflection cube less 1 and 1 when it gives ambient light, the cosine and the sine of the rotation of its sky, with the nine spherical harmonics of the illuminance of its ambient light turned with its sky. The third number of the counts is 1 for a view of 8 bits, which keeps its light compressed, and the fourth is 1 for a view whose format holds no light below 0, whose surfaces bring their light into the gamut of sRGB before they write it.
     struct LightsBlock {
         std::array<float, 4> eye{};
         std::array<float, 4> counts{};
@@ -234,6 +236,7 @@ struct Renderer3D::State {
         std::array<float, 4> clusterSlices{};
         std::array<float, 4> screen{};
         std::array<float, 4> environment{};
+        std::array<float, 4> environmentTurn{};
         std::array<std::array<float, 4>, 9> irradiance{};
 
         [[nodiscard]] bool operator==(const LightsBlock&) const noexcept = default;
@@ -295,6 +298,19 @@ struct Renderer3D::State {
         Read,
         Reading,
     };
+
+    // A sky that waits for its frame: the world it draws, the camera of its faces, the environment that takes them, the side of a face, the callback and its owner.
+    struct SkyJob {
+        std::shared_ptr<RenderWorld3D> world{};
+        Camera3D camera{};
+        lighting3d::Environment3D environment;
+        int resolution = 1;
+        SkyCallback done{};
+        core::Lifetime owner{};
+    };
+
+    // The direction that each face of a sky looks along and its up, in the order of the faces of a cube.
+    static constexpr std::array<std::pair<math::Vec3, math::Vec3>, 6> kSkyFaces{{{{1.0F, 0.0F, 0.0F}, {0.0F, 1.0F, 0.0F}}, {{-1.0F, 0.0F, 0.0F}, {0.0F, 1.0F, 0.0F}}, {{0.0F, 1.0F, 0.0F}, {0.0F, 0.0F, -1.0F}}, {{0.0F, -1.0F, 0.0F}, {0.0F, 0.0F, 1.0F}}, {{0.0F, 0.0F, 1.0F}, {0.0F, 1.0F, 0.0F}}, {{0.0F, 0.0F, -1.0F}, {0.0F, 1.0F, 0.0F}}}};
 
     struct CaptureJob {
         std::shared_ptr<RenderWorld3D> world{};
@@ -487,6 +503,7 @@ struct Renderer3D::State {
         std::vector<LightCandidate> lightCandidates;
         LightsBlock lights;
         std::optional<EnvironmentBaker3D::Bake> environment;
+        float environmentRotation = 0.0F;
         std::vector<LightClusters3D::Light> clusterLights;
         LightClusters3D clusters;
         graphics::Buffer lightsBuffer;
@@ -1139,6 +1156,8 @@ struct Renderer3D::State {
     void drawCapture(CaptureJob& job, graphics::FrameSource& source);
     void readCapture(CaptureJob& job);
     void finishCaptureFrame(View& view);
+    void drawSky(SkyJob& job, graphics::FrameSource& source);
+    [[nodiscard]] static Camera3D makeSkyCamera(const Camera3D& camera, std::size_t face);
     void claimBuffer(View& view);
     void prepareTarget(View& view);
     void prepareSurfaces(View& view);
@@ -1411,9 +1430,10 @@ struct Renderer3D::State {
     PassEntry::Registry passes;
     debug::Picking* picking = nullptr;
 
-    // The captures in the order they were asked for, the number of the last tile that drew, and the owner of the reads of their tiles, which ends with the renderer.
+    // The captures in the order they were asked for, the number of the last tile that drew, the skies that wait for their frame, and the owner of the reads of their tiles, which ends with the renderer.
     std::vector<CaptureJob> captures;
     std::uint64_t captureNumber = 0;
+    std::vector<SkyJob> skies;
     core::LifetimeSource reading;
 
     // The render targets whose depth a view of the frame wrote, which the first view of the frame clears, and the view, plus 1, whose shadows the atlas holds, which the views of its group read without drawing them again.
@@ -3397,11 +3417,13 @@ void Renderer3D::State::writeLights(View& view, std::size_t taken) const {
     const bool occludes = (static_cast<std::uint8_t>(view.outputs.occlusion) & static_cast<std::uint8_t>(gpu::Device::ColorMask::Red)) != 0;
     block.screen = {occludes ? 1.0F : 0.0F, 0.0F, 0.0F, 0.0F};
     block.environment = {};
+    block.environmentTurn = {1.0F, 0.0F, 0.0F, 0.0F};
     block.irradiance = {};
     if (view.environment) {
         const EnvironmentBaker3D::Bake& bake = *view.environment;
         block.environment = {bake.reflectionIntensity, static_cast<float>(bake.levels - 1), bake.ambient ? 1.0F : 0.0F, 0.0F};
-        block.irradiance = bake.irradiance;
+        block.environmentTurn = {std::cos(view.environmentRotation), std::sin(view.environmentRotation), 0.0F, 0.0F};
+        block.irradiance = EnvironmentBaker3D::turnIrradiance(bake.irradiance, view.environmentRotation);
     }
     buildClusters(view, globals, taken);
 }
@@ -5883,11 +5905,12 @@ void Renderer3D::State::drawBackground(const View& view) {
     ++stats.pipelineChanges;
 }
 
-// The background of the environment looks along the direction of each pixel of the whole image that the view draws a part of, through the projection and the turn of the view without its position, into the reflection cube at the level of its blur, turned by its own rotation and lit by its own intensity.
+// The background of the environment looks along the direction of each pixel of the whole image that the view draws a part of, through the projection and the turn of the view without its position, into the reflection cube at the level of its blur, turned by the rotation of the sky and its own and lit by its own intensity.
 void Renderer3D::State::drawEnvironmentBackground(const View& view) {
     gpu::Device& gpu = device.getGpu();
     const lighting3d::Environment3D::Options& options = (view.camera.environment ? *view.camera.environment : *view.world->getEnvironment()).getOptions();
     const lighting3d::Environment3D::Background& background = options.background;
+    const float rotation = view.environmentRotation + background.rotation;
     const EnvironmentBaker3D::Bake& bake = *view.environment;
 
     math::Mat4 turn = view.viewMatrix;
@@ -5904,7 +5927,7 @@ void Renderer3D::State::drawEnvironmentBackground(const View& view) {
     SkyEnvironmentBlock block{
         .place = {2.0F / tileWidth, -2.0F / tileHeight, 2.0F * static_cast<float>(view.tile.x) / tileWidth - 1.0F, 1.0F - 2.0F * static_cast<float>(view.tile.y) / tileHeight},
         .settings = {background.intensity * view.exposure, view.compresses ? 1.0F : 0.0F, background.blur * static_cast<float>(bake.levels - 1), view.unsignedLight ? 1.0F : 0.0F},
-        .turn = {std::cos(background.rotation), -std::sin(background.rotation), 0.0F, 0.0F},
+        .turn = {std::cos(rotation), -std::sin(rotation), 0.0F, 0.0F},
     };
     std::ranges::copy(toWorld.values, block.toWorld.begin());
     const SkyDepthBlock far{.farDepth = {depth.reversedDepth ? 0.0F : 1.0F, 0.0F, 0.0F, 0.0F}};
@@ -5921,7 +5944,7 @@ void Renderer3D::State::drawEnvironmentBackground(const View& view) {
     ++stats.pipelineChanges;
 }
 
-// The camera names the environment of the view, or else its world does, and the view takes the bake of that environment. A device that bakes no environments draws the view without one, which the log says once.
+// The camera names the environment of the view, or else its world does, and the view takes the bake of that environment, turned by the rotation of its sky and, for the environment of the world, by the environment rotation of the world. A device that bakes no environments draws the view without one, which the log says once.
 void Renderer3D::State::findEnvironment(View& view, const RenderWorld3D& world, const Camera3D& camera) {
     const std::optional<lighting3d::Environment3D>& environment = camera.environment ? camera.environment : world.getEnvironment();
     if (!environment) {
@@ -5934,6 +5957,7 @@ void Renderer3D::State::findEnvironment(View& view, const RenderWorld3D& world, 
     }
 
     view.environment = environments.request(*environment, frame);
+    view.environmentRotation = environment->getOptions().rotation + (camera.environment ? 0.0F : world.getEnvironmentRotation());
     if (!view.environment && !environmentsNoted) {
         environmentsNoted = true;
         core::Log::info("This device draws, filters or makes the mip levels of no images of half floats, so 3D views draw without their environments: no sky light, reflections or background of the environment.");
@@ -6673,6 +6697,53 @@ void Renderer3D::State::finishCaptureFrame(View& view) {
     }
 }
 
+// The faces of a sky draw in one frame, each a view of a right angle into an image of half floats, and the environment takes them at once, so the bake that reads them in the next frame runs after they drew.
+void Renderer3D::State::drawSky(SkyJob& job, graphics::FrameSource& source) {
+    const int side = job.resolution;
+    const math::Vec2 size{static_cast<float>(side), static_cast<float>(side)};
+    const auto [format, samples] = checkCamera(makeSkyCamera(job.camera, 0));
+    lighting3d::Environment3D::Options options = job.environment.getOptions();
+    for (std::size_t face = 0; face < kSkyFaces.size(); ++face) {
+        const Camera3D camera = makeSkyCamera(job.camera, face);
+        const graphics::RenderTarget target = device.createRenderTarget(side, side, {.filter = graphics::Texture::Filter::Linear}, {.colors = {gpu::Device::PixelFormat::Rgba16Float}});
+        const Sight sight{.camera = &camera, .position = camera.position, .width = side, .height = side, .viewMatrix = camera.getViewMatrix(), .projection = camera.getProjectionMatrix(size, depth.depthRange, depth.reversedDepth), .area = {0.0F, 0.0F, size.x, size.y}};
+        composer.beginCapture(target, math::Color::transparent());
+        composer.addEntry(source, addView(job.world, sight, sight.area, samples, format), 0);
+        composer.endCapture();
+        options.faces[face] = target.getTexture();
+    }
+
+    options.sky = lighting3d::Environment3D::Sky::Faces;
+    job.environment.setOptions(options);
+}
+
+// A face of a sky looks along an axis of the world from the position of the camera through a square of a right angle, and keeps the light of the world as it is, in an image of half floats without the curve of sRGB.
+Camera3D Renderer3D::State::makeSkyCamera(const Camera3D& camera, std::size_t face) {
+    const auto& [forward, up] = kSkyFaces[face];
+    const math::Vec3 right = math::Vec3::cross(forward, up);
+    Camera3D view = camera;
+    view.rotation = math::Quat::fromMatrix(math::Mat3::fromColumns(right, up, -forward));
+    view.projection = Camera3D::Projection::Perspective;
+    view.fieldOfView = math::Math::kPi / 2.0F;
+    view.fovAxis = Camera3D::FovAxis::Vertical;
+    view.physical.reset();
+    view.exposure = 1.0F;
+    view.autoExposure.reset();
+    view.stereo.reset();
+    view.viewport = math::Rect2D{0.0F, 0.0F, 1.0F, 1.0F};
+    view.scissor.reset();
+    view.jitter = {};
+    view.effects.clear();
+    view.antialiasing.clear();
+    view.post = {};
+    view.post.toneMapping = "none";
+    view.samples.reset();
+    view.resolutionScale = 1.0F;
+    view.colorFormat = gpu::Device::PixelFormat::Rgba16Float;
+    view.outputColorSpace = graphics::Texture::ColorSpace::Linear;
+    return view;
+}
+
 void Renderer3D::capture(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera, const CaptureOptions& options, CaptureCallback done, core::Lifetime owner) {
     requireRunning();
     State& current = *state;
@@ -6727,7 +6798,31 @@ void Renderer3D::capturePanorama(std::shared_ptr<RenderWorld3D> world, const Cam
     PanoramaCapture3D::start(*this, state->jobs, std::move(world), camera, options, std::move(done), std::move(owner));
 }
 
-// A capture whose owner ended leaves without a word, and a capture that cannot draw its step, such as one whose camera names an effect that left since, ends with the sentence that says why.
+void Renderer3D::captureSky(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera, lighting3d::Environment3D environment, const SkyOptions& options, SkyCallback done, core::Lifetime owner) {
+    requireRunning();
+    State& current = *state;
+    if (!world) {
+        throw std::invalid_argument("A capture of a sky needs a render world to draw.");
+    }
+
+    if (options.resolution < 1 || options.resolution > lighting3d::Environment3D::kMaxResolution) {
+        throw std::invalid_argument(std::format("The resolution of a captured sky must be from 1 to {} pixels.", lighting3d::Environment3D::kMaxResolution));
+    }
+
+    if (camera.obliquePlane) {
+        throw std::invalid_argument("A sky looks in every direction, so the camera that captures it takes no oblique plane.");
+    }
+
+    if (camera.clear == Camera3D::Clear::Image) {
+        throw std::invalid_argument("A sky looks in every direction, so the camera that captures it clears to a color instead of a background image, which fits one view.");
+    }
+
+    static_cast<void>(current.checkCamera(State::makeSkyCamera(camera, 0)));
+    current.skies.push_back({.world = std::move(world), .camera = camera, .environment = std::move(environment), .resolution = options.resolution, .done = owner.guard(std::move(done)), .owner = owner});
+    current.shaders.preload();
+}
+
+// A capture or a sky whose owner ended leaves without a word, a sky draws in the frame after it was asked for, and a capture or a sky that cannot draw its step, such as one whose camera names an effect that left since, ends with the sentence that says why.
 void Renderer3D::drawCaptures() {
     State& current = *state;
     if (!current.drawing) {
@@ -6735,7 +6830,25 @@ void Renderer3D::drawCaptures() {
     }
 
     std::erase_if(current.captures, [](const State::CaptureJob& job) { return job.owner.isEnded(); });
-    if (current.captures.empty() || current.waitsForShaders()) {
+    std::erase_if(current.skies, [](const State::SkyJob& job) { return job.owner.isEnded(); });
+    if ((current.captures.empty() && current.skies.empty()) || current.waitsForShaders()) {
+        return;
+    }
+
+    if (!current.skies.empty()) {
+        State::SkyJob sky = std::move(current.skies.front());
+        current.skies.erase(current.skies.begin());
+        try {
+            current.drawSky(sky, *this);
+        } catch (const std::invalid_argument& error) {
+            sky.done(error.what());
+            return;
+        }
+
+        sky.done({});
+    }
+
+    if (current.captures.empty()) {
         return;
     }
 
@@ -6749,7 +6862,7 @@ void Renderer3D::drawCaptures() {
 }
 
 bool Renderer3D::isCapturing() const noexcept {
-    return !state->captures.empty();
+    return !state->captures.empty() || !state->skies.empty();
 }
 
 bool Renderer3D::isReadingShaders() const noexcept {

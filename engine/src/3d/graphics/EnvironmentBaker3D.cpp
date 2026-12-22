@@ -28,10 +28,10 @@ std::optional<EnvironmentBaker3D::Bake> EnvironmentBaker3D::request(const lighti
     entry.usedFrame = frame;
     const lighting3d::Environment3D::Options& options = environment.getOptions();
 
-    // A change of the options bakes only what it changes: the sky draws its cubes again, and the ambient light works out its harmonics again, while the intensities of the ambient light and the reflection and the background take effect at once.
+    // A change of the options bakes only what it changes: the sky draws its cubes again, and the ambient light works out its harmonics again, while the rotation, the intensities of the ambient light and the reflection and the background take effect at once.
     if (entry.bakedVersion != environment.getVersion()) {
         const lighting3d::Environment3D::Options& baked = entry.baked;
-        const bool skyChanged = entry.bakedVersion == 0 || options.sky != baked.sky || options.color != baked.color || options.texture != baked.texture || options.procedural != baked.procedural || options.intensity != baked.intensity || options.rotation != baked.rotation || options.resolution != baked.resolution;
+        const bool skyChanged = entry.bakedVersion == 0 || options.sky != baked.sky || options.color != baked.color || options.texture != baked.texture || options.faces != baked.faces || options.procedural != baked.procedural || options.intensity != baked.intensity || options.resolution != baked.resolution;
         const bool ambientChanged = skyChanged || options.ambient != baked.ambient || options.ambientColor != baked.ambientColor || options.groundColor != baked.groundColor;
         entry.baked = options;
         entry.bakedVersion = environment.getVersion();
@@ -126,21 +126,28 @@ void EnvironmentBaker3D::bakeEntry(Entry& entry) {
     }
 }
 
-// A sky of one color, a procedural sky, a studio and the debug faces draw through one program, and a panorama and a cube resample their texture.
+// A sky of one color, a procedural sky, a studio and the debug faces draw through one program, and a panorama, a cube and the faces resample their texture, of which a sky of faces reads the one of the face it draws.
 void EnvironmentBaker3D::drawSource(const Entry& entry, int face) {
     using Sky = lighting3d::Environment3D::Sky;
     const lighting3d::Environment3D::Options& options = entry.baked;
     gpu::Device& gpu = device.getGpu();
     beginFace(entry.source.get(), 0, face, entry.resolution);
-    const FaceBlock faceBlock = makeFaceBlock(face, entry.resolution, options.rotation);
-    if (options.sky == Sky::Panorama || options.sky == Sky::Cube) {
-        const bool panorama = options.sky == Sky::Panorama;
-        gpu.applyPipeline(getPipeline(panorama ? "environment3d_panorama" : "environment3d_cube", panorama ? 1U : 2U));
+    const FaceBlock faceBlock = makeFaceBlock(face, entry.resolution);
+    if (options.sky == Sky::Panorama || options.sky == Sky::Cube || options.sky == Sky::Faces) {
+        const graphics::Texture& texture = options.sky == Sky::Faces ? options.faces[static_cast<std::size_t>(face)] : options.texture;
+        if (options.sky == Sky::Panorama) {
+            gpu.applyPipeline(getPipeline("environment3d_panorama", 1U));
+        } else if (options.sky == Sky::Cube) {
+            gpu.applyPipeline(getPipeline("environment3d_cube", 2U));
+        } else {
+            gpu.applyPipeline(getPipeline("environment3d_faces", 5U));
+        }
+
         gpu::Device::Bindings bindings;
-        bindings.textures[0] = options.texture.getResource()->getImage();
+        bindings.textures[0] = texture.getResource()->getImage();
         bindings.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
         gpu.applyBindings(bindings);
-        const SourceBlock block{.settings = {options.intensity, options.texture.isSampledEncoded() ? 1.0F : 0.0F, 0.0F, 0.0F}};
+        const SourceBlock block{.settings = {options.intensity, texture.isSampledEncoded() ? 1.0F : 0.0F, 0.0F, 0.0F}};
         gpu.applyUniforms(kProgramBlock, std::as_bytes(std::span(&block, 1)));
     } else {
         gpu.applyPipeline(getPipeline("environment3d_analytic", 0U));
@@ -185,7 +192,7 @@ void EnvironmentBaker3D::filterLevel(const Entry& entry, int level, int face) {
     gpu.applyBindings(bindings);
 
     const float roughness = static_cast<float>(level) / static_cast<float>(entry.levels - 1);
-    const FaceBlock faceBlock = makeFaceBlock(face, side, 0.0F);
+    const FaceBlock faceBlock = makeFaceBlock(face, side);
     const FilterBlock block{.settings = {roughness, static_cast<float>(entry.resolution), static_cast<float>(entry.sourceLevels), 0.0F}};
     gpu.applyUniforms(kFaceBlock, std::as_bytes(std::span(&faceBlock, 1)));
     gpu.applyUniforms(kProgramBlock, std::as_bytes(std::span(&block, 1)));
@@ -268,9 +275,47 @@ void EnvironmentBaker3D::beginFace(gpu::Device::Image image, int level, int face
     gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&turn, 1)));
 }
 
-// The turn takes a direction of the world back to the direction of the sky that lies there, a turn around the up axis by the opposite of the rotation of the sky.
-EnvironmentBaker3D::FaceBlock EnvironmentBaker3D::makeFaceBlock(int face, int side, float rotation) const noexcept {
-    return {.settings = {static_cast<float>(face), static_cast<float>(side), 0.0F, 0.0F}, .turn = {std::cos(rotation), -std::sin(rotation), 0.0F, 0.0F}};
+EnvironmentBaker3D::FaceBlock EnvironmentBaker3D::makeFaceBlock(int face, int side) noexcept {
+    return {.settings = {static_cast<float>(face), static_cast<float>(side), 0.0F, 0.0F}};
+}
+
+// A turn of the sky by the angle r around the up axis takes the direction d of the sky to R d, so the light it gives a direction d is its light along R^T d. The harmonics of first order are a vector k with f(d) = k . d, which turns into R k, and those of second order a symmetric matrix M with f(d) = d^T M d, which turns into R M R^T.
+std::array<std::array<float, 4>, 9> EnvironmentBaker3D::turnIrradiance(const std::array<std::array<float, 4>, 9>& irradiance, float rotation) noexcept {
+    const float cosine = std::cos(rotation);
+    const float sine = std::sin(rotation);
+    std::array<std::array<float, 4>, 9> turned = irradiance;
+    for (std::size_t channel = 0; channel < 3; ++channel) {
+        const float x = irradiance[3][channel];
+        const float z = irradiance[2][channel];
+        turned[3][channel] = cosine * x + sine * z;
+        turned[2][channel] = -sine * x + cosine * z;
+
+        const float xy = irradiance[4][channel] * kSecondOrder[0] * 0.5F;
+        const float yz = irradiance[5][channel] * kSecondOrder[1] * 0.5F;
+        const float zonal = irradiance[6][channel] * kSecondOrder[2];
+        const float xz = irradiance[7][channel] * kSecondOrder[3] * 0.5F;
+        const float difference = irradiance[8][channel] * kSecondOrder[4];
+        const std::array<std::array<float, 3>, 3> form{{{-zonal + difference, xy, xz}, {xy, -zonal - difference, yz}, {xz, yz, 2.0F * zonal}}};
+        const std::array<std::array<float, 3>, 3> turn{{{cosine, 0.0F, sine}, {0.0F, 1.0F, 0.0F}, {-sine, 0.0F, cosine}}};
+        std::array<std::array<float, 3>, 3> result{};
+        for (std::size_t row = 0; row < 3; ++row) {
+            for (std::size_t column = 0; column < 3; ++column) {
+                for (std::size_t first = 0; first < 3; ++first) {
+                    for (std::size_t second = 0; second < 3; ++second) {
+                        result[row][column] += turn[row][first] * form[first][second] * turn[column][second];
+                    }
+                }
+            }
+        }
+
+        turned[4][channel] = 2.0F * result[0][1] / kSecondOrder[0];
+        turned[5][channel] = 2.0F * result[1][2] / kSecondOrder[1];
+        turned[6][channel] = 0.5F * result[2][2] / kSecondOrder[2];
+        turned[7][channel] = 2.0F * result[0][2] / kSecondOrder[3];
+        turned[8][channel] = 0.5F * (result[0][0] - result[1][1]) / kSecondOrder[4];
+    }
+
+    return turned;
 }
 
 // A sky of one color gives every surface the illuminance of pi times its radiance, as an ambient light of one color does, and a sky of two halves gives a surface that faces up by the cosine c of its angle the illuminance pi (1 + c) / 2 of the half above and pi (1 - c) / 2 of the half below, which the constant harmonic and the harmonic along the up axis hold exactly.
