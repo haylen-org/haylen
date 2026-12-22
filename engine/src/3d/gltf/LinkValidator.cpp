@@ -1,6 +1,7 @@
 #include "3d/gltf/LinkValidator.hpp"
 
 #include <algorithm>
+#include <array>
 #include <map>
 #include <set>
 #include <utility>
@@ -22,6 +23,7 @@ void LinkValidator::validate(Document& document, const Diagnostics& diagnostics)
     validator.validateSkins();
     validator.validateAnimations();
     validator.validateTextures();
+    validator.validateImageLights();
 }
 
 void LinkValidator::validateMeshes() {
@@ -499,6 +501,20 @@ void LinkValidator::validateAnimations() {
             const std::uint64_t perKeyframe = sampler.interpolation == animation::Interpolation::CubicSpline ? 3 * values : values;
             if (document.accessors[sampler.output].count != keyframes * perKeyframe) {
                 diagnostics.invalid(Problem::AccessorFormat, outputOwner + " hold " + std::to_string(document.accessors[sampler.output].count) + " elements, while its " + std::to_string(keyframes) + " keyframes need " + std::to_string(keyframes * perKeyframe));
+            }
+        }
+    }
+}
+
+void LinkValidator::validateImageLights() {
+    for (std::size_t index = 0; index < document.imageLights.size(); ++index) {
+        const std::string owner = Diagnostics::item("image light", index);
+        for (const std::array<std::size_t, 6>& faces : document.imageLights[index].specularImages) {
+            for (const std::size_t image : faces) {
+                const std::string& mimeType = document.images[image].mimeType;
+                if (!mimeType.empty() && mimeType != "image/png" && mimeType != "image/jpeg") {
+                    diagnostics.invalid(Problem::InvalidImage, owner + " takes image " + std::to_string(image) + " of the media type \"" + mimeType + "\" as a face, which takes only PNG and JPEG images");
+                }
             }
         }
     }

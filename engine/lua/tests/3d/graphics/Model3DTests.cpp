@@ -51,6 +51,11 @@ TEST_F(Model3DTest, KeepsTheMetadataOfItsFile) {
     EXPECT_EQ(lua("local boxes = assets.load('node-metadata.glb') return boxes.metadata['xmpRights:UsageTerms'] .. ' ' .. tostring(assets.load('cube.glb').metadata)"), "MIT License nil");
 }
 
+// A model gives the image-based light of its file as an environment, and nil for a file without one.
+TEST_F(Model3DTest, GivesTheImageLightOfItsFileAsAnEnvironment) {
+    EXPECT_EQ(lua("local sky = assets.load('image-light.glb').environment return sky.sky .. ' ' .. sky.ambient .. ' ' .. sky.intensity .. ' ' .. sky.resolution .. ' ' .. #sky.faces .. ' ' .. tostring(assets.load('cube.glb').environment)"), "faces harmonics 2.0 16 6 nil");
+}
+
 // A model lists the variants of its materials, and a copy of it shows one of them by its name, or the materials of the file for nil.
 TEST_F(Model3DTest, ShowsTheVariantsOfTheMaterialsOfACopy) {
     fixture.runLua("box = assets.load('material-variants.glb') copy = box:instantiate(tree)");

@@ -133,6 +133,19 @@ local rock = gltf.read('models/rock.glb').nodes[1]
 print(#rock.lods, rock.lodCoverages[1])
 ```
 
+## Image-based light of glTF
+
+A file that uses `EXT_lights_image_based` lights its scene with an image-based light, the light of a studio or a sky around a product, as a cube of six faces of its reflection and nine spherical harmonics of the light it gives diffuse surfaces. The light of the scene that the model shows becomes the `environment` of the model, an [`Environment3D`](../lua-api/lighting3d.md#environment3d) with a sky of `faces` and an ambient light of `harmonics`, which the app hands a world or a camera to light the model as its artist saw it. The faces are those of the sharp level of the reflection, as linear light: a JPEG face holds colors as they are, and a PNG face with alpha holds light brighter than white as RGBD, its color divided by its alpha. The renderer filters the reflection by roughness itself, so the rougher levels of the file are read by the reader and left out of the model. The harmonics of the file hold irradiance, so the model divides each band by its cosine lobe into the radiance that the environment takes. The intensity of the light scales both, and the turn of the light around the up axis becomes the `rotation` of the environment, while a light that the file tilts away from the up axis keeps only that turn, which the log reports once when the model is made. A face that is not a square of the `specularImageSize` of the light fails to load with a sentence that names it. The light stays in the `imageLights` of the document of [`haylen.gltf`](../lua-api/gltf.md#image-lights), with the `imageLight` of its scene.
+
+```lua
+local assets = require('haylen.assets')
+local shoe = assets.load('models/shoe.glb')
+if shoe.environment then
+    camera.environment = shoe.environment
+end
+shoe:instantiate(tree)
+```
+
 ## Copies of a mesh
 
 A node of a file that uses `EXT_mesh_gpu_instancing` draws its mesh once for each copy that the extension lists, as the trees of an orchard, the posts of a fence or the grass of a field, in one draw call. Each copy is its `TRANSLATION` times its `ROTATION` times its `SCALE` in the space of the node, so moving the node moves every copy, and the mesh never draws at the node itself. The copies become the batch of the `mesh3d` component of the node, which [`graphics3d.batch`](../lua-api/graphics3d.md#graphics3dbatchcomponent) reads and [`graphics3d.setBatch`](../lua-api/graphics3d.md#graphics3dsetbatchcomponent-copies-tints) changes, and the attributes of the app, such as `_ID`, stay in the `instanceAttributes` of the node in the document of [`haylen.gltf`](../lua-api/gltf.md#nodes). A node of more copies than the 65536 of one batch fails to load with a sentence that says to split them over several nodes.
@@ -161,7 +174,7 @@ A model draws the triangles of a file, with their strips and fans, and the prope
 
 ## From C++
 
-The model is `haylen::graphics3d::Model3D` of `haylen/3d/graphics/Model3D.hpp`, a shared handle whose copies are one model. The asset type `model3d` reads a file into a `ModelData3D` on a worker and makes the model on the frame thread, and `Graphics3DPlugin::instantiate` places it in a tree.
+The model is `haylen::graphics3d::Model3D` of `haylen/3d/graphics/Model3D.hpp`, a shared handle whose copies are one model. The asset type `model3d` reads a file into a `ModelData3D` on a worker and makes the model on the frame thread, and `Graphics3DPlugin::instantiate` places it in a tree. The function `Model3D::getEnvironment` gives the environment of the image-based light of the file, or none.
 
 ```cpp
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"

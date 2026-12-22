@@ -809,6 +809,29 @@ class GltfFixtures:
         files["lod.glb"] = builder.glb()
 
     @staticmethod
+    def image_light_file(files: dict) -> None:
+        """Adds a cube in a scene with an image-based light of `EXT_lights_image_based`, turned a quarter around the up axis with an intensity of 2, whose harmonics of irradiance give a radiance of (1, 0.5, 0) in the constant band and (1, 0, 0) in the first harmonic of the first band, with a sharp level of six PNG faces of 16 pixels in RGBD, the first an orange of high dynamic range whose alpha halves it, and a rough level of six JPEG faces of 8 pixels."""
+        builder = GltfBuilder()
+        builder.document["extensionsUsed"] = ["EXT_lights_image_based"]
+        colors = [(255, 128, 0, 128), (90, 184, 201, 255), (124, 195, 91, 255), (178, 91, 201, 255), (91, 120, 224, 255), (224, 194, 90, 255)]
+        sharp = []
+        for color in colors:
+            face = Image.blank(16, 16)
+            face.pixels[:] = bytes(color) * 256
+            sharp.append(builder.image(face.encode(0), "image/png"))
+        rough = [builder.image(JpegImage(8, 8, bytes([96 + 16 * index]) * 64).encode(), "image/jpeg") for index in range(6)]
+        coefficients = [[0.0, 0.0, 0.0] for _ in range(9)]
+        coefficients[0] = [math.pi, math.pi / 2, 0.0]
+        coefficients[1] = [2 * math.pi / 3, 0.0, 0.0]
+        turn = math.sqrt(0.5)
+        light = {"name": "Studio", "rotation": [0.0, turn, 0.0, turn], "intensity": 2.0, "irradianceCoefficients": coefficients, "specularImageSize": 16, "specularImages": [sharp, rough]}
+        builder.document["extensions"] = {"EXT_lights_image_based": {"lights": [light]}}
+        mesh = GltfFixtures.add_mesh(builder, GltfFixtures.cube(), None, "unsignedShort")
+        builder.add("nodes", {"name": "Product", "mesh": mesh})
+        builder.add("scenes", {"nodes": [0], "extensions": {"EXT_lights_image_based": {"light": 0}}})
+        files["image-light.glb"] = builder.glb()
+
+    @staticmethod
     def manifold_file(files: dict) -> None:
         """Adds the cube as a solid of `EXT_mesh_manifold` in two primitives over one set of attributes and one buffer view of indices, its top face of a second material, whose merges join the corners that its faces share into the eight corners of a closed solid."""
         builder = GltfBuilder()
@@ -1028,6 +1051,7 @@ class GltfFixtures:
         GltfFixtures.float64_file(files)
         GltfFixtures.instancing_file(files)
         GltfFixtures.lod_file(files)
+        GltfFixtures.image_light_file(files)
         GltfFixtures.manifold_file(files)
         GltfFixtures.meshopt_file(files)
         GltfFixtures.meshopt_version_file(files)

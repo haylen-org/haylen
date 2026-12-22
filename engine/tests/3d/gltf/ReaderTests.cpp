@@ -602,6 +602,21 @@ TEST_F(ReaderTest, ReadsTheManifoldOfAMesh) {
     EXPECT_FALSE(read("cube.glb").meshes.at(0).manifold);
 }
 
+TEST_F(ReaderTest, ReadsTheImageLightOfAScene) {
+    const Document document = read("image-light.glb");
+    ASSERT_EQ(document.imageLights.size(), 1U);
+    EXPECT_EQ(document.scenes.at(0).imageLight, 0U);
+    const ImageLight& light = document.imageLights[0];
+    EXPECT_EQ(light.name, "Studio");
+    EXPECT_FLOAT_EQ(light.intensity, 2.0F);
+    EXPECT_NEAR(light.rotation.y, 0.7071068F, 1.0e-6F);
+    EXPECT_NEAR(light.irradianceCoefficients[1].x, 2.0943951F, 1.0e-6F);
+    EXPECT_EQ(light.specularImageSize, 16);
+    ASSERT_EQ(light.specularImages.size(), 2U);
+    EXPECT_EQ(light.specularImages[1][0], 6U);
+    EXPECT_FALSE(read("cube.glb").scenes.at(0).imageLight);
+}
+
 // A decode of an image names the image and the file, and refuses an image longer than the largest side that the caller names.
 TEST_F(ReaderTest, DecodesImagesWithinTheLargestSide) {
     const Document document = read("cube.glb");

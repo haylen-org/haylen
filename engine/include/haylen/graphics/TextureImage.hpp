@@ -25,6 +25,9 @@ class TextureImage final {
     // Prepares a decoded image for the options, making its mipmaps when the options keep them and it lacks them.
     [[nodiscard]] static TextureImage prepare(Image image, Texture::Options options);
 
+    // Prepares linear light of high dynamic range, four floats for each pixel from the top row, as RGBA half floats with mipmaps that average the light when the options keep them, such as the light that a tool or a file format decoded itself. Throws `std::invalid_argument` for a side that is not positive or past `Image::kMaxSide`, light of another count than four floats for each pixel, and options that name another color space than `Linear`.
+    [[nodiscard]] static TextureImage fromLight(int width, int height, std::vector<float> light, Texture::Options options);
+
     [[nodiscard]] int getWidth() const noexcept {
         return width;
     }

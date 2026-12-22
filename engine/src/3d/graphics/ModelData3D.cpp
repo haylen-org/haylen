@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "3d/graphics/GltfEnvironment3D.hpp"
 #include "3d/graphics/GltfMaterial3D.hpp"
 #include "3d/graphics/GltfMesh3D.hpp"
 #include "haylen/3d/animation/GltfNodeNames3D.hpp"
@@ -30,6 +31,7 @@ ModelData3D ModelData3D::fromGltf(const gltf::Document& document, const gpu::Dev
     GltfMaterial3D::Result materials = GltfMaterial3D::read(document, device);
     data.textures = std::move(materials.textures);
     data.materials = std::move(materials.materials);
+    data.environment = GltfEnvironment3D::read(document, data.textures);
     data.readSkins(document);
     data.readNodes(document);
     data.readMeshes(document);

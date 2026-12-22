@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <format>
 #include <memory>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -16,6 +17,7 @@
 #include "3d/animation/Skeleton3DBinding.hpp"
 #include "3d/graphics/Material3DBinding.hpp"
 #include "3d/graphics/Mesh3DBinding.hpp"
+#include "3d/lighting/Environment3DBinding.hpp"
 #include "3d/nodes/Nodes3DBinding.hpp"
 #include "haylen/3d/animation/Animation3DPlugin.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
@@ -41,7 +43,7 @@ using haylen::graphics3d::Model3D;
 using haylen::graphics3d::ModelData3D;
 
 void Model3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<Model3D>(L).property("file", &lua::Binding::native<&getFile>).property("meshes", &lua::Binding::native<&getMeshes>).property("materials", &lua::Binding::native<&getMaterials>).property("clips", &lua::Binding::native<&getClips>).property("skeleton", &lua::Binding::native<&getSkeleton>).property("skippedPrimitives", &lua::Binding::native<&getSkippedPrimitives>).property("materialVariants", &lua::Binding::native<&getMaterialVariants>).property("metadata", &lua::Binding::native<&getMetadata>).function("instantiate", &lua::Binding::native<&instantiate>).meta("__eq", &lua::Userdata::equal<Model3D>).install();
+    lua::ClassBuilder<Model3D>(L).property("file", &lua::Binding::native<&getFile>).property("meshes", &lua::Binding::native<&getMeshes>).property("materials", &lua::Binding::native<&getMaterials>).property("clips", &lua::Binding::native<&getClips>).property("skeleton", &lua::Binding::native<&getSkeleton>).property("skippedPrimitives", &lua::Binding::native<&getSkippedPrimitives>).property("materialVariants", &lua::Binding::native<&getMaterialVariants>).property("metadata", &lua::Binding::native<&getMetadata>).property("environment", &lua::Binding::native<&getEnvironment>).function("instantiate", &lua::Binding::native<&instantiate>).meta("__eq", &lua::Userdata::equal<Model3D>).install();
 }
 
 void Model3DBinding::push(lua_State* L, const Model3D& model) {
@@ -185,6 +187,17 @@ int Model3DBinding::getMetadata(lua_State* L) {
     }
 
     lua::JsonConverter::push(L, metadata);
+    return 1;
+}
+
+int Model3DBinding::getEnvironment(lua_State* L) {
+    const std::optional<haylen::lighting3d::Environment3D>& environment = lua::Userdata::check<Model3D>(L, 1).getEnvironment();
+    if (!environment) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    lua::Userdata::emplace<haylen::lighting3d::Environment3D>(L, *environment);
     return 1;
 }
 

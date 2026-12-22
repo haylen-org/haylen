@@ -15,6 +15,7 @@
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/ModelData3D.hpp"
+#include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/graphics/Texture.hpp"
 
 namespace haylen::graphics {
@@ -43,6 +44,7 @@ class Model3D final {
         [[nodiscard]] Material3D makeMaterial(graphics::Device& device, const ModelData3D::Material& material) const;
         void addMesh(graphics::Device& device, const ModelData3D::Mesh& mesh);
         [[nodiscard]] std::vector<Material3D> getSlots(std::span<const std::optional<std::size_t>> slotMaterials);
+        [[nodiscard]] lighting3d::Environment3D makeEnvironment(const ModelData3D::Environment& environment) const;
 
         const ModelData3D* data;
         std::shared_ptr<State> made;
@@ -96,6 +98,9 @@ class Model3D final {
 
     // The primitives of points and lines of the file, which the model does not draw.
     [[nodiscard]] std::size_t getSkippedPrimitives() const;
+
+    // The environment of the image-based light of `EXT_lights_image_based` that the scene of the file shows, with a sky of the faces of its reflection and ambient harmonics, which a world or a camera takes to light the model as its file intends, or none for a file without one.
+    [[nodiscard]] const std::optional<lighting3d::Environment3D>& getEnvironment() const;
 
     [[nodiscard]] bool operator==(const Model3D& other) const noexcept {
         return state == other.state;

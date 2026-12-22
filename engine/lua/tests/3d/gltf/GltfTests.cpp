@@ -86,6 +86,13 @@ TEST_F(GltfTest, ReadsTheManifoldOfAMesh) {
     EXPECT_EQ(fixture.lua("local manifold = block.meshes[1].manifold return manifold.primitive.mode .. ' ' .. manifold.primitive.indices.count .. ' ' .. manifold.mergeValues.count .. ' ' .. tostring(manifold.primitive.material) .. ' ' .. tostring(gltf.read('cube.glb').meshes[1].manifold)"), "triangles 36 24 nil nil");
 }
 
+// The image-based lights of `EXT_lights_image_based` list their harmonics and their faces by level, and a scene names its light.
+TEST_F(GltfTest, ReadsTheImageLightOfAScene) {
+    test::LuaFixture fixture(files());
+    fixture.runLua("gltf = require('haylen.gltf') studio = gltf.read('image-light.glb')");
+    EXPECT_EQ(fixture.lua("local light = studio.scenes[1].imageLight return light.name .. ' ' .. light.intensity .. ' ' .. #light.irradianceCoefficients .. ' ' .. light.specularImageSize .. ' ' .. #light.specularImages .. ' ' .. light.specularImages[2][1].index .. ' ' .. tostring(gltf.read('cube.glb').scenes[1].imageLight)"), "Studio 2.0 9 16 2 6 nil");
+}
+
 // The doubles of `KHR_accessor_float64` name their component type and read with every digit, while a float buffer rounds them.
 TEST_F(GltfTest, ReadsTheDoublesOfItsAccessors) {
     test::LuaFixture fixture(files());

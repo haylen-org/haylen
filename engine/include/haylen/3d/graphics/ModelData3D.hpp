@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <memory>
 #include <optional>
@@ -20,6 +21,7 @@
 #include "haylen/graphics/TextureImage.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Transform3D.hpp"
+#include "haylen/math/Vec3.hpp"
 
 namespace haylen::gltf {
 struct Camera;
@@ -87,6 +89,16 @@ class ModelData3D final {
         core::Json data{};
     };
 
+    // The image-based light of `EXT_lights_image_based` that the scene of the file shows around it, which a model gives as an environment: the faces of its sky by their places among the textures, as linear light in the order +X, -X, +Y, -Y, +Z and -Z, the nine spherical harmonics of the radiance of its ambient light, its intensity, its turn around the up axis in radians, the side of the cube that its sky bakes into, and whether the file also tilts it away from the up axis, which the environment leaves out.
+    struct Environment {
+        std::array<std::size_t, 6> faces{};
+        std::array<math::Vec3, 9> harmonics{};
+        float intensity = 1.0F;
+        float rotation = 0.0F;
+        int resolution = 256;
+        bool tilted = false;
+    };
+
     // The file that the model came from, which messages name, and the packet of metadata of `KHR_xmp_json_ld` that its asset names, such as its title, author and license, or null.
     std::string file{};
     core::Json metadata{};
@@ -108,6 +120,9 @@ class ModelData3D final {
 
     // The primitives of points and lines of the file, which a model does not draw.
     std::size_t skippedPrimitives = 0;
+
+    // The image-based light of the scene of the file, or none.
+    std::optional<Environment> environment{};
 
     // Builds the model of a document, decoding its images and transcoding those of Basis Universal to the best format that the device samples, which takes long enough to belong on a worker. Throws `gltf::ReadError` with a sentence that names the file for what the document holds that a model cannot draw, such as a texture without an image that Haylen reads, texture coordinates past the second set or a skinned primitive without joints, and `std::runtime_error` for an image that does not decode.
     [[nodiscard]] static ModelData3D fromGltf(const gltf::Document& document, const gpu::Device::Capabilities& device);

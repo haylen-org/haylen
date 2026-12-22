@@ -742,6 +742,31 @@ void GltfBinding::fillLight(lua_State* L, const haylen::gltf::Light& light) {
     lua_setfield(L, -2, "spot");
 }
 
+void GltfBinding::fillImageLight(lua_State* L, int graph, const haylen::gltf::ImageLight& light) {
+    set(L, "rotation", light.rotation);
+    set(L, "intensity", light.intensity);
+    lua_createtable(L, static_cast<int>(light.irradianceCoefficients.size()), 0);
+    for (std::size_t index = 0; index < light.irradianceCoefficients.size(); ++index) {
+        lua::Stack::push(L, light.irradianceCoefficients[index]);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    lua_setfield(L, -2, "irradianceCoefficients");
+    set(L, "specularImageSize", light.specularImageSize);
+    lua_createtable(L, static_cast<int>(light.specularImages.size()), 0);
+    for (std::size_t level = 0; level < light.specularImages.size(); ++level) {
+        lua_createtable(L, static_cast<int>(light.specularImages[level].size()), 0);
+        for (std::size_t face = 0; face < light.specularImages[level].size(); ++face) {
+            pushReference(L, graph, "images", light.specularImages[level][face]);
+            lua_rawseti(L, -2, static_cast<lua_Integer>(face + 1));
+        }
+
+        lua_rawseti(L, -2, static_cast<lua_Integer>(level + 1));
+    }
+
+    lua_setfield(L, -2, "specularImages");
+}
+
 void GltfBinding::fillImage(lua_State* L, int graph, const haylen::gltf::Image& image) {
     set(L, "storage", image.storage);
     setReference(L, graph, "bufferView", "bufferViews", image.bufferView);
@@ -998,7 +1023,7 @@ void GltfBinding::fillDocument(lua_State* L, int graph, const Document& document
 void GltfBinding::buildGraph(lua_State* L, const Document& document) {
     lua_createtable(L, 0, static_cast<int>(kLists.size() + kFields.size()));
     const int graph = lua_gettop(L);
-    const std::array<std::size_t, kLists.size()> sizes{document.accessors.size(), document.animations.size(), document.buffers.size(), document.bufferViews.size(), document.cameras.size(), document.images.size(), document.lights.size(), document.materials.size(), document.meshes.size(), document.nodes.size(), document.samplers.size(), document.scenes.size(), document.skins.size(), document.textures.size()};
+    const std::array<std::size_t, kLists.size()> sizes{document.accessors.size(), document.animations.size(), document.buffers.size(), document.bufferViews.size(), document.cameras.size(), document.images.size(), document.imageLights.size(), document.lights.size(), document.materials.size(), document.meshes.size(), document.nodes.size(), document.samplers.size(), document.scenes.size(), document.skins.size(), document.textures.size()};
 
     // Every object gets its table first, so the objects can name each other in any order.
     for (std::size_t list = 0; list < kLists.size(); ++list) {
@@ -1054,6 +1079,13 @@ void GltfBinding::buildGraph(lua_State* L, const Document& document) {
         endObject(L, image.extras, image.extensions);
     }
 
+    for (std::size_t index = 0; index < document.imageLights.size(); ++index) {
+        const haylen::gltf::ImageLight& light = document.imageLights[index];
+        beginObject(L, graph, "imageLights", index, light.name);
+        fillImageLight(L, graph, light);
+        endObject(L, light.extras, light.extensions);
+    }
+
     for (std::size_t index = 0; index < document.lights.size(); ++index) {
         const haylen::gltf::Light& light = document.lights[index];
         beginObject(L, graph, "lights", index, light.name);
@@ -1093,6 +1125,7 @@ void GltfBinding::buildGraph(lua_State* L, const Document& document) {
         const haylen::gltf::Scene& scene = document.scenes[index];
         beginObject(L, graph, "scenes", index, scene.name);
         setIndices(L, graph, "nodes", "nodes", scene.nodes);
+        setReference(L, graph, "imageLight", "imageLights", scene.imageLight);
         endObject(L, scene.extras, scene.extensions);
     }
 

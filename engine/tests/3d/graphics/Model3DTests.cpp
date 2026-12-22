@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstddef>
 #include <memory>
+#include <numbers>
 #include <optional>
 #include <span>
 #include <stdexcept>
@@ -24,18 +25,22 @@
 #include "haylen/3d/graphics/Model3D.hpp"
 #include "haylen/3d/graphics/ModelData3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/assets/Handle.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/graphics/TextureImage.hpp"
 #include "haylen/io/Package.hpp"
+#include "haylen/math/Color.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/math/Vec4.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
+#include "math/HalfFloat.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/GltfFiles.hpp"
 
@@ -347,6 +352,40 @@ TEST_F(Model3DTest, DrawsTheLevelsOfANodeAsTheLevelsOfItsMesh) {
     EXPECT_TRUE(slots[rock.getSubmeshes()[0].material] == materials[0]);
     EXPECT_TRUE(slots[lods[0].submeshes[0].material] == materials[1]);
     EXPECT_TRUE(slots[lods[1].submeshes[0].material] == materials[2]);
+}
+
+// The image-based light of the scene of a file becomes the environment of its model: a sky of its sharp faces in linear light, RGBD faces divided by their alpha, ambient harmonics of the radiance that its irradiance gives through the cosine lobe of each band, its intensity for both, and its turn around the up axis.
+TEST_F(Model3DTest, GivesTheImageLightOfItsSceneAsAnEnvironment) {
+    const ModelData3D data = read("image-light.glb");
+    ASSERT_TRUE(data.environment);
+    const ModelData3D::Environment& light = *data.environment;
+    EXPECT_NEAR(light.rotation, std::numbers::pi_v<float> / 2.0F, 1.0e-5F);
+    EXPECT_FALSE(light.tilted);
+    EXPECT_NEAR(light.harmonics[0].x, 1.0F, 1.0e-5F);
+    EXPECT_NEAR(light.harmonics[0].y, 0.5F, 1.0e-5F);
+    EXPECT_NEAR(light.harmonics[1].x, 1.0F, 1.0e-5F);
+    EXPECT_FLOAT_EQ(light.harmonics[2].x, 0.0F);
+
+    // The orange face of high dynamic range holds twice its color, which its alpha of one half divides out.
+    const graphics::TextureImage& orange = data.textures.at(light.faces[0]).image;
+    ASSERT_EQ(orange.getFormat(), gpu::Device::PixelFormat::Rgba16Float);
+    EXPECT_EQ(orange.getWidth(), 16);
+    const float alpha = 128.0F / 255.0F;
+    const math::Color half{alpha, 0.0F, 0.0F, 1.0F};
+    EXPECT_NEAR(math::HalfFloat::toFloat(orange.getHalfLevels().front()[0]), 1.0F / alpha, 0.01F);
+    EXPECT_NEAR(math::HalfFloat::toFloat(orange.getHalfLevels().front()[1]), half.getLinear().r / alpha, 0.01F);
+    EXPECT_FLOAT_EQ(math::HalfFloat::toFloat(orange.getHalfLevels().front()[3]), 1.0F);
+
+    const Model3D model = load("image-light.glb");
+    ASSERT_TRUE(model.getEnvironment());
+    const lighting3d::Environment3D::Options& options = model.getEnvironment()->getOptions();
+    EXPECT_EQ(options.sky, lighting3d::Environment3D::Sky::Faces);
+    EXPECT_EQ(options.ambient, lighting3d::Environment3D::Ambient::Harmonics);
+    EXPECT_FLOAT_EQ(options.intensity, 2.0F);
+    EXPECT_FLOAT_EQ(options.ambientIntensity, 2.0F);
+    EXPECT_EQ(options.resolution, 16);
+    EXPECT_TRUE(options.faces[0] == model.getTextures()[light.faces[0]]);
+    EXPECT_FALSE(load("cube.glb").getEnvironment());
 }
 
 // The copies of a node of `EXT_mesh_gpu_instancing` become the batch of its mesh component, each its translation times its rotation times its scale in the space of the node, and the app takes the batch back.

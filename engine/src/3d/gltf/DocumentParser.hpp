@@ -36,6 +36,7 @@ class DocumentParser final {
     static constexpr std::string_view kXmp = "KHR_xmp_json_ld";
     static constexpr std::string_view kLod = "MSFT_lod";
     static constexpr std::string_view kMeshManifold = "EXT_mesh_manifold";
+    static constexpr std::string_view kImageLights = "EXT_lights_image_based";
     static constexpr std::string_view kScreenCoverage = "MSFT_screencoverage";
 
     // The counts of the lists of the document, which the indices of every object are checked against before the lists are read.
@@ -74,6 +75,9 @@ class DocumentParser final {
     void readSkins();
     void readCameras();
     void readLights();
+
+    // Reads the image-based lights of `EXT_lights_image_based`, whose faces must name images of the document.
+    void readImageLights();
     void readVariants();
     void readXmpPackets();
 
@@ -111,6 +115,9 @@ class DocumentParser final {
     [[nodiscard]] Mesh::Primitive readPrimitive(const core::Json& object, const std::string& owner);
     [[nodiscard]] std::vector<Mesh::Attribute> readAttributes(const core::Json& object, const std::string& owner);
     void readNodeTransform(const core::Json& object, const std::string& owner, Node& node);
+
+    // Reads the unit quaternion of the key `rotation` of an object, or no rotation without it.
+    [[nodiscard]] math::Quat readRotation(const core::Json& object, const std::string& owner);
     [[nodiscard]] Animation readAnimation(const core::Json& object, const std::string& owner);
 
     // Returns the objects of a list of an object, which must be a non-empty array of objects when the object has it or the list is required, and counts them against the limit of objects.

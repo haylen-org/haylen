@@ -14,6 +14,7 @@
 #include "haylen/3d/gltf/BufferView.hpp"
 #include "haylen/3d/gltf/Camera.hpp"
 #include "haylen/3d/gltf/Image.hpp"
+#include "haylen/3d/gltf/ImageLight.hpp"
 #include "haylen/3d/gltf/Light.hpp"
 #include "haylen/3d/gltf/Material.hpp"
 #include "haylen/3d/gltf/Mesh.hpp"
@@ -47,6 +48,7 @@ struct Document {
     std::vector<Image> images;
     std::vector<Camera> cameras;
     std::vector<Light> lights;
+    std::vector<ImageLight> imageLights;
 
     // The names of the variants of the materials of the document, which the extension `KHR_materials_variants` gives and the primitives map to their materials.
     std::vector<std::string> variants;

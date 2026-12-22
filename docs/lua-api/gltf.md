@@ -141,7 +141,7 @@ A read-only glTF document. Its properties are Lua tables that form one graph: a 
 | `file` | string | The path the document was read from. |
 | `asset` | table | `{version, minVersion, generator, copyright, extras, extensions}` of the file. |
 | `scene` | table or nil | The scene to show when the app names none. |
-| `scenes` | list | Scenes, each `{index, name, nodes}` with its root nodes. |
+| `scenes` | list | Scenes, each `{index, name, nodes, imageLight}` with its root nodes and the [image light](#image-lights) of `EXT_lights_image_based` around it, or nil. |
 | `nodes` | list | [Nodes](#nodes). |
 | `meshes` | list | [Meshes](#meshes) with their primitives. |
 | `materials` | list | [Materials](#materials). |
@@ -150,6 +150,7 @@ A read-only glTF document. Its properties are Lua tables that form one graph: a 
 | `images` | list | Images, each `{index, name, storage, bufferView, uri, path, mimeType}`. The `uri` and `path`, the path in the content folder, are those of an image in a file beside the document. |
 | `cameras` | list | [Cameras](#cameras). |
 | `lights` | list | [Lights](#lights) of `KHR_lights_punctual`. |
+| `imageLights` | list | [Image lights](#image-lights) of `EXT_lights_image_based`. |
 | `skins` | list | Skins, each `{index, name, inverseBindMatrices, skeleton, joints}`, with an accessor, a node and a list of nodes. |
 | `animations` | list | [Animations](#animations). |
 | `accessors` | list | [Accessors](#accessors). |
@@ -183,6 +184,10 @@ A camera is `{index, name, type}` with `perspective = {aspectRatio, yfov, zfar, 
 ### Lights
 
 A light is `{index, name, type, color, intensity, range}`, with `spot = {innerConeAngle, outerConeAngle}` for a spot light. It shines along negative `z` of its node. The `color` is a linear `Vec3`, the `intensity` of a directional light is in lux and that of a point or spot light in candela, `range` in meters is nil for a light without an end, and the angles of the cone are in radians from the direction of the light.
+
+### Image lights
+
+An image light is `{index, name, rotation, intensity, irradianceCoefficients, specularImageSize, specularImages}`, the light around a scene of `EXT_lights_image_based`. The `rotation` is a `Quat` that turns the light, `irradianceCoefficients` the nine `Vec3` of the spherical harmonics of its irradiance in the order of their bands, `specularImageSize` the side in pixels of the faces of its sharp level, a power of two, and `specularImages` a list of its levels from the sharpest, each a list of six image tables in the order +X, -X, +Y, -Y, +Z and -Z. A [model](../3d/models.md#image-based-light-of-gltf) gives the light of its scene as its `environment`.
 
 ### Animations
 

@@ -32,6 +32,7 @@ struct Model3D::State {
     std::vector<std::shared_ptr<const animation3d::Skin3D>> skins;
     std::vector<std::shared_ptr<const animation3d::Clip3D>> clips;
     std::size_t skippedPrimitives = 0;
+    std::optional<lighting3d::Environment3D> environment;
 };
 
 Model3D Model3D::create(graphics::Device& device, const ModelData3D& data) {
@@ -126,7 +127,21 @@ Model3D Model3D::Upload::finish() {
     made->skins = data->skins;
     made->clips = data->clips;
     made->skippedPrimitives = data->skippedPrimitives;
+    if (data->environment) {
+        made->environment = makeEnvironment(*data->environment);
+    }
+
     return Model3D(std::move(made));
+}
+
+lighting3d::Environment3D Model3D::Upload::makeEnvironment(const ModelData3D::Environment& environment) const {
+    using Options = lighting3d::Environment3D::Options;
+    Options options{.sky = lighting3d::Environment3D::Sky::Faces, .intensity = environment.intensity, .rotation = environment.rotation, .ambient = lighting3d::Environment3D::Ambient::Harmonics, .ambientHarmonics = environment.harmonics, .ambientIntensity = environment.intensity, .resolution = environment.resolution};
+    for (std::size_t face = 0; face < options.faces.size(); ++face) {
+        options.faces[face] = made->textures[environment.faces[face]];
+    }
+
+    return lighting3d::Environment3D::create(options);
 }
 
 Model3D Model3D::share(std::shared_ptr<const Model3D> owner) noexcept {
@@ -208,6 +223,10 @@ std::span<const std::shared_ptr<const animation3d::Clip3D>> Model3D::getClips() 
 
 std::size_t Model3D::getSkippedPrimitives() const {
     return getState().skippedPrimitives;
+}
+
+const std::optional<lighting3d::Environment3D>& Model3D::getEnvironment() const {
+    return getState().environment;
 }
 
 const Model3D::State& Model3D::getState() const {

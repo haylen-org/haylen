@@ -419,6 +419,24 @@ TEST_F(ReaderRulesTest, RefusesManifoldsThatBreakTheirRules) {
     EXPECT_EQ(solids(unmerged), Problem::NotManifold);
 }
 
+// An image-based light gives a unit rotation, nine colors of harmonics, a side of a power of two and levels of six PNG or JPEG faces, and a scene names a light of the document.
+TEST_F(ReaderRulesTest, RefusesImageLightsThatBreakTheirRules) {
+    const auto lights = [](const Change& change) { return problemOfFile("image-light.glb", change); };
+    // clang-format off
+    const auto light = [](test::GltfFiles::File& file) -> core::Json& {
+        return file.document["extensions"]["EXT_lights_image_based"]["lights"][0];
+    };
+    // clang-format on
+    EXPECT_EQ(lights([](test::GltfFiles::File&) {}), std::nullopt);
+    EXPECT_EQ(lights([light](test::GltfFiles::File& file) { light(file)["specularImageSize"] = 12; }), Problem::InvalidValue);
+    EXPECT_EQ(lights([light](test::GltfFiles::File& file) { light(file)["irradianceCoefficients"].erase(0); }), Problem::WrongType);
+    EXPECT_EQ(lights([light](test::GltfFiles::File& file) { light(file)["specularImages"][1].erase(0); }), Problem::WrongType);
+    EXPECT_EQ(lights([light](test::GltfFiles::File& file) { light(file)["specularImages"][0][0] = 40; }), Problem::InvalidIndex);
+    EXPECT_EQ(lights([light](test::GltfFiles::File& file) { light(file)["rotation"] = core::Json::array({0.0, 0.5, 0.0, 0.5}); }), Problem::NotUnit);
+    EXPECT_EQ(lights([light](test::GltfFiles::File& file) { light(file).erase("specularImages"); }), Problem::MissingProperty);
+    EXPECT_EQ(lights([](test::GltfFiles::File& file) { file.document["scenes"][0]["extensions"]["EXT_lights_image_based"]["light"] = 1; }), Problem::InvalidIndex);
+}
+
 // The Draco data of a primitive gives every attribute it names with the count of vertices and indices of the accessors, and a primitive that it compresses draws triangles.
 TEST_F(ReaderRulesTest, RefusesMeshesOfDracoThatBreakTheirRules) {
     // clang-format off

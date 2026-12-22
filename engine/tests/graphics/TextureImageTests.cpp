@@ -181,6 +181,20 @@ TEST_F(TextureImageTest, RefusesRadianceImagesThatItCannotKeep) {
     EXPECT_EQ(refusal([&] { (void)Image::decode(radianceFile("-Y 1 +X 1", pixel), Image::kMaxSide, "sky.hdr"); }), "The image \"sky.hdr\" is a Radiance image of high dynamic range, whose light a texture keeps as half floats. Load it as a \"texture\" asset.");
 }
 
+// Light that a caller decoded keeps its values past 1 as linear half floats, with mipmaps that average it, and only in linear light with four numbers for each pixel.
+TEST_F(TextureImageTest, KeepsTheLinearLightThatItIsGiven) {
+    const TextureImage prepared = TextureImage::fromLight(2, 1, {4.0F, 0.5F, 0.0F, 1.0F, 2.0F, 0.5F, 0.0F, 1.0F}, {.filter = Texture::Filter::Linear});
+    ASSERT_EQ(prepared.getFormat(), gpu::Device::PixelFormat::Rgba16Float);
+    EXPECT_EQ(prepared.getColorSpace(), Texture::ColorSpace::Linear);
+    EXPECT_FLOAT_EQ(readHalf(prepared, 0), 4.0F);
+    ASSERT_EQ(prepared.getHalfLevels().size(), 2U);
+    EXPECT_FLOAT_EQ(math::HalfFloat::toFloat(prepared.getHalfLevels()[1][0]), 3.0F);
+    EXPECT_EQ(TextureImage::fromLight(2, 1, std::vector<float>(8, 1.0F), {.mipmaps = false}).getHalfLevels().size(), 1U);
+    EXPECT_EQ(refusal([] { (void)TextureImage::fromLight(2, 1, std::vector<float>(4, 1.0F), {}); }), "A texture of light needs four numbers for each of its pixels, red, green, blue and alpha.");
+    EXPECT_EQ(refusal([] { (void)TextureImage::fromLight(0, 1, {}, {}); }), "A texture of light needs a width and a height from 1 to 16384 pixels.");
+    EXPECT_EQ(refusal([] { (void)TextureImage::fromLight(1, 1, std::vector<float>(4, 1.0F), {.colorSpace = Texture::ColorSpace::Srgb}); }), "A texture of light holds linear light, so its color space is \"linear\".");
+}
+
 // No device reads an OpenEXR image, so a texture of one sends the app to the KTX2 texture that its build writes beside it.
 TEST_F(TextureImageTest, SendsAnOpenExrImageToTheTextureThatTheBuildWrites) {
     const std::vector<std::uint8_t> image{0x76, 0x2F, 0x31, 0x01, 2, 0, 0, 0};

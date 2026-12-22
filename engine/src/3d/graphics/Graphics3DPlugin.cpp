@@ -167,7 +167,7 @@ void Graphics3DPlugin::addModelType(core::Engine& engine) {
             return ModelLoad{.data = std::move(data), .upload = std::move(upload)};
         },
         .finalize = [](ModelLoad load, const assets::Manager::Request&) {
-            warnOfSkippedPrimitives(*load.data);
+            warnOfLeftOut(*load.data);
             return std::make_shared<Model3D>(load.upload.finish());
         },
         .view = [](std::shared_ptr<Model3D> model) { return Model3D::share(std::move(model)); },
@@ -182,13 +182,17 @@ void Graphics3DPlugin::addModelType(core::Engine& engine) {
 }
 
 Model3D Graphics3DPlugin::createModel(graphics::Device& device, const ModelData3D& data) {
-    warnOfSkippedPrimitives(data);
+    warnOfLeftOut(data);
     return Model3D::create(device, data);
 }
 
-void Graphics3DPlugin::warnOfSkippedPrimitives(const ModelData3D& data) {
+void Graphics3DPlugin::warnOfLeftOut(const ModelData3D& data) {
     if (data.skippedPrimitives > 0) {
         core::Log::warning("The model \"{}\" holds {} primitives of points or lines, which a model does not draw. Make them triangles in the tool that made the file to draw them.", data.file, data.skippedPrimitives);
+    }
+
+    if (data.environment && data.environment->tilted) {
+        core::Log::warning("The model \"{}\" tilts its image-based light away from the up axis, which an environment does not take, so its environment keeps only the turn around the up axis. Turn the light only around the up axis in the tool that made the file.", data.file);
     }
 }
 

@@ -64,6 +64,7 @@ class LinkValidator final {
     void validateSkins();
     void validateAnimations();
     void validateTextures();
+    void validateImageLights();
 
     void useView(std::size_t view, ViewUse use, const std::string& owner);
     void useAccessorView(std::size_t accessor, ViewUse use, const std::string& owner);

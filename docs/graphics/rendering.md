@@ -334,7 +334,13 @@ local crate = assets.texture('textures/crate.ktx2', {filter = 'linear'})
 print(crate.format, crate.width)
 ```
 
-In C++, `graphics::TextureImage::decode` takes the `gpu::Device::Capabilities` of the device that the texture is for, which `graphics::Device::getGpu().getCapabilities()` gives, and transcodes for it.
+In C++, `graphics::TextureImage::decode` takes the `gpu::Device::Capabilities` of the device that the texture is for, which `graphics::Device::getGpu().getCapabilities()` gives, and transcodes for it. Light of high dynamic range that a program decoded itself, such as the faces of an image-based light that a file stores in its own encoding, becomes a texture through `graphics::TextureImage::fromLight`, which keeps four linear floats for each pixel as half floats with mipmaps that average the light.
+
+```cpp
+std::vector<float> light(16 * 16 * 4, 2.0F);
+const graphics::TextureImage image = graphics::TextureImage::fromLight(16, 16, std::move(light), {.filter = graphics::Texture::Filter::Linear, .colorSpace = graphics::Texture::ColorSpace::Linear});
+const graphics::Texture texture = device.createTexture(image, {.filter = graphics::Texture::Filter::Linear});
+```
 
 ## Render targets
 

@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <format>
 #include <utility>
 
 #include <stdexcept>
@@ -41,6 +42,29 @@ TextureImage TextureImage::prepareHdr(std::span<const std::uint8_t> encoded, Tex
     TextureImage prepared;
     prepared.width = image.getWidth();
     prepared.height = image.getHeight();
+    prepared.halves = image.toHalfLevels(options.hasMipmaps());
+    prepared.format = gpu::Device::PixelFormat::Rgba16Float;
+    prepared.colorSpace = Texture::ColorSpace::Linear;
+    return prepared;
+}
+
+TextureImage TextureImage::fromLight(int width, int height, std::vector<float> light, Texture::Options options) {
+    if (width <= 0 || height <= 0 || width > Image::kMaxSide || height > Image::kMaxSide) {
+        throw std::invalid_argument(std::format("A texture of light needs a width and a height from 1 to {} pixels.", Image::kMaxSide));
+    }
+
+    if (light.size() != static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4) {
+        throw std::invalid_argument("A texture of light needs four numbers for each of its pixels, red, green, blue and alpha.");
+    }
+
+    if (options.colorSpace.value_or(Texture::ColorSpace::Linear) != Texture::ColorSpace::Linear) {
+        throw std::invalid_argument("A texture of light holds linear light, so its color space is \"linear\".");
+    }
+
+    const HdrImage image(width, height, std::move(light));
+    TextureImage prepared;
+    prepared.width = width;
+    prepared.height = height;
     prepared.halves = image.toHalfLevels(options.hasMipmaps());
     prepared.format = gpu::Device::PixelFormat::Rgba16Float;
     prepared.colorSpace = Texture::ColorSpace::Linear;

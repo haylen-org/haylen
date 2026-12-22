@@ -157,7 +157,8 @@ class Graphics3DPlugin final : public core::Plugin {
         Model3D::Upload upload;
     };
 
-    static void warnOfSkippedPrimitives(const ModelData3D& data);
+    // Warns of what a model leaves out of its file, its primitives of points and lines and the tilt of its image-based light.
+    static void warnOfLeftOut(const ModelData3D& data);
     void checkMeshComponent(const nodes::Component& component) const;
     void addModelType(core::Engine& engine);
     void addModelViews(core::Engine& engine);

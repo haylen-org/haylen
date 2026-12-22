@@ -80,6 +80,7 @@ Document DocumentParser::parse(const core::Json& root, const Source& source, con
     parser.readSkins();
     parser.readCameras();
     parser.readLights();
+    parser.readImageLights();
     parser.readVariants();
     parser.readAnimations();
     parser.readScenes();
@@ -1110,23 +1111,30 @@ void DocumentParser::readNodeTransform(const core::Json& object, const std::stri
         node.translation = {values[0], values[1], values[2]};
     }
 
-    if (find(object, "rotation") != nullptr) {
-        const std::vector<float> values = readFloats(object, "rotation", owner, 4);
-        for (const float component : values) {
-            requireRange(component, -1.0, 1.0, "rotation", owner);
-        }
-
-        node.rotation = {values[0], values[1], values[2], values[3]};
-        const double length = std::sqrt(static_cast<double>(values[0]) * values[0] + static_cast<double>(values[1]) * values[1] + static_cast<double>(values[2]) * values[2] + static_cast<double>(values[3]) * values[3]);
-        if (std::abs(length - 1.0) > FormatNames::kUnitLengthThresholdVec4) {
-            diagnostics.invalid(Problem::NotUnit, "the rotation of " + owner + " is not a unit quaternion");
-        }
-    }
+    node.rotation = readRotation(object, owner);
 
     if (find(object, "scale") != nullptr) {
         const std::vector<float> values = readFloats(object, "scale", owner, 3);
         node.scale = {values[0], values[1], values[2]};
     }
+}
+
+math::Quat DocumentParser::readRotation(const core::Json& object, const std::string& owner) {
+    if (find(object, "rotation") == nullptr) {
+        return {};
+    }
+
+    const std::vector<float> values = readFloats(object, "rotation", owner, 4);
+    for (const float component : values) {
+        requireRange(component, -1.0, 1.0, "rotation", owner);
+    }
+
+    const double length = std::sqrt(static_cast<double>(values[0]) * values[0] + static_cast<double>(values[1]) * values[1] + static_cast<double>(values[2]) * values[2] + static_cast<double>(values[3]) * values[3]);
+    if (std::abs(length - 1.0) > FormatNames::kUnitLengthThresholdVec4) {
+        diagnostics.invalid(Problem::NotUnit, "the rotation of " + owner + " is not a unit quaternion");
+    }
+
+    return {values[0], values[1], values[2], values[3]};
 }
 
 void DocumentParser::readNodes() {
@@ -1337,6 +1345,70 @@ void DocumentParser::readLights() {
     }
 }
 
+void DocumentParser::readImageLights() {
+    const core::Json* lights = findDocumentExtension(kImageLights);
+    if (lights == nullptr) {
+        return;
+    }
+
+    const std::string holder = Diagnostics::key(kImageLights, "the document");
+    const std::vector<const core::Json*> items = readList(*lights, "lights", "image light", holder, true);
+    for (std::size_t index = 0; index < items.size(); ++index) {
+        const core::Json& object = *items[index];
+        const std::string owner = Diagnostics::item("image light", index);
+        ImageLight light;
+        light.name = readOptionalString(object, "name", owner).value_or("");
+        light.rotation = readRotation(object, owner);
+        light.intensity = readOptionalFloat(object, "intensity", owner).value_or(1.0F);
+        requireRange(light.intensity, 0.0, std::numeric_limits<double>::max(), "intensity", owner);
+
+        const core::Json& coefficients = require(object, "irradianceCoefficients", owner);
+        if (!coefficients.is_array() || coefficients.size() != light.irradianceCoefficients.size()) {
+            diagnostics.invalid(Problem::WrongType, Diagnostics::key("irradianceCoefficients", owner) + " does not hold 9 colors of 3 numbers");
+        }
+
+        for (std::size_t band = 0; band < light.irradianceCoefficients.size(); ++band) {
+            const core::Json& color = coefficients[band];
+            if (!color.is_array() || color.size() != 3) {
+                diagnostics.invalid(Problem::WrongType, Diagnostics::key("irradianceCoefficients", owner) + " does not hold 9 colors of 3 numbers");
+            }
+
+            light.irradianceCoefficients[band] = {readFloat(color[0], "irradianceCoefficients", owner), readFloat(color[1], "irradianceCoefficients", owner), readFloat(color[2], "irradianceCoefficients", owner)};
+        }
+
+        const std::uint64_t size = readInteger(require(object, "specularImageSize", owner), "specularImageSize", owner, 1, std::numeric_limits<int>::max());
+        if ((size & (size - 1)) != 0) {
+            diagnostics.invalid(Problem::InvalidValue, Diagnostics::key("specularImageSize", owner) + " is not a power of two");
+        }
+
+        light.specularImageSize = static_cast<int>(size);
+        const core::Json& levels = require(object, "specularImages", owner);
+        if (!levels.is_array() || levels.empty()) {
+            diagnostics.invalid(Problem::WrongType, Diagnostics::key("specularImages", owner) + " is not a list of levels of six images");
+        }
+
+        countObjects(levels.size());
+        for (const core::Json& level : levels) {
+            if (!level.is_array() || level.size() != 6) {
+                diagnostics.invalid(Problem::WrongType, Diagnostics::key("specularImages", owner) + " holds a level that does not name six images");
+            }
+
+            std::array<std::size_t, 6> faces{};
+            for (std::size_t face = 0; face < faces.size(); ++face) {
+                const std::uint64_t image = readInteger(level[face], "specularImages", owner, 0, std::numeric_limits<std::uint64_t>::max());
+                requireIndex(image, "specularImages", owner, counts.images, "image");
+                faces[face] = static_cast<std::size_t>(image);
+            }
+
+            light.specularImages.push_back(faces);
+        }
+
+        light.extras = readExtras(object);
+        light.extensions = readExtensions(object, owner);
+        document.imageLights.push_back(std::move(light));
+    }
+}
+
 void DocumentParser::readVariants() {
     const core::Json* variants = findDocumentExtension(kMaterialsVariants);
     if (variants == nullptr) {
@@ -1521,6 +1593,10 @@ void DocumentParser::readScenes() {
         scene.nodes = readIndices(object, "nodes", owner, counts.nodes, "node");
         scene.extras = readExtras(object);
         scene.extensions = readExtensions(object, owner);
+        if (const core::Json* light = findExtension(scene.extensions, kImageLights, owner)) {
+            scene.imageLight = readIndex(*light, "light", Diagnostics::key(kImageLights, owner), document.imageLights.size(), "image light");
+        }
+
         document.scenes.push_back(std::move(scene));
     }
 }
