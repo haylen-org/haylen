@@ -51,10 +51,18 @@ void Camera3D::Background::check() const {
         throw std::invalid_argument("The intensity of the background of a camera must be a finite number of at least 0.");
     }
 
-    const bool finite = std::ranges::all_of(transform.values, [](float value) { return std::isfinite(value); });
-    if (!finite || transform.get(2, 0) != 0.0F || transform.get(2, 1) != 0.0F || transform.get(2, 2) != 1.0F) {
-        throw std::invalid_argument("The transform of the background of a camera must be a 2D affine transform of finite numbers, whose last row is 0, 0, 1.");
+    if (!isAffine(transform) || !isAffine(depthTransform)) {
+        throw std::invalid_argument("The transforms of the background of a camera must be 2D affine transforms of finite numbers, whose last row is 0, 0, 1.");
     }
+
+    if (depth.isValid() && depth.getType() != gpu::Device::TextureType::Flat) {
+        throw std::invalid_argument(std::format("The depth of the background of a camera must be a flat texture, not one of the kind \"{}\".", graphics::Texture::typeName(depth.getType())));
+    }
+}
+
+bool Camera3D::Background::isAffine(const math::Mat3& value) noexcept {
+    const bool finite = std::ranges::all_of(value.values, [](float number) { return std::isfinite(number); });
+    return finite && value.get(2, 0) == 0.0F && value.get(2, 1) == 0.0F && value.get(2, 2) == 1.0F;
 }
 
 bool Camera3D::Grading::isNeutral() const noexcept {
@@ -297,15 +305,21 @@ void Camera3D::cut() noexcept {
 }
 
 void Camera3D::checkBackground() const {
-    if (clear != Clear::Image) {
-        return;
-    }
-
-    if (!background.image.isValid()) {
+    if (clear == Clear::Image && !background.image.isValid()) {
         throw std::invalid_argument("A camera that clears to an image needs a background image. Set the image of its background, or clear to a color.");
     }
 
-    background.check();
+    if (background.depth.isValid() && logarithmicDepth && projection != Projection::Orthographic) {
+        throw std::invalid_argument("A camera with logarithmic depth takes no depth of its background. Turn its logarithmic depth off, or take the depth of its background away.");
+    }
+
+    if (background.depth.isValid() && obliquePlane) {
+        throw std::invalid_argument("A camera with an oblique plane takes no depth of its background, since the oblique plane bends the depth that the distances of the background turn into. Take the oblique plane or the depth of its background away.");
+    }
+
+    if (clear == Clear::Image || background.depth.isValid()) {
+        background.check();
+    }
 }
 
 void Camera3D::checkEffects() const {

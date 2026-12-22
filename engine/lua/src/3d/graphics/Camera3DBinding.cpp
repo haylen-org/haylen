@@ -191,10 +191,15 @@ int Camera3DBinding::setEnvironment(lua_State* L) {
 
 int Camera3DBinding::getBackground(lua_State* L) {
     const Camera3D::Background& background = lua::Userdata::check<Camera3D>(L, 1).background;
-    lua_createtable(L, 0, 4);
+    lua_createtable(L, 0, 6);
     if (background.image.isValid()) {
         lua::Stack::push(L, background.image);
         lua_setfield(L, -2, "image");
+    }
+
+    if (background.depth.isValid()) {
+        lua::Stack::push(L, background.depth);
+        lua_setfield(L, -2, "depth");
     }
 
     lua::Stack::push(L, background.fit);
@@ -203,6 +208,8 @@ int Camera3DBinding::getBackground(lua_State* L) {
     lua_setfield(L, -2, "intensity");
     lua::Stack::push(L, background.transform);
     lua_setfield(L, -2, "transform");
+    lua::Stack::push(L, background.depthTransform);
+    lua_setfield(L, -2, "depthTransform");
     return 1;
 }
 
@@ -222,9 +229,15 @@ int Camera3DBinding::setBackground(lua_State* L) {
         background.image = lua::Stack::read<haylen::graphics::Texture>(L, -1);
     }
     lua_pop(L, 1);
+    lua_getfield(L, 3, "depth");
+    if (!lua_isnil(L, -1)) {
+        background.depth = lua::Stack::read<haylen::graphics::Texture>(L, -1);
+    }
+    lua_pop(L, 1);
     fields.read("fit", background.fit);
     fields.read("intensity", background.intensity);
     fields.read("transform", background.transform);
+    fields.read("depthTransform", background.depthTransform);
     background.check();
     camera.background = background;
     return 0;

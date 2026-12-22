@@ -842,6 +842,14 @@ struct Renderer3D::State {
         std::array<float, 4> farDepth{};
     };
 
+    struct BackgroundDepthBlock {
+        SkyBlock image{};
+        std::array<float, 4> depthAcross{};
+        std::array<float, 4> depthDown{};
+        std::array<float, 4> depthTerms{};
+        std::array<float, 4> depthPlace{};
+    };
+
     struct SkyEnvironmentBlock {
         std::array<float, 16> toWorld{};
         std::array<float, 4> place{};
@@ -1343,7 +1351,11 @@ struct Renderer3D::State {
     void prepareShadowSampler();
     void prepareScaleShader();
     void prepareBlackTexel();
+    void loadSkyShader();
     void drawBackground(const View& view);
+    void drawBackgroundDepth(const View& view);
+    [[nodiscard]] math::Mat3 getBackgroundPlace(const View& view, bool fitsImage) const;
+    [[nodiscard]] SkyBlock getSkyBlock(const View& view, const math::Mat3& place) const;
     void drawEnvironmentBackground(const View& view);
     void findEnvironment(View& view, const RenderWorld3D& world, const Camera3D& camera);
     [[nodiscard]] static std::array<float, 4> getBackgroundFit(const Camera3D::Background& background, float viewAspect) noexcept;
@@ -1362,6 +1374,7 @@ struct Renderer3D::State {
     [[nodiscard]] gpu::Device::Pipeline getMeshPipeline(const graphics::Shader& shader, const MeshState& meshState, std::uint64_t bits, const Mesh3D& mesh, const View& view);
     [[nodiscard]] gpu::Device::Pipeline getSurfacePipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, const View* prepass, bool adds);
     [[nodiscard]] gpu::Device::Pipeline getSkyPipeline(int samples, gpu::Device::PixelFormat format, bool environment);
+    [[nodiscard]] gpu::Device::Pipeline getBackgroundDepthPipeline(int samples, gpu::Device::PixelFormat format, bool showsImage);
     [[nodiscard]] bool drawsLight(gpu::Device::PixelFormat format) const noexcept;
     [[nodiscard]] gpu::Device::PixelFormat chooseFormat(const Camera3D& camera) const;
     [[nodiscard]] bool drawsSamples(int samples, gpu::Device::PixelFormat format) const noexcept;
@@ -5563,6 +5576,11 @@ void Renderer3D::State::drawView(const View& view) {
     const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
     gpu.applyViewport(pixels);
     gpu.applyScissor(pixels);
+    const bool backgroundDepth = view.camera.background.depth.isValid();
+    if (backgroundDepth) {
+        drawBackgroundDepth(view);
+    }
+
     const bool prepassed = view.prepassed;
     if (prepassed) {
         drawDepthSurfaces(view, Queue::Opaque, view.logarithmicDepth ? kLogDepthBit : 0U, true);
@@ -5573,7 +5591,7 @@ void Renderer3D::State::drawView(const View& view) {
     const std::size_t overlays = weighing ? findOverlays(view) : view.draws.size();
     const std::size_t lastPass = weighing ? view.draws.size() : findLastPass(view, 0, overlays, DrawPass::View);
     Applied applied;
-    bool skyDrawn = view.camera.clear != Camera3D::Clear::Image && view.camera.clear != Camera3D::Clear::Environment;
+    bool skyDrawn = (view.camera.clear != Camera3D::Clear::Image || backgroundDepth) && view.camera.clear != Camera3D::Clear::Environment;
     DrawPass current = DrawPass::View;
     bool addedCleared = false;
     for (std::size_t index = 0; index < overlays; ++index) {
@@ -6348,13 +6366,16 @@ gpu::Device::Pipeline Renderer3D::State::getCasterPipeline(const graphics::Shade
     return keepPipeline(shader, key, program, std::move(made));
 }
 
-// The background image covers the pixels of the view that no opaque or masked surface covers, at the farthest depth, fitted to the aspect of its projection, and draws over the clear color by its alpha. The background of the environment covers them the same way, and a view whose device bakes no environment keeps the clear color there.
-void Renderer3D::State::drawBackground(const View& view) {
+void Renderer3D::State::loadSkyShader() {
     if (!skyShader) {
         skyShader = shaders.get("sky3d");
         skyShader->prepare(device);
     }
+}
 
+// The background image covers the pixels of the view that no opaque or masked surface covers, at the farthest depth, fitted to the aspect of its projection, and draws over the clear color by its alpha. The background of the environment covers them the same way, and a view whose device bakes no environment keeps the clear color there.
+void Renderer3D::State::drawBackground(const View& view) {
+    loadSkyShader();
     if (view.camera.clear == Camera3D::Clear::Environment) {
         if (view.environment) {
             drawEnvironmentBackground(view);
@@ -6364,23 +6385,7 @@ void Renderer3D::State::drawBackground(const View& view) {
 
     gpu::Device& gpu = device.getGpu();
     const Camera3D::Background& background = view.camera.background;
-    const std::array<float, 16>& projection = view.projection.values;
-    const float aspect = view.capture != 0 ? static_cast<float>(view.tile.width) / static_cast<float>(view.tile.height) : std::abs(projection[5] / projection[0]);
-
-    // The image fits the whole image that a tile draws a part of, so the points of the tile move to their place in it, and the transform of the background then takes them to where the image is read.
-    const std::array<float, 4> whole = getBackgroundFit(background, aspect);
-    const float acrossShare = static_cast<float>(view.width) / static_cast<float>(view.tile.width);
-    const float downShare = static_cast<float>(view.height) / static_cast<float>(view.tile.height);
-    const float left = static_cast<float>(view.tile.x) / static_cast<float>(view.tile.width);
-    const float top = static_cast<float>(view.tile.y) / static_cast<float>(view.tile.height);
-    const math::Mat3 fit = math::Mat3::fromColumns({whole[0] * acrossShare, 0.0F, 0.0F}, {0.0F, whole[1] * downShare, 0.0F}, {whole[0] * left + whole[2], whole[1] * top + whole[3], 1.0F});
-    const math::Mat3 placed = background.transform * fit;
-    const SkyBlock block{
-        .across = {placed.get(0, 0), placed.get(0, 1), placed.get(0, 2), 0.0F},
-        .down = {placed.get(1, 0), placed.get(1, 1), placed.get(1, 2), 0.0F},
-        .settings = {background.intensity * view.exposure, view.compresses ? 1.0F : 0.0F, background.fit == Camera3D::BackgroundFit::Contain ? 1.0F : 0.0F, background.image.isSampledEncoded() ? 1.0F : 0.0F},
-        .pixels = {static_cast<float>(view.width), static_cast<float>(view.height), 0.0F, view.unsignedLight ? 1.0F : 0.0F},
-    };
+    const SkyBlock block = getSkyBlock(view, background.transform * getBackgroundPlace(view, true));
     const SkyDepthBlock far{.farDepth = {depth.reversedDepth ? 0.0F : 1.0F, 0.0F, 0.0F, 0.0F}};
 
     gpu.applyPipeline(getSkyPipeline(view.samples, view.format, false));
@@ -6392,6 +6397,62 @@ void Renderer3D::State::drawBackground(const View& view) {
     gpu.draw(0, 3, 1);
     ++stats.drawCalls;
     ++stats.pipelineChanges;
+}
+
+// The depth of the background turns each distance along the view into the depth of the graphics API through the terms of the projection that hold the distance, which every projection of a camera without an oblique plane keeps apart from the place across the view. The draw comes first and covers every pixel, with the background image of a view that clears to it, so the surfaces that draw after it pass only where they stand nearer than what the image shows.
+void Renderer3D::State::drawBackgroundDepth(const View& view) {
+    loadSkyShader();
+    gpu::Device& gpu = device.getGpu();
+    const Camera3D::Background& background = view.camera.background;
+    const bool showsImage = view.camera.clear == Camera3D::Clear::Image;
+    const math::Mat3 depthPlace = background.depthTransform * getBackgroundPlace(view, false);
+    const std::array<float, 16>& projection = view.projection.values;
+    const float farDepth = depth.reversedDepth ? 0.0F : 1.0F;
+    const bool fromMinusOne = depth.depthRange == math::Mat4::DepthRange::NegativeOneToOne;
+
+    BackgroundDepthBlock block{
+        .image = getSkyBlock(view, background.transform * getBackgroundPlace(view, true)),
+        .depthAcross = {depthPlace.get(0, 0), depthPlace.get(0, 1), depthPlace.get(0, 2), 0.0F},
+        .depthDown = {depthPlace.get(1, 0), depthPlace.get(1, 1), depthPlace.get(1, 2), 0.0F},
+        .depthTerms = {projection[10], projection[14], projection[11], projection[15]},
+        .depthPlace = {farDepth, fromMinusOne ? 1.0F : 0.0F, 0.0F, 0.0F},
+    };
+    block.image.pixels[2] = showsImage ? 1.0F : 0.0F;
+    const SkyDepthBlock far{.farDepth = {farDepth, 0.0F, 0.0F, 0.0F}};
+
+    gpu.applyPipeline(getBackgroundDepthPipeline(view.samples, view.format, showsImage));
+    gpu::Device::Bindings bindings;
+    bindTexture(bindings, 0, background.image);
+    bindTexture(bindings, 1, background.depth);
+    gpu.applyBindings(bindings);
+    gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&far, 1)));
+    gpu.applyUniforms(kOutputBlock, std::as_bytes(std::span(&block, 1)));
+    gpu.draw(0, 3, 1);
+    ++stats.drawCalls;
+    ++stats.pipelineChanges;
+}
+
+// The points of a tile move to their place in the whole image that it draws a part of, fitted to the background image or stretched over the view, and the transforms of the background then take them to where its image and its depth are read.
+math::Mat3 Renderer3D::State::getBackgroundPlace(const View& view, bool fitsImage) const {
+    const Camera3D::Background& background = view.camera.background;
+    const std::array<float, 16>& projection = view.projection.values;
+    const float aspect = view.capture != 0 ? static_cast<float>(view.tile.width) / static_cast<float>(view.tile.height) : std::abs(projection[5] / projection[0]);
+    const std::array<float, 4> whole = fitsImage ? getBackgroundFit(background, aspect) : std::array<float, 4>{1.0F, 1.0F, 0.0F, 0.0F};
+    const float acrossShare = static_cast<float>(view.width) / static_cast<float>(view.tile.width);
+    const float downShare = static_cast<float>(view.height) / static_cast<float>(view.tile.height);
+    const float left = static_cast<float>(view.tile.x) / static_cast<float>(view.tile.width);
+    const float top = static_cast<float>(view.tile.y) / static_cast<float>(view.tile.height);
+    return math::Mat3::fromColumns({whole[0] * acrossShare, 0.0F, 0.0F}, {0.0F, whole[1] * downShare, 0.0F}, {whole[0] * left + whole[2], whole[1] * top + whole[3], 1.0F});
+}
+
+Renderer3D::State::SkyBlock Renderer3D::State::getSkyBlock(const View& view, const math::Mat3& place) const {
+    const Camera3D::Background& background = view.camera.background;
+    return {
+        .across = {place.get(0, 0), place.get(0, 1), place.get(0, 2), 0.0F},
+        .down = {place.get(1, 0), place.get(1, 1), place.get(1, 2), 0.0F},
+        .settings = {background.intensity * view.exposure, view.compresses ? 1.0F : 0.0F, background.fit == Camera3D::BackgroundFit::Contain ? 1.0F : 0.0F, background.image.isSampledEncoded() ? 1.0F : 0.0F},
+        .pixels = {static_cast<float>(view.width), static_cast<float>(view.height), 0.0F, view.unsignedLight ? 1.0F : 0.0F},
+    };
 }
 
 // The background of the environment looks along the direction of each pixel of the whole image that the view draws a part of, through the projection and the turn of the view without its position, into the reflection cube at the level of its blur, turned by the rotation of the sky and its own and lit by its own intensity.
@@ -6484,6 +6545,29 @@ gpu::Device::Pipeline Renderer3D::State::getSkyPipeline(int samples, gpu::Device
     const gpu::Device::DepthStencil depthStencil{.format = depthFormat, .depthCompare = depth.reversedDepth ? gpu::Device::CompareFunction::GreaterEqual : gpu::Device::CompareFunction::LessEqual, .depthWrite = false};
     const graphics::Shader::Program& program = skyShader->getProgram(device, environment ? "sky3d_environment" : "sky3d_image");
     graphics::GpuObject<gpu::Device::Pipeline> made = device.own(device.getGpu().makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .depthStencil = depthStencil, .sampleCount = samples, .label = "haylen-sky3d"}));
+    return skyShader->keepPipeline(key, std::move(made));
+}
+
+// The pipelines of the depth of the background write the depths that stand nearer than the depth of the view, every one after a clear, and the color of the background image only where the view clears to it. A device that loses the depth of a draw without color writes keeps the color of the view through a blend that takes none of the draw.
+gpu::Device::Pipeline Renderer3D::State::getBackgroundDepthPipeline(int samples, gpu::Device::PixelFormat format, bool showsImage) {
+    const std::uint64_t key = static_cast<std::uint64_t>(samples) | (static_cast<std::uint64_t>(format) << 8U) | (1ULL << 17U) | (showsImage ? 1ULL << 18U : 0U);
+    if (const gpu::Device::Pipeline found = skyShader->findPipeline(key); found.isValid()) {
+        return found;
+    }
+
+    using Factor = gpu::Device::BlendFactor;
+    gpu::Device::ColorTarget color{.format = format};
+    if (showsImage) {
+        color.blend = {.enabled = true, .sourceColor = Factor::One, .destinationColor = Factor::OneMinusSourceAlpha, .sourceAlpha = Factor::One, .destinationAlpha = Factor::OneMinusSourceAlpha};
+    } else if (device.getGpu().getCapabilities().colorlessFragmentDepth) {
+        color.writeMask = gpu::Device::ColorMask::None;
+    } else {
+        color.blend = {.enabled = true, .sourceColor = Factor::Zero, .destinationColor = Factor::One, .sourceAlpha = Factor::Zero, .destinationAlpha = Factor::One};
+    }
+
+    const gpu::Device::DepthStencil depthStencil{.format = depthFormat, .depthCompare = depth.reversedDepth ? gpu::Device::CompareFunction::GreaterEqual : gpu::Device::CompareFunction::LessEqual, .depthWrite = true};
+    const graphics::Shader::Program& program = skyShader->getProgram(device, "sky3d_depth");
+    graphics::GpuObject<gpu::Device::Pipeline> made = device.own(device.getGpu().makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .depthStencil = depthStencil, .sampleCount = samples, .label = "haylen-sky3d-depth"}));
     return skyShader->keepPipeline(key, std::move(made));
 }
 

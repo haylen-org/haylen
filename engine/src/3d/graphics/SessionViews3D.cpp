@@ -20,6 +20,7 @@
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Rect2D.hpp"
+#include "math/HalfFloat.hpp"
 #include "math/Panorama3D.hpp"
 
 namespace haylen::graphics3d {
@@ -89,13 +90,19 @@ void SessionViews3D::placeEyes(const xr::Session& session, const Camera3D& camer
         eye.scissor.reset();
     }
 
-    if (!options.cameraImage) {
-        return;
+    if (options.cameraImage) {
+        for (const xr::Session::Camera& image : session.getCameras()) {
+            if (image.view < viewCount) {
+                showCameraImage(eyes[image.view], image);
+            }
+        }
     }
 
-    for (const xr::Session::Camera& image : session.getCameras()) {
-        if (image.view < viewCount) {
-            showCameraImage(eyes[image.view], image);
+    if (options.depthOcclusion) {
+        for (const xr::Session::Depth& depth : session.getDepths()) {
+            if (depth.view < viewCount) {
+                showDepth(eyes[depth.view], depth);
+            }
         }
     }
 }
@@ -109,6 +116,26 @@ void SessionViews3D::showCameraImage(Camera3D& eye, const xr::Session::Camera& i
         .intensity = 1.0F,
         .transform = math::Mat3::fromColumns({image.u.x, image.v.x, 0.0F}, {image.u.y, image.v.y, 0.0F}, {image.u.z, image.v.z, 1.0F}),
     };
+}
+
+// The depth of a view reaches the GPU as half floats once for each revision, into a texture that keeps its size while the size of the depth stays, and reads its nearest pixel, as the depth that the runtime measured holds no values between its pixels.
+void SessionViews3D::showDepth(Camera3D& eye, const xr::Session::Depth& depth) {
+    DepthImage& image = depthImages[depth.view];
+    const bool sameSize = image.texture.isValid() && image.texture.getWidth() == depth.width && image.texture.getHeight() == depth.height;
+    if (!sameSize || image.revision != depth.revision) {
+        halves.resize(depth.meters.size());
+        std::ranges::transform(depth.meters, halves.begin(), [](float meters) { return math::HalfFloat::fromFloat(meters); });
+        if (sameSize) {
+            device.updateTexture(image.texture, std::span(reinterpret_cast<const std::uint8_t*>(halves.data()), halves.size() * sizeof(std::uint16_t)));
+        } else {
+            image.texture = device.createDynamicDistanceTexture(depth.width, depth.height, halves, {.filter = graphics::Texture::Filter::Nearest});
+        }
+
+        image.revision = depth.revision;
+    }
+
+    eye.background.depth = image.texture;
+    eye.background.depthTransform = math::Mat3::fromColumns({depth.u.x, depth.v.x, 0.0F}, {depth.u.y, depth.v.y, 0.0F}, {depth.u.z, depth.v.z, 1.0F});
 }
 
 // The eyes take an environment of the session, which keeps the sky of the environment of the camera or the world, or a dark sky without reflections where neither has one, with the ambient light of the room, whose harmonics turn from the space of the session into the world by the turn of the camera around the up axis. The environment bakes its sky once, and a change of the light works out its harmonics alone.

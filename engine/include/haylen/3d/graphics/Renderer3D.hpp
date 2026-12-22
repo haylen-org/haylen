@@ -128,6 +128,7 @@ class Renderer3D final : public graphics::FrameSource {
         bool mirror = false;
         bool cameraImage = true;
         bool lightEstimate = true;
+        bool depthOcclusion = true;
     };
 
     // Draws the world through every view of the frame of an XR session into the image of that view, which the runtime owns and shows, with the depth of the views where the runtime takes it for its reprojection. The camera places the space of the session in the world through its position and rotation, so every view looks from the camera turned and moved by the pose of the view, and gives every view its settings, effects and tone mapping, while each view takes the field of view of its eye. The views share one preparation of the world through a group camera that spans every eye, as `renderGroup` does, for each image that they share, and draw nothing in a frame that the person does not see. A mirror draws the first view again into the viewport of the camera in the destination of the frame, with the vertical field of view of that eye. Throws as `renderGroup` does, and `std::invalid_argument` for a session whose images belong to another graphics API than the device, or that the device does not draw into.

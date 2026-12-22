@@ -53,6 +53,7 @@
 #include "haylen/math/Plane3D.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Rect2D.hpp"
+#include "math/HalfFloat.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
@@ -1374,6 +1375,44 @@ TEST_F(Renderer3DTest, KeepsTheTilesOfStillLightsAndDrawsOnlyWhatChanged) {
     fixture.frames(1);
     EXPECT_EQ(getRenderer().getStats().shadowTiles, 1U);
     EXPECT_EQ(getRenderer().getStats().shadowTilesCached, 1U);
+}
+
+// A background with a depth draws it before the surfaces of the view, with the background image of a view that clears to one, which then takes no draw of its own in the sky queue, and only into the depth of a view that clears to a color, while a camera with logarithmic depth or an oblique plane cannot take it.
+TEST_F(Renderer3DTest, DrawsTheDepthOfTheBackgroundBeforeTheSurfaces) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    graphics::Device& graphics = fixture.engine().getGraphics();
+    const std::array<std::uint16_t, 4> meters{math::HalfFloat::fromFloat(2.0F), math::HalfFloat::fromFloat(2.0F), 0, math::HalfFloat::fromFloat(6.0F)};
+    camera.background.depth = graphics.createDynamicDistanceTexture(2, 2, meters);
+    std::string refusal;
+    // clang-format off
+    drawEachFrame([&](core::Engine&) {
+        try {
+            getRenderer().render(world, camera);
+        } catch (const std::invalid_argument& error) {
+            refusal = error.what();
+        }
+    });
+    // clang-format on
+    fixture.frames(1);
+    EXPECT_TRUE(refusal.empty());
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 2);
+    const std::vector<gpu::Device::ColorMask>& masks = getGpu().getLastFrame().passes[0].masks;
+    EXPECT_NE(std::ranges::find(masks, gpu::Device::ColorMask::None), masks.end());
+
+    camera.clear = Camera3D::Clear::Image;
+    camera.background.image = graphics.createTexture(4, 2, math::Color::white());
+    fixture.frames(1);
+    EXPECT_TRUE(refusal.empty());
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 2);
+
+    camera.logarithmicDepth = true;
+    fixture.frames(1);
+    EXPECT_EQ(refusal, "A camera with logarithmic depth takes no depth of its background. Turn its logarithmic depth off, or take the depth of its background away.");
+
+    camera.logarithmicDepth = false;
+    camera.obliquePlane = math::Plane3D::fromNormal({0.0F, 0.0F, -1.0F}, 1.0F);
+    fixture.frames(1);
+    EXPECT_EQ(refusal, "A camera with an oblique plane takes no depth of its background, since the oblique plane bends the depth that the distances of the background turn into. Take the oblique plane or the depth of its background away.");
 }
 
 // The pipelines of the surfaces compile in the background on a device that compiles them so, and a view of a frame that skipped a draw whose pipeline still compiled shows nothing, draws the tiles of its shadows again in the next frame and leaves the frame incomplete, until every pipeline it needs is ready.

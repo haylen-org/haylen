@@ -209,6 +209,17 @@ camera.background = {image = picture, fit = 'stretch', transform = m.mat3(0, 1, 
 
 The image draws in the sky queue of the view, after the opaque and masked surfaces and before the blended ones, at the farthest depth, so it costs only the pixels that no surface covers.
 
+The `depth` of the background is a flat texture of the distances in meters along the view of what the image shows, with 0 where nothing was measured, such as the depth of a room that a phone measures. The view writes these distances into its depth before its surfaces draw, so a surface behind a wall of the image hides behind it, and the image then draws in that same draw instead of the sky queue. The `depthTransform` takes the texture coordinates of the view, from 0 at its top left to 1 at its bottom right, to those that the depth is read at. A view that clears to a color writes only the depth, which hides the world behind what a see-through display shows. A camera with logarithmic depth or an oblique plane takes no depth of its background.
+
+```lua
+local graphics = require('haylen.graphics')
+
+-- A depth of two by two pixels in half floats: a wall at two meters on the left, 0x4000 being 2 as a half float, and nothing measured on the right.
+local halves = string.pack('<I2I2I2I2', 0x4000, 0, 0x4000, 0)
+local depth = graphics.newTexture(2, 2, {format = 'r16Float', levels = {halves}})
+camera.background = {image = picture, fit = 'stretch', depth = depth}
+```
+
 ## First-person views
 
 The hands and the tools of a first-person view, a view model, stay in front of the camera and keep their shape however close the camera comes to a wall. A second camera draws them: it stands where the first camera stands, sees only their layer through its `layers`, takes a field of view and near and far planes of its own, and clears only the depth with `clear = 'depth'`. Its view draws after the view of the world, with a higher `order`, so the tool covers the world but never meets its depth and never sinks into a wall, while the field of view of the world camera can change, such as when it zooms, without stretching the tool. Both cameras draw the same world, so the tool takes the lights of the world. A tool that should cast no shadow on the world takes `castsShadows = false`.

@@ -203,8 +203,15 @@ class Camera3D final {
         // The texture transform that takes the texture coordinates of the fitted image, from 0 at its top left to 1 at its bottom right, to those that the image is read at: a 2D affine transform whose last row is 0, 0, 1, such as the turn and the crop of the image of the camera of a phone.
         math::Mat3 transform = math::Mat3::identity();
 
-        // Throws `std::invalid_argument` for an image that is no flat texture, an intensity that is not a finite number of at least 0 or a transform that is no 2D affine transform of finite numbers.
+        // The distances in meters along the view of what the image shows, a flat texture whose first channel the view reads at the texture coordinates of the view, from 0 at its top left to 1 at its bottom right, through the depth transform, a 2D affine transform, with 0 where nothing was measured, such as the depth of the room that a runtime of augmented reality measures. The view writes them into its depth before its surfaces draw, whatever it clears to, so the surfaces behind what the image shows hide behind it.
+        graphics::Texture depth{};
+        math::Mat3 depthTransform = math::Mat3::identity();
+
+        // Throws `std::invalid_argument` for an image or a depth that is no flat texture, an intensity that is not a finite number of at least 0 or a transform that is no 2D affine transform of finite numbers.
         void check() const;
+
+        // Whether the transform is a 2D affine transform of finite numbers, whose last row is 0, 0, 1.
+        [[nodiscard]] static bool isAffine(const math::Mat3& value) noexcept;
 
         friend bool operator==(const Background&, const Background&) = default;
     };

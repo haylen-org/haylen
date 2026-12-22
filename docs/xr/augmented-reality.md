@@ -92,6 +92,12 @@ if meters and meters > 0 then
 end
 ```
 
+The views that `graphics3d.renderSession` draws hide the world behind the room by this depth: each eye takes the depth of its view as the `depth` of the background of its camera, which the view writes into its depth before its surfaces, so a virtual chair behind a real table hides behind the table. The depth reaches the GPU once for each new image. The option `depthOcclusion = false` draws the world over the room instead.
+
+```lua
+graphics3d.renderSession(self.world, self.session, self.camera, {depthOcclusion = false})
+```
+
 ## A runtime of a plugin
 
 A plugin brings augmented reality to a platform with a runtime of XR, as the [guide of XR in plugins](plugins.md#runtimes-of-plugins) explains, which publishes what the system of the platform sees through the `xr::TrackingClient` of its session in every frame:

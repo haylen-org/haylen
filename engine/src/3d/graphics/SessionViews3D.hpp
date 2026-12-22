@@ -15,6 +15,7 @@
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
+#include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/xr/Layer.hpp"
@@ -28,7 +29,7 @@ class FrameComposer;
 
 namespace haylen::graphics3d {
 
-// The views of the XR sessions that `Renderer3D::renderSession` draws: the camera of each eye, which shows the image of the camera of its view behind the world and takes the ambient light of the room where the runtime publishes them, the group camera that spans them, the render targets over the images of the runtime, and the layers that the runtime of a session does not compose, which it draws into the views itself as unlit surfaces of a world of its own, each layer in a view of its own after the world and the layers before it, without the depth of the world, as a runtime composes them.
+// The views of the XR sessions that `Renderer3D::renderSession` draws: the camera of each eye, which shows the image of the camera of its view behind the world, hides the world behind the room by the depth of the view and takes the ambient light of the room where the runtime publishes them, the group camera that spans them, the render targets over the images of the runtime, and the layers that the runtime of a session does not compose, which it draws into the views itself as unlit surfaces of a world of its own, each layer in a view of its own after the world and the layers before it, without the depth of the world, as a runtime composes them.
 class SessionViews3D final {
   public:
     // The most views of one frame of a session.
@@ -45,6 +46,12 @@ class SessionViews3D final {
     void endFrame(std::uint64_t frame) noexcept;
 
   private:
+    // The texture of the depth of a view and the revision of the depth that its pixels hold.
+    struct DepthImage {
+        graphics::Texture texture{};
+        std::uint64_t revision = 0;
+    };
+
     // A layer that the views draw: the layer, the shape that its meshes were made for, and its instances, one for both eyes or one for each eye of a stereo layout, or one for each face of a cube.
     struct DrawnLayer {
         std::weak_ptr<xr::Layer> layer;
@@ -55,6 +62,7 @@ class SessionViews3D final {
 
     void placeEyes(const xr::Session& session, const Camera3D& camera, const Renderer3D::SessionOptions& options);
     void showCameraImage(Camera3D& eye, const xr::Session::Camera& image);
+    void showDepth(Camera3D& eye, const xr::Session::Depth& depth);
     void followLight(const xr::Session& session, const RenderWorld3D& world, const Camera3D& camera);
 
     [[nodiscard]] static float getYaw(const math::Quat& rotation) noexcept;
@@ -77,6 +85,8 @@ class SessionViews3D final {
     graphics::FrameComposer& composer;
     xr::RuntimeImages images;
     std::array<Camera3D, kMaxViews> eyes{};
+    std::array<DepthImage, kMaxViews> depthImages{};
+    std::vector<std::uint16_t> halves;
     std::array<const Camera3D*, kMaxViews> drawn{};
     std::array<std::size_t, kMaxViews> drawnIndices{};
     Camera3D group{};

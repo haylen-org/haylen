@@ -41,7 +41,7 @@ class Camera3DBinding final {
     static constexpr std::array<std::string_view, 4> kEdgeFields{"left", "right", "bottom", "top"};
     static constexpr std::array<std::string_view, 5> kPhysicalFields{"focalLength", "sensor", "aperture", "shutterTime", "iso"};
     static constexpr std::array<std::string_view, 3> kScreenFields{"lowerLeft", "lowerRight", "upperLeft"};
-    static constexpr std::array<std::string_view, 4> kBackgroundFields{"image", "fit", "intensity", "transform"};
+    static constexpr std::array<std::string_view, 6> kBackgroundFields{"image", "fit", "intensity", "transform", "depth", "depthTransform"};
     static constexpr std::array<std::string_view, 4> kStereoFields{"eyeSeparation", "convergence", "layout", "swapEyes"};
     static constexpr std::array<std::string_view, 5> kAutoExposureFields{"minStops", "maxStops", "compensation", "speedUp", "speedDown"};
     static constexpr std::array<std::string_view, 6> kPostFields{"effects", "toneMapping", "toneSettings", "agxLook", "whitePoint", "grading"};

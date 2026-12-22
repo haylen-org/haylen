@@ -1,5 +1,29 @@
-// The sky queue of a 3D view, which draws behind its surfaces at the farthest depth, so only the pixels that no surface covers take it. The program `sky3d_image` shows the background image of the camera as light, fitted to the view, over the clear color, and the program `sky3d_environment` shows the background of the environment of the view, its sky blurred by the roughness levels of its reflection cube.
+// The sky queue of a 3D view, which draws behind its surfaces at the farthest depth, so only the pixels that no surface covers take it. The program `sky3d_image` shows the background image of the camera as light, fitted to the view, over the clear color, and the program `sky3d_environment` shows the background of the environment of the view, its sky blurred by the roughness levels of its reflection cube. The program `sky3d_depth` draws first in a view whose background has a depth, which it writes into the depth of the view with the background image, so the surfaces behind what the image shows hide behind it.
 @include haylen/tone3d.glsl
+
+@block sky3d_show
+// The light of a texel of the background image. The settings: the factor of the light, which holds the intensity and the exposure, 1 for a view of 8 bits, which keeps its light compressed, 1 for an image that the fit contains, and 1 for an image of sRGB values that the sampler does not decode. The fourth number of the pixels is 1 for a view whose format holds no light below 0. The image draws premultiplied by its alpha over the clear color.
+vec4 sky3d_light(vec4 texel, vec4 settings, vec4 pixels) {
+    vec3 light = settings.w > 0.5 ? haylen_decode_srgb(texel.rgb) : texel.rgb;
+    light *= settings.x;
+    if (pixels.w > 0.5) {
+        light = haylen_fit_gamut(light, vec3(0.2126, 0.7152, 0.0722));
+    }
+    if (settings.y > 0.5) {
+        light = light / (1.0 + light);
+    }
+    return vec4(light * texel.a, texel.a);
+}
+
+// The texture coordinates of the image of a background at a point of the view, from 0 at the top-left to 1 at the bottom-right, through the rows of a 2D affine transform.
+vec2 sky3d_place(vec4 across, vec4 down, vec2 point) {
+    return vec2(dot(across.xyz, vec3(point, 1.0)), dot(down.xyz, vec3(point, 1.0)));
+}
+
+bool sky3d_outside(vec2 uv) {
+    return any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)));
+}
+@end
 
 @vs sky3d_vs
 layout(binding=1) uniform sky3d_vs_params {
@@ -15,7 +39,7 @@ void main() {
 @end
 
 @fs sky3d_image_fs
-// The rows of the 2D affine transform that takes a point of the view, from 0 at the top-left to 1 at the bottom-right, to the texture coordinates of the image, which holds the fit and the transform of the background. The settings: the factor of the light, which holds the intensity and the exposure, 1 for a view of 8 bits, which keeps its light compressed, 1 for an image that the fit contains, whose texture coordinates outside the image show nothing, and 1 for an image of sRGB values that the sampler does not decode. The pixels: the size of the view and, in the fourth number, 1 for a view whose format holds no light below 0.
+// The rows of the 2D affine transform that takes a point of the view, from 0 at the top-left to 1 at the bottom-right, to the texture coordinates of the image, which holds the fit and the transform of the background, the settings and the pixels of `sky3d_light`, whose first two numbers are the size of the view.
 layout(binding=0) uniform sky3d_image_params {
     vec4 across;
     vec4 down;
@@ -29,28 +53,62 @@ out vec4 frag_color;
 
 @include_block haylen_gamut3d
 @include_block haylen_srgb
+@include_block sky3d_show
 
 void main() {
     vec2 point = gl_FragCoord.xy / pixels.xy;
 
     // The image is read before the bars of a contained image discard their pixels, so its lookup keeps the slopes of its texture coordinates in every pixel.
-    vec2 uv = vec2(dot(across.xyz, vec3(point, 1.0)), dot(down.xyz, vec3(point, 1.0)));
+    vec2 uv = sky3d_place(across, down, point);
     vec4 texel = texture(sampler2D(background_image, background_sampler), uv);
-    if (settings.z > 0.5 && (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0))))) {
+    if (settings.z > 0.5 && sky3d_outside(uv)) {
         discard;
     }
 
-    vec3 light = settings.w > 0.5 ? haylen_decode_srgb(texel.rgb) : texel.rgb;
-    light *= settings.x;
-    if (pixels.w > 0.5) {
-        light = haylen_fit_gamut(light, vec3(0.2126, 0.7152, 0.0722));
-    }
-    if (settings.y > 0.5) {
-        light = light / (1.0 + light);
+    frag_color = sky3d_light(texel, settings, pixels);
+}
+@end
+
+@fs sky3d_depth_fs
+// The image of the background as `sky3d_image_fs` takes it, whose third number of the pixels is 1 where the view shows the image and 0 where it keeps its clear color, the rows of the 2D affine transform that takes a point of the view to the texture coordinates of the depth, the terms of the projection that take a distance along the view to the depth of the graphics API, its numbers at the third column and the fourth column of its third and fourth rows, and the place of the depth: the farthest depth, and 1 for a graphics API whose depth runs from -1 to 1, which the depth range of the pass takes from 0 to 1.
+layout(binding=0) uniform sky3d_depth_params {
+    vec4 across;
+    vec4 down;
+    vec4 settings;
+    vec4 pixels;
+    vec4 depth_across;
+    vec4 depth_down;
+    vec4 depth_terms;
+    vec4 depth_place;
+};
+layout(binding=0) uniform texture2D background_image;
+layout(binding=0) uniform sampler background_sampler;
+layout(binding=1) uniform texture2D background_depth;
+layout(binding=1) uniform sampler depth_sampler;
+
+out vec4 frag_color;
+
+@include_block haylen_gamut3d
+@include_block haylen_srgb
+@include_block sky3d_show
+
+void main() {
+    vec2 point = gl_FragCoord.xy / pixels.xy;
+    vec2 uv = sky3d_place(across, down, point);
+    vec4 texel = texture(sampler2D(background_image, background_sampler), uv);
+    bool shown = pixels.z > 0.5 && !(settings.z > 0.5 && sky3d_outside(uv));
+    frag_color = shown ? sky3d_light(texel, settings, pixels) : vec4(0.0);
+
+    // A pixel without a measured distance keeps the farthest depth, so every surface draws over it.
+    vec2 depth_uv = sky3d_place(depth_across, depth_down, point);
+    float meters = textureLod(sampler2D(background_depth, depth_sampler), depth_uv, 0.0).r;
+    if (meters <= 0.0 || sky3d_outside(depth_uv)) {
+        gl_FragDepth = depth_place.x;
+        return;
     }
 
-    // The image draws premultiplied by its alpha over the clear color.
-    frag_color = vec4(light * texel.a, texel.a);
+    float depth = (-meters * depth_terms.x + depth_terms.y) / (-meters * depth_terms.z + depth_terms.w);
+    gl_FragDepth = depth_place.y > 0.5 ? depth * 0.5 + 0.5 : depth;
 }
 @end
 
@@ -88,3 +146,4 @@ void main() {
 
 @program sky3d_image sky3d_vs sky3d_image_fs
 @program sky3d_environment sky3d_vs sky3d_environment_fs
+@program sky3d_depth sky3d_vs sky3d_depth_fs

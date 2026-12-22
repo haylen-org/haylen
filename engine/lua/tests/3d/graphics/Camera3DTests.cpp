@@ -128,7 +128,7 @@ TEST_F(Camera3DTest, GradesThroughAColorTable) {
     EXPECT_NE(lua("camera.post = {grading = {lut = look, lutStrength = 2}}").find("The strength of the color table of the grading of a camera must be from 0 to 1."), std::string::npos);
 }
 
-// A camera clears to a background image with the defaults of a background for what its table leaves out and a transform of its texture coordinates, takes every default back with `nil`, draws the depth of its opaque surfaces first only when it asks for it, and refuses a background it cannot draw.
+// A camera clears to a background image with the defaults of a background for what its table leaves out, a transform of its texture coordinates and a depth with its own transform, takes every default back with `nil`, draws the depth of its opaque surfaces first only when it asks for it, and refuses a background it cannot draw.
 TEST_F(Camera3DTest, ClearsToABackgroundImageAndDrawsADepthPrepassWhenItAsksForThem) {
     fixture.runLua("image = require('haylen.graphics').newTexture(4, 2) camera = graphics3d.newCamera({clear = 'image', background = {image = image, fit = 'contain'}, depthPrepass = true})");
     EXPECT_EQ(lua("local b = camera.background return camera.clear .. ' ' .. b.fit .. ' ' .. b.intensity .. ' ' .. tostring(b.image == image) .. ' ' .. tostring(camera.depthPrepass)"), "image contain 1.0 true true");
@@ -136,11 +136,15 @@ TEST_F(Camera3DTest, ClearsToABackgroundImageAndDrawsADepthPrepassWhenItAsksForT
     fixture.runLua("camera.background = {image = image, intensity = 2, transform = require('haylen.math').mat3(0, 1, 0, 1, 0, 0, 0, 0, 1)}");
     EXPECT_EQ(lua("return camera.background.fit .. ' ' .. camera.background.intensity .. ' ' .. camera.background.transform:get(1, 2) .. ' ' .. camera.background.transform:get(1, 1)"), "cover 2.0 1.0 0.0");
 
+    fixture.runLua("depth = require('haylen.graphics').newTexture(2, 2) camera.background = {depth = depth, depthTransform = require('haylen.math').mat3(0, 1, 0, 1, 0, 0, 0, 0, 1)}");
+    EXPECT_EQ(lua("return tostring(camera.background.depth == depth) .. ' ' .. camera.background.depthTransform:get(1, 2) .. ' ' .. tostring(camera.background.image)"), "true 1.0 nil");
+
     fixture.runLua("camera.background = nil");
-    EXPECT_EQ(lua("return tostring(camera.background.image) .. ' ' .. tostring(graphics3d.newCamera().depthPrepass)"), "nil false");
+    EXPECT_EQ(lua("return tostring(camera.background.depth) .. ' ' .. tostring(camera.background.image) .. ' ' .. tostring(graphics3d.newCamera().depthPrepass)"), "nil nil false");
     EXPECT_EQ(lua("camera.transparency = 'weighted' return camera.transparency .. ' ' .. graphics3d.newCamera().transparency .. ' ' .. graphics3d.newCamera({transparency = 'weighted'}).transparency"), "weighted sorted weighted");
     EXPECT_NE(lua("camera.background = {intensity = -1}").find("The intensity of the background of a camera must be a finite number of at least 0."), std::string::npos);
-    EXPECT_NE(lua("camera.background = {transform = require('haylen.math').mat3(1, 0, 0.5, 0, 1, 0, 0, 0, 1)}").find("The transform of the background of a camera must be a 2D affine transform of finite numbers, whose last row is 0, 0, 1."), std::string::npos);
+    EXPECT_NE(lua("camera.background = {transform = require('haylen.math').mat3(1, 0, 0.5, 0, 1, 0, 0, 0, 1)}").find("The transforms of the background of a camera must be 2D affine transforms of finite numbers, whose last row is 0, 0, 1."), std::string::npos);
+    EXPECT_NE(lua("camera.background = {depthTransform = require('haylen.math').mat3(1, 0, 0, 0, 1, 2, 0, 0, 1)}").find("The transforms of the background of a camera must be 2D affine transforms of finite numbers, whose last row is 0, 0, 1."), std::string::npos);
     EXPECT_NE(lua("camera.background = {fit = 'fill'}").find("unknown value 'fill'"), std::string::npos);
     EXPECT_NE(lua("camera.background = {picture = image}").find("Unknown option \"picture\"."), std::string::npos);
 }

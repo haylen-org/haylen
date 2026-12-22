@@ -279,6 +279,58 @@ TEST_F(Renderer3DViewsTest, LightsTheViewsOfAnArSessionWithTheLightOfTheRoom) {
     fixture.frames(1);
 }
 
+// The views of a session of augmented reality hide the world behind the room by the depth that its runtime measures, one draw of the depth for each eye, whose pixels reach the GPU once for each depth that the runtime publishes, unless the app turns the occlusion off.
+TEST_F(Renderer3DViewsTest, HidesTheWorldBehindTheRoomThatAnArSessionMeasures) {
+    static_cast<void>(addAt({0.0F, 1.6F, -2.0F}, Material3D::create()));
+    core::Engine& engine = fixture.engine();
+    test::TestXrRuntime runtime;
+    runtime.grant(xr::Session::Mode::ImmersiveAr);
+    const std::array<float, 4> meters{1.5F, 1.5F, 0.0F, 3.0F};
+    bool measuring = true;
+    // clang-format off
+    runtime.track = [&meters, &measuring](const xr::TrackingClient& tracking) {
+        if (!measuring) {
+            return;
+        }
+
+        for (std::uint32_t view = 0; view < 2; ++view) {
+            tracking.setDepth({.view = view, .pixels = std::as_bytes(std::span(meters)), .width = 2, .height = 2, .stride = 8, .unit = xr::TrackingClient::DepthUnit::Meters, .u = math::Vec3{1.0F, 0.0F, 0.0F}, .v = math::Vec3{0.0F, 1.0F, 0.0F}});
+        }
+    };
+    // clang-format on
+    static_cast<void>(engine.getClient<xr::RuntimesClient>().add(runtime.getClient(), 0));
+    std::shared_ptr<xr::Session> session;
+    engine.getService<xr::Xr>().requestSession({.mode = xr::Session::Mode::ImmersiveAr}, {}, [&session](xr::Xr::Opening opening) { session = opening.session; });
+    test::TestXrRuntime::Session* provided = runtime.getSession();
+    ASSERT_NE(provided, nullptr);
+    provided->report(xr::Session::State::Ready);
+    provided->report(xr::Session::State::Focused);
+    ASSERT_NE(session, nullptr);
+
+    Renderer3D::SessionOptions options{.depthOcclusion = false};
+    // clang-format off
+    drawEachFrame([this, &session, &options](core::Engine&) {
+        getRenderer().renderSession(world, *session, group, options);
+    });
+    // clang-format on
+    fixture.frames(2);
+    ASSERT_EQ(session->getDepths().size(), 2U);
+    const std::size_t plain = getRenderer().getStats().drawCalls;
+
+    options.depthOcclusion = true;
+    fixture.frames(2);
+    EXPECT_EQ(getRenderer().getStats().drawCalls, plain + 2);
+    const std::size_t measured = getGpu().getLastFrame().imageWriteBytes;
+
+    measuring = false;
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().drawCalls, plain + 2);
+    EXPECT_EQ(getGpu().getLastFrame().imageWriteBytes + 2 * meters.size() * sizeof(std::uint16_t), measured);
+    EXPECT_EQ(engine.getError(), nullptr);
+    provided->report(xr::Session::State::Ended);
+    fixture.frames(1);
+}
+
 // A runtime that composes no layers leaves them to the renderer, which draws each layer for each eye in a view of its own after the world, while a runtime that composes them hands out their images, one for a quad and one for each face of a cube, and the views draw only the world.
 TEST_F(Renderer3DViewsTest, DrawsTheLayersOfAnXrSessionThatItsRuntimeDoesNotCompose) {
     static_cast<void>(addAt({0.0F, 1.6F, -2.0F}, Material3D::create()));
