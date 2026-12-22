@@ -15,7 +15,7 @@ namespace haylen::audio {
 
 // What a voice shares with its fills, which may outlive it. A fill writes frames at `written` and the audio thread takes them at `taken`, so each side moves only its own count. A seek of the audio thread raises `generation`, and from then on the audio thread takes nothing until a fill dropped the frames it never took, moved the stream and set `ready` to the generation it served.
 struct ReaderSource::Feed {
-    explicit Feed(const SoundData::Content& sound) : openStream(sound.openStream), channels(sound.channels), sampleRate(sound.sampleRate), length(sound.frames), capacity(std::max<std::size_t>(1, static_cast<std::size_t>(sound.sampleRate * kBufferSeconds))), ring(capacity * channels), loopEnd(sound.frames > 0 ? sound.frames : std::numeric_limits<std::uint64_t>::max()) {}
+    explicit Feed(const SoundData::Content& sound) : openStream(sound.openStream), seekable(sound.seekable), channels(sound.channels), sampleRate(sound.sampleRate), length(sound.frames), capacity(std::max<std::size_t>(1, static_cast<std::size_t>(sound.sampleRate * kBufferSeconds))), ring(capacity * channels), loopEnd(sound.frames > 0 ? sound.frames : std::numeric_limits<std::uint64_t>::max()) {}
 
     // Runs on the I/O pool, one fill at a time.
     void fill() {
@@ -43,12 +43,18 @@ struct ReaderSource::Feed {
             ready.store(served, std::memory_order_release);
         }
 
-        // The fill stops early when the voice seeks again, since the next fill serves the new cursor.
+        // The fill stops early when the voice seeks again, since the next fill serves the new cursor, and when the bytes that the stream reads next have not arrived, since the next fill finds them, so no worker waits for the network.
         bool wrapped = false;
         while (!finished.load(std::memory_order_relaxed) && generation.load(std::memory_order_relaxed) == served) {
             const std::uint64_t head = written.load(std::memory_order_relaxed);
             const std::size_t room = capacity - static_cast<std::size_t>(head - taken.load(std::memory_order_acquire));
             if (room == 0) {
+                return;
+            }
+
+            const bool starved = stream->isWaiting();
+            waiting.store(starved, std::memory_order_release);
+            if (starved) {
                 return;
             }
 
@@ -87,7 +93,14 @@ struct ReaderSource::Feed {
         }
     }
 
+    // A live source cannot move, so a looping voice of it opens the source again.
     bool restartLoop() {
+        if (!seekable) {
+            stream = openStream();
+            position = 0;
+            return true;
+        }
+
         position = loopBegin.load(std::memory_order_relaxed);
         if (!stream->seek(position)) {
             finished.store(true, std::memory_order_release);
@@ -119,6 +132,7 @@ struct ReaderSource::Feed {
 
     std::function<std::unique_ptr<Decoder::Stream>()> openStream;
     std::unique_ptr<Decoder::Stream> stream;
+    bool seekable;
     std::uint32_t channels;
     std::uint32_t sampleRate;
     std::uint64_t length;
@@ -133,6 +147,7 @@ struct ReaderSource::Feed {
     std::atomic<bool> failed{false};
     std::atomic<bool> looping{false};
     std::atomic<bool> filling{false};
+    std::atomic<bool> waiting{false};
     std::atomic<std::uint64_t> loopBegin{0};
     std::atomic<std::uint64_t> loopEnd;
     std::uint64_t position = 0;
@@ -155,6 +170,12 @@ ReaderSource::~ReaderSource() {
 void ReaderSource::setLoopRegion(std::uint64_t begin, std::uint64_t end) noexcept {
     feed->loopBegin.store(begin, std::memory_order_relaxed);
     feed->loopEnd.store(end, std::memory_order_relaxed);
+}
+
+bool ReaderSource::isBuffering() const noexcept {
+    const Feed& state = *feed;
+    const bool drained = state.written.load(std::memory_order_acquire) == state.taken.load(std::memory_order_acquire);
+    return state.waiting.load(std::memory_order_acquire) && drained && !state.finished.load(std::memory_order_acquire);
 }
 
 std::function<void()> ReaderSource::takeFill() {

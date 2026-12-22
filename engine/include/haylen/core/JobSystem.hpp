@@ -12,6 +12,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <type_traits>
 #include <utility>
 
@@ -85,6 +86,11 @@ class JobSystem final {
 
     // Runs what the event loop holds on the calling thread, the frame thread, such as the results of jobs, timers and the callbacks of sockets and HTTP, in passes that repeat while they make progress and the budget lasts.
     Poll poll(std::chrono::nanoseconds budget);
+
+    // Tells whether the calling thread is the one that made the job system, which polls its event loop as the frame thread, so work that would stall the frames refuses to run there.
+    [[nodiscard]] bool isFrameThread() const noexcept {
+        return std::this_thread::get_id() == frameThread;
+    }
 
     // The scheduler that runs the pools and the event loop, which the HTTP client of the content and the runtimes of scripts run on.
     [[nodiscard]] varn::runtime::Scheduler& getScheduler() noexcept {
@@ -180,6 +186,7 @@ class JobSystem final {
 
     ErrorHandler onError;
     std::size_t workerCount;
+    std::thread::id frameThread = std::this_thread::get_id();
     std::shared_ptr<TaskStore> store;
     std::unique_ptr<ReadyQueue> taskQueue;
     std::unique_ptr<ReadyQueue> ioQueue;

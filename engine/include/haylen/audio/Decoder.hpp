@@ -34,6 +34,11 @@ class Decoder {
 
         // Moves to a frame and tells whether the file has it.
         virtual bool seek(std::uint64_t frame) = 0;
+
+        // Tells whether the next read would wait for bytes of its file that have not arrived yet, such as those of a file of the network, which `io::PackageReader::isWaiting` answers for the offset that the stream reads next. A voice decodes only once the bytes are there, so the workers that decode never wait for the network. A stream that never waits answers false.
+        [[nodiscard]] virtual bool isWaiting() noexcept {
+            return false;
+        }
     };
 
     Decoder() = default;

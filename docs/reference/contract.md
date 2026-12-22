@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 175 of the contract.
+The engine follows version 176 of the contract.
 
 ## The context ai
 
@@ -2931,6 +2931,7 @@ In Lua: A reader of a file reads its ranges from any thread, where Lua never run
 | --- | --- | --- | --- | --- |
 | `getSize()` | `u64` | `any` | None | Answers the size of the file. |
 | `read(offset: u64, target: view)` | `u64` | `any` | `invalid`, `failed` | Reads the bytes of the file at an offset into the memory of a data view, as many as the view holds, and fewer only at the end of the file. |
+| `isWaiting(offset: u64)` | `bool` | `any` | None | Answers whether a read at an offset would wait for bytes that have not arrived yet, such as the bytes of a file of the network, and starts bringing them, so a reader that must never wait, such as the decoder of a voice, reads only once they are there. A file whose bytes are always there answers false. |
 | `release()` | Nothing | `any` | None | Lets the reader go, which closes the file once nothing else reads it. |
 
 ### `haylen.io.Mounts`

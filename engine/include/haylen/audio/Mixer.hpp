@@ -71,6 +71,16 @@ class Mixer final {
 
     using VoiceId = std::uint64_t;
 
+    // A voice of a streamed sound began or ended playing silence because the bytes of its file have not arrived, such as those of a file of the network. The audio plugin publishes it, and a voice that ends while it buffers ends its buffering.
+    struct AudioBuffering {
+        VoiceId voice = 0;
+        bool buffering = false;
+
+        static void describe(core::TypeBuilder<AudioBuffering>& type) {
+            type.name("AudioBuffering").category(core::TypeDescriptor::Category::Event).field<&AudioBuffering::voice>("voice").field<&AudioBuffering::buffering>("buffering");
+        }
+    };
+
     // A bus of the mixer, which `createBus` and `findBus` return and which callers keep, so no call finds a bus by its name. The names of buses belong to scripts and files.
     struct BusId {
         std::uint32_t index = 0;
@@ -219,7 +229,7 @@ class Mixer final {
     Mixer(const Mixer&) = delete;
     Mixer& operator=(const Mixer&) = delete;
 
-    // Starts a voice. When every voice is busy, the voice that is not music with the lowest priority stops to make room, the quietest of them and then the oldest, and the limit of the sound may steal one of its own voices or start nothing. Throws `std::invalid_argument` for an empty sound, a bus that the mixer does not have, a pitch variation below 0 or not below the pitch, or a fade-in or start time that is not finite, and a call that throws stops no voice.
+    // Starts a voice. When every voice is busy, the voice that is not music with the lowest priority stops to make room, the quietest of them and then the oldest, and the limit of the sound may steal one of its own voices or start nothing. Throws `std::invalid_argument` for an empty sound, a bus that the mixer does not have, a pitch variation below 0 or not below the pitch, a fade-in or start time that is not finite, and a start time or a loop region for a live sound, whose source plays only forward, and a call that throws stops no voice.
     VoiceId play(const Sound& sound, const PlayOptions& options = kDefaultPlayOptions);
 
     // Starts a voice that plays the audio stream as its samples arrive, resampled to the mixer, and silent where they have not arrived. Once it started, it takes the stream over from the voice that played it before, so a call that throws leaves the stream with that voice, and it never ends by itself. A pitch other than 1 reads the stream faster or slower, which suits a producer that keeps ahead of the voice, such as the sound of a video. Throws `std::invalid_argument` for an empty stream and for options with a loop, a start time or a pitch variation, which a live stream cannot take.
@@ -289,7 +299,7 @@ class Mixer final {
     [[nodiscard]] bool isActive(VoiceId voice) const;
     [[nodiscard]] float getCursor(VoiceId voice) const;
 
-    // Moves the playback of a voice to a time in seconds, kept between 0 and the length of its sound, such as when a player drags the progress of a track. Throws `std::invalid_argument` for a time that is not finite and for a voice of a live stream, which plays its samples as they arrive.
+    // Moves the playback of a voice to a time in seconds, kept between 0 and the length of its sound, such as when a player drags the progress of a track. Throws `std::invalid_argument` for a time that is not finite, for a voice of a live stream, which plays its samples as they arrive, and for a voice of a live sound, whose source plays only forward.
     void setCursor(VoiceId voice, float seconds);
     void stopAll(float fadeOutSeconds = 0.0F);
     [[nodiscard]] std::size_t getVoiceCount() const noexcept;
@@ -407,7 +417,7 @@ class Mixer final {
     // Opens the audio device again, such as after the system reset its audio services, which leaves every output it had open silent. The voices go on and play from the first frame after the device opened.
     void restartOutput();
 
-    // Takes the layout of the output when the mix follows it and the output opened with another one, which builds the mix again in that layout while the output waits: every voice goes on from its cursor with its effects, the fades of voices and buses land on their end, the tails of finished voices end, and the open taps close. Then it emits the device events that arrived, mixes and discards the seconds since the last update while the output of a mixer with a device is unavailable, releases finished voices, refreshes positional voices, measuring their velocities over those seconds, and posts the fills that the voices of streamed sounds need to the I/O pool. The engine calls it once per frame.
+    // Takes the layout of the output when the mix follows it and the output opened with another one, which builds the mix again in that layout while the output waits: every voice goes on from its cursor with its effects, the fades of voices and buses land on their end, the tails of finished voices end, and the open taps close. Then it emits the device events that arrived, mixes and discards the seconds since the last update while the output of a mixer with a device is unavailable, releases finished voices, refreshes positional voices, measuring their velocities over those seconds, posts the fills that the voices of streamed sounds need to the I/O pool and emits `bufferingChanged` for each voice that began or ended buffering. The engine calls it once per frame.
     void update(float deltaSeconds);
 
     [[nodiscard]] std::uint32_t getSampleRate() const noexcept;
@@ -435,6 +445,7 @@ class Mixer final {
     [[nodiscard]] std::shared_ptr<Tap> tapMaster(std::size_t capacityFrames);
 
     core::Signal<DeviceEvent> deviceEventReceived;
+    core::Signal<AudioBuffering> bufferingChanged;
 
     // Throw `std::invalid_argument` for the options of a play and the emitter that `play` and `setEmitter` refuse, so a caller that keeps them for later, such as a component, checks them when it takes them.
     static void requirePlayOptions(const PlayOptions& options);

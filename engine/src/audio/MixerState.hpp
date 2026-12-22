@@ -119,6 +119,9 @@ struct MixerState {
         bool stopped = false;
         bool music = false;
 
+        // Whether the voice of a streamed sound plays silence while the bytes of its file have not arrived, as the last update found it.
+        bool buffering = false;
+
         Voice() = default;
         ~Voice();
 
@@ -255,8 +258,11 @@ struct MixerState {
     // Mixes and discards the frames of the elapsed seconds while the output runs without a device to play it, so voices, fades and effect tails move on in real time without sound.
     void advance(float deltaSeconds);
 
-    // Releases the voices that finished and the tails that rang out.
+    // Releases the voices that finished and the tails that rang out, and a voice that ends while it buffers ends its buffering.
     void releaseFinished();
+
+    // Notes the voices of streamed sounds that started or ended buffering since the last update.
+    void followBuffering();
 
     // Measures the velocities of positional voices over the elapsed seconds, picks the loudest binaural voices and applies their place.
     void spatialize(float deltaSeconds);
@@ -308,6 +314,9 @@ struct MixerState {
 
     // The voices that may play binaural in this update, which keeps its storage between updates.
     std::vector<Voice*> binauralCandidates;
+
+    // The changes of buffering that this update publishes, which keeps its storage between updates.
+    std::vector<Mixer::AudioBuffering> bufferingChanges;
     math::Random random;
     bool processPaused = false;
     std::vector<float> silentBlock;

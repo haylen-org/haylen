@@ -99,25 +99,46 @@ Sound Sound::fromStreams(std::function<std::unique_ptr<Decoder::Stream>()> openS
         throw std::invalid_argument("A streamed sound needs the function that opens its streams.");
     }
 
-    SoundData::Content streamed{};
-    {
-        const std::unique_ptr<Decoder::Stream> stream = openStream();
-        if (!stream) {
-            throw std::runtime_error("The function that opens the streams of a sound opened none.");
-        }
+    std::unique_ptr<Decoder::Stream> header = openStream();
+    return makeStreamed(std::move(header), std::move(openStream), true);
+}
 
-        streamed.channels = stream->getChannels();
-        streamed.sampleRate = stream->getSampleRate();
-
-        // Every voice of the sound keeps a second of its frames ahead, so the format of its stream bounds what a voice allocates.
-        const auto maxSampleRate = static_cast<std::uint32_t>(ma_standard_sample_rate_max);
-        const auto maxChannels = static_cast<std::uint32_t>(MA_MAX_CHANNELS);
-        if (streamed.channels == 0 || streamed.sampleRate == 0 || streamed.sampleRate > maxSampleRate || streamed.channels > maxChannels) {
-            throw std::runtime_error("The sound declares no channels or no sample rate, a sample rate above " + std::to_string(maxSampleRate) + " or more than " + std::to_string(maxChannels) + " channels, which a streamed sound cannot play.");
-        }
-
-        streamed.frames = stream->getLength();
+Sound Sound::live(const Decoders& decoders, std::shared_ptr<io::PackageReader> first, std::function<std::shared_ptr<io::PackageReader>()> openReader) {
+    if (!first || !openReader) {
+        throw std::invalid_argument("A live sound needs the first reader of its source and the function that opens one for each voice.");
     }
+
+    std::shared_ptr<const Decoder> decoder = decoders.find(*first);
+    std::unique_ptr<Decoder::Stream> header = decoder->open(std::move(first));
+
+    // clang-format off
+    return makeStreamed(std::move(header), [decoder = std::move(decoder), openReader = std::move(openReader)] {
+        std::shared_ptr<io::PackageReader> reader = openReader();
+        if (!reader) {
+            throw std::runtime_error("The function that opens the readers of a live sound opened none for a voice.");
+        }
+
+        return decoder->open(std::move(reader));
+    }, false);
+    // clang-format on
+}
+
+Sound Sound::makeStreamed(std::unique_ptr<Decoder::Stream> header, std::function<std::unique_ptr<Decoder::Stream>()> openStream, bool seekable) {
+    if (!header) {
+        throw std::runtime_error("The function that opens the streams of a sound opened none.");
+    }
+
+    SoundData::Content streamed{.channels = header->getChannels(), .sampleRate = header->getSampleRate(), .seekable = seekable};
+
+    // Every voice of the sound keeps a second of its frames ahead, so the format of its stream bounds what a voice allocates.
+    const auto maxSampleRate = static_cast<std::uint32_t>(ma_standard_sample_rate_max);
+    const auto maxChannels = static_cast<std::uint32_t>(MA_MAX_CHANNELS);
+    if (streamed.channels == 0 || streamed.sampleRate == 0 || streamed.sampleRate > maxSampleRate || streamed.channels > maxChannels) {
+        throw std::runtime_error("The sound declares no channels or no sample rate, a sample rate above " + std::to_string(maxSampleRate) + " or more than " + std::to_string(maxChannels) + " channels, which a streamed sound cannot play.");
+    }
+
+    // A live source tells no length, and finding one would read it to its end.
+    streamed.frames = seekable ? header->getLength() : 0;
     streamed.openStream = std::move(openStream);
     return Sound(std::make_shared<SoundData>(std::move(streamed)));
 }
@@ -133,6 +154,10 @@ std::unique_ptr<Decoder::Stream> Sound::open() const {
     }
 
     return std::make_unique<SamplesStream>(std::move(content));
+}
+
+bool Sound::isSeekable() const {
+    return data != nullptr && data->getContent()->seekable;
 }
 
 bool Sound::isStreamed() const {

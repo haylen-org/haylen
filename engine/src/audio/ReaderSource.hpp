@@ -32,6 +32,9 @@ class ReaderSource final {
     // Loops between two frames of the file instead of over the whole file, so a track plays its intro once and repeats the rest. The frame thread sets it before the voice starts.
     void setLoopRegion(std::uint64_t begin, std::uint64_t end) noexcept;
 
+    // Tells whether the voice plays silence because its ring ran dry while the bytes of its file have not arrived, such as those of a file of the network.
+    [[nodiscard]] bool isBuffering() const noexcept;
+
     // Returns the job that tops the ring up on the I/O pool, while the voice has room in its ring or moved its cursor, and an empty function while a fill runs or nothing needs one. A fill that fails ends the voice and throws its failure, and no fill starts after it. The frame thread calls it once per frame.
     [[nodiscard]] std::function<void()> takeFill();
 

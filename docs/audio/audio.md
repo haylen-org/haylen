@@ -92,6 +92,40 @@ track.cursor = album.duration - 20
 track.cursor = 30
 ```
 
+### Remote sounds
+
+A remote sound streams from a server, such as a podcast, the tracks of a music service or a radio station. The function [`audio.openStreamAsync(address, options)`](../lua-api/audio.md#audioopenstreamasyncaddress-options) opens an `http` or `https` address and resolves with a streamed [`Sound`](../lua-api/audio.md#sound) that plays like any other one. It reads the WAV, Ogg Vorbis, MP3 and FLAC files that the decoders of the engine and of plugins read.
+
+```lua
+local async = require('async')
+local audio = require('haylen.audio')
+local events = require('haylen.events')
+
+events.on('audioBuffering', function(event)
+    print(event.voice, event.buffering and 'Waiting for the network.' or 'Playing.')
+end)
+
+async.spawn(function()
+    local episode = audio.openStreamAsync('https://example.com/podcast/episode-12.mp3', {readAhead = 20}):await()
+    local voice = audio.playMusic(episode)
+    voice.cursor = 600
+end)
+```
+
+The bytes travel in blocks of 64 KiB, and each block that arrived waits in a cache file in the storage of the app, which never grows past `cacheSize`. A voice decodes a block only once it arrived, so the workers of the I/O pool never wait for the network. While the bytes that a voice reads next travel, the voice plays silence, and the event `audioBuffering` tells the app that it waits and then that it plays again, so a player shows a spinner. The read-ahead keeps the seconds of `readAhead` past the cursor of every voice on their way, from the bitrate of the file.
+
+How the sound behaves depends on what the server answers:
+
+- A server that answers ranges, as file servers and every common content delivery network do, gives a sound that seeks anywhere. A seek inside the cache plays at once, and a seek outside it asks the server only for the blocks it needs, so a long episode never downloads whole.
+- A server that answers ranges with the whole file still plays, as long as the file fits the cache, since the file then arrives once from its start and seeks inside the cache. A larger file rejects the promise with a sentence that says to raise the cache or to serve ranges.
+- A live source tells no length, such as a radio station. It becomes a sound whose `seekable` is `false`, with a `frameCount` of `0`, whose voices play forward from where the source is and take no cursor, no `startAt` and no loop region. Each voice opens a connection of its own, and a voice that loops opens the source again when it ends.
+
+A range that fails, or whose server sends nothing for `timeout` seconds, is asked for again after a pause that grows from a quarter of a second to four seconds, so a voice waits through a network that drops, such as a phone in a tunnel, and plays on once it returns. A file that changed on its server while it plays, and a whole file whose connection ends early, fail the voice that reads it, which reports an engine error. The files of the network open only from a worker, so a load of an `http` or `https` address on the frame thread fails with a sentence that names the asynchronous function, and `assets.loadAsync` loads any asset, such as a picture, from an address the same way.
+
+Some audio stays with the media player of the platform, which a plugin brings: AAC in MP4 files, streams of HLS and DASH, and media protected by digital rights management, whose keys only the player of the system holds. A browser has no remote sounds, since the decoders of a page run on its one thread and cannot wait for the network while they read, so `audio.openStreamAsync` rejects there with the code `unsupported`, and a plugin plays such audio through an `<audio>` element of the page.
+
+A remote sound plays on in the background like every sound, in an app that declares that it plays there, as [playing in the background](#playing-in-the-background) describes. The voice goes on when the window of the app goes away, such as the scene of an iPhone that the person closed while a station plays.
+
 ### Sounds made at run time
 
 A sound can also come from bytes in memory, such as a recording that a plugin returns, or audio that the app downloaded or made itself. The function [`audio.newSound(bytes, options)`](../lua-api/audio.md#audionewsoundbytes-options) decodes the bytes of a WAV, Ogg Vorbis, MP3 or FLAC file, or streams them with `stream = true`. It also takes raw samples, as 32-bit floats or 16-bit integers, with their sample rate and channels.

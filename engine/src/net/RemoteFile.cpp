@@ -1,0 +1,678 @@
+#include "haylen/net/RemoteFile.hpp"
+
+#include <algorithm>
+#include <charconv>
+#include <condition_variable>
+#include <format>
+#include <fstream>
+#include <limits>
+#include <mutex>
+#include <optional>
+#include <stdexcept>
+#include <string_view>
+#include <system_error>
+#include <unordered_map>
+#include <unordered_set>
+#include <utility>
+#include <vector>
+
+#include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Log.hpp"
+#include "haylen/core/SerialQueue.hpp"
+#include "haylen/net/HttpClient.hpp"
+#include "haylen/net/RemoteFiles.hpp"
+
+namespace haylen::net {
+
+// What the file shares with its requests and the writes of its cache, which may outlive it. Every member below the mutex changes under it. The bytes of a block live in memory while the block gathers and until its write reached the cache, and on the disk from then on, in a slot that a later block may take, so a read finds them in one of those places or waits.
+struct RemoteFile::State : std::enable_shared_from_this<State> {
+    // One request of a run of blocks, whose bytes gather in memory until the block they fill is whole.
+    struct Fetch {
+        std::uint64_t nextBlock = 0;
+        std::uint64_t endBlock = 0;
+        std::vector<std::uint8_t> gathered;
+        HttpClient::Transfer transfer;
+        std::chrono::steady_clock::time_point lastBytes;
+        bool probe = false;
+        bool rejected = false;
+        bool stalled = false;
+    };
+
+    static constexpr std::uint64_t kFree = std::numeric_limits<std::uint64_t>::max();
+    static constexpr std::uint64_t kUnknownSize = std::numeric_limits<std::uint64_t>::max();
+    static constexpr std::chrono::milliseconds kFirstPause{250};
+    static constexpr std::chrono::milliseconds kLongestPause{4000};
+
+    // A source that reads forward keeps one connection for as long as it sends, so no request has a deadline of its own: a ranged request that sends nothing for the timeout of the options stops and is asked for again, and a read that waits has the timeout as its deadline.
+    static constexpr std::chrono::hours kStreamDeadline{24 * 365};
+
+    State(core::JobSystem& owningJobs, HttpClient& httpClient, core::Lifetime lifetime, std::string url, const Options& wanted, std::filesystem::path cache) : jobs(owningJobs), client(httpClient), owner(std::move(lifetime)), address(std::move(url)), options(wanted), path(std::move(cache)), writes(owningJobs, core::JobSystem::Pool::Io), slotCount(wanted.cacheBytes / kBlockBytes), slotBlocks(slotCount, kFree), slotUses(slotCount, 0) {}
+
+    void openCache() {
+        std::filesystem::create_directories(path.parent_path());
+        file.open(path, std::ios::binary | std::ios::in | std::ios::out | std::ios::trunc);
+        if (!file.is_open()) {
+            throw std::runtime_error(std::format("The cache of the file \"{}\" could not be made on the disk of the app.", address));
+        }
+    }
+
+    // Asks for the start of the file, whose answer tells how the server serves it, and waits for that answer.
+    void connect() {
+        std::unique_lock lock(mutex);
+        const auto probe = std::make_shared<Fetch>();
+        probe->probe = true;
+        probe->endBlock = options.readAheadBytes / kBlockBytes;
+        for (std::uint64_t block = 0; block < probe->endBlock; ++block) {
+            requested.insert(block);
+        }
+
+        fetches.push_back(probe);
+        post(probe, 0, options.readAheadBytes - 1);
+
+        const auto deadline = std::chrono::steady_clock::now() + options.timeout;
+        if (!changed.wait_until(lock, deadline, [this] { return answered || failure.has_value(); })) {
+            throw std::runtime_error(std::format("The server of \"{}\" did not answer within {} seconds.", address, getTimeoutSeconds()));
+        }
+
+        if (failure) {
+            throw std::runtime_error(*failure);
+        }
+    }
+
+    void post(const std::shared_ptr<Fetch>& fetch, std::uint64_t first, std::uint64_t last) {
+        fetch->lastBytes = std::chrono::steady_clock::now();
+        jobs.postToFrame([self = shared_from_this(), fetch, first, last] { self->begin(fetch, first, last); }, owner);
+    }
+
+    // Starts a request on the frame thread, where the client runs. A later request names the version of the file that the first one found, so a file that changed on its server answers whole instead of mixing two versions.
+    void begin(const std::shared_ptr<Fetch>& fetch, std::uint64_t first, std::uint64_t last) {
+        HttpClient::Request request{.url = address};
+        {
+            const std::scoped_lock lock(mutex);
+            if (failure || owner.isEnded()) {
+                return;
+            }
+
+            request.headers.emplace_back("Range", std::format("bytes={}-{}", first, last));
+            if (!fetch->probe && !validator.empty()) {
+                request.headers.emplace_back("If-Range", validator);
+            }
+        }
+
+        request.timeout = kStreamDeadline;
+        request.maxResponseBytes = std::numeric_limits<std::uint64_t>::max();
+        const std::shared_ptr<State> self = shared_from_this();
+
+        // clang-format off
+        HttpClient::Callbacks callbacks{
+            .onHead = [self, fetch](const HttpClient::Head& head) { self->receiveHead(*fetch, head); },
+            .onChunk = [self, fetch](std::string_view chunk) { self->receiveBytes(*fetch, chunk); },
+            .onProgress = {},
+            .onComplete = [self, fetch](std::optional<HttpClient::Failure> ended) { self->complete(fetch, std::move(ended)); },
+        };
+        // clang-format on
+
+        HttpClient::Transfer transfer = client.stream(std::move(request), std::move(callbacks), {.owner = owner});
+        const std::scoped_lock lock(mutex);
+        fetch->transfer = transfer;
+        if (failure || fetch->stalled) {
+            transfer.cancel();
+        }
+    }
+
+    void receiveHead(Fetch& fetch, const HttpClient::Head& head) {
+        const std::scoped_lock lock(mutex);
+        if (failure) {
+            return;
+        }
+
+        if (fetch.probe) {
+            readKind(fetch, head);
+            answered = true;
+            changed.notify_all();
+            return;
+        }
+
+        // A later range that comes whole belongs to another version of the file, and an error status is a failure that the next read tries again.
+        if (head.status == 206) {
+            return;
+        }
+
+        fetch.rejected = true;
+        fetch.transfer.cancel();
+        if (head.status < 400) {
+            fail(std::format("The file \"{}\" changed on its server while it was read.", address));
+            return;
+        }
+
+        lastFailure = std::format("The server answered a range of \"{}\" with the status {}.", address, head.status);
+    }
+
+    // A ranged answer serves every offset of a file of a known size, a whole answer with a size sends the file from its start, which must fit the cache, and a whole answer without a size is a live source.
+    void readKind(Fetch& fetch, const HttpClient::Head& head) {
+        if (!head.isOk()) {
+            fetch.rejected = true;
+            fetch.transfer.cancel();
+            fail(std::format("The server answered \"{}\" with the status {}.", address, head.status));
+            return;
+        }
+
+        if (head.status == 206) {
+            const std::optional<std::uint64_t> total = readTotal(head.findHeader("Content-Range").value_or(""));
+            if (!total) {
+                fetch.rejected = true;
+                fetch.transfer.cancel();
+                fail(std::format("The server of \"{}\" answered a range without the size of the file.", address));
+                return;
+            }
+
+            kind = Kind::Ranges;
+            size = *total;
+            validator = std::string(head.findHeader("ETag").value_or(""));
+            for (std::uint64_t block = getBlockCount(); block < fetch.endBlock; ++block) {
+                requested.erase(block);
+            }
+
+            fetch.endBlock = std::min(fetch.endBlock, getBlockCount());
+            return;
+        }
+
+        requested.clear();
+        fetch.endBlock = kFree;
+        kind = head.contentLength ? Kind::Whole : Kind::Live;
+        size = head.contentLength.value_or(kUnknownSize);
+        if (kind == Kind::Whole && size > slotCount * kBlockBytes) {
+            fetch.rejected = true;
+            fetch.transfer.cancel();
+            fail(std::format("The server of \"{}\" sends the whole file of {} bytes, which does not fit the cache of {} bytes. Raise the size of the cache or serve the file in ranges.", address, size, slotCount * kBlockBytes));
+        }
+    }
+
+    // Reads the size of the file from a `Content-Range` such as `bytes 0-1023/52000`, which a server that does not know it writes as `*`.
+    [[nodiscard]] static std::optional<std::uint64_t> readTotal(std::string_view range) {
+        const std::size_t slash = range.rfind('/');
+        if (!range.starts_with("bytes ") || slash == std::string_view::npos) {
+            return std::nullopt;
+        }
+
+        const std::string_view text = range.substr(slash + 1);
+        std::uint64_t total = 0;
+        const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), total);
+        if (error != std::errc{} || end != text.data() + text.size()) {
+            return std::nullopt;
+        }
+
+        return total;
+    }
+
+    void receiveBytes(Fetch& fetch, std::string_view chunk) {
+        const std::scoped_lock lock(mutex);
+        if (failure || fetch.rejected) {
+            return;
+        }
+
+        fetch.lastBytes = std::chrono::steady_clock::now();
+        const auto* bytes = reinterpret_cast<const std::uint8_t*>(chunk.data());
+        std::size_t used = 0;
+        while (used < chunk.size() && !fetch.rejected && fetch.nextBlock < std::min(fetch.endBlock, getBlockCount())) {
+            const std::size_t room = static_cast<std::size_t>(getBlockBytes(fetch.nextBlock)) - fetch.gathered.size();
+            const std::size_t count = std::min(room, chunk.size() - used);
+            fetch.gathered.insert(fetch.gathered.end(), bytes + used, bytes + used + count);
+            used += count;
+            if (fetch.gathered.size() == getBlockBytes(fetch.nextBlock)) {
+                finishBlock(fetch);
+            }
+        }
+
+        changed.notify_all();
+    }
+
+    // Hands a whole block to the cache. A live source that sent a cache of bytes that no reader reached yet ends there instead, since a block more would take the place of bytes still unread.
+    void finishBlock(Fetch& fetch) {
+        const std::uint64_t block = fetch.nextBlock;
+        if (kind == Kind::Live && block >= slotCount && block - slotCount >= frontier / kBlockBytes) {
+            fetch.rejected = true;
+            fetch.transfer.cancel();
+            size = block * kBlockBytes;
+            core::Log::warning("The live source \"{}\" sent more than its cache of {} bytes holds before it was played, so it ends there.", address, slotCount * kBlockBytes);
+            return;
+        }
+
+        auto bytes = std::make_shared<const std::vector<std::uint8_t>>(std::move(fetch.gathered));
+        fetch.gathered = {};
+        ++fetch.nextBlock;
+        pending[block] = bytes;
+        requested.erase(block);
+        writes.post([self = shared_from_this(), block, bytes] { self->store(block, *bytes); });
+    }
+
+    // A ranged request that failed gives its blocks back, so a read that waits asks for them again after a pause that grows with every failure in a row. A source that reads forward ends with its connection: a live source where it ended, and a whole file with a failure.
+    void complete(const std::shared_ptr<Fetch>& fetch, std::optional<HttpClient::Failure> ended) {
+        const std::scoped_lock lock(mutex);
+        std::erase(fetches, fetch);
+        changed.notify_all();
+        if (failure) {
+            return;
+        }
+
+        if (fetch->probe && !answered) {
+            fail(ended ? ended->message : std::format("The server of \"{}\" ended its answer before it began.", address));
+            return;
+        }
+
+        if (kind != Kind::Ranges) {
+            completeForward(*fetch, ended);
+            return;
+        }
+
+        for (std::uint64_t block = fetch->nextBlock; block < fetch->endBlock; ++block) {
+            requested.erase(block);
+        }
+
+        const bool whole = fetch->nextBlock >= std::min(fetch->endBlock, getBlockCount());
+        if (whole && !ended) {
+            pause = kFirstPause;
+            warned = false;
+            return;
+        }
+
+        if (fetch->stalled) {
+            lastFailure = std::format("The server of \"{}\" sent no bytes of a range for {} seconds.", address, getTimeoutSeconds());
+        } else if (lastFailure.empty() || ended) {
+            lastFailure = ended ? ended->message : std::format("The server of \"{}\" ended a range before its last byte.", address);
+        }
+
+        retryAt = std::chrono::steady_clock::now() + pause;
+        pause = std::min(pause * 2, kLongestPause);
+        if (!warned) {
+            warned = true;
+            core::Log::warning("A range of the file \"{}\" did not arrive, so it is asked for again while a read waits for it. {}", address, lastFailure);
+        }
+    }
+
+    void completeForward(Fetch& fetch, const std::optional<HttpClient::Failure>& ended) {
+        if (fetch.rejected) {
+            return;
+        }
+
+        const std::uint64_t received = fetch.nextBlock * kBlockBytes + fetch.gathered.size();
+        if (kind == Kind::Whole && (ended || received < size)) {
+            fail(std::format("The connection of \"{}\" ended before the whole file arrived. {}", address, ended ? ended->message : std::string()));
+            return;
+        }
+
+        if (ended) {
+            core::Log::warning("The live source \"{}\" ended. {}", address, ended->message);
+        }
+
+        size = received;
+        if (!fetch.gathered.empty()) {
+            finishBlock(fetch);
+        }
+    }
+
+    // Writes a block into its slot of the cache on the I/O pool, one write at a time. A source that reads forward fills the slots in turn, and a ranged file takes a free slot or the one read longest ago.
+    void store(std::uint64_t block, const std::vector<std::uint8_t>& bytes) {
+        std::uint64_t slot = 0;
+        {
+            const std::scoped_lock lock(mutex);
+            if (failure) {
+                return;
+            }
+
+            slot = pickSlot(block);
+            if (slotBlocks[slot] != kFree) {
+                slots.erase(slotBlocks[slot]);
+                slotBlocks[slot] = kFree;
+            }
+        }
+
+        bool written = false;
+        {
+            const std::scoped_lock lock(fileMutex);
+            file.seekp(static_cast<std::streamoff>(slot * kBlockBytes));
+            file.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+            file.flush();
+            written = file.good();
+        }
+
+        const std::scoped_lock lock(mutex);
+        if (!written) {
+            fail(std::format("The cache of the file \"{}\" could not be written to the disk of the app.", address));
+            return;
+        }
+
+        slotBlocks[slot] = block;
+        slotUses[slot] = ++tick;
+        slots[block] = slot;
+        pending.erase(block);
+        changed.notify_all();
+    }
+
+    [[nodiscard]] std::uint64_t pickSlot(std::uint64_t block) const {
+        if (kind != Kind::Ranges) {
+            return block % slotCount;
+        }
+
+        std::uint64_t oldest = 0;
+        for (std::uint64_t slot = 0; slot < slotCount; ++slot) {
+            if (slotBlocks[slot] == kFree) {
+                return slot;
+            }
+
+            if (slotUses[slot] < slotUses[oldest]) {
+                oldest = slot;
+            }
+        }
+
+        return oldest;
+    }
+
+    // Stops the ranged requests that sent nothing for the timeout, whose blocks then return, and asks for the blocks from the offset through the read-ahead that are neither in the cache nor on their way, one request for each run of them.
+    void request(std::uint64_t offset) {
+        if (kind != Kind::Ranges) {
+            return;
+        }
+
+        const auto now = std::chrono::steady_clock::now();
+        for (const std::shared_ptr<Fetch>& fetch : fetches) {
+            if (!fetch->stalled && now - fetch->lastBytes > options.timeout) {
+                fetch->stalled = true;
+                fetch->transfer.cancel();
+            }
+        }
+
+        if (now < retryAt) {
+            return;
+        }
+
+        const std::uint64_t last = (std::min(size, offset + options.readAheadBytes) - 1) / kBlockBytes;
+        for (std::uint64_t block = offset / kBlockBytes; block <= last; ++block) {
+            if (isHeld(block)) {
+                continue;
+            }
+
+            std::uint64_t end = block;
+            while (end + 1 <= last && !isHeld(end + 1)) {
+                ++end;
+            }
+
+            const auto fetch = std::make_shared<Fetch>();
+            fetch->nextBlock = block;
+            fetch->endBlock = end + 1;
+            for (std::uint64_t taken = block; taken <= end; ++taken) {
+                requested.insert(taken);
+            }
+
+            fetches.push_back(fetch);
+            post(fetch, block * kBlockBytes, std::min(size, (end + 1) * kBlockBytes) - 1);
+            block = end;
+        }
+    }
+
+    [[nodiscard]] bool isHeld(std::uint64_t block) const {
+        return slots.contains(block) || pending.contains(block) || requested.contains(block);
+    }
+
+    // Copies the bytes at the offset that arrived, up to the end of their block, from the cache, the memory of a block on its way to the cache or the block that gathers, and returns how many.
+    [[nodiscard]] std::size_t copy(std::uint64_t offset, std::span<std::uint8_t> target) {
+        const std::uint64_t block = offset / kBlockBytes;
+        const auto within = static_cast<std::size_t>(offset % kBlockBytes);
+        const std::size_t wanted = std::min<std::size_t>(target.size(), static_cast<std::size_t>(getBlockBytes(block)) - within);
+        if (const auto found = pending.find(block); found != pending.end()) {
+            const std::vector<std::uint8_t>& bytes = *found->second;
+            const std::size_t count = std::min(wanted, bytes.size() - std::min(within, bytes.size()));
+            std::copy_n(bytes.begin() + static_cast<std::ptrdiff_t>(within), count, target.begin());
+            return count;
+        }
+
+        if (const auto found = slots.find(block); found != slots.end()) {
+            const std::scoped_lock lock(fileMutex);
+            file.seekg(static_cast<std::streamoff>(found->second * kBlockBytes + within));
+            file.read(reinterpret_cast<char*>(target.data()), static_cast<std::streamsize>(wanted));
+            if (!file.good()) {
+                file.clear();
+                throw std::runtime_error(std::format("The cache of the file \"{}\" could not be read from the disk of the app.", address));
+            }
+
+            slotUses[found->second] = ++tick;
+            return wanted;
+        }
+
+        for (const std::shared_ptr<Fetch>& fetch : fetches) {
+            if (fetch->nextBlock == block && fetch->gathered.size() > within) {
+                const std::size_t count = std::min(wanted, fetch->gathered.size() - within);
+                std::copy_n(fetch->gathered.begin() + static_cast<std::ptrdiff_t>(within), count, target.begin());
+                return count;
+            }
+        }
+
+        return 0;
+    }
+
+    // Tells whether every byte from the offset up to the end is there, in the cache or on its way to it.
+    [[nodiscard]] bool isThere(std::uint64_t offset, std::uint64_t end) const {
+        for (std::uint64_t at = offset; at < end;) {
+            const std::uint64_t block = at / kBlockBytes;
+            const std::uint64_t blockEnd = std::min(end, (block + 1) * kBlockBytes);
+            if (slots.contains(block) || pending.contains(block)) {
+                at = blockEnd;
+                continue;
+            }
+
+            const auto gathering = std::ranges::find_if(fetches, [block](const std::shared_ptr<Fetch>& fetch) { return fetch->nextBlock == block; });
+            return gathering != fetches.end() && block * kBlockBytes + (*gathering)->gathered.size() >= end;
+        }
+
+        return true;
+    }
+
+    [[nodiscard]] std::size_t read(std::uint64_t offset, std::span<std::uint8_t> target) {
+        std::unique_lock lock(mutex);
+        if (kind == Kind::Live) {
+            frontier = std::max(frontier, offset);
+        }
+
+        const auto deadline = std::chrono::steady_clock::now() + options.timeout;
+        std::size_t done = 0;
+        while (done < target.size()) {
+            if (failure) {
+                throw std::runtime_error(*failure);
+            }
+
+            const std::uint64_t at = offset + done;
+            if (at >= size) {
+                break;
+            }
+
+            request(at);
+            const std::span<std::uint8_t> rest = target.subspan(done, static_cast<std::size_t>(std::min<std::uint64_t>(target.size() - done, size - at)));
+            const std::size_t count = copy(at, rest);
+            if (count > 0) {
+                done += count;
+                continue;
+            }
+
+            if (kind != Kind::Ranges && at / kBlockBytes + slotCount < getFinishedBlocks()) {
+                throw std::runtime_error(std::format("The file \"{}\" reads only forward, and its bytes at the offset {} already left its cache.", address, at));
+            }
+
+            const auto now = std::chrono::steady_clock::now();
+            if (now >= deadline) {
+                throw std::runtime_error(std::format("The file \"{}\" sent no bytes for {} seconds. {}", address, getTimeoutSeconds(), lastFailure));
+            }
+
+            changed.wait_until(lock, kind == Kind::Ranges && retryAt > now ? std::min(deadline, retryAt) : deadline);
+        }
+
+        return done;
+    }
+
+    // The blocks that a source that reads forward finished, which the gathering request counts.
+    [[nodiscard]] std::uint64_t getFinishedBlocks() const {
+        std::uint64_t finished = 0;
+        for (const std::shared_ptr<Fetch>& fetch : fetches) {
+            finished = std::max(finished, fetch->nextBlock);
+        }
+
+        for (const auto& [block, slot] : slots) {
+            finished = std::max(finished, block + 1);
+        }
+
+        return finished;
+    }
+
+    [[nodiscard]] bool isWaiting(std::uint64_t offset) {
+        const std::scoped_lock lock(mutex);
+        if (failure || offset >= size) {
+            return false;
+        }
+
+        request(offset);
+        return !isThere(offset, std::min(size, offset + kReadyBytes));
+    }
+
+    void fail(std::string reason) {
+        if (failure) {
+            return;
+        }
+
+        failure = std::move(reason);
+        for (const std::shared_ptr<Fetch>& fetch : fetches) {
+            fetch->transfer.cancel();
+        }
+
+        changed.notify_all();
+    }
+
+    // The cache leaves the disk once the writes before it finished.
+    void discard() {
+        // clang-format off
+        writes.post([self = shared_from_this()] {
+            {
+                const std::scoped_lock lock(self->fileMutex);
+                self->file.close();
+            }
+
+            std::error_code error;
+            std::filesystem::remove(self->path, error);
+            if (error) {
+                core::Log::warning("The cache of the file \"{}\" could not leave the disk of the app, so the storage removes it at the next start.", self->address);
+            }
+        });
+        // clang-format on
+    }
+
+    [[nodiscard]] std::uint64_t getBlockBytes(std::uint64_t block) const noexcept {
+        return std::min(kBlockBytes, size - std::min(size, block * kBlockBytes));
+    }
+
+    [[nodiscard]] std::uint64_t getBlockCount() const noexcept {
+        return size == kUnknownSize ? kFree : (size + kBlockBytes - 1) / kBlockBytes;
+    }
+
+    [[nodiscard]] long long getTimeoutSeconds() const noexcept {
+        return std::chrono::duration_cast<std::chrono::seconds>(options.timeout).count();
+    }
+
+    core::JobSystem& jobs;
+    HttpClient& client;
+    core::Lifetime owner;
+    std::string address;
+    Options options;
+    std::filesystem::path path;
+    core::SerialQueue writes;
+    std::uint64_t slotCount;
+
+    std::mutex mutex;
+    std::condition_variable changed;
+    Kind kind = Kind::Ranges;
+    bool answered = false;
+    std::uint64_t size = kUnknownSize;
+    std::string validator;
+    std::optional<std::string> failure;
+    std::string lastFailure;
+    std::chrono::steady_clock::time_point retryAt{};
+    std::chrono::milliseconds pause = kFirstPause;
+    bool warned = false;
+    std::uint64_t frontier = 0;
+    std::uint64_t tick = 0;
+    std::vector<std::uint64_t> slotBlocks;
+    std::vector<std::uint64_t> slotUses;
+    std::unordered_map<std::uint64_t, std::uint64_t> slots;
+    std::unordered_map<std::uint64_t, std::shared_ptr<const std::vector<std::uint8_t>>> pending;
+    std::unordered_set<std::uint64_t> requested;
+    std::vector<std::shared_ptr<Fetch>> fetches;
+
+    // Guards the file of the cache, which a reader takes while it holds the mutex above and a write takes alone.
+    std::mutex fileMutex;
+    std::fstream file;
+};
+
+RemoteFile::RemoteFile(std::shared_ptr<State> value) noexcept : state(std::move(value)) {}
+
+RemoteFile::~RemoteFile() {
+    {
+        const std::scoped_lock lock(state->mutex);
+        state->fail(std::format("The file \"{}\" closed.", state->address));
+    }
+
+    state->discard();
+}
+
+std::shared_ptr<RemoteFile> RemoteFile::make(const RemoteFiles& files, std::string address, const Options& options, std::filesystem::path cache) {
+    const RemoteFiles::Setup& setup = files.setup;
+    auto state = std::make_shared<State>(setup.jobs, setup.client, setup.owner, std::move(address), options, std::move(cache));
+    state->openCache();
+    return std::shared_ptr<RemoteFile>(new RemoteFile(std::move(state)));
+}
+
+void RemoteFile::connect() {
+    state->connect();
+}
+
+std::uint64_t RemoteFile::getSize() const noexcept {
+    const std::scoped_lock lock(state->mutex);
+    return state->size;
+}
+
+std::size_t RemoteFile::read(std::uint64_t offset, std::span<std::uint8_t> target) {
+    if (state->jobs.isFrameThread()) {
+        throw std::runtime_error(std::format("The file \"{}\" comes from the network, so the frame thread never reads it. Load it with an asynchronous function, such as \"assets.loadAsync\".", state->address));
+    }
+
+    return state->read(offset, target);
+}
+
+// A request that cannot start fails the file, so the read that follows throws why.
+bool RemoteFile::isWaiting(std::uint64_t offset) noexcept {
+    try {
+        return state->isWaiting(offset);
+    } catch (const std::exception& exception) {
+        const std::scoped_lock lock(state->mutex);
+        state->fail(exception.what());
+        return false;
+    }
+}
+
+RemoteFile::Kind RemoteFile::getKind() const noexcept {
+    const std::scoped_lock lock(state->mutex);
+    return state->kind;
+}
+
+const std::string& RemoteFile::getAddress() const noexcept {
+    return state->address;
+}
+
+void RemoteFile::setReadAhead(std::uint64_t bytes) {
+    RemoteFiles::requireOptions({.cacheBytes = state->options.cacheBytes, .readAheadBytes = bytes, .timeout = state->options.timeout});
+    const std::scoped_lock lock(state->mutex);
+    state->options.readAheadBytes = bytes;
+}
+
+void RemoteFile::close(const std::string& reason) {
+    const std::scoped_lock lock(state->mutex);
+    state->fail(reason);
+}
+
+} // namespace haylen::net

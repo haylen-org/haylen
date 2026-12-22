@@ -44,6 +44,11 @@ class VorbisStream final : public Decoder::Stream {
     [[nodiscard]] std::uint64_t read(std::span<float> target) override;
     bool seek(std::uint64_t frame) override;
 
+    // The next read of the file starts where the bytes of the buffer end.
+    [[nodiscard]] bool isWaiting() noexcept override {
+        return file->isWaiting(bufferOffset + bufferEnd);
+    }
+
   private:
     struct Closer {
         void operator()(stb_vorbis* value) const noexcept;

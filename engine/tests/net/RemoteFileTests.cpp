@@ -1,0 +1,216 @@
+#include <gtest/gtest.h>
+
+#include <chrono>
+#include <cstdint>
+#include <filesystem>
+#include <functional>
+#include <limits>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <thread>
+#include <utility>
+#include <vector>
+
+#include "haylen/core/JobSystem.hpp"
+#include "haylen/core/LifetimeSource.hpp"
+#include "haylen/net/HttpClient.hpp"
+#include "haylen/net/RemoteFile.hpp"
+#include "haylen/net/RemoteFiles.hpp"
+#include "support/ContentServer.hpp"
+#include "support/OffFrame.hpp"
+#include "support/TemporaryDirectory.hpp"
+#include "support/TestFiles.hpp"
+
+namespace haylen::net {
+
+// Reads files of a local server through the caches of `RemoteFiles`, whose requests run on the thread of the test as on a frame thread, while the opens and reads run on a thread of their own as on the I/O pool.
+class RemoteFileTest : public ::testing::Test {
+  protected:
+    static constexpr std::size_t kFileSize = std::size_t{1024} * 1024 + 300;
+    static constexpr RemoteFile::Options kSmallCache{.cacheBytes = std::uint64_t{320} * 1024, .readAheadBytes = std::uint64_t{64} * 1024, .timeout = std::chrono::seconds(5)};
+    static constexpr RemoteFile::Options kLargeCache{.cacheBytes = std::uint64_t{4} << 20, .readAheadBytes = std::uint64_t{64} * 1024, .timeout = std::chrono::seconds(5)};
+
+    RemoteFileTest() {
+        const std::vector<std::uint8_t> bytes = test::TestFiles::randomBytes(kFileSize, 11);
+        file.assign(bytes.begin(), bytes.end());
+        served.write("files/song.bin", file);
+    }
+
+    // Runs the work on a thread of its own while this thread runs the requests, and throws what the work threw.
+    [[nodiscard]] std::shared_ptr<RemoteFile> open(const RemoteFile::Options& options) {
+        return test::OffFrame::run(jobs, [this, options] { return files->open(url(), options); });
+    }
+
+    [[nodiscard]] std::string readAll(const std::shared_ptr<RemoteFile>& remote, std::size_t step) {
+        // clang-format off
+        return test::OffFrame::run(jobs, [remote, step] {
+            std::string text;
+            std::vector<std::uint8_t> piece(step);
+            for (std::uint64_t offset = 0;;) {
+                const std::size_t count = remote->read(offset, piece);
+                text.append(reinterpret_cast<const char*>(piece.data()), count);
+                offset += count;
+                if (count < piece.size()) {
+                    return text;
+                }
+            }
+        });
+        // clang-format on
+    }
+
+    [[nodiscard]] std::string readAt(const std::shared_ptr<RemoteFile>& remote, std::uint64_t offset, std::size_t size) {
+        // clang-format off
+        return test::OffFrame::run(jobs, [remote, offset, size] {
+            std::vector<std::uint8_t> piece(size);
+            const std::size_t count = remote->read(offset, piece);
+            return std::string(reinterpret_cast<const char*>(piece.data()), count);
+        });
+        // clang-format on
+    }
+
+    // The bytes that the caches take on the disk of the app.
+    [[nodiscard]] std::uintmax_t getCacheBytes() const {
+        std::uintmax_t total = 0;
+        for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(caches.getPath())) {
+            total += entry.file_size();
+        }
+
+        return total;
+    }
+
+    bool pumpUntil(const std::function<bool()>& condition) {
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+        while (!condition()) {
+            if (std::chrono::steady_clock::now() > deadline) {
+                return false;
+            }
+
+            jobs.poll(std::chrono::milliseconds(5));
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+
+        return true;
+    }
+
+    [[nodiscard]] std::string url() const {
+        return server.getUrl() + "files/song.bin";
+    }
+
+    test::TemporaryDirectory served;
+    test::TemporaryDirectory caches;
+    std::string file;
+    test::ContentServer server{served.getPath()};
+    std::vector<std::string> errors;
+    core::JobSystem jobs{[this](const std::string& error) { errors.push_back(error); }};
+    HttpClient client{jobs};
+    core::LifetimeSource owner;
+    std::shared_ptr<RemoteFiles> files = std::make_shared<RemoteFiles>(RemoteFiles::Setup{.jobs = jobs, .client = client, .owner = owner.getLifetime(), .folder = caches.getPath(), .refusal = {}});
+};
+
+TEST_F(RemoteFileTest, ReadsAFileOfRangesWholeWithinItsCache) {
+    const std::shared_ptr<RemoteFile> remote = open(kSmallCache);
+    EXPECT_EQ(remote->getKind(), RemoteFile::Kind::Ranges);
+    EXPECT_EQ(remote->getSize(), kFileSize);
+
+    EXPECT_EQ(readAll(remote, 10000), file);
+    EXPECT_LE(getCacheBytes(), kSmallCache.cacheBytes);
+    for (const test::ContentServer::Exchange& exchange : server.getExchanges()) {
+        EXPECT_EQ(exchange.status, 206);
+        EXPECT_LE(exchange.bytes, kSmallCache.readAheadBytes);
+    }
+}
+
+// The cache keeps what a reader read last, so a read there asks the server for nothing, and the start of the file, which the cache let go, comes again.
+TEST_F(RemoteFileTest, AsksTheServerOnlyForWhatLeftTheCache) {
+    const std::shared_ptr<RemoteFile> remote = open(kSmallCache);
+    ASSERT_EQ(readAll(remote, 10000), file);
+    server.clearExchanges();
+
+    EXPECT_EQ(readAt(remote, kFileSize - 1000, 1000), file.substr(kFileSize - 1000));
+    EXPECT_TRUE(server.getExchanges().empty());
+
+    EXPECT_EQ(readAt(remote, 10, 1000), file.substr(10, 1000));
+    const std::vector<test::ContentServer::Exchange> exchanges = server.getExchanges();
+    ASSERT_FALSE(exchanges.empty());
+    EXPECT_EQ(exchanges.front().first, 0U);
+}
+
+TEST_F(RemoteFileTest, ReadsTheWholeFileOfAServerThatRefusesRanges) {
+    server.setIgnoresRanges(true);
+    const std::shared_ptr<RemoteFile> remote = open(kLargeCache);
+    EXPECT_EQ(remote->getKind(), RemoteFile::Kind::Whole);
+
+    EXPECT_EQ(readAt(remote, 500000, 1000), file.substr(500000, 1000));
+    EXPECT_EQ(readAll(remote, 4096), file);
+    EXPECT_EQ(server.getExchanges().size(), 1U);
+}
+
+TEST_F(RemoteFileTest, RefusesAWholeFileLargerThanItsCache) {
+    server.setIgnoresRanges(true);
+    try {
+        static_cast<void>(open(kSmallCache));
+        FAIL() << "A whole file larger than the cache opened.";
+    } catch (const std::runtime_error& error) {
+        EXPECT_NE(std::string(error.what()).find("does not fit the cache"), std::string::npos) << error.what();
+    }
+}
+
+// A live source tells its size only once it ended.
+TEST_F(RemoteFileTest, ReadsALiveSourceForwardToItsEnd) {
+    server.setLive(true);
+    const std::shared_ptr<RemoteFile> remote = open(kLargeCache);
+    EXPECT_EQ(remote->getKind(), RemoteFile::Kind::Live);
+    EXPECT_EQ(remote->getSize(), std::numeric_limits<std::uint64_t>::max());
+
+    EXPECT_EQ(readAll(remote, 7000), file);
+    EXPECT_EQ(remote->getSize(), kFileSize);
+}
+
+TEST_F(RemoteFileTest, ThrowsTheStatusOfAServerThatRefusesTheFile) {
+    server.setStatus("files/song.bin", 404);
+    try {
+        static_cast<void>(open(kSmallCache));
+        FAIL() << "A file that the server refused opened.";
+    } catch (const std::runtime_error& error) {
+        EXPECT_NE(std::string(error.what()).find("status 404"), std::string::npos) << error.what();
+    }
+}
+
+// A decoder asks first whether its bytes are there, which starts bringing them, so it never waits for the network.
+TEST_F(RemoteFileTest, TellsAReaderToWaitUntilItsBytesArrived) {
+    const std::shared_ptr<RemoteFile> remote = open(kSmallCache);
+    constexpr std::uint64_t later = 800 * 1024;
+    EXPECT_TRUE(remote->isWaiting(later));
+    EXPECT_TRUE(pumpUntil([&remote] { return !remote->isWaiting(later); }));
+    EXPECT_FALSE(remote->isWaiting(kFileSize));
+}
+
+TEST_F(RemoteFileTest, RefusesAReadOnTheFrameThread) {
+    const std::shared_ptr<RemoteFile> remote = open(kSmallCache);
+    std::vector<std::uint8_t> piece(10);
+    EXPECT_THROW(static_cast<void>(remote->read(0, piece)), std::runtime_error);
+    EXPECT_THROW(static_cast<void>(files->open(url(), kSmallCache)), std::runtime_error);
+}
+
+TEST_F(RemoteFileTest, AsksAgainForARangeThatEndedEarly) {
+    const std::shared_ptr<RemoteFile> remote = open(kSmallCache);
+    server.dropAfter(1000, 1);
+    EXPECT_EQ(readAt(remote, 700000, 5000), file.substr(700000, 5000));
+}
+
+TEST_F(RemoteFileTest, FailsTheReadsOfFilesThatClosed) {
+    const std::shared_ptr<RemoteFile> remote = open(kSmallCache);
+    server.setStalls(true);
+    files->close("The files closed for the test.");
+    EXPECT_THROW(static_cast<void>(readAt(remote, 700000, 5000)), std::runtime_error);
+    EXPECT_THROW(static_cast<void>(open(kSmallCache)), std::runtime_error);
+}
+
+TEST_F(RemoteFileTest, RefusesOptionsOutOfTheirBounds) {
+    EXPECT_THROW(RemoteFiles::requireOptions({.cacheBytes = std::uint64_t{1} << 20, .readAheadBytes = 1000, .timeout = std::chrono::seconds(5)}), std::invalid_argument);
+    EXPECT_THROW(RemoteFiles::requireOptions({.cacheBytes = std::uint64_t{1} << 20, .readAheadBytes = std::uint64_t{1} << 20, .timeout = std::chrono::seconds(5)}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(test::OffFrame::run(jobs, [this] { return files->open("ftp://example.com/song.ogg", kSmallCache); })), std::invalid_argument);
+}
+
+} // namespace haylen::net

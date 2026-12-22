@@ -572,12 +572,28 @@ void MixerState::releaseFinished() {
             continue;
         }
 
+        if ((*voice)->buffering) {
+            bufferingChanges.push_back({.voice = (*voice)->id, .buffering = false});
+        }
+
         retire(**voice);
         voice = voices.erase(voice);
     }
 
     const ma_uint64 now = ma_engine_get_time_in_pcm_frames(&engine);
     std::erase_if(tails, [now](const Tail& tail) { return tail.endFrame <= now; });
+}
+
+void MixerState::followBuffering() {
+    for (const std::unique_ptr<Voice>& voice : voices) {
+        const bool buffering = voice->readerSource && voice->readerSource->isBuffering();
+        if (buffering == voice->buffering) {
+            continue;
+        }
+
+        voice->buffering = buffering;
+        bufferingChanges.push_back({.voice = voice->id, .buffering = buffering});
+    }
 }
 
 void MixerState::spatialize(float deltaSeconds) {

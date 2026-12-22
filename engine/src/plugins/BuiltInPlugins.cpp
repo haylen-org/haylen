@@ -23,6 +23,7 @@
 #include "haylen/graphics/VideoPlugin.hpp"
 #include "haylen/localization/LocalizationPlugin.hpp"
 #include "haylen/net/NetPlugin.hpp"
+#include "haylen/net/RemoteFilesPlugin.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
 #include "haylen/platform/AudioRouteClient.hpp"
 #include "haylen/platform/EmbeddedRuntimesPlugin.hpp"
@@ -80,6 +81,7 @@ void BuiltInPlugins::addAll(core::PluginSet& set, const core::Engine::Setup& set
     addLinked(set, linked, "haylen.graphics3d");
     set.addBuiltIn(std::make_unique<content::HttpTransportPlugin>());
     set.addBuiltIn(std::make_unique<content::ContentPlugin>());
+    set.addBuiltIn(std::make_unique<net::RemoteFilesPlugin>());
     set.addBuiltIn(std::make_unique<text::TextPlugin>());
     set.addBuiltIn(std::make_unique<animation::AnimationPlugin>());
     set.addBuiltIn(std::make_unique<animation2d::Animation2DPlugin>());

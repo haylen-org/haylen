@@ -16,6 +16,7 @@ class LentPackageReader final : public PackageReaderProvider {
 
     [[nodiscard]] std::uint64_t getSize() noexcept override;
     [[nodiscard]] std::uint64_t read(std::uint64_t offset, varn_dataview* target) override;
+    [[nodiscard]] bool isWaiting(std::uint64_t offset) noexcept override;
     void release() noexcept override;
 
   private:

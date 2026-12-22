@@ -20,6 +20,7 @@ class ContractPackageReader final : public PackageReader {
 
     [[nodiscard]] std::uint64_t getSize() const noexcept override;
     [[nodiscard]] std::size_t read(std::uint64_t offset, std::span<std::uint8_t> target) override;
+    [[nodiscard]] bool isWaiting(std::uint64_t offset) noexcept override;
 
   private:
     PackageReaderClient client;

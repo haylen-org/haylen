@@ -25,6 +25,10 @@ std::uint64_t LentPackageReader::read(std::uint64_t offset, varn_dataview* targe
     return reader->read(offset, memory);
 }
 
+bool LentPackageReader::isWaiting(std::uint64_t offset) noexcept {
+    return reader->isWaiting(offset);
+}
+
 void LentPackageReader::release() noexcept {
     delete this;
 }

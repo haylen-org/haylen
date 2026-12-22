@@ -2,6 +2,9 @@
 
 #include <lua.hpp>
 
+#include <algorithm>
+#include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <format>
@@ -41,6 +44,8 @@
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/net/RemoteFiles.hpp"
+#include "haylen/net/RemoteFilesPlugin.hpp"
 
 namespace haylen::lua::audio {
 
@@ -263,6 +268,82 @@ int AudioBinding::newSound(lua_State* L) {
 
     lua::Stack::push(L, haylen::audio::Sound::fromSamples(std::span<const std::int16_t>(readSamples<std::int16_t>(bytes)), channels, sampleRate));
     return 1;
+}
+
+// Opens the sound on the I/O pool, where the request of the start of the file waits for the server, so the frame thread never waits for the network.
+int AudioBinding::openStreamAsync(lua_State* L) {
+    const std::string address = luaL_checkstring(L, 1);
+    double cacheSize = static_cast<double>(haylen::net::RemoteFile::Options{}.cacheBytes);
+    double readAhead = kDefaultReadAhead;
+    double timeout = static_cast<double>(haylen::net::RemoteFile::Options{}.timeout.count()) / 1000.0;
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kOpenStreamFields, lua::Promise::kTieOptions})) {
+        fields->read("cacheSize", cacheSize);
+        fields->read("readAhead", readAhead);
+        fields->read("timeout", timeout);
+    }
+
+    if (!(cacheSize >= 1.0) || cacheSize > 9.0e15 || cacheSize != std::floor(cacheSize)) {
+        throw std::invalid_argument("The \"cacheSize\" of a remote sound must be a whole number of bytes.");
+    }
+
+    if (!(readAhead > 0.0) || !std::isfinite(readAhead)) {
+        throw std::invalid_argument("The \"readAhead\" of a remote sound must be a finite number of seconds above 0.");
+    }
+
+    if (!(timeout > 0.0) || timeout > 86400.0) {
+        throw std::invalid_argument("The \"timeout\" of a remote sound must be a number of seconds above 0 and up to a day.");
+    }
+
+    // The read-ahead in bytes follows the bitrate of the file once it opened, and the smallest one checks the cache now.
+    const haylen::net::RemoteFile::Options options{.cacheBytes = static_cast<std::uint64_t>(cacheSize), .readAheadBytes = haylen::net::RemoteFile::kReadyBytes, .timeout = std::chrono::milliseconds(std::llround(timeout * 1000.0))};
+    haylen::net::RemoteFiles::requireOptions(options);
+
+    haylen::core::Engine& engine = lua::Runtime::getEngine(L);
+    const lua::Promise promise(engine);
+    const auto* plugin = engine.findService<haylen::net::RemoteFilesPlugin>();
+    const std::string refusal = plugin == nullptr ? "The app removed the plugin \"haylen.net.remote-files\", which opens the files of the network." : plugin->getFiles()->getRefusal();
+    if (!refusal.empty()) {
+        promise.reject(lua::Promise::Failure{.code = "unsupported", .message = refusal, .data = nullptr});
+        promise.push(L);
+        return 1;
+    }
+
+    const std::shared_ptr<haylen::net::RemoteFiles>& files = plugin->getFiles();
+    const auto& decoders = engine.getService<haylen::audio::Decoders>();
+
+    // clang-format off
+    engine.getJobs().run([files, &decoders, address, options, readAhead] { return openRemote(files, decoders, address, options, readAhead); }, [promise](haylen::core::JobSystem::Result<haylen::audio::Sound> result) {
+        promise.settle(std::move(result), [](lua_State* main, const haylen::audio::Sound& sound) { lua::Stack::push(main, sound); });
+    }, {.pool = haylen::core::JobSystem::Pool::Io});
+    // clang-format on
+    promise.tie(L, 2, "audio.openStreamAsync");
+    promise.push(L);
+    return 1;
+}
+
+// A file of ranges brings the seconds of the read-ahead that its bitrate gives in bytes, a whole file arrives from its start, and a live source makes a live sound whose voices each open a connection of their own.
+haylen::audio::Sound AudioBinding::openRemote(const std::shared_ptr<haylen::net::RemoteFiles>& files, const haylen::audio::Decoders& decoders, const std::string& address, const haylen::net::RemoteFile::Options& options, double readAhead) {
+    std::shared_ptr<haylen::net::RemoteFile> file = files->open(address, options);
+    if (file->getKind() == haylen::net::RemoteFile::Kind::Live) {
+        return haylen::audio::Sound::live(decoders, std::move(file), [files, address, options] { return files->open(address, options); });
+    }
+
+    const std::uint64_t size = file->getSize();
+    const haylen::net::RemoteFile::Kind kind = file->getKind();
+    haylen::audio::Sound sound = haylen::audio::Sound::stream(decoders, file);
+    const float duration = sound.getDuration();
+    if (kind != haylen::net::RemoteFile::Kind::Ranges || duration <= 0.0F) {
+        return sound;
+    }
+
+    const auto bytes = static_cast<std::uint64_t>(std::ceil(readAhead * static_cast<double>(size) / static_cast<double>(duration)));
+    const std::uint64_t most = options.cacheBytes / 2 - haylen::net::RemoteFile::kBlockBytes;
+    if (bytes > most) {
+        throw std::invalid_argument(std::format("The read-ahead of {} seconds of \"{}\" takes {} bytes, more than half of its cache of {} bytes. Raise \"cacheSize\" or lower \"readAhead\".", readAhead, address, bytes, options.cacheBytes));
+    }
+
+    file->setReadAhead(std::max(bytes, haylen::net::RemoteFile::kReadyBytes));
+    return sound;
 }
 
 int AudioBinding::play(lua_State* L) {
@@ -647,6 +728,11 @@ int AudioBinding::soundStreamed(lua_State* L) {
     return 1;
 }
 
+int AudioBinding::soundSeekable(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<haylen::audio::Sound>(L, 1).isSeekable());
+    return 1;
+}
+
 int AudioBinding::soundDuration(lua_State* L) {
     lua::Stack::push(L, lua::Userdata::check<haylen::audio::Sound>(L, 1).getDuration());
     return 1;
@@ -959,14 +1045,14 @@ int AudioBinding::removeVoiceEffect(lua_State* L) {
 
 int AudioBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"newSound", &lua::Binding::native<&newSound>}, {"newStream", &lua::Binding::native<&AudioStreamBinding::newStream>}, {"play", &lua::Binding::native<&play>}, {"setLimit", &lua::Binding::native<&setLimit>}, {"limit", &lua::Binding::native<&limit>}, {"seedVariation", &lua::Binding::native<&seedVariation>}, {"stopAll", &lua::Binding::native<&stopAll>}, {"voiceCount", &voiceCount}, {"pauseAll", &pauseAll}, {"resumeAll", &resumeAll}, {"interrupted", &interrupted}, {"newEffect", &lua::Binding::native<&EffectBinding::newEffect>}, {"newEffects", &lua::Binding::native<&EffectBinding::newEffects>}, {"playMusic", &lua::Binding::native<&playMusic>}, {"stopMusic", &lua::Binding::native<&stopMusic>}, {"music", &music}, {"addBus", &lua::Binding::native<&addBus>}, {"setBusVolume", &lua::Binding::native<&setBusVolume>}, {"busVolume", &lua::Binding::native<&busVolume>}, {"setBusMuted", &lua::Binding::native<&setBusMuted>}, {"busMuted", &lua::Binding::native<&busMuted>}, {"setBusProcessMode", &lua::Binding::native<&setBusProcessMode>}, {"busProcessMode", &lua::Binding::native<&busProcessMode>}, {"setBusPanningModel", &lua::Binding::native<&setBusPanningModel>}, {"busPanningModel", &lua::Binding::native<&busPanningModel>}, {"headphones", &lua::Binding::native<&headphones>}, {"newHrtfSet", &lua::Binding::native<&HrtfSetBinding::newHrtfSet>}, {"setHrtfSet", &lua::Binding::native<&HrtfSetBinding::setHrtfSet>}, {"hrtfSet", &lua::Binding::native<&HrtfSetBinding::hrtfSet>}, {"addBusEffect", &lua::Binding::native<&addBusEffect>}, {"removeBusEffect", &lua::Binding::native<&removeBusEffect>}, {"busEffects", &lua::Binding::native<&busEffects>}, {"buses", &buses}, {"busStats", &lua::Binding::native<&busStats>}, {"setListener", &lua::Binding::native<&setListener>}, {"listener", &lua::Binding::native<&listener>}, {"setSpatialization", &lua::Binding::native<&setSpatialization>}, {"spatialization", &lua::Binding::native<&spatialization>}, {"distanceGain", &lua::Binding::native<&distanceGain>}, {"sampleRate", &sampleRate}, {"channels", &channels}, {"channelLayout", &lua::Binding::native<&channelLayout>}, {"hasDevice", &hasDevice}, {"outputAvailable", &outputAvailable}, {"outputOpening", &outputOpening}, {"outputState", &outputState}, {"outputLatency", &outputLatency}, {"outputMuted", &outputMuted}, {"restartOutput", &lua::Binding::native<&restartOutput>}, {"tapMaster", &lua::Binding::native<&TapBinding::tapMaster>}, {"openInput", &lua::Binding::native<&CaptureBinding::openInput>}, {"addZone", &lua::Binding::native<&ZoneBinding::addZone>}, {"addSessionRequest", &lua::Binding::native<&SessionBinding::addSessionRequest>}, {"session", &lua::Binding::native<&SessionBinding::session>}, {"setBusSession", &lua::Binding::native<&SessionBinding::setBusSession>}, {"busSession", &lua::Binding::native<&SessionBinding::busSession>}, {"setBackground", &lua::Binding::native<&setBackground>}, {"background", &background}, {"setHoldingPlays", &lua::Binding::native<&setHoldingPlays>}, {"holdingPlays", &holdingPlays}, {nullptr, nullptr},
+        {"newSound", &lua::Binding::native<&newSound>}, {"openStreamAsync", &lua::Binding::native<&openStreamAsync>}, {"newStream", &lua::Binding::native<&AudioStreamBinding::newStream>}, {"play", &lua::Binding::native<&play>}, {"setLimit", &lua::Binding::native<&setLimit>}, {"limit", &lua::Binding::native<&limit>}, {"seedVariation", &lua::Binding::native<&seedVariation>}, {"stopAll", &lua::Binding::native<&stopAll>}, {"voiceCount", &voiceCount}, {"pauseAll", &pauseAll}, {"resumeAll", &resumeAll}, {"interrupted", &interrupted}, {"newEffect", &lua::Binding::native<&EffectBinding::newEffect>}, {"newEffects", &lua::Binding::native<&EffectBinding::newEffects>}, {"playMusic", &lua::Binding::native<&playMusic>}, {"stopMusic", &lua::Binding::native<&stopMusic>}, {"music", &music}, {"addBus", &lua::Binding::native<&addBus>}, {"setBusVolume", &lua::Binding::native<&setBusVolume>}, {"busVolume", &lua::Binding::native<&busVolume>}, {"setBusMuted", &lua::Binding::native<&setBusMuted>}, {"busMuted", &lua::Binding::native<&busMuted>}, {"setBusProcessMode", &lua::Binding::native<&setBusProcessMode>}, {"busProcessMode", &lua::Binding::native<&busProcessMode>}, {"setBusPanningModel", &lua::Binding::native<&setBusPanningModel>}, {"busPanningModel", &lua::Binding::native<&busPanningModel>}, {"headphones", &lua::Binding::native<&headphones>}, {"newHrtfSet", &lua::Binding::native<&HrtfSetBinding::newHrtfSet>}, {"setHrtfSet", &lua::Binding::native<&HrtfSetBinding::setHrtfSet>}, {"hrtfSet", &lua::Binding::native<&HrtfSetBinding::hrtfSet>}, {"addBusEffect", &lua::Binding::native<&addBusEffect>}, {"removeBusEffect", &lua::Binding::native<&removeBusEffect>}, {"busEffects", &lua::Binding::native<&busEffects>}, {"buses", &buses}, {"busStats", &lua::Binding::native<&busStats>}, {"setListener", &lua::Binding::native<&setListener>}, {"listener", &lua::Binding::native<&listener>}, {"setSpatialization", &lua::Binding::native<&setSpatialization>}, {"spatialization", &lua::Binding::native<&spatialization>}, {"distanceGain", &lua::Binding::native<&distanceGain>}, {"sampleRate", &sampleRate}, {"channels", &channels}, {"channelLayout", &lua::Binding::native<&channelLayout>}, {"hasDevice", &hasDevice}, {"outputAvailable", &outputAvailable}, {"outputOpening", &outputOpening}, {"outputState", &outputState}, {"outputLatency", &outputLatency}, {"outputMuted", &outputMuted}, {"restartOutput", &lua::Binding::native<&restartOutput>}, {"tapMaster", &lua::Binding::native<&TapBinding::tapMaster>}, {"openInput", &lua::Binding::native<&CaptureBinding::openInput>}, {"addZone", &lua::Binding::native<&ZoneBinding::addZone>}, {"addSessionRequest", &lua::Binding::native<&SessionBinding::addSessionRequest>}, {"session", &lua::Binding::native<&SessionBinding::session>}, {"setBusSession", &lua::Binding::native<&SessionBinding::setBusSession>}, {"busSession", &lua::Binding::native<&SessionBinding::busSession>}, {"setBackground", &lua::Binding::native<&setBackground>}, {"background", &background}, {"setHoldingPlays", &lua::Binding::native<&setHoldingPlays>}, {"holdingPlays", &holdingPlays}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
     return 1;
 }
 
 void AudioBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::audio::Sound>(L).property("duration", &soundDuration).property("channels", &soundChannels).property("sampleRate", &soundSampleRate).property("frameCount", &soundFrameCount).property("streamed", &soundStreamed).function("waveformAsync", &soundWaveformAsync).meta("__eq", &lua::Userdata::equal<haylen::audio::Sound>).install();
+    lua::ClassBuilder<haylen::audio::Sound>(L).property("duration", &soundDuration).property("channels", &soundChannels).property("sampleRate", &soundSampleRate).property("frameCount", &soundFrameCount).property("streamed", &soundStreamed).property("seekable", &soundSeekable).function("waveformAsync", &soundWaveformAsync).meta("__eq", &lua::Userdata::equal<haylen::audio::Sound>).install();
     lua::ClassBuilder<Voice>(L).property("id", &lua::Binding::native<&getVoiceId>).property("volume", &lua::Binding::native<&getVoiceVolume>, &lua::Binding::native<&setVoiceVolume>).property("pitch", &lua::Binding::native<&getVoicePitch>, &lua::Binding::native<&setVoicePitch>).property("pan", &lua::Binding::native<&getVoicePan>, &lua::Binding::native<&setVoicePan>).property("lowFrequencySend", &lua::Binding::native<&getVoiceLowFrequencySend>, &lua::Binding::native<&setVoiceLowFrequencySend>).property("occlusion", &lua::Binding::native<&getVoiceOcclusion>, &lua::Binding::native<&setVoiceOcclusion>).property("bus", &lua::Binding::native<&getVoiceBus>, &lua::Binding::native<&setVoiceBus>).property("panningModel", &lua::Binding::native<&getVoicePanningModel>, &lua::Binding::native<&setVoicePanningModel>).property("position", &lua::Binding::native<&getVoicePosition>, &lua::Binding::native<&setVoicePosition>).property("emitter", &lua::Binding::native<&getVoiceEmitter>, &lua::Binding::native<&setVoiceEmitter>).property("cursor", &lua::Binding::native<&getVoiceCursor>, &lua::Binding::native<&setVoiceCursor>).property("paused", &lua::Binding::native<&isVoicePaused>).property("active", &lua::Binding::native<&isVoiceActive>).property("processMode", &lua::Binding::native<&getVoiceProcessMode>).property("spatialMix", &lua::Binding::native<&getVoiceSpatialMix>).property("effects", &lua::Binding::native<&getVoiceEffects>).function("stop", &lua::Binding::native<&stopVoice>).function("pause", &lua::Binding::native<&pauseVoice>).function("resume", &lua::Binding::native<&resumeVoice>).function("send", &lua::Binding::native<&getVoiceSend>).function("setSend", &lua::Binding::native<&setVoiceSend>).function("addEffect", &lua::Binding::native<&addVoiceEffect>).function("removeEffect", &lua::Binding::native<&removeVoiceEffect>).meta("__eq", &lua::Userdata::equal<Voice>).install();
     EffectBinding::install(L);
     HrtfSetBinding::install(L);

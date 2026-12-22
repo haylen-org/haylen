@@ -138,6 +138,10 @@ Mixer::VoiceId Mixer::play(const Sound& sound, const PlayOptions& options) {
     const std::shared_ptr<const SoundData::Content> content = sound.getData()->getContent();
     const SoundData::Content& data = *content;
     const bool region = options.loopStart > 0.0F || options.loopEnd.has_value();
+    if (!data.seekable && (region || options.startAt != 0.0F)) {
+        throw std::invalid_argument("A live sound plays from where its source is, so its voice takes no start time and no loop region.");
+    }
+
     if (region) {
         requireLoop(options, sound.getDuration(), data.sampleRate);
     }
@@ -557,6 +561,10 @@ void Mixer::setCursor(VoiceId id, float seconds) {
         throw std::invalid_argument("The voice of a live audio stream has no cursor to move.");
     }
 
+    if (!voice->sound.isSeekable()) {
+        throw std::invalid_argument("The voice of a live sound has no cursor to move, since its source plays only forward.");
+    }
+
     // The length comes from the sound, because asking the decoder of a streamed voice would seek it while the audio thread reads it.
     const float length = voice->sound.getDuration();
     ma_sound_seek_to_second(&voice->handle, std::max(0.0F, length > 0.0F ? std::min(seconds, length) : seconds));
@@ -959,11 +967,22 @@ void Mixer::update(float deltaSeconds) {
 
     state->advance(deltaSeconds);
     state->taps.collect();
+    state->bufferingChanges.clear();
     state->releaseFinished();
+    state->followBuffering();
     state->spatialize(deltaSeconds);
 
     for (const std::unique_ptr<MixerState::Voice>& voice : state->voices) {
         state->fill(*voice);
+    }
+
+    // The listeners hear the changes of buffering once the voices are up to date, from storage that the next update reuses, so a listener that plays or stops a voice changes no list that this loop reads.
+    for (const AudioBuffering& change : state->bufferingChanges) {
+        try {
+            bufferingChanged.emit(change);
+        } catch (...) {
+            failure = failure != nullptr ? failure : std::current_exception();
+        }
     }
 
     if (failure != nullptr) {

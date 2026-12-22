@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `88cd0cbae926f6e4753701032c9ae420ad7687bc417649f4942ae3f50d74e1ea`.
+// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `d27946cdc9792178f8ee4bfd7a99deaa3942794e8b5eaef385969c5887d6d722`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -39,6 +39,8 @@ typedef struct HaylenIoPackageReaderTable {
     uint64_t (*getSize)(void* self);
     // Reads the bytes of the file at an offset into the memory of a data view, as many as the view holds, and fewer only at the end of the file.
     HaylenResult (*read)(void* self, uint64_t offset, varn_dataview* target, uint64_t* result, HaylenError* error);
+    // Answers whether a read at an offset would wait for bytes that have not arrived yet, such as the bytes of a file of the network, and starts bringing them, so a reader that must never wait, such as the decoder of a voice, reads only once they are there. A file whose bytes are always there answers false.
+    bool (*isWaiting)(void* self, uint64_t offset);
     // Lets the reader go, which closes the file once nothing else reads it.
     void (*release)(void* self);
 } HaylenIoPackageReaderTable;

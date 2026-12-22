@@ -636,6 +636,10 @@ set(HAYLEN_ENGINE_SOURCES
   src/net/NetPlugin.cpp
   src/net/Peer.cpp
   src/net/PeerEvents.cpp
+  src/net/RemoteFile.cpp
+  src/net/RemoteFileSystem.cpp
+  src/net/RemoteFiles.cpp
+  src/net/RemoteFilesPlugin.cpp
   src/net/Socket.cpp
   src/net/SocketLink.cpp
   src/net/UdpCipher.cpp

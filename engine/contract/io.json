@@ -90,6 +90,16 @@
           "returns": {"type": "u64", "documentation": "How many bytes the read wrote, which is fewer than the view holds only at the end of the file."}
         },
         {
+          "name": "isWaiting",
+          "documentation": "Answers whether a read at an offset would wait for bytes that have not arrived yet, such as the bytes of a file of the network, and starts bringing them, so a reader that must never wait, such as the decoder of a voice, reads only once they are there. A file whose bytes are always there answers false.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {"name": "offset", "type": "u64", "documentation": "The offset of the first byte that the read would need."}
+          ],
+          "returns": {"type": "bool", "documentation": "Whether the read would wait."}
+        },
+        {
           "name": "release",
           "documentation": "Lets the reader go, which closes the file once nothing else reads it.",
           "thread": "any",

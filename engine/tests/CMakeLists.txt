@@ -211,6 +211,7 @@ set(HAYLEN_TEST_SOURCES
   audio/MixerTests.cpp
   audio/OggPageIndexTests.cpp
   audio/PulledOutputTests.cpp
+  audio/RemoteSoundTests.cpp
   audio/SoundTests.cpp
   audio/SpatializationTests.cpp
   audio/SurroundTests.cpp
@@ -361,6 +362,8 @@ set(HAYLEN_TEST_SOURCES
   net/NetworkExtensionsTests.cpp
   net/PeerContractTests.cpp
   net/PeerMembersContractTests.cpp
+  net/RemoteFileTests.cpp
+  net/RemoteFilesPluginTests.cpp
   net/SocketTests.cpp
   net/SocketsServiceTests.cpp
   net/UdpCipherTests.cpp

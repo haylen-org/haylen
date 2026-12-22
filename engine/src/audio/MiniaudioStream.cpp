@@ -125,6 +125,13 @@ bool MiniaudioStream::seek(std::uint64_t frame) {
     return result == MA_SUCCESS;
 }
 
+// The next read of the file starts at the end of the window while the position lies inside it.
+bool MiniaudioStream::isWaiting() noexcept {
+    const std::uint64_t windowEnd = windowOffset + windowSize;
+    const bool inWindow = position >= windowOffset && position < windowEnd;
+    return reader->isWaiting(inWindow ? windowEnd : position);
+}
+
 void MiniaudioStream::rethrowFailure() {
     if (failure) {
         std::rethrow_exception(failure);

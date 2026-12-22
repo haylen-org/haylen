@@ -118,6 +118,35 @@ scene.push({
 })
 ```
 
+#### audio.openStreamAsync(address, options)
+
+Returns a promise of a streamed [`Sound`](#sound) that plays a file of a server, such as a podcast or a radio station, from its `http` or `https` address. The file arrives in blocks through a cache in the storage of the app, and each voice plays a block only once it arrived, as [remote sounds](../audio/audio.md#remote-sounds) describes. The table `options` is optional.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `cacheSize` | integer | `33554432` | The bytes that the cache of the file holds at most, which must hold twice the read-ahead and a block of 64 KiB more. |
+| `readAhead` | number | `10` | The seconds of sound past the cursor of each voice that travel ahead of it, from the bitrate of the file. A live source reads as fast as it sends. |
+| `timeout` | number | `30` | The seconds that the opening waits for the answer of the server, and that a range waits for bytes before it is asked for again, above `0` and up to a day. |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
+
+The sound of a server that answers ranges seeks anywhere, and the sound of a server that sends the whole file seeks inside its cache. A live source, whose answer tells no length, gives a sound whose `seekable` is `false`, whose voices play forward only. The promise rejects with the message of the server, such as a status of `404`, with the code `unsupported` on the web and in an app without the plugin `haylen.net.remote-files`, and with a message that says what to raise when the read-ahead takes more than half of the cache.
+
+```lua
+local async = require('async')
+local audio = require('haylen.audio')
+
+async.spawn(function()
+    local station, message = audio.openStreamAsync('https://example.com/radio/live.ogg'):await()
+    if not station then
+        print(message)
+        return
+    end
+    audio.playMusic(station)
+    print(station.seekable) -- false
+end)
+```
+
 #### audio.play(sound, options)
 
 Starts a voice for `sound` and returns its [`Voice`](#voice). The table `options` is optional.
@@ -1166,6 +1195,7 @@ A `Sound`, named `haylen.Sound` in messages, is the audio data of a file. The fu
 | `sampleRate` | integer | The sample rate of the file in hertz. |
 | `frameCount` | integer | The length in frames, one sample for every channel. |
 | `streamed` | boolean | `true` when the sound streams, from the `stream` option of assets or of `audio.newSound`. |
+| `seekable` | boolean | `false` for the sound of a live source of [`audio.openStreamAsync`](#audioopenstreamasyncaddress-options), whose voices take no cursor, no `startAt` and no loop region, and `true` for every other sound. |
 
 ```lua
 local assets = require('haylen.assets')
@@ -1956,7 +1986,7 @@ print(head.sampleRate, head.length, head.responseCount) -- 48000 2 1
 
 ## Events
 
-The engine publishes these events on [`haylen.events`](events.md). Their listeners receive no arguments, besides the table of `audioSessionChanged`.
+The engine publishes these events on [`haylen.events`](events.md). Their listeners receive no arguments, besides the tables of `audioSessionChanged` and `audioBuffering`.
 
 | Event | When |
 | --- | --- |
@@ -1964,6 +1994,7 @@ The engine publishes these events on [`haylen.events`](events.md). Their listene
 | `audioResumed` | The interruption ended while the app is active, or the app became active after it ended. The voices resume. The audio session is active again unless the system still refuses it, which `audio.outputAvailable()` tells. |
 | `audioRouteChanged` | The output moved to another device, such as headphones that were unplugged. |
 | `audioUnlocked` | A browser let the output play after the first tap, click or key on the page. |
+| `audioBuffering` | A voice of a [remote sound](../audio/audio.md#remote-sounds) waits for the network with `buffering` set to `true`, or plays again with `false`. Its table holds `voice`, the `id` of the [`Voice`](#voice), and `buffering`. A voice that ends while it waits tells `false` as it ends. |
 | `audioSessionChanged` | The combined audio session changed. Its table holds `active`, `category`, `record`, `voice`, `mixWithOthers` and `yield`, as `audio.session()` returns them. |
 
 ```lua
@@ -2020,6 +2051,14 @@ end)
 | `A loop needs to span at least one frame of the sound.` | The loop points lie closer than one frame of the sound. |
 | `A tap of the audio holds more than 0 and at most 60 seconds of mix between two reads.` | The function `audio.tapMaster` got `seconds` out of range. |
 | `The audio has as many taps open as it holds. Close a tap before opening another one.` | The function `audio.tapMaster` was called while 8 taps are open. |
+| `The voice of a live sound has no cursor to move, since its source plays only forward.` | The property `cursor` of a voice of a live source of `audio.openStreamAsync` was set. |
+| `A live sound plays from where its source is, so its voice takes no start time and no loop region.` | The function `audio.play` or `audio.playMusic` got `startAt` or loop points for a live source. |
+| `The "cacheSize" of a remote sound must be a whole number of bytes.` | The function `audio.openStreamAsync` got a `cacheSize` that is not a whole number above `0`. |
+| `The "readAhead" of a remote sound must be a finite number of seconds above 0.` | The function `audio.openStreamAsync` got a `readAhead` of `0` or less, or one that is not finite. |
+| `The "timeout" of a remote sound must be a number of seconds above 0 and up to a day.` | The function `audio.openStreamAsync` got a `timeout` out of range. |
+| `The cache of a file of the network must hold twice its read-ahead of <n> bytes and a block more, so it needs at least <m> bytes.` | The function `audio.openStreamAsync` got a `cacheSize` too small for the smallest read-ahead. |
+| `The read-ahead of <s> seconds of "<address>" takes <n> bytes, more than half of its cache of <c> bytes. Raise "cacheSize" or lower "readAhead".` | The promise of `audio.openStreamAsync` rejects with it once the bitrate of the file is known. |
+| `The address "<address>" is no "http" or "https" address.` | The function `audio.openStreamAsync` got another address. The promise rejects with it. |
 | `The voice of a live audio stream has no cursor to move.` | The property `cursor` of the voice of an audio stream was set. |
 | `The "steal" of a sound limit must be "oldest", "quietest" or "none".` | The function `audio.setLimit` got another `steal`. |
 | `The cooldown of a sound must be a finite number of seconds from 0.` | The function `audio.setLimit` got a negative cooldown, or one that is not finite. |

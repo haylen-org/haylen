@@ -304,6 +304,7 @@ end)
 | `audioInterrupted`, `audioResumed` | The system took the audio, such as for a phone call, and every voice paused. Or the system gave the audio back while the app is active, and the voices resumed. The [audio reference](audio.md#events) explains both. | None. |
 | `audioRouteChanged` | The audio output moved to another device, such as when headphones were unplugged. | None. |
 | `audioUnlocked` | A browser let the audio play after the first interaction with the page. | None. |
+| `audioBuffering` | A voice of a sound of the network waits for its bytes, or plays again, as [`audio.openStreamAsync`](audio.md#audioopenstreamasyncaddress-options) describes. | `{voice, buffering}`, the `id` of the voice and whether it waits. |
 | `audioServicesReset` | The audio services of iOS, tvOS or Mac Catalyst restarted, and the engine opened the audio device again. | None. |
 | `backRequested` | A question that the platform asks before each press of its back button: a listener that returns `true` takes the press, which then reaches the app as input instead of leaving it. The UI takes it first while a popup is open or the navigation can go back, as the [lifecycle guide](../core/lifecycle.md#the-back-button) describes. | None. |
 | `systemThemeChanged` | The system switched between light and dark colors, as [`system.theme()`](system.md#systemtheme) reports them. | `{theme}`, `'light'` or `'dark'`. |

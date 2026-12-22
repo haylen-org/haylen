@@ -52,6 +52,10 @@ std::uint64_t ContractDecoder::Borrowed::getSize() noexcept {
     return reader.getSize();
 }
 
+bool ContractDecoder::Borrowed::isWaiting(std::uint64_t offset) noexcept {
+    return reader.isWaiting(offset);
+}
+
 std::uint64_t ContractDecoder::Borrowed::read(std::uint64_t offset, varn_dataview* target) {
     const varn::dataview::DataView view = varn::dataview::DataView::share(target);
     const std::span<std::uint8_t> memory(reinterpret_cast<std::uint8_t*>(view.data()), view.size());

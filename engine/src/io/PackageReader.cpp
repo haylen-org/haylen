@@ -4,6 +4,10 @@
 
 namespace haylen::io {
 
+bool PackageReader::isWaiting(std::uint64_t) noexcept {
+    return false;
+}
+
 void PackageReader::readExactly(std::uint64_t offset, std::span<std::uint8_t> target) {
     std::size_t filled = 0;
     while (filled < target.size()) {

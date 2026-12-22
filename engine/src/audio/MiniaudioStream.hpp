@@ -31,6 +31,7 @@ class MiniaudioStream final : public Decoder::Stream {
     [[nodiscard]] std::uint64_t getLength() override;
     [[nodiscard]] std::uint64_t read(std::span<float> target) override;
     bool seek(std::uint64_t frame) override;
+    [[nodiscard]] bool isWaiting() noexcept override;
 
   private:
     static ma_result onRead(ma_decoder* source, void* buffer, std::size_t bytesToRead, std::size_t* bytesRead);

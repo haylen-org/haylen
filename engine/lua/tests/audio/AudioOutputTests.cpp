@@ -19,6 +19,7 @@
 #include "haylen/audio/MixClient.hpp"
 #include "haylen/audio/OutputProvider.hpp"
 #include "haylen/audio/PlaybackProvider.hpp"
+#include "haylen/core/Engine.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/platform/Event.hpp"
 #include "support/LuaFixture.hpp"
@@ -318,6 +319,22 @@ TEST_F(AudioOutputTest, PlaysInTheBackgroundOnlyForAnAppThatDeclaresIt) {
     fixture.frames(1);
     EXPECT_EQ(island.getOutputState(), haylen::audio::Mixer::OutputState::Suspended);
     EXPECT_NE(fixture.lua("require('haylen.audio').setBackground(true)").find(R"(The app plays in the background only when it declares that to the system, with the mode "audio" of "UIBackgroundModes" in its "Info.plist" on Apple platforms and a service of the type "mediaPlayback" in its manifest on Android, which a plugin that plays in the background brings.)"), std::string::npos);
+}
+
+// A window that goes away, such as the scene of an iPhone that the person closed while a station plays, leaves the engine running without it, and the sound goes on as it does in the background.
+TEST_F(AudioOutputTest, KeepsPlayingWhenTheWindowGoesAway) {
+    accepting = true;
+    test::LuaFixture fixture({{"haylen.json", R"({"name": "Haylen Radio", "identifier": "com.haylen.app.radio", "audio": {"session": "playback"}})"}}, nullptr, {.audioOutput = testOutput});
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return !fixture.engine().getService<haylen::audio::Audio>().getMixer().isOutputOpening(); }));
+    haylen::audio::Mixer& radio = fixture.engine().getService<haylen::audio::Audio>().getMixer();
+    const haylen::audio::Mixer::VoiceId voice = radio.play(makeTone(toFrames(5.0F)));
+
+    fixture.engine().handleEvent({.type = haylen::platform::Event::Type::WindowDetached});
+    fixture.frames(10);
+    EXPECT_FALSE(fixture.engine().isWindowAttached());
+    EXPECT_EQ(fixture.engine().getAppState(), haylen::core::Engine::AppState::Background);
+    EXPECT_EQ(radio.getOutputState(), haylen::audio::Mixer::OutputState::Running);
+    EXPECT_TRUE(radio.isActive(voice));
 }
 
 TEST_F(AudioOutputTest, PublishesTheUnlockOfTheOutput) {

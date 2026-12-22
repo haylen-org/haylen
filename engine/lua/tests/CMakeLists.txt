@@ -105,6 +105,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   audio/AudioTests.cpp
   audio/BinauralTests.cpp
   audio/MixerTests.cpp
+  audio/RemoteSoundTests.cpp
   content/BootstrapTests.cpp
   content/BootstrapWriterTests.cpp
   content/BytecodeCompilerTests.cpp

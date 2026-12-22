@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `c293ac86187e5dbf8af9cbadabe82f95db533982fc18205d1f3a297ef70996b1`.
+// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `aa0c53804f45ce57c0285ffc87ea279374158635aa857f92f46807261bd95403`.
 #pragma once
 
 #include <cstdint>
@@ -39,6 +39,7 @@ class PackageReaderProvider {
 
     [[nodiscard]] virtual std::uint64_t getSize() noexcept = 0;
     [[nodiscard]] virtual std::uint64_t read(std::uint64_t offset, varn_dataview* target) = 0;
+    [[nodiscard]] virtual bool isWaiting(std::uint64_t offset) noexcept = 0;
     virtual void release() noexcept = 0;
 
   protected:
@@ -53,12 +54,16 @@ class PackageReaderProvider {
         return haylen::core::ContractGuard::run(error, [&] { *result = static_cast<PackageReaderProvider*>(self)->read(offset, target); });
     }
 
+    static bool isWaitingEntry(void* self, uint64_t offset) noexcept {
+        return haylen::core::ContractGuard::call([&]() noexcept { return static_cast<PackageReaderProvider*>(self)->isWaiting(offset); });
+    }
+
     static void releaseEntry(void* self) noexcept {
         haylen::core::ContractGuard::call([&]() noexcept { static_cast<PackageReaderProvider*>(self)->release(); });
     }
 
     [[nodiscard]] static const HaylenIoPackageReaderTable& getTable() noexcept {
-        static constexpr HaylenIoPackageReaderTable table{.getSize = &PackageReaderProvider::getSizeEntry, .read = &PackageReaderProvider::readEntry, .release = &PackageReaderProvider::releaseEntry};
+        static constexpr HaylenIoPackageReaderTable table{.getSize = &PackageReaderProvider::getSizeEntry, .read = &PackageReaderProvider::readEntry, .isWaiting = &PackageReaderProvider::isWaitingEntry, .release = &PackageReaderProvider::releaseEntry};
         return table;
     }
 };

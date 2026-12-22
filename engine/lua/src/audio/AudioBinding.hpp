@@ -5,6 +5,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -16,8 +17,18 @@
 #include "haylen/audio/Waveform.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/lua/Type.hpp"
+#include "haylen/net/RemoteFile.hpp"
 
 struct lua_State;
+
+namespace haylen::audio {
+class Decoders;
+class Sound;
+} // namespace haylen::audio
+
+namespace haylen::net {
+class RemoteFiles;
+}
 
 namespace haylen::lua::audio {
 
@@ -45,6 +56,10 @@ class AudioBinding final {
     static constexpr std::array<std::string_view, 3> kLimitFields{"voices", "cooldown", "steal"};
     static constexpr std::array<std::string_view, 7> kMusicFields{"bus", "volume", "fade", "loop", "startAt", "loopStart", "loopEnd"};
     static constexpr std::array<std::string_view, 4> kSoundFields{"stream", "format", "sampleRate", "channels"};
+    static constexpr std::array<std::string_view, 3> kOpenStreamFields{"cacheSize", "readAhead", "timeout"};
+
+    // The seconds of a remote sound that a read brings ahead of its voices unless the app asks for others.
+    static constexpr double kDefaultReadAhead = 10.0;
     static constexpr std::array<std::string_view, 9> kSpatializationFields{"space", "model", "minDistance", "maxDistance", "rolloff", "panDistance", "doppler", "speedOfSound", "airAbsorption"};
     static constexpr std::array<std::string_view, 5> kEmitterFields{"space", "position", "velocity", "direction", "cone"};
     static constexpr std::array<std::string_view, 4> kConeFields{"innerAngle", "outerAngle", "outerGain", "outerHighGain"};
@@ -62,6 +77,10 @@ class AudioBinding final {
     [[nodiscard]] static haylen::audio::Emitter::Space readSpace(lua_State* L, int index);
 
     static int newSound(lua_State* L);
+    static int openStreamAsync(lua_State* L);
+
+    // Opens the sound of an address on the I/O pool with the options that the app gave, turning the seconds of the read-ahead into bytes of a file of ranges by its bitrate.
+    [[nodiscard]] static haylen::audio::Sound openRemote(const std::shared_ptr<haylen::net::RemoteFiles>& files, const haylen::audio::Decoders& decoders, const std::string& address, const haylen::net::RemoteFile::Options& options, double readAhead);
 
     // Reads samples of a type from the bytes of a Lua string, which may lie anywhere in memory.
     template <typename Sample> [[nodiscard]] static std::vector<Sample> readSamples(std::string_view bytes);
@@ -117,6 +136,7 @@ class AudioBinding final {
     static int soundSampleRate(lua_State* L);
     static int soundFrameCount(lua_State* L);
     static int soundStreamed(lua_State* L);
+    static int soundSeekable(lua_State* L);
     static int soundDuration(lua_State* L);
     static int soundWaveformAsync(lua_State* L);
     // Pushes a waveform as the table of the lists `low` and `high`, one number of each for every column.

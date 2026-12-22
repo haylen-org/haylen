@@ -155,7 +155,7 @@ bool ContentServer::serve(LoopbackPeer& peer, const std::string& head) {
     std::uint64_t first = 0;
     std::uint64_t last = size == 0 ? 0 : size - 1;
     bool partial = false;
-    if (range.starts_with("bytes=") && !ignoresRanges && (ifRange.empty() || ifRange == validator)) {
+    if (range.starts_with("bytes=") && !ignoresRanges && !live && (ifRange.empty() || ifRange == validator)) {
         if (!readRange(std::string_view(range).substr(6), first, last)) {
             ADD_FAILURE() << "The content server received the range \"" << range << "\", which is no single range of bytes.";
             exchange.status = 400;
@@ -185,6 +185,10 @@ bool ContentServer::serve(LoopbackPeer& peer, const std::string& head) {
         answer.fields += std::format("Content-Range: bytes {}-{}/{}\r\n", answer.offset, last, size);
     }
 
+    if (live) {
+        answer.fields += "Connection: close\r\n";
+    }
+
     exchange.status = answer.status;
     const bool drop = answer.length > dropBytes.load() && drops.load() > 0 && drops.fetch_sub(1) > 0;
     if (drop) {
@@ -195,8 +199,8 @@ bool ContentServer::serve(LoopbackPeer& peer, const std::string& head) {
     const bool whole = sendFile(peer, file, answer, limit, exchange);
     record(std::move(exchange));
 
-    // A body that ends early closes its connection, so the client sees it end.
-    return whole && !drop;
+    // A body that ends early closes its connection, so the client sees it end, as the body of a live answer ends.
+    return whole && !drop && !live;
 }
 
 bool ContentServer::sendFile(LoopbackPeer& peer, const std::filesystem::path& file, const Answer& answer, std::uint64_t limit, Exchange& exchange) {
@@ -209,7 +213,8 @@ bool ContentServer::sendFile(LoopbackPeer& peer, const std::filesystem::path& fi
         return false;
     }
 
-    if (!peer.write(std::format("HTTP/1.1 {} {}\r\n{}Content-Length: {}\r\n\r\n", answer.status, getReason(answer.status), answer.fields, answer.length))) {
+    const std::string length = live ? std::string() : std::format("Content-Length: {}\r\n", answer.length);
+    if (!peer.write(std::format("HTTP/1.1 {} {}\r\n{}{}\r\n", answer.status, getReason(answer.status), answer.fields, length))) {
         return false;
     }
 

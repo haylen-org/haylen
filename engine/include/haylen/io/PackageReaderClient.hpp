@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `708a08d62396a91d9dcfbe740aeaf539141a208f528539fde8c56a88db6c5ff2`.
+// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `b6cbde19459d56bbb0710bc5de673d2c910d85571f31ee80488fd221ad3bd001`.
 #pragma once
 
 #include <cstdint>
@@ -35,6 +35,10 @@ class PackageReaderClient final {
         const HaylenResult code = table->read(self, offset, target, &result, failure.getError());
         failure.check(code, kName, "read");
         return result;
+    }
+
+    [[nodiscard]] bool isWaiting(std::uint64_t offset) const noexcept {
+        return table->isWaiting(self, offset);
     }
 
     void release() const noexcept {

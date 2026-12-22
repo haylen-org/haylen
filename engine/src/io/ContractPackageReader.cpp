@@ -20,4 +20,8 @@ std::size_t ContractPackageReader::read(std::uint64_t offset, std::span<std::uin
     return static_cast<std::size_t>(client.read(offset, view.handle()));
 }
 
+bool ContractPackageReader::isWaiting(std::uint64_t offset) noexcept {
+    return client.isWaiting(offset);
+}
+
 } // namespace haylen::io

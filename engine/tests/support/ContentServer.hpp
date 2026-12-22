@@ -18,7 +18,7 @@
 
 namespace haylen::test {
 
-// A local HTTP server that serves the files of a folder the way a content delivery network serves protected content: whole or by a single byte range, with a strong validator per file and `If-Range`. It can also misbehave on purpose, ignoring ranges, answering with another status, dropping the connection part way, stalling or answering another range, and it records every request so tests see what a client asked for.
+// A local HTTP server that serves the files of a folder the way a content delivery network serves protected content: whole or by a single byte range, with a strong validator per file and `If-Range`. It can also misbehave on purpose, ignoring ranges, sending files without their sizes, answering with another status, dropping the connection part way, stalling or answering another range, and it records every request so tests see what a client asked for.
 class ContentServer final {
   public:
     struct Exchange {
@@ -49,7 +49,12 @@ class ContentServer final {
         ignoresRanges = value;
     }
 
-    // Answers the requests of a path with a status and no body.
+    // Answers every request with the whole file without its size, ending the body by closing the connection, as a live source such as a radio station does.
+    void setLive(bool value) noexcept {
+        live = value;
+    }
+
+    // Answers the requests of a path with a status and no body, and a status of 0 answers them with the file again.
     void setStatus(const std::string& path, int status);
 
     // Closes the connection of the next responses longer than this many bytes once they sent that many.
@@ -113,6 +118,7 @@ class ContentServer final {
 
     std::filesystem::path folder;
     std::atomic<bool> ignoresRanges = false;
+    std::atomic<bool> live = false;
     std::atomic<bool> stalls = false;
     std::atomic<int> delay = 0;
     std::atomic<int> concurrent = 0;

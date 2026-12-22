@@ -61,6 +61,7 @@ void AudioPlugin::start(core::Engine& engine) {
     types.add<Mixer::AudioResumed>();
     types.add<Mixer::AudioRouteChanged>();
     types.add<Mixer::AudioUnlocked>();
+    types.add<Mixer::AudioBuffering>();
 
     // The plugins of the decoders, the built-in ones included, start after this one and add the extensions of their formats to the type.
     // clang-format off
@@ -117,6 +118,7 @@ void AudioPlugin::start(core::Engine& engine) {
     applyMute(engine);
     followHeadphones();
     deviceConnection = core::ScopedConnection(output.deviceEventReceived.connect([this, &engine](Mixer::DeviceEvent deviceEvent) { handleDeviceEvent(engine, deviceEvent); }));
+    bufferingConnection = core::ScopedConnection(output.bufferingChanged.connect([&engine](const Mixer::AudioBuffering& change) { engine.getEvents().emit(change); }));
 
     // The mixer follows the facts of the platform before the listeners of the app hear them, so what they read of the audio is already true. Because iOS does not always report the end of an interruption, the audio comes back whenever the app becomes active again, as Apple recommends, and an output that the system refused tries to open again then. A reset of the audio services of the system, such as the media services of iOS, leaves the device silent, so the output opens again.
     core::EventBus& events = engine.getEvents();
@@ -217,6 +219,7 @@ void AudioPlugin::stop(core::Engine&) {
     decodersService->stop();
     listeners.clear();
     deviceConnection.disconnect();
+    bufferingConnection.disconnect();
     if (settings) {
         settings->remove();
         settings.reset();
