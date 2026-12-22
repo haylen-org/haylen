@@ -795,7 +795,7 @@ Fast input never piles sounds up. Each kind of interaction plays one sound at a 
 
 A style changes the sounds of one part of the screen. A style with `sounds = {press = false}` makes a button silent, and a style with another `press` sound gives a confirm button its own chime. Like every value of a style, it reaches the nodes inside the node too.
 
-Contrast and motion settings never change the sounds: the high contrast theme plays the sounds of the theme you chose, and screen readers and reduced motion leave them on. They are sounds of the app like any other, so the [audio session](../audio/audio.md#ios-and-tvos-sessions) still applies, and the silent switch of an iPhone quiets them in the default `ambient` session.
+Contrast and motion settings never change the sounds: the high contrast theme plays the sounds of the theme you chose, and screen readers and reduced motion leave them on. They are sounds of the app like any other, so the [audio session](../audio/audio.md#the-audio-session) still applies, and the silent switch of an iPhone quiets them in the default `ambient` session.
 
 ```lua
 local audio = require('haylen.audio')

@@ -2084,6 +2084,48 @@
       ]
     },
     {
+      "name": "AudioSession",
+      "kind": "singleton",
+      "documentation": "The audio session of the system, on a platform where the system decides how the sound of an app shares the speakers with the sound of other apps, such as the audio session of iOS, iPadOS, tvOS, visionOS and Mac Catalyst and the audio focus of Android. The audio plugin combines the requests of the owners of the app into one state, which it applies when it starts, whenever the state changes and once an interruption ends, so the system session follows the requests and the audio library of the engine never sets it.",
+      "lua": {"reason": "The audio plugin applies the session that the requests of `haylen.audio` combine, so no script applies a session to the system itself."},
+      "absent": "This platform plays the sound of every app along with the others, so the requests of the session change nothing of the system.",
+      "enums": [
+        {
+          "name": "Category",
+          "documentation": "How the sound of the app shares the speakers with the sound of other apps.",
+          "values": [
+            {"name": "ambient", "documentation": "Plays along with the sound of other apps and follows the silent switch of a phone."},
+            {"name": "soloAmbient", "documentation": "Silences the sound of other apps and follows the silent switch of a phone."},
+            {"name": "playback", "documentation": "Silences the sound of other apps unless it mixes with them, and plays with the silent switch on and in the background of an app that declares it."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "State",
+          "documentation": "The session that the requests of the app combine into.",
+          "fields": [
+            {"name": "active", "type": "bool", "documentation": "Whether a request holds the session now, such as while a voice of the app plays, and otherwise the app plays along with other apps and lets the system give the speakers to them."},
+            {"name": "category", "type": "enum<Category>", "documentation": "How the sound shares the speakers, the strongest category of the requests: playback before solo ambient before ambient."},
+            {"name": "record", "type": "bool", "documentation": "Whether a request records, such as a capture of the microphone, which wins over playing alone, so the session plays and records."},
+            {"name": "voice", "type": "bool", "documentation": "Whether a request asks for the voice mode of a call, which tunes the input and the output of the system for speech while any request asks for it."},
+            {"name": "mixWithOthers", "type": "bool", "documentation": "Whether the sound of other apps plays along, which holds only while every request accepts it."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "apply",
+          "documentation": "Sets the session of the system to the state, such as the category, the mode and the options of the audio session and its activation on Apple platforms, and the audio focus, the usage and the mode of the audio manager on Android. An inactive state lets the sound of other apps play, while the output of the app keeps running.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "state", "type": "struct<State>", "documentation": "The session that the requests combine into."}
+          ]
+        }
+      ]
+    },
+    {
       "name": "NativeCalls",
       "kind": "singleton",
       "documentation": "The native parts of plugins in the language of the platform, such as Swift, Kotlin or JavaScript, which answer the calls of apps through `haylen.platform.NativeReplies` from any thread. A runtime provides it where its platform runs such parts, and the engine answers every call of a platform without it with the code `noHandler`, after the handlers of `haylen.platform.BridgeHandlers` had their turn.",

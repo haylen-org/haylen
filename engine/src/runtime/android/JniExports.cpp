@@ -153,7 +153,7 @@ JNIEXPORT void JNICALL Java_dev_haylen_HaylenAutofill_nativeTextAutofilled(JNIEn
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::android::TextInput::receiveAutofill(*env, field, text); });
 }
 
-JNIEXPORT void JNICALL Java_dev_haylen_HaylenAudioFocus_nativeInterruption(JNIEnv*, jclass, jboolean began) {
+JNIEXPORT void JNICALL Java_dev_haylen_HaylenAudioSession_nativeInterruption(JNIEnv*, jclass, jboolean began) {
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Player::postEvent({.type = began == JNI_TRUE ? haylen::platform::Event::Type::InterruptionBegan : haylen::platform::Event::Type::InterruptionEnded}); });
 }
 

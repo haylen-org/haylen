@@ -94,6 +94,10 @@ class Mixer final {
     // Every stop, pause and steal fades over this long at least, so a waveform cut far from zero never clicks.
     static constexpr float kDeclickSeconds = 0.005F;
 
+    // The share of the volume of the master bus that the mixer keeps while it ducks under the player of a request of the audio session, and the seconds of the fade to it and back.
+    static constexpr float kDuckVolume = 0.25F;
+    static constexpr float kDuckSeconds = 0.25F;
+
     // Why every voice pauses at once. Each reason holds voices on its own, so ending one pause never resumes a voice that another reason or the app still holds.
     enum class PauseReason : std::uint8_t {
         App,
@@ -116,7 +120,7 @@ class Mixer final {
     // Whether headphones play the mix, in the words of the route of the platform, which reports it, and `Unknown` where it reports nothing.
     using Headphones = platform::AudioRouteClient::Headphones;
 
-    // A mixer with a device plays in real time through the audio device of the platform. A mixer without one mixes only when `render` asks, or, when it keeps time, mixes the time of each update into silence, as a device that nobody hears would play it. Hosts give the device the audio output of their platform, `haylen.audio.Output`, where the audio library of the engine knows none of the system, such as the output of the page in browsers or the output of a port. The mix plays in the layout, which the output converts to the speakers it has, such as 5.1 mixed down to the two channels of headphones, and without a layout the mix follows the layout that the output reports each time it opens, in stereo until then and for a mixer without a device. Hosts give the device the route of their system output, `haylen.platform.AudioRoute`, and where its audio session opens fewer channels than the route has unless the app asks for them, such as on iOS, the device asks for the channels of the layout, or for every channel of the route without one, and opens again once a change of the route leaves it with other speakers. The most binaural voices bound how many positional voices play through the responses of the ears at once, the loudest first, while the others that ask for them play as a balance of the ears.
+    // A mixer with a device plays in real time through the audio device of the platform. A mixer without one mixes only when `render` asks, or, when it keeps time, mixes the time of each update into silence, as a device that nobody hears would play it. Hosts give the device the audio output of their platform, `haylen.audio.Output`, where the audio library of the engine knows none of the system, such as the output of the page in browsers or the output of a port. The mix plays in the layout, which the output converts to the speakers it has, such as 5.1 mixed down to the two channels of headphones, and without a layout the mix follows the layout that the output reports each time it opens, in stereo until then and for a mixer without a device. Hosts give the device the route of their system output, `haylen.platform.AudioRoute`, and where its audio session opens fewer channels than the route has unless the app asks for them, such as on iOS, the device asks for the channels of the layout, or for every channel of the route without one, and opens again once a change of the route leaves it with other speakers. The most binaural voices bound how many positional voices play through the responses of the ears at once, the loudest first, while the others that ask for them play as a balance of the ears. The voice plays the output as the speech of a call, which the voice mode of the audio session asks for.
     struct Setup {
         bool device = true;
         bool keepsTime = false;
@@ -124,7 +128,7 @@ class Mixer final {
         std::optional<ChannelLayout::Kind> layout = ChannelLayout::Kind::Stereo;
         std::size_t maxVoices = 128;
         std::size_t maxBinauralVoices = 16;
-        Session session{};
+        bool voice = false;
         OutputSettings::Latency latency = OutputSettings::Latency::Balanced;
         audio::OutputClient output{};
         platform::AudioRouteClient route{};
@@ -335,6 +339,22 @@ class Mixer final {
     // Sets the process mode that the voices of a bus inherit. The mode `Inherit` takes the mode of the parent bus, and `master` resolves it to `Pausable`. The buses `music` and `ui` start as `Always`, `sfx` and `ambience` as `Pausable`.
     void setBusProcessMode(BusId bus, core::ProcessMode mode);
     [[nodiscard]] core::ProcessMode getBusProcessMode(BusId bus) const;
+
+    // Whether the voices of a bus hold the audio session of the app while they play, `Hold` for every bus from the start. A voice holds the session while it plays and its bus and every bus above it hold it.
+    using BusSession = MixerClient::BusSession;
+    void setBusSession(BusId bus, BusSession value);
+    [[nodiscard]] BusSession getBusSession(BusId bus) const;
+
+    // Tells whether a voice that holds the audio session plays now.
+    [[nodiscard]] bool isHoldingSession() const noexcept;
+
+    // Yields to the player of a request of the audio session: `Duck` lowers the master bus to `kDuckVolume` over `kDuckSeconds`, and `Pause` holds every voice, also those that start meanwhile, until the yield is `None` again.
+    void setYield(Session::Yield value);
+    [[nodiscard]] Session::Yield getYield() const noexcept;
+
+    // Plays the output as the speech of a call, which the voice mode of the audio session asks for and which opens the output again when it changes.
+    void setVoiceOutput(bool value);
+    [[nodiscard]] bool isVoiceOutput() const noexcept;
 
     // Sets the panning model that the voices of a bus inherit. The model `Inherit`, which every bus starts with, takes the model of the parent bus, and `master` resolves it to `Auto`.
     void setBusPanningModel(BusId bus, PanningModel model);

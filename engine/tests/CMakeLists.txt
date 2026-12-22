@@ -180,6 +180,7 @@ set(HAYLEN_TEST_SOURCES
   audio/AudioInterruptionTests.cpp
   audio/AudioPauseTests.cpp
   audio/AudioReplacementTests.cpp
+  audio/AudioSessionTests.cpp
   audio/AudioStreamTests.cpp
   audio/AudioTapTests.cpp
   audio/BinauralTests.cpp

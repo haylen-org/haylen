@@ -84,7 +84,7 @@
             "type": "object",
             "additionalProperties": false,
             "properties": {
-                "iosSession": {"enum": ["ambient", "soloAmbient", "playback"]},
+                "session": {"enum": ["ambient", "soloAmbient", "playback"]},
                 "mixWithOthers": {"type": "boolean"},
                 "latency": {"enum": ["low", "balanced", "powerSaving"]},
                 "limiter": {"type": "boolean"},

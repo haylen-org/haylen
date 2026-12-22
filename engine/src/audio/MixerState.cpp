@@ -155,7 +155,23 @@ void MixerState::connect(Bus& bus) {
 
     bus.effects = std::make_unique<EffectChain>(engine, &bus.group, bus.parent != nullptr ? &bus.parent->group : ma_engine_get_endpoint(&engine));
     ma_sound_group_set_volume(&bus.group, bus.muted ? 0.0F : 1.0F);
-    ma_sound_group_set_fade_in_milliseconds(&bus.group, bus.volume, bus.volume, 0);
+    const float volume = getFaderVolume(bus);
+    ma_sound_group_set_fade_in_milliseconds(&bus.group, volume, volume, 0);
+}
+
+float MixerState::getFaderVolume(const Bus& bus) const noexcept {
+    const bool ducked = bus.parent == nullptr && yield == Session::Yield::Duck;
+    return ducked ? bus.volume * Mixer::kDuckVolume : bus.volume;
+}
+
+bool MixerState::holdsSession(const Bus& bus) noexcept {
+    for (const Bus* current = &bus; current != nullptr; current = current->parent) {
+        if (current->session == Mixer::BusSession::Leave) {
+            return false;
+        }
+    }
+
+    return true;
 }
 
 void MixerState::connect(Voice& voice) {
@@ -182,6 +198,7 @@ std::unique_ptr<MixerState::Voice> MixerState::createVoice(const Mixer::PlayOpti
     voice->emitter = options.emitter;
     voice->lastPosition = options.emitter ? options.emitter->position : math::Vec3{};
     voice->setHold(Voice::kInterruptionHold, output.isInterrupted());
+    voice->setHold(Voice::kSessionHold, yield == Session::Yield::Pause);
     return voice;
 }
 

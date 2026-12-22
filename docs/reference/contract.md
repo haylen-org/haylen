@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 138 of the contract.
+The engine follows version 139 of the contract.
 
 ## The context ai
 
@@ -510,6 +510,9 @@ In Lua: the module `haylen.audio` reaches it.
 | `muteBus(bus: handle<Bus>)` | Nothing | `frame` | `stale` | Mutes a bus. |
 | `unmuteBus(bus: handle<Bus>)` | Nothing | `frame` | `stale` | Lets a muted bus sound again. |
 | `isBusMuted(bus: handle<Bus>)` | `bool` | `frame` | `stale` | Returns whether a bus is muted. |
+| `setBusSession(bus: handle<Bus>, session: enum<BusSession>)` | Nothing | `frame` | `stale` | Sets whether the voices of a bus hold the audio session of the app while they play, which every bus does from the start, so a bus whose sounds should never take the speakers from other apps, such as the clicks of the interface, leaves the session to the others. A voice holds the session while it plays and its bus and every bus above it hold the session. |
+| `getBusSession(bus: handle<Bus>)` | `enum<BusSession>` | `frame` | `stale` | Returns whether the voices of a bus hold the audio session of the app while they play. |
+| `isHoldingSession()` | `bool` | `frame` | None | Returns whether a voice that holds the audio session plays now, which the session of the app follows in every frame. |
 | `setBusProcessMode(bus: handle<Bus>, mode: enum<core.ProcessMode>)` | Nothing | `frame` | `stale` | Sets the process mode that the voices of a bus inherit, where `inherit` takes the mode of the parent bus. |
 | `getBusProcessMode(bus: handle<Bus>)` | `enum<core.ProcessMode>` | `frame` | `stale` | Returns the process mode of a bus. |
 | `setBusPanningModel(bus: handle<Bus>, model: enum<PanningModel>)` | Nothing | `frame` | `stale` | Sets the panning model that the voices of a bus inherit. |
@@ -562,6 +565,15 @@ Which voice of a sound a play beyond its limit of voices stops.
 | `oldest` | Stops the voice that started first. |
 | `quietest` | Stops the voice that sounds quietest. |
 | `none` | Starts nothing. |
+
+#### The enum `Mixer.BusSession` of audio
+
+Whether the voices of a bus hold the audio session of the app while they play.
+
+| Value | Description |
+| --- | --- |
+| `hold` | Its voices hold the session while they play. |
+| `leave` | Its voices leave the session to the others, such as the clicks of the interface, which never take the speakers from other apps. |
 
 #### The enum `Mixer.ZoneShape` of audio
 
@@ -689,6 +701,54 @@ In Lua: Decoders read files on the threads of the workers, where Lua never runs,
 | `add(decoder: object<Decoder>, owner: owner)` | `handle<Decoder>` | `frame` | `invalid`, `stale` | Adds a decoder until its owner ends or it is removed. |
 | `remove(decoder: handle<Decoder>)` | Nothing | `frame` | `stale` | Removes a decoder, while the streams that it opened stay with whoever holds them. |
 | `open(file: object<io.PackageReader>)` | `object<SoundStream>` | `any` | `failed`, `unsupported` | Opens a file through the decoder that recognizes it, failing with `unsupported` when none does. |
+
+### `haylen.audio.Session`
+
+A singleton service. The audio session of the app, which combines the requests of its owners into the one session of the system that `haylen.platform.AudioSession` applies: the session of `haylen.json` while a voice that holds the session plays and the requests of scripts and plugins, such as a plugin whose player of the platform plays a video or a call. Recording wins over playing alone, the voice mode holds while any request asks for it, the strongest category wins, the sound of other apps plays along only while every request accepts it, and the mixer yields to the strongest yield of the requests, so a plugin whose player holds the audio focus of the system lowers or pauses the mixer of the app instead of the mixer taking the focus back. The C++ layer calls it through `audio::SessionClient` and implements it through `audio::SessionProvider`.
+
+In Lua: the module `haylen.audio` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `addRequest(request: struct<Request>, owner: owner)` | `handle<Request>` | `frame` | `invalid`, `stale`, `unsupported` | Adds a request until its owner ends or it is removed, which changes the session at once. |
+| `removeRequest(request: handle<Request>)` | Nothing | `frame` | `stale` | Removes a request, which changes the session at once. |
+| `getState()` | `struct<platform.AudioSession.State>` | `frame` | None | Returns the session that the requests combine into. |
+| `getYield()` | `enum<Yield>` | `frame` | None | Returns what the mixer of the app does under the requests. |
+
+#### The enum `Session.Yield` of audio
+
+What the mixer of the app does while a request lasts.
+
+| Value | Description |
+| --- | --- |
+| `none` | Plays on. |
+| `duck` | Lowers every bus, so the player of the request plays over it. |
+| `pause` | Holds every voice, which plays on once no request asks for a pause. |
+
+#### The struct `Session.Request` of audio
+
+What an owner needs of the audio session while its request lasts.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `category` | `enum<platform.AudioSession.Category>` | How its sound shares the speakers with the sound of other apps. |
+| `mixWithOthers` | `bool` | Whether the sound of other apps plays along, which only the category `playback` accepts, since ambient always mixes and solo ambient never does. |
+| `record` | `bool` | Whether the owner records, such as a capture of the microphone. |
+| `voice` | `bool` | Whether the owner needs the voice mode of a call. |
+| `yield` | `enum<Yield>` | What the mixer of the app does while the request lasts. |
+
+#### The event `Session.AudioSessionChanged` of audio
+
+The session that the requests combine into changed, in the frame that it changed, after the session of the system took it.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `active` | `bool` | Whether a request holds the session. |
+| `category` | `string` | The name of the category, `ambient`, `soloAmbient` or `playback`. |
+| `record` | `bool` | Whether a request records. |
+| `voice` | `bool` | Whether a request asks for the voice mode. |
+| `mixWithOthers` | `bool` | Whether the sound of other apps plays along. |
+| `yield` | `string` | The name of what the mixer does, `none`, `duck` or `pause`. |
 
 ### `haylen.audio.Output`
 
@@ -3930,6 +3990,40 @@ Whether headphones play the output.
 | `unknown` | The system does not tell, such as for a Bluetooth output that names no kind or an output through USB, either of which may be headphones or speakers. |
 | `connected` | Headphones or a headset play the output, as the system names the kind of the device. |
 | `disconnected` | Speakers play the output, such as those of the device, a television or a car. |
+
+### `haylen.platform.AudioSession`
+
+A singleton service. The audio session of the system, on a platform where the system decides how the sound of an app shares the speakers with the sound of other apps, such as the audio session of iOS, iPadOS, tvOS, visionOS and Mac Catalyst and the audio focus of Android. The audio plugin combines the requests of the owners of the app into one state, which it applies when it starts, whenever the state changes and once an interruption ends, so the system session follows the requests and the audio library of the engine never sets it. The C++ layer calls it through `platform::AudioSessionClient` and implements it through `platform::AudioSessionProvider`.
+
+Without a provider: This platform plays the sound of every app along with the others, so the requests of the session change nothing of the system.
+
+In Lua: The audio plugin applies the session that the requests of `haylen.audio` combine, so no script applies a session to the system itself.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `apply(state: struct<State>)` | Nothing | `frame` | `failed`, `unsupported` | Sets the session of the system to the state, such as the category, the mode and the options of the audio session and its activation on Apple platforms, and the audio focus, the usage and the mode of the audio manager on Android. An inactive state lets the sound of other apps play, while the output of the app keeps running. |
+
+#### The enum `AudioSession.Category` of platform
+
+How the sound of the app shares the speakers with the sound of other apps.
+
+| Value | Description |
+| --- | --- |
+| `ambient` | Plays along with the sound of other apps and follows the silent switch of a phone. |
+| `soloAmbient` | Silences the sound of other apps and follows the silent switch of a phone. |
+| `playback` | Silences the sound of other apps unless it mixes with them, and plays with the silent switch on and in the background of an app that declares it. |
+
+#### The struct `AudioSession.State` of platform
+
+The session that the requests of the app combine into.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `active` | `bool` | Whether a request holds the session now, such as while a voice of the app plays, and otherwise the app plays along with other apps and lets the system give the speakers to them. |
+| `category` | `enum<Category>` | How the sound shares the speakers, the strongest category of the requests: playback before solo ambient before ambient. |
+| `record` | `bool` | Whether a request records, such as a capture of the microphone, which wins over playing alone, so the session plays and records. |
+| `voice` | `bool` | Whether a request asks for the voice mode of a call, which tunes the input and the output of the system for speech while any request asks for it. |
+| `mixWithOthers` | `bool` | Whether the sound of other apps plays along, which holds only while every request accepts it. |
 
 ### `haylen.platform.NativeCalls`
 

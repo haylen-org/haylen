@@ -15,11 +15,10 @@
 #include "audio/TapSet.hpp"
 #include "haylen/audio/ChannelLayout.hpp"
 #include "haylen/audio/Mixer.hpp"
-#include "haylen/audio/Session.hpp"
 
 namespace haylen::audio {
 
-// The audio context and playback device of a mixer, or no device at all for a mixer that renders on demand. The output runs while it is neither suspended nor interrupted. The device plays with the game usage of AAudio on Android, the session category of the setup on iOS and tvOS and the audio output the host gives it, such as the `AudioWorklet` output of the page in browsers or the output of a port, and its notifications wait in a queue that the frame thread takes.
+// The audio context and playback device of a mixer, or no device at all for a mixer that renders on demand. The output runs while it is neither suspended nor interrupted. The device plays with the game usage of AAudio on Android, or the usage of a call in the voice mode of the audio session, and through the audio output that a runtime or a plugin gives it, such as the `AudioWorklet` output of the page in browsers or the output of a port, and its notifications wait in a queue that the frame thread takes.
 // The system may take long to open a device, or never answer, such as an iOS simulator whose audio service hangs, so the device opens on a thread of its own and the frame thread takes the result in `update`, while the mixer goes on without sound. Browsers have no threads, and the output of the page opens at once. A device that the system refuses, or that does not answer within `kAnswerSeconds`, leaves the output unavailable, and the log warns once.
 class Device final {
   public:
@@ -63,8 +62,14 @@ class Device final {
     void resume();
     void interrupt();
 
-    // Opens the context and the device again after an interruption, or while the output is unavailable, which sets the iOS audio session category and activates the session again, and restarts the output unless it is suspended.
+    // Opens the context and the device again after an interruption, or while the output is unavailable, once the audio plugin activated the audio session of the system again, and restarts the output unless it is suspended.
     void endInterruption();
+
+    // Plays the output as the speech of a call or as the sound of the app, which opens the device again when it changes, since the system takes the usage of the output only when it opens.
+    void setVoice(bool value);
+    [[nodiscard]] bool isVoice() const noexcept {
+        return setup.voice;
+    }
 
     // Opens the context and the device again whatever their state, such as after the system reset its media services, unless an opening still waits for the system.
     void restart();
@@ -148,7 +153,6 @@ class Device final {
 
     static void onData(ma_device* playback, void* output, const void* input, ma_uint32 frames);
     static void onNotification(const ma_device_notification* notification) noexcept;
-    [[nodiscard]] static ma_ios_session_category toSessionCategory(Session::Category category) noexcept;
 
     // Opens the context and the device of the connection, and closes them at once when the device gave the opening up meanwhile.
     static void open(Connection& target, const Mixer::Setup& setup);

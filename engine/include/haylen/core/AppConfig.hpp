@@ -223,8 +223,8 @@ struct AppConfig {
     Splash splash{};
     Lifecycle lifecycle{};
 
-    // How the app shares sound with the system and other apps, from the `audio` object with `iosSession` and `mixWithOthers`, and how its output plays, with `latency` and `limiter`.
-    audio::Session audioSession{};
+    // How the app shares sound with the system and other apps, from the `audio` object with `session` and `mixWithOthers`, and how its output plays, with `latency` and `limiter`.
+    audio::Session::Request audioSession{.category = audio::Session::Category::Ambient, .mixWithOthers = false, .record = false, .voice = false, .yield = audio::Session::Yield::None};
     audio::OutputSettings audioOutput{};
 
     Input input{};

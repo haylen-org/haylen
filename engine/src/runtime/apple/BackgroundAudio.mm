@@ -33,7 +33,7 @@ void BackgroundAudio::enterForeground() noexcept {
     follow();
 }
 
-// The system keeps only the playback session of the audio running in the background, which the app chooses with the "iosSession" of "haylen.json".
+// The system keeps only the playback session of the audio running in the background, which the app chooses with the "session" of "haylen.json".
 void BackgroundAudio::follow() {
     if (!enabled || frame == nil) {
         [timer invalidate];
@@ -47,7 +47,7 @@ void BackgroundAudio::follow() {
 
     if (!reported && ![AVAudioSession.sharedInstance.category isEqualToString:AVAudioSessionCategoryPlayback]) {
         reported = true;
-        core::Log::warning("The app declares that it plays audio in the background, which the system allows only to the audio session that \"audio.iosSession\" of \"haylen.json\" sets to \"playback\".");
+        core::Log::warning("The app declares that it plays audio in the background, which the system allows only to the audio session that \"audio.session\" of \"haylen.json\" sets to \"playback\".");
     }
 
     timer = [NSTimer scheduledTimerWithTimeInterval:1.0 / kFramesPerSecond repeats:YES block:^(NSTimer*) { frame(); }];

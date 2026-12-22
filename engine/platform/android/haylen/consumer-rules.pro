@@ -75,6 +75,10 @@
     static void setMode(int, boolean);
 }
 
+-keep class dev.haylen.HaylenAudioSession {
+    static void apply(boolean, boolean, boolean, boolean);
+}
+
 -keep class dev.haylen.HaylenAudioRoute {
     static java.lang.String headphones();
 }

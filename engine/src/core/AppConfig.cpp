@@ -641,15 +641,15 @@ void AppConfig::readChannels(const JsonReader& section, AppConfig& config) {
 }
 
 void AppConfig::readAudio(const JsonReader& section, AppConfig& config) {
-    section.requireObject({"iosSession", "mixWithOthers", "latency", "limiter", "channels"});
+    section.requireObject({"session", "mixWithOthers", "latency", "limiter", "channels"});
     section.readInto("latency", config.audioOutput.latency);
     section.readInto("limiter", config.audioOutput.limiter);
     readChannels(section, config);
-    section.readInto("iosSession", config.audioSession.category);
+    section.readInto("session", config.audioSession.category);
     section.readInto("mixWithOthers", config.audioSession.mixWithOthers);
 
     if (config.audioSession.mixWithOthers && config.audioSession.category != audio::Session::Category::Playback) {
-        throw std::invalid_argument("The \"audio.mixWithOthers\" option in \"haylen.json\" needs the \"iosSession\" value \"playback\".");
+        throw std::invalid_argument("The \"audio.mixWithOthers\" option in \"haylen.json\" needs the \"session\" value \"playback\".");
     }
 }
 
@@ -935,7 +935,7 @@ Json AppConfig::toJson() const {
     }
 
     Json document{
-        {"name", name}, {"identifier", identifier}, {"version", version}, {"build", build}, {"description", description}, {"company", company}, {"copyright", copyright}, {"website", website}, {"window", windowJson}, {"design", {{"width", JsonNumber::fromFloat(designSize.x)}, {"height", JsonNumber::fromFloat(designSize.y)}, {"scaling", core::EnumNames<viewport::ScalingPolicy>::name(scaling)}}}, {"orientation", core::EnumNames<platform::Orientation>::name(orientation)}, {"fixedRate", fixedRate}, {"maxFrameTime", maxFrameTime}, {"maxFixedSteps", maxFixedSteps}, {"clearColor", clearColor.toHex()}, {"splash", splashJson}, {"lifecycle", {{"halt", core::EnumNames<Lifecycle::Halt>::name(lifecycle.halt)}, {"muteOnFocusLoss", lifecycle.muteOnFocusLoss}}}, {"audio", {{"iosSession", core::EnumNames<audio::Session::Category>::name(audioSession.category)}, {"mixWithOthers", audioSession.mixWithOthers}, {"latency", core::EnumNames<audio::OutputSettings::Latency>::name(audioOutput.latency)}, {"limiter", audioOutput.limiter}, {"channels", audioOutput.channels ? core::EnumNames<audio::ChannelLayout::Kind>::name(*audioOutput.channels) : std::string_view(kAutoChannels)}}}, {"input", {{"mouseAsTouch", input.mouseAsTouch}, {"touchAsMouse", input.touchAsMouse}, {"scrollSpeed", JsonNumber::fromFloat(input.scrollSpeed)}, {"returnHold", getReturnHoldJson()}}}, {"ui", {{"scaleMode", std::string(core::EnumNames<ui::Scaling::Mode>::name(uiScaling.mode))}, {"scale", JsonNumber::fromFloat(uiScaling.factor)}}}, {"debug", debugJson}, {"content", contentJson}, {"localization", localizationJson}, {"native", native}, {"engine", engineJson}, {"plugins", pluginsJson},
+        {"name", name}, {"identifier", identifier}, {"version", version}, {"build", build}, {"description", description}, {"company", company}, {"copyright", copyright}, {"website", website}, {"window", windowJson}, {"design", {{"width", JsonNumber::fromFloat(designSize.x)}, {"height", JsonNumber::fromFloat(designSize.y)}, {"scaling", core::EnumNames<viewport::ScalingPolicy>::name(scaling)}}}, {"orientation", core::EnumNames<platform::Orientation>::name(orientation)}, {"fixedRate", fixedRate}, {"maxFrameTime", maxFrameTime}, {"maxFixedSteps", maxFixedSteps}, {"clearColor", clearColor.toHex()}, {"splash", splashJson}, {"lifecycle", {{"halt", core::EnumNames<Lifecycle::Halt>::name(lifecycle.halt)}, {"muteOnFocusLoss", lifecycle.muteOnFocusLoss}}}, {"audio", {{"session", core::EnumNames<audio::Session::Category>::name(audioSession.category)}, {"mixWithOthers", audioSession.mixWithOthers}, {"latency", core::EnumNames<audio::OutputSettings::Latency>::name(audioOutput.latency)}, {"limiter", audioOutput.limiter}, {"channels", audioOutput.channels ? core::EnumNames<audio::ChannelLayout::Kind>::name(*audioOutput.channels) : std::string_view(kAutoChannels)}}}, {"input", {{"mouseAsTouch", input.mouseAsTouch}, {"touchAsMouse", input.touchAsMouse}, {"scrollSpeed", JsonNumber::fromFloat(input.scrollSpeed)}, {"returnHold", getReturnHoldJson()}}}, {"ui", {{"scaleMode", std::string(core::EnumNames<ui::Scaling::Mode>::name(uiScaling.mode))}, {"scale", JsonNumber::fromFloat(uiScaling.factor)}}}, {"debug", debugJson}, {"content", contentJson}, {"localization", localizationJson}, {"native", native}, {"engine", engineJson}, {"plugins", pluginsJson},
     };
     if (engine.modules) {
         document["modules"] = *engine.modules;

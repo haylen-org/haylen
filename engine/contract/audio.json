@@ -307,6 +307,14 @@
           ]
         },
         {
+          "name": "BusSession",
+          "documentation": "Whether the voices of a bus hold the audio session of the app while they play.",
+          "values": [
+            {"name": "hold", "documentation": "Its voices hold the session while they play."},
+            {"name": "leave", "documentation": "Its voices leave the session to the others, such as the clicks of the interface, which never take the speakers from other apps."}
+          ]
+        },
+        {
           "name": "ZoneShape",
           "documentation": "The shape of the area of a zone.",
           "values": [
@@ -468,6 +476,9 @@
         {"name": "muteBus", "documentation": "Mutes a bus.", "thread": "frame", "errors": ["stale"], "parameters": [{"name": "bus", "type": "handle<Bus>", "documentation": "The bus."}]},
         {"name": "unmuteBus", "documentation": "Lets a muted bus sound again.", "thread": "frame", "errors": ["stale"], "parameters": [{"name": "bus", "type": "handle<Bus>", "documentation": "The bus."}]},
         {"name": "isBusMuted", "documentation": "Returns whether a bus is muted.", "thread": "frame", "errors": ["stale"], "parameters": [{"name": "bus", "type": "handle<Bus>", "documentation": "The bus."}], "returns": {"type": "bool", "documentation": "Whether the bus is muted."}},
+        {"name": "setBusSession", "documentation": "Sets whether the voices of a bus hold the audio session of the app while they play, which every bus does from the start, so a bus whose sounds should never take the speakers from other apps, such as the clicks of the interface, leaves the session to the others. A voice holds the session while it plays and its bus and every bus above it hold the session.", "thread": "frame", "errors": ["stale"], "parameters": [{"name": "bus", "type": "handle<Bus>", "documentation": "The bus."}, {"name": "session", "type": "enum<BusSession>", "documentation": "Whether its voices hold the session."}]},
+        {"name": "getBusSession", "documentation": "Returns whether the voices of a bus hold the audio session of the app while they play.", "thread": "frame", "errors": ["stale"], "parameters": [{"name": "bus", "type": "handle<Bus>", "documentation": "The bus."}], "returns": {"type": "enum<BusSession>", "documentation": "Whether its voices hold the session."}},
+        {"name": "isHoldingSession", "documentation": "Returns whether a voice that holds the audio session plays now, which the session of the app follows in every frame.", "thread": "frame", "errors": [], "parameters": [], "returns": {"type": "bool", "documentation": "Whether a voice holds the session."}},
         {"name": "setBusProcessMode", "documentation": "Sets the process mode that the voices of a bus inherit, where `inherit` takes the mode of the parent bus.", "thread": "frame", "errors": ["stale"], "parameters": [{"name": "bus", "type": "handle<Bus>", "documentation": "The bus."}, {"name": "mode", "type": "enum<core.ProcessMode>", "documentation": "The mode."}]},
         {"name": "getBusProcessMode", "documentation": "Returns the process mode of a bus.", "thread": "frame", "errors": ["stale"], "parameters": [{"name": "bus", "type": "handle<Bus>", "documentation": "The bus."}], "returns": {"type": "enum<core.ProcessMode>", "documentation": "The mode."}},
         {"name": "setBusPanningModel", "documentation": "Sets the panning model that the voices of a bus inherit.", "thread": "frame", "errors": ["stale"], "parameters": [{"name": "bus", "type": "handle<Bus>", "documentation": "The bus."}, {"name": "model", "type": "enum<PanningModel>", "documentation": "The model."}]},
@@ -499,6 +510,56 @@
         {"name": "add", "documentation": "Adds a decoder until its owner ends or it is removed.", "thread": "frame", "errors": ["invalid", "stale"], "parameters": [{"name": "decoder", "type": "object<Decoder>", "documentation": "The decoder, which stays valid while it is added and which lists at least one extension, each with its dot."}, {"name": "owner", "type": "owner", "documentation": "The owner of the decoder, or 0 for a decoder that stays until it is removed."}], "returns": {"type": "handle<Decoder>", "documentation": "The handle of the decoder, which `remove` takes."}},
         {"name": "remove", "documentation": "Removes a decoder, while the streams that it opened stay with whoever holds them.", "thread": "frame", "errors": ["stale"], "parameters": [{"name": "decoder", "type": "handle<Decoder>", "documentation": "The handle of the decoder."}]},
         {"name": "open", "documentation": "Opens a file through the decoder that recognizes it, failing with `unsupported` when none does.", "thread": "any", "errors": ["failed", "unsupported"], "parameters": [{"name": "file", "type": "object<io.PackageReader>", "documentation": "The file, which the stream reads in ranges and releases once it closes, or the call releases when it fails."}], "returns": {"type": "object<SoundStream>", "documentation": "The stream of the file, which the caller releases."}}
+      ]
+    },
+    {
+      "name": "Session",
+      "kind": "singleton",
+      "documentation": "The audio session of the app, which combines the requests of its owners into the one session of the system that `haylen.platform.AudioSession` applies: the session of `haylen.json` while a voice that holds the session plays and the requests of scripts and plugins, such as a plugin whose player of the platform plays a video or a call. Recording wins over playing alone, the voice mode holds while any request asks for it, the strongest category wins, the sound of other apps plays along only while every request accepts it, and the mixer yields to the strongest yield of the requests, so a plugin whose player holds the audio focus of the system lowers or pauses the mixer of the app instead of the mixer taking the focus back.",
+      "lua": {"module": "haylen.audio"},
+      "enums": [
+        {
+          "name": "Yield",
+          "documentation": "What the mixer of the app does while a request lasts.",
+          "values": [
+            {"name": "none", "documentation": "Plays on."},
+            {"name": "duck", "documentation": "Lowers every bus, so the player of the request plays over it."},
+            {"name": "pause", "documentation": "Holds every voice, which plays on once no request asks for a pause."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Request",
+          "documentation": "What an owner needs of the audio session while its request lasts.",
+          "fields": [
+            {"name": "category", "type": "enum<platform.AudioSession.Category>", "documentation": "How its sound shares the speakers with the sound of other apps."},
+            {"name": "mixWithOthers", "type": "bool", "documentation": "Whether the sound of other apps plays along, which only the category `playback` accepts, since ambient always mixes and solo ambient never does."},
+            {"name": "record", "type": "bool", "documentation": "Whether the owner records, such as a capture of the microphone."},
+            {"name": "voice", "type": "bool", "documentation": "Whether the owner needs the voice mode of a call."},
+            {"name": "yield", "type": "enum<Yield>", "documentation": "What the mixer of the app does while the request lasts."}
+          ]
+        }
+      ],
+      "events": [
+        {
+          "name": "AudioSessionChanged",
+          "documentation": "The session that the requests combine into changed, in the frame that it changed, after the session of the system took it.",
+          "fields": [
+            {"name": "active", "type": "bool", "documentation": "Whether a request holds the session."},
+            {"name": "category", "type": "string", "documentation": "The name of the category, `ambient`, `soloAmbient` or `playback`."},
+            {"name": "record", "type": "bool", "documentation": "Whether a request records."},
+            {"name": "voice", "type": "bool", "documentation": "Whether a request asks for the voice mode."},
+            {"name": "mixWithOthers", "type": "bool", "documentation": "Whether the sound of other apps plays along."},
+            {"name": "yield", "type": "string", "documentation": "The name of what the mixer does, `none`, `duck` or `pause`."}
+          ]
+        }
+      ],
+      "functions": [
+        {"name": "addRequest", "documentation": "Adds a request until its owner ends or it is removed, which changes the session at once.", "thread": "frame", "errors": ["invalid", "stale", "unsupported"], "parameters": [{"name": "request", "type": "struct<Request>", "documentation": "The request."}, {"name": "owner", "type": "owner", "documentation": "The owner of the request, or 0 for a request that stays until it is removed."}], "returns": {"type": "handle<Request>", "documentation": "The request, which `removeRequest` takes."}},
+        {"name": "removeRequest", "documentation": "Removes a request, which changes the session at once.", "thread": "frame", "errors": ["stale"], "parameters": [{"name": "request", "type": "handle<Request>", "documentation": "The request."}]},
+        {"name": "getState", "documentation": "Returns the session that the requests combine into.", "thread": "frame", "errors": [], "parameters": [], "returns": {"type": "struct<platform.AudioSession.State>", "documentation": "The session."}},
+        {"name": "getYield", "documentation": "Returns what the mixer of the app does under the requests.", "thread": "frame", "errors": [], "parameters": [], "returns": {"type": "enum<Yield>", "documentation": "The strongest yield of the requests."}}
       ]
     },
     {

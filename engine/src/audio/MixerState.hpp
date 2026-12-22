@@ -27,6 +27,7 @@
 #include "haylen/audio/HrtfSet.hpp"
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/audio/PanSpatializer.hpp"
+#include "haylen/audio/Session.hpp"
 #include "haylen/audio/Sound.hpp"
 #include "haylen/audio/Spatialization.hpp"
 #include "haylen/audio/Spatializer.hpp"
@@ -55,6 +56,7 @@ struct MixerState {
         Mixer::PanningModel panningModel = Mixer::PanningModel::Inherit;
         float volume = 1.0F;
         bool muted = false;
+        Mixer::BusSession session = Mixer::BusSession::Hold;
     };
 
     // One playing sound or audio stream with its own data source, so every voice keeps an independent cursor over shared sound data, and a streamed sound decodes ahead of each of its voices on its own. A voice plays only while nothing holds it: its own pause, a pause of every voice for a reason, or its process mode during the engine pause.
@@ -62,6 +64,7 @@ struct MixerState {
         static constexpr std::uint8_t kVoiceHold = 1U << 0U;
         static constexpr std::uint8_t kAppHold = 1U << 1U;
         static constexpr std::uint8_t kInterruptionHold = 1U << 2U;
+        static constexpr std::uint8_t kSessionHold = 1U << 3U;
 
         // A share of the voice that another bus plays too.
         struct Send {
@@ -168,6 +171,12 @@ struct MixerState {
 
     [[nodiscard]] static ma_uint64 toMilliseconds(float seconds);
     [[nodiscard]] static std::uint8_t toHold(Mixer::PauseReason reason) noexcept;
+
+    // The volume that the fader of a bus reaches, its own volume, lowered on the master bus while the mixer ducks under the player of a request of the audio session.
+    [[nodiscard]] float getFaderVolume(const Bus& bus) const noexcept;
+
+    // Tells whether the voices of a bus and of every bus above it hold the audio session.
+    [[nodiscard]] static bool holdsSession(const Bus& bus) noexcept;
 
     // Starts the miniaudio engine in the layout, whose mono sounds play through the front pair alone.
     void startEngine(std::uint32_t sampleRate);
@@ -288,6 +297,7 @@ struct MixerState {
     bool holdingPlays = false;
     Mixer::VoiceId musicVoice = 0;
     bool outputMuted = false;
+    Session::Yield yield = Session::Yield::None;
     Listener listener{};
     std::array<Spatialization, 2> spatializations{Spatialization::getDefault(Emitter::Space::Plane), Spatialization::getDefault(Emitter::Space::World)};
     std::shared_ptr<Spatializer> spatializer = std::make_shared<PanSpatializer>();

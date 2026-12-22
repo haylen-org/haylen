@@ -793,11 +793,17 @@ occlusion:add(engine)
 
 The output runs at 48000 Hz in stereo by default, as `audio.sampleRate()` and `audio.channels()` tell. The engine owns the audio context and the playback device. So it decides how the app shares the speaker with the system and with other apps.
 
-### iOS and tvOS sessions
+### The audio session
 
-On iOS and tvOS, the system groups the sound of an app in an audio session. The key `audio.iosSession` of `haylen.json` picks its category, which decides what the silent switch and other apps do.
+The system groups the sound of an app in an audio session, which decides what the silent switch and other apps do while the app plays. The session of an app is the sum of requests that their owners make: the app through `haylen.json`, and scripts and plugins through `audio.addSessionRequest`, such as a voice chat that records or a player of a plugin that speaks over the game. The engine combines the requests with three rules:
 
-| `iosSession` | Silent switch | Other apps | Use it for |
+- The strongest category wins, from `'ambient'` to `'soloAmbient'` to `'playback'`, and recording wins over every category, since only a session that records takes the microphone.
+- The voice mode, which tunes the input and the output for a call, is on while any request asks for it.
+- The session mixes with other apps only while every request mixes.
+
+The key `audio.session` of `haylen.json` picks the category of the request of the app.
+
+| `session` | Silent switch | Other apps | Use it for |
 | --- | --- | --- | --- |
 | `'ambient'` | Silences the app. | Keep playing, mixed with the app. | Games, so a player can listen to their own music. This is the default. |
 | `'soloAmbient'` | Silences the app. | Stop. | Games whose sound is part of the play. |
@@ -807,15 +813,43 @@ On iOS and tvOS, the system groups the sound of an app in an audio session. The 
 {
     "name": "Night Radio",
     "identifier": "com.haylen.app.nightradio",
-    "audio": {"iosSession": "playback", "mixWithOthers": false}
+    "audio": {"session": "playback", "mixWithOthers": false}
 }
 ```
 
-The key `mixWithOthers` is `false` by default. Only the `'playback'` category takes `true`, because `'ambient'` always mixes and `'soloAmbient'` never does. An unknown category raises `The key "audio.iosSession" of "haylen.json" needs "ambient", "soloAmbient" or "playback", not "<value>".`, and `mixWithOthers` with another category raises `The "audio.mixWithOthers" option in "haylen.json" needs the "iosSession" value "playback".`. Closing the output leaves the iOS audio session active, so an app that restarts finds the session as it left it.
+The key `mixWithOthers` is `false` by default. Only the `'playback'` category takes `true`, because `'ambient'` always mixes and `'soloAmbient'` never does. An unknown category raises `The key "audio.session" of "haylen.json" needs "ambient", "soloAmbient" or "playback", not "<value>".`, and `mixWithOthers` with another category raises `The "audio.mixWithOthers" option in "haylen.json" needs the "session" value "playback".`.
 
-### Android
+The request of the app counts only while a voice of a bus that holds the session plays, so an app that plays nothing yet leaves the music of other apps alone. Every bus holds the session by default, and `audio.setBusSession(bus, 'leave')` lets the sounds of a bus play without it, such as the clicks of the interface. A session without a request that counts is inactive, and it mixes with other apps.
 
-On Android the device plays through AAudio with the usage `game` and the content type `sonification`. That is how the system routes, ducks and mixes a game. The activity asks for the audio focus with the same attributes. Android has no categories like those of iOS, so `audio.iosSession` changes nothing there. An Android app takes the audio focus whatever its category, which pauses the music of another app while it plays in the foreground.
+```lua
+local audio = require('haylen.audio')
+local events = require('haylen.events')
+
+-- The clicks of the menus never stop the music of another app.
+audio.setBusSession('ui', 'leave')
+
+-- A voice chat records and talks as a call while the scene lives, and the game ducks under it.
+local call = audio.addSessionRequest({category = 'playback', record = true, voice = true, yield = 'duck'}, {owner = scene})
+
+events.on('audioSessionChanged', function(event)
+    print('The session is now', event.category, event.record, event.yield)
+end)
+
+-- The chat ends, and the session goes back to what the other requests ask for.
+call:disconnect()
+```
+
+A request also tells the mixer of the app how to yield to what its owner plays, with `yield`. The mixer takes the strongest yield of the requests: `'none'` changes nothing, `'duck'` lowers the whole mix to a quarter of its volume over a quarter of a second, and `'pause'` holds every voice, the ones that start under it too, until no request asks for it. The function `audio.session()` returns the combined session with its yield, and the event `audioSessionChanged` tells every change. The [reference of `haylen.audio`](../lua-api/audio.md) lists every option.
+
+Each platform applies the combined session through the service `haylen.platform.AudioSession`, so the audio library of the engine never sets the session itself:
+
+| Platform | What the session sets |
+| --- | --- |
+| iOS, iPadOS, tvOS, visionOS and Mac Catalyst | The category of `AVAudioSession`: `ambient`, `soloAmbient`, `playback`, or `playAndRecord` while a request records, which plays on the speaker of a phone and on the headphones of Bluetooth. The voice mode is the mode `voiceChat`, which UIKit has only for a session that records, and a session that mixes takes the option `mixWithOthers`. The session stays active from the first state on, also while it is inactive in the engine, when it plays as `ambient`, since UIKit refuses to deactivate a session whose output runs, and a restart of the output finds it as it left it. |
+| Android | The audio focus, which a session that does not mix holds while the activity is in the foreground, and in the background while the app plays there, so the music of another app stops while the app plays. A session that mixes holds no focus, so an `'ambient'` game plays along with the music of another app. The focus names the usage `game`, `media` for a `'playback'` session or `voiceCommunication` in the voice mode. The voice mode also puts the audio of the device in the mode of a call while the activity is in the foreground and opens the output again with the usage `voiceCommunication` and the content type `speech`, while the output plays with the usage `game` and the content type `sonification` otherwise. Android has no session that records, since a microphone plugin opens its own input. |
+| macOS, Windows, Linux and the web | Nothing, since these systems have no audio session, so the session of the engine only tells scripts and plugins what the requests ask for and makes the mixer yield. |
+
+A system that refuses the session, such as a session that records on a device without a microphone, leaves the app with the session it had, and the log says why.
 
 ### Interruptions
 
@@ -823,7 +857,7 @@ The system can take the audio away, for a phone call, an alarm, Siri or another 
 
 1. The engine stops the output and pauses every voice, for a reason of its own. A voice that starts while the interruption lasts, such as a sound of a node that comes on, waits with the others.
 2. It publishes the event `audioInterrupted`, and `audio.interrupted()` returns `true` until the interruption ends.
-3. When the interruption ends, the engine opens the audio device again. On iOS this makes the audio session active again with its category.
+3. When the interruption ends, the engine applies the audio session again, which makes it active again on iOS, and opens the audio device again.
 4. The engine starts the output again unless the app is in the background, resumes the voices and publishes `audioResumed`.
 
 An interruption that ends while the app is not active waits until the app is active again, because iOS gives the audio back only to an active app. When the system still refuses the audio at that moment, the interruption ends all the same. The app then goes on [without an audio output](#without-an-audio-output) until the system gives the audio back.
@@ -854,7 +888,7 @@ Interruptions reach the engine in two ways, and both take the same path:
 - The miniaudio device reports the interruptions and route changes of the iOS audio session, and the route changes of AAudio, and the audio output of a page or a port counts the moves of its route.
 - The platform reports what the device cannot see, which the engine publishes as the events `interruptionBegan` and `interruptionEnded`. These also make the app inactive while they last.
 
-On Android the activity turns the audio focus into those events. A loss of focus, lasting or short, begins an interruption. A gain of focus ends it, including the focus that the activity asks for again when it comes back to the foreground. A short loss that lets the app duck does not interrupt the audio, since the system lowers its volume instead. When the device and the platform report the same interruption, the engine pauses and resumes once and publishes each event once. C++ hosts report device events of their own with `Mixer::reportDeviceEvent`, from any thread.
+On Android the activity turns the audio focus into those events. A loss of focus, lasting or short, begins an interruption. A gain of focus ends it, including the focus that the activity asks for again when it comes back to the foreground, and a session that mixes again lets go of the focus and ends the interruption, since the app then plays along with the app that took it. A short loss that lets the app duck does not interrupt the audio, since the system lowers its volume instead. When the device and the platform report the same interruption, the engine pauses and resumes once and publishes each event once. C++ hosts report device events of their own with `Mixer::reportDeviceEvent`, from any thread.
 
 ### The background
 
@@ -866,7 +900,7 @@ A music player, a radio, a podcast app or a meditation app keeps playing when th
 
 | Platform | What the app declares |
 | --- | --- |
-| iOS, iPadOS, tvOS and visionOS | The mode `audio` of `UIBackgroundModes` in the `Info.plist` of its bundle, which the engine reads at run time. The system plays only the `'playback'` session in the background, so the app also sets `audio.iosSession` to `'playback'`, and an app that declares the mode with another session logs a warning once it goes to the background. While the session plays, UIKit lets the app run, and the engine runs its frames ten times a second from a timer, since the display link stops there. Once the sound stops, UIKit suspends the app. |
+| iOS, iPadOS, tvOS and visionOS | The mode `audio` of `UIBackgroundModes` in the `Info.plist` of its bundle, which the engine reads at run time. The system plays only the `'playback'` session in the background, so the app also sets `audio.session` to `'playback'`, and an app that declares the mode with another session logs a warning once it goes to the background. While the session plays, UIKit lets the app run, and the engine runs its frames ten times a second from a timer, since the display link stops there. Once the sound stops, UIKit suspends the app. |
 | Mac Catalyst and macOS | Nothing. A Mac keeps every app running in the background, so its sound plays on. |
 | Android | A service of the type `mediaPlayback` in the merged manifest, which the engine reads at run time through `PackageManager`. Android 8.1 and 9 record no type of a service, so there the engine reads the permission `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, which every manifest that declares such a service for Android 14 holds. The service keeps the app in the foreground while it plays, so Android neither freezes nor ends it, and the activity keeps the audio focus in the background. Google Play asks apps with a foreground service to declare its type in the Play Console. |
 | Windows and Linux | Nothing. A minimized window keeps running and plays on. |
@@ -878,7 +912,7 @@ A plugin that plays in the background, such as one that shows what plays in the 
 {
     "name": "Night Radio",
     "identifier": "com.haylen.app.nightradio",
-    "audio": {"iosSession": "playback"},
+    "audio": {"session": "playback"},
     "lifecycle": {"halt": "never"},
     "platforms": {"ios": {"infoPlist": {"UIBackgroundModes": ["audio"]}}}
 }
@@ -1098,7 +1132,7 @@ C++ code reaches the same audio through these classes:
 - The class `haylen::audio::Sound` of `haylen/audio/Sound.hpp` holds decoded or streamed sound data. The methods `Sound::decode` and `Sound::stream` make it from the `audio::Decoders` of the engine and a `std::shared_ptr<io::PackageReader>` of an encoded file, such as the one `Package::openAssetReader` returns or an `io::MemoryReader` of bytes in memory, and `Sound::fromSamples` makes it from spans of float or 16-bit samples.
 - The class `haylen::audio::Waveform` of `haylen/audio/Waveform.hpp` is the waveform of a whole sound. The method `Waveform::measure` reads a sound into its columns on the thread that calls it, so a task of the task pool runs it, and `Waveform::getColumns` and `Waveform::getRange` read the lowest and the highest sample of a column or of a share of the sound.
 - The effects are `audio::Filter`, `audio::Delay`, `audio::Reverb`, `audio::EarlyReflections`, `audio::Limiter`, `audio::Compressor`, `audio::Distortion`, `audio::Chorus`, `audio::Flanger`, `audio::Gain`, `audio::PitchShift`, `audio::Bitcrusher` and `audio::Analyzer`, made with `std::make_shared` and their settings structures. A chain in C++ is the list of effects in `Mixer::PlayOptions::effects`, or the effects that `Mixer::addBusEffect` adds in order. The frame thread reads an analyzer with `Analyzer::readFrequencies` and `Analyzer::readWaveform` into spans of floats.
-- The class `audio::Session` is the audio session of `haylen.json`.
+- The class `haylen::audio::Session` of `haylen/audio/Session.hpp` holds the rules that combine the requests of the audio session, and the service `haylen.audio.Session`, which `engine.getClient<haylen::audio::SessionClient>()` returns, takes the requests of C++ code and plugins with `addRequest` and an owner, while `Mixer::setBusSession` lets a bus play without holding the session and `Mixer::setYield` makes the mixer yield.
 - The structure `haylen::audio::Emitter` of `haylen/audio/Emitter.hpp` is the place of a positional voice, with its `Emitter::Space`, its position, its velocity, its direction and its `Emitter::Cone`, which `PlayOptions::emitter` and `Mixer::setEmitter` take and `Emitter::onPlane` makes for a 2D scene. The structure `haylen::audio::Spatialization` of `haylen/audio/Spatialization.hpp` holds the settings of one space, which `Mixer::setSpatialization` changes and `Spatialization::getDefault` gives.
 - The class `haylen::audio::Spatializer` of `haylen/audio/Spatializer.hpp` turns the listener, an emitter, its velocity and the settings of its space into the gain, pan and pitch of a voice, a `Spatializer::Mix`. The mixer runs one for every positional voice of both spaces, the `audio::PanSpatializer` by default, and a plugin replaces it with its own through `Mixer::setSpatializer`, while `Mixer::getSpatialMix` returns what it gave a voice, with the azimuth, the elevation and the distance that a binaural voice plays from.
 - The class `haylen::audio::HrtfSet` of `haylen/audio/HrtfSet.hpp` holds the impulse responses of the ears of a head. The audio plugin adds the asset type `hrtfSet`, which reads a `.hrtf` file into a `std::shared_ptr<const HrtfSet>`. Its constructor takes a sample rate and an `HrtfSet::Response` for each direction, and `HrtfSet::generate` makes the set of the average head. The method `Mixer::setHrtfSet` gives it to the binaural voices, `Mixer::setPanningModel` and `Mixer::setBusPanningModel` choose a `Mixer::PanningModel`, `PlayOptions::panningModel` chooses it for a play, and `Mixer::setHeadphones` takes the `Mixer::Headphones` that the platform reports, which the model `Auto` follows. The field `Setup::maxBinauralVoices` bounds the binaural voices of a mixer.

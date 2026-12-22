@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `27a75afb98b86773f978d3c046352f386930cffb63e15c3613d0779b8da06ad5`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `a8283f7252f3331128498baa9e1570bb4065f25e6af9e71a3ba0fc38de2c1ace`.
 #pragma once
 
 #include <array>
@@ -47,6 +47,12 @@ class MixerClient final {
         Oldest,
         Quietest,
         None,
+    };
+
+    // Whether the voices of a bus hold the audio session of the app while they play.
+    enum class BusSession : std::uint32_t {
+        Hold,
+        Leave,
     };
 
     // The shape of the area of a zone.
@@ -658,6 +664,24 @@ class MixerClient final {
         return result;
     }
 
+    void setBusSession(HaylenHandle bus, MixerClient::BusSession session) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setBusSession(self, bus, static_cast<std::uint32_t>(session), failure.getError());
+        failure.check(code, kName, "setBusSession");
+    }
+
+    [[nodiscard]] MixerClient::BusSession getBusSession(HaylenHandle bus) const {
+        uint32_t result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getBusSession(self, bus, &result, failure.getError());
+        failure.check(code, kName, "getBusSession");
+        return static_cast<MixerClient::BusSession>(result);
+    }
+
+    [[nodiscard]] bool isHoldingSession() const noexcept {
+        return table->isHoldingSession(self);
+    }
+
     void setBusProcessMode(HaylenHandle bus, haylen::core::ProcessMode mode) const {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->setBusProcessMode(self, bus, static_cast<std::uint32_t>(mode), failure.getError());
@@ -795,6 +819,10 @@ template <> struct EnumNames<haylen::audio::MixerClient::OutputState> : EnumTabl
 
 template <> struct EnumNames<haylen::audio::MixerClient::Steal> : EnumTable<haylen::audio::MixerClient::Steal> {
     static constexpr std::array<Entry, 3> kNames{{{"oldest", Value::Oldest}, {"quietest", Value::Quietest}, {"none", Value::None}}};
+};
+
+template <> struct EnumNames<haylen::audio::MixerClient::BusSession> : EnumTable<haylen::audio::MixerClient::BusSession> {
+    static constexpr std::array<Entry, 2> kNames{{{"hold", Value::Hold}, {"leave", Value::Leave}}};
 };
 
 template <> struct EnumNames<haylen::audio::MixerClient::ZoneShape> : EnumTable<haylen::audio::MixerClient::ZoneShape> {

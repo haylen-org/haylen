@@ -22,7 +22,7 @@
         "scaleMode": "physical"
     },
     "audio": {
-        "iosSession": "playback"
+        "session": "playback"
     },
     "lifecycle": {
         "halt": "never"

@@ -98,6 +98,9 @@ class MixerService final : public MixerProvider {
     void muteBus(HaylenHandle bus) override;
     void unmuteBus(HaylenHandle bus) override;
     [[nodiscard]] bool isBusMuted(HaylenHandle bus) override;
+    void setBusSession(HaylenHandle bus, MixerClient::BusSession session) override;
+    [[nodiscard]] MixerClient::BusSession getBusSession(HaylenHandle bus) override;
+    [[nodiscard]] bool isHoldingSession() noexcept override;
     void setBusProcessMode(HaylenHandle bus, core::ProcessMode mode) override;
     [[nodiscard]] core::ProcessMode getBusProcessMode(HaylenHandle bus) override;
     void setBusPanningModel(HaylenHandle bus, MixerClient::PanningModel model) override;

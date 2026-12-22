@@ -44,6 +44,7 @@
 #import "runtime/apple/Accessibility.hpp"
 #import "runtime/apple/AccessibilitySettings.hpp"
 #import "runtime/apple/AudioRoute.hpp"
+#import "runtime/apple/AudioSession.hpp"
 #import "runtime/apple/BackgroundAudio.hpp"
 #import "runtime/apple/BackgroundTaskFrames.hpp"
 #import "runtime/apple/Battery.hpp"
@@ -198,6 +199,7 @@ void Services::provide(RuntimePlugin& runtime) {
         .motion = [gamepads](input::GamepadMotion::Sensors sensors) { gamepads->setMotion(sensors); },
         .rumble = [gamepads](std::size_t slot, float low, float high, float seconds) { gamepads->rumble(slot, low, high, seconds); }})));
     // clang-format on
+    runtime.provide(port::Provision::of(std::make_shared<AudioSession>()));
     const auto backgroundAudio = std::make_shared<BackgroundAudio>();
     runtime.addCapability(backgroundAudio);
     runtime.provide(port::Provision::of(backgroundAudio));

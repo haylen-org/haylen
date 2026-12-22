@@ -174,6 +174,7 @@ set(HAYLEN_LUA_SOURCES
   src/audio/EffectBinding.cpp
   src/audio/HrtfSetBinding.cpp
   src/audio/TapBinding.cpp
+  src/audio/SessionBinding.cpp
   src/audio/ZoneBinding.cpp
   src/content/BytecodeAbi.cpp
   src/content/BytecodeCompiler.cpp

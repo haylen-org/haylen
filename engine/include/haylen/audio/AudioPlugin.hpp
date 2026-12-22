@@ -19,9 +19,10 @@
 
 namespace haylen::audio {
 
-// Provides `Audio`, the built-in audio of the app: it owns the mixer of the app and its output, which `getMixer` returns, and the decoders of sound files, which it provides as the services `haylen.audio.Mixer` and `haylen.audio.Decoders` of the plugin contract for plugins of any language, and registers the `sound` asset type, which decodes the files of every format that they read, `.wav`, `.ogg`, `.mp3` and `.flac` from the start, and streams them instead when the `stream` option is set. The mixer opens the output that the platform gives the app with the session and the latency of `haylen.json`, and a limiter on the `master` bus unless `haylen.json` leaves it out. The plugin applies the engine pause to the mixer and follows the app state: the output stops in the background, unless the app plays there while a voice plays, and goes silent while native UI covers the app or, with `muteOnFocusLoss`, while the app is not active. It handles audio interruptions from the audio device and from the platform, whose events of the bus it hears before the app does: an interruption pauses the mixer and publishes `audioInterrupted`, its end resumes the mixer and publishes `audioResumed` once the app is active, a route change publishes `audioRouteChanged`, and an output that the platform unlocks publishes `audioUnlocked`. An output that the system refused tries to open again whenever the app becomes active. The volume and the mute of every bus are the section `audio` of the settings of the storage, as the groups `audio.volume` and `audio.muted` whose keys are the bus names.
+// Provides `Audio`, the built-in audio of the app: it owns the mixer of the app and its output, which `getMixer` returns, the decoders of sound files and the audio session of the app, which it provides as the services `haylen.audio.Mixer`, `haylen.audio.Decoders` and `haylen.audio.Session` of the plugin contract for plugins of any language, and registers the `sound` asset type, which decodes the files of every format that they read, `.wav`, `.ogg`, `.mp3` and `.flac` from the start, and streams them instead when the `stream` option is set. The mixer opens the output that the platform gives the app with the latency of `haylen.json` once the audio session of the system took the session that holds no request, and a limiter on the `master` bus unless `haylen.json` leaves it out. The plugin applies the engine pause to the mixer and follows the app state: the output stops in the background, unless the app plays there while a voice plays, and goes silent while native UI covers the app or, with `muteOnFocusLoss`, while the app is not active. It handles audio interruptions from the audio device and from the platform, whose events of the bus it hears before the app does: an interruption pauses the mixer and publishes `audioInterrupted`, its end resumes the mixer and publishes `audioResumed` once the app is active, a route change publishes `audioRouteChanged`, and an output that the platform unlocks publishes `audioUnlocked`. An output that the system refused tries to open again whenever the app becomes active. The volume and the mute of every bus are the section `audio` of the settings of the storage, as the groups `audio.volume` and `audio.muted` whose keys are the bus names.
 class DecodersService;
 class MixerService;
+class SessionService;
 
 class AudioPlugin final : public core::Plugin, public Audio {
   public:
@@ -69,11 +70,13 @@ class AudioPlugin final : public core::Plugin, public Audio {
     std::unique_ptr<Mixer> mixer;
     std::unique_ptr<MixerService> mixerService;
     std::unique_ptr<DecodersService> decodersService;
+    std::unique_ptr<SessionService> sessionService;
     core::ConnectionScope listeners;
     core::ScopedConnection deviceConnection;
     Mixer::OutputState outputState = Mixer::OutputState::Unavailable;
     HaylenObject sectionsObject{};
     HaylenObject outputObject{};
+    HaylenObject systemSessionObject{};
     std::optional<storage::JsonSettingsSection> settings;
 
     // Whether the app is in the background, and whether its output plays there, which it does while the app plays in the background and a voice plays.

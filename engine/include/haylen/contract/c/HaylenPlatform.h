@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `6ffa2829b08287caa567b4eef3be549a43aecbbde72bf0464c4d62ee6820efda`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `cba96022896dfd950623db8257e171c1384ee920d6350f49c418ff8b317d12a8`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -631,6 +631,22 @@ static const uint64_t HAYLEN_PLATFORM_EVENT_QUEUE_EVENT_TYPE = 0x3D495386AF6F805
 
 // Whether headphones play the output.
 enum HaylenPlatformAudioRouteHeadphones { HAYLEN_PLATFORM_AUDIO_ROUTE_HEADPHONES_UNKNOWN = 0, HAYLEN_PLATFORM_AUDIO_ROUTE_HEADPHONES_CONNECTED = 1, HAYLEN_PLATFORM_AUDIO_ROUTE_HEADPHONES_DISCONNECTED = 2 };
+
+// How the sound of the app shares the speakers with the sound of other apps.
+enum HaylenPlatformAudioSessionCategory { HAYLEN_PLATFORM_AUDIO_SESSION_CATEGORY_AMBIENT = 0, HAYLEN_PLATFORM_AUDIO_SESSION_CATEGORY_SOLO_AMBIENT = 1, HAYLEN_PLATFORM_AUDIO_SESSION_CATEGORY_PLAYBACK = 2 };
+
+// The session that the requests of the app combine into.
+typedef struct HaylenPlatformAudioSessionState {
+    HaylenStruct header;
+    bool active;
+    uint32_t category;
+    bool record;
+    bool voice;
+    bool mixWithOthers;
+} HaylenPlatformAudioSessionState;
+
+// The id of the type of `HaylenPlatformAudioSessionState`, the hash of `haylen.platform.AudioSession.State`.
+static const uint64_t HAYLEN_PLATFORM_AUDIO_SESSION_STATE_TYPE = 0x6C0DCEE99056AD60ULL;
 
 // The plugins whose native part the platform loaded.
 typedef struct HaylenPlatformNativeCallsPlugins {
@@ -1434,6 +1450,15 @@ typedef struct HaylenPlatformAudioRouteTable {
     // Returns whether headphones play the route of the output now, as the system names the kind of the device that plays it, and `unknown` for a device whose kind the system does not name.
     uint32_t (*getHeadphones)(void* self);
 } HaylenPlatformAudioRouteTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenPlatformAudioSessionTable`.
+static const char HAYLEN_PLATFORM_AUDIO_SESSION_SERVICE[] = "haylen.platform.AudioSession";
+
+// The audio session of the system, on a platform where the system decides how the sound of an app shares the speakers with the sound of other apps, such as the audio session of iOS, iPadOS, tvOS, visionOS and Mac Catalyst and the audio focus of Android. The audio plugin combines the requests of the owners of the app into one state, which it applies when it starts, whenever the state changes and once an interruption ends, so the system session follows the requests and the audio library of the engine never sets it.
+typedef struct HaylenPlatformAudioSessionTable {
+    // Sets the session of the system to the state, such as the category, the mode and the options of the audio session and its activation on Apple platforms, and the audio focus, the usage and the mode of the audio manager on Android. An inactive state lets the sound of other apps play, while the output of the app keeps running.
+    HaylenResult (*apply)(void* self, const HaylenPlatformAudioSessionState* state, HaylenError* error);
+} HaylenPlatformAudioSessionTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformNativeCallsTable`.
 static const char HAYLEN_PLATFORM_NATIVE_CALLS_SERVICE[] = "haylen.platform.NativeCalls";

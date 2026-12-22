@@ -25,10 +25,6 @@ Mixer::Mixer(const Setup& setup, core::JobSystem& jobs) {
         throw std::invalid_argument("Audio needs a sample rate and room for at least one voice.");
     }
 
-    if (setup.session.mixWithOthers && setup.session.category != Session::Category::Playback) {
-        throw std::invalid_argument("Only the playback audio session mixes with other apps on request.");
-    }
-
     state = std::make_unique<MixerState>(setup, jobs);
     state->maxVoices = setup.maxVoices;
     state->maxBinauralVoices = setup.maxBinauralVoices;
@@ -687,11 +683,54 @@ void Mixer::setBusVolume(BusId id, float volume, float fadeSeconds) {
     requireFade(fadeSeconds);
     MixerState::Bus& bus = state->getBus(id);
     bus.volume = std::max(0.0F, volume);
-    ma_sound_group_set_fade_in_milliseconds(&bus.group, -1.0F, bus.volume, MixerState::toMilliseconds(fadeSeconds));
+    ma_sound_group_set_fade_in_milliseconds(&bus.group, -1.0F, state->getFaderVolume(bus), MixerState::toMilliseconds(fadeSeconds));
 }
 
 float Mixer::getBusVolume(BusId bus) const {
     return state->getBus(bus).volume;
+}
+
+void Mixer::setBusSession(BusId bus, BusSession value) {
+    state->getBus(bus).session = value;
+}
+
+Mixer::BusSession Mixer::getBusSession(BusId bus) const {
+    return state->getBus(bus).session;
+}
+
+bool Mixer::isHoldingSession() const noexcept {
+    return std::ranges::any_of(state->voices, [](const std::unique_ptr<MixerState::Voice>& voice) { return MixerState::holdsSession(*voice->home) && ma_sound_is_playing(&voice->handle) == MA_TRUE; });
+}
+
+void Mixer::setYield(Session::Yield value) {
+    const Session::Yield previous = std::exchange(state->yield, value);
+    if (previous == value) {
+        return;
+    }
+
+    MixerState::Bus& master = state->getBus(kMaster);
+    ma_sound_group_set_fade_in_milliseconds(&master.group, -1.0F, state->getFaderVolume(master), MixerState::toMilliseconds(kDuckSeconds));
+    const bool paused = value == Session::Yield::Pause;
+    if (paused == (previous == Session::Yield::Pause)) {
+        return;
+    }
+
+    for (const std::unique_ptr<MixerState::Voice>& voice : state->voices) {
+        voice->setHold(MixerState::Voice::kSessionHold, paused);
+        state->refresh(*voice);
+    }
+}
+
+Session::Yield Mixer::getYield() const noexcept {
+    return state->yield;
+}
+
+void Mixer::setVoiceOutput(bool value) {
+    state->output.setVoice(value);
+}
+
+bool Mixer::isVoiceOutput() const noexcept {
+    return state->output.isVoice();
 }
 
 void Mixer::setBusMuted(BusId id, bool muted) {

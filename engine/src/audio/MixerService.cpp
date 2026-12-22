@@ -270,6 +270,20 @@ bool MixerService::isBusMuted(HaylenHandle bus) {
     return refuseInvalid([&] { return getMixer().isBusMuted(target); });
 }
 
+void MixerService::setBusSession(HaylenHandle bus, MixerClient::BusSession session) {
+    const Mixer::BusId target = MixerValues::toBus(bus);
+    refuseInvalid([&] { getMixer().setBusSession(target, session); });
+}
+
+MixerClient::BusSession MixerService::getBusSession(HaylenHandle bus) {
+    const Mixer::BusId target = MixerValues::toBus(bus);
+    return refuseInvalid([&] { return getMixer().getBusSession(target); });
+}
+
+bool MixerService::isHoldingSession() noexcept {
+    return getMixer().isHoldingSession();
+}
+
 void MixerService::setBusProcessMode(HaylenHandle bus, core::ProcessMode mode) {
     const Mixer::BusId target = MixerValues::toBus(bus);
     refuseInvalid([&] { getMixer().setBusProcessMode(target, mode); });

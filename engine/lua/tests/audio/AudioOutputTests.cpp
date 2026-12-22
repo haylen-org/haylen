@@ -278,7 +278,7 @@ TEST_F(AudioOutputTest, ReportsTheStateAndTheLatencyOfTheOutput) {
 
 TEST_F(AudioOutputTest, PlaysInTheBackgroundOnlyForAnAppThatDeclaresIt) {
     accepting = true;
-    test::LuaFixture fixture({{"haylen.json", R"({"name": "Night Radio", "identifier": "com.haylen.app.radio", "audio": {"iosSession": "playback"}})"}}, nullptr, {.audioOutput = testOutput});
+    test::LuaFixture fixture({{"haylen.json", R"({"name": "Night Radio", "identifier": "com.haylen.app.radio", "audio": {"session": "playback"}})"}}, nullptr, {.audioOutput = testOutput});
     EXPECT_TRUE(fixture.device().isBackgroundAudio());
     ASSERT_TRUE(fixture.frameUntil([&fixture] { return !fixture.engine().getService<haylen::audio::Audio>().getMixer().isOutputOpening(); }));
     haylen::audio::Mixer& radio = fixture.engine().getService<haylen::audio::Audio>().getMixer();

@@ -86,7 +86,7 @@ These options start the values of [`haylen.lifecycle()`](../lua-api/haylen.md#ha
 
 | Field | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `audio.iosSession` | string | `"ambient"` | The category of the audio session on iOS and tvOS: `"ambient"`, `"soloAmbient"` or `"playback"`, as the [audio guide](../audio/audio.md#sessions-and-interruptions) describes. Only `"playback"` plays in the background, which the app declares to the system, as the [audio guide](../audio/audio.md#playing-in-the-background) describes. |
+| `audio.session` | string | `"ambient"` | The category of the request of the app in its audio session, `"ambient"`, `"soloAmbient"` or `"playback"`, which counts while a voice of a bus that holds the session plays, as the [audio guide](../audio/audio.md#the-audio-session) describes. Only `"playback"` plays in the background, which the app declares to the system, as the [audio guide](../audio/audio.md#playing-in-the-background) describes. |
 | `audio.mixWithOthers` | boolean | `false` | Lets the `"playback"` session play along with other apps. The other sessions refuse `true`. |
 | `audio.latency` | string | `"balanced"` | How the output trades latency for power: `"low"`, `"balanced"` or `"powerSaving"`, as [`audio.outputLatency`](../lua-api/audio.md#audiooutputlatency) describes. |
 | `audio.limiter` | boolean | `true` | Puts a [limiter](../lua-api/audio.md#limiter) on the `master` bus, so the mix never clips. |
@@ -203,7 +203,7 @@ The engine checks `haylen.json` before any Lua runs. A package whose `haylen.jso
 | `The key "<key>" of "haylen.json" needs <what>, not <value>.` | A value is not of the type or in the range that the tables above give. The key names its section and the place of an item in a list, such as `The key "window.width" of "haylen.json" needs a whole number of at least 1, not 0.` or `The key "window.graphicsApis[1]" of "haylen.json" needs "none", "metal", "direct3D11", "direct3D12", "vulkan", "openGl", "openGlEs", "webGl2", "webGpu" or "port", not "glide".`. A name lists the names that the key takes, a color needs `#RRGGBB` or `#AARRGGBB`, a whole number holds no fraction and fits its field, and a number fits a float. |
 | `The file "haylen.json" lacks the key "<key>".` | A point of `window.position` lacks its `x` or its `y`. |
 | `The "window.graphicsApis" of "haylen.json" names "<value>" twice.` | The list repeats an API. |
-| `The "audio.mixWithOthers" option in "haylen.json" needs the "iosSession" value "playback".` | The option `mixWithOthers` is `true` with another session. |
+| `The "audio.mixWithOthers" option in "haylen.json" needs the "session" value "playback".` | The option `mixWithOthers` is `true` with another session. |
 | `The "debug.safeArea" in "haylen.json" is invalid. <reason>` | The simulated safe area is wrong, for the reason that follows. |
 | `The "debug.fold" in "haylen.json" is invalid. <reason>` | The simulated fold is wrong, for the reason that follows. |
 | `The "lua.reload" value "<value>" in "haylen.json" is unknown. It is "module" or "restart".` | The reload mode has another value. |

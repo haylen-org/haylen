@@ -1042,6 +1042,62 @@ scene.push({
 })
 ```
 
+### Audio session
+
+The audio session decides what the silent switch and other apps do while the app plays. It combines the requests of their owners, the session of `haylen.json` while a voice of a bus that holds the session plays and the requests of scripts and plugins, as the [audio guide](../audio/audio.md#the-audio-session) explains.
+
+#### audio.addSessionRequest(request, options)
+
+Adds a request to the audio session and returns a [`Connection`](signal.md#connection) whose `disconnect` ends it. The request also ends with its owner. The fields of `request` are all optional:
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `category` | string | `'ambient'` | The category, `'ambient'`, `'soloAmbient'` or `'playback'`, where the strongest of the requests wins. |
+| `mixWithOthers` | boolean | `false` | Whether a `'playback'` request lets the sound of other apps play along. The session mixes only while every request mixes. |
+| `record` | boolean | `false` | Whether the session takes the microphone, which wins over every category. |
+| `voice` | boolean | `false` | Whether the session tunes the input and the output for a call. |
+| `yield` | string | `'none'` | How the mixer of the app yields while the request lasts: `'none'`, `'duck'`, which lowers the whole mix to a quarter of its volume, or `'pause'`, which holds every voice. The strongest yield of the requests wins. |
+
+The options take `owner`, the owner of the request, which is the [default owner](events.md#owners) without one.
+
+```lua
+local audio = require('haylen.audio')
+
+local call = audio.addSessionRequest({category = 'playback', record = true, voice = true, yield = 'duck'}, {owner = scene})
+call:disconnect()
+```
+
+#### audio.session()
+
+Returns the combined session as a table with `active`, `category`, `record`, `voice`, `mixWithOthers` and `yield`. A session without a request that counts is inactive, in the category `'ambient'`, and mixes with other apps.
+
+```lua
+local audio = require('haylen.audio')
+
+local session = audio.session()
+print(session.active, session.category, session.yield)
+```
+
+#### audio.setBusSession(bus, session)
+
+Sets whether the voices of a bus hold the audio session while they play, `'hold'` or `'leave'`. Every bus holds it by default, and a bus that leaves it plays without making the request of `haylen.json` count, such as the clicks of the interface.
+
+```lua
+local audio = require('haylen.audio')
+
+audio.setBusSession('ui', 'leave')
+```
+
+#### audio.busSession(bus)
+
+Returns `'hold'` or `'leave'` for a bus, as `audio.setBusSession` set it.
+
+```lua
+local audio = require('haylen.audio')
+
+print(audio.busSession('music')) -- hold
+```
+
 ### Recording the mix
 
 A tap hears the mix of the master bus as the output plays it, at the sample rate and in the channels of the mixer, such as to record the sound of the app together with a capture of its screen or to send it to a plugin. A mix that takes another [channel layout](../audio/audio.md#speakers-and-channel-layouts) closes its open taps, and `tap.closed` then reads `true`. The [audio guide](../audio/audio.md#recording-the-mix) explains how a tap works.
@@ -1854,7 +1910,7 @@ print(head.sampleRate, head.length, head.responseCount) -- 48000 2 1
 
 ## Events
 
-The engine publishes these events on [`haylen.events`](events.md). Their listeners receive no arguments.
+The engine publishes these events on [`haylen.events`](events.md). Their listeners receive no arguments, besides the table of `audioSessionChanged`.
 
 | Event | When |
 | --- | --- |
@@ -1862,6 +1918,7 @@ The engine publishes these events on [`haylen.events`](events.md). Their listene
 | `audioResumed` | The interruption ended while the app is active, or the app became active after it ended. The voices resume. The audio session is active again unless the system still refuses it, which `audio.outputAvailable()` tells. |
 | `audioRouteChanged` | The output moved to another device, such as headphones that were unplugged. |
 | `audioUnlocked` | A browser let the output play after the first tap, click or key on the page. |
+| `audioSessionChanged` | The combined audio session changed. Its table holds `active`, `category`, `record`, `voice`, `mixWithOthers` and `yield`, as `audio.session()` returns them. |
 
 ```lua
 local events = require('haylen.events')
@@ -1881,6 +1938,7 @@ end)
 | Message | Cause |
 | --- | --- |
 | `Unknown option "<key>".` | An options table has a key that the function does not take. |
+| `A request of the audio session mixes with other apps only in the category "playback", since "ambient" always mixes and "soloAmbient" never does.` | The function `audio.addSessionRequest` got `mixWithOthers` with another category. |
 | `Audio data is not a file of a sound format that the engine or a plugin decodes, which are <extensions>.` | The function `audio.newSound` or a `sound` asset got bytes that are not a sound file. |
 | `Audio data contains no samples.` | The function `audio.newSound` got a file or raw samples without a sample. |
 | `A waveform takes from 1 to 65536 columns.` | The method `sound:waveformAsync` got a count of columns outside that range. |

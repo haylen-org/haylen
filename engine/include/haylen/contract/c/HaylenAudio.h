@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `8dd3f16aafae24fd3f07a26880b1e049c77da60ebe49d7c84ac48c8a536de99c`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `66e7460d15891f8ed81f01c22ec96729ecffc33aa5fe4716b2342bc4d2e14cb5`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -153,6 +153,9 @@ enum HaylenAudioMixerOutputState { HAYLEN_AUDIO_MIXER_OUTPUT_STATE_RUNNING = 0, 
 // Which voice of a sound a play beyond its limit of voices stops.
 enum HaylenAudioMixerSteal { HAYLEN_AUDIO_MIXER_STEAL_OLDEST = 0, HAYLEN_AUDIO_MIXER_STEAL_QUIETEST = 1, HAYLEN_AUDIO_MIXER_STEAL_NONE = 2 };
 
+// Whether the voices of a bus hold the audio session of the app while they play.
+enum HaylenAudioMixerBusSession { HAYLEN_AUDIO_MIXER_BUS_SESSION_HOLD = 0, HAYLEN_AUDIO_MIXER_BUS_SESSION_LEAVE = 1 };
+
 // The shape of the area of a zone.
 enum HaylenAudioMixerZoneShape { HAYLEN_AUDIO_MIXER_ZONE_SHAPE_BOX = 0, HAYLEN_AUDIO_MIXER_ZONE_SHAPE_SPHERE = 1 };
 
@@ -270,6 +273,39 @@ typedef struct HaylenAudioMixerFormat {
 
 // The id of the type of `HaylenAudioMixerFormat`, the hash of `haylen.audio.Mixer.Format`.
 static const uint64_t HAYLEN_AUDIO_MIXER_FORMAT_TYPE = 0xFD9D2CB6372FC9E4ULL;
+
+// What the mixer of the app does while a request lasts.
+enum HaylenAudioSessionYield { HAYLEN_AUDIO_SESSION_YIELD_NONE = 0, HAYLEN_AUDIO_SESSION_YIELD_DUCK = 1, HAYLEN_AUDIO_SESSION_YIELD_PAUSE = 2 };
+
+// What an owner needs of the audio session while its request lasts.
+typedef struct HaylenAudioSessionRequest {
+    HaylenStruct header;
+    uint32_t category;
+    bool mixWithOthers;
+    bool record;
+    bool voice;
+    uint32_t yield;
+} HaylenAudioSessionRequest;
+
+// The id of the type of `HaylenAudioSessionRequest`, the hash of `haylen.audio.Session.Request`.
+static const uint64_t HAYLEN_AUDIO_SESSION_REQUEST_TYPE = 0x90CD4BA8A28B3DD5ULL;
+
+// The session that the requests combine into changed, in the frame that it changed, after the session of the system took it.
+typedef struct HaylenAudioSessionAudioSessionChanged {
+    HaylenStruct header;
+    bool active;
+    HaylenString category;
+    bool record;
+    bool voice;
+    bool mixWithOthers;
+    HaylenString yield;
+} HaylenAudioSessionAudioSessionChanged;
+
+// The id of the type of `HaylenAudioSessionAudioSessionChanged`, the hash of `haylen.audio.Session.AudioSessionChanged`.
+static const uint64_t HAYLEN_AUDIO_SESSION_AUDIO_SESSION_CHANGED_TYPE = 0x6BC96AB1E892F60EULL;
+
+// The name of the type of `HaylenAudioSessionAudioSessionChanged` in the type registry, by which plugins hear the event and scripts hear it with a lowercase first letter.
+static const char HAYLEN_AUDIO_SESSION_AUDIO_SESSION_CHANGED_NAME[] = "AudioSessionChanged";
 
 // How an output trades its delay for its power.
 enum HaylenAudioOutputLatency { HAYLEN_AUDIO_OUTPUT_LATENCY_LOW = 0, HAYLEN_AUDIO_OUTPUT_LATENCY_BALANCED = 1, HAYLEN_AUDIO_OUTPUT_LATENCY_POWER_SAVING = 2 };
@@ -478,6 +514,12 @@ typedef struct HaylenAudioMixerTable {
     HaylenResult (*unmuteBus)(void* self, HaylenHandle bus, HaylenError* error);
     // Returns whether a bus is muted.
     HaylenResult (*isBusMuted)(void* self, HaylenHandle bus, bool* result, HaylenError* error);
+    // Sets whether the voices of a bus hold the audio session of the app while they play, which every bus does from the start, so a bus whose sounds should never take the speakers from other apps, such as the clicks of the interface, leaves the session to the others. A voice holds the session while it plays and its bus and every bus above it hold the session.
+    HaylenResult (*setBusSession)(void* self, HaylenHandle bus, uint32_t session, HaylenError* error);
+    // Returns whether the voices of a bus hold the audio session of the app while they play.
+    HaylenResult (*getBusSession)(void* self, HaylenHandle bus, uint32_t* result, HaylenError* error);
+    // Returns whether a voice that holds the audio session plays now, which the session of the app follows in every frame.
+    bool (*isHoldingSession)(void* self);
     // Sets the process mode that the voices of a bus inherit, where `inherit` takes the mode of the parent bus.
     HaylenResult (*setBusProcessMode)(void* self, HaylenHandle bus, uint32_t mode, HaylenError* error);
     // Returns the process mode of a bus.
@@ -532,6 +574,21 @@ typedef struct HaylenAudioDecodersTable {
     // Opens a file through the decoder that recognizes it, failing with `unsupported` when none does.
     HaylenResult (*open)(void* self, HaylenObject file, HaylenObject* result, HaylenError* error);
 } HaylenAudioDecodersTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenAudioSessionTable`.
+static const char HAYLEN_AUDIO_SESSION_SERVICE[] = "haylen.audio.Session";
+
+// The audio session of the app, which combines the requests of its owners into the one session of the system that `haylen.platform.AudioSession` applies: the session of `haylen.json` while a voice that holds the session plays and the requests of scripts and plugins, such as a plugin whose player of the platform plays a video or a call. Recording wins over playing alone, the voice mode holds while any request asks for it, the strongest category wins, the sound of other apps plays along only while every request accepts it, and the mixer yields to the strongest yield of the requests, so a plugin whose player holds the audio focus of the system lowers or pauses the mixer of the app instead of the mixer taking the focus back.
+typedef struct HaylenAudioSessionTable {
+    // Adds a request until its owner ends or it is removed, which changes the session at once.
+    HaylenResult (*addRequest)(void* self, const HaylenAudioSessionRequest* request, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a request, which changes the session at once.
+    HaylenResult (*removeRequest)(void* self, HaylenHandle request, HaylenError* error);
+    // Returns the session that the requests combine into.
+    void (*getState)(void* self, HaylenPlatformAudioSessionState* result);
+    // Returns what the mixer of the app does under the requests.
+    uint32_t (*getYield)(void* self);
+} HaylenAudioSessionTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenAudioOutputTable`.
 static const char HAYLEN_AUDIO_OUTPUT_SERVICE[] = "haylen.audio.Output";

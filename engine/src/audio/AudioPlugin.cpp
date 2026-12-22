@@ -10,6 +10,7 @@
 #include "audio/DecodersService.hpp"
 #include "audio/HrtfFile.hpp"
 #include "audio/MixerService.hpp"
+#include "audio/SessionService.hpp"
 #include "audio/SoundData.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/audio/DecodersClient.hpp"
@@ -17,6 +18,7 @@
 #include "haylen/audio/Limiter.hpp"
 #include "haylen/audio/MixerClient.hpp"
 #include "haylen/audio/OutputClient.hpp"
+#include "haylen/audio/SessionClient.hpp"
 #include "haylen/audio/Sound.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
@@ -27,11 +29,12 @@
 #include "haylen/core/Snapshots.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/io/MemoryReader.hpp"
+#include "haylen/platform/AudioSessionClient.hpp"
 #include "haylen/storage/SettingsSectionsClient.hpp"
 
 namespace haylen::audio {
 
-AudioPlugin::AudioPlugin(Mixer::Setup platformSetup) : setup(std::move(platformSetup)), mixerService(std::make_unique<MixerService>()), decodersService(std::make_unique<DecodersService>(decoders)) {}
+AudioPlugin::AudioPlugin(Mixer::Setup platformSetup) : setup(std::move(platformSetup)), mixerService(std::make_unique<MixerService>()), decodersService(std::make_unique<DecodersService>(decoders)), sessionService(std::make_unique<SessionService>()) {}
 
 AudioPlugin::~AudioPlugin() = default;
 
@@ -42,8 +45,10 @@ void AudioPlugin::define(core::PluginDefinition& definition) {
     definition.provide(decoders);
     definition.provide(MixerClient::kName, mixerService->getObject());
     definition.provide(DecodersClient::kName, decodersService->getObject());
+    definition.provide(SessionClient::kName, sessionService->getObject());
     definition.require(storage::SettingsSectionsClient::kName, sectionsObject, core::PluginDefinition::Need::Optional);
     definition.require(OutputClient::kName, outputObject, core::PluginDefinition::Need::Optional);
+    definition.require(platform::AudioSessionClient::kName, systemSessionObject, core::PluginDefinition::Need::Optional);
     definition.hook<&AudioPlugin::advance>(core::Stages::kPlatform);
     definition.hook<&AudioPlugin::update>(core::Stages::kUpdate);
 }
@@ -84,12 +89,14 @@ void AudioPlugin::start(core::Engine& engine) {
     }, getLifetime());
     // clang-format on
 
+    // The audio session of the system holds no request until a voice plays, and the output opens once the system took it.
+    sessionService->start(engine, engine.getKernel().getLifetimes(), engine.getService<Audio>(), platform::AudioSessionClient(systemSessionObject));
+
     // The audio output of a runtime or a plugin plays the mix in place of the device of the system.
     Mixer::Setup appSetup = setup;
     appSetup.output = OutputClient(outputObject);
     appSetup.device = appSetup.device || appSetup.output.isPresent();
     appSetup.keepsTime = !appSetup.device;
-    appSetup.session = engine.getConfig().audioSession;
     appSetup.latency = engine.getConfig().audioOutput.latency;
     appSetup.layout = engine.getConfig().audioOutput.channels;
     mixer = std::make_unique<Mixer>(appSetup, engine.getJobs());
@@ -204,6 +211,7 @@ void AudioPlugin::update(core::Engine& engine, const core::Plugin::StageContext&
 }
 
 void AudioPlugin::stop(core::Engine&) {
+    sessionService->stop();
     mixerService->stop();
     decodersService->stop();
     listeners.clear();
@@ -219,6 +227,7 @@ void AudioPlugin::stop(core::Engine&) {
 // The mixer moves its fades and its positional voices by the time that passed in every frame, also in one that updates nothing of the app, and the output follows the app state that the platform reported before this stage.
 void AudioPlugin::advance(core::Engine& engine, const core::Plugin::StageContext&) {
     mixer->update(static_cast<float>(engine.getClock().getUnscaledDelta()));
+    sessionService->update();
     followBackground(engine);
     applyMute(engine);
 
@@ -282,6 +291,10 @@ void AudioPlugin::beginInterruption(core::Engine& engine) {
 void AudioPlugin::endInterruption(core::Engine& engine) {
     Mixer& output = *mixer;
     const bool interrupted = output.isInterrupted();
+    if (interrupted) {
+        sessionService->reapply();
+    }
+
     output.endInterruption();
 
     if (interrupted) {

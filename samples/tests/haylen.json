@@ -19,7 +19,7 @@
     },
     "clearColor": "#FF101418",
     "audio": {
-        "iosSession": "playback"
+        "session": "playback"
     },
     "debug": {
         "console": true

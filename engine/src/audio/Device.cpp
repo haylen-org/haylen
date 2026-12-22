@@ -81,6 +81,15 @@ void Device::endInterruption() {
     apply();
 }
 
+void Device::setVoice(bool value) {
+    if (setup.voice == value) {
+        return;
+    }
+
+    setup.voice = value;
+    restart();
+}
+
 void Device::restart() {
     if (setup.device && opening == nullptr) {
         const bool played = connection != nullptr;
@@ -237,19 +246,6 @@ void Device::onNotification(const ma_device_notification* notification) noexcept
     // clang-format on
 }
 
-ma_ios_session_category Device::toSessionCategory(Session::Category category) noexcept {
-    switch (category) {
-    case Session::Category::Ambient:
-        return ma_ios_session_category_ambient;
-    case Session::Category::SoloAmbient:
-        return ma_ios_session_category_solo_ambient;
-    case Session::Category::Playback:
-        return ma_ios_session_category_playback;
-    }
-
-    return ma_ios_session_category_ambient;
-}
-
 void Device::open(Connection& target, const Mixer::Setup& setup) {
     std::optional<Refusal> refusal = initialize(target, setup);
     const std::scoped_lock lock(target.mutex);
@@ -262,11 +258,11 @@ void Device::open(Connection& target, const Mixer::Setup& setup) {
 }
 
 std::optional<Device::Refusal> Device::initialize(Connection& target, const Mixer::Setup& setup) {
-    // Creating the context sets the category of the iOS audio session and activates it, and other platforms ignore the session. Closing a context leaves the session active, because a closing that a restart or an abandoned opening runs late would otherwise silence the output that opened after it, and deactivating blocks the thread that closes.
+    // The audio session of the system belongs to `haylen.platform.AudioSession`, which the audio plugin applies before the output opens, so the context leaves the category and the activation of the iOS audio session alone, and other platforms have none.
     ma_context_config contextConfig = ma_context_config_init();
+    contextConfig.coreaudio.sessionCategory = ma_ios_session_category_none;
+    contextConfig.coreaudio.noAudioSessionActivate = MA_TRUE;
     contextConfig.coreaudio.noAudioSessionDeactivate = MA_TRUE;
-    contextConfig.coreaudio.sessionCategory = toSessionCategory(setup.session.category);
-    contextConfig.coreaudio.sessionCategoryOptions = setup.session.mixWithOthers ? static_cast<ma_uint32>(ma_ios_session_category_option_mix_with_others) : 0U;
 
     // The audio output that the host gives is the only one the context tries.
     const ma_backend custom = ma_backend_custom;
@@ -308,8 +304,9 @@ std::optional<Device::Refusal> Device::initialize(Connection& target, const Mixe
         config.periodSizeInMilliseconds = kLowLatencyPeriodMilliseconds;
     }
 
-    config.aaudio.usage = ma_aaudio_usage_game;
-    config.aaudio.contentType = ma_aaudio_content_type_sonification;
+    // The voice mode of the session plays the output as the speech of a call, which the usage of AAudio sets once the device opens.
+    config.aaudio.usage = setup.voice ? ma_aaudio_usage_voice_communication : ma_aaudio_usage_game;
+    config.aaudio.contentType = setup.voice ? ma_aaudio_content_type_speech : ma_aaudio_content_type_sonification;
     if (const ma_result result = ma_device_init(&target.context, &config, &target.device); result != MA_SUCCESS) {
         ma_context_uninit(&target.context);
         if (hosted && !target.hosted->getRefusal().empty()) {

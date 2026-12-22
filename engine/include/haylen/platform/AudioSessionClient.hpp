@@ -1,0 +1,95 @@
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `0a3a0ce857f747ffa13543d52abc28663227e7c0b4616284f263454a506ca2da`.
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <string>
+#include <string_view>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/contract/c/HaylenPlatform.h"
+#include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/EnumTable.hpp"
+
+namespace haylen::platform {
+
+// The client of the service `haylen.platform.AudioSession`, which calls the table of its provider. The audio session of the system, on a platform where the system decides how the sound of an app shares the speakers with the sound of other apps, such as the audio session of iOS, iPadOS, tvOS, visionOS and Mac Catalyst and the audio focus of Android. The audio plugin combines the requests of the owners of the app into one state, which it applies when it starts, whenever the state changes and once an interruption ends, so the system session follows the requests and the audio library of the engine never sets it.
+class AudioSessionClient final {
+  public:
+    // How the sound of the app shares the speakers with the sound of other apps.
+    enum class Category : std::uint32_t {
+        Ambient,
+        SoloAmbient,
+        Playback,
+    };
+
+    // The session that the requests of the app combine into.
+    struct State {
+        bool active{};
+        AudioSessionClient::Category category{};
+        bool record{};
+        bool voice{};
+        bool mixWithOthers{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenPlatformAudioSessionState toC(const State& value) noexcept {
+            HaylenPlatformAudioSessionState result{};
+            result.header.type = HAYLEN_PLATFORM_AUDIO_SESSION_STATE_TYPE;
+            result.header.next = value.next;
+            result.active = value.active;
+            result.category = static_cast<std::uint32_t>(value.category);
+            result.record = value.record;
+            result.voice = value.voice;
+            result.mixWithOthers = value.mixWithOthers;
+            return result;
+        }
+        [[nodiscard]] static State fromC(const HaylenPlatformAudioSessionState& value) noexcept {
+            State result;
+            result.active = value.active;
+            result.category = static_cast<AudioSessionClient::Category>(value.category);
+            result.record = value.record;
+            result.voice = value.voice;
+            result.mixWithOthers = value.mixWithOthers;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    static constexpr std::string_view kName = "haylen.platform.AudioSession";
+    static constexpr std::string_view kAbsent = "This platform plays the sound of every app along with the others, so the requests of the session change nothing of the system.";
+
+    AudioSessionClient() = default;
+    explicit AudioSessionClient(HaylenObject object) noexcept : table(static_cast<const HaylenPlatformAudioSessionTable*>(object.table)), self(object.self) {}
+
+    [[nodiscard]] bool isPresent() const noexcept {
+        return table != nullptr;
+    }
+    [[nodiscard]] HaylenObject getObject() const noexcept {
+        return {table, self};
+    }
+
+    void apply(const AudioSessionClient::State& state) const {
+        if (table == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
+        }
+        const HaylenPlatformAudioSessionState stateValue = AudioSessionClient::State::toC(state);
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->apply(self, &stateValue, failure.getError());
+        failure.check(code, kName, "apply");
+    }
+
+  private:
+    const HaylenPlatformAudioSessionTable* table = nullptr;
+    void* self = nullptr;
+};
+
+} // namespace haylen::platform
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::platform::AudioSessionClient::Category> : EnumTable<haylen::platform::AudioSessionClient::Category> {
+    static constexpr std::array<Entry, 3> kNames{{{"ambient", Value::Ambient}, {"soloAmbient", Value::SoloAmbient}, {"playback", Value::Playback}}};
+};
+
+} // namespace haylen::core

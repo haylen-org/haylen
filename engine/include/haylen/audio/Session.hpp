@@ -1,35 +1,31 @@
 #pragma once
 
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <string_view>
-#include <utility>
+#include <span>
 
-#include "haylen/core/EnumTable.hpp"
+#include "haylen/audio/SessionClient.hpp"
+#include "haylen/platform/AudioSessionClient.hpp"
 
 namespace haylen::audio {
 
-// How the app shares sound with the system and other apps, which `haylen.json` sets in its `audio` object. The category is the audio session category of iOS and tvOS: ambient follows the silent switch and mixes with the audio of other apps, solo ambient follows the silent switch and silences other apps, and playback keeps playing with the silent switch on and in the background and silences other apps unless it mixes with them.
-struct Session {
-    enum class Category : std::uint8_t {
-        Ambient,
-        SoloAmbient,
-        Playback,
-    };
+// The rule that combines the requests of the owners of an app into the one audio session of the system, which `haylen.audio.Session` follows: recording wins over playing alone, the voice mode holds while any request asks for it, the strongest category wins, playback before solo ambient before ambient, the sound of other apps plays along only while every request accepts it, and the mixer yields to the strongest yield, a pause before a duck. The session of `haylen.json` is the request of the app, whose category and `mixWithOthers` it sets.
+class Session final {
+  public:
+    using Request = SessionClient::Request;
+    using State = platform::AudioSessionClient::State;
+    using Category = platform::AudioSessionClient::Category;
+    using Yield = SessionClient::Yield;
 
-    Category category = Category::Ambient;
+    // Throws `std::invalid_argument` for a request that mixes with other apps in a category other than playback, since ambient always mixes and solo ambient never does.
+    static void require(const Request& request);
 
-    // Lets the playback category play along with the audio of other apps. Ambient always mixes and solo ambient never does, so only playback accepts it.
-    bool mixWithOthers = false;
+    // Whether the request lets the sound of other apps play along.
+    [[nodiscard]] static bool mixes(const Request& request) noexcept;
+
+    // The session of the requests, which is inactive and mixes with other apps without any.
+    [[nodiscard]] static State combine(std::span<const Request> requests) noexcept;
+    [[nodiscard]] static Yield combineYield(std::span<const Request> requests) noexcept;
+
+    [[nodiscard]] static bool isSame(const State& first, const State& second) noexcept;
 };
 
 } // namespace haylen::audio
-
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::audio::Session::Category> : EnumTable<haylen::audio::Session::Category> {
-    static constexpr std::array<Entry, 3> kNames{{{"ambient", Value::Ambient}, {"soloAmbient", Value::SoloAmbient}, {"playback", Value::Playback}}};
-};
-
-} // namespace haylen::core
