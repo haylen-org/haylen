@@ -27,11 +27,14 @@ NS_ASSUME_NONNULL_BEGIN
 // Whether an assistive technology asked for the elements since the process started, or VoiceOver runs.
 @property(nonatomic, readonly) BOOL wanted;
 
-// Lies over the view of the app, and places the host of each native view of the layer right after the element of its node, so a screen reader moves from the elements of the GUI into the view and on in the order of the GUI.
+// Whether the view holds the elements of the GUIs on an output, which lie in the pixels of the window of the output instead of the drawable of the app.
+@property(nonatomic) BOOL output;
+
+// Lies over a view, the view of the app or the content of the window of an output, and places the host of each native view of the layer, where there is one, right after the element of its node, so a screen reader moves from the elements of the GUI into the view and on in the order of the GUI.
 #if TARGET_OS_OSX
-- (void)attachToView:(NSView*)host nativeViews:(HaylenNativeViewsLayer*)nativeViews;
+- (void)attachToView:(NSView*)host nativeViews:(nullable HaylenNativeViewsLayer*)nativeViews;
 #else
-- (void)attachToView:(UIView*)host nativeViews:(HaylenNativeViewsLayer*)nativeViews;
+- (void)attachToView:(UIView*)host nativeViews:(nullable HaylenNativeViewsLayer*)nativeViews;
 #endif
 
 // Takes what an update of the elements of the UI changed, on the main thread, and keeps the elements, which every element object reads its frame from when a screen reader asks for it.

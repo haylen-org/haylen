@@ -33,9 +33,9 @@ using haylen::platform::AccessibilityElements;
 }
 
 #if TARGET_OS_OSX
-- (void)attachToView:(NSView*)host nativeViews:(HaylenNativeViewsLayer*)views {
+- (void)attachToView:(NSView*)host nativeViews:(nullable HaylenNativeViewsLayer*)views {
 #else
-- (void)attachToView:(UIView*)host nativeViews:(HaylenNativeViewsLayer*)views {
+- (void)attachToView:(UIView*)host nativeViews:(nullable HaylenNativeViewsLayer*)views {
 #endif
     nativeViews = views;
     [host addSubview:self];
@@ -169,13 +169,22 @@ using haylen::platform::AccessibilityElements;
         return CGRectZero;
     }
 
-    const CGFloat scale = haylen::platform::NativeWindow::getScale();
+    const CGFloat scale = self.output ? [self pixelsPerPoint] : haylen::platform::NativeWindow::getScale();
     CGRect frame = CGRectMake(bounds->x / scale, bounds->y / scale, bounds->width / scale, bounds->height / scale);
 #if TARGET_OS_OSX
     // AppKit places the frames of elements from the bottom of the view.
     frame.origin.y = self.bounds.size.height - CGRectGetMaxY(frame);
 #endif
     return frame;
+}
+
+// The target of an output takes every pixel of its window.
+- (CGFloat)pixelsPerPoint {
+#if TARGET_OS_OSX
+    return self.window != nil ? self.window.backingScaleFactor : 1.0;
+#else
+    return self.window != nil ? self.window.screen.scale : 1.0;
+#endif
 }
 
 - (void)announce:(NSString*)text interrupt:(BOOL)interrupt {

@@ -80,6 +80,9 @@ class Window final : public platform::NativeWindow {
     // The surface of the window of the system that SDL opened, with the layer of its Metal view where it has one, for the graphics APIs that draw into the window itself.
     [[nodiscard]] static gpu::Surface describe(SDL_Window* described, SDL_MetalView view);
 
+    // The window of the system of a window of SDL, as `NativeWindow::getHandle` names the one of the app, or null where the system has none that services read.
+    [[nodiscard]] static void* getSystemHandle(SDL_Window* target) noexcept;
+
     // Returns the display of SDL at the place of a display of the desktop. Throws `std::runtime_error` when SDL knows no display there.
     [[nodiscard]] static SDL_DisplayID findDisplay(const Display& display);
 

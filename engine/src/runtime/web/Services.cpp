@@ -132,6 +132,10 @@ EM_JS(void, haylen_js_update_accessibility, (const std::byte* records, size_t si
     Module.haylenRuntime.page.accessibility.update(HEAPU8.slice(records, records + size));
 });
 
+EM_JS(void, haylen_js_update_output_accessibility, (int output, const std::byte* records, size_t size), {
+    Module.haylenRuntime.page.updateOutputAccessibility(output, HEAPU8.slice(records, records + size));
+});
+
 EM_JS(void, haylen_js_announce, (const char* text, int interrupt), {
     Module.haylenRuntime.page.accessibility.announce(UTF8ToString(text), interrupt > 0);
 });
@@ -278,7 +282,7 @@ void Services::provide(RuntimePlugin& runtime, const std::shared_ptr<Page>& page
     }
 
     runtime.provide(port::Provision::of(std::make_shared<VideoDecodersService>(&Services::openVideo)));
-    runtime.provide(port::Provision::of(std::make_shared<AccessibilityService>(&Services::isTreeWanted, &Services::showTree, &Services::announce, AccessibilityService::LiveRegions::Platform)));
+    runtime.provide(port::Provision::of(std::make_shared<AccessibilityService>(&Services::isTreeWanted, &Services::showTree, &Services::announce, AccessibilityService::LiveRegions::Platform, AccessibilityService::OutputTrees{.wanted = &Services::isOutputTreeWanted, .show = &Services::showOutputTree})));
     runtime.addObserver(std::make_unique<Languages>());
     runtime.addObserver(std::make_unique<TimeZone>());
     runtime.addObserver(std::make_unique<Battery>());
@@ -412,6 +416,16 @@ bool Services::isTreeWanted() noexcept {
 void Services::showTree(const std::shared_ptr<const AccessibilityElements>& elements, const AccessibilityElements::Changes& changes) {
     const std::vector<std::byte> records = elements->write(changes);
     haylen_js_update_accessibility(records.data(), records.size());
+}
+
+// Every output of a page shows in a window of the page, which keeps a mirror of the GUIs on the output over its canvas.
+bool Services::isOutputTreeWanted(std::uint32_t) noexcept {
+    return true;
+}
+
+void Services::showOutputTree(std::uint32_t output, const std::shared_ptr<const AccessibilityElements>& elements, const AccessibilityElements::Changes& changes) {
+    const std::vector<std::byte> records = elements->write(changes);
+    haylen_js_update_output_accessibility(static_cast<int>(output), records.data(), records.size());
 }
 
 void Services::announce(std::string_view text, bool interrupt) {

@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstring>
 #include <format>
+#include <limits>
 #include <stdexcept>
 
 #include "haylen/core/Utf8.hpp"
@@ -162,31 +163,75 @@ void Accessibility::readParent(void* source, void* result) {
     unref(reply);
 }
 
-// The elements given again tell what changed since the assistive technologies last heard of them, before the children that left and joined their parents, and the focus comes last.
 void Accessibility::update(const std::shared_ptr<const AccessibilityElements>& source, const AccessibilityElements::Changes& changes) {
-    elements = source;
-    const std::uint64_t focusedBefore = focusedElement;
-    focusedElement = changes.focused;
-    const ToldElements::Report& report = told.apply(*source, changes);
+    update(app, source, changes);
+}
+
+void Accessibility::updateOutput(std::uint32_t output, const std::shared_ptr<const AccessibilityElements>& source, const AccessibilityElements::Changes& changes) {
+    const auto found = std::ranges::find(outputs, output, &Frame::output);
+    if (found != outputs.end()) {
+        update(*found, source, changes);
+    }
+}
+
+// The elements given again tell what changed since the assistive technologies last heard of them, before the children that left and joined their parents, and the focus comes last.
+void Accessibility::update(Frame& frame, const std::shared_ptr<const AccessibilityElements>& source, const AccessibilityElements::Changes& changes) {
+    frame.elements = source;
+    const std::uint64_t focusedBefore = frame.focused;
+    frame.focused = changes.focused;
+    const ToldElements::Report& report = frame.told.apply(*source, changes);
     if (bus == nullptr) {
         return;
     }
 
     for (const ToldElements::PropertyChange& change : report.properties) {
-        announceProperties(change.before, change.after);
+        announceProperties(frame, change.before, change.after);
     }
 
     for (const ToldElements::ChildChange& change : report.children) {
-        announceChild(change);
+        announceChild(frame, change);
     }
 
-    // A view moves into another element only when the elements change their children or the view that one of them shows.
+    // A view moves into another element only when the elements of the window of the app change their children or the view that one of them shows.
     const bool viewsMoved = std::ranges::any_of(report.properties, [](const ToldElements::PropertyChange& change) { return change.before.nativeView != change.after.nativeView; });
-    if (!report.children.empty() || viewsMoved) {
+    if (frame.output == 0 && (!report.children.empty() || viewsMoved)) {
         embedPlugs();
     }
 
-    announceFocus(focusedBefore);
+    announceFocus(frame, focusedBefore);
+}
+
+// The root tells the assistive technologies that a window joined its children once the window of an output opens, and later changes only measure the window again.
+void Accessibility::followOutput(std::uint32_t output, unsigned long window, math::Vec2 pixels, float pixelDensity) {
+    const auto found = std::ranges::find(outputs, output, &Frame::output);
+    if (found != outputs.end()) {
+        found->window = window;
+        found->pixels = pixels;
+        found->pixelDensity = pixelDensity;
+        return;
+    }
+
+    outputs.push_back({.output = output, .window = window, .pixels = pixels, .pixelDensity = pixelDensity});
+    if (bus != nullptr) {
+        emit({.kind = Object::Kind::Root}, kObjectEvents, "ChildrenChanged", "add", static_cast<int>(outputs.size()), 0, newReference({.kind = Object::Kind::Window, .output = output}));
+    }
+}
+
+void Accessibility::releaseOutput(std::uint32_t output) {
+    const auto found = std::ranges::find(outputs, output, &Frame::output);
+    if (found == outputs.end()) {
+        return;
+    }
+
+    const auto index = static_cast<int>(found - outputs.begin()) + 1;
+    outputs.erase(found);
+    if (bus != nullptr) {
+        emit({.kind = Object::Kind::Root}, kObjectEvents, "ChildrenChanged", "remove", index, 0, newReference({.kind = Object::Kind::Window, .output = output}));
+    }
+}
+
+bool Accessibility::isOutputWanted(std::uint32_t output) const noexcept {
+    return std::ranges::find(outputs, output, &Frame::output) != outputs.end() && isWanted();
 }
 
 // The window announces the text with the politeness of a live region, as screen readers that read the announcements of AT-SPI expect.
@@ -229,16 +274,16 @@ void Accessibility::embedPlugs() {
     }
 
     std::unordered_map<std::uint64_t, std::uint64_t> sockets;
-    std::vector<std::uint64_t> pending = elements != nullptr ? elements->getChildren(0) : std::vector<std::uint64_t>();
+    std::vector<std::uint64_t> pending = app.elements != nullptr ? app.elements->getChildren(0) : std::vector<std::uint64_t>();
     while (!pending.empty()) {
         const std::uint64_t id = pending.back();
         pending.pop_back();
-        const std::optional<AccessibilityElement> element = findElement(id);
+        const std::optional<AccessibilityElement> element = findElement({.kind = Object::Kind::Element, .id = id});
         if (element && element->nativeView != 0) {
             sockets[element->nativeView] = id;
         }
 
-        const std::vector<std::uint64_t> children = elements->getChildren(id);
+        const std::vector<std::uint64_t> children = app.elements->getChildren(id);
         pending.insert(pending.end(), children.begin(), children.end());
     }
 
@@ -249,7 +294,7 @@ void Accessibility::embedPlugs() {
             continue;
         }
 
-        if (plug.socket != 0 && findElement(plug.socket)) {
+        if (plug.socket != 0 && findElement({.kind = Object::Kind::Element, .id = plug.socket})) {
             emit({.kind = Object::Kind::Element, .id = plug.socket}, kObjectEvents, "ChildrenChanged", "remove", 0, 0, newReference(plug));
         }
 
@@ -367,7 +412,9 @@ void Accessibility::answerAccessible(const Object& object, const char* method, v
         int index = 0;
         unpack(parameters, "(i)", &index);
         if (object.kind == Object::Kind::Root) {
-            returnValue(invocation, newVariant("(@(so))", index == 0 ? newReference({.kind = Object::Kind::Window}) : newVariant("(so)", "", kNullPath)));
+            const std::vector<Object> windows = getWindows();
+            const bool window = index >= 0 && static_cast<std::size_t>(index) < windows.size();
+            returnValue(invocation, newVariant("(@(so))", window ? newReference(windows[static_cast<std::size_t>(index)]) : newVariant("(so)", "", kNullPath)));
             return;
         }
 
@@ -378,17 +425,19 @@ void Accessibility::answerAccessible(const Object& object, const char* method, v
 
         const std::vector<std::uint64_t> found = getChildren(object);
         const bool inside = index >= 0 && static_cast<std::size_t>(index) < found.size();
-        returnValue(invocation, newVariant("(@(so))", inside ? newReference({.kind = Object::Kind::Element, .id = found[static_cast<std::size_t>(index)]}) : newVariant("(so)", "", kNullPath)));
+        returnValue(invocation, newVariant("(@(so))", inside ? newReference({.kind = Object::Kind::Element, .id = found[static_cast<std::size_t>(index)], .output = object.output}) : newVariant("(so)", "", kNullPath)));
     } else if (name == "GetChildren") {
         void* builder = newBuilder("a(so)");
         const Plug* plug = findPlug(object);
         if (object.kind == Object::Kind::Root) {
-            addToBuilder(builder, "@(so)", newReference({.kind = Object::Kind::Window}));
+            for (const Object& window : getWindows()) {
+                addToBuilder(builder, "@(so)", newReference(window));
+            }
         } else if (plug != nullptr) {
             addToBuilder(builder, "@(so)", newReference(*plug));
         } else {
             for (const std::uint64_t child : getChildren(object)) {
-                addToBuilder(builder, "@(so)", newReference({.kind = Object::Kind::Element, .id = child}));
+                addToBuilder(builder, "@(so)", newReference({.kind = Object::Kind::Element, .id = child, .output = object.output}));
             }
         }
 
@@ -396,13 +445,16 @@ void Accessibility::answerAccessible(const Object& object, const char* method, v
         unrefBuilder(builder);
         returnValue(invocation, newVariant("(@a(so))", list));
     } else if (name == "GetIndexInParent") {
-        int index = 0;
+        int index = -1;
         if (object.kind == Object::Kind::Element) {
             const std::vector<std::uint64_t> siblings = getChildren(getParent(object));
             index = static_cast<int>(std::ranges::find(siblings, object.id) - siblings.begin());
+        } else if (object.kind == Object::Kind::Window) {
+            const std::vector<Object> windows = getWindows();
+            index = static_cast<int>(std::ranges::find(windows, object.output, &Object::output) - windows.begin());
         }
 
-        returnValue(invocation, newVariant("(i)", object.kind == Object::Kind::Root ? -1 : index));
+        returnValue(invocation, newVariant("(i)", index));
     } else if (name == "GetRelationSet") {
         returnValue(invocation, newVariant("(@a(ua(so)))", newEmptyList("a(ua(so))")));
     } else if (name == "GetRole") {
@@ -476,7 +528,7 @@ void Accessibility::answerComponent(const Object& object, const char* method, vo
     } else if (name == "GetMDIZOrder") {
         returnValue(invocation, newVariant("(n)", 0));
     } else if (name == "GrabFocus") {
-        const std::optional<AccessibilityElement> element = object.kind == Object::Kind::Element ? findElement(object.id) : std::nullopt;
+        const std::optional<AccessibilityElement> element = findElement(object);
         const bool focusable = element && element->can(AccessibilityElement::Focus);
         if (focusable) {
             perform(object, AccessibilityElement::Focus);
@@ -492,7 +544,7 @@ void Accessibility::answerComponent(const Object& object, const char* method, vo
 
 void Accessibility::answerAction(const Object& object, const char* method, void* parameters, void* invocation) {
     const std::string_view name = method;
-    const std::optional<AccessibilityElement> element = findElement(object.id);
+    const std::optional<AccessibilityElement> element = findElement(object);
     const std::vector<AccessibilityElement::Action> actions = element ? getActions(*element) : std::vector<AccessibilityElement::Action>{};
     const auto nameOf = [](AccessibilityElement::Action action) { return std::ranges::find(kActions, action, &std::pair<AccessibilityElement::Action, std::string_view>::first)->second.data(); };
     if (name == "GetActions") {
@@ -550,8 +602,11 @@ void* Accessibility::readValue(const char* path, const char* interface, const ch
         }
 
         if (name == "ChildCount") {
-            const bool single = object.kind == Object::Kind::Root || findPlug(object) != nullptr;
-            return newVariant("i", single ? 1 : static_cast<int>(getChildren(object).size()));
+            if (object.kind == Object::Kind::Root) {
+                return newVariant("i", static_cast<int>(getWindows().size()));
+            }
+
+            return newVariant("i", findPlug(object) != nullptr ? 1 : static_cast<int>(getChildren(object).size()));
         }
 
         if (name == "AccessibleId") {
@@ -559,7 +614,7 @@ void* Accessibility::readValue(const char* path, const char* interface, const ch
         }
 
         if (name == "HelpText") {
-            const std::optional<AccessibilityElement> element = findElement(object.id);
+            const std::optional<AccessibilityElement> element = findElement(object);
             return newVariant("s", object.kind == Object::Kind::Element && element ? core::Utf8::toValid(element->hint).c_str() : "");
         }
 
@@ -567,13 +622,13 @@ void* Accessibility::readValue(const char* path, const char* interface, const ch
     }
 
     if (std::strcmp(interface, kAction) == 0) {
-        const std::optional<AccessibilityElement> element = findElement(object.id);
+        const std::optional<AccessibilityElement> element = findElement(object);
         return newVariant("i", element ? static_cast<int>(getActions(*element).size()) : 0);
     }
 
     if (std::strcmp(interface, kValue) == 0) {
         // The engine knows the number of a value and not its range, so the range is the value itself and the text says the rest.
-        const std::optional<AccessibilityElement> element = findElement(object.id);
+        const std::optional<AccessibilityElement> element = findElement(object);
         const std::string text = element ? core::Utf8::toValid(element->value) : std::string();
         if (name == "Text") {
             return newVariant("s", text.c_str());
@@ -583,7 +638,7 @@ void* Accessibility::readValue(const char* path, const char* interface, const ch
     }
 
     if (std::strcmp(interface, kText) == 0) {
-        const std::optional<AccessibilityElement> element = findElement(object.id);
+        const std::optional<AccessibilityElement> element = findElement(object);
         if (!element) {
             return newVariant("i", 0);
         }
@@ -624,7 +679,7 @@ int Accessibility::writeValue(const char* path, const char* interface, const cha
         return 1;
     }
 
-    const std::optional<AccessibilityElement> element = findElement(object.id);
+    const std::optional<AccessibilityElement> element = findElement(object);
     if (std::strcmp(interface, kValue) == 0 && std::strcmp(property, "CurrentValue") == 0 && element) {
         double target = 0.0;
         unpack(value, "d", &target);
@@ -644,7 +699,7 @@ int Accessibility::writeValue(const char* path, const char* interface, const cha
 // The places of AT-SPI count the code points of the text, which the element turns into its characters.
 void Accessibility::answerText(const Object& object, const char* method, void* parameters, void* invocation) {
     const std::string_view name = method;
-    const AccessibilityElement element = findElement(object.id).value();
+    const AccessibilityElement element = findElement(object).value();
     const TextOffsets content(element);
     if (name == "GetText") {
         int from = 0;
@@ -758,7 +813,7 @@ void Accessibility::answerSelection(const Object& object, const AccessibilityEle
 // A reader replaces the whole text, inserts at a place or deletes a range, which the element takes as a new text of its characters. The engine does not reach the clipboard of the reader, so it neither copies, cuts nor pastes.
 void Accessibility::answerEditableText(const Object& object, const char* method, void* parameters, void* invocation) {
     const std::string_view name = method;
-    const AccessibilityElement element = findElement(object.id).value();
+    const AccessibilityElement element = findElement(object).value();
     const TextOffsets content(element);
     if (name == "CopyText") {
         returnValue(invocation, nullptr);
@@ -827,6 +882,7 @@ void* Accessibility::newEmptyList(const char* type) const {
     return list;
 }
 
+// The window of the app is `window` and its elements their ids, while the window of an output is `output` with the number of the output, whose elements follow that name with a dash and their ids.
 Accessibility::Object Accessibility::findObject(const char* path) const {
     const std::string_view text = path;
     if (text == kRootPath) {
@@ -842,23 +898,71 @@ Accessibility::Object Accessibility::findObject(const char* path) const {
         return {};
     }
 
-    std::uint64_t id = 0;
-    const std::string_view digits = text.substr(prefix.size() + 1);
-    const auto [end, error] = std::from_chars(digits.data(), digits.data() + digits.size(), id);
-    if (error != std::errc{} || end != digits.data() + digits.size() || !findElement(id)) {
+    std::string_view name = text.substr(prefix.size() + 1);
+    Object object{.kind = Object::Kind::Element};
+    if (name.starts_with(kOutputName)) {
+        name.remove_prefix(kOutputName.size());
+        const std::size_t dash = name.find('-');
+        const std::optional<std::uint64_t> output = readId(name.substr(0, dash));
+        if (!output || *output == 0 || *output > std::numeric_limits<std::uint32_t>::max() || findFrame(static_cast<std::uint32_t>(*output)) == nullptr) {
+            return {};
+        }
+
+        object.output = static_cast<std::uint32_t>(*output);
+        if (dash == std::string_view::npos) {
+            return {.kind = Object::Kind::Window, .output = object.output};
+        }
+
+        name.remove_prefix(dash + 1);
+    }
+
+    const std::optional<std::uint64_t> id = readId(name);
+    if (!id) {
         return {};
     }
 
-    return {.kind = Object::Kind::Element, .id = id};
+    object.id = *id;
+    return findElement(object) ? object : Object{};
 }
 
-// The element as the update gave it, with its bounds in the content of its parent.
-std::optional<AccessibilityElement> Accessibility::findElement(std::uint64_t id) const {
-    if (elements == nullptr) {
+std::optional<std::uint64_t> Accessibility::readId(std::string_view text) noexcept {
+    std::uint64_t id = 0;
+    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), id);
+    if (text.empty() || error != std::errc{} || end != text.data() + text.size()) {
         return std::nullopt;
     }
 
-    std::optional<AccessibilityElements::Entry> entry = elements->find(id);
+    return id;
+}
+
+// The window of the app is output 0.
+const Accessibility::Frame* Accessibility::findFrame(std::uint32_t output) const noexcept {
+    if (output == 0) {
+        return &app;
+    }
+
+    const auto found = std::ranges::find(outputs, output, &Frame::output);
+    return found != outputs.end() ? &*found : nullptr;
+}
+
+// The window of the app comes first, and the windows of outputs follow in the order they opened.
+std::vector<Accessibility::Object> Accessibility::getWindows() const {
+    std::vector<Object> windows{{.kind = Object::Kind::Window}};
+    for (const Frame& frame : outputs) {
+        windows.push_back({.kind = Object::Kind::Window, .output = frame.output});
+    }
+
+    return windows;
+}
+
+// The element as the update gave it, with its bounds in the content of its parent.
+std::optional<AccessibilityElement> Accessibility::findElement(const Object& object) const {
+    const Frame* frame = object.kind == Object::Kind::Element ? findFrame(object.output) : nullptr;
+    if (frame == nullptr || frame->elements == nullptr) {
+        return std::nullopt;
+    }
+
+    std::optional<AccessibilityElements::Entry> entry = frame->elements->find(object.id);
     if (!entry) {
         return std::nullopt;
     }
@@ -867,8 +971,26 @@ std::optional<AccessibilityElement> Accessibility::findElement(std::uint64_t id)
 }
 
 // The part of an element that shows, in framebuffer pixels.
-std::optional<math::Rect2D> Accessibility::getScreenBounds(std::uint64_t id) const {
-    return elements != nullptr ? elements->getScreenBounds(id) : std::nullopt;
+std::optional<math::Rect2D> Accessibility::getScreenBounds(const Object& object) const {
+    const Frame* frame = findFrame(object.output);
+    return frame != nullptr && frame->elements != nullptr ? frame->elements->getScreenBounds(object.id) : std::nullopt;
+}
+
+// The framebuffer of the window of an output is the window itself, pixel for pixel.
+math::Vec2 Accessibility::getFramebufferSize(const Frame& frame) noexcept {
+    return frame.output == 0 ? NativeWindow::getFramebufferSize() : frame.pixels;
+}
+
+float Accessibility::getScale(const Frame& frame) noexcept {
+    return frame.output == 0 ? NativeWindow::getScale() : frame.pixelDensity;
+}
+
+math::Vec2 Accessibility::getOrigin(const Frame& frame) {
+    if (frame.output == 0) {
+        return X11Desktop::getOrigin();
+    }
+
+    return frame.window != 0 ? X11Desktop::getOrigin(frame.window) : math::Vec2{};
 }
 
 std::string Accessibility::getPath(const Object& object) const {
@@ -876,9 +998,9 @@ std::string Accessibility::getPath(const Object& object) const {
     case Object::Kind::Root:
         return kRootPath;
     case Object::Kind::Window:
-        return kWindowPath;
+        return object.output == 0 ? std::string(kWindowPath) : std::format("{}/{}{}", kPrefix, kOutputName, object.output);
     case Object::Kind::Element:
-        return std::string(kPrefix) + "/" + std::to_string(object.id);
+        return object.output == 0 ? std::format("{}/{}", kPrefix, object.id) : std::format("{}/{}{}-{}", kPrefix, kOutputName, object.output, object.id);
     case Object::Kind::None:
         break;
     }
@@ -896,7 +1018,7 @@ void* Accessibility::newReference(const Plug& plug) const {
 
 // The tree of the view that an element shows, which takes the place of the children of the element.
 const Accessibility::Plug* Accessibility::findPlug(const Object& object) const {
-    const std::optional<AccessibilityElement> element = object.kind == Object::Kind::Element ? findElement(object.id) : std::nullopt;
+    const std::optional<AccessibilityElement> element = object.output == 0 ? findElement(object) : std::nullopt;
     if (!element || element->nativeView == 0) {
         return nullptr;
     }
@@ -910,24 +1032,27 @@ Accessibility::Object Accessibility::getParent(const Object& object) const {
         return {.kind = Object::Kind::Root};
     }
 
-    const std::optional<AccessibilityElement> element = object.kind == Object::Kind::Element ? findElement(object.id) : std::nullopt;
+    const std::optional<AccessibilityElement> element = findElement(object);
     if (!element) {
         return {};
     }
 
-    if (element->parent == 0 || !findElement(element->parent)) {
-        return {.kind = Object::Kind::Window};
+    const Object parent{.kind = Object::Kind::Element, .id = element->parent, .output = object.output};
+    if (element->parent == 0 || !findElement(parent)) {
+        return {.kind = Object::Kind::Window, .output = object.output};
     }
 
-    return {.kind = Object::Kind::Element, .id = element->parent};
+    return parent;
 }
 
 std::vector<std::uint64_t> Accessibility::getChildren(const Object& object) const {
-    if (elements == nullptr || (object.kind != Object::Kind::Window && object.kind != Object::Kind::Element)) {
+    const bool window = object.kind == Object::Kind::Window;
+    const Frame* frame = window || object.kind == Object::Kind::Element ? findFrame(object.output) : nullptr;
+    if (frame == nullptr || frame->elements == nullptr) {
         return {};
     }
 
-    return elements->getChildren(object.kind == Object::Kind::Window ? 0 : object.id);
+    return frame->elements->getChildren(window ? 0 : object.id);
 }
 
 std::vector<const char*> Accessibility::getInterfaces(const Object& object) const {
@@ -943,7 +1068,7 @@ std::vector<const char*> Accessibility::getInterfaces(const Object& object) cons
     }
 
     std::vector<const char*> interfaces{kAccessible, kComponent};
-    const AccessibilityElement element = findElement(object.id).value();
+    const AccessibilityElement element = findElement(object).value();
     if (!getActions(element).empty()) {
         interfaces.push_back(kAction);
     }
@@ -964,16 +1089,21 @@ std::vector<const char*> Accessibility::getInterfaces(const Object& object) cons
 }
 
 std::string Accessibility::getName(const Object& object) const {
-    if (object.kind == Object::Kind::Root || object.kind == Object::Kind::Window) {
+    if (object.kind == Object::Kind::Root || (object.kind == Object::Kind::Window && object.output == 0)) {
         return core::Utf8::toValid(X11Desktop::getTitle());
     }
 
-    const std::optional<AccessibilityElement> element = findElement(object.id);
+    if (object.kind == Object::Kind::Window) {
+        const Frame* frame = findFrame(object.output);
+        return frame != nullptr && frame->window != 0 ? core::Utf8::toValid(X11Desktop::getTitle(frame->window)) : std::string();
+    }
+
+    const std::optional<AccessibilityElement> element = findElement(object);
     return element ? core::Utf8::toValid(element->label) : std::string();
 }
 
 std::string Accessibility::getDescription(const Object& object) const {
-    const std::optional<AccessibilityElement> element = object.kind == Object::Kind::Element ? findElement(object.id) : std::nullopt;
+    const std::optional<AccessibilityElement> element = findElement(object);
     return element ? getDescription(*element) : std::string();
 }
 
@@ -991,7 +1121,7 @@ std::uint32_t Accessibility::getRole(const Object& object) const {
         return kRoleApplication;
     }
 
-    const std::optional<AccessibilityElement> element = object.kind == Object::Kind::Element ? findElement(object.id) : std::nullopt;
+    const std::optional<AccessibilityElement> element = findElement(object);
     return element ? kRoles[static_cast<std::size_t>(element->role)] : kRoleFrame;
 }
 
@@ -1000,14 +1130,15 @@ std::string_view Accessibility::getRoleName(const Object& object) const {
         return "application";
     }
 
-    const std::optional<AccessibilityElement> element = object.kind == Object::Kind::Element ? findElement(object.id) : std::nullopt;
+    const std::optional<AccessibilityElement> element = findElement(object);
     return element ? RoleNames::name(element->role) : "frame";
 }
 
 std::array<std::uint32_t, 2> Accessibility::getStates(const Object& object) const {
     if (object.kind == Object::Kind::Element) {
-        const std::optional<AccessibilityElement> element = findElement(object.id);
-        return element ? getStates(*element, object.id == focusedElement) : std::array<std::uint32_t, 2>{};
+        const std::optional<AccessibilityElement> element = findElement(object);
+        const Frame* frame = findFrame(object.output);
+        return element && frame != nullptr ? getStates(*element, object.id == frame->focused) : std::array<std::uint32_t, 2>{};
     }
 
     std::array<std::uint32_t, 2> states{};
@@ -1016,7 +1147,7 @@ std::array<std::uint32_t, 2> Accessibility::getStates(const Object& object) cons
             states[state / 32] |= 1U << (state % 32);
         }
 
-        if (active) {
+        if (active && object.output == 0) {
             states[kStateActive / 32] |= 1U << (kStateActive % 32);
         }
     }
@@ -1054,19 +1185,25 @@ std::array<std::uint32_t, 2> Accessibility::getStates(const AccessibilityElement
     return states;
 }
 
-// The part of an element that shows is in framebuffer pixels, which the scale of the window turns into its pixels. The screen takes the corner of the window on it, and a parent is the element around, or the window for the elements at the top.
+// The part of an element that shows is in framebuffer pixels, which the scale of its window turns into the pixels of the window. The screen takes the corner of the window on it, and a parent is the element around, or the window for the elements at the top.
 math::Rect2D Accessibility::getBounds(const Object& object, std::uint32_t coordinates) const {
-    const std::optional<math::Rect2D> shown = object.kind == Object::Kind::Element ? getScreenBounds(object.id) : std::nullopt;
-    const math::Rect2D framebuffer = shown ? *shown : math::Rect2D{0.0F, 0.0F, NativeWindow::getFramebufferSize().x, NativeWindow::getFramebufferSize().y};
-    const float scale = NativeWindow::getScale();
+    const Frame* frame = findFrame(object.output);
+    if (frame == nullptr) {
+        return {};
+    }
+
+    const std::optional<math::Rect2D> shown = object.kind == Object::Kind::Element ? getScreenBounds(object) : std::nullopt;
+    const math::Vec2 size = getFramebufferSize(*frame);
+    const math::Rect2D framebuffer = shown ? *shown : math::Rect2D{0.0F, 0.0F, size.x, size.y};
+    const float scale = getScale(*frame);
     math::Rect2D area{framebuffer.x / scale, framebuffer.y / scale, framebuffer.width / scale, framebuffer.height / scale};
     if (coordinates == 0) {
-        const math::Vec2 origin = X11Desktop::getOrigin();
+        const math::Vec2 origin = getOrigin(*frame);
         area.x += origin.x;
         area.y += origin.y;
     } else if (coordinates == 2 && shown) {
-        const std::optional<AccessibilityElement> element = findElement(object.id);
-        const std::optional<math::Rect2D> parent = element ? getScreenBounds(element->parent) : std::nullopt;
+        const std::optional<AccessibilityElement> element = findElement(object);
+        const std::optional<math::Rect2D> parent = element ? getScreenBounds({.kind = Object::Kind::Element, .id = element->parent, .output = object.output}) : std::nullopt;
         if (parent) {
             area.x -= parent->x / scale;
             area.y -= parent->y / scale;
@@ -1082,12 +1219,18 @@ Accessibility::Object Accessibility::findAt(const Object& object, math::Vec2 poi
         return findAt({.kind = Object::Kind::Window}, point);
     }
 
+    const Frame* frame = findFrame(object.output);
+    if (frame == nullptr) {
+        return object;
+    }
+
     const std::vector<std::uint64_t> found = getChildren(object);
-    const math::Vec2 pixel = point * NativeWindow::getScale();
+    const math::Vec2 pixel = point * getScale(*frame);
     for (auto child = found.rbegin(); child != found.rend(); ++child) {
-        const std::optional<math::Rect2D> shown = getScreenBounds(*child);
+        const Object element{.kind = Object::Kind::Element, .id = *child, .output = object.output};
+        const std::optional<math::Rect2D> shown = getScreenBounds(element);
         if (shown && shown->contains(pixel)) {
-            return findAt({.kind = Object::Kind::Element, .id = *child}, point);
+            return findAt(element, point);
         }
     }
 
@@ -1119,15 +1262,15 @@ void Accessibility::emit(const Object& object, const char* interface, const char
     emitSignal(bus, nullptr, getPath(object).c_str(), interface, signal, newVariant("(siiv@a{sv})", detail, first, second, data, newEmptyList("a{sv}")), nullptr);
 }
 
-void Accessibility::announceChild(const ToldElements::ChildChange& change) {
-    const Object parent = change.parent == 0 ? Object{.kind = Object::Kind::Window} : Object{.kind = Object::Kind::Element, .id = change.parent};
-    const Object child{.kind = Object::Kind::Element, .id = change.child};
+void Accessibility::announceChild(const Frame& frame, const ToldElements::ChildChange& change) {
+    const Object parent = change.parent == 0 ? Object{.kind = Object::Kind::Window, .output = frame.output} : Object{.kind = Object::Kind::Element, .id = change.parent, .output = frame.output};
+    const Object child{.kind = Object::Kind::Element, .id = change.child, .output = frame.output};
     emit(parent, kObjectEvents, "ChildrenChanged", change.added ? "add" : "remove", static_cast<int>(change.index), 0, newReference(child));
 }
 
 // An element tells what changed in its name, description, value, text and states.
-void Accessibility::announceProperties(const AccessibilityElement& before, const AccessibilityElement& after) {
-    const Object object{.kind = Object::Kind::Element, .id = after.id};
+void Accessibility::announceProperties(const Frame& frame, const AccessibilityElement& before, const AccessibilityElement& after) {
+    const Object object{.kind = Object::Kind::Element, .id = after.id, .output = frame.output};
     if (after.label != before.label) {
         emit(object, kObjectEvents, "PropertyChange", "accessible-name", 0, 0, newVariant("s", core::Utf8::toValid(after.label).c_str()));
     }
@@ -1176,17 +1319,17 @@ void Accessibility::announceText(const Object& object, const AccessibilityElemen
 }
 
 // The focus tells where it went.
-void Accessibility::announceFocus(std::uint64_t focusedBefore) {
-    if (focusedElement == focusedBefore) {
+void Accessibility::announceFocus(const Frame& frame, std::uint64_t focusedBefore) {
+    if (frame.focused == focusedBefore) {
         return;
     }
 
-    if (told.contains(focusedBefore)) {
-        emit({.kind = Object::Kind::Element, .id = focusedBefore}, kObjectEvents, "StateChanged", "focused", 0, 0, newVariant("i", 0));
+    if (frame.told.contains(focusedBefore)) {
+        emit({.kind = Object::Kind::Element, .id = focusedBefore, .output = frame.output}, kObjectEvents, "StateChanged", "focused", 0, 0, newVariant("i", 0));
     }
 
-    if (told.contains(focusedElement)) {
-        const Object object{.kind = Object::Kind::Element, .id = focusedElement};
+    if (frame.told.contains(frame.focused)) {
+        const Object object{.kind = Object::Kind::Element, .id = frame.focused, .output = frame.output};
         emit(object, kObjectEvents, "StateChanged", "focused", 1, 0, newVariant("i", 0));
         emit(object, kFocusEvents, "Focus", "", 0, 0, newVariant("i", 0));
     }

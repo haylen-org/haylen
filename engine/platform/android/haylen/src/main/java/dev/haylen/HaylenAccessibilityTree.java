@@ -4,6 +4,7 @@ import android.graphics.Rect;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.SparseArray;
 import android.view.View;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityManager;
@@ -25,7 +26,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-// Serves the elements of the UI of the app to TalkBack and the other accessibility services as virtual views of the surface of the app. The engine hands what each update of its tree changed, and each element keeps its bounds in the content of its parent, so it finds its place on the surface through its parents when a service asks and an element that moves takes its children along without handing them again. The actions that services ask of an element reach the engine, which performs them the way the keyboard and gamepads do. The engine builds the tree while an accessibility service runs or once a service asked for the views. Each element keeps the id of its virtual view while it stays in the tree, the way a view keeps its id, so a node that a service holds, such as the button that a UI test found, describes and acts on that element alone while elements before it come and go, and the node of an element that left the tree is gone, as the node of a removed view is.
+// Serves the elements of the UI of the app to TalkBack and the other accessibility services as virtual views of the surface of the app. The engine hands what each update of its tree changed, and each element keeps its bounds in the content of its parent, so it finds its place on the surface through its parents when a service asks and an element that moves takes its children along without handing them again. The actions that services ask of an element reach the engine, which performs them the way the keyboard and gamepads do. The engine builds the tree while an accessibility service runs or once a service asked for the views. The surface of the presentation of each output on another display serves the elements of the GUIs on the output the same way, with a tree of its own. Each element keeps the id of its virtual view while it stays in the tree, the way a view keeps its id, so a node that a service holds, such as the button that a UI test found, describes and acts on that element alone while elements before it come and go, and the node of an element that left the tree is gone, as the node of a removed view is.
 final class HaylenAccessibilityTree extends ExploreByTouchHelper implements AccessibilityManager.AccessibilityStateChangeListener {
     // The bits of the states and actions of the engine.
     private static final int DISABLED = 1;
@@ -49,10 +50,11 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
 
     private static final Handler main = new Handler(Looper.getMainLooper());
 
-    // The tree of the process, which `HaylenProcess` keeps: the tree of the surface that serves the elements, and the elements that the engine handed, which it hands again only where they change, so they outlive the activity and the surface of an activity that the system creates again serves them at once.
+    // The tree of the process, which `HaylenProcess` keeps: the tree of the surface that serves the elements, and the elements that the engine handed, which it hands again only where they change, so they outlive the activity and the surface of an activity that the system creates again serves them at once. The trees of the outputs live with their presentations, on the main thread.
     static final class State {
         private volatile HaylenAccessibilityTree current;
         private final Elements latest = new Elements();
+        private final SparseArray<HaylenAccessibilityTree> outputs = new SparseArray<>();
     }
 
     // An element as the engine hands it, with its bounds in the content of its parent, its place among its siblings, the place of its children in its content and whether it cuts them to its bounds, in pixels of the surface. An element whose value a reader moves through by character has the start of each character in UTF-16 units of its value, the characters where its words and lines start and its selection, by their places among its characters.
@@ -371,8 +373,10 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
 
     private final View view;
     private final AccessibilityManager manager;
-    // The elements of the process, which every surface serves.
-    private final Elements latest = state().latest;
+    // The elements that the surface serves: those of the process on the surface of the activity, which every such surface serves, or those of an output on the surface of its presentation.
+    private final Elements latest;
+    // The output whose presentation shows the surface, or 0 for the surface of the activity.
+    private final int output;
     private final int[] location = new int[2];
     private NodeProvider provider;
     private long focused;
@@ -383,9 +387,11 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
     private final Map<Long, Integer> readingPlaces = new HashMap<>();
     @Nullable private Traversal traversal;
 
-    private HaylenAccessibilityTree(View view) {
+    private HaylenAccessibilityTree(View view, Elements elements, int number) {
         super(view);
         this.view = view;
+        latest = elements;
+        output = number;
         manager = view.getContext().getSystemService(AccessibilityManager.class);
     }
 
@@ -395,7 +401,7 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
 
     // Serves the elements on the surface of the activity from now on, until it detaches, starting with the elements that the engine handed. The activity creates its surface before it loads the native library, so it reports whether it wants the tree once the library is loaded.
     static HaylenAccessibilityTree attach(View view) {
-        HaylenAccessibilityTree tree = new HaylenAccessibilityTree(view);
+        HaylenAccessibilityTree tree = new HaylenAccessibilityTree(view, state().latest, 0);
         ViewCompat.setAccessibilityDelegate(view, tree);
         tree.manager.addAccessibilityStateChangeListener(tree);
         if (!tree.latest.isEmpty()) {
@@ -413,10 +419,27 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
         return latest.getVirtualIdOfView(nativeView);
     }
 
+    // Serves the elements of the GUIs on an output on the surface of its presentation, which takes the hover of a finger that explores it, until the presentation goes. The engine hands the elements of an output once its surface came, so the tree is there before them.
+    static HaylenAccessibilityTree attachOutput(int number, View view) {
+        HaylenAccessibilityTree tree = new HaylenAccessibilityTree(view, new Elements(), number);
+        ViewCompat.setAccessibilityDelegate(view, tree);
+        view.setOnHoverListener((hovered, event) -> tree.dispatchHoverEvent(event));
+        tree.manager.addAccessibilityStateChangeListener(tree);
+        state().outputs.put(number, tree);
+        tree.reportWanted();
+        return tree;
+    }
+
     void detach() {
         manager.removeAccessibilityStateChangeListener(this);
 
         State state = state();
+        if (output != 0) {
+            state.outputs.remove(output);
+            reportOutputsWanted();
+            return;
+        }
+
         if (state.current == this) {
             state.current = null;
             nativeWanted(false);
@@ -429,7 +452,24 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
     }
 
     void reportWanted() {
+        if (output != 0) {
+            reportOutputsWanted();
+            return;
+        }
+
         nativeWanted(asked || manager.isEnabled());
+    }
+
+    // The engine builds the trees of the outputs while a service runs or once a service asked one of their surfaces for its views.
+    private static void reportOutputsWanted() {
+        SparseArray<HaylenAccessibilityTree> outputs = state().outputs;
+        boolean wanted = false;
+        for (int index = 0; index < outputs.size(); ++index) {
+            HaylenAccessibilityTree tree = outputs.valueAt(index);
+            wanted |= tree.asked || tree.manager.isEnabled();
+        }
+
+        nativeOutputsWanted(wanted);
     }
 
     // Called by the engine on its frame thread with the records of what an update of the tree changed.
@@ -441,6 +481,17 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
             HaylenAccessibilityTree tree = state.current;
             if (tree != null) {
                 tree.show(applied, changes.focused);
+            }
+        });
+    }
+
+    // Called by the engine on its frame thread with the records of what an update of the tree of an output changed, which reach the tree of its presentation while it shows.
+    static void updateOutput(int number, byte[] records) {
+        Changes changes = Changes.read(records);
+        main.post(() -> {
+            HaylenAccessibilityTree tree = state().outputs.get(number);
+            if (tree != null) {
+                tree.show(tree.latest.apply(changes), changes.focused);
             }
         });
     }
@@ -892,6 +943,8 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
     }
 
     private static native void nativeWanted(boolean wanted);
+
+    private static native void nativeOutputsWanted(boolean wanted);
 
     private static native void nativePerform(long element, int action, int selectionStart, int selectionEnd, @Nullable byte[] text);
 }

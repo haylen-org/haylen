@@ -144,7 +144,10 @@ void Services::provide(RuntimePlugin& runtime, JavaVM& vm) {
         [tree] { return tree->isWanted(); },
         [tree](const std::shared_ptr<const AccessibilityElements>& elements, const AccessibilityElements::Changes& changes) { tree->update(elements->write(changes)); },
         [tree](std::string_view text, bool interrupt) { tree->announce(text, interrupt); },
-        AccessibilityService::LiveRegions::Platform);
+        AccessibilityService::LiveRegions::Platform,
+        AccessibilityService::OutputTrees{
+            .wanted = [tree](std::uint32_t) { return tree->isOutputsWanted(); },
+            .show = [tree](std::uint32_t output, const std::shared_ptr<const AccessibilityElements>& elements, const AccessibilityElements::Changes& changes) { tree->updateOutput(output, elements->write(changes)); }});
     const auto backgroundHolds = std::make_shared<BackgroundHoldsService>(BackgroundHoldsService::Functions{
         .lifetimes = []() -> core::LifetimesService& { return Player::getKernel().getLifetimes(); },
         .begin = [backgroundTime](std::function<void()> expired) { return backgroundTime->begin(std::move(expired)); },

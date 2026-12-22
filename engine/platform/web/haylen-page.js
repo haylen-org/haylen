@@ -1277,7 +1277,7 @@ class HaylenAccessibilityRecords {
     }
 }
 
-// The mirror of the UI for screen readers: a layer over the canvas that nothing shows, where every element of the UI is an element of the page with its ARIA role, name, value and states, nested in the element of its parent and placed where the app draws it, and two live regions that say the announcements of the app. Each update of the engine brings only the elements that changed, as records in little-endian order, and an element of the page follows its parent as it moves, since it lies in the content box of its parent, which the offset of the parent shifts and which cuts it where the parent clips its children. An element that shows a native view owns the wrapper of the view through `aria-owns`, so a reader reaches the elements of the view in the place of its node. A live element is a live region of the page whose text says its label and value. An element whose text a reader selects or replaces holds a text area of the page with that text and its selection, which screen readers move through by their own characters, words and lines. Activating, focusing, adjusting, selecting in or typing into an element of the mirror asks the engine for the same action through `haylen_web_accessibility_action`, and a focus that moves in the UI moves along in the mirror while the focus of the page is in it.
+// The mirror of the UI for screen readers: a layer over the canvas that nothing shows, where every element of the UI is an element of the page with its ARIA role, name, value and states, nested in the element of its parent and placed where the app draws it, and two live regions that say the announcements of the app. Each update of the engine brings only the elements that changed, as records in little-endian order, and an element of the page follows its parent as it moves, since it lies in the content box of its parent, which the offset of the parent shifts and which cuts it where the parent clips its children. An element that shows a native view owns the wrapper of the view through `aria-owns`, so a reader reaches the elements of the view in the place of its node. A live element is a live region of the page whose text says its label and value. An element whose text a reader selects or replaces holds a text area of the page with that text and its selection, which screen readers move through by their own characters, words and lines. Activating, focusing, adjusting, selecting in or typing into an element of the mirror asks the engine for the same action through `haylen_web_accessibility_action`, and a focus that moves in the UI moves along in the mirror while the focus of the page is in it. The page holds one mirror over its canvas and one over the canvas of each output in the window of the output, whose host names that window, the canvas and the width of the canvas in the pixels of the engine.
 class HaylenAccessibilityMirror {
     static kStates = { disabled: 1, checked: 2, selected: 4, focused: 8, expanded: 16, busy: 32 };
     static kActions = { focus: 1, activate: 2, increment: 4, decrement: 8, setSelection: 16, replaceText: 32 };
@@ -1311,8 +1311,9 @@ class HaylenAccessibilityMirror {
     // Clearing the region before the text makes screen readers say a text that repeats.
     static kAnnounceMilliseconds = 50;
 
-    constructor(page) {
+    constructor(page, host) {
         this.page = page;
+        this.host = host;
         this.layer = null;
         this.polite = null;
         this.assertive = null;
@@ -1352,6 +1353,8 @@ class HaylenAccessibilityMirror {
     }
 
     createLayer() {
+        const document = this.host.window.document;
+        const canvas = this.host.canvas();
         const layer = document.createElement("div");
         layer.id = "haylen-accessibility";
         layer.style.cssText = "position:fixed;left:0;top:0;width:0;height:0;overflow:hidden;pointer-events:none;opacity:0;z-index:1;";
@@ -1364,16 +1367,17 @@ class HaylenAccessibilityMirror {
             this[live] = region;
         }
 
-        Module.canvas.after(layer);
+        canvas.after(layer);
         this.layer = layer;
         const place = () => this.place();
-        new ResizeObserver(place).observe(Module.canvas);
-        window.addEventListener("resize", place);
-        window.addEventListener("scroll", place, true);
+        new this.host.window.ResizeObserver(place).observe(canvas);
+        this.host.window.addEventListener("resize", place);
+        this.host.window.addEventListener("scroll", place, true);
         return layer;
     }
 
     createNode(element) {
+        const document = this.host.window.document;
         const node = document.createElement("div");
         node.style.cssText = "position:absolute;margin:0;padding:0;";
         node.addEventListener("click", () => this.clicked(node));
@@ -1393,7 +1397,7 @@ class HaylenAccessibilityMirror {
 
     // The text area of an element whose text a reader selects or replaces, which tells the engine the selection and the text that the reader gives it.
     createField(node) {
-        const field = document.createElement("textarea");
+        const field = this.host.window.document.createElement("textarea");
         field.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;margin:0;padding:0;border:0;resize:none;";
         field.addEventListener("focus", () => this.focusedNode(node));
         field.addEventListener("select", () => this.selected(node));
@@ -1477,7 +1481,7 @@ class HaylenAccessibilityMirror {
         }
 
         if (node.firstChild === null || node.firstChild.nodeType !== Node.TEXT_NODE) {
-            node.insertBefore(document.createTextNode(text), node.firstChild);
+            node.insertBefore(this.host.window.document.createTextNode(text), node.firstChild);
         } else if (node.firstChild.data !== text) {
             node.firstChild.data = text;
         }
@@ -1610,7 +1614,7 @@ class HaylenAccessibilityMirror {
 
         const ordered = children.concat(joining).sort(HaylenAccessibilityMirror.compare);
         const ranks = new Map(ordered.map((node, rank) => [node, rank]));
-        const active = document.activeElement;
+        const active = this.host.window.document.activeElement;
         const focused = children.findIndex((child) => child.contains(active));
         const staying = HaylenAccessibilityMirror.staying(children.map((child) => ranks.get(child)), focused);
         const kept = new Set(staying.map((position) => children[position]));
@@ -1632,9 +1636,9 @@ class HaylenAccessibilityMirror {
             return;
         }
 
-        const box = Module.canvas.getBoundingClientRect();
+        const box = this.host.canvas().getBoundingClientRect();
         HaylenPage.coverBox(layer, box);
-        const drawableWidth = this.page.layout.drawableWidth;
+        const drawableWidth = this.host.drawableWidth();
         const scale = drawableWidth > 0 ? box.width / drawableWidth : 1;
         if (scale === this.scale) {
             return;
@@ -1696,7 +1700,7 @@ class HaylenAccessibilityMirror {
         if (changes.focused !== this.focused) {
             this.focused = changes.focused;
             const node = this.nodes.get(changes.focused);
-            if (node && layer.contains(document.activeElement)) {
+            if (node && layer.contains(this.host.window.document.activeElement)) {
                 HaylenAccessibilityMirror.focusTarget(node).focus({ preventScroll: true });
             }
         }
@@ -2060,7 +2064,9 @@ class HaylenOutputs {
         const canvas = document.createElement("canvas");
         canvas.style.cssText = "display:block;width:100vw;height:100vh;touch-action:none";
         document.body.appendChild(canvas);
-        const output = { window: opened, canvas };
+        // Screen readers read the GUIs on the output in its window, through a mirror of their elements over its canvas.
+        const accessibility = new HaylenAccessibilityMirror(this.page, { window: opened, canvas: () => canvas, drawableWidth: () => HaylenOutputs.pixelsOf(opened, canvas)[0] });
+        const output = { window: opened, canvas, accessibility };
         this.open.set(number, output);
 
         // In the Worker mode the worker draws into the canvas of the output, which the page hands it before it reports its size.
@@ -2078,11 +2084,20 @@ class HaylenOutputs {
         this.reportSize(number, output);
     }
 
+    // The canvas of an output in the pixels of the engine, which the target of the output covers.
+    static pixelsOf(opened, canvas) {
+        const scale = opened.devicePixelRatio;
+        return [Math.max(1, Math.round(canvas.clientWidth * scale)), Math.max(1, Math.round(canvas.clientHeight * scale))];
+    }
+
     reportSize(number, output) {
-        const scale = output.window.devicePixelRatio;
-        const canvas = output.canvas;
-        const pixels = [Math.max(1, Math.round(canvas.clientWidth * scale)), Math.max(1, Math.round(canvas.clientHeight * scale))];
-        this.page.whenReady(() => this.page.callEngine("haylen_web_output_canvas", ["number", "number", "number", "number"], [number, pixels[0], pixels[1], scale]));
+        const pixels = HaylenOutputs.pixelsOf(output.window, output.canvas);
+        this.page.whenReady(() => this.page.callEngine("haylen_web_output_canvas", ["number", "number", "number", "number"], [number, pixels[0], pixels[1], output.window.devicePixelRatio]));
+    }
+
+    // The engine hands the elements of an output only once the output has its canvas, and the elements of an output that closed go with it.
+    updateAccessibility(number, records) {
+        this.open.get(number)?.accessibility.update(records);
     }
 
     sendPointer(number, kind, event) {
@@ -6128,7 +6143,7 @@ class HaylenPage {
         this.serviceWorker = new HaylenServiceWorker(this);
         this.openedFiles = new HaylenOpenedFiles(this);
         this.overlays = new HaylenOverlays(this);
-        this.accessibility = new HaylenAccessibilityMirror(this);
+        this.accessibility = new HaylenAccessibilityMirror(this, { window, canvas: () => Module.canvas, drawableWidth: () => this.layout.drawableWidth });
         this.streams = new HaylenPageStreams(this);
         this.layout = new HaylenPageLayout(this);
         this.screens = new HaylenScreens(this);
@@ -6376,6 +6391,10 @@ class HaylenPage {
 
     outputCanvas(number) {
         return this.outputs.canvasOf(number);
+    }
+
+    updateOutputAccessibility(number, records) {
+        this.outputs.updateAccessibility(number, records);
     }
 
     setFullscreen(id, value, display) {

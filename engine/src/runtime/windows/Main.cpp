@@ -1,5 +1,6 @@
 #include "runtime/windows/Main.hpp"
 
+#include <cstdint>
 #include <cstdlib>
 #include <memory>
 #include <optional>
@@ -14,6 +15,7 @@
 #include "runtime/Process.hpp"
 #include "runtime/sdl/Layer.hpp"
 #include "runtime/sdl/Runtime.hpp"
+#include "runtime/windows/Accessibility.hpp"
 #include "runtime/windows/Services.hpp"
 
 namespace haylen::platform::windows {
@@ -25,7 +27,7 @@ int Main::run(int argc, char* argv[]) {
         return EXIT_FAILURE;
     }
 
-    const auto layer = std::make_shared<sdl::Layer>(sdl::Layer{.parts = {.prepare = &Main::prepare}});
+    const auto layer = std::make_shared<sdl::Layer>(sdl::Layer{.parts = {.prepare = &Main::prepare, .followOutputWindow = &Main::followOutputWindow, .releaseOutputWindow = &Main::releaseOutputWindow}});
     // clang-format off
     const auto provide = [layer](RuntimePlugin& runtime) {
         runtime.addCapability(layer);
@@ -44,6 +46,15 @@ int Main::run(int argc, char* argv[]) {
 // SDL makes the process aware of the DPI of each monitor as it starts, while the player reads the monitors before, so the process is aware from the start and the monitors have the coordinates of the window.
 void Main::prepare() {
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+}
+
+// The window of an output holds the elements of the GUIs on the output for UI Automation while it lives.
+void Main::followOutputWindow(std::uint32_t output, const sdl::OutputWindows::Followed& window) {
+    Process::getCurrent().getCapabilities().get<Accessibility>().addOutputWindow(output, static_cast<HWND>(window.handle));
+}
+
+void Main::releaseOutputWindow(std::uint32_t output) {
+    Process::getCurrent().getCapabilities().get<Accessibility>().removeOutputWindow(output);
 }
 
 } // namespace haylen::platform::windows

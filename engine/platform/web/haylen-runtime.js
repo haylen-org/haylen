@@ -1479,6 +1479,10 @@ class HaylenPageLink {
         this.callPage("closeOutput", [number]);
     }
 
+    updateOutputAccessibility(number, records) {
+        this.callPage("updateOutputAccessibility", [number, records]);
+    }
+
     setTitle(title) {
         this.callPage("setTitle", [title]);
     }

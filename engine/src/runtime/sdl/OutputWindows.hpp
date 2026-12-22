@@ -1,13 +1,16 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <memory>
+#include <utility>
 #include <vector>
 
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_metal.h>
 #include <SDL3/SDL_video.h>
 
+#include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Display.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Output.hpp"
@@ -22,7 +25,20 @@ class Window;
 // The windows of the outputs of the app on the other displays of a desktop, which SDL opens there for the graphics API of the window of the app, with the context of the window of the app drawing into them under OpenGL. Each one covers its display or sits in the middle of it, follows its size and its scale, ends when the person closes it, and hands the pointer over it to its output. A window that ended hides until the output closes, so the GPU device lets go of its swapchain before the window goes. Everything runs on the main thread, which is the frame thread of SDL.
 class OutputWindows final {
   public:
-    OutputWindows() = default;
+    // The window of an output as the platform follows it: the window of the system, as `NativeWindow::getHandle` names the one of the app, or null where the system names none, such as a Wayland window, its size in pixels and the pixels in each of its points.
+    struct Followed {
+        void* handle = nullptr;
+        math::Vec2 pixels{};
+        float pixelDensity = 1.0F;
+    };
+
+    // The parts of the platform that follow the window of each output, as `Runtime::Parts` names them.
+    struct Followers {
+        std::function<void(std::uint32_t output, const Followed& window)> follow;
+        std::function<void(std::uint32_t output)> release;
+    };
+
+    explicit OutputWindows(Followers value) : followers(std::move(value)) {}
     OutputWindows(const OutputWindows&) = delete;
     OutputWindows& operator=(const OutputWindows&) = delete;
     ~OutputWindows();
@@ -50,12 +66,13 @@ class OutputWindows final {
 
     [[nodiscard]] Entry* findWindow(SDL_WindowID id) noexcept;
     [[nodiscard]] Entry* findNumber(std::uint32_t number) noexcept;
-    static void destroy(Entry& entry) noexcept;
-    static void refresh(Entry& entry);
+    void destroy(Entry& entry) noexcept;
+    void refresh(Entry& entry);
     void end(Entry& entry, Output::Ending ending);
     void handleWindow(Entry& entry, const SDL_Event& event);
     void handlePointer(const Entry& entry, const SDL_Event& event);
 
+    Followers followers;
     std::vector<Entry> entries;
 };
 

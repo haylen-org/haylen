@@ -95,6 +95,7 @@
 
 -keep class dev.haylen.HaylenAccessibilityTree {
     static void update(byte[]);
+    static void updateOutput(int, byte[]);
     static void announce(byte[], boolean);
 }
 

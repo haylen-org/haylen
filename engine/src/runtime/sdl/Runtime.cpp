@@ -44,9 +44,9 @@ Layer& Runtime::getLayer() {
 }
 
 #if !defined(__APPLE__) || TARGET_OS_OSX
-Runtime::Runtime(const Parts& parts) : window(parts.followDrawableWidth), gamepads(parts.labelsGamepadsByVendor) {}
+Runtime::Runtime(const Parts& parts) : window(parts.followDrawableWidth), outputs({.follow = parts.followOutputWindow, .release = parts.releaseOutputWindow}), gamepads(parts.labelsGamepadsByVendor) {}
 #else
-Runtime::Runtime(const Parts& parts) : window(parts.followDrawableWidth) {}
+Runtime::Runtime(const Parts& parts) : window(parts.followDrawableWidth), outputs({.follow = parts.followOutputWindow, .release = parts.releaseOutputWindow}) {}
 #endif
 
 Runtime& Runtime::getRunning() {

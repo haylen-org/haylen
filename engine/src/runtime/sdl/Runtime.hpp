@@ -86,6 +86,10 @@ class Runtime final {
         std::function<void(int width)> followDrawableWidth{};
         // Finds the display of SDL that shows a display of the engine where the platform names its displays itself, such as the outputs of a Wayland session.
         std::function<SDL_DisplayID(const Display& display)> findDisplay{};
+        // Follows the window of each output of the app as it shows and as its size or its display changes, such as the screen readers of the desktops, which read the GUIs on an output in its window.
+        std::function<void(std::uint32_t output, const OutputWindows::Followed& window)> followOutputWindow{};
+        // Lets go of the window of an output before it closes.
+        std::function<void(std::uint32_t output)> releaseOutputWindow{};
         // Whether a desktop window shows at once instead of with the first complete frame of the app, such as the window of a Wayland session, which takes frames only once it shows.
         std::function<bool()> showsWindowAtOnce{};
     };

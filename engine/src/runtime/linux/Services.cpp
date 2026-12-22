@@ -117,7 +117,10 @@ void Services::provide(RuntimePlugin& runtime, const std::shared_ptr<Accessibili
         [accessibility] { return accessibility->isWanted(); },
         [accessibility](const std::shared_ptr<const AccessibilityElements>& source, const AccessibilityElements::Changes& changes) { accessibility->update(source, changes); },
         [accessibility](std::string_view text, bool interrupt) { accessibility->announce(text, interrupt); },
-        AccessibilityService::LiveRegions::Said)));
+        AccessibilityService::LiveRegions::Said,
+        AccessibilityService::OutputTrees{
+            .wanted = [accessibility](std::uint32_t output) { return accessibility->isOutputWanted(output); },
+            .show = [accessibility](std::uint32_t output, const std::shared_ptr<const AccessibilityElements>& source, const AccessibilityElements::Changes& changes) { accessibility->updateOutput(output, source, changes); }})));
     // clang-format on
     const auto fonts = std::make_shared<Fonts>();
     runtime.provide(port::Provision::of(std::make_shared<SystemFontsService>([fonts](char32_t codePoint) { return fonts->find(codePoint); }, &SystemFontReader::read)));

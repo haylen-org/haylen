@@ -212,6 +212,10 @@ JNIEXPORT void JNICALL Java_dev_haylen_HaylenAccessibilityTree_nativeWanted(JNIE
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::android::AccessibilityTree>().setWanted(wanted == JNI_TRUE); });
 }
 
+JNIEXPORT void JNICALL Java_dev_haylen_HaylenAccessibilityTree_nativeOutputsWanted(JNIEnv*, jclass, jboolean wanted) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::android::AccessibilityTree>().setOutputsWanted(wanted == JNI_TRUE); });
+}
+
 JNIEXPORT void JNICALL Java_dev_haylen_HaylenAccessibilityTree_nativePerform(JNIEnv* env, jclass, jlong element, jint action, jint selectionStart, jint selectionEnd, jbyteArray text) {
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getSystemState().reportAccessibilityAction({.element = static_cast<std::uint64_t>(element), .action = static_cast<haylen::platform::AccessibilityElement::Action>(action), .selectionStart = static_cast<std::uint32_t>(selectionStart), .selectionEnd = static_cast<std::uint32_t>(selectionEnd), .text = text == nullptr ? std::string() : haylen::platform::android::Jni::toString(*env, text)}); });
 }

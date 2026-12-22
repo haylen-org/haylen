@@ -1,7 +1,9 @@
 #pragma once
 
+#include <cstdint>
 #include <memory>
 #include <string_view>
+#include <vector>
 
 #import "runtime/apple/HaylenAccessibilityView.h"
 #import "runtime/apple/HaylenNativeViewsLayer.h"
@@ -22,7 +24,27 @@ class Accessibility final {
     void showTree(const std::shared_ptr<const AccessibilityElements>& elements, const AccessibilityElements::Changes& changes);
     void announce(std::string_view text, bool interrupt);
 
+#if TARGET_OS_OSX
+    // Lies over the content of the window of an output with a view of its own, which holds the elements of the GUIs on the output until the window goes, and keeps the view while the output keeps its window.
+    void attachOutput(std::uint32_t output, NSWindow* window);
+    void detachOutput(std::uint32_t output);
+
+    // Whether an assistive technology asked the view of an output for its elements or VoiceOver runs, and nothing is wanted of an output without a window.
+    [[nodiscard]] bool isOutputWanted(std::uint32_t output) const noexcept;
+    void showOutput(std::uint32_t output, const std::shared_ptr<const AccessibilityElements>& elements, const AccessibilityElements::Changes& changes);
+#endif
+
   private:
+#if TARGET_OS_OSX
+    struct OutputView {
+        std::uint32_t output = 0;
+        HaylenAccessibilityView* view = nil;
+    };
+
+    [[nodiscard]] HaylenAccessibilityView* findOutput(std::uint32_t output) const noexcept;
+
+    std::vector<OutputView> outputs;
+#endif
     HaylenAccessibilityView* view = [[HaylenAccessibilityView alloc] initWithFrame:CGRectZero];
 };
 

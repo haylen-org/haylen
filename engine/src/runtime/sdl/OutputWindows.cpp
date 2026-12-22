@@ -140,12 +140,16 @@ void OutputWindows::destroy(Entry& entry) noexcept {
     }
 
     if (entry.window != nullptr) {
+        if (followers.release) {
+            followers.release(entry.number);
+        }
+
         SDL_DestroyWindow(entry.window);
         entry.window = nullptr;
     }
 }
 
-// The surface takes every pixel of its window, since the pixel density cap of the app leaves outputs alone, and the scale of the display that the window is on.
+// The surface takes every pixel of its window, since the pixel density cap of the app leaves outputs alone, and the scale of the display that the window is on, and the platform follows the window as it shows and changes.
 void OutputWindows::refresh(Entry& entry) {
     int pixelWidth = 0;
     int pixelHeight = 0;
@@ -154,6 +158,10 @@ void OutputWindows::refresh(Entry& entry) {
     entry.report.scale = SDL_GetWindowDisplayScale(entry.window);
     entry.report.placed = entry.placement.isPlaced();
     Player::postEvent({.type = platform::Event::Type::OutputChanged, .output = entry.number});
+    if (followers.follow) {
+        const Followed followed{.handle = Window::getSystemHandle(entry.window), .pixels = {static_cast<float>(pixelWidth), static_cast<float>(pixelHeight)}, .pixelDensity = SDL_GetWindowPixelDensity(entry.window)};
+        followers.follow(entry.number, followed);
+    }
 }
 
 // The window hides at once, and the report of the ending keeps no surface, so the output lets go of it before the window goes with the output.

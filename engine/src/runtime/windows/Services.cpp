@@ -72,6 +72,7 @@ void Services::provide(RuntimePlugin& runtime) {
     const auto window = std::make_shared<sdl::WindowService>(sdl::WindowService::Parts{.applyStyle = &Desktop::setStyle});
     runtime.addCapability(window);
     const auto accessibility = std::make_shared<Accessibility>();
+    runtime.addCapability(accessibility);
     const auto windowsDesktop = std::make_shared<Desktop>(accessibility);
     // clang-format off
     const auto desktop = std::make_shared<DesktopService>(DesktopService::Functions{
@@ -113,7 +114,10 @@ void Services::provide(RuntimePlugin& runtime) {
         [accessibility] { return accessibility->isWanted(); },
         [accessibility](const std::shared_ptr<const AccessibilityElements>& elements, const AccessibilityElements::Changes& changes) { accessibility->update(elements, changes); },
         [accessibility](std::string_view text, bool interrupt) { accessibility->announce(text, interrupt); },
-        AccessibilityService::LiveRegions::Platform)));
+        AccessibilityService::LiveRegions::Platform,
+        AccessibilityService::OutputTrees{
+            .wanted = [accessibility](std::uint32_t output) { return accessibility->isOutputWanted(output); },
+            .show = [accessibility](std::uint32_t output, const std::shared_ptr<const AccessibilityElements>& elements, const AccessibilityElements::Changes& changes) { accessibility->updateOutput(output, elements, changes); }})));
     // clang-format on
     runtime.provide(port::Provision::of(std::make_shared<SystemFontsService>(&Fonts::find, &SystemFontReader::read)));
     runtime.provide(port::Provision::of(std::make_shared<Links>()));

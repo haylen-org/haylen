@@ -24,9 +24,11 @@ class X11Desktop final {
     static void setBackground(const math::Color& value);
     [[nodiscard]] static math::Rect2D getFrame();
 
-    // The title of the window and its top left corner on the screen in pixels, which screen readers read.
+    // The title of the window of the app, or of another window of it, such as the window of an output, and its top left corner on the screen in pixels, which screen readers read.
     [[nodiscard]] static std::string getTitle();
+    [[nodiscard]] static std::string getTitle(unsigned long window);
     [[nodiscard]] static math::Vec2 getOrigin();
+    [[nodiscard]] static math::Vec2 getOrigin(unsigned long window);
     void setFrame(const math::Rect2D& value);
     [[nodiscard]] static std::vector<Display> getDisplays();
     [[nodiscard]] static std::string getWindowDisplayId();

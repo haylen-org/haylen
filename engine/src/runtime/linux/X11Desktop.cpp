@@ -284,9 +284,13 @@ math::Rect2D X11Desktop::getFrame() {
 }
 
 std::string X11Desktop::getTitle() {
+    return getTitle(getWindow());
+}
+
+std::string X11Desktop::getTitle(unsigned long window) {
     ::Display* display = getDisplay();
     char* name = nullptr;
-    if (display == nullptr || XFetchName(display, getWindow(), &name) == 0 || name == nullptr) {
+    if (display == nullptr || XFetchName(display, window, &name) == 0 || name == nullptr) {
         return {};
     }
 
@@ -296,6 +300,10 @@ std::string X11Desktop::getTitle() {
 }
 
 math::Vec2 X11Desktop::getOrigin() {
+    return getOrigin(getWindow());
+}
+
+math::Vec2 X11Desktop::getOrigin(unsigned long window) {
     ::Display* display = getDisplay();
     if (display == nullptr) {
         return {};
@@ -304,7 +312,7 @@ math::Vec2 X11Desktop::getOrigin() {
     int x = 0;
     int y = 0;
     ::Window child = 0;
-    XTranslateCoordinates(display, getWindow(), DefaultRootWindow(display), 0, 0, &x, &y, &child);
+    XTranslateCoordinates(display, window, DefaultRootWindow(display), 0, 0, &x, &y, &child);
     return {static_cast<float>(x), static_cast<float>(y)};
 }
 

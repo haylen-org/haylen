@@ -165,7 +165,14 @@ void Services::provide(RuntimePlugin& runtime) {
         [accessibility] { return accessibility->isTreeWanted(); },
         [accessibility](const std::shared_ptr<const AccessibilityElements>& elements, const AccessibilityElements::Changes& changes) { accessibility->showTree(elements, changes); },
         [accessibility](std::string_view text, bool interrupt) { accessibility->announce(text, interrupt); },
-        AccessibilityService::LiveRegions::Said)));
+        AccessibilityService::LiveRegions::Said,
+#if TARGET_OS_OSX
+        AccessibilityService::OutputTrees{
+            .wanted = [accessibility](std::uint32_t output) { return accessibility->isOutputWanted(output); },
+            .show = [accessibility](std::uint32_t output, const std::shared_ptr<const AccessibilityElements>& elements, const AccessibilityElements::Changes& changes) { accessibility->showOutput(output, elements, changes); }})));
+#else
+        AccessibilityService::OutputTrees{})));
+#endif
     // clang-format on
 #if TARGET_OS_OSX
     runtime.provide(port::Provision::of(std::make_shared<GamepadsService>(GamepadsService::Functions{.poll = &sdl::Runtime::pollGamepads, .motion = &sdl::Runtime::setGamepadMotion, .rumble = &sdl::Runtime::rumbleGamepad})));

@@ -69,6 +69,8 @@ class Services final {
     [[nodiscard]] static SystemInfo getSystemInfo();
     [[nodiscard]] static bool isTreeWanted() noexcept;
     static void showTree(const std::shared_ptr<const AccessibilityElements>& elements, const AccessibilityElements::Changes& changes);
+    [[nodiscard]] static bool isOutputTreeWanted(std::uint32_t output) noexcept;
+    static void showOutputTree(std::uint32_t output, const std::shared_ptr<const AccessibilityElements>& elements, const AccessibilityElements::Changes& changes);
     static void announce(std::string_view text, bool interrupt);
     static void pollGamepads(std::span<input::GamepadState> states);
     static void rumbleGamepad(std::size_t slot, float low, float high, float seconds);

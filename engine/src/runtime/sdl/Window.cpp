@@ -280,18 +280,30 @@ void Window::attachApi() {
 
 // Services read the window of the system: an `NSWindow` on macOS, a `UIWindow` on the other Apple platforms, an `HWND` on Windows and an X11 window with its display on Linux. A Wayland window and the canvas of the web have no handle that they read.
 void Window::readHandles() noexcept {
-    [[maybe_unused]] const SDL_PropertiesID properties = SDL_GetWindowProperties(window);
+    handle.store(getSystemHandle(window));
+#if defined(__linux__)
+    if (std::string_view(SDL_GetCurrentVideoDriver()) == "x11") {
+        display.store(SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_X11_DISPLAY_POINTER, nullptr));
+    }
+#endif
+}
+
+void* Window::getSystemHandle(SDL_Window* target) noexcept {
+    [[maybe_unused]] const SDL_PropertiesID properties = SDL_GetWindowProperties(target);
 #if defined(__APPLE__) && TARGET_OS_OSX
-    handle.store(SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, nullptr));
+    return SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, nullptr);
 #elif defined(__APPLE__)
-    handle.store(SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_UIKIT_WINDOW_POINTER, nullptr));
+    return SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_UIKIT_WINDOW_POINTER, nullptr);
 #elif defined(_WIN32)
-    handle.store(SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr));
+    return SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr);
 #elif defined(__linux__)
     if (std::string_view(SDL_GetCurrentVideoDriver()) == "x11") {
-        handle.store(reinterpret_cast<void*>(static_cast<std::uintptr_t>(SDL_GetNumberProperty(properties, SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0))));
-        display.store(SDL_GetPointerProperty(properties, SDL_PROP_WINDOW_X11_DISPLAY_POINTER, nullptr));
+        return reinterpret_cast<void*>(static_cast<std::uintptr_t>(SDL_GetNumberProperty(properties, SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0)));
     }
+
+    return nullptr;
+#else
+    return nullptr;
 #endif
 }
 

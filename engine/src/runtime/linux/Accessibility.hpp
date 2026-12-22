@@ -21,7 +21,7 @@
 
 namespace haylen::platform::linux {
 
-// Serves the tree of accessible elements to the screen readers of Linux, such as Orca, over AT-SPI, the protocol of the accessibility bus of D-Bus, which the engine reaches with the GDBus of GIO loaded at run time. The app is an object of the bus with one frame, its window, whose children are the elements of the UI, each with the interfaces of its role: every element is accessible and a component, the ones with actions take them, sliders and progress bars give their value, the ones with text serve its characters, words, lines and selection, and the fields that take a new text edit it. The method calls of screen readers read the elements that the provider of the contract keeps, and each update tells the assistive technologies only what it changed. The connection, the method calls of screen readers and the events the engine sends all run on the frame thread, in the main context of GLib that the frame iterates. Without GIO or an accessibility bus nothing happens.
+// Serves the tree of accessible elements to the screen readers of Linux, such as Orca, over AT-SPI, the protocol of the accessibility bus of D-Bus, which the engine reaches with the GDBus of GIO loaded at run time. The app is an object of the bus with a frame for its window and one for the window of each output on another display, whose children are the elements of the GUIs that show there, each with the interfaces of its role: every element is accessible and a component, the ones with actions take them, sliders and progress bars give their value, the ones with text serve its characters, words, lines and selection, and the fields that take a new text edit it. The method calls of screen readers read the elements that the provider of the contract keeps, and each update tells the assistive technologies only what it changed. The connection, the method calls of screen readers and the events the engine sends all run on the frame thread, in the main context of GLib that the frame iterates. Without GIO or an accessibility bus nothing happens.
 class Accessibility final {
   public:
     // Connects to the accessibility bus in the background, embeds the app in its registry and follows whether assistive technologies run.
@@ -35,6 +35,16 @@ class Accessibility final {
 
     // Has screen readers say a text, politely or at once.
     void announce(std::string_view text, bool interrupt);
+
+    // Holds the frame of the window of an output next to the window of the app while the output keeps its window, with the X11 window that shows it, or 0 where the system names none, such as a Wayland window, its size in pixels and the pixels in each of its points.
+    void followOutput(std::uint32_t output, unsigned long window, math::Vec2 pixels, float pixelDensity);
+    void releaseOutput(std::uint32_t output);
+
+    // Whether the elements of the app are wanted and the output has a window.
+    [[nodiscard]] bool isOutputWanted(std::uint32_t output) const noexcept;
+
+    // Takes the elements of the GUIs on an output, in the pixels of its window, and tells the assistive technologies what the update changed.
+    void updateOutput(std::uint32_t output, const std::shared_ptr<const AccessibilityElements>& source, const AccessibilityElements::Changes& changes);
 
     // Tells screen readers that the window gained or lost the focus of the desktop.
     void setActive(bool value);
@@ -76,7 +86,7 @@ class Accessibility final {
         std::uint64_t socket = 0;
     };
 
-    // An object of the app: its application root, its window or an element of the UI.
+    // An object of the app: its application root, the window of the app or of an output, or an element of the GUIs of one of them, where output 0 is the window of the app.
     struct Object {
         enum class Kind : std::uint8_t {
             None,
@@ -87,6 +97,18 @@ class Accessibility final {
 
         Kind kind = Kind::None;
         std::uint64_t id = 0;
+        std::uint32_t output = 0;
+    };
+
+    // The elements of a window as the last update gave them and as the assistive technologies last heard of them, which the events of the next update compare with, and for the window of an output its X11 window, its size in pixels and the pixels in each of its points.
+    struct Frame {
+        std::uint32_t output = 0;
+        unsigned long window = 0;
+        math::Vec2 pixels{};
+        float pixelDensity = 1.0F;
+        std::shared_ptr<const AccessibilityElements> elements;
+        ToldElements told;
+        std::uint64_t focused = 0;
     };
 
     static constexpr int kSessionBus = 2;
@@ -97,6 +119,7 @@ class Accessibility final {
     static constexpr const char* kRootPath = "/org/a11y/atspi/accessible/root";
     static constexpr const char* kWindowPath = "/org/a11y/atspi/accessible/window";
     static constexpr const char* kNullPath = "/org/a11y/atspi/null";
+    static constexpr std::string_view kOutputName = "output";
     static constexpr const char* kCachePath = "/org/a11y/atspi/cache";
     static constexpr const char* kCache = "org.a11y.atspi.Cache";
     static constexpr const char* kAccessible = "org.a11y.atspi.Accessible";
@@ -274,10 +297,8 @@ class Accessibility final {
     bool asked = false;
     bool active = false;
     int applicationId = 0;
-    std::shared_ptr<const AccessibilityElements> elements;
-    // The elements as the assistive technologies last heard of them, which the events of the next update compare with.
-    ToldElements told;
-    std::uint64_t focusedElement = 0;
+    Frame app;
+    std::vector<Frame> outputs;
     // The accessible trees of the native views, by the number of their view.
     std::unordered_map<std::uint64_t, Plug> plugs;
 
@@ -313,9 +334,16 @@ class Accessibility final {
     [[nodiscard]] void* readValue(const char* path, const char* interface, const char* property) const;
     [[nodiscard]] int writeValue(const char* path, const char* interface, const char* property, void* value);
 
+    void update(Frame& frame, const std::shared_ptr<const AccessibilityElements>& source, const AccessibilityElements::Changes& changes);
+    [[nodiscard]] const Frame* findFrame(std::uint32_t output) const noexcept;
+    [[nodiscard]] std::vector<Object> getWindows() const;
     [[nodiscard]] Object findObject(const char* path) const;
-    [[nodiscard]] std::optional<AccessibilityElement> findElement(std::uint64_t id) const;
-    [[nodiscard]] std::optional<math::Rect2D> getScreenBounds(std::uint64_t id) const;
+    [[nodiscard]] static std::optional<std::uint64_t> readId(std::string_view text) noexcept;
+    [[nodiscard]] std::optional<AccessibilityElement> findElement(const Object& object) const;
+    [[nodiscard]] std::optional<math::Rect2D> getScreenBounds(const Object& object) const;
+    [[nodiscard]] static math::Vec2 getFramebufferSize(const Frame& frame) noexcept;
+    [[nodiscard]] static float getScale(const Frame& frame) noexcept;
+    [[nodiscard]] static math::Vec2 getOrigin(const Frame& frame);
     [[nodiscard]] std::string getPath(const Object& object) const;
     [[nodiscard]] void* newReference(const Object& object) const;
     [[nodiscard]] Object getParent(const Object& object) const;
@@ -350,10 +378,10 @@ class Accessibility final {
     [[nodiscard]] void* newEmptyList(const char* type) const;
 
     void emit(const Object& object, const char* interface, const char* signal, const char* detail, int first, int second, void* data);
-    void announceChild(const ToldElements::ChildChange& change);
-    void announceProperties(const AccessibilityElement& before, const AccessibilityElement& after);
+    void announceChild(const Frame& frame, const ToldElements::ChildChange& change);
+    void announceProperties(const Frame& frame, const AccessibilityElement& before, const AccessibilityElement& after);
     void announceText(const Object& object, const AccessibilityElement& before, const AccessibilityElement& after);
-    void announceFocus(std::uint64_t focusedBefore);
+    void announceFocus(const Frame& frame, std::uint64_t focusedBefore);
 };
 
 } // namespace haylen::platform::linux
