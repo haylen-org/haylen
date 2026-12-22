@@ -5,6 +5,7 @@
 #include <condition_variable>
 #include <format>
 #include <fstream>
+#include <functional>
 #include <limits>
 #include <mutex>
 #include <optional>
@@ -38,6 +39,19 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
         bool stalled = false;
     };
 
+    // A callback of `whenReady` and the bytes it waits for.
+    struct Waiter {
+        std::uint64_t offset = 0;
+        std::chrono::steady_clock::time_point deadline;
+        std::function<void(std::optional<std::string>)> done;
+        core::Lifetime owner;
+    };
+
+    struct Answer {
+        std::function<void(std::optional<std::string>)> done;
+        std::optional<std::string> failure;
+    };
+
     static constexpr std::uint64_t kFree = std::numeric_limits<std::uint64_t>::max();
     static constexpr std::uint64_t kUnknownSize = std::numeric_limits<std::uint64_t>::max();
     static constexpr std::chrono::milliseconds kFirstPause{250};
@@ -46,7 +60,7 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
     // A source that reads forward keeps one connection for as long as it sends, so no request has a deadline of its own: a ranged request that sends nothing for the timeout of the options stops and is asked for again, and a read that waits has the timeout as its deadline.
     static constexpr std::chrono::hours kStreamDeadline{24 * 365};
 
-    State(core::JobSystem& owningJobs, HttpClient& httpClient, core::Lifetime lifetime, std::string url, const Options& wanted, std::filesystem::path cache) : jobs(owningJobs), client(httpClient), owner(std::move(lifetime)), address(std::move(url)), options(wanted), path(std::move(cache)), writes(owningJobs, core::JobSystem::Pool::Io), slotCount(wanted.cacheBytes / kBlockBytes), slotBlocks(slotCount, kFree), slotUses(slotCount, 0) {}
+    State(core::JobSystem& owningJobs, HttpClient& httpClient, core::Lifetime lifetime, bool canWait, std::string url, const Options& wanted, std::filesystem::path cache) : jobs(owningJobs), client(httpClient), owner(std::move(lifetime)), waits(canWait), address(std::move(url)), options(wanted), path(std::move(cache)), writes(owningJobs, core::JobSystem::Pool::Io), slotCount(wanted.cacheBytes / kBlockBytes), slotBlocks(slotCount, kFree), slotUses(slotCount, 0) {}
 
     void openCache() {
         std::filesystem::create_directories(path.parent_path());
@@ -56,9 +70,9 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
         }
     }
 
-    // Asks for the start of the file, whose answer tells how the server serves it, and waits for that answer.
-    void connect() {
-        std::unique_lock lock(mutex);
+    // Asks for the start of the file, whose answer tells how the server serves it.
+    void start() {
+        const std::scoped_lock lock(mutex);
         const auto probe = std::make_shared<Fetch>();
         probe->probe = true;
         probe->endBlock = options.readAheadBytes / kBlockBytes;
@@ -68,6 +82,13 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
 
         fetches.push_back(probe);
         post(probe, 0, options.readAheadBytes - 1);
+    }
+
+    void awaitAnswer() {
+        std::unique_lock lock(mutex);
+        if (!waits && !answered && !failure) {
+            throw Waiting(std::format("The server of \"{}\" has not answered yet, and this platform reads files of the network only once their bytes arrived.", address), 0);
+        }
 
         const auto deadline = std::chrono::steady_clock::now() + options.timeout;
         if (!changed.wait_until(lock, deadline, [this] { return answered || failure.has_value(); })) {
@@ -497,6 +518,10 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
                 throw std::runtime_error(std::format("The file \"{}\" reads only forward, and its bytes at the offset {} already left its cache.", address, at));
             }
 
+            if (!waits) {
+                throw Waiting(std::format("The bytes of \"{}\" at the offset {} have not arrived yet, and this platform reads files of the network only once their bytes arrived.", address, at), at);
+            }
+
             const auto now = std::chrono::steady_clock::now();
             if (now >= deadline) {
                 throw std::runtime_error(std::format("The file \"{}\" sent no bytes for {} seconds. {}", address, getTimeoutSeconds(), lastFailure));
@@ -524,12 +549,56 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
 
     [[nodiscard]] bool isWaiting(std::uint64_t offset) {
         const std::scoped_lock lock(mutex);
+        return isMissing(offset);
+    }
+
+    // Asks for the bytes after the offset that a reader takes next and tells whether some have not arrived, under the mutex.
+    [[nodiscard]] bool isMissing(std::uint64_t offset) {
         if (failure || offset >= size) {
             return false;
         }
 
         request(offset);
         return !isThere(offset, std::min(size, offset + kReadyBytes));
+    }
+
+    void addWaiter(std::uint64_t offset, std::function<void(std::optional<std::string>)> done, core::Lifetime waiterOwner) {
+        const std::scoped_lock lock(mutex);
+        waiters.push_back({.offset = offset, .deadline = std::chrono::steady_clock::now() + options.timeout, .done = std::move(done), .owner = std::move(waiterOwner)});
+    }
+
+    // Hands the waiters whose bytes arrived, whose file failed or whose time ran out their answers outside the mutex, since an answer may read the file again.
+    void serve() {
+        {
+            const std::scoped_lock lock(mutex);
+            const auto now = std::chrono::steady_clock::now();
+            for (auto waiter = waiters.begin(); waiter != waiters.end();) {
+                if (waiter->owner.isEnded()) {
+                    waiter = waiters.erase(waiter);
+                    continue;
+                }
+
+                std::optional<std::string> answer;
+                const bool missing = isMissing(waiter->offset);
+                if (failure) {
+                    answer = *failure;
+                } else if (missing && now < waiter->deadline) {
+                    ++waiter;
+                    continue;
+                } else if (missing) {
+                    answer = std::format("The file \"{}\" sent no bytes for {} seconds. {}", address, getTimeoutSeconds(), lastFailure);
+                }
+
+                answers.push_back({.done = std::move(waiter->done), .failure = std::move(answer)});
+                waiter = waiters.erase(waiter);
+            }
+        }
+
+        for (Answer& answer : answers) {
+            answer.done(std::move(answer.failure));
+        }
+
+        answers.clear();
     }
 
     void fail(std::string reason) {
@@ -578,6 +647,7 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
     core::JobSystem& jobs;
     HttpClient& client;
     core::Lifetime owner;
+    bool waits;
     std::string address;
     Options options;
     std::filesystem::path path;
@@ -603,6 +673,10 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
     std::unordered_map<std::uint64_t, std::shared_ptr<const std::vector<std::uint8_t>>> pending;
     std::unordered_set<std::uint64_t> requested;
     std::vector<std::shared_ptr<Fetch>> fetches;
+    std::vector<Waiter> waiters;
+
+    // The answers of one `serve`, which only the frame thread touches.
+    std::vector<Answer> answers;
 
     // Guards the file of the cache, which a reader takes while it holds the mutex above and a write takes alone.
     std::mutex fileMutex;
@@ -622,13 +696,29 @@ RemoteFile::~RemoteFile() {
 
 std::shared_ptr<RemoteFile> RemoteFile::make(const RemoteFiles& files, std::string address, const Options& options, std::filesystem::path cache) {
     const RemoteFiles::Setup& setup = files.setup;
-    auto state = std::make_shared<State>(setup.jobs, setup.client, setup.owner, std::move(address), options, std::move(cache));
+    auto state = std::make_shared<State>(setup.jobs, setup.client, setup.owner, setup.waits, std::move(address), options, std::move(cache));
     state->openCache();
     return std::shared_ptr<RemoteFile>(new RemoteFile(std::move(state)));
 }
 
-void RemoteFile::connect() {
-    state->connect();
+void RemoteFile::start() {
+    state->start();
+}
+
+void RemoteFile::awaitAnswer() {
+    state->awaitAnswer();
+}
+
+void RemoteFile::whenReady(std::uint64_t offset, std::function<void(std::optional<std::string>)> done, core::Lifetime owner) {
+    state->addWaiter(offset, std::move(done), std::move(owner));
+}
+
+void RemoteFile::serve() {
+    state->serve();
+}
+
+core::JobSystem& RemoteFile::getJobs() const noexcept {
+    return state->jobs;
 }
 
 std::uint64_t RemoteFile::getSize() const noexcept {
@@ -637,7 +727,7 @@ std::uint64_t RemoteFile::getSize() const noexcept {
 }
 
 std::size_t RemoteFile::read(std::uint64_t offset, std::span<std::uint8_t> target) {
-    if (state->jobs.isFrameThread()) {
+    if (state->waits && state->jobs.isFrameThread()) {
         throw std::runtime_error(std::format("The file \"{}\" comes from the network, so the frame thread never reads it. Load it with an asynchronous function, such as \"assets.loadAsync\".", state->address));
     }
 

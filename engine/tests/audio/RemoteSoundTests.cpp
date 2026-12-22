@@ -2,11 +2,15 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
+#include <functional>
 #include <memory>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -15,6 +19,7 @@
 #include "haylen/audio/Decoder.hpp"
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/audio/Sound.hpp"
+#include "haylen/core/JobSystem.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/ScopedConnection.hpp"
 #include "haylen/net/HttpClient.hpp"
@@ -46,6 +51,42 @@ class RemoteSoundTest : public MixerFixture {
         return test::OffFrame::run(jobs, [this, name] { return Sound::stream(getDecoders(), files->open(server.getUrl() + name, kOptions)); });
     }
 
+    // Opens the sound as a page does, whose reads never wait, so the opening runs again whenever it reached bytes that had not arrived.
+    [[nodiscard]] Sound streamOnPage(const std::string& name) {
+        const std::shared_ptr<net::RemoteFile> file = pageFiles->start(server.getUrl() + name, kOptions);
+        std::optional<core::JobSystem::Result<Sound>> result;
+        // clang-format off
+        net::RemoteFile::run<Sound>(file, [file] {
+            return Sound::stream(getDecoders(), file);
+        }, [&result](core::JobSystem::Result<Sound> value) {
+            result = std::move(value);
+        }, owner.getLifetime());
+        // clang-format on
+
+        EXPECT_TRUE(pumpPage([&result] { return result.has_value(); }));
+        if (!result || !result->isOk()) {
+            throw std::runtime_error(result ? result->error : "The sound did not open in time.");
+        }
+
+        return *result->value;
+    }
+
+    // Runs the frames of a page until the condition holds or a deadline passed.
+    bool pumpPage(const std::function<bool()>& condition) {
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
+        while (!condition()) {
+            if (std::chrono::steady_clock::now() > deadline) {
+                return false;
+            }
+
+            jobs.getScheduler().poll();
+            pageFiles->update();
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+
+        return true;
+    }
+
     [[nodiscard]] static bool isContinuous(std::span<const std::uint64_t> positions) {
         for (std::size_t index = 1; index < positions.size(); ++index) {
             if (positions[index] != positions[index - 1] + 1) {
@@ -63,6 +104,7 @@ class RemoteSoundTest : public MixerFixture {
     net::HttpClient client{jobs};
     core::LifetimeSource owner;
     std::shared_ptr<net::RemoteFiles> files = std::make_shared<net::RemoteFiles>(net::RemoteFiles::Setup{.jobs = jobs, .client = client, .owner = owner.getLifetime(), .folder = caches.getPath(), .refusal = {}});
+    std::shared_ptr<net::RemoteFiles> pageFiles = std::make_shared<net::RemoteFiles>(net::RemoteFiles::Setup{.jobs = jobs, .client = client, .owner = owner.getLifetime(), .folder = caches.getPath(), .refusal = {}, .waits = false});
 };
 
 // Every format of the engine decodes from the network to the same frames as from the file.
@@ -126,6 +168,46 @@ TEST_F(RemoteSoundTest, SeeksInsideAndOutsideTheCache) {
     const auto start = std::ranges::find(back, std::uint64_t{kRate} / 10);
     ASSERT_NE(start, back.end());
     EXPECT_TRUE(isContinuous({start, back.end()}));
+}
+
+// A page reads no byte before it arrived, so its voices buffer while the bytes travel and seek without waiting.
+TEST_F(RemoteSoundTest, PlaysAndSeeksWhereReadsCannotWait) {
+    serve("music/positions.wav", makePositions(kFrames));
+    server.setDelay(100);
+    const Sound sound = streamOnPage("music/positions.wav");
+    const Mixer::VoiceId voice = mixer.play(sound);
+    const std::vector<std::uint64_t> positions = listen(voice, kRate);
+    ASSERT_EQ(positions.size(), kRate);
+    EXPECT_EQ(positions.front(), 0U);
+    EXPECT_TRUE(isContinuous(positions));
+
+    mixer.setCursor(voice, 3.0F);
+    const std::vector<std::uint64_t> later = listen(voice, kRate / 4 + 2048);
+    const auto first = std::ranges::find(later, std::uint64_t{3} * kRate);
+    ASSERT_NE(first, later.end());
+    EXPECT_TRUE(isContinuous({first, later.end()}));
+    EXPECT_TRUE(jobErrors.empty());
+}
+
+// The decoder of Ogg Vorbis reads pages of the file to find a frame, so a seek to bytes that have not arrived opens the stream again once they arrived.
+TEST_F(RemoteSoundTest, SeeksACompressedSoundToBytesThatHaveNotArrived) {
+    serve("notes.ogg", test::AudioFiles::read("notes.ogg"));
+    server.setDelay(100);
+    const Sound sound = streamOnPage("notes.ogg");
+    const Mixer::VoiceId voice = mixer.play(sound);
+    const float length = static_cast<float>(sound.getFrameCount()) / static_cast<float>(sound.getSampleRate());
+    mixer.setCursor(voice, length * 0.8F);
+
+    std::vector<float> block(kListenBlock * 2);
+    // clang-format off
+    EXPECT_TRUE(pumpPage([this, voice, &block] {
+        mixer.update(0.0F);
+        mixer.render(block);
+        return mixer.isActive(voice) && std::ranges::any_of(block, [](float sample) { return std::abs(sample) > 0.01F; });
+    }));
+    // clang-format on
+    EXPECT_TRUE(mixer.isActive(voice));
+    EXPECT_TRUE(jobErrors.empty());
 }
 
 TEST_F(RemoteSoundTest, PlaysTheWholeFileOfAServerThatRefusesRanges) {

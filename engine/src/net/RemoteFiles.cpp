@@ -33,7 +33,7 @@ void RemoteFiles::requireOptions(const RemoteFile::Options& options) {
 }
 
 // The cache of every file is a temporary file of the storage of the app, which the storage removes when it opens after a crash.
-std::shared_ptr<RemoteFile> RemoteFiles::open(const std::string& address, const RemoteFile::Options& options) {
+std::shared_ptr<RemoteFile> RemoteFiles::start(const std::string& address, const RemoteFile::Options& options) {
     if (!isRemote(address)) {
         throw std::invalid_argument(std::format("The address \"{}\" is no \"http\" or \"https\" address.", address));
     }
@@ -41,10 +41,6 @@ std::shared_ptr<RemoteFile> RemoteFiles::open(const std::string& address, const 
     requireOptions(options);
     if (!setup.refusal.empty()) {
         throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, setup.refusal);
-    }
-
-    if (setup.jobs.isFrameThread()) {
-        throw std::runtime_error(std::format("The file \"{}\" comes from the network, so the frame thread never opens it. Open it with an asynchronous function, such as \"assets.loadAsync\".", address));
     }
 
     std::uint64_t number = 0;
@@ -69,8 +65,39 @@ std::shared_ptr<RemoteFile> RemoteFiles::open(const std::string& address, const 
         }
     }
 
-    file->connect();
+    file->start();
     return file;
+}
+
+std::shared_ptr<RemoteFile> RemoteFiles::open(const std::string& address, const RemoteFile::Options& options) {
+    if (!setup.waits) {
+        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::format("The file \"{}\" comes from the network, and this platform cannot wait for its bytes while it loads, so it plays only as a remote sound of \"audio.openStreamAsync\". Download other files with the module \"http\".", address));
+    }
+
+    if (setup.jobs.isFrameThread()) {
+        throw std::runtime_error(std::format("The file \"{}\" comes from the network, so the frame thread never opens it. Open it with an asynchronous function, such as \"assets.loadAsync\".", address));
+    }
+
+    std::shared_ptr<RemoteFile> file = start(address, options);
+    file->awaitAnswer();
+    return file;
+}
+
+void RemoteFiles::update() {
+    {
+        const std::scoped_lock lock(mutex);
+        for (const std::weak_ptr<RemoteFile>& weak : files) {
+            if (std::shared_ptr<RemoteFile> file = weak.lock()) {
+                serving.push_back(std::move(file));
+            }
+        }
+    }
+
+    for (const std::shared_ptr<RemoteFile>& file : serving) {
+        file->serve();
+    }
+
+    serving.clear();
 }
 
 void RemoteFiles::close(const std::string& reason) {

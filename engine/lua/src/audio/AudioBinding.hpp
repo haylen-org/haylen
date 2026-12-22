@@ -79,8 +79,8 @@ class AudioBinding final {
     static int newSound(lua_State* L);
     static int openStreamAsync(lua_State* L);
 
-    // Opens the sound of an address on the I/O pool with the options that the app gave, turning the seconds of the read-ahead into bytes of a file of ranges by its bitrate.
-    [[nodiscard]] static haylen::audio::Sound openRemote(const std::shared_ptr<haylen::net::RemoteFiles>& files, const haylen::audio::Decoders& decoders, const std::string& address, const haylen::net::RemoteFile::Options& options, double readAhead);
+    // Opens the sound of a file of the network on the I/O pool once its server answered, turning the seconds of the read-ahead into bytes of a file of ranges by its bitrate.
+    [[nodiscard]] static haylen::audio::Sound openRemote(const std::shared_ptr<haylen::net::RemoteFiles>& files, const std::shared_ptr<haylen::net::RemoteFile>& file, const haylen::audio::Decoders& decoders, const haylen::net::RemoteFile::Options& options, double readAhead);
 
     // Reads samples of a type from the bytes of a Lua string, which may lie anywhere in memory.
     template <typename Sample> [[nodiscard]] static std::vector<Sample> readSamples(std::string_view bytes);

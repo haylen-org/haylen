@@ -5,25 +5,27 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
+#include <utility>
 
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Lifetime.hpp"
 #include "haylen/io/PackageReader.hpp"
 
 namespace haylen::net {
 
 class RemoteFiles;
 
-// A file of the network that its readers read in ranges through HTTP, which `RemoteFiles` opens. It keeps the bytes it brought in a file of a bounded size on the disk of the app, so a file of any size streams in bounded memory and storage, and the cache goes with it. A server that answers ranges serves every offset: a read brings its bytes and the read-ahead after them and evicts the bytes read longest ago, and a fetch that fails is tried again with a growing pause while a reader waits for it. A server that refuses ranges sends the whole file from its start, which must fit the cache, and a source without a size, such as a radio station, reads only forward, its oldest bytes giving their place to new ones once a reader passed them. A read waits for its bytes up to the timeout of the options and throws `std::runtime_error` past it, a read on the frame thread throws at once, and `isWaiting` lets a reader that must never wait, such as the decoder of a voice, read only once the bytes are there. Every thread may read at once.
+// A file of the network that its readers read in ranges through HTTP, which `RemoteFiles` opens. It keeps the bytes it brought in a file of a bounded size in the storage of the app, so a file of any size streams in bounded memory and storage, and the cache goes with it. A server that answers ranges serves every offset: a read brings its bytes and the read-ahead after them and evicts the bytes read longest ago, and a fetch that fails is tried again with a growing pause while a reader waits for it. A server that refuses ranges sends the whole file from its start, which must fit the cache, and a source without a size, such as a radio station, reads only forward, its oldest bytes giving their place to new ones once a reader passed them. Where the platform has threads besides the frame thread, a read waits for its bytes up to the timeout of the options and throws `std::runtime_error` past it, and a read on the frame thread throws at once. Where it has none, such as on a page, nothing waits: a read whose bytes have not arrived throws `Waiting`, and `run` repeats the work that read once they arrived. In both, `isWaiting` lets a reader that must never wait, such as the decoder of a voice, read only once the bytes are there. Every thread may read at once.
 class RemoteFile final : public io::PackageReader {
   public:
     // The bytes of one block of the cache, the unit that the cache keeps and evicts.
     static constexpr std::uint64_t kBlockBytes = std::uint64_t{64} * 1024;
-
-    // The bytes after an offset that must be there before `isWaiting` answers false, as many as a decoder reads at once.
-    static constexpr std::uint64_t kReadyBytes = std::uint64_t{64} * 1024;
 
     // The bytes that the cache holds, the bytes that a read brings after its own, and how long a read waits for bytes that do not arrive. The cache holds at least twice the read-ahead and a block more, and the read-ahead at least `kReadyBytes`.
     struct Options {
@@ -58,17 +60,68 @@ class RemoteFile final : public io::PackageReader {
     // Fails every read that waits and every later one with the sentence, such as when the app stops.
     void close(const std::string& reason);
 
+    // Waits for the answer of the server to the request for the start of the file, which tells its kind and its size, up to the timeout, and throws its failure. Where reads cannot wait, it throws `Waiting` at the offset 0 until the answer arrived.
+    void awaitAnswer();
+
+    // Calls `done` on the frame thread once the bytes after the offset that `isWaiting` asks for arrived, with the failure of the file instead when it failed or nothing arrived for the timeout, unless the owner ended first. The calls come in the frame after the bytes, from `RemoteFiles::update`.
+    void whenReady(std::uint64_t offset, std::function<void(std::optional<std::string>)> done, core::Lifetime owner);
+
+    // Runs work that reads the file on the I/O pool and hands its value to `done` on the frame thread, unless the owner ended first. Where reads cannot wait, the work stops with `Waiting` and runs again once the bytes that it stopped at arrived, so it must be work that runs again from its start, such as reading the header of a sound.
+    template <typename T> static void run(std::shared_ptr<RemoteFile> file, std::function<T()> work, std::function<void(core::JobSystem::Result<T>)> done, core::Lifetime owner) {
+        core::JobSystem& jobs = file->getJobs();
+
+        // clang-format off
+        jobs.run([work]() -> Step<T> {
+            try {
+                return Step<T>{.value = work(), .waitAt = std::nullopt};
+            } catch (const Waiting& waiting) {
+                return Step<T>{.value = std::nullopt, .waitAt = waiting.getOffset()};
+            }
+        }, [file, work, done, owner](core::JobSystem::Result<Step<T>> step) {
+            if (!step.isOk()) {
+                done({.value = std::nullopt, .error = std::move(step.error)});
+                return;
+            }
+
+            if (step.value->value) {
+                done({.value = std::move(step.value->value), .error = {}});
+                return;
+            }
+
+            file->whenReady(*step.value->waitAt, [file, work, done, owner](std::optional<std::string> failure) {
+                if (failure) {
+                    done({.value = std::nullopt, .error = std::move(*failure)});
+                    return;
+                }
+
+                run<T>(file, work, done, owner);
+            }, owner);
+        }, {.owner = owner, .pool = core::JobSystem::Pool::Io});
+        // clang-format on
+    }
+
   private:
     friend class RemoteFiles;
     struct State;
 
+    // What one run of the work of `run` gave: its value, or the offset whose bytes it waits for.
+    template <typename T> struct Step {
+        std::optional<T> value;
+        std::optional<std::uint64_t> waitAt;
+    };
+
     explicit RemoteFile(std::shared_ptr<State> value) noexcept;
 
-    // Makes the file and its cache, which `connect` then opens with a request for the start of the file.
+    // Makes the file and its cache, which `start` then opens with a request for the start of the file.
     [[nodiscard]] static std::shared_ptr<RemoteFile> make(const RemoteFiles& files, std::string address, const Options& options, std::filesystem::path cache);
 
-    // Asks the server for the start of the file and waits for its answer up to the timeout, and throws its failure.
-    void connect();
+    // Asks the server for the start of the file, whose answer `awaitAnswer` waits for.
+    void start();
+
+    // Calls the callbacks of `whenReady` whose bytes arrived, whose file failed or whose time ran out, on the frame thread.
+    void serve();
+
+    [[nodiscard]] core::JobSystem& getJobs() const noexcept;
 
     std::shared_ptr<State> state;
 };

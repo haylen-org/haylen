@@ -268,6 +268,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/audio/HrtfSet.cpp
   src/audio/LentEffect.cpp
   src/audio/LentSound.cpp
+  src/audio/LiveSourceStream.cpp
   src/audio/LiveStream.cpp
   src/audio/SoundObject.cpp
   src/audio/LentSoundStream.cpp

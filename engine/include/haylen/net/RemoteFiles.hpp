@@ -19,26 +19,33 @@ namespace haylen::net {
 
 class HttpClient;
 
-// Opens files of the network by their `http` and `https` addresses as `RemoteFile` readers, whose requests go to one HTTP client on the frame thread while its owner lasts and whose caches live in one folder. The `RemoteFilesPlugin` keeps the files of the app, which it serves as the file systems of the schemes `http` and `https`. A platform without threads besides the frame thread, such as the page of a browser, cannot wait for the network while a decoder reads, so its files refuse to open with the reason, and the app plays such sources through the media player of the platform.
+// Opens files of the network by their `http` and `https` addresses as `RemoteFile` readers, whose requests go to one HTTP client on the frame thread while its owner lasts and whose caches live in one folder. The `RemoteFilesPlugin` keeps the files of the app, which it serves as the file systems of the schemes `http` and `https`. Where the platform has no threads besides the frame thread, such as on a page, no read waits for its bytes, so files open only through `start` and work that reads them runs through `RemoteFile::run`.
 class RemoteFiles final {
   public:
-    // The jobs and the client of the requests, the owner whose end drops every request that waits to start, the folder of the caches and the reason why the platform cannot open files of the network, empty where it can.
+    // The jobs and the client of the requests, the owner whose end drops every request that waits to start, the folder of the caches, the reason why the app cannot open files of the network, empty where it can, and whether a read may wait for its bytes, which only a platform with threads besides the frame thread allows.
     struct Setup {
         core::JobSystem& jobs;
         HttpClient& client;
         core::Lifetime owner;
         std::filesystem::path folder;
         std::string refusal;
+        bool waits = true;
     };
 
-    // The thread that made the job system is the frame thread, whose opens and reads would stall the frames, so they throw.
+    // The thread that made the job system is the frame thread, whose opens and reads would stall the frames, so they throw where reads wait.
     explicit RemoteFiles(Setup value);
 
     RemoteFiles(const RemoteFiles&) = delete;
     RemoteFiles& operator=(const RemoteFiles&) = delete;
 
-    // Asks the server for the start of the file and opens it once the answer arrives, which takes up to the timeout of the options, so it runs off the frame thread, such as on the I/O pool. Throws `std::invalid_argument` for an address that is not `http` or `https` and for options out of their bounds, `core::ContractError` with `unsupported` on a platform that refuses files of the network, and `std::runtime_error` on the frame thread, after `close`, for a server that answers with an error, a whole file larger than the cache or no answer in time.
+    // Makes the file and asks the server for its start without waiting for the answer, from any thread. Throws `std::invalid_argument` for an address that is not `http` or `https` and for options out of their bounds, `core::ContractError` with `unsupported` where the app cannot open files of the network, and `std::runtime_error` after `close` and for a cache that the storage cannot hold.
+    [[nodiscard]] std::shared_ptr<RemoteFile> start(const std::string& address, const RemoteFile::Options& options);
+
+    // Starts the file and waits for the answer of the server, which takes up to the timeout of the options, so it runs off the frame thread, such as on the I/O pool. Throws what `start` and `RemoteFile::awaitAnswer` throw, `std::runtime_error` on the frame thread, and `core::ContractError` with `unsupported` where reads cannot wait.
     [[nodiscard]] std::shared_ptr<RemoteFile> open(const std::string& address, const RemoteFile::Options& options);
+
+    // Answers the callbacks of `RemoteFile::whenReady` of every file, once in each frame on the frame thread.
+    void update();
 
     // Fails every file that it opened and every later open with the sentence, which the plugin does when the app stops.
     void close(const std::string& reason);
@@ -61,6 +68,9 @@ class RemoteFiles final {
     std::string closedReason;
     std::uint64_t opened = 0;
     std::vector<std::weak_ptr<RemoteFile>> files;
+
+    // The files that one `update` serves, which only the frame thread touches.
+    std::vector<std::shared_ptr<RemoteFile>> serving;
 };
 
 } // namespace haylen::net

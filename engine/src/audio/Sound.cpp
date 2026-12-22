@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+#include "audio/LiveSourceStream.hpp"
 #include "audio/SamplesStream.hpp"
 #include "audio/SoundData.hpp"
 #include "haylen/audio/Decoder.hpp"
@@ -110,15 +111,17 @@ Sound Sound::live(const Decoders& decoders, std::shared_ptr<io::PackageReader> f
 
     std::shared_ptr<const Decoder> decoder = decoders.find(*first);
     std::unique_ptr<Decoder::Stream> header = decoder->open(std::move(first));
+    const std::uint32_t channels = header->getChannels();
+    const std::uint32_t sampleRate = header->getSampleRate();
 
     // clang-format off
-    return makeStreamed(std::move(header), [decoder = std::move(decoder), openReader = std::move(openReader)] {
+    return makeStreamed(std::move(header), [decoder = std::move(decoder), openReader = std::move(openReader), channels, sampleRate]() -> std::unique_ptr<Decoder::Stream> {
         std::shared_ptr<io::PackageReader> reader = openReader();
         if (!reader) {
             throw std::runtime_error("The function that opens the readers of a live sound opened none for a voice.");
         }
 
-        return decoder->open(std::move(reader));
+        return std::make_unique<LiveSourceStream>(decoder, std::move(reader), channels, sampleRate);
     }, false);
     // clang-format on
 }

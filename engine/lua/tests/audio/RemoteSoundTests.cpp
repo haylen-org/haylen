@@ -69,6 +69,7 @@ TEST_F(RemoteSoundTest, RefusesOptionsOutOfTheirBounds) {
     EXPECT_NE(fixture.lua("audio.openStreamAsync(address, {readAhead = 0})").find("The \"readAhead\" of a remote sound must be a finite number of seconds above 0."), std::string::npos);
     EXPECT_NE(fixture.lua("audio.openStreamAsync(address, {timeout = -1})").find("The \"timeout\" of a remote sound must be a number of seconds above 0 and up to a day."), std::string::npos);
     EXPECT_NE(fixture.lua("audio.openStreamAsync(address, {size = 2})").find("Unknown option \"size\"."), std::string::npos);
+    EXPECT_NE(fixture.lua("audio.openStreamAsync('ftp://example.com/song.ogg')").find("The address \"ftp://example.com/song.ogg\" is no \"http\" or \"https\" address."), std::string::npos);
 }
 
 } // namespace haylen::lua::audio

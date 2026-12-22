@@ -5,6 +5,7 @@
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Stages.hpp"
 #include "haylen/io/FileSystemsClient.hpp"
 #include "haylen/net/HttpClient.hpp"
 #include "haylen/platform/NetworkClient.hpp"
@@ -24,24 +25,23 @@ void RemoteFilesPlugin::define(core::PluginDefinition& definition) {
     definition.provide(*this);
     definition.require(io::FileSystemsClient::kName, fileSystemsObject);
     definition.require(platform::NetworkClient::kName, networkObject, core::PluginDefinition::Need::Optional);
+    definition.hook<&RemoteFilesPlugin::update>(core::Stages::kPlatform);
 }
 
-// A platform whose app runs on one thread cannot wait for the network while a decoder reads, and a storage that refuses the app has no room for the caches, so the files refuse to open there with the reason.
+// A storage that refuses the app has no room for the caches, so the files refuse to open there with the reason. A platform without threads besides the frame thread, such as a page, reads the files only once their bytes arrived.
 void RemoteFilesPlugin::start(core::Engine& engine) {
     const platform::NetworkClient network(networkObject);
     client = std::make_unique<HttpClient>(engine.getJobs(), network.isPresent() ? std::string(network.getRequirement()) : std::string());
     storage::UserStorage& storage = engine.getStorage();
-    std::string refusal;
-    if (!port::Contract::hasThreads()) {
-        refusal = "This platform runs the app on one thread, which cannot wait for the network while a decoder reads, so files of the network do not open. Play audio of the network through the media player of the platform, which a plugin brings.";
-    } else if (!storage.isAvailable()) {
-        refusal = "The storage of the app is unavailable, so files of the network have no room for their caches.";
-    }
-
-    files = std::make_shared<RemoteFiles>(RemoteFiles::Setup{.jobs = engine.getJobs(), .client = *client, .owner = getLifetime(), .folder = refusal.empty() ? storage.getRoot() : std::filesystem::path(), .refusal = refusal});
+    const std::string refusal = storage.isAvailable() ? std::string() : std::string("The storage of the app is unavailable, so files of the network have no room for their caches.");
+    files = std::make_shared<RemoteFiles>(RemoteFiles::Setup{.jobs = engine.getJobs(), .client = *client, .owner = getLifetime(), .folder = refusal.empty() ? storage.getRoot() : std::filesystem::path(), .refusal = refusal, .waits = port::Contract::hasThreads()});
     const io::FileSystemsClient fileSystems(fileSystemsObject);
     httpFiles = fileSystems.add("http", RemoteFileSystem::lend(files), 0);
     httpsFiles = fileSystems.add("https", RemoteFileSystem::lend(files), 0);
+}
+
+void RemoteFilesPlugin::update(core::Engine&, const core::Plugin::StageContext&) {
+    files->update();
 }
 
 void RemoteFilesPlugin::stop(core::Engine&) {

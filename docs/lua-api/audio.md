@@ -130,7 +130,7 @@ Returns a promise of a streamed [`Sound`](#sound) that plays a file of a server,
 | `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
 | `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
-The sound of a server that answers ranges seeks anywhere, and the sound of a server that sends the whole file seeks inside its cache. A live source, whose answer tells no length, gives a sound whose `seekable` is `false`, whose voices play forward only. The promise rejects with the message of the server, such as a status of `404`, with the code `unsupported` on the web and in an app without the plugin `haylen.net.remote-files`, and with a message that says what to raise when the read-ahead takes more than half of the cache.
+The sound of a server that answers ranges seeks anywhere, and the sound of a server that sends the whole file seeks inside its cache. A live source, whose answer tells no length, gives a sound whose `seekable` is `false`, whose voices play forward only. The promise rejects with the message of the server, such as a status of `404`, with the code `unsupported` in an app without the plugin `haylen.net.remote-files`, and with a message that says what to raise when the read-ahead takes more than half of the cache.
 
 ```lua
 local async = require('async')
@@ -2058,7 +2058,7 @@ end)
 | `The "timeout" of a remote sound must be a number of seconds above 0 and up to a day.` | The function `audio.openStreamAsync` got a `timeout` out of range. |
 | `The cache of a file of the network must hold twice its read-ahead of <n> bytes and a block more, so it needs at least <m> bytes.` | The function `audio.openStreamAsync` got a `cacheSize` too small for the smallest read-ahead. |
 | `The read-ahead of <s> seconds of "<address>" takes <n> bytes, more than half of its cache of <c> bytes. Raise "cacheSize" or lower "readAhead".` | The promise of `audio.openStreamAsync` rejects with it once the bitrate of the file is known. |
-| `The address "<address>" is no "http" or "https" address.` | The function `audio.openStreamAsync` got another address. The promise rejects with it. |
+| `The address "<address>" is no "http" or "https" address.` | The function `audio.openStreamAsync` got another address. The call raises it. |
 | `The voice of a live audio stream has no cursor to move.` | The property `cursor` of the voice of an audio stream was set. |
 | `The "steal" of a sound limit must be "oldest", "quietest" or "none".` | The function `audio.setLimit` got another `steal`. |
 | `The cooldown of a sound must be a finite number of seconds from 0.` | The function `audio.setLimit` got a negative cooldown, or one that is not finite. |

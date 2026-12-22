@@ -6,14 +6,17 @@
 #include <functional>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <thread>
 #include <utility>
 #include <vector>
 
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/io/PackageReader.hpp"
 #include "haylen/net/HttpClient.hpp"
 #include "haylen/net/RemoteFile.hpp"
 #include "haylen/net/RemoteFiles.hpp"
@@ -106,6 +109,9 @@ class RemoteFileTest : public ::testing::Test {
     HttpClient client{jobs};
     core::LifetimeSource owner;
     std::shared_ptr<RemoteFiles> files = std::make_shared<RemoteFiles>(RemoteFiles::Setup{.jobs = jobs, .client = client, .owner = owner.getLifetime(), .folder = caches.getPath(), .refusal = {}});
+
+    // The files of a platform whose reads cannot wait, such as a page, whose callbacks the test answers by pumping.
+    std::shared_ptr<RemoteFiles> pageFiles = std::make_shared<RemoteFiles>(RemoteFiles::Setup{.jobs = jobs, .client = client, .owner = owner.getLifetime(), .folder = caches.getPath(), .refusal = {}, .waits = false});
 };
 
 TEST_F(RemoteFileTest, ReadsAFileOfRangesWholeWithinItsCache) {
@@ -191,6 +197,45 @@ TEST_F(RemoteFileTest, RefusesAReadOnTheFrameThread) {
     std::vector<std::uint8_t> piece(10);
     EXPECT_THROW(static_cast<void>(remote->read(0, piece)), std::runtime_error);
     EXPECT_THROW(static_cast<void>(files->open(url(), kSmallCache)), std::runtime_error);
+}
+
+// Where reads cannot wait, a read of bytes that have not arrived throws at once, and the work runs again once they arrived.
+TEST_F(RemoteFileTest, ReadsWithoutWaitingWhereThePlatformCannotWait) {
+    const std::shared_ptr<RemoteFile> remote = pageFiles->start(url(), kLargeCache);
+    std::vector<std::uint8_t> piece(10);
+    EXPECT_THROW(static_cast<void>(remote->read(700000, piece)), io::PackageReader::Waiting);
+
+    std::optional<core::JobSystem::Result<std::string>> result;
+    // clang-format off
+    RemoteFile::run<std::string>(remote, [remote] {
+        std::string text;
+        std::vector<std::uint8_t> block(30000);
+        for (std::uint64_t offset = 0;;) {
+            const std::size_t count = remote->read(offset, block);
+            text.append(reinterpret_cast<const char*>(block.data()), count);
+            offset += count;
+            if (count < block.size()) {
+                return text;
+            }
+        }
+    }, [&result](core::JobSystem::Result<std::string> value) {
+        result = std::move(value);
+    }, owner.getLifetime());
+    // clang-format on
+
+    // clang-format off
+    ASSERT_TRUE(pumpUntil([this, &result] {
+        pageFiles->update();
+        return result.has_value();
+    }));
+    // clang-format on
+    ASSERT_TRUE(result->isOk()) << result->error;
+    EXPECT_EQ(*result->value, file);
+    EXPECT_TRUE(errors.empty());
+}
+
+TEST_F(RemoteFileTest, RefusesToOpenAndWaitWhereThePlatformCannotWait) {
+    EXPECT_THROW(static_cast<void>(pageFiles->open(url(), kSmallCache)), core::ContractError);
 }
 
 TEST_F(RemoteFileTest, AsksAgainForARangeThatEndedEarly) {

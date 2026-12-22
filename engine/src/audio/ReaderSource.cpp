@@ -9,13 +9,17 @@
 
 #include "audio/SoundData.hpp"
 #include "haylen/audio/Decoder.hpp"
+#include "haylen/io/PackageReader.hpp"
 #include "platform/BoundaryGuard.hpp"
 
 namespace haylen::audio {
 
 // What a voice shares with its fills, which may outlive it. A fill writes frames at `written` and the audio thread takes them at `taken`, so each side moves only its own count. A seek of the audio thread raises `generation`, and from then on the audio thread takes nothing until a fill dropped the frames it never took, moved the stream and set `ready` to the generation it served.
 struct ReaderSource::Feed {
-    explicit Feed(const SoundData::Content& sound) : openStream(sound.openStream), seekable(sound.seekable), channels(sound.channels), sampleRate(sound.sampleRate), length(sound.frames), capacity(std::max<std::size_t>(1, static_cast<std::size_t>(sound.sampleRate * kBufferSeconds))), ring(capacity * channels), loopEnd(sound.frames > 0 ? sound.frames : std::numeric_limits<std::uint64_t>::max()) {}
+    // The most bytes that a file holds for one sample, a 64-bit float of a WAV file, which no compressed format exceeds.
+    static constexpr std::size_t kMostSampleBytes = 8;
+
+    explicit Feed(const SoundData::Content& sound) : openStream(sound.openStream), seekable(sound.seekable), channels(sound.channels), sampleRate(sound.sampleRate), length(sound.frames), capacity(std::max<std::size_t>(1, static_cast<std::size_t>(sound.sampleRate * kBufferSeconds))), step(std::max<std::size_t>(1, io::PackageReader::kReadyBytes / 2 / (std::size_t{channels} * kMostSampleBytes))), ring(capacity * channels), loopEnd(sound.frames > 0 ? sound.frames : std::numeric_limits<std::uint64_t>::max()) {}
 
     // Runs on the I/O pool, one fill at a time.
     void fill() {
@@ -31,7 +35,22 @@ struct ReaderSource::Feed {
         filling.store(false, std::memory_order_release);
     }
 
+    // Where reads cannot wait, a decoder that reached bytes that have not arrived stopped in the middle of its work, so the stream opens again in a later fill and moves to the frame that the voice reached, which a live source cannot do.
     void decode(std::uint64_t served) {
+        try {
+            decodeFrom(served);
+        } catch (const io::PackageReader::Waiting&) {
+            if (!seekable) {
+                throw;
+            }
+
+            stream.reset();
+            moving = true;
+            waiting.store(true, std::memory_order_release);
+        }
+    }
+
+    void decodeFrom(std::uint64_t served) {
         if (!stream) {
             stream = openStream();
         }
@@ -39,9 +58,15 @@ struct ReaderSource::Feed {
         if (ready.load(std::memory_order_relaxed) != served) {
             taken.store(written.load(std::memory_order_relaxed), std::memory_order_relaxed);
             position = target.load(std::memory_order_relaxed);
-            finished.store(!stream->seek(position), std::memory_order_relaxed);
-            ready.store(served, std::memory_order_release);
+            moving = true;
         }
+
+        if (moving) {
+            finished.store(!stream->seek(position), std::memory_order_relaxed);
+            moving = false;
+        }
+
+        ready.store(served, std::memory_order_release);
 
         // The fill stops early when the voice seeks again, since the next fill serves the new cursor, and when the bytes that the stream reads next have not arrived, since the next fill finds them, so no worker waits for the network.
         bool wrapped = false;
@@ -69,8 +94,10 @@ struct ReaderSource::Feed {
                 continue;
             }
 
+            // Each decode takes at most a step, whose bytes in the file fit half of what `isWaiting` asked about, so the window that the decoder holds and the bytes it reads ahead stay within what arrived.
             const std::size_t offset = ringOffset(head);
-            const std::size_t count = loops ? static_cast<std::size_t>(std::min<std::uint64_t>(std::min(room, capacity - offset), end - position)) : std::min(room, capacity - offset);
+            const std::size_t span = std::min({room, capacity - offset, step});
+            const std::size_t count = loops ? static_cast<std::size_t>(std::min<std::uint64_t>(span, end - position)) : span;
             const std::uint64_t decoded = stream->read(std::span(ring).subspan(offset * channels, count * channels));
             written.store(head + decoded, std::memory_order_release);
             position += decoded;
@@ -102,11 +129,13 @@ struct ReaderSource::Feed {
         }
 
         position = loopBegin.load(std::memory_order_relaxed);
+        moving = true;
         if (!stream->seek(position)) {
             finished.store(true, std::memory_order_release);
             return false;
         }
 
+        moving = false;
         return true;
     }
 
@@ -137,6 +166,7 @@ struct ReaderSource::Feed {
     std::uint32_t sampleRate;
     std::uint64_t length;
     std::size_t capacity;
+    std::size_t step;
     std::vector<float> ring;
     std::atomic<std::uint64_t> written{0};
     std::atomic<std::uint64_t> taken{0};
@@ -151,6 +181,9 @@ struct ReaderSource::Feed {
     std::atomic<std::uint64_t> loopBegin{0};
     std::atomic<std::uint64_t> loopEnd;
     std::uint64_t position = 0;
+
+    // Whether the stream must move to the position before it decodes, after a seek of the voice or a stream that opened again.
+    bool moving = false;
 };
 
 const ma_data_source_vtable ReaderSource::kVtable{&ReaderSource::read, &ReaderSource::seek, &ReaderSource::getFormat, &ReaderSource::getCursor, &ReaderSource::getLength, &ReaderSource::setLooping, MA_DATA_SOURCE_SELF_MANAGED_RANGE_AND_LOOP_POINT};

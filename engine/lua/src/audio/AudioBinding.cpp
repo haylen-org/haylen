@@ -299,33 +299,39 @@ int AudioBinding::openStreamAsync(lua_State* L) {
     haylen::net::RemoteFiles::requireOptions(options);
 
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    const lua::Promise promise(engine);
     const auto* plugin = engine.findService<haylen::net::RemoteFilesPlugin>();
     const std::string refusal = plugin == nullptr ? "The app removed the plugin \"haylen.net.remote-files\", which opens the files of the network." : plugin->getFiles()->getRefusal();
     if (!refusal.empty()) {
-        promise.reject(lua::Promise::Failure{.code = "unsupported", .message = refusal, .data = nullptr});
-        promise.push(L);
+        const lua::Promise refused(engine);
+        refused.reject(lua::Promise::Failure{.code = "unsupported", .message = refusal, .data = nullptr});
+        refused.push(L);
         return 1;
     }
 
-    const std::shared_ptr<haylen::net::RemoteFiles>& files = plugin->getFiles();
+    // An address that is no address of the network raises at once, before the promise exists.
+    const std::shared_ptr<haylen::net::RemoteFiles> files = plugin->getFiles();
     const auto& decoders = engine.getService<haylen::audio::Decoders>();
+    std::shared_ptr<haylen::net::RemoteFile> file = files->start(address, options);
+    const lua::Promise promise(engine);
+
+    // A call that the app gives up closes the file, which ends its requests and the work that reads it.
+    promise.tie(L, 2, "audio.openStreamAsync", [file] { file->close("The app gave up the opening of the sound."); });
 
     // clang-format off
-    engine.getJobs().run([files, &decoders, address, options, readAhead] { return openRemote(files, decoders, address, options, readAhead); }, [promise](haylen::core::JobSystem::Result<haylen::audio::Sound> result) {
+    haylen::net::RemoteFile::run<haylen::audio::Sound>(file, [files, file, &decoders, options, readAhead] { return openRemote(files, file, decoders, options, readAhead); }, [promise](haylen::core::JobSystem::Result<haylen::audio::Sound> result) {
         promise.settle(std::move(result), [](lua_State* main, const haylen::audio::Sound& sound) { lua::Stack::push(main, sound); });
-    }, {.pool = haylen::core::JobSystem::Pool::Io});
+    }, plugin->getLifetime());
     // clang-format on
-    promise.tie(L, 2, "audio.openStreamAsync");
     promise.push(L);
     return 1;
 }
 
-// A file of ranges brings the seconds of the read-ahead that its bitrate gives in bytes, a whole file arrives from its start, and a live source makes a live sound whose voices each open a connection of their own.
-haylen::audio::Sound AudioBinding::openRemote(const std::shared_ptr<haylen::net::RemoteFiles>& files, const haylen::audio::Decoders& decoders, const std::string& address, const haylen::net::RemoteFile::Options& options, double readAhead) {
-    std::shared_ptr<haylen::net::RemoteFile> file = files->open(address, options);
+// A file of ranges brings the seconds of the read-ahead that its bitrate gives in bytes, a whole file arrives from its start, and a live source makes a live sound whose voices each open a connection of their own. The work runs again from its start where reads cannot wait and its bytes had not arrived.
+haylen::audio::Sound AudioBinding::openRemote(const std::shared_ptr<haylen::net::RemoteFiles>& files, const std::shared_ptr<haylen::net::RemoteFile>& file, const haylen::audio::Decoders& decoders, const haylen::net::RemoteFile::Options& options, double readAhead) {
+    file->awaitAnswer();
+    const std::string& address = file->getAddress();
     if (file->getKind() == haylen::net::RemoteFile::Kind::Live) {
-        return haylen::audio::Sound::live(decoders, std::move(file), [files, address, options] { return files->open(address, options); });
+        return haylen::audio::Sound::live(decoders, file, [files, address, options] { return files->start(address, options); });
     }
 
     const std::uint64_t size = file->getSize();

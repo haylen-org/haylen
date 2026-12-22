@@ -91,7 +91,7 @@
         },
         {
           "name": "isWaiting",
-          "documentation": "Answers whether a read at an offset would wait for bytes that have not arrived yet, such as the bytes of a file of the network, and starts bringing them, so a reader that must never wait, such as the decoder of a voice, reads only once they are there. A file whose bytes are always there answers false.",
+          "documentation": "Answers whether some of the 64 KiB after an offset, up to the end of the file, have not arrived yet, such as the bytes of a file of the network, and starts bringing them, so a reader that must never wait, such as the decoder of a voice, reads at most that much at once and only once it is there. A file whose bytes are always there answers false.",
           "thread": "any",
           "errors": [],
           "parameters": [
