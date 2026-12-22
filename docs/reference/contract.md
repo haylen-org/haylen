@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 233 of the contract.
+The engine follows version 234 of the contract.
 
 ## The context ai
 
@@ -3021,6 +3021,26 @@ What a source did on the GPU device in the last frame, which the statistics of t
 | `passes` | `u64` | The passes that the source opened itself. |
 | `drawCalls` | `u64` | The draw calls that the source made. |
 
+### `haylen.graphics.OutputTap`
+
+An interface. A plugin that hears the image of every output of the app in every frame, such as an encoder of video that streams what a car display or a second screen shows. Every function runs on the frame thread, and a function that fails ends the frame as a draw that fails does. The C++ layer calls it through `graphics::OutputTapClient` and implements it through `graphics::OutputTapProvider`.
+
+In Lua: A tap reads the images of the outputs on the GPU through `haylen.gpu.NativeInterop`, which no script reaches.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `tap(image: struct<Image>)` | Nothing | `frame` | `failed`, `unsupported` | Hears the image of an output once the frame drew it and before it reaches its surface, between the passes of the frame, so the tap records its own commands, such as a copy of the image, through a native scope of `haylen.gpu.NativeInterop`. |
+
+#### The struct `OutputTap.Image` of graphics
+
+The image of an output that the frame drew.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `surface` | `i32` | The surface of the display that shows the output. |
+| `image` | `u64` | The id of the image in `haylen.gpu.NativeInterop`, which holds what the frame drew into the output. |
+| `size` | `vec2` | The size of the image in pixels. |
+
 ### `haylen.graphics.FrameSources`
 
 A registry service. The sources that draw into the frames of an app besides the 2D and the 3D renderers of the engine, which take part in the frames that begin while they are added, in the order they were added. A source that leaves while a frame renders draws none of its entries from then on. The C++ layer calls it through `graphics::FrameSourcesClient` and implements it through `graphics::FrameSourcesProvider`.
@@ -3033,6 +3053,17 @@ In Lua: A frame source renders inside the passes of the GPU device, which no scr
 | `remove(source: handle<FrameSource>)` | Nothing | `frame` | `stale` | Removes a source, whose entries of the frame that renders draw no more. |
 | `addEntry(source: handle<FrameSource>, entry: u64, order: i32)` | `u64` | `frame` | `invalid`, `stale` | Adds an entry of the source to the frame, after the entries before it, which the composer draws among the entries of its destination by its order, as the layers of the canvases of 2D and the orders of the views of 3D do, and in the order the entries began for one order. It fails with `invalid` once the frame renders. |
 | `addOffscreenEntry(source: handle<FrameSource>, entry: u64)` | Nothing | `frame` | `invalid`, `stale` | Adds an entry of the source that renders only passes of its own, such as a view that draws into a render target, and reaches no destination. It fails with `invalid` once the frame renders. |
+
+### `haylen.graphics.OutputTaps`
+
+A registry service. The taps of plugins, which hear the image of every output of the app in every frame, until they are removed or their owners end. The C++ layer calls it through `graphics::OutputTapsClient` and implements it through `graphics::OutputTapsProvider`.
+
+In Lua: A tap reads the images of the outputs on the GPU through `haylen.gpu.NativeInterop`, which no script reaches.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(tap: object<OutputTap>, owner: owner)` | `handle<OutputTap>` | `frame` | `invalid`, `stale` | Adds a tap until its owner ends or it is removed. |
+| `remove(tap: handle<OutputTap>)` | Nothing | `frame` | `stale` | Removes a tap. |
 
 ## The context graphics2d
 

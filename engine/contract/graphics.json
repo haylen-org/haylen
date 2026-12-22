@@ -57,6 +57,25 @@
         {"name": "endFrame", "documentation": "Drops what the frame recorded, after the frame was submitted or failed, so the next frame starts clean.", "thread": "frame", "errors": [], "parameters": []},
         {"name": "getStats", "documentation": "Returns what the source did in the last frame.", "thread": "frame", "errors": [], "parameters": [], "returns": {"type": "struct<Stats>", "documentation": "The counts of the last frame."}}
       ]
+    },
+    {
+      "name": "OutputTap",
+      "documentation": "A plugin that hears the image of every output of the app in every frame, such as an encoder of video that streams what a car display or a second screen shows. Every function runs on the frame thread, and a function that fails ends the frame as a draw that fails does.",
+      "lua": {"reason": "A tap reads the images of the outputs on the GPU through `haylen.gpu.NativeInterop`, which no script reaches."},
+      "structs": [
+        {
+          "name": "Image",
+          "documentation": "The image of an output that the frame drew.",
+          "fields": [
+            {"name": "surface", "type": "i32", "documentation": "The surface of the display that shows the output."},
+            {"name": "image", "type": "u64", "documentation": "The id of the image in `haylen.gpu.NativeInterop`, which holds what the frame drew into the output."},
+            {"name": "size", "type": "vec2", "documentation": "The size of the image in pixels."}
+          ]
+        }
+      ],
+      "functions": [
+        {"name": "tap", "documentation": "Hears the image of an output once the frame drew it and before it reaches its surface, between the passes of the frame, so the tap records its own commands, such as a copy of the image, through a native scope of `haylen.gpu.NativeInterop`.", "thread": "frame", "errors": ["failed", "unsupported"], "parameters": [{"name": "image", "type": "struct<Image>", "documentation": "The image of the output."}]}
+      ]
     }
   ],
   "services": [
@@ -70,6 +89,16 @@
         {"name": "remove", "documentation": "Removes a source, whose entries of the frame that renders draw no more.", "thread": "frame", "errors": ["stale"], "parameters": [{"name": "source", "type": "handle<FrameSource>", "documentation": "The handle of the source."}]},
         {"name": "addEntry", "documentation": "Adds an entry of the source to the frame, after the entries before it, which the composer draws among the entries of its destination by its order, as the layers of the canvases of 2D and the orders of the views of 3D do, and in the order the entries began for one order. It fails with `invalid` once the frame renders.", "thread": "frame", "errors": ["invalid", "stale"], "parameters": [{"name": "source", "type": "handle<FrameSource>", "documentation": "The handle of the source."}, {"name": "entry", "type": "u64", "documentation": "The entry, which the source picks and the composer hands back to it."}, {"name": "order", "type": "i32", "documentation": "The order of the entry among the entries of its destination."}], "returns": {"type": "u64", "documentation": "The destination of the entry, 0 for the screen or the capture it goes to, counted from 1."}},
         {"name": "addOffscreenEntry", "documentation": "Adds an entry of the source that renders only passes of its own, such as a view that draws into a render target, and reaches no destination. It fails with `invalid` once the frame renders.", "thread": "frame", "errors": ["invalid", "stale"], "parameters": [{"name": "source", "type": "handle<FrameSource>", "documentation": "The handle of the source."}, {"name": "entry", "type": "u64", "documentation": "The entry, which the source picks and the composer hands back to it."}]}
+      ]
+    },
+    {
+      "name": "OutputTaps",
+      "kind": "registry",
+      "documentation": "The taps of plugins, which hear the image of every output of the app in every frame, until they are removed or their owners end.",
+      "lua": {"reason": "A tap reads the images of the outputs on the GPU through `haylen.gpu.NativeInterop`, which no script reaches."},
+      "functions": [
+        {"name": "add", "documentation": "Adds a tap until its owner ends or it is removed.", "thread": "frame", "errors": ["invalid", "stale"], "parameters": [{"name": "tap", "type": "object<OutputTap>", "documentation": "The tap, which stays valid while it is added."}, {"name": "owner", "type": "owner", "documentation": "The owner of the tap, or 0 for a tap that stays until it is removed."}], "returns": {"type": "handle<OutputTap>", "documentation": "The handle of the tap, which `remove` takes."}},
+        {"name": "remove", "documentation": "Removes a tap.", "thread": "frame", "errors": ["stale"], "parameters": [{"name": "tap", "type": "handle<OutputTap>", "documentation": "The tap."}]}
       ]
     }
   ]

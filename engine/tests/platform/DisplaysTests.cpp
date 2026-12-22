@@ -17,6 +17,9 @@
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/PluginSet.hpp"
+#include "haylen/graphics/OutputTapClient.hpp"
+#include "haylen/graphics/OutputTapProvider.hpp"
+#include "haylen/graphics/OutputTapsClient.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/input/Key.hpp"
@@ -35,6 +38,16 @@ namespace haylen::platform {
 // The displays that plugins provide through `haylen.platform.Displays`, such as the car display of CarPlay: the engine lists them with the displays of the system, the app opens outputs on them, and their input reaches the input of the engine with the id of the display.
 class DisplaysTest : public ::testing::Test {
   protected:
+    // A tap of a plugin that keeps the images of the outputs it heard.
+    class RecordingTap final : public graphics::OutputTapProvider {
+      public:
+        void tap(const graphics::OutputTapClient::Image& image) override {
+            heard.push_back(image);
+        }
+
+        std::vector<graphics::OutputTapClient::Image> heard;
+    };
+
     // A plugin that reaches the displays through the contract, as a plugin of any language does.
     class Provider final : public core::Plugin {
       public:
@@ -279,6 +292,32 @@ TEST_F(DisplaysTest, DrawsTheOutputsOfAnEngineWithoutAWindowAndAllocatesNothingI
     const std::vector<gpu::NullDevice::PassRecord>& passes = fixture.device().getGpu().getLastFrame().passes;
     EXPECT_TRUE(std::ranges::any_of(passes, [](const gpu::NullDevice::PassRecord& pass) { return pass.swapchain && pass.surface == 0; }));
     EXPECT_EQ(heard, (std::vector<std::string>{"detached", "attached"}));
+}
+
+// A tap of a plugin hears the image of every output in every frame with the surface that shows it, until the plugin removes it.
+TEST_F(DisplaysTest, HandsTheImageOfEveryOutputToTheTapsOfPlugins) {
+    Provider* provider = nullptr;
+    Fixture fixture(provider);
+    fixture.frames(1);
+    ASSERT_NE(provider, nullptr);
+    provider->client().add(describe());
+    const std::shared_ptr<Output> output = fixture.engine().getOutputs().open("test.car.dash", {});
+    fixture.frames(2);
+    ASSERT_EQ(output->getState(), Output::State::Shown);
+
+    RecordingTap tap;
+    const graphics::OutputTapsClient taps = fixture.engine().getClient<graphics::OutputTapsClient>();
+    const HaylenHandle added = taps.add(tap.getClient(), 0);
+    fixture.frames(2);
+    ASSERT_EQ(tap.heard.size(), 2U);
+    EXPECT_EQ(tap.heard.back().surface, output->getSurface());
+    EXPECT_NE(tap.heard.back().image, 0U);
+    EXPECT_GT(tap.heard.back().size.x, 0.0F);
+
+    taps.remove(added);
+    fixture.frames(1);
+    EXPECT_EQ(tap.heard.size(), 2U);
+    EXPECT_THROW(taps.remove(added), core::ContractError);
 }
 
 } // namespace haylen::platform

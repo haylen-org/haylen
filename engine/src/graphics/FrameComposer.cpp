@@ -553,9 +553,10 @@ void FrameComposer::renderScreen(bool transparent) {
     popDebugGroup();
 }
 
-// Each presented image covers the largest area of its aspect that fits in the middle of its surface, sampled from its pixels as they are when it fits them one to one.
+// Each presented image reaches the listeners of its output first and then covers the largest area of its aspect that fits in the middle of its surface, sampled from its pixels as they are when it fits them one to one.
 void FrameComposer::renderPresentations() {
     for (const State::Presentation& presentation : state->presentations) {
+        outputDrawn.emit({.surface = presentation.surface, .image = presentation.target.getTexture().getResource()->getImage(), .size = presentation.target.getSize()});
         const math::Color clear = presentation.transparent ? presentation.clear.getPremultiplied() : presentation.clear.withAlpha(1.0F);
         beginPass({.load = gpu::Device::Load::Clear, .clear = clear, .label = "haylen-presentation-pass", .surface = presentation.surface});
         ++state->stats.passes;

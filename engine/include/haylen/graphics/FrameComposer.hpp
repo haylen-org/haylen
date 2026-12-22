@@ -8,6 +8,7 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/Signal.hpp"
 #include "haylen/debug/StatsSource.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/ComputeProgram.hpp"
@@ -29,7 +30,7 @@ namespace haylen::graphics {
 class FrameSource;
 class ScreenCanvas;
 
-// Composes each frame of the engine from the entries of its renderers, such as the canvases of 2D and the views of 3D, which every renderer records as a `FrameSource`. It orders the entries of every source, sends them to the screen or to the captures that the app opens, uploads the textures of the frame once, renders the passes of each entry, the captures and the swapchain pass, shows the outputs on other displays, commits the frame and reads back the screen that the app asked for. It reports its own counters and those of every source as the counters of the rendering of the last frame. Every method runs on the frame thread.
+// Composes each frame of the engine from the entries of its renderers, such as the canvases of 2D and the views of 3D, which every renderer records as a `FrameSource`. It orders the entries of every source, sends them to the screen or to the captures that the app opens, uploads the textures of the frame once, renders the passes of each entry, the captures and the swapchain pass, shows the outputs on other displays, hands their images to the listeners of `outputDrawn`, commits the frame and reads back the screen that the app asked for. It reports its own counters and those of every source as the counters of the rendering of the last frame. Every method runs on the frame thread.
 class FrameComposer final : public debug::StatsSource {
   public:
     // The passes and draw calls that the composer itself made in the last frame: captures, the swapchain pass, the screen image and the outputs.
@@ -37,6 +38,13 @@ class FrameComposer final : public debug::StatsSource {
         std::size_t passes = 0;
         std::size_t drawCalls = 0;
         std::size_t uploadedBytes = 0;
+    };
+
+    // The image of an output that the frame drew, with the surface that shows it and its size in pixels.
+    struct OutputImage {
+        int surface = 0;
+        gpu::Device::Image image{};
+        math::Vec2 size;
     };
 
     FrameComposer(Device& device, core::JobSystem& jobs);
@@ -120,6 +128,9 @@ class FrameComposer final : public debug::StatsSource {
 
     [[nodiscard]] const Stats& getStats() const noexcept;
     void reportStats(debug::Counters& counters) const override;
+
+    // Hears the image of every output in every frame once the frame drew it and before it reaches its surface, between the passes of the frame, so a listener records its own commands through a native scope of the device, such as a copy of the image into an encoder of video.
+    core::Signal<const OutputImage&> outputDrawn;
 
   private:
     struct State;

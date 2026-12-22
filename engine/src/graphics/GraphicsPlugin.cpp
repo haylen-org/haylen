@@ -35,6 +35,7 @@ void GraphicsPlugin::define(core::PluginDefinition& definition) {
     definition.provide(gpu::DeviceClient::kName, deviceService.getObject());
     definition.provide(gpu::NativeInteropClient::kName, nativeInterop.getObject());
     definition.provide(FrameSourcesClient::kName, frameSources.getObject());
+    definition.provide(OutputTapsClient::kName, outputTaps.getObject());
     definition.require(core::LifetimesClient::kName, lifetimesObject);
     definition.hook<&GraphicsPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&GraphicsPlugin::uploadExternalTextures>(core::Stages::kPreUpdate);
@@ -46,6 +47,7 @@ void GraphicsPlugin::start(core::Engine& engine) {
     deviceService.start(device);
     nativeInterop.start(device);
     frameSources.start(core::LifetimesClient(lifetimesObject), engine.getFrameComposer());
+    outputTaps.start(engine);
     addTextures(assets, device);
     addImages(assets);
     addColorLuts(assets, device);
@@ -56,6 +58,7 @@ void GraphicsPlugin::start(core::Engine& engine) {
 
 void GraphicsPlugin::stop(core::Engine&) {
     externalTextures.clear();
+    outputTaps.stop();
     frameSources.stop();
     nativeInterop.stop();
     deviceService.stop();

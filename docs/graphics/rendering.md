@@ -168,6 +168,28 @@ class Overlay final : public haylen::graphics::FrameSourceProvider {
 };
 ```
 
+### Taps of outputs
+
+The composer hands the image of every output of every frame, such as what a car display or a second screen shows, to the listeners of `FrameComposer::outputDrawn` once the frame drew it and before it reaches its surface. A listener hears the surface of the display, the image and its size between the passes of the frame, so it records its own commands through a native scope of the device, such as a copy of the image into an encoder of video that streams it. A plugin of any language that calls C adds a tap through the service `haylen.graphics.OutputTaps` of the [plugin contract](../tools/contract.md) under an owner, whose end removes it, and its `tap` receives the image as an id of `haylen.gpu.NativeInterop`.
+
+```cpp
+#include "haylen/graphics/OutputTapProvider.hpp"
+#include "haylen/graphics/OutputTapsClient.hpp"
+
+class Streamer final : public haylen::graphics::OutputTapProvider {
+  public:
+    void tap(const haylen::graphics::OutputTapClient::Image& image) override {
+        frames.push_back(image.image);
+    }
+
+    std::vector<std::uint64_t> frames;
+};
+
+Streamer streamer;
+const auto taps = engine.getClient<haylen::graphics::OutputTapsClient>();
+const HaylenHandle tap = taps.add(streamer.getClient(), owner);
+```
+
 ## The render graph
 
 The render graph, `graphics::RenderGraph`, describes passes by what they read and draw, which 2D, 3D and XR share. The composer holds the graph of each frame, `FrameComposer::getRenderGraph()`, which the renderers build while the app draws and up to their `upload`, and whose passes run before the passes of the entries, so an entry reads the images that the graph drew.

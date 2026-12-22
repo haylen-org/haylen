@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `a1d869bebe8f9890dfd6dd93c6c1db52ddd8cdd3a56f5288baa7023f72c5817b`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `c7aa21561fc08ffbf2c58255b40cb763244c255950f64ca130d435275d5804f6`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -47,6 +47,17 @@ typedef struct HaylenGraphicsFrameSourceStats {
 // The id of the type of `HaylenGraphicsFrameSourceStats`, the hash of `haylen.graphics.FrameSource.Stats`.
 static const uint64_t HAYLEN_GRAPHICS_FRAME_SOURCE_STATS_TYPE = 0x37EF5DDE860DA6B0ULL;
 
+// The image of an output that the frame drew.
+typedef struct HaylenGraphicsOutputTapImage {
+    HaylenStruct header;
+    int32_t surface;
+    uint64_t image;
+    HaylenVec2 size;
+} HaylenGraphicsOutputTapImage;
+
+// The id of the type of `HaylenGraphicsOutputTapImage`, the hash of `haylen.graphics.OutputTap.Image`.
+static const uint64_t HAYLEN_GRAPHICS_OUTPUT_TAP_IMAGE_TYPE = 0x4BB6F5385DE799A8ULL;
+
 // A renderer of a plugin that draws into the frames that the composer composes, as the 2D and the 3D renderers of the engine do. It adds entries while the app draws, such as the views of a renderer of its own, which the composer orders with the canvases of 2D and the views of 3D by their order, and it renders them when the composer asks, on the frame thread. Every function runs on the frame thread, and a function that fails ends the frame as a draw that fails does.
 typedef struct HaylenGraphicsFrameSourceTable {
     // Starts a frame, before the app draws it.
@@ -69,6 +80,12 @@ typedef struct HaylenGraphicsFrameSourceTable {
     void (*getStats)(void* self, HaylenGraphicsFrameSourceStats* result);
 } HaylenGraphicsFrameSourceTable;
 
+// A plugin that hears the image of every output of the app in every frame, such as an encoder of video that streams what a car display or a second screen shows. Every function runs on the frame thread, and a function that fails ends the frame as a draw that fails does.
+typedef struct HaylenGraphicsOutputTapTable {
+    // Hears the image of an output once the frame drew it and before it reaches its surface, between the passes of the frame, so the tap records its own commands, such as a copy of the image, through a native scope of `haylen.gpu.NativeInterop`.
+    HaylenResult (*tap)(void* self, const HaylenGraphicsOutputTapImage* image, HaylenError* error);
+} HaylenGraphicsOutputTapTable;
+
 // The qualified name by which plugins provide and require the service whose table is `HaylenGraphicsFrameSourcesTable`.
 static const char HAYLEN_GRAPHICS_FRAME_SOURCES_SERVICE[] = "haylen.graphics.FrameSources";
 
@@ -83,6 +100,17 @@ typedef struct HaylenGraphicsFrameSourcesTable {
     // Adds an entry of the source that renders only passes of its own, such as a view that draws into a render target, and reaches no destination. It fails with `invalid` once the frame renders.
     HaylenResult (*addOffscreenEntry)(void* self, HaylenHandle source, uint64_t entry, HaylenError* error);
 } HaylenGraphicsFrameSourcesTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenGraphicsOutputTapsTable`.
+static const char HAYLEN_GRAPHICS_OUTPUT_TAPS_SERVICE[] = "haylen.graphics.OutputTaps";
+
+// The taps of plugins, which hear the image of every output of the app in every frame, until they are removed or their owners end.
+typedef struct HaylenGraphicsOutputTapsTable {
+    // Adds a tap until its owner ends or it is removed.
+    HaylenResult (*add)(void* self, HaylenObject tap, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a tap.
+    HaylenResult (*remove)(void* self, HaylenHandle tap, HaylenError* error);
+} HaylenGraphicsOutputTapsTable;
 
 #ifdef __cplusplus
 }
