@@ -8,6 +8,7 @@
 #include "haylen/3d/animation/SkinWeights3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
+#include "haylen/gpu/Device.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::graphics3d {
@@ -23,8 +24,13 @@ class MeshDeformation3D final {
         std::vector<float> morphReaches{};
     };
 
-    // Packs the skin and the morph targets, either of which may be missing, of a mesh with the positions. The texels fill whole rows of `Mesh3D::kDeformationWidth` texels.
-    [[nodiscard]] static Packed pack(const animation3d::SkinWeights3D* skin, const animation3d::MorphTargets3D* morphs, std::span<const math::Vec3> positions);
+    // Packs the skin and the morph targets, either of which may be missing, of a mesh with the positions, and the positions themselves after them for `restPositions`, which a device that bends them in compute programs reads. The texels fill whole rows of `Mesh3D::kDeformationWidth` texels.
+    [[nodiscard]] static Packed pack(const animation3d::SkinWeights3D* skin, const animation3d::MorphTargets3D* morphs, std::span<const math::Vec3> positions, bool restPositions);
+
+    // Whether the 3D renderer bends the deformed instances that cast shadows once in a frame in the program `preskin3d` on a device, which needs compute programs and vertex stages that read the storage buffer of the records of the instances and the one of the bent positions.
+    [[nodiscard]] static bool preskins(const gpu::Device::Capabilities& capabilities) noexcept {
+        return capabilities.compute && capabilities.hasStorageBuffers() && capabilities.maxVertexStorageBuffers >= 2;
+    }
 
     // The joints and weights of the data as a skin of 4 influences whose weights add up to one, of as many joints as the largest joint it names and those before it. Throws `std::invalid_argument` for a vertex whose weights add up to 0 and as `animation3d::SkinWeights3D` does.
     [[nodiscard]] static animation3d::SkinWeights3D readSkin(const MeshData3D& data);
@@ -35,6 +41,7 @@ class MeshDeformation3D final {
   private:
     static void packSkin(const animation3d::SkinWeights3D& skin, Packed& packed);
     static void packMorphs(const animation3d::MorphTargets3D& morphs, std::size_t first, Packed& packed);
+    static void packPositions(std::span<const math::Vec3> positions, Packed& packed);
     static void boundJoints(const animation3d::SkinWeights3D& skin, std::span<const math::Vec3> positions, Packed& packed);
 };
 

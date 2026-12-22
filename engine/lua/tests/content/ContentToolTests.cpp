@@ -246,7 +246,7 @@ TEST_F(ContentToolTest, TellsTheFeaturesOfTheShadersOf3DThatAnAppLeavesOut) {
     const haylen::core::Json shadows = features(R"(, "graphics3d": {"features": ["shadows", "screenEffects"]})");
     EXPECT_TRUE(shadows.at("draws3d").get<bool>());
     const std::vector<std::string> leftOut = shadows.at("leftOut").get<std::vector<std::string>>();
-    EXPECT_EQ(leftOut, (std::vector<std::string>{"additive", "color", "layer", "logdepth", "maps", "mask", "moments", "morph", "outline", "pcss", "reveal", "skin", "stereo", "tangent", "transmission"}));
+    EXPECT_EQ(leftOut, (std::vector<std::string>{"additive", "color", "layer", "logdepth", "maps", "mask", "moments", "morph", "outline", "pcss", "preskinned", "reveal", "skin", "stereo", "tangent", "transmission"}));
 
     EXPECT_FALSE(features(R"(, "graphics3d": {"features": []})").at("draws3d").get<bool>());
 }

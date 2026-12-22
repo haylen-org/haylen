@@ -259,7 +259,7 @@ void Mesh3D::buildDeformation(graphics::Device& device, const MeshData3D& data, 
         throw std::runtime_error("This device samples no images of four floats, which hold the skin and the morph targets of a mesh, so it draws no skinned or morphed meshes of 3D.");
     }
 
-    MeshDeformation3D::Packed packed = MeshDeformation3D::pack(skin, morphed ? morphs : nullptr, data.positions);
+    MeshDeformation3D::Packed packed = MeshDeformation3D::pack(skin, morphed ? morphs : nullptr, data.positions, MeshDeformation3D::preskins(capabilities));
     if (packed.rows > capabilities.maxImageSize) {
         throw std::runtime_error(std::format("The skin and the morph targets of the mesh take {} rows of {} texels, past the {} rows of the images of this device. Split the mesh into smaller meshes.", packed.rows, kDeformationWidth, capabilities.maxImageSize));
     }

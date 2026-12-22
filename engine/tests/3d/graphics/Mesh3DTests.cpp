@@ -169,14 +169,15 @@ TEST_F(Mesh3DTest, PacksTheSkinAndTheMorphTargetsOfItsDataIntoADeformationImage)
     EXPECT_TRUE(mesh.hasMorphTargets());
     EXPECT_TRUE(mesh.getDeformationImage().isValid());
 
-    // The header takes the first texel, each vertex takes two texels of skin, then one texel of range, and the one vertex that the target moves takes one entry.
+    // The header takes the first two texels, each vertex takes two texels of skin, then one texel of range, the one vertex that the target moves takes one entry, and each vertex then takes the texel of its position, which the null device bends in compute programs.
     const Mesh3D::Deformation& deformation = mesh.getDeformation();
     EXPECT_EQ(deformation.jointCount, 3U);
     EXPECT_EQ(deformation.influenceCount, 4U);
     EXPECT_EQ(deformation.morphTargetCount, 1U);
-    EXPECT_EQ(deformation.rangesTexel, 7);
-    EXPECT_EQ(deformation.entriesTexel, 10);
+    EXPECT_EQ(deformation.rangesTexel, 8);
+    EXPECT_EQ(deformation.entriesTexel, 11);
     EXPECT_EQ(deformation.entryTexels, 1);
+    EXPECT_EQ(deformation.positionsTexel, 12);
     EXPECT_FALSE(deformation.morphsNormals);
     EXPECT_FALSE(deformation.morphsTangents);
     ASSERT_EQ(mesh.getMorphReaches().size(), 1U);
@@ -215,9 +216,10 @@ TEST_F(Mesh3DTest, TakesSkinWeightsOfEightInfluencesAndMorphTargetsFromItsOption
     EXPECT_EQ(deformation.jointCount, 40U);
     EXPECT_EQ(deformation.influenceCount, 8U);
     EXPECT_EQ(deformation.morphTargetCount, 2U);
-    EXPECT_EQ(deformation.rangesTexel, 13);
-    EXPECT_EQ(deformation.entriesTexel, 16);
+    EXPECT_EQ(deformation.rangesTexel, 14);
+    EXPECT_EQ(deformation.entriesTexel, 17);
     EXPECT_EQ(deformation.entryTexels, 2);
+    EXPECT_EQ(deformation.positionsTexel, 23);
     EXPECT_TRUE(deformation.morphsNormals);
     EXPECT_FALSE(deformation.morphsTangents);
     EXPECT_EQ(mesh.getJointBounds().size(), 8U);

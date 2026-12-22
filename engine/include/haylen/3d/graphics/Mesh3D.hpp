@@ -91,7 +91,7 @@ class Mesh3D final {
         float distance = 0.0F;
     };
 
-    // The skin and the morph targets of the mesh in its deformation image: the joints of its skin and the influences of each vertex, 4 or 8, both 0 without a skin, the count of its morph targets, the first texel of the range of the entries of each vertex and of the entries, the texels of one entry, and whether the entries move normals and tangents. The first texel of the image is its header, which holds the influences, the first texels of the ranges and of the entries and the attributes that an entry moves, and the skin starts after it, as `haylen/deform3d.glsl` reads them.
+    // The skin and the morph targets of the mesh in its deformation image: the joints of its skin and the influences of each vertex, 4 or 8, both 0 without a skin, the count of its morph targets, the first texel of the range of the entries of each vertex and of the entries, the texels of one entry, the first texel of the positions of the vertices as the mesh was made, which the image holds only on a device that bends them in compute programs and 0 elsewhere, and whether the entries move normals and tangents. The first two texels of the image are its header, which holds the influences, the first texels of the ranges and of the entries, the attributes that an entry moves and the first texel of the positions, and the skin starts after it, as `haylen/deform3d.glsl` reads them.
     struct Deformation {
         std::uint32_t jointCount = 0;
         std::uint32_t influenceCount = 0;
@@ -99,6 +99,7 @@ class Mesh3D final {
         int rangesTexel = 0;
         int entriesTexel = 0;
         int entryTexels = 0;
+        int positionsTexel = 0;
         bool morphsNormals = false;
         bool morphsTangents = false;
     };
@@ -111,7 +112,7 @@ class Mesh3D final {
 
     // The texels in a row of a deformation image of 3D, each four floats, and the texels of the header of the deformation image of a mesh.
     static constexpr int kDeformationWidth = 1024;
-    static constexpr int kDeformationHeader = 1;
+    static constexpr int kDeformationHeader = 2;
 
     // The attributes that reach the GPU, in the order of the buffers.
     static constexpr std::array<MeshData3D::Semantic, 6> kAttributes{MeshData3D::Semantic::Position, MeshData3D::Semantic::Normal, MeshData3D::Semantic::Tangent, MeshData3D::Semantic::Uv0, MeshData3D::Semantic::Uv1, MeshData3D::Semantic::Color};

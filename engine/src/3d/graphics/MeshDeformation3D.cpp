@@ -14,7 +14,7 @@
 
 namespace haylen::graphics3d {
 
-MeshDeformation3D::Packed MeshDeformation3D::pack(const animation3d::SkinWeights3D* skin, const animation3d::MorphTargets3D* morphs, std::span<const math::Vec3> positions) {
+MeshDeformation3D::Packed MeshDeformation3D::pack(const animation3d::SkinWeights3D* skin, const animation3d::MorphTargets3D* morphs, std::span<const math::Vec3> positions, bool restPositions) {
     Packed packed;
     packed.texels.resize(static_cast<std::size_t>(Mesh3D::kDeformationHeader) * 4, 0.0F);
     if (skin != nullptr) {
@@ -26,12 +26,17 @@ MeshDeformation3D::Packed MeshDeformation3D::pack(const animation3d::SkinWeights
         packMorphs(*morphs, packed.texels.size() / 4, packed);
     }
 
-    // The header tells the vertex stages the influences of each vertex, where the ranges and the entries of the targets start and which attributes an entry moves, 1 for normals plus 2 for tangents.
+    if (restPositions) {
+        packPositions(positions, packed);
+    }
+
+    // The header tells the vertex stages and the compute programs the influences of each vertex, where the ranges and the entries of the targets start, which attributes an entry moves, 1 for normals plus 2 for tangents, and where the positions start.
     const Mesh3D::Deformation& deformation = packed.deformation;
     packed.texels[0] = static_cast<float>(deformation.influenceCount);
     packed.texels[1] = static_cast<float>(deformation.rangesTexel);
     packed.texels[2] = static_cast<float>(deformation.entriesTexel);
     packed.texels[3] = static_cast<float>((deformation.morphsNormals ? 1 : 0) + (deformation.morphsTangents ? 2 : 0));
+    packed.texels[4] = static_cast<float>(deformation.positionsTexel);
 
     // The image keeps whole rows, so the last row fills with zeros.
     const auto width = static_cast<std::size_t>(Mesh3D::kDeformationWidth);
@@ -184,6 +189,20 @@ void MeshDeformation3D::packMorphs(const animation3d::MorphTargets3D& morphs, st
     deformation.entryTexels = static_cast<int>(entryTexels);
     deformation.morphsNormals = normals;
     deformation.morphsTangents = tangents;
+}
+
+// Each vertex takes its position as a texel after the skin and the targets, with 0 in its fourth number.
+void MeshDeformation3D::packPositions(std::span<const math::Vec3> positions, Packed& packed) {
+    const std::size_t first = packed.texels.size() / 4;
+    packed.texels.resize((first + positions.size()) * 4, 0.0F);
+    for (std::size_t vertex = 0; vertex < positions.size(); ++vertex) {
+        float* texel = packed.texels.data() + (first + vertex) * 4;
+        texel[0] = positions[vertex].x;
+        texel[1] = positions[vertex].y;
+        texel[2] = positions[vertex].z;
+    }
+
+    packed.deformation.positionsTexel = static_cast<int>(first);
 }
 
 // The sphere of a joint holds the positions of every vertex that it moves with a weight above 0, around the middle of their box.

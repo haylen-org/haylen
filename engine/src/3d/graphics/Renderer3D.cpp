@@ -29,6 +29,7 @@
 #include "3d/graphics/EnvironmentBaker3D.hpp"
 #include "3d/graphics/LightClusters3D.hpp"
 #include "3d/graphics/LightCulling3D.hpp"
+#include "3d/graphics/MeshDeformation3D.hpp"
 #include "3d/graphics/OcclusionVolume3D.hpp"
 #include "3d/graphics/Outline3D.hpp"
 #include "3d/graphics/PanoramaCapture3D.hpp"
@@ -1024,11 +1025,6 @@ struct Renderer3D::State {
     static constexpr std::size_t kNearestSamplerSlot = 8;
     static constexpr std::size_t kLinearSamplerSlot = 9;
 
-    // The slots of the deformation of a skinned or morphed mesh in the vertex stage of its programs: the image of the palettes and the morph weights of its world, the image of the skin and the morph targets of its mesh, and the sampler that reads both texel by texel.
-    static constexpr std::size_t kWorldDeformSlot = 20;
-    static constexpr std::size_t kMeshDeformSlot = 21;
-    static constexpr std::size_t kDeformSamplerSlot = 10;
-
     static constexpr int kOutputBlock = 0;
     static constexpr int kTurnBlock = 1;
 
@@ -1075,6 +1071,9 @@ struct Renderer3D::State {
 
     // The two eyes of a view that one pass of two views draws pick programs of their own, whose vertex stages place every vertex for each eye, at a bit past the caustics, which the sort keys of the draws leave out, since every draw of the view shares it.
     static constexpr std::uint64_t kStereoBit = 1ULL << 57U;
+
+    // A skinned or morphed caster whose positions a compute program bent reads them through programs of its own, at a bit past the two eyes, which only the casters take.
+    static constexpr std::uint64_t kPreskinnedBit = 1ULL << 58U;
 
     // The format of the transmittance map of the shadows, which a device draws into and blends for it, as half floats that keep the depth of the nearest transparent caster in their alpha.
     static constexpr gpu::Device::PixelFormat kTransmittanceFormat = gpu::Device::PixelFormat::Rgba16Float;
@@ -1181,11 +1180,12 @@ struct Renderer3D::State {
     static constexpr std::size_t kInstanceRecordsStorage = 2;
     static constexpr std::size_t kInstanceIndexSize = sizeof(std::uint32_t);
 
-    // The feature of the extensions of a lit material.
+    // The feature of the extensions of a lit material, and the feature of the casters whose positions a compute program bent.
     static constexpr std::string_view kExtensionsFeature = "extensions";
+    static constexpr std::string_view kPreskinnedFeature = "preskinned";
 
     // The features of the surface program that the bits of a draw ask for, in no order, since a variant takes the features in the order that its shader declares them.
-    static constexpr std::array<std::pair<std::uint64_t, std::string_view>, 22> kFeatureBits{{{kSoftBit, "soft"}, {kProjectedBit, "projected"}, {kLitBit, "lit"}, {kExtensionsBit, kExtensionsFeature}, {kNormalBit, "normal"}, {kTangentBit, "tangent"}, {kMapsBit, "maps"}, {kTextureBit, "uv"}, {kColorBit, "color"}, {kMaskBit, "mask"}, {kShadowBit, "shadows"}, {kPcssBit, "pcss"}, {kMomentsBit, "moments"}, {kOcclusionBit, "occlusion"}, {kTransmissionBit, "transmission"}, {kMotionBit, "motion"}, {kLogDepthBit, "logdepth"}, {kSkinBit, "skin"}, {kMorphBit, "morph"}, {kTransmittanceBit, "transmittance"}, {kCausticsBit, "caustics"}, {kStereoBit, "stereo"}}};
+    static constexpr std::array<std::pair<std::uint64_t, std::string_view>, 23> kFeatureBits{{{kSoftBit, "soft"}, {kProjectedBit, "projected"}, {kLitBit, "lit"}, {kExtensionsBit, kExtensionsFeature}, {kNormalBit, "normal"}, {kTangentBit, "tangent"}, {kMapsBit, "maps"}, {kTextureBit, "uv"}, {kColorBit, "color"}, {kMaskBit, "mask"}, {kShadowBit, "shadows"}, {kPcssBit, "pcss"}, {kMomentsBit, "moments"}, {kOcclusionBit, "occlusion"}, {kTransmissionBit, "transmission"}, {kMotionBit, "motion"}, {kLogDepthBit, "logdepth"}, {kSkinBit, "skin"}, {kMorphBit, "morph"}, {kTransmittanceBit, "transmittance"}, {kCausticsBit, "caustics"}, {kStereoBit, "stereo"}, {kPreskinnedBit, kPreskinnedFeature}}};
     // The feature of a source whose hook moves the points it shows and writes their depth, which every draw of such a source asks for.
     static constexpr std::string_view kFragmentDepth = "fragdepth";
     static constexpr std::size_t kViewDepthSlot = 14;
@@ -1384,6 +1384,7 @@ struct Renderer3D::State {
     [[nodiscard]] bool writeBatch(WorldBuffer& buffer, const RenderWorld3D::Instances& instances, std::uint32_t place);
     [[nodiscard]] graphics::Buffer::Options getRecordOptions(std::string_view label) const noexcept;
     void reserveIndices(std::size_t count);
+    void preskinCasters();
     void drawShadows(View& view);
     void drawLocalShadows();
     void drawCasters(const ShadowPlanner3D::Tile& tile, std::span<const Draw> casters, const View& view, const Stream& stream, bool moments);
@@ -1392,6 +1393,7 @@ struct Renderer3D::State {
     void drawMomentsTransmittance(const ShadowPlanner3D::Tile& tile, std::span<const Draw> casters, const View& view, const Stream& stream);
     [[nodiscard]] CausticsBlock makeCausticsBlock(const ShadowPlanner3D::Tile& tile) const;
     [[nodiscard]] static bool focusesCaustics(const Material3D& material) noexcept;
+    [[nodiscard]] static bool takesPreskinned(std::uint32_t casterBits) noexcept;
     void drawCascadeTransmittance(const View& leader);
     [[nodiscard]] static AlphaDraw getCasterAlphaDraw(const Material3D::Options& options, bool transmittance) noexcept;
     void clearTile(const math::Rect2D& pixels);
@@ -1518,6 +1520,11 @@ struct Renderer3D::State {
     // Whether compute programs list the lights of the clusters of the views on the GPU, which the modern tier does on a device with compute, through the programs of `clusters3d`.
     bool computesClusters = false;
     std::optional<graphics::Shader> clustersShader;
+
+    // The compute program that bends the skinned and morphed casters of the shadow maps once for every pose, on a device that `MeshDeformation3D::preskins` names while the app keeps the package `preskin3d`, under the key of its one pipeline.
+    std::optional<graphics::Shader> preskinShader;
+    static constexpr std::uint64_t kPreskinKey = 0;
+    static constexpr std::string_view kPreskinProgram = "preskin3d";
 
     // The indices from 0 up that the draws of single instances and of batches read on the modern tier.
     graphics::Buffer instanceIndices;
@@ -1836,12 +1843,12 @@ std::uint64_t Renderer3D::State::getCasterVariant(std::uint32_t casterBits) noex
         variant |= kProjectedBit;
     }
 
-    if ((casterBits & ShadowPlanner3D::kSkinBit) != 0) {
-        variant |= kSkinBit;
-    }
-
-    if ((casterBits & ShadowPlanner3D::kMorphBit) != 0) {
-        variant |= kMorphBit;
+    // A caster whose positions a compute program bent reads them in the place of its skin and its morph targets.
+    if ((casterBits & ShadowPlanner3D::kPreskinnedBit) != 0) {
+        variant |= kPreskinnedBit;
+    } else {
+        variant |= (casterBits & ShadowPlanner3D::kSkinBit) != 0 ? kSkinBit : 0U;
+        variant |= (casterBits & ShadowPlanner3D::kMorphBit) != 0 ? kMorphBit : 0U;
     }
 
     if ((casterBits & ShadowPlanner3D::kMomentsBit) != 0) {
@@ -1898,9 +1905,9 @@ int Renderer3D::State::bindMesh(gpu::Device::Bindings& bindings, const Mesh3D& m
 
     bindings.indexBuffer = mesh.getIndexBuffer().getGpuBuffer();
     if (getDeformBits(mesh) != 0) {
-        bindings.textures[kWorldDeformSlot] = buffer.deformations.getImage();
-        bindings.textures[kMeshDeformSlot] = mesh.getDeformationImage();
-        bindings.samplers[kDeformSamplerSlot] = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
+        bindings.textures[Deformations3D::kWorldSlot] = buffer.deformations.getImage();
+        bindings.textures[Deformations3D::kMeshSlot] = mesh.getDeformationImage();
+        bindings.samplers[Deformations3D::kSamplerSlot] = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
     }
 
     const std::size_t records = vertexBuffers.size();
@@ -2476,6 +2483,11 @@ void Renderer3D::State::loadShaders() {
     if (computesClusters) {
         clustersShader = shaders.get("clusters3d");
         clustersShader->prepare(device);
+    }
+
+    if (MeshDeformation3D::preskins(device.getGpu().getCapabilities()) && !shaders.getFeatures().findMissingPackage(kPreskinProgram)) {
+        preskinShader = shaders.get(kPreskinProgram);
+        preskinShader->prepare(device);
     }
 
     exposureShader = shaders.get("exposure3d");
@@ -4528,6 +4540,25 @@ bool Renderer3D::State::writeBatch(WorldBuffer& buffer, const RenderWorld3D::Ins
     return moves;
 }
 
+// The skinned and morphed casters of every world that the frame draws bend before the first shadow map, through the one compute pipeline of `preskin3d`.
+void Renderer3D::State::preskinCasters() {
+    if (!preskinShader) {
+        return;
+    }
+
+    gpu::Device::Pipeline pipeline = preskinShader->findPipeline(kPreskinKey);
+    if (!pipeline.isValid()) {
+        const graphics::Shader::Program& program = preskinShader->getProgram(device, kPreskinProgram);
+        pipeline = preskinShader->keepPipeline(kPreskinKey, device.own(device.getGpu().makeComputePipeline({.program = program.program.get(), .label = kPreskinProgram})));
+    }
+
+    for (WorldBuffer& buffer : buffers) {
+        if (buffer.drawn) {
+            buffer.deformations.preskin(device, composer, pipeline);
+        }
+    }
+}
+
 // The tiles of spot and point lights draw before the first view reads the atlas, and each view then draws the cascades of its sun: a cascade of depths clears to the farthest depth and takes its casters in a pass that keeps the other tiles, or clears the whole atlas when the cache holds no tile, a cascade of moments draws its moments, blurs them into its tile of the atlas of the moments and draws its part of the transmittance map while its moments wait in the images of its side, and then the transparent casters of the cascades of depths draw their parts of the transmittance map, whose caustics read the depths of the cascades. The views of a group camera read the cascades that the view leading them drew, while the atlas still holds them.
 void Renderer3D::State::drawShadows(View& view) {
     drawLocalShadows();
@@ -4822,7 +4853,14 @@ bool Renderer3D::State::focusesCaustics(const Material3D& material) noexcept {
     return options.caustics && options.transmission > 0.0F && options.refraction != Material3D::Refraction::Thin && options.thickness > 0.0F;
 }
 
-// Draws a submesh of an instance, or a run of instances, with the caster variant of its surface shader, which writes its depth, and the moments of its depth for a pass of moments. A masked or hashed caster reads the alpha of its material. A hashed one casts a shadow against the noise of the texels of the atlas, which spreads its thresholds evenly over every few texels, so the filter of the shadows gathers them into the share of its alpha, and the noise turns with the frames of a view whose antialiasing gathers them, which gathers the shadows of the turns too. A hashed caster of the depth of a target casts against noise that stays on its surface. A skinned or morphed caster bends as its surface does.
+// A skinned or morphed caster of depth takes the positions that a compute program bent, while a caster whose hooks read its normals or tangents, a transparent caster and a caster of the two eyes of a pass of two views bend their vertices themselves.
+bool Renderer3D::State::takesPreskinned(std::uint32_t casterBits) noexcept {
+    constexpr std::uint32_t kDeformed = ShadowPlanner3D::kSkinBit | ShadowPlanner3D::kMorphBit;
+    constexpr std::uint32_t kBendsItself = ShadowPlanner3D::kNormalBit | ShadowPlanner3D::kTangentBit | ShadowPlanner3D::kTransmittanceBit | ShadowPlanner3D::kCausticsBit | ShadowPlanner3D::kStereoBit;
+    return (casterBits & kDeformed) != 0 && (casterBits & kBendsItself) == 0;
+}
+
+// Draws a submesh of an instance, or a run of instances, with the caster variant of its surface shader, which writes its depth, and the moments of its depth for a pass of moments. A masked or hashed caster reads the alpha of its material. A hashed one casts a shadow against the noise of the texels of the atlas, which spreads its thresholds evenly over every few texels, so the filter of the shadows gathers them into the share of its alpha, and the noise turns with the frames of a view whose antialiasing gathers them, which gathers the shadows of the turns too. A hashed caster of the depth of a target casts against noise that stays on its surface. A skinned or morphed caster bends as its surface does, and reads the positions that a compute program bent for a shadow map, where the device bends them.
 void Renderer3D::State::drawCaster(CasterPass& pass, const Draw& caster) {
     gpu::Device& gpu = device.getGpu();
     const Mesh3D& mesh = pass.instances.meshes[caster.place];
@@ -4830,7 +4868,9 @@ void Renderer3D::State::drawCaster(CasterPass& pass, const Draw& caster) {
     const Material3D& material = getMaterial(pass.instances.materials[caster.place], submesh.material);
     const bool focuses = pass.caustics && focusesCaustics(material);
     const std::uint32_t caustics = focuses ? ShadowPlanner3D::kCausticsBit | (mesh.has(MeshData3D::Semantic::Normal) ? ShadowPlanner3D::kNormalBit : 0U) : 0U;
-    const std::uint32_t bits = ShadowPlanner3D::getCasterBits(mesh, material, pass.shadows) | (pass.moments ? ShadowPlanner3D::kMomentsBit : 0U) | (pass.transmittance ? ShadowPlanner3D::kTransmittanceBit : 0U) | (pass.planar ? ShadowPlanner3D::kPlanarBit : 0U) | (pass.stereoBlock ? ShadowPlanner3D::kStereoBit : 0U) | caustics;
+    const std::uint32_t passBits = ShadowPlanner3D::getCasterBits(mesh, material, pass.shadows) | (pass.moments ? ShadowPlanner3D::kMomentsBit : 0U) | (pass.transmittance ? ShadowPlanner3D::kTransmittanceBit : 0U) | (pass.planar ? ShadowPlanner3D::kPlanarBit : 0U) | (pass.stereoBlock ? ShadowPlanner3D::kStereoBit : 0U) | caustics;
+    const bool preskinned = pass.shadows && preskinShader && takesPreskinned(passBits);
+    const std::uint32_t bits = passBits | (preskinned ? ShadowPlanner3D::kPreskinnedBit : 0U);
     if (pass.transmittance && tier != Tier3D::Modern && material.getOptions().caustics && !causticsWarned) {
         causticsWarned = true;
         core::Log::warning("The portable tier of the 3D renderer focuses no caustics, so the transmissive 3D surfaces whose materials ask for them tint their shadows without brightening them.");
@@ -4876,6 +4916,10 @@ void Renderer3D::State::drawCaster(CasterPass& pass, const Draw& caster) {
 
     if ((bits & ShadowPlanner3D::kExtensionsBit) != 0) {
         bindMaps(bindings, options);
+    }
+
+    if (preskinned) {
+        bindings.storageBuffers[Deformations3D::kPositionsStorage] = buffers[pass.view->buffer].deformations.getPositions().getGpuBuffer();
     }
 
     if (focuses) {
@@ -6731,7 +6775,14 @@ gpu::Device::Pipeline Renderer3D::State::getCasterPipeline(const graphics::Shade
         return found;
     }
 
-    const std::string name = getVariant(shader, getCasterVariant(bits), Pass::Caster);
+    // A surface shader whose caster variants take no bent positions bends its skinned and morphed casters itself, under the same key.
+    std::uint32_t variantBits = bits;
+    const std::vector<std::string_view> declared = shader.getFeatures();
+    if (std::ranges::find(declared, kPreskinnedFeature) == declared.end()) {
+        variantBits &= ~ShadowPlanner3D::kPreskinnedBit;
+    }
+
+    const std::string name = getVariant(shader, getCasterVariant(variantBits), Pass::Caster);
     const graphics::Shader::Program& program = shader.getProgram(device, name, (bits & ShadowPlanner3D::kStereoBit) != 0 ? gpu::Device::kMultiviewViews : 1);
     const VertexInputs inputs = getVertexInputs(shader, name, mesh);
     const bool doubleSided = (bits & ShadowPlanner3D::kDoubleSidedBit) != 0;
@@ -8442,7 +8493,7 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
     // The palettes and the morph weights of the worlds that the frame draws reach their image before the textures of the frame upload, and before the renderer takes the changes of the worlds, which the teleports of their instances are part of.
     for (State::WorldBuffer& buffer : current.buffers) {
         if (buffer.drawn) {
-            current.stats.uploadedBytes += buffer.deformations.update(current.device, current.composer, *buffer.world.lock());
+            current.stats.uploadedBytes += buffer.deformations.update(current.device, current.composer, *buffer.world.lock(), current.preskinShader.has_value());
         }
     }
 }
@@ -8531,6 +8582,7 @@ void Renderer3D::renderOffscreen(graphics::FrameComposer& composer, std::size_t 
     composer.pushDebugGroup("haylen-environments3d");
     state->environments.bake(state->frame);
     composer.popDebugGroup();
+    state->preskinCasters();
 
     // The second eye of a pair that the first eye drew in passes of two views shows the second layer of the light that the steps of the first left, and draws only the depth of its target.
     composer.pushDebugGroup("haylen-view3d");

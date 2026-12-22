@@ -10,6 +10,7 @@
 #include "haylen/3d/animation/Skin3D.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
+#include "haylen/graphics/Texture.hpp"
 #include "haylen/math/DualQuat.hpp"
 #include "haylen/math/Mat3.hpp"
 #include "haylen/math/Quat.hpp"
@@ -17,7 +18,7 @@
 
 namespace haylen::graphics3d {
 
-std::size_t Deformations3D::update(graphics::Device& device, graphics::FrameComposer& composer, const RenderWorld3D& world) {
+std::size_t Deformations3D::update(graphics::Device& device, graphics::FrameComposer& composer, const RenderWorld3D& world, bool preskins) {
     const RenderWorld3D::Instances instances = world.getInstances();
     const std::span<const std::uint32_t> places = world.getDeformed();
     const int maxRows = device.getGpu().getCapabilities().maxImageSize;
@@ -26,7 +27,7 @@ std::size_t Deformations3D::update(graphics::Device& device, graphics::FrameComp
     dirtyFirst = std::numeric_limits<int>::max();
     dirtyEnd = 0;
     if (needsLayout(instances, places)) {
-        lay(instances, places, maxRows);
+        lay(device, instances, places, maxRows, preskins);
         changed = true;
         moved = true;
     }
@@ -43,8 +44,8 @@ std::size_t Deformations3D::update(graphics::Device& device, graphics::FrameComp
         if (entry.version != instances.deformVersions[place]) {
             entry.shown = 1 - entry.shown;
             entry.version = instances.deformVersions[place];
-            entry.dualQuaternions[entry.shown] = instances.dualQuaternions[place] != 0;
-            const int block = entry.first + 1 + entry.shown * entry.texels;
+            entry.dualQuaternions[static_cast<std::size_t>(entry.shown)] = instances.dualQuaternions[place] != 0;
+            const int block = entry.first + kDirectoryTexels + entry.shown * entry.texels;
             writeBlock(texels, instances, place, block);
             markRows(block, entry.texels);
             turned = instances.teleported[place] == 0;
@@ -59,6 +60,10 @@ std::size_t Deformations3D::update(graphics::Device& device, graphics::FrameComp
         }
 
         directories[place] = entry.first;
+    }
+
+    if (preskins) {
+        listBends(device, instances, places);
     }
 
     prepareImage(device, maxRows);
@@ -80,7 +85,7 @@ int Deformations3D::getBlockTexels(const Mesh3D& mesh) noexcept {
     return static_cast<int>(deformation.jointCount * 3 + (deformation.morphTargetCount + 3) / 4);
 }
 
-// The blocks move when a deformed instance arrives, leaves or takes a mesh of another size of block.
+// The blocks move when a deformed instance arrives, leaves or takes a mesh of another size of block or of another count of vertices.
 bool Deformations3D::needsLayout(const RenderWorld3D::Instances& instances, std::span<const std::uint32_t> places) const noexcept {
     if (places.size() != laidCount) {
         return true;
@@ -88,7 +93,13 @@ bool Deformations3D::needsLayout(const RenderWorld3D::Instances& instances, std:
 
     for (const std::uint32_t place : places) {
         const std::uint32_t slot = instances.slots[place];
-        if (slot >= entries.size() || entries[slot].generation != instances.generations[slot] || entries[slot].texels != getBlockTexels(instances.meshes[place])) {
+        if (slot >= entries.size()) {
+            return true;
+        }
+
+        const Entry& entry = entries[slot];
+        const Mesh3D& mesh = instances.meshes[place];
+        if (entry.generation != instances.generations[slot] || entry.texels != getBlockTexels(mesh) || entry.vertexCount != mesh.getVertexCount()) {
             return true;
         }
     }
@@ -96,11 +107,11 @@ bool Deformations3D::needsLayout(const RenderWorld3D::Instances& instances, std:
     return false;
 }
 
-// Lays the directory and the blocks of every deformed instance one after the other, in the order of the deformed places. An instance that the image held keeps both of its blocks, so its motion stays, and a new one shows its palette and weights in both.
-void Deformations3D::lay(const RenderWorld3D::Instances& instances, std::span<const std::uint32_t> places, int maxRows) {
+// Lays the directory and the blocks of every deformed instance one after the other, in the order of the deformed places, and the bent positions of their vertices in the same order. An instance that the image held keeps both of its blocks, so its motion stays, and a new one shows its palette and weights in both. The positions move with the layout, so every instance is bent again.
+void Deformations3D::lay(graphics::Device& device, const RenderWorld3D::Instances& instances, std::span<const std::uint32_t> places, int maxRows, bool preskins) {
     std::size_t total = 0;
     for (const std::uint32_t place : places) {
-        total += 1 + static_cast<std::size_t>(getBlockTexels(instances.meshes[place])) * 2;
+        total += kDirectoryTexels + static_cast<std::size_t>(getBlockTexels(instances.meshes[place])) * 2;
     }
 
     const auto width = static_cast<std::size_t>(Mesh3D::kDeformationWidth);
@@ -112,27 +123,117 @@ void Deformations3D::lay(const RenderWorld3D::Instances& instances, std::span<co
     entries.resize(std::max(entries.size(), instances.generations.size()));
     laid.assign(rows * width * 4, 0.0F);
     int cursor = 0;
+    std::uint32_t vertices = 0;
     for (const std::uint32_t place : places) {
         const std::uint32_t slot = instances.slots[place];
-        const int blockTexels = getBlockTexels(instances.meshes[place]);
+        const Mesh3D& mesh = instances.meshes[place];
+        const int blockTexels = getBlockTexels(mesh);
         Entry& entry = entries[slot];
         if (entry.generation == instances.generations[slot] && entry.texels == blockTexels) {
-            const auto from = texels.begin() + static_cast<std::ptrdiff_t>(entry.first + 1) * 4;
-            std::copy(from, from + static_cast<std::ptrdiff_t>(blockTexels) * 8, laid.begin() + static_cast<std::ptrdiff_t>(cursor + 1) * 4);
+            const auto from = texels.begin() + static_cast<std::ptrdiff_t>(entry.first + kDirectoryTexels) * 4;
+            std::copy(from, from + static_cast<std::ptrdiff_t>(blockTexels) * 8, laid.begin() + static_cast<std::ptrdiff_t>(cursor + kDirectoryTexels) * 4);
         } else {
             const bool dual = instances.dualQuaternions[place] != 0;
             entry = {.generation = instances.generations[slot], .texels = blockTexels, .version = instances.deformVersions[place], .dualQuaternions = {dual, dual}};
-            writeBlock(laid, instances, place, cursor + 1);
-            writeBlock(laid, instances, place, cursor + 1 + blockTexels);
+            writeBlock(laid, instances, place, cursor + kDirectoryTexels);
+            writeBlock(laid, instances, place, cursor + kDirectoryTexels + blockTexels);
         }
 
         entry.first = cursor;
-        cursor += 1 + blockTexels * 2;
+        entry.firstVertex = vertices;
+        entry.vertexCount = mesh.getVertexCount();
+        entry.bent.reset();
+        const std::span<float> placed = std::span(laid).subspan(static_cast<std::size_t>(cursor + 1) * 4, 4);
+        placed[0] = static_cast<float>(entry.firstVertex);
+        placed[1] = static_cast<float>(entry.vertexCount);
+        cursor += kDirectoryTexels + blockTexels * 2;
+        vertices += entry.vertexCount;
     }
 
     std::swap(texels, laid);
     laidCount = places.size();
     markRows(0, cursor);
+    if (preskins) {
+        preparePositions(device, vertices);
+    }
+}
+
+// The storage buffer of bent positions grows to twice its vertices while the deformed instances outgrow it. The second directory texel names the first vertex of an instance as a float, which holds every whole number up to 2 to the power of 24 exactly.
+void Deformations3D::preparePositions(graphics::Device& device, std::size_t vertices) {
+    constexpr std::size_t kMaxVertices = std::size_t{1} << 24U;
+    constexpr std::size_t kVertexBytes = 3 * sizeof(float);
+    const std::size_t maxBytes = device.getGpu().getCapabilities().maxStorageBufferSize;
+    if (vertices > kMaxVertices || vertices * kVertexBytes > maxBytes) {
+        throw std::runtime_error(std::format("The skinned and morphed instances of a 3D world hold {} vertices, past the {} that this device bends for their shadows. Draw fewer of them in one world, or give their meshes fewer vertices.", vertices, std::min(kMaxVertices, maxBytes / kVertexBytes)));
+    }
+
+    if (positions.isValid() && vertices <= positionsCapacity) {
+        return;
+    }
+
+    positionsCapacity = std::min(std::max(vertices, positionsCapacity * 2), std::min(kMaxVertices, maxBytes / kVertexBytes));
+    positions = device.createBuffer(std::max<std::size_t>(positionsCapacity, 1) * kVertexBytes, {.usage = {.storage = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-preskin3d-positions"});
+}
+
+// An instance that casts shadows is bent once its palette or its weights changed since a compute pass made its bent positions, or once the layout moved them. Each bend reads its directory from a uniform block of its own, at the alignment of uniform buffers.
+void Deformations3D::listBends(graphics::Device& device, const RenderWorld3D::Instances& instances, std::span<const std::uint32_t> places) {
+    const int maxGroups = device.getGpu().getCapabilities().maxWorkgroupCount;
+    bends.clear();
+    for (const std::uint32_t place : places) {
+        const std::uint32_t slot = instances.slots[place];
+        const Entry& entry = entries[slot];
+        if (instances.castsShadows[place] == 0 || entry.bent == entry.version) {
+            continue;
+        }
+
+        const int groups = static_cast<int>((entry.vertexCount + kWorkgroupSize - 1) / kWorkgroupSize);
+        if (groups > maxGroups) {
+            throw std::runtime_error(std::format("A skinned or morphed 3D mesh of {} vertices casts shadows, while this device bends at most {} vertices of a mesh for its shadows. Split the mesh into smaller meshes.", entry.vertexCount, static_cast<std::size_t>(maxGroups) * kWorkgroupSize));
+        }
+
+        bends.push_back({.slot = slot, .version = entry.version, .directory = entry.first, .groups = groups, .mesh = instances.meshes[place].getDeformationImage()});
+    }
+
+    if (bends.empty()) {
+        return;
+    }
+
+    constexpr std::size_t kStride = gpu::Device::kUniformBufferAlignment / sizeof(std::int32_t);
+    paramWords.assign(bends.size() * kStride, 0);
+    for (std::size_t index = 0; index < bends.size(); ++index) {
+        paramWords[index * kStride] = bends[index].directory;
+    }
+
+    const std::span<const std::byte> bytes = std::as_bytes(std::span(paramWords));
+    if (!params.isValid() || params.getSize() < bytes.size()) {
+        params = device.createBuffer(std::max(bytes.size(), params.isValid() ? params.getSize() * 2 : 0), {.usage = {.uniform = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-preskin3d-params"});
+    }
+
+    device.writeBuffer(params, 0, bytes);
+}
+
+void Deformations3D::preskin(graphics::Device& device, graphics::FrameComposer& composer, gpu::Device::Pipeline pipeline) {
+    if (bends.empty()) {
+        return;
+    }
+
+    gpu::Device& gpu = device.getGpu();
+    gpu::Device::ComputeBindings bindings;
+    bindings.storageBuffers[kBentStorage] = positions.getGpuBuffer();
+    bindings.textures[kWorldSlot] = image.get();
+    bindings.samplers[kSamplerSlot] = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
+    composer.beginComputePass("haylen-preskin3d");
+    gpu.applyComputePipeline(pipeline);
+    for (std::size_t index = 0; index < bends.size(); ++index) {
+        bindings.uniformBuffers[kParamsBlock] = {.buffer = params.getGpuBuffer(), .offset = index * gpu::Device::kUniformBufferAlignment};
+        bindings.textures[kMeshSlot] = bends[index].mesh;
+        gpu.applyComputeBindings(bindings);
+        gpu.dispatch(bends[index].groups, 1, 1);
+        entries[bends[index].slot].bent = bends[index].version;
+    }
+
+    composer.endComputePass();
+    bends.clear();
 }
 
 void Deformations3D::writeBlock(std::span<float> values, const RenderWorld3D::Instances& instances, std::uint32_t place, int first) noexcept {
@@ -161,13 +262,13 @@ void Deformations3D::writeDualQuaternions(std::span<float> rows) noexcept {
     }
 }
 
-// The directory holds the first texels of the palette of this frame and of the frame before, and of the weights of both, which follow the palettes.
+// The first directory texel holds the first texels of the palette of this frame and of the frame before, and of the weights of both, which follow the palettes.
 void Deformations3D::writeDirectory(std::span<float> values, const Entry& entry, int joints, bool turned) noexcept {
     const int beforeBlock = turned ? 1 - entry.shown : entry.shown;
-    const int shown = entry.first + 1 + entry.shown * entry.texels;
-    const int before = entry.first + 1 + beforeBlock * entry.texels;
-    values[0] = static_cast<float>(entry.dualQuaternions[entry.shown] ? -shown : shown);
-    values[1] = static_cast<float>(entry.dualQuaternions[beforeBlock] ? -before : before);
+    const int shown = entry.first + kDirectoryTexels + entry.shown * entry.texels;
+    const int before = entry.first + kDirectoryTexels + beforeBlock * entry.texels;
+    values[0] = static_cast<float>(entry.dualQuaternions[static_cast<std::size_t>(entry.shown)] ? -shown : shown);
+    values[1] = static_cast<float>(entry.dualQuaternions[static_cast<std::size_t>(beforeBlock)] ? -before : before);
     values[2] = static_cast<float>(shown + joints * 3);
     values[3] = static_cast<float>(before + joints * 3);
 }

@@ -3217,21 +3217,23 @@ TEST_F(Renderer3DTest, DrawsSkinnedAndMorphedMeshesWithThePaletteAndWeightsOfEac
     fixture.frames(1);
     EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 2);
 
-    // Each figure takes a directory texel and two blocks of seven texels, the three rows of each of its two joints and one texel of weights.
+    // Each figure takes two directory texels, the second with its first vertex among the bent positions and the count of its vertices, and two blocks of seven texels, the three rows of each of its two joints and one texel of weights.
     const std::vector<float> directories = getDirectories(3);
-    EXPECT_EQ(directories, (std::vector<float>{0.0F, 0.0F, 15.0F}));
+    EXPECT_EQ(directories, (std::vector<float>{0.0F, 0.0F, 16.0F}));
     std::vector<float> run;
     for (const std::uint32_t place : getRunPlaces(2)) {
         run.push_back(directories.at(place));
     }
 
     std::ranges::sort(run);
-    EXPECT_EQ(run, (std::vector<float>{0.0F, 15.0F}));
+    EXPECT_EQ(run, (std::vector<float>{0.0F, 16.0F}));
     std::vector<std::array<float, 4>> texels = getDeformTexels();
-    ASSERT_GE(texels.size(), 30U);
-    EXPECT_EQ(texels[0], (std::array<float, 4>{1.0F, 1.0F, 7.0F, 7.0F}));
-    EXPECT_EQ(texels[15], (std::array<float, 4>{16.0F, 16.0F, 22.0F, 22.0F}));
-    EXPECT_EQ(texels[1], (std::array<float, 4>{1.0F, 0.0F, 0.0F, 0.0F}));
+    ASSERT_GE(texels.size(), 32U);
+    EXPECT_EQ(texels[0], (std::array<float, 4>{2.0F, 2.0F, 8.0F, 8.0F}));
+    EXPECT_EQ(texels[1], (std::array<float, 4>{0.0F, 3.0F, 0.0F, 0.0F}));
+    EXPECT_EQ(texels[16], (std::array<float, 4>{18.0F, 18.0F, 24.0F, 24.0F}));
+    EXPECT_EQ(texels[17], (std::array<float, 4>{3.0F, 3.0F, 0.0F, 0.0F}));
+    EXPECT_EQ(texels[2], (std::array<float, 4>{1.0F, 0.0F, 0.0F, 0.0F}));
 
     fixture.frames(1);
     EXPECT_EQ(getRenderer().getStats().uploadedBytes, 0U);
@@ -3242,16 +3244,16 @@ TEST_F(Renderer3DTest, DrawsSkinnedAndMorphedMeshesWithThePaletteAndWeightsOfEac
     fixture.frames(1);
     EXPECT_EQ(getRenderer().getStats().uploadedBytes, static_cast<std::size_t>(Mesh3D::kDeformationWidth) * 16);
     texels = getDeformTexels();
-    ASSERT_GE(texels.size(), 13U);
-    EXPECT_EQ(texels[0], (std::array<float, 4>{8.0F, 1.0F, 14.0F, 7.0F}));
-    EXPECT_FLOAT_EQ(texels[12][3], 0.5F);
+    ASSERT_GE(texels.size(), 14U);
+    EXPECT_EQ(texels[0], (std::array<float, 4>{9.0F, 2.0F, 15.0F, 8.0F}));
+    EXPECT_FLOAT_EQ(texels[13][3], 0.5F);
 
     // The next frame shows the same block for both frames, which changes the directory alone.
     fixture.frames(1);
     EXPECT_EQ(getRenderer().getStats().uploadedBytes, static_cast<std::size_t>(Mesh3D::kDeformationWidth) * 16);
     texels = getDeformTexels();
     ASSERT_FALSE(texels.empty());
-    EXPECT_EQ(texels[0], (std::array<float, 4>{8.0F, 8.0F, 14.0F, 14.0F}));
+    EXPECT_EQ(texels[0], (std::array<float, 4>{9.0F, 9.0F, 15.0F, 15.0F}));
 
     fixture.frames(1);
     EXPECT_EQ(getRenderer().getStats().uploadedBytes, 0U);
@@ -3262,9 +3264,9 @@ TEST_F(Renderer3DTest, DrawsSkinnedAndMorphedMeshesWithThePaletteAndWeightsOfEac
     world->teleport(first, placedAt({-1.0F, 1.0F, 0.0F}));
     fixture.frames(1);
     texels = getDeformTexels();
-    ASSERT_GE(texels.size(), 8U);
-    EXPECT_EQ(texels[0], (std::array<float, 4>{1.0F, 1.0F, 7.0F, 7.0F}));
-    EXPECT_FLOAT_EQ(texels[7][0], 1.0F);
+    ASSERT_GE(texels.size(), 9U);
+    EXPECT_EQ(texels[0], (std::array<float, 4>{2.0F, 2.0F, 8.0F, 8.0F}));
+    EXPECT_FLOAT_EQ(texels[8][0], 1.0F);
 }
 
 // A figure whose skin bends by dual quaternions takes the real and the dual part of the dual quaternion of each joint in its block, which its directory names as a negative texel, while the block of the frame before keeps the matrices it showed for the motion.
@@ -3281,16 +3283,16 @@ TEST_F(Renderer3DTest, WritesThePaletteOfAFigureThatBendsByDualQuaternions) {
     world->setDualQuaternions(figure, true);
     fixture.frames(1);
     const std::vector<std::array<float, 4>> texels = getDeformTexels();
-    ASSERT_GE(texels.size(), 15U);
-    EXPECT_EQ(texels[0], (std::array<float, 4>{-8.0F, 1.0F, 14.0F, 7.0F}));
-    EXPECT_EQ(texels[8], (std::array<float, 4>{0.0F, 0.0F, 0.0F, 1.0F}));
-    EXPECT_EQ(texels[9], (std::array<float, 4>{0.0F, 0.0F, 0.0F, 0.0F}));
-    EXPECT_EQ(texels[2], (std::array<float, 4>{0.0F, 1.0F, 0.0F, 0.0F}));
+    ASSERT_GE(texels.size(), 16U);
+    EXPECT_EQ(texels[0], (std::array<float, 4>{-9.0F, 2.0F, 15.0F, 8.0F}));
+    EXPECT_EQ(texels[9], (std::array<float, 4>{0.0F, 0.0F, 0.0F, 1.0F}));
+    EXPECT_EQ(texels[10], (std::array<float, 4>{0.0F, 0.0F, 0.0F, 0.0F}));
+    EXPECT_EQ(texels[3], (std::array<float, 4>{0.0F, 1.0F, 0.0F, 0.0F}));
 
     const math::DualQuat expected = math::DualQuat::fromRotationTranslation(turn, {0.0F, 0.5F, 0.0F});
     const std::array<float, 8> bend{expected.real.x, expected.real.y, expected.real.z, expected.real.w, expected.dual.x, expected.dual.y, expected.dual.z, expected.dual.w};
     for (std::size_t index = 0; index < bend.size(); ++index) {
-        EXPECT_NEAR(texels[11 + index / 4][index % 4], bend[index], 1e-5F);
+        EXPECT_NEAR(texels[12 + index / 4][index % 4], bend[index], 1e-5F);
     }
 }
 
@@ -3304,13 +3306,13 @@ TEST_F(Renderer3DTest, NamesTheMovedDirectoriesInTheRecordsOfTheDeformedInstance
     renderWorldEachFrame();
     getGpu().setRecordingWrites(true);
     fixture.frames(1);
-    EXPECT_EQ(getDirectories(3), (std::vector<float>{0.0F, 15.0F, 0.0F}));
+    EXPECT_EQ(getDirectories(3), (std::vector<float>{0.0F, 16.0F, 0.0F}));
 
     world->remove(first);
     fixture.frames(1);
     const std::vector<std::array<float, 4>> texels = getDeformTexels();
     ASSERT_FALSE(texels.empty());
-    EXPECT_EQ(texels[0], (std::array<float, 4>{1.0F, 1.0F, 7.0F, 7.0F}));
+    EXPECT_EQ(texels[0], (std::array<float, 4>{2.0F, 2.0F, 8.0F, 8.0F}));
     EXPECT_EQ(getDirectories(2), (std::vector<float>{0.0F, 0.0F}));
 }
 
@@ -3324,7 +3326,7 @@ TEST_F(Renderer3DTest, SharesThePaletteOfABatchedInstanceWithItsCopies) {
     renderWorldEachFrame();
     getGpu().setRecordingWrites(true);
     fixture.frames(1);
-    EXPECT_EQ(getDirectories(3), (std::vector<float>{15.0F, 15.0F, 15.0F}));
+    EXPECT_EQ(getDirectories(3), (std::vector<float>{16.0F, 16.0F, 16.0F}));
 
     const std::array palette{math::Mat4::identity(), placedAt({0.0F, 0.5F, 0.0F})};
     world->setPalette(crowd, palette);
@@ -3375,6 +3377,27 @@ TEST_F(Renderer3DTest, KeepsTheShadowOfADeformedCasterWhileItsPoseHolds) {
     fixture.frames(1);
     EXPECT_EQ(getRenderer().getStats().shadowTiles, 0U);
     EXPECT_EQ(getRenderer().getStats().shadowTilesCached, 1U);
+}
+
+// On a device that runs compute programs, a skinned and morphed caster bends once in a frame where its pose changed, before the shadow maps read its bent positions, while a frame that keeps its pose and a figure that casts no shadow bend nothing.
+TEST_F(Renderer3DTest, BendsADeformedCasterOnceForEveryPose) {
+    const MeshInstance3D figure = world->add({.mesh = makeDeformed(), .materials = {Material3D::create()}});
+    const MeshInstance3D shadowless = world->add({.mesh = makeDeformed(), .materials = {Material3D::create()}, .transform = placedAt({2.0F, 0.0F, 0.0F}), .castsShadows = false});
+    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Spot, .position = {0.0F, 0.0F, 6.0F}, .direction = {0.0F, 0.0F, -1.0F}, .range = 20.0F, .castsShadows = true}));
+    renderWorldEachFrame();
+    fixture.frames(3);
+    const int still = getGpu().getLastFrame().dispatches;
+
+    const std::array palette{math::Mat4::identity(), placedAt({0.0F, 0.5F, 0.0F})};
+    world->setPalette(figure, palette);
+    world->setPalette(shadowless, palette);
+    fixture.frames(1);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_EQ(getGpu().getLastFrame().dispatches, still + 1);
+    EXPECT_EQ(getRenderer().getStats().shadowTiles, 1U);
+
+    fixture.frames(1);
+    EXPECT_EQ(getGpu().getLastFrame().dispatches, still);
 }
 
 // Once its storage has grown, a frame that poses and morphs every deformed instance of a world allocates no more than an empty frame.
