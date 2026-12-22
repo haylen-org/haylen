@@ -169,7 +169,7 @@ float haylen_occlude_reflection(float n_dot_v, float roughness, float occlusion)
     return clamp(pow(max(n_dot_v + occlusion, 0.0), exp2(-16.0 * roughness - 1.0)) - 1.0 + occlusion, 0.0, 1.0);
 }
 
-// The layers of a lit surface over its metallic and roughness model, which `HaylenSurface` of `haylen/surface3d.glsl` gives, and which a surface without them leaves at values that change nothing: the strength and the color of the reflection of a dielectric at a head-on view, a clear coat with its roughness and normal, a sheen with its color and roughness, a thin film with its strength, index of refraction and thickness in nanometers, the stretch of the highlight from 0 to 1 along a direction of the surface in the world, which a surface with a stretch gives, the diffuse light that passes through the surface from behind with its color, and the subsurface scattering with its share, its color, which tints the base color, its radius in meters for each color, the anisotropy of its scattering, the curve of the surface in 1 over meters, which the light under it wraps around, and the thickness in meters that the light behind it crosses at least.
+// The layers of a lit surface over its metallic and roughness model, which `HaylenSurface` of `haylen/surface3d.glsl` gives, and which a surface without them leaves at values that change nothing: the strength and the color of the reflection of a dielectric at a head-on view, a clear coat with its roughness and normal, a sheen with its color and roughness, a thin film with its strength, index of refraction and thickness in nanometers, the stretch of the highlight from 0 to 1 along a direction of the surface in the world, which a surface with a stretch gives, the diffuse light that passes through the surface from behind with its color, and the subsurface scattering with its share, its color, which tints the base color, its radius in meters for each color, the anisotropy of its scattering, the curve of the surface in 1 over meters, which the light under it wraps around, the thickness in meters that the light behind it crosses at least, and the shading model of the surface with the bands and the softness of the edges of a toon surface and how far the highlights of hair shift along its strands.
 struct HaylenLayers {
     float specular;
     vec3 specular_color;
@@ -191,9 +191,13 @@ struct HaylenLayers {
     float subsurface_anisotropy;
     float subsurface_curvature;
     float subsurface_thickness;
+    int shading;
+    float toon_bands;
+    float toon_softness;
+    float hair_shift;
 };
 
-// What every light of a point reflects, worked out once for the point: the diffuse color and the reflectance at a head-on and a grazing view with the width of the highlight, the share of the light of a sky of one radiance that the reflection sends toward the eye as a scale of the reflectance at a head-on view and a bias, and the scale that gives the reflection back the light that it loses between the microfacets of a rough surface, and with the layers the reflectance of the thin film, the frame and widths of a stretched highlight, the clear coat with the share of the light under it that it lets through, the sheen with the share of the light under it that it lets through, the diffuse light that passes from behind, and the light that scatters under the surface with its color, how far it wraps past the edge between light and shadow for each color, its radius, its anisotropy and the thickness that the light behind it crosses at least.
+// What every light of a point reflects, worked out once for the point: the diffuse color and the reflectance at a head-on and a grazing view with the width of the highlight, the share of the light of a sky of one radiance that the reflection sends toward the eye as a scale of the reflectance at a head-on view and a bias, and the scale that gives the reflection back the light that it loses between the microfacets of a rough surface, and with the layers the reflectance of the thin film, the frame and widths of a stretched highlight, the clear coat with the share of the light under it that it lets through, the sheen with the share of the light under it that it lets through, the diffuse light that passes from behind, and the light that scatters under the surface with its color, how far it wraps past the edge between light and shadow for each color, its radius, its anisotropy and the thickness that the light behind it crosses at least, and the shading model with the bands and the softness of a toon surface, the shift of the highlights of hair and the color of the hair that tints its second highlight.
 struct HaylenLobes {
     vec3 diffuse_color;
     vec3 f0;
@@ -223,6 +227,11 @@ struct HaylenLobes {
     vec3 scatter_radius;
     float scatter_anisotropy;
     float scatter_thickness;
+    int shading;
+    float toon_bands;
+    float toon_softness;
+    float hair_shift;
+    vec3 hair_color;
 #endif
 };
 
@@ -365,12 +374,73 @@ HaylenLobes haylen_make_lobes(vec3 n, vec3 v, vec3 base, float metallic, float r
     lobes.scatter_radius = max(layers.subsurface_radius, vec3(1e-5));
     lobes.scatter_anisotropy = layers.subsurface_anisotropy;
     lobes.scatter_thickness = layers.subsurface_thickness;
+    lobes.shading = layers.shading;
+    lobes.toon_bands = max(layers.toon_bands, 1.0);
+    lobes.toon_softness = clamp(layers.toon_softness, 0.0, 1.0);
+    lobes.hair_shift = layers.hair_shift;
+    lobes.hair_color = base;
 #endif
     return lobes;
 }
 
+#ifdef HAYLEN_EXTENSIONS
+// The light that a toon surface sends toward the eye for each lux that reaches it along `l`: the diffuse light of Lambert stepped into its bands, each edge as soft as its softness, and a highlight of GGX turned into a spot of half the brightness of its peak where the highlight passes half its peak, so the shape of the light stays while its shades turn flat.
+vec3 haylen_reflect_toon(HaylenLobes lobes, vec3 n, vec3 v, vec3 l) {
+    float n_dot_l = dot(n, l);
+    if (n_dot_l <= 0.0) {
+        return vec3(0.0);
+    }
+
+    float level = n_dot_l * lobes.toon_bands;
+    float band = floor(level);
+    float edge = clamp((level - band - 1.0) / max(lobes.toon_softness, 1e-3) + 1.0, 0.0, 1.0);
+    float stepped = min((band + edge) / lobes.toon_bands, 1.0);
+
+    vec3 h = normalize(l + v);
+    float n_dot_v = max(dot(n, v), 0.0001);
+    float peak = haylen_distribution_ggx(1.0, lobes.alpha);
+    float shape = haylen_distribution_ggx(max(dot(n, h), 0.0), lobes.alpha) / peak;
+    float spot = clamp((shape - 0.5) / max(lobes.toon_softness, 1e-3) + 0.5, 0.0, 1.0);
+    vec3 fresnel = haylen_fresnel(lobes, max(dot(v, h), 0.0));
+    vec3 highlight = fresnel * (spot * 0.5 * peak * haylen_visibility_smith(n_dot_l, n_dot_v, lobes.alpha) * n_dot_l);
+    return (1.0 - fresnel) * lobes.diffuse_color * (stepped / kHaylenPi) + highlight;
+}
+
+// How much a strand along `along` reflects toward the half vector `h`, the sine of the angle between them raised to the sharpness of the highlight and scaled so its energy stays as the sharpness changes.
+float haylen_strand_highlight(vec3 along, vec3 h, float sharpness) {
+    float along_h = dot(along, h);
+    float sine = sqrt(max(1.0 - along_h * along_h, 0.0));
+    return (sharpness + 2.0) / (2.0 * kHaylenPi) * pow(sine, sharpness);
+}
+
+// The light that hair sends toward the eye for each lux that reaches it along `l`, with its strands along the direction of the stretch of the surface: a diffuse share that wraps around each strand, a white highlight that the strands shift toward their roots by the shift and a wider one tinted by the color of the hair that they shift toward their tips, each as sharp as the roughness allows.
+vec3 haylen_reflect_hair(HaylenLobes lobes, vec3 n, vec3 v, vec3 l) {
+    float n_dot_l = dot(n, l);
+    float wrapped = clamp((n_dot_l + 0.5) / 2.25, 0.0, 1.0);
+    vec3 result = lobes.diffuse_color * (wrapped / kHaylenPi);
+    if (n_dot_l <= 0.0) {
+        return result;
+    }
+
+    vec3 h = normalize(l + v);
+    float sharpness = 2.0 / (lobes.alpha * lobes.alpha) - 2.0;
+    float primary = haylen_strand_highlight(normalize(lobes.along + n * lobes.hair_shift), h, sharpness);
+    float secondary = haylen_strand_highlight(normalize(lobes.along - n * lobes.hair_shift), h, sharpness * 0.25);
+    vec3 fresnel = haylen_fresnel(lobes, max(dot(v, h), 0.0));
+    return result + (fresnel * primary + fresnel * lobes.hair_color * secondary) * n_dot_l;
+}
+#endif
+
 // The light that the surface sends toward the eye for each lux that reaches it along `l`: the diffuse share of Lambert that the Fresnel reflection leaves, and the specular reflection of GGX with the light it loses between its microfacets given back, with the layers stretched along a direction, under a sheen and a clear coat, with the diffuse light that passes from behind and the light under a scattering surface, which wraps past the edge between light and shadow and keeps its energy as it does.
 vec3 haylen_reflect_light(HaylenLobes lobes, vec3 n, vec3 v, vec3 l) {
+#ifdef HAYLEN_EXTENSIONS
+    if (lobes.shading == kHaylenShadingToon) {
+        return haylen_reflect_toon(lobes, n, v, l);
+    }
+    if (lobes.shading == kHaylenShadingHair) {
+        return haylen_reflect_hair(lobes, n, v, l);
+    }
+#endif
     float n_dot_l = dot(n, l);
     vec3 result = vec3(0.0);
     vec3 h = normalize(l + v);
@@ -832,6 +902,12 @@ vec3 haylen_light_rectangle(int index, HaylenLobes lobes, vec3 n, vec3 v, vec3 p
         float unused = 0.0;
         vec2 coat = haylen_reflect_rectangle(lobes.clearcoat_normal, v, p, lobes.clearcoat_alpha, corners, unused);
         lit = lit * lobes.clearcoat_cover + vec3(lobes.clearcoat * (0.04 * coat.x + 0.96 * coat.y));
+    }
+
+    // A toon or hair surface takes the light of the rectangle from its center, with the energy that the rectangle gives a diffuse surface.
+    if (lobes.shading != kHaylenShadingStandard) {
+        vec3 l = normalize(center - p);
+        lit = haylen_reflect_light(lobes, n, v, l) * (kHaylenPi * diffuse / max(dot(n, l), 1e-3));
     }
 #endif
 

@@ -119,10 +119,32 @@ The surface hook takes a `HaylenFragment`, which only reads, and fills a `Haylen
 | `iridescence`, `iridescence_ior`, `iridescence_thickness` | `float` | `0`, `1.3`, `400` | The share of the thin film over the surface, its index of refraction and its thickness in nanometers. |
 | `anisotropy`, `anisotropy_direction` | `float`, `vec3` | `0`, zero | How far the highlight stretches and the direction in the world that it stretches along. |
 | `diffuse_transmission`, `diffuse_transmission_color` | `float`, `vec3` | `0`, white | The share of the diffuse light that passes through a thin surface from its back, such as a leaf, and the color it takes. |
+| `shading` | `int` | `kHaylenShadingStandard` | The shading model that the lights reflect with, `kHaylenShadingStandard`, `kHaylenShadingToon` or `kHaylenShadingHair`, as [Shading models](#shading-models) describe. |
+| `toon_bands`, `toon_softness` | `float` | `3`, `0.05` | The number of flat bands of light of a toon surface and the share of a band that the edge between two bands softens over. |
+| `hair_shift` | `float` | `0.1` | How far the two highlights of hair move along the strand, toward the normal and away from it. |
 | `subsurface`, `subsurface_color`, `subsurface_radius`, `subsurface_anisotropy` | `float`, `vec3`, `vec3`, `float` | `0`, white, `(0.01, 0.005, 0.0025)`, `0` | The share of the diffuse light that scatters under the surface, the color it takes times the base color, how far in meters each color wanders, and how the light that passes through turns, as the [layers of materials](rendering.md#layers-of-materials) describe. The light behind the surface crosses its `thickness` at least. |
 | `baked_light` | `vec4` | zero | The light from every side that a light map baked for the point in linear light, in the same units as the light of an ambient light, and in its alpha the share of the light of the ambient and hemisphere lights that it takes the place of, as the [light map of a material](rendering.md#relief-details-and-baked-light) does. |
 
 The fields from `specular` to `subsurface_anisotropy` are the [layers of a material](rendering.md#layers-of-materials), which the lights reflect only in the variants of `extensions`, while `dispersion` splits the light of the transmissive pass. A surface hook sets the layers it draws, and the renderer picks a variant of `extensions` for every lit draw of a surface shader whose `@variants surface3d` lines take it, such as `@variants surface3d (lit) (extensions) [normal|normal tangent] [uv] [shadows] [occlusion] [logdepth]`, while the variants that the contract declares for a source without lines of its own leave the layers out, so its package stays small.
+
+### Shading models
+
+The field `shading` picks how the lights reflect from the surface, and only the variants of `extensions` read it, so a source that sets it declares those variants, while every other variant lights the surface with the standard model. The standard model is the metallic and roughness model of glTF with the layers above. A toon surface, `kHaylenShadingToon`, lights its base color in `toon_bands` flat bands, whose edges soften over `toon_softness` of a band, and its highlight is one flat spot where the highlight of its roughness is brighter than half its peak, so a cartoon reads the same under every light. A hair surface, `kHaylenShadingHair`, treats `anisotropy_direction` as the direction of its strands and lights them with two highlights across them, a white one moved by `hair_shift` toward the normal and one in its base color moved the other way, over a diffuse light that wraps past the edge of the light, as hair and fur that light passes through do. A rectangle light lights both from its center.
+
+```glsl
+@block surface_fragment
+void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
+    s.shading = kHaylenShadingToon;
+    s.base_color = vec3(0.9, 0.4, 0.2);
+    s.toon_bands = 4.0;
+}
+@end
+
+@variants surface3d [normal] [uv] [logdepth]
+@variants surface3d (lit) (extensions) [normal] [uv] [shadows] [occlusion] [logdepth]
+@variants surface3d (gbuffer) [normal] [uv] [motion] [logdepth]
+@variants surface3d (caster)
+```
 
 The library `haylen/sampling3d.glsl`, which the contract includes, gives surfaces two lookups that hide the tiles of a texture. Triplanar mapping, `haylen_triplanar` with `haylen_triplanar_blend` and `haylen_triplanar_normal`, takes a texture along the three axes of the world and blends the projections by the normal, so steep faces and caves show no stretched texels. Stochastic tiling, `haylen_stochastic` with `haylen_stochastic_blend`, samples a texture at three shifted places of a grid of hexagons and blends them, so a texture repeated over a large surface shows no pattern. Each function gives the places to sample and the weights to blend, and the surface samples its own textures there, since the shader languages pass no texture to a function. The function `haylen_coordinate_frame(f, normal, coordinates)` gives the frame in the world of any two coordinates that run over the surface, such as the coordinates of one plane of a triplanar lookup, so a normal texture read along them tilts the normal the right way, as `haylen_map_normal` does along the texture coordinates.
 
@@ -203,9 +225,50 @@ A surface that writes its depth turns off the early depth test of the GPU for it
 
 ## Soft and additive surfaces
 
-A blended surface with a surface shader fades where it meets the opaque surfaces behind it when its material sets `softDistance`, the meters over which it fades, so its edge never cuts through the ground, as soft particles, smoke and fog do. A soft surface makes its view draw a G-buffer, whose depth it reads. Only a material with a surface shader and without transmission fades softly, and any other raises `Only a material with a surface shader and without transmission fades softly, so give it a shader, such as the particles of "graphics3d.surfaceShader", or set its soft distance to 0.`
+A blended surface with a surface shader fades where it meets the opaque surfaces behind it when its material sets `softDistance`, the meters over which it fades, so its edge never cuts through the ground, as soft particles, smoke and fog do. A soft surface makes its view draw a G-buffer, whose depth it reads, and its hook reads that depth too with `haylen_scene_distance()`, the distance in meters along the camera of the opaque surface behind the pixel, or -1 where only the sky lies behind it, which only the variants of `soft` declare. Only a material with a surface shader and without transmission fades softly, and any other raises `Only a material with a surface shader and without transmission fades softly, so give it a shader, such as the particles of "graphics3d.surfaceShader", or set its soft distance to 0.`
 
 A surface that sets `additive` in its hook adds that share of its light to what lies behind it instead of covering it, so fire, sparks and magic glow without a second material.
+
+## Particles, skies and fog
+
+Three libraries of the shader library build contracts of their own on the surface contract, each with its vertex code and its variants, so a surface shader of an app or a plugin that includes one draws that kind of surface with the code of its own hooks. Each includes `haylen/surface3d.glsl` and declares the variants that its kind of surface draws with, so a source that includes it declares no `@variants surface3d` lines of its own.
+
+| Library | What it draws | What a source does | What its material needs |
+| --- | --- | --- | --- |
+| `haylen/particles3d.glsl` | Particles, each copy of a batch of the quad of `particles3d.newQuadMesh` a quad that faces the camera, sized and turned by the first axis of its matrix, as the `'particle'` surface of the engine draws them. | Pastes `haylen_particle3d_vertex` into its `surface_vertex` block, calls `haylen_particle_billboard(v)` from its vertex hook and gives each point its color, its alpha and its `additive` share. | The settings of particles, as the [particles guide](particles.md) explains. |
+| `haylen/skydome3d.glsl` | A sky on a closed mesh around the camera, such as a sphere larger than the world and inside the far end of the view, which stays centered on the eye, so it never comes closer as the camera moves. | Pastes `haylen_skydome3d_vertex` into its `surface_vertex` block and calls `haylen_skydome(v)` from its vertex hook, and pastes `haylen_skydome3d_fragment` into its `surface_fragment` block and reads the direction of each point of the sky with `haylen_sky_direction(f)`. | The `unlit` model, faces that the camera sees from inside, such as `doubleSided`, and instances that cast no shadow. |
+| `haylen/fog3d.glsl` | A volume of fog inside a box mesh from -0.5 to 0.5 along each axis, such as `graphics3d.newBoxMesh` of size 1, which the matrix of its instance places, scales and turns, seen from outside or from within. | Pastes `haylen_fog3d_vertex` into its `surface_vertex` block and calls `haylen_fog_volume(v)` from its vertex hook, and pastes `haylen_fog3d_fragment` into its `surface_fragment` block, finds the part of the ray of the pixel inside the box and in front of the opaque surfaces with `haylen_fog_segment(f)`, marches its density along it, sets `position` to the start of the segment and its alpha to the share of the light that the fog hides. | The `blend` alpha mode, the `unlit` model, `doubleSided`, a `softDistance` above 0, which gives the fog the depth of the surfaces behind it, and instances that cast no shadow. |
+
+```glsl
+@include haylen/fog3d.glsl
+
+@block surface_vertex
+@include_block haylen_fog3d_vertex
+
+void haylen_vertex(inout HaylenVertex v) {
+    haylen_fog_volume(v);
+}
+@end
+
+@block surface_fragment
+@include_block haylen_fog3d_fragment
+
+void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
+    HaylenFogSegment segment = haylen_fog_segment(f);
+    float optical = 0.0;
+    for (int index = 0; index < 16; ++index) {
+        vec3 point = mix(segment.start, segment.end, (float(index) + 0.5) / 16.0);
+        optical += clamp(0.5 - point.y, 0.0, 1.0);
+    }
+
+    s.base_color = vec3(0.75, 0.8, 0.85);
+    s.position = segment.start;
+    s.alpha = 1.0 - exp(-optical * segment.meters / 16.0);
+}
+@end
+```
+
+A fog draws each pixel once, through the faces that face the camera from outside the box and through the faces behind the camera from within it, and moves the depth of the pixel to the start of its segment, so it covers what lies inside the fog and nothing in front of it. The material graphs of [the shader compiler](../tools/build.md#the-shader-compiler) write these contracts from nodes, with the outputs `particle`, `sky` and `fog`, and the shading models with the outputs `toon` and `hair`.
 
 ## The time of a world
 

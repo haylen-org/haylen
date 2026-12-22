@@ -1,18 +1,11 @@
-// The surface of particles on the surface contract of `haylen/surface3d.glsl`: each copy of a batch of a quad is one particle, which turns to face the camera at the origin of its copy, sized and turned around the line of sight by the first axis of its matrix, and tinted by the tint of its copy. Its color is its texture times its tint, part of its light adds to what lies behind it, and a soft material fades it where it meets the ground. The quad of `particles3d.newQuadMesh` runs from -0.5 to 0.5 along x and y.
-@include haylen/surface3d.glsl
+// The surface of particles on the particle contract of `haylen/particles3d.glsl`, which turns each particle to face the camera and declares the variants of particles. Its color is its texture times its tint, part of its light adds to what lies behind it, and a soft material fades it where it meets the ground.
+@include haylen/particles3d.glsl
 
 @block surface_vertex
+@include_block haylen_particle3d_vertex
+
 void haylen_vertex(inout HaylenVertex v) {
-    vec3 center = v.model[3].xyz;
-    vec2 axis = v.model[0].xy;
-    float size = length(v.model[0].xyz);
-    vec2 turn = size > 0.0 ? axis / size : vec2(1.0, 0.0);
-    vec2 corner = v.object_position.xy * size;
-    vec2 turned = vec2(turn.x * corner.x - turn.y * corner.y, turn.y * corner.x + turn.x * corner.y);
-    v.world_position = center + v.right * turned.x + v.up * turned.y;
-    vec3 toward = v.eye - center;
-    v.world_normal = dot(toward, toward) > 1e-8 ? normalize(toward) : cross(v.right, v.up);
-    v.uv = v.object_position.xy * vec2(1.0, -1.0) + 0.5;
+    haylen_particle_billboard(v);
 }
 @end
 
@@ -39,12 +32,3 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 }
 @end
 
-// Particles draw lit or unlit, soft or with hard edges, in the views with the soft filters of the shadows of their lights, the revealage of weighted transparency, the mask of outlines and the shadow maps with the moments of the variance filters, and blended particles cast into the transmittance map of the shadows and draw with the variants of `additive` in a view whose camera clears only its depth.
-@variants surface3d (lit) (normal) (uv) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [soft] [logdepth]
-@variants surface3d (uv) [soft] [logdepth]
-@variants surface3d (additive) (lit) (normal) (uv) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [soft] [logdepth]
-@variants surface3d (additive) (uv) [soft] [logdepth]
-@variants surface3d (reveal) (uv) [logdepth]
-@variants surface3d (caster) (uv) [mask] [moments]
-@variants surface3d (caster) (transmittance) (uv)
-@variants surface3d (outline) (uv) [mask] [logdepth]

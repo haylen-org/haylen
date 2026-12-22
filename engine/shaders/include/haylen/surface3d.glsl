@@ -285,6 +285,11 @@ const int kHaylenRefractionThin = 0;
 const int kHaylenRefractionSphere = 1;
 const int kHaylenRefractionPlanar = 2;
 
+// The shading models of a lit surface, which `shading` of a surface takes in a variant with `extensions`: the metallic and roughness model of glTF, the flat bands of light and the hard highlight of a toon surface, and the two shifted highlights of hair along the direction of the stretch of the surface.
+const int kHaylenShadingStandard = 0;
+const int kHaylenShadingToon = 1;
+const int kHaylenShadingHair = 2;
+
 @include_block haylen_view3d
 @include_block haylen_gamut3d
 @include_block haylen_view_lights3d
@@ -313,7 +318,7 @@ struct HaylenFragment {
     float time;
 };
 
-// What a point of the surface shows: the point of the world it shows, which only a source that declares `fragdepth` moves, its base color in linear light and its alpha, its metallic share and roughness, its normal in the world, the share of the light from every side that reaches it, the light it gives off in linear light, the light that passes through it with the spread of its colors, the layers over its model that `HaylenLayers` of `haylen/lighting3d.glsl` describes, which a variant without `extensions` leaves unlit, as the options of a material describe them, the light from every side that a light map baked for it in linear light with the share of the light of the sky that it takes the place of, and the share of its light that a blended surface adds to what lies behind it instead of covering it, as fire and sparks do. The tint of the instance multiplies the base color and the alpha after the hook.
+// What a point of the surface shows: the point of the world it shows, which only a source that declares `fragdepth` moves, its base color in linear light and its alpha, its metallic share and roughness, its normal in the world, the share of the light from every side that reaches it, the light it gives off in linear light, the light that passes through it with the spread of its colors, the layers over its model that `HaylenLayers` of `haylen/lighting3d.glsl` describes, which a variant without `extensions` leaves unlit, as the options of a material describe them, the shading model of `kHaylenShadingStandard`, `kHaylenShadingToon` or `kHaylenShadingHair`, which only a variant with `extensions` lights, with the number of bands of a toon surface and the share of a band that its edges soften over, how far the highlights of hair shift along the normal, the light from every side that a light map baked for it in linear light with the share of the light of the sky that it takes the place of, and the share of its light that a blended surface adds to what lies behind it instead of covering it, as fire and sparks do. The tint of the instance multiplies the base color and the alpha after the hook.
 struct HaylenSurface {
     vec3 position;
     vec3 base_color;
@@ -349,6 +354,10 @@ struct HaylenSurface {
     vec3 subsurface_radius;
     float subsurface_anisotropy;
     vec4 baked_light;
+    int shading;
+    float toon_bands;
+    float toon_softness;
+    float hair_shift;
     float additive;
 };
 
@@ -438,6 +447,10 @@ HaylenSurface haylen_default_surface(HaylenFragment f) {
     s.subsurface_radius = vec3(0.01, 0.005, 0.0025);
     s.subsurface_anisotropy = 0.0;
     s.baked_light = vec4(0.0);
+    s.shading = kHaylenShadingStandard;
+    s.toon_bands = 3.0;
+    s.toon_softness = 0.05;
+    s.hair_shift = 0.1;
     s.additive = 0.0;
     return s;
 }
@@ -473,6 +486,14 @@ vec3 haylen_map_normal(HaylenFragment f, vec3 tangent_normal) {
     return normalize(haylen_tangent_frame(f, f.face_normal) * tangent_normal);
 }
 
+#ifdef HAYLEN_SOFT
+// The distance in meters along the camera of the opaque surface behind the pixel, which the depth of the G-buffer of the view holds, or -1 where nothing but the sky lies behind it.
+float haylen_scene_distance() {
+    float scene = haylen_scene_inverse_distance(texelFetch(sampler2D(haylen_view_depth, haylen_view_depth_sampler), ivec2(gl_FragCoord.xy), 0).r, haylen_draw_depth);
+    return scene > 0.0 ? 1.0 / scene : -1.0;
+}
+#endif
+
 @include_block surface_fragment
 
 void main() {
@@ -503,8 +524,8 @@ void main() {
 #endif
 #ifdef HAYLEN_SOFT
     // A soft surface fades over its distance to the surface behind it, measured along the camera, so its edge never cuts through the ground.
-    float scene = haylen_scene_inverse_distance(texelFetch(sampler2D(haylen_view_depth, haylen_view_depth_sampler), ivec2(gl_FragCoord.xy), 0).r, haylen_draw_depth);
-    float gap = scene > 0.0 ? 1.0 / scene - f.view_depth : haylen_draw_settings.y;
+    float scene = haylen_scene_distance();
+    float gap = scene > 0.0 ? scene - f.view_depth : haylen_draw_settings.y;
     s.alpha *= clamp(gap / max(haylen_draw_settings.y, 1e-4), 0.0, 1.0);
 #endif
 #ifdef HAYLEN_MASK
@@ -550,7 +571,7 @@ void main() {
     curvature = length(fwidth(f.face_normal)) / max(length(fwidth(f.world_position)), 1e-6);
     thickness = s.thickness * haylen_model_scale;
 #endif
-    HaylenLayers layers = HaylenLayers(s.specular, s.specular_color, s.clearcoat, haylen_filter_roughness(s.clearcoat_roughness, s.clearcoat_normal), s.clearcoat_normal, s.sheen_color, s.sheen_roughness, s.iridescence, s.iridescence_ior, s.iridescence_thickness, s.anisotropy, s.anisotropy_direction, s.diffuse_transmission, s.diffuse_transmission_color, s.subsurface, s.subsurface_color, s.subsurface_radius, s.subsurface_anisotropy, curvature, thickness);
+    HaylenLayers layers = HaylenLayers(s.specular, s.specular_color, s.clearcoat, haylen_filter_roughness(s.clearcoat_roughness, s.clearcoat_normal), s.clearcoat_normal, s.sheen_color, s.sheen_roughness, s.iridescence, s.iridescence_ior, s.iridescence_thickness, s.anisotropy, s.anisotropy_direction, s.diffuse_transmission, s.diffuse_transmission_color, s.subsurface, s.subsurface_color, s.subsurface_radius, s.subsurface_anisotropy, curvature, thickness, s.shading, s.toon_bands, s.toon_softness, s.hair_shift);
     result.rgb = haylen_light_surface(s.normal, f.view_direction, f.world_position, f.face_normal, s.base_color, s.metallic, roughness, s.occlusion, s.transmission, s.ior, layers, s.baked_light) + s.emission;
 #ifdef HAYLEN_TRANSMISSION
     result.rgb += haylen_transmit_light(s.normal, f.view_direction, f.world_position, s.base_color, s.metallic, s.roughness, s.transmission, s.ior, s.dispersion, s.refraction, s.thickness * haylen_model_scale, s.attenuation_color, s.attenuation, haylen_draw_depth);
