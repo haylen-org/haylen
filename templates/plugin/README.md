@@ -49,6 +49,14 @@ The CMake project of `engine/` is the engine part of the plugin, a plugin of the
 haylen plugin package path/to/{{ID}} --target ios --target android --output path/to/{{ID}}-release
 ```
 
+## Tests
+
+The CMake project of `tests/` holds the tests of the engine part, which run it through its entry with the fakes of the services of the plugin contract in place of the engine, from the test kit `haylen::test` of the SDK. The command `plugin test` builds them against the desktop SDK of this machine and runs them:
+
+```sh
+haylen plugin test path/to/{{ID}}
+```
+
 ## Parameters
 
 The plugin has no parameters yet, so its entry in `haylen.json` is an empty object.

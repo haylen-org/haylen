@@ -253,7 +253,7 @@ const HaylenObject object = log.getObject();
 // The plugin under test writes through the object, and the test reads "log.calls" and "messages".
 ```
 
-A project links the CMake target `haylen::test`, which links `haylen::engine`, and the fakes of the contexts of the Lua layer, such as `test::FakeLuaModules`, need `haylen::lua` as well.
+A project links the CMake target `haylen::test`, which links `haylen::engine`, and the fakes of the contexts of the Lua layer, such as `test::FakeLuaModules`, need `haylen::lua` as well. The harness `test::PluginHarness` of the kit hands the objects of fakes to a plugin through its definition and runs it as an engine does, which [the tests of a plugin](testing.md#the-tests-of-a-plugin) use.
 
 ## The description of the tests
 

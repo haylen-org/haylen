@@ -110,9 +110,9 @@ class SourceLayoutTest:
 
     @staticmethod
     def private_include(included: str) -> bool:
-        """Whether a quoted include of an app reaches a header of the engine that is not public."""
+        """Whether a quoted include of an app reaches a header of the engine that is not public, where the test kit that the tests of plugins include is public too."""
         if included.startswith("haylen/"):
-            return not any((root / included).is_file() for root in (Repository.ENGINE / "include", Repository.ENGINE / "lua" / "include"))
+            return not any((root / included).is_file() for root in (Repository.ENGINE / "include", Repository.ENGINE / "lua" / "include", Repository.ENGINE / "test" / "include"))
         return any((root / included).is_file() for root in (Repository.ENGINE / "src", Repository.ENGINE / "lua" / "src"))
 
     def test_a_source_sits_next_to_its_header_or_in_a_folder_of_one_implementation_under_it(self):
@@ -197,6 +197,7 @@ class SourceLayoutTest:
         assert SourceLayoutTest.private_include("core/EngineState.hpp")
         assert SourceLayoutTest.private_include("haylen/core/EngineState.hpp")
         assert not SourceLayoutTest.private_include("haylen/core/Engine.hpp")
+        assert not SourceLayoutTest.private_include("haylen/test/PluginHarness.hpp")
         including = []
         for name in TrackedFiles.names("samples", "templates"):
             if name.endswith(SourceLayoutTest.APP_SUFFIXES):

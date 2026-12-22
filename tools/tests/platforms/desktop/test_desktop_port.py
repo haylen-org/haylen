@@ -56,7 +56,15 @@ class DesktopPortTest:
         recorded.commands.append(command)
         if command[:2] == ["cmake", "--install"]:
             prefix = Path(command[command.index("--prefix") + 1])
-            for name in ("lib/cmake/haylen/haylen-config.cmake", "lib/libhaylen.a", "lib/libhaylen-runtime.a", "lib/libhaylen-lua.a", "lib/haylen-player.o", "lib/libhaylen-server.a"):
+            for name in (
+                "lib/cmake/haylen/haylen-config.cmake",
+                "lib/libhaylen.a",
+                "lib/libhaylen-runtime.a",
+                "lib/libhaylen-lua.a",
+                "lib/haylen-player.o",
+                "lib/libhaylen-server.a",
+                "lib/libhaylen-test.a",
+            ):
                 (prefix / name).parent.mkdir(parents=True, exist_ok=True)
                 (prefix / name).write_text(name, encoding="utf-8")
 
@@ -84,6 +92,7 @@ class DesktopPortTest:
         assert Path(headless).parent == Path(manifest.slices[0].files["player"]).parent
         assert manifest.slices[0].files["server"] == Path(headless).with_name(Host.executable("haylen-server")).as_posix()
         assert manifest.slices[0].libraries["haylen-server"].endswith("libhaylen-server.a")
+        assert manifest.slices[0].libraries["haylen-test"].endswith("libhaylen-test.a")
 
     def test_the_desktop_port_builds_only_the_sdk_of_this_machine(self, tmp_path: Path):
         fixture = ToolingFixture(tmp_path)

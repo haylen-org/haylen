@@ -13,7 +13,7 @@ The suite builds into two programs. The tests of the core of the engine live in 
 | `engine/lua/tests/<module>/` | The tests that run Lua, in the folders of the contexts they test, such as `core/` for the bindings of events, scenes, tweens and buffers, `runtime/` for the binding toolkit, its configuration and its yields and `development/` for the reload of modules. The helpers of Lua live in `engine/lua/tests/support/`: `LuaFixture`, `LuaUiFixture`, `LuaComponentFixture`, `DebugClient` and `ContentAppFixture`. A suite that runs no Lua lives in `engine/tests/` instead, and every suite lives in one program, so the C++ tests of a module sit in `engine/tests` and its binding tests in the same folder of `engine/lua/tests`, such as `HashGrid2DTest` in `engine/tests/2d/spatial/Spatial2DTests.cpp` and `Spatial2DTest` in `engine/lua/tests/2d/spatial/Spatial2DTests.cpp`. |
 | `engine/tests/3d/<module>/` | The tests of the 3D modules, which follow the `3d` folders of the engine: `animation`, `gltf` for the reader of glTF files, `graphics` (the renderer, cameras, materials, meshes and the light clusters), `navigation`, `nodes`, `physics` with the backend of Jolt in `physics/jolt/`, and `spatial`. The math of 3D, such as matrices, geometry, noise and curves, lives with the math of both dimensions in `engine/tests/math/`. |
 | `engine/lua/tests/3d/<module>/` | The tests that run the Lua of the 3D modules, in the same folders, and `engine/lua/tests/math/` holds the Lua tests of the 3D math types, such as `Quat`, `Transform3D` and `Geometry3D`. Every suite takes its subject and the suffix `Test`, such as `NodeTree3DTest`. |
-| `engine/tests/test/` | The tests of the test kit `haylen::test`, whose [fakes](contract.md#the-fakes-of-the-test-kit) of every service and interface of the plugin contract the command `haylen engine contract` writes into `engine/test/include/haylen/test/`. |
+| `engine/tests/test/` | The tests of the test kit `haylen::test`, whose [fakes](contract.md#the-fakes-of-the-test-kit) of every service and interface of the plugin contract the command `haylen engine contract` writes into `engine/test/include/haylen/test/`, beside the harness `PluginHarness` that runs a plugin through its definition, as [the tests of a plugin](#the-tests-of-a-plugin) describe. |
 | `engine/tests/support/` | The shared helpers in `haylen::test`, which [the engine fixture](#the-engine-fixture) lists. |
 | `engine/tests/fuzz/` | The entry points of the fuzzers of the content formats, of input recordings, of MessagePack, of the packets of UDP sessions, of highlight rules, of image placeholders, of image files, of the OpenEXR images that the content tool converts, of SVG documents, of the navigation meshes of 2D and 3D, of the pages of Ogg files, of TrueType and OpenType fonts, of glTF files and of BMFont files, which the option `HAYLEN_BUILD_FUZZERS` builds. |
 | `engine/tests/data/app-identifiers.json` | The locations of packages, resolved paths of folders and files and addresses of launched packages and of the projects of editors, with the identifiers that an app without one takes, which the engine test `AppIdentifierTest` and the tooling test `AppIdentifierTest` both check, so the player and the tooling follow one rule. |
@@ -609,6 +609,39 @@ An app that runs well can still keep its process after the person closes it, or 
 4. Each time the process of the app must end with the status 0 within ten seconds. The check fails with the reason and the last lines of the output of the app when the app stops before the check quits it, ends with another status, crashes or keeps running, and it ends a process that it left running.
 
 The check reaches the window through the accessibility of macOS. So the app that runs it, such as the terminal, needs the permission "Accessibility" in "Privacy & Security" of System Settings, and the check names that setting when macOS refuses it. The app comes to the front while it runs, so the check runs on a Mac that nobody uses at the time, such as a machine of continuous integration.
+
+## The tests of a plugin
+
+The engine part of a plugin is tested on its own, without an engine, a window or a device, through the test kit `haylen::test` that every SDK installs. The [fakes](contract.md#the-fakes-of-the-test-kit) of the kit stand in for the services that the part requires, and `test::PluginHarness` runs the part the way an engine runs it: it calls the entry of the part, hands every requirement and every wrapped service the object that the test provides, starts the part, runs the hooks of a stage as frames, finds the services that the part provides and stops it when the test ends. A failure of the part, a required service that the test provides no object of and a stage that the part adds no hook to throw with a sentence that names them. The desktop SDK also carries GoogleTest with its main function in its library `haylen-test`, which `haylen::test` links, so a plugin downloads nothing to test its part.
+
+The folder `tests` of a plugin holds the CMake project of its tests, which adds the CMake project of its engine part and builds the executable `haylen-plugin-<id>-tests`, as `haylen plugin new` writes it. The command `haylen plugin test <plugin>` builds it against the desktop SDK of this machine in its Release configuration and runs it, with the results printed as the tests run:
+
+```cpp
+#include <gtest/gtest.h>
+
+#include "haylen/test/FakeCoreLog.hpp"
+#include "haylen/test/PluginHarness.hpp"
+
+#include "../engine/MapsEngine.hpp"
+
+namespace maps {
+
+TEST(MapsEngineTest, WritesToTheLogInTheFirstFrame) {
+    haylen::test::FakeCoreLog log;
+    std::vector<std::string> lines;
+    log.answers.write = [&lines](const haylen::core::LogClient::Record& record) { lines.emplace_back(record.message); };
+
+    haylen::test::PluginHarness harness(&haylen_plugin_maps);
+    harness.provide(HAYLEN_CORE_LOG_SERVICE, log.getObject());
+    harness.start();
+    harness.run("haylen.stage.update");
+    EXPECT_EQ(lines.size(), 1);
+}
+
+} // namespace maps
+```
+
+The tests of the native parts of a plugin, such as its Swift, Kotlin and JavaScript, run as the [UI tests](#the-ui-tests) of an app that lists the plugin, with `haylen app test`, as the demo plugin of the test project runs on every platform.
 
 ## The test project
 

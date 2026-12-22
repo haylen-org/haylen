@@ -102,7 +102,7 @@ class DesktopPort(EnginePort):
         }
         # The slice holds the graphics APIs that the engine tree built, which a machine without the SDK of one leaves out.
         built = dataclasses.replace(system.engine_target(), graphics_apis=tree.graphics_apis())
-        added = SdkSlice.of(built, (Host.architecture(),), EngineSdkTree.libraries(installed, request.folder, server=True), files, SdkSlice.Linkage.STATIC)
+        added = SdkSlice.of(built, (Host.architecture(),), EngineSdkTree.libraries(installed, request.folder, desktop=True), files, SdkSlice.Linkage.STATIC)
         tools = (
             HostTool(name=DesktopPort.CONTENT_TOOL, system=system.name, architecture=Host.architecture(), path=content_tool.relative_to(request.folder).as_posix()),
             HostTool(name=DesktopPort.PLAYER, system=system.name, architecture=Host.architecture(), path=player.relative_to(request.folder).as_posix()),

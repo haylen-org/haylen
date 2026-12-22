@@ -1,0 +1,225 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/contract/c/HaylenContractVersion.h"
+
+namespace haylen::test {
+
+// Runs a plugin of the contract the way an engine runs it, through the definition that its entry fills, with the objects that a test hands it for the services that it requires or wraps, such as the objects of the fakes of the test kit. It hands every requirement and every wrapped service its object before the plugin starts, runs the hooks of a stage, finds the services that the plugin provides and stops the plugin when the test ends, and every failure throws with the sentence that the plugin wrote.
+class PluginHarness final {
+  public:
+    explicit PluginHarness(HaylenPluginEntry entry) {
+        kernel.contractVersion = HAYLEN_CONTRACT_VERSION;
+        kernel.self = this;
+        kernel.intern = &PluginHarness::intern;
+        kernel.findService = &PluginHarness::findService;
+
+        const HaylenResult result = entry(&kernel, &definition);
+        if (result != HAYLEN_RESULT_OK) {
+            throw std::runtime_error("The entry of the plugin failed with the code " + std::to_string(result) + ".");
+        }
+        if (definition.contractVersion != HAYLEN_CONTRACT_VERSION) {
+            throw std::runtime_error(describe() + " was built for version " + std::to_string(definition.contractVersion) + " of the plugin contract, and the test kit follows version " +
+                                     std::to_string(HAYLEN_CONTRACT_VERSION) + ". Build it again with this SDK.");
+        }
+    }
+
+    PluginHarness(const PluginHarness&) = delete;
+    PluginHarness& operator=(const PluginHarness&) = delete;
+
+    ~PluginHarness() {
+        stop();
+    }
+
+    // Hands the plugin the object of a service, which every requirement and every wrapper of that service receives and which the kernel finds.
+    void provide(std::string_view service, HaylenObject object) {
+        services.push_back({std::string(service), object});
+    }
+
+    // Starts the plugin as an engine starts it: the process part of a plugin of the process scope first, then the part of the engine.
+    void start() {
+        resolveRequirements();
+        resolveWrappers();
+
+        if (definition.scope == HAYLEN_PLUGIN_SCOPE_PROCESS && definition.startProcess != nullptr) {
+            Failure failure;
+            check(definition.startProcess(definition.self, &kernel, &failure.error), failure, "startProcess");
+            processStarted = true;
+        }
+        if (definition.start != nullptr) {
+            Failure failure;
+            check(definition.start(definition.self, &kernel, &failure.error), failure, "start");
+        }
+        started = true;
+    }
+
+    // Runs the hooks that the plugin adds to a stage, in the order of its definition, as one frame that lasts `delta` seconds.
+    void run(std::string_view stage, double delta = 1.0 / 60.0) {
+        HaylenStageContext context{};
+        context.header.type = HAYLEN_STAGE_CONTEXT_TYPE;
+        context.stage = internName(stage);
+        context.frame = frame;
+        context.delta = delta;
+        context.step = delta;
+
+        bool hooked = false;
+        for (std::size_t index = 0; index < definition.stageCount; ++index) {
+            const HaylenStageHook& hook = definition.stages[index];
+            if (view(hook.stage) != stage) {
+                continue;
+            }
+            Failure failure;
+            check(hook.run(definition.self, &context, &failure.error), failure, std::string(stage));
+            hooked = true;
+        }
+
+        if (!hooked) {
+            throw std::runtime_error(describe() + " adds no hook to the stage \"" + std::string(stage) + "\".");
+        }
+        frame += 1;
+    }
+
+    // Stops what `start` started, the part of the engine first, which the end of the test also does.
+    void stop() noexcept {
+        if (started && definition.stop != nullptr) {
+            definition.stop(definition.self);
+        }
+        if (processStarted && definition.stopProcess != nullptr) {
+            definition.stopProcess(definition.self);
+        }
+        started = false;
+        processStarted = false;
+    }
+
+    // The object of a service that the plugin provides, which a test calls as other plugins would.
+    [[nodiscard]] HaylenObject findProvision(std::string_view service) const {
+        for (std::size_t index = 0; index < definition.provisionCount; ++index) {
+            const HaylenServiceProvision& provision = definition.provisions[index];
+            if (view(provision.service) == service) {
+                return provision.object;
+            }
+        }
+        throw std::runtime_error(describe() + " provides no service \"" + std::string(service) + "\".");
+    }
+
+    [[nodiscard]] const HaylenPluginDefinition& getDefinition() const noexcept {
+        return definition;
+    }
+
+  private:
+    struct Service {
+        std::string name;
+        HaylenObject object{};
+    };
+
+    // Receives the sentence that a function of the plugin writes when it fails.
+    struct Failure {
+        std::string message;
+        HaylenError error{this, &Failure::write};
+
+        Failure() = default;
+        Failure(const Failure&) = delete;
+        Failure& operator=(const Failure&) = delete;
+
+        static void write(void* user, HaylenString text, HaylenString) {
+            static_cast<Failure*>(user)->message.assign(text.data, text.size);
+        }
+    };
+
+    static std::string_view view(HaylenString text) noexcept {
+        return {text.data, text.size};
+    }
+
+    static HaylenName intern(void* self, HaylenString name) {
+        return static_cast<PluginHarness*>(self)->internName(view(name));
+    }
+
+    static HaylenResult findService(void* self, HaylenString service, HaylenObject* found, HaylenError* error) {
+        const Service* provided = static_cast<PluginHarness*>(self)->find(view(service));
+        if (provided != nullptr) {
+            *found = provided->object;
+            return HAYLEN_RESULT_OK;
+        }
+
+        if (error != nullptr && error->write != nullptr) {
+            const std::string message = "The test provides no object of the service \"" + std::string(view(service)) + "\".";
+            error->write(error->user, {message.data(), message.size()}, {});
+        }
+        return HAYLEN_RESULT_NOT_FOUND;
+    }
+
+    HaylenName internName(std::string_view name) {
+        for (std::size_t index = 0; index < names.size(); ++index) {
+            if (names[index] == name) {
+                return static_cast<HaylenName>(index + 1);
+            }
+        }
+        names.emplace_back(name);
+        return static_cast<HaylenName>(names.size());
+    }
+
+    [[nodiscard]] const Service* find(std::string_view name) const {
+        for (const Service& service : services) {
+            if (service.name == name) {
+                return &service;
+            }
+        }
+        return nullptr;
+    }
+
+    void resolveRequirements() {
+        for (std::size_t index = 0; index < definition.requirementCount; ++index) {
+            const HaylenServiceRequirement& requirement = definition.requirements[index];
+            const Service* provided = find(view(requirement.service));
+            const bool optional = (requirement.flags & HAYLEN_REQUIREMENT_OPTIONAL) != 0;
+            if (provided == nullptr && !optional) {
+                throw std::runtime_error(describe() + " requires the service \"" + std::string(view(requirement.service)) + "\", which the test provides no object of. Hand it one with \"provide\".");
+            }
+            *requirement.resolved = provided != nullptr ? provided->object : HaylenObject{};
+        }
+    }
+
+    void resolveWrappers() {
+        for (std::size_t index = 0; index < definition.provisionCount; ++index) {
+            const HaylenServiceProvision& provision = definition.provisions[index];
+            if ((provision.flags & HAYLEN_PROVISION_WRAPS) == 0) {
+                continue;
+            }
+            const Service* provided = find(view(provision.service));
+            if (provided == nullptr) {
+                throw std::runtime_error(describe() + " wraps the service \"" + std::string(view(provision.service)) + "\", which the test provides no object of. Hand it one with \"provide\".");
+            }
+            *provision.wrapped = provided->object;
+        }
+    }
+
+    void check(HaylenResult result, const Failure& failure, const std::string& function) const {
+        if (result == HAYLEN_RESULT_OK) {
+            return;
+        }
+
+        const std::string reason = failure.message.empty() ? "." : ": " + failure.message;
+        throw std::runtime_error(describe() + " failed in \"" + function + "\" with the code " + std::to_string(result) + reason);
+    }
+
+    [[nodiscard]] std::string describe() const {
+        return "The plugin \"" + std::string(view(definition.id)) + "\"";
+    }
+
+    HaylenKernel kernel{};
+    HaylenPluginDefinition definition{};
+    std::vector<Service> services;
+    std::vector<std::string> names;
+    std::uint64_t frame = 0;
+    bool started = false;
+    bool processStarted = false;
+};
+
+} // namespace haylen::test

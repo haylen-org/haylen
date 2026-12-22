@@ -63,9 +63,12 @@ if(NOT TARGET haylen::engine)
   add_library(haylen::native INTERFACE IMPORTED)
   set_target_properties(haylen::native PROPERTIES INTERFACE_INCLUDE_DIRECTORIES "${_haylen_prefix}/@CMAKE_INSTALL_INCLUDEDIR@")
 
-  # The test kit of plugins and apps, whose fakes of the services and interfaces of the plugin contract need no library of their own.
+  # The test kit of plugins and apps: the fakes of the services and interfaces of the plugin contract with the harness of plugins, which need no library of their own, and on the desktops GoogleTest with its main function, which the tests of plugins link.
   add_library(haylen::test INTERFACE IMPORTED)
   set_target_properties(haylen::test PROPERTIES INTERFACE_LINK_LIBRARIES haylen::engine)
+  if(NOT "@HAYLEN_SDK_TEST_FILE@" STREQUAL "")
+    set_property(TARGET haylen::test APPEND PROPERTY INTERFACE_LINK_LIBRARIES "${_haylen_prefix}/@CMAKE_INSTALL_LIBDIR@/@HAYLEN_SDK_TEST_FILE@" @HAYLEN_SDK_TEST_EXTERNALS@)
+  endif()
 
   include("${HAYLEN_CMAKE_DIR}/haylen-app.cmake")
   @HAYLEN_SDK_PORT_MODULE@

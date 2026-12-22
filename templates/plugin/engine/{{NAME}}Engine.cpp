@@ -6,7 +6,6 @@
 #include <string>
 #include <utility>
 
-// The entry of the plugin, which the generated project of the app lists and the players find in the library by its C name.
 extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_{{SYMBOL}}(const HaylenKernel* kernel, HaylenPluginDefinition* definition) {
     static_cast<void>(kernel);
     return {{SYMBOL}}::{{NAME}}Engine::define(definition);

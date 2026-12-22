@@ -214,12 +214,12 @@ A port keeps the slices of its folder that the same engine sources built in the 
 
 | Engine port | Targets | What its SDK holds |
 | --- | --- | --- |
-| `desktop` | `player`, `windows`, `linux` | One slice of this machine, such as `macos-arm64`, with the CMake package that `find_package(haylen)` imports, its five libraries, and the desktop player `haylen`, the headless player `haylen-headless`, the [dedicated server](../network/dedicated-server.md) `haylen-server` and the content tool `haylen-content` as host tools. It builds only for the machine it runs on. |
+| `desktop` | `player`, `windows`, `linux` | One slice of this machine, such as `macos-arm64`, with the CMake package that `find_package(haylen)` imports, its six libraries, and the desktop player `haylen`, the headless player `haylen-headless`, the [dedicated server](../network/dedicated-server.md) `haylen-server` and the content tool `haylen-content` as host tools. It builds only for the machine it runs on. |
 | `apple` | `macos`, `catalyst`, `ios`, `ios-simulator`, `tvos`, `tvos-simulator`, `visionos`, `visionos-simulator` | `Haylen.xcframework` with the engine and the runtime of every slice in its `libhaylen.a`, `HaylenLua.xcframework` with the Lua layer and the Lua player of every slice in its `libhaylen-lua.a`, both signed ad hoc, the headers, the CMake package of native libraries, `haylen-apple.json` with the settings of Apple projects, the privacy manifest of the engine and the Swift helpers of the bridge. |
 | `android` | `android` | One slice per ABI, with the CMake package that the native code of apps links, its four libraries and the list `haylen-android.json` of the system libraries of the engine under `abis/`, and the Android libraries of the engine in the local Maven repository `maven/`. |
 | `web` | `web` | The web player, which runs any package that its page hands it, with the processor of its audio output, the worker of its content store and the page side and the worker of the [Worker mode](#hosting-the-runtime), and the Emscripten CMake package with its four libraries, which release runtimes and C++ apps link. |
 
-The library of the engine of every SDK holds nothing of Lua, and the Lua layer is a library of its own, which only the apps that run Lua link. The SDKs of CMake packages, the desktop, Android and web SDKs, hold four libraries, and the desktop SDK a fifth with the dedicated server, which `haylen-sdk.json` lists under the `libraries` of each slice with their files:
+The library of the engine of every SDK holds nothing of Lua, and the Lua layer is a library of its own, which only the apps that run Lua link. The SDKs of CMake packages, the desktop, Android and web SDKs, hold four libraries, and the desktop SDK two more, with the dedicated server and with the GoogleTest of the test kit, which `haylen-sdk.json` lists under the `libraries` of each slice with their files:
 
 | Library | What it holds | Who links it |
 | --- | --- | --- |
@@ -228,6 +228,7 @@ The library of the engine of every SDK holds nothing of Lua, and the Lua layer i
 | `haylen-lua` | The Lua layer with the Lua runtime of Varn, imported as `haylen::lua`. | Lua apps, through the player, and C++ apps whose `cpp.lua` is `true`. |
 | `haylen-player` | The object of the Lua player, which defines the application of a Lua app, imported as `haylen::player`. | Lua apps. |
 | `haylen-server` | The [dedicated server](../network/dedicated-server.md) with the headless platform and its entry point, imported as `haylen::server`, only in the desktop SDK. | Server apps, instead of `haylen-runtime`. |
+| `haylen-test` | GoogleTest with its main function, which `haylen::test` links next to the [fakes of the contract](contract.md#the-fakes-of-the-test-kit), only in the desktop SDK, whose headers hold the headers of GoogleTest. | The [tests of plugins](testing.md#the-tests-of-a-plugin), which `haylen plugin test` builds. |
 
 The Apple slices list two libraries, since they merge the runtime into `haylen`, the `libhaylen.a` of `Haylen.xcframework`, and the Lua player into `haylen-lua`, the `libhaylen-lua.a` of `HaylenLua.xcframework`. The player is a member of its own in that library, and a link takes it only when nothing else defines `haylen::core::Application::create` and `configureProcess`. So a C++ app that runs Lua with an application of its own links the same framework as a Lua app.
 

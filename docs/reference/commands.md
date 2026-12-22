@@ -341,6 +341,16 @@ Runs the command `name` that a [tool extension](../tools/extensions.md) of a plu
 
 Result: `plugin`, `extension`, `command` and `result`, the result that the command wrote.
 
+### plugin test
+
+```sh
+haylen plugin test <plugin>
+```
+
+Builds the tests of a plugin, the CMake project of its folder `tests`, against the desktop SDK of this machine in its Release configuration, which the command builds first where no installed SDK holds it, and runs them, with their results printed as they run. The project adds the engine part of the plugin and links the test kit `haylen::test`, whose fakes of the services of the plugin contract stand in for the engine, whose harness runs the engine part through its definition and whose GoogleTest runs the tests, so they need no engine, window or device. Its executable is `haylen-plugin-<id>-tests`, which `haylen plugin new` writes. The command fails when the plugin has no `tests/CMakeLists.txt`, when the project builds no executable of that name and when a test fails. The [testing guide](../tools/testing.md#the-tests-of-a-plugin) describes the tests of a plugin.
+
+Result: `id` and `program`, the path of the executable of the tests.
+
 ### project inspect
 
 ```sh

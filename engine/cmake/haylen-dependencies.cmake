@@ -583,7 +583,8 @@ if("webGpu" IN_LIST HAYLEN_GRAPHICS_APIS)
   )
 endif()
 
-if(HAYLEN_BUILD_TESTS AND (HAYLEN_DESKTOP OR HAYLEN_GPU_TESTS_ALONE))
+# The engine tests run on GoogleTest, which the SDK of the desktops also carries in its test kit for the tests of plugins.
+if((HAYLEN_BUILD_TESTS AND (HAYLEN_DESKTOP OR HAYLEN_GPU_TESTS_ALONE)) OR (HAYLEN_BUILD_SDK AND HAYLEN_DESKTOP))
   CPMAddPackage(
     NAME googletest
     URL "https://github.com/google/googletest/archive/refs/tags/v1.18.0.tar.gz"

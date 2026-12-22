@@ -503,6 +503,7 @@ set(HAYLEN_TEST_SOURCES
   storage/StorageServicesTests.cpp
   storage/StorageTests.cpp
   test/FakesTests.cpp
+  test/PluginHarnessTests.cpp
   text/BitmapFontTests.cpp
   text/BufferTests.cpp
   text/ChangeSetTests.cpp

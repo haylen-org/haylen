@@ -57,8 +57,8 @@ class EngineSdkTree:
         return configs[0].parent
 
     @staticmethod
-    def libraries(installed: Path, root: Path, server: bool = False) -> dict[str, str]:
-        """The libraries that an SDK installed into a folder holds by their names, with their files relative to the SDK folder `root`: the static libraries of the engine, the runtime and the Lua layer, the object of the Lua player and, with `server`, the static library of the dedicated server that the desktops build, as the toolchain of the slice names their files."""
+    def libraries(installed: Path, root: Path, desktop: bool = False) -> dict[str, str]:
+        """The libraries that an SDK installed into a folder holds by their names, with their files relative to the SDK folder `root`: the static libraries of the engine, the runtime and the Lua layer, the object of the Lua player and, with `desktop`, the static libraries of the dedicated server and of the GoogleTest of the test kit that the desktops build, as the toolchain of the slice names their files."""
         folder = EngineSdkTree.package_folder(installed).parent.parent
         names = {
             SdkSlice.ENGINE: ("libhaylen.a", "haylen.lib"),
@@ -66,8 +66,9 @@ class EngineSdkTree:
             SdkSlice.LUA: ("libhaylen-lua.a", "haylen-lua.lib"),
             SdkSlice.PLAYER: ("haylen-player.o", "haylen-player.obj"),
         }
-        if server:
+        if desktop:
             names[SdkSlice.SERVER] = ("libhaylen-server.a", "haylen-server.lib")
+            names[SdkSlice.TEST] = ("libhaylen-test.a", "haylen-test.lib")
         libraries: dict[str, str] = {}
         for name, files in names.items():
             found = [folder / file for file in files if (folder / file).is_file()]
