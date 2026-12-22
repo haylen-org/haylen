@@ -952,7 +952,7 @@ Every component of "haylen.ui" with its themes, focus navigation and text entry.
 | `GUI-015` | Themes | The dark and light themes and a textured theme drawn with nine-slice surfaces. |  |
 | `GUI-016` | Focus navigation | Directional and explicit neighbours, focus scopes, wrapping, a row that draws its own focus and going back with keys, gamepads and TV remotes. |  |
 | `GUI-018` | Text input | The hidden native field behind text fields, the on-screen keyboard and the plain keyboard on every platform. |  |
-| `GUI-020` | Layouts | Justify, alignItems, growing within bounds, margins, padding, rows that wrap, grids that fit their columns, stacks and aspect ratios. |  |
+| `GUI-020` | Layouts | Justify, alignItems, growing within bounds, margins, padding, rows and columns that wrap with maxItemsPerLine and alignLines, grids that fit their columns, stacks and aspect ratios. |  |
 | `GUI-021` | Recycled lists | Recycled cells of mixed types in a list with sticky sections, a grid and a shelf, with inserts, moves, drags, cell menus and scrolling. |  |
 | `GUI-022` | Long lists | A hundred thousand entries loaded in pages with placeholders, and a number field that scrolls to any entry. |  |
 | `GUI-023` | Messages | Toasts at every position as lists or decks, snackbars with an undo, banners, priorities, a queue, variants, indicators, actions, an upload and their events. |  |

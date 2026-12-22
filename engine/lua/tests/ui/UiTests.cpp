@@ -930,4 +930,21 @@ TEST_F(UiTest, PlacesAPopupInsideAnArea) {
     EXPECT_EQ(fixture.lua("local area = ui.popupArea() return tostring(area.width > 0 and area.height > 0)"), "true");
 }
 
+TEST_F(UiTest, WrapsAColumnIntoLinesThatScriptsCapAndAlign) {
+    // clang-format off
+    fixture.runLua(R"(
+        ui = require('haylen.ui')
+        hud = ui.mount(ui.column{id = 'stacked', height = 200, wrap = true, gap = 10, lineGap = 20, maxItemsPerLine = 2, alignLines = 'start',
+            ui.spacer{id = 'a', width = 80, height = 60},
+            ui.spacer{id = 'b', width = 80, height = 60},
+            ui.spacer{id = 'c', width = 80, height = 60},
+        }, {placement = 'screen'})
+    )");
+    // clang-format on
+    fixture.frames(2);
+    EXPECT_EQ(fixture.lua("local a, b, c = hud:bounds('a'), hud:bounds('b'), hud:bounds('c') return string.format('%d %d %d %d', b.x - a.x, b.y - a.y, c.x - a.x, c.y - a.y)"), "0 70 100 0");
+    EXPECT_EQ(fixture.lua("local node = hud:get('stacked') return node.maxItemsPerLine .. ' ' .. node.alignLines .. ' ' .. tostring(node.wrap)"), "2 start true");
+    EXPECT_EQ(fixture.lua("return tostring(pcall(hud.set, hud, 'stacked', {alignLines = 'baseline'}))"), "false");
+}
+
 } // namespace haylen::lua::ui

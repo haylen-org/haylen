@@ -21,7 +21,7 @@
 
 namespace haylen::ui {
 
-// Lays children out in a line, down a column or across a row, sharing extra space among children that grow within their size bounds and placing the rest by `justify`. A row that wraps breaks its children into lines, which share the height of the row, and the children of a row that align by their baselines line up the first lines of their text.
+// Lays children out in a line, down a column or across a row, sharing extra space among children that grow within their size bounds and placing the rest by `justify`. A row or a column that wraps breaks its children into lines, a row into lines below each other and a column into lines beside each other, which `alignLines` places across the container, and the children of a row that align by their baselines line up the first lines of their text.
 class Linear : public Component {
   public:
     enum class Justify : std::uint8_t {
@@ -31,6 +31,15 @@ class Linear : public Component {
         SpaceBetween,
         SpaceAround,
         SpaceEvenly,
+    };
+
+    enum class LineAlignment : std::uint8_t {
+        Start,
+        Center,
+        End,
+        SpaceBetween,
+        SpaceAround,
+        Stretch,
     };
 
     explicit Linear(bool isHorizontal) : horizontal(isHorizontal) {}
@@ -49,10 +58,13 @@ class Linear : public Component {
         builder.template choice<&Linear::alignItems>("alignItems", {.invalidation = Invalidation::kLayout, .flags = inspected});
     }
 
-    // Describes how a row wraps its children into lines, which only rows take, since a column has no height to wrap at until it is drawn.
+    // Describes how a row or a column wraps its children into lines, which the rows and columns of apps take, while the containers built on a line, such as a form or a window, keep one line.
     template <typename Kind> static void describeWrapping(KindBuilder<Kind>& builder) {
-        builder.template property<&Linear::wrap>("wrap", {.invalidation = Invalidation::kLayout, .flags = {.inspect = true}});
-        builder.template property<&Linear::lineGap>("lineGap", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = kMaxGap, .flags = {.inspect = true}});
+        const core::TypeDescriptor::Flags inspected{.inspect = true};
+        builder.template property<&Linear::wrap>("wrap", {.invalidation = Invalidation::kLayout, .flags = inspected});
+        builder.template property<&Linear::lineGap>("lineGap", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = kMaxGap, .flags = inspected});
+        builder.template property<&Linear::maxItemsPerLine>("maxItemsPerLine", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = kMaxItemsPerLine, .flags = inspected});
+        builder.template choice<&Linear::alignLines>("alignLines", {.invalidation = Invalidation::kLayout, .flags = inspected});
     }
 
     [[nodiscard]] virtual math::Insets getPadding(Context&) const;
@@ -68,6 +80,7 @@ class Linear : public Component {
 
   private:
     static constexpr double kMaxGap = 10000.0;
+    static constexpr double kMaxItemsPerLine = 10000.0;
 
     // How far a measured width may pass the width it was measured at and still count as fitting, which covers the rounding of the sums of a layout.
     static constexpr float kFitSlack = 0.01F;
@@ -85,11 +98,15 @@ class Linear : public Component {
     [[nodiscard]] bool isBaselineAligned(const Component& child) const noexcept;
     [[nodiscard]] float measureLength(LayoutContext& layout, Component& child, float crossLength) const;
     [[nodiscard]] float boundLength(const Component& child, float length) const noexcept;
-    [[nodiscard]] math::Vec2 measureWrapped(LayoutContext& layout, float inner);
-    void breakLines(LayoutContext& layout, float inner);
+    [[nodiscard]] math::Vec2 measureWrapped(LayoutContext& layout, float width, float height);
+    void breakLines(LayoutContext& layout, float available, float width);
+    [[nodiscard]] bool hasRoom(std::size_t taken) const noexcept;
     [[nodiscard]] bool showsContent(LayoutContext& layout, std::size_t first, std::size_t last, float available, float gap);
     [[nodiscard]] static bool fitsContent(LayoutContext& layout, Component& child, float width);
-    [[nodiscard]] float measureLine(LayoutContext& layout, std::size_t first, std::size_t last) const;
+    [[nodiscard]] float measureTaken(LayoutContext& layout, const Slot& slot, float width) const;
+
+    // The length a line takes across the container: the height of a line of a row, or the width of a line of a column, whose children measure at the width the column offers.
+    [[nodiscard]] float measureLine(LayoutContext& layout, std::size_t first, std::size_t last, float width) const;
 
     // The longest distance from the top of a child that aligns by its baseline to its baseline in a line, where a child without text counts its bottom as its baseline.
     [[nodiscard]] std::optional<float> measureAscent(LayoutContext& layout, std::size_t first, std::size_t last) const;
@@ -102,16 +119,20 @@ class Linear : public Component {
     bool wrap = false;
     std::optional<float> gap;
     std::optional<float> lineGap;
+
+    // The most children that one line takes, where 0 lets a line take every child that fits.
+    int maxItemsPerLine = 0;
+    LineAlignment alignLines = LineAlignment::Stretch;
     DirectionalInsets padding;
     Justify justify = Justify::Start;
     std::optional<Alignment> alignItems;
 
-    // The children of the last layout, where each wrapped line starts and how tall each line is, kept so a frame reuses their storage.
+    // The children of the last layout, where each wrapped line starts and how much room each line takes across the container, kept so a frame reuses their storage.
     std::vector<Slot> slots;
     std::vector<std::size_t> lineStarts;
-    std::vector<float> lineHeights;
+    std::vector<float> lineBreadths;
 
-    // Whether the lines of a wrapping row were taller than the row when it was last arranged, so it cuts them at its edges as it draws.
+    // Whether the lines of a wrapping row or column took more room than the container when it was last arranged, so it cuts them at its edges as it draws.
     bool overflowing = false;
 };
 
@@ -127,6 +148,17 @@ template <> struct EnumNames<haylen::ui::Linear::Justify> : EnumTable<haylen::ui
         {"spaceBetween", Value::SpaceBetween},
         {"spaceAround", Value::SpaceAround},
         {"spaceEvenly", Value::SpaceEvenly},
+    }};
+};
+
+template <> struct EnumNames<haylen::ui::Linear::LineAlignment> : EnumTable<haylen::ui::Linear::LineAlignment> {
+    static constexpr std::array<Entry, 6> kNames{{
+        {"start", Value::Start},
+        {"center", Value::Center},
+        {"end", Value::End},
+        {"spaceBetween", Value::SpaceBetween},
+        {"spaceAround", Value::SpaceAround},
+        {"stretch", Value::Stretch},
     }};
 };
 

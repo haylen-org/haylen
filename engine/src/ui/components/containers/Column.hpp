@@ -13,6 +13,7 @@ class Column final : public Linear {
     static void describe(KindBuilder<Column>& builder) {
         builder.name("Column");
         describeLinear(builder);
+        describeWrapping(builder);
     }
 };
 

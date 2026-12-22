@@ -342,6 +342,63 @@ TEST_F(LayoutTest, StretchesTheLinesOfAWrappedRowOverItsHeight) {
     EXPECT_NEAR(getBounds(*gui, "c").height, 20.0F + extra, 1.0F);
 }
 
+// A line takes at most `maxItemsPerLine` children, and `alignLines` places the lines in the height the row has beyond their own.
+TEST_F(LayoutTest, LimitsTheChildrenOfALineAndAlignsTheLines) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "row", "id": "row", "width": 500, "height": 300, "wrap": true, "gap": 10, "lineGap": 20, "maxItemsPerLine": 2, "alignLines": "center", "children": [
+        {"kind": "spacer", "id": "a", "width": 100, "height": 40},
+        {"kind": "spacer", "id": "b", "width": 100, "height": 40},
+        {"kind": "spacer", "id": "c", "width": 100, "height": 40}
+    ]}]})");
+    // clang-format on
+    EXPECT_EQ(getBounds(*gui, "a").getMin(), math::Vec2(0.0F, 100.0F));
+    EXPECT_EQ(getBounds(*gui, "b").getMin(), math::Vec2(110.0F, 100.0F));
+    EXPECT_EQ(getBounds(*gui, "c").getMin(), math::Vec2(0.0F, 160.0F));
+
+    gui->set("row", {{"alignLines", "end"}});
+    frames();
+    EXPECT_EQ(getBounds(*gui, "a").y, 200.0F);
+    EXPECT_EQ(getBounds(*gui, "c").y, 260.0F);
+
+    gui->set("row", {{"alignLines", "spaceBetween"}});
+    frames();
+    EXPECT_EQ(getBounds(*gui, "a").y, 0.0F);
+    EXPECT_EQ(getBounds(*gui, "c").y, 260.0F);
+
+    gui->set("row", {{"alignLines", "spaceAround"}});
+    frames();
+    EXPECT_EQ(getBounds(*gui, "a").y, 50.0F);
+    EXPECT_EQ(getBounds(*gui, "c").y, 210.0F);
+
+    gui->set("row", {{"alignLines", "start"}, {"maxItemsPerLine", 0}});
+    frames();
+    EXPECT_EQ(getBounds(*gui, "c").getMin(), math::Vec2(220.0F, 0.0F));
+    EXPECT_THROW(gui->set("row", {{"alignLines", "baseline"}}), std::invalid_argument);
+    EXPECT_THROW(gui->set("row", {{"maxItemsPerLine", -1}}), std::invalid_argument);
+}
+
+// A column that wraps breaks its children into lines beside each other at its height, and measures as wide as its lines.
+TEST_F(LayoutTest, WrapsColumnsIntoLinesBesideEachOther) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "column", "id": "column", "align": "start", "height": 200, "wrap": true, "gap": 10, "lineGap": 20, "alignLines": "start", "children": [
+        {"kind": "spacer", "id": "a", "width": 80, "height": 60},
+        {"kind": "spacer", "id": "b", "width": 80, "height": 60},
+        {"kind": "spacer", "id": "c", "width": 80, "height": 60},
+        {"kind": "spacer", "id": "d", "width": 80, "height": 60}
+    ]}]})");
+    // clang-format on
+    EXPECT_EQ(getBounds(*gui, "a").getMin(), math::Vec2(0.0F, 0.0F));
+    EXPECT_EQ(getBounds(*gui, "b").getMin(), math::Vec2(0.0F, 70.0F));
+    EXPECT_EQ(getBounds(*gui, "c").getMin(), math::Vec2(0.0F, 140.0F));
+    EXPECT_EQ(getBounds(*gui, "d").getMin(), math::Vec2(100.0F, 0.0F));
+    EXPECT_EQ(getBounds(*gui, "column").width, 80.0F + 20.0F + 80.0F);
+
+    gui->set("column", {{"maxItemsPerLine", 2}});
+    frames();
+    EXPECT_EQ(getBounds(*gui, "c").getMin(), math::Vec2(100.0F, 0.0F));
+    EXPECT_EQ(getBounds(*gui, "d").getMin(), math::Vec2(100.0F, 70.0F));
+}
+
 // Lines taller than their row and children taller than their panel are cut at its edges instead of drawing over what lies around it.
 TEST_F(LayoutTest, ClipsWhatOverflowsPanelsAndWrappedRows) {
     // clang-format off

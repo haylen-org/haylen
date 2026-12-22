@@ -131,6 +131,12 @@ A column places its children from top to bottom, and it holds any number of them
 | `padding` | insets | `0` | The space between the edges and the children. |
 | `justify` | string | `'start'` | Where the free space goes. The values `'start'`, `'center'` and `'end'` keep the children together at that place. The value `'spaceBetween'` puts the space between the children, `'spaceAround'` gives every child an equal share on both sides, and `'spaceEvenly'` makes every space equal, the ends included. Children start at the nearest whole unit. |
 | `alignItems` | string | none | The `align` of every child that sets none: `'start'`, `'center'`, `'end'`, `'stretch'` or `'baseline'`, which lines up text in a row and works as `'start'` elsewhere. Without it, each kind keeps its own default. |
+| `wrap` | boolean | `false` | Breaks the children into lines, as the wrapping of a row below explains. |
+| `lineGap` | number from 0 to 10000 | `gap` | The space between lines. |
+| `maxItemsPerLine` | whole number from 0 to 10000 | `0` | The most children that one line takes. With `0`, a line takes every child that fits. |
+| `alignLines` | string | `'stretch'` | Where the lines go in the room the container has across them. The values `'start'`, `'center'` and `'end'` keep the lines together at that place, `'spaceBetween'` puts the room between the lines, `'spaceAround'` gives every line an equal share on both sides, and `'stretch'` shares the room among the lines, so children with `align = 'stretch'` fill it. |
+
+With `wrap = true`, a column breaks its children into lines beside each other, from left to right, or from right to left in a [right-to-left](#right-to-left-interfaces) node. Each line takes the children that fit in the height of the column, its own `height` or `maxHeight` or the height its parent gives it, and is as wide as its widest child. A column without any of these heights keeps one line.
 
 ```lua
 local ui = require('haylen.ui')
@@ -151,12 +157,7 @@ A row places its children from left to right, or from right to left in a [right-
 
 With `align = 'baseline'`, or `alignItems = 'baseline'` on the row, the children line up by the first line of their text. The kinds that show text, such as labels, buttons, text fields, check boxes and badges, report where that line sits, and a column reports the line of its first child. A child without text puts its bottom edge on the line. A row that wraps lines up the children of each line on their own.
 
-With `wrap = true`, the row breaks its children into lines. Each line takes as many children as fit. A child that grows counts at its `minWidth`, and every other child at its natural width. A child wider than the row takes a line of its own. Every line is at least as tall as its tallest child. A line places its children by `justify` and shares its free width among its children that grow. So a child that grows moves to a new line only when its `minWidth` does not fit. The lines share the height the row has beyond their own, so children with `align = 'stretch'` fill it. Lines taller than the row are cut at its edges.
-
-| Property | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `wrap` | boolean | `false` | Breaks the children into lines. |
-| `lineGap` | number from 0 to 10000 | `gap` | The space between lines. |
+With `wrap = true`, the row breaks its children into lines below each other. Each line takes as many children as fit, up to `maxItemsPerLine`. A child that grows counts at its `minWidth`, and every other child at its natural width. A child wider than the row takes a line of its own. Every line is at least as tall as its tallest child. A line places its children by `justify` and shares its free width among its children that grow. So a child that grows moves to a new line only when its `minWidth` does not fit. The property `alignLines` places the lines in the height the row has beyond their own, and by default the lines share it, so children with `align = 'stretch'` fill it. Lines taller than the row are cut at its edges. The properties `wrap`, `lineGap`, `maxItemsPerLine` and `alignLines` are those of `column`.
 
 ```lua
 local ui = require('haylen.ui')
@@ -174,7 +175,7 @@ local tags = {}
 for index, name in ipairs({'Wood', 'Stone', 'Rope', 'Fish', 'Berries', 'Shells'}) do
     tags[index] = ui.chip{text = name}
 end
-ui.mount(ui.row{wrap = true, lineGap = 8, width = 500, children = tags})
+ui.mount(ui.row{wrap = true, lineGap = 8, maxItemsPerLine = 3, alignLines = 'center', width = 500, height = 300, children = tags})
 ```
 
 #### ui.grid(properties)

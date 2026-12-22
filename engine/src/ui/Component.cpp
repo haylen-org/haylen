@@ -801,7 +801,10 @@ math::Vec2 Component::measure(LayoutContext& layout, const Constraints& constrai
     const float offered = std::max(0.0F, fixedWidth.value_or(getBoundedWidth(inner)) - padding.getHorizontal());
     const float availableHeight = constraints.isHeightBounded() ? std::max(0.0F, constraints.getAvailableHeight() - marginHeight) : Constraints::kUnbounded;
     const float offeredHeight = std::max(0.0F, fixedHeight.value_or(getBoundedHeight(availableHeight)) - padding.getVertical());
-    const Constraints content = constraints.isHeightBounded() ? Constraints::atMost({offered, offeredHeight}) : Constraints::forWidth(offered);
+
+    // The content knows its height when the parent offers one or the node sets its own height or a largest height, so a column that wraps breaks its lines at it.
+    const bool heightKnown = constraints.isHeightBounded() || fixedHeight || getBoundedHeight(Constraints::kUnbounded) < Constraints::kUnbounded;
+    const Constraints content = heightKnown ? Constraints::atMost({offered, offeredHeight}) : Constraints::forWidth(offered);
     pendingBaseline.reset();
     const math::Vec2 measured = measureContent(layout, content) + math::Vec2{padding.getHorizontal(), padding.getVertical()};
     popStyles(context, styled);
