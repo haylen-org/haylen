@@ -113,13 +113,13 @@ void SessionViews3D::placeEyes(const xr::Session& session, const Camera3D& camer
     }
 }
 
-// The image of the camera fills the view through the terms of its texture coordinates, as light of its colors, which the exposure and the tone mapping of the eye take as they take every background.
+// The image of the camera fills the view through the terms of its texture coordinates, as light of its colors over the exposure of the eye, so the image shows as the camera took it whatever exposure the light of the room asks for, while the tone mapping of the eye takes it as it takes every background.
 void SessionViews3D::showCameraImage(Camera3D& eye, const xr::Session::Camera& image) {
     eye.clear = Camera3D::Clear::Image;
     eye.background = {
         .image = image.texture->getTexture(device),
         .fit = Camera3D::BackgroundFit::Stretch,
-        .intensity = 1.0F,
+        .intensity = 1.0F / eye.getAppliedExposure(),
         .transform = math::Mat3::fromColumns({image.u.x, image.v.x, 0.0F}, {image.u.y, image.v.y, 0.0F}, {image.u.z, image.v.z, 1.0F}),
     };
 }
