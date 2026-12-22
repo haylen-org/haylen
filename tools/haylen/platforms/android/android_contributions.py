@@ -27,6 +27,9 @@ class AndroidContributions:
     PROJECT_FILE = "android.projectFile"
     ASSET_PACKS = "android.assetPacks"
     MANIFEST = "android.manifest"
+    AUTOMOTIVE_USES = "android.automotiveUses"
+    # What a car shows of an app, which the descriptor of Android Auto and Android Automotive OS names.
+    AUTOMOTIVE_KINDS = ("media", "template", "notification")
     SECTION = "android"
     # The API level that the engine and the template compile against, with its minor level, which the `haylen` library needs at least, and the one that an app targets by default.
     COMPILE_SDK = 37
@@ -120,6 +123,14 @@ class AndroidContributions:
                 (),
                 MergeMode.DICTIONARY,
                 "Attributes and children of the application element and of the activity of the engine in the manifest of the app, such as picture in picture, the category of a game for cars or the categories of the launchers of glasses.",
+            ),
+            (
+                AndroidContributions.AUTOMOTIVE_USES,
+                {"uses": {"type": "array", "minItems": 1, "uniqueItems": True, "items": {"enum": list(AndroidContributions.AUTOMOTIVE_KINDS)}}},
+                ("uses",),
+                (),
+                MergeMode.ACCUMULATE,
+                "What the app shows in a car through the plugin, which joins the uses of every plugin into the one descriptor of Android Auto and Android Automotive OS.",
             ),
         )
         types = {

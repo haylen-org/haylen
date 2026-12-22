@@ -22,6 +22,7 @@ from haylen.native.prefix_maps import PrefixMaps
 from haylen.pipeline.generated_tree import GeneratedTree
 from haylen.pipeline.product_inputs import ProductInputs
 from haylen.platforms.android.android_asset_packs import AndroidAssetPacks
+from haylen.platforms.android.android_automotive_app import AndroidAutomotiveApp
 from haylen.platforms.android.android_companion import AndroidCompanion
 from haylen.platforms.android.android_contributions import AndroidContributions
 from haylen.platforms.android.android_form_factor import AndroidFormFactor
@@ -99,6 +100,7 @@ class AndroidProject:
             files[relative] = self.render(relative, packs).encode()
         files[AndroidProject.LOCAL_PROPERTIES] = self.local_properties().encode()
         files |= AndroidSplash.files(self.product.app)
+        files |= AndroidAutomotiveApp.files(self.product)
         files[AndroidNativeBuild.CMAKE_LISTS] = self.native.cmake_lists(release is not None, PrefixMaps.of(self.product, self.folders)).encode()
         files[AndroidNativeBuild.PLUGINS] = EnginePartList.source(self.product.primary.engine_parts, self.product.primary.built_in_plugins, self.product.app.runs_lua).encode()
         files[AndroidNativeBuild.LINKED_LIBRARIES] = LinkedLibraryList.source({}).encode()

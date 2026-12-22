@@ -26,6 +26,7 @@ class AndroidBackendTest:
         assert (port.name, target.name) == ("android", "android")
         assert sorted(registry.contribution_types("android")) == [
             "android.assetPacks",
+            "android.automotiveUses",
             "android.gradlePlugin",
             "android.manifest",
             "android.manifestPlaceholder",
