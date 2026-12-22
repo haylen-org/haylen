@@ -297,6 +297,30 @@ TEST_F(Model3DTest, PlacesTheCamerasAndLightsOfTheFile) {
     EXPECT_NEAR(world->getLights()[2].direction.z, -0.7071068F, 1e-5F);
 }
 
+// A track of `mesh3d.tint` writes the tint of the mesh of the node it names through the component, which the instance shows, as the encoded color of the linear color of its keys.
+TEST_F(Model3DTest, AnimatesAPropertyOfTheComponentOfANode) {
+    const Model3D model = load("morph.glb");
+    const nodes3d::Node3D root = graphics().instantiate(model, *tree, {}, {});
+    const animation3d::Animation3DPlugin& animation = app.engine().getService<animation3d::Animation3DPlugin>();
+    animation3d::Animator3D animator(root.findComponent(animation.getAnimatorType()));
+    const animation3d::Track3D tint({.target = "Quad", .property = "mesh3d.tint", .type = animation3d::Track3D::Type::Color, .times = {0.0F, 1.0F}, .values = {1.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 1.0F, 1.0F}});
+    animator.addClip(std::make_shared<const animation3d::Clip3D>(animation3d::Clip3D({.name = "Tint", .tracks = {tint}})));
+    animator.setClip("Tint");
+    animator.setPaused(true);
+    animator.setTime(1.0F);
+    app.frames(1);
+
+    const std::shared_ptr<RenderWorld3D> world = graphics().getRenderWorld(*nodesWorld);
+    ASSERT_EQ(world->size(), 1U);
+    const math::Color shown = world->getInstances().tints[0];
+    EXPECT_NEAR(shown.r, 0.0F, 1e-5F);
+    EXPECT_NEAR(shown.b, 1.0F, 1e-5F);
+
+    const animation3d::Track3D missing({.target = "Quad", .property = "mesh3d.glow", .times = {0.0F}, .values = {1.0F}});
+    animator.addClip(std::make_shared<const animation3d::Clip3D>(animation3d::Clip3D({.name = "Glow", .tracks = {missing}})));
+    EXPECT_THROW(animator.setClip("Glow"), std::invalid_argument);
+}
+
 // The nodes of the scene keep their hierarchy and transforms under the root, which takes the name that the app gives it.
 TEST_F(Model3DTest, PlacesTheHierarchyOfTheScene) {
     const Model3D model = load("hierarchy.glb");

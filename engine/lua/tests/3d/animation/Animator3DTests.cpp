@@ -80,6 +80,30 @@ TEST_F(Animator3DTest, ReadsTheMorphWeightsThatItsClipKeys) {
     EXPECT_EQ(lua("local weights = animator:morphWeights(character:find('Hips')) return string.format('%d %.2f %.2f %d', #weights, weights[1], weights[2], #animator:morphWeights(character))"), "2 0.50 0.50 0");
 }
 
+// A track whose property names a property of a component of a node of the subtree writes it in every update, and refuses a property that the component lacks when its clip starts.
+TEST_F(Animator3DTest, WritesThePropertiesOfComponentsThatItsClipKeys) {
+    // clang-format off
+    fixture.runLua(R"(
+        nodes = require('haylen.nodes')
+        nodes.addComponentType({name = 'glow', dimensions = {3}, properties = {level = 0, mood = 'calm', on = false}, run = function() end})
+        glow = character:find('Hips'):addComponent('glow')
+        animator:addClip(animation3d.newClip({name = 'shine', tracks = {
+            animation3d.newTrack({target = 'Hips', property = 'glow.level', times = {0, 1}, values = {0, 2}}),
+            animation3d.newTrack({target = 'Hips', property = 'glow.mood', type = 'string', interpolation = 'step', times = {0, 0.5}, strings = {'calm', 'bright'}}),
+            animation3d.newTrack({target = 'Hips', property = 'glow.on', type = 'boolean', interpolation = 'step', times = {0, 0.25}, values = {0, 1}}),
+        }}))
+        animator.clip = 'shine'
+        animator.paused = true
+        animator.time = 0.5
+    )");
+    // clang-format on
+    fixture.frames(1);
+    EXPECT_EQ(lua("return string.format('%.2f %s %s', glow:get('level'), glow:get('mood'), tostring(glow:get('on')))"), "1.00 bright true");
+
+    fixture.runLua("animator:addClip(animation3d.newClip({name = 'dim', tracks = {animation3d.newTrack({target = 'Hips', property = 'glow.size', times = {0}, values = {1}})}}))");
+    EXPECT_EQ(lua("local ok, message = pcall(function() animator.clip = 'dim' end) return message:match('The clip .*')"), "The clip \"dim\" keys the property \"size\" of the \"glow\" component of \"Hips\", which the component lacks.");
+}
+
 // An animator joins the snapshots as a part, which takes its clip and its time back to a step.
 TEST_F(Animator3DTest, RollsBackItsClipAndTimeThroughTheSnapshots) {
     // clang-format off

@@ -92,7 +92,7 @@ Returns a [`Track3D`](#track3d) of the keys of the table `description`, whose un
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `target` | `''` | The node or the bone that the track moves, by its name. |
-| `property` | required | What moves: `'position'`, `'rotation'`, `'scale'` and `'weights'` for the transform and the morph weights, or the path of any other property, such as `'light.intensity'`. |
+| `property` | required | What moves: `'position'`, `'rotation'`, `'scale'` and `'weights'` for the transform and the morph weights, a property of a component of the target as `'<component>.<property>'`, such as `'light3d.intensity'`, which an [animator](#animator3d) writes, or the path of any other value, such as `'mood'`. |
 | `type` | `'number'` | The type of the values, one of the [enum names](#enum-names). |
 | `interpolation` | `'linear'` | How values run between keys, one of the [enum names](#enum-names). Booleans and strings take `'step'`. |
 | `times` | required | The time of each key, a list of numbers or a `FloatBuffer` of [`haylen.collections`](collections.md), each of zero seconds or more and none before the one before it. |
@@ -103,7 +103,7 @@ Returns a [`Track3D`](#track3d) of the keys of the table `description`, whose un
 ```lua
 local animation3d = require('haylen.animation3d')
 
-local glow = animation3d.newTrack({target = 'Lamp', property = 'light.intensity', times = {0, 0.5, 1}, values = {1, 4, 1}})
+local glow = animation3d.newTrack({target = 'Lamp', property = 'light3d.intensity', times = {0, 0.5, 1}, values = {1, 4, 1}})
 local mood = animation3d.newTrack({target = 'Hero', property = 'mood', type = 'string', interpolation = 'step', times = {0, 2}, strings = {'calm', 'angry'}})
 print(glow:sample(0.25), mood:sample(3)) -- 2.5 angry
 ```
@@ -846,6 +846,8 @@ Keys that break the rules of a track raise a sentence that names the track and t
 | `The "<type>" component has no property "<name>".` | An animator or a bone attachment component gets a property it lacks. |
 | `The property "<name>" of the "<type>" component takes <what>.` | An animator or a bone attachment component gets a value of another kind, such as a `loop` that names no way to play. |
 | `The animator of "<path>" holds no clip named "<name>". Add the clip to the animator first.` | An animator is set to play a clip it lacks. |
+| `The clip "<clip>" keys the property "<property>" of the "<component>" component of "<target>", which the component lacks.` | A clip that an animator starts keys a property that the component of its target lacks. |
+| `The clip "<clip>" keys the property "<property>" of the "<component>" component of "<target>" with keys of the type "<type>", which that property does not take. A track keys a property that tweens animate with keys of its kind, or a property that holds a boolean with a boolean track.` | A clip that an animator starts keys a property with keys that cannot write it. |
 | `The animator of "<path>" holds a clip named "<name>" already.` | An animator gets a second clip of one name. |
 | `A clip that joins an animator needs a name, which the animator plays it by.` | An animator gets a clip without a name. |
 | `The track of "<target>" in the clip "<clip>" keys the animation track "<track>" with keys of the type "<type>", while a track of a plugin takes one to four numbers.` | Raised by `animator:addClip`, as its section explains. |

@@ -8,7 +8,8 @@ A track holds the keys of one property of one target. A key is a time in seconds
 
 - `position`, `rotation` and `scale` move the transform of a node or a bone.
 - `weights` moves the morph weights of a mesh.
-- Any other path names a property of a component of the target, such as `light.intensity` or `material.baseColor`. The part of the engine that plays the track on the target reads the path.
+- A path `<component>.<property>` names a property of a component of the target node, such as `mesh3d.tint`, `light3d.intensity` or `camera3d.fieldOfView`, which an [animator](#animators-on-nodes) writes.
+- Any other path names a value that no component holds, such as `mood`, which the app reads, or a track that a plugin adds by name.
 
 Each track holds values of one type: a number, a `vec2`, a `vec3` or a `vec4`, a `quat` for rotations, a `color` in linear light, the `weights` of the morph targets of a mesh with one number per target, a `boolean` or a `string`. Booleans and strings change only by steps, so they suit things that switch, such as whether a node shows or which face a sprite of a character wears.
 
@@ -18,7 +19,7 @@ local m = require('haylen.math')
 
 local turn = m.fromAxisAngle(m.up(), math.pi / 2)
 local spin = animation3d.newTrack({target = 'Turret', property = 'rotation', type = 'quat', times = {0, 1}, values = {0, 0, 0, 1, turn.x, turn.y, turn.z, turn.w}})
-local glow = animation3d.newTrack({target = 'Lamp', property = 'light.intensity', times = {0, 0.5, 1}, values = {1, 4, 1}})
+local glow = animation3d.newTrack({target = 'Lamp', property = 'light3d.intensity', times = {0, 0.5, 1}, values = {1, 4, 1}})
 local face = animation3d.newTrack({target = 'Hero', property = 'face', type = 'string', interpolation = 'step', times = {0, 0.8}, strings = {'calm', 'angry'}})
 print(spin:sample(0.5), glow:sample(0.25), face:sample(1))
 ```
@@ -265,7 +266,8 @@ An animator is a [component](nodes.md#components) of a 3D node, of the type `ani
 - The `position`, `rotation` and `scale` tracks of the playing clip move the nodes of the subtree of the animator, its own node included, found by their names when the clip starts. A node added later moves once a clip starts again.
 - The `weights` tracks of the playing clip set the morph weights of the nodes of the subtree that they name, which the `mesh3d` component of each node takes before the frame draws, so the expressions of a face and the shapes of a model of a glTF file play with its other tracks. A crossfade mixes the weights of both clips, and a node that no clip keys keeps the weights of its mesh. The method `animator:morphWeights(node)` reads the weights of a node as of the last update.
 - An animator with a `skeleton` keeps a pose of it. The tracks of its bones move the pose instead of nodes, and the pose computes its model matrices after every update, which skins and [bone attachments](#nodes-that-follow-a-bone) read. Many animators share one skeleton.
-- The other tracks of the clip, such as a light intensity or a string of a mood, move nothing by themselves, and `animator:value(target, property)` reads them.
+- A track whose property is `<component>.<property>`, such as `mesh3d.tint` or `glow.level`, writes that property of the component of the node of the subtree that its target names, found once when the clip starts through the [type registry](../core/types.md), so an update looks up no name and allocates nothing. The component writes the value as `component:set` does, so a mesh takes its new tint before the frame draws. A number, a vector, a rotation, a color or a text writes a property that tweens animate, of its kind or a number into an integer, a color of light becomes the color that a property holds, and a boolean writes any property of a boolean that the app can set. A text writes when its key changes. A crossfade moves each property from its value toward the value of the clip before by the share of the fade that is left, while booleans and texts follow the playing clip. A target whose node holds no component of the name keeps a value that `animator:value` reads, and a component that lacks the property, or a property that the keys cannot write, raises an error that names the clip, the component and the property when the clip starts.
+- The other tracks of the clip, such as a string of a mood, move nothing by themselves, and `animator:value(target, property)` reads them.
 - An app whose `window.redraw` is `onChange` keeps drawing while an animator plays, and so it does while a clip player or a pose batch that Lua made moves.
 - The events of the clip and the end of a clip that plays once reach the listeners of `animator:on` once the update phase ends, after every animator of the frame moved, so a listener sees the whole scene where the frame left it.
 

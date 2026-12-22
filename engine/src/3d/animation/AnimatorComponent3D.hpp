@@ -26,7 +26,9 @@
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Signal.hpp"
 #include "haylen/core/TypeBuilder.hpp"
+#include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/core/TypeRegistry.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/math/Easing.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec4.hpp"
@@ -80,6 +82,16 @@ class AnimatorComponent3D final : public nodes::ComponentType {
     struct MorphWeights {
         nodes3d::Node3D node{};
         std::vector<float> weights{};
+    };
+
+    // A track whose property names a property of a component of a node of the subtree of the animator as `<component>.<property>`, such as `mesh3d.tint`, found once when the clip starts through the type of the values of the component, so the writes of an update look up no name and allocate nothing, besides a text, which the animator writes only when its key changes.
+    struct PropertyTrack {
+        std::size_t offset = 0;
+        Track3D::Type type = Track3D::Type::Number;
+        nodes::Component component{};
+        const core::TypeDescriptor::Property* property = nullptr;
+        std::span<const std::string> strings{};
+        std::optional<std::size_t> writtenString{};
     };
 
     // A track of a clip whose property names a track of a plugin, with the count of its numbers and the track of the clip that fades out for the same target, whose value the crossfade mixes in.
@@ -140,6 +152,7 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         std::vector<NodeTrack> nodeTracks{};
         std::vector<PluginTrack> pluginTracks{};
         std::vector<WeightsTrack> weightsTracks{};
+        std::vector<PropertyTrack> propertyTracks{};
         std::vector<MorphWeights> morphWeights{};
         std::vector<Layer> layers{};
         std::shared_ptr<Listeners> listeners = std::make_shared<Listeners>();
@@ -153,6 +166,7 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         std::vector<NodeTrack> fadingNodeTracks{};
         std::vector<PluginTrack> fadingPluginTracks{};
         std::vector<WeightsTrack> fadingWeightsTracks{};
+        std::vector<PropertyTrack> fadingPropertyTracks{};
         float fade = 0.0F;
         float fadeDuration = 0.0F;
         math::Easing::Type fadeCurve = math::Easing::Type::Linear;
@@ -208,9 +222,12 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         // Gives the animator a skeleton, with a pose at its rest, or takes it away for null, and binds the tracks again.
         void setSkeleton(std::shared_ptr<const Skeleton3D> value);
 
-        // Binds the tracks of the playing clip, and of the clip that fades out, to the bones of the skeleton by their names, the others that move a transform or the weights of morph targets to the nodes of the subtree of the animator by their names, and those whose property names a track of a plugin to that track. Throws `std::invalid_argument` for a track of a plugin that a clip keys with other values than one to four numbers.
+        // Binds the tracks of the playing clip, and of the clip that fades out, to the bones of the skeleton by their names, the others that move a transform or the weights of morph targets to the nodes of the subtree of the animator by their names, those whose property names a track of a plugin to that track, and those whose property names a property of a component of a node of the subtree to that property. Throws `std::invalid_argument` for a track of a plugin that a clip keys with other values than one to four numbers, and as `bindProperty` does.
         void bind();
-        void bindTracks(const Clip3D& played, std::vector<BoneTrack>& bones, std::vector<NodeTrack>& nodes, std::vector<PluginTrack>& plugins, std::vector<WeightsTrack>& weights) const;
+        void bindTracks(const Clip3D& played, std::vector<BoneTrack>& bones, std::vector<NodeTrack>& nodes, std::vector<PluginTrack>& plugins, std::vector<WeightsTrack>& weights, std::vector<PropertyTrack>& properties) const;
+
+        // The property of a component that a track names as `<component>.<property>`, or nothing for a track whose target names no node of the subtree or whose node holds no component of that name, which keeps a value that the app reads. Throws `std::invalid_argument` for a property that the component lacks, or that keys of the type of the track cannot write.
+        [[nodiscard]] std::optional<PropertyTrack> bindProperty(const Clip3D& played, const Track3D& track, std::size_t offset) const;
 
         // Throws `std::invalid_argument` for a track of a plugin that the clip keys with other values than one to four numbers.
         void checkTracks(const Clip3D& played) const;
@@ -279,6 +296,7 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         void writeBones();
         void writeNodes() const;
         void writeWeights();
+        void writeProperties();
 
         // Throws for a bone of the mask of a layer that the skeleton lacks.
         void checkMask(const Skeleton3D* checked, std::string_view layer, const Animator3D::Layer& settings) const;
@@ -299,6 +317,19 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         [[nodiscard]] float getFadingShare() const noexcept;
 
         [[nodiscard]] static std::optional<Part> partOf(const Track3D& track) noexcept;
+
+        // Writes the value of a property track from its numbers, moved from the value that the property holds toward them by a share below 1, as the clip that fades out writes its numbers, vectors, rotations and colors.
+        static void writeProperty(PropertyTrack& track, const float* value, float share);
+
+        // The value of a property track from its numbers in the kind of its property, a color of light as the encoded color that properties hold.
+        [[nodiscard]] static core::Variant keyedValue(const PropertyTrack& track, const float* value);
+
+        // Moves a value of a property toward another by a share, a rotation along the shorter arc.
+        [[nodiscard]] static core::Variant mixValue(const core::Variant& from, const core::Variant& to, float share);
+
+        // Whether keys of the type write a property of the kind: numbers into numbers and integers, each vector, rotation and color into its kind, texts into texts and booleans into booleans.
+        [[nodiscard]] static bool writes(Track3D::Type type, core::Variant::Kind kind) noexcept;
+
         // The count of numbers of a track of a plugin. Throws `std::invalid_argument` for a track whose keys are no numbers.
         [[nodiscard]] static std::size_t componentsOf(const Clip3D& played, const Track3D& track);
         [[nodiscard]] static math::Vec4 valueOf(const PluginTrack& track, std::span<const float> values) noexcept;

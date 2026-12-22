@@ -6,17 +6,22 @@
 #include <cstddef>
 #include <format>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "3d/animation/PoseBlend3D.hpp"
 #include "haylen/3d/animation/Track3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
+#include "haylen/math/Color.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Transform3D.hpp"
+#include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/math/Vec4.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
 
 namespace haylen::animation3d {
@@ -165,6 +170,7 @@ void AnimatorComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
         if (animator.player) {
             animator.writeNodes();
             animator.writeWeights();
+            animator.writeProperties();
             animator.applyTracks();
         }
     }
@@ -356,12 +362,14 @@ void AnimatorComponent3D::Animator::start() {
     nodeTracks.clear();
     pluginTracks.clear();
     weightsTracks.clear();
+    propertyTracks.clear();
     morphWeights.clear();
     fading.reset();
     fadingBoneTracks.clear();
     fadingNodeTracks.clear();
     fadingPluginTracks.clear();
     fadingWeightsTracks.clear();
+    fadingPropertyTracks.clear();
     if (!playing) {
         return;
     }
@@ -390,7 +398,7 @@ void AnimatorComponent3D::Animator::crossFade(std::string name, const animation:
     fadeDuration = with.seconds;
     fadeCurve = with.curve;
     fadeSync = with.sync;
-    bindTracks(fading->getClip(), fadingBoneTracks, fadingNodeTracks, fadingPluginTracks, fadingWeightsTracks);
+    bindTracks(fading->getClip(), fadingBoneTracks, fadingNodeTracks, fadingPluginTracks, fadingWeightsTracks, fadingPropertyTracks);
     matchFading();
     bindRoot();
     gatherWeights();
@@ -662,6 +670,7 @@ void AnimatorComponent3D::Animator::advanceFade(float deltaSeconds) {
         fadingNodeTracks.clear();
         fadingPluginTracks.clear();
         fadingWeightsTracks.clear();
+        fadingPropertyTracks.clear();
         matchFading();
         gatherWeights();
     }
@@ -679,6 +688,7 @@ void AnimatorComponent3D::Animator::restoreFade(const Animator3D::State& state) 
         fadingNodeTracks.clear();
         fadingPluginTracks.clear();
         fadingWeightsTracks.clear();
+        fadingPropertyTracks.clear();
         matchFading();
         gatherWeights();
         return;
@@ -686,7 +696,7 @@ void AnimatorComponent3D::Animator::restoreFade(const Animator3D::State& state) 
 
     if (!fading || fading->getClip().getName() != state.fading) {
         fading = std::make_unique<ClipPlayer3D>(findClip(state.fading), ClipPlayer3D::Options{});
-        bindTracks(fading->getClip(), fadingBoneTracks, fadingNodeTracks, fadingPluginTracks, fadingWeightsTracks);
+        bindTracks(fading->getClip(), fadingBoneTracks, fadingNodeTracks, fadingPluginTracks, fadingWeightsTracks, fadingPropertyTracks);
         matchFading();
         bindRoot();
         gatherWeights();
@@ -695,9 +705,9 @@ void AnimatorComponent3D::Animator::restoreFade(const Animator3D::State& state) 
 }
 
 void AnimatorComponent3D::Animator::bind() {
-    bindTracks(player->getClip(), boneTracks, nodeTracks, pluginTracks, weightsTracks);
+    bindTracks(player->getClip(), boneTracks, nodeTracks, pluginTracks, weightsTracks, propertyTracks);
     if (fading) {
-        bindTracks(fading->getClip(), fadingBoneTracks, fadingNodeTracks, fadingPluginTracks, fadingWeightsTracks);
+        bindTracks(fading->getClip(), fadingBoneTracks, fadingNodeTracks, fadingPluginTracks, fadingWeightsTracks, fadingPropertyTracks);
     }
     matchFading();
     bindRoot();
@@ -705,11 +715,12 @@ void AnimatorComponent3D::Animator::bind() {
 }
 
 // A track of a plugin is found when the clip starts, so a plugin that adds its track later reaches the clips that start after it.
-void AnimatorComponent3D::Animator::bindTracks(const Clip3D& played, std::vector<BoneTrack>& bones, std::vector<NodeTrack>& nodes, std::vector<PluginTrack>& plugins, std::vector<WeightsTrack>& weights) const {
+void AnimatorComponent3D::Animator::bindTracks(const Clip3D& played, std::vector<BoneTrack>& bones, std::vector<NodeTrack>& nodes, std::vector<PluginTrack>& plugins, std::vector<WeightsTrack>& weights, std::vector<PropertyTrack>& properties) const {
     bones.clear();
     nodes.clear();
     plugins.clear();
     weights.clear();
+    properties.clear();
     const std::span<const Track3D> tracks = played.getTracks();
     for (std::size_t index = 0; index < tracks.size(); ++index) {
         const Track3D& track = tracks[index];
@@ -726,6 +737,8 @@ void AnimatorComponent3D::Animator::bindTracks(const Clip3D& played, std::vector
         if (!part) {
             if (animation->hasTrack(track.getProperty())) {
                 plugins.push_back({.offset = offset, .components = componentsOf(played, track), .target = track.getTarget(), .track = animation->findTrack(track.getProperty())});
+            } else if (std::optional<PropertyTrack> bound = bindProperty(played, track, offset)) {
+                properties.push_back(std::move(*bound));
             }
             continue;
         }
@@ -742,6 +755,67 @@ void AnimatorComponent3D::Animator::bindTracks(const Clip3D& played, std::vector
             nodes.push_back({.offset = offset, .node = std::move(target), .part = *part});
         }
     }
+}
+
+// The component is found among the components of the node by the name of its type, so a node that takes the component later reaches the clips that start after it.
+std::optional<AnimatorComponent3D::PropertyTrack> AnimatorComponent3D::Animator::bindProperty(const Clip3D& played, const Track3D& track, std::size_t offset) const {
+    const std::string& path = track.getProperty();
+    const std::size_t dot = path.find('.');
+    if (dot == std::string::npos) {
+        return std::nullopt;
+    }
+
+    const nodes3d::Node3D target = findNode(node, track.getTarget());
+    if (!target.isValid()) {
+        return std::nullopt;
+    }
+
+    const std::string_view componentName = std::string_view(path).substr(0, dot);
+    const std::string_view propertyName = std::string_view(path).substr(dot + 1);
+    for (const std::shared_ptr<const nodes::ComponentType>& type : target.getTree().getComponents().getTypes(target)) {
+        if (type->getName() != componentName) {
+            continue;
+        }
+
+        const core::TypeDescriptor::Property* property = type->getValues().findProperty(propertyName);
+        if (property == nullptr) {
+            throw std::invalid_argument(std::format("The clip \"{}\" keys the property \"{}\" of the \"{}\" component of \"{}\", which the component lacks.", played.getName(), propertyName, componentName, track.getTarget()));
+        }
+
+        const bool keyable = track.getType() == Track3D::Type::Boolean ? !property->isReadOnly() : property->getFlags().animate;
+        if (!keyable || !writes(track.getType(), property->getKind())) {
+            throw std::invalid_argument(std::format("The clip \"{}\" keys the property \"{}\" of the \"{}\" component of \"{}\" with keys of the type \"{}\", which that property does not take. A track keys a property that tweens animate with keys of its kind, or a property that holds a boolean with a boolean track.", played.getName(), propertyName, componentName, track.getTarget(), core::EnumNames<Track3D::Type>::name(track.getType())));
+        }
+
+        return PropertyTrack{.offset = offset, .type = track.getType(), .component = nodes::Component(target, type), .property = property, .strings = track.getStrings()};
+    }
+
+    return std::nullopt;
+}
+
+bool AnimatorComponent3D::Animator::writes(Track3D::Type type, core::Variant::Kind kind) noexcept {
+    switch (type) {
+    case Track3D::Type::Number:
+        return kind == core::Variant::Kind::Number || kind == core::Variant::Kind::Integer;
+    case Track3D::Type::Vec2:
+        return kind == core::Variant::Kind::Vec2;
+    case Track3D::Type::Vec3:
+        return kind == core::Variant::Kind::Vec3;
+    case Track3D::Type::Vec4:
+        return kind == core::Variant::Kind::Vec4;
+    case Track3D::Type::Quat:
+        return kind == core::Variant::Kind::Quat;
+    case Track3D::Type::Color:
+        return kind == core::Variant::Kind::Color;
+    case Track3D::Type::Boolean:
+        return kind == core::Variant::Kind::Bool;
+    case Track3D::Type::String:
+        return kind == core::Variant::Kind::String;
+    case Track3D::Type::Weights:
+        break;
+    }
+
+    return false;
 }
 
 std::size_t AnimatorComponent3D::Animator::componentsOf(const Clip3D& played, const Track3D& track) {
@@ -1081,6 +1155,108 @@ void AnimatorComponent3D::Animator::writeWeights() {
             weights[target] = keyed ? weights[target] + ((value - weights[target]) * share) : value * share;
         }
     }
+}
+
+// The clip that fades out moves the value of each property that it keys from the value that the property holds toward its own by the share of the fade that is left, as it moves the nodes.
+void AnimatorComponent3D::Animator::writeProperties() {
+    const std::span<const float> values = player->getValues();
+    for (PropertyTrack& track : propertyTracks) {
+        if (track.component.isValid()) {
+            writeProperty(track, values.data() + track.offset, 1.0F);
+        }
+    }
+
+    if (!fading) {
+        return;
+    }
+
+    const float share = getFadingShare();
+    const std::span<const float> fadingValues = fading->getValues();
+    for (PropertyTrack& track : fadingPropertyTracks) {
+        const bool steps = track.type == Track3D::Type::Boolean || track.type == Track3D::Type::String;
+        if (!steps && track.component.isValid()) {
+            writeProperty(track, fadingValues.data() + track.offset, share);
+        }
+    }
+}
+
+void AnimatorComponent3D::Animator::writeProperty(PropertyTrack& track, const float* value, float share) {
+    if (track.type == Track3D::Type::String) {
+        const auto key = static_cast<std::size_t>(value[0]);
+        if (track.writtenString == key) {
+            return;
+        }
+        track.writtenString = key;
+    }
+
+    const nodes::Node& owner = track.component.getNode();
+    const nodes::ComponentStore::Place place = owner.getTree().getComponents().locate(owner, *track.component.getType());
+    const core::TypeDescriptor& values = track.component.getType()->getValues();
+    void* object = place.pool.getValues(place.index);
+
+    core::Variant keyed = keyedValue(track, value);
+    if (share < 1.0F) {
+        keyed = mixValue(values.read(object, *track.property), keyed, share);
+    }
+
+    values.write(object, *track.property, keyed);
+    place.pool.apply(place.index);
+}
+
+core::Variant AnimatorComponent3D::Animator::keyedValue(const PropertyTrack& track, const float* value) {
+    switch (track.type) {
+    case Track3D::Type::Number:
+        if (track.property->getKind() == core::Variant::Kind::Integer) {
+            return core::Variant::fromInteger(std::llround(value[0]));
+        }
+        return core::Variant::fromNumber(value[0]);
+    case Track3D::Type::Vec2:
+        return core::Variant::fromVec2({value[0], value[1]});
+    case Track3D::Type::Vec3:
+        return core::Variant::fromVec3({value[0], value[1], value[2]});
+    case Track3D::Type::Vec4:
+        return core::Variant::fromVec4({value[0], value[1], value[2], value[3]});
+    case Track3D::Type::Quat:
+        return core::Variant::fromQuat({.x = value[0], .y = value[1], .z = value[2], .w = value[3]});
+    case Track3D::Type::Color:
+        return core::Variant::fromColor(math::Color::fromLinear({value[0], value[1], value[2], value[3]}));
+    case Track3D::Type::Boolean:
+        return core::Variant::fromBool(value[0] >= 0.5F);
+    case Track3D::Type::String:
+        return core::Variant::fromString(track.strings[static_cast<std::size_t>(value[0])]);
+    case Track3D::Type::Weights:
+        break;
+    }
+
+    return {};
+}
+
+core::Variant AnimatorComponent3D::Animator::mixValue(const core::Variant& from, const core::Variant& to, float share) {
+    switch (to.getKind()) {
+    case core::Variant::Kind::Number:
+        return core::Variant::fromNumber(std::lerp(from.getNumber(), to.getNumber(), static_cast<double>(share)));
+    case core::Variant::Kind::Integer:
+        return core::Variant::fromInteger(std::llround(std::lerp(static_cast<double>(from.getInteger()), static_cast<double>(to.getInteger()), static_cast<double>(share))));
+    case core::Variant::Kind::Vec2:
+        return core::Variant::fromVec2(math::Vec2::lerp(from.getVec2(), to.getVec2(), share));
+    case core::Variant::Kind::Vec3:
+        return core::Variant::fromVec3(PoseBlend3D::overrideVector(from.getVec3(), to.getVec3(), share));
+    case core::Variant::Kind::Vec4:
+        return core::Variant::fromVec4(math::Vec4::lerp(from.getVec4(), to.getVec4(), share));
+    case core::Variant::Kind::Quat:
+        return core::Variant::fromQuat(PoseBlend3D::overrideRotation(from.getQuat(), to.getQuat(), share));
+    case core::Variant::Kind::Color:
+        return core::Variant::fromColor(math::Color::lerp(from.getColor(), to.getColor(), share));
+    case core::Variant::Kind::Null:
+    case core::Variant::Kind::Bool:
+    case core::Variant::Kind::String:
+    case core::Variant::Kind::Object:
+    case core::Variant::Kind::List:
+    case core::Variant::Kind::Map:
+        break;
+    }
+
+    return to;
 }
 
 nodes3d::Node3D AnimatorComponent3D::Animator::findNode(const nodes3d::Node3D& root, std::string_view name) {
