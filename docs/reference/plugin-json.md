@@ -108,6 +108,22 @@ The core names these types. It reads `minimumSystemVersion` itself on every plat
 {"type": "urlScheme", "platforms": ["ios", "android", "windows", "linux"], "scheme": "${scheme}"}
 ```
 
+### Product contributions
+
+The core names the types that put prebuilt binaries and files of a plugin into the product, which each backend that declares them places where its system finds them. The desktop backend declares them for Windows and Linux, as the [distribution guide](../tools/distribution.md#files-of-plugins-on-windows-and-linux) describes. A binary gives one `file` for every architecture, or `files` with the file of each architecture by its name, such as `x86_64`, `arm64` or `arm64-v8a`, and a target without its file stops the resolution. Every path lies inside the plugin folder, and the resolution checks that each file exists.
+
+| Type | Fields | Merge | Value |
+| --- | --- | --- | --- |
+| `productLibrary` | `name`, `file` or `files` | `unique` by `name` | A prebuilt library that the product carries under its `name`, such as `libvendor.so` or `vendor.dll`, beside the native libraries of the app. |
+| `helperExecutable` | `name`, `file` or `files` | `unique` by `name` | A prebuilt executable that the product carries in the folder of the app under its `name`, such as `vendor-helper.exe`. |
+| `productFile` | `file`, `destination` | `unique` by `destination` | A file that the product carries at `destination`, a path inside the folder of the app, such as `vendor/servers.json`. |
+| `launcher` | `executable` | `exclusive` | A helper executable of the plugin that the packages, the installers and the entries of the system start instead of the app, which starts the app. |
+| `license` | `name`, `file` | `unique` by `name` | A license that the product carries in its notices, the folder `licenses/` of the app. |
+
+```json
+{"type": "productLibrary", "platforms": ["windows"], "name": "vendor.dll", "files": {"x86_64": "bin/windows/x86_64/vendor.dll", "arm64": "bin/windows/arm64/vendor.dll"}}
+```
+
 ### Apple contributions
 
 The Apple platforms are `ios`, `catalyst`, `tvos`, `visionos` and `macos`, and every Apple contribution names those it applies to.

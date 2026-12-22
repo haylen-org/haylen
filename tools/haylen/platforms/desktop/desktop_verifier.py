@@ -16,6 +16,7 @@ from haylen.native.machine_folders import MachineFolders
 from haylen.native.symbol_resolution import SymbolResolution
 from haylen.platforms.desktop.desktop_app import DesktopApp
 from haylen.platforms.desktop.desktop_layout import DesktopLayout
+from haylen.platforms.desktop.desktop_product_files import DesktopProductFiles
 from haylen.platforms.desktop.pdb_symbols import PdbSymbols
 from haylen.platforms.desktop.windows_resources import WindowsResources
 
@@ -40,7 +41,8 @@ class DesktopVerifier:
         resolved = product.prepared.product
         app = DesktopApp.of_product(resolved)
         layout = DesktopLayout.of(resolved.platform, app, product.path)
-        checks = DesktopVerifier.checks(resolved.platform, app, layout, resolved.configuration, HostNativeLibraries.folder(product.prepared.folders))
+        folders = product.prepared.folders
+        checks = DesktopVerifier.checks(resolved.platform, app, layout, resolved.configuration, HostNativeLibraries.folder(folders), DesktopProductFiles.folder(folders))
         if resolved.configuration is Configuration.RELEASE:
             source = ReleasePackage.of(resolved)
             checks += ReleaseTool.of(self.context, resolved).inspection(source).checks(ReleaseEntry.of_folder(product.path), layout.package)
@@ -72,7 +74,7 @@ class DesktopVerifier:
         return checks
 
     @staticmethod
-    def checks(platform: str, app: DesktopApp, layout: DesktopLayout, configuration: Configuration, native: Path) -> list[VerificationCheck]:
+    def checks(platform: str, app: DesktopApp, layout: DesktopLayout, configuration: Configuration, native: Path, files: Path) -> list[VerificationCheck]:
         failed = []
         executable = layout.executable
         if not executable.is_file():
@@ -82,6 +84,10 @@ class DesktopVerifier:
         for library in sorted(native.iterdir()) if native.is_dir() else []:
             if not (layout.libraries / library.name).exists():
                 failed.append(f'The built app lacks the native library "{library.name}" in "{layout.libraries_path or "."}", where "native.load" finds it.')
+        for file in sorted(path for path in files.rglob("*") if path.is_file()) if files.is_dir() else []:
+            relative = file.relative_to(files).as_posix()
+            if not (layout.folder / layout.home / relative).is_file():
+                failed.append(f'The built app lacks the file "{relative}" that a plugin puts into the folder of the app. The project of the app installs it, so prepare the app again.')
 
         if platform == "windows" and executable.is_file():
             manifest = b"".join(WindowsResources.read(executable.read_bytes(), WindowsResources.MANIFEST)).decode("utf-8", "replace")
@@ -96,6 +102,8 @@ class DesktopVerifier:
             return [VerificationCheck.failed("desktop", problem, DesktopVerifier.SOURCE) for problem in failed]
         return [
             VerificationCheck.passed(
-                "desktop", f"The app `{Repository.shown(layout.folder)}` holds its executable, its package and its native libraries where the engine finds them.", DesktopVerifier.SOURCE
+                "desktop",
+                f"The app `{Repository.shown(layout.folder)}` holds its executable, its package, its native libraries and the files of its plugins where the engine finds them.",
+                DesktopVerifier.SOURCE,
             )
         ]

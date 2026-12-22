@@ -8,7 +8,7 @@ from haylen.model.plugin_part import PluginPart
 
 
 class DesktopContributions:
-    """The contribution type of the core that the projects of Windows and Linux apply, the URL scheme of the links that open the app, the part of plugins that the desktop backend reads and the sections `platforms.windows` and `platforms.linux` of `haylen.json`, with their JSON Schemas."""
+    """The contribution types of the core that the projects of Windows and Linux apply, the URL scheme of the links that open the app and the binaries and files that plugins put into the product, the part of plugins that the desktop backend reads and the sections `platforms.windows` and `platforms.linux` of `haylen.json`, with their JSON Schemas."""
 
     PLATFORMS = ("windows", "linux")
     EXECUTABLE_NAME: ClassVar[dict[str, str]] = {
@@ -36,8 +36,10 @@ class DesktopContributions:
 
     @staticmethod
     def types() -> MappingProxyType[str, ContributionType]:
-        scheme = CoreContributions.url_scheme(frozenset(DesktopContributions.PLATFORMS), "the installer of Windows and the desktop entry of Linux register")
-        return MappingProxyType({scheme.name: scheme})
+        platforms = frozenset(DesktopContributions.PLATFORMS)
+        scheme = CoreContributions.url_scheme(platforms, "the installer of Windows and the desktop entry of Linux register")
+        product = CoreContributions.product_types(platforms, "Windows places beside the executable of the app and Linux in the folder of the app, a library in its folder lib")
+        return MappingProxyType({scheme.name: scheme, **product})
 
     @staticmethod
     def parts() -> MappingProxyType[str, frozenset[str]]:

@@ -26,7 +26,7 @@ A plugin is a folder with four kinds of content:
 
 A plugin needs only the folders of the platforms it supports. The paths in `plugin.json` are relative to the plugin folder and stay inside it, and the tooling checks that each one exists.
 
-An app lists the plugins it uses in its `haylen.json`, each from its folder `plugins/<id>/`, from a folder anywhere on disk or from a git repository, at its root or in a folder of it. The tooling resolves them once per target, before any backend runs: it checks every manifest, orders the plugins by their dependencies, applies the parameters and merges their contributions with those of the app. Then it puts their Lua code into the package, and the backend of the target writes their native parts into the project that it generates for the app. The engine comes from the prebuilt SDK, so a plugin never makes an app compile the engine.
+An app lists the plugins it uses in its `haylen.json`, each from its folder `plugins/<id>/`, from a folder anywhere on disk, from a git repository or from a zip archive, at its root or in a folder of it. The tooling resolves them once per target, before any backend runs: it checks every manifest, orders the plugins by their dependencies, applies the parameters and merges their contributions with those of the app. Then it puts their Lua code into the package, and the backend of the target writes their native parts into the project that it generates for the app. The engine comes from the prebuilt SDK, so a plugin never makes an app compile the engine.
 
 The native code of an app is a plugin too, so an app reaches native code in one way only. The command `haylen app new` creates the local plugin `app` in `plugins/app/` of every new app from the template of `haylen plugin new` and lists it in `haylen.json` as `"app": {}`. Its Swift in `apple/`, its Kotlin in `android/`, its JavaScript in `web/` and its engine part in `engine/`, which answers on Windows, Linux and in the desktop player, answer the method `app.echo` with the message they receive and send the event `app.echoed`, which the Lua API of `source/` offers as `echoAsync` and `onEchoed`. The app changes the plugin into its own native code, as the [distribution guide](../tools/distribution.md#the-native-code-of-the-app) describes.
 
@@ -153,6 +153,7 @@ The tooling loads every plugin that `haylen.json` lists from where its entry tak
 - A required parameter without a value for the platform.
 - A `file` parameter whose file does not exist.
 - Two contributions that conflict, such as one key of `Info.plist` with two values.
+- A [product contribution](../reference/plugin-json.md#product-contributions) whose file does not exist or has no file for the architecture of the target, and a `launcher` that names no helper executable of its plugin.
 - A plugin whose `platforms` leave out the platform of the target.
 - A plugin of a git repository or an archive that `haylen.lock` does not pin, in a Release build.
 - An archive whose SHA-256 differs from its pin in `haylen.lock`.

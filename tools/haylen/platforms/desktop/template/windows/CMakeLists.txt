@@ -9,16 +9,17 @@ target_sources(main PRIVATE resources/app.rc resources/app.manifest)
 # The engine links the C runtime of its configuration, so every configuration of the app does too.
 set_target_properties(main PROPERTIES OUTPUT_NAME "${HAYLEN_APP_EXECUTABLE}" MSVC_RUNTIME_LIBRARY "${HAYLEN_MSVC_RUNTIME}")
 
-# The installed app is the executable with its package in `app` and its native libraries next to it.
+# The installed app is the executable with its package in `app`, its native libraries next to it and the helper executables, files and licenses of its plugins.
 install(TARGETS main RUNTIME DESTINATION .)
 install(DIRECTORY "${HAYLEN_APP_CONTENT}/" DESTINATION app)
 install(DIRECTORY "${HAYLEN_APP_NATIVE}/" DESTINATION .)
+install(DIRECTORY "${HAYLEN_APP_FILES}/" DESTINATION . USE_SOURCE_PERMISSIONS)
 
-# Release builds sign the executable, the installer and its uninstaller when the environment names a certificate, as `signing.cmake` describes, and stay unsigned otherwise.
+# Release builds sign every executable and library of the app that carries no valid signature of its own, the installer and its uninstaller when the environment names a certificate, as `signing.cmake` describes, and stay unsigned otherwise.
 if(DEFINED ENV{HAYLEN_WINDOWS_CERTIFICATE} OR DEFINED ENV{HAYLEN_WINDOWS_CERTIFICATE_THUMBPRINT})
   install(CODE "
     if(CMAKE_INSTALL_CONFIG_NAME STREQUAL \"Release\")
-      execute_process(COMMAND \"${CMAKE_COMMAND}\" \"-DFILE=\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${HAYLEN_APP_EXECUTABLE}.exe\" -P \"${CMAKE_CURRENT_SOURCE_DIR}/signing.cmake\" COMMAND_ERROR_IS_FATAL ANY)
+      execute_process(COMMAND \"${CMAKE_COMMAND}\" \"-DFOLDER=\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}\" -P \"${CMAKE_CURRENT_SOURCE_DIR}/signing.cmake\" COMMAND_ERROR_IS_FATAL ANY)
     endif()
   ")
   set(CPACK_INNOSETUP_SETUP_SignTool "haylen")
@@ -41,9 +42,10 @@ set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "${HAYLEN_APP_DESCRIPTION}")
 set(CPACK_PACKAGE_HOMEPAGE_URL "${HAYLEN_APP_WEBSITE}")
 set(CPACK_PACKAGE_INSTALL_DIRECTORY "${HAYLEN_APP_NAME}")
 set(CPACK_PACKAGE_FILE_NAME "${HAYLEN_APP_EXECUTABLE}-${HAYLEN_APP_VERSION}-setup")
-set(CPACK_PACKAGE_EXECUTABLES "${HAYLEN_APP_EXECUTABLE}" "${HAYLEN_APP_NAME}")
-set(CPACK_CREATE_DESKTOP_LINKS "${HAYLEN_APP_EXECUTABLE}")
-set(CPACK_INNOSETUP_RUN_EXECUTABLES "${HAYLEN_APP_EXECUTABLE}")
+# The shortcuts start the launcher that a plugin names, which starts the app, or the executable of the app itself.
+set(CPACK_PACKAGE_EXECUTABLES "${HAYLEN_APP_LAUNCHER}" "${HAYLEN_APP_NAME}")
+set(CPACK_CREATE_DESKTOP_LINKS "${HAYLEN_APP_LAUNCHER}")
+set(CPACK_INNOSETUP_RUN_EXECUTABLES "${HAYLEN_APP_LAUNCHER}")
 set(CPACK_INNOSETUP_PROGRAM_MENU_FOLDER .)
 set(CPACK_INNOSETUP_IGNORE_LICENSE_PAGE ON)
 set(CPACK_INNOSETUP_USE_MODERN_WIZARD ON)

@@ -1,0 +1,80 @@
+import re
+from pathlib import Path
+from typing import ClassVar
+
+import pytest
+
+from haylen.core.errors.haylen_error import HaylenError
+from haylen.native.host_native_libraries import HostNativeLibraries
+from haylen.platforms.desktop.desktop_backend import DesktopBackend
+from haylen.platforms.desktop.desktop_product_files import DesktopProductFiles
+from tests.platforms.desktop.desktop_fixture import DesktopFixture
+
+
+class DesktopProductFilesTest:
+    """The libraries, helper executables, files, licenses and launcher that plugins put into the product of a Windows or Linux app through the contributions of the core."""
+
+    FILES: ClassVar[dict[str, str]] = {
+        "vendor/libvendor.so": "library",
+        "vendor/vendor.dll": "library",
+        "vendor/helper": "helper",
+        "vendor/helper.exe": "helper",
+        "vendor/servers.json": "{}",
+        "vendor/LICENSE": "License.",
+    }
+
+    @pytest.fixture
+    def fixture(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> DesktopFixture:
+        return DesktopFixture(tmp_path, monkeypatch)
+
+    @staticmethod
+    def prepare(fixture: DesktopFixture, contributions: list[dict], target: str) -> tuple[Path, Path, str]:
+        """Prepares an app with the plugin `vendor` of the contributions, and returns the folder of the native libraries, the folder of the other files and `app.cmake`."""
+        app = fixture.app({"plugins": {"vendor": {}}}, "vendor-app")
+        fixture.plugin(app, "vendor", ["windows", "linux"], contributions, DesktopProductFilesTest.FILES)
+        product = fixture.resolve(app, target)
+        folders = DesktopFixture.folders(product)
+        project = DesktopBackend(fixture.context).prepare(product, folders).project
+        return HostNativeLibraries.folder(folders), DesktopProductFiles.folder(folders), (project / "app.cmake").read_text(encoding="utf-8")
+
+    @pytest.mark.parametrize(("target", "library", "helper"), [("linux", "libvendor.so", "helper"), ("windows", "vendor.dll", "helper.exe")])
+    def test_the_binaries_files_and_licenses_of_a_plugin_reach_the_folder_of_the_app_and_the_launcher_starts_it(self, fixture: DesktopFixture, target: str, library: str, helper: str):
+        contributions = [
+            {"type": "productLibrary", "platforms": [target], "name": library, "file": f"vendor/{library}"},
+            {"type": "helperExecutable", "platforms": [target], "name": f"vendor-{helper}", "file": f"vendor/{helper}"},
+            {"type": "launcher", "platforms": [target], "executable": f"vendor-{helper}"},
+            {"type": "productFile", "platforms": [target], "file": "vendor/servers.json", "destination": "vendor/servers.json"},
+            {"type": "license", "platforms": [target], "name": "vendor-sdk", "file": "vendor/LICENSE"},
+        ]
+        native, files, values = DesktopProductFilesTest.prepare(fixture, contributions, target)
+
+        assert (native / library).read_text(encoding="utf-8") == "library"
+        assert (files / f"vendor-{helper}").stat().st_mode & 0o111
+        assert (files / "vendor" / "servers.json").is_file()
+        assert (files / "licenses" / "vendor-sdk.txt").read_text(encoding="utf-8") == "License."
+        assert "set(HAYLEN_APP_LAUNCHER [[vendor-helper]])" in values
+
+    def test_an_app_without_a_launcher_starts_its_own_executable(self, fixture: DesktopFixture):
+        _, files, values = DesktopProductFilesTest.prepare(fixture, [], "linux")
+
+        assert not any(files.iterdir())
+        assert "set(HAYLEN_APP_LAUNCHER [[vendor-app]])" in values
+
+    @pytest.mark.parametrize(
+        ("target", "contribution", "message"),
+        [
+            ("linux", {"type": "productLibrary", "name": "libvendor.so", "files": {"riscv64": "vendor/libvendor.so"}}, 'has no file for the architecture "'),
+            ("linux", {"type": "productLibrary", "name": "libvendor.so", "file": "vendor/missing.so"}, "which does not exist"),
+            ("linux", {"type": "launcher", "executable": "vendor-helper"}, 'which is no "helperExecutable" of the plugin'),
+            ("windows", {"type": "helperExecutable", "name": "vendor-helper", "file": "vendor/helper"}, "is no Windows executable"),
+            ("linux", {"type": "productFile", "file": "vendor/servers.json", "destination": "app/servers.json"}, 'since the app takes "app"'),
+            (
+                "linux",
+                {"type": "productFile", "file": "vendor/servers.json", "destination": "../servers.json"},
+                'The key "destination" does not have a form that it takes. Its path inside the folder of the app',
+            ),
+        ],
+    )
+    def test_a_binary_or_file_that_the_product_cannot_hold_stops_the_preparation(self, fixture: DesktopFixture, target: str, contribution: dict, message: str):
+        with pytest.raises(HaylenError, match=re.escape(message)):
+            DesktopProductFilesTest.prepare(fixture, [{**contribution, "platforms": [target]}], target)

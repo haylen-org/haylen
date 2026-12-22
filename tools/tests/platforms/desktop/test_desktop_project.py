@@ -262,7 +262,7 @@ class DesktopProjectTest:
         assert WindowsResources.read(DesktopProjectTest.executable(manifest), WindowsResources.MANIFEST) == [manifest]
         assert WindowsResources.read(b"not an executable", WindowsResources.MANIFEST) == []
 
-        app = DesktopApp("Sky Garden", "com.haylen.app.skygarden", "1.0", 1, AppCategory.GAME, "", "", "", "", "sky-garden", False, "asInvoker")
+        app = DesktopApp("Sky Garden", "com.haylen.app.skygarden", "1.0", 1, AppCategory.GAME, "", "", "", "", "sky-garden", False, "asInvoker", "sky-garden")
         installed = tmp_path / "installed"
         native = tmp_path / "native"
         (installed / "app").mkdir(parents=True)
@@ -272,13 +272,13 @@ class DesktopProjectTest:
         (installed / "glue.dll").write_bytes(b"glue")
         (installed / "sky-garden.exe").write_bytes(DesktopProjectTest.executable(manifest))
         layout = DesktopLayout.of("windows", app, installed)
-        checks = DesktopVerifier.checks("windows", app, layout, Configuration.DEBUG, native)
+        checks = DesktopVerifier.checks("windows", app, layout, Configuration.DEBUG, native, tmp_path / "files")
         assert [check.outcome for check in checks] == [VerificationCheck.Outcome.PASSED]
 
         legacy = b"<assembly><application><windowsSettings><activeCodePage>Legacy</activeCodePage></windowsSettings></application></assembly>"
         (installed / "sky-garden.exe").write_bytes(DesktopProjectTest.executable(legacy))
         (installed / "glue.dll").unlink()
-        details = [check.detail for check in DesktopVerifier.checks("windows", app, layout, Configuration.DEBUG, native)]
+        details = [check.detail for check in DesktopVerifier.checks("windows", app, layout, Configuration.DEBUG, native, tmp_path / "files")]
         assert details == [
             'The built app lacks the native library "glue.dll" in ".", where "native.load" finds it.',
             'The application manifest of the executable lacks the Common Controls of version 6, which give the task dialogs and the controls that native libraries show the current look of Windows. Keep the manifest of the engine that "haylen_add_app" adds.',
@@ -286,7 +286,7 @@ class DesktopProjectTest:
         ]
 
     def test_a_linux_app_needs_its_desktop_entry_named_after_the_identifier(self, tmp_path: Path):
-        app = DesktopApp("Sky Garden", "com.haylen.app.skygarden", "1.0", 1, AppCategory.GAME, "", "", "", "", "sky-garden", False, "asInvoker")
+        app = DesktopApp("Sky Garden", "com.haylen.app.skygarden", "1.0", 1, AppCategory.GAME, "", "", "", "", "sky-garden", False, "asInvoker", "sky-garden")
         installed = tmp_path / "installed"
         (installed / "lib" / "sky-garden" / "app").mkdir(parents=True)
         (installed / "lib" / "sky-garden" / "app" / "haylen.json").write_text("{}", encoding="utf-8")
@@ -294,12 +294,12 @@ class DesktopProjectTest:
         (installed / "bin").mkdir()
         (installed / "bin" / "sky-garden").symlink_to("../lib/sky-garden/sky-garden")
         layout = DesktopLayout.of("linux", app, installed)
-        details = [check.detail for check in DesktopVerifier.checks("linux", app, layout, Configuration.DEBUG, tmp_path / "native")]
+        details = [check.detail for check in DesktopVerifier.checks("linux", app, layout, Configuration.DEBUG, tmp_path / "native", tmp_path / "files")]
         assert details == ['The built app lacks the desktop entry "share/applications/com.haylen.app.skygarden.desktop", by which Linux desktops find the name and the icon of the window of the app.']
 
         (installed / "share" / "applications").mkdir(parents=True)
         (installed / "share" / "applications" / "com.haylen.app.skygarden.desktop").write_text("[Desktop Entry]\n", encoding="utf-8")
-        assert [check.outcome for check in DesktopVerifier.checks("linux", app, layout, Configuration.DEBUG, tmp_path / "native")] == [VerificationCheck.Outcome.PASSED]
+        assert [check.outcome for check in DesktopVerifier.checks("linux", app, layout, Configuration.DEBUG, tmp_path / "native", tmp_path / "files")] == [VerificationCheck.Outcome.PASSED]
 
     def test_the_project_of_a_windows_app_names_the_engine_runtime_and_the_sdk(self, fixture: DesktopFixture):
         product = fixture.resolve(fixture.app({}, "garden"), "windows")

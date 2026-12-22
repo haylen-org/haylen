@@ -584,6 +584,16 @@ The backend completes `resources/app.desktop` and `resources/app.metainfo.xml` o
 
 The metainfo of the template declares the `CC0-1.0` license for the metadata itself, a proprietary license for the app and an empty content rating, which the app changes through its own file. The `.deb` package takes the section of the Debian archive that `category` maps to, as [category](#category) lists, or `misc` without one. The command `appstreamcli validate` checks the metainfo, which needs a `website` in `haylen.json` to pass, and `desktop-file-validate` checks the desktop entry.
 
+### Files of plugins on Windows and Linux
+
+A plugin puts prebuilt binaries and files of its own into the product with the [product contributions](../reference/plugin-json.md#product-contributions) of the core, such as the library and the helper executable of a closed SDK. The desktop backend copies a `productLibrary` beside the native libraries of the app, next to the executable on Windows and into `lib/` on Linux, where the `RUNPATH` finds it, and a `helperExecutable`, a `productFile` at its `destination` and a `license` as `licenses/<name>.txt` into the folder of the app, next to the executable on Windows and into `lib/<executable>/` on Linux. A Windows helper ends in `.exe`. No two of them, and none of them and a file of the app such as the executable or the folder `app`, take one path, so the preparation stops with both owners named. The verification of every build checks that the app holds each of them.
+
+A `launcher` names a helper executable of its plugin that starts the app, such as the launcher of an anti-cheat. The Start menu, the desktop shortcut, the last page of the installer and the URL schemes of Windows start it, and so does `bin/<executable>` of Linux, which the desktop entry, the `.deb` and the AppImage start. The launcher starts the executable of the app with the arguments it received. The command `haylen app run` starts the executable of the app itself, so the development session reaches it.
+
+```json
+{"type": "launcher", "platforms": ["windows", "linux"], "executable": "vendor-launcher.exe"}
+```
+
 ### Links on Windows and Linux
 
 An app opens from a link of a URL scheme that the `urlScheme` contributions of its plugins declare, as the [types of the core](../reference/plugin-json.md#types-of-the-core) describe. Windows and Linux start a new process of the app for every link, with the link after the option `--link`. That process hands the link to the instance of the app that runs already and ends, so the app that runs hears the link as [`linkOpened`](../lua-api/events.md#app-and-plugins), and a process without a running instance plays the app with the link. The shell of Windows reads a link as an address before it starts the app, so a link without a path gains a slash before its query, and `my-game://open?level=3` reaches the app as `my-game://open/?level=3`. An app therefore reads the parts of its links, such as the host and the query, instead of comparing their text.
@@ -659,7 +669,7 @@ The command `base64 < platform/android/keystore/release.jks` prints the text of 
 
 ### Windows certificates
 
-A Windows app without a signature makes SmartScreen warn the person who installs it. So the Release installs of the Windows project sign the executable with `signtool` of the Windows SDK, and the installer of CPack signs the installer and its uninstaller through the same script, `signing.cmake`. They use a SHA-256 digest and an RFC 3161 time stamp, which keeps the signature valid after the certificate expires. The certificate never belongs in the project or the repository, so the script reads it from the environment:
+A Windows app without a signature makes SmartScreen warn the person who installs it. So the Release installs of the Windows project sign every executable and library of the app with `signtool` of the Windows SDK, the native libraries and the binaries of plugins included, while a binary that carries a valid signature of its own, such as the library of a vendor, keeps it, and the installer of CPack signs the installer and its uninstaller through the same script, `signing.cmake`. They use a SHA-256 digest and an RFC 3161 time stamp, which keeps the signature valid after the certificate expires. The certificate never belongs in the project or the repository, so the script reads it from the environment:
 
 | Environment variable | Value |
 | --- | --- |

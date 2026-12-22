@@ -32,6 +32,7 @@ from haylen.model.resolved_value import ResolvedValue
 from haylen.model.target import Target
 from haylen.resolution.contribution_merger import ContributionMerger
 from haylen.resolution.plugin_resolver import PluginResolver
+from haylen.resolution.product_contributions import ProductContributions
 from haylen.resolution.static_linking import StaticLinking
 from haylen.sdk.sdk_selector import SdkSelector
 
@@ -116,6 +117,8 @@ class ProjectResolver:
                 )
             )
 
+        for project in projects:
+            ProductContributions.check(project)
         return ResolvedProduct(request, entry.description.name, identity, tuple(projects), None)
 
     @staticmethod

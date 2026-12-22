@@ -6,11 +6,12 @@ from types import MappingProxyType
 from haylen.model.app_category import AppCategory
 from haylen.model.app_manifest import AppManifest
 from haylen.model.resolved_product import ResolvedProduct
+from haylen.resolution.product_contributions import ProductContributions
 
 
 @dataclass(frozen=True)
 class DesktopApp:
-    """What the projects and packages of a desktop app take from `haylen.json`, with the defaults that the engine applies: the publisher follows the name of the app until the app gives its own, the executable and the packages take the `executableName` of the section of the platform, or else the name of the app folder in lowercase dash-case, which every package format accepts, or `haylen-app` for a folder name without letters or digits, and a Windows app runs in the windows subsystem without elevation unless `console` and `executionLevel` of `platforms.windows` say otherwise."""
+    """What the projects and packages of a desktop app take from `haylen.json`, with the defaults that the engine applies: the publisher follows the name of the app until the app gives its own, the executable and the packages take the `executableName` of the section of the platform, or else the name of the app folder in lowercase dash-case, which every package format accepts, or `haylen-app` for a folder name without letters or digits, a Windows app runs in the windows subsystem without elevation unless `console` and `executionLevel` of `platforms.windows` say otherwise, and the packages and the entries of the system start the executable itself, or the helper executable that the `launcher` of a plugin names."""
 
     name: str
     identifier: str
@@ -24,17 +25,20 @@ class DesktopApp:
     executable: str
     console: bool
     execution_level: str
+    launcher: str
 
     @staticmethod
     def of_product(product: ResolvedProduct) -> DesktopApp:
         """The desktop app of a resolved product, with the settings of the section of its platform."""
-        return DesktopApp.of(product.app, product.primary.settings.get(product.platform, {}))
+        launcher = ProductContributions.launcher(product.primary)
+        return DesktopApp.of(product.app, product.primary.settings.get(product.platform, {}), launcher.removesuffix(".exe") if launcher else None)
 
     @staticmethod
-    def of(app: AppManifest, section: Mapping[str, object] = MappingProxyType({})) -> DesktopApp:
-        """The desktop app of `haylen.json`, with the settings of the section of its platform."""
+    def of(app: AppManifest, section: Mapping[str, object] = MappingProxyType({}), launcher: str | None = None) -> DesktopApp:
+        """The desktop app of `haylen.json`, with the settings of the section of its platform and the launcher that starts it, without the extension of Windows."""
         document = app.document
         company = str(document.get("company", app.name))
+        executable = str(section.get("executableName") or DesktopApp.executable_of(app))
         return DesktopApp(
             name=app.name,
             identifier=app.identifier,
@@ -45,9 +49,10 @@ class DesktopApp:
             company=company,
             copyright=str(document.get("copyright", f"Copyright © {company}")),
             website=str(document.get("website", "")),
-            executable=str(section.get("executableName") or DesktopApp.executable_of(app)),
+            executable=executable,
             console=bool(section.get("console", False)),
             execution_level=str(section.get("executionLevel", "asInvoker")),
+            launcher=launcher or executable,
         )
 
     @staticmethod

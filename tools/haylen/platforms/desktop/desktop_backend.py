@@ -43,6 +43,7 @@ from haylen.platforms.desktop.desktop_installer import DesktopInstaller
 from haylen.platforms.desktop.desktop_launcher import DesktopLauncher
 from haylen.platforms.desktop.desktop_layout import DesktopLayout
 from haylen.platforms.desktop.desktop_prebuild import DesktopPrebuild
+from haylen.platforms.desktop.desktop_product_files import DesktopProductFiles
 from haylen.platforms.desktop.desktop_project import DesktopProject
 from haylen.platforms.desktop.desktop_steam import DesktopSteam
 from haylen.platforms.desktop.desktop_ui_tests import DesktopUiTests
@@ -112,8 +113,9 @@ class DesktopBackend(PlatformBackend):
         platform = product.platform
         preparation = Preparation(self.context, product, folders, DesktopBackend.NAME, DesktopBackend.VERSION, DesktopProject.template(platform))
         native = HostNativeLibraries.folder(folders)
+        files = DesktopProductFiles.folder(folders)
         release = product.configuration is Configuration.RELEASE
-        if not release and preparation.is_current() and folders.package.is_dir() and native.is_dir():
+        if not release and preparation.is_current() and folders.package.is_dir() and native.is_dir() and files.is_dir():
             return preparation.unchanged(folders.project)
 
         bootstrap = None
@@ -132,8 +134,9 @@ class DesktopBackend(PlatformBackend):
             for part in project.engine_parts:
                 if part.prebuilt is not None:
                     HostNativeLibraries.copy_into(part.path(part.library(PrebuiltEnginePart.Kind.SHARED).file), native)
+        DesktopProductFiles.place(project, DesktopApp.of_product(product), native, files)
         tree = GeneratedTree(folders.project)
-        for warning in DesktopProject(product, content, native, bootstrap).write(tree):
+        for warning in DesktopProject(product, content, native, files, bootstrap).write(tree):
             self.context.terminal.warning(warning)
         return preparation.finish(tree, folders.project)
 

@@ -35,6 +35,7 @@ class DesktopProject:
     product: ResolvedProduct
     content: Path
     native: Path
+    plugin_files: Path
     bootstrap: bytes | None
 
     @staticmethod
@@ -123,7 +124,7 @@ class DesktopProject:
         return files[relative][0].decode("utf-8")
 
     def values(self, app: DesktopApp, platform: str, installer_links: bool) -> str:
-        """Writes `app.cmake`: the values of `haylen.json`, the content and the native libraries that the app ships, the installed SDK and the executable of the app with the engine parts of the plugins."""
+        """Writes `app.cmake`: the values of `haylen.json`, the content, the native libraries and the files of the plugins that the app ships, the executable that starts it, the installed SDK and the executable of the app with the engine parts of the plugins."""
         product = self.product
         values = {
             "HAYLEN_APP_NAME": app.name,
@@ -134,8 +135,10 @@ class DesktopProject:
             "HAYLEN_APP_COPYRIGHT": app.copyright,
             "HAYLEN_APP_WEBSITE": app.website,
             "HAYLEN_APP_EXECUTABLE": app.executable,
+            "HAYLEN_APP_LAUNCHER": app.launcher,
             "HAYLEN_APP_CONTENT": self.content.as_posix(),
             "HAYLEN_APP_NATIVE": self.native.as_posix(),
+            "HAYLEN_APP_FILES": self.plugin_files.as_posix(),
         }
         if platform == "linux":
             values["HAYLEN_APP_DEBIAN_SECTION"] = LinuxCategories.debian_section(app.category)

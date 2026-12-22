@@ -8,12 +8,13 @@ include(app.cmake)
 set_target_properties(main PROPERTIES OUTPUT_NAME "${HAYLEN_APP_EXECUTABLE}" BUILD_RPATH "$ORIGIN;$ORIGIN/lib" INSTALL_RPATH "$ORIGIN;$ORIGIN/lib")
 target_link_options(main PRIVATE "LINKER:--enable-new-dtags" -static-libstdc++ -static-libgcc)
 
-# The installed app lives in `lib/<executable>` with its package in `app` and its native libraries in `lib`, which its `RUNPATH` names, and `bin/<executable>` links to it, so desktops start it by name.
+# The installed app lives in `lib/<executable>` with its package in `app`, its native libraries in `lib`, which its `RUNPATH` names, and the helper executables, files and licenses of its plugins, and `bin/<executable>` links to it, or to the launcher that a plugin names, so desktops start it by name.
 set(app_folder "lib/${HAYLEN_APP_EXECUTABLE}")
 install(TARGETS main RUNTIME DESTINATION "${app_folder}")
 install(DIRECTORY "${HAYLEN_APP_CONTENT}/" DESTINATION "${app_folder}/app")
 install(DIRECTORY "${HAYLEN_APP_NATIVE}/" DESTINATION "${app_folder}/lib")
-file(CREATE_LINK "../${app_folder}/${HAYLEN_APP_EXECUTABLE}" "${CMAKE_CURRENT_BINARY_DIR}/${HAYLEN_APP_EXECUTABLE}" SYMBOLIC)
+install(DIRECTORY "${HAYLEN_APP_FILES}/" DESTINATION "${app_folder}" USE_SOURCE_PERMISSIONS)
+file(CREATE_LINK "../${app_folder}/${HAYLEN_APP_LAUNCHER}" "${CMAKE_CURRENT_BINARY_DIR}/${HAYLEN_APP_EXECUTABLE}" SYMBOLIC)
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/${HAYLEN_APP_EXECUTABLE}" DESTINATION bin)
 
 # The desktop entry, the AppStream metainfo and the icons take the identifier of the app, which is also the class of its window.

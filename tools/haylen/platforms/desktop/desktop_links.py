@@ -29,7 +29,7 @@ class DesktopLinks:
     @staticmethod
     def installer_script(app: DesktopApp, schemes: tuple[str, ...]) -> str:
         """Writes the `[Registry]` section of the installer of Windows, which registers the URL schemes among the classes of the registry of the person, or of every user for an install for them, and removes them with the app."""
-        executable = f"{{app}}\\{DesktopLinks.inno_text(app.executable)}.exe"
+        executable = f"{{app}}\\{DesktopLinks.inno_text(app.launcher)}.exe"
         lines = ["; The URL schemes of the plugins of the app, which the installer registers with the app and the tooling writes.", "[Registry]"]
         for scheme in schemes:
             key = f"Software\\Classes\\{scheme}"
