@@ -13,11 +13,16 @@
 #include "haylen/3d/animation/PoseBatch3D.hpp"
 #include "haylen/3d/animation/Skeleton3D.hpp"
 #include "haylen/3d/animation/Skin3D.hpp"
+#include "haylen/3d/animation/Timeline3D.hpp"
+#include "haylen/3d/animation/TimelinePlayer3D.hpp"
 #include "haylen/3d/animation/Track3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Json.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
+#include "haylen/nodes/World.hpp"
 #include "support/EngineFixture.hpp"
 
 namespace haylen::animation3d {
@@ -77,7 +82,7 @@ TEST_F(Animation3DRedrawTest, DrawsWhileAnAnimatorPlays) {
     EXPECT_EQ(drawn(30), 0U);
 }
 
-TEST_F(Animation3DRedrawTest, DrawsWhileAClipPlayerOrAPoseBatchMoves) {
+TEST_F(Animation3DRedrawTest, DrawsWhileAClipPlayerAPoseBatchOrATimelinePlayerMoves) {
     animation3d::Animation3DPlugin& plugin = app.engine().getService<animation3d::Animation3DPlugin>();
     auto player = std::make_shared<ClipPlayer3D>(raise(), ClipPlayer3D::Options{.loop = animation::Loop::Once});
     plugin.track(player);
@@ -94,6 +99,17 @@ TEST_F(Animation3DRedrawTest, DrawsWhileAClipPlayerOrAPoseBatchMoves) {
     (void)batch->add(raise());
     EXPECT_EQ(drawn(10), 10U);
     batch->setSpeed(0, 0.0F);
+    settle();
+    EXPECT_EQ(drawn(30), 0U);
+
+    const std::shared_ptr<nodes::World> world = app.engine().getService<nodes::NodesPlugin>().createWorld();
+    const nodes3d::Node3D stage = world->getTree<nodes3d::NodeTree3D>()->add({.name = "Stage"});
+    const core::Json description{{"duration", 5}};
+    auto timeline = std::make_shared<const Timeline3D>(Timeline3D::read(core::JsonReader(description, "scene.timeline")));
+    auto sequence = std::make_shared<TimelinePlayer3D>(timeline, stage, app.engine().getService<nodes::NodesPlugin>().getComponentTypes(), TimelinePlayer3D::Options{});
+    plugin.track(sequence);
+    EXPECT_EQ(drawn(10), 10U);
+    sequence->pause();
     settle();
     EXPECT_EQ(drawn(30), 0U);
 }

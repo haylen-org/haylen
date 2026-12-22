@@ -9,6 +9,7 @@
 #include "haylen/3d/animation/PoseBatch3D.hpp"
 #include "haylen/3d/animation/ScriptNode3D.hpp"
 #include "haylen/3d/animation/SkeletonModifiers3D.hpp"
+#include "haylen/3d/animation/TimelinePlayer3D.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Lifetime.hpp"
@@ -25,7 +26,7 @@ class ScriptNodes3D;
 
 namespace haylen::animation3d {
 
-// Adds the component types of 3D animation to the registry of the nodes plugin as it starts, after that plugin: the `animator3d`, which plays clips on a pose and on the nodes of its subtree, and the `boneAttachment3d`, which places its node at a bone of the pose of the nearest animator above it. Before the update of the nodes plugin, in the stage `haylen.stage.preUpdate`, it weighs the layers of the animators by their script nodes, Its update, after the update of the nodes plugin, runs the skeleton modifiers of the animators, which may read nodes and run Lua, then the listeners of the events that the animators passed in that phase, and it keeps the kinds of skeleton modifiers by name with the built-in kinds `twoBone`, `ccd`, `fabrik`, `lookAt`, `copyTransform`, `convertTransform`, `limitRotation`, `limitAngularVelocity` and `twistDistribution`. It follows the clip players and pose batches that the app creates and updates itself, so an app that redraws on change draws while one of them moves, as the nodes plugin does for its animators.
+// Adds the component types of 3D animation to the registry of the nodes plugin as it starts, after that plugin: the `animator3d`, which plays clips on a pose and on the nodes of its subtree, and the `boneAttachment3d`, which places its node at a bone of the pose of the nearest animator above it, and adds the asset type `timeline3d`, which reads `.timeline` files into a `std::shared_ptr<Timeline3D>` and reloads a changed file through `Timeline3D::replace`. Before the update of the nodes plugin, in the stage `haylen.stage.preUpdate`, it weighs the layers of the animators by their script nodes. Its update, after the update of the nodes plugin, runs the skeleton modifiers of the animators, which may read nodes and run Lua, then the listeners of the events that the animators passed in that phase, and it keeps the kinds of skeleton modifiers by name with the built-in kinds `twoBone`, `ccd`, `fabrik`, `jacobian`, `spline`, `springBones`, `footPlacement`, `trackedHand`, `lookAt`, `copyTransform`, `convertTransform`, `limitRotation`, `limitAngularVelocity` and `twistDistribution`. It follows the clip players, pose batches and timeline players that the app creates and updates itself, so an app that redraws on change draws while one of them moves, as the nodes plugin does for its animators.
 class Animation3DPlugin final : public core::Plugin {
   public:
     Animation3DPlugin();
@@ -49,6 +50,7 @@ class Animation3DPlugin final : public core::Plugin {
 
     void track(const std::shared_ptr<ClipPlayer3D>& player);
     void track(const std::shared_ptr<PoseBatch3D>& batch);
+    void track(const std::shared_ptr<TimelinePlayer3D>& player);
 
     // The kinds of skeleton modifiers, which plugins and scripts extend.
     [[nodiscard]] SkeletonModifiers3D& getSkeletonModifiers() noexcept {
@@ -62,6 +64,7 @@ class Animation3DPlugin final : public core::Plugin {
   private:
     [[nodiscard]] bool isMoving() const;
     void addBuiltInModifiers();
+    void addTimelineType(core::Engine& engine);
 
     HaylenObject animationObject{};
     std::shared_ptr<AnimatorComponent3D> animator;
@@ -69,6 +72,7 @@ class Animation3DPlugin final : public core::Plugin {
     std::unique_ptr<ScriptNodes3D> scriptNodes;
     core::LiveObjects<ClipPlayer3D> players;
     core::LiveObjects<PoseBatch3D> batches;
+    core::LiveObjects<TimelinePlayer3D> timelines;
     SkeletonModifiers3D skeletonModifiers;
 };
 

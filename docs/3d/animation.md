@@ -553,13 +553,63 @@ end
 print(covered .. ' of ' .. #animation3d.faceExpressions .. ' expressions have a target.')
 ```
 
+## Timelines
+
+A timeline is the sequence of a cinema scene, such as a cutscene or an intro: the clips that characters play, the cuts between cameras, the sounds, the events and the keys of properties, laid out over the time of the scene. A `.timeline` file holds it as JSON, and [`animation3d.newTimeline`](../lua-api/animation3d.md#animation3dnewtimelinedescription) reads it, or a table of the same keys. Every node of a timeline is a path of names under a root, so one timeline plays on any copy of the stage it was made for.
+
+```json
+{
+    "name": "entrance",
+    "duration": 6,
+    "clips": [{"node": "hero", "segments": [{"start": 0, "duration": 3, "clip": "walk"}, {"start": 3, "duration": 3, "clip": "wave"}]}],
+    "cameras": [{"time": 0, "node": "cameras/wide"}, {"time": 3, "node": "cameras/close"}],
+    "sounds": [{"start": 0, "duration": 3, "node": "hero", "sound": "audio/steps.ogg"}],
+    "events": [{"time": 5.5, "name": "title"}],
+    "properties": [
+        {"node": "door", "property": "rotation", "keys": [{"time": 1, "value": [0, 0, 0, 1]}, {"time": 2, "value": [0, 0.7071, 0, 0.7071], "ease": "cubicOut"}]},
+        {"node": "lamp", "property": "light3d.intensity", "keys": [{"time": 0, "value": 0}, {"time": 2, "value": 5}]}
+    ]
+}
+```
+
+A timeline player plays a timeline on the nodes under a root, which [`animation3d.newTimelinePlayer`](../lua-api/animation3d.md#animation3dnewtimelineplayertimeline-root-options) makes. The player finds every node, animator, clip, component and property once, as it starts, and refuses a timeline that names something the stage lacks with a sentence that names it. Each update moves the time of the player and shows the timeline at that time:
+
+- Each animator of a clip track pauses and shows the clip of the segment at that time, from the offset of the segment at its speed, so the timeline owns its time. Before its first segment, it shows the start of that segment, and after a segment ends, it holds the last pose of that segment until the next one starts.
+- Each track of keys writes its property where its value changed, along the easing curve of each key, or holds a key until the next one with the interpolation `step`. The position, rotation, scale and visibility of the node are properties of the track, and so is any property of a component that its type can write, such as `sound3d.volume` or `light3d.intensity`.
+- The camera of the player is the camera node of the cut at that time, which the app draws the world through.
+- A sound starts from its beginning when the time plays forward past the start of its segment, and stops once the time leaves the segment.
+- The events the time passed reach the listeners of `'event'`, and a timeline that plays once reports `'complete'` at its end.
+
+Setting the time of a player shows the timeline at that time at once, without the events between, as a scrub of a tool does, so an editor drags the time of a player and the stage follows. A time set and a pause stop the sounds that play, and a sound whose segment the time is inside stays silent until the time leaves it, because the sound of a node always starts from its beginning. The app updates a player in the update of its scene, before the animators of the nodes sample their clips in that frame, and an app that redraws on change draws while a player moves. In development, a saved `.timeline` file reloads into the timeline that every load of the file shares, and each player of it moves to the new timeline at the time it reached, while a file that some player cannot play fails the reload and leaves every player as it was.
+
+```lua
+local animation3d = require('haylen.animation3d')
+local graphics3d = require('haylen.graphics3d')
+local nodes3d = require('haylen.nodes3d')
+local scene = require('haylen.scene')
+
+scene.push({
+    enter = function(self)
+        self.stage = nodes3d.tree(scene.world(self)):find('stage')
+        self.player = animation3d.newTimelinePlayer(animation3d.newTimeline('cinema/entrance.timeline'), self.stage)
+        self.player:on('event', function(event) print('Show the title at ' .. event.time .. ' seconds.') end, {owner = self})
+    end,
+    update = function(self, dt)
+        self.player:update(dt)
+    end,
+    draw = function(self)
+        graphics3d.render(scene.world(self), graphics3d.camera(self.player.camera:component('camera3d')))
+    end,
+})
+```
+
 ## Performance
 
 Sampling, posing, palettes, skinning and morphing run in C++, and nothing allocates once their buffers exist. The animators of a tree move their clips and write their poses on the job system once 16 or more of them move, while their blend nodes, the nodes and tracks of plugins they move, their root motion and their events take their turns on the frame thread in the order of the animators, so no Lua runs on a worker. Animators that play one clip of one skeleton at the same time, without a crossfade or a layer, share one pose, which the first of them writes and the others copy, so a crowd that walks in step poses its skeleton once. The command `haylen engine bench --suite animation3d` measures a clip of 64 bones, a pose with its palette, a crowd of 500 characters of 64 joints on one thread and on the job system, and 10 thousand vertices skinned with matrices and with dual quaternions.
 
 ## From C++
 
-The C++ types live in `haylen/3d/animation/`, in the namespace `haylen::animation3d`: `Track3D`, `Clip3D`, `ClipPlayer3D`, `Skeleton3D`, `Pose3D`, `PoseSampler3D`, which binds a clip to a skeleton once for many characters, `Skin3D`, `SkinWeights3D`, `Skinning3D`, `PoseBatch3D`, `MorphTargets3D`, the enum `FaceExpression3D`, and `Humanoid3D` with `BoneMap3D` and the `Clip3D::Retargeting` options of `Clip3D::retargeted`, while the loop modes, the interpolations, the modes of layers, the events and the state graphs are the shared types `animation::Loop`, `animation::Interpolation`, `animation::LayerMode`, `animation::Event` and `animation::StateGraph` of `haylen/animation/`. The handle `Animator3D` wraps the `nodes::Component` of an animator, whose type `animation3d::Animation3DPlugin::getAnimatorType()` returns, next to `getBoneAttachmentType()`, its `addLayer` takes an `Animator3D::Layer` with its `animation::LayerMode`, its `setRootMotion` takes an `Animator3D::RootMotion` and its `getRootDelta` returns an `Animator3D::RootDelta`, its `addModifier` takes a `std::shared_ptr<SkeletonModifier3D>`, such as a `TwoBoneIk3D`, `CcdIk3D`, `FabrikIk3D`, `LookAt3D`, `CopyTransform3D`, `ConvertTransform3D`, `LimitRotation3D`, `LimitAngularVelocity3D` or `TwistDistribution3D` made from its `Settings`, or a class of the app that derives `SkeletonModifier3D` and moves the `ModifierPose3D` that its `apply` receives, its `onEvent` and `onComplete` connect slots to its events, and its nested `StateGraphTarget` is the target of a state graph player, while an `AnimatorGroup3D` controls many animators together. A clip is shared data, so players hold it as a `std::shared_ptr<const Clip3D>`, and its sample writes into a span of floats with a cursor for each track. Sampling allocates nothing, and an update of a player allocates nothing once its events of one update fit what earlier updates held. The functions that make clips, skeletons, skins, skin weights and morph targets of a glTF document refuse what the file gives wrong with the `gltf::ReadError` of the reader, whose `Problem` names the kind of mistake, and refuse a wrong call, such as an index that the document lacks or a skeleton of another skin, with `std::out_of_range` or `std::invalid_argument`.
+The C++ types live in `haylen/3d/animation/`, in the namespace `haylen::animation3d`: `Track3D`, `Clip3D`, `ClipPlayer3D`, `Skeleton3D`, `Pose3D`, `PoseSampler3D`, which binds a clip to a skeleton once for many characters, `Skin3D`, `SkinWeights3D`, `Skinning3D`, `PoseBatch3D`, `MorphTargets3D`, the enum `FaceExpression3D`, and `Humanoid3D` with `BoneMap3D` and the `Clip3D::Retargeting` options of `Clip3D::retargeted`, while the loop modes, the interpolations, the modes of layers, the events and the state graphs are the shared types `animation::Loop`, `animation::Interpolation`, `animation::LayerMode`, `animation::Event` and `animation::StateGraph` of `haylen/animation/`. The handle `Animator3D` wraps the `nodes::Component` of an animator, whose type `animation3d::Animation3DPlugin::getAnimatorType()` returns, next to `getBoneAttachmentType()`, its `addLayer` takes an `Animator3D::Layer` with its `animation::LayerMode`, its `setRootMotion` takes an `Animator3D::RootMotion` and its `getRootDelta` returns an `Animator3D::RootDelta`, its `addModifier` takes a `std::shared_ptr<SkeletonModifier3D>`, such as a `TwoBoneIk3D`, `CcdIk3D`, `FabrikIk3D`, `JacobianIk3D`, `SplineIk3D`, `SpringBones3D`, `FootPlacement3D`, `TrackedHand3D`, `LookAt3D`, `CopyTransform3D`, `ConvertTransform3D`, `LimitRotation3D`, `LimitAngularVelocity3D` or `TwistDistribution3D` made from its `Settings`, or a class of the app that derives `SkeletonModifier3D` and moves the `ModifierPose3D` that its `apply` receives, its `onEvent` and `onComplete` connect slots to its events, and its nested `StateGraphTarget` is the target of a state graph player, while an `AnimatorGroup3D` controls many animators together. A `Timeline3D` reads with `Timeline3D::read` from a `core::JsonReader`, and the plugin adds the asset type `timeline3d`, which reads `.timeline` files into a `std::shared_ptr<Timeline3D>` and reloads a changed file through `Timeline3D::replace`. A `TimelinePlayer3D` takes the timeline, the root `nodes3d::Node3D` and the `nodes::ComponentTypes` of the nodes plugin, whose `eventFired` and `completed` signals report what it passes, and `Animation3DPlugin::track` keeps the frames of an app that redraws on change while it moves. A clip is shared data, so players hold it as a `std::shared_ptr<const Clip3D>`, and its sample writes into a span of floats with a cursor for each track. Sampling allocates nothing, and an update of a player allocates nothing once its events of one update fit what earlier updates held. The functions that make clips, skeletons, skins, skin weights and morph targets of a glTF document refuse what the file gives wrong with the `gltf::ReadError` of the reader, whose `Problem` names the kind of mistake, and refuse a wrong call, such as an index that the document lacks or a skeleton of another skin, with `std::out_of_range` or `std::invalid_argument`.
 
 ```cpp
 #include <memory>

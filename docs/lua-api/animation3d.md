@@ -1,6 +1,6 @@
 # 📖 `haylen.animation3d`
 
-The module `haylen.animation3d` animates 3D models and scenes. It makes tracks, the keys of one property of a node, a bone or a component over time, gathers them into clips with their events, reads the clips of glTF files, edits clips into new ones and plays them with clip players. It also makes the skeletons, poses, skins and skin weights of characters, bends their vertices on the CPU, poses crowds in pose batches, plays clips on the nodes of 3D trees with animators, places nodes at bones with bone attachments and blends the morph targets of meshes. Times are in seconds, positions in meters and angles in radians. The [3D animation guide](../3d/animation.md) explains how the parts fit together.
+The module `haylen.animation3d` animates 3D models and scenes. It makes tracks, the keys of one property of a node, a bone or a component over time, gathers them into clips with their events, reads the clips of glTF files, edits clips into new ones and plays them with clip players. It also makes the skeletons, poses, skins and skin weights of characters, bends their vertices on the CPU, poses crowds in pose batches, plays clips on the nodes of 3D trees with animators, plays cinema sequences of clips, camera cuts, sounds, events and keys over nodes with timelines, places nodes at bones with bone attachments and blends the morph targets of meshes. Times are in seconds, positions in meters and angles in radians. The [3D animation guide](../3d/animation.md) explains how the parts fit together.
 
 ```lua
 local animation3d = require('haylen.animation3d')
@@ -18,6 +18,8 @@ The module has these functions. Each one is described in the section of what it 
 | [`animation3d.clipsFromGltf(document)`](#animation3dclipsfromgltfdocument) | The clips of every glTF animation | [Clip3D](#clip3d) |
 | [`animation3d.clipFromMorphSequence(target, targetCount, options)`](#animation3dclipfrommorphsequencetarget-targetcount-options) | A clip that shows morph targets in turn | [Clip3D](#clip3d) |
 | [`animation3d.newClipPlayer(clip, options)`](#animation3dnewclipplayerclip-options) | A player of a clip | [ClipPlayer3D](#clipplayer3d) |
+| [`animation3d.newTimeline(description)`](#animation3dnewtimelinedescription) | A cinema sequence over nodes | [Timeline3D](#timeline3d) |
+| [`animation3d.newTimelinePlayer(timeline, root, options)`](#animation3dnewtimelineplayertimeline-root-options) | A player of a sequence on the nodes under a root | [TimelinePlayer3D](#timelineplayer3d) |
 | [`animation3d.animator(component)`](#animation3danimatorcomponent) | The handle of an animator component of a node | [Animator3D](#animator3d) |
 | [`animation3d.addModifierKind(name, factory, options)`](#animation3daddmodifierkindname-factory-options) | The connection of a kind of skeleton modifier | [SkeletonModifier3D](#skeletonmodifier3d) |
 | [`animation3d.modifierKinds()`](#animation3dmodifierkinds) | The names of the kinds of skeleton modifiers | [SkeletonModifier3D](#skeletonmodifier3d) |
@@ -378,6 +380,100 @@ scene.push({
     end,
 })
 ```
+
+## Timeline3D
+
+A `Timeline3D` is a sequence of a cinema scene over the nodes under a root: the segments of the clips that the animators of nodes show, the cuts between camera nodes, the segments of the sounds of nodes, the events at moments of the sequence and the keys of properties of nodes and of their components. It reads once and every player of it shares it. The [timelines guide](../3d/animation.md#timelines) explains how a player shows it.
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `name` | string | read | The name of the sequence, `''` without one, which the `'complete'` event of its players carries. |
+| `duration` | number | read | The length of the sequence in seconds. |
+
+### animation3d.newTimeline(description)
+
+Returns a [`Timeline3D`](#timeline3d) of a description table, or of the `.timeline` file of a package path, which loads as the asset type `timeline3d` and which every load of the file shares. A changed file reloads in place, and its players move to it at the time they reached. The description takes these keys, and a node is a path of names under the root of a player, such as `'hero/sword'`, or `''` for the root itself:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `name` | string | `''` | The name of the sequence. |
+| `duration` | number | Required | The length in seconds, above 0 and up to an hour. |
+| `clips` | list | `{}` | One table `{node, segments}` for each node with an animator, whose segments are tables `{start, duration, clip, offset, speed}`: the segment shows the clip of its name from `start` for `duration` seconds, from the time `offset` of the clip (default `0`) at `speed` times the time of the sequence (default `1`), wrapping around the ends of the clip. The segments of a node come in order without overlaps. |
+| `cameras` | list | `{}` | Tables `{time, node}` of the cuts to camera nodes, in order of their times. |
+| `sounds` | list | `{}` | Tables `{start, duration, node, sound}`, in order of their starts: the `sound3d` component of the node plays from its beginning, with the sound of the package path `sound` when it names one, while the time plays through the segment. The sounds of one node do not overlap. |
+| `events` | list | `{}` | Tables `{time, name, data}` of the events that players report as they pass them. |
+| `properties` | list | `{}` | Tables `{node, property, keys}`, where `property` is `'position'`, `'rotation'`, `'scale'` or `'visible'` of the node, or a component type and one of its properties joined by a dot, such as `'sound3d.volume'`. Each key is a table `{time, value, interpolation, ease}` in order of their times: the value takes the kind of the property, a list of three numbers for a position or a scale and of four numbers `x`, `y`, `z` and `w` for a rotation, `interpolation` is `'linear'` (default) or `'step'`, which holds the value until the next key and which the visibility always takes, and `ease` is the [easing curve](tween.md#easing) of the way to the next key (default `'linear'`). One property of a node has one track. |
+
+Every list holds at most 4096 entries. A description that breaks a rule raises a sentence that names the key and what it needs, such as `The item 2 of "segments" of the item 1 of "clips" of "animation3d.newTimeline" starts at 1 seconds, before the segment before it ends at 2 seconds. Put the segments of a node in order without overlaps.`.
+
+```lua
+local animation3d = require('haylen.animation3d')
+
+local entrance = animation3d.newTimeline({
+    name = 'entrance',
+    duration = 6,
+    clips = {{node = 'hero', segments = {{start = 0, duration = 3, clip = 'walk'}, {start = 3, duration = 3, clip = 'wave'}}}},
+    cameras = {{time = 0, node = 'cameras/wide'}, {time = 3, node = 'cameras/close'}},
+    sounds = {{start = 0, duration = 3, node = 'hero', sound = 'audio/steps.ogg'}},
+    events = {{time = 5.5, name = 'title'}},
+    properties = {
+        {node = 'door', property = 'rotation', keys = {{time = 1, value = {0, 0, 0, 1}}, {time = 2, value = {0, 0.7071, 0, 0.7071}, ease = 'cubicOut'}}},
+        {node = 'lamp', property = 'light3d.intensity', keys = {{time = 0, value = 0}, {time = 2, value = 5}}},
+    },
+})
+```
+
+## TimelinePlayer3D
+
+A `TimelinePlayer3D` plays a sequence on the nodes under a root. Each update moves its time by the seconds times its speed and shows the sequence there: every animator of a clip track pauses and shows its segment at that time, every track of keys writes its property where its value changed, and `camera` is the node of the cut at that time. A sound starts when the time plays forward past the start of its segment and stops once the time leaves it. Then the player reports the events it passed. The app updates the player in the update of its scene, before the animators of the nodes sample their clips.
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `timeline` | Timeline3D | read | The sequence it plays. |
+| `root` | Node3D | read | The node that the paths of the sequence start from. |
+| `time` | number | read and write | The time in the sequence. Setting it shows the sequence there without the events between and stops the sounds that play, as a scrub of a tool does. A time outside the sequence raises `The time of a timeline player must lie within its timeline, from 0 to <duration> seconds.`. |
+| `speed` | number | read and write | How fast it plays, negative to play backward. A speed that is not finite raises `The speed of a timeline player must be a finite number.`. |
+| `loop` | string | read and write | `'once'`, `'loop'` or `'pingPong'`. |
+| `paused` | boolean | read | Whether updates leave it where it stands, which `play`, `pause` and `stop` change. |
+| `finished` | boolean | read | Whether a player of `'once'` reached the end it plays toward. |
+| `camera` | Node3D or nil | read | The camera node of the cut at the time, the node of the first cut before it, or nil for a sequence without cuts. |
+
+### animation3d.newTimelinePlayer(timeline, root, options)
+
+Returns a [`TimelinePlayer3D`](#timelineplayer3d) of a sequence on the nodes under the `Node3D` `root`, and shows the sequence at its time. The optional table `options` takes `loop` (default `'once'`), `speed` (default `1`), `paused` (default `false`) and `time` (default `0`). Unknown keys raise `Unknown option "<key>".`. A sequence that names what the root lacks raises one of the [errors](#errors) of timelines.
+
+```lua
+local animation3d = require('haylen.animation3d')
+local graphics3d = require('haylen.graphics3d')
+local nodes3d = require('haylen.nodes3d')
+local scene = require('haylen.scene')
+
+scene.push({
+    enter = function(self)
+        self.stage = nodes3d.tree(scene.world(self)):find('stage')
+        self.player = animation3d.newTimelinePlayer(animation3d.newTimeline('cinema/entrance.timeline'), self.stage)
+        self.player:on('complete', function() scene.replace(require('scenes.menu')) end, {owner = self})
+    end,
+    update = function(self, dt)
+        self.player:update(dt)
+    end,
+    draw = function(self)
+        graphics3d.render(scene.world(self), graphics3d.camera(self.player.camera:component('camera3d')))
+    end,
+})
+```
+
+### player:update(dt)
+
+Moves the player by `dt` seconds times its speed unless it is paused, shows the sequence and reports what it passed. A player of `'loop'` starts again from the other end, a player of `'once'` stops at the end and reports `'complete'`, and a player of `'pingPong'` turns. A negative or infinite step raises `The time step of a timeline player must be a finite number of zero or more seconds.`, and a listener that updates the player it listens to raises `A listener of a timeline player cannot update the player that called it.`. An error of a listener reaches the caller of `update`.
+
+### player:play(), player:pause() and player:stop()
+
+The method `play` plays on from the time the player holds, or from the start of a sequence of `'once'` that finished. The method `pause` holds the time and stops the sounds that play, and a sound whose segment the time is inside stays silent until the time leaves it, since the sound of a node starts from its beginning. The method `stop` pauses and moves to the start, or to the end while the speed is negative.
+
+### player:on(event, listener, options)
+
+Listens to `'event'`, which calls the listener with the [event table](animation.md#event-tables) `{name, time, data}` of every event the player passes, or to `'complete'`, which calls it with the table `{name, time}` of the sequence once a player of `'once'` reaches its end, and returns a `Connection`. The optional table `options` takes `owner`, and without one the listener takes the default owner. Another event raises `The timeline player has no event "<event>". Its events are "event" and "complete".`.
 
 ## Animator3D
 
@@ -1053,3 +1149,9 @@ Keys that break the rules of a track raise a sentence that names the track and t
 | `The blend parameter of the animator of "<path>" needs finite numbers.` | Raised by the `blendParameter` of an animator, as its section explains. |
 | `The blend node "<name>" of the animator of "<path>" blends the layer "<layer>". Take the blend away before the layer.` | Raised by `animator:removeLayer`, as its section explains. |
 | `The animator has no skeleton, so it has no pose. Give it one with "skeleton" first.` | `animator:modelMatrix` runs without a skeleton. |
+| `The timeline names the node "<path>", which "<root>" lacks under it.` | A node of a sequence is no node under the root of its player. |
+| `The node "<path>" holds no "<type>" component for the clips of the timeline. Add one to the node first.` | A node of a clip track has no `animator3d`, or a node of a sound or a track has no component of its type. |
+| `The animator of "<path>" holds no clip named "<clip>" for the timeline. Add the clip to the animator first.` | A segment names a clip that the animator of its node lacks. |
+| `The timeline moves the component type "<type>", which no plugin of the app adds.` | A track names a component type that the app lacks. |
+| `The "<type>" component has no property "<property>" that the timeline can write.` | A track names a property that its component type lacks or only reads. |
+| `The property "<property>" of the "<type>" component holds values that do not travel between keys. Give its keys the interpolation "step".` | A key of a property of text, an enum or a boolean travels to the next key. |

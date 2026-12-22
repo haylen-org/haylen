@@ -19,12 +19,15 @@
 #include "haylen/3d/animation/ModifierPose3D.hpp"
 #include "haylen/3d/animation/SplineIk3D.hpp"
 #include "haylen/3d/animation/SpringBones3D.hpp"
+#include "haylen/3d/animation/Timeline3D.hpp"
 #include "haylen/3d/animation/TrackedHand3D.hpp"
 #include "haylen/3d/animation/TwistDistribution3D.hpp"
 #include "haylen/3d/animation/TwoBoneIk3D.hpp"
 #include "haylen/animation/AnimationPlugin.hpp"
+#include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Frames.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
 #include "haylen/xr/Session.hpp"
@@ -53,6 +56,26 @@ void Animation3DPlugin::start(core::Engine& engine) {
     types.add(animator);
     types.add(boneAttachment);
     addBuiltInModifiers();
+    addTimelineType(engine);
+}
+
+// A changed file replaces the sequence in place, and the players of the sequence follow it, as `Timeline3D::replace` says.
+void Animation3DPlugin::addTimelineType(core::Engine& engine) {
+    // clang-format off
+    engine.getAssets().addType<std::shared_ptr<animation3d::Timeline3D>, core::Json, animation3d::Timeline3D>({
+        .name = "timeline3d",
+        .extensions = {".timeline"},
+        .decode = [](assets::Manager::Request& request) { return animation::AnimationPlugin::readDocument(request.bytes, request.path); },
+        .finalize = [](core::Json document, const assets::Manager::Request& request) {
+            return std::make_shared<Timeline3D>(Timeline3D::read(core::JsonReader(document, request.path)));
+        },
+        .view = [](std::shared_ptr<Timeline3D> timeline) { return timeline; },
+        .reload = [](const std::shared_ptr<Timeline3D>& timeline, assets::Manager::Request& request) {
+            const core::Json document = animation::AnimationPlugin::readDocument(request.bytes, request.path);
+            timeline->replace(Timeline3D::read(core::JsonReader(document, request.path)));
+        },
+    }, getLifetime());
+    // clang-format on
 }
 
 void Animation3DPlugin::addBuiltInModifiers() {
@@ -77,6 +100,7 @@ void Animation3DPlugin::stop(core::Engine&) {
     scriptNodes->clear();
     players.clear();
     batches.clear();
+    timelines.clear();
     skeletonModifiers = {};
 }
 
@@ -111,7 +135,7 @@ void Animation3DPlugin::requestFrames(core::Engine& engine, const core::Plugin::
 }
 
 bool Animation3DPlugin::isMoving() const {
-    return players.any([](const ClipPlayer3D& player) { return player.isMoving(); }) || batches.any([](const PoseBatch3D& batch) { return batch.isMoving(); });
+    return players.any([](const ClipPlayer3D& player) { return player.isMoving(); }) || batches.any([](const PoseBatch3D& batch) { return batch.isMoving(); }) || timelines.any([](const TimelinePlayer3D& player) { return player.isMoving(); });
 }
 
 void Animation3DPlugin::track(const std::shared_ptr<ClipPlayer3D>& player) {
@@ -120,6 +144,10 @@ void Animation3DPlugin::track(const std::shared_ptr<ClipPlayer3D>& player) {
 
 void Animation3DPlugin::track(const std::shared_ptr<PoseBatch3D>& batch) {
     batches.add(batch);
+}
+
+void Animation3DPlugin::track(const std::shared_ptr<TimelinePlayer3D>& player) {
+    timelines.add(player);
 }
 
 std::shared_ptr<const nodes::ComponentType> Animation3DPlugin::getAnimatorType() const noexcept {

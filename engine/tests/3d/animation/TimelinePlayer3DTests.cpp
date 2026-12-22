@@ -1,0 +1,245 @@
+#include <gtest/gtest.h>
+
+#include <limits>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "haylen/3d/animation/Animation3DPlugin.hpp"
+#include "haylen/3d/animation/Animator3D.hpp"
+#include "haylen/3d/animation/Clip3D.hpp"
+#include "haylen/3d/animation/Timeline3D.hpp"
+#include "haylen/3d/animation/TimelinePlayer3D.hpp"
+#include "haylen/3d/animation/Track3D.hpp"
+#include "haylen/3d/nodes/Node3D.hpp"
+#include "haylen/3d/nodes/NodeTree3D.hpp"
+#include "haylen/animation/Event.hpp"
+#include "haylen/animation/Loop.hpp"
+#include "haylen/core/Json.hpp"
+#include "haylen/core/JsonReader.hpp"
+#include "haylen/nodes/Component.hpp"
+#include "haylen/nodes/ComponentTypes.hpp"
+#include "haylen/nodes/NodesPlugin.hpp"
+#include "haylen/nodes/World.hpp"
+#include "support/AllocationTracker.hpp"
+#include "support/EngineFixture.hpp"
+
+namespace haylen::animation3d {
+
+// Plays sequences on a stage of nodes: a door whose animator holds a clip of one second that lifts its hinge one meter, a lamp, a speaker and two cameras.
+class TimelinePlayer3DTest : public ::testing::Test {
+  protected:
+    void SetUp() override {
+        animator.addClip(rise());
+    }
+
+    [[nodiscard]] static std::shared_ptr<Timeline3D> read(std::string_view text) {
+        const core::Json document = core::JsonReader::parse(text, "scene.timeline");
+        return std::make_shared<Timeline3D>(Timeline3D::read(core::JsonReader(document, "scene.timeline")));
+    }
+
+    [[nodiscard]] static std::shared_ptr<const Clip3D> rise() {
+        std::vector<Track3D> tracks;
+        tracks.push_back(Track3D({.target = "Hinge", .property = "position", .type = Track3D::Type::Vec3, .times = {0.0F, 1.0F}, .values = {0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F}}));
+        return std::make_shared<const Clip3D>(Clip3D({.name = "open", .tracks = std::move(tracks)}));
+    }
+
+    [[nodiscard]] const nodes::ComponentTypes& types() {
+        return app.engine().getService<nodes::NodesPlugin>().getComponentTypes();
+    }
+
+    [[nodiscard]] std::shared_ptr<TimelinePlayer3D> play(std::shared_ptr<const Timeline3D> timeline, const TimelinePlayer3D::Options& options = {}) {
+        return std::make_shared<TimelinePlayer3D>(std::move(timeline), stage, types(), options);
+    }
+
+    // Connects a player to the record of its events and its end.
+    void listen(TimelinePlayer3D& player) {
+        player.eventFired.connect([this](const animation::Event& event) { reported.push_back(event.name); });
+        player.completed.connect([this](const animation::Event& event) { reported.push_back("complete " + event.name); });
+    }
+
+    // Expects a player of the sequence to fail with a sentence that holds the text.
+    void expectRefused(std::string_view text, std::string_view expected) {
+        try {
+            (void)play(read(text));
+            ADD_FAILURE() << "The player took: " << text;
+        } catch (const std::invalid_argument& error) {
+            EXPECT_NE(std::string(error.what()).find(expected), std::string::npos) << error.what();
+        }
+    }
+
+    // A door that opens over two seconds, a lamp that moves and lights up, two camera cuts and two events.
+    // clang-format off
+    static constexpr std::string_view kScene = R"({
+    "name": "entrance", "duration": 4,
+    "clips": [{"node": "Door", "segments": [{"start": 0, "duration": 2, "clip": "open", "speed": 0.5}]}],
+    "cameras": [{"time": 0, "node": "Cameras/Wide"}, {"time": 2.5, "node": "Cameras/Close"}],
+    "events": [{"time": 1, "name": "knock"}, {"time": 3.5, "name": "bell"}],
+    "properties": [
+        {"node": "Lamp", "property": "position", "keys": [{"time": 0, "value": [0, 0, 0]}, {"time": 2, "value": [2, 0, 0]}]},
+        {"node": "Lamp", "property": "visible", "keys": [{"time": 0, "value": false}, {"time": 3, "value": true}]}
+    ]
+})";
+    // clang-format on
+
+    test::EngineFixture app;
+    std::shared_ptr<nodes::World> world = app.engine().getService<nodes::NodesPlugin>().createWorld();
+    nodes3d::Node3D stage = world->getTree<nodes3d::NodeTree3D>()->add({.name = "Stage"});
+    nodes3d::Node3D door = stage.add({.name = "Door"});
+    nodes3d::Node3D hinge = door.add({.name = "Hinge"});
+    nodes3d::Node3D lamp = stage.add({.name = "Lamp"});
+    nodes3d::Node3D speaker = stage.add({.name = "Speaker"});
+    nodes3d::Node3D cameras = stage.add({.name = "Cameras"});
+    nodes3d::Node3D wide = cameras.add({.name = "Wide"});
+    nodes3d::Node3D close = cameras.add({.name = "Close"});
+    Animator3D animator{door.addComponent(app.engine().getService<Animation3DPlugin>().getAnimatorType())};
+    nodes::Component sound = speaker.addComponent(types().find("sound3d"), core::Json{{"playing", false}});
+    std::vector<std::string> reported;
+};
+
+TEST_F(TimelinePlayer3DTest, ShowsTheSequenceAtItsTimeAndReportsWhatItPasses) {
+    const std::shared_ptr<TimelinePlayer3D> player = play(read(kScene));
+    listen(*player);
+    EXPECT_FLOAT_EQ(lamp.getPosition().x, 0.0F);
+    EXPECT_FALSE(lamp.isVisible());
+    EXPECT_EQ(animator.getClip(), "open");
+    EXPECT_TRUE(animator.isPaused());
+    EXPECT_EQ(player->getCamera(), wide);
+
+    // The animator shows the clip at half the time of the sequence, which its segment plays at half speed.
+    player->update(1.0F);
+    EXPECT_FLOAT_EQ(player->getTime(), 1.0F);
+    EXPECT_FLOAT_EQ(lamp.getPosition().x, 1.0F);
+    EXPECT_FLOAT_EQ(animator.getTime(), 0.5F);
+    EXPECT_EQ(reported, (std::vector<std::string>{"knock"}));
+    app.frames(1);
+    EXPECT_NEAR(hinge.getPosition().y, 0.5F, 1e-4F);
+
+    // A time set shows the sequence there without the events between, holding the last pose of the segment that ended.
+    player->setTime(3.0F);
+    EXPECT_FLOAT_EQ(lamp.getPosition().x, 2.0F);
+    EXPECT_TRUE(lamp.isVisible());
+    EXPECT_EQ(player->getCamera(), close);
+    EXPECT_FLOAT_EQ(animator.getTime(), 1.0F);
+    EXPECT_EQ(reported.size(), 1U);
+
+    // A sequence that plays once ends there, and plays again from its start.
+    player->update(2.0F);
+    EXPECT_EQ(reported, (std::vector<std::string>{"knock", "bell", "complete entrance"}));
+    EXPECT_TRUE(player->isFinished());
+    EXPECT_FALSE(player->isMoving());
+    player->play();
+    EXPECT_FLOAT_EQ(player->getTime(), 0.0F);
+    EXPECT_FALSE(lamp.isVisible());
+    EXPECT_TRUE(player->isMoving());
+
+    EXPECT_THROW(player->setTime(5.0F), std::invalid_argument);
+    EXPECT_THROW(player->update(-1.0F), std::invalid_argument);
+}
+
+// The time of a clip wraps around its ends and shows its end on an end, and the clip holds the start of the first segment before it and the end of the last segment after it.
+TEST_F(TimelinePlayer3DTest, WrapsTheClipOfASegmentAroundItsEnds) {
+    const std::shared_ptr<TimelinePlayer3D> player = play(read(R"({"duration": 5, "clips": [{"node": "Door", "segments": [{"start": 1, "duration": 3, "clip": "open", "offset": 0.25}]}]})"), {.loop = animation::Loop::Loop});
+    EXPECT_FLOAT_EQ(animator.getTime(), 0.25F);
+    player->setTime(1.75F);
+    EXPECT_FLOAT_EQ(animator.getTime(), 1.0F);
+    player->setTime(2.5F);
+    EXPECT_FLOAT_EQ(animator.getTime(), 0.75F);
+    player->setTime(4.5F);
+    EXPECT_FLOAT_EQ(animator.getTime(), 0.25F);
+
+    // A sequence that loops wraps its own time too.
+    player->setTime(4.0F);
+    player->update(2.0F);
+    EXPECT_FLOAT_EQ(player->getTime(), 1.0F);
+}
+
+// A sound starts when the time plays past the start of its segment, and stops when the time leaves it or a time set or a pause comes.
+TEST_F(TimelinePlayer3DTest, StartsTheSoundsThatItPlaysPastAndStopsThemOnTimeSets) {
+    const std::shared_ptr<TimelinePlayer3D> player = play(read(R"({"duration": 4, "sounds": [{"start": 1, "duration": 1, "node": "Speaker"}]})"));
+    const auto playing = [this] { return sound.get("playing").getBool(); };
+    player->update(0.5F);
+    EXPECT_FALSE(playing());
+    player->update(0.6F);
+    EXPECT_TRUE(playing());
+
+    player->setTime(1.5F);
+    EXPECT_FALSE(playing());
+    player->update(0.2F);
+    EXPECT_FALSE(playing());
+    player->update(0.5F);
+    EXPECT_FALSE(playing());
+
+    player->setTime(0.5F);
+    player->update(0.6F);
+    EXPECT_TRUE(playing());
+    player->pause();
+    EXPECT_FALSE(playing());
+    player->play();
+    player->update(0.1F);
+    EXPECT_FALSE(playing());
+}
+
+// A track of a component reads its keys for the kind of its property and travels along the curve of each key.
+TEST_F(TimelinePlayer3DTest, WritesThePropertiesOfComponentsByTheirKinds) {
+    // clang-format off
+    const std::shared_ptr<TimelinePlayer3D> player = play(read(R"({"duration": 2, "properties": [
+        {"node": "Speaker", "property": "sound3d.volume", "keys": [{"time": 0, "value": 0, "ease": "quadIn"}, {"time": 2, "value": 1}]},
+        {"node": "Speaker", "property": "sound3d.loop", "keys": [{"time": 0, "value": false, "interpolation": "step"}, {"time": 1, "value": true, "interpolation": "step"}]}
+    ]})"));
+    // clang-format on
+    player->update(1.0F);
+    EXPECT_NEAR(sound.get("volume").getNumber(), 0.25, 1e-5);
+    EXPECT_TRUE(sound.get("loop").getBool());
+
+    expectRefused(R"({"duration": 2, "properties": [{"node": "Speaker", "property": "sound3d.bus", "keys": [{"time": 0, "value": "music"}]}]})", "interpolation \"step\"");
+    expectRefused(R"({"duration": 2, "properties": [{"node": "Speaker", "property": "sound3d.volume", "keys": [{"time": 0, "value": "loud"}]}]})", "\"volume\"");
+    expectRefused(R"({"duration": 2, "properties": [{"node": "Speaker", "property": "sound3d.echo", "keys": [{"time": 0, "value": 1}]}]})", "no property \"echo\"");
+    expectRefused(R"({"duration": 2, "properties": [{"node": "Lamp", "property": "sound3d.volume", "keys": [{"time": 0, "value": 1}]}]})", "holds no \"sound3d\" component");
+    expectRefused(R"({"duration": 2, "properties": [{"node": "Lamp", "property": "glow3d.power", "keys": [{"time": 0, "value": 1}]}]})", "no plugin of the app adds");
+}
+
+TEST_F(TimelinePlayer3DTest, RefusesASequenceThatNamesWhatTheStageLacks) {
+    expectRefused(R"({"duration": 2, "cameras": [{"time": 0, "node": "Cameras/Top"}]})", "\"Stage\" lacks under it");
+    expectRefused(R"({"duration": 2, "clips": [{"node": "Lamp", "segments": []}]})", "holds no \"animator3d\" component");
+    expectRefused(R"({"duration": 2, "clips": [{"node": "Door", "segments": [{"start": 0, "duration": 1, "clip": "close"}]}]})", "no clip named \"close\"");
+    expectRefused(R"({"duration": 2, "sounds": [{"start": 0, "duration": 1, "node": "Lamp"}]})", "holds no \"sound3d\" component");
+    EXPECT_THROW((void)play(read(kScene), {.speed = std::numeric_limits<float>::infinity()}), std::invalid_argument);
+    EXPECT_THROW((void)play(read(kScene), {.time = 9.0F}), std::invalid_argument);
+}
+
+// A replaced sequence reaches its players at the time they reached, and a sequence that one of them cannot play leaves every one as it was.
+TEST_F(TimelinePlayer3DTest, FollowsAReplacedSequenceAndRefusesOneItCannotPlay) {
+    const std::shared_ptr<Timeline3D> timeline = read(kScene);
+    const std::shared_ptr<TimelinePlayer3D> player = play(timeline);
+    player->update(1.0F);
+
+    EXPECT_THROW(timeline->replace(Timeline3D::read(core::JsonReader(core::Json::parse(R"({"duration": 2, "cameras": [{"time": 0, "node": "Gone"}]})"), "scene.timeline"))), std::invalid_argument);
+    EXPECT_FLOAT_EQ(timeline->getDuration(), 4.0F);
+    player->update(0.5F);
+    EXPECT_FLOAT_EQ(lamp.getPosition().x, 1.5F);
+
+    timeline->replace(Timeline3D::read(core::JsonReader(core::Json::parse(R"({"duration": 1, "properties": [{"node": "Lamp", "property": "position", "keys": [{"time": 0, "value": [0, 3, 0]}]}]})"), "scene.timeline")));
+    EXPECT_FLOAT_EQ(player->getTime(), 1.0F);
+    EXPECT_FLOAT_EQ(lamp.getPosition().y, 3.0F);
+    EXPECT_FALSE(player->getCamera().isValid());
+}
+
+// Once every animator shows the clip of its segment, an update writes the sequence without allocating.
+TEST_F(TimelinePlayer3DTest, PlaysWithoutAllocating) {
+    const std::shared_ptr<TimelinePlayer3D> player = play(read(kScene), {.loop = animation::Loop::Loop});
+    for (int update = 0; update < 40; ++update) {
+        player->update(0.1F);
+    }
+
+    const test::AllocationTracker tracker;
+    for (int update = 0; update < 10; ++update) {
+        player->update(0.1F);
+    }
+    EXPECT_EQ(tracker.getTotal(), 0U);
+}
+
+} // namespace haylen::animation3d

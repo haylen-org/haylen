@@ -93,6 +93,8 @@ set(HAYLEN_TEST_SOURCES
   3d/animation/MorphTargets3DTests.cpp
   3d/animation/Skeleton3DTests.cpp
   3d/animation/SkeletonModifier3DTests.cpp
+  3d/animation/Timeline3DTests.cpp
+  3d/animation/TimelinePlayer3DTests.cpp
   3d/animation/Track3DTests.cpp
   3d/gltf/AccessorReaderTests.cpp
   3d/gltf/AnimationPointerTests.cpp
@@ -903,6 +905,12 @@ if(HAYLEN_BUILD_FUZZERS)
   target_link_libraries(haylen-state-graph-fuzzer PRIVATE haylen::engine)
   target_link_options(haylen-state-graph-fuzzer PRIVATE -fsanitize=fuzzer)
   haylen_enable_warnings(haylen-state-graph-fuzzer)
+
+  add_executable(haylen-timeline-fuzzer fuzz/TimelineFuzzer.cpp)
+  set_target_properties(haylen-timeline-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
+  target_link_libraries(haylen-timeline-fuzzer PRIVATE haylen::engine haylen-plugins)
+  target_link_options(haylen-timeline-fuzzer PRIVATE -fsanitize=fuzzer)
+  haylen_enable_warnings(haylen-timeline-fuzzer)
 
   add_executable(haylen-placeholder-fuzzer fuzz/ImagePlaceholderFuzzer.cpp)
   set_target_properties(haylen-placeholder-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")

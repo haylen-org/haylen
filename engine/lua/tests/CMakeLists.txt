@@ -47,6 +47,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   3d/animation/MorphTargets3DTests.cpp
   3d/animation/Skeleton3DTests.cpp
   3d/animation/SkeletonModifier3DTests.cpp
+  3d/animation/Timeline3DTests.cpp
   3d/gltf/GltfTests.cpp
   3d/graphics/Anchor3DTests.cpp
   3d/graphics/Camera3DTests.cpp

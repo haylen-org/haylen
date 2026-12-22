@@ -55,11 +55,11 @@ class AnimationPlugin final : public core::Plugin {
     // Whether a plugin added a track of the name.
     [[nodiscard]] bool hasTrack(std::string_view name) const;
 
+    // The document of an animation file of JSON from its bytes, such as a `.animgraph` file. Throws `std::invalid_argument` for a file that is no JSON, which names the file with the line and column of the mistake.
+    [[nodiscard]] static core::Json readDocument(std::span<const std::uint8_t> bytes, const std::string& path);
+
   private:
     void addStateGraphType(core::Engine& engine);
-
-    // The document of a `.animgraph` file from its bytes. Throws `std::invalid_argument` for a file that is no JSON, which names the file with the line and column of the mistake.
-    [[nodiscard]] static core::Json readDocument(std::span<const std::uint8_t> bytes, const std::string& path);
 
     std::unique_ptr<core::NamedRegistry<TracksProvider, TrackClient>> tracks;
     std::unique_ptr<core::NamedRegistry<BlendNodesProvider, BlendNodeClient>> blendNodes;

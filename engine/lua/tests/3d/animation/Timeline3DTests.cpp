@@ -1,0 +1,78 @@
+#include <gtest/gtest.h>
+
+#include <string>
+
+#include "support/LuaFixture.hpp"
+
+namespace haylen::lua::animation3d {
+
+// Runs the timelines of `haylen.animation3d` and their players from Lua on the headless engine, over a stage with a door whose animator opens it, a lamp and two cameras.
+class Timeline3DTest : public ::testing::Test {
+  protected:
+    void SetUp() override {
+        // clang-format off
+        fixture.runLua(R"(
+            animation3d = require('haylen.animation3d')
+            nodes3d = require('haylen.nodes3d')
+            open = animation3d.newClip({name = 'open', tracks = {animation3d.newTrack({target = 'Hinge', property = 'position', type = 'vec3', times = {0, 1}, values = {0, 0, 0, 0, 1, 0}})}})
+            tree = nodes3d.tree(require('haylen.nodes').newWorld())
+            stage = tree:add({name = 'Stage', children = {{name = 'Door', children = {{name = 'Hinge'}}}, {name = 'Lamp'}, {name = 'Cameras', children = {{name = 'Wide'}, {name = 'Close'}}}}})
+            animator = animation3d.animator(stage:find('Door'):addComponent('animator3d'))
+            animator:addClip(open)
+            entrance = animation3d.newTimeline({
+                name = 'entrance', duration = 4,
+                clips = {{node = 'Door', segments = {{start = 0, duration = 2, clip = 'open', speed = 0.5}}}},
+                cameras = {{time = 0, node = 'Cameras/Wide'}, {time = 2.5, node = 'Cameras/Close'}},
+                events = {{time = 1, name = 'knock', data = {loud = true}}, {time = 3.5, name = 'bell'}},
+                properties = {
+                    {node = 'Lamp', property = 'position', keys = {{time = 0, value = {0, 0, 0}}, {time = 2, value = {2, 0, 0}, ease = 'linear'}}},
+                    {node = 'Lamp', property = 'visible', keys = {{time = 0, value = false}, {time = 3, value = true}}},
+                },
+            })
+        )");
+        // clang-format on
+    }
+
+    std::string lua(const std::string& source) {
+        return fixture.lua(source);
+    }
+
+    // clang-format off
+    test::LuaFixture fixture{{{"content/scenes/entrance.timeline", R"({"name": "file", "duration": 2, "properties": [{"node": "Lamp", "property": "scale", "keys": [{"time": 0, "value": [1, 1, 1]}, {"time": 2, "value": [3, 3, 3]}]}]})"}}};
+    // clang-format on
+};
+
+// A player shows the sequence at its time, reports the events it passes to owned listeners and moves to a time without them.
+TEST_F(Timeline3DTest, PlaysASequenceOverTheNodesOfItsRoot) {
+    // clang-format off
+    fixture.runLua(R"(
+        heard = {}
+        player = animation3d.newTimelinePlayer(entrance, stage)
+        player:on('event', function(event) heard[#heard + 1] = event.name .. (event.data and event.data.loud and '!' or '') end)
+        player:on('complete', function(event) heard[#heard + 1] = 'complete ' .. event.name end)
+    )");
+    // clang-format on
+    EXPECT_EQ(lua("return entrance.name .. ' ' .. entrance.duration .. ' ' .. player.camera.name .. ' ' .. tostring(stage:find('Lamp').visible) .. ' ' .. animator.clip .. ' ' .. tostring(animator.paused)"), "entrance 4.0 Wide false open true");
+    EXPECT_EQ(lua("player:update(1) return string.format('%.2f %.2f %s', stage:find('Lamp').x, animator.time, table.concat(heard, ' '))"), "1.00 0.50 knock!");
+    EXPECT_EQ(lua("player.time = 3 return string.format('%.2f %s %s %d', stage:find('Lamp').x, player.camera.name, tostring(stage:find('Lamp').visible), #heard)"), "2.00 Close true 1");
+    EXPECT_EQ(lua("player:update(2) return table.concat(heard, ' ') .. ' ' .. tostring(player.finished)"), "knock! bell complete entrance true");
+    EXPECT_EQ(lua("player:play() return player.time .. ' ' .. tostring(player.paused) .. ' ' .. player.timeline.name .. ' ' .. player.root.name"), "0.0 false entrance Stage");
+    EXPECT_EQ(lua("player:stop() return tostring(player.paused) .. ' ' .. player.loop .. ' ' .. player.speed"), "true once 1.0");
+}
+
+// A sequence loads from a `.timeline` file of the package, and the options of a player take effect.
+TEST_F(Timeline3DTest, LoadsASequenceFromItsFile) {
+    EXPECT_EQ(lua("local t = animation3d.newTimeline('scenes/entrance.timeline') return t.name .. ' ' .. t.duration"), "file 2.0");
+    EXPECT_EQ(lua("local p = animation3d.newTimelinePlayer(animation3d.newTimeline('scenes/entrance.timeline'), stage, {time = 1, loop = 'loop', speed = 2, paused = true}) return string.format('%.2f %s %s %.1f', stage:find('Lamp').scale.x, p.loop, tostring(p.camera), p.speed)"), "2.00 loop nil 2.0");
+}
+
+// Descriptions, players and options that cannot work fail with sentences.
+TEST_F(Timeline3DTest, RefusesWhatItCannotPlay) {
+    EXPECT_NE(lua("animation3d.newTimeline({duration = 2, scenes = {}})").find("\"scenes\""), std::string::npos);
+    EXPECT_NE(lua("animation3d.newTimelinePlayer(animation3d.newTimeline({duration = 2, cameras = {{time = 0, node = 'Top'}}}), stage)").find("names the node \"Top\", which \"Stage\" lacks under it."), std::string::npos);
+    EXPECT_NE(lua("animation3d.newTimelinePlayer(entrance, stage, {rewind = true})").find("Unknown option \"rewind\"."), std::string::npos);
+    EXPECT_NE(lua("animation3d.newTimelinePlayer(entrance, stage).time = 9").find("from 0 to"), std::string::npos);
+    EXPECT_NE(lua("animation3d.newTimelinePlayer(entrance, stage):on('frame', function() end)").find("frame"), std::string::npos);
+}
+
+} // namespace haylen::lua::animation3d

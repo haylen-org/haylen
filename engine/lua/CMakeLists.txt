@@ -399,6 +399,7 @@ haylen_add_plugin_module(haylen.animation3d PLUGIN haylen.animation3d CLASS hayl
   src/3d/animation/Skeleton3DBinding.cpp
   src/3d/animation/SkeletonModifier3DBinding.cpp
   src/3d/animation/Skin3DBinding.cpp
+  src/3d/animation/Timeline3DBinding.cpp
   src/3d/animation/Track3DBinding.cpp
   src/modules/Animation3DModule.cpp
 )

@@ -1,0 +1,67 @@
+#pragma once
+
+#include <array>
+#include <memory>
+#include <string_view>
+
+#include "haylen/3d/animation/Timeline3D.hpp"
+#include "haylen/3d/animation/TimelinePlayer3D.hpp"
+#include "haylen/lua/Type.hpp"
+
+struct lua_State;
+
+namespace haylen::lua {
+
+template <> struct Type<haylen::animation3d::Timeline3D> {
+    static constexpr const char* kName = "haylen.Timeline3D";
+    using Storage = std::shared_ptr<haylen::animation3d::Timeline3D>;
+};
+
+template <> struct Type<haylen::animation3d::TimelinePlayer3D> {
+    static constexpr const char* kName = "haylen.TimelinePlayer3D";
+    using Storage = std::shared_ptr<haylen::animation3d::TimelinePlayer3D>;
+};
+
+} // namespace haylen::lua
+
+namespace haylen::lua::animation3d {
+
+// Installs the `Timeline3D` and `TimelinePlayer3D` classes of `haylen.animation3d`: a sequence of clips, camera cuts, sounds, events and keys of properties over a subtree of nodes, and its player, which plays, pauses, stops and moves to a time, and reports the events it passes and the end of a sequence that plays once to listeners with owners.
+class Timeline3DBinding final {
+  public:
+    static void install(lua_State* L);
+
+    // Reads a sequence with `newTimeline(description)`, or loads the `.timeline` file of a package path with `newTimeline(path)`, which every load of the file shares.
+    static int create(lua_State* L);
+
+    // Creates a player with `newTimelinePlayer(timeline, root[, {loop, speed, paused, time}])`.
+    static int createPlayer(lua_State* L);
+
+    static void push(lua_State* L, std::shared_ptr<haylen::animation3d::Timeline3D> timeline);
+
+  private:
+    static constexpr std::array<std::string_view, 4> kFields{"loop", "speed", "paused", "time"};
+
+    [[nodiscard]] static haylen::animation3d::TimelinePlayer3D& check(lua_State* L);
+
+    static int name(lua_State* L);
+    static int duration(lua_State* L);
+    static int getTimeline(lua_State* L);
+    static int getRoot(lua_State* L);
+    static int getTime(lua_State* L);
+    static int setTime(lua_State* L);
+    static int getSpeed(lua_State* L);
+    static int setSpeed(lua_State* L);
+    static int getLoop(lua_State* L);
+    static int setLoop(lua_State* L);
+    static int paused(lua_State* L);
+    static int finished(lua_State* L);
+    static int camera(lua_State* L);
+    static int play(lua_State* L);
+    static int pause(lua_State* L);
+    static int stop(lua_State* L);
+    static int update(lua_State* L);
+    static int on(lua_State* L);
+};
+
+} // namespace haylen::lua::animation3d

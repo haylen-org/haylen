@@ -1,0 +1,191 @@
+#include "3d/animation/Timeline3DBinding.hpp"
+
+#include <lua.hpp>
+
+#include <memory>
+#include <string_view>
+#include <utility>
+
+#include "3d/nodes/Nodes3DBinding.hpp"
+#include "animation/AnimationEvents.hpp"
+#include "haylen/3d/animation/Animation3DPlugin.hpp"
+#include "haylen/assets/Manager.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/Json.hpp"
+#include "haylen/core/JsonReader.hpp"
+#include "haylen/lua/Binding.hpp"
+#include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/JsonConverter.hpp"
+#include "haylen/lua/Options.hpp"
+#include "haylen/lua/Runtime.hpp"
+#include "haylen/lua/Stack.hpp"
+#include "haylen/lua/Userdata.hpp"
+#include "haylen/nodes/NodesPlugin.hpp"
+#include "runtime/Owners.hpp"
+
+namespace haylen::lua::animation3d {
+
+using haylen::animation3d::Timeline3D;
+using haylen::animation3d::TimelinePlayer3D;
+
+int Timeline3DBinding::create(lua_State* L) {
+    if (lua_type(L, 1) == LUA_TSTRING) {
+        const std::string_view path = lua::Stack::read<std::string_view>(L, 1);
+        push(L, lua::Runtime::getEngine(L).getAssets().load<std::shared_ptr<Timeline3D>>("timeline3d", path));
+        return 1;
+    }
+
+    const haylen::core::Json description = lua::JsonConverter::read(L, 1);
+    const haylen::core::JsonReader reader = haylen::core::JsonReader::fromTable(description, "animation3d.newTimeline");
+    push(L, std::make_shared<Timeline3D>(Timeline3D::read(reader)));
+    return 1;
+}
+
+void Timeline3DBinding::push(lua_State* L, std::shared_ptr<Timeline3D> timeline) {
+    lua::Userdata::emplace<Timeline3D>(L, std::move(timeline));
+}
+
+int Timeline3DBinding::createPlayer(lua_State* L) {
+    std::shared_ptr<Timeline3D> timeline = lua::Userdata::checkShared<Timeline3D>(L, 1);
+    const haylen::nodes3d::Node3D root = lua::Userdata::check<haylen::nodes3d::Node3D>(L, 2);
+    TimelinePlayer3D::Options options;
+    if (!lua_isnoneornil(L, 3)) {
+        luaL_checktype(L, 3, LUA_TTABLE);
+        const lua::Options fields(L, 3, {kFields});
+        fields.read("loop", options.loop);
+        fields.read("speed", options.speed);
+        fields.read("paused", options.paused);
+        fields.read("time", options.time);
+    }
+
+    haylen::core::Engine& engine = lua::Runtime::getEngine(L);
+    auto player = std::make_shared<TimelinePlayer3D>(std::move(timeline), root, engine.getService<haylen::nodes::NodesPlugin>().getComponentTypes(), options);
+    engine.getService<haylen::animation3d::Animation3DPlugin>().track(player);
+    lua::Userdata::emplace<TimelinePlayer3D>(L, std::move(player));
+    return 1;
+}
+
+TimelinePlayer3D& Timeline3DBinding::check(lua_State* L) {
+    return lua::Userdata::check<TimelinePlayer3D>(L, 1);
+}
+
+int Timeline3DBinding::name(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<Timeline3D>(L, 1).getName());
+    return 1;
+}
+
+int Timeline3DBinding::duration(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<Timeline3D>(L, 1).getDuration());
+    return 1;
+}
+
+int Timeline3DBinding::getTimeline(lua_State* L) {
+    push(L, std::const_pointer_cast<Timeline3D>(check(L).getTimeline()));
+    return 1;
+}
+
+int Timeline3DBinding::getRoot(lua_State* L) {
+    lua::Userdata::emplace<haylen::nodes3d::Node3D>(L, check(L).getRoot());
+    return 1;
+}
+
+int Timeline3DBinding::getTime(lua_State* L) {
+    lua::Stack::push(L, check(L).getTime());
+    return 1;
+}
+
+int Timeline3DBinding::setTime(lua_State* L) {
+    check(L).setTime(lua::Stack::read<float>(L, 3));
+    return 0;
+}
+
+int Timeline3DBinding::getSpeed(lua_State* L) {
+    lua::Stack::push(L, check(L).getSpeed());
+    return 1;
+}
+
+int Timeline3DBinding::setSpeed(lua_State* L) {
+    check(L).setSpeed(lua::Stack::read<float>(L, 3));
+    return 0;
+}
+
+int Timeline3DBinding::getLoop(lua_State* L) {
+    lua::Stack::push(L, check(L).getLoop());
+    return 1;
+}
+
+int Timeline3DBinding::setLoop(lua_State* L) {
+    check(L).setLoop(lua::Stack::read<haylen::animation::Loop>(L, 3));
+    return 0;
+}
+
+int Timeline3DBinding::paused(lua_State* L) {
+    lua::Stack::push(L, check(L).isPaused());
+    return 1;
+}
+
+int Timeline3DBinding::finished(lua_State* L) {
+    lua::Stack::push(L, check(L).isFinished());
+    return 1;
+}
+
+// The camera node of the cut at the time, or nil for a sequence without cuts.
+int Timeline3DBinding::camera(lua_State* L) {
+    const haylen::nodes3d::Node3D node = check(L).getCamera();
+    if (!node.isValid()) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    lua::Userdata::emplace<haylen::nodes3d::Node3D>(L, node);
+    return 1;
+}
+
+int Timeline3DBinding::play(lua_State* L) {
+    check(L).play();
+    return 0;
+}
+
+int Timeline3DBinding::pause(lua_State* L) {
+    check(L).pause();
+    return 0;
+}
+
+int Timeline3DBinding::stop(lua_State* L) {
+    check(L).stop();
+    return 0;
+}
+
+int Timeline3DBinding::update(lua_State* L) {
+    TimelinePlayer3D& player = check(L);
+    const float delta = lua::Stack::read<float>(L, 2);
+    const lua::animation::AnimationEvents::UpdateScope scope(L);
+    player.update(delta);
+    return 0;
+}
+
+// Listens with `on('event' or 'complete', listener, {owner})`, called with the table of every event the player passes and of the end of a sequence that plays once. A listener ends with its owner, and without one it takes the default owner.
+int Timeline3DBinding::on(lua_State* L) {
+    using Kind = lua::animation::AnimationEvents::Kind;
+    TimelinePlayer3D& player = check(L);
+    static constexpr std::array<Kind, 2> kKinds{Kind::Event, Kind::Complete};
+    const Kind kind = lua::animation::AnimationEvents::readKind(L, "timeline player", kKinds);
+    const lua::Owners::Listener listener = lua::Owners::readListener(L, 3, 4);
+    lua_State* main = lua::Runtime::getMainThread(L);
+    haylen::core::Signal<const haylen::animation::Event&>& signal = kind == Kind::Event ? player.eventFired : player.completed;
+
+    // clang-format off
+    haylen::core::Connection connection = signal.connect([function = listener.function, main](const haylen::animation::Event& fired) {
+        lua::animation::AnimationEvents::notify(*function, main, {.name = fired.name, .time = fired.time, .data = &fired.data});
+    }, {.owner = listener.lifetime});
+    // clang-format on
+    lua::Owners::pushConnection(L, listener, std::move(connection));
+    return 1;
+}
+
+void Timeline3DBinding::install(lua_State* L) {
+    lua::ClassBuilder<Timeline3D>(L).property("name", &lua::Binding::native<&name>).property("duration", &lua::Binding::native<&duration>).install();
+    lua::ClassBuilder<TimelinePlayer3D>(L).property("timeline", &lua::Binding::native<&getTimeline>).property("root", &lua::Binding::native<&getRoot>).property("time", &lua::Binding::native<&getTime>, &lua::Binding::native<&setTime>).property("speed", &lua::Binding::native<&getSpeed>, &lua::Binding::native<&setSpeed>).property("loop", &lua::Binding::native<&getLoop>, &lua::Binding::native<&setLoop>).property("paused", &lua::Binding::native<&paused>).property("finished", &lua::Binding::native<&finished>).property("camera", &lua::Binding::native<&camera>).function("play", &lua::Binding::native<&play>).function("pause", &lua::Binding::native<&pause>).function("stop", &lua::Binding::native<&stop>).function("update", &lua::Binding::native<&update>).function("on", &lua::Binding::native<&on>).install();
+}
+
+} // namespace haylen::lua::animation3d
