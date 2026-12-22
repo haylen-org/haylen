@@ -246,7 +246,7 @@ class Renderer3D final : public graphics::FrameSource {
     // Adds a tone mapping that views take when their cameras name it, a shader compiled from a source that includes `haylen/3d/output3d.glsl`, under a name that no connected tone mapping holds, and returns the connection that removes it, which also ends with its owner, while a blocked connection keeps the cameras that name it from drawing. The renderer offers `agx`, `aces`, `reinhard`, `cineon`, `neutral` and `none` the same way. Throws `std::invalid_argument` for an empty name, a shader without the eight programs of a tone mapping, or a name that a connected tone mapping holds.
     core::Connection addToneMapping(std::string name, graphics::Shader shader, core::Lifetime owner = {});
 
-    // A pass of the views that draws the mesh instances whose layers share a bit with its layers once more, each submesh with its material in place of the material of the submesh, at its point of the frame: among the surfaces of the view, in the queue that the alpha mode of its material picks, as a shell, a coat or a second look does, or over every surface of the view without a test of depth, sorted from back to front, as a silhouette that shows through walls does. The draws of a pass take the mesh, the transform, the tint, the level of detail, the skin and the morphs of their instance, cast no shadow and take no outline and no mask of the post chain.
+    // A pass of the views that draws the mesh instances whose layers share a bit with its layers once more, each submesh whose material holds one of its tags, or each one for a pass without tags, with its material in place of the material of the submesh, at its point of the frame: among the surfaces of the view, in the queue that the alpha mode of its material picks, as a shell, a coat or a second look does, or over every surface of the view without a test of depth, sorted from back to front, as a silhouette that shows through walls does. The draws of a pass take the mesh, the transform, the tint, the level of detail, the skin and the morphs of their instance, cast no shadow and take no outline and no mask of the post chain.
     struct PassOptions {
         enum class Point : std::uint8_t {
             Surfaces,
@@ -256,9 +256,12 @@ class Renderer3D final : public graphics::FrameSource {
         Material3D material{};
         Point point = Point::Surfaces;
         std::uint32_t layers = 0;
+
+        // The tags of the materials whose submeshes the pass draws, such as `water`, or none for every submesh of the instances of its layers.
+        std::vector<std::string> tags{};
     };
 
-    // Adds a pass that every view draws, under a name that no connected pass holds, and returns the connection that removes it, which also ends with its owner, while a blocked connection keeps the views from drawing it. Throws `std::invalid_argument` for an empty name, no material, no layer or a name that a connected pass holds.
+    // Adds a pass that every view draws, under a name that no connected pass holds, and returns the connection that removes it, which also ends with its owner, while a blocked connection keeps the views from drawing it. Throws `std::invalid_argument` for an empty name, no material, no layer, an empty tag or a name that a connected pass holds.
     core::Connection addPass(std::string name, PassOptions options, core::Lifetime owner = {});
 
     // The time of the frame in seconds, which the automatic exposure of the views moves by, and whether a view of the frame adapts its exposure or runs an effect whose images still change while the view holds still, which keeps an app that redraws on change drawing. The 3D plugin hands the renderer the real time of every frame.

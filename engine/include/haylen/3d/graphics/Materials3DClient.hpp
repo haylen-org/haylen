@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `84189747c25118e2ba75a3162dd513f09cb65da6b435c3e2200a42751f98d613`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `54ad16bc0cfdb03e2362b43a332faf182fd7fe12f01610f37e76001ba9e3e997`.
 #pragma once
 
 #include <array>
@@ -33,6 +33,118 @@ class Materials3DClient final {
         Blend,
     };
 
+    // How a blended surface lays its light over what lies behind it.
+    enum class Blend : std::uint32_t {
+        Normal,
+        Additive,
+        Subtractive,
+        Multiply,
+        Premultiplied,
+        Custom,
+    };
+
+    // Which depth that a view holds lets a point of a surface draw.
+    enum class DepthTest : std::uint32_t {
+        Nearer,
+        NearerOrEqual,
+        Equal,
+        Farther,
+        FartherOrEqual,
+        NotEqual,
+        Always,
+        Never,
+    };
+
+    // What a blend multiplies the light of a surface or what lies behind it by. A material holds no blend color, so it refuses the two factors of the blend color.
+    enum class BlendFactor : std::uint32_t {
+        Zero,
+        One,
+        SourceColor,
+        OneMinusSourceColor,
+        SourceAlpha,
+        OneMinusSourceAlpha,
+        DestinationColor,
+        OneMinusDestinationColor,
+        DestinationAlpha,
+        OneMinusDestinationAlpha,
+        SourceAlphaSaturated,
+        BlendColor,
+        OneMinusBlendColor,
+    };
+
+    // How a blend combines the light of a surface with what lies behind it, each multiplied by its factor.
+    enum class BlendOperation : std::uint32_t {
+        Add,
+        Subtract,
+        ReverseSubtract,
+        Minimum,
+        Maximum,
+    };
+
+    // The factors and operations that a material of the blend `custom` blends by, on the light of the surface multiplied by its alpha.
+    struct BlendEquation {
+        Materials3DClient::BlendOperation colorOperation{};
+        Materials3DClient::BlendFactor sourceColor{};
+        Materials3DClient::BlendFactor destinationColor{};
+        Materials3DClient::BlendOperation alphaOperation{};
+        Materials3DClient::BlendFactor sourceAlpha{};
+        Materials3DClient::BlendFactor destinationAlpha{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenGraphics3DMaterials3DBlendEquation toC(const BlendEquation& value) noexcept {
+            HaylenGraphics3DMaterials3DBlendEquation result{};
+            result.header.type = HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_EQUATION_TYPE;
+            result.header.next = value.next;
+            result.colorOperation = static_cast<std::uint32_t>(value.colorOperation);
+            result.sourceColor = static_cast<std::uint32_t>(value.sourceColor);
+            result.destinationColor = static_cast<std::uint32_t>(value.destinationColor);
+            result.alphaOperation = static_cast<std::uint32_t>(value.alphaOperation);
+            result.sourceAlpha = static_cast<std::uint32_t>(value.sourceAlpha);
+            result.destinationAlpha = static_cast<std::uint32_t>(value.destinationAlpha);
+            return result;
+        }
+        [[nodiscard]] static BlendEquation fromC(const HaylenGraphics3DMaterials3DBlendEquation& value) noexcept {
+            BlendEquation result;
+            result.colorOperation = static_cast<Materials3DClient::BlendOperation>(value.colorOperation);
+            result.sourceColor = static_cast<Materials3DClient::BlendFactor>(value.sourceColor);
+            result.destinationColor = static_cast<Materials3DClient::BlendFactor>(value.destinationColor);
+            result.alphaOperation = static_cast<Materials3DClient::BlendOperation>(value.alphaOperation);
+            result.sourceAlpha = static_cast<Materials3DClient::BlendFactor>(value.sourceAlpha);
+            result.destinationAlpha = static_cast<Materials3DClient::BlendFactor>(value.destinationAlpha);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // The channels of the image of a view that a surface writes.
+    struct ColorWrite {
+        bool red{};
+        bool green{};
+        bool blue{};
+        bool alpha{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenGraphics3DMaterials3DColorWrite toC(const ColorWrite& value) noexcept {
+            HaylenGraphics3DMaterials3DColorWrite result{};
+            result.header.type = HAYLEN_GRAPHICS3D_MATERIALS3D_COLOR_WRITE_TYPE;
+            result.header.next = value.next;
+            result.red = value.red;
+            result.green = value.green;
+            result.blue = value.blue;
+            result.alpha = value.alpha;
+            return result;
+        }
+        [[nodiscard]] static ColorWrite fromC(const HaylenGraphics3DMaterials3DColorWrite& value) noexcept {
+            ColorWrite result;
+            result.red = value.red;
+            result.green = value.green;
+            result.blue = value.blue;
+            result.alpha = value.alpha;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
     // How a material draws.
     struct Options {
         std::span<const std::byte> shader{};
@@ -45,6 +157,16 @@ class Materials3DClient final {
         Materials3DClient::AlphaMode alphaMode{};
         float alphaCutoff{};
         bool doubleSided{};
+        Materials3DClient::Blend blend{};
+        Materials3DClient::BlendEquation blendEquation{};
+        Materials3DClient::DepthTest depthTest{};
+        float depthBias{};
+        float depthBiasSlope{};
+        Materials3DClient::ColorWrite colorWrite{};
+        std::int32_t renderOrder{};
+        std::span<const HaylenString> tags{};
+        bool flatShading{};
+        bool dither{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphics3DMaterials3DOptions toC(const Options& value) noexcept {
@@ -61,6 +183,17 @@ class Materials3DClient final {
             result.alphaMode = static_cast<std::uint32_t>(value.alphaMode);
             result.alphaCutoff = value.alphaCutoff;
             result.doubleSided = value.doubleSided;
+            result.blend = static_cast<std::uint32_t>(value.blend);
+            result.blendEquation = Materials3DClient::BlendEquation::toC(value.blendEquation);
+            result.depthTest = static_cast<std::uint32_t>(value.depthTest);
+            result.depthBias = value.depthBias;
+            result.depthBiasSlope = value.depthBiasSlope;
+            result.colorWrite = Materials3DClient::ColorWrite::toC(value.colorWrite);
+            result.renderOrder = value.renderOrder;
+            result.tags = value.tags.data();
+            result.tagsCount = value.tags.size();
+            result.flatShading = value.flatShading;
+            result.dither = value.dither;
             return result;
         }
         [[nodiscard]] static Options fromC(const HaylenGraphics3DMaterials3DOptions& value) noexcept {
@@ -75,6 +208,16 @@ class Materials3DClient final {
             result.alphaMode = static_cast<Materials3DClient::AlphaMode>(value.alphaMode);
             result.alphaCutoff = value.alphaCutoff;
             result.doubleSided = value.doubleSided;
+            result.blend = static_cast<Materials3DClient::Blend>(value.blend);
+            result.blendEquation = Materials3DClient::BlendEquation::fromC(value.blendEquation);
+            result.depthTest = static_cast<Materials3DClient::DepthTest>(value.depthTest);
+            result.depthBias = value.depthBias;
+            result.depthBiasSlope = value.depthBiasSlope;
+            result.colorWrite = Materials3DClient::ColorWrite::fromC(value.colorWrite);
+            result.renderOrder = value.renderOrder;
+            result.tags = value.tagsCount == 0 ? std::span<const HaylenString>() : std::span<const HaylenString>(value.tags, value.tagsCount);
+            result.flatShading = value.flatShading;
+            result.dither = value.dither;
             result.next = value.header.next;
             return result;
         }
@@ -128,6 +271,22 @@ template <> struct EnumNames<haylen::graphics3d::Materials3DClient::Model> : Enu
 
 template <> struct EnumNames<haylen::graphics3d::Materials3DClient::AlphaMode> : EnumTable<haylen::graphics3d::Materials3DClient::AlphaMode> {
     static constexpr std::array<Entry, 4> kNames{{{"opaque", Value::Opaque}, {"mask", Value::Mask}, {"hashed", Value::Hashed}, {"blend", Value::Blend}}};
+};
+
+template <> struct EnumNames<haylen::graphics3d::Materials3DClient::Blend> : EnumTable<haylen::graphics3d::Materials3DClient::Blend> {
+    static constexpr std::array<Entry, 6> kNames{{{"normal", Value::Normal}, {"additive", Value::Additive}, {"subtractive", Value::Subtractive}, {"multiply", Value::Multiply}, {"premultiplied", Value::Premultiplied}, {"custom", Value::Custom}}};
+};
+
+template <> struct EnumNames<haylen::graphics3d::Materials3DClient::DepthTest> : EnumTable<haylen::graphics3d::Materials3DClient::DepthTest> {
+    static constexpr std::array<Entry, 8> kNames{{{"nearer", Value::Nearer}, {"nearerOrEqual", Value::NearerOrEqual}, {"equal", Value::Equal}, {"farther", Value::Farther}, {"fartherOrEqual", Value::FartherOrEqual}, {"notEqual", Value::NotEqual}, {"always", Value::Always}, {"never", Value::Never}}};
+};
+
+template <> struct EnumNames<haylen::graphics3d::Materials3DClient::BlendFactor> : EnumTable<haylen::graphics3d::Materials3DClient::BlendFactor> {
+    static constexpr std::array<Entry, 13> kNames{{{"zero", Value::Zero}, {"one", Value::One}, {"sourceColor", Value::SourceColor}, {"oneMinusSourceColor", Value::OneMinusSourceColor}, {"sourceAlpha", Value::SourceAlpha}, {"oneMinusSourceAlpha", Value::OneMinusSourceAlpha}, {"destinationColor", Value::DestinationColor}, {"oneMinusDestinationColor", Value::OneMinusDestinationColor}, {"destinationAlpha", Value::DestinationAlpha}, {"oneMinusDestinationAlpha", Value::OneMinusDestinationAlpha}, {"sourceAlphaSaturated", Value::SourceAlphaSaturated}, {"blendColor", Value::BlendColor}, {"oneMinusBlendColor", Value::OneMinusBlendColor}}};
+};
+
+template <> struct EnumNames<haylen::graphics3d::Materials3DClient::BlendOperation> : EnumTable<haylen::graphics3d::Materials3DClient::BlendOperation> {
+    static constexpr std::array<Entry, 5> kNames{{{"add", Value::Add}, {"subtract", Value::Subtract}, {"reverseSubtract", Value::ReverseSubtract}, {"minimum", Value::Minimum}, {"maximum", Value::Maximum}}};
 };
 
 } // namespace haylen::core

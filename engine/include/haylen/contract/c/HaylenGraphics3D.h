@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `f75978e5f9a4a7b2f265d7c8aeb54cac8f8f607861861e89ad77db648491481d`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `ce39701293ebf3d14d8db7262039b4f3aa3a2023342008af80f19a0551393636`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -16,6 +16,44 @@ enum HaylenGraphics3DMaterials3DModel { HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_LIT 
 // How the alpha of a surface draws, which also picks the queue it draws in.
 enum HaylenGraphics3DMaterials3DAlphaMode { HAYLEN_GRAPHICS3D_MATERIALS3D_ALPHA_MODE_OPAQUE = 0, HAYLEN_GRAPHICS3D_MATERIALS3D_ALPHA_MODE_MASK = 1, HAYLEN_GRAPHICS3D_MATERIALS3D_ALPHA_MODE_HASHED = 2, HAYLEN_GRAPHICS3D_MATERIALS3D_ALPHA_MODE_BLEND = 3 };
 
+// How a blended surface lays its light over what lies behind it.
+enum HaylenGraphics3DMaterials3DBlend { HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_NORMAL = 0, HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_ADDITIVE = 1, HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_SUBTRACTIVE = 2, HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_MULTIPLY = 3, HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_PREMULTIPLIED = 4, HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_CUSTOM = 5 };
+
+// Which depth that a view holds lets a point of a surface draw.
+enum HaylenGraphics3DMaterials3DDepthTest { HAYLEN_GRAPHICS3D_MATERIALS3D_DEPTH_TEST_NEARER = 0, HAYLEN_GRAPHICS3D_MATERIALS3D_DEPTH_TEST_NEARER_OR_EQUAL = 1, HAYLEN_GRAPHICS3D_MATERIALS3D_DEPTH_TEST_EQUAL = 2, HAYLEN_GRAPHICS3D_MATERIALS3D_DEPTH_TEST_FARTHER = 3, HAYLEN_GRAPHICS3D_MATERIALS3D_DEPTH_TEST_FARTHER_OR_EQUAL = 4, HAYLEN_GRAPHICS3D_MATERIALS3D_DEPTH_TEST_NOT_EQUAL = 5, HAYLEN_GRAPHICS3D_MATERIALS3D_DEPTH_TEST_ALWAYS = 6, HAYLEN_GRAPHICS3D_MATERIALS3D_DEPTH_TEST_NEVER = 7 };
+
+// What a blend multiplies the light of a surface or what lies behind it by. A material holds no blend color, so it refuses the two factors of the blend color.
+enum HaylenGraphics3DMaterials3DBlendFactor { HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_FACTOR_ZERO = 0, HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_FACTOR_ONE = 1, HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_FACTOR_SOURCE_COLOR = 2, HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_FACTOR_ONE_MINUS_SOURCE_COLOR = 3, HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_FACTOR_SOURCE_ALPHA = 4, HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_FACTOR_ONE_MINUS_SOURCE_ALPHA = 5, HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_FACTOR_DESTINATION_COLOR = 6, HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_FACTOR_ONE_MINUS_DESTINATION_COLOR = 7, HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_FACTOR_DESTINATION_ALPHA = 8, HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_FACTOR_ONE_MINUS_DESTINATION_ALPHA = 9, HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_FACTOR_SOURCE_ALPHA_SATURATED = 10, HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_FACTOR_BLEND_COLOR = 11, HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_FACTOR_ONE_MINUS_BLEND_COLOR = 12 };
+
+// How a blend combines the light of a surface with what lies behind it, each multiplied by its factor.
+enum HaylenGraphics3DMaterials3DBlendOperation { HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_OPERATION_ADD = 0, HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_OPERATION_SUBTRACT = 1, HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_OPERATION_REVERSE_SUBTRACT = 2, HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_OPERATION_MINIMUM = 3, HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_OPERATION_MAXIMUM = 4 };
+
+// The factors and operations that a material of the blend `custom` blends by, on the light of the surface multiplied by its alpha.
+typedef struct HaylenGraphics3DMaterials3DBlendEquation {
+    HaylenStruct header;
+    uint32_t colorOperation;
+    uint32_t sourceColor;
+    uint32_t destinationColor;
+    uint32_t alphaOperation;
+    uint32_t sourceAlpha;
+    uint32_t destinationAlpha;
+} HaylenGraphics3DMaterials3DBlendEquation;
+
+// The id of the type of `HaylenGraphics3DMaterials3DBlendEquation`, the hash of `haylen.graphics3d.Materials3D.BlendEquation`.
+static const uint64_t HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_EQUATION_TYPE = 0xF8E5E999F5194ADCULL;
+
+// The channels of the image of a view that a surface writes.
+typedef struct HaylenGraphics3DMaterials3DColorWrite {
+    HaylenStruct header;
+    bool red;
+    bool green;
+    bool blue;
+    bool alpha;
+} HaylenGraphics3DMaterials3DColorWrite;
+
+// The id of the type of `HaylenGraphics3DMaterials3DColorWrite`, the hash of `haylen.graphics3d.Materials3D.ColorWrite`.
+static const uint64_t HAYLEN_GRAPHICS3D_MATERIALS3D_COLOR_WRITE_TYPE = 0xAF7E7665A1DCE099ULL;
+
 // How a material draws.
 typedef struct HaylenGraphics3DMaterials3DOptions {
     HaylenStruct header;
@@ -29,6 +67,17 @@ typedef struct HaylenGraphics3DMaterials3DOptions {
     uint32_t alphaMode;
     float alphaCutoff;
     bool doubleSided;
+    uint32_t blend;
+    HaylenGraphics3DMaterials3DBlendEquation blendEquation;
+    uint32_t depthTest;
+    float depthBias;
+    float depthBiasSlope;
+    HaylenGraphics3DMaterials3DColorWrite colorWrite;
+    int32_t renderOrder;
+    const HaylenString* tags;
+    size_t tagsCount;
+    bool flatShading;
+    bool dither;
 } HaylenGraphics3DMaterials3DOptions;
 
 // The id of the type of `HaylenGraphics3DMaterials3DOptions`, the hash of `haylen.graphics3d.Materials3D.Options`.
@@ -43,6 +92,8 @@ typedef struct HaylenGraphics3DPasses3DOptions {
     HaylenHandle material;
     uint32_t point;
     uint32_t layers;
+    const HaylenString* tags;
+    size_t tagsCount;
 } HaylenGraphics3DPasses3DOptions;
 
 // The id of the type of `HaylenGraphics3DPasses3DOptions`, the hash of `haylen.graphics3d.Passes3D.Options`.

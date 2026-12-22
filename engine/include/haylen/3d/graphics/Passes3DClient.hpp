@@ -1,8 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `1ae3da7763f031439638ba83962a0af3867dc8fcd1a4ad088b2b9fc276242cfa`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `16a0366d401a7a34cc65cfd973099c40547db5bfa7d6001922f52335291f8e19`.
 #pragma once
 
 #include <array>
 #include <cstdint>
+#include <span>
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
@@ -27,6 +28,7 @@ class Passes3DClient final {
         HaylenHandle material{};
         Passes3DClient::Point point{};
         std::uint32_t layers{};
+        std::span<const HaylenString> tags{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphics3DPasses3DOptions toC(const Options& value) noexcept {
@@ -36,6 +38,8 @@ class Passes3DClient final {
             result.material = value.material;
             result.point = static_cast<std::uint32_t>(value.point);
             result.layers = value.layers;
+            result.tags = value.tags.data();
+            result.tagsCount = value.tags.size();
             return result;
         }
         [[nodiscard]] static Options fromC(const HaylenGraphics3DPasses3DOptions& value) noexcept {
@@ -43,6 +47,7 @@ class Passes3DClient final {
             result.material = value.material;
             result.point = static_cast<Passes3DClient::Point>(value.point);
             result.layers = value.layers;
+            result.tags = value.tagsCount == 0 ? std::span<const HaylenString>() : std::span<const HaylenString>(value.tags, value.tagsCount);
             result.next = value.header.next;
             return result;
         }

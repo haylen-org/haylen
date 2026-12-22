@@ -1,7 +1,9 @@
 #pragma once
 
 #include <span>
+#include <string>
 #include <string_view>
+#include <vector>
 
 #include "core/OwnedEntries.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
@@ -29,6 +31,9 @@ class Materials3DService final : public Materials3DProvider {
 
     // Returns the material of a handle, and throws `core::ContractError` with `HAYLEN_RESULT_STALE` for one that was released or whose owner ended.
     [[nodiscard]] const Material3D& get(HaylenHandle material) const;
+
+    // The tags that the contract hands over as texts, which the materials and the passes of plugins name.
+    [[nodiscard]] static std::vector<std::string> readTags(std::span<const HaylenString> tags);
 
     [[nodiscard]] HaylenHandle create(HaylenOwner owner, const Materials3DClient::Options& options) override;
     void release(HaylenHandle material) override;

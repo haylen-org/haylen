@@ -16,7 +16,7 @@ namespace haylen::graphics3d {
 
 HaylenHandle Passes3DService::add(std::string_view name, const Passes3DClient::Options& options, HaylenOwner owner) {
     const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
-    const Renderer3D::PassOptions pass{.material = materials.get(options.material), .point = core::ContractEnums::convert<Renderer3D::PassOptions::Point>(options.point, "point"), .layers = options.layers};
+    const Renderer3D::PassOptions pass{.material = materials.get(options.material), .point = core::ContractEnums::convert<Renderer3D::PassOptions::Point>(options.point, "point"), .layers = options.layers, .tags = Materials3DService::readTags(options.tags)};
     try {
         core::Connection connection = renderer.addPass(std::string(name), pass);
         return passes.add(std::move(connection), lifetime);

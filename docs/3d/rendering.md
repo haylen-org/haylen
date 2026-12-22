@@ -361,6 +361,19 @@ A device whose driver loses the depth that a draw without color writes from its 
 
 The pipeline of a submesh follows its mesh and its material: whether the view draws shadows, whether the mesh has normals, tangents, texture coordinates and colors of its vertices, how its vertices lie in its buffers, the size of its indices, and whether the material is lit and has a base color texture, other textures, a mask and two sides. A lit material with any texture past its base color draws with a program that reads all four of them, and takes a white texture, which changes nothing, for each one it lacks, so a set of models with different textures still shares one pipeline. The textures of a material reach a mesh without texture coordinates only along its [projection](#textures-along-the-world), and a material that reads them along the texture coordinates draws such a mesh with its colors and values alone. A material with `doubleSided` draws the back faces too, and every other surface draws only the faces whose corners run counter-clockwise as the camera sees them.
 
+### Render state
+
+A material sets how its surfaces meet the image and the depth of a view, as a shader of a material would in a pipeline of its own. Its `blend` lays a blended surface over what lies behind it in one of the common ways, or by a `blendEquation` of its own, its `depthTest` picks which depth lets a point draw, its `depthBias` and `depthBiasSlope` move it toward the camera so it wins over the surface it lies on, its `colorWrite` picks the channels it writes, and its `renderOrder` draws it before or after the other surfaces of its queue. A surface that draws with a render state of its own takes pipelines of its own, which compile in the background as every other pipeline does, and a blended surface whose render state is not the default draws sorted from back to front, never through weighted transparency. The test and the bias of the depth also hold in the depth prepass and the G-buffer, so the depth they write is the depth that the color pass tests, while the shadows keep their own biases.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local glow = graphics3d.newMaterial({model = 'unlit', baseColor = {1, 0.6, 0.2, 0.5}, alphaMode = 'blend', blend = 'additive', dither = true})
+local road = graphics3d.newMaterial({baseColor = {0.2, 0.2, 0.22, 1}, depthBias = 2, depthBiasSlope = 1, renderOrder = 1})
+local hidden = graphics3d.newMaterial({colorWrite = {red = false, green = false, blue = false, alpha = false}, renderOrder = -1})
+local gem = graphics3d.newMaterial({baseColor = {0.3, 0.8, 0.9, 1}, flatShading = true, tags = {'outlined'}})
+```
+
 ## Transparency
 
 A surface shows what lies behind it in one of three ways, which its `alphaMode` picks. A masked surface cuts its alpha against `alphaCutoff`, as leaves and fences do. A hashed surface draws each point where its alpha passes a threshold of noise, so the share of its points that draws follows its alpha. A blended surface mixes its color with what lies behind it by its alpha, as glass and smoke do. Masked and hashed surfaces write their depth and draw in any order, so they cost no more than opaque ones, cast shadows and reach the effects of the screen. Blended surfaces sort from back to front, draw after the sky and cast the lighter [shadows of transparent surfaces](#shadows-of-transparent-surfaces).
@@ -1291,6 +1304,15 @@ hero.layers = hero.layers | kSelected
 ```
 
 Each submesh of an instance draws with the material of the pass in place of its own, with the mesh, the transform, the tint, the level of detail, the skin and the morphs of the instance. The draws of a pass cast no shadow and take no outline and no mask of the post chain, and the draws of a pass that share a mesh join in one draw as the draws of the instances do. A view takes the passes in the order of their names, and a blocked connection keeps every view from drawing its pass.
+
+A pass that names `tags` draws only the submeshes whose material holds one of them, so one pass reaches the water of every model or the parts that a game marks as `outlined`, whatever layers their instances take.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local foam = graphics3d.newMaterial({model = 'unlit', baseColor = {1, 1, 1, 0.4}, alphaMode = 'blend', depthBias = 1})
+local connection = graphics3d.addPass('foam', {material = foam, layers = 1, tags = {'water'}}, {owner = self})
+```
 
 ## Debug drawings
 

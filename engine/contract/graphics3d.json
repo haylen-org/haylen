@@ -45,9 +45,223 @@
               "documentation": "The surface draws over what lies behind it, sorted from back to front."
             }
           ]
+        },
+        {
+          "name": "Blend",
+          "documentation": "How a blended surface lays its light over what lies behind it.",
+          "values": [
+            {
+              "name": "normal",
+              "documentation": "Over what lies behind it by its alpha."
+            },
+            {
+              "name": "additive",
+              "documentation": "Added to what lies behind it."
+            },
+            {
+              "name": "subtractive",
+              "documentation": "Taken away from what lies behind it."
+            },
+            {
+              "name": "multiply",
+              "documentation": "Multiplied with what lies behind it where its alpha covers it."
+            },
+            {
+              "name": "premultiplied",
+              "documentation": "Over what lies behind it, with light that is already multiplied by its alpha."
+            },
+            {
+              "name": "custom",
+              "documentation": "By the blend equation of the material."
+            }
+          ]
+        },
+        {
+          "name": "DepthTest",
+          "documentation": "Which depth that a view holds lets a point of a surface draw.",
+          "values": [
+            {
+              "name": "nearer",
+              "documentation": "A depth farther than the point."
+            },
+            {
+              "name": "nearerOrEqual",
+              "documentation": "A depth farther than the point or as far."
+            },
+            {
+              "name": "equal",
+              "documentation": "A depth exactly as far as the point."
+            },
+            {
+              "name": "farther",
+              "documentation": "A depth nearer than the point."
+            },
+            {
+              "name": "fartherOrEqual",
+              "documentation": "A depth nearer than the point or as near."
+            },
+            {
+              "name": "notEqual",
+              "documentation": "A depth that differs from the one of the point."
+            },
+            {
+              "name": "always",
+              "documentation": "Any depth."
+            },
+            {
+              "name": "never",
+              "documentation": "No depth."
+            }
+          ]
+        },
+        {
+          "name": "BlendFactor",
+          "documentation": "What a blend multiplies the light of a surface or what lies behind it by. A material holds no blend color, so it refuses the two factors of the blend color.",
+          "values": [
+            {
+              "name": "zero",
+              "documentation": "Zero."
+            },
+            {
+              "name": "one",
+              "documentation": "One."
+            },
+            {
+              "name": "sourceColor",
+              "documentation": "The light of the surface."
+            },
+            {
+              "name": "oneMinusSourceColor",
+              "documentation": "One minus the light of the surface."
+            },
+            {
+              "name": "sourceAlpha",
+              "documentation": "The alpha of the surface."
+            },
+            {
+              "name": "oneMinusSourceAlpha",
+              "documentation": "One minus the alpha of the surface."
+            },
+            {
+              "name": "destinationColor",
+              "documentation": "What lies behind the surface."
+            },
+            {
+              "name": "oneMinusDestinationColor",
+              "documentation": "One minus what lies behind the surface."
+            },
+            {
+              "name": "destinationAlpha",
+              "documentation": "The alpha behind the surface."
+            },
+            {
+              "name": "oneMinusDestinationAlpha",
+              "documentation": "One minus the alpha behind the surface."
+            },
+            {
+              "name": "sourceAlphaSaturated",
+              "documentation": "The smaller of the alpha of the surface and one minus the alpha behind it."
+            },
+            {
+              "name": "blendColor",
+              "documentation": "The blend color."
+            },
+            {
+              "name": "oneMinusBlendColor",
+              "documentation": "One minus the blend color."
+            }
+          ]
+        },
+        {
+          "name": "BlendOperation",
+          "documentation": "How a blend combines the light of a surface with what lies behind it, each multiplied by its factor.",
+          "values": [
+            {
+              "name": "add",
+              "documentation": "The sum of both."
+            },
+            {
+              "name": "subtract",
+              "documentation": "The surface minus what lies behind it."
+            },
+            {
+              "name": "reverseSubtract",
+              "documentation": "What lies behind minus the surface."
+            },
+            {
+              "name": "minimum",
+              "documentation": "The smaller of both."
+            },
+            {
+              "name": "maximum",
+              "documentation": "The larger of both."
+            }
+          ]
         }
       ],
       "structs": [
+        {
+          "name": "BlendEquation",
+          "documentation": "The factors and operations that a material of the blend `custom` blends by, on the light of the surface multiplied by its alpha.",
+          "fields": [
+            {
+              "name": "colorOperation",
+              "type": "enum<BlendOperation>",
+              "documentation": "How the colors combine."
+            },
+            {
+              "name": "sourceColor",
+              "type": "enum<BlendFactor>",
+              "documentation": "What the color of the surface is multiplied by."
+            },
+            {
+              "name": "destinationColor",
+              "type": "enum<BlendFactor>",
+              "documentation": "What the color behind the surface is multiplied by."
+            },
+            {
+              "name": "alphaOperation",
+              "type": "enum<BlendOperation>",
+              "documentation": "How the alphas combine."
+            },
+            {
+              "name": "sourceAlpha",
+              "type": "enum<BlendFactor>",
+              "documentation": "What the alpha of the surface is multiplied by."
+            },
+            {
+              "name": "destinationAlpha",
+              "type": "enum<BlendFactor>",
+              "documentation": "What the alpha behind the surface is multiplied by."
+            }
+          ]
+        },
+        {
+          "name": "ColorWrite",
+          "documentation": "The channels of the image of a view that a surface writes.",
+          "fields": [
+            {
+              "name": "red",
+              "type": "bool",
+              "documentation": "Whether the surface writes the red channel."
+            },
+            {
+              "name": "green",
+              "type": "bool",
+              "documentation": "Whether the surface writes the green channel."
+            },
+            {
+              "name": "blue",
+              "type": "bool",
+              "documentation": "Whether the surface writes the blue channel."
+            },
+            {
+              "name": "alpha",
+              "type": "bool",
+              "documentation": "Whether the surface writes the alpha channel."
+            }
+          ]
+        },
         {
           "name": "Options",
           "documentation": "How a material draws.",
@@ -101,6 +315,56 @@
               "name": "doubleSided",
               "type": "bool",
               "documentation": "Whether the back faces of the surface draw too."
+            },
+            {
+              "name": "blend",
+              "type": "enum<Blend>",
+              "documentation": "How a blended surface lays its light over what lies behind it, which a surface of another alpha mode keeps `normal`."
+            },
+            {
+              "name": "blendEquation",
+              "type": "struct<BlendEquation>",
+              "documentation": "The equation that the blend `custom` blends by."
+            },
+            {
+              "name": "depthTest",
+              "type": "enum<DepthTest>",
+              "documentation": "The test of depth of the surface in every pass of a view that draws it."
+            },
+            {
+              "name": "depthBias",
+              "type": "f32",
+              "documentation": "How many of the smallest steps of depth of the view move the surface toward the camera."
+            },
+            {
+              "name": "depthBiasSlope",
+              "type": "f32",
+              "documentation": "How far the surface moves toward the camera for each step of its slope."
+            },
+            {
+              "name": "colorWrite",
+              "type": "struct<ColorWrite>",
+              "documentation": "The channels of the image of a view that the surface writes, each one that the plugin sets to true."
+            },
+            {
+              "name": "renderOrder",
+              "type": "i32",
+              "documentation": "The order of the surface among the surfaces of its queue, from -128 to 127, lowest first."
+            },
+            {
+              "name": "tags",
+              "type": "list<string>",
+              "documentation": "The names that the passes of `Passes3D` pick the surfaces they draw by."
+            },
+            {
+              "name": "flatShading",
+              "type": "bool",
+              "documentation": "Whether a lit surface shows each face with the normal of its plane."
+            },
+            {
+              "name": "dither",
+              "type": "bool",
+              "documentation": "Whether the light of the surface takes a noise of one step of a byte, which hides the bands of a smooth gradient."
             }
           ]
         }
@@ -216,6 +480,11 @@
               "name": "layers",
               "type": "u32",
               "documentation": "The bits of the layers of the mesh instances that the pass draws, at least one."
+            },
+            {
+              "name": "tags",
+              "type": "list<string>",
+              "documentation": "The tags of the materials whose submeshes the pass draws, or none for every submesh of the instances of its layers."
             }
           ]
         }

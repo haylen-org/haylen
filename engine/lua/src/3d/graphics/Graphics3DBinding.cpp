@@ -482,6 +482,7 @@ int Graphics3DBinding::addPass(lua_State* L) {
     lua_pop(L, 1);
     fields.read("point", options.point);
     fields.read("layers", options.layers);
+    fields.read("tags", options.tags);
     const int owner = pushOwner(L, 3);
     haylen::graphics3d::Renderer3D& renderer = lua::Runtime::getEngine(L).getService<haylen::graphics3d::Renderer3D>();
     pushConnection(L, owner, renderer.addPass(std::move(name), std::move(options), getLifetime(L, owner)));

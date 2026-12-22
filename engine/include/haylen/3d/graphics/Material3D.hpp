@@ -18,6 +18,7 @@
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
+#include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
@@ -57,6 +58,50 @@ class Material3D final {
         Thin,
         Sphere,
         Planar,
+    };
+
+    // How a blended surface lays its light over what lies behind it: over it by its alpha, as glass and smoke do, added to it, as fire, sparks and light do, taken away from it, as a shadow of ink does, multiplied with it, as a stain or a tinted film does, or added to what its alpha leaves of it, for a surface whose light is already multiplied by its own alpha, so its highlights stay whole as it fades, as clear glass does. The mode `Custom` blends by the blend equation of the material.
+    enum class Blend : std::uint8_t {
+        Normal,
+        Additive,
+        Subtractive,
+        Multiply,
+        Premultiplied,
+        Custom,
+    };
+
+    // Which depth that a view holds lets a point of the surface draw: one farther than the point, the default, which keeps what lies in front, one farther or as far, one exactly as far, one nearer, one nearer or as far, one that differs, any depth or none. The renderer turns each test into the compare of the depth of its device, whichever way that depth runs.
+    enum class DepthTest : std::uint8_t {
+        Nearer,
+        NearerOrEqual,
+        Equal,
+        Farther,
+        FartherOrEqual,
+        NotEqual,
+        Always,
+        Never,
+    };
+
+    // The factors and the operations that blend a point of a surface of the mode `Custom` with what lies behind it: the light of the point times its source factor, combined by the operation with what lies behind it times its destination factor, and the same for the alpha. The light that the surface gives the blend is already multiplied by its alpha.
+    struct BlendEquation {
+        gpu::Device::BlendOperation colorOperation = gpu::Device::BlendOperation::Add;
+        gpu::Device::BlendFactor sourceColor = gpu::Device::BlendFactor::One;
+        gpu::Device::BlendFactor destinationColor = gpu::Device::BlendFactor::OneMinusSourceAlpha;
+        gpu::Device::BlendOperation alphaOperation = gpu::Device::BlendOperation::Add;
+        gpu::Device::BlendFactor sourceAlpha = gpu::Device::BlendFactor::One;
+        gpu::Device::BlendFactor destinationAlpha = gpu::Device::BlendFactor::OneMinusSourceAlpha;
+
+        friend bool operator==(const BlendEquation&, const BlendEquation&) = default;
+    };
+
+    // The channels of the image of a view that the surface writes, so a surface that writes none still writes its depth and hides what lies behind it, as an invisible wall that keeps a portal clear or the water out of a boat does.
+    struct ColorWrite {
+        bool red = true;
+        bool green = true;
+        bool blue = true;
+        bool alpha = true;
+
+        friend bool operator==(const ColorWrite&, const ColorWrite&) = default;
     };
 
     // The faces of the surface that cast the shadows of the lights: the faces it draws, the front faces alone, the back faces alone or both, so a mesh closed on every side can cast from its back faces and keep its lit faces from shadowing themselves, and a plane that the light sees from behind, such as a roof, still casts.
@@ -127,6 +172,28 @@ class Material3D final {
         AlphaMode alphaMode = AlphaMode::Opaque;
         float alphaCutoff = 0.5F;
         DepthWrite depthWrite = DepthWrite::Auto;
+
+        // How a blended surface lays its light over what lies behind it, with the equation that the mode `Custom` blends by, which every other mode leaves unread.
+        Blend blend = Blend::Normal;
+        BlendEquation blendEquation{};
+
+        // The test of depth of the surface in every pass of a view that draws it, its depth prepass and G-buffer among them, and the bias that moves its depth toward the camera, by a constant count of the smallest steps of the depth of the view and by a factor of the slope of the surface, so a surface that lies on another, such as a road on the ground, wins over it without fighting, which the shadows of the lights leave out, since their own biases keep each surface from shadowing itself.
+        DepthTest depthTest = DepthTest::Nearer;
+        float depthBias = 0.0F;
+        float depthBiasSlope = 0.0F;
+
+        // The channels of the image of a view that the surface writes in its views.
+        ColorWrite colorWrite{};
+
+        // The order of the surface among the surfaces of its queue, from `kMinRenderOrder` to `kMaxRenderOrder`, which draw by their order first, from the lowest, and then as their queue sorts them, so a road draws after the ground it lies on, or the glass of a bottle after the liquid inside it.
+        int renderOrder = 0;
+
+        // The names that the passes of the views pick the surfaces they draw by, such as `water` or `outlined`.
+        std::vector<std::string> tags{};
+
+        // Whether a lit surface shows each face with the normal of its plane, as a low polygon model or a cut gem does, whatever normals its mesh holds, and whether the light of the surface takes a noise of one step of the precision of the image of its view, so a smooth gradient, such as a sky dome or a soft glow, shows no bands.
+        bool flatShading = false;
+        bool dither = false;
 
         // The distances from the camera in meters over which the standard surface fades out, whole at the start and gone at the end, so a start below the end fades it as it goes away, as far grass does, and a start past the end as it comes near, as a wall between the camera and a character does. Equal distances, the default, keep it whole. A surface that fades takes the alpha mode `Hashed` or `Blend`, which draw the alpha that the fade lowers.
         float fadeStart = 0.0F;
@@ -236,9 +303,14 @@ class Material3D final {
 
     // The program that every surface shader holds, with a variant for each pass, mesh and material that `haylen/3d/surface3d.glsl` declares, and the program of every raw shader, whose variants `haylen/3d/raw3d.glsl` declares unless the source declares its own.
     static constexpr std::string_view kSurfaceProgram = "surface3d";
+
     static constexpr std::string_view kRawProgram = "raw3d";
 
-    // Makes a material of the options. Throws `std::invalid_argument` for a shader that is neither a surface shader nor a raw shader or that declares a multisampled texture, a raw shader of a lit material or with a soft distance, a cutoff, a metallic share, a roughness, an occlusion strength or a transmission outside 0 to 1, an index of refraction below 1, a thickness below 0, an attenuation distance that is not above 0, a transmission above 0 or a reflection environment for an unlit surface, a transmission above 0 for a masked or hashed one, a color, a normal scale or an emissive strength that is not finite, an emissive strength below 0, a soft distance that is not a finite number of 0 or more or that a material without a surface shader or with transmission asks for, fade distances that are not finite numbers of 0 or more or that differ for a material with a shader of its own or an alpha mode other than `Hashed` and `Blend`, a texture that is not flat, a metallic and roughness, normal or occlusion texture whose color space is not `Linear`, a strength, roughness or share of a layer or its flakes outside 0 to 1, a dispersion or a thickness of the thin film below 0, an index of refraction of the thin film below 1, a flake density that is not above 0, a subsurface radius that is not above 0, a subsurface anisotropy that does not lie between -1 and 1, a value of a layer that is not finite, a map texture that is not a texture array of the color space `Linear`, a texture transform whose texture coordinates are neither 0 nor 1 or whose offset, turn or scale is not finite, or a map of the material whose layer the map texture lacks or that wraps to a border.
+    // The lowest and highest render order of a surface.
+    static constexpr int kMinRenderOrder = -128;
+    static constexpr int kMaxRenderOrder = 127;
+
+    // Makes a material of the options. Throws `std::invalid_argument` for a shader that is neither a surface shader nor a raw shader or that declares a multisampled texture, a raw shader of a lit material, with a soft distance, flat shading or a dither, a cutoff, a metallic share, a roughness, an occlusion strength or a transmission outside 0 to 1, an index of refraction below 1, a thickness below 0, an attenuation distance that is not above 0, a transmission above 0 or a reflection environment for an unlit surface, a transmission above 0 for a masked or hashed one, a color, a normal scale or an emissive strength that is not finite, an emissive strength below 0, a soft distance that is not a finite number of 0 or more or that a material without a surface shader or with transmission asks for, fade distances that are not finite numbers of 0 or more or that differ for a material with a shader of its own or an alpha mode other than `Hashed` and `Blend`, a texture that is not flat, a metallic and roughness, normal or occlusion texture whose color space is not `Linear`, a strength, roughness or share of a layer or its flakes outside 0 to 1, a dispersion or a thickness of the thin film below 0, an index of refraction of the thin film below 1, a flake density that is not above 0, a subsurface radius that is not above 0, a subsurface anisotropy that does not lie between -1 and 1, a value of a layer that is not finite, a map texture that is not a texture array of the color space `Linear`, a texture transform whose texture coordinates are neither 0 nor 1 or whose offset, turn or scale is not finite, a depth bias or slope that is not finite, a render order outside `kMinRenderOrder` to `kMaxRenderOrder`, a blend other than `Normal` for a surface that is not blended, a blend equation that reads the blend color, an empty tag, or a map of the material whose layer the map texture lacks or that wraps to a border.
     [[nodiscard]] static Material3D create(const Options& options);
     [[nodiscard]] static Material3D create();
 
@@ -334,6 +406,7 @@ class Material3D final {
 
     static void check(const Options& options);
     static void checkShader(const graphics::Shader& shader);
+    static void checkBlendEquation(const BlendEquation& equation);
     static void checkRaw(const Options& options);
     [[nodiscard]] static bool isRawShader(const graphics::Shader& shader);
     static void checkTexture(const graphics::Texture& texture, std::string_view role);
@@ -368,6 +441,14 @@ template <> struct EnumNames<haylen::graphics3d::Material3D::Refraction> : EnumT
 
 template <> struct EnumNames<haylen::graphics3d::Material3D::ShadowFaces> : EnumTable<haylen::graphics3d::Material3D::ShadowFaces> {
     static constexpr std::array<Entry, 4> kNames{{{"auto", Value::Auto}, {"front", Value::Front}, {"back", Value::Back}, {"both", Value::Both}}};
+};
+
+template <> struct EnumNames<haylen::graphics3d::Material3D::Blend> : EnumTable<haylen::graphics3d::Material3D::Blend> {
+    static constexpr std::array<Entry, 6> kNames{{{"normal", Value::Normal}, {"additive", Value::Additive}, {"subtractive", Value::Subtractive}, {"multiply", Value::Multiply}, {"premultiplied", Value::Premultiplied}, {"custom", Value::Custom}}};
+};
+
+template <> struct EnumNames<haylen::graphics3d::Material3D::DepthTest> : EnumTable<haylen::graphics3d::Material3D::DepthTest> {
+    static constexpr std::array<Entry, 8> kNames{{{"nearer", Value::Nearer}, {"nearerOrEqual", Value::NearerOrEqual}, {"equal", Value::Equal}, {"farther", Value::Farther}, {"fartherOrEqual", Value::FartherOrEqual}, {"notEqual", Value::NotEqual}, {"always", Value::Always}, {"never", Value::Never}}};
 };
 
 template <> struct EnumNames<haylen::graphics3d::Material3D::DepthWrite> : EnumTable<haylen::graphics3d::Material3D::DepthWrite> {

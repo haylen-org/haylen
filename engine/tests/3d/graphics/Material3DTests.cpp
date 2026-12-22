@@ -13,6 +13,7 @@
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/core/Variant.hpp"
+#include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
@@ -102,6 +103,21 @@ TEST_F(Material3DTest, RefusesSharesOutsideTheirRangeAndAColorThatIsNotFinite) {
     EXPECT_THROW(material.setOptions({.alphaCutoff = -0.5F}), std::invalid_argument);
     EXPECT_FLOAT_EQ(material.getOptions().alphaCutoff, 0.5F);
     EXPECT_EQ(material.getVersion(), 1U);
+}
+
+// A render state that cannot draw is refused: a blend for a surface that is not blended, a bias that is not finite, an order out of its range, a blend equation that reads the blend color and an empty tag.
+TEST_F(Material3DTest, RefusesARenderStateThatCannotDraw) {
+    using Blend = Material3D::Blend;
+    using Factor = gpu::Device::BlendFactor;
+    EXPECT_THROW(static_cast<void>(Material3D::create({.blend = Blend::Additive})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Material3D::create({.depthBias = std::numeric_limits<float>::infinity()})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Material3D::create({.renderOrder = Material3D::kMaxRenderOrder + 1})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Material3D::create({.alphaMode = Material3D::AlphaMode::Blend, .blend = Blend::Custom, .blendEquation = {.sourceColor = Factor::BlendColor}})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Material3D::create({.tags = {""}})), std::invalid_argument);
+
+    const Material3D glow = Material3D::create({.alphaMode = Material3D::AlphaMode::Blend, .blend = Blend::Additive, .renderOrder = Material3D::kMinRenderOrder, .tags = {"water"}});
+    EXPECT_EQ(glow.getOptions().blend, Blend::Additive);
+    EXPECT_EQ(glow.getOptions().tags.front(), "water");
 }
 
 // A surface shader whose programs read a storage buffer of their own draws through no material, since no material binds one.

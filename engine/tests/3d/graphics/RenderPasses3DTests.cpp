@@ -92,6 +92,24 @@ TEST_F(RenderPasses3DTest, DrawsTheInstancesOfItsLayersOnceMore) {
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
 }
 
+// A pass that names tags draws only the submeshes whose material holds one of them.
+TEST_F(RenderPasses3DTest, DrawsOnlyTheSubmeshesWhoseMaterialHoldsOneOfItsTags) {
+    const Mesh3D box = Mesh3D::create(fixture.engine().getGraphics(), Primitives3D::box({}));
+    static_cast<void>(world->add({.mesh = box, .materials = {Material3D::create({.tags = {"water"}})}, .layers = 8}));
+    fixture.frames(1);
+    const int plain = countInstances();
+
+    core::Connection foam = getRenderer().addPass("foam", {.material = Material3D::create(), .layers = 8, .tags = {"water"}});
+    fixture.frames(1);
+    EXPECT_EQ(countInstances(), plain + 1);
+
+    foam.disconnect();
+    foam = getRenderer().addPass("foam", {.material = Material3D::create(), .layers = 8, .tags = {"sand"}});
+    fixture.frames(1);
+    EXPECT_EQ(countInstances(), plain);
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+}
+
 // In a camera that weighs its blended surfaces, a blended pass among the surfaces adds its draw to the sums and the revealage, while the same pass at the overlay draws once over every surface in the pass that lays them over the view.
 TEST_F(RenderPasses3DTest, DrawsAtItsPointOfTheFrame) {
     camera.transparency = Camera3D::Transparency::Weighted;
@@ -117,11 +135,12 @@ TEST_F(RenderPasses3DTest, DrawsAtItsPointOfTheFrame) {
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
 }
 
-// A pass needs a name, a material and a layer, and a name that a connected pass holds is refused.
+// A pass needs a name, a material, a layer and tags with names, and a name that a connected pass holds is refused.
 TEST_F(RenderPasses3DTest, RefusesAPassWithoutWhatItDraws) {
     EXPECT_THROW(static_cast<void>(getRenderer().addPass("", {.material = Material3D::create(), .layers = 1})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(getRenderer().addPass("shell", {.layers = 1})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(getRenderer().addPass("shell", {.material = Material3D::create()})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(getRenderer().addPass("shell", {.material = Material3D::create(), .layers = 1, .tags = {""}})), std::invalid_argument);
 
     const core::Connection shell = getRenderer().addPass("shell", {.material = Material3D::create(), .layers = 1});
     EXPECT_THROW(static_cast<void>(getRenderer().addPass("shell", {.material = Material3D::create(), .layers = 2})), std::invalid_argument);

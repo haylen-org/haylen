@@ -1257,6 +1257,34 @@ template <> struct EnumNames<haylen::gpu::Device::BufferUpdate> : EnumTable<hayl
     }};
 };
 
+template <> struct EnumNames<haylen::gpu::Device::BlendFactor> : EnumTable<haylen::gpu::Device::BlendFactor> {
+    static constexpr std::array<Entry, 13> kNames{{
+        {"zero", Value::Zero},
+        {"one", Value::One},
+        {"sourceColor", Value::SourceColor},
+        {"oneMinusSourceColor", Value::OneMinusSourceColor},
+        {"sourceAlpha", Value::SourceAlpha},
+        {"oneMinusSourceAlpha", Value::OneMinusSourceAlpha},
+        {"destinationColor", Value::DestinationColor},
+        {"oneMinusDestinationColor", Value::OneMinusDestinationColor},
+        {"destinationAlpha", Value::DestinationAlpha},
+        {"oneMinusDestinationAlpha", Value::OneMinusDestinationAlpha},
+        {"sourceAlphaSaturated", Value::SourceAlphaSaturated},
+        {"blendColor", Value::BlendColor},
+        {"oneMinusBlendColor", Value::OneMinusBlendColor},
+    }};
+};
+
+template <> struct EnumNames<haylen::gpu::Device::BlendOperation> : EnumTable<haylen::gpu::Device::BlendOperation> {
+    static constexpr std::array<Entry, 5> kNames{{
+        {"add", Value::Add},
+        {"subtract", Value::Subtract},
+        {"reverseSubtract", Value::ReverseSubtract},
+        {"minimum", Value::Minimum},
+        {"maximum", Value::Maximum},
+    }};
+};
+
 template <> struct EnumNames<haylen::gpu::Device::DepthResolve> : EnumTable<haylen::gpu::Device::DepthResolve> {
     static constexpr std::array<Entry, 3> kNames{{
         {"sampleZero", Value::SampleZero},

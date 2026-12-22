@@ -2,11 +2,14 @@
 
 #include <format>
 #include <stdexcept>
+#include <string>
+#include <vector>
 
 #include "3d/graphics/ContractShader3D.hpp"
 #include "core/ContractEnums.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
 
@@ -36,12 +39,39 @@ HaylenHandle Materials3DService::create(HaylenOwner owner, const Materials3DClie
     made.alphaMode = core::ContractEnums::convert<Material3D::AlphaMode>(options.alphaMode, "alpha mode");
     made.alphaCutoff = options.alphaCutoff;
     made.doubleSided = options.doubleSided;
+    made.blend = core::ContractEnums::convert<Material3D::Blend>(options.blend, "blend");
+    made.blendEquation = {
+        .colorOperation = core::ContractEnums::convert<gpu::Device::BlendOperation>(options.blendEquation.colorOperation, "blend operation"),
+        .sourceColor = core::ContractEnums::convert<gpu::Device::BlendFactor>(options.blendEquation.sourceColor, "blend factor"),
+        .destinationColor = core::ContractEnums::convert<gpu::Device::BlendFactor>(options.blendEquation.destinationColor, "blend factor"),
+        .alphaOperation = core::ContractEnums::convert<gpu::Device::BlendOperation>(options.blendEquation.alphaOperation, "blend operation"),
+        .sourceAlpha = core::ContractEnums::convert<gpu::Device::BlendFactor>(options.blendEquation.sourceAlpha, "blend factor"),
+        .destinationAlpha = core::ContractEnums::convert<gpu::Device::BlendFactor>(options.blendEquation.destinationAlpha, "blend factor"),
+    };
+    made.depthTest = core::ContractEnums::convert<Material3D::DepthTest>(options.depthTest, "depth test");
+    made.depthBias = options.depthBias;
+    made.depthBiasSlope = options.depthBiasSlope;
+    made.colorWrite = {.red = options.colorWrite.red, .green = options.colorWrite.green, .blue = options.colorWrite.blue, .alpha = options.colorWrite.alpha};
+    made.renderOrder = options.renderOrder;
+    made.tags = readTags(options.tags);
+    made.flatShading = options.flatShading;
+    made.dither = options.dither;
 
     try {
         return materials.add(Material3D::create(made), engine->getKernel().getLifetimes().toLifetime(owner));
     } catch (const std::invalid_argument& error) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());
     }
+}
+
+std::vector<std::string> Materials3DService::readTags(std::span<const HaylenString> tags) {
+    std::vector<std::string> read;
+    read.reserve(tags.size());
+    for (const HaylenString& tag : tags) {
+        read.emplace_back(core::ContractValues::fromC(tag));
+    }
+
+    return read;
 }
 
 void Materials3DService::release(HaylenHandle material) {

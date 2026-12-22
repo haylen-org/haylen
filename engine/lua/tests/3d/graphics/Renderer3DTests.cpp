@@ -306,6 +306,26 @@ TEST_F(Renderer3DTest, DrawsTheInstancesOfThePassesOfTheViews) {
     EXPECT_NE(lua("graphics3d.addPass('shell', {material = graphics3d.newMaterial()})").find("The pass of 3D views \"shell\" needs at least one layer of the mesh instances it draws."), std::string::npos);
 }
 
+// A material takes its render state as options and as properties by their names, and refuses a state that cannot draw, as a pass refuses an empty tag.
+TEST_F(Renderer3DTest, TakesTheRenderStateOfAMaterial) {
+    // clang-format off
+    fixture.runLua(R"(
+        glow = graphics3d.newMaterial({alphaMode = 'blend', blend = 'custom', blendEquation = {colorOperation = 'maximum', destinationColor = 'one'}, depthTest = 'always', depthBias = 2, colorWrite = {alpha = false}, renderOrder = -3, tags = {'water'}, flatShading = true, dither = true})
+    )");
+    // clang-format on
+    EXPECT_EQ(lua("return glow.blend .. ' ' .. glow.depthTest .. ' ' .. glow.renderOrder .. ' ' .. glow.tags[1]"), "custom always -3 water");
+    EXPECT_EQ(lua("return glow.blendEquation.colorOperation .. ' ' .. glow.blendEquation.destinationColor .. ' ' .. tostring(glow.colorWrite.alpha) .. ' ' .. tostring(glow.colorWrite.red)"), "maximum one false true");
+    fixture.runLua("glow.blend = 'additive'");
+    EXPECT_EQ(lua("return glow.blend"), "additive");
+    EXPECT_EQ(render("graphics3d.render(world, camera)"), "nil");
+
+    EXPECT_NE(lua("graphics3d.newMaterial({blend = 'additive'})").find("Only a blended surface lays its light over what lies behind it"), std::string::npos);
+    EXPECT_NE(lua("graphics3d.newMaterial({renderOrder = 200})").find("The render order of a material must be a whole number from -128 to 127."), std::string::npos);
+    EXPECT_NE(lua("graphics3d.newMaterial({blendEquation = {sourceColor = 'blendColor'}})").find("A material holds no blend color"), std::string::npos);
+    EXPECT_NE(lua("graphics3d.newMaterial({colorWrite = {cyan = true}})").find("Unknown option \"cyan\"."), std::string::npos);
+    EXPECT_NE(lua("graphics3d.addPass('foam', {material = glow, layers = 1, tags = {''}})").find("A tag of the pass of 3D views \"foam\" must hold a name"), std::string::npos);
+}
+
 // A debug drawer draws its shapes as lines of one draw while its drawing is on, until its owner ends, its drawing draws only during its call, and its options take their checks.
 TEST_F(Renderer3DTest, DrawsTheShapesOfTheDebugDrawers) {
     EXPECT_EQ(render("graphics3d.render(world, camera)"), "nil");

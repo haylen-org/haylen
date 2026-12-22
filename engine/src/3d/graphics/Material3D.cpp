@@ -77,6 +77,15 @@ void Material3D::describe(core::TypeBuilder<Material3D>& type) {
     describeOption<&Options::shadowFaces>(type, "shadowFaces", {.group = "Alpha", .hint = "Which faces cast the shadows of the lights."});
     describeOption<&Options::overlay>(type, "overlay", {.group = "Alpha", .hint = "Whether the surface draws over everything in front of it."});
 
+    const core::TypeDescriptor::Range order{.min = kMinRenderOrder, .max = kMaxRenderOrder};
+    describeOption<&Options::blend>(type, "blend", {.group = "Render", .hint = "How a blended surface lays its light over what lies behind it."});
+    describeOption<&Options::depthTest>(type, "depthTest", {.group = "Render", .hint = "Which depth of the view lets a point of the surface draw."});
+    describeOption<&Options::depthBias>(type, "depthBias", {.group = "Render", .hint = "How many of the smallest steps of depth the surface moves toward the camera."});
+    describeOption<&Options::depthBiasSlope>(type, "depthBiasSlope", {.group = "Render", .hint = "How far the surface moves toward the camera for each step of its slope."});
+    describeOption<&Options::renderOrder>(type, "renderOrder", {.range = order, .group = "Render", .hint = "The order of the surface among the surfaces of its queue, from the lowest."});
+    describeOption<&Options::flatShading>(type, "flatShading", {.group = "Render", .hint = "Whether a lit surface shows each face with the normal of its plane."});
+    describeOption<&Options::dither>(type, "dither", {.group = "Render", .hint = "Whether the light of the surface takes a noise that hides the bands of a smooth gradient."});
+
     describeOption<&Options::imageLayout>(type, "imageLayout", {.group = "Projection", .hint = "Whether each eye reads the whole of every texture or its half of a stereo image, side by side or top and bottom."});
     describeOption<&Options::projection>(type, "projection", {.group = "Projection", .hint = "Whether the textures read the texture coordinates of the mesh or the planes of the world or of the mesh."});
     describeOption<&Options::projectionScale>(type, "projectionScale", {.unit = "repeats per meter", .group = "Projection", .hint = "How often a projected texture repeats."});
@@ -342,6 +351,26 @@ void Material3D::check(const Options& options) {
         throw std::invalid_argument("A material that fades with the distance takes the alpha mode \"hashed\" or \"blend\", which draw the alpha that the fade lowers.");
     }
 
+    if (!(std::isfinite(options.depthBias) && std::isfinite(options.depthBiasSlope))) {
+        throw std::invalid_argument("The depth bias and the depth bias slope of a material must be finite numbers.");
+    }
+
+    if (options.renderOrder < kMinRenderOrder || options.renderOrder > kMaxRenderOrder) {
+        throw std::invalid_argument("The render order of a material must be a whole number from -128 to 127.");
+    }
+
+    if (options.blend != Blend::Normal && options.alphaMode != AlphaMode::Blend) {
+        throw std::invalid_argument("Only a blended surface lays its light over what lies behind it, so a material with a blend other than \"normal\" takes the alpha mode \"blend\".");
+    }
+
+    checkBlendEquation(options.blendEquation);
+
+    for (const std::string& tag : options.tags) {
+        if (tag.empty()) {
+            throw std::invalid_argument("A tag of a material must hold a name, such as \"water\".");
+        }
+    }
+
     if (!(std::isfinite(options.softDistance) && options.softDistance >= 0.0F)) {
         throw std::invalid_argument("The soft distance of a material must be a finite number of meters of 0 or more.");
     }
@@ -479,6 +508,15 @@ void Material3D::checkShare(float value, std::string_view name) {
 }
 
 // A shader of a material holds the program of the surface contract or the program of a raw shader, and binds only flat, layered, cube and volume textures that a material sets.
+void Material3D::checkBlendEquation(const BlendEquation& equation) {
+    using Factor = gpu::Device::BlendFactor;
+    const std::array factors{equation.sourceColor, equation.destinationColor, equation.sourceAlpha, equation.destinationAlpha};
+    const bool readsBlendColor = std::ranges::any_of(factors, [](Factor factor) { return factor == Factor::BlendColor || factor == Factor::OneMinusBlendColor; });
+    if (readsBlendColor) {
+        throw std::invalid_argument("A material holds no blend color, so its blend equation takes no factor \"blendColor\" or \"oneMinusBlendColor\".");
+    }
+}
+
 void Material3D::checkShader(const graphics::Shader& shader) {
     const std::vector<std::string> programs = shader.getSourcePrograms();
     if (programs.size() != 1 || (programs.front() != kSurfaceProgram && programs.front() != kRawProgram)) {
@@ -504,6 +542,10 @@ void Material3D::checkRaw(const Options& options) {
 
     if (options.softDistance > 0.0F) {
         throw std::invalid_argument(std::format("The raw shader \"{}\" reads no depth of its view, so it does not fade softly. Set the \"softDistance\" of its material to 0.", options.shader.getName()));
+    }
+
+    if (options.flatShading || options.dither) {
+        throw std::invalid_argument(std::format("The raw shader \"{}\" writes its color as it is, so it shades no faces flat and dithers nothing. Set the \"flatShading\" and \"dither\" of its material to false.", options.shader.getName()));
     }
 }
 

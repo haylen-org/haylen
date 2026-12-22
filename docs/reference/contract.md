@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 228 of the contract.
+The engine follows version 229 of the contract.
 
 ## The context ai
 
@@ -3268,6 +3268,90 @@ How the alpha of a surface draws, which also picks the queue it draws in.
 | `hashed` | The surface draws each point where its alpha passes a threshold of noise that stays on the surface. |
 | `blend` | The surface draws over what lies behind it, sorted from back to front. |
 
+#### The enum `Materials3D.Blend` of graphics3d
+
+How a blended surface lays its light over what lies behind it.
+
+| Value | Description |
+| --- | --- |
+| `normal` | Over what lies behind it by its alpha. |
+| `additive` | Added to what lies behind it. |
+| `subtractive` | Taken away from what lies behind it. |
+| `multiply` | Multiplied with what lies behind it where its alpha covers it. |
+| `premultiplied` | Over what lies behind it, with light that is already multiplied by its alpha. |
+| `custom` | By the blend equation of the material. |
+
+#### The enum `Materials3D.DepthTest` of graphics3d
+
+Which depth that a view holds lets a point of a surface draw.
+
+| Value | Description |
+| --- | --- |
+| `nearer` | A depth farther than the point. |
+| `nearerOrEqual` | A depth farther than the point or as far. |
+| `equal` | A depth exactly as far as the point. |
+| `farther` | A depth nearer than the point. |
+| `fartherOrEqual` | A depth nearer than the point or as near. |
+| `notEqual` | A depth that differs from the one of the point. |
+| `always` | Any depth. |
+| `never` | No depth. |
+
+#### The enum `Materials3D.BlendFactor` of graphics3d
+
+What a blend multiplies the light of a surface or what lies behind it by. A material holds no blend color, so it refuses the two factors of the blend color.
+
+| Value | Description |
+| --- | --- |
+| `zero` | Zero. |
+| `one` | One. |
+| `sourceColor` | The light of the surface. |
+| `oneMinusSourceColor` | One minus the light of the surface. |
+| `sourceAlpha` | The alpha of the surface. |
+| `oneMinusSourceAlpha` | One minus the alpha of the surface. |
+| `destinationColor` | What lies behind the surface. |
+| `oneMinusDestinationColor` | One minus what lies behind the surface. |
+| `destinationAlpha` | The alpha behind the surface. |
+| `oneMinusDestinationAlpha` | One minus the alpha behind the surface. |
+| `sourceAlphaSaturated` | The smaller of the alpha of the surface and one minus the alpha behind it. |
+| `blendColor` | The blend color. |
+| `oneMinusBlendColor` | One minus the blend color. |
+
+#### The enum `Materials3D.BlendOperation` of graphics3d
+
+How a blend combines the light of a surface with what lies behind it, each multiplied by its factor.
+
+| Value | Description |
+| --- | --- |
+| `add` | The sum of both. |
+| `subtract` | The surface minus what lies behind it. |
+| `reverseSubtract` | What lies behind minus the surface. |
+| `minimum` | The smaller of both. |
+| `maximum` | The larger of both. |
+
+#### The struct `Materials3D.BlendEquation` of graphics3d
+
+The factors and operations that a material of the blend `custom` blends by, on the light of the surface multiplied by its alpha.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `colorOperation` | `enum<BlendOperation>` | How the colors combine. |
+| `sourceColor` | `enum<BlendFactor>` | What the color of the surface is multiplied by. |
+| `destinationColor` | `enum<BlendFactor>` | What the color behind the surface is multiplied by. |
+| `alphaOperation` | `enum<BlendOperation>` | How the alphas combine. |
+| `sourceAlpha` | `enum<BlendFactor>` | What the alpha of the surface is multiplied by. |
+| `destinationAlpha` | `enum<BlendFactor>` | What the alpha behind the surface is multiplied by. |
+
+#### The struct `Materials3D.ColorWrite` of graphics3d
+
+The channels of the image of a view that a surface writes.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `red` | `bool` | Whether the surface writes the red channel. |
+| `green` | `bool` | Whether the surface writes the green channel. |
+| `blue` | `bool` | Whether the surface writes the blue channel. |
+| `alpha` | `bool` | Whether the surface writes the alpha channel. |
+
 #### The struct `Materials3D.Options` of graphics3d
 
 How a material draws.
@@ -3284,6 +3368,16 @@ How a material draws.
 | `alphaMode` | `enum<AlphaMode>` | How the alpha of the surface draws. |
 | `alphaCutoff` | `f32` | The alpha from 0 to 1 that a masked surface draws from. |
 | `doubleSided` | `bool` | Whether the back faces of the surface draw too. |
+| `blend` | `enum<Blend>` | How a blended surface lays its light over what lies behind it, which a surface of another alpha mode keeps `normal`. |
+| `blendEquation` | `struct<BlendEquation>` | The equation that the blend `custom` blends by. |
+| `depthTest` | `enum<DepthTest>` | The test of depth of the surface in every pass of a view that draws it. |
+| `depthBias` | `f32` | How many of the smallest steps of depth of the view move the surface toward the camera. |
+| `depthBiasSlope` | `f32` | How far the surface moves toward the camera for each step of its slope. |
+| `colorWrite` | `struct<ColorWrite>` | The channels of the image of a view that the surface writes, each one that the plugin sets to true. |
+| `renderOrder` | `i32` | The order of the surface among the surfaces of its queue, from -128 to 127, lowest first. |
+| `tags` | `list<string>` | The names that the passes of `Passes3D` pick the surfaces they draw by. |
+| `flatShading` | `bool` | Whether a lit surface shows each face with the normal of its plane. |
+| `dither` | `bool` | Whether the light of the surface takes a noise of one step of a byte, which hides the bands of a smooth gradient. |
 
 ### `haylen.graphics3d.Passes3D`
 
@@ -3314,6 +3408,7 @@ How a pass draws.
 | `material` | `handle<Material3D>` | The material of `Materials3D` that the pass draws with, which the pass keeps while it lasts. |
 | `point` | `enum<Point>` | Where the pass draws. |
 | `layers` | `u32` | The bits of the layers of the mesh instances that the pass draws, at least one. |
+| `tags` | `list<string>` | The tags of the materials whose submeshes the pass draws, or none for every submesh of the instances of its layers. |
 
 ### `haylen.graphics3d.PostEffects3D`
 

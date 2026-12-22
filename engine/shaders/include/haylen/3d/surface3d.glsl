@@ -407,6 +407,11 @@ HaylenFragment haylen_fragment() {
         f.face_normal = -f.face_normal;
     }
 #endif
+    // A surface of flat shading shows each face with the normal of its plane, turned toward the eye, whatever normals its mesh holds.
+    if (haylen_draw_material.y > 0.5) {
+        vec3 plane = normalize(cross(dFdx(haylen_world_position), dFdy(haylen_world_position)));
+        f.face_normal = dot(plane, f.view_direction) < 0.0 ? -plane : plane;
+    }
     f.world_tangent = vec4(0.0);
 #ifdef HAYLEN_TANGENT
     f.world_tangent = haylen_world_tangent;
@@ -665,8 +670,14 @@ void main() {
     }
     vec3 shown = haylen_view_light(result.rgb);
 
-    // Blended surfaces draw premultiplied by their alpha, with the alpha that covers what lies behind them lowered by their additive share, the samples that a masked surface covers take its color as it is, and opaque surfaces keep an alpha of 1.
-    haylen_frag_color = haylen_draw_settings.z > 1.5 && haylen_draw_settings.z < 2.5 ? vec4(shown, result.a) : vec4(shown * result.a, result.a);
+    // A surface that dithers its light adds a noise of one step of a byte, which turns the bands of a smooth gradient into a grain that the eye does not see.
+    if (haylen_draw_material.z > 0.5) {
+        shown += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0;
+    }
+
+    // Blended surfaces draw premultiplied by their alpha, unless their light already is, with the alpha that covers what lies behind them lowered by their additive share, the samples that a masked surface covers take its color as it is, and opaque surfaces keep an alpha of 1.
+    bool premultiplied = haylen_draw_settings.z > 1.5 && haylen_draw_settings.z < 2.5 || haylen_draw_material.x > 0.5;
+    haylen_frag_color = premultiplied ? vec4(shown, result.a) : vec4(shown * result.a, result.a);
     if (haylen_draw_settings.z > 0.5 && haylen_draw_settings.z < 1.5) {
         haylen_frag_color.a *= 1.0 - clamp(s.additive, 0.0, 1.0);
     }
