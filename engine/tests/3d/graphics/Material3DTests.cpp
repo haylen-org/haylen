@@ -194,6 +194,32 @@ TEST_F(Material3DTest, TakesTheMapsOfItsLayersFromOneTextureArrayOfValues) {
     }
 }
 
+// The projection, stochastic tiling and the maps of the relief, the details, the alpha and the light take the extensions, whose alpha the passes that read only the alpha follow, within the ranges of their values and only on the standard surface.
+TEST_F(Material3DTest, ProjectsTilesAndReliefsItsTexturesThroughTheExtensions) {
+    test::EngineFixture fixture;
+    graphics::Device& device = fixture.engine().getGraphics();
+    const graphics::Image image(2, 2);
+    const std::array<const graphics::Image*, 2> images{&image, &image};
+    const graphics::Texture layers = MapTexture3D::create(device, images);
+
+    const Material3D projected = Material3D::create({.projection = Material3D::Projection::Object, .projectionScale = 2.0F, .projectionSharpness = 8.0F});
+    EXPECT_TRUE(projected.hasExtensions());
+    EXPECT_TRUE(projected.hasExtendedAlpha());
+    EXPECT_TRUE(Material3D::create({.model = Material3D::Model::Unlit, .stochasticTiling = true}).hasExtendedAlpha());
+    EXPECT_FALSE(Material3D::create({.clearcoat = 1.0F}).hasExtendedAlpha());
+
+    const Material3D relief = Material3D::create({.heightScale = 0.08F, .detailNormalScale = 0.5F, .lightMapRange = 4.0F, .mapTexture = layers, .alphaMap = {.layer = 0}, .heightMap = {.layer = 1}, .detailColorMap = {.layer = 0, .transform = {.scale = {8.0F, 8.0F}}}, .detailNormalMap = {.layer = 1}, .lightMap = {.layer = 0, .transform = {.texCoord = 1}}});
+    EXPECT_TRUE(relief.hasExtendedAlpha());
+    EXPECT_TRUE(Material3D::readsSecondCoordinates(relief.getOptions()));
+
+    EXPECT_THROW(static_cast<void>(Material3D::create({.projectionScale = 0.0F})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Material3D::create({.projectionSharpness = 0.5F})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Material3D::create({.heightScale = -0.1F})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Material3D::create({.detailNormalScale = std::numeric_limits<float>::quiet_NaN()})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Material3D::create({.lightMapRange = 0.0F})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Material3D::create({.mapTexture = layers, .lightMap = {.layer = 2}})), std::invalid_argument);
+}
+
 // Each texture reads the first or second texture coordinates through a finite transform, and the material tells whether a texture or a map it has reads the second ones.
 TEST_F(Material3DTest, ReadsItsTexturesThroughTheirTransforms) {
     test::EngineFixture fixture;

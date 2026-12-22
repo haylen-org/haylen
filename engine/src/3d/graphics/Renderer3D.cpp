@@ -639,6 +639,7 @@ struct Renderer3D::State {
         std::array<float, 4> transmission{};
         std::array<float, 4> attenuation{};
         std::array<float, 4> volume{};
+        std::array<float, 4> projection{};
         std::array<std::array<float, 4>, 10> textures{};
     };
 
@@ -660,7 +661,8 @@ struct Renderer3D::State {
         std::array<float, 4> flakeColor{};
         std::array<float, 4> subsurface{};
         std::array<float, 4> subsurfaceRadius{};
-        std::array<std::array<float, 4>, 28> maps{};
+        std::array<float, 4> relief{};
+        std::array<std::array<float, 4>, 38> maps{};
     };
 
     // The block of the transmission of the mesh program: the turn of the world into the clip space of the view, and the size of the view in pixels with the count of the mip levels of the copy of its light in its fourth number.
@@ -905,7 +907,7 @@ struct Renderer3D::State {
     static constexpr std::uint32_t kPcssBit = 1U << 30U;
     static constexpr std::uint32_t kMomentsBit = 1U << 31U;
 
-    // The extensions of a lit material pick programs of their own at a bit past every key of the pipelines but their own, which only the views ask for, while the sort keys of the draws leave it out, since the material of a draw is part of its key.
+    // The extensions of a material pick programs of their own at a bit past every key of the pipelines but their own, which the views and the passes that read only the alpha of a material ask for, while the sort keys of the draws leave it out, since the material of a draw is part of its key.
     static constexpr std::uint64_t kExtensionsBit = 1ULL << 54U;
 
     // The format of the transmittance map of the shadows, which a device draws into and blends for it, as half floats that keep the depth of the nearest transparent caster in their alpha.
@@ -1042,9 +1044,9 @@ struct Renderer3D::State {
     // The bits that pick the pipeline of a submesh: the variant of the program, whether back faces draw, how the mesh lays out its vertices, which attributes it has and the size of its indices.
     [[nodiscard]] static std::uint32_t getPipelineBits(const Mesh3D& mesh, const Material3D& material, bool shadowed, bool transmits) noexcept;
     [[nodiscard]] static bool isTransmissive(const Material3D::Options& options) noexcept;
-    [[nodiscard]] static std::uint32_t getSurfaceBits(const Mesh3D& mesh, const Material3D& material, std::uint32_t pipelineBits) noexcept;
-    [[nodiscard]] static std::uint32_t getRevealBits(const Mesh3D& mesh, const Material3D& material, std::uint32_t pipelineBits) noexcept;
-    [[nodiscard]] static std::uint32_t getCasterVariant(std::uint32_t casterBits) noexcept;
+    [[nodiscard]] static std::uint64_t getSurfaceBits(const Mesh3D& mesh, const Material3D& material, std::uint32_t pipelineBits) noexcept;
+    [[nodiscard]] static std::uint64_t getRevealBits(const Mesh3D& mesh, const Material3D& material, std::uint32_t pipelineBits) noexcept;
+    [[nodiscard]] static std::uint64_t getCasterVariant(std::uint32_t casterBits) noexcept;
     [[nodiscard]] static std::string getProgram(const graphics::Shader& shader);
     [[nodiscard]] static std::uint32_t getDeformBits(const Mesh3D& mesh) noexcept;
     [[nodiscard]] static std::optional<IndexRange> getIndexRange(const Mesh3D& mesh, const MeshData3D::Submesh& submesh) noexcept;
@@ -1088,6 +1090,7 @@ struct Renderer3D::State {
     [[nodiscard]] static TransformRows makeTransformRows(const Material3D::TextureTransform& transform) noexcept;
     static void checkCoordinates(const Mesh3D& mesh, const Material3D& material);
     void bindTexture(gpu::Device::Bindings& bindings, std::size_t slot, const graphics::Texture& texture) const;
+    void bindMaps(gpu::Device::Bindings& bindings, const Material3D::Options& options) const;
 
     [[nodiscard]] bool waitsForShaders();
     void loadShaders();
@@ -1221,7 +1224,7 @@ struct Renderer3D::State {
     void preparePostMasks(View& view);
     void drawPostMasks(View& view);
     [[nodiscard]] gpu::Device::Image mixPostMask(const View& view, std::size_t index, const std::array<graphics::GpuObject<gpu::Device::Image>, 3>& images, gpu::Device::Image before, gpu::Device::Image after);
-    [[nodiscard]] gpu::Device::Pipeline getOutlinePipeline(const graphics::Shader& shader, std::uint32_t bits, const Mesh3D& mesh, int samples);
+    [[nodiscard]] gpu::Device::Pipeline getOutlinePipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, int samples);
     [[nodiscard]] static bool isWeighted(const View& view, const Material3D& material, Queue queue) noexcept;
     [[nodiscard]] bool canWeigh(int samples) const noexcept;
     void prepareTransparency(View& view);
@@ -1235,7 +1238,7 @@ struct Renderer3D::State {
     [[nodiscard]] gpu::Device::DepthStencilAttachment getViewDepth(const View& view, bool first, bool last) const;
     void drawWeighted(const View& view);
     void drawRevealage(const View& view, const Draw& draw, Applied& applied);
-    [[nodiscard]] gpu::Device::Pipeline getRevealPipeline(const graphics::Shader& shader, std::uint32_t bits, const Mesh3D& mesh, const View& view);
+    [[nodiscard]] gpu::Device::Pipeline getRevealPipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, const View& view);
     void layWeighted(const View& view);
     void copyLight(const View& view);
     void prepareShadowSampler();
@@ -1251,7 +1254,7 @@ struct Renderer3D::State {
     void drawView(const View& view);
     [[nodiscard]] VertexInputs getVertexInputs(const graphics::Shader& shader, std::string_view program, const Mesh3D& mesh) const;
     [[nodiscard]] gpu::Device::Pipeline getMeshPipeline(const graphics::Shader& shader, const MeshState& meshState, std::uint64_t bits, const Mesh3D& mesh, const View& view);
-    [[nodiscard]] gpu::Device::Pipeline getSurfacePipeline(const graphics::Shader& shader, std::uint32_t bits, const Mesh3D& mesh, const View* prepass, bool adds);
+    [[nodiscard]] gpu::Device::Pipeline getSurfacePipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, const View* prepass, bool adds);
     [[nodiscard]] gpu::Device::Pipeline getSkyPipeline(int samples, gpu::Device::PixelFormat format);
     [[nodiscard]] bool drawsLight(gpu::Device::PixelFormat format) const noexcept;
     [[nodiscard]] gpu::Device::PixelFormat chooseFormat(const Camera3D& camera) const;
@@ -1470,7 +1473,7 @@ std::uint32_t Renderer3D::State::getPipelineBits(const Mesh3D& mesh, const Mater
     const bool layered = !shaded && lit && coordinates && (options.mapTexture.isValid() || options.flakes > 0.0F);
     const bool maps = !shaded && lit && coordinates && (material.hasSurfaceTextures() || (transmits && (options.baseColorTexture.isValid() || layered)));
     std::uint32_t variant = 0;
-    if (coordinates && (shaded || options.baseColorTexture.isValid() || maps || layered)) {
+    if (coordinates && (shaded || options.baseColorTexture.isValid() || maps || layered || material.hasExtendedAlpha())) {
         variant |= kTextureBit;
     }
 
@@ -1527,7 +1530,7 @@ std::uint32_t Renderer3D::State::getDeformBits(const Mesh3D& mesh) noexcept {
 }
 
 // A surface of the G-buffer takes the normals of its mesh, or the normal of each face, and only a masked standard surface reads the alpha of its texture and of its vertex colors, while a surface shader of its own takes every attribute of its mesh, since its hook may turn its normal by them.
-std::uint32_t Renderer3D::State::getSurfaceBits(const Mesh3D& mesh, const Material3D& material, std::uint32_t pipelineBits) noexcept {
+std::uint64_t Renderer3D::State::getSurfaceBits(const Mesh3D& mesh, const Material3D& material, std::uint32_t pipelineBits) noexcept {
     std::uint32_t variant = mesh.has(MeshData3D::Semantic::Normal) ? kNormalBit : 0U;
     if (material.hasShader()) {
         if ((variant & kNormalBit) != 0 && mesh.has(MeshData3D::Semantic::Tangent)) {
@@ -1538,16 +1541,20 @@ std::uint32_t Renderer3D::State::getSurfaceBits(const Mesh3D& mesh, const Materi
     }
 
     if ((pipelineBits & kMaskBit) != 0) {
-        variant |= kMaskBit | (pipelineBits & (kTextureBit | kColorBit));
+        variant |= kMaskBit | (pipelineBits & (kTextureBit | kColorBit)) | (material.hasExtendedAlpha() ? kExtensionsBit : 0U);
     }
 
     return variant | (pipelineBits & (kLayoutBits | kDeformBits));
 }
 
 // The revealage of a standard surface reads the alpha of its texture and of its vertex colors, and a surface shader of its own takes every attribute of its mesh.
-std::uint32_t Renderer3D::State::getRevealBits(const Mesh3D& mesh, const Material3D& material, std::uint32_t pipelineBits) noexcept {
-    const std::uint32_t variant = pipelineBits & (kTextureBit | kColorBit | kLayoutBits | kDeformBits);
-    if (!material.hasShader() || !mesh.has(MeshData3D::Semantic::Normal)) {
+std::uint64_t Renderer3D::State::getRevealBits(const Mesh3D& mesh, const Material3D& material, std::uint32_t pipelineBits) noexcept {
+    const std::uint64_t variant = pipelineBits & (kTextureBit | kColorBit | kLayoutBits | kDeformBits);
+    if (!material.hasShader()) {
+        return variant | (material.hasExtendedAlpha() ? kExtensionsBit : 0U);
+    }
+
+    if (!mesh.has(MeshData3D::Semantic::Normal)) {
         return variant;
     }
 
@@ -1555,8 +1562,8 @@ std::uint32_t Renderer3D::State::getRevealBits(const Mesh3D& mesh, const Materia
 }
 
 // The caster bits of the shadow planner as the bits of the variants of the surface program.
-std::uint32_t Renderer3D::State::getCasterVariant(std::uint32_t casterBits) noexcept {
-    std::uint32_t variant = 0;
+std::uint64_t Renderer3D::State::getCasterVariant(std::uint32_t casterBits) noexcept {
+    std::uint64_t variant = 0;
     if ((casterBits & ShadowPlanner3D::kTextureBit) != 0) {
         variant |= kTextureBit;
     }
@@ -1567,6 +1574,10 @@ std::uint32_t Renderer3D::State::getCasterVariant(std::uint32_t casterBits) noex
 
     if ((casterBits & ShadowPlanner3D::kMaskBit) != 0) {
         variant |= kMaskBit;
+    }
+
+    if ((casterBits & ShadowPlanner3D::kExtensionsBit) != 0) {
+        variant |= kExtensionsBit;
     }
 
     if ((casterBits & ShadowPlanner3D::kSkinBit) != 0) {
@@ -2033,6 +2044,7 @@ Renderer3D::State::MaterialBlock Renderer3D::State::makeMaterialBlock(const Mate
         .transmission = {options.transmission, options.ior, options.thickness, 1.0F / options.attenuationDistance},
         .attenuation = {attenuation.r, attenuation.g, attenuation.b, static_cast<float>(options.refraction)},
         .volume = {options.dispersion, options.fadeStart, fadeScale, fades ? 1.0F : 0.0F},
+        .projection = {static_cast<float>(options.projection), options.projectionScale, options.projectionSharpness, options.stochasticTiling ? 1.0F : 0.0F},
     };
 
     const std::array<const Material3D::TextureTransform*, 5> transforms = Material3D::getTransforms(options);
@@ -2056,8 +2068,23 @@ Renderer3D::State::TransformRows Renderer3D::State::makeTransformRows(const Mate
 }
 
 // A texture or a map that reads the second texture coordinates needs a mesh that has them, since a mesh without them gives the first ones in their place.
+// The maps of the material read their texture array through a sampler that repeats, and a material without maps reads the white texture array.
+void Renderer3D::State::bindMaps(gpu::Device::Bindings& bindings, const Material3D::Options& options) const {
+    const graphics::Texture& mapTexture = options.mapTexture.isValid() ? options.mapTexture : device.getWhiteTexture(gpu::Device::TextureType::Array);
+    graphics::Texture::Options sampling = mapTexture.getOptions();
+    sampling.setWrap(graphics::Texture::Wrap::Repeat);
+    bindings.textures[kMapTextureSlot] = mapTexture.getResource()->getImage();
+    bindings.samplers[kMapSamplerSlot] = device.getSampler(sampling);
+}
+
 void Renderer3D::State::checkCoordinates(const Mesh3D& mesh, const Material3D& material) {
-    if (material.hasShader() || mesh.has(MeshData3D::Semantic::Uv1) || !Material3D::readsSecondCoordinates(material.getOptions())) {
+    const Material3D::Options& options = material.getOptions();
+    const bool projects = options.projection != Material3D::Projection::Uv || options.stochasticTiling;
+    if (!material.hasShader() && projects && !mesh.has(MeshData3D::Semantic::Uv0)) {
+        throw std::invalid_argument("A material that projects its textures or tiles them at random draws on a mesh with texture coordinates, which the mesh it draws lacks. Give the mesh texture coordinates, or set the projection of the material to \"uv\" and turn off its stochastic tiling.");
+    }
+
+    if (material.hasShader() || mesh.has(MeshData3D::Semantic::Uv1) || !Material3D::readsSecondCoordinates(options)) {
         return;
     }
 
@@ -2084,9 +2111,10 @@ Renderer3D::State::ExtensionsBlock Renderer3D::State::makeExtensionsBlock(const 
         .flakeColor = {flake.r, flake.g, flake.b, 0.0F},
         .subsurface = {subsurface.r, subsurface.g, subsurface.b, options.subsurface},
         .subsurfaceRadius = {radius * radiusScale.r, radius * radiusScale.g, radius * radiusScale.b, options.subsurfaceAnisotropy},
+        .relief = {options.heightScale, options.detailNormalScale, options.lightMapRange, 0.0F},
     };
 
-    const std::array<const Material3D::Map*, 14> maps = Material3D::getMaps(options);
+    const std::array<const Material3D::Map*, 19> maps = Material3D::getMaps(options);
     for (std::size_t index = 0; index < maps.size(); ++index) {
         const Material3D::Map& map = *maps[index];
         TransformRows rows = makeTransformRows(map.transform);
@@ -4294,6 +4322,10 @@ void Renderer3D::State::drawCaster(CasterPass& pass, const Draw& caster) {
         bindTexture(bindings, 0, options.baseColorTexture);
     }
 
+    if ((bits & ShadowPlanner3D::kExtensionsBit) != 0) {
+        bindMaps(bindings, options);
+    }
+
     if (bindings != pass.applied.bindings) {
         gpu.applyBindings(bindings);
         pass.applied.bindings = bindings;
@@ -4467,7 +4499,7 @@ void Renderer3D::State::drawDepthSurface(const View& view, const Draw& draw, std
         return;
     }
 
-    const std::uint32_t bits = getSurfaceBits(mesh, material, getPipelineBits(mesh, material, false, false)) | passBits;
+    const std::uint64_t bits = getSurfaceBits(mesh, material, getPipelineBits(mesh, material, false, false)) | passBits;
     const gpu::Device::Pipeline pipeline = getSurfacePipeline(getSurfaceShader(material), bits, mesh, prepass ? &view : nullptr, adds);
     if (pipeline != applied.pipeline) {
         gpu.applyPipeline(pipeline);
@@ -4483,6 +4515,10 @@ void Renderer3D::State::drawDepthSurface(const View& view, const Draw& draw, std
         bindMaterialTextures(bindings, material);
     } else if ((bits & kTextureBit) != 0) {
         bindTexture(bindings, 0, material.getOptions().baseColorTexture);
+    }
+
+    if ((bits & kExtensionsBit) != 0) {
+        bindMaps(bindings, material.getOptions());
     }
 
     if (bindings != applied.bindings) {
@@ -4626,7 +4662,7 @@ void Renderer3D::State::drawMaskSurface(const View& view, const ViewBlock& block
         return;
     }
 
-    const std::uint32_t bits = getSurfaceBits(mesh, material, getPipelineBits(mesh, material, false, false)) | (view.logarithmicDepth ? kLogDepthBit : 0U);
+    const std::uint64_t bits = getSurfaceBits(mesh, material, getPipelineBits(mesh, material, false, false)) | (view.logarithmicDepth ? kLogDepthBit : 0U);
     const gpu::Device::Pipeline pipeline = getOutlinePipeline(getSurfaceShader(material), bits, mesh, samples);
     if (pipeline != applied.pipeline) {
         gpu.applyPipeline(pipeline);
@@ -4644,6 +4680,10 @@ void Renderer3D::State::drawMaskSurface(const View& view, const ViewBlock& block
         bindMaterialTextures(bindings, material);
     } else if ((bits & kTextureBit) != 0) {
         bindTexture(bindings, 0, material.getOptions().baseColorTexture);
+    }
+
+    if ((bits & kExtensionsBit) != 0) {
+        bindMaps(bindings, material.getOptions());
     }
 
     if (bindings != applied.bindings) {
@@ -4664,7 +4704,7 @@ void Renderer3D::State::drawMaskSurface(const View& view, const ViewBlock& block
 }
 
 // The pipelines of the mask of outlines live with the surface shader, one for each set of surface bits and count of samples, and write the share that the surface covers, the share in sight and its style with depth.
-gpu::Device::Pipeline Renderer3D::State::getOutlinePipeline(const graphics::Shader& shader, std::uint32_t bits, const Mesh3D& mesh, int samples) {
+gpu::Device::Pipeline Renderer3D::State::getOutlinePipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, int samples) {
     const std::uint64_t key = kOutlineKey | bits | (static_cast<std::uint64_t>(samples) << 23U);
     if (const gpu::Device::Pipeline found = shader.findPipeline(key); found.isValid()) {
         return found;
@@ -5315,7 +5355,7 @@ void Renderer3D::State::drawRevealage(const View& view, const Draw& draw, Applie
     }
 
     const std::uint32_t pipelineBits = getPipelineBits(mesh, material, false, false);
-    const std::uint32_t bits = getRevealBits(mesh, material, pipelineBits) | (view.logarithmicDepth ? kLogDepthBit : 0U);
+    const std::uint64_t bits = getRevealBits(mesh, material, pipelineBits) | (view.logarithmicDepth ? kLogDepthBit : 0U);
     const gpu::Device::Pipeline pipeline = getRevealPipeline(getSurfaceShader(material), bits, mesh, view);
     if (pipeline != applied.pipeline) {
         gpu.applyPipeline(pipeline);
@@ -5334,6 +5374,10 @@ void Renderer3D::State::drawRevealage(const View& view, const Draw& draw, Applie
         bindTexture(bindings, 0, options.baseColorTexture);
     }
 
+    if ((bits & kExtensionsBit) != 0) {
+        bindMaps(bindings, options);
+    }
+
     if (bindings != applied.bindings) {
         gpu.applyBindings(bindings);
         applied.bindings = bindings;
@@ -5350,7 +5394,7 @@ void Renderer3D::State::drawRevealage(const View& view, const Draw& draw, Applie
 }
 
 // The pipelines of the revealage live with the surface shader, one for each set of bits and count of samples, and multiply the revealage by 1 minus the alpha they draw, tested against the depth of the view without writing it.
-gpu::Device::Pipeline Renderer3D::State::getRevealPipeline(const graphics::Shader& shader, std::uint32_t bits, const Mesh3D& mesh, const View& view) {
+gpu::Device::Pipeline Renderer3D::State::getRevealPipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, const View& view) {
     const std::uint64_t key = kRevealKey | bits | (static_cast<std::uint64_t>(view.samples) << 21U);
     if (const gpu::Device::Pipeline found = shader.findPipeline(key); found.isValid()) {
         return found;
@@ -5450,7 +5494,8 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Me
     }
 
     checkCoordinates(mesh, material);
-    if ((bits & kLitBit) != 0 && (material.hasShader() || material.hasExtensions())) {
+    const bool extended = material.hasShader() ? (bits & kLitBit) != 0 : material.hasExtensions();
+    if (extended) {
         bits |= kExtensionsBit;
     }
 
@@ -5507,13 +5552,8 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Me
         }
     }
 
-    // The maps of the material read their texture array through a sampler that repeats, and a material without maps reads the white texture array.
     if ((bits & kExtensionsBit) != 0 && !material.hasShader()) {
-        const graphics::Texture& mapTexture = options.mapTexture.isValid() ? options.mapTexture : device.getWhiteTexture(gpu::Device::TextureType::Array);
-        graphics::Texture::Options sampling = mapTexture.getOptions();
-        sampling.setWrap(graphics::Texture::Wrap::Repeat);
-        bindings.textures[kMapTextureSlot] = mapTexture.getResource()->getImage();
-        bindings.samplers[kMapSamplerSlot] = device.getSampler(sampling);
+        bindMaps(bindings, options);
     }
 
     // A view of a group camera reads the shadows block of the view that leads the group. The search for the casters of the percentage-closer filters reads the depths of the atlas one by one through the sampler of single texels, and the variance filters blend the moments through the sampler that blends texels.
@@ -5678,7 +5718,7 @@ gpu::Device::Pipeline Renderer3D::State::getMeshPipeline(const graphics::Shader&
 }
 
 // The pipelines of the G-buffer live with the surface shader, one for each set of surface bits, and draw the folded normal and the roughness with depth, one sample each, and the motion into a second image where the bits ask for it. Those of the depth prepass of a view draw depth alone into the samples and the format of the view, one for each set of surface bits, samples and format.
-gpu::Device::Pipeline Renderer3D::State::getSurfacePipeline(const graphics::Shader& shader, std::uint32_t bits, const Mesh3D& mesh, const View* prepass, bool adds) {
+gpu::Device::Pipeline Renderer3D::State::getSurfacePipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, const View* prepass, bool adds) {
     const std::uint64_t key = prepass != nullptr ? kPrepassKey | bits | (static_cast<std::uint64_t>(prepass->samples) << 23U) | (static_cast<std::uint64_t>(prepass->format) << 32U) | (adds ? kAddsKey : 0U) : kSurfaceKey | bits;
     if (const gpu::Device::Pipeline found = shader.findPipeline(key); found.isValid()) {
         return found;

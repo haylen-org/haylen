@@ -53,6 +53,13 @@ class Material3D final {
         Planar,
     };
 
+    // How the textures of the standard surface read the surface: along the texture coordinates of the mesh, or projected on the three planes that face the axes of the world or of the mesh, blended by how squarely the surface faces each plane, so a texture covers terrain, cliffs and walls without the stretch of their texture coordinates, fixed in the world or moving with the mesh.
+    enum class Projection : std::uint8_t {
+        Uv,
+        World,
+        Object,
+    };
+
     // How a texture reads the texture coordinates of the mesh: the set it reads, 0 for the first and 1 for the second, and the offset, the turn in radians and the scale of those coordinates, which the texture transform of glTF gives as the scale, then the turn, then the offset. A set of coordinates that the mesh lacks fails its draw, since a mesh without second coordinates gives the first ones in their place.
     struct TextureTransform {
         int texCoord = 0;
@@ -93,6 +100,13 @@ class Material3D final {
         TextureTransform normalTransform{};
         TextureTransform occlusionTransform{};
         TextureTransform emissiveTransform{};
+
+        // The projection of the five textures, with the repeats of a texture in each meter of the projection and the sharpness of the blend between its planes, from 1 for a soft blend upward, whose coordinates the transform of each texture turns as it turns texture coordinates. Stochastic tiling reads each texture three times, shifted at random over a grid of triangles, so a texture that repeats over a large surface shows no grid. A projection and stochastic tiling draw on a mesh with texture coordinates, through the variants of the feature `materialExtensions`.
+        Projection projection = Projection::Uv;
+        float projectionScale = 1.0F;
+        float projectionSharpness = 4.0F;
+        bool stochasticTiling = false;
+
         AlphaMode alphaMode = AlphaMode::Opaque;
         float alphaCutoff = 0.5F;
         DepthWrite depthWrite = DepthWrite::Auto;
@@ -141,7 +155,14 @@ class Material3D final {
         math::Color subsurfaceRadiusScale{1.0F, 0.5F, 0.25F, 1.0F};
         float subsurfaceAnisotropy = 0.0F;
 
-        // The maps of the material, each a layer of one texture array of the color space `Linear`, so a material binds all of them through one texture. Each map scales its value by the channel that glTF names: the red of the clear coat, the green of its roughness and the colors of its normal map, the colors of the sheen color and the alpha of the sheen roughness, the alpha of the specular strength and the colors of the specular color, the red of the thin film and the green of its thickness, which picks it from the minimum to the maximum, the red and green of the direction of the anisotropy from -1 to 1 with its strength in the blue, and the alpha of the diffuse transmission with the colors of its color, and the red of the subsurface with the colors of its color. The maps of colors hold sRGB values, which the surface decodes, so every map of the array keeps its values as they are.
+        // The relief and the details of the surface, which its maps hold. The height map raises the surface by its red, white the highest, through parallax occlusion, down to the height scale in units of the texture coordinates where the map is black, so the textures and maps that read its set of texture coordinates show the bumps and hollows of the relief while the shape, the depth and the shadows stay those of the mesh. The detail color map brightens or darkens the base color around a middle gray, sRGB, and the detail normal map lays its normals, tilted by the detail normal scale, over the normals of the surface, each repeating at a scale of its own through its transform, as the pores of skin and the grain of wood do.
+        float heightScale = 0.05F;
+        float detailNormalScale = 1.0F;
+
+        // The light map, which holds the light from every side that reaches a lit surface, baked ahead as RGBM: its color times its alpha times the light map range, linear, which takes the place of the light of the ambient and hemisphere lights, usually along the second texture coordinates of the mesh, as a scene of baked light reads it.
+        float lightMapRange = 8.0F;
+
+        // The maps of the material, each a layer of one texture array of the color space `Linear`, so a material binds all of them through one texture. Each map scales its value by the channel that glTF names: the red of the clear coat, the green of its roughness and the colors of its normal map, the colors of the sheen color and the alpha of the sheen roughness, the alpha of the specular strength and the colors of the specular color, the red of the thin film and the green of its thickness, which picks it from the minimum to the maximum, the red and green of the direction of the anisotropy from -1 to 1 with its strength in the blue, and the alpha of the diffuse transmission with the colors of its color, the red of the subsurface with the colors of its color, the red of the alpha map, which scales the alpha, the red of the height map, the colors of the detail color and normal maps and the colors and alpha of the light map. The maps of colors hold sRGB values, which the surface decodes, so every map of the array keeps its values as they are.
         graphics::Texture mapTexture{};
         Map clearcoatMap{};
         Map clearcoatRoughnessMap{};
@@ -157,6 +178,11 @@ class Material3D final {
         Map diffuseTransmissionColorMap{};
         Map subsurfaceMap{};
         Map subsurfaceColorMap{};
+        Map alphaMap{};
+        Map heightMap{};
+        Map detailColorMap{};
+        Map detailNormalMap{};
+        Map lightMap{};
 
         // Whether the back faces draw too, which a surface seen from both sides, such as a leaf, needs. A blended surface of a view that sorts its blended surfaces draws its back faces before its front faces, so its far side shows through its near side.
         bool doubleSided = false;
@@ -201,11 +227,14 @@ class Material3D final {
     // Whether the material has a texture besides its base color texture, which a lit surface reads.
     [[nodiscard]] bool hasSurfaceTextures() const noexcept;
 
-    // Whether the material has a layer that changes how its surface reflects, a map texture, flakes or subsurface scattering, so a lit surface of the standard surface draws through the variants of the extensions.
+    // Whether the material has a layer that changes how its surface reflects, a map texture, flakes, subsurface scattering, a projection or stochastic tiling, so its standard surface draws through the variants of the extensions.
     [[nodiscard]] bool hasExtensions() const noexcept;
 
-    // The maps of the material in the order of the rows that the standard surface reads them in: the clear coat, its roughness and its normal, the sheen color and roughness, the specular strength and color, the thin film and its thickness, the anisotropy, and the diffuse transmission and its color, and the subsurface and its color.
-    [[nodiscard]] static std::array<const Map*, 14> getMaps(const Options& options) noexcept;
+    // Whether the alpha of the standard surface comes through the variants of the extensions, from a map texture, a projection or stochastic tiling, so the passes that read only its alpha, its shadows, its depth and its outlines, read it through them too.
+    [[nodiscard]] bool hasExtendedAlpha() const noexcept;
+
+    // The maps of the material in the order of the rows that the standard surface reads them in: the clear coat, its roughness and its normal, the sheen color and roughness, the specular strength and color, the thin film and its thickness, the anisotropy, the diffuse transmission and its color, the subsurface and its color, the alpha, the height, the detail color and normal, and the light map.
+    [[nodiscard]] static std::array<const Map*, 19> getMaps(const Options& options) noexcept;
 
     // The transforms of the textures of the material in the order of the rows that the standard surface reads them in: the base color, the metallic and roughness, the normal, the occlusion and the emissive texture.
     [[nodiscard]] static std::array<const TextureTransform*, 5> getTransforms(const Options& options) noexcept;
@@ -272,6 +301,10 @@ template <> struct EnumNames<haylen::graphics3d::Material3D::Model> : EnumTable<
 
 template <> struct EnumNames<haylen::graphics3d::Material3D::AlphaMode> : EnumTable<haylen::graphics3d::Material3D::AlphaMode> {
     static constexpr std::array<Entry, 4> kNames{{{"opaque", Value::Opaque}, {"mask", Value::Mask}, {"hashed", Value::Hashed}, {"blend", Value::Blend}}};
+};
+
+template <> struct EnumNames<haylen::graphics3d::Material3D::Projection> : EnumTable<haylen::graphics3d::Material3D::Projection> {
+    static constexpr std::array<Entry, 3> kNames{{{"uv", Value::Uv}, {"world", Value::World}, {"object", Value::Object}}};
 };
 
 template <> struct EnumNames<haylen::graphics3d::Material3D::Refraction> : EnumTable<haylen::graphics3d::Material3D::Refraction> {

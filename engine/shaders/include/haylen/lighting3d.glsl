@@ -927,7 +927,7 @@ vec3 haylen_sky_color(int index, vec3 facing) {
 }
 
 // The light of the surface: the direct light of each light without a position and of each light of the cluster of the pixel, which the shadows of a light that casts them hold back, and the light of the ambient and hemisphere lights, which act as a sky of their colors around the surface, whose diffuse light the occlusion darkens, since it comes from every side, and whose reflection it darkens by the narrower share that a surface reflects the sky from. A hemisphere light reflects the color of the side of its sky that the reflection of the view points to, turned toward the normal as the roughness spreads the reflection. With the layers, the sky also lights the diffuse light that passes from behind, the sheen and the clear coat, whose reflection takes the sky alone, and a stretched highlight reflects the sky along the normal that its stretch bends.
-vec3 haylen_light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base, float metallic, float roughness, float occlusion, float transmission, float ior, HaylenLayers layers) {
+vec3 haylen_light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base, float metallic, float roughness, float occlusion, float transmission, float ior, HaylenLayers layers, vec4 baked_light) {
     HaylenLobes lobes = haylen_make_lobes(n, v, base, metallic, roughness, transmission, ior, layers);
     float n_dot_v = max(dot(n, v), 0.0001);
     vec3 facing = n;
@@ -1017,7 +1017,8 @@ vec3 haylen_light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base
 #ifdef HAYLEN_OCCLUSION
     occlusion *= mix(1.0, haylen_screen_shares.r, haylen_screen_light.x);
 #endif
-    // A sky that gives a surface facing it the illuminance E has the radiance E / pi in every direction.
+    // A sky that gives a surface facing it the illuminance E has the radiance E / pi in every direction. The light that a light map baked takes the place of the light of the sky by its share.
+    ambient = mix(ambient, baked_light.rgb, baked_light.a);
     vec3 diffuse_light = ambient * occlusion;
     vec3 mirrored = sky / kHaylenPi * haylen_occlude_reflection(n_dot_v, roughness, occlusion);
 

@@ -61,11 +61,16 @@ bool Material3D::hasSurfaceTextures() const noexcept {
 bool Material3D::hasExtensions() const noexcept {
     const Options& options = state->options;
     const bool reflects = options.specular != 1.0F || options.specularColor != math::Color::white() || options.clearcoat > 0.0F || options.sheenColor != math::Color::black() || options.iridescence > 0.0F || options.anisotropy > 0.0F;
-    return reflects || options.diffuseTransmission > 0.0F || options.flakes > 0.0F || options.subsurface > 0.0F || options.mapTexture.isValid();
+    return reflects || options.diffuseTransmission > 0.0F || options.flakes > 0.0F || options.subsurface > 0.0F || hasExtendedAlpha();
 }
 
-std::array<const Material3D::Map*, 14> Material3D::getMaps(const Options& options) noexcept {
-    return {&options.clearcoatMap, &options.clearcoatRoughnessMap, &options.clearcoatNormalMap, &options.sheenColorMap, &options.sheenRoughnessMap, &options.specularMap, &options.specularColorMap, &options.iridescenceMap, &options.iridescenceThicknessMap, &options.anisotropyMap, &options.diffuseTransmissionMap, &options.diffuseTransmissionColorMap, &options.subsurfaceMap, &options.subsurfaceColorMap};
+bool Material3D::hasExtendedAlpha() const noexcept {
+    const Options& options = state->options;
+    return options.mapTexture.isValid() || options.projection != Projection::Uv || options.stochasticTiling;
+}
+
+std::array<const Material3D::Map*, 19> Material3D::getMaps(const Options& options) noexcept {
+    return {&options.clearcoatMap, &options.clearcoatRoughnessMap, &options.clearcoatNormalMap, &options.sheenColorMap, &options.sheenRoughnessMap, &options.specularMap, &options.specularColorMap, &options.iridescenceMap, &options.iridescenceThicknessMap, &options.anisotropyMap, &options.diffuseTransmissionMap, &options.diffuseTransmissionColorMap, &options.subsurfaceMap, &options.subsurfaceColorMap, &options.alphaMap, &options.heightMap, &options.detailColorMap, &options.detailNormalMap, &options.lightMap};
 }
 
 std::array<const Material3D::TextureTransform*, 5> Material3D::getTransforms(const Options& options) noexcept {
@@ -321,6 +326,31 @@ void Material3D::checkExtensions(const Options& options) {
 
     if (!(std::isfinite(options.flakeDensity) && options.flakeDensity > 0.0F)) {
         throw std::invalid_argument("The flake density of a material must be a finite number of cells above 0 for each unit of its texture coordinates.");
+    }
+
+    if (!(std::isfinite(options.projectionScale) && options.projectionScale > 0.0F)) {
+        throw std::invalid_argument("The projection scale of a material must be a finite number of repeats above 0 for each meter.");
+    }
+
+    if (!(std::isfinite(options.projectionSharpness) && options.projectionSharpness >= 1.0F)) {
+        throw std::invalid_argument("The projection sharpness of a material must be a finite number of 1 or more.");
+    }
+
+    if (!(std::isfinite(options.heightScale) && options.heightScale >= 0.0F)) {
+        throw std::invalid_argument("The height scale of a material must be a finite number of 0 or more, in units of its texture coordinates.");
+    }
+
+    if (!std::isfinite(options.detailNormalScale)) {
+        throw std::invalid_argument("The detail normal scale of a material must be a finite number.");
+    }
+
+    if (!(std::isfinite(options.lightMapRange) && options.lightMapRange > 0.0F)) {
+        throw std::invalid_argument("The light map range of a material must be a finite number above 0.");
+    }
+
+    const bool reads = options.projection != Projection::Uv || options.stochasticTiling;
+    if (reads && options.shader.isValid()) {
+        throw std::invalid_argument("Only the standard surface projects its textures and tiles them at random, so a material with a shader of its own reads its textures in its shader. Set its projection to \"uv\" and turn off its stochastic tiling, or leave out its shader.");
     }
 
     if (!(std::isfinite(options.subsurfaceRadius) && options.subsurfaceRadius > 0.0F)) {

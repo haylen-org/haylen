@@ -407,7 +407,7 @@ A lit material takes layers over the metallic and roughness model, the extension
 | Subsurface | `subsurface`, `subsurfaceColor`, `subsurfaceRadius`, `subsurfaceRadiusScale`, `subsurfaceAnisotropy` | The light that enters a surface, wanders under it and leaves elsewhere, which softens the edge between light and shadow by the curve of the surface and lets the light of a lamp behind a thin part show through, as skin, wax, marble, jade, milk and leaves show. |
 | Dispersion | `dispersion` | The spread of the index of refraction of a transmissive volume over the colors, so the view behind the edges of a gem or a prism splits into a rainbow. |
 
-The maps of the material lie in one texture array of the material, its `mapTexture`, one layer each, so a material with every map binds one texture and the lit surface stays within the 16 textures that WebGL2 gives a fragment stage. [`graphics3d.newMapTexture`](../lua-api/graphics3d.md#graphics3dnewmaptextureimages) makes that array from images of any sizes, which it stretches to the largest one. Each map is a table that names its layer, the fields of a texture transform and its wraps, and scales its value by the channel that glTF names: the red of `clearcoatMap`, the green of `clearcoatRoughnessMap`, the colors of `clearcoatNormalMap`, the colors of `sheenColorMap` and the alpha of `sheenRoughnessMap`, the alpha of `specularMap` and the colors of `specularColorMap`, the red of `iridescenceMap` and the green of `iridescenceThicknessMap`, which picks the thickness from the minimum to the maximum, the red and green of the direction of `anisotropyMap` with the strength in its blue, the alpha of `diffuseTransmissionMap` with the colors of `diffuseTransmissionColorMap`, and the red of `subsurfaceMap` with the colors of `subsurfaceColorMap`. A map reads the texture coordinates as a texture of the material does.
+The maps of the material lie in one texture array of the material, its `mapTexture`, one layer each, so a material with every map binds one texture and the lit surface stays within the 16 textures that WebGL2 gives a fragment stage. [`graphics3d.newMapTexture`](../lua-api/graphics3d.md#graphics3dnewmaptextureimages) makes that array from images of any sizes, which it stretches to the largest one. Each map is a table that names its layer, the fields of a texture transform and its wraps, and scales its value by the channel that glTF names: the red of `clearcoatMap`, the green of `clearcoatRoughnessMap`, the colors of `clearcoatNormalMap`, the colors of `sheenColorMap` and the alpha of `sheenRoughnessMap`, the alpha of `specularMap` and the colors of `specularColorMap`, the red of `iridescenceMap` and the green of `iridescenceThicknessMap`, which picks the thickness from the minimum to the maximum, the red and green of the direction of `anisotropyMap` with the strength in its blue, the alpha of `diffuseTransmissionMap` with the colors of `diffuseTransmissionColorMap`, the red of `subsurfaceMap` with the colors of `subsurfaceColorMap`, and the maps of [relief, details and baked light](#relief-details-and-baked-light). A map reads the texture coordinates as a texture of the material does.
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
@@ -422,7 +422,52 @@ local skin = graphics3d.newMaterial({baseColor = {r = 0.85, g = 0.62, b = 0.52, 
 
 The subsurface takes its share of the diffuse part of the surface, and the light under it takes the base color times `subsurfaceColor`. Three effects come from it. The light wraps past the edge between light and shadow by as much as the radius spans of the curve of the surface, so a nose or a finger shows a soft red edge while a flat wall shows plain diffuse light. The radius of each color is `subsurfaceRadius` in meters times its channel of `subsurfaceRadiusScale`, which is linear and starts at red 1, green 0.5 and blue 0.25, so red light wanders farthest, as it does under skin. The light of a lamp behind the surface passes through it toward the eye and fades over the radius of each color across the distance it crosses, and `subsurfaceAnisotropy`, from -1 to 1 without either end, turns it toward the eye for light that goes on, as a leaf does in the sun, or away for light that turns back. That distance is the `thickness` of the material, scaled by the instance, or the distance through the casters in front of the point that the shadows of a light that casts them measure, whichever is larger, so an ear glows red in front of a lamp while the light of a lamp behind a head stops in the head. The light of a lamp without shadows behind a surface crosses only the thickness of its material, and the light of a rectangle light scatters under the surface without wrapping past the edge or passing through.
 
-The layers draw through variants of their own, which only the materials that hold a layer, a map texture, flakes or subsurface scattering pay for and which the feature `materialExtensions` of `graphics3d.features` keeps, so an app without layered materials carries none of them. The dispersion takes no variant of its own and reads in the variants of transmission. The [surface shaders guide](surfaces.md) shows how a surface shader gives the same layers.
+The layers draw through variants of their own, which only the materials that hold a layer, a map texture, flakes, subsurface scattering, a projection or stochastic tiling pay for and which the feature `materialExtensions` of `graphics3d.features` keeps, so an app without layered materials carries none of them. Those variants also draw the shadows, the depth, the outlines and the unlit surfaces of such a material, so an alpha map, a projection or a relief cuts its shadows and its depth where it cuts its color. The dispersion takes no variant of its own and reads in the variants of transmission. The [surface shaders guide](surfaces.md) shows how a surface shader gives the same layers.
+
+### Textures along the world
+
+A texture that repeats along the texture coordinates of a mesh stretches where those coordinates stretch, as on the steep side of a terrain or a rock, and shows its grid where it repeats over a large floor. Two options of a material read its five textures, the base color, the metallic and roughness, the normal, the occlusion and the emissive texture, another way:
+
+- The `projection` `'world'` projects each texture on the three planes that face the axes of the world, `projectionScale` times in each meter, and blends the three by how squarely the surface faces each plane, so a cliff, a cave and a wall show texels of one size without texture coordinates that fit them. The blend narrows as `projectionSharpness` grows from 1. The projection `'object'` does the same along the axes of the mesh, so the texture moves and turns with the instance, as on a crate that falls. The default `'uv'` reads the texture coordinates of the mesh.
+- The option `stochasticTiling` reads each texture three times, shifted at random over a grid of triangles about one repeat wide, and blends the three toward the nearest corner, so a texture that repeats a hundred times over a field shows no grid. Every read takes the mip level of the plain coordinates, so the shifts never blur or sharpen the texture.
+
+Both work together, and the transform of each texture turns, scales and offsets the coordinates of each plane as it turns texture coordinates. A normal texture tilts the normal of each plane in the frame of that plane on the surface, so the bumps of every plane keep their direction. Both draw on a mesh with texture coordinates, which a mesh of a model or of `graphics3d.newBox` has, and a mesh without them fails at its first draw with a sentence that says so. A projection reads three times and stochastic tiling three times again, nine reads for both, so they cost more than the plain coordinates on a modest GPU and belong on the surfaces that show the difference.
+
+```lua
+local rock = graphics3d.newMaterial({
+    baseColorTexture = rockColor,
+    normalTexture = rockNormal,
+    projection = 'world',
+    projectionScale = 0.5,
+    projectionSharpness = 6,
+    stochasticTiling = true,
+})
+```
+
+### Relief, details and baked light
+
+Five maps of the map texture of a material change its surface without more geometry, each with a property that scales it:
+
+| Map | Property | What it does |
+| --- | --- | --- |
+| `alphaMap` | None | Scales the alpha of the surface by its red, so the alpha of a leaf or a fence cuts its shape apart from the colors of the base color texture. |
+| `heightMap` | `heightScale` | Raises the surface by its red, white the highest, down to `heightScale` in units of the texture coordinates where the map is black, through parallax occlusion: each pixel steps along the view under the surface until it meets the height of the map, and every texture and map that reads the same texture coordinates shows that point, so the bricks of a wall and the stones of a path stand out and hide one another at grazing angles while the shape, the depth and the shadows stay those of the mesh. Grazing views take more steps, up to 32. |
+| `detailColorMap` | None | Brightens or darkens the base color by its colors around a middle gray of 0.5 in sRGB, which leaves the base as it is, usually repeated many times through its transform, as the fibers of cloth and the grain of wood show close up. |
+| `detailNormalMap` | `detailNormalScale` | Lays its normals, with their tilt scaled, over the normals of the surface, so the pores of skin follow the shape that the normal texture gives the face. |
+| `lightMap` | `lightMapRange` | Holds the light that reaches the surface from every side, baked ahead as RGBM: its color times its alpha times `lightMapRange`, in linear light, which takes the place of the light of the ambient and hemisphere lights, darkened by the occlusion as that light is. The reflection of the sky and the direct light of the other lights stay as they are. A light map usually reads the second texture coordinates of the mesh, which a baked scene gives every surface. |
+
+```lua
+local wall = graphics3d.newMaterial({
+    baseColorTexture = bricks,
+    mapTexture = graphics3d.newMapTexture({brickHeights, plasterGrain, bakedLight}),
+    heightMap = {layer = 1},
+    heightScale = 0.04,
+    detailNormalMap = {layer = 2, scale = m.vec2(12, 12)},
+    lightMap = {layer = 3, texCoord = 1},
+})
+```
+
+A mesh can also move its vertices by a height image ahead of time with [`data:displace`](../lua-api/graphics3d.md#datadisplaceimage-options), which changes its shape, its silhouette and its shadows, as the [meshes guide](meshes.md#displacement) explains.
 
 ## Light and color
 

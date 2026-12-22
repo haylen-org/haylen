@@ -90,6 +90,9 @@ TEST_F(RenderWorld3DTest, MaterialsTakeTheirLayersAndTheMapsOfTheirLayersAsPrope
 
     EXPECT_EQ(lua("local grass = graphics3d.newMaterial({alphaMode = 'hashed', fadeStart = 30, fadeEnd = 40}) grass.fadeStart = 50 return grass.fadeStart .. ' ' .. grass.fadeEnd"), "50.0 40.0");
     EXPECT_NE(lua("graphics3d.newMaterial({fadeStart = 1, fadeEnd = 2})").find("A material that fades with the distance takes the alpha mode \"hashed\" or \"blend\""), std::string::npos);
+
+    EXPECT_EQ(lua("local rock = graphics3d.newMaterial({projection = 'world', projectionScale = 0.5, stochasticTiling = true, mapTexture = layers, heightMap = {layer = 1}, heightScale = 0.04, lightMap = {layer = 2, texCoord = 1}}) rock.projection = 'object' return rock.projection .. ' ' .. f(rock.projectionScale, rock.heightScale) .. ' ' .. tostring(rock.stochasticTiling) .. ' ' .. rock.heightMap.layer .. ' ' .. rock.lightMap.texCoord"), "object 0.50 0.04 true 1 1");
+    EXPECT_NE(lua("graphics3d.newMaterial({projectionSharpness = 0})").find("The projection sharpness of a material must be a finite number of 1 or more."), std::string::npos);
 }
 
 TEST_F(RenderWorld3DTest, LightsReadAndWriteTheirWorld) {
