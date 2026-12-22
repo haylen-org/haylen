@@ -52,6 +52,18 @@ Columns with a `width` keep it, and the others share the rest of the grid, each 
 
 The person changes the columns with the pointer. A drag of the end of a title resizes its column, and a drag of a title moves its column among the other columns of its group, the pinned columns or the others. The grid shows each change at once and reports it, `resizeColumn` with the new `width` and `moveColumn` with the new place of the column as `index`, from one. The property `columns` of the node holds the columns as the person left them, so an app that keeps the layout of its grid between runs saves `gui:get(id).columns` and gives it back. A column with `resizable = false` or `movable = false` keeps its width or its place.
 
+```lua
+local ui = require('haylen.ui')
+
+ui.mount(ui.dataGrid{id = 'scores', height = 400, columns = {
+    {key = 'name', text = 'Name', width = 200, pin = 'start'},
+    {key = 'score', text = 'Score', minWidth = 120},
+    {key = 'time', text = 'Time', minWidth = 120},
+}, onResizeColumn = function(event)
+    print(event.column, event.width)
+end})
+```
+
 ### Cells and editing
 
 A column shows the value of its field as text, unless its `type` says otherwise. A `'number'` column shows numbers at the end of its cells, a `'check'` column shows a check mark for a boolean, and a `'choice'` column shows one of its `options`. A column with `editable = true` lets the person change its cells in place:
@@ -91,6 +103,17 @@ gui:collection('tasks'):setItems(tasks)
 ### Selection
 
 A grid selects whole rows, as a collection does, unless its `selectionUnit` is `'cell'`. A grid of cells selects one cell of a row: a press selects its cell, `select` reports the key of its column as `column` next to the item, and the property `selectedColumn` holds it. Up and down move the focus between the rows, and left and right move it along the cells of the focused row in the order the columns show, scrolling the columns that are not pinned so the focused cell shows whole. In a grid of rows, left and right scroll its columns sideways instead.
+
+```lua
+local ui = require('haylen.ui')
+
+ui.mount(ui.dataGrid{id = 'stock', height = 400, selection = 'single', selectionUnit = 'cell', columns = {
+    {key = 'item', text = 'Item'},
+    {key = 'count', text = 'Count'},
+}, onSelect = function(event)
+    print(event.item, event.column)
+end})
+```
 
 ## Tree tables
 

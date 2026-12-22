@@ -3818,6 +3818,14 @@ The UI moves the focus with these actions of [`haylen.input`](input.md#action-ma
 | `uiPagePrevious`, `uiPageNext` | `key:pageUp` and `button:leftShoulder`, `key:pageDown` and `button:rightShoulder` | Scrolls the innermost collection around the focus by one view, and moves the focus to the first item of the new view. |
 | `uiFirst`, `uiLast` | `key:home`, `key:end` | Moves the focus to the first or the last item of the innermost collection around the focus. |
 
+```lua
+local input = require('haylen.input')
+
+-- The shoulder buttons also accept and go back, while every other action keeps its built-in bindings.
+input.defineAction({name = 'uiAccept', type = 'button', bindings = {'key:enter', 'key:space', 'button:south', 'button:rightShoulder'}})
+input.defineAction({name = 'uiCancel', type = 'button', bindings = {'key:escape', 'button:east', 'button:leftShoulder'}})
+```
+
 #### How the focus moves
 
 - A direction moves the focus to the nearest control in that direction, and prefers controls in line with the focused one. A node that names a neighbor with `focusLeft`, `focusRight`, `focusUp` or `focusDown` sends it there instead.
@@ -3835,9 +3843,44 @@ The UI moves the focus with these actions of [`haylen.input`](input.md#action-ma
 - The first press of a direction while the focus ring is hidden only shows where the focus is. The first accept shows the ring and presses the control.
 - A [`playArea`](#uiplayareaproperties) takes the focus like a control: from a click, a touch, Tab, `uiFocus`, a move or the `focus` command. While it has the focus, the directions, accept and menu belong to the game, so they never move the focus or press a control. Cancel, Tab and `uiFocus` stay with the UI.
 
+```lua
+local ui = require('haylen.ui')
+
+ui.mount(ui.column{gap = 16,
+    -- The arrows walk the row of cards and wrap from the last one to the first.
+    ui.row{id = 'cards', focusWrap = 'horizontal',
+        ui.button{id = 'sword', text = 'Sword', autofocus = true, focusDown = 'buy'},
+        ui.button{id = 'shield', text = 'Shield', focusDown = 'buy'},
+        ui.button{id = 'bow', text = 'Bow', focusDown = 'buy'},
+    },
+    -- The focus stays inside the panel once it is there, and the action "uiCancel" reaches its "cancel" handler.
+    ui.panel{focusScope = true, onCancel = function(event)
+        event.gui:command('sword', 'focus')
+    end,
+        ui.button{id = 'buy', text = 'Buy'},
+        ui.button{id = 'sell', text = 'Sell'},
+    },
+})
+```
+
 #### The focus ring
 
 The ring shows around the focus once the player navigates, and a click or a touch hides it. On a device without a pointer, such as an Apple TV or an Android TV, it shows from the start. The theme colors it with `focus` and sizes it with the metrics `focusWidth` and `focusGap`. It follows the corners of the control. The theme surface `focusRing` replaces the line with an image, such as brackets at the corners or a glow. The property `focusRing = false` leaves it out of a node that draws the focus itself.
+
+```lua
+local math2d = require('haylen.math')
+local ui = require('haylen.ui')
+
+-- The button grows while it has the focus instead of showing the ring.
+local shop = ui.mount(ui.button{id = 'offer', text = 'Lantern, 20 coins', focusRing = false,
+    onFocus = function(event)
+        event.gui:transform('offer').scale = math2d.vec2(1.05, 1.05)
+    end,
+    onBlur = function(event)
+        event.gui:transform('offer').scale = math2d.vec2(1, 1)
+    end,
+})
+```
 
 #### Presses the UI keeps
 
@@ -4229,6 +4272,27 @@ A template is a node tree with two keys that only templates take:
 
 Templates do not hold a `scroll` or another `collection`, whose offsets and nested items a cell cannot reuse. The cells of a collection never count against the node limit of their GUI.
 
+```lua
+local ui = require('haylen.ui')
+
+-- Headers of one type stay pinned over the rows of the other type until the next header pushes them out.
+local gui = ui.mount(ui.collection{id = 'shop', height = 600, types = {
+    header = {template = ui.sectionTitle{part = 'title', bind = {text = 'title'}}, sticky = true, estimatedSize = 48},
+    item = {template = ui.row{gap = 16,
+        ui.label{part = 'name', bind = {text = 'name'}, grow = 1},
+        ui.label{part = 'price', bind = {text = 'price'}},
+    }},
+}})
+
+gui:collection('shop'):setItems({
+    {id = 'tools', type = 'header', title = 'Tools'},
+    {id = 'axe', type = 'item', name = 'Axe', price = 12},
+    {id = 'rope', type = 'item', name = 'Rope', price = 3},
+    {id = 'food', type = 'header', title = 'Food'},
+    {id = 'bread', type = 'item', name = 'Bread', price = 2},
+})
+```
+
 #### Bindings
 
 Bindings write back. When the player changes a bound property, such as the `checked` of a toggle bound to `on`, the collection stores the new value in that field of the item. It does so before the handlers of the event run. So the handlers read the item already changed, and the next bind of the item shows it.
@@ -4236,6 +4300,23 @@ Bindings write back. When the player changes a bound property, such as the `chec
 Before a cell shows another item, every part takes the values of its template again. Properties that a binder or `cell:set` changed go back to their template values. A part that the player changed, or whose changed property the template leaves out, is built again from the template. Controls keep the state the UI keeps for them, such as the knob of a toggle, by the item they show, never by the cell. So no state passes from one item to the next.
 
 A binder, which [`collection:setBinder`](#collectionsetbindertype-binder) registers, fills in what a binding cannot express. Binders and page loaders run before the GUIs draw, once per frame. Lua code may change the properties of nodes while a binder or a page loader runs, but not the items of the collection or the nodes of its GUI.
+
+```lua
+local ui = require('haylen.ui')
+
+local alarms = {{id = 'dawn', time = '06:00', on = true}, {id = 'noon', time = '12:00', on = false}}
+local gui = ui.mount(ui.collection{id = 'alarms', height = 400, types = {
+    alarm = {template = ui.row{gap = 16,
+        ui.label{part = 'time', bind = {text = 'time'}, grow = 1},
+        ui.toggle{part = 'switch', bind = {checked = 'on'}},
+    }},
+}, onChange = function(event)
+    -- The toggle already wrote its value into the field "on" of the item.
+    print(event.cell.item, alarms[event.cell.index].on)
+end})
+
+gui:collection('alarms'):setItems(alarms)
+```
 
 #### Reordering
 
@@ -4786,6 +4867,17 @@ A value of the wrong type raises an error that names the key and the kind, such 
 - `must be a non-negative number or "auto".` and `must be one, two or four non-negative numbers, or an object of sides such as "top" and "start".`
 - `must be text, a number or a translation such as "{key = 'menu.play'}".`
 
+```lua
+local ui = require('haylen.ui')
+
+ui.mount(ui.column{
+    padding = {top = 24, start = 32},
+    ui.label{text = {key = 'menu.coins', args = {n = 3}}, color = 'textMuted'},
+    ui.panel{width = 'auto', height = 120, style = {background = '#FF2E7D32'}},
+    ui.icon{image = 'ui/wood.png'},
+})
+```
+
 #### Items
 
 Kinds that offer choices take an `items` list: `tabs`, `accordion`, `menuButton`, `radioGroup`, `combo`, `segmentedControl`, `stepper`, `list`, `tree` and `contextMenu`. Every item is a table with a unique `id`. The section of each kind says which keys it uses.
@@ -5026,6 +5118,15 @@ Every function that changes a stack or a presentation takes a transition table a
 | `ease` | easing | `'cubicOut'` | The [easing](tween.md#easing) of the motion. |
 
 While the system asks for reduced motion, a slide and a rise cross fade instead. The screen that comes moves only once its GUI laid out with every picture it shows, waiting at most half a second, as the [navigation guide](../ui/navigation.md#what-a-stack-does) explains. A transition with another key raises `Unknown option "<key>".`, and a duration that is negative or not finite raises `The "duration" of a navigation transition is a finite number of seconds, 0 or more.`.
+
+```lua
+local ui = require('haylen.ui')
+
+local frame = ui.mount(ui.column{id = 'middle', grow = 1})
+local stack = ui.newNavigationStack{gui = frame, id = 'middle', root = Home()}
+stack:push(Detail(), {effect = 'fade', duration = 0.2})
+stack:pop({effect = 'slide', duration = 0.4, ease = 'quadOut'})
+```
 
 #### ui.newNavigationStack(options)
 
@@ -5367,6 +5468,16 @@ end
 A `UiCollection`, named `haylen.UiCollection` in messages, gives a [`collection`](#uicollectionproperties) its items, and scrolls, focuses and reads it. The method [`gui:collection(id)`](#guicollectionid) returns it. Indices count from 1, as Lua lists do. A target is the id of an item or its index.
 
 Every member raises `The GUI is not mounted.` after `unmount`. Every member raises `This "haylen.UiCollection" was already released.` once `replaceChildren` removed the node. Reading a member it does not have raises `The type "haylen.UiCollection" has no member "<name>".`. Writing a read-only property raises `The type "haylen.UiCollection" has no writable property "<name>".`.
+
+```lua
+local ui = require('haylen.ui')
+
+local gui = ui.mount(ui.collection{id = 'log', height = 400, types = {line = {template = ui.label{part = 'text', bind = {text = 'text'}}}}})
+local log = gui:collection('log')
+log:setItems({{id = 'a', text = 'The boat left the harbor.'}})
+log:insert(2, {{id = 'b', text = 'The wind turned.'}})
+log:scrollTo('b')
+```
 
 ### collection:setItems(items)
 

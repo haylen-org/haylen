@@ -76,6 +76,13 @@ ui.newNavigationStack{gui = frame, id = 'middle', root = Messages()}
 
 The engine checks every property when it builds the tree. A misspelled key or a wrong value raises an error that names the kind and the key, and nothing is mounted. For example, `width = 'big'` on a label raises `The property "width" of a "label" must be a non-negative number or "auto".`. A GUI also has limits on its depth and its node count, which the [screen format](../lua-api/ui.md#screen-format) lists.
 
+```lua
+local ui = require('haylen.ui')
+
+local ok, problem = pcall(ui.mount, ui.label{text = 'Coins', width = 'big'})
+print(ok, problem)
+```
+
 ### Screens in JSON
 
 A tree is plain data, so a screen can also live in a JSON file of the package. JSON cannot hold functions, so you attach the handlers with `set` after you mount the screen.
@@ -212,6 +219,16 @@ ui.mount(ui.column{
 Text measures in whole design units, and it draws with its lines on whole pixels of the screen, wherever its node sits and whatever the scale of the UI, so its strokes stay crisp. So a label, a button or a choice placed at its measured size always shows its whole text, whatever the scaling of the screen. It ends with an ellipsis only when its space is really too small. Text that wraps measures no narrower than its widest word, so a node too narrow for a word reports the width that the word needs, and a row that wraps moves its cards to more lines instead of breaking the word. A word breaks between its characters only where its node still gets less room. A label with `minScale` draws smaller instead, which suits a translation that runs long. A button whose label is too wide wraps it and grows taller.
 
 Cards and panels add padding from two places. Their own `padding` applies when it is set, and otherwise the theme metric `panelPadding` applies. The `padding` of their [theme surface](#surfaces) always adds on top, so the content clears thick frame borders.
+
+```lua
+local ui = require('haylen.ui')
+
+ui.mount(ui.column{width = 320, gap = 12,
+    ui.label{text = 'A long name of a quest that wraps onto the lines it needs'},
+    ui.label{text = 'A long name of a quest kept on one line', wrap = false},
+    ui.card{padding = 16, ui.label{text = 'A card with its own padding'}},
+})
+```
 
 ### A HUD layout
 
@@ -455,6 +472,13 @@ marker:anchorTo(goal)
 ### Layers and drawing order
 
 GUIs draw in the order of their `layer` option, and GUIs on the same layer in the order you mounted them. So a later GUI covers an earlier one, with everything it holds. Inside a GUI, nodes draw in the order of the tree, and the [`zIndex`](#absolute-position-and-stacking-order) of a node moves it above or below its siblings. A scroll draws its content at the place of its node, so the nodes after it cover what scrolls, such as a sheet anchored to the bottom.
+
+```lua
+local ui = require('haylen.ui')
+
+local hud = ui.mount(ui.row{ui.label{text = 'Coins 12'}}, {layer = 1})
+local pause = ui.mount(ui.panel{align = 'center', ui.label{text = 'Paused'}}, {layer = 2})
+```
 
 ### Popups float over every GUI
 
@@ -948,6 +972,18 @@ scene.push(setmetatable({}, Menu))
 
 The focused control shows a ring in the `focus` color of the theme. It follows the corners of the control. The ring appears once the player navigates with the keyboard, a gamepad or a remote, and a click or a touch hides it again. A focus that your code moves keeps the ring as the player last saw it. It shows the ring at once when a gamepad was the last device used. So a mouse or touch player never sees a ring appear on its own. While the ring is hidden, the first direction only shows it, and the first accept shows it and presses the focused control. Dialogs give the focus to their last button that is not destructive.
 
+```lua
+local ui = require('haylen.ui')
+
+local menu = ui.mount(ui.column{gap = 16,
+    ui.button{id = 'play', text = 'Play'},
+    ui.button{id = 'options', text = 'Options'},
+})
+
+-- The focus starts on Play, and the ring shows once the player navigates or when a gamepad was the last device used.
+menu:command('play', 'focus')
+```
+
 ### Who gets a press
 
 The keyboard and gamepads drive both the interface and the game, so the focus decides who hears each press. A press that the interface answers never reaches the actions of the app, like a click on a button. While a control has the focus, every navigation key and button and the left stick belong to the interface. A key that closes a popup, a dialog or a carried item stays with the interface too. So an action bound to the same key, such as a `pause` bound to Escape, fires only when the interface answers nothing. The keys and buttons of the interface are those of the navigation actions, remapped or built in. While a text field edits, every key belongs to the field, as the [text input guide](text-input.md#how-a-field-edits) explains. The [input guide](../input/input.md#who-owns-the-keyboard-and-the-gamepad) describes the whole model.
@@ -1006,6 +1042,21 @@ An Apple TV and an Android TV have no pointer, so the focus ring shows from the 
 - The remote of an Android TV moves the focus with its directional pad, presses with select, and goes back with Back as `uiCancel`. Gamepads work as well.
 
 On the root screen of an app, Menu and Back leave the app, as Apple and Google ask. On other screens, set [`window.setBackLeavesApp`](../lua-api/window.md#windowsetbackleavesappenabled) to `false` to keep them in the app. An open popup or dialog always keeps them.
+
+```lua
+local ui = require('haylen.ui')
+local window = require('haylen.window')
+
+-- A settings screen keeps Menu and Back in the app and closes itself on "uiCancel".
+window.setBackLeavesApp(false)
+local settings = ui.mount(ui.column{focusScope = true, onCancel = function(event)
+    event.gui:close()
+    window.setBackLeavesApp(true)
+end,
+    ui.toggle{text = 'Music', autofocus = true},
+    ui.slider{value = 0.5},
+})
+```
 
 ### Drag and drop
 
@@ -1110,6 +1161,17 @@ journal:command('log', 'scrollTo', {node = 'entry40', align = 'end'})
 
 An area that scrolls shows no scroll bar unless the app asks for one with `scrollbar = true`, as the [design guidelines](#design-guidelines) explain. A bar that an app asks for runs in a lane of its own, beside the content. The bar never covers the content and never touches it, so text never runs under a thumb. The thumb runs in a groove of the theme color `scrollbarTrack` along the whole bar, so the bar shows how long the content is and where the view lies in it. Content that fits keeps the whole width, and the layout never jumps back and forth as the bar comes and goes. Every area that scrolls also fades its content out to transparent along each edge where it goes on, so a card cut by the edge reads as content that continues, not as a broken card. The fade works on the alpha of the content, so the card, the gradient or the image behind the list shows through it, and no shadow ever darkens the ends of a list. The reference describes the [lane, its metrics and the fade](../lua-api/ui.md#scroll-bars).
 
+```lua
+local ui = require('haylen.ui')
+
+-- A log is a long document whose position matters, so it asks for a bar.
+local lines = {}
+for index = 1, 200 do
+    lines[index] = ui.label{text = 'Line ' .. index}
+end
+ui.mount(ui.scroll{height = 400, scrollbar = true, ui.column(lines)})
+```
+
 ### Scrolling with wheels and trackpads
 
 Every area that scrolls follows the device that moves it:
@@ -1189,6 +1251,16 @@ The view holds what the player sees while the items or their sizes change. Befor
 A collection scrolls like a `scroll`: with the wheel, the trackpad, a finger that flings it, and the scroll bar it asks for. With `snap`, it settles on items or whole views. A pull at the start of a `refreshable` list reports `refresh`, so the app can load new items.
 
 The keyboard, gamepads and TV remotes move the focus between items with the directions. The actions `uiPagePrevious`, `uiPageNext`, `uiFirst` and `uiLast`, on Page Up, Page Down, Home, End and the shoulder buttons, page through the innermost collection around the focus. The collection binds the items around the focused one, so the focus moves on to items that do not show yet and scrolls them in. The property `focusAlign = 'center'` keeps the focused item in the middle of the view, as TV lists do. An item whose cell the wheel or a finger took out of view keeps the focus, and the next direction brings it back first. With `rememberFocus`, the focus that enters the collection lands on its last focused item. With `focusWrap` along the axis, the focus wraps from the last item to the first.
+
+```lua
+local ui = require('haylen.ui')
+
+-- A TV row keeps the focused poster in the middle and settles on whole items.
+local gui = ui.mount(ui.collection{id = 'posters', axis = 'horizontal', height = 300, snap = 'item', focusAlign = 'center', types = {
+    poster = {template = ui.button{part = 'title', bind = {text = 'title'}, width = 220}},
+}})
+gui:collection('posters'):setItems({{id = 'a', title = 'Harbor'}, {id = 'b', title = 'Lighthouse'}, {id = 'c', title = 'Reef'}})
+```
 
 ### What a long list costs
 

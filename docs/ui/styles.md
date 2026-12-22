@@ -194,6 +194,16 @@ gui:replaceChildren('list', {ui.label{id = 'b', text = 'Bread'}, ui.label{id = '
 
 When the system asks for reduced motion, a transition whose `motion` is `'decorative'`, the default, ends at once. An `'essential'` transition, one that tells the person what changed, becomes a short cross-fade of its colors and its opacity, while its sizes, places and corners change at once. Layout motion follows the same rule, and an essential slide fades the child in at its new place. A style can also give looks of its own under the `reducedMotion` condition.
 
+```lua
+local ui = require('haylen.ui')
+
+ui.mount(ui.card{id = 'saved', style = {
+    -- The card tells the person that the save worked, so its motion is essential and fades under reduced motion.
+    transition = {duration = 'motion.medium', easing = 'motion.decelerate', motion = 'essential'},
+    appear = {opacity = 0, transform = {translateY = 16}},
+}, ui.label{text = 'Saved'}})
+```
+
 ### Cost
 
 Each GUI keeps one pool of motion, and a node takes a slot of it only while it moves. A motion that runs allocates nothing after its first frame and asks for the next frame until it settles, so an app whose `window.redraw` is `onChange` draws exactly the frames the motion needs. A color, a shadow or a radius that moves records the box of the node again, the opacity, the tint and the transform replay its paint as it is, and a padding, a margin or a size that moves lays the node out in each frame of its motion.
@@ -307,3 +317,13 @@ While the system forces its own colors, the UI draws every color role in one of 
 ### Text scale
 
 The text grows along the curve of the system: the text of each family of the type scale grows by the factor the system gives text of its size, so small text grows more than large text on iOS and Android, and the browser, Windows and Linux grow every size by one factor. A node bounds the growth of its text and of the text inside it with `maxTextScale`, such as `maxTextScale = 1.5` on a title, and the function `accessibility.scaleText(points, family)` returns the size that the system gives text of a family.
+
+```lua
+local ui = require('haylen.ui')
+
+ui.mount(ui.column{gap = 8,
+    ui.label{text = 'Harbor', font = 'title', maxTextScale = 1.5},
+    ui.label{text = 'The boats come back at dawn.'},
+})
+ui.setTextScale(1.3)
+```

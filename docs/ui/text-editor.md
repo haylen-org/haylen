@@ -47,6 +47,17 @@ Every caret of the editor takes every command: typing, deleting, moving by chara
 
 The commands `addCaretAbove` and `addCaretBelow` of `gui:command` add carets on touch screens, where no key does, such as from a button of the toolbar of the app. Escape with one caret ends the editing, so a second escape and then Tab move the focus on, while Tab inside the editor types a tab.
 
+```lua
+local ui = require('haylen.ui')
+
+local gui = ui.mount(ui.column{
+    ui.button{text = 'Caret below', onClick = function(event)
+        event.gui:command('code', 'addCaretBelow')
+    end},
+    ui.textEditor{id = 'code', grow = 1, value = 'local a = 1\nlocal b = 2\n'},
+})
+```
+
 ## Rectangles
 
 A drag with Shift and Option on Apple platforms, or Shift and Alt on the others, selects a rectangle: one range on each line from the line of the press to the line of the pointer, between the columns of both. A column counts one for each character, and a tab reaches the next stop of four columns. Every line of the rectangle then edits at once, as several carets do, so typing writes the same text on every line, which aligns a column of a table or comments out a block.
@@ -244,3 +255,13 @@ The property `markup` reads and writes the text with its styles as [rich text ma
 ## Parts
 
 The editors paint the parts `surface`, `text`, `gutter` and `scrollbar`, which a style names as the [styles guide](styles.md) explains. The gutter draws the numbers in the muted color of the text of the theme.
+
+```lua
+local ui = require('haylen.ui')
+
+ui.mount(ui.textEditor{lineNumbers = true, style = {
+    surface = {background = 'panel'},
+    gutter = {background = 'window', color = 'textMuted'},
+    text = {color = 'text'},
+}})
+```
