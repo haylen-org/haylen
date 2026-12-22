@@ -9,6 +9,7 @@
 #include <limits>
 #include <numbers>
 #include <stdexcept>
+#include <utility>
 
 namespace haylen::animation {
 
@@ -559,6 +560,22 @@ std::vector<std::string> StateGraph::getClipNames() const {
     }
 
     return names;
+}
+
+// The listeners trade places first, so they stay with this graph once the two descriptions trade places and `fresh` holds the description that went.
+void StateGraph::replace(StateGraph fresh) {
+    listeners->checking.emit(fresh);
+    std::swap(listeners, fresh.listeners);
+    std::swap(*this, fresh);
+    listeners->replaced.emitToAll(fresh);
+}
+
+core::Connection StateGraph::onChecking(core::Signal<const StateGraph&>::Slot slot, core::Signal<const StateGraph&>::Options options) const {
+    return listeners->checking.connect(std::move(slot), std::move(options));
+}
+
+core::Connection StateGraph::onReplaced(core::Signal<const StateGraph&>::Slot slot, core::Signal<const StateGraph&>::Options options) const {
+    return listeners->replaced.connect(std::move(slot), std::move(options));
 }
 
 } // namespace haylen::animation

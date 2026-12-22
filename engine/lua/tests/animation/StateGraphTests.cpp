@@ -1,8 +1,11 @@
 #include <gtest/gtest.h>
 
+#include <stdexcept>
 #include <string>
 #include <vector>
 
+#include "haylen/assets/Manager.hpp"
+#include "haylen/core/Engine.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/SkeletonFiles.hpp"
 #include "support/TestFiles.hpp"
@@ -157,6 +160,37 @@ TEST_F(StateGraphTest, ExplainsBadDescriptionsAndParameters) {
     EXPECT_EQ(fixture.lua("local ok, message = pcall(animation.newStateGraph, {parameters = {n = 0}, states = {a = {clip = 'a'}}, transitions = {{to = 'a', when = '(n > 1'}}}) return message:match('The key.*')"), "The key \"transitions[0].when\" of the table of \"animation.newStateGraph\" misses a closing parenthesis.");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(animation.newStateGraph, {parameters = {n = 'fast'}, states = {a = {clip = 'a'}}}) return message:match('The key.*')"), "The key \"parameters.n\" of the table of \"animation.newStateGraph\" needs a number, a boolean, \"trigger\" or a vector of two numbers, not \"fast\".");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(animation.newStateGraph, {states = {a = {clip = 'a'}}, speed = 1}) return message:match('The table.*')"), "The table of \"animation.newStateGraph\" has the unknown key \"speed\". It takes \"parameters\", \"trees\", \"states\", \"transitions\" or \"initial\".");
+}
+
+// A changed file of a graph reloads into the players that play it, as every asset reloads in development.
+TEST_F(StateGraphTest, ReloadsAChangedFileIntoThePlayersOfItsGraph) {
+    test::LuaFixture fixture = makeFixture();
+    fixture.runLua(kSpriteAnimator);
+    // clang-format off
+    fixture.runLua(R"(
+        player = animation.newStateGraph('hero.animgraph'):newPlayer(animator)
+        changes = {}
+        player:on('stateChanged', function(from, to) changes[#changes + 1] = from .. '>' .. to end, {owner = player})
+        player:set('speed', 1)
+        player:update(0.1)
+    )");
+    // clang-format on
+    haylen::assets::Manager& assets = fixture.engine().getAssets();
+
+    // The state that plays stays with the clip that the file names now, and the speed keeps its value.
+    fixture.package().setFile("content/hero.animgraph", test::TestFiles::bytes(R"({"parameters": {"speed": 0}, "initial": "idle", "states": {"idle": {"clip": "idleUp"}, "run": {"clip": "runLeft"}}})"));
+    EXPECT_EQ(assets.reload("hero.animgraph"), (haylen::assets::Manager::Reload{.inPlace = 1}));
+    EXPECT_EQ(fixture.lua("return player.state .. ' ' .. player.clip .. ' ' .. animator.current .. ' ' .. player:get('speed') .. ' ' .. #changes"), "run runLeft runLeft 1.0 0");
+
+    // A file without the state enters the initial state.
+    fixture.package().setFile("content/hero.animgraph", test::TestFiles::bytes(R"({"parameters": {"speed": 0}, "initial": "idle", "states": {"idle": {"clip": "idleUp"}}})"));
+    EXPECT_EQ(assets.reload("hero.animgraph"), (haylen::assets::Manager::Reload{.inPlace = 1}));
+    EXPECT_EQ(fixture.lua("return player.state .. ' ' .. player.clip .. ' ' .. table.concat(changes, ', ')"), "idle idleUp run>idle");
+
+    // A file that names a clip that the animator lacks fails, and the players keep the graph they play.
+    fixture.package().setFile("content/hero.animgraph", test::TestFiles::bytes(R"({"states": {"idle": {"clip": "swim"}}})"));
+    EXPECT_THROW((void)assets.reload("hero.animgraph"), std::invalid_argument);
+    EXPECT_EQ(fixture.lua("return player.clip .. ' ' .. #animation.newStateGraph('hero.animgraph').states"), "idleUp 1");
 }
 
 // A source of parameters of Lua runs once at the start of every update, before the update reads a parameter, until its connection ends.

@@ -1,6 +1,8 @@
 #pragma once
 
+#include <cstdint>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -9,6 +11,7 @@
 #include "haylen/animation/TrackClient.hpp"
 #include "haylen/animation/TracksProvider.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/Json.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
@@ -54,6 +57,9 @@ class AnimationPlugin final : public core::Plugin {
 
   private:
     void addStateGraphType(core::Engine& engine);
+
+    // The document of a `.animgraph` file from its bytes. Throws `std::invalid_argument` for a file that is no JSON, which names the file with the line and column of the mistake.
+    [[nodiscard]] static core::Json readDocument(std::span<const std::uint8_t> bytes, const std::string& path);
 
     std::unique_ptr<core::NamedRegistry<TracksProvider, TrackClient>> tracks;
     std::unique_ptr<core::NamedRegistry<BlendNodesProvider, BlendNodeClient>> blendNodes;

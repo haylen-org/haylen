@@ -34,22 +34,28 @@ void AnimationPlugin::start(core::Engine& engine) {
     addStateGraphType(engine);
 }
 
-// A state graph is the description of its file, which players hold by the places of its states, so a changed file leaves the cache and the next load reads it, while the players that run keep the graph they started with.
+// A changed file replaces the description of its graph in place, and the players of the graph follow it, as `StateGraph::replace` says.
 void AnimationPlugin::addStateGraphType(core::Engine& engine) {
     // clang-format off
     engine.getAssets().addType<std::shared_ptr<animation::StateGraph>, core::Json, animation::StateGraph>({
         .name = "stateGraph",
         .extensions = {".animgraph"},
-        .decode = [](assets::Manager::Request& request) {
-            const std::string_view text(reinterpret_cast<const char*>(request.bytes.data()), request.bytes.size());
-            return core::JsonReader::parse(text, request.path);
-        },
+        .decode = [](assets::Manager::Request& request) { return readDocument(request.bytes, request.path); },
         .finalize = [](core::Json document, const assets::Manager::Request& request) {
             return std::make_shared<StateGraph>(StateGraph::parse(core::JsonReader(document, request.path)));
         },
         .view = [](std::shared_ptr<StateGraph> graph) { return graph; },
+        .reload = [](const std::shared_ptr<StateGraph>& graph, assets::Manager::Request& request) {
+            const core::Json document = readDocument(request.bytes, request.path);
+            graph->replace(StateGraph::parse(core::JsonReader(document, request.path)));
+        },
     }, getLifetime());
     // clang-format on
+}
+
+core::Json AnimationPlugin::readDocument(std::span<const std::uint8_t> bytes, const std::string& path) {
+    const std::string_view text(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+    return core::JsonReader::parse(text, path);
 }
 
 void AnimationPlugin::stop(core::Engine&) {

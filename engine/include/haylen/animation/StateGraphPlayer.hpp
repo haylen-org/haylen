@@ -10,12 +10,13 @@
 
 #include "haylen/animation/BlendTree.hpp"
 #include "haylen/animation/StateGraph.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Signal.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::animation {
 
-// Runs a state graph on a target that plays the clips its states name, such as a sprite animator, one sprite of an animated batch, one layer of a 2D animator or a 3D animator. A player keeps the values of the parameters and the state, picks the point of a directional blend space by its vector, evaluates the blend tree of a state into the leaves that a target blends, and takes the first transition whose source, exit time and condition allow it on each update, consuming the triggers its condition reads, or the next transition of the way that `travel` follows. It switches the clips of its target and hands it the leaves of its trees, and never advances it, so the target updates as it always does.
+// Runs a state graph on a target that plays the clips its states name, such as a sprite animator, one sprite of an animated batch, one layer of a 2D animator or a 3D animator. A player keeps the values of the parameters and the state, picks the point of a directional blend space by its vector, evaluates the blend tree of a state into the leaves that a target blends, and takes the first transition whose source, exit time and condition allow it on each update, consuming the triggers its condition reads, or the next transition of the way that `travel` follows. It switches the clips of its target and hands it the leaves of its trees, and never advances it, so the target updates as it always does. A player follows `StateGraph::replace` of its graph, such as the reload of a changed file: it refuses a graph that its target cannot play, as its constructor does, and then keeps the values of the parameters that the new graph names with the same kind and its state where the new graph holds a state of that path, with its time and the clip it plays unless the state plays another one now, or enters the initial state otherwise, while a way that `travel` follows ends.
 class StateGraphPlayer final {
   public:
     // What a player drives, which each animator of both dimensions implements for itself.
@@ -96,6 +97,18 @@ class StateGraphPlayer final {
     core::Signal<float> updating;
 
   private:
+    // Throws `std::invalid_argument` when the target lacks a clip that a state of the graph plays, or cannot blend the tree of a state.
+    static void check(const StateGraph& checked, const Target& checker);
+
+    // Moves the player from the graph that `StateGraph::replace` replaced to the graph that took its place, as the class says.
+    void follow(const StateGraph& before);
+
+    // Sets the values of the parameters, the playbacks of the trees and the room of the leaves for the graph, keeping the values of the parameters that `before` names with the same kind.
+    void bind(const StateGraph* before);
+
+    // Enters the initial state from its start, as the player starts.
+    void start();
+
     [[nodiscard]] const StateGraph::Parameter& find(std::string_view name, StateGraph::Kind kind) const;
     [[nodiscard]] std::size_t require(std::string_view state) const;
 
@@ -104,12 +117,12 @@ class StateGraphPlayer final {
     void enterState(std::size_t state, const StateGraph::Fade& with);
 
     // The seconds that the state played and the seconds of one pass of its clip, the heaviest clip of a tree, which exit times measure.
-    [[nodiscard]] float getPlayed() const;
-    [[nodiscard]] float getCycle() const;
+    [[nodiscard]] float getPlayed(const StateGraph::State& state) const;
+    [[nodiscard]] float getCycle(const StateGraph::State& state) const;
     [[nodiscard]] bool hasPlayed(const StateGraph::Transition& transition) const;
 
     // The share of one pass of the clip of the state that played, which a fade that syncs starts the next clip at.
-    [[nodiscard]] float getShare() const;
+    [[nodiscard]] float getShare(const StateGraph::State& state) const;
 
     // Evaluates the trees of the state that plays and of the state that fades out into the leaves of the target.
     void blendTrees(float deltaSeconds);
@@ -143,6 +156,9 @@ class StateGraphPlayer final {
     // The transitions of a way that `travel` follows, and the next one to take.
     std::vector<std::size_t> route;
     std::size_t routeStep = 0;
+
+    // The owner of the slots that follow the replacements of the graph.
+    core::LifetimeSource following;
 };
 
 } // namespace haylen::animation

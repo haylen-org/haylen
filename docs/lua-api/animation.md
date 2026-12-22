@@ -63,7 +63,7 @@ walk:update(0.5)
 
 ### State graph descriptions
 
-A state graph description is a table, or a JSON file with the same keys, that [`animation.newStateGraph`](#animationnewstategraphdescription) reads. A file with the extension `.animgraph` loads as the asset type `stateGraph`. The [state graphs section of the guide](../core/animation.md#state-graphs) explains how transitions fire, how blend spaces turn and how blend trees mix clips.
+A state graph description is a table, or a JSON file with the same keys, that [`animation.newStateGraph`](#animationnewstategraphdescription) reads. A file with the extension `.animgraph` loads as the asset type `stateGraph`, which reloads in development into the players that play it, as [reloading a graph](../core/animation.md#reloading-a-graph) explains. The [state graphs section of the guide](../core/animation.md#state-graphs) explains how transitions fire, how blend spaces turn and how blend trees mix clips.
 
 | Key | Meaning |
 | --- | --- |

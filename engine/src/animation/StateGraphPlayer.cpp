@@ -2,57 +2,110 @@
 
 #include <cmath>
 #include <cstdint>
+#include <optional>
 #include <stdexcept>
+#include <string>
 #include <utility>
 
 #include "haylen/math/Easing.hpp"
 
 namespace haylen::animation {
 
-StateGraphPlayer::StateGraphPlayer(std::shared_ptr<const StateGraph> stateGraph, std::shared_ptr<Target> playTarget) : graph(std::move(stateGraph)), target(std::move(playTarget)), values(graph->getValueCount()) {
+StateGraphPlayer::StateGraphPlayer(std::shared_ptr<const StateGraph> stateGraph, std::shared_ptr<Target> playTarget) : graph(std::move(stateGraph)), target(std::move(playTarget)) {
     if (!target) {
         throw std::invalid_argument("A state graph player needs a target that plays clips.");
     }
 
-    for (const std::string& name : graph->getClipNames()) {
-        if (!target->hasClip(name)) {
+    check(*graph, *target);
+    bind(nullptr);
+    start();
+    (void)graph->onChecking([this](const StateGraph& fresh) { check(fresh, *target); }, {.owner = following.getLifetime()});
+    (void)graph->onReplaced([this](const StateGraph& before) { follow(before); }, {.owner = following.getLifetime()});
+}
+
+void StateGraphPlayer::check(const StateGraph& checked, const Target& checker) {
+    for (const std::string& name : checked.getClipNames()) {
+        if (!checker.hasClip(name)) {
             throw std::invalid_argument("The state graph plays the clip \"" + name + "\", which its target lacks.");
         }
     }
 
-    std::size_t clips = 0;
-    for (const StateGraph::State& state : graph->getStates()) {
-        if (!state.tree) {
-            continue;
-        }
-
-        const BlendTree& tree = graph->getTrees()[*state.tree];
-        if (!target->canBlend()) {
+    for (const StateGraph::State& state : checked.getStates()) {
+        if (state.tree && !checker.canBlend()) {
             throw std::invalid_argument("The state \"" + state.name + "\" plays a blend tree, which its target cannot blend, since it shows one clip at a time. Play the tree on a 2D or a 3D animator.");
         }
-
-        clips += tree.getNodes().size();
     }
+}
 
-    for (const BlendTree& tree : graph->getTrees()) {
-        playbacks.push_back(tree.makePlayback());
-    }
-
-    leaves.reserve(clips);
+void StateGraphPlayer::bind(const StateGraph* before) {
+    std::vector<float> bound(graph->getValueCount());
     for (const StateGraph::Parameter& parameter : graph->getParameters()) {
-        values[parameter.slot] = parameter.value[0];
+        const StateGraph::Parameter* kept = before != nullptr ? before->findParameter(parameter.name) : nullptr;
+        const bool keeps = kept != nullptr && kept->kind == parameter.kind;
+        bound[parameter.slot] = keeps ? values[kept->slot] : parameter.value[0];
         if (parameter.kind == StateGraph::Kind::Vector) {
-            values[parameter.slot + 1] = parameter.value[1];
+            bound[parameter.slot + 1] = keeps ? values[kept->slot + 1] : parameter.value[1];
         }
     }
+    values = std::move(bound);
 
+    std::size_t clips = 0;
+    playbacks.clear();
+    for (const BlendTree& tree : graph->getTrees()) {
+        playbacks.push_back(tree.makePlayback());
+        clips += tree.getNodes().size();
+    }
+    leaves.reserve(clips);
+}
+
+// A blend space starts at the point that lies nearest the direction the player faced before.
+void StateGraphPlayer::start() {
     current = graph->getInitial();
-    const StateGraph::State& start = graph->getStates()[current];
-    if (start.by) {
-        point = graph->pickPoint(start, values, 0);
+    stateTime = 0.0F;
+    fade = {};
+    fadeTime = 0.0F;
+    const StateGraph::State& initial = graph->getStates()[current];
+    if (initial.by) {
+        point = graph->pickPoint(initial, values, StateGraph::nearestPoint(initial, facing));
     }
 
     playState(0.0F, {});
+    blendTrees(0.0F);
+}
+
+// The tree that fades out goes on by its path when the new graph still holds it, and a state that keeps its clip goes on playing it, while a changed clip starts at the share of the pass that the clip before reached.
+void StateGraphPlayer::follow(const StateGraph& before) {
+    const StateGraph::State& left = before.getStates()[current];
+    const float share = getShare(left);
+    const std::optional<std::string> faded = fadingTree ? std::optional<std::string>(before.getStates()[*fadingTree].name) : std::nullopt;
+    bind(&before);
+    route.clear();
+    routeStep = 0;
+
+    fadingTree.reset();
+    const std::optional<std::size_t> fading = faded ? graph->findState(*faded) : std::nullopt;
+    if (fading && graph->getStates()[*fading].name == *faded && graph->getStates()[*fading].tree) {
+        fadingTree = fading;
+    }
+
+    const std::optional<std::size_t> kept = graph->findState(left.name);
+    if (!kept || graph->getStates()[*kept].name != left.name) {
+        start();
+        stateChanged.emit(left.name, getState());
+        return;
+    }
+
+    current = *kept;
+    const StateGraph::State& state = graph->getStates()[current];
+    if (state.by) {
+        point = graph->pickPoint(state, values, StateGraph::nearestPoint(state, facing));
+    }
+
+    const std::string& clip = state.by ? state.points[point].clip : state.clip;
+    if (!state.tree && (left.tree || clip != playing)) {
+        playState(share, {});
+    }
+
     blendTrees(0.0F);
 }
 
@@ -118,29 +171,30 @@ math::Vec2 StateGraphPlayer::getVector(std::string_view name) const {
     return {values[slot], values[slot + 1]};
 }
 
-float StateGraphPlayer::getPlayed() const {
-    return graph->getStates()[current].tree ? stateTime * leadSpeed : target->getElapsed();
+float StateGraphPlayer::getPlayed(const StateGraph::State& state) const {
+    return state.tree ? stateTime * leadSpeed : target->getElapsed();
 }
 
-float StateGraphPlayer::getCycle() const {
-    if (graph->getStates()[current].tree) {
+float StateGraphPlayer::getCycle(const StateGraph::State& state) const {
+    if (state.tree) {
         return playing.empty() ? 0.0F : target->getDuration(playing);
     }
 
     return target->getCycleDuration();
 }
 
-float StateGraphPlayer::getShare() const {
-    const float cycle = getCycle();
+float StateGraphPlayer::getShare(const StateGraph::State& state) const {
+    const float cycle = getCycle(state);
     if (!(cycle > 0.0F)) {
         return 0.0F;
     }
 
-    return graph->getStates()[current].tree ? std::fmod(getPlayed(), cycle) / cycle : target->getTime() / cycle;
+    return state.tree ? std::fmod(getPlayed(state), cycle) / cycle : target->getTime() / cycle;
 }
 
 bool StateGraphPlayer::hasPlayed(const StateGraph::Transition& transition) const {
-    return transition.exitTime <= 0.0F || getPlayed() >= transition.exitTime * getCycle();
+    const StateGraph::State& state = graph->getStates()[current];
+    return transition.exitTime <= 0.0F || getPlayed(state) >= transition.exitTime * getCycle(state);
 }
 
 // A tree state plays no clip of the target, whose leaves `blendTrees` hands it.
@@ -162,7 +216,7 @@ void StateGraphPlayer::playState(float share, const StateGraph::Fade& with) {
 
 // A blend space starts at the point that lies nearest the direction the player faced in the state before, until its vector turns it, and a fade that syncs starts the clip at the share of a pass the clip before reached. The tree of the state left fades out from the share it had, as a tree that fades out under a clip goes on fading out, while a tree that fades out under a tree gives way to the newer one.
 void StateGraphPlayer::enterState(std::size_t state, const StateGraph::Fade& with) {
-    const float share = with.sync ? getShare() : 0.0F;
+    const float share = with.sync ? getShare(graph->getStates()[current]) : 0.0F;
     const float faded = fade.seconds > 0.0F ? math::Easing::apply(fade.curve, std::min(1.0F, fadeTime / fade.seconds)) : 1.0F;
     const std::string from = getState();
     if (graph->getStates()[current].tree) {

@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -10,8 +11,10 @@
 #include <vector>
 
 #include "haylen/animation/BlendTree.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/JsonReader.hpp"
+#include "haylen/core/Signal.hpp"
 #include "haylen/math/Easing.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -158,7 +161,20 @@ class StateGraph final {
     // Every clip the states and their blend trees play, once each.
     [[nodiscard]] std::vector<std::string> getClipNames() const;
 
+    // Replaces the description with `fresh`, as the reload of a changed `.animgraph` file does, once every player of the graph checked that its target plays `fresh`, and then moves each player to it, as `StateGraphPlayer` says. Throws the error of the first player that refuses `fresh`, which leaves the graph and its players as they were.
+    void replace(StateGraph fresh);
+
+    // Connects a slot to `replace`, which hears the description that comes before anything changes and throws to refuse it, or the description that went once the graph holds the new one, until its owner ends.
+    core::Connection onChecking(core::Signal<const StateGraph&>::Slot slot, core::Signal<const StateGraph&>::Options options = {}) const;
+    core::Connection onReplaced(core::Signal<const StateGraph&>::Slot slot, core::Signal<const StateGraph&>::Options options = {}) const;
+
   private:
+    // The slots of the players of the graph, which a replaced description leaves with the graph.
+    struct Listeners {
+        core::Signal<const StateGraph&> checking;
+        core::Signal<const StateGraph&> replaced;
+    };
+
     // The margin of `pickPoint`, as a share of the angle between the current point and the point nearest it, so a vector turns an eighth of the way past the middle between two points of four before the point changes.
     static constexpr float kHysteresis = 0.25F;
 
@@ -181,6 +197,7 @@ class StateGraph final {
     std::vector<Term> terms;
     std::size_t initial = 0;
     std::size_t valueCount = 0;
+    std::unique_ptr<Listeners> listeners = std::make_unique<Listeners>();
 };
 
 } // namespace haylen::animation

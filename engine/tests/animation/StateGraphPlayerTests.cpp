@@ -9,6 +9,7 @@
 
 #include "haylen/animation/StateGraph.hpp"
 #include "haylen/animation/StateGraphPlayer.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
 #include "haylen/math/Easing.hpp"
@@ -91,9 +92,13 @@ class StateGraphPlayerTest : public ::testing::Test {
         bool blendsTrees;
     };
 
-    [[nodiscard]] static std::shared_ptr<const StateGraph> parse(const char* description) {
+    [[nodiscard]] static StateGraph describe(const char* description) {
         const core::Json document = core::Json::parse(description);
-        return std::make_shared<const StateGraph>(StateGraph::parse(core::JsonReader(document, "graph.animgraph")));
+        return StateGraph::parse(core::JsonReader(document, "graph.animgraph"));
+    }
+
+    [[nodiscard]] static std::shared_ptr<const StateGraph> parse(const char* description) {
+        return std::make_shared<const StateGraph>(describe(description));
     }
 };
 
@@ -280,6 +285,58 @@ TEST_F(StateGraphPlayerTest, TravelsAlongTheFewestTransitionsWhateverTheirCondit
     EXPECT_EQ(player.getState(), "wave");
     EXPECT_FALSE(player.isTraveling());
     EXPECT_THROW(player.travel("sit"), std::invalid_argument);
+}
+
+TEST_F(StateGraphPlayerTest, FollowsAReplacedGraphFromTheStateItPlays) {
+    // clang-format off
+    const auto graph = std::make_shared<StateGraph>(describe(R"({
+        "parameters": {"speed": 0, "moving": false},
+        "initial": "idle",
+        "states": {"idle": {"clip": "idle"}, "walk": {"clip": "walk"}},
+        "transitions": [{"from": "idle", "to": "walk", "when": "moving"}]
+    })"));
+    // clang-format on
+    const auto target = std::make_shared<RecordingTarget>();
+    StateGraphPlayer player(graph, target);
+    std::vector<std::string> changes;
+    const core::Connection listening = player.stateChanged.connect([&changes](std::string_view from, std::string_view to) { changes.push_back(std::string(from) + ">" + std::string(to)); });
+    player.setNumber("speed", 2.0F);
+    player.setBoolean("moving", true);
+    player.update(0.1F);
+    target->advance(0.5F);
+    const std::size_t plays = target->plays.size();
+
+    // The state of the same path keeps its clip and its time, and a parameter of the same name and kind keeps its value.
+    // clang-format off
+    graph->replace(describe(R"({
+        "parameters": {"speed": 0, "moving": 0},
+        "initial": "idle",
+        "states": {"rest": {"clip": "rest"}, "idle": {"clip": "idle"}, "walk": {"clip": "walk"}},
+        "transitions": [{"from": "walk", "to": "rest", "when": "moving > 3"}]
+    })"));
+    // clang-format on
+    EXPECT_EQ(player.getState(), "walk");
+    EXPECT_EQ(target->plays.size(), plays);
+    EXPECT_FLOAT_EQ(player.getNumber("speed"), 2.0F);
+    EXPECT_FLOAT_EQ(player.getNumber("moving"), 0.0F);
+    EXPECT_TRUE(changes.empty());
+
+    // A state that plays another clip now starts it at the share of the pass the clip before reached.
+    graph->replace(describe(R"({"parameters": {"speed": 0}, "initial": "idle", "states": {"idle": {"clip": "idle"}, "walk": {"clip": "stride"}}})"));
+    EXPECT_EQ(player.getClip(), "stride");
+    EXPECT_FLOAT_EQ(target->plays.back().share, 0.5F);
+
+    // A graph without the state enters its initial state and tells it.
+    graph->replace(describe(R"({"initial": "stand", "states": {"stand": {"clip": "stand"}}})"));
+    EXPECT_EQ(player.getState(), "stand");
+    EXPECT_EQ(player.getClip(), "stand");
+    ASSERT_EQ(changes.size(), 1U);
+    EXPECT_EQ(changes.front(), "walk>stand");
+
+    // A graph that the target cannot play fails before anything changes.
+    EXPECT_THROW(graph->replace(describe(R"({"states": {"idle": {"clip": "missing"}}})")), std::invalid_argument);
+    EXPECT_EQ(graph->getStates().front().name, "stand");
+    EXPECT_EQ(player.getState(), "stand");
 }
 
 } // namespace haylen::animation
