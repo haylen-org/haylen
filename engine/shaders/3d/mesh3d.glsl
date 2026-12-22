@@ -166,27 +166,32 @@ TextureReads texture_reads(int texture_index, HaylenFragment f) {
     }
 #endif
 
-    for (int plane = 0; plane < reads.plane_count; ++plane) {
-        vec2 coordinates = reads.coordinates[plane];
+    // Each place sits at a fixed index of its plane, and every loop runs to a constant bound without leaving early, since HLSL writes the arrays of a structure only at the constant indices of a loop that its compiler unrolls.
+    for (int plane = 0; plane < kMostPlanes; ++plane) {
+        if (plane < reads.plane_count) {
+            vec2 coordinates = reads.coordinates[plane];
 #ifdef HAYLEN_EXTENSIONS
-        if (projection.w > 0.5) {
-            HaylenStochastic tile = haylen_stochastic(coordinates, 1.0);
-            reads.tiles[plane] = tile;
-            reads.places[reads.count] = tile.first;
-            reads.places[reads.count + 1] = tile.second;
-            reads.places[reads.count + 2] = tile.third;
-            for (int corner = 0; corner < 3; ++corner) {
-                reads.across[reads.count + corner] = tile.slope_x;
-                reads.down[reads.count + corner] = tile.slope_y;
-            }
-            reads.count += 3;
-            continue;
-        }
+            if (projection.w > 0.5) {
+                HaylenStochastic tile = haylen_stochastic(coordinates, 1.0);
+                reads.tiles[plane] = tile;
+                reads.places[plane * 3] = tile.first;
+                reads.places[plane * 3 + 1] = tile.second;
+                reads.places[plane * 3 + 2] = tile.third;
+                for (int corner = 0; corner < 3; ++corner) {
+                    reads.across[plane * 3 + corner] = tile.slope_x;
+                    reads.down[plane * 3 + corner] = tile.slope_y;
+                }
+                reads.count += 3;
+            } else {
 #endif
-        reads.places[reads.count] = coordinates;
-        reads.across[reads.count] = dFdx(coordinates);
-        reads.down[reads.count] = dFdy(coordinates);
-        reads.count += 1;
+                reads.places[plane] = coordinates;
+                reads.across[plane] = dFdx(coordinates);
+                reads.down[plane] = dFdy(coordinates);
+                reads.count += 1;
+#ifdef HAYLEN_EXTENSIONS
+            }
+#endif
+        }
     }
     return reads;
 }
@@ -386,8 +391,10 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     vec4 result = base_color;
 #if defined(HAYLEN_UV) || defined(HAYLEN_PROJECTED)
     TextureReads base_reads = texture_reads(kTextureBaseColor, f);
-    for (int index = 0; index < base_reads.count; ++index) {
-        base_reads.samples[index] = textureGrad(sampler2D(base_color_texture, base_color_sampler), base_reads.places[index], base_reads.across[index], base_reads.down[index]);
+    for (int index = 0; index < kMostReads; ++index) {
+        if (index < base_reads.count) {
+            base_reads.samples[index] = textureGrad(sampler2D(base_color_texture, base_color_sampler), base_reads.places[index], base_reads.across[index], base_reads.down[index]);
+        }
     }
     vec4 texel = blend_reads(base_reads);
     if (material_settings.y > 0.5) {
@@ -422,25 +429,33 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     s.dispersion = volume.x;
 #if defined(HAYLEN_MAPS) || (defined(HAYLEN_PROJECTED) && defined(HAYLEN_LIT))
     TextureReads metallic_reads = texture_reads(kTextureMetallicRoughness, f);
-    for (int index = 0; index < metallic_reads.count; ++index) {
-        metallic_reads.samples[index] = textureGrad(sampler2D(metallic_roughness_texture, metallic_roughness_sampler), metallic_reads.places[index], metallic_reads.across[index], metallic_reads.down[index]);
+    for (int index = 0; index < kMostReads; ++index) {
+        if (index < metallic_reads.count) {
+            metallic_reads.samples[index] = textureGrad(sampler2D(metallic_roughness_texture, metallic_roughness_sampler), metallic_reads.places[index], metallic_reads.across[index], metallic_reads.down[index]);
+        }
     }
     vec4 metallic_roughness = blend_reads(metallic_reads);
     s.metallic *= metallic_roughness.b;
     s.roughness *= metallic_roughness.g;
     TextureReads normal_reads = texture_reads(kTextureNormal, f);
-    for (int index = 0; index < normal_reads.count; ++index) {
-        normal_reads.samples[index] = textureGrad(sampler2D(normal_texture, normal_sampler), normal_reads.places[index], normal_reads.across[index], normal_reads.down[index]);
+    for (int index = 0; index < kMostReads; ++index) {
+        if (index < normal_reads.count) {
+            normal_reads.samples[index] = textureGrad(sampler2D(normal_texture, normal_sampler), normal_reads.places[index], normal_reads.across[index], normal_reads.down[index]);
+        }
     }
     s.normal = read_normal(f, normal_reads);
     TextureReads occlusion_reads = texture_reads(kTextureOcclusion, f);
-    for (int index = 0; index < occlusion_reads.count; ++index) {
-        occlusion_reads.samples[index] = textureGrad(sampler2D(occlusion_texture, occlusion_sampler), occlusion_reads.places[index], occlusion_reads.across[index], occlusion_reads.down[index]);
+    for (int index = 0; index < kMostReads; ++index) {
+        if (index < occlusion_reads.count) {
+            occlusion_reads.samples[index] = textureGrad(sampler2D(occlusion_texture, occlusion_sampler), occlusion_reads.places[index], occlusion_reads.across[index], occlusion_reads.down[index]);
+        }
     }
     s.occlusion = 1.0 + surface.w * (blend_reads(occlusion_reads).r - 1.0);
     TextureReads emissive_reads = texture_reads(kTextureEmissive, f);
-    for (int index = 0; index < emissive_reads.count; ++index) {
-        emissive_reads.samples[index] = textureGrad(sampler2D(emissive_texture, emissive_sampler), emissive_reads.places[index], emissive_reads.across[index], emissive_reads.down[index]);
+    for (int index = 0; index < kMostReads; ++index) {
+        if (index < emissive_reads.count) {
+            emissive_reads.samples[index] = textureGrad(sampler2D(emissive_texture, emissive_sampler), emissive_reads.places[index], emissive_reads.across[index], emissive_reads.down[index]);
+        }
     }
     vec3 glow = blend_reads(emissive_reads).rgb;
     if (emission.w > 0.5) {
