@@ -3,7 +3,11 @@
 #include <string>
 #include <vector>
 
+#include "haylen/core/Engine.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
+#include "haylen/platform/Event.hpp"
+#include "haylen/platform/TextInput.hpp"
+#include "runtime/headless/Device.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/TestFiles.hpp"
 
@@ -19,6 +23,7 @@ class GuiReloadTest : public ::testing::Test {
             hud = ui.mount(ui.column{gap = 0,
                 ui.button{id = 'first', text = 'First'},
                 ui.button{id = 'second', text = ')" + second + R"('},
+                ui.textField{id = 'name', value = 'Hello world', width = 300},
                 ui.scroll{id = 'page', height = 200, ui.column{gap = 0,
                     ui.label{id = 'top', text = 'Top', height = 300},
                     ui.label{text = 'Bottom', height = 300},
@@ -27,6 +32,14 @@ class GuiReloadTest : public ::testing::Test {
             return {}
         )";
         // clang-format on
+    }
+
+    // Reloads the module of the GUI with the text of its second button.
+    void reload(const std::string& second) {
+        fixture.package().setFile("source/hud.lua", test::TestFiles::bytes(hud(second)));
+        const std::vector<std::string> changed{"source/hud.lua"};
+        fixture.developmentSession().addChanges(changed, 1);
+        fixture.frames(4);
     }
 
     test::LuaFixture fixture{{{"source/main.lua", "require('hud')"}, {"source/hud.lua", hud("Second")}}, nullptr, {.development = true}};
@@ -40,14 +53,38 @@ TEST_F(GuiReloadTest, KeepsTheFocusAndTheScrollOfAGuiThatAReloadBuildsAgain) {
     const std::string scrolled = fixture.lua("return hud:bounds('top').y");
     ASSERT_EQ(fixture.lua("return require('haylen.ui').focused().id"), "second");
 
-    fixture.package().setFile("source/hud.lua", test::TestFiles::bytes(hud("Second again")));
-    const std::vector<std::string> changed{"source/hud.lua"};
-    fixture.developmentSession().addChanges(changed, 1);
-    fixture.frames(4);
+    reload("Second again");
 
     EXPECT_EQ(fixture.lua("return tostring(hud ~= before) .. ' ' .. hud:get('second').text"), "true Second again");
     EXPECT_EQ(fixture.lua("local focus = require('haylen.ui').focused() return tostring(focus.gui == hud) .. ' ' .. focus.id"), "true second");
     EXPECT_EQ(fixture.lua("return hud:bounds('top').y"), scrolled);
+}
+
+// The reload of a module that mounts a GUI keeps the field that the person edits, with the text that the person selected, which the platform still edits.
+TEST_F(GuiReloadTest, KeepsTheFieldBeingEditedWithItsSelectionThroughAReload) {
+    fixture.device().setNativeTextInput(true);
+    haylen::platform::headless::TextInput& input = fixture.device().getPlatformTextInput();
+    fixture.frames(2);
+    fixture.runLua("hud:command('name', 'focus')");
+    fixture.frames(2);
+    ASSERT_TRUE(input.isEditing());
+    ASSERT_FALSE(input.getPublished().empty());
+
+    const haylen::platform::TextInput::Field edited = input.getPublished().back();
+    haylen::platform::Event edit;
+    edit.type = haylen::platform::Event::Type::TextEdited;
+    edit.textEdit = {.field = edited.id, .revision = edited.revision, .text = "Hello world", .selectionStart = 6, .selectionEnd = 11};
+    fixture.engine().handleEvent(edit);
+    fixture.frames(2);
+
+    reload("Second again");
+    EXPECT_EQ(fixture.lua("local focus = require('haylen.ui').focused() return tostring(focus.gui == hud) .. ' ' .. focus.id"), "true name");
+    EXPECT_TRUE(input.isEditing());
+    ASSERT_FALSE(input.getPublished().empty());
+    const haylen::platform::TextInput::Field& kept = input.getPublished().back();
+    EXPECT_EQ(kept.text, "Hello world");
+    EXPECT_EQ(kept.selectionStart, 6);
+    EXPECT_EQ(kept.selectionEnd, 11);
 }
 
 } // namespace haylen::lua::ui
