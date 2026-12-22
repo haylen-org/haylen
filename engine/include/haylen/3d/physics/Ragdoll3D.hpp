@@ -18,11 +18,18 @@
 #include "haylen/math/Transform3D.hpp"
 #include "haylen/math/Vec3.hpp"
 
+namespace haylen::animation3d {
+
+class SkeletonModifier3D;
+
+} // namespace haylen::animation3d
+
 namespace haylen::physics3d {
 
+class RagdollModifier3D;
 class World;
 
-// A ragdoll of a 3D world built from a skeleton: a dynamic body for each bone that has a part, joined to the body of its nearest ancestor with a part by a swing twist joint at the bone, whose cone and twist limits keep the limb within its natural reach. The bodies of a joint never collide with each other, while the other parts of a ragdoll do, so an arm rests on the chest. A ragdoll goes limp, follows an animated pose with the motors of its joints by a strength from 0 to 1, or moves as kinematic bodies along an animated pose, which it leaves with the velocities it had for a smooth fall, and it reads its pose back into the pose of the skeleton, so an animation blends from it, such as getting up. It owns its bodies and joints and takes them out of the world when it is destroyed.
+// A ragdoll of a 3D world built from a skeleton: a dynamic body for each bone that has a part, joined to the body of its nearest ancestor with a part by a swing twist joint at the bone, whose cone and twist limits keep the limb within its natural reach. The bodies of a joint never collide with each other, while the other parts of a ragdoll do, so an arm rests on the chest. A ragdoll goes limp, follows an animated pose with the motors of its joints by a strength from 0 to 1, or moves as kinematic bodies along an animated pose, which it leaves with the velocities it had for a smooth fall, and it reads its pose back into the pose of the skeleton, so an animation blends from it, such as getting up. Its skeleton modifier joins it to an animator, which then drives the ragdoll by its animation and shows where its bodies are. It owns its bodies and joints and takes them out of the world when it is destroyed.
 class Ragdoll3D final {
   public:
     // A part of the ragdoll on the bone named `bone`: its shape placed in the space of the bone, its mass in kilograms or the mass of its shape, and the limits of its joint to its parent part. The twist axis in the space of the bone points along the limb, the swing limit is the half angle of the cone that the limb turns in, and the twist limits turn it around its own axis, all in radians.
@@ -99,7 +106,12 @@ class Ragdoll3D final {
         return options;
     }
 
+    // The skeleton modifier that joins the ragdoll to one animator of its skeleton: a kinematic ragdoll follows the pose before the modifier, which it leaves as it is, so the animated character pushes what it touches, and a dynamic ragdoll takes that pose as the target of its motors while the modifier writes the bones with parts as the bodies stand, mixed with the animation by the weight of the modifier. Fading that weight blends the animation into the fallen ragdoll and the fallen ragdoll back into a clip that gets up. The first update after it joins, or after `reset`, places the parts at the pose at rest, and once the ragdoll is destroyed the modifier leaves the pose as it is. The node of the animator has no scale.
+    [[nodiscard]] std::shared_ptr<animation3d::SkeletonModifier3D> getModifier() const;
+
   private:
+    friend class RagdollModifier3D;
+
     // A part as the ragdoll built it: its bone, its parent part, its body and joint, and the frame of its joint in the space of its own body and of the body of its parent.
     struct Built {
         std::size_t bone = 0;
@@ -117,8 +129,14 @@ class Ragdoll3D final {
     [[nodiscard]] static Body::Transform toBody(const math::Transform3D& value) noexcept;
     [[nodiscard]] static math::Transform3D toTransform(const Body::Transform& value) noexcept;
 
-    // Fills `worlds` with the transform of every bone in the world for the local transforms and the placement.
-    void computeWorlds(std::span<const math::Transform3D> local, const Body::Transform& placement) const;
+    // Fills `worlds` with the transform of every bone in the world for the local transforms and the transform of the skeleton in the world.
+    void computeWorlds(std::span<const math::Transform3D> local, const math::Transform3D& origin) const;
+
+    // What `setPose`, `moveToPose`, `driveToPose` and `readPose` do with the local transforms of a pose of the skeleton, which the modifier hands them too: place the parts at rest, move them as kinematic bodies, give the motors their targets, and write the bones with parts as the bodies stand for the skeleton at the origin.
+    void placeParts(std::span<const math::Transform3D> local, const math::Transform3D& origin);
+    void moveParts(std::span<const math::Transform3D> local, const math::Transform3D& origin, float seconds);
+    void driveParts(std::span<const math::Transform3D> local);
+    void readParts(std::span<math::Transform3D> local, const math::Transform3D& origin) const;
 
     void build();
     void applyMotors();
@@ -127,6 +145,8 @@ class Ragdoll3D final {
     Options options;
     std::vector<Built> parts;
     std::vector<std::optional<std::size_t>> partOfBone;
+    std::size_t root = 0;
+    std::shared_ptr<RagdollModifier3D> modifier;
     float motorStrength = 0.0F;
     bool kinematic = false;
     bool destroyed = false;

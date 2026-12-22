@@ -46,6 +46,10 @@ class ModifierPose3D final {
         return world;
     }
 
+    // The local transforms of every bone, as the modifiers before left them.
+    [[nodiscard]] std::span<const math::Transform3D> getLocals() const noexcept {
+        return pose.getLocalTransforms();
+    }
     [[nodiscard]] const math::Transform3D& getLocal(std::size_t bone) const;
     void setLocal(std::size_t bone, const math::Transform3D& value);
 

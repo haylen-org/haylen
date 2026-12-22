@@ -58,6 +58,7 @@ class Ragdoll3DBinding final {
     static int getPartCount(lua_State* L);
     static int isKinematic(lua_State* L);
     static int setKinematic(lua_State* L);
+    static int getModifier(lua_State* L);
     static int getMotorStrength(lua_State* L);
     static int setMotorStrength(lua_State* L);
     static int isValid(lua_State* L);

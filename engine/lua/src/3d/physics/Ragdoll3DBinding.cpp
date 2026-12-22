@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "3d/animation/Skeleton3DBinding.hpp"
+#include "3d/animation/SkeletonModifier3DBinding.hpp"
 #include "3d/physics/BodyBinding.hpp"
 #include "3d/physics/CollisionShape3DBinding.hpp"
 #include "3d/physics/JointBinding.hpp"
@@ -204,6 +205,11 @@ int Ragdoll3DBinding::setKinematic(lua_State* L) {
     return 0;
 }
 
+int Ragdoll3DBinding::getModifier(lua_State* L) {
+    lua::Stack::push(L, check(L).getModifier());
+    return 1;
+}
+
 int Ragdoll3DBinding::getMotorStrength(lua_State* L) {
     lua::Stack::push(L, check(L).getMotorStrength());
     return 1;
@@ -228,7 +234,7 @@ int Ragdoll3DBinding::destroy(lua_State* L) {
 }
 
 void Ragdoll3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<ScriptedRagdoll>(L).function("body", &lua::Binding::native<&getBody>).function("joint", &lua::Binding::native<&getJoint>).function("findPart", &lua::Binding::native<&findPart>).function("setPose", &lua::Binding::native<&setPose>).function("moveToPose", &lua::Binding::native<&moveToPose>).function("driveToPose", &lua::Binding::native<&driveToPose>).function("readPose", &lua::Binding::native<&readPose>).function("destroy", &lua::Binding::native<&destroy>).property("partCount", &lua::Binding::native<&getPartCount>).property("kinematic", &lua::Binding::native<&isKinematic>, &lua::Binding::native<&setKinematic>).property("motorStrength", &lua::Binding::native<&getMotorStrength>, &lua::Binding::native<&setMotorStrength>).property("valid", &lua::Binding::native<&isValid>).install();
+    lua::ClassBuilder<ScriptedRagdoll>(L).function("body", &lua::Binding::native<&getBody>).function("joint", &lua::Binding::native<&getJoint>).function("findPart", &lua::Binding::native<&findPart>).function("setPose", &lua::Binding::native<&setPose>).function("moveToPose", &lua::Binding::native<&moveToPose>).function("driveToPose", &lua::Binding::native<&driveToPose>).function("readPose", &lua::Binding::native<&readPose>).function("destroy", &lua::Binding::native<&destroy>).property("partCount", &lua::Binding::native<&getPartCount>).property("kinematic", &lua::Binding::native<&isKinematic>, &lua::Binding::native<&setKinematic>).property("motorStrength", &lua::Binding::native<&getMotorStrength>, &lua::Binding::native<&setMotorStrength>).property("modifier", &lua::Binding::native<&getModifier>).property("valid", &lua::Binding::native<&isValid>).install();
 }
 
 } // namespace haylen::lua::physics3d

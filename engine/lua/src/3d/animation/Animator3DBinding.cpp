@@ -434,15 +434,18 @@ bool Animator3DBinding::readWeights(lua_State* L, int index, std::span<float> we
     return true;
 }
 
-// Adds a skeleton modifier with `addModifier(name, description[, {weight, target}])`, which the kind that the `kind` of the description names makes, and returns it.
+// Adds a skeleton modifier with `addModifier(name, description[, {weight, target}])`, which the kind that the `kind` of the description names makes, or a modifier that another part of the API made, such as the modifier of a ragdoll, and returns it.
 int Animator3DBinding::addModifier(lua_State* L) {
     Animator3D& animator = check(L);
     const std::string_view name = lua::Stack::read<std::string_view>(L, 2);
-    luaL_checktype(L, 3, LUA_TTABLE);
-    const std::optional<lua::Options> fields = lua::Options::find(L, 4, {kModifierFields});
+    const bool given = lua::Userdata::test<haylen::animation3d::SkeletonModifier3D>(L, 3) != nullptr;
+    if (!given) {
+        luaL_checktype(L, 3, LUA_TTABLE);
+    }
 
+    const std::optional<lua::Options> fields = lua::Options::find(L, 4, {kModifierFields});
     float weight = 1.0F;
-    haylen::animation3d::SkeletonModifier3D::Target target;
+    std::optional<haylen::animation3d::SkeletonModifier3D::Target> target;
     if (fields) {
         fields->read("weight", weight);
         if (fields->push("target")) {
@@ -451,14 +454,23 @@ int Animator3DBinding::addModifier(lua_State* L) {
         }
     }
 
-    const haylen::core::Json description = lua::JsonConverter::read(L, 3);
-    const haylen::core::JsonReader reader = haylen::core::JsonReader::fromTable(description, "animator:addModifier");
-    const haylen::animation3d::SkeletonModifiers3D& kinds = lua::Runtime::getEngine(L).getService<haylen::animation3d::Animation3DPlugin>().getSkeletonModifiers();
-    std::shared_ptr<haylen::animation3d::SkeletonModifier3D> made = kinds.make(reader);
-    made->setTarget(std::move(target));
+    // A modifier that another part of the API made keeps its target unless the options name one.
+    std::shared_ptr<haylen::animation3d::SkeletonModifier3D> made = given ? lua::Userdata::checkShared<haylen::animation3d::SkeletonModifier3D>(L, 3) : makeModifier(L, 3);
+    if (target || !given) {
+        made->setTarget(target.value_or(haylen::animation3d::SkeletonModifier3D::Target{}));
+    }
+
     animator.addModifier(name, made, weight);
     lua::Stack::push(L, std::move(made));
     return 1;
+}
+
+// Makes a modifier from the description at the index by the kind that its `kind` names.
+std::shared_ptr<haylen::animation3d::SkeletonModifier3D> Animator3DBinding::makeModifier(lua_State* L, int index) {
+    const haylen::core::Json description = lua::JsonConverter::read(L, index);
+    const haylen::core::JsonReader reader = haylen::core::JsonReader::fromTable(description, "animator:addModifier");
+    const haylen::animation3d::SkeletonModifiers3D& kinds = lua::Runtime::getEngine(L).getService<haylen::animation3d::Animation3DPlugin>().getSkeletonModifiers();
+    return kinds.make(reader);
 }
 
 int Animator3DBinding::removeModifier(lua_State* L) {

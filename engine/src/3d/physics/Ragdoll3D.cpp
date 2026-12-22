@@ -1,12 +1,15 @@
 #include "haylen/3d/physics/Ragdoll3D.hpp"
 
-#include <algorithm>
 #include <cmath>
 #include <format>
+#include <memory>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <utility>
 
+#include "3d/physics/RagdollModifier3D.hpp"
+#include "haylen/3d/animation/SkeletonModifier3D.hpp"
 #include "haylen/3d/physics/World.hpp"
 #include "haylen/math/Mat3.hpp"
 
@@ -19,6 +22,7 @@ Ragdoll3D::Ragdoll3D(World& owner, Options settings) : world(owner), options(std
 
     check();
     build();
+    modifier = std::make_shared<RagdollModifier3D>(*this);
 }
 
 Ragdoll3D::~Ragdoll3D() {
@@ -81,8 +85,7 @@ math::Transform3D Ragdoll3D::toTransform(const Body::Transform& value) noexcept 
     return {.position = value.position, .rotation = value.rotation};
 }
 
-void Ragdoll3D::computeWorlds(std::span<const math::Transform3D> local, const Body::Transform& placement) const {
-    const math::Transform3D origin = toTransform(placement);
+void Ragdoll3D::computeWorlds(std::span<const math::Transform3D> local, const math::Transform3D& origin) const {
     const std::span<const animation3d::Skeleton3D::Bone> bones = options.skeleton->getBones();
     for (std::size_t bone = 0; bone < bones.size(); ++bone) {
         const math::Transform3D& parent = bones[bone].parent ? worlds[*bones[bone].parent] : origin;
@@ -101,7 +104,7 @@ void Ragdoll3D::build() {
         rest.push_back(bone.rest);
     }
 
-    computeWorlds(rest, options.placement);
+    computeWorlds(rest, toTransform(options.placement));
     for (std::size_t index = 0; index < options.parts.size(); ++index) {
         const Part& part = options.parts[index];
         const std::size_t bone = *skeleton.findBone(part.bone);
@@ -116,6 +119,12 @@ void Ragdoll3D::build() {
         }
 
         built.parent = above ? partOfBone[*above] : std::nullopt;
+    }
+
+    for (std::size_t index = 0; index < parts.size(); ++index) {
+        if (!parts[index].parent) {
+            root = index;
+        }
     }
 
     try {
@@ -157,6 +166,10 @@ void Ragdoll3D::destroy() noexcept {
     }
 
     destroyed = true;
+    if (modifier) {
+        modifier->detach();
+    }
+
     for (Built& built : parts) {
         if (built.body.isValid()) {
             built.body.destroy();
@@ -194,9 +207,17 @@ std::optional<Joint> Ragdoll3D::getJoint(std::size_t part) const {
     return parts.at(part).joint;
 }
 
+std::shared_ptr<animation3d::SkeletonModifier3D> Ragdoll3D::getModifier() const {
+    return modifier;
+}
+
 void Ragdoll3D::setPose(const animation3d::Pose3D& pose, const Body::Transform& placement) {
     requirePose(pose);
-    computeWorlds(pose.getLocalTransforms(), placement);
+    placeParts(pose.getLocalTransforms(), toTransform(placement));
+}
+
+void Ragdoll3D::placeParts(std::span<const math::Transform3D> local, const math::Transform3D& origin) {
+    computeWorlds(local, origin);
     for (Built& built : parts) {
         built.body.setTransform(toBody(worlds[built.bone] * built.offset));
         built.body.setLinearVelocity({});
@@ -210,16 +231,24 @@ void Ragdoll3D::moveToPose(const animation3d::Pose3D& pose, const Body::Transfor
         throw std::logic_error("Only a kinematic 3D ragdoll moves along a pose. Make it kinematic first, or drive a dynamic one with its motors.");
     }
 
-    computeWorlds(pose.getLocalTransforms(), placement);
+    moveParts(pose.getLocalTransforms(), toTransform(placement), seconds);
+}
+
+void Ragdoll3D::moveParts(std::span<const math::Transform3D> local, const math::Transform3D& origin, float seconds) {
+    computeWorlds(local, origin);
     for (Built& built : parts) {
         built.body.moveTo(toBody(worlds[built.bone] * built.offset), seconds);
     }
 }
 
-// The target of a joint is the rotation of the frame of the child against the frame of the parent that the pose gives their bodies, whatever the placement.
 void Ragdoll3D::driveToPose(const animation3d::Pose3D& pose) {
     requirePose(pose);
-    computeWorlds(pose.getLocalTransforms(), {});
+    driveParts(pose.getLocalTransforms());
+}
+
+// The target of a joint is the rotation of the frame of the child against the frame of the parent that the pose gives their bodies, whatever the placement.
+void Ragdoll3D::driveParts(std::span<const math::Transform3D> local) {
+    computeWorlds(local, {});
     for (Built& built : parts) {
         if (!built.joint) {
             continue;
@@ -271,7 +300,6 @@ Body::Transform Ragdoll3D::readPose(animation3d::Pose3D& pose) const {
     requirePose(pose);
     const std::span<const animation3d::Skeleton3D::Bone> bones = options.skeleton->getBones();
     const std::span<math::Transform3D> local = pose.getLocalTransforms();
-    const auto root = static_cast<std::size_t>(std::ranges::find_if(parts, [](const Built& built) { return !built.parent; }) - parts.begin());
     const Built& rootPart = parts[root];
     math::Transform3D chain = local[rootPart.bone];
     for (std::optional<std::size_t> above = bones[rootPart.bone].parent; above; above = bones[*above].parent) {
@@ -280,7 +308,13 @@ Body::Transform Ragdoll3D::readPose(animation3d::Pose3D& pose) const {
 
     const math::Transform3D rootWorld = toTransform(rootPart.body.getTransform()) * rootPart.offset.getInverse();
     const Body::Transform placement = toBody(rootWorld * chain.getInverse());
-    const math::Transform3D origin = toTransform(placement);
+    readParts(local, toTransform(placement));
+    return placement;
+}
+
+// The bones keep their scale, which bodies lack, and the bones without parts keep their local transforms under the bones above them.
+void Ragdoll3D::readParts(std::span<math::Transform3D> local, const math::Transform3D& origin) const {
+    const std::span<const animation3d::Skeleton3D::Bone> bones = options.skeleton->getBones();
     for (std::size_t bone = 0; bone < bones.size(); ++bone) {
         const math::Transform3D parent = bones[bone].parent ? worlds[*bones[bone].parent] : origin;
         if (const std::optional<std::size_t> part = partOfBone[bone]) {
@@ -294,8 +328,6 @@ Body::Transform Ragdoll3D::readPose(animation3d::Pose3D& pose) const {
 
         worlds[bone] = parent * local[bone];
     }
-
-    return placement;
 }
 
 } // namespace haylen::physics3d

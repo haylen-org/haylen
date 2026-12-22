@@ -497,7 +497,7 @@ A result of the wrong shape stops the app with `The script node "<name>" returne
 
 ### animator:addModifier(name, description, options)
 
-Adds a [skeleton modifier](#skeletonmodifier3d) of the name after the modifiers that the animator holds and returns it. The modifier moves the pose once the clip, the layers and the blend wrote it, as the [skeleton modifiers](../3d/animation.md#skeleton-modifiers) of the guide explain, and the next modifier starts from what it left. The table `description` names the `kind` of the modifier with the keys of that kind, which the [kinds](#kinds-of-skeleton-modifiers) list, in plain values, so a vector is a list of numbers such as `{0, 0, 1}`. The optional table `options` takes:
+Adds a [skeleton modifier](#skeletonmodifier3d) of the name after the modifiers that the animator holds and returns it. The modifier moves the pose once the clip, the layers and the blend wrote it, as the [skeleton modifiers](../3d/animation.md#skeleton-modifiers) of the guide explain, and the next modifier starts from what it left. The table `description` names the `kind` of the modifier with the keys of that kind, which the [kinds](#kinds-of-skeleton-modifiers) list, in plain values, so a vector is a list of numbers such as `{0, 0, 1}`. In place of the table, `description` takes a `SkeletonModifier3D` that another part of the API made, such as the [`modifier` of a ragdoll](physics3d.md#ragdoll3d-properties), which keeps its target unless `options` names one. The optional table `options` takes:
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |

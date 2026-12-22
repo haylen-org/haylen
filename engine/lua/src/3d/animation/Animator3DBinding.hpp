@@ -89,6 +89,7 @@ class Animator3DBinding final {
     static void evaluate(const ScriptCall& call, float deltaSeconds, std::span<float> weights);
     [[nodiscard]] static bool readWeights(lua_State* L, int index, std::span<float> weights);
     static int addModifier(lua_State* L);
+    [[nodiscard]] static std::shared_ptr<haylen::animation3d::SkeletonModifier3D> makeModifier(lua_State* L, int index);
     static int removeModifier(lua_State* L);
     static int modifier(lua_State* L);
     static int modifiers(lua_State* L);

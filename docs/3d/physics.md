@@ -729,6 +729,36 @@ A ragdoll works in three ways, and a character moves between them as its story g
 
 A ragdoll that lies still hands its pose back with `ragdoll:readPose`, which writes the local transforms of its bones into a pose and returns the placement of the skeleton. An animation then blends from that pose into a clip that gets up, so the character rises from where and how it fell.
 
+A character that an [animator](animation.md) plays joins its ragdoll through the skeleton modifier `ragdoll.modifier`, which runs after the clips, the layers and the other modifiers of the animator wrote the pose, so the ragdoll follows the animation without a line of code in the frame. A kinematic ragdoll moves its parts to that pose in every update and leaves the pose to the animation, so the character walks and pushes crates. A dynamic ragdoll takes that pose as the target of its motors, and the animator shows where its bodies stand, mixed with the animation by the weight of the modifier. The flow of a character that falls and gets up is then a few lines:
+
+```lua
+local ragdoll = world:addRagdoll({skeleton = skeleton, parts = parts})
+ragdoll.kinematic = true
+animator:addModifier('ragdoll', ragdoll.modifier)
+
+-- A hit knocks the character over: the ragdoll falls on with the speed of the animation.
+function hero:knockOver()
+    ragdoll.kinematic = false
+    ragdoll.motorStrength = 0
+end
+
+-- Once it lies still, the node moves under the hips, the clip that gets up starts, and the animation takes over from the fallen ragdoll.
+function hero:getUp(position, heading)
+    node.position, node.rotation = position, heading
+    animator.clip = 'getUp'
+    animator:fadeModifier('ragdoll', 0, 0.5)
+end
+
+-- Once the clip ends, the ragdoll follows the animation again from where the animation is.
+function hero:stand()
+    ragdoll.kinematic = true
+    ragdoll.modifier:reset()
+    animator:fadeModifier('ragdoll', 1)
+end
+```
+
+The bodies of the fallen ragdoll stay in the world while the weight fades, so the blend starts exactly from how the character lies wherever the node moves. A motor strength between 0 and 1 gives a hit reaction: the dynamic ragdoll keeps playing the animation through its motors while hits push its limbs, and a weight below 1 shows only part of what the hits did. While the weight of the modifier is zero the modifier does not run, so a kinematic ragdoll follows the animation only while the weight is above zero. The node of the animator carries no scale, since the bodies have none.
+
 The bodies of the physics world of a tree are also the ground of the [skeleton modifiers](animation.md#skeleton-modifiers) of the animators in it, so the kind `footPlacement` stands the feet of a character on the steps and slopes of the world and `pose:castGround` of a kind of a script casts against them, among the categories that each names.
 
 ## Physics of glTF files

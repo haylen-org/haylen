@@ -8,8 +8,10 @@
 #include <vector>
 
 #include "3d/physics/jolt/Backend.hpp"
+#include "haylen/3d/animation/ModifierPose3D.hpp"
 #include "haylen/3d/animation/Pose3D.hpp"
 #include "haylen/3d/animation/Skeleton3D.hpp"
+#include "haylen/3d/animation/SkeletonModifier3D.hpp"
 #include "haylen/3d/physics/Body.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/physics/Joint.hpp"
@@ -58,6 +60,13 @@ class Ragdoll3DTest : public ::testing::Test {
         };
     }
 
+    // Runs the modifier once over the pose for a skeleton placed in the world at the origin, as an animator does in an update of the seconds.
+    void modify(animation3d::SkeletonModifier3D& modifier, animation3d::Pose3D& pose, const math::Transform3D& origin, float seconds) {
+        animation3d::ModifierPose3D view(pose, room, origin, seconds);
+        modifier.apply(view);
+        pose.computeModelMatrices();
+    }
+
     void addFloor(World& world) const {
         world.addBody({.type = Body::Type::Static, .shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {40.0F, 1.0F, 40.0F}}}), .position = {0.0F, -0.5F, 0.0F}});
     }
@@ -75,6 +84,7 @@ class Ragdoll3DTest : public ::testing::Test {
 
     jolt::Backend backend;
     std::shared_ptr<const animation3d::Skeleton3D> skeleton = makeSkeleton();
+    std::vector<math::Transform3D> room = std::vector<math::Transform3D>(skeleton->getBoneCount());
 };
 
 TEST_F(Ragdoll3DTest, FallsLimpOntoTheFloorWithItsLimbsHeldByTheirJoints) {
@@ -210,6 +220,72 @@ TEST_F(Ragdoll3DTest, DrivesStepsAndReadsWithoutAllocating) {
     }
 
     EXPECT_EQ(tracker.getTotal(), 0U);
+}
+
+TEST_F(Ragdoll3DTest, FollowsAnAnimatorAsKinematicBodiesAndShowsItsFallThroughItsModifier) {
+    World world({}, backend);
+    addFloor(world);
+    Ragdoll3D ragdoll(world, makeOptions({}));
+    const std::shared_ptr<animation3d::SkeletonModifier3D> modifier = ragdoll.getModifier();
+    ASSERT_NE(modifier, nullptr);
+    modifier->bind(*skeleton);
+    ragdoll.setKinematic(true);
+
+    // The first update places the parts at the animated pose, and a kinematic ragdoll leaves the pose to the animation.
+    animation3d::Pose3D pose(skeleton);
+    const math::Quat lean = math::Quat::fromAxisAngle({0.0F, 0.0F, 1.0F}, 0.3F);
+    pose.getLocalTransforms()[2].rotation = lean;
+    modify(*modifier, pose, {.position = {2.0F, 0.0F, 0.0F}}, kStep);
+    EXPECT_NEAR(math::Vec3::distance(ragdoll.getBody(0).getPosition(), {2.0F, 1.1F, 0.0F}), 0.0F, 1.0e-4F);
+    EXPECT_NEAR(math::Quat::angleBetween(pose.getLocalTransforms()[2].rotation, lean), 0.0F, 1.0e-5F);
+
+    for (int step = 1; step <= 30; ++step) {
+        modify(*modifier, pose, {.position = {2.0F + static_cast<float>(step) * kStep, 0.0F, 0.0F}}, kStep);
+        world.step(kStep);
+    }
+    EXPECT_NEAR(ragdoll.getBody(0).getPosition().x, 2.5F, 1.0e-3F);
+
+    // Once dynamic, the ragdoll falls with the speed of the animation, and the modifier writes the bones as its bodies stand in the space of the skeleton.
+    ragdoll.setKinematic(false);
+    run(world, 240);
+    animation3d::Pose3D fallen(skeleton);
+    const math::Transform3D origin{.position = {2.5F, 0.0F, 0.0F}};
+    modify(*modifier, fallen, origin, kStep);
+    const math::Transform3D hips{.position = ragdoll.getBody(0).getPosition(), .rotation = ragdoll.getBody(0).getRotation()};
+    const math::Transform3D expected = origin.getInverse() * hips * math::Transform3D{.position = {0.0F, 0.1F, 0.0F}}.getInverse();
+    EXPECT_NEAR(math::Vec3::distance(fallen.getModelMatrices()[1].getTranslation(), expected.position), 0.0F, 1.0e-4F);
+    EXPECT_LT(fallen.getModelMatrices()[1].getTranslation().y, 0.8F);
+    EXPECT_EQ(fallen.getLocalTransforms()[0].position, skeleton->getBones()[0].rest.position);
+
+    // A destroyed ragdoll leaves the pose to the animation, and the modifier takes no other skeleton.
+    ragdoll.destroy();
+    animation3d::Pose3D after(skeleton);
+    modify(*modifier, after, origin, kStep);
+    EXPECT_EQ(after.getLocalTransforms()[1].position, skeleton->getBones()[1].rest.position);
+
+    Ragdoll3D other(world, makeOptions({}));
+    const animation3d::Skeleton3D copy = *skeleton;
+    EXPECT_EQ(refusal<std::invalid_argument>([&] { other.getModifier()->bind(copy); }), "The modifier of a 3D ragdoll joins only an animator of the skeleton of the ragdoll. Give the animator the skeleton of the ragdoll.");
+}
+
+TEST_F(Ragdoll3DTest, DrivesItsMotorsToThePoseBeforeItsModifier) {
+    World world({.gravity = {}}, backend);
+    Ragdoll3D ragdoll(world, makeOptions({}));
+    const std::shared_ptr<animation3d::SkeletonModifier3D> modifier = ragdoll.getModifier();
+    modifier->bind(*skeleton);
+    ragdoll.setMotorStrength(1.0F);
+    const math::Quat bend = math::Quat::fromAxisAngle({0.0F, 0.0F, 1.0F}, 0.6F);
+    animation3d::Pose3D animated(skeleton);
+    modify(*modifier, animated, {}, kStep);
+    for (int step = 0; step < 180; ++step) {
+        animated.setRest();
+        animated.getLocalTransforms()[2].rotation = bend;
+        modify(*modifier, animated, {}, kStep);
+        world.step(kStep);
+    }
+
+    const math::Quat relative = ragdoll.getBody(0).getRotation().getInverse() * ragdoll.getBody(1).getRotation();
+    EXPECT_NEAR(math::Quat::angleBetween(relative, bend), 0.0F, 0.05F);
 }
 
 } // namespace haylen::physics3d

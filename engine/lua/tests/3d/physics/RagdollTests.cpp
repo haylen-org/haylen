@@ -110,4 +110,39 @@ TEST_F(Ragdoll3DTest, RaisesOnBadPartsAndOnceItIsGone) {
     EXPECT_EQ(fixture.lua("local ok, message = pcall(function() return ragdoll.partCount end) return message:match('The 3D ragdoll.*')"), "The 3D ragdoll was destroyed.");
 }
 
+// The modifier of a ragdoll joins it to an animator: a kinematic ragdoll follows the animation, and the animator shows where the bodies of a dynamic one stand by the weight of the modifier.
+TEST_F(Ragdoll3DTest, JoinsAnAnimatorThroughItsModifier) {
+    // clang-format off
+    fixture.runLua(R"(
+        place = require('haylen.nodes').newWorld()
+        world = physics3d.world(place, {gravity = {0, 0, 0}})
+        ragdoll = world:addRagdoll({skeleton = skeleton, parts = parts})
+        ragdoll.kinematic = true
+        figure = require('haylen.nodes3d').tree(place):add({name = 'Figure'})
+        figure.position = m.vec3(1, 0, 0)
+        animator = animation3d.animator(figure:addComponent('animator3d'))
+        animator.skeleton = skeleton
+        joined = animator:addModifier('ragdoll', ragdoll.modifier)
+        function hips()
+            local at = animator:modelMatrix('hips'):translation()
+            return string.format('%.2f %.2f %.2f', at.x, at.y, at.z)
+        end
+    )");
+    // clang-format on
+    fixture.frames(1);
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+    EXPECT_EQ(fixture.lua("local at = ragdoll:body(1).position return string.format('%.2f %.2f %.2f %s ', at.x, at.y, at.z, tostring(joined == ragdoll.modifier)) .. hips()"), "1.00 1.10 0.00 true 0.00 1.00 0.00");
+
+    fixture.runLua("ragdoll.kinematic = false ragdoll:body(1).position = m.vec3(1, 0.6, 0.3)");
+    fixture.frames(1);
+    EXPECT_EQ(fixture.lua("return hips()"), "0.00 0.50 0.30");
+
+    fixture.runLua("animator:fadeModifier('ragdoll', 0)");
+    fixture.frames(1);
+    EXPECT_EQ(fixture.lua("return hips()"), "0.00 1.00 0.00");
+    EXPECT_EQ(fixture.lua("ragdoll:destroy() animator:fadeModifier('ragdoll', 1) return tostring(ragdoll.valid)"), "false");
+    fixture.frames(1);
+    EXPECT_EQ(fixture.lua("return hips()"), "0.00 1.00 0.00");
+}
+
 } // namespace haylen::lua::physics3d

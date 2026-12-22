@@ -2078,6 +2078,7 @@ Takes the bodies and joints of the ragdoll out of the world at once. Destroying 
 | `partCount` | integer | read | The parts. |
 | `kinematic` | boolean | read and write | Whether the parts move as kinematic bodies along `ragdoll:moveToPose`, or fall and follow their motors as dynamic bodies. |
 | `motorStrength` | number | read and write | How hard the motors follow the target pose, from 0, which leaves the ragdoll limp, to 1, which drives at `maxMotorTorque`. A value outside 0 to 1 raises `The motor strength of a 3D ragdoll goes from 0, limp, to 1, which drives at its max motor torque.`. |
+| `modifier` | SkeletonModifier3D | read | The [skeleton modifier](animation3d.md#skeletonmodifier3d) that joins the ragdoll to one animator of its skeleton, which [`animator:addModifier`](animation3d.md#animatoraddmodifiername-description-options) takes in place of a description, as the [guide](../3d/physics.md#ragdolls-and-physical-animation) shows. A kinematic ragdoll follows the pose before the modifier, which it leaves as it is, and a dynamic ragdoll takes that pose as the target of its motors while the animator shows where its bodies stand, mixed with the animation by the weight of the modifier. The first update after the modifier joins, or after `modifier:reset()`, places the parts at the pose at rest, and once the ragdoll is destroyed the modifier leaves the pose as it is. An animator of another skeleton raises `The modifier of a 3D ragdoll joins only an animator of the skeleton of the ragdoll. Give the animator the skeleton of the ragdoll.`. |
 | `valid` | boolean | read | Whether the ragdoll and its world live. |
 
 ## Chain3D
@@ -3108,6 +3109,7 @@ Destroys the joint. Destroying a destroyed joint does nothing.
 | `A 3D ragdoll takes the poses of its own skeleton.` | Raised by `ragdoll:setPose`, as its section explains. |
 | `Only a kinematic 3D ragdoll moves along a pose. Make it kinematic first, or drive a dynamic one with its motors.` | Raised by `ragdoll:moveToPose`, as its section explains. |
 | `The motor strength of a 3D ragdoll goes from 0, limp, to 1, which drives at its max motor torque.` | Raised by [Ragdoll3D properties](#ragdoll3d-properties), as its section explains. |
+| `The modifier of a 3D ragdoll joins only an animator of the skeleton of the ragdoll. Give the animator the skeleton of the ragdoll.` | Raised by `animator:addModifier` for the `modifier` of a ragdoll, as [Ragdoll3D properties](#ragdoll3d-properties) explains. |
 | `The 3D chain was destroyed.` | Raised by [Chain3D](#chain3d), as its section explains. |
 | `A 3D chain needs from 1 to 4096 "links", and it has <count>.` | Raised by `world:addChain`, as its section explains. |
 | `A 3D chain needs a "start" and an "end" of finite numbers in two different places.` | Raised by `world:addChain`, as its section explains. |
