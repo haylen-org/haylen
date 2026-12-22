@@ -3,6 +3,8 @@
 #include <stdexcept>
 #include <utility>
 
+#include "haylen/2d/graphics/DrawList2D.hpp"
+
 namespace haylen::ui {
 
 void Painter::pushOpacity(float value) {
@@ -33,7 +35,7 @@ void Painter::eraseShape(const graphics2d::Shape& shape) {
 }
 
 void Painter::recordShape(const graphics2d::Shape& shape, graphics::BlendMode::Type blend) {
-    DrawList::Shape& recorded = list.add<DrawList::Shape>();
+    graphics2d::DrawList2D::Shape& recorded = list.getDraws().add<graphics2d::DrawList2D::Shape>();
     recorded.shape = shape;
     recorded.shape.color = applyOpacity(shape.color);
     recorded.shape.borderColor = applyOpacity(shape.borderColor);
@@ -41,7 +43,7 @@ void Painter::recordShape(const graphics2d::Shape& shape, graphics::BlendMode::T
 }
 
 void Painter::drawPolygon(std::span<const math::Vec2> points, math::Color color) {
-    DrawList::Polygon& recorded = list.add<DrawList::Polygon>();
+    graphics2d::DrawList2D::Polygon& recorded = list.getDraws().add<graphics2d::DrawList2D::Polygon>();
     recorded.points.assign(points.begin(), points.end());
     recorded.color = applyOpacity(color);
 }
@@ -51,7 +53,7 @@ void Painter::drawPolyline(std::span<const math::Vec2> points, const Line& line)
         return;
     }
 
-    DrawList::Polyline& recorded = list.add<DrawList::Polyline>();
+    graphics2d::DrawList2D::Polyline& recorded = list.getDraws().add<graphics2d::DrawList2D::Polyline>();
     recorded.points.assign(points.begin(), points.end());
     recorded.width = line.width;
     recorded.color = applyOpacity(line.color);
@@ -61,7 +63,7 @@ void Painter::drawPolyline(std::span<const math::Vec2> points, const Line& line)
 }
 
 void Painter::drawGlass(const graphics2d::Shape& shape, const graphics2d::Glass& glass) {
-    DrawList::Glass& recorded = list.add<DrawList::Glass>();
+    graphics2d::DrawList2D::Glass& recorded = list.getDraws().add<graphics2d::DrawList2D::Glass>();
     recorded.shape = shape;
     recorded.shape.color = applyOpacity(shape.color);
     recorded.shape.borderColor = applyOpacity(shape.borderColor);
@@ -70,7 +72,7 @@ void Painter::drawGlass(const graphics2d::Shape& shape, const graphics2d::Glass&
 
 // The box keeps the storage of the shadows the command held, so a box that records again with as many shadows allocates nothing.
 void Painter::drawBox(const math::Rect2D& rect, const graphics2d::Box2D& box) {
-    DrawList::Box& recorded = list.add<DrawList::Box>();
+    graphics2d::DrawList2D::Box& recorded = list.getDraws().add<graphics2d::DrawList2D::Box>();
     recorded.rect = rect;
     recorded.box = box;
     if (opacity >= 1.0F) {
@@ -110,7 +112,7 @@ void Painter::drawOutline(const math::Rect2D& bounds, float radius, float width,
 }
 
 void Painter::drawText(std::shared_ptr<const text::Layout> layout, std::shared_ptr<text::FontFamily> family, std::string_view content, math::Vec2 position, const text::Style& style, std::span<const text::ColorRun> colors) {
-    DrawList::Text& recorded = list.add<DrawList::Text>();
+    graphics2d::DrawList2D::Text& recorded = list.getDraws().add<graphics2d::DrawList2D::Text>();
     recorded.layout = std::move(layout);
     recorded.family = std::move(family);
     recorded.content.assign(content);
@@ -125,7 +127,7 @@ void Painter::drawText(std::shared_ptr<const text::Layout> layout, std::shared_p
 }
 
 void Painter::drawRichText(std::shared_ptr<text::RichText> richText, math::Vec2 position, math::Color tint) {
-    DrawList::RichText& recorded = list.add<DrawList::RichText>();
+    graphics2d::DrawList2D::RichText& recorded = list.getDraws().add<graphics2d::DrawList2D::RichText>();
     recorded.richText = std::move(richText);
     recorded.position = position;
     recorded.scale = {1.0F, 1.0F};
@@ -153,7 +155,7 @@ void Painter::drawImage(const graphics::Texture& texture, const math::Rect2D& ar
         pushClip(area, radius);
     }
 
-    DrawList::Image& recorded = list.add<DrawList::Image>();
+    graphics2d::DrawList2D::Image& recorded = list.getDraws().add<graphics2d::DrawList2D::Image>();
     recorded.texture = texture;
     recorded.area = area;
     recorded.source = shown;
@@ -168,7 +170,7 @@ void Painter::drawNineSlice(const graphics2d::NineSlice& slice, const math::Rect
         return;
     }
 
-    DrawList::NineSlice& recorded = list.add<DrawList::NineSlice>();
+    graphics2d::DrawList2D::NineSlice& recorded = list.getDraws().add<graphics2d::DrawList2D::NineSlice>();
     recorded.slice = slice;
     recorded.area = area;
     recorded.color = applyOpacity(color);
@@ -182,10 +184,14 @@ void Painter::pushClip(const math::Rect2D& rect, float radius, ClipMode mode) {
         throw std::logic_error("A clip that replaces the clips around it opens only while no clip or fade of the list is open.");
     }
 
-    DrawList::PushClip& recorded = list.add<DrawList::PushClip>();
+    if (replace) {
+        list.getDraws().add<graphics2d::DrawList2D::Mark>().value = DrawList::kReplaceClip;
+        replacing = true;
+    }
+
+    graphics2d::DrawList2D::PushClip& recorded = list.getDraws().add<graphics2d::DrawList2D::PushClip>();
     recorded.rect = rect;
     recorded.radius = radius;
-    recorded.replace = replace;
     ++openClips;
 }
 
@@ -195,13 +201,17 @@ void Painter::popClip() {
         throw std::logic_error("The \"popClip\" call has no matching \"pushClip\".");
     }
 
-    static_cast<void>(list.add<DrawList::PopClip>());
+    static_cast<void>(list.getDraws().add<graphics2d::DrawList2D::PopClip>());
     --openClips;
+    if (replacing && openClips == 0) {
+        list.getDraws().add<graphics2d::DrawList2D::Mark>().value = DrawList::kEndReplaceClip;
+        replacing = false;
+    }
 }
 
 void Painter::pushFade(const math::Rect2D& rect, const graphics2d::Renderer2D::Fade& edges) {
     requireNoFilter();
-    DrawList::PushFade& recorded = list.add<DrawList::PushFade>();
+    graphics2d::DrawList2D::PushFade& recorded = list.getDraws().add<graphics2d::DrawList2D::PushFade>();
     recorded.rect = rect;
     recorded.fade = edges;
     ++openFades;
@@ -213,12 +223,12 @@ void Painter::popFade() {
         throw std::logic_error("The \"popFade\" call has no matching \"pushFade\".");
     }
 
-    static_cast<void>(list.add<DrawList::PopFade>());
+    static_cast<void>(list.getDraws().add<graphics2d::DrawList2D::PopFade>());
     --openFades;
 }
 
 void Painter::pushFilter(const graphics2d::Filter2D::ColorMatrix& colors) {
-    list.add<DrawList::PushFilter>().colors = colors;
+    list.getDraws().add<graphics2d::DrawList2D::PushFilter>().colors = colors;
     ++openFilters;
 }
 
@@ -227,7 +237,7 @@ void Painter::popFilter() {
         throw std::logic_error("The \"popFilter\" call has no matching \"pushFilter\".");
     }
 
-    static_cast<void>(list.add<DrawList::PopFilter>());
+    static_cast<void>(list.getDraws().add<graphics2d::DrawList2D::PopFilter>());
     --openFilters;
 }
 
@@ -246,12 +256,12 @@ void Painter::drawChildren() {
         throw std::logic_error("The children of a node draw in one place.");
     }
 
-    static_cast<void>(list.add<DrawList::Children>());
+    list.getDraws().add<graphics2d::DrawList2D::Mark>().value = DrawList::kChildren;
     childrenPlaced = true;
 }
 
 void Painter::drawLayer(PaintLayer layer) {
-    list.add<DrawList::Layer>().layer = layer;
+    list.getDraws().add<graphics2d::DrawList2D::Mark>().value = DrawList::getLayerMark(layer);
 }
 
 } // namespace haylen::ui

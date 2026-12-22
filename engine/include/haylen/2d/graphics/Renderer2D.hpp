@@ -72,6 +72,7 @@ struct Layout;
 
 namespace haylen::graphics2d {
 
+class DrawList2D;
 class FrameSubmitter;
 struct CompositeLook;
 struct GroupScope;
@@ -202,6 +203,10 @@ class Renderer2D final : public graphics::FrameSource {
     void beginWorld(const Camera& camera, const CanvasOptions& options = kDefaultCanvas);
     void beginScreen(const CanvasOptions& options = kDefaultCanvas);
     void beginTarget(const graphics::RenderTarget& target, const Camera& camera, const CanvasOptions& options = kDefaultCanvas);
+
+    // Replays the commands of a draw list into the open canvas in one call, inside the transforms, tints and clips the canvas has open, in the default draw order, the whole list or the commands from the first to the one before the end, skipping its marks. A list replayed in parts may push a clip, a fade or a filter in one part and pop it in a later one. Throws `std::out_of_range` for a range past the end of the list.
+    void drawList(const DrawList2D& list);
+    void drawList(const DrawList2D& list, std::size_t first, std::size_t end);
 
     // A sprite or a batch whose order has a part mask recolors its parts with the part colors of each sprite, where a batch gives white to the sprites past the end of its part colors.
     void draw(const Sprite& sprite);

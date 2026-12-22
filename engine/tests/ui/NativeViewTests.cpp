@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "gpu/NullDevice.hpp"
+#include "haylen/2d/graphics/DrawList2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
@@ -299,8 +300,8 @@ class NativeViewCutoutsTest : public NativeViewTest {
 
     [[nodiscard]] static std::size_t countErasedShapes(const Gui& gui, std::string_view id) {
         std::size_t count = 0;
-        for (const DrawList::Command& command : getComponent(gui, id).getPaint().getCommands()) {
-            const auto* shape = std::get_if<DrawList::Shape>(&command);
+        for (const graphics2d::DrawList2D::Command& command : getComponent(gui, id).getPaint().getDraws().getCommands()) {
+            const auto* shape = std::get_if<graphics2d::DrawList2D::Shape>(&command);
             if (shape != nullptr && shape->blend == graphics::BlendMode::Type::Erase) {
                 ++count;
             }

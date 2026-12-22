@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/2d/graphics/DrawList2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Signal.hpp"
@@ -1025,9 +1026,9 @@ TEST_F(TextInputTest, BlinksTheCaretWithoutRecordingTheText) {
     for (int frame = 0; frame < 30; ++frame) {
         fixture.frames(1, 0.05);
         const haylen::ui::DrawList& caret = field.getLayer(haylen::ui::PaintLayer::Caret);
-        EXPECT_EQ(caret.count<haylen::ui::DrawList::Text>(), 0U);
-        lit = lit || caret.count<haylen::ui::DrawList::Shape>() > 0U;
-        dark = dark || caret.count<haylen::ui::DrawList::Shape>() == 0U;
+        EXPECT_EQ(caret.getDraws().count<haylen::graphics2d::DrawList2D::Text>(), 0U);
+        lit = lit || caret.getDraws().count<haylen::graphics2d::DrawList2D::Shape>() > 0U;
+        dark = dark || caret.getDraws().count<haylen::graphics2d::DrawList2D::Shape>() == 0U;
     }
 
     EXPECT_TRUE(lit);
@@ -1044,20 +1045,20 @@ TEST_F(TextInputTest, ChangesTheSelectionWithoutRecordingTheText) {
     fixture.frames(2);
     const haylen::ui::Component& field = test::LuaUiFixture::getComponent(*gui, "name");
     const std::uint64_t records = field.getPaintRecords();
-    ASSERT_EQ(field.getLayer(haylen::ui::PaintLayer::Selection).count<haylen::ui::DrawList::Shape>(), 0U);
+    ASSERT_EQ(field.getLayer(haylen::ui::PaintLayer::Selection).getDraws().count<haylen::graphics2d::DrawList2D::Shape>(), 0U);
 
     press(haylen::input::Key::Left, 0, {.shift = true});
     press(haylen::input::Key::Left, 0, {.shift = true});
     fixture.frames(2);
     ASSERT_EQ(getPublished().selectionStart, 4);
     const haylen::ui::DrawList& selection = field.getLayer(haylen::ui::PaintLayer::Selection);
-    EXPECT_GT(selection.count<haylen::ui::DrawList::Shape>(), 0U);
-    EXPECT_EQ(selection.count<haylen::ui::DrawList::Text>(), 0U);
+    EXPECT_GT(selection.getDraws().count<haylen::graphics2d::DrawList2D::Shape>(), 0U);
+    EXPECT_EQ(selection.getDraws().count<haylen::graphics2d::DrawList2D::Text>(), 0U);
 
     press(haylen::input::Key::Right, 0, {.shift = true});
     fixture.frames(2);
     EXPECT_EQ(getPublished().selectionStart, 5);
-    EXPECT_GT(field.getLayer(haylen::ui::PaintLayer::Selection).count<haylen::ui::DrawList::Shape>(), 0U);
+    EXPECT_GT(field.getLayer(haylen::ui::PaintLayer::Selection).getDraws().count<haylen::graphics2d::DrawList2D::Shape>(), 0U);
     EXPECT_EQ(field.getPaintRecords(), records);
 }
 

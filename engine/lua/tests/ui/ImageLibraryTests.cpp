@@ -8,6 +8,7 @@
 #include <string_view>
 #include <variant>
 
+#include "haylen/2d/graphics/DrawList2D.hpp"
 #include "haylen/2d/graphics/NineSlice.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/core/Engine.hpp"
@@ -47,7 +48,7 @@ class ImageLibraryTest : public ::testing::Test, public test::LuaUiFixture {
         const haylen::ui::DrawListPlayer::Drawn drawn = inspect(getUi());
         const bool shape = std::ranges::any_of(drawn.shapes, [packed](const haylen::graphics2d::Shape& candidate) { return candidate.color.toRgba8() == packed; });
         const bool text = std::ranges::any_of(drawn.texts, [packed](const haylen::ui::DrawListPlayer::DrawnText& candidate) { return candidate.style.color.toRgba8() == packed; });
-        const bool image = std::ranges::any_of(drawn.images, [packed](const haylen::ui::DrawList::Image& candidate) { return candidate.tint.toRgba8() == packed; });
+        const bool image = std::ranges::any_of(drawn.images, [packed](const haylen::graphics2d::DrawList2D::Image& candidate) { return candidate.tint.toRgba8() == packed; });
         return shape || text || image;
     }
 
@@ -57,7 +58,7 @@ class ImageLibraryTest : public ::testing::Test, public test::LuaUiFixture {
         const haylen::ui::DrawListPlayer::Drawn drawn = inspect(getUi());
         haylen::math::Vec2 minimum{1e9F, 1e9F};
         haylen::math::Vec2 maximum{-1e9F, -1e9F};
-        for (const haylen::ui::DrawList::Image& image : drawn.images) {
+        for (const haylen::graphics2d::DrawList2D::Image& image : drawn.images) {
             if (image.tint.toRgba8() == packed) {
                 minimum = haylen::math::Vec2::min(minimum, image.area.getMin());
                 maximum = haylen::math::Vec2::max(maximum, image.area.getMax());
@@ -70,7 +71,7 @@ class ImageLibraryTest : public ::testing::Test, public test::LuaUiFixture {
     // Returns the tint of the first picture the GUIs drew from the texture in the last frame, or nothing when none drew.
     [[nodiscard]] std::optional<std::uint32_t> findTextureColor(const haylen::graphics::Texture& texture) {
         const haylen::ui::DrawListPlayer::Drawn drawn = inspect(getUi());
-        const auto image = std::ranges::find_if(drawn.images, [&texture](const haylen::ui::DrawList::Image& candidate) { return candidate.texture == texture; });
+        const auto image = std::ranges::find_if(drawn.images, [&texture](const haylen::graphics2d::DrawList2D::Image& candidate) { return candidate.texture == texture; });
         if (image == drawn.images.end()) {
             return std::nullopt;
         }
@@ -81,9 +82,9 @@ class ImageLibraryTest : public ::testing::Test, public test::LuaUiFixture {
     // Tells whether a list paints rounded corners of the radius, as a rounded shape or a rounded clip.
     [[nodiscard]] static bool roundsCorners(const haylen::ui::DrawList& list, float radius) {
         // clang-format off
-        return std::ranges::any_of(list.getCommands(), [radius](const haylen::ui::DrawList::Command& command) {
-            const auto* const clip = std::get_if<haylen::ui::DrawList::PushClip>(&command);
-            const auto* const shape = std::get_if<haylen::ui::DrawList::Shape>(&command);
+        return std::ranges::any_of(list.getDraws().getCommands(), [radius](const haylen::graphics2d::DrawList2D::Command& command) {
+            const auto* const clip = std::get_if<haylen::graphics2d::DrawList2D::PushClip>(&command);
+            const auto* const shape = std::get_if<haylen::graphics2d::DrawList2D::Shape>(&command);
             return (clip != nullptr && clip->radius == radius) || (shape != nullptr && shape->shape.radii[0] == radius);
         });
         // clang-format on
@@ -281,7 +282,7 @@ TEST_F(ImageLibraryTest, PaintsThemeSurfacesWithSvgDocuments) {
     frames(2);
     const haylen::graphics::Texture raster = getContext().getImageAtScale("icons/square.svg", pixels);
     const haylen::ui::DrawListPlayer::Drawn drawn = inspect(getUi());
-    EXPECT_TRUE(std::ranges::any_of(drawn.nineSlices, [&raster](const haylen::ui::DrawList::NineSlice& slice) { return slice.slice.texture == raster; }));
+    EXPECT_TRUE(std::ranges::any_of(drawn.nineSlices, [&raster](const haylen::graphics2d::DrawList2D::NineSlice& slice) { return slice.slice.texture == raster; }));
     EXPECT_GE(getBounds(*gui, "inside").x - getBounds(*gui, "box").x, 8.0F);
     EXPECT_EQ(getFixture().lua("local panel = require('haylen.ui').themeSurface('panel') return panel.vector .. ' ' .. tostring(panel.slice ~= nil) .. ' ' .. string.format('%.2f', panel.scale * panel.slice.texture.width / 100)"), "icons/square.svg true 2.00");
     EXPECT_EQ(getEngine().getError(), nullptr);

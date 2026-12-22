@@ -7,6 +7,7 @@
 #include <string>
 #include <string_view>
 
+#include "haylen/2d/graphics/DrawList2D.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/math/Rect2D.hpp"
@@ -204,7 +205,7 @@ TEST_F(CodeEditorTest, UnderlinesDiagnosticsAndShowsTheirMessages) {
     frames(2);
     const DrawListPlayer::Drawn drawn = inspect(getUi());
     const math::Color warning = getColor(Theme::Color::Warning);
-    const auto waves = std::ranges::count_if(drawn.polylines, [&](const DrawList::Polyline& line) { return line.color == warning; });
+    const auto waves = std::ranges::count_if(drawn.polylines, [&](const graphics2d::DrawList2D::Polyline& line) { return line.color == warning; });
     EXPECT_EQ(waves, 1);
     EXPECT_EQ(findDrawnText(getUi(), "Unused value.").style.color, getColor(Theme::Color::WarningText));
     EXPECT_EQ(findDrawnText(getUi(), "Returns 3.").style.color, getColor(Theme::Color::TextMuted));

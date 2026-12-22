@@ -10,6 +10,7 @@
 #include <variant>
 #include <vector>
 
+#include "haylen/2d/graphics/DrawList2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/input/Key.hpp"
@@ -70,8 +71,8 @@ class PaintTest : public ::testing::Test, public test::UiFixture {
     // The colors of the shapes a list paints, in the order it paints them.
     [[nodiscard]] static std::vector<std::uint32_t> getShapeColors(const DrawList& list) {
         std::vector<std::uint32_t> colors;
-        for (const DrawList::Command& command : list.getCommands()) {
-            if (const auto* const shape = std::get_if<DrawList::Shape>(&command)) {
+        for (const graphics2d::DrawList2D::Command& command : list.getDraws().getCommands()) {
+            if (const auto* const shape = std::get_if<graphics2d::DrawList2D::Shape>(&command)) {
                 colors.push_back(shape->shape.color.toRgba8());
             }
         }
@@ -81,8 +82,8 @@ class PaintTest : public ::testing::Test, public test::UiFixture {
 
     // The characters of the first text a list paints, empty when it paints none.
     [[nodiscard]] static std::string findPaintedText(const DrawList& list) {
-        for (const DrawList::Command& command : list.getCommands()) {
-            if (const auto* const text = std::get_if<DrawList::Text>(&command)) {
+        for (const graphics2d::DrawList2D::Command& command : list.getDraws().getCommands()) {
+            if (const auto* const text = std::get_if<graphics2d::DrawList2D::Text>(&command)) {
                 return text->content;
             }
         }
@@ -98,14 +99,14 @@ TEST_F(PaintTest, KeepsThePaintListOfANodeUntilAPropertyChanges) {
     const Component& title = getComponent(*gui, "title");
     const std::uint64_t records = title.getPaintRecords();
     const std::size_t size = title.getPaint().size();
-    const DrawList::Command* const storage = title.getPaint().getCommands().data();
+    const graphics2d::DrawList2D::Command* const storage = title.getPaint().getDraws().getCommands().data();
     ASSERT_GT(records, 0U);
     ASSERT_EQ(findPaintedText(title.getPaint()), "Harbor");
 
     frames(5);
     EXPECT_EQ(title.getPaintRecords(), records);
     EXPECT_EQ(title.getPaint().size(), size);
-    EXPECT_EQ(title.getPaint().getCommands().data(), storage);
+    EXPECT_EQ(title.getPaint().getDraws().getCommands().data(), storage);
 
     gui->set("title", {{"text", "Lighthouse"}});
     frames(5);
@@ -150,7 +151,7 @@ TEST_F(PaintTest, RecordsOnlyTheHighlightOfAHoveredButton) {
     frames(getTransitionFrames());
     EXPECT_EQ(play.getPaintRecords(), records);
     EXPECT_NE(getShapeColors(play.getLayer(PaintLayer::Highlight)), resting);
-    EXPECT_EQ(play.getLayer(PaintLayer::Highlight).count<DrawList::Text>(), 0U);
+    EXPECT_EQ(play.getLayer(PaintLayer::Highlight).getDraws().count<graphics2d::DrawList2D::Text>(), 0U);
     EXPECT_EQ(findPaintedText(play.getPaint()), "Play");
 }
 
@@ -169,14 +170,14 @@ TEST_F(PaintTest, MovesTheFocusRingWithoutRecordingTheControls) {
     const Component& sound = getComponent(*gui, "sound");
     const std::uint64_t records = countRecords(*gui);
     ASSERT_TRUE(isFocused(*gui, "play"));
-    ASSERT_GT(play.getLayer(PaintLayer::Focus).count<DrawList::Shape>(), 0U);
+    ASSERT_GT(play.getLayer(PaintLayer::Focus).getDraws().count<graphics2d::DrawList2D::Shape>(), 0U);
 
     key(input::Key::Down);
     frames(getTransitionFrames());
     ASSERT_TRUE(isFocused(*gui, "sound"));
-    EXPECT_GT(sound.getLayer(PaintLayer::Focus).count<DrawList::Shape>(), 0U);
-    EXPECT_EQ(sound.getLayer(PaintLayer::Focus).count<DrawList::Text>(), 0U);
-    EXPECT_EQ(play.getLayer(PaintLayer::Focus).count<DrawList::Shape>(), 0U);
+    EXPECT_GT(sound.getLayer(PaintLayer::Focus).getDraws().count<graphics2d::DrawList2D::Shape>(), 0U);
+    EXPECT_EQ(sound.getLayer(PaintLayer::Focus).getDraws().count<graphics2d::DrawList2D::Text>(), 0U);
+    EXPECT_EQ(play.getLayer(PaintLayer::Focus).getDraws().count<graphics2d::DrawList2D::Shape>(), 0U);
     EXPECT_EQ(countRecords(*gui), records);
 }
 

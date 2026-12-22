@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "core/EmbeddedFiles.hpp"
+#include "haylen/2d/graphics/DrawList2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/assets/LoadError.hpp"
 #include "haylen/assets/Manager.hpp"
@@ -100,12 +101,12 @@ class ComponentAssetTest : public ::testing::Test, public test::ComponentFixture
 
     // Returns whether the box of a node paints a shape of the color over the framed image of its theme surface.
     [[nodiscard]] static bool coversImage(const Component& component, math::Color color) {
-        const std::span<const DrawList::Command> commands = component.getLayer(PaintLayer::Highlight).getCommands();
-        const auto isImage = [](const DrawList::Command& command) { return std::holds_alternative<DrawList::NineSlice>(command); };
+        const std::span<const graphics2d::DrawList2D::Command> commands = component.getLayer(PaintLayer::Highlight).getDraws().getCommands();
+        const auto isImage = [](const graphics2d::DrawList2D::Command& command) { return std::holds_alternative<graphics2d::DrawList2D::NineSlice>(command); };
         const auto image = std::ranges::find_if(commands, isImage);
         // clang-format off
-        return std::any_of(image, commands.end(), [color](const DrawList::Command& command) {
-            const auto* shape = std::get_if<DrawList::Shape>(&command);
+        return std::any_of(image, commands.end(), [color](const graphics2d::DrawList2D::Command& command) {
+            const auto* shape = std::get_if<graphics2d::DrawList2D::Shape>(&command);
             return shape != nullptr && shape->shape.color == color;
         });
         // clang-format on
@@ -168,14 +169,14 @@ TEST_F(ComponentAssetTest, DrawsCarouselArrowsAbovePagesThatFillIt) {
     // The arrows are shapes of the highlight layer, which the carousel plays after the place of its children, so the replay draws them over the pages.
     const Component& pages = test::UiFixture::getComponent(*gui, "pages");
     const DrawList& paint = pages.getPaint();
-    const std::span<const DrawList::Command> over = paint.getCommands().subspan(paint.findChildren());
+    const std::span<const graphics2d::DrawList2D::Command> over = paint.getDraws().getCommands().subspan(paint.findChildren());
     // clang-format off
-    EXPECT_TRUE(std::ranges::any_of(over, [](const DrawList::Command& command) {
-        const auto* layer = std::get_if<DrawList::Layer>(&command);
-        return layer != nullptr && layer->layer == PaintLayer::Highlight;
+    EXPECT_TRUE(std::ranges::any_of(over, [](const graphics2d::DrawList2D::Command& command) {
+        const auto* mark = std::get_if<graphics2d::DrawList2D::Mark>(&command);
+        return mark != nullptr && DrawList::findLayer(*mark) == PaintLayer::Highlight;
     }));
     // clang-format on
-    EXPECT_GT(pages.getLayer(PaintLayer::Highlight).count<DrawList::Shape>(), 0U);
+    EXPECT_GT(pages.getLayer(PaintLayer::Highlight).getDraws().count<graphics2d::DrawList2D::Shape>(), 0U);
 }
 
 // Once a GUI has drawn, its frames allocate nothing more than frames without it: the texts, rich texts, shapes, nine-slices and fades of the frame live in storage that frames reuse, and literal texts reach the draws without copies.
@@ -296,8 +297,8 @@ TEST_F(ComponentAssetTest, PaintsTheSelectionOverTheImageOfACheckedToolbarButton
 
     getUi().setTheme(getUi().loadTheme(getEngine(), "themes/wood.json"));
     ASSERT_TRUE(fixture->frameUntil([&] { return drawFrame().contains("ui/panel.png"); }));
-    EXPECT_EQ(bold.getLayer(PaintLayer::Highlight).count<DrawList::NineSlice>(), 1U);
-    EXPECT_EQ(plain.getLayer(PaintLayer::Highlight).count<DrawList::NineSlice>(), 1U);
+    EXPECT_EQ(bold.getLayer(PaintLayer::Highlight).getDraws().count<graphics2d::DrawList2D::NineSlice>(), 1U);
+    EXPECT_EQ(plain.getLayer(PaintLayer::Highlight).getDraws().count<graphics2d::DrawList2D::NineSlice>(), 1U);
 
     const math::Color selection = getUi().getContext().getColor(Theme::Color::Selection);
     EXPECT_TRUE(coversImage(bold, selection));

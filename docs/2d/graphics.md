@@ -1462,6 +1462,30 @@ For each scene it prints the CPU time of a frame, the time of the GPU on a real 
 
 Labels that stay find their layouts in the cache of their font, so they cost what their glyph quads cost. Text that changes every frame lays out again in the storage of the layouts that its font gives up, which costs the shaping of its glyphs. So a readout of numbers is cheapest when it changes a few times per second, as the compact debug statistics do. Alternating textures turns every sprite into a draw call, while the same sprites cut from one atlas that `animation2d::AtlasBuilder` packs at run time draw in one. Kept paths allocate nothing and draw in one call, and their cost is the vertices of their curves, which every frame copies into the streaming buffer through their transforms. The path and glass rows were measured while other builds loaded the machine. A path whose commands change every frame tessellates every frame into the storage of the build it replaces, and its fill skips the polygon booleans while its outlines neither cross nor touch. Alternating circles and panels with lines splits the batches of the shape program, as the [performance guidance](#performance-guidance) explains. Each glass adds the passes over its region, which are the 28 draw calls more of the glass row, and a few microseconds of the frame thread, and its cost on the GPU is in the [effects guide](../graphics/effects.md#cost-and-budget). The suite also packs 400 images of 8 to 72 pixels a side into one linear atlas, trimmed, padded, extruded and bled, and reports the average of 30 packings after five that warm it up, since a single packing of a few milliseconds takes on the speed that the rows before left the processor at. One packing takes 6.3 ms on one worker and gives an atlas of 1024 by 685 pixels.
 
+## Draw lists
+
+A draw list is a command buffer of 2D draws, `graphics2d::DrawList2D`, which records shapes, glass, boxes, polygons, lines, texts, rich texts, nine-slices and images, with the clips, fades and filters around them, and which `Renderer2D::drawList` replays into the open canvas in one call. A list records once and replays every frame until what it draws changes, and clearing it keeps its storage and the storage inside each command, so a list that records the same draws again allocates nothing. The replay draws inside the transforms, tints and clips that the canvas has open, so one list draws in many places. A list may hold marks, which the renderer skips and its owner reads to replay the list in parts with the range form of `drawList`, as the UI does to draw the children of a node between what the node paints under them and over them. A clip, a fade or a filter that one part pushes may pop in a later part. The UI records what each node paints into such a list and replays it through this entry, so a UI frame and the same draws made one by one draw the same frame.
+
+```cpp
+#include "haylen/2d/graphics/DrawList2D.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
+
+void recordBadge(haylen::graphics2d::DrawList2D& list) {
+    list.clear();
+    haylen::graphics2d::DrawList2D::Shape& circle = list.add<haylen::graphics2d::DrawList2D::Shape>();
+    circle.shape = {.bounds = {0.0F, 0.0F, 32.0F, 32.0F}, .radii = {16.0F, 16.0F, 16.0F, 16.0F}, .color = haylen::math::Color::white()};
+}
+
+void drawBadges(haylen::graphics2d::Renderer2D& renderer, const haylen::graphics2d::DrawList2D& badge) {
+    renderer.beginScreen();
+    for (int index = 0; index < 4; ++index) {
+        renderer.pushTransform(haylen::math::Transform2D::translation({40.0F * static_cast<float>(index), 0.0F}));
+        renderer.drawList(badge);
+        renderer.popTransform();
+    }
+}
+```
+
 ## Using the renderer from C++
 
 C++ apps and plugins reach the same renderer through `engine.getService<haylen::graphics2d::Renderer2D>()`. This scene bakes a row of ground tiles once, draws it in a lit world canvas with a light, and draws a label in a screen canvas:

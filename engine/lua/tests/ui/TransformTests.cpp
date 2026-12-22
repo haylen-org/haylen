@@ -8,6 +8,7 @@
 #include <stdexcept>
 #include <string>
 
+#include "haylen/2d/graphics/DrawList2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
@@ -65,7 +66,7 @@ class UiTransformTest : public ::testing::Test {
             }
         }
 
-        for (const haylen::ui::DrawList::Image& image : painted.images) {
+        for (const haylen::graphics2d::DrawList2D::Image& image : painted.images) {
             add(image.area, image.tint);
         }
 

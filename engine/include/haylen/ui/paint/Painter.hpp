@@ -132,6 +132,7 @@ class Painter final {
     std::size_t openClips = 0;
     std::size_t openFades = 0;
     std::size_t openFilters = 0;
+    bool replacing = false;
     bool childrenPlaced = false;
 };
 

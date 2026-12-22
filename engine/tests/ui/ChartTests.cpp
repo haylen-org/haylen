@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "haylen/2d/graphics/DrawList2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/input/Key.hpp"
@@ -70,9 +71,9 @@ class ChartTest : public ::testing::Test, public test::UiFixture {
 
 TEST_F(ChartTest, DrawsEachLineAsOneStrokeAcrossThePlot) {
     auto gui = mountChart(R"("lineWidth": 3, "series": [{"id": "visits", "values": [0, 5, 10]}])");
-    const std::vector<DrawList::Polyline> lines = inspect(getUi()).polylines;
+    const std::vector<graphics2d::DrawList2D::Polyline> lines = inspect(getUi()).polylines;
     ASSERT_EQ(lines.size(), 1U);
-    const DrawList::Polyline& line = lines.front();
+    const graphics2d::DrawList2D::Polyline& line = lines.front();
     ASSERT_EQ(line.points.size(), 3U);
     EXPECT_FLOAT_EQ(line.width, 3.0F);
 
@@ -87,7 +88,7 @@ TEST_F(ChartTest, DrawsEachLineAsOneStrokeAcrossThePlot) {
 
 TEST_F(ChartTest, RunsTheValuesFromTheRightInARightToLeftUi) {
     mountChart(R"("series": [{"id": "visits", "values": [0, 5, 10]}])", "rightToLeft");
-    const std::vector<DrawList::Polyline> lines = inspect(getUi()).polylines;
+    const std::vector<graphics2d::DrawList2D::Polyline> lines = inspect(getUi()).polylines;
     ASSERT_EQ(lines.size(), 1U);
     EXPECT_GT(lines.front().points.front().x, lines.front().points.back().x);
 }
@@ -110,7 +111,7 @@ TEST_F(ChartTest, FillsAnAreaFromTheBaselineOfZero) {
     getUi().unmount(*line);
 
     auto area = mountChart(R"("series": [{"id": "visits", "type": "area", "values": [2, 4]}])");
-    const std::vector<DrawList::Polyline> edges = inspect(getUi()).polylines;
+    const std::vector<graphics2d::DrawList2D::Polyline> edges = inspect(getUi()).polylines;
     ASSERT_EQ(edges.size(), 1U);
     EXPECT_NEAR(edges.front().points.front().y, plot.getBottom() - plot.height * 0.5F, 0.5F);
     EXPECT_NEAR(edges.front().points.back().y, plot.y, 0.5F);
@@ -167,7 +168,7 @@ TEST_F(ChartTest, ZoomsAroundThePointerWithTheTrackpadAndPansSideways) {
     wheel(plot.getCenter(), 120.0F, 0.0F, true);
     frames(2);
     EXPECT_NEAR(findLastEvent("zoom").value.at("zoom").get<double>(), 2.0, 0.01);
-    const std::vector<DrawList::Polyline> zoomed = inspect(getUi()).polylines;
+    const std::vector<graphics2d::DrawList2D::Polyline> zoomed = inspect(getUi()).polylines;
     ASSERT_EQ(zoomed.size(), 1U);
     EXPECT_LT(zoomed.front().points.front().x, plot.x);
     EXPECT_GT(zoomed.front().points.back().x, plot.getRight());
@@ -176,7 +177,7 @@ TEST_F(ChartTest, ZoomsAroundThePointerWithTheTrackpadAndPansSideways) {
     const float before = zoomed.front().points.front().x;
     wheel(plot.getCenter(), 0.0F, -50.0F, true);
     frames(2);
-    const std::vector<DrawList::Polyline> panned = inspect(getUi()).polylines;
+    const std::vector<graphics2d::DrawList2D::Polyline> panned = inspect(getUi()).polylines;
     ASSERT_EQ(panned.size(), 1U);
     EXPECT_LT(panned.front().points.front().x, before);
 }

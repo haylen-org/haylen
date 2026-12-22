@@ -1,0 +1,177 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <span>
+#include <string>
+#include <variant>
+#include <vector>
+
+#include "haylen/2d/graphics/Box2D.hpp"
+#include "haylen/2d/graphics/Filter2D.hpp"
+#include "haylen/2d/graphics/Glass.hpp"
+#include "haylen/2d/graphics/NineSlice.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
+#include "haylen/2d/graphics/Shape.hpp"
+#include "haylen/2d/graphics/Stroke.hpp"
+#include "haylen/graphics/BlendMode.hpp"
+#include "haylen/graphics/Texture.hpp"
+#include "haylen/math/Color.hpp"
+#include "haylen/math/Rect2D.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "haylen/text/ColorRun.hpp"
+#include "haylen/text/Layout.hpp"
+#include "haylen/text/Style.hpp"
+
+namespace haylen::text {
+class FontFamily;
+class RichText;
+} // namespace haylen::text
+
+namespace haylen::graphics2d {
+
+// A command buffer of 2D draws, which `Renderer2D::drawList` replays into the open canvas in one call, in the transforms, tints and clips that the canvas has open, such as what a node of the UI paints. A list records once and replays every frame until what it draws changes. Clearing the list keeps its storage and the storage inside each command, so a list that records the same draws again allocates nothing.
+class DrawList2D final {
+  public:
+    struct Shape {
+        graphics2d::Shape shape;
+        graphics::BlendMode::Type blend = graphics::BlendMode::Type::Alpha;
+    };
+
+    struct Glass {
+        graphics2d::Shape shape;
+        graphics2d::Glass glass;
+    };
+
+    struct Box {
+        math::Rect2D rect;
+        graphics2d::Box2D box;
+    };
+
+    // A filled polygon, whose outline fades over a fringe one pixel wide, with its points kept in storage that the next recording of the command reuses.
+    struct Polygon {
+        std::vector<math::Vec2> points;
+        math::Color color;
+    };
+
+    // A line through the points, whose segments meet at the joins of one stroke and whose edges fade over one pixel, joined back to its first point when it is closed, with its points kept in storage that the next recording of the command reuses.
+    struct Polyline {
+        std::vector<math::Vec2> points;
+        float width = 1.0F;
+        math::Color color;
+        Stroke::Join join = Stroke::Join::Round;
+        Stroke::Cap cap = Stroke::Cap::Round;
+        bool closed = false;
+    };
+
+    // A text laid out once, drawn with the top left of its block at the position, with the family and the characters it shows kept for tools that read what a list drew.
+    struct Text {
+        std::shared_ptr<const text::Layout> layout;
+        std::shared_ptr<text::FontFamily> family;
+        std::string content;
+        math::Vec2 position;
+        text::Style style;
+        std::vector<text::ColorRun> colors;
+    };
+
+    struct RichText {
+        std::shared_ptr<text::RichText> richText;
+        math::Vec2 position;
+        math::Vec2 scale{1.0F, 1.0F};
+        math::Color tint = math::Color::white();
+    };
+
+    struct NineSlice {
+        graphics2d::NineSlice slice;
+        math::Rect2D area;
+        math::Color color = math::Color::white();
+        float borderScale = 1.0F;
+    };
+
+    // A part of a texture, the source in its pixels, stretched over the area and multiplied by the tint, whose edges stay where the pixels of the texture end.
+    struct Image {
+        graphics::Texture texture;
+        math::Rect2D area;
+        math::Rect2D source;
+        math::Color tint = math::Color::white();
+    };
+
+    // A clip with rounded corners clips through a mask of its shape.
+    struct PushClip {
+        math::Rect2D rect;
+        float radius = 0.0F;
+    };
+
+    struct PopClip {};
+
+    struct PushFade {
+        math::Rect2D rect;
+        Renderer2D::Fade fade;
+    };
+
+    struct PopFade {};
+
+    // Grades the colors of what draws until the filter pops through one color matrix, as one group.
+    struct PushFilter {
+        Filter2D::ColorMatrix colors;
+    };
+
+    struct PopFilter {};
+
+    // A place in the list that the renderer skips, whose value the owner of the list reads to replay the list in parts, such as where the children of a node of the UI draw.
+    struct Mark {
+        std::uint32_t value = 0;
+    };
+
+    using Command = std::variant<Shape, Glass, Box, Polygon, Polyline, Text, RichText, NineSlice, Image, PushClip, PopClip, PushFade, PopFade, PushFilter, PopFilter, Mark>;
+
+    // Forgets the commands and keeps the storage they used.
+    void clear() noexcept {
+        used = 0;
+    }
+    [[nodiscard]] bool empty() const noexcept {
+        return used == 0;
+    }
+    [[nodiscard]] std::size_t size() const noexcept {
+        return used;
+    }
+    [[nodiscard]] std::span<const Command> getCommands() const noexcept {
+        return std::span(commands).first(used);
+    }
+
+    // Returns the area that the commands paint in the coordinates of the list, the outer shadows and the outline of boxes and the width of lines included, which the clips of the list may cut, and an empty rectangle for a list that paints nothing.
+    [[nodiscard]] math::Rect2D getBounds() const;
+
+    // Returns how many commands of a kind the list holds, such as the texts it records.
+    template <typename Kind> [[nodiscard]] std::size_t count() const noexcept {
+        std::size_t found = 0;
+        for (const Command& command : getCommands()) {
+            found += std::holds_alternative<Kind>(command) ? 1U : 0U;
+        }
+
+        return found;
+    }
+
+    // Returns the next command as a command of the kind, which keeps the values and the storage a command of that kind left in its place, so the caller sets every field it records.
+    template <typename Kind> [[nodiscard]] Kind& add() {
+        if (used == commands.size()) {
+            commands.emplace_back(std::in_place_type<Kind>);
+        } else if (!std::holds_alternative<Kind>(commands[used])) {
+            commands[used].template emplace<Kind>();
+        }
+
+        return std::get<Kind>(commands[used++]);
+    }
+
+  private:
+    [[nodiscard]] static std::optional<math::Rect2D> getPainted(const Command& command);
+    [[nodiscard]] static math::Rect2D getPainted(const Box& box);
+    [[nodiscard]] static std::optional<math::Rect2D> getPainted(std::span<const math::Vec2> points, float reach);
+
+    std::vector<Command> commands;
+    std::size_t used = 0;
+};
+
+} // namespace haylen::graphics2d

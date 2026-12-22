@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "haylen/2d/graphics/DrawList2D.hpp"
 #include "haylen/2d/graphics/Filter2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/math/Color.hpp"
@@ -27,7 +28,7 @@ class FontFamily;
 
 namespace haylen::ui {
 
-// Replays the draw lists of the UI through the 2D renderer, each at its place among what the windows of the frame draw, with the transform and the tint of its node and inside the clip of its place. The segments of a frame live in storage that frames reuse, so a frame that replays what the frame before replayed allocates nothing.
+// Replays the draw lists of the UI through the batch entry of the 2D renderer, each at its place among what the windows of the frame draw, with the transform and the tint of its node and inside the clip of its place. The segments of a frame live in storage that frames reuse, so a frame that replays what the frame before replayed allocates nothing.
 class DrawListPlayer final {
   public:
     // The part of the list of a node a segment replays: all of it, what the node paints under its children, with the layers that draw before them, or what it paints over them.
@@ -71,9 +72,9 @@ class DrawListPlayer final {
     struct Drawn {
         std::vector<graphics2d::Shape> shapes;
         std::vector<DrawnText> texts;
-        std::vector<DrawList::Image> images;
-        std::vector<DrawList::NineSlice> nineSlices;
-        std::vector<DrawList::Polyline> polylines;
+        std::vector<graphics2d::DrawList2D::Image> images;
+        std::vector<graphics2d::DrawList2D::NineSlice> nineSlices;
+        std::vector<graphics2d::DrawList2D::Polyline> polylines;
 
         // The clips of the places of the segments and the clips their lists push.
         std::vector<math::Rect2D> clips;
@@ -123,8 +124,6 @@ class DrawListPlayer final {
         graphics2d::Renderer2D& renderer;
         const Segment& segment;
         math::Rect2D clip;
-        int clipDepth = 0;
-        bool replaced = false;
     };
 
     [[nodiscard]] static Range getRange(const Segment& segment) noexcept;
@@ -135,10 +134,7 @@ class DrawListPlayer final {
     static void end(Replay& replay);
     static void playCommands(Replay& replay, const DrawList& list, Range range);
     static void playLayer(Replay& replay, PaintLayer layer);
-    static void playCommand(Replay& replay, const DrawList::Command& command);
-    static void playPushClip(Replay& replay, const DrawList::PushClip& clip);
-    static void playPopClip(Replay& replay);
-    static void playImage(graphics2d::Renderer2D& renderer, const DrawList::Image& image);
+    static void playMark(Replay& replay, const graphics2d::DrawList2D::Mark& mark);
     static void collect(const Segment& segment, const DrawList& list, Drawn& drawn);
     static void collect(const Segment& segment, const DrawList& list, Range range, Drawn& drawn);
     [[nodiscard]] static graphics2d::Shape transformShape(const Segment& segment, const graphics2d::Shape& shape) noexcept;

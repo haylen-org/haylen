@@ -10,6 +10,7 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/2d/graphics/DrawList2D.hpp"
 #include "haylen/2d/graphics/Filter2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/assets/Manager.hpp"
@@ -114,10 +115,10 @@ class MediaViewTest : public ::testing::Test, public test::UiFixture {
         return findLastEvent("pixel");
     }
 
-    [[nodiscard]] DrawList::Image getDrawn() {
-        const std::vector<DrawList::Image> images = inspect(getUi()).images;
+    [[nodiscard]] graphics2d::DrawList2D::Image getDrawn() {
+        const std::vector<graphics2d::DrawList2D::Image> images = inspect(getUi()).images;
         EXPECT_EQ(images.size(), 1U);
-        return images.empty() ? DrawList::Image{} : images.front();
+        return images.empty() ? graphics2d::DrawList2D::Image{} : images.front();
     }
 };
 
@@ -244,7 +245,7 @@ TEST_F(MediaViewTest, PlaysAVideoWithItsControlsAndShowsWhyAVideoFails) {
     ASSERT_TRUE(getFixture().frameUntil([this] { return !inspect(getUi()).images.empty(); }));
 
     const math::Rect2D view = getBounds(*gui, "view");
-    const std::vector<DrawList::Image> images = inspect(getUi()).images;
+    const std::vector<graphics2d::DrawList2D::Image> images = inspect(getUi()).images;
     ASSERT_EQ(images.size(), 1U);
     EXPECT_EQ(images.front().area, math::Rect2D(view.x, view.y + 10.0F, 320.0F, 160.0F));
 

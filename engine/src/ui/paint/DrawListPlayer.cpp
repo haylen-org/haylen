@@ -2,12 +2,12 @@
 
 #include <algorithm>
 #include <cmath>
-#include <type_traits>
+#include <optional>
+#include <span>
 #include <utility>
 #include <variant>
 
 #include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/2d/graphics/Sprite.hpp"
 
 namespace haylen::ui {
 
@@ -95,11 +95,23 @@ void DrawListPlayer::end(Replay& replay) {
     replay.renderer.popClip();
 }
 
+// The renderer replays the draws between the marks in one call each, and the player acts on each mark.
 void DrawListPlayer::playCommands(Replay& replay, const DrawList& list, Range range) {
-    const std::span<const DrawList::Command> commands = list.getCommands();
+    const graphics2d::DrawList2D& draws = list.getDraws();
+    const std::span<const graphics2d::DrawList2D::Command> commands = draws.getCommands();
+    std::size_t first = range.first;
     for (std::size_t index = range.first; index < range.end; ++index) {
-        playCommand(replay, commands[index]);
+        const auto* mark = std::get_if<graphics2d::DrawList2D::Mark>(&commands[index]);
+        if (mark == nullptr) {
+            continue;
+        }
+
+        replay.renderer.drawList(draws, first, index);
+        playMark(replay, *mark);
+        first = index + 1;
     }
+
+    replay.renderer.drawList(draws, first, range.end);
 }
 
 void DrawListPlayer::playLayer(Replay& replay, PaintLayer layer) {
@@ -110,87 +122,26 @@ void DrawListPlayer::playLayer(Replay& replay, PaintLayer layer) {
     }
 }
 
-void DrawListPlayer::playCommand(Replay& replay, const DrawList::Command& command) {
-    graphics2d::Renderer2D& renderer = replay.renderer;
-    // clang-format off
-    std::visit([&replay, &renderer](const auto& drawn) {
-        using Kind = std::decay_t<decltype(drawn)>;
-        if constexpr (std::is_same_v<Kind, DrawList::Shape>) {
-            renderer.drawShape(drawn.shape, {.blend = drawn.blend});
-        } else if constexpr (std::is_same_v<Kind, DrawList::Glass>) {
-            renderer.drawGlass(drawn.shape, drawn.glass);
-        } else if constexpr (std::is_same_v<Kind, DrawList::Box>) {
-            renderer.drawBox(drawn.rect, drawn.box);
-        } else if constexpr (std::is_same_v<Kind, DrawList::Polygon>) {
-            renderer.drawPolygon(drawn.points, drawn.color);
-        } else if constexpr (std::is_same_v<Kind, DrawList::Polyline>) {
-            renderer.drawStroke(drawn.points, {.width = drawn.width, .color = drawn.color, .join = drawn.join, .cap = drawn.cap, .closed = drawn.closed});
-        } else if constexpr (std::is_same_v<Kind, DrawList::Text>) {
-            renderer.drawText(*drawn.layout, drawn.position, drawn.style, drawn.colors);
-        } else if constexpr (std::is_same_v<Kind, DrawList::RichText>) {
-            renderer.drawRichText(*drawn.richText, drawn.position, {}, drawn.scale, drawn.tint);
-        } else if constexpr (std::is_same_v<Kind, DrawList::NineSlice>) {
-            renderer.drawNineSlice(drawn.slice, drawn.area, drawn.color, {}, drawn.borderScale);
-        } else if constexpr (std::is_same_v<Kind, DrawList::Image>) {
-            playImage(renderer, drawn);
-        } else if constexpr (std::is_same_v<Kind, DrawList::PushClip>) {
-            playPushClip(replay, drawn);
-        } else if constexpr (std::is_same_v<Kind, DrawList::PopClip>) {
-            playPopClip(replay);
-        } else if constexpr (std::is_same_v<Kind, DrawList::PushFade>) {
-            renderer.pushFade(drawn.rect, drawn.fade);
-        } else if constexpr (std::is_same_v<Kind, DrawList::PopFade>) {
-            renderer.popFade();
-        } else if constexpr (std::is_same_v<Kind, DrawList::PushFilter>) {
-            renderer.beginGroup({.filter = {.colors = drawn.colors}});
-        } else if constexpr (std::is_same_v<Kind, DrawList::PopFilter>) {
-            renderer.endGroup();
-        } else if constexpr (std::is_same_v<Kind, DrawList::Layer>) {
-            playLayer(replay, drawn.layer);
-        }
-    }, command);
-    // clang-format on
-}
-
 // A clip that replaces the clips around it leaves the clip of the place of the segment, which the list opens only while no clip of its own is open, and the clip of the place comes back once it closes.
-void DrawListPlayer::playPushClip(Replay& replay, const DrawList::PushClip& clip) {
+void DrawListPlayer::playMark(Replay& replay, const graphics2d::DrawList2D::Mark& mark) {
     graphics2d::Renderer2D& renderer = replay.renderer;
-    if (clip.replace) {
+    if (mark.value == DrawList::kReplaceClip) {
         end(replay);
         renderer.pushTransform(replay.segment.transform);
-        renderer.pushClip(clip.rect, clip.radius);
         renderer.pushTint(replay.segment.tint);
-        replay.replaced = true;
-    } else {
-        renderer.pushClip(clip.rect, clip.radius);
-    }
-
-    ++replay.clipDepth;
-}
-
-void DrawListPlayer::playPopClip(Replay& replay) {
-    graphics2d::Renderer2D& renderer = replay.renderer;
-    --replay.clipDepth;
-    if (!replay.replaced || replay.clipDepth > 0) {
-        renderer.popClip();
         return;
     }
 
-    renderer.popTint();
-    renderer.popClip();
-    renderer.popTransform();
-    replay.replaced = false;
-    begin(replay);
-}
-
-// An image draws as the quad of its area with the texture coordinates of its source, without the fade of the edges of a mesh, so its edges stay where the pixels of the texture end.
-void DrawListPlayer::playImage(graphics2d::Renderer2D& renderer, const DrawList::Image& image) {
-    const math::Vec2 size = image.texture.getSize();
-    if (size.x <= 0.0F || size.y <= 0.0F) {
+    if (mark.value == DrawList::kEndReplaceClip) {
+        renderer.popTint();
+        renderer.popTransform();
+        begin(replay);
         return;
     }
 
-    renderer.draw(graphics2d::Sprite{.texture = image.texture, .source = image.source, .position = image.area.getMin(), .size = image.area.getSize(), .pivot = {}, .color = image.tint});
+    if (const std::optional<PaintLayer> layer = DrawList::findLayer(mark)) {
+        playLayer(replay, *layer);
+    }
 }
 
 void DrawListPlayer::take(std::size_t index) {
@@ -240,22 +191,22 @@ void DrawListPlayer::collect(const Segment& segment, const DrawList& list, Drawn
 }
 
 void DrawListPlayer::collect(const Segment& segment, const DrawList& list, Range range, Drawn& drawn) {
-    const std::span<const DrawList::Command> commands = list.getCommands();
+    const std::span<const graphics2d::DrawList2D::Command> commands = list.getDraws().getCommands();
     for (std::size_t index = range.first; index < range.end; ++index) {
-        const DrawList::Command& command = commands[index];
-        if (const auto* shape = std::get_if<DrawList::Shape>(&command)) {
+        const graphics2d::DrawList2D::Command& command = commands[index];
+        if (const auto* shape = std::get_if<graphics2d::DrawList2D::Shape>(&command)) {
             drawn.shapes.push_back(transformShape(segment, shape->shape));
-        } else if (const auto* glass = std::get_if<DrawList::Glass>(&command)) {
+        } else if (const auto* glass = std::get_if<graphics2d::DrawList2D::Glass>(&command)) {
             drawn.shapes.push_back(transformShape(segment, glass->shape));
-        } else if (const auto* line = std::get_if<DrawList::Polyline>(&command)) {
-            DrawList::Polyline& placed = drawn.polylines.emplace_back(*line);
+        } else if (const auto* line = std::get_if<graphics2d::DrawList2D::Polyline>(&command)) {
+            graphics2d::DrawList2D::Polyline& placed = drawn.polylines.emplace_back(*line);
             for (math::Vec2& point : placed.points) {
                 point = segment.transform.apply(point);
             }
 
             placed.width = line->width * getMagnitude(segment.transform);
             placed.color = line->color * segment.tint;
-        } else if (const auto* text = std::get_if<DrawList::Text>(&command)) {
+        } else if (const auto* text = std::get_if<graphics2d::DrawList2D::Text>(&command)) {
             text::Style style = text->style;
             style.size *= getMagnitude(segment.transform);
             style.color = style.color * segment.tint;
@@ -263,20 +214,20 @@ void DrawListPlayer::collect(const Segment& segment, const DrawList& list, Range
             for (text::ColorRun& run : placed.colors) {
                 run.color = run.color * segment.tint;
             }
-        } else if (const auto* image = std::get_if<DrawList::Image>(&command)) {
+        } else if (const auto* image = std::get_if<graphics2d::DrawList2D::Image>(&command)) {
             drawn.images.push_back({.texture = image->texture, .area = transformRect(segment.transform, image->area), .source = image->source, .tint = image->tint * segment.tint});
-        } else if (const auto* slice = std::get_if<DrawList::NineSlice>(&command)) {
+        } else if (const auto* slice = std::get_if<graphics2d::DrawList2D::NineSlice>(&command)) {
             drawn.nineSlices.push_back({.slice = slice->slice, .area = transformRect(segment.transform, slice->area), .color = slice->color * segment.tint, .borderScale = slice->borderScale});
-        } else if (const auto* clip = std::get_if<DrawList::PushClip>(&command)) {
+        } else if (const auto* clip = std::get_if<graphics2d::DrawList2D::PushClip>(&command)) {
             drawn.clips.push_back(transformRect(segment.transform, clip->rect));
-        } else if (const auto* fade = std::get_if<DrawList::PushFade>(&command)) {
+        } else if (const auto* fade = std::get_if<graphics2d::DrawList2D::PushFade>(&command)) {
             drawn.fades.push_back({.area = transformRect(segment.transform, fade->rect), .edges = transformFade(segment.transform, fade->fade)});
-        } else if (const auto* filter = std::get_if<DrawList::PushFilter>(&command)) {
+        } else if (const auto* filter = std::get_if<graphics2d::DrawList2D::PushFilter>(&command)) {
             drawn.filters.push_back(filter->colors);
-        } else if (const auto* layer = std::get_if<DrawList::Layer>(&command)) {
-            const auto slot = static_cast<std::size_t>(layer->layer);
-            if (slot < segment.layers.size()) {
-                collect(segment, segment.layers[slot], drawn);
+        } else if (const auto* mark = std::get_if<graphics2d::DrawList2D::Mark>(&command)) {
+            const std::optional<PaintLayer> layer = DrawList::findLayer(*mark);
+            if (layer && static_cast<std::size_t>(*layer) < segment.layers.size()) {
+                collect(segment, segment.layers[static_cast<std::size_t>(*layer)], drawn);
             }
         }
     }

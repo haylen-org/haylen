@@ -9,7 +9,9 @@
 #include <numeric>
 #include <stdexcept>
 #include <string_view>
+#include <type_traits>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "2d/graphics/BoxInstance.hpp"
@@ -21,6 +23,7 @@
 #include "2d/graphics/RendererState.hpp"
 #include "2d/graphics/TextPainter.hpp"
 #include "2d/lighting/ShadowMap.hpp"
+#include "haylen/2d/graphics/DrawList2D.hpp"
 #include "haylen/2d/graphics/SpriteBatch.hpp"
 #include "haylen/2d/lighting/Light.hpp"
 #include "haylen/2d/lighting/Occluder.hpp"
@@ -267,6 +270,60 @@ void Renderer2D::requireBlendedColor(const graphics::RenderTarget& target) const
     }
 
     throw std::invalid_argument(std::format("A canvas draws into the first color of a render target, of the format \"{}\", which the graphics API \"{}\" of this device does not blend into. Give the target a first color whose format support has \"blend\".", core::EnumNames<gpu::Device::PixelFormat>::name(format), state->device.getApiName()));
+}
+
+void Renderer2D::drawList(const DrawList2D& list) {
+    drawList(list, 0, list.size());
+}
+
+// An image draws as the quad of its area with the texture coordinates of its source, without the fade of the edges of a mesh, so its edges stay where the pixels of the texture end, and an image of an empty texture draws nothing.
+void Renderer2D::drawList(const DrawList2D& list, std::size_t first, std::size_t end) {
+    if (first > end || end > list.size()) {
+        throw std::out_of_range(std::format("A draw list of {} commands has no commands from {} to {}.", list.size(), first, end));
+    }
+
+    const std::span<const DrawList2D::Command> commands = list.getCommands().subspan(first, end - first);
+    for (const DrawList2D::Command& command : commands) {
+        // clang-format off
+        std::visit([this](const auto& drawn) {
+            using Kind = std::decay_t<decltype(drawn)>;
+            if constexpr (std::is_same_v<Kind, DrawList2D::Shape>) {
+                drawShape(drawn.shape, {.blend = drawn.blend});
+            } else if constexpr (std::is_same_v<Kind, DrawList2D::Glass>) {
+                drawGlass(drawn.shape, drawn.glass);
+            } else if constexpr (std::is_same_v<Kind, DrawList2D::Box>) {
+                drawBox(drawn.rect, drawn.box);
+            } else if constexpr (std::is_same_v<Kind, DrawList2D::Polygon>) {
+                drawPolygon(drawn.points, drawn.color);
+            } else if constexpr (std::is_same_v<Kind, DrawList2D::Polyline>) {
+                drawStroke(drawn.points, {.width = drawn.width, .color = drawn.color, .join = drawn.join, .cap = drawn.cap, .closed = drawn.closed});
+            } else if constexpr (std::is_same_v<Kind, DrawList2D::Text>) {
+                drawText(*drawn.layout, drawn.position, drawn.style, drawn.colors);
+            } else if constexpr (std::is_same_v<Kind, DrawList2D::RichText>) {
+                drawRichText(*drawn.richText, drawn.position, {}, drawn.scale, drawn.tint);
+            } else if constexpr (std::is_same_v<Kind, DrawList2D::NineSlice>) {
+                drawNineSlice(drawn.slice, drawn.area, drawn.color, {}, drawn.borderScale);
+            } else if constexpr (std::is_same_v<Kind, DrawList2D::Image>) {
+                const math::Vec2 size = drawn.texture.getSize();
+                if (size.x > 0.0F && size.y > 0.0F) {
+                    draw(Sprite{.texture = drawn.texture, .source = drawn.source, .position = drawn.area.getMin(), .size = drawn.area.getSize(), .pivot = {}, .color = drawn.tint});
+                }
+            } else if constexpr (std::is_same_v<Kind, DrawList2D::PushClip>) {
+                pushClip(drawn.rect, drawn.radius);
+            } else if constexpr (std::is_same_v<Kind, DrawList2D::PopClip>) {
+                popClip();
+            } else if constexpr (std::is_same_v<Kind, DrawList2D::PushFade>) {
+                pushFade(drawn.rect, drawn.fade);
+            } else if constexpr (std::is_same_v<Kind, DrawList2D::PopFade>) {
+                popFade();
+            } else if constexpr (std::is_same_v<Kind, DrawList2D::PushFilter>) {
+                beginGroup({.filter = {.colors = drawn.colors}});
+            } else if constexpr (std::is_same_v<Kind, DrawList2D::PopFilter>) {
+                endGroup();
+            }
+        }, command);
+        // clang-format on
+    }
 }
 
 void Renderer2D::draw(const Sprite& sprite) {
