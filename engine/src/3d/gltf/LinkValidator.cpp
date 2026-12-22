@@ -46,6 +46,64 @@ void LinkValidator::validateMeshes() {
         if (!mesh.weights.empty() && mesh.weights.size() != targets.value_or(0)) {
             diagnostics.invalid(Problem::WeightsCount, owner + " gives " + std::to_string(mesh.weights.size()) + " default weights for " + std::to_string(targets.value_or(0)) + " morph targets");
         }
+
+        if (mesh.manifold) {
+            validateManifold(mesh, owner);
+        }
+    }
+}
+
+// The primitives of a manifold mesh draw indexed triangles whose indices share one buffer view and whose attributes of one name share one accessor, and its manifold draws triangles over their positions alone, without a material or morph targets, with merges of one count.
+void LinkValidator::validateManifold(const Mesh& mesh, const std::string& owner) {
+    const Mesh::Manifold& manifold = *mesh.manifold;
+    const std::string manifoldOwner = "the manifold of " + owner;
+    const Mesh::Primitive& first = mesh.primitives.front();
+    for (std::size_t index = 0; index < mesh.primitives.size(); ++index) {
+        const Mesh::Primitive& primitive = mesh.primitives[index];
+        const std::string primitiveOwner = Diagnostics::item("primitive", index, owner);
+        if (primitive.mode != Mesh::Primitive::Mode::Triangles || !primitive.indices || !first.indices) {
+            diagnostics.invalid(Problem::InvalidValue, primitiveOwner + " of a manifold mesh draws no indexed triangles");
+        }
+
+        if (document.accessors[*primitive.indices].bufferView != document.accessors[*first.indices].bufferView) {
+            diagnostics.invalid(Problem::InvalidValue, "the indices of " + primitiveOwner + " of a manifold mesh lie in another buffer view than those of its first primitive");
+        }
+
+        for (const Mesh::Attribute& attribute : primitive.attributes) {
+            const std::optional<std::size_t> shared = first.findAttribute(attribute.name);
+            if (shared && *shared != attribute.accessor) {
+                diagnostics.invalid(Problem::InvalidAttribute, "the attribute \"" + attribute.name + "\" of " + primitiveOwner + " of a manifold mesh names another accessor than that of its first primitive");
+            }
+        }
+    }
+
+    const Mesh::Primitive& solid = manifold.primitive;
+    validatePrimitive(solid, manifoldOwner);
+    if (solid.mode != Mesh::Primitive::Mode::Triangles || !solid.indices) {
+        diagnostics.invalid(Problem::InvalidValue, manifoldOwner + " draws no indexed triangles");
+    }
+
+    const std::optional<std::size_t> positions = solid.findAttribute("POSITION");
+    if (solid.attributes.size() != 1 || positions != first.findAttribute("POSITION")) {
+        diagnostics.invalid(Problem::InvalidAttribute, manifoldOwner + " holds attributes other than the positions of the primitives of its mesh");
+    }
+
+    if (solid.material || !solid.targets.empty()) {
+        diagnostics.invalid(Problem::InvalidValue, manifoldOwner + " has a material or morph targets");
+    }
+
+    if (!manifold.mergeIndices) {
+        return;
+    }
+
+    const std::string mergesOwner = "the merges of " + manifoldOwner;
+    for (const std::size_t accessor : {*manifold.mergeIndices, *manifold.mergeValues}) {
+        requireFormat(accessor, {{Type::Scalar, Component::UnsignedByte, false}, {Type::Scalar, Component::UnsignedShort, false}, {Type::Scalar, Component::UnsignedInt, false}}, mergesOwner);
+        useAccessorView(accessor, ViewUse::Other, mergesOwner);
+    }
+
+    if (document.accessors[*manifold.mergeIndices].count != document.accessors[*manifold.mergeValues].count) {
+        diagnostics.invalid(Problem::AttributeCount, "the accessors of " + mergesOwner + " hold different numbers of elements");
     }
 }
 

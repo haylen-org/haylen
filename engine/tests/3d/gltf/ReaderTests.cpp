@@ -3,8 +3,10 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -583,6 +585,21 @@ TEST_F(ReaderTest, ReadsTheLevelsOfDetailOfANodeAndAMaterial) {
     EXPECT_TRUE(document.nodes.at(1).lods.empty());
     EXPECT_EQ(document.materials.at(0).lods, (std::vector<std::size_t>{1}));
     EXPECT_TRUE(document.materials.at(1).lods.empty());
+}
+
+// The manifold of `EXT_mesh_manifold` draws over the positions of the primitives, and its indices with the merges in place join the faces of the cube at its eight corners.
+TEST_F(ReaderTest, ReadsTheManifoldOfAMesh) {
+    const Document document = read("manifold.glb");
+    const Mesh& block = document.meshes.at(0);
+    ASSERT_TRUE(block.manifold);
+    EXPECT_EQ(block.manifold->primitive.findAttribute("POSITION"), block.primitives.at(0).findAttribute("POSITION"));
+    ASSERT_TRUE(block.manifold->primitive.indices);
+    ASSERT_TRUE(block.manifold->mergeIndices);
+    ASSERT_TRUE(block.manifold->mergeValues);
+    const std::vector<std::uint32_t> corners = AccessorReader::readUnsigned(document, *block.manifold->primitive.indices);
+    EXPECT_EQ(corners.size(), 36U);
+    EXPECT_EQ(std::set<std::uint32_t>(corners.begin(), corners.end()).size(), 8U);
+    EXPECT_FALSE(read("cube.glb").meshes.at(0).manifold);
 }
 
 // A decode of an image names the image and the file, and refuses an image longer than the largest side that the caller names.

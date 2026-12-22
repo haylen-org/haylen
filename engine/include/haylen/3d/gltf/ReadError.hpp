@@ -83,6 +83,7 @@ class ReadError final : public std::runtime_error {
         InvalidInverseBindMatrix,
         InvalidTimes,
         InvalidSparseIndices,
+        NotManifold,
     };
 
     ReadError(Problem value, const std::string& message) : std::runtime_error(message), problem(value) {}

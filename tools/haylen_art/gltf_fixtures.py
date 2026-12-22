@@ -808,6 +808,42 @@ class GltfFixtures:
         files["lod.glb"] = builder.glb()
 
     @staticmethod
+    def manifold_file(files: dict) -> None:
+        """Adds the cube as a solid of `EXT_mesh_manifold` in two primitives over one set of attributes and one buffer view of indices, its top face of a second material, whose merges join the corners that its faces share into the eight corners of a closed solid."""
+        builder = GltfBuilder()
+        builder.document["extensionsUsed"] = ["EXT_mesh_manifold"]
+        sides = builder.add("materials", {"name": "Sides"})
+        top = builder.add("materials", {"name": "Top"})
+        cube = GltfFixtures.cube()
+        positions = builder.accessor(cube["positions"], "float", "VEC3", target=GltfBuilder.ARRAY_BUFFER)
+        normals = builder.accessor(cube["normals"], "float", "VEC3", target=GltfBuilder.ARRAY_BUFFER, bounds=False)
+        indices = cube["indices"][:12] + cube["indices"][18:] + cube["indices"][12:18]
+        index_view = builder.view(GltfBuilder.pack(indices, "unsignedShort", "SCALAR"), target=GltfBuilder.ELEMENT_ARRAY_BUFFER)
+        short = GltfBuilder.COMPONENTS["unsignedShort"][2]
+        side_indices = builder.add("accessors", {"bufferView": index_view, "componentType": short, "count": 30, "type": "SCALAR"})
+        top_indices = builder.add("accessors", {"bufferView": index_view, "byteOffset": 60, "componentType": short, "count": 6, "type": "SCALAR"})
+
+        # Each corner joins the first vertex at its position, at every place of the indices that names another vertex there.
+        first = {}
+        for vertex, position in enumerate(cube["positions"]):
+            first.setdefault(position, vertex)
+        places = [place for place, vertex in enumerate(indices) if first[cube["positions"][vertex]] != vertex]
+        values = [first[cube["positions"][indices[place]]] for place in places]
+        merge_view = builder.view(GltfBuilder.pack(places, "unsignedShort", "SCALAR") + GltfBuilder.pack(values, "unsignedShort", "SCALAR"))
+        merge_indices = builder.add("accessors", {"bufferView": merge_view, "componentType": short, "count": len(places), "type": "SCALAR"})
+        merge_values = builder.add("accessors", {"bufferView": merge_view, "byteOffset": 2 * len(places), "componentType": short, "count": len(places), "type": "SCALAR"})
+        sparse = {"count": len(places), "indices": {"bufferView": merge_view, "componentType": short}, "values": {"bufferView": merge_view, "byteOffset": 2 * len(places)}}
+        solid = builder.add("accessors", {"bufferView": index_view, "componentType": short, "count": len(indices), "type": "SCALAR", "sparse": sparse})
+
+        attributes = {"POSITION": positions, "NORMAL": normals}
+        manifold = {"manifoldPrimitive": {"attributes": {"POSITION": positions}, "indices": solid, "mode": 4}, "mergeIndices": merge_indices, "mergeValues": merge_values}
+        primitives = [{"attributes": attributes, "indices": side_indices, "material": sides, "mode": 4}, {"attributes": attributes, "indices": top_indices, "material": top, "mode": 4}]
+        builder.add("meshes", {"name": "Block", "primitives": primitives, "extensions": {"EXT_mesh_manifold": manifold}})
+        builder.add("nodes", {"name": "Block", "mesh": 0})
+        builder.add("scenes", {"nodes": [0]})
+        files["manifold.glb"] = builder.glb()
+
+    @staticmethod
     def stream(name: str) -> bytes:
         """Returns the bytes of a compressed stream of the cube in `engine/tests/data/gltf/streams`, which the encoders of meshoptimizer and Draco made from `GltfFixtures.cube`."""
         return (Repository.ENGINE / "tests" / "data" / "gltf" / "streams" / name).read_bytes()
@@ -991,6 +1027,7 @@ class GltfFixtures:
         GltfFixtures.float64_file(files)
         GltfFixtures.instancing_file(files)
         GltfFixtures.lod_file(files)
+        GltfFixtures.manifold_file(files)
         GltfFixtures.meshopt_file(files)
         GltfFixtures.meshopt_version_file(files)
         GltfFixtures.draco_file(files)

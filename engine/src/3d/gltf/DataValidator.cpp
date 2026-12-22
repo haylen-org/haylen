@@ -28,6 +28,11 @@ void DataValidator::validate(const Document& document, const Diagnostics& diagno
     }
 
     validator.validateSkinning();
+    for (std::size_t mesh = 0; mesh < document.meshes.size(); ++mesh) {
+        if (document.meshes[mesh].manifold) {
+            validator.validateManifold(mesh);
+        }
+    }
 }
 
 void DataValidator::collect() {
@@ -54,6 +59,17 @@ void DataValidator::collect() {
                 Checks& indices = checks[*primitive.indices];
                 indices.vertices = indices.indices.empty() ? vertices : std::min(indices.vertices, vertices);
                 indices.indices = "the indices of " + owner;
+            }
+        }
+
+        if (mesh.manifold) {
+            const std::uint64_t vertices = document.accessors[mesh.manifold->primitive.attributes.front().accessor].count;
+            for (const std::optional<std::size_t> accessor : {mesh.manifold->primitive.indices, mesh.manifold->mergeValues}) {
+                if (accessor) {
+                    Checks& indices = checks[*accessor];
+                    indices.vertices = indices.indices.empty() ? vertices : std::min(indices.vertices, vertices);
+                    indices.indices = "the vertices of the manifold of " + Diagnostics::item("mesh", meshIndex);
+                }
             }
         }
     }
@@ -220,6 +236,88 @@ void DataValidator::validateAccessor(std::size_t accessor) const {
             diagnostics.invalid(Problem::BoundsMismatch, "the bound " + bound + " of accessor " + std::to_string(accessor) + " gives " + core::Json(declared).dump() + " for component " + std::to_string(component) + ", while its data gives " + core::Json(actual).dump());
         }
     }
+}
+
+// Every edge of a triangle of a manifold, from one vertex to the next, meets exactly one edge of another triangle that runs the other way, so the triangles close a solid.
+void DataValidator::validateManifold(std::size_t mesh) const {
+    const Mesh::Manifold& manifold = *document.meshes[mesh].manifold;
+    const std::string owner = "the manifold of " + Diagnostics::item("mesh", mesh);
+    const std::vector<std::uint64_t> indices = readIntegers(*manifold.primitive.indices);
+    std::vector<std::uint64_t> edges;
+    edges.reserve(indices.size() / 3 * 3);
+    for (std::size_t corner = 0; corner + 2 < indices.size(); corner += 3) {
+        for (std::size_t side = 0; side < 3; ++side) {
+            edges.push_back(indices[corner + side] << 32U | indices[corner + (side + 1) % 3]);
+        }
+    }
+
+    std::ranges::sort(edges);
+    for (std::size_t edge = 0; edge < edges.size(); ++edge) {
+        const std::uint64_t from = edges[edge] >> 32U;
+        const std::uint64_t to = edges[edge] & 0xFFFFFFFFU;
+        const std::string named = "the edge from vertex " + std::to_string(from) + " to vertex " + std::to_string(to);
+        if (edge > 0 && edges[edge] == edges[edge - 1]) {
+            diagnostics.invalid(Problem::NotManifold, owner + " runs " + named + " in two triangles");
+        }
+
+        if (!std::ranges::binary_search(edges, to << 32U | from)) {
+            diagnostics.invalid(Problem::NotManifold, owner + " has " + named + ", which no triangle runs the other way");
+        }
+    }
+
+    if (manifold.mergeIndices) {
+        validateMerges(mesh, indices);
+    }
+}
+
+// The merges replace places of the indices of the primitives one after another, in growing order, each with a vertex at the position of the one it replaces, and the result is the indices of the manifold.
+void DataValidator::validateMerges(std::size_t mesh, const std::vector<std::uint64_t>& indices) const {
+    const Mesh& found = document.meshes[mesh];
+    const std::string owner = "the merges of the manifold of " + Diagnostics::item("mesh", mesh);
+    std::vector<std::uint64_t> merged;
+    for (const Mesh::Primitive& primitive : found.primitives) {
+        const std::vector<std::uint64_t> part = readIntegers(*primitive.indices);
+        merged.insert(merged.end(), part.begin(), part.end());
+    }
+
+    std::vector<std::array<double, AccessorView::kMaxComponents>> positions;
+    const AccessorView view(document, *found.manifold->primitive.findAttribute("POSITION"));
+    // clang-format off
+    view.forEach([&positions](std::uint64_t, const std::array<double, AccessorView::kMaxComponents>& values) {
+        positions.push_back(values);
+    });
+    // clang-format on
+
+    const std::vector<std::uint64_t> places = readIntegers(*found.manifold->mergeIndices);
+    const std::vector<std::uint64_t> vertices = readIntegers(*found.manifold->mergeValues);
+    for (std::size_t merge = 0; merge < places.size(); ++merge) {
+        const std::uint64_t place = places[merge];
+        if (place >= merged.size() || (merge > 0 && place <= places[merge - 1])) {
+            diagnostics.invalid(Problem::InvalidValue, owner + " name place " + std::to_string(place) + " of the " + std::to_string(merged.size()) + " indices of its primitives, which lies past their end or not after the place before it");
+        }
+
+        if (positions[merged[place]] != positions[vertices[merge]]) {
+            diagnostics.invalid(Problem::InvalidValue, owner + " join vertex " + std::to_string(merged[place]) + " to vertex " + std::to_string(vertices[merge]) + " at another position");
+        }
+
+        merged[place] = vertices[merge];
+    }
+
+    if (merged != indices) {
+        diagnostics.invalid(Problem::InvalidValue, owner + " turn the indices of its primitives into others than its own");
+    }
+}
+
+std::vector<std::uint64_t> DataValidator::readIntegers(std::size_t accessor) const {
+    std::vector<std::uint64_t> values;
+    const AccessorView view(document, accessor);
+    values.reserve(static_cast<std::size_t>(view.getCount()));
+    // clang-format off
+    view.forEach([&values](std::uint64_t, const std::array<double, AccessorView::kMaxComponents>& element) {
+        values.push_back(static_cast<std::uint64_t>(element[0]));
+    });
+    // clang-format on
+    return values;
 }
 
 void DataValidator::validateSkinning() const {

@@ -35,6 +35,7 @@ class DocumentParser final {
     static constexpr std::string_view kMaterialsVariants = "KHR_materials_variants";
     static constexpr std::string_view kXmp = "KHR_xmp_json_ld";
     static constexpr std::string_view kLod = "MSFT_lod";
+    static constexpr std::string_view kMeshManifold = "EXT_mesh_manifold";
     static constexpr std::string_view kScreenCoverage = "MSFT_screencoverage";
 
     // The counts of the lists of the document, which the indices of every object are checked against before the lists are read.

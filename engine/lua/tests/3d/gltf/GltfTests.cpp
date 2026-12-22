@@ -79,6 +79,13 @@ TEST_F(GltfTest, ReadsTheLevelsOfDetailOfANodeAndAMaterial) {
     EXPECT_EQ(fixture.lua("local node = rock.nodes[1] return #node.lods .. ' ' .. node.lods[2].name .. ' ' .. string.format('%.2f', node.lodCoverages[2]) .. ' ' .. rock.materials[1].lods[1].name .. ' ' .. #rock.nodes[2].lods"), "2 Rock low 0.04 Coarse 0");
 }
 
+// The manifold of `EXT_mesh_manifold` is a primitive over the positions of the mesh with the accessors of its merges, and nil for a mesh without one.
+TEST_F(GltfTest, ReadsTheManifoldOfAMesh) {
+    test::LuaFixture fixture(files());
+    fixture.runLua("gltf = require('haylen.gltf') block = gltf.read('manifold.glb')");
+    EXPECT_EQ(fixture.lua("local manifold = block.meshes[1].manifold return manifold.primitive.mode .. ' ' .. manifold.primitive.indices.count .. ' ' .. manifold.mergeValues.count .. ' ' .. tostring(manifold.primitive.material) .. ' ' .. tostring(gltf.read('cube.glb').meshes[1].manifold)"), "triangles 36 24 nil nil");
+}
+
 // The doubles of `KHR_accessor_float64` name their component type and read with every digit, while a float buffer rounds them.
 TEST_F(GltfTest, ReadsTheDoublesOfItsAccessors) {
     test::LuaFixture fixture(files());

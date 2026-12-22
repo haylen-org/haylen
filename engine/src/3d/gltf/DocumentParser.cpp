@@ -1043,6 +1043,18 @@ void DocumentParser::readMeshes() {
 
         mesh.extras = readExtras(object);
         mesh.extensions = readExtensions(object, owner);
+        if (const core::Json* manifold = findExtension(mesh.extensions, kMeshManifold, owner)) {
+            const std::string manifoldOwner = Diagnostics::key(kMeshManifold, owner);
+            Mesh::Manifold read{.primitive = readPrimitive(require(*manifold, "manifoldPrimitive", manifoldOwner), Diagnostics::key("manifoldPrimitive", manifoldOwner))};
+            read.mergeIndices = readOptionalIndex(*manifold, "mergeIndices", manifoldOwner, counts.accessors, "accessor");
+            read.mergeValues = readOptionalIndex(*manifold, "mergeValues", manifoldOwner, counts.accessors, "accessor");
+            if (read.mergeIndices.has_value() != read.mergeValues.has_value()) {
+                diagnostics.invalid(Problem::MissingProperty, manifoldOwner + " gives one of \"mergeIndices\" and \"mergeValues\" without the other");
+            }
+
+            mesh.manifold = std::move(read);
+        }
+
         document.meshes.push_back(std::move(mesh));
     }
 }

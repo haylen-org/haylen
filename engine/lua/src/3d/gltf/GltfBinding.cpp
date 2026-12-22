@@ -876,37 +876,50 @@ void GltfBinding::fillMaterialLayers(lua_State* L, int graph, const haylen::gltf
 void GltfBinding::fillMesh(lua_State* L, int graph, const Document& document, const haylen::gltf::Mesh& mesh) {
     lua_createtable(L, static_cast<int>(mesh.primitives.size()), 0);
     for (std::size_t index = 0; index < mesh.primitives.size(); ++index) {
-        const haylen::gltf::Mesh::Primitive& primitive = mesh.primitives[index];
-        lua_createtable(L, 0, 7);
-        setAttributes(L, graph, "attributes", primitive.attributes);
-        setReference(L, graph, "indices", "accessors", primitive.indices);
-        setReference(L, graph, "material", "materials", primitive.material);
-        set(L, "mode", primitive.mode);
-        lua_createtable(L, static_cast<int>(primitive.targets.size()), 0);
-        for (std::size_t target = 0; target < primitive.targets.size(); ++target) {
-            lua_createtable(L, 0, 1);
-            setAttributes(L, graph, "attributes", primitive.targets[target]);
-            lua_getfield(L, -1, "attributes");
-            lua_remove(L, -2);
-            lua_rawseti(L, -2, static_cast<lua_Integer>(target + 1));
-        }
-
-        lua_setfield(L, -2, "targets");
-        if (primitive.draco) {
-            fillDraco(L, graph, *primitive.draco);
-        }
-
-        if (!primitive.variantMaterials.empty()) {
-            fillVariantMaterials(L, graph, document, primitive.variantMaterials);
-        }
-
-        setJson(L, "extras", primitive.extras);
-        setJson(L, "extensions", primitive.extensions);
+        pushPrimitive(L, graph, document, mesh.primitives[index]);
         lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
     }
 
     lua_setfield(L, -2, "primitives");
     set(L, "weights", mesh.weights);
+    if (!mesh.manifold) {
+        return;
+    }
+
+    lua_createtable(L, 0, 3);
+    pushPrimitive(L, graph, document, mesh.manifold->primitive);
+    lua_setfield(L, -2, "primitive");
+    setReference(L, graph, "mergeIndices", "accessors", mesh.manifold->mergeIndices);
+    setReference(L, graph, "mergeValues", "accessors", mesh.manifold->mergeValues);
+    lua_setfield(L, -2, "manifold");
+}
+
+void GltfBinding::pushPrimitive(lua_State* L, int graph, const Document& document, const haylen::gltf::Mesh::Primitive& primitive) {
+    lua_createtable(L, 0, 7);
+    setAttributes(L, graph, "attributes", primitive.attributes);
+    setReference(L, graph, "indices", "accessors", primitive.indices);
+    setReference(L, graph, "material", "materials", primitive.material);
+    set(L, "mode", primitive.mode);
+    lua_createtable(L, static_cast<int>(primitive.targets.size()), 0);
+    for (std::size_t target = 0; target < primitive.targets.size(); ++target) {
+        lua_createtable(L, 0, 1);
+        setAttributes(L, graph, "attributes", primitive.targets[target]);
+        lua_getfield(L, -1, "attributes");
+        lua_remove(L, -2);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(target + 1));
+    }
+
+    lua_setfield(L, -2, "targets");
+    if (primitive.draco) {
+        fillDraco(L, graph, *primitive.draco);
+    }
+
+    if (!primitive.variantMaterials.empty()) {
+        fillVariantMaterials(L, graph, document, primitive.variantMaterials);
+    }
+
+    setJson(L, "extras", primitive.extras);
+    setJson(L, "extensions", primitive.extensions);
 }
 
 void GltfBinding::fillNode(lua_State* L, int graph, const haylen::gltf::Node& node) {

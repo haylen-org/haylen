@@ -12,7 +12,7 @@
 
 namespace haylen::gltf {
 
-// Checks the rules of glTF 2.0 about the data that accessors hold, in one pass over each accessor: finite floats, bounds that match the data, unit normals, tangents and rotations, colors within their range, indices that name a vertex and are never the value that restarts a strip, inverse bind matrices without projection, times that grow from zero, sparse indices that grow and stay below the count, and joints and weights that name joints of the skin, never twice for one vertex, with weights that sum to one. The bounds of an accessor that a compressed mesh fills match its data within the tolerance that the decoder gives for it, since compression may store the data in steps. The thresholds of the lengths and the sums are those of the official validator of glTF.
+// Checks the rules of glTF 2.0 about the data that accessors hold, in one pass over each accessor: finite floats, bounds that match the data, unit normals, tangents and rotations, colors within their range, indices that name a vertex and are never the value that restarts a strip, inverse bind matrices without projection, times that grow from zero, sparse indices that grow and stay below the count, and joints and weights that name joints of the skin, never twice for one vertex, with weights that sum to one, and the manifolds of `EXT_mesh_manifold`, whose edges pair up and whose merges join vertices at one position into their indices. The bounds of an accessor that a compressed mesh fills match its data within the tolerance that the decoder gives for it, since compression may store the data in steps. The thresholds of the lengths and the sums are those of the official validator of glTF.
 class DataValidator final {
   public:
     static void validate(const Document& document, const Diagnostics& diagnostics, std::span<const double> boundsTolerances);
@@ -38,6 +38,9 @@ class DataValidator final {
     void validateSparse(std::size_t accessor) const;
     void validateAccessor(std::size_t accessor) const;
     void validateSkinning() const;
+    void validateManifold(std::size_t mesh) const;
+    void validateMerges(std::size_t mesh, const std::vector<std::uint64_t>& indices) const;
+    [[nodiscard]] std::vector<std::uint64_t> readIntegers(std::size_t accessor) const;
     void validateInfluences(const Mesh::Primitive& primitive, std::uint64_t joints, const std::string& owner) const;
 
     [[noreturn]] void fail(ReadError::Problem problem, std::size_t accessor, std::uint64_t element, const std::string& use, std::string_view rule) const;

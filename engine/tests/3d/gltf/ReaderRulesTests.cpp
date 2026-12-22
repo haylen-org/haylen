@@ -397,6 +397,28 @@ TEST_F(ReaderRulesTest, RefusesLevelsOfDetailThatBreakTheirRules) {
     EXPECT_EQ(levels([coverages](test::GltfFiles::File& file) { coverages(file) = core::Json::array({1.0, 0.25}); }), Problem::InvalidValue);
 }
 
+// A manifold draws closed triangles over the positions of its mesh alone, and its merges come in pairs that join vertices at one position into its indices.
+TEST_F(ReaderRulesTest, RefusesManifoldsThatBreakTheirRules) {
+    const auto solids = [](const Change& change) { return problemOfFile("manifold.glb", change); };
+    // clang-format off
+    const auto manifold = [](test::GltfFiles::File& file) -> core::Json& {
+        return file.document["meshes"][0]["extensions"]["EXT_mesh_manifold"];
+    };
+    const auto unmerged = [manifold](test::GltfFiles::File& file) {
+        file.document["accessors"][manifold(file)["manifoldPrimitive"]["indices"].get<std::size_t>()].erase("sparse");
+        manifold(file).erase("mergeIndices");
+        manifold(file).erase("mergeValues");
+    };
+    // clang-format on
+    EXPECT_EQ(solids([](test::GltfFiles::File&) {}), std::nullopt);
+    EXPECT_EQ(solids([manifold](test::GltfFiles::File& file) { manifold(file)["manifoldPrimitive"]["attributes"]["NORMAL"] = 1; }), Problem::InvalidAttribute);
+    EXPECT_EQ(solids([manifold](test::GltfFiles::File& file) { manifold(file)["manifoldPrimitive"]["material"] = 0; }), Problem::InvalidValue);
+    EXPECT_EQ(solids([manifold](test::GltfFiles::File& file) { manifold(file).erase("mergeValues"); }), Problem::MissingProperty);
+    EXPECT_EQ(solids([](test::GltfFiles::File& file) { file.document["meshes"][0]["primitives"][1]["attributes"]["NORMAL"] = 0; }), Problem::InvalidAttribute);
+    EXPECT_EQ(solids([manifold](test::GltfFiles::File& file) { manifold(file)["mergeIndices"] = manifold(file)["mergeValues"]; }), Problem::InvalidValue);
+    EXPECT_EQ(solids(unmerged), Problem::NotManifold);
+}
+
 // The Draco data of a primitive gives every attribute it names with the count of vertices and indices of the accessors, and a primitive that it compresses draws triangles.
 TEST_F(ReaderRulesTest, RefusesMeshesOfDracoThatBreakTheirRules) {
     // clang-format off
