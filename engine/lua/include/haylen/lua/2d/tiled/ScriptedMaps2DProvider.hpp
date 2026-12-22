@@ -1,0 +1,254 @@
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `998f0b0736363380da5d3ae3e8aa7e3b815d85025b187bd5c236d5e664908d75`.
+#pragma once
+
+#include <lua.hpp>
+#include <string_view>
+
+#include "haylen/2d/tiled/Maps2DClient.hpp"
+#include "haylen/2d/tiled/Maps2DProvider.hpp"
+#include "haylen/core/Variant.hpp"
+#include "haylen/lua/ContractValues.hpp"
+#include "haylen/lua/ScriptedProvider.hpp"
+#include "haylen/lua/Stack.hpp"
+#include "haylen/lua/TypeConverter.hpp"
+#include "haylen/lua/VariantConverter.hpp"
+
+namespace haylen::lua::tiled {
+
+// The provider of the service `haylen.tiled.Maps2D` that a Lua table gives, calling the method of the table with the name of each function. The maps that plugins hold, each one an asset of the type `tiled` that the cache shares with every other load of its file and that stays loaded until it is released or its owner ends.
+class ScriptedMaps2DProvider final : public haylen::tiled::Maps2DProvider, public haylen::lua::ScriptedProvider {
+  public:
+    ScriptedMaps2DProvider() noexcept : ScriptedProvider(kName) {}
+
+    static constexpr std::string_view kName = "haylen.tiled.Maps2D";
+
+    [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
+        return getObject();
+    }
+
+    [[nodiscard]] HaylenHandle load(std::string_view path, HaylenOwner owner) override {
+        HaylenHandle result{};
+        // clang-format off
+        runMethod("load", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, path);
+            haylen::lua::ContractValues::pushOwner(L, owner);
+            callMethod(L, 2, 1);
+            result = haylen::lua::Stack::read<HaylenHandle>(L, -1);
+        });
+        // clang-format on
+        return result;
+    }
+
+    void release(HaylenHandle map) override {
+        // clang-format off
+        runMethod("release", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, map);
+            callMethod(L, 1, 0);
+        });
+        // clang-format on
+    }
+
+    [[nodiscard]] haylen::tiled::Maps2DClient::Info getInfo(HaylenHandle map) override {
+        haylen::tiled::Maps2DClient::Info result{};
+        // clang-format off
+        runMethod("getInfo", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, map);
+            callMethod(L, 1, 1);
+            result = readTiledMaps2DInfo(L, -1);
+        });
+        // clang-format on
+        return result;
+    }
+
+    [[nodiscard]] std::uint32_t getTile(HaylenHandle map, std::string_view layer, std::int32_t column, std::int32_t row) override {
+        std::uint32_t result{};
+        // clang-format off
+        runMethod("getTile", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, map);
+            haylen::lua::Stack::push(L, layer);
+            haylen::lua::Stack::push(L, column);
+            haylen::lua::Stack::push(L, row);
+            callMethod(L, 4, 1);
+            result = haylen::lua::Stack::read<std::uint32_t>(L, -1);
+        });
+        // clang-format on
+        return result;
+    }
+
+    void setTile(HaylenHandle map, std::string_view layer, std::int32_t column, std::int32_t row, std::uint32_t gid) override {
+        // clang-format off
+        runMethod("setTile", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, map);
+            haylen::lua::Stack::push(L, layer);
+            haylen::lua::Stack::push(L, column);
+            haylen::lua::Stack::push(L, row);
+            haylen::lua::Stack::push(L, gid);
+            callMethod(L, 5, 0);
+        });
+        // clang-format on
+    }
+
+    void getObjects(HaylenHandle map, std::string_view layer, HaylenSink objects) override {
+        haylen::lua::ContractValues::Lent lent;
+        // clang-format off
+        runMethod("getObjects", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, map);
+            haylen::lua::Stack::push(L, layer);
+            haylen::lua::ContractValues::pushSink(L, objects, &writeTiledMaps2DObject, lent);
+            callMethod(L, 3, 0);
+        });
+        // clang-format on
+    }
+
+    [[nodiscard]] const haylen::core::Variant& getProperty(HaylenHandle map, std::string_view name) override {
+        // clang-format off
+        runMethod("getProperty", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, map);
+            haylen::lua::Stack::push(L, name);
+            callMethod(L, 2, 1);
+            getPropertyResult = haylen::lua::VariantConverter::read(L, -1);
+        });
+        // clang-format on
+        return getPropertyResult;
+    }
+
+    [[nodiscard]] haylen::math::Vec2 cellToWorld(HaylenHandle map, std::int32_t column, std::int32_t row) override {
+        haylen::math::Vec2 result{};
+        // clang-format off
+        runMethod("cellToWorld", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, map);
+            haylen::lua::Stack::push(L, column);
+            haylen::lua::Stack::push(L, row);
+            callMethod(L, 3, 1);
+            result = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1);
+        });
+        // clang-format on
+        return result;
+    }
+
+    [[nodiscard]] haylen::tiled::Maps2DClient::Cell worldToCell(HaylenHandle map, haylen::math::Vec2 position) override {
+        haylen::tiled::Maps2DClient::Cell result{};
+        // clang-format off
+        runMethod("worldToCell", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, map);
+            haylen::lua::Stack::push(L, position);
+            callMethod(L, 2, 1);
+            result = readTiledMaps2DCell(L, -1);
+        });
+        // clang-format on
+        return result;
+    }
+
+  private:
+    [[nodiscard]] static haylen::tiled::Maps2DClient::Cell readTiledMaps2DCell(lua_State* L, int index) {
+        luaL_checktype(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        haylen::tiled::Maps2DClient::Cell result;
+        lua_getfield(L, table, "column");
+        if (!lua_isnil(L, -1)) {
+            result.column = haylen::lua::Stack::read<std::int32_t>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "row");
+        if (!lua_isnil(L, -1)) {
+            result.row = haylen::lua::Stack::read<std::int32_t>(L, -1);
+        }
+        lua_pop(L, 1);
+        return result;
+    }
+
+    [[nodiscard]] static haylen::tiled::Maps2DClient::Info readTiledMaps2DInfo(lua_State* L, int index) {
+        luaL_checktype(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        haylen::tiled::Maps2DClient::Info result;
+        lua_getfield(L, table, "columns");
+        if (!lua_isnil(L, -1)) {
+            result.columns = haylen::lua::Stack::read<std::int32_t>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "rows");
+        if (!lua_isnil(L, -1)) {
+            result.rows = haylen::lua::Stack::read<std::int32_t>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "tileSize");
+        if (!lua_isnil(L, -1)) {
+            result.tileSize = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "infinite");
+        if (!lua_isnil(L, -1)) {
+            result.infinite = haylen::lua::Stack::read<bool>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "revision");
+        if (!lua_isnil(L, -1)) {
+            result.revision = haylen::lua::Stack::read<std::uint64_t>(L, -1);
+        }
+        lua_pop(L, 1);
+        return result;
+    }
+
+    [[nodiscard]] static haylen::tiled::Maps2DClient::Object readTiledMaps2DObject(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
+        luaL_checktype(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        haylen::tiled::Maps2DClient::Object result;
+        lua_getfield(L, table, "id");
+        if (!lua_isnil(L, -1)) {
+            result.id = haylen::lua::Stack::read<std::uint32_t>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "name");
+        if (!lua_isnil(L, -1)) {
+            result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "type");
+        if (!lua_isnil(L, -1)) {
+            result.type = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "position");
+        if (!lua_isnil(L, -1)) {
+            result.position = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "size");
+        if (!lua_isnil(L, -1)) {
+            result.size = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "rotation");
+        if (!lua_isnil(L, -1)) {
+            result.rotation = haylen::lua::Stack::read<float>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "gid");
+        if (!lua_isnil(L, -1)) {
+            result.gid = haylen::lua::Stack::read<std::uint32_t>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "visible");
+        if (!lua_isnil(L, -1)) {
+            result.visible = haylen::lua::Stack::read<bool>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "properties");
+        if (!lua_isnil(L, -1)) {
+            result.properties = haylen::lua::VariantConverter::read(L, -1);
+        }
+        lua_pop(L, 1);
+        return result;
+    }
+
+    static void writeTiledMaps2DObject(lua_State* L, int index, const HaylenSink& sink) {
+        haylen::lua::ContractValues::Storage storage;
+        const haylen::tiled::Maps2DClient::Object value = readTiledMaps2DObject(L, index, storage);
+        const HaylenTiledMaps2DObject converted = haylen::tiled::Maps2DClient::Object::toC(value);
+        sink.write(sink.user, &converted);
+    }
+
+    haylen::core::Variant getPropertyResult;
+};
+
+} // namespace haylen::lua::tiled

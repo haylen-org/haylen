@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `80456be9522413bfb592b1332de260b83e184585fe22fd5881ba11ddd6e3a92c`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a189a62d2306731d025d49705b0782c5280c8aa6a8fe9fca361ac8e6c4ba769b`.
 #pragma once
 
 #include <array>
@@ -11,7 +11,7 @@
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/Reference.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/input/ScriptedGlyphSet.hpp"
+#include "haylen/lua/input/ScriptedGlyphSetProvider.hpp"
 
 namespace haylen::lua::input {
 
@@ -63,7 +63,7 @@ class GlyphSetsClientBinding final {
             return haylen::input::GlyphSetClient(object);
         }
         if (lua_istable(L, index)) {
-            auto provider = std::make_unique<haylen::lua::input::ScriptedGlyphSet>();
+            auto provider = std::make_unique<haylen::lua::input::ScriptedGlyphSetProvider>();
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepProvider(std::move(provider));

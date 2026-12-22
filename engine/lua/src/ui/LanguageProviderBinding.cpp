@@ -16,7 +16,7 @@
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
-#include "haylen/lua/ui/ScriptedLanguageProvider.hpp"
+#include "haylen/lua/ui/ScriptedLanguageProviderProvider.hpp"
 #include "haylen/ui/LanguageProviderClient.hpp"
 #include "haylen/ui/LanguageProvidersClient.hpp"
 #include "runtime/Owners.hpp"
@@ -52,7 +52,7 @@ int LanguageProviderBinding::add(lua_State* L) {
 
     HaylenOwner owner = 0;
     haylen::core::Connection connection = lua::ContractValues::makeOwner(L, lua::Owners::pushOwner(L, optionFields), owner);
-    auto provider = std::make_unique<ScriptedLanguageProvider>();
+    auto provider = std::make_unique<ScriptedLanguageProviderProvider>();
     provider->bindTable(lua::Reference(L, 1));
     const haylen::ui::LanguageProviderClient object(provider->getProvidedObject());
 

@@ -88,3 +88,8 @@ class ContractNames:
     @staticmethod
     def provider(name: str) -> str:
         return f"{name}Provider"
+
+    @staticmethod
+    def scripted(name: str) -> str:
+        """The class of the Lua layer that gives the provider of a service or an interface from a Lua table, named after the provider it derives from, such as `ScriptedLogProvider`, so no hand-written class of the Lua layer takes its name."""
+        return f"Scripted{ContractNames.provider(name)}"

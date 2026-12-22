@@ -106,7 +106,7 @@ class LayerIsolationTest:
         assert LayerIsolationTest.reaches_a_dimension("engine/src/debug/DebugPlugin.cpp", '#include "haylen/2d/graphics/Renderer2D.hpp"') == []
         assert LayerIsolationTest.reaches_a_dimension("engine/src/debug/DebugPluginState.cpp", '#include "haylen/2d/graphics/Renderer2D.hpp"') == ["haylen/2d/graphics/Renderer2D.hpp"]
         assert LayerIsolationTest.reaches_a_dimension("engine/lua/src/2d/graphics/SpriteBinding.cpp", '#include "haylen/2d/graphics/Sprite.hpp"') == []
-        assert LayerIsolationTest.reaches_a_dimension("engine/lua/include/haylen/lua/ScriptedProviders.hpp", '#include "haylen/lua/2d/tiled/ScriptedMaps2D.hpp"') == []
+        assert LayerIsolationTest.reaches_a_dimension("engine/lua/include/haylen/lua/ScriptedProviders.hpp", '#include "haylen/lua/2d/tiled/ScriptedMaps2DProvider.hpp"') == []
 
     def test_gpu_and_graphics_depend_on_no_dimension(self):
         folder = re.compile(r"engine/(?:include/haylen|src)/(?:gpu|graphics)/")

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b3fd35a94a072765712d47d7bd95ba1307ff71fbc6b72743df2e2a01126d2ea9`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4d2617c382e3bb6680efd1ec5f54eb7929c29372aa65ff76000f43566f691e82`.
 #pragma once
 
 #include <array>
@@ -16,7 +16,7 @@
 #include "haylen/lua/Reference.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/VariantConverter.hpp"
-#include "haylen/lua/core/ScriptedTypeAccessors.hpp"
+#include "haylen/lua/core/ScriptedTypeAccessorsProvider.hpp"
 
 namespace haylen::lua::core {
 
@@ -143,7 +143,7 @@ class TypesClientBinding final {
             return haylen::core::TypeAccessorsClient(object);
         }
         if (lua_istable(L, index)) {
-            auto provider = std::make_unique<haylen::lua::core::ScriptedTypeAccessors>();
+            auto provider = std::make_unique<haylen::lua::core::ScriptedTypeAccessorsProvider>();
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepProvider(std::move(provider));

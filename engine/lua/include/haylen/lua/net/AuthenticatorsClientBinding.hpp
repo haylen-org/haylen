@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `7f484e450ed9ce3cb877fd6cc4f939f4511b9dc4a18d7d0b903815a391c3b1bb`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `fce1ca7703b8cbb52df2f48cc04c1e58d74e51f899a85240a6ba7a18bd282ae7`.
 #pragma once
 
 #include <array>
@@ -9,7 +9,7 @@
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/Reference.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/net/ScriptedAuthenticator.hpp"
+#include "haylen/lua/net/ScriptedAuthenticatorProvider.hpp"
 #include "haylen/net/AuthenticatorClient.hpp"
 #include "haylen/net/AuthenticatorsClient.hpp"
 
@@ -78,7 +78,7 @@ class AuthenticatorsClientBinding final {
             return haylen::net::AuthenticatorClient(object);
         }
         if (lua_istable(L, index)) {
-            auto provider = std::make_unique<haylen::lua::net::ScriptedAuthenticator>();
+            auto provider = std::make_unique<haylen::lua::net::ScriptedAuthenticatorProvider>();
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepProvider(std::move(provider));

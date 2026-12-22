@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `08945b983a804c5882793277d8674cc0b027c87e23fe93f1a9c70ed56478fb9c`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `35d16140221a7107061a811e38ec3a2bb8b59df5875bf4e848abdc98656aee95`.
 #pragma once
 
 #include <array>
@@ -14,8 +14,8 @@
 #include "haylen/lua/Reference.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/VariantConverter.hpp"
-#include "haylen/lua/ui/ScriptedComponentControl.hpp"
-#include "haylen/lua/ui/ScriptedComponentKind.hpp"
+#include "haylen/lua/ui/ScriptedComponentControlProvider.hpp"
+#include "haylen/lua/ui/ScriptedComponentKindProvider.hpp"
 #include "haylen/ui/ComponentControlClient.hpp"
 #include "haylen/ui/ComponentKindClient.hpp"
 #include "haylen/ui/ComponentKindsClient.hpp"
@@ -85,7 +85,7 @@ class ComponentKindsClientBinding final {
             return haylen::ui::ComponentControlClient(object);
         }
         if (lua_istable(L, index)) {
-            auto provider = std::make_unique<haylen::lua::ui::ScriptedComponentControl>();
+            auto provider = std::make_unique<haylen::lua::ui::ScriptedComponentControlProvider>();
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepProvider(std::move(provider));
@@ -101,7 +101,7 @@ class ComponentKindsClientBinding final {
             return haylen::ui::ComponentKindClient(object);
         }
         if (lua_istable(L, index)) {
-            auto provider = std::make_unique<haylen::lua::ui::ScriptedComponentKind>();
+            auto provider = std::make_unique<haylen::lua::ui::ScriptedComponentKindProvider>();
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepProvider(std::move(provider));

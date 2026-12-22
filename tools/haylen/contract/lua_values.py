@@ -292,10 +292,10 @@ class LuaValues:
             "    }",
         ]
         if qualified in self.implementable:
-            self.uses |= {"<memory>", f'"{LuaValues.folder(entry.context)}/Scripted{entry.name}.hpp"', '"haylen/lua/Reference.hpp"'}
+            self.uses |= {"<memory>", f'"{LuaValues.folder(entry.context)}/{ContractNames.scripted(entry.name)}.hpp"', '"haylen/lua/Reference.hpp"'}
             lines += [
                 "    if (lua_istable(L, index)) {",
-                f"        auto provider = std::make_unique<{LuaValues.namespace(entry.context)}::Scripted{entry.name}>();",
+                f"        auto provider = std::make_unique<{LuaValues.namespace(entry.context)}::{ContractNames.scripted(entry.name)}>();",
                 "        provider->bindTable(haylen::lua::Reference(L, index));",
                 "        const HaylenObject made = provider->getProvidedObject();",
                 "        storage.keepProvider(std::move(provider));",

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `9ca32c77d922bd6fd95bb61451d811055f6773a3aed9dce0b0f7798bfd5b6d44`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `26a5ac9aaefd0233056958f7c381d0b3e9d0255a453d4bd0f962db88171795e8`.
 #pragma once
 
 #include <array>
@@ -13,8 +13,8 @@
 #include "haylen/lua/Reference.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
-#include "haylen/lua/debug/ScriptedDebugDraw.hpp"
-#include "haylen/lua/debug/ScriptedDrawer.hpp"
+#include "haylen/lua/debug/ScriptedDebugDrawProvider.hpp"
+#include "haylen/lua/debug/ScriptedDrawerProvider.hpp"
 
 namespace haylen::lua::debug {
 
@@ -147,7 +147,7 @@ class DrawingsClientBinding final {
             return haylen::debug::DebugDrawClient(object);
         }
         if (lua_istable(L, index)) {
-            auto provider = std::make_unique<haylen::lua::debug::ScriptedDebugDraw>();
+            auto provider = std::make_unique<haylen::lua::debug::ScriptedDebugDrawProvider>();
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepProvider(std::move(provider));
@@ -163,7 +163,7 @@ class DrawingsClientBinding final {
             return haylen::debug::DrawerClient(object);
         }
         if (lua_istable(L, index)) {
-            auto provider = std::make_unique<haylen::lua::debug::ScriptedDrawer>();
+            auto provider = std::make_unique<haylen::lua::debug::ScriptedDrawerProvider>();
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepProvider(std::move(provider));

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3589a4802b4174398862b934549dd7e38f7c55d9d48646a898b32cacce121815`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6464830464556a66ab5b8676b35ee09f06599b31fa8644d68f84ca3b8fffe3bb`.
 #pragma once
 
 #include <array>
@@ -14,7 +14,7 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/VariantConverter.hpp"
-#include "haylen/lua/ui/ScriptedNavigationScreen.hpp"
+#include "haylen/lua/ui/ScriptedNavigationScreenProvider.hpp"
 #include "haylen/ui/NavigationClient.hpp"
 #include "haylen/ui/NavigationScreenClient.hpp"
 
@@ -420,7 +420,7 @@ class NavigationClientBinding final {
             return haylen::ui::NavigationScreenClient(object);
         }
         if (lua_istable(L, index)) {
-            auto provider = std::make_unique<haylen::lua::ui::ScriptedNavigationScreen>();
+            auto provider = std::make_unique<haylen::lua::ui::ScriptedNavigationScreenProvider>();
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepProvider(std::move(provider));

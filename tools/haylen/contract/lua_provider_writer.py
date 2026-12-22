@@ -7,7 +7,7 @@ from haylen.contract.lua_values import LuaValues
 
 
 class LuaProviderWriter:
-    """Writes the providers of the Lua layer, through which a Lua table gives a service or an interface of the contract: for each service and interface whose functions all run on the frame thread, a class `lua::<context>::Scripted<Name>` that derives from its provider and from `lua::ScriptedProvider` and calls the method of the table with the name of each function, with every value moving through `lua::LuaValues`, and the class `lua::ScriptedProviders`, which makes the provider of a service by its name or tells why Lua cannot provide it."""
+    """Writes the providers of the Lua layer, through which a Lua table gives a service or an interface of the contract: for each service and interface whose functions all run on the frame thread, a class `lua::<context>::Scripted<Name>Provider` that derives from its provider `<Name>Provider` and from `lua::ScriptedProvider` and calls the method of the table with the name of each function, with every value moving through `lua::LuaValues`, and the class `lua::ScriptedProviders`, which makes the provider of a service by its name or tells why Lua cannot provide it."""
 
     INDEX = "haylen/lua/ScriptedProviders.hpp"
     # What a sentence says of a function of each thread besides the frame thread.
@@ -59,7 +59,7 @@ class LuaProviderWriter:
                 if category == "service":
                     refused.append((qualified, LuaProviderWriter.refusal(context, holder) or ""))
                 continue
-            written[f"{LuaValues.folder(context)}/Scripted{holder['name']}.hpp"] = self.provider(context, category, holder, implementable)
+            written[f"{LuaValues.folder(context)}/{ContractNames.scripted(holder['name'])}.hpp"] = self.provider(context, category, holder, implementable)
             if category == "service":
                 provided.append((qualified, context, holder["name"]))
         written[LuaProviderWriter.INDEX] = self.index(provided, refused)
@@ -90,9 +90,9 @@ class LuaProviderWriter:
             f"namespace {LuaValues.namespace(context)} {{",
             "",
             f"// The provider of the {category} `{ContractNames.qualified(context, None, name)}` that a Lua table gives, calling the method of the table with the name of each function. {holder['documentation']}",
-            f"class Scripted{name} final : public {provider}, public haylen::lua::ScriptedProvider {{",
+            f"class {ContractNames.scripted(name)} final : public {provider}, public haylen::lua::ScriptedProvider {{",
             "  public:",
-            f"    Scripted{name}() noexcept : ScriptedProvider(kName) {{}}",
+            f"    {ContractNames.scripted(name)}() noexcept : ScriptedProvider(kName) {{}}",
             "",
             f'    static constexpr std::string_view kName = "{ContractNames.qualified(context, None, name)}";',
             "",
@@ -192,7 +192,7 @@ class LuaProviderWriter:
 
     def index(self, provided: list[tuple[str, str, str]], refused: list[tuple[str, str]]) -> str:
         uses = {"<array>", "<memory>", "<string_view>", "<utility>", '"haylen/lua/ScriptedProvider.hpp"'}
-        uses |= {f'"{LuaValues.folder(context)}/Scripted{name}.hpp"' for _, context, name in provided}
+        uses |= {f'"{LuaValues.folder(context)}/{ContractNames.scripted(name)}.hpp"' for _, context, name in provided}
         lines = [
             "#pragma once",
             "",
@@ -207,7 +207,7 @@ class LuaProviderWriter:
             "    [[nodiscard]] static std::unique_ptr<ScriptedProvider> create(std::string_view service) {",
         ]
         for qualified, context, name in provided:
-            lines += [f'        if (service == "{qualified}") {{', f"            return std::make_unique<{LuaValues.namespace(context)}::Scripted{name}>();", "        }"]
+            lines += [f'        if (service == "{qualified}") {{', f"            return std::make_unique<{LuaValues.namespace(context)}::{ContractNames.scripted(name)}>();", "        }"]
         lines += ["        return nullptr;", "    }", ""]
         lines += [
             "    // The sentence that says why Lua cannot provide a service of the contract, or an empty text for a service that Lua provides or that the contract does not describe.",

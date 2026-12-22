@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `29d5ceeb774b0c0baf916f04c908c86c9b2bf3b9d018ec7837883b2b6e4a3e67`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `08c69fd54e940653214c5f407f3f384cc41a5e689a9911571f109ba6abc4d182`.
 #pragma once
 
 #include <array>
@@ -10,7 +10,7 @@
 #include "haylen/lua/Reference.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
-#include "haylen/lua/ui/ScriptedTextInputSession.hpp"
+#include "haylen/lua/ui/ScriptedTextInputSessionProvider.hpp"
 #include "haylen/platform/TextInputClient.hpp"
 #include "haylen/ui/TextInputSessionClient.hpp"
 #include "haylen/ui/TextInputSessionsClient.hpp"
@@ -167,7 +167,7 @@ class TextInputSessionsClientBinding final {
             return haylen::ui::TextInputSessionClient(object);
         }
         if (lua_istable(L, index)) {
-            auto provider = std::make_unique<haylen::lua::ui::ScriptedTextInputSession>();
+            auto provider = std::make_unique<haylen::lua::ui::ScriptedTextInputSessionProvider>();
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepProvider(std::move(provider));

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d66d6f2a97febf9367a09bdafb2d98ad645775170889ea142718d35ebe91a670`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `7aca94bd1ebf62e882e77b62881e22149cab8ca13c86fa5170e1096dd322fac0`.
 #pragma once
 
 #include <array>
@@ -9,8 +9,8 @@
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/Reference.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/xr/ScriptedSession.hpp"
-#include "haylen/lua/xr/ScriptedTracking.hpp"
+#include "haylen/lua/xr/ScriptedSessionProvider.hpp"
+#include "haylen/lua/xr/ScriptedTrackingProvider.hpp"
 #include "haylen/xr/ExtensionClient.hpp"
 #include "haylen/xr/RuntimeClient.hpp"
 #include "haylen/xr/SessionClient.hpp"
@@ -140,7 +140,7 @@ class ExtensionClientBinding final {
             return haylen::xr::SessionClient(object);
         }
         if (lua_istable(L, index)) {
-            auto provider = std::make_unique<haylen::lua::xr::ScriptedSession>();
+            auto provider = std::make_unique<haylen::lua::xr::ScriptedSessionProvider>();
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepProvider(std::move(provider));
@@ -156,7 +156,7 @@ class ExtensionClientBinding final {
             return haylen::xr::TrackingClient(object);
         }
         if (lua_istable(L, index)) {
-            auto provider = std::make_unique<haylen::lua::xr::ScriptedTracking>();
+            auto provider = std::make_unique<haylen::lua::xr::ScriptedTrackingProvider>();
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepProvider(std::move(provider));

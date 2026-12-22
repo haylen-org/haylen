@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `95e18ff438b443946d10034a4a76e7f59e72f5af92129e84c076bf8a7f7bb540`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a35306dc0b9cf24915100b3ca5537048d3bfc7047b6e22ad4a706ce7693d496b`.
 #pragma once
 
 #include <array>
@@ -6,92 +6,92 @@
 #include <string_view>
 #include <utility>
 
-#include "haylen/lua/2d/particles/ScriptedModules.hpp"
-#include "haylen/lua/2d/procedural/ScriptedGenerators2D.hpp"
-#include "haylen/lua/2d/spatial/ScriptedIndexes2D.hpp"
-#include "haylen/lua/2d/tiled/ScriptedMaps2D.hpp"
-#include "haylen/lua/3d/spatial/ScriptedIndexes3D.hpp"
+#include "haylen/lua/2d/particles/ScriptedModulesProvider.hpp"
+#include "haylen/lua/2d/procedural/ScriptedGenerators2DProvider.hpp"
+#include "haylen/lua/2d/spatial/ScriptedIndexes2DProvider.hpp"
+#include "haylen/lua/2d/tiled/ScriptedMaps2DProvider.hpp"
+#include "haylen/lua/3d/spatial/ScriptedIndexes3DProvider.hpp"
 #include "haylen/lua/ScriptedProvider.hpp"
-#include "haylen/lua/ScriptedServices.hpp"
-#include "haylen/lua/ai/ScriptedInfluenceMaps.hpp"
-#include "haylen/lua/ai/ScriptedPerceptions.hpp"
-#include "haylen/lua/animation/ScriptedBlendNodes.hpp"
-#include "haylen/lua/animation/ScriptedTracks.hpp"
-#include "haylen/lua/audio/ScriptedInput.hpp"
-#include "haylen/lua/audio/ScriptedSession.hpp"
-#include "haylen/lua/conversation/ScriptedConversations.hpp"
-#include "haylen/lua/core/ScriptedAppConfig.hpp"
-#include "haylen/lua/core/ScriptedEvents.hpp"
-#include "haylen/lua/core/ScriptedPlugins.hpp"
-#include "haylen/lua/core/ScriptedProfiler.hpp"
-#include "haylen/lua/core/ScriptedSnapshots.hpp"
-#include "haylen/lua/core/ScriptedStageHooks.hpp"
-#include "haylen/lua/core/ScriptedTypes.hpp"
-#include "haylen/lua/debug/ScriptedConsole.hpp"
-#include "haylen/lua/debug/ScriptedConsoleCommands.hpp"
-#include "haylen/lua/debug/ScriptedDrawings.hpp"
-#include "haylen/lua/debug/ScriptedInspector.hpp"
-#include "haylen/lua/debug/ScriptedMonitors.hpp"
-#include "haylen/lua/debug/ScriptedWindows.hpp"
-#include "haylen/lua/input/ScriptedFilters.hpp"
-#include "haylen/lua/input/ScriptedGamepadMappings.hpp"
-#include "haylen/lua/input/ScriptedGlyphSets.hpp"
-#include "haylen/lua/input/ScriptedRecognizers.hpp"
-#include "haylen/lua/input/ScriptedUsers.hpp"
-#include "haylen/lua/localization/ScriptedCatalogSources.hpp"
-#include "haylen/lua/localization/ScriptedCatalogs.hpp"
-#include "haylen/lua/localization/ScriptedFormatter.hpp"
-#include "haylen/lua/net/ScriptedAuthenticators.hpp"
-#include "haylen/lua/net/ScriptedMatchmakers.hpp"
-#include "haylen/lua/net/ScriptedSockets.hpp"
-#include "haylen/lua/net/ScriptedTransports.hpp"
-#include "haylen/lua/nodes/ScriptedComponentTypes.hpp"
-#include "haylen/lua/platform/ScriptedAccessibility.hpp"
-#include "haylen/lua/platform/ScriptedBackgroundAudio.hpp"
-#include "haylen/lua/platform/ScriptedBridgeHandlers.hpp"
-#include "haylen/lua/platform/ScriptedClipboard.hpp"
-#include "haylen/lua/platform/ScriptedCrashReports.hpp"
-#include "haylen/lua/platform/ScriptedDesktop.hpp"
-#include "haylen/lua/platform/ScriptedDeviceScreen.hpp"
-#include "haylen/lua/platform/ScriptedDisplays.hpp"
-#include "haylen/lua/platform/ScriptedGamepads.hpp"
-#include "haylen/lua/platform/ScriptedNativeCalls.hpp"
-#include "haylen/lua/platform/ScriptedNativeViewMakers.hpp"
-#include "haylen/lua/platform/ScriptedNativeViews.hpp"
-#include "haylen/lua/platform/ScriptedNetwork.hpp"
-#include "haylen/lua/platform/ScriptedOutputs.hpp"
-#include "haylen/lua/platform/ScriptedPeerConnections.hpp"
-#include "haylen/lua/platform/ScriptedSafeArea.hpp"
-#include "haylen/lua/platform/ScriptedScreenOpeners.hpp"
-#include "haylen/lua/platform/ScriptedScreens.hpp"
-#include "haylen/lua/platform/ScriptedSystemDisplays.hpp"
-#include "haylen/lua/platform/ScriptedTextInput.hpp"
-#include "haylen/lua/platform/ScriptedWebSockets.hpp"
-#include "haylen/lua/platform/ScriptedWebTransports.hpp"
-#include "haylen/lua/platform/ScriptedWindow.hpp"
-#include "haylen/lua/platform/ScriptedWindowSize.hpp"
-#include "haylen/lua/scenes/ScriptedEffects.hpp"
-#include "haylen/lua/scenes/ScriptedSceneTypes.hpp"
-#include "haylen/lua/scenes/ScriptedScenes.hpp"
-#include "haylen/lua/storage/ScriptedPreferences.hpp"
-#include "haylen/lua/storage/ScriptedResumeStore.hpp"
-#include "haylen/lua/storage/ScriptedSettingsSections.hpp"
-#include "haylen/lua/storage/ScriptedSharedContainer.hpp"
-#include "haylen/lua/timers/ScriptedTimers.hpp"
-#include "haylen/lua/tweens/ScriptedEasings.hpp"
-#include "haylen/lua/tweens/ScriptedTweens.hpp"
-#include "haylen/lua/ui/ScriptedAccessibilityProviders.hpp"
-#include "haylen/lua/ui/ScriptedComponentKinds.hpp"
-#include "haylen/lua/ui/ScriptedGuis.hpp"
-#include "haylen/lua/ui/ScriptedLanguageProviders.hpp"
-#include "haylen/lua/ui/ScriptedLayers.hpp"
-#include "haylen/lua/ui/ScriptedNavigation.hpp"
-#include "haylen/lua/ui/ScriptedTextInputSessions.hpp"
-#include "haylen/lua/ui/ScriptedThemes.hpp"
-#include "haylen/lua/viewport/ScriptedViewport.hpp"
-#include "haylen/lua/xr/ScriptedExtensions.hpp"
-#include "haylen/lua/xr/ScriptedRuntimes.hpp"
-#include "haylen/lua/xr/ScriptedSystemRuntime.hpp"
+#include "haylen/lua/ScriptedServicesProvider.hpp"
+#include "haylen/lua/ai/ScriptedInfluenceMapsProvider.hpp"
+#include "haylen/lua/ai/ScriptedPerceptionsProvider.hpp"
+#include "haylen/lua/animation/ScriptedBlendNodesProvider.hpp"
+#include "haylen/lua/animation/ScriptedTracksProvider.hpp"
+#include "haylen/lua/audio/ScriptedInputProvider.hpp"
+#include "haylen/lua/audio/ScriptedSessionProvider.hpp"
+#include "haylen/lua/conversation/ScriptedConversationsProvider.hpp"
+#include "haylen/lua/core/ScriptedAppConfigProvider.hpp"
+#include "haylen/lua/core/ScriptedEventsProvider.hpp"
+#include "haylen/lua/core/ScriptedPluginsProvider.hpp"
+#include "haylen/lua/core/ScriptedProfilerProvider.hpp"
+#include "haylen/lua/core/ScriptedSnapshotsProvider.hpp"
+#include "haylen/lua/core/ScriptedStageHooksProvider.hpp"
+#include "haylen/lua/core/ScriptedTypesProvider.hpp"
+#include "haylen/lua/debug/ScriptedConsoleCommandsProvider.hpp"
+#include "haylen/lua/debug/ScriptedConsoleProvider.hpp"
+#include "haylen/lua/debug/ScriptedDrawingsProvider.hpp"
+#include "haylen/lua/debug/ScriptedInspectorProvider.hpp"
+#include "haylen/lua/debug/ScriptedMonitorsProvider.hpp"
+#include "haylen/lua/debug/ScriptedWindowsProvider.hpp"
+#include "haylen/lua/input/ScriptedFiltersProvider.hpp"
+#include "haylen/lua/input/ScriptedGamepadMappingsProvider.hpp"
+#include "haylen/lua/input/ScriptedGlyphSetsProvider.hpp"
+#include "haylen/lua/input/ScriptedRecognizersProvider.hpp"
+#include "haylen/lua/input/ScriptedUsersProvider.hpp"
+#include "haylen/lua/localization/ScriptedCatalogSourcesProvider.hpp"
+#include "haylen/lua/localization/ScriptedCatalogsProvider.hpp"
+#include "haylen/lua/localization/ScriptedFormatterProvider.hpp"
+#include "haylen/lua/net/ScriptedAuthenticatorsProvider.hpp"
+#include "haylen/lua/net/ScriptedMatchmakersProvider.hpp"
+#include "haylen/lua/net/ScriptedSocketsProvider.hpp"
+#include "haylen/lua/net/ScriptedTransportsProvider.hpp"
+#include "haylen/lua/nodes/ScriptedComponentTypesProvider.hpp"
+#include "haylen/lua/platform/ScriptedAccessibilityProvider.hpp"
+#include "haylen/lua/platform/ScriptedBackgroundAudioProvider.hpp"
+#include "haylen/lua/platform/ScriptedBridgeHandlersProvider.hpp"
+#include "haylen/lua/platform/ScriptedClipboardProvider.hpp"
+#include "haylen/lua/platform/ScriptedCrashReportsProvider.hpp"
+#include "haylen/lua/platform/ScriptedDesktopProvider.hpp"
+#include "haylen/lua/platform/ScriptedDeviceScreenProvider.hpp"
+#include "haylen/lua/platform/ScriptedDisplaysProvider.hpp"
+#include "haylen/lua/platform/ScriptedGamepadsProvider.hpp"
+#include "haylen/lua/platform/ScriptedNativeCallsProvider.hpp"
+#include "haylen/lua/platform/ScriptedNativeViewMakersProvider.hpp"
+#include "haylen/lua/platform/ScriptedNativeViewsProvider.hpp"
+#include "haylen/lua/platform/ScriptedNetworkProvider.hpp"
+#include "haylen/lua/platform/ScriptedOutputsProvider.hpp"
+#include "haylen/lua/platform/ScriptedPeerConnectionsProvider.hpp"
+#include "haylen/lua/platform/ScriptedSafeAreaProvider.hpp"
+#include "haylen/lua/platform/ScriptedScreenOpenersProvider.hpp"
+#include "haylen/lua/platform/ScriptedScreensProvider.hpp"
+#include "haylen/lua/platform/ScriptedSystemDisplaysProvider.hpp"
+#include "haylen/lua/platform/ScriptedTextInputProvider.hpp"
+#include "haylen/lua/platform/ScriptedWebSocketsProvider.hpp"
+#include "haylen/lua/platform/ScriptedWebTransportsProvider.hpp"
+#include "haylen/lua/platform/ScriptedWindowProvider.hpp"
+#include "haylen/lua/platform/ScriptedWindowSizeProvider.hpp"
+#include "haylen/lua/scenes/ScriptedEffectsProvider.hpp"
+#include "haylen/lua/scenes/ScriptedSceneTypesProvider.hpp"
+#include "haylen/lua/scenes/ScriptedScenesProvider.hpp"
+#include "haylen/lua/storage/ScriptedPreferencesProvider.hpp"
+#include "haylen/lua/storage/ScriptedResumeStoreProvider.hpp"
+#include "haylen/lua/storage/ScriptedSettingsSectionsProvider.hpp"
+#include "haylen/lua/storage/ScriptedSharedContainerProvider.hpp"
+#include "haylen/lua/timers/ScriptedTimersProvider.hpp"
+#include "haylen/lua/tweens/ScriptedEasingsProvider.hpp"
+#include "haylen/lua/tweens/ScriptedTweensProvider.hpp"
+#include "haylen/lua/ui/ScriptedAccessibilityProvidersProvider.hpp"
+#include "haylen/lua/ui/ScriptedComponentKindsProvider.hpp"
+#include "haylen/lua/ui/ScriptedGuisProvider.hpp"
+#include "haylen/lua/ui/ScriptedLanguageProvidersProvider.hpp"
+#include "haylen/lua/ui/ScriptedLayersProvider.hpp"
+#include "haylen/lua/ui/ScriptedNavigationProvider.hpp"
+#include "haylen/lua/ui/ScriptedTextInputSessionsProvider.hpp"
+#include "haylen/lua/ui/ScriptedThemesProvider.hpp"
+#include "haylen/lua/viewport/ScriptedViewportProvider.hpp"
+#include "haylen/lua/xr/ScriptedExtensionsProvider.hpp"
+#include "haylen/lua/xr/ScriptedRuntimesProvider.hpp"
+#include "haylen/lua/xr/ScriptedSystemRuntimeProvider.hpp"
 
 namespace haylen::lua {
 
@@ -101,259 +101,259 @@ class ScriptedProviders final {
     // Makes the provider of a service, or null when Lua cannot provide it or the contract describes no service of the name.
     [[nodiscard]] static std::unique_ptr<ScriptedProvider> create(std::string_view service) {
         if (service == "haylen.ai.InfluenceMaps") {
-            return std::make_unique<haylen::lua::ai::ScriptedInfluenceMaps>();
+            return std::make_unique<haylen::lua::ai::ScriptedInfluenceMapsProvider>();
         }
         if (service == "haylen.ai.Perceptions") {
-            return std::make_unique<haylen::lua::ai::ScriptedPerceptions>();
+            return std::make_unique<haylen::lua::ai::ScriptedPerceptionsProvider>();
         }
         if (service == "haylen.animation.Tracks") {
-            return std::make_unique<haylen::lua::animation::ScriptedTracks>();
+            return std::make_unique<haylen::lua::animation::ScriptedTracksProvider>();
         }
         if (service == "haylen.animation.BlendNodes") {
-            return std::make_unique<haylen::lua::animation::ScriptedBlendNodes>();
+            return std::make_unique<haylen::lua::animation::ScriptedBlendNodesProvider>();
         }
         if (service == "haylen.audio.Session") {
-            return std::make_unique<haylen::lua::audio::ScriptedSession>();
+            return std::make_unique<haylen::lua::audio::ScriptedSessionProvider>();
         }
         if (service == "haylen.audio.Input") {
-            return std::make_unique<haylen::lua::audio::ScriptedInput>();
+            return std::make_unique<haylen::lua::audio::ScriptedInputProvider>();
         }
         if (service == "haylen.conversation.Conversations") {
-            return std::make_unique<haylen::lua::conversation::ScriptedConversations>();
+            return std::make_unique<haylen::lua::conversation::ScriptedConversationsProvider>();
         }
         if (service == "haylen.core.Plugins") {
-            return std::make_unique<haylen::lua::core::ScriptedPlugins>();
+            return std::make_unique<haylen::lua::core::ScriptedPluginsProvider>();
         }
         if (service == "haylen.core.AppConfig") {
-            return std::make_unique<haylen::lua::core::ScriptedAppConfig>();
+            return std::make_unique<haylen::lua::core::ScriptedAppConfigProvider>();
         }
         if (service == "haylen.core.Types") {
-            return std::make_unique<haylen::lua::core::ScriptedTypes>();
+            return std::make_unique<haylen::lua::core::ScriptedTypesProvider>();
         }
         if (service == "haylen.core.Events") {
-            return std::make_unique<haylen::lua::core::ScriptedEvents>();
+            return std::make_unique<haylen::lua::core::ScriptedEventsProvider>();
         }
         if (service == "haylen.core.Profiler") {
-            return std::make_unique<haylen::lua::core::ScriptedProfiler>();
+            return std::make_unique<haylen::lua::core::ScriptedProfilerProvider>();
         }
         if (service == "haylen.core.Snapshots") {
-            return std::make_unique<haylen::lua::core::ScriptedSnapshots>();
+            return std::make_unique<haylen::lua::core::ScriptedSnapshotsProvider>();
         }
         if (service == "haylen.core.StageHooks") {
-            return std::make_unique<haylen::lua::core::ScriptedStageHooks>();
+            return std::make_unique<haylen::lua::core::ScriptedStageHooksProvider>();
         }
         if (service == "haylen.debug.Drawings") {
-            return std::make_unique<haylen::lua::debug::ScriptedDrawings>();
+            return std::make_unique<haylen::lua::debug::ScriptedDrawingsProvider>();
         }
         if (service == "haylen.debug.Monitors") {
-            return std::make_unique<haylen::lua::debug::ScriptedMonitors>();
+            return std::make_unique<haylen::lua::debug::ScriptedMonitorsProvider>();
         }
         if (service == "haylen.debug.ConsoleCommands") {
-            return std::make_unique<haylen::lua::debug::ScriptedConsoleCommands>();
+            return std::make_unique<haylen::lua::debug::ScriptedConsoleCommandsProvider>();
         }
         if (service == "haylen.debug.Console") {
-            return std::make_unique<haylen::lua::debug::ScriptedConsole>();
+            return std::make_unique<haylen::lua::debug::ScriptedConsoleProvider>();
         }
         if (service == "haylen.debug.Inspector") {
-            return std::make_unique<haylen::lua::debug::ScriptedInspector>();
+            return std::make_unique<haylen::lua::debug::ScriptedInspectorProvider>();
         }
         if (service == "haylen.debug.Windows") {
-            return std::make_unique<haylen::lua::debug::ScriptedWindows>();
+            return std::make_unique<haylen::lua::debug::ScriptedWindowsProvider>();
         }
         if (service == "haylen.input.Filters") {
-            return std::make_unique<haylen::lua::input::ScriptedFilters>();
+            return std::make_unique<haylen::lua::input::ScriptedFiltersProvider>();
         }
         if (service == "haylen.input.Users") {
-            return std::make_unique<haylen::lua::input::ScriptedUsers>();
+            return std::make_unique<haylen::lua::input::ScriptedUsersProvider>();
         }
         if (service == "haylen.input.Recognizers") {
-            return std::make_unique<haylen::lua::input::ScriptedRecognizers>();
+            return std::make_unique<haylen::lua::input::ScriptedRecognizersProvider>();
         }
         if (service == "haylen.input.GamepadMappings") {
-            return std::make_unique<haylen::lua::input::ScriptedGamepadMappings>();
+            return std::make_unique<haylen::lua::input::ScriptedGamepadMappingsProvider>();
         }
         if (service == "haylen.input.GlyphSets") {
-            return std::make_unique<haylen::lua::input::ScriptedGlyphSets>();
+            return std::make_unique<haylen::lua::input::ScriptedGlyphSetsProvider>();
         }
         if (service == "haylen.localization.Catalogs") {
-            return std::make_unique<haylen::lua::localization::ScriptedCatalogs>();
+            return std::make_unique<haylen::lua::localization::ScriptedCatalogsProvider>();
         }
         if (service == "haylen.localization.CatalogSources") {
-            return std::make_unique<haylen::lua::localization::ScriptedCatalogSources>();
+            return std::make_unique<haylen::lua::localization::ScriptedCatalogSourcesProvider>();
         }
         if (service == "haylen.localization.Formatter") {
-            return std::make_unique<haylen::lua::localization::ScriptedFormatter>();
+            return std::make_unique<haylen::lua::localization::ScriptedFormatterProvider>();
         }
         if (service == "haylen.lua.Services") {
-            return std::make_unique<haylen::lua::ScriptedServices>();
+            return std::make_unique<haylen::lua::ScriptedServicesProvider>();
         }
         if (service == "haylen.net.Sockets") {
-            return std::make_unique<haylen::lua::net::ScriptedSockets>();
+            return std::make_unique<haylen::lua::net::ScriptedSocketsProvider>();
         }
         if (service == "haylen.net.Transports") {
-            return std::make_unique<haylen::lua::net::ScriptedTransports>();
+            return std::make_unique<haylen::lua::net::ScriptedTransportsProvider>();
         }
         if (service == "haylen.net.Matchmakers") {
-            return std::make_unique<haylen::lua::net::ScriptedMatchmakers>();
+            return std::make_unique<haylen::lua::net::ScriptedMatchmakersProvider>();
         }
         if (service == "haylen.net.Authenticators") {
-            return std::make_unique<haylen::lua::net::ScriptedAuthenticators>();
+            return std::make_unique<haylen::lua::net::ScriptedAuthenticatorsProvider>();
         }
         if (service == "haylen.nodes.ComponentTypes") {
-            return std::make_unique<haylen::lua::nodes::ScriptedComponentTypes>();
+            return std::make_unique<haylen::lua::nodes::ScriptedComponentTypesProvider>();
         }
         if (service == "haylen.particles2d.Modules") {
-            return std::make_unique<haylen::lua::particles2d::ScriptedModules>();
+            return std::make_unique<haylen::lua::particles2d::ScriptedModulesProvider>();
         }
         if (service == "haylen.platform.Accessibility") {
-            return std::make_unique<haylen::lua::platform::ScriptedAccessibility>();
+            return std::make_unique<haylen::lua::platform::ScriptedAccessibilityProvider>();
         }
         if (service == "haylen.platform.BackgroundAudio") {
-            return std::make_unique<haylen::lua::platform::ScriptedBackgroundAudio>();
+            return std::make_unique<haylen::lua::platform::ScriptedBackgroundAudioProvider>();
         }
         if (service == "haylen.platform.Network") {
-            return std::make_unique<haylen::lua::platform::ScriptedNetwork>();
+            return std::make_unique<haylen::lua::platform::ScriptedNetworkProvider>();
         }
         if (service == "haylen.platform.WebSockets") {
-            return std::make_unique<haylen::lua::platform::ScriptedWebSockets>();
+            return std::make_unique<haylen::lua::platform::ScriptedWebSocketsProvider>();
         }
         if (service == "haylen.platform.PeerConnections") {
-            return std::make_unique<haylen::lua::platform::ScriptedPeerConnections>();
+            return std::make_unique<haylen::lua::platform::ScriptedPeerConnectionsProvider>();
         }
         if (service == "haylen.platform.WebTransports") {
-            return std::make_unique<haylen::lua::platform::ScriptedWebTransports>();
+            return std::make_unique<haylen::lua::platform::ScriptedWebTransportsProvider>();
         }
         if (service == "haylen.platform.NativeViews") {
-            return std::make_unique<haylen::lua::platform::ScriptedNativeViews>();
+            return std::make_unique<haylen::lua::platform::ScriptedNativeViewsProvider>();
         }
         if (service == "haylen.platform.WindowSize") {
-            return std::make_unique<haylen::lua::platform::ScriptedWindowSize>();
+            return std::make_unique<haylen::lua::platform::ScriptedWindowSizeProvider>();
         }
         if (service == "haylen.platform.CrashReports") {
-            return std::make_unique<haylen::lua::platform::ScriptedCrashReports>();
+            return std::make_unique<haylen::lua::platform::ScriptedCrashReportsProvider>();
         }
         if (service == "haylen.platform.Displays") {
-            return std::make_unique<haylen::lua::platform::ScriptedDisplays>();
+            return std::make_unique<haylen::lua::platform::ScriptedDisplaysProvider>();
         }
         if (service == "haylen.platform.NativeViewMakers") {
-            return std::make_unique<haylen::lua::platform::ScriptedNativeViewMakers>();
+            return std::make_unique<haylen::lua::platform::ScriptedNativeViewMakersProvider>();
         }
         if (service == "haylen.platform.NativeCalls") {
-            return std::make_unique<haylen::lua::platform::ScriptedNativeCalls>();
+            return std::make_unique<haylen::lua::platform::ScriptedNativeCallsProvider>();
         }
         if (service == "haylen.platform.Screens") {
-            return std::make_unique<haylen::lua::platform::ScriptedScreens>();
+            return std::make_unique<haylen::lua::platform::ScriptedScreensProvider>();
         }
         if (service == "haylen.platform.BridgeHandlers") {
-            return std::make_unique<haylen::lua::platform::ScriptedBridgeHandlers>();
+            return std::make_unique<haylen::lua::platform::ScriptedBridgeHandlersProvider>();
         }
         if (service == "haylen.platform.ScreenOpeners") {
-            return std::make_unique<haylen::lua::platform::ScriptedScreenOpeners>();
+            return std::make_unique<haylen::lua::platform::ScriptedScreenOpenersProvider>();
         }
         if (service == "haylen.platform.SystemDisplays") {
-            return std::make_unique<haylen::lua::platform::ScriptedSystemDisplays>();
+            return std::make_unique<haylen::lua::platform::ScriptedSystemDisplaysProvider>();
         }
         if (service == "haylen.platform.DeviceScreen") {
-            return std::make_unique<haylen::lua::platform::ScriptedDeviceScreen>();
+            return std::make_unique<haylen::lua::platform::ScriptedDeviceScreenProvider>();
         }
         if (service == "haylen.platform.Desktop") {
-            return std::make_unique<haylen::lua::platform::ScriptedDesktop>();
+            return std::make_unique<haylen::lua::platform::ScriptedDesktopProvider>();
         }
         if (service == "haylen.platform.Clipboard") {
-            return std::make_unique<haylen::lua::platform::ScriptedClipboard>();
+            return std::make_unique<haylen::lua::platform::ScriptedClipboardProvider>();
         }
         if (service == "haylen.platform.SafeArea") {
-            return std::make_unique<haylen::lua::platform::ScriptedSafeArea>();
+            return std::make_unique<haylen::lua::platform::ScriptedSafeAreaProvider>();
         }
         if (service == "haylen.platform.Gamepads") {
-            return std::make_unique<haylen::lua::platform::ScriptedGamepads>();
+            return std::make_unique<haylen::lua::platform::ScriptedGamepadsProvider>();
         }
         if (service == "haylen.platform.TextInput") {
-            return std::make_unique<haylen::lua::platform::ScriptedTextInput>();
+            return std::make_unique<haylen::lua::platform::ScriptedTextInputProvider>();
         }
         if (service == "haylen.platform.Outputs") {
-            return std::make_unique<haylen::lua::platform::ScriptedOutputs>();
+            return std::make_unique<haylen::lua::platform::ScriptedOutputsProvider>();
         }
         if (service == "haylen.platform.Window") {
-            return std::make_unique<haylen::lua::platform::ScriptedWindow>();
+            return std::make_unique<haylen::lua::platform::ScriptedWindowProvider>();
         }
         if (service == "haylen.procedural2d.Generators2D") {
-            return std::make_unique<haylen::lua::procedural2d::ScriptedGenerators2D>();
+            return std::make_unique<haylen::lua::procedural2d::ScriptedGenerators2DProvider>();
         }
         if (service == "haylen.scenes.Scenes") {
-            return std::make_unique<haylen::lua::scenes::ScriptedScenes>();
+            return std::make_unique<haylen::lua::scenes::ScriptedScenesProvider>();
         }
         if (service == "haylen.scenes.SceneTypes") {
-            return std::make_unique<haylen::lua::scenes::ScriptedSceneTypes>();
+            return std::make_unique<haylen::lua::scenes::ScriptedSceneTypesProvider>();
         }
         if (service == "haylen.scenes.Effects") {
-            return std::make_unique<haylen::lua::scenes::ScriptedEffects>();
+            return std::make_unique<haylen::lua::scenes::ScriptedEffectsProvider>();
         }
         if (service == "haylen.spatial2d.Indexes2D") {
-            return std::make_unique<haylen::lua::spatial2d::ScriptedIndexes2D>();
+            return std::make_unique<haylen::lua::spatial2d::ScriptedIndexes2DProvider>();
         }
         if (service == "haylen.spatial3d.Indexes3D") {
-            return std::make_unique<haylen::lua::spatial3d::ScriptedIndexes3D>();
+            return std::make_unique<haylen::lua::spatial3d::ScriptedIndexes3DProvider>();
         }
         if (service == "haylen.storage.Preferences") {
-            return std::make_unique<haylen::lua::storage::ScriptedPreferences>();
+            return std::make_unique<haylen::lua::storage::ScriptedPreferencesProvider>();
         }
         if (service == "haylen.storage.SettingsSections") {
-            return std::make_unique<haylen::lua::storage::ScriptedSettingsSections>();
+            return std::make_unique<haylen::lua::storage::ScriptedSettingsSectionsProvider>();
         }
         if (service == "haylen.storage.ResumeStore") {
-            return std::make_unique<haylen::lua::storage::ScriptedResumeStore>();
+            return std::make_unique<haylen::lua::storage::ScriptedResumeStoreProvider>();
         }
         if (service == "haylen.storage.SharedContainer") {
-            return std::make_unique<haylen::lua::storage::ScriptedSharedContainer>();
+            return std::make_unique<haylen::lua::storage::ScriptedSharedContainerProvider>();
         }
         if (service == "haylen.tiled.Maps2D") {
-            return std::make_unique<haylen::lua::tiled::ScriptedMaps2D>();
+            return std::make_unique<haylen::lua::tiled::ScriptedMaps2DProvider>();
         }
         if (service == "haylen.timers.Timers") {
-            return std::make_unique<haylen::lua::timers::ScriptedTimers>();
+            return std::make_unique<haylen::lua::timers::ScriptedTimersProvider>();
         }
         if (service == "haylen.tweens.Tweens") {
-            return std::make_unique<haylen::lua::tweens::ScriptedTweens>();
+            return std::make_unique<haylen::lua::tweens::ScriptedTweensProvider>();
         }
         if (service == "haylen.tweens.Easings") {
-            return std::make_unique<haylen::lua::tweens::ScriptedEasings>();
+            return std::make_unique<haylen::lua::tweens::ScriptedEasingsProvider>();
         }
         if (service == "haylen.ui.Guis") {
-            return std::make_unique<haylen::lua::ui::ScriptedGuis>();
+            return std::make_unique<haylen::lua::ui::ScriptedGuisProvider>();
         }
         if (service == "haylen.ui.Themes") {
-            return std::make_unique<haylen::lua::ui::ScriptedThemes>();
+            return std::make_unique<haylen::lua::ui::ScriptedThemesProvider>();
         }
         if (service == "haylen.ui.Navigation") {
-            return std::make_unique<haylen::lua::ui::ScriptedNavigation>();
+            return std::make_unique<haylen::lua::ui::ScriptedNavigationProvider>();
         }
         if (service == "haylen.ui.ComponentKinds") {
-            return std::make_unique<haylen::lua::ui::ScriptedComponentKinds>();
+            return std::make_unique<haylen::lua::ui::ScriptedComponentKindsProvider>();
         }
         if (service == "haylen.ui.Layers") {
-            return std::make_unique<haylen::lua::ui::ScriptedLayers>();
+            return std::make_unique<haylen::lua::ui::ScriptedLayersProvider>();
         }
         if (service == "haylen.ui.AccessibilityProviders") {
-            return std::make_unique<haylen::lua::ui::ScriptedAccessibilityProviders>();
+            return std::make_unique<haylen::lua::ui::ScriptedAccessibilityProvidersProvider>();
         }
         if (service == "haylen.ui.TextInputSessions") {
-            return std::make_unique<haylen::lua::ui::ScriptedTextInputSessions>();
+            return std::make_unique<haylen::lua::ui::ScriptedTextInputSessionsProvider>();
         }
         if (service == "haylen.ui.LanguageProviders") {
-            return std::make_unique<haylen::lua::ui::ScriptedLanguageProviders>();
+            return std::make_unique<haylen::lua::ui::ScriptedLanguageProvidersProvider>();
         }
         if (service == "haylen.viewport.Viewport") {
-            return std::make_unique<haylen::lua::viewport::ScriptedViewport>();
+            return std::make_unique<haylen::lua::viewport::ScriptedViewportProvider>();
         }
         if (service == "haylen.xr.Runtimes") {
-            return std::make_unique<haylen::lua::xr::ScriptedRuntimes>();
+            return std::make_unique<haylen::lua::xr::ScriptedRuntimesProvider>();
         }
         if (service == "haylen.xr.Extensions") {
-            return std::make_unique<haylen::lua::xr::ScriptedExtensions>();
+            return std::make_unique<haylen::lua::xr::ScriptedExtensionsProvider>();
         }
         if (service == "haylen.xr.SystemRuntime") {
-            return std::make_unique<haylen::lua::xr::ScriptedSystemRuntime>();
+            return std::make_unique<haylen::lua::xr::ScriptedSystemRuntimeProvider>();
         }
         return nullptr;
     }

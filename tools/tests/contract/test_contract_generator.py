@@ -369,16 +369,16 @@ class ContractGeneratorTest:
         document["services"].append({"name": "Rulers", "kind": "singleton", "documentation": "Measures labels.", "structs": [point], "functions": [function]})
         description = ContractGeneratorTest.description(tmp_path, [document])
         files = LuaProviderWriter(description).files()
-        provider = files["haylen/lua/test/ScriptedRulers.hpp"]
+        provider = files["haylen/lua/test/ScriptedRulersProvider.hpp"]
         index = files[LuaProviderWriter.INDEX]
-        assert "class ScriptedRulers final : public haylen::test::RulersProvider, public haylen::lua::ScriptedProvider {" in provider
+        assert "class ScriptedRulersProvider final : public haylen::test::RulersProvider, public haylen::lua::ScriptedProvider {" in provider
         assert 'runMethod("measure", [&](lua_State* L) {' in provider
         assert "reportFailure(failure);" in provider
         assert 'if (service == "haylen.test.Rulers") {' in index
         assert '"The service \\"haylen.test.Shapes\\" has the function \\"getCount\\", which any thread may call, while Lua runs only on the frame thread' in index
-        assert "haylen/lua/test/ScriptedShapes.hpp" not in files
+        assert "haylen/lua/test/ScriptedShapesProvider.hpp" not in files
 
-        assert "haylen/lua/test/ScriptedPainter.hpp" in files
+        assert "haylen/lua/test/ScriptedPainterProvider.hpp" in files
 
     def test_lua_reaches_every_service_and_interface_without_a_reason_through_a_client_and_contributes_to_registries_with_an_owner(self, tmp_path):
         document = ContractGeneratorTest.document()
@@ -407,7 +407,7 @@ class ContractGeneratorTest:
         description = ContractGeneratorTest.description(tmp_path, [document])
         files = LuaClientWriter(description).files() | LuaProviderWriter(description).files()
         assert "haylen/lua/test/SecretsClientBinding.hpp" not in files
-        assert "haylen/lua/test/ScriptedSecrets.hpp" not in files
+        assert "haylen/lua/test/ScriptedSecretsProvider.hpp" not in files
         assert 'The service \\"haylen.test.Secrets\\" stays out of Lua. Secrets never reach Lua.' in files[LuaProviderWriter.INDEX]
         client = files["haylen/lua/test/PaintersClientBinding.hpp"]
         index = files[LuaClientWriter.INDEX]
@@ -517,4 +517,4 @@ class ContractGeneratorTest:
         (folder / "test.json").write_text(json.dumps(document), encoding="utf-8")
         removed = generator.generate(ToolingFixture(tmp_path).context.process)["removed"]
         painter = ["engine/include/haylen/test/PainterClient.hpp", "engine/include/haylen/test/PainterProvider.hpp"]
-        assert removed == [*painter, "engine/lua/include/haylen/lua/test/PainterClientBinding.hpp", "engine/lua/include/haylen/lua/test/ScriptedPainter.hpp"]
+        assert removed == [*painter, "engine/lua/include/haylen/lua/test/PainterClientBinding.hpp", "engine/lua/include/haylen/lua/test/ScriptedPainterProvider.hpp"]

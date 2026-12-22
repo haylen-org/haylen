@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c32351e2a6e0fa9ec76cd5842c3e11deba33a16efd6adc98a3d032e772a39cd3`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `9c61b6a4a028e0d6a5a5e7ad4b67d95e61e09c33f5df123a258fcbd781509be8`.
 #pragma once
 
 #include <array>
@@ -9,7 +9,7 @@
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/Reference.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/platform/ScriptedScreenOpener.hpp"
+#include "haylen/lua/platform/ScriptedScreenOpenerProvider.hpp"
 #include "haylen/platform/ScreenOpenerClient.hpp"
 #include "haylen/platform/ScreenOpenersClient.hpp"
 
@@ -80,7 +80,7 @@ class ScreenOpenersClientBinding final {
             return haylen::platform::ScreenOpenerClient(object);
         }
         if (lua_istable(L, index)) {
-            auto provider = std::make_unique<haylen::lua::platform::ScriptedScreenOpener>();
+            auto provider = std::make_unique<haylen::lua::platform::ScriptedScreenOpenerProvider>();
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepProvider(std::move(provider));

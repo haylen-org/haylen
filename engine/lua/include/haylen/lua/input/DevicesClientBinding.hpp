@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `38511760ce8102bbfa80aec0dfd1a21af8ed7e810b4c8ab164df2ea8d3d4e5e8`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8bc389a89a6dd985aca76a734ad5bfe5c78d577df2c8955a7f3038f82b182bc1`.
 #pragma once
 
 #include <array>
@@ -15,7 +15,7 @@
 #include "haylen/lua/Reference.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
-#include "haylen/lua/input/ScriptedDevice.hpp"
+#include "haylen/lua/input/ScriptedDeviceProvider.hpp"
 
 namespace haylen::lua::input {
 
@@ -97,7 +97,7 @@ class DevicesClientBinding final {
             return haylen::input::DeviceClient(object);
         }
         if (lua_istable(L, index)) {
-            auto provider = std::make_unique<haylen::lua::input::ScriptedDevice>();
+            auto provider = std::make_unique<haylen::lua::input::ScriptedDeviceProvider>();
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepProvider(std::move(provider));

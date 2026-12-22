@@ -1,0 +1,85 @@
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e99b2b09be1c7c6362e8e31506730f1d20c1aad1e2fbd782be489a3e5d14dacd`.
+#pragma once
+
+#include <cstddef>
+#include <lua.hpp>
+#include <span>
+#include <string_view>
+
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/core/Variant.hpp"
+#include "haylen/lua/ContractValues.hpp"
+#include "haylen/lua/ScriptedProvider.hpp"
+#include "haylen/lua/Stack.hpp"
+#include "haylen/lua/VariantConverter.hpp"
+#include "haylen/ui/ComponentKindClient.hpp"
+#include "haylen/ui/ComponentKindsClient.hpp"
+#include "haylen/ui/ComponentKindsProvider.hpp"
+
+namespace haylen::lua::ui {
+
+// The provider of the service `haylen.ui.ComponentKinds` that a Lua table gives, calling the method of the table with the name of each function. The kinds of nodes that plugins add to the UI, which the trees of the GUIs name like the built-in kinds, such as `{"kind": "gauge", "level": 0.5}`, and the kinds that replace a built-in kind of the same name while they live.
+class ScriptedComponentKindsProvider final : public haylen::ui::ComponentKindsProvider, public haylen::lua::ScriptedProvider {
+  public:
+    ScriptedComponentKindsProvider() noexcept : ScriptedProvider(kName) {}
+
+    static constexpr std::string_view kName = "haylen.ui.ComponentKinds";
+
+    [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
+        return getObject();
+    }
+
+    [[nodiscard]] HaylenHandle add(std::string_view kind, const haylen::ui::ComponentKindsClient::Description& description, haylen::ui::ComponentKindClient component, HaylenOwner owner) override {
+        haylen::lua::ContractValues::Lent lent;
+        HaylenHandle result{};
+        // clang-format off
+        runMethod("add", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, kind);
+            pushUiComponentKindsDescription(L, description);
+            haylen::lua::ContractValues::pushObject(L, component.getObject(), "haylen.ui.ComponentKind", &lent);
+            haylen::lua::ContractValues::pushOwner(L, owner);
+            callMethod(L, 4, 1);
+            result = haylen::lua::Stack::read<HaylenHandle>(L, -1);
+        });
+        // clang-format on
+        return result;
+    }
+
+    void remove(HaylenHandle component) override {
+        // clang-format off
+        runMethod("remove", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, component);
+            callMethod(L, 1, 0);
+        });
+        // clang-format on
+    }
+
+  private:
+    static void pushStringList(lua_State* L, std::span<const HaylenString> items) {
+        lua_createtable(L, static_cast<int>(items.size()), 0);
+        for (std::size_t position = 0; position < items.size(); ++position) {
+            haylen::lua::Stack::push(L, haylen::core::ContractValues::fromC(items[position]));
+            lua_rawseti(L, -2, static_cast<lua_Integer>(position + 1));
+        }
+    }
+
+    static void pushUiComponentKindsDescription(lua_State* L, const haylen::ui::ComponentKindsClient::Description& value) {
+        lua_createtable(L, 0, 7);
+        haylen::lua::Stack::push(L, value.type);
+        lua_setfield(L, -2, "type");
+        haylen::lua::Stack::push(L, value.childLimit);
+        lua_setfield(L, -2, "childLimit");
+        pushStringList(L, value.parts);
+        lua_setfield(L, -2, "parts");
+        haylen::lua::VariantConverter::push(L, value.styles);
+        lua_setfield(L, -2, "styles");
+        haylen::lua::Stack::push(L, value.focusable);
+        lua_setfield(L, -2, "focusable");
+        haylen::lua::Stack::push(L, value.replaces);
+        lua_setfield(L, -2, "replaces");
+        haylen::lua::ContractValues::pushObject(L, value.control.getObject(), "haylen.ui.ComponentControl");
+        lua_setfield(L, -2, "control");
+    }
+};
+
+} // namespace haylen::lua::ui

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d5f825cb4c12abd85197172e4976be41876f478dbf242cfe8c148f5eba34e36b`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `bbfca54888aad82b80d52135857d8f60507d4d802b717aa5e3f7adee3de8fa24`.
 #pragma once
 
 #include <array>
@@ -9,7 +9,7 @@
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/Reference.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/tweens/ScriptedEasing.hpp"
+#include "haylen/lua/tweens/ScriptedEasingProvider.hpp"
 #include "haylen/tweens/EasingClient.hpp"
 #include "haylen/tweens/EasingsClient.hpp"
 
@@ -64,7 +64,7 @@ class EasingsClientBinding final {
             return haylen::tweens::EasingClient(object);
         }
         if (lua_istable(L, index)) {
-            auto provider = std::make_unique<haylen::lua::tweens::ScriptedEasing>();
+            auto provider = std::make_unique<haylen::lua::tweens::ScriptedEasingProvider>();
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepProvider(std::move(provider));

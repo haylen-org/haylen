@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `5280e762dbee118eaa9c5dac033a2b710a0ed038e4971bcad777d55c1d0cca28`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b585f26f2c5c93c465c2fe5b3b2801a8ceeb191b5e98c05b6a74830b54d75f3f`.
 #pragma once
 
 #include <array>
@@ -11,7 +11,7 @@
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/Reference.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/core/ScriptedBackgroundTask.hpp"
+#include "haylen/lua/core/ScriptedBackgroundTaskProvider.hpp"
 
 namespace haylen::lua::core {
 
@@ -64,7 +64,7 @@ class BackgroundTasksClientBinding final {
             return haylen::core::BackgroundTaskClient(object);
         }
         if (lua_istable(L, index)) {
-            auto provider = std::make_unique<haylen::lua::core::ScriptedBackgroundTask>();
+            auto provider = std::make_unique<haylen::lua::core::ScriptedBackgroundTaskProvider>();
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepProvider(std::move(provider));

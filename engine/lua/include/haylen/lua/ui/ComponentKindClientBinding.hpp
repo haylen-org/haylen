@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `dddcca1b8f29f760485b79373d272b03da8a0fa9605d4db8fcf71d3be445ef93`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8ef461554ebb4b4c11c306ef9c16412e3f5eabe7c08e460d71832b1b083c77e4`.
 #pragma once
 
 #include <array>
@@ -10,8 +10,8 @@
 #include "haylen/lua/Reference.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
-#include "haylen/lua/ui/ScriptedComponentChildren.hpp"
-#include "haylen/lua/ui/ScriptedPainter.hpp"
+#include "haylen/lua/ui/ScriptedComponentChildrenProvider.hpp"
+#include "haylen/lua/ui/ScriptedPainterProvider.hpp"
 #include "haylen/ui/ComponentChildrenClient.hpp"
 #include "haylen/ui/ComponentKindClient.hpp"
 #include "haylen/ui/PainterClient.hpp"
@@ -110,7 +110,7 @@ class ComponentKindClientBinding final {
             return haylen::ui::ComponentChildrenClient(object);
         }
         if (lua_istable(L, index)) {
-            auto provider = std::make_unique<haylen::lua::ui::ScriptedComponentChildren>();
+            auto provider = std::make_unique<haylen::lua::ui::ScriptedComponentChildrenProvider>();
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepProvider(std::move(provider));
@@ -138,7 +138,7 @@ class ComponentKindClientBinding final {
             return haylen::ui::PainterClient(object);
         }
         if (lua_istable(L, index)) {
-            auto provider = std::make_unique<haylen::lua::ui::ScriptedPainter>();
+            auto provider = std::make_unique<haylen::lua::ui::ScriptedPainterProvider>();
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepProvider(std::move(provider));

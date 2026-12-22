@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3ebfef1deba9db6204822250284055a3a63ec4381f38b6502b2f0d0434ddc3a9`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `29c7022ac4bea6fdfce1200085a7e3b38f31c06ab6b3ae6ae7b6f58b9973dbf3`.
 #pragma once
 
 #include <array>
@@ -14,7 +14,7 @@
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/Reference.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/input/ScriptedVirtualGamepad.hpp"
+#include "haylen/lua/input/ScriptedVirtualGamepadProvider.hpp"
 
 namespace haylen::lua::input {
 
@@ -120,7 +120,7 @@ class VirtualGamepadsClientBinding final {
             return haylen::input::VirtualGamepadClient(object);
         }
         if (lua_istable(L, index)) {
-            auto provider = std::make_unique<haylen::lua::input::ScriptedVirtualGamepad>();
+            auto provider = std::make_unique<haylen::lua::input::ScriptedVirtualGamepadProvider>();
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepProvider(std::move(provider));

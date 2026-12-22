@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `9132f5236967371809020c2a17ea43bd20d3952c179186da8955f5fdf16a0073`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a8e77570024497add373ecd53a7dde5562fd7571542510edfe0d4cc8e72e3c0c`.
 #pragma once
 
 #include <array>
@@ -8,7 +8,7 @@
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/Reference.hpp"
-#include "haylen/lua/ScriptedService.hpp"
+#include "haylen/lua/ScriptedServiceProvider.hpp"
 #include "haylen/lua/ServiceClient.hpp"
 #include "haylen/lua/ServicesClient.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -64,7 +64,7 @@ class ServicesClientBinding final {
             return haylen::lua::ServiceClient(object);
         }
         if (lua_istable(L, index)) {
-            auto provider = std::make_unique<haylen::lua::ScriptedService>();
+            auto provider = std::make_unique<haylen::lua::ScriptedServiceProvider>();
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();
             storage.keepProvider(std::move(provider));
