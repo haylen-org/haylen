@@ -4,6 +4,7 @@
 
 #include "2d/physics/ContractSimulation2D.hpp"
 #include "2d/physics/ContractTypes2D.hpp"
+#include "haylen/core/ContractError.hpp"
 
 namespace haylen::physics2d {
 
@@ -20,7 +21,7 @@ std::string_view ContractBackend2D::getName() const noexcept {
 
 std::unique_ptr<Simulation2D> ContractBackend2D::createSimulation(const WorldSettings2D& settings, core::JobSystem*) {
     const Simulation2DClient::Settings crossing = ContractTypes2D::toContract(settings);
-    const Simulation2DClient simulation = ContractTypes2D::asInvalidArgument([this, &crossing] { return client.createSimulation(crossing); });
+    const Simulation2DClient simulation = core::ContractError::asInvalidArgument([this, &crossing] { return client.createSimulation(crossing); });
     return std::make_unique<ContractSimulation2D>(simulation, shapes);
 }
 

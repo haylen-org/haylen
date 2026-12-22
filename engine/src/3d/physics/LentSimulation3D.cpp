@@ -13,6 +13,7 @@
 #include "3d/physics/LentSoftBodyShape3D.hpp"
 #include "3d/physics/LentTrackedVehicleMotion3D.hpp"
 #include "3d/physics/LentWheeledVehicleMotion3D.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 
 namespace haylen::physics3d {
@@ -87,7 +88,7 @@ std::uint64_t LentSimulation3D::computeLayoutHash() noexcept {
 
 HaylenHandle LentSimulation3D::addBody(const Simulation3DClient::BodyOptions& options) {
     const Body::Options received = ContractTypes3D::fromContract(options);
-    return ContractTypes3D::asInvalidResult([this, &received] { return simulation->addBody(received); }).value_or(0);
+    return core::ContractError::asInvalidResult([this, &received] { return simulation->addBody(received); }).value_or(0);
 }
 
 void LentSimulation3D::destroyBody(HaylenHandle body) noexcept {
@@ -281,9 +282,9 @@ void LentSimulation3D::setChildTransform(HaylenHandle body, std::uint64_t index,
 }
 
 HaylenHandle LentSimulation3D::addJoint(const Simulation3DClient::JointOptions& options) {
-    const Joint::Options received = ContractTypes3D::asInvalidResult([&options] { return ContractTypes3D::fromContract(options); });
+    const Joint::Options received = core::ContractError::asInvalidResult([&options] { return ContractTypes3D::fromContract(options); });
     const std::optional<Simulation::BodyId> second = options.second == 0 ? std::nullopt : std::optional<Simulation::BodyId>(options.second);
-    return ContractTypes3D::asInvalidResult([this, &options, second, &received] { return simulation->addJoint(ContractTypes3D::toEnum<Joint::Type>(options.type), options.first, second, received); });
+    return core::ContractError::asInvalidResult([this, &options, second, &received] { return simulation->addJoint(ContractTypes3D::toEnum<Joint::Type>(options.type), options.first, second, received); });
 }
 
 void LentSimulation3D::destroyJoint(HaylenHandle joint) noexcept {
@@ -381,27 +382,27 @@ void LentSimulation3D::setJointAxis(HaylenHandle joint, Simulation3DClient::Join
 
 CharacterMotion3DClient LentSimulation3D::createCharacter(const CharacterMotion3DClient::Options& options) {
     const Character3D::Options received = ContractTypes3D::fromContract(options);
-    return LentCharacterMotion3D::lend(ContractTypes3D::asInvalidResult([this, &received] { return simulation->createCharacter(received); }));
+    return LentCharacterMotion3D::lend(core::ContractError::asInvalidResult([this, &received] { return simulation->createCharacter(received); }));
 }
 
 RigidCharacterMotion3DClient LentSimulation3D::createRigidCharacter(const RigidCharacterMotion3DClient::Options& options) {
     const RigidCharacter3D::Options received = ContractTypes3D::fromContract(options);
-    return LentRigidCharacterMotion3D::lend(ContractTypes3D::asInvalidResult([this, &received] { return simulation->createRigidCharacter(received); }));
+    return LentRigidCharacterMotion3D::lend(core::ContractError::asInvalidResult([this, &received] { return simulation->createRigidCharacter(received); }));
 }
 
 WheeledVehicleMotion3DClient LentSimulation3D::createWheeledVehicle(HaylenHandle chassis, const WheeledVehicleMotion3DClient::Options& options) {
     const WheeledVehicle3D::Options received = ContractTypes3D::fromContract(options);
-    return LentWheeledVehicleMotion3D::lend(ContractTypes3D::asInvalidResult([this, chassis, &received] { return simulation->createWheeledVehicle(chassis, received); }));
+    return LentWheeledVehicleMotion3D::lend(core::ContractError::asInvalidResult([this, chassis, &received] { return simulation->createWheeledVehicle(chassis, received); }));
 }
 
 TrackedVehicleMotion3DClient LentSimulation3D::createTrackedVehicle(HaylenHandle chassis, const TrackedVehicleMotion3DClient::Options& options) {
     const TrackedVehicle3D::Options received = ContractTypes3D::fromContract(options);
-    return LentTrackedVehicleMotion3D::lend(ContractTypes3D::asInvalidResult([this, chassis, &received] { return simulation->createTrackedVehicle(chassis, received); }));
+    return LentTrackedVehicleMotion3D::lend(core::ContractError::asInvalidResult([this, chassis, &received] { return simulation->createTrackedVehicle(chassis, received); }));
 }
 
 HaylenHandle LentSimulation3D::addSoftBody(const Simulation3DClient::SoftBodyOptions& options) {
     const SoftBody3D::Options received = ContractTypes3D::fromContract(options);
-    return ContractTypes3D::asInvalidResult([this, &received] { return simulation->addSoftBody(received); }).value_or(0);
+    return core::ContractError::asInvalidResult([this, &received] { return simulation->addSoftBody(received); }).value_or(0);
 }
 
 void LentSimulation3D::destroySoftBody(HaylenHandle softBody) noexcept {

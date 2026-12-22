@@ -8,6 +8,7 @@
 #include "2d/physics/ContractTypes2D.hpp"
 #include "2d/physics/LentCharacterMotion2D.hpp"
 #include "2d/physics/Shapes2DService.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 
 namespace haylen::physics2d {
@@ -102,7 +103,7 @@ std::uint64_t LentSimulation2D::computeLayoutHash() noexcept {
 HaylenHandle LentSimulation2D::addBody(const Simulation2DClient::BodyOptions& options) {
     Body2D::Options received = ContractTypes2D::fromContract(options);
     received.shape = shapes.find(options.shape);
-    return ContractTypes2D::asInvalidResult([this, &received] { return simulation->addBody(received); });
+    return core::ContractError::asInvalidResult([this, &received] { return simulation->addBody(received); });
 }
 
 void LentSimulation2D::destroyBody(HaylenHandle body) noexcept {
@@ -213,12 +214,12 @@ bool LentSimulation2D::isDroppingThrough(HaylenHandle body) noexcept {
 void LentSimulation2D::setBodyShape(HaylenHandle body, const Simulation2DClient::BodyShape& shape) {
     Simulation2D::BodyShape received = ContractTypes2D::fromContract(shape);
     received.shape = shapes.find(shape.shape);
-    ContractTypes2D::asInvalidResult([this, body, &received] { simulation->setBodyShape(body, received); });
+    core::ContractError::asInvalidResult([this, body, &received] { simulation->setBodyShape(body, received); });
 }
 
 void LentSimulation2D::addChild(HaylenHandle body, HaylenHandle compound) {
     const std::shared_ptr<const CollisionShape2D> received = shapes.find(compound);
-    ContractTypes2D::asInvalidResult([this, body, &received] { simulation->addChild(body, received); });
+    core::ContractError::asInvalidResult([this, body, &received] { simulation->addChild(body, received); });
 }
 
 void LentSimulation2D::removeChild(HaylenHandle body, HaylenHandle compound, std::uint32_t index) noexcept {
@@ -298,7 +299,7 @@ HaylenHandle LentSimulation2D::addJoint(const Simulation2DClient::JointOptions& 
     const Joint2D::Options received = ContractTypes2D::fromContract(options);
     const std::optional<Simulation2D::BodyId> second = options.second == 0 ? std::nullopt : std::optional<Simulation2D::BodyId>(options.second);
     const Joint2D::Type type = ContractTypes2D::toEnum<Joint2D::Type>(options.type);
-    return ContractTypes2D::asInvalidResult([this, type, &options, second, &received] { return simulation->addJoint(type, options.first, second, received); });
+    return core::ContractError::asInvalidResult([this, type, &options, second, &received] { return simulation->addJoint(type, options.first, second, received); });
 }
 
 void LentSimulation2D::destroyJoint(HaylenHandle joint) noexcept {
@@ -375,7 +376,7 @@ void LentSimulation2D::setJointLimits(HaylenHandle joint, float lower, float upp
 
 CharacterMotion2DClient LentSimulation2D::createCharacter(HaylenHandle body, const Simulation2DClient::CharacterOptions& options) {
     const Character2D::Options received = ContractTypes2D::fromContract(options);
-    std::unique_ptr<CharacterMotion2D> motion = ContractTypes2D::asInvalidResult([this, body, &received] { return simulation->createCharacter(body, received); });
+    std::unique_ptr<CharacterMotion2D> motion = core::ContractError::asInvalidResult([this, body, &received] { return simulation->createCharacter(body, received); });
     return LentCharacterMotion2D::lend(std::move(motion));
 }
 

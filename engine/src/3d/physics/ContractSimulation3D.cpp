@@ -10,6 +10,7 @@
 #include "3d/physics/ContractTrackedVehicleMotion3D.hpp"
 #include "3d/physics/ContractWheeledVehicleMotion3D.hpp"
 #include "3d/physics/LentContactFilter3D.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 
 namespace haylen::physics3d {
@@ -95,7 +96,7 @@ std::uint64_t ContractSimulation3D::computeLayoutHash() const {
 
 std::optional<Simulation::BodyId> ContractSimulation3D::addBody(const Body::Options& options) {
     const Simulation3DClient::BodyOptions crossing = ContractTypes3D::toContract(options);
-    const HaylenHandle id = ContractTypes3D::asInvalidArgument([this, &crossing] { return client.addBody(crossing); });
+    const HaylenHandle id = core::ContractError::asInvalidArgument([this, &crossing] { return client.addBody(crossing); });
     if (id == 0) {
         return std::nullopt;
     }
@@ -299,7 +300,7 @@ std::shared_ptr<const CollisionShape3D> ContractSimulation3D::getBodyShape(BodyI
 }
 
 void ContractSimulation3D::setBodyShape(BodyId id, const std::shared_ptr<const CollisionShape3D>& value) {
-    ContractTypes3D::asInvalidArgument([this, id, &value] { client.setBodyShape(id, ContractShape3D::clientOf(value)); });
+    core::ContractError::asInvalidArgument([this, id, &value] { client.setBodyShape(id, ContractShape3D::clientOf(value)); });
     trackBody(id, value);
 }
 
@@ -309,7 +310,7 @@ std::size_t ContractSimulation3D::getChildCount(BodyId id) const {
 
 std::size_t ContractSimulation3D::addChild(BodyId id, const CollisionShape3D::Child& child) {
     const ShapeChild3D crossing{.shape = ContractShape3D::clientOf(child.shape), .position = child.position, .rotation = child.rotation};
-    const std::uint64_t index = ContractTypes3D::asInvalidArgument([this, id, &crossing] { return client.addChild(id, crossing); });
+    const std::uint64_t index = core::ContractError::asInvalidArgument([this, id, &crossing] { return client.addChild(id, crossing); });
     BodyShape& body = bodies.at(id);
     body.children.push_back(child);
     body.copy.reset();
@@ -333,7 +334,7 @@ void ContractSimulation3D::setChildTransform(BodyId id, std::size_t index, const
 
 Simulation::JointId ContractSimulation3D::addJoint(Joint::Type type, BodyId first, std::optional<BodyId> second, const Joint::Options& options) {
     const Simulation3DClient::JointOptions crossing = ContractTypes3D::toContract(type, first, second, options, jointLists);
-    return ContractTypes3D::asInvalidArgument([this, &crossing] { return client.addJoint(crossing); });
+    return core::ContractError::asInvalidArgument([this, &crossing] { return client.addJoint(crossing); });
 }
 
 void ContractSimulation3D::destroyJoint(JointId id) {
@@ -436,33 +437,33 @@ void ContractSimulation3D::setJointAxis(JointId id, Joint::Axis axis, const Join
 
 std::unique_ptr<CharacterMotion3D> ContractSimulation3D::createCharacter(const Character3D::Options& options) {
     const CharacterMotion3DClient::Options crossing = ContractTypes3D::toContract(options);
-    const CharacterMotion3DClient motion = ContractTypes3D::asInvalidArgument([this, &crossing] { return client.createCharacter(crossing); });
+    const CharacterMotion3DClient motion = core::ContractError::asInvalidArgument([this, &crossing] { return client.createCharacter(crossing); });
     return std::make_unique<ContractCharacterMotion3D>(motion, *this, options);
 }
 
 std::unique_ptr<RigidCharacterMotion3D> ContractSimulation3D::createRigidCharacter(const RigidCharacter3D::Options& options) {
     const RigidCharacterMotion3DClient::Options crossing = ContractTypes3D::toContract(options);
-    const RigidCharacterMotion3DClient motion = ContractTypes3D::asInvalidArgument([this, &crossing] { return client.createRigidCharacter(crossing); });
+    const RigidCharacterMotion3DClient motion = core::ContractError::asInvalidArgument([this, &crossing] { return client.createRigidCharacter(crossing); });
     return std::make_unique<ContractRigidCharacterMotion3D>(motion, *this, options.shape);
 }
 
 std::unique_ptr<WheeledVehicleMotion3D> ContractSimulation3D::createWheeledVehicle(BodyId chassis, const WheeledVehicle3D::Options& options) {
     ContractTypes3D::WheeledLists lists;
     const WheeledVehicleMotion3DClient::Options crossing = ContractTypes3D::toContract(options, lists);
-    const WheeledVehicleMotion3DClient motion = ContractTypes3D::asInvalidArgument([this, chassis, &crossing] { return client.createWheeledVehicle(chassis, crossing); });
+    const WheeledVehicleMotion3DClient motion = core::ContractError::asInvalidArgument([this, chassis, &crossing] { return client.createWheeledVehicle(chassis, crossing); });
     return std::make_unique<ContractWheeledVehicleMotion3D>(motion);
 }
 
 std::unique_ptr<TrackedVehicleMotion3D> ContractSimulation3D::createTrackedVehicle(BodyId chassis, const TrackedVehicle3D::Options& options) {
     ContractTypes3D::TrackedLists lists;
     const TrackedVehicleMotion3DClient::Options crossing = ContractTypes3D::toContract(options, lists);
-    const TrackedVehicleMotion3DClient motion = ContractTypes3D::asInvalidArgument([this, chassis, &crossing] { return client.createTrackedVehicle(chassis, crossing); });
+    const TrackedVehicleMotion3DClient motion = core::ContractError::asInvalidArgument([this, chassis, &crossing] { return client.createTrackedVehicle(chassis, crossing); });
     return std::make_unique<ContractTrackedVehicleMotion3D>(motion);
 }
 
 std::optional<Simulation::SoftBodyId> ContractSimulation3D::addSoftBody(const SoftBody3D::Options& options) {
     const Simulation3DClient::SoftBodyOptions crossing = ContractTypes3D::toContract(options);
-    const HaylenHandle id = ContractTypes3D::asInvalidArgument([this, &crossing] { return client.addSoftBody(crossing); });
+    const HaylenHandle id = core::ContractError::asInvalidArgument([this, &crossing] { return client.addSoftBody(crossing); });
     if (id == 0) {
         return std::nullopt;
     }

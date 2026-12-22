@@ -39,7 +39,6 @@
 #include "haylen/3d/physics/WorldSettings.hpp"
 #include "haylen/3d/physics/WorldStats.hpp"
 #include "haylen/contract/HaylenContract.h"
-#include "haylen/core/ContractError.hpp"
 #include "haylen/math/Ray3D.hpp"
 #include "platform/BoundaryGuard.hpp"
 
@@ -102,28 +101,6 @@ class ContractTypes3D final {
 
     // Writes the bytes into a sink of the contract as one piece of a saved state.
     static void writeBytes(HaylenSink sink, std::span<const std::byte> bytes);
-
-    // Runs a call of a plugin and throws `std::invalid_argument` with its reason when the plugin answers `invalid`, as the backends of the engine report a value they cannot take.
-    template <typename Call> static auto asInvalidArgument(Call&& call) {
-        try {
-            return call();
-        } catch (const core::ContractError& failure) {
-            if (failure.getResult() == HAYLEN_RESULT_INVALID) {
-                throw std::invalid_argument(failure.what());
-            }
-
-            throw;
-        }
-    }
-
-    // Runs a call of a backend of the engine for a plugin and answers `invalid` with the reason of its `std::invalid_argument`.
-    template <typename Call> static auto asInvalidResult(Call&& call) {
-        try {
-            return call();
-        } catch (const std::invalid_argument& failure) {
-            throw core::ContractError(HAYLEN_RESULT_INVALID, failure.what());
-        }
-    }
 
     // Writes one item into a sink of the contract.
     template <typename Item> static void write(HaylenSink sink, const Item& item) {

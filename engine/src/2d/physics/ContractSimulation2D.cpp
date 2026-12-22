@@ -8,6 +8,7 @@
 #include "2d/physics/ContractTypes2D.hpp"
 #include "2d/physics/LentContactFilter2D.hpp"
 #include "2d/physics/Shapes2DService.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 
 namespace haylen::physics2d {
@@ -25,7 +26,7 @@ ContractSimulation2D::~ContractSimulation2D() {
 template <typename Call> void ContractSimulation2D::replaceShape(BodyId id, const std::shared_ptr<const CollisionShape2D>& shape, Call&& call) {
     const HaylenHandle lent = shapes.lend(shape);
     try {
-        ContractTypes2D::asInvalidArgument([&call, lent] { call(lent); });
+        core::ContractError::asInvalidArgument([&call, lent] { call(lent); });
     } catch (...) {
         shapes.release(lent);
         throw;
@@ -117,7 +118,7 @@ Simulation2D::BodyId ContractSimulation2D::addBody(const Body2D::Options& option
 
     BodyId id = 0;
     try {
-        id = ContractTypes2D::asInvalidArgument([this, &crossing] { return client.addBody(crossing); });
+        id = core::ContractError::asInvalidArgument([this, &crossing] { return client.addBody(crossing); });
     } catch (...) {
         shapes.release(lent);
         throw;
@@ -338,7 +339,7 @@ math::Vec2 ContractSimulation2D::toWorldVector(BodyId id, math::Vec2 local) cons
 
 Simulation2D::JointId ContractSimulation2D::addJoint(Joint2D::Type type, BodyId first, std::optional<BodyId> second, const Joint2D::Options& options) {
     const Simulation2DClient::JointOptions crossing = ContractTypes2D::toContract(type, first, second, options);
-    return ContractTypes2D::asInvalidArgument([this, &crossing] { return client.addJoint(crossing); });
+    return core::ContractError::asInvalidArgument([this, &crossing] { return client.addJoint(crossing); });
 }
 
 void ContractSimulation2D::destroyJoint(JointId id) {
@@ -417,7 +418,7 @@ void ContractSimulation2D::setJointLimits(JointId id, float lower, float upper) 
 
 std::unique_ptr<CharacterMotion2D> ContractSimulation2D::createCharacter(BodyId body, const Character2D::Options& options) {
     const Simulation2DClient::CharacterOptions crossing = ContractTypes2D::toContract(options);
-    const CharacterMotion2DClient motion = ContractTypes2D::asInvalidArgument([this, body, &crossing] { return client.createCharacter(body, crossing); });
+    const CharacterMotion2DClient motion = core::ContractError::asInvalidArgument([this, body, &crossing] { return client.createCharacter(body, crossing); });
     return std::make_unique<ContractCharacterMotion2D>(motion);
 }
 

@@ -6,6 +6,7 @@
 #include "3d/physics/ContractSimulation3D.hpp"
 #include "3d/physics/ContractSoftBodyShape3D.hpp"
 #include "3d/physics/ContractTypes3D.hpp"
+#include "haylen/core/ContractError.hpp"
 
 namespace haylen::physics3d {
 
@@ -22,7 +23,7 @@ std::string_view ContractBackend3D::getName() const noexcept {
 
 std::unique_ptr<Simulation> ContractBackend3D::createSimulation(const WorldSettings& settings, core::JobSystem*) {
     const Simulation3DClient::Settings crossing = ContractTypes3D::toContract(settings);
-    const Simulation3DClient simulation = ContractTypes3D::asInvalidArgument([this, &crossing] { return client.createSimulation(crossing); });
+    const Simulation3DClient simulation = core::ContractError::asInvalidArgument([this, &crossing] { return client.createSimulation(crossing); });
     return std::make_unique<ContractSimulation3D>(simulation, name);
 }
 
@@ -30,14 +31,14 @@ std::unique_ptr<Simulation> ContractBackend3D::createSimulation(const WorldSetti
 std::shared_ptr<const CollisionShape3D> ContractBackend3D::buildShape(const CollisionShape3D::Settings& settings) const {
     ContractTypes3D::ShapeLists lists;
     const Backend3DClient::ShapeSettings crossing = ContractTypes3D::toContract(settings, lists);
-    const Shape3DClient shape = ContractTypes3D::asInvalidArgument([this, &crossing] { return client.createShape(crossing); });
+    const Shape3DClient shape = core::ContractError::asInvalidArgument([this, &crossing] { return client.createShape(crossing); });
     return std::make_shared<const ContractShape3D>(shape, settings, name);
 }
 
 std::shared_ptr<const SoftBodyShape3D> ContractBackend3D::buildSoftBodyShape(const SoftBodyShape3D::Settings& settings) const {
     ContractTypes3D::SoftBodyShapeLists lists;
     const Backend3DClient::SoftBodyShapeSettings crossing = ContractTypes3D::toContract(settings, lists);
-    const SoftBodyShape3DClient shape = ContractTypes3D::asInvalidArgument([this, &crossing] { return client.createSoftBodyShape(crossing); });
+    const SoftBodyShape3DClient shape = core::ContractError::asInvalidArgument([this, &crossing] { return client.createSoftBodyShape(crossing); });
     return std::make_shared<const ContractSoftBodyShape3D>(shape, settings, name);
 }
 

@@ -56,6 +56,28 @@ class ContractError final : public std::runtime_error {
         }
     }
 
+    // Runs a call of a plugin and throws `std::invalid_argument` with its reason when the plugin answers `invalid`, as the parts of the engine report a value they cannot take.
+    template <typename Call> static auto asInvalidArgument(Call&& call) {
+        try {
+            return call();
+        } catch (const ContractError& failure) {
+            if (failure.getResult() == HAYLEN_RESULT_INVALID) {
+                throw std::invalid_argument(failure.what());
+            }
+
+            throw;
+        }
+    }
+
+    // Runs a call of a part of the engine for a plugin and answers `invalid` with the reason of its `std::invalid_argument`.
+    template <typename Call> static auto asInvalidResult(Call&& call) {
+        try {
+            return call();
+        } catch (const std::invalid_argument& failure) {
+            throw ContractError(HAYLEN_RESULT_INVALID, failure.what());
+        }
+    }
+
   private:
     HaylenResult result;
     std::string code;
