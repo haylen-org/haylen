@@ -446,11 +446,11 @@ CPMAddPackage(
 
 # The transcoder of Basis Universal turns the textures of KTX2 files in ETC1S, UASTC, UASTC HDR and ASTC HDR into the compressed format that each device samples, behind `graphics::BasisTexture`. The engine compiles its one source in a library of its own, and a patch builds it on the Zstandard of the engine instead of the copy that the project bundles.
 set(basis_universal_patches "${CMAKE_CURRENT_LIST_DIR}/patches/basis-universal-engine-zstd.patch")
-set(basis_universal_hash 216e49e1f4213d4bfa4afaa07527e16bac28533dddd444197d3aa19230ac130c)
+set(basis_universal_hash e1b418c145136c0c53a90222b22020bba1f9a839f2b3cdf5ac1c232e653d926d)
 haylen_patched_package_key(basis_universal_cache_key ${basis_universal_hash} ${basis_universal_patches})
 CPMAddPackage(
   NAME basis_universal
-  URL "https://github.com/BinomialLLC/basis_universal/archive/refs/tags/v2_50.tar.gz"
+  URL "https://github.com/BinomialLLC/basis_universal/archive/refs/tags/v2_50_final_snapshot.tar.gz"
   URL_HASH SHA256=${basis_universal_hash}
   PATCHES ${basis_universal_patches}
   CUSTOM_CACHE_KEY ${basis_universal_cache_key}
