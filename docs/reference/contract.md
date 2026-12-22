@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 155 of the contract.
+The engine follows version 157 of the contract.
 
 ## The context ai
 
@@ -2342,6 +2342,142 @@ How the draws fade out toward the edges of a rectangle, over a length inward fro
 | `top` | `f32` | The strength of the top edge. |
 | `right` | `f32` | The strength of the right edge. |
 | `bottom` | `f32` | The strength of the bottom edge. |
+
+## The context graphics3d
+
+The 3D renderer of the engine, which the built-in plugin `haylen.graphics3d` provides: the materials, the effects of the post chain, the tone mappings and the passes that plugins of every language add to the views.
+
+### `haylen.graphics3d.Materials3D`
+
+A singleton service. The materials of plugins, each one how a surface of a mesh draws, kept until it is released or its owner ends, which the passes of `Passes3D` draw with. A material with a surface shader of its own draws through it in place of the standard surface, with the values that `set` gives its uniforms. The C++ layer calls it through `graphics3d::Materials3DClient` and implements it through `graphics3d::Materials3DProvider`.
+
+In Lua: Scripts make materials and post materials with `graphics3d.newMaterial` and `graphics3d.newPostMaterial` and add them with `graphics3d.addPostEffect`, `graphics3d.addToneMapping` and `graphics3d.addPass`, which reach the 3D renderer itself.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `create(owner: owner, options: struct<Options>)` | `handle<Material3D>` | `frame` | `invalid`, `unsupported` | Makes a material, kept until it is released or the owner ends. |
+| `release(material: handle<Material3D>)` | Nothing | `frame` | `stale` | Lets go of a material. A pass that draws with it keeps it while the pass lasts. |
+| `set(material: handle<Material3D>, name: string, values: list<f32>)` | Nothing | `frame` | `stale`, `invalid` | Sets a uniform of the shader of a material by name: one number fills a `float` or an `int`, two a `vec2`, three a `vec3`, four a `vec4`, and every number at once an array or a matrix in column order. |
+
+#### The enum `Materials3D.Model` of graphics3d
+
+How light reaches a surface.
+
+| Value | Description |
+| --- | --- |
+| `lit` | The lights of the view light it. |
+| `unlit` | It shows its color as it is. |
+
+#### The enum `Materials3D.AlphaMode` of graphics3d
+
+How the alpha of a surface draws, which also picks the queue it draws in.
+
+| Value | Description |
+| --- | --- |
+| `opaque` | The surface ignores its alpha. |
+| `mask` | The surface draws only where its alpha reaches the cutoff. |
+| `hashed` | The surface draws each point where its alpha passes a threshold of noise that stays on the surface. |
+| `blend` | The surface draws over what lies behind it, sorted from back to front. |
+
+#### The struct `Materials3D.Options` of graphics3d
+
+How a material draws.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `shader` | `bytes` | A `.shader` package compiled from a source that includes `haylen/surface3d.glsl` or `haylen/raw3d.glsl`, or no bytes for the standard surface. |
+| `model` | `enum<Model>` | How light reaches the surface. |
+| `baseColor` | `color` | The base color of the standard surface. |
+| `metallic` | `f32` | How metallic the standard surface is, from 0 to 1. |
+| `roughness` | `f32` | How rough the standard surface is, from 0 to 1. |
+| `emissiveColor` | `color` | The color of the light that the surface gives off. |
+| `emissiveStrength` | `f32` | The strength that multiplies the emissive color, 0 or more. |
+| `alphaMode` | `enum<AlphaMode>` | How the alpha of the surface draws. |
+| `alphaCutoff` | `f32` | The alpha from 0 to 1 that a masked surface draws from. |
+| `doubleSided` | `bool` | Whether the back faces of the surface draw too. |
+
+### `haylen.graphics3d.Passes3D`
+
+A singleton service. The passes that plugins add, which every view draws: the mesh instances whose layers share a bit with the layers of a pass draw once more with the material of the pass in place of their own, among the surfaces of the view, as a shell, a coat or a second look does, or over every surface without a test of depth, as a silhouette that shows through walls does. The C++ layer calls it through `graphics3d::Passes3DClient` and implements it through `graphics3d::Passes3DProvider`.
+
+In Lua: Scripts make materials and post materials with `graphics3d.newMaterial` and `graphics3d.newPostMaterial` and add them with `graphics3d.addPostEffect`, `graphics3d.addToneMapping` and `graphics3d.addPass`, which reach the 3D renderer itself.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(name: string, options: struct<Options>, owner: owner)` | `handle<Pass3D>` | `frame` | `invalid`, `stale`, `unsupported` | Adds a pass under a name until its owner ends or it is removed. |
+| `remove(pass: handle<Pass3D>)` | Nothing | `frame` | `stale` | Removes a pass. |
+
+#### The enum `Passes3D.Point` of graphics3d
+
+Where a pass draws in the frame of a view.
+
+| Value | Description |
+| --- | --- |
+| `surfaces` | Among the surfaces of the view, in the queue that the alpha mode of its material picks. |
+| `overlay` | Over every surface of the view without a test of depth, sorted from back to front. |
+
+#### The struct `Passes3D.Options` of graphics3d
+
+How a pass draws.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `material` | `handle<Material3D>` | The material of `Materials3D` that the pass draws with, which the pass keeps while it lasts. |
+| `point` | `enum<Point>` | Where the pass draws. |
+| `layers` | `u32` | The bits of the layers of the mesh instances that the pass draws, at least one. |
+
+### `haylen.graphics3d.PostEffects3D`
+
+A singleton service. The effects of the post chain that plugins add, each a shader that runs at a stage of the chain of the views whose cameras name it in `post.effects`, such as a vignette or scanlines at the stage of the display or a glow made of passes on smaller images. The C++ layer calls it through `graphics3d::PostEffects3DClient` and implements it through `graphics3d::PostEffects3DProvider`.
+
+In Lua: Scripts make materials and post materials with `graphics3d.newMaterial` and `graphics3d.newPostMaterial` and add them with `graphics3d.addPostEffect`, `graphics3d.addToneMapping` and `graphics3d.addPass`, which reach the 3D renderer itself.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(name: string, options: struct<Options>, owner: owner)` | `handle<PostEffect3D>` | `frame` | `invalid`, `unsupported` | Adds an effect under a name until its owner ends or it is removed. |
+| `remove(effect: handle<PostEffect3D>)` | Nothing | `frame` | `stale` | Removes an effect. |
+| `set(effect: handle<PostEffect3D>, name: string, values: list<f32>)` | Nothing | `frame` | `stale`, `invalid` | Sets a uniform of the shader of a effect by name: one number fills a `float` or an `int`, two a `vec2`, three a `vec3`, four a `vec4`, and every number at once an array or a matrix in column order. |
+
+#### The enum `PostEffects3D.Stage` of graphics3d
+
+Where an effect runs in the post chain of a view.
+
+| Value | Description |
+| --- | --- |
+| `scene` | On the light of the scene before the antialiasing gathers it, as light that the air of the scene scatters needs. |
+| `lens` | On the light that the antialiasing returns, as the effects of the lens do. |
+| `display` | On the colors of the display after the tone mapping and the grading, as a vignette or the scanlines of a screen want. |
+| `output` | On the colors that the view writes into its destination, as a dither or the palette of a screen want. |
+
+#### The struct `PostEffects3D.Pass` of graphics3d
+
+A pass of an effect, which reads the image of the pass before it, the first one the image of the view, while the last one draws the result at the size of the view.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `features` | `list<string>` | The features of the variant of the program that the pass draws, as the source declares them with `@feature` and `@variants`. |
+| `scale` | `u32` | The number from 1 to 16 that divides the size of the view into the size of the image of the pass, rounded up, which is 1 for the last pass. |
+
+#### The struct `PostEffects3D.Options` of graphics3d
+
+How an effect runs.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `shader` | `bytes` | A `.shader` package compiled from a source that includes `haylen/post3d.glsl` and declares one program, whose uniforms take their values through `set`. |
+| `stage` | `enum<Stage>` | Where the effect runs. |
+| `passes` | `list<struct<Pass>>` | The passes of the effect, or none for one pass of the program itself. |
+
+### `haylen.graphics3d.ToneMappings3D`
+
+A singleton service. The tone mappings that plugins add, each a shader that maps the light of the views whose cameras name it to the colors of the display. The C++ layer calls it through `graphics3d::ToneMappings3DClient` and implements it through `graphics3d::ToneMappings3DProvider`.
+
+In Lua: Scripts make materials and post materials with `graphics3d.newMaterial` and `graphics3d.newPostMaterial` and add them with `graphics3d.addPostEffect`, `graphics3d.addToneMapping` and `graphics3d.addPass`, which reach the 3D renderer itself.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(name: string, shader: bytes, owner: owner)` | `handle<ToneMapping3D>` | `frame` | `invalid` | Adds a tone mapping under a name until its owner ends or it is removed. |
+| `remove(toneMapping: handle<ToneMapping3D>)` | Nothing | `frame` | `stale` | Removes a tone mapping. |
 
 ## The context input
 

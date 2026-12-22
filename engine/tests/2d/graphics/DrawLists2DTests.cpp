@@ -3,7 +3,7 @@
 #include <array>
 #include <vector>
 
-#include "2d/graphics/DrawLists2DService.hpp"
+#include "core/ContractEnums.hpp"
 #include "gpu/NullDevice.hpp"
 #include "haylen/2d/graphics/Box2D.hpp"
 #include "haylen/2d/graphics/Canvases2DClient.hpp"
@@ -164,31 +164,31 @@ TEST_F(DrawLists2DTest, ForgetsTheListsOfAnOwnerThatEnded) {
 // Every value of the enums of the contract names a value of the enum of the engine that the lists convert it to.
 TEST_F(DrawLists2DTest, ConvertsEveryValueOfTheContractEnums) {
     for (const DrawLists2DClient::Blend value : core::EnumNames<DrawLists2DClient::Blend>::values()) {
-        EXPECT_NO_THROW(static_cast<void>(DrawLists2DService::convert<graphics::BlendMode::Type>(value, "blend")));
+        EXPECT_NO_THROW(static_cast<void>(core::ContractEnums::convert<graphics::BlendMode::Type>(value, "blend")));
     }
     for (const DrawLists2DClient::ShapeKind value : core::EnumNames<DrawLists2DClient::ShapeKind>::values()) {
-        EXPECT_NO_THROW(static_cast<void>(DrawLists2DService::convert<Shape::Kind>(value, "shape kind")));
+        EXPECT_NO_THROW(static_cast<void>(core::ContractEnums::convert<Shape::Kind>(value, "shape kind")));
     }
     for (const DrawLists2DClient::Join value : core::EnumNames<DrawLists2DClient::Join>::values()) {
-        EXPECT_NO_THROW(static_cast<void>(DrawLists2DService::convert<Stroke::Join>(value, "join")));
+        EXPECT_NO_THROW(static_cast<void>(core::ContractEnums::convert<Stroke::Join>(value, "join")));
     }
     for (const DrawLists2DClient::Cap value : core::EnumNames<DrawLists2DClient::Cap>::values()) {
-        EXPECT_NO_THROW(static_cast<void>(DrawLists2DService::convert<Stroke::Cap>(value, "cap")));
+        EXPECT_NO_THROW(static_cast<void>(core::ContractEnums::convert<Stroke::Cap>(value, "cap")));
     }
     for (const DrawLists2DClient::CornerShape value : core::EnumNames<DrawLists2DClient::CornerShape>::values()) {
-        EXPECT_NO_THROW(static_cast<void>(DrawLists2DService::convert<Box2D::CornerShape>(value, "corner shape")));
+        EXPECT_NO_THROW(static_cast<void>(core::ContractEnums::convert<Box2D::CornerShape>(value, "corner shape")));
     }
     for (const DrawLists2DClient::BorderStyle value : core::EnumNames<DrawLists2DClient::BorderStyle>::values()) {
-        EXPECT_NO_THROW(static_cast<void>(DrawLists2DService::convert<Box2D::BorderStyle>(value, "border style")));
+        EXPECT_NO_THROW(static_cast<void>(core::ContractEnums::convert<Box2D::BorderStyle>(value, "border style")));
     }
     for (const DrawLists2DClient::BorderAlign value : core::EnumNames<DrawLists2DClient::BorderAlign>::values()) {
-        EXPECT_NO_THROW(static_cast<void>(DrawLists2DService::convert<Box2D::BorderAlign>(value, "border alignment")));
+        EXPECT_NO_THROW(static_cast<void>(core::ContractEnums::convert<Box2D::BorderAlign>(value, "border alignment")));
     }
     for (const Canvases2DClient::Sort value : core::EnumNames<Canvases2DClient::Sort>::values()) {
-        EXPECT_NO_THROW(static_cast<void>(DrawLists2DService::convert<Renderer2D::SortMode>(value, "sort")));
+        EXPECT_NO_THROW(static_cast<void>(core::ContractEnums::convert<Renderer2D::SortMode>(value, "sort")));
     }
 
-    EXPECT_THROW(static_cast<void>(DrawLists2DService::convert<Shape::Kind>(static_cast<DrawLists2DClient::ShapeKind>(9), "shape kind")), core::ContractError);
+    EXPECT_THROW(static_cast<void>(core::ContractEnums::convert<Shape::Kind>(static_cast<DrawLists2DClient::ShapeKind>(9), "shape kind")), core::ContractError);
 }
 
 } // namespace haylen::graphics2d

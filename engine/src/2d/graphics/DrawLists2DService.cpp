@@ -1,10 +1,13 @@
 #include "2d/graphics/DrawLists2DService.hpp"
 
 #include <algorithm>
+#include <format>
 #include <utility>
 
+#include "core/ContractEnums.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/2d/graphics/Stroke.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
@@ -55,7 +58,7 @@ void DrawLists2DService::clear(HaylenHandle list) {
 void DrawLists2DService::addShape(HaylenHandle list, const DrawLists2DClient::Shape& shape) {
     List& found = find(list);
     const Shape converted = toShape(shape);
-    const graphics::BlendMode::Type blend = convert<graphics::BlendMode::Type>(shape.blend, "blend");
+    const graphics::BlendMode::Type blend = core::ContractEnums::convert<graphics::BlendMode::Type>(shape.blend, "blend");
 
     DrawList2D::Shape& recorded = found.draws.add<DrawList2D::Shape>();
     recorded.shape = converted;
@@ -98,8 +101,8 @@ void DrawLists2DService::addPolyline(HaylenHandle list, std::span<const HaylenVe
         throw core::ContractError(HAYLEN_RESULT_INVALID, "A line of a draw list needs at least 2 points.");
     }
 
-    const Stroke::Join join = convert<Stroke::Join>(line.join, "join");
-    const Stroke::Cap cap = convert<Stroke::Cap>(line.cap, "cap");
+    const Stroke::Join join = core::ContractEnums::convert<Stroke::Join>(line.join, "join");
+    const Stroke::Cap cap = core::ContractEnums::convert<Stroke::Cap>(line.cap, "cap");
 
     DrawList2D::Polyline& recorded = found.draws.add<DrawList2D::Polyline>();
     copyPoints(points, recorded.points);
@@ -208,7 +211,7 @@ void DrawLists2DService::close(std::uint32_t& open, std::string_view push, std::
 
 Shape DrawLists2DService::toShape(const DrawLists2DClient::Shape& shape) {
     return {
-        .kind = convert<Shape::Kind>(shape.kind, "shape kind"),
+        .kind = core::ContractEnums::convert<Shape::Kind>(shape.kind, "shape kind"),
         .bounds = shape.bounds,
         .radii = {shape.radii.x, shape.radii.y, shape.radii.z, shape.radii.w},
         .rotation = shape.rotation,
@@ -223,7 +226,7 @@ Shape DrawLists2DService::toShape(const DrawLists2DClient::Shape& shape) {
 
 // The exponent shapes only superellipse corners, so the other shapes keep the default one.
 Box2D DrawLists2DService::toBox(const DrawLists2DClient::Box& box) {
-    const Box2D::CornerShape corner = convert<Box2D::CornerShape>(box.corner, "corner shape");
+    const Box2D::CornerShape corner = core::ContractEnums::convert<Box2D::CornerShape>(box.corner, "corner shape");
     const bool superellipse = corner == Box2D::CornerShape::Superellipse;
     if (superellipse && !(box.exponent >= Box2D::kMinExponent && box.exponent <= Box2D::kMaxExponent)) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The exponent of the superellipse corners of a box must be from {} to {}.", Box2D::kMinExponent, Box2D::kMaxExponent));
@@ -240,8 +243,8 @@ Box2D DrawLists2DService::toBox(const DrawLists2DClient::Box& box) {
         converted.border.sides[index] = {.width = widths[index], .color = box.borderColor};
     }
 
-    converted.border.style = convert<Box2D::BorderStyle>(box.borderStyle, "border style");
-    converted.border.align = convert<Box2D::BorderAlign>(box.borderAlign, "border alignment");
+    converted.border.style = core::ContractEnums::convert<Box2D::BorderStyle>(box.borderStyle, "border style");
+    converted.border.align = core::ContractEnums::convert<Box2D::BorderAlign>(box.borderAlign, "border alignment");
     converted.border.dash = box.dash;
     converted.border.gap = box.gap;
     converted.outline = {.width = box.outlineWidth, .color = box.outlineColor, .offset = box.outlineOffset};

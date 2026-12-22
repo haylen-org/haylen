@@ -94,6 +94,7 @@ set(HAYLEN_TEST_SOURCES
   3d/graphics/CameraControl3DTests.cpp
   3d/graphics/Frame3DTests.cpp
   3d/graphics/Gizmo3DTests.cpp
+  3d/graphics/Graphics3DContractTests.cpp
   3d/graphics/LightClusters3DTests.cpp
   3d/graphics/MapTexture3DTests.cpp
   3d/graphics/Material3DTests.cpp

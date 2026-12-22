@@ -1,0 +1,130 @@
+#include <gtest/gtest.h>
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <span>
+#include <vector>
+
+#include "gpu/NullDevice.hpp"
+#include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/Material3D.hpp"
+#include "haylen/3d/graphics/Materials3DClient.hpp"
+#include "haylen/3d/graphics/Mesh3D.hpp"
+#include "haylen/3d/graphics/Passes3DClient.hpp"
+#include "haylen/3d/graphics/PostEffects3DClient.hpp"
+#include "haylen/3d/graphics/PostMaterial3D.hpp"
+#include "haylen/3d/graphics/Primitives3D.hpp"
+#include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/3d/graphics/Renderer3D.hpp"
+#include "haylen/3d/graphics/ToneMappings3DClient.hpp"
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractError.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/LifetimesClient.hpp"
+#include "haylen/core/SceneManager.hpp"
+#include "support/DrawingScene.hpp"
+#include "support/EngineFixture.hpp"
+#include "support/MaterialShaders.hpp"
+
+namespace haylen::graphics3d {
+
+// The services of the 3D renderer that plugins of every language reach through the contract: the effects of the post chain that run in the views whose cameras name them, the passes that draw with the materials of plugins, and the refusals of what they cannot run.
+class Graphics3DContractTest : public ::testing::Test {
+  protected:
+    void SetUp() override {
+        ASSERT_TRUE(fixture.readShaders3D());
+        camera.position = {0.0F, 1.0F, 4.0F};
+        static_cast<void>(world->add({.mesh = Mesh3D::create(fixture.engine().getGraphics(), Primitives3D::box({})), .materials = {Material3D::create()}, .layers = 1}));
+        // clang-format off
+        fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this](core::Engine& engine) {
+            engine.getService<Renderer3D>().render(world, camera);
+        }));
+        // clang-format on
+    }
+
+    [[nodiscard]] std::size_t countPasses() {
+        return fixture.device().getGpu().getLastFrame().passes.size();
+    }
+
+    [[nodiscard]] int countInstances() {
+        int instances = 0;
+        for (const gpu::NullDevice::PassRecord& pass : fixture.device().getGpu().getLastFrame().passes) {
+            instances += pass.instances;
+        }
+
+        return instances;
+    }
+
+    // The bytes of the shader package of a test.
+    [[nodiscard]] static std::span<const std::byte> getBytes(const std::vector<std::uint8_t>& package) {
+        return std::as_bytes(std::span(package));
+    }
+
+    test::EngineFixture fixture;
+    Camera3D camera;
+    std::shared_ptr<RenderWorld3D> world = std::make_shared<RenderWorld3D>();
+    PostEffects3DClient postEffects = fixture.engine().getClient<PostEffects3DClient>();
+    Materials3DClient materials = fixture.engine().getClient<Materials3DClient>();
+    Passes3DClient passes = fixture.engine().getClient<Passes3DClient>();
+};
+
+// The effect of a plugin runs in the chain of the cameras that name it, takes the values that the plugin sets by name, and runs no more once the plugin removes it.
+TEST_F(Graphics3DContractTest, RunsThePostEffectOfAPluginInTheChainOfItsCameras) {
+    fixture.frames(1);
+    const std::size_t plain = countPasses();
+
+    const HaylenHandle effect = postEffects.add("scanlines", {.shader = getBytes(test::MaterialShaders::postScanlines()), .stage = PostEffects3DClient::Stage::Display}, 0);
+    const std::array<float, 1> strength{0.25F};
+    postEffects.set(effect, "strength", strength);
+    camera.post.effects = {{"scanlines"}};
+    fixture.frames(1);
+    EXPECT_EQ(countPasses(), plain + 2);
+
+    const std::shared_ptr<PostMaterial3D> material = std::dynamic_pointer_cast<PostMaterial3D>(fixture.engine().getService<Renderer3D>().findPostEffect("scanlines"));
+    ASSERT_NE(material, nullptr);
+    EXPECT_EQ(material->getValues().get(material->getOptions().shader, "strength"), std::vector<float>{0.25F});
+    EXPECT_THROW(postEffects.set(effect, "missing", strength), core::ContractError);
+
+    postEffects.remove(effect);
+    EXPECT_EQ(fixture.engine().getService<Renderer3D>().findPostEffect("scanlines"), nullptr);
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+}
+
+// A pass of a plugin draws the instances of its layers once more with a material of the plugin, and leaves with the owner that added it.
+TEST_F(Graphics3DContractTest, DrawsThePassOfAPluginWithItsMaterial) {
+    fixture.frames(1);
+    const int plain = countInstances();
+
+    const core::LifetimesClient lifetimes = fixture.engine().getClient<core::LifetimesClient>();
+    const HaylenOwner owner = lifetimes.create({});
+    const HaylenHandle material = materials.create(owner, {.baseColor = math::Color::white(), .roughness = 0.5F});
+    const HaylenHandle pass = passes.add("shell", {.material = material, .layers = 1}, owner);
+    fixture.frames(1);
+    EXPECT_EQ(countInstances(), plain + 1);
+
+    lifetimes.end(owner);
+    fixture.frames(1);
+    EXPECT_EQ(countInstances(), plain);
+    EXPECT_THROW(passes.remove(pass), core::ContractError);
+    EXPECT_THROW(materials.release(material), core::ContractError);
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+}
+
+TEST_F(Graphics3DContractTest, RefusesBytesThatAreNoShaderPackage) {
+    const std::array<std::byte, 4> garbage{std::byte{1}, std::byte{2}, std::byte{3}, std::byte{4}};
+    const ToneMappings3DClient toneMappings = fixture.engine().getClient<ToneMappings3DClient>();
+
+    try {
+        static_cast<void>(toneMappings.add("filmic", garbage, 0));
+        FAIL() << "A tone mapping took bytes that are no shader package.";
+    } catch (const core::ContractError& failure) {
+        EXPECT_EQ(failure.getResult(), HAYLEN_RESULT_INVALID);
+    }
+
+    EXPECT_THROW(static_cast<void>(materials.create(0, {.shader = garbage})), core::ContractError);
+    EXPECT_THROW(static_cast<void>(passes.add("shell", {.material = 99, .layers = 1}, 0)), core::ContractError);
+}
+
+} // namespace haylen::graphics3d

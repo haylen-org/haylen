@@ -1,0 +1,127 @@
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `f75978e5f9a4a7b2f265d7c8aeb54cac8f8f607861861e89ad77db648491481d`.
+#pragma once
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/contract/c/HaylenContractVersion.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+// The 3D renderer of the engine, which the built-in plugin `haylen.graphics3d` provides: the materials, the effects of the post chain, the tone mappings and the passes that plugins of every language add to the views.
+
+// How light reaches a surface.
+enum HaylenGraphics3DMaterials3DModel { HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_LIT = 0, HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_UNLIT = 1 };
+
+// How the alpha of a surface draws, which also picks the queue it draws in.
+enum HaylenGraphics3DMaterials3DAlphaMode { HAYLEN_GRAPHICS3D_MATERIALS3D_ALPHA_MODE_OPAQUE = 0, HAYLEN_GRAPHICS3D_MATERIALS3D_ALPHA_MODE_MASK = 1, HAYLEN_GRAPHICS3D_MATERIALS3D_ALPHA_MODE_HASHED = 2, HAYLEN_GRAPHICS3D_MATERIALS3D_ALPHA_MODE_BLEND = 3 };
+
+// How a material draws.
+typedef struct HaylenGraphics3DMaterials3DOptions {
+    HaylenStruct header;
+    HaylenBytes shader;
+    uint32_t model;
+    HaylenColor baseColor;
+    float metallic;
+    float roughness;
+    HaylenColor emissiveColor;
+    float emissiveStrength;
+    uint32_t alphaMode;
+    float alphaCutoff;
+    bool doubleSided;
+} HaylenGraphics3DMaterials3DOptions;
+
+// The id of the type of `HaylenGraphics3DMaterials3DOptions`, the hash of `haylen.graphics3d.Materials3D.Options`.
+static const uint64_t HAYLEN_GRAPHICS3D_MATERIALS3D_OPTIONS_TYPE = 0xB13D89E1E850C96BULL;
+
+// Where a pass draws in the frame of a view.
+enum HaylenGraphics3DPasses3DPoint { HAYLEN_GRAPHICS3D_PASSES3D_POINT_SURFACES = 0, HAYLEN_GRAPHICS3D_PASSES3D_POINT_OVERLAY = 1 };
+
+// How a pass draws.
+typedef struct HaylenGraphics3DPasses3DOptions {
+    HaylenStruct header;
+    HaylenHandle material;
+    uint32_t point;
+    uint32_t layers;
+} HaylenGraphics3DPasses3DOptions;
+
+// The id of the type of `HaylenGraphics3DPasses3DOptions`, the hash of `haylen.graphics3d.Passes3D.Options`.
+static const uint64_t HAYLEN_GRAPHICS3D_PASSES3D_OPTIONS_TYPE = 0x6432C993B0538468ULL;
+
+// Where an effect runs in the post chain of a view.
+enum HaylenGraphics3DPostEffects3DStage { HAYLEN_GRAPHICS3D_POST_EFFECTS3D_STAGE_SCENE = 0, HAYLEN_GRAPHICS3D_POST_EFFECTS3D_STAGE_LENS = 1, HAYLEN_GRAPHICS3D_POST_EFFECTS3D_STAGE_DISPLAY = 2, HAYLEN_GRAPHICS3D_POST_EFFECTS3D_STAGE_OUTPUT = 3 };
+
+// A pass of an effect, which reads the image of the pass before it, the first one the image of the view, while the last one draws the result at the size of the view.
+typedef struct HaylenGraphics3DPostEffects3DPass {
+    HaylenStruct header;
+    const HaylenString* features;
+    size_t featuresCount;
+    uint32_t scale;
+} HaylenGraphics3DPostEffects3DPass;
+
+// The id of the type of `HaylenGraphics3DPostEffects3DPass`, the hash of `haylen.graphics3d.PostEffects3D.Pass`.
+static const uint64_t HAYLEN_GRAPHICS3D_POST_EFFECTS3D_PASS_TYPE = 0x2C3313DD182C0A0CULL;
+
+// How an effect runs.
+typedef struct HaylenGraphics3DPostEffects3DOptions {
+    HaylenStruct header;
+    HaylenBytes shader;
+    uint32_t stage;
+    const HaylenGraphics3DPostEffects3DPass* passes;
+    size_t passesCount;
+} HaylenGraphics3DPostEffects3DOptions;
+
+// The id of the type of `HaylenGraphics3DPostEffects3DOptions`, the hash of `haylen.graphics3d.PostEffects3D.Options`.
+static const uint64_t HAYLEN_GRAPHICS3D_POST_EFFECTS3D_OPTIONS_TYPE = 0xD2932D517D5BB3C1ULL;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenGraphics3DMaterials3DTable`.
+static const char HAYLEN_GRAPHICS3D_MATERIALS3D_SERVICE[] = "haylen.graphics3d.Materials3D";
+
+// The materials of plugins, each one how a surface of a mesh draws, kept until it is released or its owner ends, which the passes of `Passes3D` draw with. A material with a surface shader of its own draws through it in place of the standard surface, with the values that `set` gives its uniforms.
+typedef struct HaylenGraphics3DMaterials3DTable {
+    // Makes a material, kept until it is released or the owner ends.
+    HaylenResult (*create)(void* self, HaylenOwner owner, const HaylenGraphics3DMaterials3DOptions* options, HaylenHandle* result, HaylenError* error);
+    // Lets go of a material. A pass that draws with it keeps it while the pass lasts.
+    HaylenResult (*release)(void* self, HaylenHandle material, HaylenError* error);
+    // Sets a uniform of the shader of a material by name: one number fills a `float` or an `int`, two a `vec2`, three a `vec3`, four a `vec4`, and every number at once an array or a matrix in column order.
+    HaylenResult (*set)(void* self, HaylenHandle material, HaylenString name, const float* values, size_t valuesCount, HaylenError* error);
+} HaylenGraphics3DMaterials3DTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenGraphics3DPasses3DTable`.
+static const char HAYLEN_GRAPHICS3D_PASSES3D_SERVICE[] = "haylen.graphics3d.Passes3D";
+
+// The passes that plugins add, which every view draws: the mesh instances whose layers share a bit with the layers of a pass draw once more with the material of the pass in place of their own, among the surfaces of the view, as a shell, a coat or a second look does, or over every surface without a test of depth, as a silhouette that shows through walls does.
+typedef struct HaylenGraphics3DPasses3DTable {
+    // Adds a pass under a name until its owner ends or it is removed.
+    HaylenResult (*add)(void* self, HaylenString name, const HaylenGraphics3DPasses3DOptions* options, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a pass.
+    HaylenResult (*remove)(void* self, HaylenHandle pass, HaylenError* error);
+} HaylenGraphics3DPasses3DTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenGraphics3DPostEffects3DTable`.
+static const char HAYLEN_GRAPHICS3D_POST_EFFECTS3D_SERVICE[] = "haylen.graphics3d.PostEffects3D";
+
+// The effects of the post chain that plugins add, each a shader that runs at a stage of the chain of the views whose cameras name it in `post.effects`, such as a vignette or scanlines at the stage of the display or a glow made of passes on smaller images.
+typedef struct HaylenGraphics3DPostEffects3DTable {
+    // Adds an effect under a name until its owner ends or it is removed.
+    HaylenResult (*add)(void* self, HaylenString name, const HaylenGraphics3DPostEffects3DOptions* options, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes an effect.
+    HaylenResult (*remove)(void* self, HaylenHandle effect, HaylenError* error);
+    // Sets a uniform of the shader of a effect by name: one number fills a `float` or an `int`, two a `vec2`, three a `vec3`, four a `vec4`, and every number at once an array or a matrix in column order.
+    HaylenResult (*set)(void* self, HaylenHandle effect, HaylenString name, const float* values, size_t valuesCount, HaylenError* error);
+} HaylenGraphics3DPostEffects3DTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenGraphics3DToneMappings3DTable`.
+static const char HAYLEN_GRAPHICS3D_TONE_MAPPINGS3D_SERVICE[] = "haylen.graphics3d.ToneMappings3D";
+
+// The tone mappings that plugins add, each a shader that maps the light of the views whose cameras name it to the colors of the display.
+typedef struct HaylenGraphics3DToneMappings3DTable {
+    // Adds a tone mapping under a name until its owner ends or it is removed.
+    HaylenResult (*add)(void* self, HaylenString name, HaylenBytes shader, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a tone mapping.
+    HaylenResult (*remove)(void* self, HaylenHandle toneMapping, HaylenError* error);
+} HaylenGraphics3DToneMappings3DTable;
+
+#ifdef __cplusplus
+}
+#endif

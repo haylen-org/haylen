@@ -35,11 +35,22 @@ class NodeTree3D;
 
 namespace haylen::graphics3d {
 
-// Owns the 3D renderer of the engine and the shader packages of 3D that the app declares the features of in the `graphics3d` section of `haylen.json`, which it reads before any Lua runs with the camera that the cameras of the app start from, and provides the renderer as the source-only service `haylen.graphics3d.Renderer3D`, which C++ code and plugins find with `engine.getService<graphics3d::Renderer3D>()`, adds it to the frame composer as a source of the frame, so the views of 3D take their places among the canvases of 2D, and offers the scene transitions of 3D to the scene manager by their names. It keeps the render world of each `nodes::World` that asks for one, registers the `mesh3d` component type of 3D nodes, whose instances show in the render world of the world of their tree, and loads the glTF files of the package as the asset type `model3d`, whose models it places in trees of 3D nodes.
+class Materials3DService;
+class Passes3DService;
+class PostEffects3DService;
+class ToneMappings3DService;
+
+// Owns the 3D renderer of the engine and the shader packages of 3D that the app declares the features of in the `graphics3d` section of `haylen.json`, which it reads before any Lua runs with the camera that the cameras of the app start from, and provides the renderer as the source-only service `haylen.graphics3d.Renderer3D`, which C++ code and plugins find with `engine.getService<graphics3d::Renderer3D>()`, adds it to the frame composer as a source of the frame, so the views of 3D take their places among the canvases of 2D, offers the scene transitions of 3D to the scene manager by their names, and provides `haylen.graphics3d.Materials3D`, `haylen.graphics3d.Passes3D`, `haylen.graphics3d.PostEffects3D` and `haylen.graphics3d.ToneMappings3D`, through which plugins of every language add materials, passes, effects of the post chain and tone mappings to the renderer. It keeps the render world of each `nodes::World` that asks for one, registers the `mesh3d` component type of 3D nodes, whose instances show in the render world of the world of their tree, and loads the glTF files of the package as the asset type `model3d`, whose models it places in trees of 3D nodes.
 class Graphics3DPlugin final : public core::Plugin {
   public:
     static constexpr std::string_view kService = "haylen.graphics3d.Graphics3D";
     static constexpr std::string_view kSection = "graphics3d";
+
+    Graphics3DPlugin();
+    ~Graphics3DPlugin() override;
+
+    Graphics3DPlugin(const Graphics3DPlugin&) = delete;
+    Graphics3DPlugin& operator=(const Graphics3DPlugin&) = delete;
 
     // The key of the part of a `nodes::World` that holds its render world.
     static constexpr std::string_view kWorldPart = "haylen.graphics3d";
@@ -102,6 +113,10 @@ class Graphics3DPlugin final : public core::Plugin {
     RenderSettings3D settings;
     std::unique_ptr<Shaders3D> shaders;
     Renderer3D renderer;
+    std::unique_ptr<Materials3DService> materialsService;
+    std::unique_ptr<Passes3DService> passesService;
+    std::unique_ptr<PostEffects3DService> postEffectsService;
+    std::unique_ptr<ToneMappings3DService> toneMappingsService;
     std::vector<core::Connection> transitions;
     std::shared_ptr<MeshComponent3D> mesh;
     std::shared_ptr<const nodes::ComponentType> animators;

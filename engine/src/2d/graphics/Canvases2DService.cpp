@@ -3,6 +3,7 @@
 #include <stdexcept>
 
 #include "2d/graphics/DrawLists2DService.hpp"
+#include "core/ContractEnums.hpp"
 #include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/core/ContractError.hpp"
 
@@ -44,7 +45,7 @@ void Canvases2DService::draw(HaylenHandle list) {
 }
 
 Renderer2D::CanvasOptions Canvases2DService::toOptions(const Canvases2DClient::Canvas& canvas) {
-    return {.sort = DrawLists2DService::convert<Renderer2D::SortMode>(canvas.sort, "sort"), .order = canvas.order};
+    return {.sort = core::ContractEnums::convert<Renderer2D::SortMode>(canvas.sort, "sort"), .order = canvas.order};
 }
 
 } // namespace haylen::graphics2d

@@ -1240,6 +1240,23 @@ Each draw binds the block of its instance, the block of the lights of its view, 
 
 The views of a frame skip what their cameras cannot see, sort their draws and choose their lights on the job system, in parallel, with no Lua involved. A frame that draws what the frame before it drew allocates nothing: the views keep their images, their G-buffers, their lists of draws and lights and their buffers, the effects keep their images for each view, and the pipelines live with the programs once a view made them. The thin G-buffer draws the opaque and masked surfaces once more, outlines add a pass of their instances and two passes over the part of the view that they reach, and ambient occlusion adds a pass at a quarter of the pixels of the view and one at all of them, while the lit surfaces of a view without effects read no occlusion image at all, through programs of their own. Only the frame thread records the passes and the draws.
 
+## Plugins of any language
+
+Plugins of every language that calls C reach the renderer through four services of the plugin contract, which the 3D graphics plugin provides. `haylen.graphics3d.Materials3D` makes materials under an owner from the bytes of a surface shader or a raw shader, or with the standard surface and its base color, metal, roughness, light and alpha, and sets the uniforms of their shaders by name. `haylen.graphics3d.Passes3D` adds [passes](#passes) that draw with those materials, `haylen.graphics3d.PostEffects3D` adds [post materials](#post-materials) from the bytes of a shader with their stage and passes and sets their uniforms by name, and `haylen.graphics3d.ToneMappings3D` adds [tone mappings](#tone-mappings-of-an-app) from the bytes of a shader. Each one takes a name, which a camera names in its chain or its tone mapping as it names a built-in one, and an owner, whose end takes it out of the renderer. A shader that the renderer cannot run fails the call with the sentence that says why.
+
+```cpp
+#include "haylen/3d/graphics/PostEffects3DClient.hpp"
+
+using haylen::graphics3d::PostEffects3DClient;
+
+HaylenHandle addScanlines(const PostEffects3DClient& effects, std::span<const std::byte> package, HaylenOwner owner) {
+    const HaylenHandle scanlines = effects.add("scanlines", {.shader = package, .stage = PostEffects3DClient::Stage::Display}, owner);
+    const std::array<float, 1> strength{0.25F};
+    effects.set(scanlines, "strength", strength);
+    return scanlines;
+}
+```
+
 ## From C++
 
 `graphics3d::Graphics3DPlugin` runs `graphics3d::Renderer3D`, a `graphics::FrameSource` of the frame composer, as the [rendering guide](../graphics/rendering.md) of both dimensions explains, and provides it as the source-only service `haylen.graphics3d.Renderer3D`, which a plugin finds with `engine.getService<graphics3d::Renderer3D>()`.

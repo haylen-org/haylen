@@ -1,0 +1,42 @@
+#pragma once
+
+#include <span>
+#include <string_view>
+
+#include "core/OwnedEntries.hpp"
+#include "haylen/3d/graphics/Material3D.hpp"
+#include "haylen/3d/graphics/Materials3DProvider.hpp"
+#include "haylen/contract/HaylenContract.h"
+
+namespace haylen::core {
+class Engine;
+}
+
+namespace haylen::graphics3d {
+
+// The provider of `haylen.graphics3d.Materials3D`, which keeps the materials of plugins by their handles until they are released or their owners end.
+class Materials3DService final : public Materials3DProvider {
+  public:
+    // Takes the engine, whose kernel turns the owners of the contract into lifetimes, once the plugin starts.
+    void start(core::Engine& owner) noexcept {
+        engine = &owner;
+    }
+
+    // Lets go of every entry once the plugin stops, before its renderer stops.
+    void stop() {
+        materials.clear();
+    }
+
+    // Returns the material of a handle, and throws `core::ContractError` with `HAYLEN_RESULT_STALE` for one that was released or whose owner ended.
+    [[nodiscard]] const Material3D& get(HaylenHandle material) const;
+
+    [[nodiscard]] HaylenHandle create(HaylenOwner owner, const Materials3DClient::Options& options) override;
+    void release(HaylenHandle material) override;
+    void set(HaylenHandle material, std::string_view name, std::span<const float> values) override;
+
+  private:
+    core::Engine* engine = nullptr;
+    core::OwnedEntries<Material3D> materials{[](const Material3D&) {}};
+};
+
+} // namespace haylen::graphics3d

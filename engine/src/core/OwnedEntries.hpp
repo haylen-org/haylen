@@ -20,12 +20,7 @@ template <typename Value> class OwnedEntries final {
     explicit OwnedEntries(std::function<void(const Value&)> leaveAction) : leave(std::move(leaveAction)) {}
 
     ~OwnedEntries() {
-        // clang-format off
-        entries.removeAll([this](Entry entry) {
-            entry.ending.disconnect();
-            leave(entry.value);
-        });
-        // clang-format on
+        clear();
     }
 
     OwnedEntries(const OwnedEntries&) = delete;
@@ -59,6 +54,16 @@ template <typename Value> class OwnedEntries final {
 
         found->ending.disconnect();
         end(handle);
+    }
+
+    // Makes every entry leave, such as when the plugin that keeps them stops.
+    void clear() {
+        // clang-format off
+        entries.removeAll([this](Entry entry) {
+            entry.ending.disconnect();
+            leave(entry.value);
+        });
+        // clang-format on
     }
 
     // Returns the value of the entry of the handle, or null for an entry that left.

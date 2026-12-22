@@ -2,10 +2,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <format>
 #include <map>
 #include <memory>
-#include <optional>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -16,8 +14,6 @@
 #include "haylen/2d/graphics/Filter2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/contract/HaylenContract.h"
-#include "haylen/core/ContractError.hpp"
-#include "haylen/core/EnumNames.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
@@ -59,9 +55,6 @@ class DrawLists2DService final : public DrawLists2DProvider {
     void pushFilter(HaylenHandle list, std::span<const float> colors) override;
     void popFilter(HaylenHandle list) override;
 
-    // Returns the value of an enum of the engine whose name the value of an enum of the contract has, and throws `core::ContractError` with `HAYLEN_RESULT_UNSUPPORTED` for a value that the contract does not name.
-    template <typename Target, typename Value> [[nodiscard]] static Target convert(Value value, std::string_view what);
-
   private:
     // A list with the owner that ends it and the clips, fades and filters it left open.
     struct List {
@@ -88,14 +81,5 @@ class DrawLists2DService final : public DrawLists2DProvider {
     std::map<HaylenHandle, std::unique_ptr<List>> lists;
     HaylenHandle next = 1;
 };
-
-template <typename Target, typename Value> Target DrawLists2DService::convert(Value value, std::string_view what) {
-    const std::optional<std::size_t> index = core::EnumNames<Value>::indexOf(value);
-    if (!index) {
-        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::format("The {} {} is none that the engine has.", what, static_cast<std::uint32_t>(value)));
-    }
-
-    return core::EnumNames<Target>::fromName(core::EnumNames<Value>::kNames[*index].first).value();
-}
 
 } // namespace haylen::graphics2d

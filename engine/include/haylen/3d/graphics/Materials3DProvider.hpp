@@ -1,0 +1,75 @@
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `ec72131e07bbbfdd9ef0efed5ac32e0e05b0eae9215dec68732b062cb1173ef1`.
+#pragma once
+
+#include <cstdint>
+#include <span>
+#include <string_view>
+
+#include "haylen/3d/graphics/Materials3DClient.hpp"
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractChain.hpp"
+#include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractValues.hpp"
+
+namespace haylen::graphics3d {
+
+// The base of an implementation of `haylen.graphics3d.Materials3D`, whose object fills the table of the contract with the functions of the class.
+class Materials3DProvider {
+  public:
+    virtual ~Materials3DProvider() = default;
+
+    Materials3DProvider(const Materials3DProvider&) = delete;
+    Materials3DProvider& operator=(const Materials3DProvider&) = delete;
+
+    [[nodiscard]] HaylenObject getObject() noexcept {
+        return {&getTable(), this};
+    }
+
+    // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
+    [[nodiscard]] Materials3DClient getClient() noexcept {
+        return Materials3DClient(getObject());
+    }
+
+    // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
+    [[nodiscard]] static Materials3DProvider* findProvider(HaylenObject object) noexcept {
+        return object.table == &getTable() ? static_cast<Materials3DProvider*>(object.self) : nullptr;
+    }
+
+    // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
+    [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
+        return {};
+    }
+
+    [[nodiscard]] virtual HaylenHandle create(HaylenOwner owner, const Materials3DClient::Options& options) = 0;
+    virtual void release(HaylenHandle material) = 0;
+    virtual void set(HaylenHandle material, std::string_view name, std::span<const float> values) = 0;
+
+  protected:
+    Materials3DProvider() = default;
+
+  private:
+    static HaylenResult createEntry(void* self, HaylenOwner owner, const HaylenGraphics3DMaterials3DOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Materials3DClient::kName, "create", {{options == nullptr ? nullptr : &options->header, HAYLEN_GRAPHICS3D_MATERIALS3D_OPTIONS_TYPE, "haylen.graphics3d.Materials3D.Options"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<Materials3DProvider*>(self)->getKnownChains(), Materials3DClient::kName, "create");
+            *result = static_cast<Materials3DProvider*>(self)->create(owner, Materials3DClient::Options::fromC(*options));
+        });
+        // clang-format on
+    }
+
+    static HaylenResult releaseEntry(void* self, HaylenHandle material, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Materials3DClient::kName, "release", {}}, [&] { static_cast<Materials3DProvider*>(self)->release(material); });
+    }
+
+    static HaylenResult setEntry(void* self, HaylenHandle material, HaylenString name, const float* values, size_t valuesCount, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Materials3DClient::kName, "set", {}}, [&] { static_cast<Materials3DProvider*>(self)->set(material, haylen::core::ContractValues::fromC(name), valuesCount == 0 ? std::span<const float>() : std::span<const float>(values, valuesCount)); });
+    }
+
+    [[nodiscard]] static const HaylenGraphics3DMaterials3DTable& getTable() noexcept {
+        static constexpr HaylenGraphics3DMaterials3DTable table{.create = &Materials3DProvider::createEntry, .release = &Materials3DProvider::releaseEntry, .set = &Materials3DProvider::setEntry};
+        return table;
+    }
+};
+
+} // namespace haylen::graphics3d

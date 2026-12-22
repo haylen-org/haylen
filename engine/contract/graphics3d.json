@@ -1,0 +1,471 @@
+{
+  "context": "graphics3d",
+  "documentation": "The 3D renderer of the engine, which the built-in plugin `haylen.graphics3d` provides: the materials, the effects of the post chain, the tone mappings and the passes that plugins of every language add to the views.",
+  "services": [
+    {
+      "name": "Materials3D",
+      "kind": "singleton",
+      "documentation": "The materials of plugins, each one how a surface of a mesh draws, kept until it is released or its owner ends, which the passes of `Passes3D` draw with. A material with a surface shader of its own draws through it in place of the standard surface, with the values that `set` gives its uniforms.",
+      "lua": {
+        "reason": "Scripts make materials and post materials with `graphics3d.newMaterial` and `graphics3d.newPostMaterial` and add them with `graphics3d.addPostEffect`, `graphics3d.addToneMapping` and `graphics3d.addPass`, which reach the 3D renderer itself."
+      },
+      "enums": [
+        {
+          "name": "Model",
+          "documentation": "How light reaches a surface.",
+          "values": [
+            {
+              "name": "lit",
+              "documentation": "The lights of the view light it."
+            },
+            {
+              "name": "unlit",
+              "documentation": "It shows its color as it is."
+            }
+          ]
+        },
+        {
+          "name": "AlphaMode",
+          "documentation": "How the alpha of a surface draws, which also picks the queue it draws in.",
+          "values": [
+            {
+              "name": "opaque",
+              "documentation": "The surface ignores its alpha."
+            },
+            {
+              "name": "mask",
+              "documentation": "The surface draws only where its alpha reaches the cutoff."
+            },
+            {
+              "name": "hashed",
+              "documentation": "The surface draws each point where its alpha passes a threshold of noise that stays on the surface."
+            },
+            {
+              "name": "blend",
+              "documentation": "The surface draws over what lies behind it, sorted from back to front."
+            }
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Options",
+          "documentation": "How a material draws.",
+          "fields": [
+            {
+              "name": "shader",
+              "type": "bytes",
+              "documentation": "A `.shader` package compiled from a source that includes `haylen/surface3d.glsl` or `haylen/raw3d.glsl`, or no bytes for the standard surface."
+            },
+            {
+              "name": "model",
+              "type": "enum<Model>",
+              "documentation": "How light reaches the surface."
+            },
+            {
+              "name": "baseColor",
+              "type": "color",
+              "documentation": "The base color of the standard surface."
+            },
+            {
+              "name": "metallic",
+              "type": "f32",
+              "documentation": "How metallic the standard surface is, from 0 to 1."
+            },
+            {
+              "name": "roughness",
+              "type": "f32",
+              "documentation": "How rough the standard surface is, from 0 to 1."
+            },
+            {
+              "name": "emissiveColor",
+              "type": "color",
+              "documentation": "The color of the light that the surface gives off."
+            },
+            {
+              "name": "emissiveStrength",
+              "type": "f32",
+              "documentation": "The strength that multiplies the emissive color, 0 or more."
+            },
+            {
+              "name": "alphaMode",
+              "type": "enum<AlphaMode>",
+              "documentation": "How the alpha of the surface draws."
+            },
+            {
+              "name": "alphaCutoff",
+              "type": "f32",
+              "documentation": "The alpha from 0 to 1 that a masked surface draws from."
+            },
+            {
+              "name": "doubleSided",
+              "type": "bool",
+              "documentation": "Whether the back faces of the surface draw too."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "create",
+          "documentation": "Makes a material, kept until it is released or the owner ends.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end releases the material."
+            },
+            {
+              "name": "options",
+              "type": "struct<Options>",
+              "documentation": "How the material draws."
+            }
+          ],
+          "returns": {
+            "type": "handle<Material3D>",
+            "documentation": "The handle of the material."
+          }
+        },
+        {
+          "name": "release",
+          "documentation": "Lets go of a material. A pass that draws with it keeps it while the pass lasts.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "material",
+              "type": "handle<Material3D>",
+              "documentation": "The material."
+            }
+          ]
+        },
+        {
+          "name": "set",
+          "documentation": "Sets a uniform of the shader of a material by name: one number fills a `float` or an `int`, two a `vec2`, three a `vec3`, four a `vec4`, and every number at once an array or a matrix in column order.",
+          "thread": "frame",
+          "errors": [
+            "stale",
+            "invalid"
+          ],
+          "parameters": [
+            {
+              "name": "material",
+              "type": "handle<Material3D>",
+              "documentation": "The material."
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the uniform in the source of the shader."
+            },
+            {
+              "name": "values",
+              "type": "list<f32>",
+              "documentation": "The numbers of the value."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Passes3D",
+      "kind": "singleton",
+      "documentation": "The passes that plugins add, which every view draws: the mesh instances whose layers share a bit with the layers of a pass draw once more with the material of the pass in place of their own, among the surfaces of the view, as a shell, a coat or a second look does, or over every surface without a test of depth, as a silhouette that shows through walls does.",
+      "lua": {
+        "reason": "Scripts make materials and post materials with `graphics3d.newMaterial` and `graphics3d.newPostMaterial` and add them with `graphics3d.addPostEffect`, `graphics3d.addToneMapping` and `graphics3d.addPass`, which reach the 3D renderer itself."
+      },
+      "enums": [
+        {
+          "name": "Point",
+          "documentation": "Where a pass draws in the frame of a view.",
+          "values": [
+            {
+              "name": "surfaces",
+              "documentation": "Among the surfaces of the view, in the queue that the alpha mode of its material picks."
+            },
+            {
+              "name": "overlay",
+              "documentation": "Over every surface of the view without a test of depth, sorted from back to front."
+            }
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Options",
+          "documentation": "How a pass draws.",
+          "fields": [
+            {
+              "name": "material",
+              "type": "handle<Material3D>",
+              "documentation": "The material of `Materials3D` that the pass draws with, which the pass keeps while it lasts."
+            },
+            {
+              "name": "point",
+              "type": "enum<Point>",
+              "documentation": "Where the pass draws."
+            },
+            {
+              "name": "layers",
+              "type": "u32",
+              "documentation": "The bits of the layers of the mesh instances that the pass draws, at least one."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a pass under a name until its owner ends or it is removed.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the pass, which no pass of the renderer holds while this one lasts."
+            },
+            {
+              "name": "options",
+              "type": "struct<Options>",
+              "documentation": "How the pass draws."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end removes it, or 0 for one that stays until it is removed."
+            }
+          ],
+          "returns": {
+            "type": "handle<Pass3D>",
+            "documentation": "The handle of the pass."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a pass.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "pass",
+              "type": "handle<Pass3D>",
+              "documentation": "The pass."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "PostEffects3D",
+      "kind": "singleton",
+      "documentation": "The effects of the post chain that plugins add, each a shader that runs at a stage of the chain of the views whose cameras name it in `post.effects`, such as a vignette or scanlines at the stage of the display or a glow made of passes on smaller images.",
+      "lua": {
+        "reason": "Scripts make materials and post materials with `graphics3d.newMaterial` and `graphics3d.newPostMaterial` and add them with `graphics3d.addPostEffect`, `graphics3d.addToneMapping` and `graphics3d.addPass`, which reach the 3D renderer itself."
+      },
+      "enums": [
+        {
+          "name": "Stage",
+          "documentation": "Where an effect runs in the post chain of a view.",
+          "values": [
+            {
+              "name": "scene",
+              "documentation": "On the light of the scene before the antialiasing gathers it, as light that the air of the scene scatters needs."
+            },
+            {
+              "name": "lens",
+              "documentation": "On the light that the antialiasing returns, as the effects of the lens do."
+            },
+            {
+              "name": "display",
+              "documentation": "On the colors of the display after the tone mapping and the grading, as a vignette or the scanlines of a screen want."
+            },
+            {
+              "name": "output",
+              "documentation": "On the colors that the view writes into its destination, as a dither or the palette of a screen want."
+            }
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Pass",
+          "documentation": "A pass of an effect, which reads the image of the pass before it, the first one the image of the view, while the last one draws the result at the size of the view.",
+          "fields": [
+            {
+              "name": "features",
+              "type": "list<string>",
+              "documentation": "The features of the variant of the program that the pass draws, as the source declares them with `@feature` and `@variants`."
+            },
+            {
+              "name": "scale",
+              "type": "u32",
+              "documentation": "The number from 1 to 16 that divides the size of the view into the size of the image of the pass, rounded up, which is 1 for the last pass."
+            }
+          ]
+        },
+        {
+          "name": "Options",
+          "documentation": "How an effect runs.",
+          "fields": [
+            {
+              "name": "shader",
+              "type": "bytes",
+              "documentation": "A `.shader` package compiled from a source that includes `haylen/post3d.glsl` and declares one program, whose uniforms take their values through `set`."
+            },
+            {
+              "name": "stage",
+              "type": "enum<Stage>",
+              "documentation": "Where the effect runs."
+            },
+            {
+              "name": "passes",
+              "type": "list<struct<Pass>>",
+              "documentation": "The passes of the effect, or none for one pass of the program itself."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds an effect under a name until its owner ends or it is removed.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the effect, which no effect of the renderer holds while this one lasts."
+            },
+            {
+              "name": "options",
+              "type": "struct<Options>",
+              "documentation": "How the effect runs."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end removes it, or 0 for one that stays until it is removed."
+            }
+          ],
+          "returns": {
+            "type": "handle<PostEffect3D>",
+            "documentation": "The handle of the effect."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes an effect.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "effect",
+              "type": "handle<PostEffect3D>",
+              "documentation": "The effect."
+            }
+          ]
+        },
+        {
+          "name": "set",
+          "documentation": "Sets a uniform of the shader of a effect by name: one number fills a `float` or an `int`, two a `vec2`, three a `vec3`, four a `vec4`, and every number at once an array or a matrix in column order.",
+          "thread": "frame",
+          "errors": [
+            "stale",
+            "invalid"
+          ],
+          "parameters": [
+            {
+              "name": "effect",
+              "type": "handle<PostEffect3D>",
+              "documentation": "The effect."
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the uniform in the source of the shader."
+            },
+            {
+              "name": "values",
+              "type": "list<f32>",
+              "documentation": "The numbers of the value."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ToneMappings3D",
+      "kind": "singleton",
+      "documentation": "The tone mappings that plugins add, each a shader that maps the light of the views whose cameras name it to the colors of the display.",
+      "lua": {
+        "reason": "Scripts make materials and post materials with `graphics3d.newMaterial` and `graphics3d.newPostMaterial` and add them with `graphics3d.addPostEffect`, `graphics3d.addToneMapping` and `graphics3d.addPass`, which reach the 3D renderer itself."
+      },
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a tone mapping under a name until its owner ends or it is removed.",
+          "thread": "frame",
+          "errors": [
+            "invalid"
+          ],
+          "parameters": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the tone mapping, which no tone mapping of the renderer holds while this one lasts."
+            },
+            {
+              "name": "shader",
+              "type": "bytes",
+              "documentation": "A `.shader` package compiled from a source that includes `haylen/output3d.glsl`, with the eight programs of a tone mapping."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end removes it, or 0 for one that stays until it is removed."
+            }
+          ],
+          "returns": {
+            "type": "handle<ToneMapping3D>",
+            "documentation": "The handle of the tone mapping."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a tone mapping.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "toneMapping",
+              "type": "handle<ToneMapping3D>",
+              "documentation": "The tone mapping."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

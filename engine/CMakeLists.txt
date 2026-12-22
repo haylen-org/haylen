@@ -1083,7 +1083,12 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/animation/Animation3DPlugin.cpp
   src/plugins/BuiltInPlugins.cpp
   src/3d/gltf/GltfPlugin.cpp
+  src/3d/graphics/ContractShader3D.cpp
   src/3d/graphics/Graphics3DPlugin.cpp
+  src/3d/graphics/Materials3DService.cpp
+  src/3d/graphics/Passes3DService.cpp
+  src/3d/graphics/PostEffects3DService.cpp
+  src/3d/graphics/ToneMappings3DService.cpp
   src/2d/navigation/Navigation2DPlugin.cpp
   src/3d/navigation/Navigation3DPlugin.cpp
   src/3d/physics/Physics3DPlugin.cpp

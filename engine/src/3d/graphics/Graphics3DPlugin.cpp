@@ -7,9 +7,13 @@
 #include <utility>
 #include <vector>
 
+#include "3d/graphics/Materials3DService.hpp"
 #include "3d/graphics/MeshComponent3D.hpp"
 #include "3d/graphics/ModelInstancer3D.hpp"
+#include "3d/graphics/Passes3DService.hpp"
+#include "3d/graphics/PostEffects3DService.hpp"
 #include "3d/graphics/RenderWorldPart3D.hpp"
+#include "3d/graphics/ToneMappings3DService.hpp"
 #include "haylen/3d/animation/Animation3DPlugin.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
@@ -40,11 +44,19 @@
 
 namespace haylen::graphics3d {
 
+Graphics3DPlugin::Graphics3DPlugin() : materialsService(std::make_unique<Materials3DService>()), passesService(std::make_unique<Passes3DService>(renderer, *materialsService)), postEffectsService(std::make_unique<PostEffects3DService>(renderer)), toneMappingsService(std::make_unique<ToneMappings3DService>(renderer)) {}
+
+Graphics3DPlugin::~Graphics3DPlugin() = default;
+
 void Graphics3DPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.graphics3d");
     definition.setName("3D graphics");
     definition.provide(*this);
     definition.provide(renderer);
+    definition.provide(Materials3DClient::kName, materialsService->getObject());
+    definition.provide(Passes3DClient::kName, passesService->getObject());
+    definition.provide(PostEffects3DClient::kName, postEffectsService->getObject());
+    definition.provide(ToneMappings3DClient::kName, toneMappingsService->getObject());
     definition.readSection(kSection);
     definition.require(nodes::NodesPlugin::kService, nodesObject, core::PluginDefinition::Need::Optional);
     definition.require(debug::DrawingsClient::kName, drawingsObject, core::PluginDefinition::Need::Optional);
@@ -67,6 +79,10 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     graphics::FrameComposer& composer = engine.getFrameComposer();
     renderer.start(engine.getGraphics(), engine.getJobs(), composer, *shaders, settings.lights);
     composer.addSource(renderer);
+    materialsService->start(engine);
+    passesService->start(engine);
+    postEffectsService->start(engine);
+    toneMappingsService->start(engine);
     renderer.setDrawings(debug::DrawingsClient(drawingsObject));
     extendedRange = engine.getGraphics().getGpu().getDynamicRange().extended;
     renderer.setScreenColorSpace(engine.getGraphics().getGpu().getGamut().displayP3 ? graphics::Texture::ColorSpace::DisplayP3 : graphics::Texture::ColorSpace::Srgb);
@@ -136,6 +152,10 @@ void Graphics3DPlugin::stop(core::Engine& engine) {
 
     transitions.clear();
     meshPicks.disconnect();
+    passesService->stop();
+    postEffectsService->stop();
+    toneMappingsService->stop();
+    materialsService->stop();
     if (renderer.isRunning()) {
         engine.getFrameComposer().removeSource(renderer);
     }

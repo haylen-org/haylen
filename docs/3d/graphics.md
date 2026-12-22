@@ -21,6 +21,7 @@ This guide maps the 3D graphics of Haylen, the module `haylen.graphics3d` and it
 | Draw distances and levels of detail | How far each instance draws and the simpler level of its mesh that draws when it is small on the screen. | [Render worlds](render-worlds.md#draw-distances-and-levels-of-detail) |
 | Renderer | Draws a render world through a camera into a view of the frame, among the canvases of 2D, lit in linear light with depth. | [Rendering](rendering.md) |
 | Effects of the lens | Bloom, lens flares, light shafts, depth of field, motion blur, radial blur and the marks of a lens and film, which run on the light of a view. | [Rendering](rendering.md#effects-of-the-lens) |
+| Plugins of any language | The materials, passes, post materials and tone mappings that plugins of every language add through the plugin contract. | [Rendering](rendering.md#plugins-of-any-language) |
 
 ## Where the parts live
 
