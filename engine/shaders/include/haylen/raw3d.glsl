@@ -218,7 +218,7 @@ void haylen_raw_write(vec4 color, vec3 world_position, vec3 object_position) {
 }
 @end
 
-// The variants of a raw shader that declares none of its own, which take every pass that the renderer draws its surfaces in, with a mask, logarithmic depth, a skin and morph targets, and the blended surfaces of a view whose camera clears only its depth, which take no mask, with `additive`. The views of two eyes that a pass of two views draws at once take the variants of the views, of the G-buffer of their depth prepass and of the casters of their planar shadows again with `stereo`, without logarithmic depth.
+// The variants of a raw shader that declares none of its own, which take every pass that the renderer draws its surfaces in, with a mask, logarithmic depth, a skin and morph targets, and the blended surfaces of a view whose camera clears only its depth, which take no mask, with `additive`. The views of two eyes that a pass of two views draws at once take the variants of the views, of the G-buffer of their depth prepass, of the mask of their outlines and of the casters of their planar shadows again with `stereo`, without logarithmic depth.
 @variants * [mask] [logdepth] [skin] [morph]
 @variants * (gbuffer) [mask] [motion] [logdepth] [skin] [morph]
 @variants * (reveal) [logdepth] [skin] [morph]
@@ -229,3 +229,4 @@ void haylen_raw_write(vec4 color, vec3 world_position, vec3 object_position) {
 @variants * (stereo) [mask] [skin] [morph]
 @variants * (stereo) (gbuffer) [mask] [motion] [skin] [morph]
 @variants * (stereo) (caster) [mask] [skin] [morph]
+@variants * (stereo) (outline) [mask] [skin] [morph]

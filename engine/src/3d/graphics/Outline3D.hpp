@@ -29,7 +29,7 @@ class Outline3D final {
     // The share of its distance by which a surface of the G-buffer may lie in front of an outlined surface without hiding it, so the surface itself, which the G-buffer holds too, stays in sight.
     static constexpr float kDepthTolerance = 0.01F;
 
-    // What the edge of a view draws with: the pass of its destination, the area that the view covers and the part it draws inside, in pixels of the destination, the pixels of the view in a point of the screen, the lines of the display that the view covers with their parity, and how the colors of the output are kept.
+    // What the edge of a view draws with: the pass of its destination, the area that the view covers and the part it draws inside, in pixels of the destination, the pixels of the view in a point of the screen, the lines of the display that the view covers with their parity, how the colors of the output are kept, and the layer of the eye whose outline it draws from images of two eyes, or -1 for images of one view.
     struct Edge {
         const graphics::FramePass& pass;
         math::Rect2D area;
@@ -40,6 +40,7 @@ class Outline3D final {
         math::Mat3 toOutput = math::Mat3::identity();
         bool encodes = true;
         gpu::Device::ColorMask channels = gpu::Device::ColorMask::All;
+        int layer = -1;
     };
 
     // Forgets the styles and the part of the view of the frame before.
@@ -51,6 +52,9 @@ class Outline3D final {
     // Adds a rectangle of the view in pixels from its top-left corner that outlined surfaces reach.
     void addBounds(const math::Rect2D& pixels) noexcept;
 
+    // Adds the part of the view that the outlines of the other eye of a pair reach, whose outlines this one draws with its own in a pass of two views.
+    void addBounds(const Outline3D& other) noexcept;
+
     [[nodiscard]] bool isEmpty() const noexcept {
         return count == 0;
     }
@@ -58,8 +62,8 @@ class Outline3D final {
     // The widest outline of the frame in points of the screen.
     [[nodiscard]] float getWidestWidth() const noexcept;
 
-    // Keeps the mask and the image of the search at the size of the view, made again only when the view changes its size or samples.
-    void prepare(graphics::Device& device, int viewWidth, int viewHeight, int viewSamples, gpu::Device::PixelFormat depthFormat);
+    // Keeps the mask and the image of the search at the size of the view, with a layer for each eye of a view of two eyes, made again only when the view changes its size, samples or layers.
+    void prepare(graphics::Device& device, int viewWidth, int viewHeight, int viewSamples, int viewLayers, gpu::Device::PixelFormat depthFormat);
 
     // Lets go of the images, once the view draws no outline.
     void release() noexcept;
@@ -68,7 +72,7 @@ class Outline3D final {
         return mask;
     }
 
-    // Searches the rows of the mask within the radius of the widest outline in pixels of the view, inside the part of the view that the outlines reach.
+    // Searches the rows of the mask within the radius of the widest outline in pixels of the view, inside the part of the view that the outlines reach, in a pass of two views for a mask of two eyes.
     void search(graphics::Device& device, graphics::FrameComposer& composer, graphics::Shader& shader, float pixelsPerPoint) const;
 
     // Draws the outlines over the destination of the view, in the pass of the destination that is open, and returns whether any part of them lies inside its clip.
@@ -106,6 +110,7 @@ class Outline3D final {
     graphics::GpuObject<gpu::Device::Image> found;
     int width = 0;
     int height = 0;
+    int layers = 0;
 };
 
 } // namespace haylen::graphics3d

@@ -17,6 +17,7 @@
 #include "3d/graphics/SessionViews3D.hpp"
 #include "gpu/NullDevice.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/DebugDraw3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
@@ -27,12 +28,16 @@
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/SceneManager.hpp"
+#include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
+#include "haylen/math/Box3D.hpp"
+#include "haylen/math/Color.hpp"
 #include "haylen/math/Plane3D.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/xr/Layer.hpp"
@@ -357,7 +362,7 @@ TEST_F(Renderer3DViewsTest, HidesTheWorldBehindTheRoomThatAnArSessionMeasures) {
 
 // The eyes of a runtime that hands them out as the two layers of one image draw the world and the steps after it in passes of two views, which the first eye draws and both eyes tone into their layers, while a camera whose view needs more than a pass of two views gives draws each eye in a pass of its own.
 TEST_F(Renderer3DViewsTest, DrawsBothEyesOfAnXrSessionInOnePassOfTwoViews) {
-    static_cast<void>(addAt({0.0F, 1.6F, -2.0F}, Material3D::create()));
+    const MeshInstance3D first = addAt({0.0F, 1.6F, -2.0F}, Material3D::create());
     static_cast<void>(world->addLight({.direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true}));
     core::Engine& engine = fixture.engine();
     test::TestXrRuntime runtime;
@@ -434,6 +439,34 @@ TEST_F(Renderer3DViewsTest, DrawsBothEyesOfAnXrSessionInOnePassOfTwoViews) {
     fixture.frames(2);
     EXPECT_EQ(getRenderer().getStats().stereoViews, 1U);
     EXPECT_EQ(countPasses("haylen-gbuffer3d", gpu::Device::kMultiviewViews), 1);
+    EXPECT_EQ(engine.getError(), nullptr);
+
+    // An outline draws its mask and searches it for both eyes at once after the G-buffer, and each eye draws its layer of the outline over its image.
+    world->setOutline(first, RenderWorld3D::Outline{});
+    fixture.frames(2);
+    EXPECT_EQ(getRenderer().getStats().stereoViews, 1U);
+    EXPECT_EQ(countPasses("haylen-gbuffer3d", gpu::Device::kMultiviewViews), 3);
+    EXPECT_EQ(countPasses("haylen-gbuffer3d", 1), 0);
+    EXPECT_EQ(engine.getError(), nullptr);
+
+    // A mask that limits an effect of the lens to the instances it covers draws for both eyes at once, and the effect mixes both eyes through it.
+    group.post.effects = {{.name = "bloom", .mask = Camera3D::PostMask{}}, {.name = "lens"}};
+    fixture.frames(2);
+    EXPECT_EQ(getRenderer().getStats().stereoViews, 1U);
+    EXPECT_EQ(countPasses("haylen-gbuffer3d", gpu::Device::kMultiviewViews), 4);
+    EXPECT_EQ(countPasses("haylen-gbuffer3d", 1), 0);
+    EXPECT_EQ(engine.getError(), nullptr);
+
+    // The lines of a debug drawing that test depth draw over each eye against its layer of the depth of the G-buffer of both eyes.
+    const core::LifetimeSource drawing;
+    // clang-format off
+    const core::Connection drawer = getRenderer().addDebugDrawer("stereo3d", [](DebugDraw3D& draw) {
+        draw.drawBox(math::Box3D{{-1.0F, 0.0F, -4.0F}, {1.0F, 2.0F, -2.0F}}, math::Color::white(), {.depthTest = true});
+    }, drawing.getLifetime());
+    // clang-format on
+    engine.getService<debug::DebugPlugin>().setDrawing("stereo3d", true);
+    fixture.frames(2);
+    EXPECT_EQ(getRenderer().getStats().stereoViews, 1U);
     EXPECT_EQ(engine.getError(), nullptr);
 
     group.logarithmicDepth = true;

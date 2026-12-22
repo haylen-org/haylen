@@ -1,11 +1,15 @@
 #include "3d/graphics/Outline3D.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <format>
+#include <optional>
 #include <span>
 #include <stdexcept>
+#include <string>
+#include <string_view>
 #include <utility>
 
 #include "3d/graphics/ScreenPass3D.hpp"
@@ -45,6 +49,12 @@ void Outline3D::addBounds(const math::Rect2D& pixels) noexcept {
     bounded = true;
 }
 
+void Outline3D::addBounds(const Outline3D& other) noexcept {
+    if (other.bounded) {
+        addBounds(other.bounds);
+    }
+}
+
 float Outline3D::getWidestWidth() const noexcept {
     float widest = 0.0F;
     for (std::size_t index = 0; index < count; ++index) {
@@ -54,15 +64,17 @@ float Outline3D::getWidestWidth() const noexcept {
     return widest;
 }
 
-void Outline3D::prepare(graphics::Device& device, int viewWidth, int viewHeight, int viewSamples, gpu::Device::PixelFormat depthFormat) {
-    mask.prepare(device, viewWidth, viewHeight, viewSamples, depthFormat);
-    if (found.isValid() && width == viewWidth && height == viewHeight) {
+void Outline3D::prepare(graphics::Device& device, int viewWidth, int viewHeight, int viewSamples, int viewLayers, gpu::Device::PixelFormat depthFormat) {
+    mask.prepare(device, viewWidth, viewHeight, viewSamples, viewLayers, depthFormat);
+    if (found.isValid() && width == viewWidth && height == viewHeight && layers == viewLayers) {
         return;
     }
 
     width = viewWidth;
     height = viewHeight;
-    found = device.own(device.getGpu().makeImage({.width = width, .height = height, .format = SurfaceMask3D::kFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-outline3d-search"}));
+    layers = viewLayers;
+    const gpu::Device::TextureType type = layers > 1 ? gpu::Device::TextureType::Array : gpu::Device::TextureType::Flat;
+    found = device.own(device.getGpu().makeImage({.type = type, .width = width, .height = height, .layers = layers, .format = SurfaceMask3D::kFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-outline3d-search"}));
 }
 
 void Outline3D::release() noexcept {
@@ -70,14 +82,15 @@ void Outline3D::release() noexcept {
     found = {};
     width = 0;
     height = 0;
+    layers = 0;
 }
 
 // The pixels that no search reaches keep the clear color, which says that no covered pixel lies within the radius.
 void Outline3D::search(graphics::Device& device, graphics::FrameComposer& composer, graphics::Shader& shader, float pixelsPerPoint) const {
     gpu::Device& gpu = device.getGpu();
-    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, shader, 0, "outline3d_search", SurfaceMask3D::kFormat, gpu::Device::ColorMask::All);
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, shader, 0, "outline3d_search", {}, SurfaceMask3D::kFormat, gpu::Device::ColorMask::All, layers);
     const gpu::Device::ColorAttachment color{.image = found.get(), .clear = math::Color{1.0F, 0.0F, 1.0F, 0.0F}};
-    composer.beginPass({.colors = std::span(&color, 1), .label = "haylen-outline3d-search"});
+    composer.beginPass({.colors = std::span(&color, 1), .label = "haylen-outline3d-search", .views = layers});
 
     const int radius = getRadius(pixelsPerPoint);
     const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(width), static_cast<float>(height)};
@@ -123,7 +136,7 @@ bool Outline3D::drawEdge(graphics::Device& device, graphics::Shader& shader, con
     gpu.applyBindings(bindings);
 
     EdgeBlock block{
-        .settings = {static_cast<float>(radius), 0.0F, static_cast<float>(width), static_cast<float>(height)},
+        .settings = {static_cast<float>(radius), static_cast<float>(std::max(edge.layer, 0)), static_cast<float>(width), static_cast<float>(height)},
         .area = {edge.area.x, edge.area.y, edge.area.width, edge.area.height},
         .lines = {edge.lines, edge.parity, 0.0F, 0.0F},
     };
@@ -156,11 +169,11 @@ int Outline3D::getRadius(float pixelsPerPoint) const noexcept {
     return std::clamp(radius, 1, 254);
 }
 
-// The pipelines of the edge live with the shader, one for each kind of destination, format, sample count and the channels that the view writes. The swapchain of an opaque window keeps an alpha of 1.
+// The pipelines of the edge live with the shader, one for each kind of destination, format, sample count, the channels that the view writes and whether it reads one layer of images of two eyes. The swapchain of an opaque window keeps an alpha of 1.
 gpu::Device::Pipeline Outline3D::getEdgePipeline(graphics::Device& device, graphics::Shader& shader, const Edge& edge) const {
     const graphics::FramePass& pass = edge.pass;
     const bool swapchain = pass.kind == graphics::FramePass::Kind::Swapchain;
-    const std::uint64_t key = (1ULL << 48U) | (swapchain ? 1U : 0U) | (pass.transparent ? 2U : 0U) | (static_cast<std::uint64_t>(pass.color) << 8U) | (static_cast<std::uint64_t>(pass.samples) << 16U) | (static_cast<std::uint64_t>(edge.channels) << 32U);
+    const std::uint64_t key = (1ULL << 48U) | (swapchain ? 1U : 0U) | (pass.transparent ? 2U : 0U) | (edge.layer >= 0 ? 4U : 0U) | (static_cast<std::uint64_t>(pass.color) << 8U) | (static_cast<std::uint64_t>(pass.samples) << 16U) | (static_cast<std::uint64_t>(edge.channels) << 32U);
     if (const gpu::Device::Pipeline kept = shader.findPipeline(key); kept.isValid()) {
         return kept;
     }
@@ -173,7 +186,14 @@ gpu::Device::Pipeline Outline3D::getEdgePipeline(graphics::Device& device, graph
         .writeMask = channels,
         .blend = {.enabled = true, .sourceColor = Factor::One, .destinationColor = Factor::OneMinusSourceAlpha, .sourceAlpha = Factor::One, .destinationAlpha = Factor::OneMinusSourceAlpha},
     };
-    const graphics::Shader::Program& program = shader.getProgram(device, "outline3d_edge");
+    constexpr std::array<std::string_view, 1> kLayer{"layer"};
+    const std::span<const std::string_view> features = edge.layer >= 0 ? std::span<const std::string_view>(kLayer) : std::span<const std::string_view>();
+    const std::optional<std::string> variant = shader.findVariant("outline3d_edge", features);
+    if (!variant) {
+        throw std::invalid_argument("The shader of the outlines of 3D views holds no variant that draws one eye of a view of two eyes. Keep the feature \"stereoViews\" in \"graphics3d.features\" of \"haylen.json\" for the views of two eyes of XR.");
+    }
+
+    const graphics::Shader::Program& program = shader.getProgram(device, *variant);
     graphics::GpuObject<gpu::Device::Pipeline> made = device.own(device.getGpu().makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .sampleCount = pass.samples, .swapchain = swapchain, .label = "haylen-outline3d-edge"}));
     return shader.keepPipeline(key, std::move(made));
 }

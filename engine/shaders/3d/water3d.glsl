@@ -108,7 +108,7 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 }
 @end
 
-// Water takes the normals of its grid, draws with the variants of `additive` when it blends or transmits in a view whose camera clears only its depth, and the shadows of its lights with their soft filters, blends or transmits the light behind it, fades by the depth of the water over what lies under it when its material is soft, and draws in the revealage of weighted transparency, the G-buffer when it is opaque, the mask of outlines and the shadow maps with the moments of the variance filters, and casts into the transmittance map of the shadows when it blends or transmits. Water in the views of two eyes that a pass of two views draws at once takes the lit variants of the views, soft or with hard edges, the G-buffer of their depth prepass and the casters of their planar shadows again with `stereo`, with the light of the screen and without transmission and logarithmic depth.
+// Water takes the normals of its grid, draws with the variants of `additive` when it blends or transmits in a view whose camera clears only its depth, and the shadows of its lights with their soft filters, blends or transmits the light behind it, fades by the depth of the water over what lies under it when its material is soft, and draws in the revealage of weighted transparency, the G-buffer when it is opaque, the mask of outlines and the shadow maps with the moments of the variance filters, and casts into the transmittance map of the shadows when it blends or transmits. Water in the views of two eyes that a pass of two views draws at once takes the lit variants of the views, soft or with hard edges, the G-buffer of their depth prepass, the mask of their outlines and the casters of their planar shadows again with `stereo`, with the light of the screen and without transmission and logarithmic depth.
 @variants surface3d (lit) (normal) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [soft] [logdepth]
 @variants surface3d (lit) (normal) (shadows) [pcss] [moments] (occlusion) (transmission) [logdepth]
 @variants surface3d (additive) (lit) (normal) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [soft] [logdepth]
@@ -121,3 +121,4 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 @variants surface3d (stereo) (lit) (normal) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [soft]
 @variants surface3d (stereo) (gbuffer) (normal) [motion]
 @variants surface3d (stereo) (caster)
+@variants surface3d (stereo) (outline) (normal)

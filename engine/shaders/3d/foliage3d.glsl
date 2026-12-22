@@ -62,7 +62,7 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 }
 @end
 
-// Foliage is lit or unlit, with or without normals, texture coordinates and vertex colors, cut by its mask or drawn whole, in the views with the soft filters of the shadows of their lights, the G-buffer, the mask of outlines and the shadow maps with the moments of the variance filters, and casts into the transmittance map of the shadows when it blends, and blended foliage draws with the variants of `additive` in a view whose camera clears only its depth. Foliage in the views of two eyes that a pass of two views draws at once takes the variants of the views, of the G-buffer of their depth prepass and of the casters of their planar shadows again with `stereo`, with the light of the screen and without logarithmic depth.
+// Foliage is lit or unlit, with or without normals, texture coordinates and vertex colors, cut by its mask or drawn whole, in the views with the soft filters of the shadows of their lights, the G-buffer, the mask of outlines and the shadow maps with the moments of the variance filters, and casts into the transmittance map of the shadows when it blends, and blended foliage draws with the variants of `additive` in a view whose camera clears only its depth. Foliage in the views of two eyes that a pass of two views draws at once takes the variants of the views, of the G-buffer of their depth prepass, of the mask of their outlines and of the casters of their planar shadows again with `stereo`, with the light of the screen and without logarithmic depth.
 @variants surface3d (lit) [normal] [uv] [color] [mask] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth]
 @variants surface3d [uv] [color] [mask] [logdepth]
 @variants surface3d (additive) (lit) [normal] [uv] [color] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth]
@@ -75,3 +75,4 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 @variants surface3d (stereo) [uv] [color] [mask]
 @variants surface3d (stereo) (gbuffer) [normal] [uv] [color] [mask] [motion]
 @variants surface3d (stereo) (caster) [uv] [color] [mask]
+@variants surface3d (stereo) (outline) [normal] [uv] [color] [mask]

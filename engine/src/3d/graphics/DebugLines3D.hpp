@@ -26,7 +26,7 @@ namespace haylen::graphics3d {
 // The lines of the debug drawings of the views of 3D in a frame, which the renderer gathers from the drawing of each view into one vertex buffer of one record for each line, sends to the GPU once, and draws over the destination of each view after its image through the program `debug3d`. The buffer only grows, so a frame that draws as many lines as one before allocates nothing.
 class DebugLines3D final {
   public:
-    // What the lines of a view draw with: the pass of its destination, the area that the view covers and the part it draws inside, in pixels of the destination, the matrices of the view without jitter, the pixels of the destination in a point of the screen, the depth image of the view or none, the numbers that turn its depths into distances, the lines of the display that the view covers with their parity, and how the colors of the output are kept.
+    // What the lines of a view draw with: the pass of its destination, the area that the view covers and the part it draws inside, in pixels of the destination, the matrices of the view without jitter, the pixels of the destination in a point of the screen, the depth image of the view or none, the numbers that turn its depths into distances, the lines of the display that the view covers with their parity, how the colors of the output are kept, and the layer of the eye whose depth the lines test in a depth of two eyes, or -1 for a depth of one view.
     struct Edge {
         const graphics::FramePass& pass;
         math::Rect2D area;
@@ -41,6 +41,7 @@ class DebugLines3D final {
         math::Mat3 toOutput = math::Mat3::identity();
         bool encodes = true;
         gpu::Device::ColorMask channels = gpu::Device::ColorMask::All;
+        int layer = -1;
     };
 
     // The share of its distance by which a surface may lie in front of a line without hiding it, so a line along a surface stays in sight.

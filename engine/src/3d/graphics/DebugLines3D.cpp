@@ -1,10 +1,13 @@
 #include "3d/graphics/DebugLines3D.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "haylen/gpu/SurfaceTurn.hpp"
@@ -75,7 +78,7 @@ void DebugLines3D::draw(graphics::Device& device, graphics::Shader& shader, cons
     // The columns of the turn into the color space of the output fill the rows of the block, which the program reads as the columns of a matrix.
     const std::array<float, 9>& output = edge.toOutput.values;
     const FragmentBlock fragment{
-        .settings = {kDepthTolerance, edge.encodes ? 1.0F : 0.0F, 0.0F, 0.0F},
+        .settings = {kDepthTolerance, edge.encodes ? 1.0F : 0.0F, static_cast<float>(std::max(edge.layer, 0)), 0.0F},
         .area = {edge.area.x, edge.area.y, edge.area.width, edge.area.height},
         .lines = {edge.lines, edge.parity, 0.0F, 0.0F},
         .reconstruction = edge.reconstruction,
@@ -86,20 +89,22 @@ void DebugLines3D::draw(graphics::Device& device, graphics::Shader& shader, cons
     gpu.draw(0, 6, static_cast<int>(count));
 }
 
-// The pipelines live with the shader, one for each kind of destination, format, sample count, the channels that the view writes and whether the lines test the depth of the view. The swapchain of an opaque window keeps an alpha of 1.
+// The pipelines live with the shader, one for each kind of destination, format, sample count, the channels that the view writes and whether the lines test the depth of the view or of one eye of two. The swapchain of an opaque window keeps an alpha of 1.
 gpu::Device::Pipeline DebugLines3D::getPipeline(graphics::Device& device, graphics::Shader& shader, const Edge& edge) const {
     const graphics::FramePass& pass = edge.pass;
     const bool swapchain = pass.kind == graphics::FramePass::Kind::Swapchain;
     const bool tested = edge.depth.isValid();
-    const std::uint64_t key = (swapchain ? 1U : 0U) | (pass.transparent ? 2U : 0U) | (tested ? 4U : 0U) | (static_cast<std::uint64_t>(pass.color) << 8U) | (static_cast<std::uint64_t>(pass.samples) << 16U) | (static_cast<std::uint64_t>(edge.channels) << 32U);
+    const bool layered = tested && edge.layer >= 0;
+    const std::uint64_t key = (swapchain ? 1U : 0U) | (pass.transparent ? 2U : 0U) | (tested ? 4U : 0U) | (layered ? 8U : 0U) | (static_cast<std::uint64_t>(pass.color) << 8U) | (static_cast<std::uint64_t>(pass.samples) << 16U) | (static_cast<std::uint64_t>(edge.channels) << 32U);
     if (const gpu::Device::Pipeline kept = shader.findPipeline(key); kept.isValid()) {
         return kept;
     }
 
     std::string name = "debug3d";
     if (tested) {
-        constexpr std::array<std::string_view, 1> kTested{"tested"};
-        const std::optional<std::string> variant = shader.findVariant("debug3d", kTested);
+        constexpr std::array<std::string_view, 2> kTested{"tested", "layer"};
+        const std::span<const std::string_view> features = std::span(kTested).first(layered ? 2U : 1U);
+        const std::optional<std::string> variant = shader.findVariant("debug3d", features);
         if (!variant) {
             throw std::logic_error("The shader package \"debug3d\" holds no variant of the lines that test the depth of a view.");
         }

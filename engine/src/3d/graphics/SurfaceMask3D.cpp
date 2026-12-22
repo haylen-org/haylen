@@ -5,8 +5,8 @@
 
 namespace haylen::graphics3d {
 
-void SurfaceMask3D::prepare(graphics::Device& device, int viewWidth, int viewHeight, int viewSamples, gpu::Device::PixelFormat depthFormat) {
-    if (mask.isValid() && width == viewWidth && height == viewHeight && samples == viewSamples) {
+void SurfaceMask3D::prepare(graphics::Device& device, int viewWidth, int viewHeight, int viewSamples, int viewLayers, gpu::Device::PixelFormat depthFormat) {
+    if (mask.isValid() && width == viewWidth && height == viewHeight && samples == viewSamples && layers == viewLayers) {
         return;
     }
 
@@ -14,9 +14,11 @@ void SurfaceMask3D::prepare(graphics::Device& device, int viewWidth, int viewHei
     width = viewWidth;
     height = viewHeight;
     samples = viewSamples;
+    layers = viewLayers;
     constexpr auto kTarget = gpu::Device::ImageKind::RenderTarget;
-    mask = device.own(gpu.makeImage({.width = width, .height = height, .format = kFormat, .kind = kTarget, .label = "haylen-mask3d"}));
-    depth = device.own(gpu.makeImage({.width = width, .height = height, .sampleCount = samples, .format = depthFormat, .kind = gpu::Device::ImageKind::DepthStencil, .transient = true, .label = "haylen-mask3d-depth"}));
+    const gpu::Device::TextureType type = layers > 1 ? gpu::Device::TextureType::Array : gpu::Device::TextureType::Flat;
+    mask = device.own(gpu.makeImage({.type = type, .width = width, .height = height, .layers = layers, .format = kFormat, .kind = kTarget, .label = "haylen-mask3d"}));
+    depth = device.own(gpu.makeImage({.type = type, .width = width, .height = height, .layers = layers, .sampleCount = samples, .format = depthFormat, .kind = gpu::Device::ImageKind::DepthStencil, .transient = true, .label = "haylen-mask3d-depth"}));
     maskSamples = {};
     if (samples > 1) {
         maskSamples = device.own(gpu.makeImage({.width = width, .height = height, .sampleCount = samples, .format = kFormat, .kind = kTarget, .transient = true, .label = "haylen-mask3d-samples"}));
@@ -30,6 +32,7 @@ void SurfaceMask3D::release() noexcept {
     width = 0;
     height = 0;
     samples = 0;
+    layers = 0;
 }
 
 gpu::Device::ColorAttachment SurfaceMask3D::getColorAttachment() const noexcept {

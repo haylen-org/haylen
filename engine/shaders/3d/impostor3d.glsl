@@ -53,7 +53,7 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 }
 @end
 
-// An impostor takes texture coordinates and normals, and cuts its outline by its mask in the views with the soft filters of the shadows of their lights, the G-buffer, the mask of outlines and the shadow maps with the moments of the variance filters, and casts into the transmittance map of the shadows when it blends, and a blended impostor draws with the variants of `additive` in a view whose camera clears only its depth. An impostor in the views of two eyes that a pass of two views draws at once takes the variants of the views, of the G-buffer of their depth prepass and of the casters of their planar shadows again with `stereo`, with the light of the screen and without logarithmic depth.
+// An impostor takes texture coordinates and normals, and cuts its outline by its mask in the views with the soft filters of the shadows of their lights, the G-buffer, the mask of outlines and the shadow maps with the moments of the variance filters, and casts into the transmittance map of the shadows when it blends, and a blended impostor draws with the variants of `additive` in a view whose camera clears only its depth. An impostor in the views of two eyes that a pass of two views draws at once takes the variants of the views, of the G-buffer of their depth prepass, of the mask of their outlines and of the casters of their planar shadows again with `stereo`, with the light of the screen and without logarithmic depth.
 @variants surface3d (lit) (normal) (uv) [mask] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth]
 @variants surface3d (uv) [mask] [logdepth]
 @variants surface3d (additive) (lit) (normal) (uv) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth]
@@ -66,3 +66,4 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 @variants surface3d (stereo) (uv) [mask]
 @variants surface3d (stereo) (gbuffer) (normal) (uv) [mask] [motion]
 @variants surface3d (stereo) (caster) (uv) [mask]
+@variants surface3d (stereo) (outline) (normal) (uv) [mask]

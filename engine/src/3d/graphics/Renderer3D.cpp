@@ -372,6 +372,17 @@ struct Renderer3D::State {
         std::array<float, 16> groupViewProjection{};
     };
 
+    // The view block that the masks of a view draw through: the block of the view, or the block of both eyes for the first eye of a pair that draws in one pass of two views, with the matrix from the world to clip space of the first eye.
+    struct MaskView {
+        ViewBlock block;
+        StereoViewBlock eyes;
+        bool stereo = false;
+
+        [[nodiscard]] std::span<const std::byte> getBytes() const noexcept {
+            return stereo ? std::as_bytes(std::span(&eyes, 1)) : std::as_bytes(std::span(&block, 1));
+        }
+    };
+
     // Whether the contents of a shader draw the surfaces of a pass of two views, which a shader does when its variants take `stereo` and none of them writes the depth of the points that its hook moves, since that depth follows the matrix of one eye.
     struct StereoShader {
         std::weak_ptr<graphics::ShaderResource> resource;
@@ -1376,7 +1387,8 @@ struct Renderer3D::State {
     void postDebugLabels(const View& view);
     void prepareOutlines(View& view);
     void drawOutlines(View& view);
-    void drawMaskSurface(const View& view, const ViewBlock& block, const Draw& draw, float style, int samples, Applied& applied);
+    [[nodiscard]] MaskView makeMaskView(const View& view, bool jittered) const;
+    void drawMaskSurface(const View& view, const MaskView& mask, const Draw& draw, float style, int samples, Applied& applied);
     void collectPostMasks(View& view);
     void preparePostMasks(View& view);
     void drawPostMasks(View& view);
@@ -5130,9 +5142,9 @@ float Renderer3D::State::getViewPixelsPerPoint(const View& view) const noexcept 
     return pixelsPerPoint * static_cast<float>(view.width) / static_cast<float>(view.areaWidth);
 }
 
-// A view without outlines keeps none of their images. The mask takes the samples of the view where the device draws them in its format, so the outline meets the smoothed edge of the instance.
+// A view without outlines keeps none of their images, nor does the second eye of a pair whose first eye draws the outlines of both. The mask takes the samples of the view where the device draws them in its format, so the outline meets the smoothed edge of the instance.
 void Renderer3D::State::prepareOutlines(View& view) {
-    if (view.outlineDraws.empty()) {
+    if (view.outlineDraws.empty() || view.eyeLayer == 1) {
         view.outline.release();
         return;
     }
@@ -5142,10 +5154,10 @@ void Renderer3D::State::prepareOutlines(View& view) {
     }
 
     const int samples = drawsSamples(view.samples, SurfaceMask3D::kFormat) ? view.samples : 1;
-    view.outline.prepare(device, view.width, view.height, samples, depthFormat);
+    view.outline.prepare(device, view.width, view.height, samples, getViews(view), depthFormat);
 }
 
-// The mask draws through the projection of the view without the jitter of its antialiasing, so the outline holds still while the antialiasing gathers frames, and its own depth keeps the nearest outlined surface of each sample.
+// The mask draws through the projection of the view without the jitter of its antialiasing, so the outline holds still while the antialiasing gathers frames, and its own depth keeps the nearest outlined surface of each sample. The first eye of a pair that draws in one pass of two views draws the mask of both eyes at once.
 void Renderer3D::State::drawOutlines(View& view) {
     if (view.outlineDraws.empty()) {
         return;
@@ -5153,17 +5165,16 @@ void Renderer3D::State::drawOutlines(View& view) {
 
     gpu::Device& gpu = device.getGpu();
     const gpu::Device::ColorAttachment color = view.outline.getMask().getColorAttachment();
-    composer.beginPass({.colors = std::span(&color, 1), .depthStencil = view.outline.getMask().getDepthAttachment(depth.reversedDepth ? 0.0F : 1.0F), .label = "haylen-outline3d-mask"});
+    composer.beginPass({.colors = std::span(&color, 1), .depthStencil = view.outline.getMask().getDepthAttachment(depth.reversedDepth ? 0.0F : 1.0F), .label = "haylen-outline3d-mask", .views = getViews(view)});
     ++stats.passes;
 
     const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
     gpu.applyViewport(pixels);
     gpu.applyScissor(pixels);
-    ViewBlock block = view.block;
-    block.viewProjection = (view.steadyProjection * view.viewMatrix).values;
+    const MaskView mask = makeMaskView(view, false);
     Applied applied;
     for (std::size_t index = 0; index < view.outlineDraws.size(); ++index) {
-        drawMaskSurface(view, block, view.outlineDraws[index], view.outlineStyles[index], view.outline.getMask().getSamples(), applied);
+        drawMaskSurface(view, mask, view.outlineDraws[index], view.outlineStyles[index], view.outline.getMask().getSamples(), applied);
     }
 
     composer.endPass();
@@ -5172,8 +5183,26 @@ void Renderer3D::State::drawOutlines(View& view) {
     ++stats.drawCalls;
 }
 
+// The masks draw through the projections of the frame with the jitter of the antialiasing of the view or without it, for both eyes of a pair that draws in one pass of two views.
+Renderer3D::State::MaskView Renderer3D::State::makeMaskView(const View& view, bool jittered) const {
+    MaskView mask{.block = view.block, .eyes = {}, .stereo = false};
+    const math::Mat4& projection = jittered ? view.projection : view.steadyProjection;
+    mask.block.viewProjection = (projection * view.viewMatrix).values;
+    if (view.eyeLayer != 0) {
+        return mask;
+    }
+
+    const View& second = views[*view.partner];
+    const math::Mat4& secondProjection = jittered ? second.projection : second.steadyProjection;
+    mask.eyes = view.stereoBlock;
+    mask.eyes.viewProjection[0] = mask.block.viewProjection;
+    mask.eyes.viewProjection[1] = (secondProjection * second.viewMatrix).values;
+    mask.stereo = true;
+    return mask;
+}
+
 // A surface of the overlay queue draws over everything in its view, so it stays in sight in a mask wherever it lies.
-void Renderer3D::State::drawMaskSurface(const View& view, const ViewBlock& block, const Draw& draw, float style, int samples, Applied& applied) {
+void Renderer3D::State::drawMaskSurface(const View& view, const MaskView& mask, const Draw& draw, float style, int samples, Applied& applied) {
     gpu::Device& gpu = device.getGpu();
     const RenderWorld3D::Instances instances = view.world->getInstances();
     const Mesh3D& mesh = instances.meshes[draw.place];
@@ -5184,7 +5213,7 @@ void Renderer3D::State::drawMaskSurface(const View& view, const ViewBlock& block
         return;
     }
 
-    const std::uint64_t bits = getSurfaceBits(mesh, material, getPipelineBits(mesh, material, false, false)) | (view.logarithmicDepth ? kLogDepthBit : 0U);
+    const std::uint64_t bits = getSurfaceBits(mesh, material, getPipelineBits(mesh, material, false, false)) | getViewBits(view);
     const gpu::Device::Pipeline pipeline = getOutlinePipeline(getSurfaceShader(material), bits, mesh, samples);
     if (pipeline != applied.pipeline) {
         if (waitsForPipeline(pipeline)) {
@@ -5192,7 +5221,7 @@ void Renderer3D::State::drawMaskSurface(const View& view, const ViewBlock& block
         }
 
         gpu.applyPipeline(pipeline);
-        gpu.applyUniforms(kViewBlock, std::as_bytes(std::span(&block, 1)));
+        gpu.applyUniforms(kViewBlock, mask.getBytes());
         applied = {.pipeline = pipeline};
         ++stats.pipelineChanges;
     }
@@ -5219,7 +5248,7 @@ void Renderer3D::State::drawMaskSurface(const View& view, const ViewBlock& block
 
     if (applied.material != &material || applied.version != material.getVersion() || applied.outline != style) {
         const float tolerance = material.getOptions().overlay ? 1.0F : Outline3D::kDepthTolerance;
-        applyMaterial(pipeline, material, getAlphaDraw(material.getOptions(), 1), view.alphaNoise, view, block.viewProjection, {style, tolerance, 0.0F, 0.0F});
+        applyMaterial(pipeline, material, getAlphaDraw(material.getOptions(), 1), view.alphaNoise, view, mask.block.viewProjection, {style, tolerance, 0.0F, 0.0F});
         applied.material = &material;
         applied.version = material.getVersion();
         applied.outline = style;
@@ -5237,7 +5266,7 @@ gpu::Device::Pipeline Renderer3D::State::getOutlinePipeline(const graphics::Shad
     }
 
     const std::string name = getVariant(shader, bits & ~kLayoutBits, Pass::Outline);
-    const graphics::Shader::Program& program = shader.getProgram(device, name);
+    const graphics::Shader::Program& program = shader.getProgram(device, name, (bits & kStereoBit) != 0 ? gpu::Device::kMultiviewViews : 1);
     const VertexInputs inputs = getVertexInputs(shader, name, mesh);
     const gpu::Device::ColorTarget color{.format = SurfaceMask3D::kFormat};
     const bool doubleSided = ((bits >> 8U) & 1U) != 0;
@@ -5306,12 +5335,12 @@ void Renderer3D::State::collectPostMasks(View& view) {
     }
 }
 
-// Each mask takes the samples of the view where the device draws them in the format of masks, so its edges keep the antialiasing of the view. The masks that the frame does not use let go of their images.
+// Each mask takes the samples of the view where the device draws them in the format of masks, so its edges keep the antialiasing of the view, and a layer for each eye of a pair that draws in one pass of two views. The masks that the frame does not use let go of their images, as do those of the second eye of such a pair, whose first eye draws the masks of both.
 void Renderer3D::State::preparePostMasks(View& view) {
     const int samples = drawsSamples(view.samples, SurfaceMask3D::kFormat) ? view.samples : 1;
     for (std::size_t index = 0; index < view.postMasks.size(); ++index) {
-        if (index < view.postMaskCount) {
-            view.postMasks[index].mask.prepare(device, view.width, view.height, samples, depthFormat);
+        if (index < view.postMaskCount && view.eyeLayer != 1) {
+            view.postMasks[index].mask.prepare(device, view.width, view.height, samples, getViews(view), depthFormat);
         } else {
             view.postMasks[index].mask.release();
         }
@@ -5325,24 +5354,22 @@ void Renderer3D::State::drawPostMasks(View& view) {
     for (std::size_t index = 0; index < view.postMaskCount; ++index) {
         const PostMaskPass& pass = view.postMasks[index];
         const gpu::Device::ColorAttachment color = pass.mask.getColorAttachment();
-        composer.beginPass({.colors = std::span(&color, 1), .depthStencil = pass.mask.getDepthAttachment(depth.reversedDepth ? 0.0F : 1.0F), .label = "haylen-post3d-mask"});
+        composer.beginPass({.colors = std::span(&color, 1), .depthStencil = pass.mask.getDepthAttachment(depth.reversedDepth ? 0.0F : 1.0F), .label = "haylen-post3d-mask", .views = getViews(view)});
         ++stats.passes;
         gpu.applyViewport(pixels);
         gpu.applyScissor(pixels);
 
-        ViewBlock block = view.block;
-        const math::Mat4& projection = pass.jittered ? view.projection : view.steadyProjection;
-        block.viewProjection = (projection * view.viewMatrix).values;
+        const MaskView mask = makeMaskView(view, pass.jittered);
         Applied applied;
         for (const Draw& draw : pass.draws) {
-            drawMaskSurface(view, block, draw, 0.0F, pass.mask.getSamples(), applied);
+            drawMaskSurface(view, mask, draw, 0.0F, pass.mask.getSamples(), applied);
         }
 
         composer.endPass();
     }
 }
 
-// The mix writes into the image of the stage, of the light or of the added light, that neither the light before the effect nor its result holds.
+// The mix writes into the image of the stage, of the light or of the added light, that neither the light before the effect nor its result holds, for both eyes at once in a pass of two views.
 gpu::Device::Image Renderer3D::State::mixPostMask(const View& view, std::size_t index, const std::array<graphics::GpuObject<gpu::Device::Image>, 3>& images, gpu::Device::Image before, gpu::Device::Image after) {
     if (!maskShader) {
         maskShader = shaders.get("mask3d");
@@ -5366,9 +5393,10 @@ gpu::Device::Image Renderer3D::State::mixPostMask(const View& view, std::size_t 
     bindings.samplers[1] = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
     bindings.textures[2] = pass.mask.getImage();
     bindings.samplers[2] = device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
-    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *maskShader, 0, "mask3d", format, gpu::Device::ColorMask::All);
+    const int layers = getViews(view);
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *maskShader, 0, "mask3d", {}, format, gpu::Device::ColorMask::All, layers);
     const gpu::Device::ColorAttachment color{.image = target, .load = gpu::Device::Load::DontCare};
-    ScreenPass3D::draw(device, composer, color, width, height, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-post3d-mix-pass");
+    ScreenPass3D::draw(device, composer, color, width, height, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-post3d-mix-pass", layers);
     return target;
 }
 
@@ -5851,6 +5879,7 @@ void Renderer3D::State::mergeEyes() {
         View& left = views[first];
         left.eyeLayer = 0;
         views[second].eyeLayer = 1;
+        left.outline.addBounds(views[second].outline);
         const auto globals = static_cast<std::size_t>(left.lights.counts[0]);
         const std::size_t taken = left.lightCandidates.size() - left.lightsCut;
         buildClusters(left, globals, taken);
@@ -5880,12 +5909,11 @@ bool Renderer3D::State::canMergeEyes(const View& first, const View& second) {
     return true;
 }
 
-// A view fits a pass of two views when it takes no logarithmic depth and no background with a depth, which each eye measures on its own, its surfaces draw in one pass, without weighted transparency, transmission or the light that blended surfaces add, and only its antialiasing, the effects of its screen, the volumes and planar shadows of its lights, its soft surfaces and its effects of the lens read its G-buffer, not outlines, masks, anchors or the depth of its debug drawing. Its G-buffer, the effects of its screen, the volumes and planar shadows of its lights, its soft surfaces, antialiasing, effects of the lens and the display, automatic exposure and resolution scale then run on both eyes at once.
+// A view fits a pass of two views when it takes no logarithmic depth and no background with a depth, which each eye measures on its own, and its surfaces draw in one pass, without weighted transparency, transmission or the light that blended surfaces add. Its G-buffer and everything that reads it, the effects of its screen, the volumes and planar shadows of its lights, its soft surfaces, its outlines, the masks of its effects and the depth that its debug drawing tests, and its antialiasing, effects of the lens and the display, automatic exposure and resolution scale then run on both eyes at once or read the layer of each eye.
 bool Renderer3D::State::fitsStereoPass(const View& view) noexcept {
     const bool plain = !view.logarithmicDepth && !view.camera.background.depth.isValid();
     const bool onePass = view.weightedDraws == 0 && view.transmissiveDraws == 0 && !view.keepsAdded;
-    const bool readsApart = view.anchorCamera != nullptr || !view.outlineDraws.empty() || view.debugTests || view.postMaskCount > 0;
-    return plain && onePass && !readsApart;
+    return plain && onePass;
 }
 
 // A shader draws the surfaces of a pass of two views when its variants take `stereo` and none of them writes the depth of the points that its hook moves, which follows the matrix of one eye. The answer stays with the contents of the shader, so a frame that draws what the frame before drew asks no shader again.
@@ -8601,7 +8629,7 @@ void Renderer3D::composite(graphics::FrameComposer&, std::size_t entry, const gr
     }
 }
 
-// The outlines of the view draw over its image in its destination.
+// The outlines of the view draw over its image in its destination, and each eye of a pair that draws in one pass of two views draws its layer of the outlines that the first eye drew.
 void Renderer3D::State::drawOutlineEdge(const View& view, const graphics::FramePass& pass, const math::Rect2D& clip) {
     const bool encodes = view.camera.outputColorSpace != graphics::Texture::ColorSpace::Linear;
     const Outline3D::Edge edge{
@@ -8614,18 +8642,21 @@ void Renderer3D::State::drawOutlineEdge(const View& view, const graphics::FrameP
         .toOutput = getOutputSpace(view.camera.outputColorSpace).toOutput,
         .encodes = encodes,
         .channels = view.channels,
+        .layer = view.eyeLayer,
     };
-    if (view.outline.drawEdge(device, *outlineShader, edge)) {
+    const View& drawn = view.eyeLayer == 1 ? views[*view.partner] : view;
+    if (drawn.outline.drawEdge(device, *outlineShader, edge)) {
         ++stats.drawCalls;
     }
 }
 
-// The lines of the debug drawing of the view draw over its image and its outlines in its destination, through its camera without jitter, so they hold still while its antialiasing moves the view.
+// The lines of the debug drawing of the view draw over its image and its outlines in its destination, through its camera without jitter, so they hold still while its antialiasing moves the view, and each eye of a pair that draws in one pass of two views tests its layer of the depth that the first eye drew.
 void Renderer3D::State::drawDebugLines(const View& view, const graphics::FramePass& pass, const math::Rect2D& clip) {
     if (!debugShader) {
         debugShader = shaders.get("debug3d");
     }
 
+    const View& drawn = view.eyeLayer == 1 ? views[*view.partner] : view;
     const DebugLines3D::Edge edge{
         .pass = pass,
         .area = view.area,
@@ -8633,13 +8664,14 @@ void Renderer3D::State::drawDebugLines(const View& view, const graphics::FramePa
         .viewMatrix = view.viewMatrix,
         .projection = view.steadyProjection,
         .pixelsPerPoint = pixelsPerPoint,
-        .depth = view.debugTests ? view.surfaceDepths[view.depthIndex].get() : gpu::Device::Image{},
+        .depth = view.debugTests ? drawn.surfaceDepths[drawn.depthIndex].get() : gpu::Device::Image{},
         .reconstruction = makeReconstruction(view),
         .lines = static_cast<float>(view.lines),
         .parity = static_cast<float>(view.parity),
         .toOutput = getOutputSpace(view.camera.outputColorSpace).toOutput,
         .encodes = view.camera.outputColorSpace != graphics::Texture::ColorSpace::Linear,
         .channels = view.channels,
+        .layer = view.eyeLayer,
     };
     debugLines.draw(device, *debugShader, edge, view.debugFirst, view.debug->getLines().size());
     ++stats.drawCalls;

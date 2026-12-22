@@ -1,5 +1,6 @@
-// The lines of the debug drawings of a 3D view, which `debug3d` draws over the destination of the view after its image, one instance for each line. The vertex stage places a quad around the line in pixels of the destination, its thickness and one pixel of fade on each side, after it moves an end behind the camera along the line to the front of the camera. The fragment stage fades the edge over its last pixel and hides a line whose depth test is on where the depth of the G-buffer of the view holds a surface in front of it, in the variant compiled with `HAYLEN_TESTED`, which a view takes when the device samples its depth.
+// The lines of the debug drawings of a 3D view, which `debug3d` draws over the destination of the view after its image, one instance for each line. The vertex stage places a quad around the line in pixels of the destination, its thickness and one pixel of fade on each side, after it moves an end behind the camera along the line to the front of the camera. The fragment stage fades the edge over its last pixel and hides a line whose depth test is on where the depth of the G-buffer of the view holds a surface in front of it, in the variant compiled with `HAYLEN_TESTED`, which a view takes when the device samples its depth, and with `HAYLEN_LAYER` also for a depth of two eyes, of which it reads the layer of the eye that the third number of the settings names.
 @feature tested HAYLEN_TESTED
+@feature layer HAYLEN_LAYER
 @include haylen/view3d.glsl
 @include haylen/tone3d.glsl
 
@@ -77,7 +78,7 @@ void main() {
 @end
 
 @fs debug3d_fs
-// The settings: the share of its distance by which a surface may lie in front of a line without hiding it, and 1 in the second number where the destination keeps its colors encoded in sRGB. The area is the rectangle that the view covers in pixels of the destination and the lines are the lines of the display that the view covers with their parity. The numbers of the view turn a depth into a distance, and the rows of the output turn a linear color of sRGB into the color space of the output.
+// The settings: the share of its distance by which a surface may lie in front of a line without hiding it, 1 in the second number where the destination keeps its colors encoded in sRGB, and the layer of the eye whose depth the variant `layer` reads in the third. The area is the rectangle that the view covers in pixels of the destination and the lines are the lines of the display that the view covers with their parity. The numbers of the view turn a depth into a distance, and the rows of the output turn a linear color of sRGB into the color space of the output.
 layout(binding=0) uniform debug3d_fs_params {
     vec4 settings;
     vec4 area;
@@ -91,7 +92,13 @@ layout(binding=0) uniform debug3d_fs_params {
 #ifdef HAYLEN_TESTED
 @sample_type depth_image depth
 @sampler_type depth_sampler nonfiltering
+#ifdef HAYLEN_LAYER
+layout(binding=0) uniform texture2DArray depth_image;
+#define debug3d_surface_depth(texel) texelFetch(sampler2DArray(depth_image, depth_sampler), ivec3(texel, int(settings.z)), 0).r
+#else
 layout(binding=0) uniform texture2D depth_image;
+#define debug3d_surface_depth(texel) texelFetch(sampler2D(depth_image, depth_sampler), texel, 0).r
+#endif
 layout(binding=0) uniform sampler depth_sampler;
 #endif
 
@@ -116,7 +123,7 @@ void main() {
     if (debug3d_shape.y > 0.5) {
         ivec2 size = ivec2(view_size.xy);
         ivec2 at = clamp(ivec2(debug3d_uv * view_size.xy), ivec2(0), size - 1);
-        float depth = texelFetch(sampler2D(depth_image, depth_sampler), at, 0).r;
+        float depth = debug3d_surface_depth(at);
         float surface = haylen_view_distance(depth, view_size, view_offsets, view_depth);
         float line = debug3d_depth.x / debug3d_depth.y;
         if (surface < line * (1.0 - settings.x)) {
@@ -136,4 +143,4 @@ void main() {
 @end
 
 @program debug3d debug3d_vs debug3d_fs
-@variants debug3d [tested]
+@variants debug3d [tested|tested layer]
