@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 214 of the contract.
+The engine follows version 215 of the contract.
 
 ## The context ai
 
@@ -11043,6 +11043,63 @@ Where a presentation lays out its screen and how it looks.
 | `background` | `bool` | Whether the surface takes the background color of the theme instead of its panel color. |
 | `drag` | `enum<Drag>` | How the person drags the surface toward where it closes. |
 
+### `haylen.ui.MessageStyle`
+
+An interface. How the messages of a style behave, which `haylen.ui.MessageStyles` keeps by name, such as a bubble of a chat. The theme paints every style. The service reads the traits of the style once as it adds it, and a message keeps them from the moment it is shown. The C++ layer calls it through `ui::MessageStyleClient` and implements it through `ui::MessageStyleProvider`.
+
+In Lua: the module `haylen.ui` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `describe()` | `struct<Traits>` | `frame` | `failed` | Returns the traits of the style. |
+
+#### The enum `MessageStyle.Position` of ui
+
+Where the messages of the style stack when they name no position, the middle, the start or the end of the top or bottom edge of the safe area.
+
+| Value | Description |
+| --- | --- |
+| `top` | The middle of the top edge. |
+| `topStart` | The start of the top edge. |
+| `topEnd` | The end of the top edge. |
+| `bottom` | The middle of the bottom edge. |
+| `bottomStart` | The start of the bottom edge. |
+| `bottomEnd` | The end of the bottom edge. |
+
+#### The enum `MessageStyle.Corners` of ui
+
+The corners that round the messages of the style.
+
+| Value | Description |
+| --- | --- |
+| `pill` | A pill of the theme metric `toastRadius`, as toasts take. |
+| `control` | The corners of the controls of the theme, as snackbars take. |
+| `panel` | The corners of the panels of the theme, as banners take. |
+
+#### The enum `MessageStyle.Travel` of ui
+
+How far a message of the style travels as it comes in.
+
+| Value | Description |
+| --- | --- |
+| `margin` | The margin of its stack, as toasts do. |
+| `height` | Its whole height past the edge, as a banner drops in under the status bar. |
+
+#### The struct `MessageStyle.Traits` of ui
+
+How the messages of the style behave.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `position` | `enum<Position>` | Where its messages stack when they name no position. |
+| `duration` | `f32` | How long a message without an action stays in seconds, where 0 keeps it until something lets it go. |
+| `actionDuration` | `f32` | How long a message with an action stays in seconds, where 0 keeps it until something lets it go. |
+| `limit` | `u32` | How many messages of the style a list shows at once, or 0 for the theme metric `toastLimit`. |
+| `replaces` | `bool` | Whether a message that waits replaces the one of the style and position that shows with a lower priority. |
+| `fill` | `bool` | Whether its messages fill the width of their stack instead of fitting their text. |
+| `corners` | `enum<Corners>` | The corners that round its messages. |
+| `travel` | `enum<Travel>` | How far its messages travel as they come in. |
+
 ### `haylen.ui.Layer`
 
 An interface. A layer of a plugin in the layer stack of the UI, which draws above or below the GUIs of the app by its order and hears the input that the layers above it leave, such as the GUI of a tool that a plugin draws itself. The first layer that takes an event ends its way down, and a layer that takes a press keeps every later event of that pointer, key or action until it is released. The C++ layer calls it through `ui::LayerClient` and implements it through `ui::LayerProvider`.
@@ -11423,7 +11480,7 @@ In Lua: the module `haylen.ui` reaches it.
 | --- | --- | --- | --- | --- |
 | `canGoBack()` | `bool` | `frame` | `failed` | Tells whether a back of the system would act inside the app, such as popping a stack or dismissing a presentation, instead of leaving it. |
 | `goBack()` | `bool` | `frame` | `failed` | Goes back through the layers from the top, as the back of the system does. A failure of the `back` hook of a screen fails the call. |
-| `showMessage(properties: variant)` | Nothing | `frame` | `invalid` | Shows a toast, a snackbar or a banner above every GUI, from a map of the properties of the message, such as `text` and `style`. |
+| `showMessage(properties: variant)` | Nothing | `frame` | `invalid` | Shows a message above every GUI, from a map of the properties of the message, such as `text` and `style`, which names a built-in style or one that `haylen.ui.MessageStyles` holds. |
 | `createStack(options: struct<Stack>)` | `handle<Stack>` | `frame` | `invalid`, `notFound`, `stale`, `unsupported` | Creates a stack that shows the screen on its top in the area of a node of a GUI and moves the screens of each change there while the GUI around it stays. |
 | `push(stack: handle<Stack>, screen: object<Screen>, transition: struct<Transition>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Puts a screen on top of a stack. |
 | `pop(stack: handle<Stack>, transition: struct<Transition>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Takes the screen on top of a stack away, unless it is the root. |
@@ -11591,6 +11648,17 @@ In Lua: the module `haylen.ui` reaches it.
 | --- | --- | --- | --- | --- |
 | `add(name: string, style: object<PresentationStyle>, owner: owner)` | `handle<PresentationStyle>` | `frame` | `invalid`, `unsupported`, `stale`, `failed` | Adds a style under a name and an owner whose end removes it. The service reads the traits of the style as it adds it. |
 | `remove(style: handle<PresentationStyle>)` | Nothing | `frame` | `stale` | Removes a style, so its name answers with the style added before it. |
+
+### `haylen.ui.MessageStyles`
+
+A registry service. The styles that messages name, the built-in `toast`, `snackbar` and `banner` and those that the app and its plugins add. The style added last for a name answers, so a plugin covers a built-in style, and the one before it answers again once it leaves. A message keeps the traits of its style from the moment it is shown, so a style that leaves changes no message that shows. The C++ layer calls it through `ui::MessageStylesClient` and implements it through `ui::MessageStylesProvider`.
+
+In Lua: the module `haylen.ui` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(name: string, style: object<MessageStyle>, owner: owner)` | `handle<MessageStyle>` | `frame` | `invalid`, `unsupported`, `stale`, `failed` | Adds a style under a name and an owner whose end removes it. The service reads the traits of the style as it adds it. |
+| `remove(style: handle<MessageStyle>)` | Nothing | `frame` | `stale` | Removes a style, so its name answers with the style added before it. |
 
 ### `haylen.ui.ComponentKinds`
 

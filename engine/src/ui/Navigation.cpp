@@ -150,7 +150,7 @@ std::shared_ptr<Presentation> Navigation::presentAlert(Alert alert) {
 
 // The message comes on screen as the UI draws, so it asks an app that redraws on change for the next frame.
 std::shared_ptr<Message> Navigation::showMessage(const core::Json& properties) {
-    auto created = std::make_shared<Message>(properties);
+    auto created = std::make_shared<Message>(properties, messageStyles);
     messages.push_back(created);
     engine.requestRedraw();
     return created;
@@ -662,15 +662,15 @@ void Navigation::updateMessages() {
     walkedMessages.clear();
 }
 
-// The one that shows leaves first, and the one that replaces it comes on screen once the stack has room for it.
+// A message of a style that replaces makes the one of its style and position that shows with a lower priority leave first, and comes on screen once the stack has room for it.
 void Navigation::replaceMessages() {
     for (const std::shared_ptr<Message>& waiting : messages) {
-        if (waiting->phase != Message::Phase::Waiting || waiting->style == Message::Style::Toast) {
+        if (waiting->phase != Message::Phase::Waiting || !waiting->content->style.replaces) {
             continue;
         }
 
         for (const std::shared_ptr<Message>& shown : messages) {
-            const bool rival = shown->phase == Message::Phase::Shown && shown->style == waiting->style && shown->content->position == waiting->content->position;
+            const bool rival = shown->phase == Message::Phase::Shown && shown->styleKey == waiting->styleKey && shown->content->position == waiting->content->position;
             if (rival && shown->priority < waiting->priority) {
                 shown->leave(Message::Reason::Replaced);
             }

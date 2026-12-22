@@ -5477,6 +5477,7 @@ Shows a toast, a snackbar or a banner over everything the app shows, above every
 | `'toast'` | A pill at the bottom middle of the safe area, or of the area of [`ui.setMessageArea`](#uisetmessageareaarea), that fits its text, for a short confirmation, such as a saved file. A stack shows the theme `toastLimit` toasts at once, and a toast lasts 3 seconds. |
 | `'snackbar'` | A bar across the bottom, as wide as the theme `toastWidth` within the safe area, with the corner radius of controls, for an action that the person may take back, such as an undo after a deletion. A stack shows one snackbar at a time, and a snackbar lasts 4 seconds, or 6 with an action. |
 | `'banner'` | A card that drops in under the status bar at the top of the safe area, as wide as the theme `toastWidth`, with the corner radius of panels and a picture at its start, for news that the person may open, such as a chat message. A stack shows one banner at a time, and a banner lasts 5 seconds. |
+| A name of [`ui.addMessageStyle`](#uiaddmessagestylename-style-options) | A style that the app or a plugin added, which places, times and rounds its messages its own way. |
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -5492,7 +5493,7 @@ Shows a toast, a snackbar or a banner over everything the app shows, above every
 | `closable` | boolean | `false` | Shows a close button at the end of the message. |
 | `duration` | number from 0 to 3600 | the duration of the style | The seconds on screen, from when the message comes on screen. The value `0` keeps the message until something lets it go. |
 | `priority` | string | `'normal'` | `'low'`, `'normal'` or `'high'`. Among the messages that wait, a higher priority goes first, and a high priority interrupts what a screen reader says. |
-| `position` | string | `'bottom'`, or `'top'` for a banner | Where the stack sits. The values `'top'` and `'bottom'` are the middle of the edge. The values `'topStart'`, `'topEnd'`, `'bottomStart'` and `'bottomEnd'` are its sides, where start is the left of a left-to-right UI. |
+| `position` | string | the position of the style, `'bottom'`, or `'top'` for a banner | Where the stack sits. The values `'top'` and `'bottom'` are the middle of the edge. The values `'topStart'`, `'topEnd'`, `'bottomStart'` and `'bottomEnd'` are its sides, where start is the left of a left-to-right UI. |
 | `arrangement` | string | `'list'` | How the messages of the stack line up: `'list'` or `'deck'`. |
 | `expandable` | boolean | `true` | Opens a deck into a list while the pointer or a finger is on it. Without it, the deck keeps its depth. |
 | `owner` | table or userdata | the default owner | Lets the message go at once when it ends. |
@@ -5503,23 +5504,23 @@ Shows a toast, a snackbar or a banner over everything the app shows, above every
 
 The messages of every position form one stack, so they never cover each other:
 
-- In a `'list'`, the messages line up in the order they came on screen. A stack shows the theme `toastLimit` toasts and one snackbar and one banner at once, and the next ones of a style wait their turn without taking room. Among those that wait, a higher priority goes first, and the same priority keeps the order they asked to show in. Their time starts once they show.
-- A snackbar or a banner that waits with a higher priority than the one of its style and position that shows replaces it. The one that shows leaves with the reason `'replaced'`, and the new one comes on screen once it left.
+- In a `'list'`, the messages line up in the order they came on screen. A stack shows the theme `toastLimit` toasts and one snackbar and one banner at once, or the `limit` of a style that the app added, and the next ones of a style wait their turn without taking room. Among those that wait, a higher priority goes first, and the same priority keeps the order they asked to show in. Their time starts once they show.
+- A snackbar, a banner or a message of a style that `replaces` that waits with a higher priority than the one of its style and position that shows replaces it. The one that shows leaves with the reason `'replaced'`, and the new one comes on screen once it left.
 - In a `'deck'`, the newest message is in front at the edge. The older ones peek out behind it, smaller, each the theme `toastPeek` past the message in front of it.
 - An `expandable` deck opens into a list while the pointer or a finger is on it. It stays open while the pointer is anywhere in the area its messages take.
 - A deck that is not expandable keeps its depth. Its messages behind the front leave every press to the front one. Each tap or swipe takes the front message away, and the next one comes forward.
 - The time of the messages of a stack stops while the pointer or a finger is on it.
 - When an edge of the safe area is too narrow for its start, middle and end stacks side by side, they form one stack. Every message keeps its side in it.
 
-A toast of a list is as wide as what it shows. It grows up to the theme `toastWidth` times the [text scale](#uisettextscalescale), within the safe area. A snackbar, a banner and the messages of a deck all take that width, so they line up.
+A toast of a list is as wide as what it shows. It grows up to the theme `toastWidth` times the [text scale](#uisettextscalescale), within the safe area. A snackbar, a banner, a message of a style that fills and the messages of a deck all take that width, so they line up.
 
-A message slides in from the edge of its stack and fades in, a snackbar and a banner by their whole height, so a banner drops in under the status bar. It settles into its place as the messages around it come and go, and fades out while its place shrinks. While the system asks for reduced motion, it only fades. Its action and its close button never take the focus, so a new message never pulls the focus from the game or the screen.
+A message slides in from the edge of its stack and fades in, a snackbar, a banner and a message of a style whose `travel` is `'height'` by their whole height, so a banner drops in under the status bar. It settles into its place as the messages around it come and go, and fades out while its place shrinks. While the system asks for reduced motion, it only fades. Its action and its close button never take the focus, so a new message never pulls the focus from the game or the screen.
 
 The person lets a message go in several ways. A tap on the message lets it go with the reason `'tapped'`. The action lets it go with `'action'`, and the close button with `'closed'`. A press that drags the message sideways past a third of its width swipes it away with `'swiped'`, while a shorter drag springs back. A message whose time ends leaves with `'timeout'`.
 
 Screen readers hear every message that comes on screen, its title, its text and its action, and the tree they read holds it as an alert, followed by its action and its close button as buttons that they press, though neither takes the focus.
 
-An unknown option raises `Unknown option "<key>".`. A wrong value raises the error of its option, such as `The property "style" of a "message" must be "toast", "snackbar" or "banner".`, and a message without a title or a text raises `A message needs a "title" or a "text".`.
+An unknown option raises `Unknown option "<key>".`. A wrong value raises the error of its option, such as `The property "priority" of a "message" must be "low", "normal" or "high".`, a style that no one added raises `No message style is named "<name>". Use "toast", "snackbar", "banner" or a style that the app or a plugin added.`, and a message without a title or a text raises `A message needs a "title" or a "text".`.
 
 ```lua
 local ui = require('haylen.ui')
@@ -5536,6 +5537,32 @@ end}
 ui.showMessage{style = 'banner', title = 'Ana', text = 'See you at six?', icon = 'images/ana.png', onTap = function()
     openChat('ana')
 end}
+```
+
+#### ui.addMessageStyle(name, style, options)
+
+Adds a style of messages under `name`, which the `style` of [`ui.showMessage`](#uishowmessageoptions) then names, and returns the `Connection` that removes it. The theme paints every style with its `toast` surface and the tone of each message, and the style says where its messages stack, how long they stay, how many show at once and how they round and come in. The style added last for a name answers, so a style named `'toast'` covers the built-in toast, and the one before it answers again once it leaves. A message keeps what its style said as it was shown, so a style that leaves changes no message that shows, while a new message can no longer name it. The option `owner` ends the style with its owner. A field that `style` leaves out takes the value of a toast.
+
+| Field of `style` | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `position` | string | `'bottom'` | Where its messages stack when they name no `position`, one of the positions of `ui.showMessage`. |
+| `duration` | number | `3` | The seconds that a message without an action stays. The value `0` keeps it until something lets it go. |
+| `actionDuration` | number | `3` | The seconds that a message with an action stays, which the person needs time to reach. The value `0` keeps it until something lets it go. |
+| `limit` | integer | `0` | How many messages of the style a list shows at once. The value `0` takes the theme `toastLimit`. |
+| `replaces` | boolean | `false` | Whether a message that waits with a higher priority replaces the one of the style and position that shows. |
+| `fill` | boolean | `false` | Whether its messages take the width of a snackbar instead of fitting their text. |
+| `corners` | string | `'pill'` | The corners that round its messages: `'pill'` for the theme `toastRadius`, `'control'` for the corners of controls or `'panel'` for those of panels. |
+| `travel` | string | `'margin'` | How far its messages travel as they come in: `'margin'`, the margin of the stack, or `'height'`, their whole height past the edge. |
+
+A duration below `0` raises `The message style "<name>" needs durations of zero seconds or more.`, and a table with another key raises `Unknown option "<key>".`.
+
+```lua
+local ui = require('haylen.ui')
+
+-- The replies of a chat drop in at the top end, one at a time, and stay until the person lets them go.
+ui.addMessageStyle('chat.reply', {position = 'topEnd', duration = 0, actionDuration = 0, limit = 1, replaces = true, fill = true, corners = 'panel', travel = 'height'}, {owner = scene})
+
+ui.showMessage{style = 'chat.reply', title = 'Ana', text = 'See you at six?', action = 'Reply', icon = 'images/ana.png'}
 ```
 
 #### ui.messages()
@@ -6349,7 +6376,7 @@ syncing:dismiss()
 
 | Property | Type | Meaning |
 | --- | --- | --- |
-| `style` | string | `'toast'`, `'snackbar'` or `'banner'`. Read only. |
+| `style` | string | The name of its style, such as `'toast'`, `'snackbar'`, `'banner'` or a style of [`ui.addMessageStyle`](#uiaddmessagestylename-style-options). Read only. |
 | `shown` | boolean | Whether the message came on screen, which stays `true` once it left. Read only. |
 | `dismissed` | boolean | Whether the message leaves or left. Read only. |
 | `result` | promise | A promise that resolves with the reason once the message left, for `await` in a coroutine. It rejects with the code `cancelled` when the message left because its `owner` ended. The same promise every time. Read only. |
@@ -6362,7 +6389,7 @@ syncing:dismiss()
 | `'swiped'` | The person swiped it away. |
 | `'action'` | The person pressed its action. |
 | `'dismissed'` | The app dismissed it. |
-| `'replaced'` | A snackbar or a banner of a higher priority took its place. |
+| `'replaced'` | A message of its style and position with a higher priority took its place. |
 | `'owner'` | Its owner ended, which rejects `result` with the code `cancelled` and tells no handler of that owner. |
 
 ```lua
@@ -7340,6 +7367,8 @@ tween.to(menu:transform('play'), 0.4, {scale = math2d.vec2(1.1, 1.1)}, {repeatCo
 | `The function "adapt" of a presentation style returns the name of another style or nil.` | Raised by the layout of a presentation of a style of `ui.addPresentationStyle`, as its section explains. |
 | `The presentation style "<name>" becomes the style "<other>" on this screen, which no one added.` | Raised by the layout of a presentation of a style of `ui.addPresentationStyle`, as its section explains. |
 | `An alert lists its actions in "actions", each a table with an "id", a "text" and a "role".` | Raised by `ui.presentAlert`, as its section explains. |
+| `No message style is named "<name>". Use "toast", "snackbar", "banner" or a style that the app or a plugin added.` | Raised by `ui.showMessage`, as its section explains. |
+| `The message style "<name>" needs durations of zero seconds or more.` | Raised by `ui.addMessageStyle`, as its section explains. |
 | `The item <n> of "actions" of "<function>" is invalid: table expected, got <type>.` | Raised by `ui.presentAlert`, as its section explains. |
 | `The option "anchor" of "<function>" is invalid: table expected, got <type>.` | Raised by `ui.presentAlert`, as its section explains. |
 | `An alert needs at least one action.` | Raised by `ui.presentAlert`, as its section explains. |

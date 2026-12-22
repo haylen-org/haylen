@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `8b0c0cf7fa1e0e20c220da180c104607b2ac6b330a25a9765ca1ca694eb0a24b`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `b1e3bbdc86475b679830696bb0fb70d6078decdbc4c5f679a758b830818997a6`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -111,6 +111,31 @@ typedef struct HaylenUiPresentationStyleLayout {
 
 // The id of the type of `HaylenUiPresentationStyleLayout`, the hash of `haylen.ui.PresentationStyle.Layout`.
 static const uint64_t HAYLEN_UI_PRESENTATION_STYLE_LAYOUT_TYPE = 0xC04533701D293139ULL;
+
+// Where the messages of the style stack when they name no position, the middle, the start or the end of the top or bottom edge of the safe area.
+enum HaylenUiMessageStylePosition { HAYLEN_UI_MESSAGE_STYLE_POSITION_TOP = 0, HAYLEN_UI_MESSAGE_STYLE_POSITION_TOP_START = 1, HAYLEN_UI_MESSAGE_STYLE_POSITION_TOP_END = 2, HAYLEN_UI_MESSAGE_STYLE_POSITION_BOTTOM = 3, HAYLEN_UI_MESSAGE_STYLE_POSITION_BOTTOM_START = 4, HAYLEN_UI_MESSAGE_STYLE_POSITION_BOTTOM_END = 5 };
+
+// The corners that round the messages of the style.
+enum HaylenUiMessageStyleCorners { HAYLEN_UI_MESSAGE_STYLE_CORNERS_PILL = 0, HAYLEN_UI_MESSAGE_STYLE_CORNERS_CONTROL = 1, HAYLEN_UI_MESSAGE_STYLE_CORNERS_PANEL = 2 };
+
+// How far a message of the style travels as it comes in.
+enum HaylenUiMessageStyleTravel { HAYLEN_UI_MESSAGE_STYLE_TRAVEL_MARGIN = 0, HAYLEN_UI_MESSAGE_STYLE_TRAVEL_HEIGHT = 1 };
+
+// How the messages of the style behave.
+typedef struct HaylenUiMessageStyleTraits {
+    HaylenStruct header;
+    uint32_t position;
+    float duration;
+    float actionDuration;
+    uint32_t limit;
+    bool replaces;
+    bool fill;
+    uint32_t corners;
+    uint32_t travel;
+} HaylenUiMessageStyleTraits;
+
+// The id of the type of `HaylenUiMessageStyleTraits`, the hash of `haylen.ui.MessageStyle.Traits`.
+static const uint64_t HAYLEN_UI_MESSAGE_STYLE_TRAITS_TYPE = 0xE88AC31DABDA5775ULL;
 
 // What a pointer did.
 enum HaylenUiLayerPointerPhase { HAYLEN_UI_LAYER_POINTER_PHASE_DOWN = 0, HAYLEN_UI_LAYER_POINTER_PHASE_MOVE = 1, HAYLEN_UI_LAYER_POINTER_PHASE_UP = 2, HAYLEN_UI_LAYER_POINTER_PHASE_CANCEL = 3, HAYLEN_UI_LAYER_POINTER_PHASE_WHEEL = 4, HAYLEN_UI_LAYER_POINTER_PHASE_ENTER = 5, HAYLEN_UI_LAYER_POINTER_PHASE_LEAVE = 6 };
@@ -562,6 +587,12 @@ typedef struct HaylenUiPresentationStyleTable {
     HaylenResult (*layout)(void* self, const HaylenUiPresentationStyleFrame* frame, HaylenUiPresentationStyleLayout* result, HaylenError* error);
 } HaylenUiPresentationStyleTable;
 
+// How the messages of a style behave, which `haylen.ui.MessageStyles` keeps by name, such as a bubble of a chat. The theme paints every style. The service reads the traits of the style once as it adds it, and a message keeps them from the moment it is shown.
+typedef struct HaylenUiMessageStyleTable {
+    // Returns the traits of the style.
+    HaylenResult (*describe)(void* self, HaylenUiMessageStyleTraits* result, HaylenError* error);
+} HaylenUiMessageStyleTable;
+
 // A layer of a plugin in the layer stack of the UI, which draws above or below the GUIs of the app by its order and hears the input that the layers above it leave, such as the GUI of a tool that a plugin draws itself. The first layer that takes an event ends its way down, and a layer that takes a press keeps every later event of that pointer, key or action until it is released.
 typedef struct HaylenUiLayerTable {
     // Returns whether what the layer drew in the last frame covers a point, which is what the person saw.
@@ -659,7 +690,7 @@ typedef struct HaylenUiNavigationTable {
     HaylenResult (*canGoBack)(void* self, bool* result, HaylenError* error);
     // Goes back through the layers from the top, as the back of the system does. A failure of the `back` hook of a screen fails the call.
     HaylenResult (*goBack)(void* self, bool* result, HaylenError* error);
-    // Shows a toast, a snackbar or a banner above every GUI, from a map of the properties of the message, such as `text` and `style`.
+    // Shows a message above every GUI, from a map of the properties of the message, such as `text` and `style`, which names a built-in style or one that `haylen.ui.MessageStyles` holds.
     HaylenResult (*showMessage)(void* self, HaylenVariant properties, HaylenError* error);
     // Creates a stack that shows the screen on its top in the area of a node of a GUI and moves the screens of each change there while the GUI around it stays.
     HaylenResult (*createStack)(void* self, const HaylenUiNavigationStack* options, HaylenHandle* result, HaylenError* error);
@@ -720,6 +751,17 @@ typedef struct HaylenUiPresentationStylesTable {
     // Removes a style, so its name answers with the style added before it.
     HaylenResult (*remove)(void* self, HaylenHandle style, HaylenError* error);
 } HaylenUiPresentationStylesTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenUiMessageStylesTable`.
+static const char HAYLEN_UI_MESSAGE_STYLES_SERVICE[] = "haylen.ui.MessageStyles";
+
+// The styles that messages name, the built-in `toast`, `snackbar` and `banner` and those that the app and its plugins add. The style added last for a name answers, so a plugin covers a built-in style, and the one before it answers again once it leaves. A message keeps the traits of its style from the moment it is shown, so a style that leaves changes no message that shows.
+typedef struct HaylenUiMessageStylesTable {
+    // Adds a style under a name and an owner whose end removes it. The service reads the traits of the style as it adds it.
+    HaylenResult (*add)(void* self, HaylenString name, HaylenObject style, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a style, so its name answers with the style added before it.
+    HaylenResult (*remove)(void* self, HaylenHandle style, HaylenError* error);
+} HaylenUiMessageStylesTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenUiComponentKindsTable`.
 static const char HAYLEN_UI_COMPONENT_KINDS_SERVICE[] = "haylen.ui.ComponentKinds";

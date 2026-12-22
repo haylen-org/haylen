@@ -46,6 +46,9 @@
 #include "haylen/ui/InteractionState.hpp"
 #include "haylen/ui/LayerProvider.hpp"
 #include "haylen/ui/LayersClient.hpp"
+#include "haylen/ui/MessageStyleClient.hpp"
+#include "haylen/ui/MessageStyleProvider.hpp"
+#include "haylen/ui/MessageStylesClient.hpp"
 #include "haylen/ui/NavigationClient.hpp"
 #include "haylen/ui/NavigationEffectClient.hpp"
 #include "haylen/ui/NavigationEffectProvider.hpp"
@@ -258,6 +261,14 @@ class UiServicesTest : public ::testing::Test, public test::UiFixture {
         }
     };
 
+    // A style of messages of a plugin: a card that fills the width at the top and stays until something lets it go.
+    class Bubble final : public MessageStyleProvider {
+      public:
+        [[nodiscard]] MessageStyleClient::Traits describe() override {
+            return {.position = MessageStyleClient::Position::Top, .duration = 0.0F, .actionDuration = 0.0F, .limit = 1, .replaces = false, .fill = true, .corners = MessageStyleClient::Corners::Panel, .travel = MessageStyleClient::Travel::Height};
+        }
+    };
+
     // A layer of a plugin over an area, which takes the pointer there, keeps the phases it heard and paints its area.
     class Cover final : public LayerProvider {
       public:
@@ -436,6 +447,23 @@ TEST_F(UiServicesTest, ShowsAMessageAndGoesBackThroughTheNavigation) {
     navigation.showMessage(toVariant(R"({"text": "Saved."})"));
     EXPECT_EQ(getUi().getNavigation().getMessages().size(), 1U);
     EXPECT_EQ(resultOf([&] { navigation.showMessage(toVariant(R"({"style": "toast"})")); }), HAYLEN_RESULT_INVALID);
+}
+
+// A style that a plugin adds places the messages that name it, which keep it once it leaves, while a new message can no longer name it.
+TEST_F(UiServicesTest, ShowsAMessageInTheStyleOfAPlugin) {
+    Bubble style;
+    const auto styles = getEngine().getClient<MessageStylesClient>();
+    const HaylenHandle added = styles.add("test.bubble", style.getClient(), 0);
+    navigation.showMessage(toVariant(R"({"style": "test.bubble", "text": "Ana wrote"})"));
+    frames(kSettleFrames);
+    ASSERT_TRUE(hasText("Ana wrote"));
+    const math::Rect2D safe = getUi().getBackend().getLiftedSafeRect();
+    EXPECT_LT(findDrawnText(getUi(), "Ana wrote").origin.y, safe.getCenter().y);
+
+    styles.remove(added);
+    frames(kSettleFrames);
+    EXPECT_TRUE(hasText("Ana wrote"));
+    EXPECT_EQ(resultOf([&] { navigation.showMessage(toVariant(R"({"style": "test.bubble", "text": "Ben wrote"})")); }), HAYLEN_RESULT_INVALID);
 }
 
 // A plugin shows its screens in a stack in the area of a node of its own GUI, each screen hears the steps of its life, and the end of the owner of the stack closes it with its screens.

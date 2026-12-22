@@ -10,6 +10,7 @@
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/ui/Message.hpp"
 #include "haylen/ui/MessageStack.hpp"
+#include "haylen/ui/MessageStyle.hpp"
 #include "haylen/ui/editing/TextValue.hpp"
 #include "ui/Widgets.hpp"
 
@@ -51,6 +52,9 @@ struct Message::Content {
 
     // How long the message stays in seconds, zero to stay until something lets it go, or nothing for the duration of its style.
     std::optional<float> duration;
+
+    // What the style of the message said as the message was shown.
+    MessageStyle style;
 
     MessageStack::Position position = MessageStack::Position::Bottom;
     MessageStack::Arrangement arrangement = MessageStack::Arrangement::List;

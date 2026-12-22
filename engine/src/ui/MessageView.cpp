@@ -11,6 +11,7 @@
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/MessageStack.hpp"
+#include "haylen/ui/MessageStyle.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/Transform.hpp"
 #include "haylen/ui/accessibility/AccessibilityTree.hpp"
@@ -52,20 +53,20 @@ void MessageView::drawMessage(Message& message, const math::Rect2D& area) {
     const float margin = context.getMetric(Theme::Metric::PanelPadding);
     const float widest = context.getMetric(Theme::Metric::ToastWidth) * context.getTextScale();
     const float width = std::max(0.0F, std::min(widest, area.width - margin * 2.0F));
-    const bool toast = message.style == Message::Style::Toast;
+    const MessageStyle& style = content.style;
     const bool deck = content.arrangement == MessageStack::Arrangement::Deck;
-    const Layout layout = layOut(message, width, deck || !toast);
+    const Layout layout = layOut(message, width, deck || style.fill);
     const bool bottom = MessageStack::isBottom(content.position);
     const bool shared = widest * 3.0F + margin * 4.0F > area.width;
     const MessageStack::Position stacked = shared ? (bottom ? MessageStack::Position::Bottom : MessageStack::Position::Top) : content.position;
 
-    // A toast shows the limit of the theme at once, and a snackbar or a banner one at a time.
+    // A style shows its own limit at once, or the limit of the theme, as toasts do.
     const bool leaving = message.phase == Message::Phase::Leaving;
     const float spacing = context.getMetric(Theme::Metric::ItemSpacing);
     const float limit = context.getMetric(Theme::Metric::ToastLimit);
     const MessageStack::Request request{
         .key = message.key,
-        .style = message.style,
+        .style = message.styleKey,
         .position = stacked,
         .arrangement = content.arrangement,
         .expandable = content.expandable,
@@ -73,7 +74,7 @@ void MessageView::drawMessage(Message& message, const math::Rect2D& area) {
         .since = message.since,
         .priority = message.priority,
         .shown = message.phase != Message::Phase::Waiting,
-        .limit = toast ? static_cast<std::size_t>(limit) : 1,
+        .limit = style.limit > 0 ? style.limit : static_cast<std::size_t>(limit),
         .peek = context.getMetric(Theme::Metric::ToastPeek),
     };
     const std::optional<MessageStack::Placement> place = stack.place(request);
@@ -137,7 +138,7 @@ void MessageView::drawMessage(Message& message, const math::Rect2D& area) {
         context.requestFrameAfter(duration - message.elapsed);
     }
 
-    // Start and end stacks line up with the sides of the area the UI starts and ends at. A toast comes in from the edge of its stack, and a snackbar and a banner travel their whole height, so a banner drops in under the status bar.
+    // Start and end stacks line up with the sides of the area the UI starts and ends at. A message comes in from the edge of its stack, or travels its whole height when its style says so, as a banner drops in under the status bar.
     const MessageStack::Position position = content.position;
     const bool start = position == MessageStack::Position::TopStart || position == MessageStack::Position::BottomStart;
     const bool end = position == MessageStack::Position::TopEnd || position == MessageStack::Position::BottomEnd;
@@ -146,7 +147,7 @@ void MessageView::drawMessage(Message& message, const math::Rect2D& area) {
         x = (start != context.isRightToLeft()) ? area.x + margin : area.getRight() - margin - layout.size.x;
     }
 
-    const float travel = reduced ? 0.0F : (toast ? margin : layout.size.y + margin);
+    const float travel = reduced ? 0.0F : (style.travel == MessageStyle::Travel::Margin ? margin : layout.size.y + margin);
     const float slide = (1.0F - message.appear) * travel;
     const float y = bottom ? area.getBottom() - margin - message.offset - layout.size.y + slide : area.y + margin + message.offset - slide;
     const math::Rect2D frame{std::floor(x + message.swipe), std::floor(y), layout.size.x, layout.size.y};
@@ -224,15 +225,15 @@ MessageView::Layout MessageView::layOut(const Message& message, float width, boo
     Layout layout;
     layout.size = {fill ? width : std::min(width, fixed + std::max(titleSize.x, textSize.x)), std::max(block, tallest) + paddingY * 2.0F + edge.getVertical()};
 
-    // A toast rounds into a pill, a snackbar takes the corners of controls and a banner those of panels.
-    switch (message.style) {
-    case Message::Style::Snackbar:
+    // A pill rounds a message of one line at most, while the corners of controls and panels round the whole message.
+    switch (message.content->style.corners) {
+    case MessageStyle::Corners::Control:
         layout.radius = std::min(context.getMetric(Theme::Metric::ControlRadius), layout.size.y * 0.5F);
         break;
-    case Message::Style::Banner:
+    case MessageStyle::Corners::Panel:
         layout.radius = std::min(context.getMetric(Theme::Metric::PanelRadius), layout.size.y * 0.5F);
         break;
-    case Message::Style::Toast:
+    case MessageStyle::Corners::Pill:
         layout.radius = std::min(context.getMetric(Theme::Metric::ToastRadius), (row + edge.getVertical()) * 0.5F);
         break;
     }

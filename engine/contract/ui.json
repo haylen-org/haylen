@@ -1055,6 +1055,140 @@
       ]
     },
     {
+      "name": "MessageStyle",
+      "documentation": "How the messages of a style behave, which `haylen.ui.MessageStyles` keeps by name, such as a bubble of a chat. The theme paints every style. The service reads the traits of the style once as it adds it, and a message keeps them from the moment it is shown.",
+      "lua": {
+        "module": "haylen.ui"
+      },
+      "enums": [
+        {
+          "name": "Position",
+          "documentation": "Where the messages of the style stack when they name no position, the middle, the start or the end of the top or bottom edge of the safe area.",
+          "values": [
+            {
+              "name": "top",
+              "documentation": "The middle of the top edge."
+            },
+            {
+              "name": "topStart",
+              "documentation": "The start of the top edge."
+            },
+            {
+              "name": "topEnd",
+              "documentation": "The end of the top edge."
+            },
+            {
+              "name": "bottom",
+              "documentation": "The middle of the bottom edge."
+            },
+            {
+              "name": "bottomStart",
+              "documentation": "The start of the bottom edge."
+            },
+            {
+              "name": "bottomEnd",
+              "documentation": "The end of the bottom edge."
+            }
+          ]
+        },
+        {
+          "name": "Corners",
+          "documentation": "The corners that round the messages of the style.",
+          "values": [
+            {
+              "name": "pill",
+              "documentation": "A pill of the theme metric `toastRadius`, as toasts take."
+            },
+            {
+              "name": "control",
+              "documentation": "The corners of the controls of the theme, as snackbars take."
+            },
+            {
+              "name": "panel",
+              "documentation": "The corners of the panels of the theme, as banners take."
+            }
+          ]
+        },
+        {
+          "name": "Travel",
+          "documentation": "How far a message of the style travels as it comes in.",
+          "values": [
+            {
+              "name": "margin",
+              "documentation": "The margin of its stack, as toasts do."
+            },
+            {
+              "name": "height",
+              "documentation": "Its whole height past the edge, as a banner drops in under the status bar."
+            }
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Traits",
+          "documentation": "How the messages of the style behave.",
+          "fields": [
+            {
+              "name": "position",
+              "type": "enum<Position>",
+              "documentation": "Where its messages stack when they name no position."
+            },
+            {
+              "name": "duration",
+              "type": "f32",
+              "documentation": "How long a message without an action stays in seconds, where 0 keeps it until something lets it go."
+            },
+            {
+              "name": "actionDuration",
+              "type": "f32",
+              "documentation": "How long a message with an action stays in seconds, where 0 keeps it until something lets it go."
+            },
+            {
+              "name": "limit",
+              "type": "u32",
+              "documentation": "How many messages of the style a list shows at once, or 0 for the theme metric `toastLimit`."
+            },
+            {
+              "name": "replaces",
+              "type": "bool",
+              "documentation": "Whether a message that waits replaces the one of the style and position that shows with a lower priority."
+            },
+            {
+              "name": "fill",
+              "type": "bool",
+              "documentation": "Whether its messages fill the width of their stack instead of fitting their text."
+            },
+            {
+              "name": "corners",
+              "type": "enum<Corners>",
+              "documentation": "The corners that round its messages."
+            },
+            {
+              "name": "travel",
+              "type": "enum<Travel>",
+              "documentation": "How far its messages travel as they come in."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "describe",
+          "documentation": "Returns the traits of the style.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [],
+          "returns": {
+            "type": "struct<Traits>",
+            "documentation": "The traits."
+          }
+        }
+      ]
+    },
+    {
       "name": "Layer",
       "documentation": "A layer of a plugin in the layer stack of the UI, which draws above or below the GUIs of the app by its order and hears the input that the layers above it leave, such as the GUI of a tool that a plugin draws itself. The first layer that takes an event ends its way down, and a layer that takes a press keeps every later event of that pointer, key or action until it is released.",
       "lua": {
@@ -2289,7 +2423,7 @@
         },
         {
           "name": "showMessage",
-          "documentation": "Shows a toast, a snackbar or a banner above every GUI, from a map of the properties of the message, such as `text` and `style`.",
+          "documentation": "Shows a message above every GUI, from a map of the properties of the message, such as `text` and `style`, which names a built-in style or one that `haylen.ui.MessageStyles` holds.",
           "thread": "frame",
           "errors": [
             "invalid"
@@ -3100,6 +3234,63 @@
             {
               "name": "style",
               "type": "handle<PresentationStyle>",
+              "documentation": "The handle of the style."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "MessageStyles",
+      "kind": "registry",
+      "documentation": "The styles that messages name, the built-in `toast`, `snackbar` and `banner` and those that the app and its plugins add. The style added last for a name answers, so a plugin covers a built-in style, and the one before it answers again once it leaves. A message keeps the traits of its style from the moment it is shown, so a style that leaves changes no message that shows.",
+      "lua": {
+        "module": "haylen.ui"
+      },
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a style under a name and an owner whose end removes it. The service reads the traits of the style as it adds it.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "unsupported",
+            "stale",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name that messages give, such as `chat.bubble`, or the name of a built-in style that it covers."
+            },
+            {
+              "name": "style",
+              "type": "object<MessageStyle>",
+              "documentation": "The style."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the style, or 0 for a style that stays until it is removed."
+            }
+          ],
+          "returns": {
+            "type": "handle<MessageStyle>",
+            "documentation": "The handle of the style, which `remove` takes."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a style, so its name answers with the style added before it.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "style",
+              "type": "handle<MessageStyle>",
               "documentation": "The handle of the style."
             }
           ]

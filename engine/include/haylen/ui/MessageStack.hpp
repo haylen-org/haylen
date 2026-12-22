@@ -40,10 +40,10 @@ class MessageStack final {
         float front = 0.0F;
     };
 
-    // A message that wants to show: its key, its style, its position and arrangement, the length it takes in the stack with the space after it, when it asked to show or, once it shows, when it came on screen, its priority, whether it shows already, how many messages of its style a list shows at once, where zero shows them all, and how far each message of a closed deck lies further in than the newer one in front of it, counted past the front message. A deck that is `expandable` opens while its stack is held and lays the messages out like a list from the newest.
+    // A message that wants to show: its key, the hash of the name of its style, its position and arrangement, the length it takes in the stack with the space after it, when it asked to show or, once it shows, when it came on screen, its priority, whether it shows already, how many messages of its style a list shows at once, where zero shows them all, and how far each message of a closed deck lies further in than the newer one in front of it, counted past the front message. A deck that is `expandable` opens while its stack is held and lays the messages out like a list from the newest.
     struct Request {
         std::uint64_t key = 0;
-        Message::Style style = Message::Style::Toast;
+        std::uint64_t style = 0;
         Position position = Position::Bottom;
         Arrangement arrangement = Arrangement::List;
         bool expandable = true;
@@ -81,7 +81,7 @@ class MessageStack final {
   private:
     struct Entry {
         std::uint64_t key = 0;
-        Message::Style style = Message::Style::Toast;
+        std::uint64_t style = 0;
         Position position = Position::Top;
         float extent = 0.0F;
         double since = 0.0;

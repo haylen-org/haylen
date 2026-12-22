@@ -13,6 +13,7 @@
 #include "ui/GuisService.hpp"
 #include "ui/LanguageProvidersService.hpp"
 #include "ui/LayersService.hpp"
+#include "ui/MessageStylesService.hpp"
 #include "ui/NavigationEffectsService.hpp"
 #include "ui/NavigationService.hpp"
 #include "ui/PresentationStylesService.hpp"
@@ -52,6 +53,7 @@ class UiPlugin final : public core::Plugin {
     NavigationService navigationService{ui, guisService};
     NavigationEffectsService navigationEffectsService{ui};
     PresentationStylesService presentationStylesService{ui};
+    MessageStylesService messageStylesService{ui};
     ComponentKindsService componentKindsService{ui};
     LayersService layersService{ui};
     AccessibilityProvidersService accessibilityProvidersService{ui};

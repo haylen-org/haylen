@@ -588,6 +588,39 @@ TEST_F(MessageTest, ShowsMessagesFromLua) {
     EXPECT_EQ(getFixture().lua("return lateReason .. ' ' .. tostring(late.shown)"), "dismissed false");
 }
 
+// A style that a script adds places its messages, shows them one at a time for its duration and leaves the messages that show as they are when it ends, while a new message can no longer name it.
+TEST_F(MessageTest, ShowsMessagesInAStyleThatAScriptAdds) {
+    // clang-format off
+    getFixture().runLua(R"(
+        ui = require('haylen.ui')
+        hud = ui.mount(ui.label{text = 'Hud'})
+        ui.addMessageStyle('chat.bubble', {position = 'top', duration = 2, limit = 1, replaces = true, fill = true, corners = 'panel', travel = 'height'}, {owner = hud})
+        first = ui.showMessage{style = 'chat.bubble', text = 'Ana wrote'}
+        second = ui.showMessage{style = 'chat.bubble', text = 'Ben wrote'}
+    )");
+    // clang-format on
+    frames(getTransitionFrames() * 2);
+
+    const haylen::math::Rect2D safe = getUi().getBackend().getLiftedSafeRect();
+    const float margin = getMetric(haylen::ui::Theme::Metric::PanelPadding);
+    const float width = std::min(getMetric(haylen::ui::Theme::Metric::ToastWidth), safe.width - margin * 2.0F);
+    const haylen::math::Rect2D bubble = requireMessage("Ana wrote");
+    EXPECT_NEAR(bubble.width, width, 1.0F);
+    EXPECT_NEAR(bubble.y, safe.y + margin, 1.0F);
+    EXPECT_FALSE(findMessage("Ben wrote").has_value());
+    EXPECT_EQ(getFixture().lua("return first.style .. ' ' .. tostring(second.shown)"), "chat.bubble false");
+
+    getFixture().runLua("hud:close()");
+    wait(2.0F);
+    frames(getTransitionFrames() * 2);
+    EXPECT_FALSE(findMessage("Ana wrote").has_value());
+    EXPECT_TRUE(findMessage("Ben wrote").has_value());
+
+    EXPECT_NE(getFixture().lua("ui.showMessage{style = 'chat.bubble', text = 'Cy wrote'}").find("No message style is named \"chat.bubble\"."), std::string::npos);
+    EXPECT_NE(getFixture().lua("ui.addMessageStyle('chat.slow', {duration = -1})").find("needs durations of zero seconds or more."), std::string::npos);
+    EXPECT_NE(getFixture().lua("ui.addMessageStyle('chat.loud', {color = 'red'})").find("Unknown option \"color\"."), std::string::npos);
+}
+
 // The messages keep inside the area of the app, above its bars, while no modal presentation covers it, and lie in the safe area over a presentation and once the GUI of the area unmounts.
 TEST_F(MessageTest, KeepsTheMessagesInsideTheAreaOfTheApp) {
     // clang-format off

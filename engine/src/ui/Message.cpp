@@ -7,6 +7,8 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/Fnv1a.hpp"
+#include "haylen/ui/MessageStyles.hpp"
 #include "haylen/ui/PropertyReader.hpp"
 #include "ui/MessageContent.hpp"
 
@@ -29,14 +31,20 @@ void Message::Content::read(PropertyReader& reader) {
     }
 }
 
-// The style sets where a message stacks before its own properties do: a banner at the top under the status bar, and a toast and a snackbar at the bottom.
-Message::Message(const core::Json& properties) : content(std::make_unique<Content>()) {
+// The style sets where a message stacks before its own properties do, such as a banner at the top under the status bar, and the message keeps what its style says from now on.
+Message::Message(const core::Json& properties, MessageStyles& styles) : content(std::make_unique<Content>()) {
     checkKeys(properties, true);
     std::vector<std::string_view> used;
     PropertyReader reader(properties, "message", used);
-    reader.readChoice<Style>("style", Invalidation::kStyle, style);
+    reader.read("style", Invalidation::kStyle, style);
+    content->style = *styles.get(style).entry;
+
+    core::Fnv1a<std::uint64_t> hash;
+    hash.mix(style);
+    styleKey = hash.getValue();
+
     reader.readChoice<Priority>("priority", Invalidation::kLayout, priority);
-    content->position = style == Style::Banner ? MessageStack::Position::Top : MessageStack::Position::Bottom;
+    content->position = content->style.position;
     reader.readChoice<MessageStack::Position>("position", Invalidation::kLayout, content->position);
     reader.readChoice<MessageStack::Arrangement>("arrangement", Invalidation::kLayout, content->arrangement);
     reader.read("expandable", Invalidation::kLayout, content->expandable);
@@ -116,16 +124,7 @@ float Message::getDuration() const noexcept {
         return *content->duration;
     }
 
-    switch (style) {
-    case Style::Snackbar:
-        return content->action.isEmpty() ? kSnackbarDuration : kActionDuration;
-    case Style::Banner:
-        return kBannerDuration;
-    case Style::Toast:
-        break;
-    }
-
-    return kToastDuration;
+    return content->action.isEmpty() ? content->style.duration : content->style.actionDuration;
 }
 
 } // namespace haylen::ui

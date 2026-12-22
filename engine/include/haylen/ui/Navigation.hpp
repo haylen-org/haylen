@@ -15,6 +15,7 @@
 #include "haylen/core/ScopedConnection.hpp"
 
 #include "haylen/ui/Message.hpp"
+#include "haylen/ui/MessageStyles.hpp"
 #include "haylen/ui/NavigationEffects.hpp"
 #include "haylen/ui/NavigationSplit.hpp"
 #include "haylen/ui/NavigationTabs.hpp"
@@ -131,6 +132,11 @@ class Navigation final {
     // The styles that presentations name, the built-in ones and those that the app and its plugins add.
     [[nodiscard]] PresentationStyles& getPresentationStyles() noexcept {
         return presentationStyles;
+    }
+
+    // The styles that messages name, the built-in ones and those that the app and its plugins add.
+    [[nodiscard]] MessageStyles& getMessageStyles() noexcept {
+        return messageStyles;
     }
 
     // The longest that a change waits for the GUI of the screen it shows to lay out with every picture, in seconds, after which it plays and a late picture shows when it arrives.
@@ -254,6 +260,7 @@ class Navigation final {
     Ui& ui;
     NavigationEffects effects;
     PresentationStyles presentationStyles;
+    MessageStyles messageStyles;
     std::vector<std::shared_ptr<NavigationStack>> stacks;
     std::vector<std::shared_ptr<NavigationTabs>> tabs;
     std::vector<std::shared_ptr<NavigationSplit>> splits;

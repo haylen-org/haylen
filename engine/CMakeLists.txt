@@ -1051,6 +1051,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/paint/Panes.cpp
   src/ui/Message.cpp
   src/ui/MessageStack.cpp
+  src/ui/MessageStyles.cpp
+  src/ui/MessageStylesService.cpp
   src/ui/MessageView.cpp
   src/ui/Model.cpp
   src/ui/MountLink.cpp

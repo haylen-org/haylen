@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -14,26 +15,21 @@
 
 namespace haylen::ui {
 
+class MessageStyles;
 class MessageView;
 class Navigation;
 class NavigationLink;
 
-// A short message over everything the app shows, which tells of something that happened and goes away on its own. A toast confirms something in a pill at the bottom middle that fits its text, a snackbar tells of an action across the bottom with a button that acts on it, such as an undo after a deletion, and a banner drops in under the status bar at the top, such as a new chat message, with a picture at its start. The messages of one position stack without covering each other, as a list or as a deck. A few toasts show at once and one snackbar or banner at a time, while the others wait their turn, a higher priority before a lower one. A snackbar or a banner of a higher priority than the one that shows replaces it. A message stays for its duration while nothing holds its stack, and leaves when its time ends, when the person taps it, closes it, swipes it away or presses its action, or when the app dismisses it. Screen readers hear every message that comes on screen.
+// A short message over everything the app shows, which tells of something that happened and goes away on its own. Its style says how it behaves: a toast confirms something in a pill at the bottom middle that fits its text, a snackbar tells of an action across the bottom with a button that acts on it, such as an undo after a deletion, a banner drops in under the status bar at the top, such as a new chat message, with a picture at its start, and the app and its plugins add styles of their own to `MessageStyles`. The messages of one position stack without covering each other, as a list or as a deck. A few toasts show at once and one snackbar or banner at a time, while the others wait their turn, a higher priority before a lower one. A snackbar or a banner of a higher priority than the one of its style that shows replaces it. A message stays for its duration while nothing holds its stack, and leaves when its time ends, when the person taps it, closes it, swipes it away or presses its action, or when the app dismisses it. Screen readers hear every message that comes on screen.
 class Message final : public std::enable_shared_from_this<Message> {
   public:
-    enum class Style : std::uint8_t {
-        Toast,
-        Snackbar,
-        Banner,
-    };
-
     enum class Priority : std::uint8_t {
         Low,
         Normal,
         High,
     };
 
-    // Why a message left: its time ended, the person tapped it, closed it, swiped it away or pressed its action, the app dismissed it, a message of a higher priority took its place, or its owner ended.
+    // Why a message left: its time ended, the person tapped it, closed it, swiped it away or pressed its action, the app dismissed it, a message of its style with a higher priority took its place, or its owner ended.
     enum class Reason : std::uint8_t {
         Timeout,
         Tapped,
@@ -52,14 +48,13 @@ class Message final : public std::enable_shared_from_this<Message> {
     static constexpr std::array<std::string_view, 10> kContentKeys{"title", "text", "icon", "action", "tone", "variant", "indicator", "progress", "closable", "duration"};
     static constexpr std::array<std::string_view, 5> kPlacementKeys{"style", "priority", "position", "arrangement", "expandable"};
 
-    // How long each style stays by default, in seconds, and a snackbar with an action, which the person needs time to reach.
-    static constexpr float kToastDuration = 3.0F;
-    static constexpr float kSnackbarDuration = 4.0F;
-    static constexpr float kActionDuration = 6.0F;
-    static constexpr float kBannerDuration = 5.0F;
+    // The names of the built-in styles.
+    static constexpr std::string_view kToast = "toast";
+    static constexpr std::string_view kSnackbar = "snackbar";
+    static constexpr std::string_view kBanner = "banner";
 
-    // Navigation creates messages from their properties. Throws `std::invalid_argument` for an unknown property, a wrong value and a message without a title or a text.
-    explicit Message(const core::Json& properties);
+    // Navigation creates messages from their properties, with the style that their `style` names. Throws `std::invalid_argument` for an unknown property, a wrong value, a style that no one added and a message without a title or a text.
+    Message(const core::Json& properties, MessageStyles& styles);
     ~Message();
 
     Message(const Message&) = delete;
@@ -71,7 +66,7 @@ class Message final : public std::enable_shared_from_this<Message> {
     // Lets the message go with the reason `dismissed`: a message that shows leaves the screen, and one that waits leaves the queue. A message that leaves already stays as it is.
     void dismiss();
 
-    [[nodiscard]] Style getStyle() const noexcept {
+    [[nodiscard]] const std::string& getStyle() const noexcept {
         return style;
     }
     [[nodiscard]] Priority getPriority() const noexcept {
@@ -124,7 +119,9 @@ class Message final : public std::enable_shared_from_this<Message> {
     // The time a message stays: its own duration, or the one of its style.
     [[nodiscard]] float getDuration() const noexcept;
 
-    Style style = Style::Toast;
+    // The name of the style, and its hash, which the stacks compare.
+    std::string style{kToast};
+    std::uint64_t styleKey = 0;
     Priority priority = Priority::Normal;
     std::unique_ptr<Content> content;
     Phase phase = Phase::Waiting;
@@ -158,10 +155,6 @@ class Message final : public std::enable_shared_from_this<Message> {
 } // namespace haylen::ui
 
 namespace haylen::core {
-
-template <> struct EnumNames<haylen::ui::Message::Style> : EnumTable<haylen::ui::Message::Style> {
-    static constexpr std::array<Entry, 3> kNames{{{"toast", Value::Toast}, {"snackbar", Value::Snackbar}, {"banner", Value::Banner}}};
-};
 
 template <> struct EnumNames<haylen::ui::Message::Priority> : EnumTable<haylen::ui::Message::Priority> {
     static constexpr std::array<Entry, 3> kNames{{{"low", Value::Low}, {"normal", Value::Normal}, {"high", Value::High}}};

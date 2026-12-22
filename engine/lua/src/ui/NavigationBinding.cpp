@@ -30,6 +30,8 @@
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Message.hpp"
+#include "haylen/ui/MessageStyle.hpp"
+#include "haylen/ui/MessageStyles.hpp"
 #include "haylen/ui/Navigation.hpp"
 #include "haylen/ui/NavigationEffects.hpp"
 #include "haylen/ui/NavigationLink.hpp"
@@ -704,6 +706,27 @@ int NavigationBinding::addPresentationStyle(lua_State* L) {
     return 1;
 }
 
+// Adds a style of messages with `ui.addMessageStyle(name, {position = 'top', duration = 4, actionDuration = 6, limit = 1, replaces = true, fill = true, corners = 'panel', travel = 'height'}, {owner})`, which messages then name in their `style`, and returns the connection that removes it. A field that the table leaves out takes the value of a toast.
+int NavigationBinding::addMessageStyle(lua_State* L) {
+    std::string name = lua::Stack::read<std::string>(L, 1);
+    luaL_checktype(L, 2, LUA_TTABLE);
+    const lua::Options fields(L, 2, {kMessageStyleFields});
+    haylen::ui::MessageStyle style;
+    fields.read("position", style.position);
+    fields.read("duration", style.duration);
+    fields.read("actionDuration", style.actionDuration);
+    fields.read("limit", style.limit);
+    fields.read("replaces", style.replaces);
+    fields.read("fill", style.fill);
+    fields.read("corners", style.corners);
+    fields.read("travel", style.travel);
+
+    const lua::Owners::Listener listener = lua::Owners::readOwner(L, 3);
+    haylen::core::Connection connection = getNavigation(L).getMessageStyles().add(std::move(name), style, listener.lifetime);
+    lua::Owners::pushConnection(L, listener, std::move(connection));
+    return 1;
+}
+
 // Shows a message with `ui.showMessage{style = 'snackbar', text = 'Photo deleted.', action = 'Undo', priority = 'high', owner = scene, onAction = function(event) end, onDismiss = function(event) end}`.
 int NavigationBinding::showMessage(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
@@ -1226,7 +1249,7 @@ int NavigationBinding::messageDismiss(lua_State* L) {
 }
 
 int NavigationBinding::messageStyle(lua_State* L) {
-    lua::Stack::push(L, haylen::core::EnumNames<haylen::ui::Message::Style>::name(lua::Userdata::check<haylen::ui::Message>(L, 1).getStyle()));
+    lua::Stack::push(L, lua::Userdata::check<haylen::ui::Message>(L, 1).getStyle());
     return 1;
 }
 
@@ -1258,6 +1281,7 @@ void NavigationBinding::addTo(lua_State* L, int module) {
         {"showMessage", &lua::Binding::native<&showMessage>},
         {"addNavigationEffect", &lua::Binding::native<&addEffect>},
         {"addPresentationStyle", &lua::Binding::native<&addPresentationStyle>},
+        {"addMessageStyle", &lua::Binding::native<&addMessageStyle>},
         {"setMessageArea", &lua::Binding::native<&setMessageArea>},
         {"newRouter", &lua::Binding::native<&router>},
         {"goBack", &lua::Binding::native<&goBack>},
