@@ -12,7 +12,7 @@ namespace haylen::gpu {
 // The checks of images and their views against the contract and the capabilities of a device, which every device runs: the type, size, layers, mip levels, samples, format and kind of an image with the pixels of every level of a texture, the images of owners outside the device, the ranges of views, the writes into mip levels and layers of dynamic images, the images that generate their mip levels, and the parts of an image that a draw samples. A description that passes fits the device, so only a device that has no room for the image refuses it after.
 class ImageRules final {
   public:
-    // What a device keeps of an image or a view to check how it is used: its type, the size of its first mip level, its layers, mip levels, samples, format and kind, whether it is transient, whether an owner outside the device keeps it to draw into, whether it is the framebuffer of such an owner, whether it is a frame of a buffer of the platform that draws sample, for a view the image it views with the first mip level and layer of its range there, and the label that its hazards name.
+    // What a device keeps of an image or a view to check how it is used: its type, the size of its first mip level, its layers, mip levels, samples, format and kind, whether it is transient, whether an owner outside the device keeps it to draw into, whether it is the framebuffer of such an owner, whether it is a frame of a buffer of the platform that draws sample with the format, the matrix and the range of its pixels, for a view the image it views with the first mip level and layer of its range there, and the label that its hazards name.
     struct Description {
         Device::TextureType type = Device::TextureType::Flat;
         int width = 0;
@@ -26,6 +26,9 @@ class ImageRules final {
         bool external = false;
         bool framebuffer = false;
         bool frame = false;
+        Device::ExternalFrame::Format frameFormat = Device::ExternalFrame::Format::Rgba8;
+        Device::ExternalFrame::Matrix frameMatrix = Device::ExternalFrame::Matrix::Bt709;
+        Device::ExternalFrame::Range frameRange = Device::ExternalFrame::Range::Video;
         Device::Image viewed{};
         int baseMipLevel = 0;
         int baseLayer = 0;
@@ -33,6 +36,11 @@ class ImageRules final {
 
         [[nodiscard]] bool isView() const noexcept {
             return viewed.isValid();
+        }
+
+        // Whether the image is a frame of video, whose luma and chroma lie in two planes that only the slot of a stream frame samples.
+        [[nodiscard]] bool isVideo() const noexcept {
+            return frame && Device::ExternalFrame::isVideo(frameFormat);
         }
 
         [[nodiscard]] constexpr ImageInfo::Extent getLevelExtent(int level) const noexcept {

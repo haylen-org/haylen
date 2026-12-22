@@ -134,10 +134,21 @@ struct ShaderResource {
         std::vector<TextureInfo> textures{};
         std::vector<SamplerInfo> samplers{};
         std::vector<Pair> pairs{};
+        std::vector<gpu::Device::FrameBinding> frames{};
+        std::uint32_t chromaTextures = 0;
+        std::uint32_t conversionBlocks = 0;
         int outputs = 1;
         std::array<int, 3> workgroupSize{};
 
         [[nodiscard]] const Attribute* findAttribute(std::string_view attribute) const noexcept;
+
+        // Whether the device binds the texture or the block itself, as the chroma or the conversion of a stream frame, so no material or renderer binds it.
+        [[nodiscard]] bool isChroma(int slot) const noexcept {
+            return (chromaTextures & (1U << static_cast<unsigned>(slot))) != 0;
+        }
+        [[nodiscard]] bool isConversion(int slot) const noexcept {
+            return (conversionBlocks & (1U << static_cast<unsigned>(slot))) != 0;
+        }
     };
 
     // A binding of the shader library that a program declares by its name and slot: a uniform block with its size, a storage buffer with its size and stride, a texture with its type and sample type, or a sampler with its type.

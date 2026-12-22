@@ -25,6 +25,7 @@
 
 #include "gpu/BufferRules.hpp"
 #include "gpu/FrameCapture.hpp"
+#include "gpu/FrameConversion.hpp"
 #include "gpu/FrameHold.hpp"
 #include "gpu/FrameRules.hpp"
 #include "gpu/HandleTable.hpp"
@@ -122,6 +123,14 @@ struct Device::Native {
         NSUInteger binding = 0;
     };
 
+    // A stream frame of a program by the slot of its texture, with the texture index of its chroma and the slot of its conversion block, which the device binds for the image at that slot.
+    struct FrameSlot {
+        std::size_t texture = 0;
+        Stage stage = Stage::Fragment;
+        NSUInteger chroma = 0;
+        std::size_t conversion = 0;
+    };
+
     // A render program with the functions of its vertex and fragment stages, or a compute program with the function of its compute stage and the size of its workgroups.
     struct ProgramEntry {
         id<MTLLibrary> vertexLibrary = nil;
@@ -136,6 +145,7 @@ struct Device::Native {
         std::vector<ResourceSlot> textures;
         std::vector<ResourceSlot> samplers;
         std::vector<ResourceSlot> storageImages;
+        std::vector<FrameSlot> frames;
         ProgramSlots::Description slots{};
     };
 
@@ -239,6 +249,7 @@ struct Device::Native {
     [[nodiscard]] NSUInteger getRegionOffset(const BufferEntry& entry) const noexcept;
     void upload(id<MTLBuffer> target, std::span<const std::byte> data);
     void bindUniformBuffers(const ProgramEntry& program, const Bindings& bound);
+    void bindFrames(const ProgramEntry& program, const Bindings& bound);
     void bindBlock(const BlockSlot& block, id<MTLBuffer> buffer, NSUInteger offset);
     [[nodiscard]] MTLTextureDescriptor* describeImage(const ImageDesc& desc) const;
     void releaseLibraries(const ProgramEntry& entry);
@@ -699,6 +710,24 @@ void Device::Native::bindUniformBuffers(const ProgramEntry& program, const Bindi
         if (block.used && range.buffer.isValid()) {
             const BufferEntry& buffer = requireBuffer(range.buffer);
             bindBlock(block, buffer.buffer, getRegionOffset(buffer) + range.offset);
+        }
+    }
+}
+
+// The chroma of a frame of video, or the one plane of any other image, and the conversion of the image reach the slots of each stream frame, so the program samples the frame in colors.
+void Device::Native::bindFrames(const ProgramEntry& program, const Bindings& bound) {
+    for (const FrameSlot& frame : program.frames) {
+        const ImageEntry& image = requireImage(bound.textures[frame.texture]);
+        encoder.setTexture(frame.stage, image.chroma != nil ? image.chroma : image.texture, frame.chroma);
+
+        const BlockSlot& block = program.blocks[frame.conversion];
+        const FrameConversion::Block conversion = FrameConversion::make(image.description);
+        const std::span<const std::byte> bytes(conversion.data(), block.size);
+        if (block.stages.vertex) {
+            encoder.setBytes(Stage::Vertex, bytes, block.binding);
+        }
+        if (block.stages.fragment) {
+            encoder.setBytes(Stage::Fragment, bytes, block.binding);
         }
     }
 }
@@ -1316,7 +1345,14 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
             throw std::runtime_error(std::format("The program \"{}\" binds a texture at index {}, and the GPU \"{}\" binds textures up to index {}.", desc.label, texture.binding, native->device.name.UTF8String, native->textureBindings - 1));
         }
 
-        entry.textures.push_back({.slot = static_cast<std::size_t>(texture.slot), .stage = texture.stage, .binding = static_cast<NSUInteger>(texture.binding)});
+        if ((slots.chromaTextures & (1U << static_cast<unsigned>(texture.slot))) == 0) {
+            entry.textures.push_back({.slot = static_cast<std::size_t>(texture.slot), .stage = texture.stage, .binding = static_cast<NSUInteger>(texture.binding)});
+        }
+    }
+
+    for (const FrameBinding& frame : desc.frames) {
+        const auto chroma = std::ranges::find(desc.textures, frame.planes->chroma, &TextureBinding::slot);
+        entry.frames.push_back({.texture = static_cast<std::size_t>(frame.texture), .stage = frame.stage, .chroma = static_cast<NSUInteger>(chroma->binding), .conversion = static_cast<std::size_t>(frame.planes->conversion)});
     }
 
     for (const SamplerBinding& sampler : desc.samplers) {
@@ -1915,6 +1951,7 @@ void Device::applyBindings(const Bindings& bindings) {
         native->encoder.setSampler(sampler.stage, native->samplers.get(bindings.samplers[sampler.slot].id).state, sampler.binding);
     }
 
+    native->bindFrames(program, bindings);
     native->bindings = bindings;
     native->bindingsApplied = true;
 }

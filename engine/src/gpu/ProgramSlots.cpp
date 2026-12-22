@@ -78,6 +78,7 @@ ProgramSlots::Description ProgramSlots::check(const Device::ProgramDesc& desc, c
     }
 
     checkPairs(desc);
+    checkFrames(desc, language);
     return describe(desc);
 }
 
@@ -161,6 +162,39 @@ void ProgramSlots::checkPairs(const Device::ProgramDesc& desc) {
     }
 }
 
+// A frame samples a flat texture of filtered floats, which the languages that read its planes apart pair with the flat texture of its chroma and the conversion block of its stage.
+void ProgramSlots::checkFrames(const Device::ProgramDesc& desc, Language language) {
+    const bool apart = language != Language::Spirv && language != Language::Wgsl;
+    std::uint32_t slots = 0;
+    for (const Device::FrameBinding& frame : desc.frames) {
+        const bool form = language == Language::Port || language == Language::None || frame.planes.has_value() == apart;
+        if (desc.isCompute() || !form || !readsFilteredFloats(desc, frame.stage, frame.texture)) {
+            throw ContractError(ContractError::Rule::Program);
+        }
+
+        const std::uint32_t bit = 1U << static_cast<unsigned>(frame.texture);
+        if ((slots & bit) != 0) {
+            throw ContractError(ContractError::Rule::Program);
+        }
+
+        slots |= bit;
+        if (!frame.planes) {
+            continue;
+        }
+
+        const Device::FrameBinding::Planes& planes = *frame.planes;
+        const auto block = std::ranges::find(desc.blocks, planes.conversion, &Device::BlockBinding::slot);
+        const bool conversion = block != desc.blocks.end() && block->stages.has(frame.stage) && block->size >= kConversionSize && block->size <= kPaddedConversionSize;
+        if (planes.chroma == frame.texture || !readsFilteredFloats(desc, frame.stage, planes.chroma) || !conversion) {
+            throw ContractError(ContractError::Rule::Program);
+        }
+    }
+}
+
+bool ProgramSlots::readsFilteredFloats(const Device::ProgramDesc& desc, Device::Stage stage, int slot) noexcept {
+    return std::ranges::any_of(desc.textures, [&](const Device::TextureBinding& texture) { return texture.slot == slot && texture.stage == stage && texture.type == Device::TextureType::Flat && texture.sampleType == Device::SampleType::Float && !texture.multisampled; });
+}
+
 void ProgramSlots::checkRegisters(const Device::ProgramDesc& desc, const Registers& registers) {
     checkRange(desc.blocks, registers.blocks);
     checkStorageRanges(desc.storageBuffers, registers);
@@ -220,9 +254,20 @@ void ProgramSlots::checkSets(const Device::ProgramDesc& desc, const Sets& sets) 
 
 ProgramSlots::Description ProgramSlots::describe(const Device::ProgramDesc& desc) noexcept {
     Description description{.compute = desc.isCompute(), .views = desc.views};
+    for (const Device::FrameBinding& frame : desc.frames) {
+        description.frameTextures |= 1U << static_cast<unsigned>(frame.texture);
+        if (frame.planes) {
+            description.chromaTextures |= 1U << static_cast<unsigned>(frame.planes->chroma);
+            description.conversionBlocks |= 1U << static_cast<unsigned>(frame.planes->conversion);
+        }
+    }
+
+    // The device binds the chroma and the conversion of every frame, so the bindings and the uniforms of a draw leave them out.
     for (const Device::BlockBinding& block : desc.blocks) {
-        description.blocks |= 1U << static_cast<unsigned>(block.slot);
-        description.blockSizes[static_cast<std::size_t>(block.slot)] = block.size;
+        if ((description.conversionBlocks & (1U << static_cast<unsigned>(block.slot))) == 0) {
+            description.blocks |= 1U << static_cast<unsigned>(block.slot);
+            description.blockSizes[static_cast<std::size_t>(block.slot)] = block.size;
+        }
     }
 
     for (const Device::StorageBinding& storage : desc.storageBuffers) {
@@ -237,6 +282,10 @@ ProgramSlots::Description ProgramSlots::describe(const Device::ProgramDesc& desc
     }
 
     for (const Device::TextureBinding& texture : desc.textures) {
+        if ((description.chromaTextures & (1U << static_cast<unsigned>(texture.slot))) != 0) {
+            continue;
+        }
+
         description.textures[description.textureCount++] = {.slot = static_cast<std::uint8_t>(texture.slot), .type = texture.type, .sampleType = texture.sampleType, .multisampled = texture.multisampled};
     }
 

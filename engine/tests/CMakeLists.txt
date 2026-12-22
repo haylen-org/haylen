@@ -281,6 +281,7 @@ set(HAYLEN_TEST_SOURCES
   gpu/DevicesTests.cpp
   gpu/FrameArenaTests.cpp
   gpu/FrameCaptureTests.cpp
+  gpu/FrameConversionTests.cpp
   gpu/direct3d/CompileQueueTests.cpp
   gpu/direct3d/WindowSamplesTests.cpp
   gpu/AdapterPreferenceTests.cpp

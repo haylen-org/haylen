@@ -20,6 +20,7 @@
 
 #include "gpu/BufferRules.hpp"
 #include "gpu/FrameCapture.hpp"
+#include "gpu/FrameHold.hpp"
 #include "gpu/FrameRules.hpp"
 #include "gpu/HandleTable.hpp"
 #include "gpu/ImageInfo.hpp"
@@ -176,6 +177,9 @@ class Device final : public gpu::Device {
         std::vector<std::uint64_t> views{};
         std::vector<MipmapGenerator::Source> mipmapSources{};
         ImageRules::Description description{};
+        // The external texture of a frame of a producer, with the release of the frame, which runs once the frame that last sampled it is submitted.
+        WGPUExternalTexture external = nullptr;
+        FrameHold frame{};
     };
 
     struct SamplerRecord {
@@ -303,6 +307,7 @@ class Device final : public gpu::Device {
             ComputePipeline,
             ShaderModule,
             Bundle,
+            ExternalTexture,
         };
 
         Kind kind = Kind::Buffer;
@@ -358,6 +363,7 @@ class Device final : public gpu::Device {
     void releaseModule(const std::string* key) noexcept;
     [[nodiscard]] BlockLayout& getBlockLayout(std::span<const BlockBinding> blocks);
     [[nodiscard]] WGPUBindGroupLayout getImageLayout(const ProgramDesc& desc);
+    [[nodiscard]] static std::uint32_t getFrameTextures(const ProgramDesc& desc) noexcept;
     [[nodiscard]] WGPUShaderModule takeModule(std::string_view source, std::string_view label, const std::string*& key);
     void releaseProgramModule(WGPUShaderModule module, const std::string* key) noexcept;
     [[nodiscard]] WGPUTextureView getStorageView(ImageRecord& image, int mipLevel);
@@ -442,6 +448,10 @@ class Device final : public gpu::Device {
     std::map<std::pair<WGPUBindGroupLayout, WGPUBindGroupLayout>, WGPUPipelineLayout> pipelineLayouts;
     // The objects that wait for the submit of their frame, with room for every handle that the device made and a destroy retires later.
     RetireQueue<Retired> retired;
+
+    // The releases of the frames of producers whose images went, which run once the commands of the frame that last sampled them are submitted, with room kept for every frame that an image holds.
+    std::vector<FrameHold> endedFrames;
+    std::size_t heldFrames = 0;
     std::vector<std::byte> padded;
 
     // The order of the calls of the frame, the captures that a page never takes, the encoder of the pass that records, which a swapchain pass of a frame without a canvas to draw into leaves empty, and the encoder that its draws or the draws of a bundle record into.

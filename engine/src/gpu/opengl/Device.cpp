@@ -14,6 +14,7 @@
 #include <utility>
 
 #include "gpu/DriverIssues.hpp"
+#include "gpu/FrameConversion.hpp"
 #include "gpu/FrameHold.hpp"
 #include "gpu/ImageInfo.hpp"
 #include "gpu/ImageRules.hpp"
@@ -1546,6 +1547,7 @@ void Device::applyBindings(const Bindings& bindings) {
     }
 
     bindUniformBuffers(bindings.uniformBuffers);
+    bindConversions(bindings.textures);
     bindStorageBuffers(bindings.storageBuffers);
     applied->vertexArray->bind(vertexBuffers, bindings.vertexOffsets, indexBuffer);
     bindUnits(bindings.textures, bindings.samplers);
@@ -1597,6 +1599,20 @@ void Device::bindUniformBuffers(std::span<const BufferRange> ranges) {
 
         const BufferRecord& record = buffers.get(range.buffer.id);
         state.bindUniformRange(static_cast<std::size_t>(block.slot), {.buffer = record.name, .offset = static_cast<Gl::IntPtr>(range.offset), .size = static_cast<Gl::SizeiPtr>(block.size)});
+    }
+}
+
+// The conversion block of each stream frame reads the conversion of the image at the slot of the frame, which samples it in colors.
+void Device::bindConversions(std::span<const Image> textures) {
+    for (const ShaderProgram::Block& block : applied->shader->getBlocks()) {
+        if (!block.frame || !block.active) {
+            continue;
+        }
+
+        const ImageRecord& image = images.get(textures[*block.frame].id);
+        const FrameConversion::Block conversion = FrameConversion::make(image.description);
+        const auto point = static_cast<std::size_t>(block.slot);
+        state.bindUniformRange(point, uniformRing.write(point, std::span<const std::byte>(conversion.data(), block.size)));
     }
 }
 

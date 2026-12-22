@@ -186,6 +186,7 @@ class Device final : public gpu::Device {
     struct ImageRecord {
         Microsoft::WRL::ComPtr<ID3D11Resource> resource{};
         Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> view{};
+        Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> chromaView{};
         std::vector<Microsoft::WRL::ComPtr<ID3D11UnorderedAccessView>> storageViews{};
         std::vector<Attachment> attachments{};
         ImageRules::Description description{};
@@ -217,6 +218,13 @@ class Device final : public gpu::Device {
         UINT size = 0;
     };
 
+    // Where a stream frame of a program binds the chroma and the conversion of the image at the slot of its texture: the register of the texture of its chroma and the slot of its conversion block.
+    struct FrameRegister {
+        int texture = 0;
+        Register chroma{};
+        std::size_t conversion = 0;
+    };
+
     struct SamplerRecord {
         Microsoft::WRL::ComPtr<ID3D11SamplerState> state{};
         SamplerRules::Description description{};
@@ -234,6 +242,7 @@ class Device final : public gpu::Device {
         std::vector<Register> storageImages{};
         std::vector<Register> textures{};
         std::vector<Register> samplers{};
+        std::vector<FrameRegister> frames{};
         ProgramSlots::Description slots{};
     };
 
@@ -255,6 +264,7 @@ class Device final : public gpu::Device {
         std::vector<Register> storageImages{};
         std::vector<Register> textures{};
         std::vector<Register> samplers{};
+        std::vector<FrameRegister> frames{};
         PipelineRules::Description description{};
     };
 
@@ -345,6 +355,9 @@ class Device final : public gpu::Device {
     [[nodiscard]] static std::vector<Register> readRegisters(std::span<const StorageBinding> storageBuffers, bool writable);
     [[nodiscard]] static std::vector<Register> readRegisters(std::span<const StorageImageBinding> storageImagesOfProgram);
     [[nodiscard]] static std::vector<Register> readRegisters(std::span<const SamplerBinding> samplersOfProgram);
+    [[nodiscard]] static std::vector<FrameRegister> readFrames(const ProgramDesc& desc);
+    [[nodiscard]] Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> makePlaneView(ID3D11Resource& resource, DXGI_FORMAT format, std::string_view label);
+    [[nodiscard]] bool samplesPlanes(DXGI_FORMAT format) const;
     void makeStages(const ProgramDesc& desc, ProgramRecord& record);
     [[nodiscard]] ID3D11UnorderedAccessView* getStorageView(ImageRecord& image, int mipLevel);
     [[nodiscard]] const BufferRules::Description* findBuffer(Buffer buffer) const noexcept;
@@ -356,8 +369,10 @@ class Device final : public gpu::Device {
     void writeCopied(const BufferRecord& record, std::size_t offset, std::span<const std::byte> data);
     void bindUniformBuffers(const PipelineRecord& pipeline, std::span<const BufferRange> ranges);
     void bindBlock(const BlockRegister& block, ID3D11Buffer* buffer, UINT offset);
+    void writeBlock(const PipelineRecord& pipeline, std::size_t index, std::span<const std::byte> data);
     void rewriteBlocks(const PipelineRecord& pipeline, std::size_t written);
     void applyTextures(const PipelineRecord& pipeline, std::span<const Image> boundImages);
+    void applyFrames(const PipelineRecord& pipeline, std::span<const Image> boundImages);
     void applyStorageBuffers(const PipelineRecord& pipeline, std::span<const Buffer> boundBuffers);
     void bindShaderResource(const Register& resource, ID3D11ShaderResourceView* view);
     void applySamplers(const PipelineRecord& pipeline, std::span<const Sampler> boundSamplers);

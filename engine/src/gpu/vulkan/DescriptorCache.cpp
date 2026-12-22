@@ -174,10 +174,11 @@ std::pair<VkDescriptorPool, VkDescriptorSet> DescriptorCache::allocate(VkDescrip
 }
 
 VkDescriptorPool DescriptorCache::makePool() const {
-    const std::array<VkDescriptorPoolSize, 5> sizes{{
+    const std::array<VkDescriptorPoolSize, 6> sizes{{
         {.type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, .descriptorCount = kSetsPerPool * 2},
         {.type = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, .descriptorCount = kSetsPerPool * 2},
         {.type = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, .descriptorCount = kSetsPerPool * 4},
+        {.type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = kSetsPerPool},
         {.type = VK_DESCRIPTOR_TYPE_SAMPLER, .descriptorCount = kSetsPerPool * 4},
         {.type = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, .descriptorCount = kSetsPerPool},
     }};

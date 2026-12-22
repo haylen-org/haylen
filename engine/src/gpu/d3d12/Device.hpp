@@ -203,6 +203,8 @@ class Device final : public gpu::Device {
     struct ImageRecord {
         Microsoft::WRL::ComPtr<ID3D12Resource> resource{};
         D3D12_CPU_DESCRIPTOR_HANDLE view{};
+        // The view of the chroma of a frame of video, whose view above reads its luma.
+        D3D12_CPU_DESCRIPTOR_HANDLE chromaView{};
         std::vector<Attachment> attachments{};
         ImageRules::Description description{};
         std::vector<std::uint64_t> views{};
@@ -224,8 +226,17 @@ class Device final : public gpu::Device {
         SamplerRules::Description description{};
     };
 
+    // A stream frame of a program by the slot of its texture, with the texture slot of its chroma, which the table of its stage reads from the image of the frame, and the slot and the bytes of its conversion block.
+    struct FrameSlot {
+        int texture = 0;
+        int chroma = 0;
+        std::size_t conversion = 0;
+        std::uint32_t size = 0;
+    };
+
     struct ProgramRecord {
         RootSignatures::Layout layout{};
+        std::vector<FrameSlot> frames{};
         ProgramSlots::Description slots{};
         Microsoft::WRL::ComPtr<ID3DBlob> vertexCode{};
         Microsoft::WRL::ComPtr<ID3DBlob> fragmentCode{};
@@ -236,6 +247,7 @@ class Device final : public gpu::Device {
     struct PipelineRecord {
         Microsoft::WRL::ComPtr<ID3D12PipelineState> state{};
         RootSignatures::Layout layout{};
+        std::vector<FrameSlot> frames{};
         PipelineRules::Description description{};
         D3D12_PRIMITIVE_TOPOLOGY topology = D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST;
         std::array<UINT, kMaxVertexBuffers> strides{};
@@ -364,6 +376,9 @@ class Device final : public gpu::Device {
     void setViewportAndScissor(int width, int height);
     [[nodiscard]] D3D12_CPU_DESCRIPTOR_HANDLE getAttachment(ImageRecord& image, int mipLevel, int layer);
     [[nodiscard]] D3D12_CPU_DESCRIPTOR_HANDLE makeTextureView(ID3D12Resource& resource, const ImageRules::Description& description);
+    [[nodiscard]] D3D12_CPU_DESCRIPTOR_HANDLE makePlaneView(ID3D12Resource& resource, DXGI_FORMAT format, UINT plane);
+    [[nodiscard]] bool samplesPlanes(DXGI_FORMAT format) const;
+    [[nodiscard]] static std::vector<FrameSlot> readFrames(const ProgramDesc& desc);
     [[nodiscard]] static UINT getSubresource(const ImageRules::Description& description, int mipLevel, int layer, UINT plane = 0) noexcept;
     [[nodiscard]] static UINT getSubresource(const ImageRecord& image, int mipLevel, int layer, UINT plane = 0) noexcept;
     static void addTransition(std::array<D3D12_RESOURCE_BARRIER, kMaxPassBarriers>& barriers, UINT& count, ID3D12Resource* resource, D3D12_RESOURCE_STATES before, D3D12_RESOURCE_STATES after, UINT subresource) noexcept;
@@ -385,6 +400,9 @@ class Device final : public gpu::Device {
     void copyIntoBuffer(BufferRecord& record, std::size_t offset, ID3D12Resource& source, UINT64 sourceOffset, std::size_t size);
     void bindStorageBuffers(const PipelineRecord& pipeline, const Bindings& bindings);
     void bindUniformBuffers(const PipelineRecord& pipeline, const Bindings& bindings);
+    void writeBlock(const PipelineRecord& pipeline, std::size_t index, std::span<const std::byte> data);
+    void applyConversions(const PipelineRecord& pipeline, std::span<const Image> textures);
+    [[nodiscard]] D3D12_CPU_DESCRIPTOR_HANDLE getTextureView(std::span<const Image> textures, std::span<const FrameSlot> frames, std::size_t slot) const;
     void bindComputeBuffers(const PipelineRecord& pipeline, const ComputeBindings& bindings);
     void readInCompute(BufferRecord& record, D3D12_RESOURCE_STATES state);
     void writeInCompute(BufferRecord& record, std::uint64_t id);
@@ -393,7 +411,7 @@ class Device final : public gpu::Device {
     [[nodiscard]] D3D12_CPU_DESCRIPTOR_HANDLE getStorageView(ImageRecord& image, int mipLevel);
     void orderDispatches();
     void addUnorderedAccess(ID3D12Resource* resource) noexcept;
-    [[nodiscard]] DescriptorRing* applyTables(const RootSignatures::Layout& layout, std::span<const Image> textures, std::span<const Sampler> boundSamplers, std::span<const StorageImage> storageImages);
+    [[nodiscard]] DescriptorRing* applyTables(const RootSignatures::Layout& layout, std::span<const FrameSlot> frames, std::span<const Image> textures, std::span<const Sampler> boundSamplers, std::span<const StorageImage> storageImages);
     [[nodiscard]] bool applyTable(std::size_t table, int parameter, std::span<const D3D12_CPU_DESCRIPTOR_HANDLE> handles);
     [[nodiscard]] static bool isComputeTable(std::size_t table) noexcept;
     [[nodiscard]] const BufferRules::Description* findBuffer(Buffer buffer) const noexcept;

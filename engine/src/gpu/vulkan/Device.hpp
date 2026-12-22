@@ -277,9 +277,11 @@ class Device final : public gpu::Device {
         SamplerRules::Description description{};
     };
 
+    // A slot of a program at its binding number. A texture of a stream frame is a combined image sampler, which samples through the sampler of the frames of the device.
     struct SlotBinding {
         int slot = 0;
         std::uint32_t binding = 0;
+        bool combined = false;
     };
 
     // A program, whose record stays while pipelines that draw into the swapchain may make themselves again with its modules after its handle was destroyed.
@@ -434,6 +436,7 @@ class Device final : public gpu::Device {
     [[nodiscard]] bool isFeatureEnabled(PixelFormat format) const noexcept;
     [[nodiscard]] std::uint8_t getSampleCounts(VkFormat format, bool depth) const;
     [[nodiscard]] std::uint8_t getSampledCounts(VkFormat format, std::uint8_t sampleCounts) const;
+    void makeFrameSampler();
     void readDriverIssues();
     void shutdown() noexcept;
 
@@ -536,6 +539,9 @@ class Device final : public gpu::Device {
     std::shared_ptr<PreparedModules> prepared;
     const VolkDeviceTable& vk;
     VkPipelineCache pipelineCache = VK_NULL_HANDLE;
+
+    // The sampler of the combined image samplers of stream frames, which read their base level with a linear filter, clamped to their edges.
+    VkSampler frameSampler = VK_NULL_HANDLE;
     PFN_vkCmdBeginRendering beginRenderingCommand = nullptr;
     PFN_vkCmdEndRendering endRenderingCommand = nullptr;
     PFN_vkCmdDrawIndirectCount drawIndirectCountCommand = nullptr;

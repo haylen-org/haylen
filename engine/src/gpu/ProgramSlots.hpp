@@ -35,7 +35,7 @@ class ProgramSlots final {
         Device::PixelFormat format = Device::PixelFormat::Rgba8;
     };
 
-    // What a device keeps of the slots of a program to check the draws and dispatches that read them: whether it is a compute program, the slots of its uniform blocks with the bytes of each, the slots of its storage buffers with the fewest bytes that each reads and those it writes, the slots of its storage images with what each takes, and the texture and sampler slots of each stage.
+    // What a device keeps of the slots of a program to check the draws and dispatches that read them: whether it is a compute program, the slots of its uniform blocks with the bytes of each, the slots of its storage buffers with the fewest bytes that each reads and those it writes, the slots of its storage images with what each takes, the texture and sampler slots of each stage, and the texture slots of its stream frames with the texture slots of their chroma and the slots of their conversion blocks, which the device binds itself and which the blocks and textures of the bindings leave out.
     struct Description {
         bool compute = false;
         int views = 1;
@@ -50,6 +50,9 @@ class ProgramSlots final {
         std::uint8_t textureCount = 0;
         std::array<Sampler, Device::kMaxSamplers * 2> samplers{};
         std::uint8_t samplerCount = 0;
+        std::uint32_t frameTextures = 0;
+        std::uint32_t chromaTextures = 0;
+        std::uint32_t conversionBlocks = 0;
 
         // Whether the draws of the program read a storage buffer, a texture or a sampler of the bindings.
         [[nodiscard]] bool readsResources() const noexcept {
@@ -83,7 +86,11 @@ class ProgramSlots final {
 
     ProgramSlots() = delete;
 
-    // Throws `ContractError` of the rule `Program` for a compute program that `checkCompute` refuses, storage images of a render program, a program of other views than one, or than `Device::kMultiviewViews` for a render program on a device with `Capabilities::multiview`, a binding of a stage that the kind of the program lacks, a writable storage buffer of a render program, for code that is not in the form of the language, which is SPIR-V words, the bytes of the shader tool of a port or text, for GLSL without the name of a block, for a binding outside the slots of the contract, a binding number below zero, a block without bytes or larger than the device takes, a storage buffer without bytes or with elements of part of a word, more storage buffers in a stage than the device reads, a texture slot of cube arrays on a device without them, a multisampled texture slot that the device or the contract does not take, a pair of a texture and a sampler that names a slot the program lacks, two storage buffers at one slot, or two other bindings of one kind and one stage at one slot, and returns what a device keeps of the slots. A device that runs no language checks no code.
+    // The bytes of the conversion block of a stream frame, the three rows of four floats and the count of its planes, without and with the padding of the languages that round a block up to whole rows.
+    static constexpr std::uint32_t kConversionSize = 52;
+    static constexpr std::uint32_t kPaddedConversionSize = 64;
+
+    // Throws `ContractError` of the rule `Program` for a compute program that `checkCompute` refuses, stream frames that `checkFrames` refuses, storage images of a render program, a program of other views than one, or than `Device::kMultiviewViews` for a render program on a device with `Capabilities::multiview`, a binding of a stage that the kind of the program lacks, a writable storage buffer of a render program, for code that is not in the form of the language, which is SPIR-V words, the bytes of the shader tool of a port or text, for GLSL without the name of a block, for a binding outside the slots of the contract, a binding number below zero, a block without bytes or larger than the device takes, a storage buffer without bytes or with elements of part of a word, more storage buffers in a stage than the device reads, a texture slot of cube arrays on a device without them, a multisampled texture slot that the device or the contract does not take, a pair of a texture and a sampler that names a slot the program lacks, two storage buffers at one slot, or two other bindings of one kind and one stage at one slot, and returns what a device keeps of the slots. A device that runs no language checks no code.
     [[nodiscard]] static Description check(const Device::ProgramDesc& desc, const Device::Capabilities& capabilities, Language language);
 
     // Throws `ContractError` of the rule `Program` for a binding number outside the range of its kind, and for two bindings of one kind and one stage at one number where the registers are distinct.
@@ -103,6 +110,12 @@ class ProgramSlots final {
     // Throws `ContractError` of the rule `Program` for a compute program on a device without compute, with the code of another stage or vertex inputs, a workgroup of a size that the device does not run, more storage images than the device binds, or a storage image at a slot outside the contract, at a binding number below zero, of a cube type, of a format that the device does not write or readable on a device without `Capabilities::readableStorageImages` or in another format than `R32Float`.
     static void checkCompute(const Device::ProgramDesc& desc, const Device::Capabilities& capabilities);
     static void checkPairs(const Device::ProgramDesc& desc);
+
+    // Throws `ContractError` of the rule `Program` for a stream frame of a compute program, at a texture slot that its stage lacks or that is no flat slot of filtered floats, with planes in SPIR-V or WGSL, which read a frame at one slot, or without them in the other languages but the one of a port, whose shader tool chooses, and none, which runs no code, with a chroma that is no flat slot of filtered floats of its stage or that is the slot of its texture, with a conversion block that its stage does not read or of another size than its rows and the count of its planes, and for two frames at one slot.
+    static void checkFrames(const Device::ProgramDesc& desc, Language language);
+
+    // Whether a texture of the stage at the slot is a flat slot of one sample of filtered floats.
+    [[nodiscard]] static bool readsFilteredFloats(const Device::ProgramDesc& desc, Device::Stage stage, int slot) noexcept;
 
     template <typename Binding> static void checkRange(std::span<const Binding> bindings, const Range& range) {
         for (const Binding& binding : bindings) {

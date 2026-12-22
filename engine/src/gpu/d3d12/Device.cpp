@@ -13,6 +13,7 @@
 #include <utility>
 
 #include "core/WideText.hpp"
+#include "gpu/FrameConversion.hpp"
 #include "gpu/FrameHold.hpp"
 #include "gpu/ImageInfo.hpp"
 #include "gpu/ImageRules.hpp"
@@ -195,6 +196,12 @@ void Device::readCapabilities() {
     // The device opens the shared textures of Direct3D 11 that other devices and processes make, such as those of a video decoder, with their shared fences.
     capabilities.frameImports = static_cast<std::uint8_t>(1U << static_cast<unsigned>(ExternalFrame::Kind::SharedHandle));
     capabilities.frameFormats = static_cast<std::uint8_t>((1U << static_cast<unsigned>(ExternalFrame::Format::Rgba8)) | (1U << static_cast<unsigned>(ExternalFrame::Format::Bgra8)));
+    if (samplesPlanes(DXGI_FORMAT_NV12)) {
+        capabilities.frameFormats |= static_cast<std::uint8_t>(1U << static_cast<unsigned>(ExternalFrame::Format::Nv12));
+    }
+    if (samplesPlanes(DXGI_FORMAT_P010)) {
+        capabilities.frameFormats |= static_cast<std::uint8_t>(1U << static_cast<unsigned>(ExternalFrame::Format::P010));
+    }
 
     // Feature level 11_0 brings compute shaders, which write raw buffers through root unordered access views and typed images through tables of them and load the typed images of one 32-bit float channel, in workgroups and dispatches as large as Direct3D 12 allows.
     capabilities.compute = true;
@@ -798,7 +805,7 @@ gpu::Device::Image Device::importFrame(ExternalFrame&& desc) {
     const D3D12_RESOURCE_DESC shared = record.resource->GetDesc();
     const bool sized = shared.Width == static_cast<UINT64>(desc.width) && shared.Height == static_cast<UINT>(desc.height) && shared.DepthOrArraySize == 1 && shared.SampleDesc.Count == 1;
     const bool sampled = shared.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE2D && (shared.Flags & D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE) == 0;
-    if (!sized || !sampled || !Formats::isFrameFormat(shared.Format, description.format)) {
+    if (!sized || !sampled || !Formats::isFrameFormat(shared.Format, desc.format)) {
         ImageRules::refuseFrame();
     }
 
@@ -811,10 +818,38 @@ gpu::Device::Image Device::importFrame(ExternalFrame&& desc) {
         HResult::check(queue->Wait(record.frameFence.Get(), desc.fenceValue), "wait for the fence of a video frame");
     }
 
-    record.view = makeTextureView(*record.resource.Get(), description);
+    // Direct3D 12 reads the luma and the chroma of video through a view of each plane in the format of the plane.
+    if (ExternalFrame::isVideo(desc.format)) {
+        const std::array<DXGI_FORMAT, 2> planes = Formats::getPlaneFormats(desc.format);
+        record.view = makePlaneView(*record.resource.Get(), planes[0], 0);
+        record.chromaView = makePlaneView(*record.resource.Get(), planes[1], 1);
+        record.levelViews.reserve(1);
+    } else {
+        record.view = makeTextureView(*record.resource.Get(), description);
+    }
+
     const Image made{images.add(std::move(record))};
     room.keep();
     return made;
+}
+
+D3D12_CPU_DESCRIPTOR_HANDLE Device::makePlaneView(ID3D12Resource& resource, DXGI_FORMAT format, UINT plane) {
+    D3D12_SHADER_RESOURCE_VIEW_DESC view{.Format = format, .ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D, .Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING};
+    view.Texture2D = {.MostDetailedMip = 0, .MipLevels = 1, .PlaneSlice = plane, .ResourceMinLODClamp = 0.0F};
+    const D3D12_CPU_DESCRIPTOR_HANDLE handle = textureViews->allocate();
+    device->CreateShaderResourceView(&resource, &view, handle);
+    return handle;
+}
+
+// A shared texture of video samples through a view of each plane where the GPU reads the format in a pixel shader.
+bool Device::samplesPlanes(DXGI_FORMAT format) const {
+    D3D12_FEATURE_DATA_FORMAT_SUPPORT support{.Format = format};
+    if (FAILED(device->CheckFeatureSupport(D3D12_FEATURE_FORMAT_SUPPORT, &support, sizeof(support)))) {
+        return false;
+    }
+
+    const auto needed = static_cast<UINT>(D3D12_FORMAT_SUPPORT1_TEXTURE2D | D3D12_FORMAT_SUPPORT1_SHADER_SAMPLE);
+    return (static_cast<UINT>(support.Support1) & needed) == needed;
 }
 
 // The view shares the resource of its image and rests in its state, and the image keeps the id of the view, so destroying the image destroys the view with it. The image takes room for the id before the view exists, so a view that the table holds always joins its image.
@@ -857,7 +892,7 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
     }
 
     const ProgramSlots::Description slots = direct3d::ShaderRegisters::check(desc, capabilities);
-    ProgramRecord record{.layout = rootSignatures->make(desc), .slots = slots};
+    ProgramRecord record{.layout = rootSignatures->make(desc), .frames = readFrames(desc), .slots = slots};
     if (desc.isCompute()) {
         record.computeCode = compiler->compile(desc.compute, desc.label);
         return {programs.add(std::move(record))};
@@ -866,6 +901,16 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
     record.vertexCode = compiler->compile(desc.vertex, desc.label);
     record.fragmentCode = compiler->compile(desc.fragment, desc.label);
     return {programs.add(std::move(record))};
+}
+
+std::vector<Device::FrameSlot> Device::readFrames(const ProgramDesc& desc) {
+    std::vector<FrameSlot> frames;
+    for (const FrameBinding& frame : desc.frames) {
+        const auto block = std::ranges::find(desc.blocks, frame.planes->conversion, &BlockBinding::slot);
+        frames.push_back({.texture = frame.texture, .chroma = frame.planes->chroma, .conversion = static_cast<std::size_t>(frame.planes->conversion), .size = block->size});
+    }
+
+    return frames;
 }
 
 void Device::prepareProgram(const ProgramDesc& desc, core::SerialQueue&) {
@@ -887,7 +932,7 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
     }
 
     const ProgramRecord& program = programs.get(desc.program.id);
-    PipelineRecord record{.layout = program.layout, .description = PipelineRules::check(desc, program.slots, capabilities), .topology = StateDescriptions::toTopology(desc.primitive), .indexFormat = Formats::getIndexFormat(desc.indexType), .swapchain = desc.swapchain, .vertexCode = program.vertexCode, .fragmentCode = program.fragmentCode};
+    PipelineRecord record{.layout = program.layout, .frames = program.frames, .description = PipelineRules::check(desc, program.slots, capabilities), .topology = StateDescriptions::toTopology(desc.primitive), .indexFormat = Formats::getIndexFormat(desc.indexType), .swapchain = desc.swapchain, .vertexCode = program.vertexCode, .fragmentCode = program.fragmentCode};
     for (std::size_t index = 0; index < desc.buffers.size(); ++index) {
         record.strides[index] = static_cast<UINT>(desc.buffers[index].stride);
     }
@@ -1011,7 +1056,11 @@ void Device::destroy(Image image) noexcept {
         }
     }
 
-    // The unordered access views of a storage image go with the views of single mip levels, in the same heap.
+    // The view of the chroma of a frame, whose room the import reserved, and the unordered access views of a storage image go with the views of single mip levels, in the same heap.
+    if (record->chromaView.ptr != 0) {
+        record->levelViews.push_back(record->chromaView);
+    }
+
     for (const D3D12_CPU_DESCRIPTOR_HANDLE view : record->storageViews) {
         if (view.ptr != 0) {
             record->levelViews.push_back(view);
@@ -1722,7 +1771,8 @@ void Device::applyBindings(const Bindings& bindings) {
     bindStorageBuffers(pipeline, bindings);
 
     // A heap that runs out of room is replaced, which drops every table that the list set in its heaps, so the tables go into the new heaps again, and a new heap always has room for the tables of one draw.
-    for (DescriptorRing* full = applyTables(pipeline.layout, bindings.textures, bindings.samplers, {}); full != nullptr; full = applyTables(pipeline.layout, bindings.textures, bindings.samplers, {})) {
+    applyConversions(pipeline, bindings.textures);
+    for (DescriptorRing* full = applyTables(pipeline.layout, pipeline.frames, bindings.textures, bindings.samplers, {}); full != nullptr; full = applyTables(pipeline.layout, pipeline.frames, bindings.textures, bindings.samplers, {})) {
         retire(full->grow());
         setHeaps();
     }
@@ -1795,12 +1845,12 @@ void Device::promoteBound() noexcept {
 }
 
 // The tables of the textures and the samplers of each stage of the program, and of the mip levels of storage images that a compute program writes.
-DescriptorRing* Device::applyTables(const RootSignatures::Layout& layout, std::span<const Image> textures, std::span<const Sampler> boundSamplers, std::span<const StorageImage> storageImages) {
+DescriptorRing* Device::applyTables(const RootSignatures::Layout& layout, std::span<const FrameSlot> frames, std::span<const Image> textures, std::span<const Sampler> boundSamplers, std::span<const StorageImage> storageImages) {
     std::array<D3D12_CPU_DESCRIPTOR_HANDLE, DescriptorRing::kMaxTable> handles{};
     for (std::size_t stage = 0; stage < RootSignatures::kStages; ++stage) {
         const RootSignatures::Table& texturesOfStage = layout.textures[stage];
         for (std::size_t index = 0; index < texturesOfStage.slots.size(); ++index) {
-            handles[index] = images.get(textures[static_cast<std::size_t>(texturesOfStage.slots[index])].id).view;
+            handles[index] = getTextureView(textures, frames, static_cast<std::size_t>(texturesOfStage.slots[index]));
         }
 
         if (texturesOfStage.parameter >= 0 && !applyTable(stage, texturesOfStage.parameter, std::span(handles).first(texturesOfStage.slots.size()))) {
@@ -1828,6 +1878,26 @@ DescriptorRing* Device::applyTables(const RootSignatures::Layout& layout, std::s
     }
 
     return nullptr;
+}
+
+// The slot of the chroma of a stream frame reads the chroma of a frame of video, or the one plane of any other image, at the slot of the frame.
+D3D12_CPU_DESCRIPTOR_HANDLE Device::getTextureView(std::span<const Image> textures, std::span<const FrameSlot> frames, std::size_t slot) const {
+    const auto frame = std::ranges::find(frames, static_cast<int>(slot), &FrameSlot::chroma);
+    if (frame == frames.end()) {
+        return images.get(textures[slot].id).view;
+    }
+
+    const ImageRecord& image = images.get(textures[static_cast<std::size_t>(frame->texture)].id);
+    return image.chromaView.ptr != 0 ? image.chromaView : image.view;
+}
+
+// The conversion block of each stream frame reads the conversion of the image at the slot of the frame, which samples it in colors.
+void Device::applyConversions(const PipelineRecord& pipeline, std::span<const Image> textures) {
+    for (const FrameSlot& frame : pipeline.frames) {
+        const ImageRecord& image = images.get(textures[static_cast<std::size_t>(frame.texture)].id);
+        const FrameConversion::Block conversion = FrameConversion::make(image.description);
+        writeBlock(pipeline, frame.conversion, std::span<const std::byte>(conversion.data(), frame.size));
+    }
 }
 
 bool Device::applyTable(std::size_t table, int parameter, std::span<const D3D12_CPU_DESCRIPTOR_HANDLE> handles) {
@@ -1902,8 +1972,10 @@ void Device::applyUniforms(int slot, std::span<const std::byte> data) {
         return;
     }
 
-    const PipelineRecord& pipeline = pipelines.get(bound.pipeline);
-    const auto index = static_cast<std::size_t>(slot);
+    writeBlock(pipelines.get(bound.pipeline), static_cast<std::size_t>(slot), data);
+}
+
+void Device::writeBlock(const PipelineRecord& pipeline, std::size_t index, std::span<const std::byte> data) {
     const UploadMemory::Arena::Allocation staged = uploads->allocate(data.size(), kUniformAlignment);
     std::memcpy(staged.data, data.data(), data.size());
     commands->SetGraphicsRootConstantBufferView(static_cast<UINT>(pipeline.layout.blockParameters[index]), staged.memory->address + staged.offset);
@@ -2122,7 +2194,7 @@ void Device::applyComputeBindings(const ComputeBindings& bindings) {
     bindComputeBuffers(pipeline, bindings);
     moveStorageLevels(pipeline, bindings);
 
-    for (DescriptorRing* full = applyTables(pipeline.layout, bindings.textures, bindings.samplers, bindings.storageImages); full != nullptr; full = applyTables(pipeline.layout, bindings.textures, bindings.samplers, bindings.storageImages)) {
+    for (DescriptorRing* full = applyTables(pipeline.layout, {}, bindings.textures, bindings.samplers, bindings.storageImages); full != nullptr; full = applyTables(pipeline.layout, {}, bindings.textures, bindings.samplers, bindings.storageImages)) {
         retire(full->grow());
         setHeaps();
     }

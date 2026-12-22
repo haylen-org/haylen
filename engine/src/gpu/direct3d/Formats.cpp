@@ -101,12 +101,27 @@ DXGI_FORMAT Formats::getDepthFormat(PixelFormat format) noexcept {
     }
 }
 
-bool Formats::isFrameFormat(DXGI_FORMAT resource, PixelFormat format) noexcept {
-    if (resource == getViewFormat(format)) {
-        return true;
+bool Formats::isFrameFormat(DXGI_FORMAT resource, Device::ExternalFrame::Format format) noexcept {
+    switch (format) {
+    case Device::ExternalFrame::Format::Rgba8:
+        return resource == getViewFormat(PixelFormat::Rgba8) || resource == DXGI_FORMAT_R8G8B8A8_TYPELESS;
+    case Device::ExternalFrame::Format::Bgra8:
+        return resource == getViewFormat(PixelFormat::Bgra8) || resource == DXGI_FORMAT_B8G8R8A8_TYPELESS;
+    case Device::ExternalFrame::Format::Nv12:
+        return resource == DXGI_FORMAT_NV12;
+    case Device::ExternalFrame::Format::P010:
+        return resource == DXGI_FORMAT_P010;
     }
 
-    return (format == PixelFormat::Rgba8 && resource == DXGI_FORMAT_R8G8B8A8_TYPELESS) || (format == PixelFormat::Bgra8 && resource == DXGI_FORMAT_B8G8R8A8_TYPELESS);
+    return false;
+}
+
+std::array<DXGI_FORMAT, 2> Formats::getPlaneFormats(Device::ExternalFrame::Format format) noexcept {
+    if (format == Device::ExternalFrame::Format::P010) {
+        return {DXGI_FORMAT_R16_UNORM, DXGI_FORMAT_R16G16_UNORM};
+    }
+
+    return {DXGI_FORMAT_R8_UNORM, DXGI_FORMAT_R8G8_UNORM};
 }
 
 std::array<float, 4> Formats::getBorderColor(Device::BorderColor color) noexcept {

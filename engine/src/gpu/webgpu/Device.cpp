@@ -9,6 +9,8 @@
 #include <stdexcept>
 #include <utility>
 
+#include <emscripten/emscripten.h>
+
 #include "gpu/FrameHold.hpp"
 #include "gpu/ImageInfo.hpp"
 #include "gpu/ImageRules.hpp"
@@ -20,6 +22,22 @@
 #include "haylen/core/Log.hpp"
 #include "haylen/gpu/ContractError.hpp"
 #include "platform/BoundaryGuard.hpp"
+
+// The page keeps the video frames of producers by id, in a browser that has `VideoFrame`, and WebGPU samples one as an external texture, in colors whatever the format of its planes, until the page closes the frame.
+// clang-format off
+EM_JS(int, haylen_js_webgpu_has_video_frames, (), {
+    return typeof VideoFrame === "undefined" ? 0 : 1;
+});
+
+EM_JS(WGPUExternalTexture, haylen_js_import_external_texture, (WGPUDevice device, std::uint32_t frame, std::int32_t width, std::int32_t height), {
+    const source = Module.haylenRuntime.videoFrames.get(frame >>> 0);
+    if (!source || source.displayWidth !== width || source.displayHeight !== height) {
+        return 0;
+    }
+
+    return WebGPU.importJsExternalTexture(WebGPU.getJsObject(device).importExternalTexture({ source }));
+});
+// clang-format on
 
 namespace haylen::gpu::webgpu {
 
@@ -125,6 +143,11 @@ gpu::Device::Capabilities Device::describeCapabilities(const Connection& connect
     result.depthResolves = 0;
     result.memorylessAttachments = false;
     result.externalImages = true;
+    if (haylen_js_webgpu_has_video_frames() != 0) {
+        result.frameImports = static_cast<std::uint8_t>(1U << static_cast<unsigned>(ExternalFrame::Kind::VideoFrame));
+        result.frameFormats = static_cast<std::uint8_t>(1U << static_cast<unsigned>(ExternalFrame::Format::Rgba8));
+    }
+
     result.gpuTiming = connection.hasFeature(WGPUFeatureName_TimestampQuery);
     result.maxAnisotropy = 16;
     result.maxVertexStorageBuffers = static_cast<int>(std::min(limits.maxStorageBuffersPerShaderStage, static_cast<std::uint32_t>(kMaxStorageBuffers)));
@@ -457,8 +480,10 @@ WGPUBindGroupLayout Device::getImageLayout(const ProgramDesc& desc) {
         key.push_back((std::uint64_t{3} << 62U) | (static_cast<std::uint64_t>(image.binding) << 32U) | (static_cast<std::uint64_t>(image.type) << 24U) | (static_cast<std::uint64_t>(image.format) << 8U) | (image.readable ? 1U : 0U));
     }
 
+    const std::uint32_t frames = getFrameTextures(desc);
     for (const TextureBinding& texture : desc.textures) {
-        key.push_back((static_cast<std::uint64_t>(texture.binding) << 32U) | (static_cast<std::uint64_t>(texture.stage) << 24U) | (static_cast<std::uint64_t>(texture.type) << 16U) | (static_cast<std::uint64_t>(texture.sampleType) << 8U) | (texture.multisampled ? 1U : 0U));
+        const bool streamed = (frames & (1U << static_cast<unsigned>(texture.slot))) != 0;
+        key.push_back((static_cast<std::uint64_t>(texture.binding) << 32U) | (static_cast<std::uint64_t>(texture.stage) << 24U) | (static_cast<std::uint64_t>(texture.type) << 16U) | (static_cast<std::uint64_t>(texture.sampleType) << 8U) | (streamed ? 2U : 0U) | (texture.multisampled ? 1U : 0U));
     }
 
     for (const SamplerBinding& sampler : desc.samplers) {
@@ -490,10 +515,19 @@ WGPUBindGroupLayout Device::getImageLayout(const ProgramDesc& desc) {
         entries.push_back(entry);
     }
 
-    for (const TextureBinding& texture : desc.textures) {
+    // A stream frame binds an external texture, and the chained layout of each lives until the layout is made.
+    std::vector<WGPUExternalTextureBindingLayout> externals(desc.textures.size(), WGPU_EXTERNAL_TEXTURE_BINDING_LAYOUT_INIT);
+    for (std::size_t index = 0; index < desc.textures.size(); ++index) {
+        const TextureBinding& texture = desc.textures[index];
         WGPUBindGroupLayoutEntry entry = WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT;
         entry.binding = static_cast<std::uint32_t>(texture.binding);
         entry.visibility = Conversions::toStage(texture.stage);
+        if ((frames & (1U << static_cast<unsigned>(texture.slot))) != 0) {
+            entry.nextInChain = &externals[index].chain;
+            entries.push_back(entry);
+            continue;
+        }
+
         entry.texture.sampleType = Conversions::toSampleType(texture.sampleType);
         entry.texture.viewDimension = texture.multisampled ? WGPUTextureViewDimension_2D : Conversions::toViewDimension(texture.type);
         entry.texture.multisampled = texture.multisampled ? 1U : 0U;
@@ -515,6 +549,15 @@ WGPUBindGroupLayout Device::getImageLayout(const ProgramDesc& desc) {
     WGPUBindGroupLayout layout = wgpuDeviceCreateBindGroupLayout(device, &descriptor);
     imageLayouts.emplace(std::move(key), layout);
     return layout;
+}
+
+std::uint32_t Device::getFrameTextures(const ProgramDesc& desc) noexcept {
+    std::uint32_t frames = 0;
+    for (const FrameBinding& frame : desc.frames) {
+        frames |= 1U << static_cast<unsigned>(frame.texture);
+    }
+
+    return frames;
 }
 
 WGPUPipelineLayout Device::getPipelineLayout(WGPUBindGroupLayout blocks, WGPUBindGroupLayout textures) {
@@ -802,6 +845,7 @@ void Device::retire(Retired::Kind kind, void* handle) noexcept {
 // WebGPU keeps what the submitted commands use alive, so every retired object goes once its frame is submitted.
 void Device::releaseRetired() noexcept {
     retired.clear(&Device::destroyRetired);
+    endedFrames.clear();
 }
 
 void Device::destroyRetired(const Retired& object) noexcept {
@@ -832,11 +876,20 @@ void Device::destroyRetired(const Retired& object) noexcept {
     case Retired::Kind::Bundle:
         wgpuRenderBundleRelease(static_cast<WGPURenderBundle>(object.handle));
         break;
+    case Retired::Kind::ExternalTexture:
+        wgpuExternalTextureRelease(static_cast<WGPUExternalTexture>(object.handle));
+        break;
     }
 }
 
 // The commands that recorded a bind group keep what it points at, so the groups of the sources of the mip levels go at once.
 void Device::releaseImage(ImageRecord& image) noexcept {
+    if (image.external != nullptr) {
+        retire(Retired::Kind::ExternalTexture, image.external);
+        endedFrames.push_back(std::move(image.frame));
+        --heldFrames;
+    }
+
     for (const auto& [key, view] : image.attachments) {
         retire(Retired::Kind::TextureView, view);
     }
@@ -1095,10 +1148,24 @@ gpu::Device::Image Device::importImage(const ExternalImage& desc) {
     return {images.add(std::move(record))};
 }
 
-// The device imports no frames of buffers of the platform, as its capabilities tell, so a frame breaks the contract and its release runs at once.
+// The `VideoFrame` of a producer becomes an external texture, which the program of a stream frame samples without a copy, and the frame stays open until the frame that last samples it is submitted.
 gpu::Device::Image Device::importFrame(ExternalFrame&& desc) {
-    const FrameHold hold(std::move(desc.release));
-    ImageRules::refuseFrame();
+    FrameHold hold(std::move(desc.release));
+    const ImageRules::Description description = ImageRules::checkFrame(desc, capabilities);
+    if (isLost()) {
+        return {};
+    }
+
+    WGPUExternalTexture external = haylen_js_import_external_texture(device, static_cast<std::uint32_t>(desc.handle), desc.width, desc.height);
+    if (external == nullptr) {
+        ImageRules::refuseFrame();
+    }
+
+    retired.hold(1).keep();
+    endedFrames.reserve(endedFrames.size() + heldFrames + 1);
+    const Image made{images.add({.description = description, .external = external, .frame = std::move(hold)})};
+    ++heldFrames;
+    return made;
 }
 
 // The view of an attachment covers one mip level and one layer, and a volume is drawn into through a view of its level with the slice the pass names.
@@ -1478,11 +1545,20 @@ WGPUBindGroup Device::makeImageGroup(const ProgramRecord& program, const BindGro
         entries.push_back(entry);
     }
 
-    for (const TextureBinding& texture : program.textures) {
+    // A frame of a producer binds its external texture at the slot of a stream frame, which takes the view of any other image as well, and the chained entry of each lives until the group is made.
+    std::vector<WGPUExternalTextureBindingEntry> externals(program.textures.size(), WGPU_EXTERNAL_TEXTURE_BINDING_ENTRY_INIT);
+    for (std::size_t index = 0; index < program.textures.size(); ++index) {
+        const TextureBinding& texture = program.textures[index];
         const ImageRecord& image = ObjectRules::requireBound(images.find(key.images[static_cast<std::size_t>(texture.slot)]));
         WGPUBindGroupEntry entry = WGPU_BIND_GROUP_ENTRY_INIT;
         entry.binding = static_cast<std::uint32_t>(texture.binding);
-        entry.textureView = image.sampled;
+        if (image.external != nullptr) {
+            externals[index].externalTexture = image.external;
+            entry.nextInChain = &externals[index].chain;
+        } else {
+            entry.textureView = image.sampled;
+        }
+
         entries.push_back(entry);
     }
 

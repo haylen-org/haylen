@@ -220,7 +220,9 @@ void ShaderProgram::readBlocks(const Device::ProgramDesc& desc) {
             gl.uniformBlockBinding(name, index, static_cast<Gl::Uint>(binding.slot));
         }
 
-        blocks.push_back({.slot = binding.slot, .size = binding.size, .active = active});
+        const auto frame = std::ranges::find_if(desc.frames, [&binding](const Device::FrameBinding& read) { return read.planes && read.planes->conversion == binding.slot; });
+        const std::optional<std::size_t> frameTexture = frame != desc.frames.end() ? std::optional(static_cast<std::size_t>(frame->texture)) : std::nullopt;
+        blocks.push_back({.slot = binding.slot, .size = binding.size, .active = active, .frame = frameTexture});
     }
 }
 
@@ -229,8 +231,10 @@ void ShaderProgram::readUnits(const Device::ProgramDesc& desc) {
     units.reserve(desc.pairs.size());
     for (const Device::TexturePair& pair : desc.pairs) {
         const auto texture = std::ranges::find(desc.textures, pair.texture, &Device::TextureBinding::slot);
+        const auto frame = std::ranges::find_if(desc.frames, [&pair](const Device::FrameBinding& read) { return read.planes && read.planes->chroma == pair.texture; });
+        const int read = frame != desc.frames.end() ? frame->texture : pair.texture;
         gl.uniform1i(gl.getUniformLocation(name, std::string(pair.glslName).c_str()), static_cast<Gl::Int>(units.size()));
-        units.push_back({.texture = static_cast<std::size_t>(pair.texture), .sampler = static_cast<std::size_t>(pair.sampler), .target = texture->multisampled ? Gl::kTexture2dMultisample : Conversions::toTextureTarget(texture->type)});
+        units.push_back({.texture = static_cast<std::size_t>(read), .sampler = static_cast<std::size_t>(pair.sampler), .target = texture->multisampled ? Gl::kTexture2dMultisample : Conversions::toTextureTarget(texture->type)});
     }
 }
 

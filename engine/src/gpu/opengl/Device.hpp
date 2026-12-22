@@ -277,6 +277,7 @@ class Device final : public gpu::Device {
     void waitForFrame(std::size_t slot);
     void bindApplied();
     void bindUniformBuffers(std::span<const BufferRange> ranges);
+    void bindConversions(std::span<const Image> textures);
     void bindStorageBuffers(std::span<const Buffer> bound);
     void bindStorageImages(std::span<const StorageImage> bound);
     void bindUnits(std::span<const Image> textures, std::span<const Sampler> bound);

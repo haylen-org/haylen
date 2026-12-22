@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -15,14 +16,15 @@ namespace haylen::gpu::opengl {
 // A linked OpenGL program made from the GLSL of a shader package, of a vertex and a fragment stage or of one compute stage. Each uniform block of the package is a uniform block of GLSL in the layout std140, which reads the range of a buffer bound to the binding point of its slot, and each storage buffer is a storage block in the layout std430 at the binding point that its code names, which only a compute stage writes. Each storage image of a compute stage is an image of GLSL at the image unit that its code names, and each texture and sampler pair of the package is a sampler of GLSL that reads the texture unit of the index of the pair.
 class ShaderProgram final {
   public:
-    // A uniform block of the program at its slot, with its size in bytes. A block that the linker removed reads nothing, so nothing is bound for it.
+    // A uniform block of the program at its slot, with its size in bytes and, for the conversion block of a stream frame, the texture slot of the frame, whose image gives its bytes. A block that the linker removed reads nothing, so nothing is bound for it.
     struct Block {
         int slot = 0;
         std::uint32_t size = 0;
         bool active = false;
+        std::optional<std::size_t> frame{};
     };
 
-    // A texture unit of the program, with the slots of the bindings that fill it and the target its texture binds to.
+    // A texture unit of the program, with the slots of the bindings that fill it and the target its texture binds to. The unit of the chroma of a stream frame reads the image of the frame at its texture slot, whose one plane the OpenGL devices sample, since they import no frame of video.
     struct Unit {
         std::size_t texture = 0;
         std::size_t sampler = 0;

@@ -43,6 +43,7 @@ Device::Device(const std::optional<Surface>& surface, const Settings& settings) 
     try {
         const VkPipelineCacheCreateInfo cacheInfo{.sType = VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO, .pNext = nullptr, .flags = 0, .initialDataSize = 0, .pInitialData = nullptr};
         Context::check(vk.vkCreatePipelineCache(context->getDevice(), &cacheInfo, nullptr, &pipelineCache), "make its pipeline cache");
+        makeFrameSampler();
 
         if (dynamicRendering) {
             const bool core = context->getApiVersion() >= VK_API_VERSION_1_3;
@@ -81,6 +82,31 @@ Device::Device(const std::optional<Surface>& surface, const Settings& settings) 
     }
 
     core::Log::info("The Vulkan device draws with \"{}\" through Vulkan {}.{} with {}.", getAdapterName(), VK_API_VERSION_MAJOR(context->getApiVersion()), VK_API_VERSION_MINOR(context->getApiVersion()), dynamicRendering ? "dynamic rendering" : "render passes");
+}
+
+void Device::makeFrameSampler() {
+    const VkSamplerCreateInfo info{
+        .sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,
+        .pNext = nullptr,
+        .flags = 0,
+        .magFilter = VK_FILTER_LINEAR,
+        .minFilter = VK_FILTER_LINEAR,
+        .mipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST,
+        .addressModeU = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
+        .addressModeV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
+        .addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
+        .mipLodBias = 0.0F,
+        .anisotropyEnable = VK_FALSE,
+        .maxAnisotropy = 1.0F,
+        .compareEnable = VK_FALSE,
+        .compareOp = VK_COMPARE_OP_ALWAYS,
+        .minLod = 0.0F,
+        .maxLod = 0.0F,
+        .borderColor = VK_BORDER_COLOR_FLOAT_TRANSPARENT_BLACK,
+        .unnormalizedCoordinates = VK_FALSE,
+    };
+    Context::check(vk.vkCreateSampler(context->getDevice(), &info, nullptr, &frameSampler), "make the sampler of stream frames");
+    context->setName(VK_OBJECT_TYPE_SAMPLER, frameSampler, "haylen-frames");
 }
 
 void Device::readDriverIssues() {
@@ -328,6 +354,7 @@ void Device::shutdown() noexcept {
 
     frames = {};
     vk.vkDestroyPipelineCache(device, pipelineCache, nullptr);
+    vk.vkDestroySampler(device, frameSampler, nullptr);
     pipelineCache = VK_NULL_HANDLE;
     // clang-format off
     releases.clear([this](Retired::Object& object) {
@@ -1514,8 +1541,9 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
     }
 
     for (const TextureBinding& texture : desc.textures) {
-        addResource(texture.binding, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, texture.stage);
-        record.textures.push_back({.slot = texture.slot, .binding = static_cast<std::uint32_t>(texture.binding)});
+        const bool combined = (record.slots.frameTextures & (1U << static_cast<unsigned>(texture.slot))) != 0;
+        addResource(texture.binding, combined ? VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER : VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, texture.stage);
+        record.textures.push_back({.slot = texture.slot, .binding = static_cast<std::uint32_t>(texture.binding), .combined = combined});
     }
 
     for (const SamplerBinding& sampler : desc.samplers) {
@@ -2907,8 +2935,9 @@ VkDescriptorSet Device::getResourceSet(const ProgramRecord& program, const std::
     std::size_t next = 0;
     for (const SlotBinding& texture : program.textures) {
         const ImageRecord& image = ObjectRules::requireBound(images.find(key.images[static_cast<std::size_t>(texture.slot)]));
-        descriptorImages[next] = {.sampler = VK_NULL_HANDLE, .imageView = image.sampleView, .imageLayout = image.restLayout};
-        descriptorWrites.push_back({.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .pNext = nullptr, .dstSet = VK_NULL_HANDLE, .dstBinding = texture.binding, .dstArrayElement = 0, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, .pImageInfo = &descriptorImages[next++], .pBufferInfo = nullptr, .pTexelBufferView = nullptr});
+        const VkDescriptorType type = texture.combined ? VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER : VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
+        descriptorImages[next] = {.sampler = texture.combined ? frameSampler : VK_NULL_HANDLE, .imageView = image.sampleView, .imageLayout = image.restLayout};
+        descriptorWrites.push_back({.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .pNext = nullptr, .dstSet = VK_NULL_HANDLE, .dstBinding = texture.binding, .dstArrayElement = 0, .descriptorCount = 1, .descriptorType = type, .pImageInfo = &descriptorImages[next++], .pBufferInfo = nullptr, .pTexelBufferView = nullptr});
     }
 
     for (const SlotBinding& sampler : program.samplers) {

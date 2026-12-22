@@ -738,6 +738,18 @@ class Device {
         std::string_view glslName{};
     };
 
+    // A stream frame of a program, which samples an image that `importFrame` made, or another flat image of floats, at the texture slot `texture` of its stage at its base level. The device binds what the language reads: in MSL, HLSL and the OpenGL languages, whose frames have `planes`, the luma of a frame of video, or the one plane of any other image, at that slot, its chroma, or that plane again, at the texture slot `chroma` and its conversion at the uniform block `conversion`, which the program lists among its textures and blocks and the bindings leave empty, while SPIR-V reads a combined image sampler and WGSL an external texture at that slot. A frame of video samples only at the slot of a frame.
+    struct FrameBinding {
+        struct Planes {
+            int chroma = 0;
+            int conversion = 0;
+        };
+
+        Stage stage = Stage::Fragment;
+        int texture = 0;
+        std::optional<Planes> planes{};
+    };
+
     // A vertex input of a program, which HLSL reads through the semantic `TEXCOORD` with the location as its index and OpenGL by its name.
     struct Attribute {
         int location = 0;
@@ -757,6 +769,7 @@ class Device {
         std::span<const TextureBinding> textures{};
         std::span<const SamplerBinding> samplers{};
         std::span<const TexturePair> pairs{};
+        std::span<const FrameBinding> frames{};
         int views = 1;
         std::string_view label{};
 

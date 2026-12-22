@@ -38,6 +38,7 @@ class NullDeviceTest : public ::testing::Test {
     }
 
     std::array<std::byte, 16> pixels{};
+    std::array<std::uint32_t, 1> words{0x07230203U};
 };
 
 // A device stages every image of a frame before it copies any, so a frame writes its images in one call before its first pass.
@@ -467,6 +468,57 @@ TEST_F(NullDeviceTest, RequiresTheBindingsAndUniformsOfEveryDraw) {
     EXPECT_EQ(test::ContractRule::of([&] { (void)device.draw(0, 3, 1); }), gpu::ContractError::Rule::PipelineState);
     device.endPass();
     device.commit();
+}
+
+// A stream frame names a flat texture of floats with the flat texture of its chroma and its conversion block of its stage, which the device binds, so a draw leaves both out and samples a frame of video only at the slot of a frame.
+TEST_F(NullDeviceTest, SamplesFramesOfVideoOnlyAtTheSlotsOfStreamFrames) {
+    NullDevice device;
+    const std::array<Device::TextureBinding, 3> textures{{{.slot = 0}, {.slot = 1}, {.slot = 2}}};
+    const std::array<Device::SamplerBinding, 1> samplers{{{.slot = 0}}};
+    const std::array<Device::BlockBinding, 1> blocks{{{.slot = 1, .stages = {.fragment = true}, .size = 64}}};
+    const std::array<Device::FrameBinding, 1> frames{{{.texture = 0, .planes = Device::FrameBinding::Planes{.chroma = 1, .conversion = 1}}}};
+    const std::array<Device::FrameBinding, 1> selfChroma{{{.texture = 0, .planes = Device::FrameBinding::Planes{.chroma = 0, .conversion = 1}}}};
+    const std::array<Device::FrameBinding, 1> missingBlock{{{.texture = 0, .planes = Device::FrameBinding::Planes{.chroma = 1, .conversion = 3}}}};
+    const std::array<Device::FrameBinding, 1> together{{{.texture = 0}}};
+    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeProgram({.blocks = blocks, .textures = textures, .samplers = samplers, .frames = selfChroma, .label = "frame"}); }), gpu::ContractError::Rule::Program);
+    EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeProgram({.blocks = blocks, .textures = textures, .samplers = samplers, .frames = missingBlock, .label = "frame"}); }), gpu::ContractError::Rule::Program);
+
+    const Device::Program program = device.makeProgram({.blocks = blocks, .textures = textures, .samplers = samplers, .frames = frames, .label = "frame"});
+    const std::array<Device::ColorTarget, 1> targets{};
+    const Device::Pipeline pipeline = device.makePipeline({.program = program, .colors = targets, .label = "frame"});
+    const Device::Image target = device.makeImage({.width = 2, .height = 2, .kind = Device::ImageKind::RenderTarget, .label = "target"});
+    const Device::Image plain = device.makeImage({.width = 2, .height = 2, .kind = Device::ImageKind::RenderTarget, .label = "plain"});
+    const Device::Buffer uniforms = device.makeBuffer({.size = Device::kUniformBufferAlignment, .usage = {.uniform = true}, .update = Device::BufferUpdate::Dynamic, .label = "uniforms"});
+    int releases = 0;
+    const Device::Image video = device.importFrame(makeFrame(Device::ExternalFrame::Kind::PixelBuffer, Device::ExternalFrame::Format::Nv12, -1, releases));
+    const std::array<Device::ColorAttachment, 1> colors{{{.image = target}}};
+
+    device.beginPass({.colors = colors});
+    device.applyPipeline(pipeline);
+    Device::Bindings bindings;
+    bindings.textures[0] = video;
+    bindings.textures[2] = plain;
+    bindings.samplers[0] = device.makeSampler({});
+    EXPECT_NO_THROW(device.applyBindings(bindings));
+    EXPECT_NO_THROW(device.draw(0, 3, 1));
+    EXPECT_EQ(test::ContractRule::of([&] { device.applyUniforms(1, pixels); }), gpu::ContractError::Rule::Uniforms);
+    bindings.textures[1] = plain;
+    EXPECT_EQ(test::ContractRule::of([&] { device.applyBindings(bindings); }), gpu::ContractError::Rule::Bindings);
+    bindings.textures[1] = {};
+    bindings.uniformBuffers[1] = {.buffer = uniforms};
+    EXPECT_EQ(test::ContractRule::of([&] { device.applyBindings(bindings); }), gpu::ContractError::Rule::Bindings);
+    bindings.uniformBuffers[1] = {};
+    bindings.textures[0] = plain;
+    bindings.textures[2] = video;
+    EXPECT_EQ(test::ContractRule::of([&] { device.applyBindings(bindings); }), gpu::ContractError::Rule::Bindings);
+    bindings.textures[2] = plain;
+    EXPECT_NO_THROW(device.applyBindings(bindings));
+    device.endPass();
+    device.commit();
+
+    NullDevice combined(Language::Spirv, NullDevice::getDefaultCapabilities());
+    EXPECT_EQ(test::ContractRule::of([&] { (void)combined.makeProgram({.vertex = {.bytecode = std::as_bytes(std::span(words))}, .fragment = {.bytecode = std::as_bytes(std::span(words))}, .blocks = blocks, .textures = textures, .samplers = samplers, .frames = frames, .label = "frame"}); }), gpu::ContractError::Rule::Program);
+    EXPECT_NO_THROW((void)combined.makeProgram({.vertex = {.bytecode = std::as_bytes(std::span(words))}, .fragment = {.bytecode = std::as_bytes(std::span(words))}, .textures = textures, .samplers = samplers, .frames = together, .label = "frame"}));
 }
 
 // A compute pass runs between passes, each dispatch needs a compute pipeline and the bindings of its program, a buffer that a dispatch writes is bound there once and gives no indirect dispatch of those bindings its workgroups, and a texture never samples the mip level that a storage image writes.

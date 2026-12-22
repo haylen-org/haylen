@@ -11,6 +11,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "gpu/FrameConversion.hpp"
 #include "gpu/FrameHold.hpp"
 #include "gpu/ImageInfo.hpp"
 #include "gpu/ImageRules.hpp"
@@ -171,6 +172,12 @@ void Device::readCapabilities() {
     // The device opens the shared textures of Direct3D 11 that other devices and processes make, such as those of a video decoder, with their shared fences.
     capabilities.frameImports = static_cast<std::uint8_t>(1U << static_cast<unsigned>(ExternalFrame::Kind::SharedHandle));
     capabilities.frameFormats = static_cast<std::uint8_t>((1U << static_cast<unsigned>(ExternalFrame::Format::Rgba8)) | (1U << static_cast<unsigned>(ExternalFrame::Format::Bgra8)));
+    if (samplesPlanes(DXGI_FORMAT_NV12)) {
+        capabilities.frameFormats |= static_cast<std::uint8_t>(1U << static_cast<unsigned>(ExternalFrame::Format::Nv12));
+    }
+    if (samplesPlanes(DXGI_FORMAT_P010)) {
+        capabilities.frameFormats |= static_cast<std::uint8_t>(1U << static_cast<unsigned>(ExternalFrame::Format::P010));
+    }
 
     // Feature level 11_0 brings compute shaders, which write raw buffers and typed images through the unordered access views of its 8 registers and load the typed images of one 32-bit float channel, in workgroups and dispatches as large as Direct3D 11 allows.
     capabilities.compute = true;
@@ -551,7 +558,7 @@ gpu::Device::Image Device::importFrame(ExternalFrame&& desc) {
     D3D11_TEXTURE2D_DESC shared{};
     texture->GetDesc(&shared);
     const bool sized = shared.Width == static_cast<UINT>(desc.width) && shared.Height == static_cast<UINT>(desc.height) && shared.ArraySize == 1 && shared.SampleDesc.Count == 1;
-    if (!sized || (shared.BindFlags & static_cast<UINT>(D3D11_BIND_SHADER_RESOURCE)) == 0 || !Formats::isFrameFormat(shared.Format, description.format)) {
+    if (!sized || (shared.BindFlags & static_cast<UINT>(D3D11_BIND_SHADER_RESOURCE)) == 0 || !Formats::isFrameFormat(shared.Format, desc.format)) {
         ImageRules::refuseFrame();
     }
 
@@ -565,7 +572,15 @@ gpu::Device::Image Device::importFrame(ExternalFrame&& desc) {
         HResult::check(context->Wait(record.frameFence.Get(), desc.fenceValue), "wait for the fence of a video frame");
     }
 
-    record.view = makeTextureView(*texture.Get(), description, desc.label);
+    // Direct3D reads the luma and the chroma of video through views in the format of each plane.
+    if (ExternalFrame::isVideo(desc.format)) {
+        const std::array<DXGI_FORMAT, 2> planes = Formats::getPlaneFormats(desc.format);
+        record.view = makePlaneView(*texture.Get(), planes[0], desc.label);
+        record.chromaView = makePlaneView(*texture.Get(), planes[1], desc.label);
+    } else {
+        record.view = makeTextureView(*texture.Get(), description, desc.label);
+    }
+
     endedFrames.reserve(endedFrames.size() + heldFrames + 1);
     const Image made{images.add(std::move(record))};
     ++heldFrames;
@@ -653,6 +668,37 @@ std::vector<Device::Register> Device::readRegisters(std::span<const SamplerBindi
     return registers;
 }
 
+// The chroma of each stream frame binds with its frame, so it stays out of the textures of the bindings.
+std::vector<Device::FrameRegister> Device::readFrames(const ProgramDesc& desc) {
+    std::vector<FrameRegister> registers;
+    for (const FrameBinding& frame : desc.frames) {
+        const auto chroma = std::ranges::find(desc.textures, frame.planes->chroma, &TextureBinding::slot);
+        registers.push_back({.texture = frame.texture, .chroma = {.slot = chroma->slot, .stage = toStageIndex(chroma->stage), .number = static_cast<UINT>(chroma->binding)}, .conversion = static_cast<std::size_t>(frame.planes->conversion)});
+    }
+
+    return registers;
+}
+
+ComPtr<ID3D11ShaderResourceView> Device::makePlaneView(ID3D11Resource& resource, DXGI_FORMAT format, std::string_view label) {
+    D3D11_SHADER_RESOURCE_VIEW_DESC view{.Format = format, .ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2D};
+    view.Texture2D = {.MostDetailedMip = 0, .MipLevels = 1};
+    ComPtr<ID3D11ShaderResourceView> made;
+    HResult::check(device->CreateShaderResourceView(&resource, &view, made.GetAddressOf()), std::format("create a view of a plane of the video frame \"{}\"", label));
+    setName(*made.Get(), label);
+    return made;
+}
+
+// A shared texture of video samples through a view of each plane where the GPU reads the format in a pixel shader.
+bool Device::samplesPlanes(DXGI_FORMAT format) const {
+    UINT support = 0;
+    if (FAILED(device->CheckFormatSupport(format, &support))) {
+        return false;
+    }
+
+    const auto needed = static_cast<UINT>(D3D11_FORMAT_SUPPORT_TEXTURE2D | D3D11_FORMAT_SUPPORT_SHADER_SAMPLE);
+    return (support & needed) == needed;
+}
+
 gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
     if (isLost()) {
         return {};
@@ -667,7 +713,9 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
     record.writableBuffers = readRegisters(desc.storageBuffers, true);
     record.storageImages = readRegisters(desc.storageImages);
     record.textures = readRegisters(desc.textures);
+    std::erase_if(record.textures, [&record](const Register& texture) { return (record.slots.chromaTextures & (1U << static_cast<unsigned>(texture.slot))) != 0; });
     record.samplers = readRegisters(desc.samplers);
+    record.frames = readFrames(desc);
     makeStages(desc, record);
     return {programs.add(std::move(record))};
 }
@@ -710,7 +758,7 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
         elements.push_back({.SemanticName = "TEXCOORD", .SemanticIndex = static_cast<UINT>(attribute.location), .Format = Formats::getVertexFormat(attribute.format), .InputSlot = static_cast<UINT>(attribute.buffer), .AlignedByteOffset = static_cast<UINT>(attribute.offset), .InputSlotClass = instanced ? D3D11_INPUT_PER_INSTANCE_DATA : D3D11_INPUT_PER_VERTEX_DATA, .InstanceDataStepRate = instanced ? 1U : 0U});
     }
 
-    PipelineRecord record{.vertex = program.vertex, .fragment = program.fragment, .blocks = program.blocks, .storageBuffers = program.storageBuffers, .textures = program.textures, .samplers = program.samplers, .description = description};
+    PipelineRecord record{.vertex = program.vertex, .fragment = program.fragment, .blocks = program.blocks, .storageBuffers = program.storageBuffers, .textures = program.textures, .samplers = program.samplers, .frames = program.frames, .description = description};
     if (!elements.empty()) {
         HResult::check(device->CreateInputLayout(elements.data(), static_cast<UINT>(elements.size()), program.vertexCode->GetBufferPointer(), program.vertexCode->GetBufferSize(), record.layout.GetAddressOf()), std::format("create the vertex layout of the pipeline \"{}\"", desc.label));
         setName(*record.layout.Get(), desc.label);
@@ -1445,6 +1493,7 @@ void Device::applyBindings(const Bindings& bindings) {
     bindUniformBuffers(pipeline, bindings.uniformBuffers);
     applyStorageBuffers(pipeline, bindings.storageBuffers);
     applyTextures(pipeline, bindings.textures);
+    applyFrames(pipeline, bindings.textures);
     applySamplers(pipeline, bindings.samplers);
 }
 
@@ -1484,6 +1533,17 @@ void Device::applyTextures(const PipelineRecord& pipeline, std::span<const Image
     for (const Register& texture : pipeline.textures) {
         const ImageRecord& image = images.get(boundImages[static_cast<std::size_t>(texture.slot)].id);
         bindShaderResource(texture, image.view.Get());
+    }
+}
+
+// The chroma of a frame of video, or the one plane of any other image, and the conversion of the image reach the slots of each stream frame, so the program samples the frame in colors.
+void Device::applyFrames(const PipelineRecord& pipeline, std::span<const Image> boundImages) {
+    for (const FrameRegister& frame : pipeline.frames) {
+        const ImageRecord& image = images.get(boundImages[static_cast<std::size_t>(frame.texture)].id);
+        bindShaderResource(frame.chroma, image.chromaView ? image.chromaView.Get() : image.view.Get());
+
+        const FrameConversion::Block conversion = FrameConversion::make(image.description);
+        writeBlock(pipeline, frame.conversion, std::span<const std::byte>(conversion.data(), pipeline.blocks[frame.conversion]->size));
     }
 }
 
@@ -1544,8 +1604,11 @@ void Device::applyUniforms(int slot, std::span<const std::byte> data) {
         return;
     }
 
-    const PipelineRecord& pipeline = pipelines.get(bound.pipeline);
-    const auto index = static_cast<std::size_t>(slot);
+    writeBlock(pipelines.get(bound.pipeline), static_cast<std::size_t>(slot), data);
+}
+
+// The ring of constants may start over, which leaves the windows of the blocks written before in the old buffer, so the bytes of every block of the pipeline go into the new one too.
+void Device::writeBlock(const PipelineRecord& pipeline, std::size_t index, std::span<const std::byte> data) {
     blockBytes[index].assign(data.begin(), data.end());
     blocksApplied[index] = true;
 

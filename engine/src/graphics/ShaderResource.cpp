@@ -219,6 +219,19 @@ ShaderResource::LayoutInfo ShaderResource::readLayout(const ShaderPackage::Layou
         info.pairs.push_back(std::move(read));
     }
 
+    // The package checked that every stream frame names textures and a block of its reflection.
+    info.frames.reserve(layout.frames.size());
+    for (const ShaderPackage::Frame& frame : layout.frames) {
+        gpu::Device::FrameBinding read{.stage = readStage(frame.stage), .texture = readSlot(frame.texture, gpu::Device::kMaxTextures)};
+        if (frame.planes) {
+            read.planes = gpu::Device::FrameBinding::Planes{.chroma = readSlot(frame.planes->chroma, gpu::Device::kMaxTextures), .conversion = readSlot(frame.planes->conversion, gpu::Device::kMaxBlocks)};
+            info.chromaTextures |= 1U << static_cast<unsigned>(read.planes->chroma);
+            info.conversionBlocks |= 1U << static_cast<unsigned>(read.planes->conversion);
+        }
+
+        info.frames.push_back(read);
+    }
+
     // A program without color outputs draws depth alone, such as into a shadow map.
     if (std::cmp_greater(layout.outputs, gpu::Device::kMaxColorTargets)) {
         throw ShaderPackageError(ShaderPackageError::Problem::Outputs);
@@ -390,7 +403,7 @@ void ShaderResource::readMaterialBindings(const LayoutInfo& layout) {
     }
 
     for (const Block& block : layout.blocks) {
-        if (isEngineBlock(block.name)) {
+        if (isEngineBlock(block.name) || layout.isConversion(block.slot)) {
             continue;
         }
 
@@ -405,7 +418,7 @@ void ShaderResource::readMaterialBindings(const LayoutInfo& layout) {
     }
 
     for (const TextureInfo& texture : layout.textures) {
-        if (!isEngineTexture(texture.name) && std::ranges::find(textures, texture.name, &Shader::TextureSlot::name) == textures.end()) {
+        if (!isEngineTexture(texture.name) && !layout.isChroma(texture.slot) && std::ranges::find(textures, texture.name, &Shader::TextureSlot::name) == textures.end()) {
             textures.push_back({.name = std::string(texture.name), .slot = texture.slot, .type = texture.type, .sampleType = texture.sampleType, .multisampled = texture.multisampled});
         }
     }
@@ -578,6 +591,7 @@ void ShaderResource::describe(const ProgramInfo& program, const gpu::Device& dev
     described.desc.textures = described.textures;
     described.desc.samplers = described.samplers;
     described.desc.pairs = described.pairs;
+    described.desc.frames = layout.frames;
     described.desc.views = (program.requirements & ShaderPackage::kMultiviewRequirement) != 0 ? gpu::Device::kMultiviewViews : 1;
     described.desc.label = label;
 
@@ -715,9 +729,12 @@ const Shader::Program& ShaderResource::getProgram(gpu::Device& device, core::Ser
     made.compute = info.compute;
     made.workgroupSize = layout.workgroupSize;
     made.views = described.desc.views;
+    // The device binds the chroma and the conversion of every stream frame, so the renderers bind neither.
     for (const Block& block : layout.blocks) {
-        made.blockSizes[static_cast<std::size_t>(block.slot)] = block.size;
-        made.blocks.push_back(block.slot);
+        if (!layout.isConversion(block.slot)) {
+            made.blockSizes[static_cast<std::size_t>(block.slot)] = block.size;
+            made.blocks.push_back(block.slot);
+        }
     }
 
     for (const StorageInfo& buffer : layout.storageBuffers) {
@@ -729,11 +746,13 @@ const Shader::Program& ShaderResource::getProgram(gpu::Device& device, core::Ser
     }
 
     for (const TextureInfo& texture : layout.textures) {
-        made.textures.push_back(texture.slot);
+        if (!layout.isChroma(texture.slot)) {
+            made.textures.push_back(texture.slot);
+        }
     }
 
     for (const Pair& pair : layout.pairs) {
-        if (std::ranges::find(made.samplers, pair.sampler, &std::pair<int, int>::first) == made.samplers.end()) {
+        if (!layout.isChroma(pair.texture) && std::ranges::find(made.samplers, pair.sampler, &std::pair<int, int>::first) == made.samplers.end()) {
             made.samplers.emplace_back(pair.sampler, pair.texture);
         }
     }

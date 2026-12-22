@@ -178,7 +178,7 @@ class FrameRules final {
     // Leaves the pass or the compute pass without a pipeline when the pipeline that it applied goes, so the draws and the dispatches after it break the rule `PipelineState`.
     void destroy(Device::Pipeline handle) noexcept;
 
-    // Throws `ContractError` of the rule `PassOrder` without a pass, of the rule `PipelineState` without a pipeline, of the rule `MissingObject` for a vertex, index, uniform buffer or texture that does not exist, of the rule `Uniforms` for a uniform buffer at the slot of a block that `applyUniforms` fed since the pipeline, and of the rule `Bindings` for a buffer, a texture or a sampler that its slot does not take, a missing storage buffer or sampler, an offset outside a vertex buffer or below zero for the indices, and a texture that the pass draws or resolves into. The function `bindBuffer` takes a buffer that the bindings bind and returns its description, or null for a buffer that does not exist, `findImage` does the same for an image and `findSampler` for a sampler.
+    // Throws `ContractError` of the rule `PassOrder` without a pass, of the rule `PipelineState` without a pipeline, of the rule `MissingObject` for a vertex, index, uniform buffer or texture that does not exist, of the rule `Uniforms` for a uniform buffer at the slot of a block that `applyUniforms` fed since the pipeline, and of the rule `Bindings` for a buffer, a texture or a sampler that its slot does not take, a frame of video at a texture slot of no stream frame, a uniform buffer at the conversion block or a texture at the chroma of a stream frame, which the device binds, a missing storage buffer or sampler, an offset outside a vertex buffer or below zero for the indices, and a texture that the pass draws or resolves into. The function `bindBuffer` takes a buffer that the bindings bind and returns its description, or null for a buffer that does not exist, `findImage` does the same for an image and `findSampler` for a sampler.
     template <typename BindBuffer, typename FindImage, typename FindSampler> void applyBindings(const Device::Bindings& bindings, const Device::Capabilities& capabilities, const BindBuffer& bindBuffer, const FindImage& findImage, const FindSampler& findSampler) {
         const PipelineRules::Description& applied = requirePipeline();
         for (std::size_t index = 0; index < applied.bufferCount; ++index) {
@@ -203,6 +203,10 @@ class FrameRules final {
         bufferBlocks = 0;
         for (std::size_t slot = 0; slot < Device::kMaxBlocks; ++slot) {
             const Device::BufferRange& range = bindings.uniformBuffers[slot];
+            if ((applied.program.conversionBlocks & (1U << slot)) != 0 && range.buffer.isValid()) {
+                throw ContractError(ContractError::Rule::Bindings);
+            }
+
             if (!readsBlock(applied.program, slot) || !range.buffer.isValid()) {
                 continue;
             }
@@ -219,7 +223,18 @@ class FrameRules final {
         for (std::size_t index = 0; index < applied.program.textureCount; ++index) {
             const ProgramSlots::Texture& slot = applied.program.textures[index];
             const Device::Image image = bindings.textures[slot.slot];
-            checkTexture(image, ObjectRules::require(findImage(image)), slot, capabilities);
+            const ImageRules::Description& description = ObjectRules::require(findImage(image));
+            if (description.isVideo() && (applied.program.frameTextures & (1U << slot.slot)) == 0) {
+                throw ContractError(ContractError::Rule::Bindings);
+            }
+
+            checkTexture(image, description, slot, capabilities);
+        }
+
+        for (std::size_t slot = 0; slot < Device::kMaxTextures; ++slot) {
+            if ((applied.program.chromaTextures & (1U << slot)) != 0 && bindings.textures[slot].isValid()) {
+                throw ContractError(ContractError::Rule::Bindings);
+            }
         }
 
         for (std::size_t index = 0; index < applied.program.samplerCount; ++index) {
