@@ -7,12 +7,16 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <memory>
 #include <string>
 #include <thread>
+#include <utility>
 
 #include "NativeTestPlugin.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Fnv1a.hpp"
+#include "haylen/platform/NativeHandlesClient.hpp"
+#include "haylen/platform/NativeHandlesProvider.hpp"
 #include "haylen/platform/native/NativeLibraries.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/TestPaths.hpp"
@@ -32,9 +36,20 @@ class NativeTest : public ::testing::Test {
     static std::map<std::string, std::string> withPlugin() {
         return {{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "plugins": {"native-test": {}}})"}, {"plugins/native-test/plugin.json", R"({"contract": 1, "id": "native-test", "version": "1.0.0", "platforms": ["ios"]})"}};
     }
-    static test::EngineFixture::Options withEnginePart() {
-        return {.appPlugins = {{.id = "native-test", .entry = &native_test::NativeTestPlugin::define}}};
+    static test::EngineFixture::Options withEnginePart(std::shared_ptr<haylen::platform::NativeHandlesProvider> handles = nullptr) {
+        return {.nativeHandles = std::move(handles), .appPlugins = {{.id = "native-test", .entry = &native_test::NativeTestPlugin::define}}};
     }
+
+    // The window of the system that the fixture stands for.
+    static constexpr std::uint64_t kWindow = 0x5EED;
+
+    // The handles of a window of AppKit that the fixture stands for, which the platform hands the engine parts of plugins.
+    class WindowHandles final : public haylen::platform::NativeHandlesProvider {
+      public:
+        [[nodiscard]] haylen::platform::NativeHandlesClient::Handles get() noexcept override {
+            return {.system = haylen::platform::NativeHandlesClient::System::AppKit, .window = kWindow, .frameOnMain = true};
+        }
+    };
 
     // The C declarations of the test library, and a Lua function that tells whether it runs on the thread of the test, which drives the frames.
     static void prepare(test::LuaFixture& fixture) {
@@ -355,7 +370,7 @@ TEST_F(NativeTest, ExchangesBytesBatchesAndStreamsWithEngineParts) {
 }
 
 TEST_F(NativeTest, OpensTheScreensOfEnginePartsAndCoversTheApp) {
-    test::LuaFixture fixture(withPlugin(), nullptr, withEnginePart());
+    test::LuaFixture fixture(withPlugin(), nullptr, withEnginePart(std::make_shared<WindowHandles>()));
     prepare(fixture);
     // clang-format off
     fixture.runLua(R"(
@@ -384,7 +399,8 @@ TEST_F(NativeTest, OpensTheScreensOfEnginePartsAndCoversTheApp) {
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return againFailure ~= nil and not haylen.appCovered()") == "true"; }));
     EXPECT_EQ(fixture.lua("return againFailure.code"), "cancelled");
 
-    // The covers of the part nest like every cover.
+    // The part reads the window of the app through the native handles of the platform, and the covers of the part nest like every cover.
+    EXPECT_EQ(part.getWindow(), kWindow);
     part.setCovered(true);
     part.setCovered(true);
     part.setCovered(false);

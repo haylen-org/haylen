@@ -36,6 +36,7 @@
 #include "haylen/platform/Display.hpp"
 #include "haylen/platform/Fold.hpp"
 #include "haylen/platform/GpuSurface.hpp"
+#include "haylen/platform/NativeHandlesClient.hpp"
 #include "haylen/platform/NativeViewsClient.hpp"
 #include "haylen/platform/Output.hpp"
 #include "haylen/platform/ScreenRequest.hpp"
@@ -359,6 +360,7 @@ class Device : public NativeWindow {
     audio::OutputClient audioOutput;
     AudioRouteClient audioRoute;
     NativeViewsClient nativeViews;
+    NativeHandlesClient nativeHandles;
     SystemAnswer clipboardAnswer{.state = SystemAnswer::State::Granted};
     std::string clipboard;
 

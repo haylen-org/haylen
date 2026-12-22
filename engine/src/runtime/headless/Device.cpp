@@ -62,6 +62,9 @@ void Device::provide(RuntimePlugin& runtime) {
     if (nativeViews.isPresent()) {
         runtime.provide({.service = NativeViewsClient::kName, .object = nativeViews.getObject(), .provider = nullptr});
     }
+    if (nativeHandles.isPresent()) {
+        runtime.provide({.service = NativeHandlesClient::kName, .object = nativeHandles.getObject(), .provider = nullptr});
+    }
 
     // clang-format off
     runtime.setPhases({.launch = [this] { Process::getCurrent().setWindow(this); }, .end = [] { Process::getCurrent().setWindow(nullptr); }});

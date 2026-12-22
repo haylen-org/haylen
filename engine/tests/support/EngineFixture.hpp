@@ -19,6 +19,7 @@
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/platform/AudioRouteClient.hpp"
+#include "haylen/platform/NativeHandlesProvider.hpp"
 #include "haylen/platform/NativeViewsProvider.hpp"
 #include "haylen/platform/native/NativeLibraries.hpp"
 #include "runtime/Process.hpp"
@@ -51,6 +52,9 @@ class EngineFixture {
 
         // The native views of the platform, which the fixture keeps while its process lives, and which a fixture without them leaves out, as a platform without native views does.
         std::shared_ptr<platform::NativeViewsProvider> nativeViews{};
+
+        // The handles of the window of the system that the fixture stands for, which it keeps while its process lives, and which a fixture without them leaves out, as a platform without a window of the system does.
+        std::shared_ptr<platform::NativeHandlesProvider> nativeHandles{};
         std::function<std::unique_ptr<gpu::Device>()> gpuDevice{};
 
         // Plays the apps on a platform without native parts of plugins.
@@ -128,6 +132,7 @@ class EngineFixture {
 
     TemporaryDirectory directory;
     std::shared_ptr<platform::NativeViewsProvider> nativeViews;
+    std::shared_ptr<platform::NativeHandlesProvider> nativeHandles;
     TestDevice headlessDevice;
     std::shared_ptr<io::MemoryPackage> memoryPackage;
     std::unique_ptr<core::Application> firstApplication;

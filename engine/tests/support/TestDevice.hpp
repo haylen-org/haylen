@@ -42,6 +42,11 @@ class TestDevice final : public platform::headless::Device {
         nativeViews = value;
     }
 
+    // Provides the handles of a window of the system that a test stands for, before the process starts, which the engine parts of plugins read, as a platform with such a window hands them.
+    void setNativeHandles(platform::NativeHandlesClient value) noexcept {
+        nativeHandles = value;
+    }
+
     // Runs the process without native parts of plugins, as a platform without them does, before the process starts.
     void removeNativeParts() noexcept {
         nativeParts = false;
