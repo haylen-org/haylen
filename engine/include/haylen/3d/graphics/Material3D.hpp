@@ -289,6 +289,9 @@ class Material3D final {
         // Whether the surface draws in the overlay queue, after every other surface of its view, sorted from back to front and over whatever lies in front of it, as gizmos, markers and outlines that show through walls do. It still draws as its alpha mode says, and casts no shadow and takes no effect of the screen.
         bool overlay = false;
 
+        // Whether the light of the surface takes the exposure, the grading and the tone mapping of its view. A surface without them draws after every other surface of its view into a layer of its own, which the output of the view lays over the toned image, so an unlit color shows on the screen as it is written, as the labels, screens and markers of an interface in the world need. It still tests and writes the depth of the view, and takes no effect of the screen, no effect of the post chain and no jitter of the antialiasing, so its edges hold still.
+        bool toneMapped = true;
+
         // The distance in meters over which a blended surface of a surface shader fades where it meets the opaque surfaces behind it, so its edge never cuts through them, as soft particles, smoke and fog do, and 0 for a hard edge. A soft surface makes its view draw a G-buffer, whose depth it reads.
         float softDistance = 0.0F;
 

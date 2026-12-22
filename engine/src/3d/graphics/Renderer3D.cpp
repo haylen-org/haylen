@@ -199,7 +199,7 @@ struct Renderer3D::State {
         std::uint64_t given = 0;
     };
 
-    // How a draw of the mesh program meets its pass: the faces it draws, whether it writes depth, how it tests depth, how it draws its alpha and the render state of its material.
+    // How a draw of the mesh program meets its pass: the faces it draws, whether it writes depth, how it tests depth, how it draws its alpha, the render state of its material, and whether it draws through the projection without the jitter of the antialiasing, as the surfaces without tone mapping do.
     struct MeshState {
         Faces faces = Faces::Front;
         bool writesDepth = true;
@@ -207,6 +207,7 @@ struct Renderer3D::State {
         AlphaDraw alpha = AlphaDraw::Solid;
         bool adds = false;
         RenderState render{};
+        bool steady = false;
     };
 
     // What the draws of a pass applied last, so each draw applies only what changed.
@@ -564,6 +565,11 @@ struct Renderer3D::State {
         std::array<graphics::GpuObject<gpu::Device::Image>, 3> postAdditive;
         graphics::GpuObject<gpu::Device::Image> antialiasedAdditive;
         graphics::GpuObject<gpu::Device::Image> scaledAdditive;
+
+        // The count of the draws of surfaces without tone mapping in the frame, which draw after every other surface of the view into the last color of its image, through the block of the view whose projection holds no jitter of the antialiasing, and the image of one sample that the output lays over the toned light of the view, empty while the view draws none.
+        std::size_t untonedDraws = 0;
+        ViewBlock steadyBlock{};
+        gpu::Device::Image untoned;
 
         // The count of the draws of transmissive surfaces in the frame, whether the device lets them transmit, and the copy of the light of the view behind them, with its mip levels and a layer for each eye that the view draws.
         std::size_t transmissiveDraws = 0;
@@ -1265,9 +1271,10 @@ struct Renderer3D::State {
     // The step of the turn of the noise of hashed alpha from one frame to the next, in steps of 1 over `ViewEffect3D::kNoiseFrames`, an odd number near that count times the fraction of the golden ratio. The frames of a turn thus take each of that many evenly spaced turns once, so every pixel of a view whose antialiasing gathers those frames meets every threshold of its noise once and averages into its alpha, the first frames already spread over 0 to 1, and the frames of each offset of the jitter spread too.
     static constexpr std::uint64_t kAlphaNoiseStride = 39;
 
-    // The features of the variants of every tone mapping in the order of `haylen/3d/output3d.glsl`: a color table, an automatic exposure, the light that the blended surfaces of a view that clears only its depth add to what lies behind it, and the light of an eye of a view of two eyes, which a layer of an image of two layers holds, which the bits of a variant pick in that order.
-    static constexpr std::array<std::string_view, 4> kOutputFeatures{"lut", "auto", "additive", "layer"};
+    // The features of the variants of every tone mapping in the order of `haylen/3d/output3d.glsl`: a color table, an automatic exposure, the light that the blended surfaces of a view that clears only its depth add to what lies behind it, the light of an eye of a view of two eyes, which a layer of an image of two layers holds, and the light of the surfaces without tone mapping, which the output lays over the toned light, which the bits of a variant pick in that order.
+    static constexpr std::array<std::string_view, 5> kOutputFeatures{"lut", "auto", "additive", "layer", "untoned"};
     static constexpr unsigned kLayerOutput = 8;
+    static constexpr unsigned kUntonedOutput = 16;
     static constexpr unsigned kOutputVariants = 1U << kOutputFeatures.size();
 
     // The tone mappings of the engine by their names, whose packages are the shader packages of 3D `tone3d-<name>`.
@@ -1584,6 +1591,8 @@ struct Renderer3D::State {
     [[nodiscard]] std::span<const ViewEffect3D::Eye> makeEyes(const View& view, bool steady, std::array<ViewEffect3D::Eye, gpu::Device::kMultiviewViews>& eyes) const noexcept;
     [[nodiscard]] std::span<const ViewEffect3D::Eye> makePreviousEyes(const View& view, std::array<ViewEffect3D::Eye, gpu::Device::kMultiviewViews>& eyes) const noexcept;
     void drawView(const View& view);
+    void drawUntoned(View& view);
+    [[nodiscard]] static bool isUntoned(const Material3D& material) noexcept;
     void mergeEyes();
     [[nodiscard]] bool canMergeEyes(const View& first, const View& second);
     [[nodiscard]] bool drawsStereo(const graphics::Shader& shader);
@@ -2760,11 +2769,11 @@ bool Renderer3D::State::weighsSamples(int samples, gpu::Device::PixelFormat form
 
 // The image of a view keeps its size, its format and its samples while the view does, so a frame that draws what the frame before drew makes nothing. A view that weighs its samples keeps them for the pass that resolves them, with a depth of its own that lives only inside the pass of a view that clears, and the samples of a view that the hardware resolves live only inside its pass when it clears, which a tile GPU keeps in the memory of its tiles. A view that keeps what it drew before keeps its samples and its depth too, and a view that keeps the light that its blended surfaces add holds it in a second color, which its blended surfaces draw in a pass of their own.
 void Renderer3D::State::prepareTarget(View& view) {
-    const bool cleared = view.camera.clear != Camera3D::Clear::None && !view.split;
+    const bool cleared = view.camera.clear != Camera3D::Clear::None && !view.split && view.untonedDraws == 0;
     const bool weighted = view.samples > 1 && weighsSamples(view.samples, view.format);
     const bool memoryless = view.samples > 1 && !weighted && cleared;
     const bool transientDepth = weighted && cleared;
-    const std::size_t colors = view.blendsAdded ? 2 : 1;
+    const std::size_t colors = 1 + (view.blendsAdded ? 1U : 0U) + (view.untonedDraws > 0 ? 1U : 0U);
     const bool kept = view.target.isValid() && view.target.getWidth() == view.width && view.target.getHeight() == view.height && view.target.getOptions().samples == view.samples && view.targetFormat == view.format && view.target.getOptions().memoryless == memoryless && view.weighted == weighted && view.transientDepth == transientDepth && view.target.getColorCount() == colors;
     if (kept) {
         return;
@@ -3565,7 +3574,8 @@ void Renderer3D::State::listDraw(View& view, const Draw& draw, const Mesh3D& mes
     view.digest = fold(fold(fold(fold(view.digest, draw.place), draw.submesh), draw.level), draw.pass);
     foldSurface(view, mesh, material);
     view.weightedDraws += isWeighted(view, material, getDrawQueue(draw)) ? 1U : 0U;
-    view.blendedDraws += getQueue(material) == Queue::Blend ? 1U : 0U;
+    view.blendedDraws += getQueue(material) == Queue::Blend && !isUntoned(material) ? 1U : 0U;
+    view.untonedDraws += isUntoned(material) ? 1U : 0U;
     view.transmissiveDraws += isTransmissive(material.getOptions()) ? 1U : 0U;
     view.readsTime = view.readsTime || readsTime(material);
     view.softDraws += isSoft(material) ? 1U : 0U;
@@ -3680,6 +3690,7 @@ void Renderer3D::State::cull(View& view) const {
     takePasses(view);
     view.weightedDraws = 0;
     view.blendedDraws = 0;
+    view.untonedDraws = 0;
     view.transmissiveDraws = 0;
     view.softDraws = 0;
     view.readsTime = false;
@@ -3821,6 +3832,7 @@ void Renderer3D::State::follow(View& view, const View& leader) const {
     view.occlusionCulled = leader.occlusionCulled;
     view.lodDraws = leader.lodDraws;
     view.blendedDraws = leader.blendedDraws;
+    view.untonedDraws = leader.untonedDraws;
     view.transmissiveDraws = leader.transmissiveDraws;
     view.softDraws = leader.softDraws;
     view.readsTime = leader.readsTime;
@@ -5360,7 +5372,7 @@ void Renderer3D::State::drawSurfaces(View& view) {
     composer.endPass();
 }
 
-// Draws the surfaces of the draws of a view up to the last queue with the program of the G-buffer: into the G-buffer, or into the depth of the view for its depth prepass, whose pipelines write no color and which leaves out the surfaces that write no depth. The draws sort the queues in order, so the list stops at the first draw past the last queue.
+// Draws the surfaces of the draws of a view up to the last queue with the program of the G-buffer: into the G-buffer, or into the depth of the view for its depth prepass, whose pipelines write no color and which leaves out the surfaces that write no depth. Both leave out the surfaces without tone mapping, which take no effect of the screen. The draws sort the queues in order, so the list stops at the first draw past the last queue.
 void Renderer3D::State::drawDepthSurfaces(const View& view, Queue last, std::uint64_t passBits, bool prepass) {
     const RenderWorld3D::Instances instances = view.world->getInstances();
     Applied applied;
@@ -5370,7 +5382,7 @@ void Renderer3D::State::drawDepthSurfaces(const View& view, Queue last, std::uin
             break;
         }
 
-        if (prepass && !writesDepth(material.getOptions())) {
+        if (isUntoned(material) || (prepass && !writesDepth(material.getOptions()))) {
             continue;
         }
 
@@ -6163,6 +6175,10 @@ void Renderer3D::State::drawView(const View& view) {
         const Material3D::Options& options = material.getOptions();
         const Queue queue = getQueue(material);
         const Queue drawQueue = getDrawQueue(draw);
+        if (isUntoned(material)) {
+            continue;
+        }
+
         if (!skyDrawn && drawQueue >= Queue::Blend) {
             drawBackground(view);
             skyDrawn = true;
@@ -6229,6 +6245,64 @@ void Renderer3D::State::drawView(const View& view) {
     }
 }
 
+// The surfaces without tone mapping draw after every other surface of the view, in the order of their queues, into the last color of its image, which their pass clears, over the depth of the view, which they test and write as their materials say, through the projection without the jitter of the antialiasing, so their edges hold still while the antialiasing gathers frames. The samples of that color resolve as the pass ends, or by their weights in a pass of their own on a device that reads them one by one.
+void Renderer3D::State::drawUntoned(View& view) {
+    if (view.untonedDraws == 0) {
+        view.untoned = {};
+        return;
+    }
+
+    view.steadyBlock = view.block;
+    view.steadyBlock.viewProjection = (view.steadyProjection * view.viewMatrix).values;
+    const std::size_t index = view.target.getColorCount() - 1;
+    const gpu::Device::Image resolved = view.target.getTexture(index).getResource()->getImage();
+    gpu::Device::ColorAttachment color{.image = view.target.getColorAttachment(index), .load = gpu::Device::Load::Clear, .clear = math::Color::transparent()};
+    if (view.samples > 1 && !view.weighted) {
+        color.resolve = resolved;
+    }
+
+    const bool keeps = view.camera.clear == Camera3D::Clear::None;
+    const gpu::Device::DepthStencilAttachment depthAttachment{.image = view.weighted ? view.sampleDepth.get() : view.target.getDepthAttachment(), .depthLoad = gpu::Device::Load::Keep, .depthStore = keeps ? gpu::Device::Store::Store : gpu::Device::Store::Discard};
+    composer.beginPass({.colors = std::span(&color, 1), .depthStencil = depthAttachment, .label = "haylen-untoned3d-pass", .views = getViews(view)});
+    ++stats.passes;
+
+    const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
+    device.getGpu().applyViewport(pixels);
+    device.getGpu().applyScissor(pixels);
+    const RenderWorld3D::Instances instances = view.world->getInstances();
+    Applied applied;
+    for (const Draw& draw : view.draws) {
+        const Material3D& material = getDrawMaterial(view, instances, draw);
+        if (!isUntoned(material)) {
+            continue;
+        }
+
+        const Material3D::Options& options = material.getOptions();
+        MeshState meshState{.faces = options.doubleSided ? Faces::Both : Faces::Front, .writesDepth = writesDepth(options), .alpha = getAlphaDraw(options, view.samples), .render = RenderState::of(options), .steady = true};
+        if (getDrawQueue(draw) == Queue::Overlay) {
+            meshState.depthTest = DepthTest::Always;
+            meshState.writesDepth = false;
+        } else if (getQueue(material) == Queue::Blend && options.doubleSided) {
+            meshState.faces = Faces::Back;
+            drawSurface(view, draw, meshState, applied);
+            meshState.faces = Faces::Front;
+        }
+
+        drawSurface(view, draw, meshState, applied);
+    }
+
+    composer.endPass();
+    if (view.samples > 1 && view.weighted) {
+        resolveView(view, index);
+    }
+
+    view.untoned = resolved;
+}
+
+bool Renderer3D::State::isUntoned(const Material3D& material) noexcept {
+    return !material.getOptions().toneMapped;
+}
+
 // A pair of eyes draws in one pass of two views in a frame where the device draws two views at once into the layers of its images, the app keeps the variants of `stereoViews`, both eyes draw images of the same size and format of one sample, which is all a pass of two views draws into, and every shader of their surfaces draws two views. Everything the eyes draw then runs on both at once: the background with its depth, the logarithmic depth, the G-buffer and every step that reads it, the effects of the screen, the volumes and planar shadows of the lights, the soft, weighted, transmissive and blended surfaces with the light they add, the outlines, the masks of the effects, the debug drawings, the antialiasing, the effects of the lens and the display. The first eye then lists its lights in the clusters of the group camera, which both eyes read, and otherwise each eye draws in a pass of its own as any view of a group camera does.
 void Renderer3D::State::mergeEyes() {
     for (const auto& [first, second] : eyePairs) {
@@ -6253,7 +6327,7 @@ bool Renderer3D::State::canMergeEyes(const View& first, const View& second) {
         return false;
     }
 
-    const bool alike = first.width == second.width && first.height == second.height && first.format == second.format && first.samples == 1 && second.samples == 1;
+    const bool alike = first.width == second.width && first.height == second.height && first.format == second.format && first.samples == 1 && second.samples == 1 && first.untonedDraws == 0 && second.untonedDraws == 0;
     if (!alike) {
         return false;
     }
@@ -6370,6 +6444,10 @@ void Renderer3D::State::layOverlays(const View& view, std::size_t overlays, bool
         const Draw& draw = view.draws[index];
         const Material3D& material = getDrawMaterial(view, instances, draw);
         const Material3D::Options& options = material.getOptions();
+        if (isUntoned(material)) {
+            continue;
+        }
+
         const DrawPass pass = view.blendsAdded ? getDrawPass(view, material, getDrawQueue(draw)) : DrawPass::Light;
         if (pass != current) {
             composer.endPass();
@@ -6408,7 +6486,7 @@ std::size_t Renderer3D::State::findLastPass(const View& view, std::size_t first,
     for (std::size_t index = first; index < end; ++index) {
         const Draw& draw = view.draws[index];
         const Material3D& material = getDrawMaterial(view, instances, draw);
-        if (view.weightedDraws > 0 && isWeighted(view, material, getDrawQueue(draw))) {
+        if (isUntoned(material) || (view.weightedDraws > 0 && isWeighted(view, material, getDrawQueue(draw)))) {
             continue;
         }
 
@@ -6473,7 +6551,7 @@ gpu::Device::ColorAttachment Renderer3D::State::getViewColor(const View& view, b
     return color;
 }
 
-// The depth of the pass of a view: cleared in its first pass unless the camera keeps it, and kept for the passes after it and for a camera that clears nothing.
+// The depth of the pass of a view: cleared in its first pass unless the camera keeps it, and kept for the passes after it, for the pass of its surfaces without tone mapping and for a camera that clears nothing.
 gpu::Device::DepthStencilAttachment Renderer3D::State::getViewDepth(const View& view, bool first, bool last) const {
     const bool keeps = view.camera.clear == Camera3D::Clear::None;
     gpu::Device::Image image = view.weighted ? view.sampleDepth.get() : view.target.getDepthAttachment();
@@ -6484,7 +6562,7 @@ gpu::Device::DepthStencilAttachment Renderer3D::State::getViewDepth(const View& 
     return {
         .image = image,
         .depthLoad = first && !keeps ? gpu::Device::Load::Clear : gpu::Device::Load::Keep,
-        .depthStore = keeps || !last ? gpu::Device::Store::Store : gpu::Device::Store::Discard,
+        .depthStore = keeps || !last || view.untonedDraws > 0 ? gpu::Device::Store::Store : gpu::Device::Store::Discard,
         .clearDepth = depth.reversedDepth ? 0.0F : 1.0F,
     };
 }
@@ -6492,7 +6570,7 @@ gpu::Device::DepthStencilAttachment Renderer3D::State::getViewDepth(const View& 
 // A blended surface that writes no depth takes the weighted transparency of a view that weighs, while one that writes its depth needs its place in the order and draws sorted in the pass of the view, as overlays do after the weighted surfaces.
 bool Renderer3D::State::isWeighted(const View& view, const Material3D& material, Queue queue) noexcept {
     const Material3D::Options& options = material.getOptions();
-    return view.weighs && getQueue(material) == Queue::Blend && queue != Queue::Overlay && !writesDepth(options) && !isTransmissive(options) && RenderState::of(options).isDefault();
+    return view.weighs && options.toneMapped && getQueue(material) == Queue::Blend && queue != Queue::Overlay && !writesDepth(options) && !isTransmissive(options) && RenderState::of(options).isDefault();
 }
 
 // A pass that names tags draws the submeshes whose material holds one of them.
@@ -6612,7 +6690,7 @@ void Renderer3D::State::drawWeighted(const View& view) {
     composer.endPass();
 }
 
-// The blended surfaces of a view whose antialiasing reads its reactive mask draw their alpha into it once the view drew its surfaces, the overlays aside, tested against the depth of its opaque surfaces in the G-buffer without writing it, so each pixel holds how much the blended surfaces in front of the opaque ones cover it. A material that keeps `reactive` off leaves its surfaces out.
+// The blended surfaces of a view whose antialiasing reads its reactive mask draw their alpha into it once the view drew its surfaces, the overlays aside, tested against the depth of its opaque surfaces in the G-buffer without writing it, so each pixel holds how much the blended surfaces in front of the opaque ones cover it. A material that keeps `reactive` off leaves its surfaces out, as do the surfaces without tone mapping, which join the image after the antialiasing.
 void Renderer3D::State::drawReactive(const View& view) {
     if (!view.reactive.isValid()) {
         return;
@@ -6631,7 +6709,7 @@ void Renderer3D::State::drawReactive(const View& view) {
     Applied applied;
     for (const Draw& draw : view.draws) {
         const Material3D& material = getDrawMaterial(view, instances, draw);
-        if (getQueue(material) == Queue::Blend && getDrawQueue(draw) != Queue::Overlay && material.getOptions().reactive) {
+        if (getQueue(material) == Queue::Blend && getDrawQueue(draw) != Queue::Overlay && material.getOptions().reactive && !isUntoned(material)) {
             drawRevealage(view, draw, applied, Revealed::Reactive);
         }
     }
@@ -6846,7 +6924,12 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Me
         }
 
         gpu.applyPipeline(pipeline);
-        applyViewBlock(view);
+        if (meshState.steady) {
+            gpu.applyUniforms(kViewBlock, std::as_bytes(std::span(&view.steadyBlock, 1)));
+        } else {
+            applyViewBlock(view);
+        }
+
         if (transmits) {
             applyTransmissionBlock(view);
         }
@@ -6936,7 +7019,7 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Me
     }
 
     if (applied.material != &material || applied.version != material.getVersion()) {
-        applyMaterial(pipeline, material, meshState.alpha, view.alphaNoise, view, view.block.viewProjection);
+        applyMaterial(pipeline, material, meshState.alpha, view.alphaNoise, view, meshState.steady ? view.steadyBlock.viewProjection : view.block.viewProjection);
         applied.material = &material;
         applied.version = material.getVersion();
     }
@@ -8014,9 +8097,9 @@ std::span<const std::string_view> Renderer3D::State::getOutputFeatures(unsigned 
     return std::span<const std::string_view>(features.data(), count);
 }
 
-// The variant of the tone mapping of a view: the bits of its color table, its automatic exposure, the added light that it keeps and the layer of the light of a pair of eyes that it shows, in the order of `kOutputFeatures`.
+// The variant of the tone mapping of a view: the bits of its color table, its automatic exposure, the added light that it keeps, the layer of the light of a pair of eyes that it shows and the light of its surfaces without tone mapping, in the order of `kOutputFeatures`.
 unsigned Renderer3D::State::getOutputVariant(const View& view) noexcept {
-    return (view.camera.post.grading.lut.isValid() ? 1U : 0U) | (view.adapts ? 2U : 0U) | (view.additive.isValid() ? 4U : 0U) | (view.eyeLayer >= 0 ? kLayerOutput : 0U);
+    return (view.camera.post.grading.lut.isValid() ? 1U : 0U) | (view.adapts ? 2U : 0U) | (view.additive.isValid() ? 4U : 0U) | (view.eyeLayer >= 0 ? kLayerOutput : 0U) | (view.untoned.isValid() ? kUntonedOutput : 0U);
 }
 
 // The copy into a destination keeps its pipelines in the present shader past those of the encoding, which `ScreenPass3D` keys by their format, channels and views alone, and the copy of an eye of a pair that draws both eyes in one pass reads the layer of the eye through the variant `layer`.
@@ -8716,7 +8799,7 @@ std::shared_ptr<PostEffect3D> Renderer3D::findPostEffect(std::string_view name) 
     return found->second->value;
 }
 
-// A tone mapping holds the sixteen programs of the output of a view, which every source of `haylen/3d/output3d.glsl` compiles into, and an app that leaves out `stereoViews` carries only the eight of them that show no layer of a pair of eyes.
+// A tone mapping holds the thirty-two programs of the output of a view, which every source of `haylen/3d/output3d.glsl` compiles into, and an app that leaves out `stereoViews` carries only the sixteen of them that show no layer of a pair of eyes.
 core::Connection Renderer3D::addToneMapping(std::string name, graphics::Shader shader, core::Lifetime owner) {
     requireRunning();
     if (name.empty()) {
@@ -8732,7 +8815,7 @@ core::Connection Renderer3D::addToneMapping(std::string name, graphics::Shader s
         }
 
         if (programs.size() != 1 || !shader.findVariant(programs.front(), State::getOutputFeatures(variant, features))) {
-            throw std::invalid_argument(std::format("The shader of the tone mapping of 3D views \"{}\" holds no variant of one program with the features of a color table, an automatic exposure, added light and a layer of a pair of eyes. Compile a source that includes \"haylen/3d/output3d.glsl\", which makes the sixteen variants of a tone mapping.", name));
+            throw std::invalid_argument(std::format("The shader of the tone mapping of 3D views \"{}\" holds no variant of one program with the features of a color table, an automatic exposure, added light, a layer of a pair of eyes and the light of surfaces without tone mapping. Compile a source that includes \"haylen/3d/output3d.glsl\", which makes the thirty-two variants of a tone mapping.", name));
         }
     }
 
@@ -9081,6 +9164,7 @@ void Renderer3D::renderOffscreen(graphics::FrameComposer& composer, std::size_t 
         const State::View& first = state->views[*view.partner];
         view.light = first.light;
         view.additive = {};
+        view.untoned = {};
         state->drawTargetDepth(view);
         composer.popDebugGroup();
         view.waiting = first.waiting || state->stats.waitingDraws > 0;
@@ -9109,6 +9193,7 @@ void Renderer3D::renderOffscreen(graphics::FrameComposer& composer, std::size_t 
     composer.pushDebugGroup("haylen-surfaces3d");
     state->drawView(view);
     state->drawReactive(view);
+    state->drawUntoned(view);
     composer.popDebugGroup();
 
     // A view of a frame that skipped draws whose pipelines still compile shows nothing, keeps no light, exposure or depth of its target from the frame and starts its history over, so the frame shows no surface missing.
@@ -9193,7 +9278,7 @@ void Renderer3D::State::drawOutput(const View& view, const graphics::FramePass& 
     gpu.draw(0, 3, 1);
 }
 
-// The output reads the light of the view, the color table of its grading, its automatic exposure and the light that its blended surfaces add to what lies behind it, as its variant has them.
+// The output reads the light of the view, the color table of its grading, its automatic exposure, the light that its blended surfaces add to what lies behind it and the light of its surfaces without tone mapping, as its variant has them.
 gpu::Device::Bindings Renderer3D::State::makeOutputBindings(const View& view) {
     const graphics::Texture& table = view.camera.post.grading.lut;
     gpu::Device::Bindings bindings;
@@ -9215,6 +9300,12 @@ gpu::Device::Bindings Renderer3D::State::makeOutputBindings(const View& view) {
     if (view.additive.isValid()) {
         bindings.textures[3] = view.additive;
         bindings.samplers[3] = bindings.samplers[0];
+    }
+
+    // The light of the surfaces without tone mapping keeps the size of the image of the view, which the effects of the view may scale, so the output filters it.
+    if (view.untoned.isValid()) {
+        bindings.textures[4] = view.untoned;
+        bindings.samplers[4] = linearSampler;
     }
 
     return bindings;

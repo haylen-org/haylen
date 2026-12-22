@@ -658,7 +658,21 @@ The `toneMapping` of the [`post`](../lua-api/graphics3d.md#the-post-chain) of a 
 - `'neutral'` keeps every base color under a light of 1 as it is and compresses only the light above, for products and catalogs whose colors must match their samples.
 - `'none'` keeps exact colors, for an unlit view whose colors and background must match the colors of the app around it. It clips the light at 1, unless the view writes `linear` colors, which keep the light above 1 for a render target of floats.
 
-The clear color of a view lies behind its surfaces in the same light, so the curve takes it too, and a camera whose background must match the color of the app around it takes `'none'`. The UI and the canvases of 2D keep their exact colors over and under the views, unless a canvas of 2D asks for a curve of its own with its [`toneMapping`](../2d/graphics.md#high-dynamic-range), which takes the same curves from the shader library of graphics.
+The clear color of a view lies behind its surfaces in the same light, so the curve takes it too, and a camera whose background must match the color of the app around it takes `'none'`. A surface whose colors must show as they are written inside a toned view, such as a label, a screen or a marker of an interface in the world, takes a material without tone mapping, as [Surfaces without tone mapping](#surfaces-without-tone-mapping) explains. The UI and the canvases of 2D keep their exact colors over and under the views, unless a canvas of 2D asks for a curve of its own with its [`toneMapping`](../2d/graphics.md#high-dynamic-range), which takes the same curves from the shader library of graphics.
+
+### Surfaces without tone mapping
+
+A material whose `toneMapped` is `false` keeps its light out of the exposure, the grading and the curve of its view. Its surfaces draw after every other surface of the view, in the order of their queues, into a layer of their own in the pass `haylen-untoned3d-pass`, and the output of the view lays that layer over the toned image by its alpha, in the colors of the output. An unlit base color of `#E8402A` thus shows as `#E8402A` whatever the camera does to the rest of the view, as the labels, screens and markers of an interface in the world need.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+
+-- A sign whose red stays the red of the brand under any exposure and curve.
+local sign = graphics3d.newMaterial({model = 'unlit', baseColor = m.color('#E8402A'), toneMapped = false})
+```
+
+Such a surface still tests and writes the depth of the view, so the surfaces in front of it hide it and it hides the surfaces behind it. It takes no effect of the screen, no effect of the post chain, such as bloom or depth of field, and no jitter of the antialiasing, so its edges hold still while the antialiasing gathers frames and it stays out of the reactive mask of an upscaler, and the output filters its layer where the view scales its resolution. A lit surface without tone mapping takes the light of its world without the exposure, so it suits the lights of a scene in the units of the screen, and a material without tone mapping lets no light through, so a transmission above 0 raises `A material without tone mapping draws after the light of its view, so no light passes through it. Turn on its tone mapping, or set its transmission to 0.`. A view that draws such surfaces draws each eye of a pair of eyes in a pass of its own.
 
 ### Displays of high dynamic range
 
@@ -693,7 +707,7 @@ vec3 haylen_tone_map(vec3 light) {
 @program soft haylen_output3d_vs soft_fs
 ```
 
-The tooling compiles such a source into the sixteen programs of a tone mapping, eight of them for the layers of a pair of eyes that an app without `stereoViews` leaves out, as the [shader guide](../graphics/shaders.md#compiling) explains, and the app adds it before a camera names it:
+The tooling compiles such a source into the thirty-two programs of a tone mapping, sixteen of them for the layers of a pair of eyes that an app without `stereoViews` leaves out, as the [shader guide](../graphics/shaders.md#compiling) explains, and the app adds it before a camera names it:
 
 ```lua
 local assets = require('haylen.assets')
@@ -1429,7 +1443,7 @@ A [GPU capture](../tools/developer-tools.md#gpu-captures) shows the passes of ea
 | `haylen-shadows3d` | Draw the shadow tiles and the moments of the lights that cast shadows. |
 | `haylen-gbuffer3d` | Draw the thin G-buffer, the occlusion of anchors, the masks of outlines and the masks of the effects of the lens. |
 | `haylen-effects3d` | Run the effects of the screen, each in a group of its name, such as `ambientOcclusion`. |
-| `haylen-surfaces3d` | Light the surfaces of the view, then weigh and reveal its blended surfaces. |
+| `haylen-surfaces3d` | Light the surfaces of the view, then weigh and reveal its blended surfaces, and draw its surfaces without tone mapping. |
 | `haylen-post3d` | Run the effects of the lens, each in a group of its name, such as `bloom`, then the antialiasing, the history, the exposure, the resolution scale and the display. |
 
 The bake of environments draws in the group `haylen-environments3d` before the first view, and the image of each view reaches the screen in the group `haylen-screen` of the frame. The groups follow the steps that draw in the frame, so a view without effects has no `haylen-effects3d`:

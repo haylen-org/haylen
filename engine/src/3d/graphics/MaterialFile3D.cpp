@@ -88,6 +88,7 @@ void MaterialFile3D::readOptions(const core::JsonReader& file) {
     file.readInto("doubleSided", options.doubleSided);
     file.readInto("shadowFaces", options.shadowFaces);
     file.readInto("overlay", options.overlay);
+    file.readInto("toneMapped", options.toneMapped);
     file.readInto("blend", options.blend);
     file.readInto("depthTest", options.depthTest);
     file.readInto("depthBias", options.depthBias);

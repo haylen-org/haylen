@@ -1142,6 +1142,29 @@ TEST_F(Renderer3DTest, DrawsLitAndUnlitSurfacesWithProgramsOfTheirOwn) {
     EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 4);
 }
 
+// A surface without tone mapping draws after the surfaces of its view in a pass of its own, which clears its layer, while the pass of the view draws the toned surfaces alone, and a material that transmits light keeps its tone mapping.
+TEST_F(Renderer3DTest, DrawsTheSurfacesWithoutToneMappingInAPassOfTheirOwn) {
+    const Material3D toned = Material3D::create();
+    static_cast<void>(addAt({-0.5F, 0.0F, 0.0F}, toned));
+    renderWorldEachFrame();
+    fixture.frames(1);
+    const std::size_t passes = getGpu().getLastFrame().passes.size();
+
+    const Material3D untoned = Material3D::create({.model = Material3D::Model::Unlit, .toneMapped = false});
+    static_cast<void>(addAt({0.5F, 0.0F, 0.0F}, untoned));
+    fixture.frames(1);
+    const std::vector<gpu::NullDevice::PassRecord>& drawn = getGpu().getLastFrame().passes;
+    ASSERT_EQ(drawn.size(), passes + 1);
+    EXPECT_EQ(drawn[0].draws, 1);
+    EXPECT_EQ(drawn[1].draws, 1);
+    EXPECT_EQ(drawn[1].colors, 1U);
+    EXPECT_EQ(drawn[1].clear, math::Color::transparent());
+    EXPECT_EQ(drawn[1].groups, drawn[0].groups);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+
+    EXPECT_THROW(static_cast<void>(Material3D::create({.transmission = 0.5F, .toneMapped = false})), std::invalid_argument);
+}
+
 // A camera with logarithmic depth draws every kind of surface through the programs that write their own depth, whose blocks match what the view sends them.
 TEST_F(Renderer3DTest, DrawsAViewWithLogarithmicDepthThroughProgramsOfItsOwn) {
     static_cast<void>(addAt({-1.0F, 0.0F, 0.0F}, Material3D::create()));

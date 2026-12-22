@@ -81,6 +81,7 @@ void Material3D::describe(core::TypeBuilder<Material3D>& type) {
     describeOption<&Options::doubleSided>(type, "doubleSided", {.group = "Alpha", .hint = "Whether the back faces draw too."});
     describeOption<&Options::shadowFaces>(type, "shadowFaces", {.group = "Alpha", .hint = "Which faces cast the shadows of the lights."});
     describeOption<&Options::overlay>(type, "overlay", {.group = "Alpha", .hint = "Whether the surface draws over everything in front of it."});
+    describeOption<&Options::toneMapped>(type, "toneMapped", {.group = "Render", .hint = "Whether the light of the surface takes the exposure, the grading and the tone mapping of its view."});
 
     const core::TypeDescriptor::Range order{.min = kMinRenderOrder, .max = kMaxRenderOrder};
     describeOption<&Options::blend>(type, "blend", {.group = "Render", .hint = "How a blended surface lays its light over what lies behind it."});
@@ -349,6 +350,10 @@ void Material3D::check(const Options& options) {
 
     if (options.reflectionEnvironment && options.model == Model::Unlit) {
         throw std::invalid_argument("An unlit material reflects nothing, so it takes no reflection environment. Make it lit, or leave out its reflection environment.");
+    }
+
+    if (options.transmission > 0.0F && !options.toneMapped) {
+        throw std::invalid_argument("A material without tone mapping draws after the light of its view, so no light passes through it. Turn on its tone mapping, or set its transmission to 0.");
     }
 
     if (options.transmission > 0.0F && (options.alphaMode == AlphaMode::Mask || options.alphaMode == AlphaMode::Hashed)) {

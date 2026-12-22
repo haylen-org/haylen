@@ -1,4 +1,4 @@
-// The output of a 3D view, which draws the image of the view into its area of the destination through the grading and the tone mapping of its camera, in the color space of its output. Every tone mapping, those of the engine and those of apps and plugins, is a source that includes this file, defines `vec3 haylen_tone_map(vec3 light)` between the blocks `haylen_output3d_fragment` and `haylen_output3d_main` of its fragment stage and declares its program with the vertex stage `haylen_output3d_vs`. The tone mapping takes light without channels below 0 in the primaries of the output, after the exposure and the grading of the light, and returns linear colors of the output from 0 to the peak of the display in the first number of `display`, which is 1 on standard range and the headroom of the display for a view on the screen of a window of extended range, and an output of encoded colors clamps what it returns to that peak, while an output of linear colors keeps what lies above it. Its program compiles with the feature `lut` for a camera whose grading ends in a color table, `auto` for a camera whose exposure adapts `additive` for a view of a camera that clears only its depth whose blended surfaces add light to what lies behind it and `layer` for one eye of a view of two eyes, whose image is an array of two layers, in every combination, so a tone mapping `aces` holds sixteen programs, from `aces` to `aces_lut_auto_additive_layer`.
+// The output of a 3D view, which draws the image of the view into its area of the destination through the grading and the tone mapping of its camera, in the color space of its output. Every tone mapping, those of the engine and those of apps and plugins, is a source that includes this file, defines `vec3 haylen_tone_map(vec3 light)` between the blocks `haylen_output3d_fragment` and `haylen_output3d_main` of its fragment stage and declares its program with the vertex stage `haylen_output3d_vs`. The tone mapping takes light without channels below 0 in the primaries of the output, after the exposure and the grading of the light, and returns linear colors of the output from 0 to the peak of the display in the first number of `display`, which is 1 on standard range and the headroom of the display for a view on the screen of a window of extended range, and an output of encoded colors clamps what it returns to that peak, while an output of linear colors keeps what lies above it. Its program compiles with the feature `lut` for a camera whose grading ends in a color table, `auto` for a camera whose exposure adapts `additive` for a view of a camera that clears only its depth whose blended surfaces add light to what lies behind it, `layer` for one eye of a view of two eyes, whose image is an array of two layers, and `untoned` for a view whose surfaces without tone mapping lay their light over the toned light, in every combination, so a tone mapping `aces` holds thirty-two programs, from `aces` to `aces_lut_auto_additive_layer_untoned`.
 @include haylen/screen.glsl
 @include haylen/3d/tone3d.glsl
 
@@ -6,7 +6,8 @@
 @feature auto HAYLEN_AUTO_EXPOSURE
 @feature additive HAYLEN_ADDITIVE
 @feature layer HAYLEN_LAYER
-@variants * [lut] [auto] [additive] [layer]
+@feature untoned HAYLEN_UNTONED
+@variants * [lut] [auto] [additive] [layer] [untoned]
 
 @vs haylen_output3d_vs
 @include_block haylen_screen_vertex
@@ -55,6 +56,11 @@ layout(binding=3) uniform texture2D additive_texture;
 #endif
 layout(binding=3) uniform sampler additive_sampler;
 #endif
+#ifdef HAYLEN_UNTONED
+// The light of the surfaces without tone mapping, premultiplied by their alpha, in an image of one layer, since a view that draws them draws each eye apart.
+layout(binding=4) uniform texture2D untoned_texture;
+layout(binding=4) uniform sampler untoned_sampler;
+#endif
 #ifdef HAYLEN_LUT
 // The color table reads each color at the center of its steps, the scale and the offset of the first two numbers of `lut`, and mixes the graded color in by the strength in its third.
 layout(binding=1) uniform texture3D lut_texture;
@@ -101,6 +107,16 @@ vec3 haylen_read_added(vec2 point) {
 @end
 
 @block haylen_output3d_main
+// Hands the colors of the output on, or the linear colors of the display for a view whose effects of the display run after its output. A view on a screen of Display P3 fits its light into that gamut and hands it back in the primaries of sRGB, with channels below 0 for the colors beyond sRGB.
+vec3 haylen_finish_output(vec3 encoded) {
+    if (output_space.a > 1.5) {
+        vec3 light = haylen_from_output(haylen_decode_srgb(encoded));
+        return settings.w > 0.5 ? light : haylen_encode_extended(light);
+    }
+
+    return settings.w > 0.5 && output_space.a > 0.5 ? haylen_decode_srgb(encoded) : encoded;
+}
+
 // Takes light without its alpha through the exposure, the grading, the curve and the encoding of the output, and back to linear colors of the display for a view whose effects of the display run after its output.
 vec3 haylen_output_light(vec3 straight, float exposure) {
     if (lut.w > 0.5) {
@@ -137,14 +153,22 @@ vec3 haylen_output_light(vec3 straight, float exposure) {
 #endif
     }
 
-    // A view on a screen of Display P3 fits its light into that gamut and hands it back in the primaries of sRGB, with channels below 0 for the colors beyond sRGB.
-    if (output_space.a > 1.5) {
-        vec3 light = haylen_from_output(haylen_decode_srgb(encoded));
-        return settings.w > 0.5 ? light : haylen_encode_extended(light);
+    return haylen_finish_output(encoded);
+}
+
+#ifdef HAYLEN_UNTONED
+// Takes the light of a surface without tone mapping, without its alpha, into the colors of the output as it is, without the exposure, the grading and the curve of the view, so an unlit color shows as it is written.
+vec3 haylen_output_untoned(vec3 straight) {
+    if (lut.w > 0.5) {
+        straight = haylen_expand_light(straight);
     }
 
-    return settings.w > 0.5 && encodes ? haylen_decode_srgb(encoded) : encoded;
+    bool encodes = output_space.a > 0.5;
+    vec3 shown = haylen_fit_gamut(haylen_to_output(straight), output_space.rgb);
+    shown = encodes ? clamp(shown, 0.0, display.x) : max(shown, vec3(0.0));
+    return haylen_finish_output(encodes ? haylen_encode_srgb(shown) : shown);
 }
+#endif
 
 // The image holds light premultiplied by its alpha, which takes its curve and its encoding without its alpha and is premultiplied again. A view of half floats keeps the colors of textures of Display P3 that sRGB cannot show, and the light of the view comes into the gamut of the output with its hue kept before its contrast and its curve. An eye of a stereo view that covers alternate columns or rows of the display leaves the lines of the other eye, which the coordinates of the area give in the turn of the display.
 void main() {
@@ -172,6 +196,12 @@ void main() {
 #else
     vec3 straight = light.a > 0.0 ? light.rgb / light.a : vec3(0.0);
     frag_color = vec4(haylen_output_light(straight, exposure) * light.a, light.a);
+#endif
+#ifdef HAYLEN_UNTONED
+    // The surfaces without tone mapping lay their light over the toned light of the view by their alpha, in the colors of the output.
+    vec4 untoned = texture(sampler2D(untoned_texture, untoned_sampler), uv);
+    vec3 shown_untoned = untoned.a > 0.0 ? haylen_output_untoned(untoned.rgb / untoned.a) * untoned.a : vec3(0.0);
+    frag_color = vec4(frag_color.rgb * (1.0 - untoned.a) + shown_untoned, frag_color.a * (1.0 - untoned.a) + untoned.a);
 #endif
 }
 @end

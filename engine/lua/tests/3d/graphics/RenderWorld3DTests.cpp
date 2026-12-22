@@ -47,6 +47,8 @@ TEST_F(RenderWorld3DTest, MaterialsTakeTheirOptionsAsProperties) {
     EXPECT_EQ(lua("return material.alphaMode .. ' ' .. f(material.alphaCutoff) .. ' ' .. tostring(material.doubleSided) .. ' ' .. tostring(material == other)"), "mask 0.25 true true");
     EXPECT_EQ(lua("return tostring(material == graphics3d.newMaterial())"), "false");
     EXPECT_EQ(lua("other.overlay = true return tostring(material.overlay) .. ' ' .. tostring(graphics3d.newMaterial({overlay = true}).overlay)"), "true true");
+    EXPECT_EQ(lua("other.toneMapped = false return tostring(material.toneMapped) .. ' ' .. tostring(graphics3d.newMaterial().toneMapped)"), "false true");
+    EXPECT_NE(lua("graphics3d.newMaterial({transmission = 1, toneMapped = false})").find("A material without tone mapping draws after the light of its view"), std::string::npos);
     EXPECT_EQ(lua("return material.depthWrite .. ' ' .. graphics3d.newMaterial({alphaMode = 'hashed', depthWrite = 'prepass'}).depthWrite"), "auto prepass");
     EXPECT_EQ(lua("other.alphaMode = 'hashed' other.depthWrite = 'never' return material.alphaMode .. ' ' .. material.depthWrite"), "hashed never");
     EXPECT_EQ(lua("other.shadowFaces = 'back' return material.shadowFaces .. ' ' .. graphics3d.newMaterial({shadowFaces = 'both'}).shadowFaces"), "back both");
