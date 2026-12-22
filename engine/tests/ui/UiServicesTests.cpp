@@ -19,6 +19,7 @@
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/LifetimesClient.hpp"
@@ -126,6 +127,32 @@ class UiServicesTest : public ::testing::Test, public test::UiFixture {
         std::uint32_t type = 0;
         std::deque<Dial> dials;
         int destroyed = 0;
+    };
+
+    // A kind of nodes that paints the box of its track and a needle in the color of its style property `needle`, which its styles set.
+    class GaugeKind final : public ComponentKindProvider {
+      public:
+        explicit GaugeKind(std::uint32_t dialType) noexcept : type(dialType) {}
+
+        [[nodiscard]] HaylenInstance create(const ComponentKindClient::Node&) override {
+            dials.emplace_back();
+            return {.type = type, .pointer = &dials.back()};
+        }
+        void destroy(HaylenInstance) noexcept override {}
+        [[nodiscard]] math::Vec2 measure(HaylenInstance, math::Vec2, ComponentChildrenClient) override {
+            return {100.0F, 20.0F};
+        }
+        void arrange(HaylenInstance, math::Rect2D, ComponentChildrenClient) override {}
+        void paint(HaylenInstance, PainterClient painter, math::Rect2D bounds) override {
+            painter.drawBox("track", bounds);
+            const float width = painter.getStyleNumber("", "needleWidth");
+            painter.fillRect({bounds.x, bounds.y, width, bounds.height}, 0.0F, painter.getStyleColor("", "needle"));
+            widths.push_back(width);
+        }
+
+        std::uint32_t type = 0;
+        std::deque<Dial> dials;
+        std::vector<float> widths;
     };
 
     // The object of a node of the shelf kind: whether its switch is on and the phases of the pointers it heard.
@@ -653,6 +680,35 @@ TEST_F(UiServicesTest, RefusesAKindThatTakesTheNameOfAnotherOrNamesNoType) {
     EXPECT_EQ(resultOf([&] { (void)kinds.add("button", {.type = kind.type}, kind.getClient(), 0); }), HAYLEN_RESULT_INVALID);
     EXPECT_EQ(resultOf([&] { (void)kinds.add("gauge", {.type = 1'000'000U}, kind.getClient(), 0); }), HAYLEN_RESULT_NOT_FOUND);
     EXPECT_EQ(resultOf([&] { (void)kinds.add("gauge", {.type = kind.type, .replaces = true}, kind.getClient(), 0); }), HAYLEN_RESULT_INVALID);
+}
+
+// A kind of a plugin declares style properties, which its style, the theme and the node set like the values of every node, and paints with them and with the boxes of its parts.
+TEST_F(UiServicesTest, PaintsAKindOfAPluginWithTheStylePropertiesItDeclares) {
+    frames(1);
+    const auto kinds = getEngine().getClient<ComponentKindsClient>();
+    GaugeKind kind(addDialType());
+    const std::array<HaylenString, 1> parts{core::ContractValues::toC(std::string_view("track"))};
+    const core::Variant properties = toVariant(R"({"needle": "#FF2E9E62", "needleWidth": 4})");
+    const core::Variant styles = toVariant(R"({"style": {"track": {"background": "#FF112233"}}})");
+    const HaylenHandle handle = kinds.add("gauge", {.type = kind.type, .parts = parts, .styleProperties = properties, .styles = styles}, kind.getClient(), 0);
+
+    auto gui = mount(R"({"kind": "column", "align": "start", "children": [{"kind": "gauge", "id": "fuel"}]})");
+    frames(2);
+    EXPECT_TRUE(drewColor(math::Color::fromRgba8(0x2E, 0x9E, 0x62)));
+    EXPECT_TRUE(drewColor(math::Color::fromRgba8(0x11, 0x22, 0x33)));
+    ASSERT_FALSE(kind.widths.empty());
+    EXPECT_FLOAT_EQ(kind.widths.back(), 4.0F);
+
+    // A style of the node sets the properties, and paints the node again in their new values.
+    gui->set("fuel", {{"style", {{"properties", {{"needle", "#FFC0392B"}, {"needleWidth", 8}}}}}});
+    frames(2);
+    EXPECT_TRUE(drewColor(math::Color::fromRgba8(0xC0, 0x39, 0x2B)));
+    EXPECT_FLOAT_EQ(kind.widths.back(), 8.0F);
+
+    EXPECT_THROW(gui->set("fuel", {{"style", {{"properties", {{"needles", "#FFC0392B"}}}}}}), std::invalid_argument);
+    EXPECT_THROW(gui->set("fuel", {{"style", {{"properties", {{"needle", 2}}}}}}), std::invalid_argument);
+    EXPECT_EQ(resultOf([&] { (void)kinds.add("meter", {.type = kind.type, .parts = parts, .styleProperties = toVariant(R"({"track": 1})")}, kind.getClient(), 0); }), HAYLEN_RESULT_INVALID);
+    kinds.remove(handle);
 }
 
 // A kind of a plugin lays out the children of its nodes, takes the focus, the pointer and the navigation actions as a control, sets the states that pick its styles and tells screen readers what it is.

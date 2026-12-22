@@ -1,8 +1,16 @@
 #include "haylen/ui/style/ComponentStyle.hpp"
 
 #include <algorithm>
+#include <cstddef>
+#include <optional>
+#include <span>
 #include <stdexcept>
+#include <string>
+#include <string_view>
+#include <variant>
+#include <vector>
 
+#include "haylen/core/EnumNames.hpp"
 #include "haylen/ui/KindDescriptor.hpp"
 #include "haylen/ui/PropertyReader.hpp"
 #include "ui/style/StyleReader.hpp"
@@ -16,21 +24,67 @@ ComponentStyle ComponentStyle::fromJson(const core::Json& value, std::string_vie
     return style;
 }
 
-void ComponentStyle::requireParts(const KindDescriptor& kind, std::string_view path) const {
+void ComponentStyle::requireKind(const KindDescriptor& kind, std::string_view path) const {
     const std::span<const std::string> known = kind.getParts();
+    std::vector<std::string_view> partNames(known.begin(), known.end());
+    requireProperties(node, kind, std::string(path));
     for (const auto& [name, part] : parts) {
-        if (std::ranges::find(known, name) != known.end()) {
-            continue;
+        const std::string partPath = std::string(path) + "." + name;
+        if (std::ranges::find(known, name) == known.end()) {
+            throw std::invalid_argument(PropertyReader::describeProperty(partPath) + " names no part of " + PropertyReader::describeKind(kind.getName()) + ", whose parts are " + listNames(partNames) + ".");
         }
 
-        std::string list;
-        for (std::size_t index = 0; index < known.size(); ++index) {
-            list += index == 0 ? "" : (index + 1 == known.size() ? " and " : ", ");
-            list += "\"" + known[index] + "\"";
-        }
-
-        throw std::invalid_argument(PropertyReader::describeProperty(std::string(path) + "." + name) + " names no part of " + PropertyReader::describeKind(kind.getName()) + ", whose parts are " + list + ".");
+        requireProperties(part, kind, partPath);
     }
+}
+
+// The values of style properties sit in the base, in the blocks of the states and conditions and in the edges of a part, and each names a property of the kind in its type.
+void ComponentStyle::requireProperties(const PartStyle& part, const KindDescriptor& kind, const std::string& path) {
+    requireProperties(part.getBase(), kind, path);
+    for (const PartStyle::Block& block : part.getBlocks()) {
+        requireProperties(block.second, kind, path + "." + block.first.getName());
+    }
+
+    for (const PartStyle::Edge edge : {PartStyle::Edge::Appear, PartStyle::Edge::Disappear}) {
+        if (const StyleBlock* values = part.findEdge(edge)) {
+            requireProperties(*values, kind, path + "." + std::string(core::EnumNames<PartStyle::Edge>::name(edge)));
+        }
+    }
+}
+
+void ComponentStyle::requireProperties(const StyleBlock& block, const KindDescriptor& kind, const std::string& path) {
+    const std::span<const StyleProperty> declared = kind.getStyleProperties();
+    for (const auto& [name, value] : block.properties) {
+        const std::string propertyPath = path + ".properties." + name;
+        const std::optional<std::size_t> index = kind.findStyleProperty(name);
+        if (!index && declared.empty()) {
+            throw std::invalid_argument(PropertyReader::describeProperty(propertyPath) + " names no style property of " + PropertyReader::describeKind(kind.getName()) + ", which declares none.");
+        }
+
+        if (!index) {
+            std::vector<std::string_view> names;
+            for (const StyleProperty& property : declared) {
+                names.emplace_back(property.name);
+            }
+
+            throw std::invalid_argument(PropertyReader::describeProperty(propertyPath) + " names no style property of " + PropertyReader::describeKind(kind.getName()) + ", whose style properties are " + listNames(names) + ".");
+        }
+
+        const bool color = std::holds_alternative<Style::Color>(value);
+        if (color != declared[*index].isColor()) {
+            throw std::invalid_argument(PropertyReader::describeProperty(propertyPath) + " takes " + (declared[*index].isColor() ? "a color" : "a number") + ", as the style property \"" + name + "\" of " + PropertyReader::describeKind(kind.getName()) + " does.");
+        }
+    }
+}
+
+std::string ComponentStyle::listNames(std::span<const std::string_view> names) {
+    std::string list;
+    for (std::size_t index = 0; index < names.size(); ++index) {
+        list += index == 0 ? "" : (index + 1 == names.size() ? " and " : ", ");
+        list += "\"" + std::string(names[index]) + "\"";
+    }
+
+    return list;
 }
 
 PartStyle& ComponentStyle::getPart(std::string_view name) {

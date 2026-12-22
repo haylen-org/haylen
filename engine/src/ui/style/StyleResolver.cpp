@@ -2,9 +2,11 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <optional>
 #include <span>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "ui/Widgets.hpp"
@@ -47,6 +49,8 @@ void StyleResolver::resolve(Context& context, const Layers& layers, std::span<co
     layers.visit([&](const ComponentStyle& style) { applyEdge(&style.getNode(), edge, values); });
     values.box.resolveTokens(context);
     flatten(context, values, resolved.front());
+    const std::span<const StyleProperty> declared = layers.getKind().getStyleProperties();
+    writeProperties(context, values, declared, resolved.front());
     writeTransitions(context, values.motion, nullptr, resolved.front(), out);
     out.setTextRoles(values.text.isEmpty() ? nullptr : makeTextRoles(context, values.text));
 
@@ -58,6 +62,7 @@ void StyleResolver::resolve(Context& context, const Layers& layers, std::span<co
         partValues.box.resolveTokens(context);
         ResolvedStyle::Part& part = resolved[index + 1];
         flatten(context, partValues, part);
+        writeProperties(context, partValues, declared, part);
         writeTransitions(context, partValues.motion, &values.motion, part, out);
         if (!part.textColor) {
             part.textColor = resolved.front().textColor;
@@ -160,6 +165,23 @@ void StyleResolver::flatten(Context& context, const StyleBlock& values, Resolved
     out.translate = values.effects.translate.value_or(math::Vec2{});
     out.scale = values.effects.scale.value_or(math::Vec2{1.0F, 1.0F});
     writeEffects(context, values.effects, out);
+}
+
+// Each property takes the value that the layers set last for it, or its initial value, and a color takes a theme color role from the layers around the node. A class styles every kind that holds it, so a value of a class whose type differs from the property of the same name of the kind sets nothing, as a part of a class that the kind lacks styles nothing.
+void StyleResolver::writeProperties(const Context& context, const StyleBlock& values, std::span<const StyleProperty> declared, ResolvedStyle::Part& out) {
+    out.properties.resize(declared.size());
+    for (std::size_t index = 0; index < declared.size(); ++index) {
+        const StyleProperty& property = declared[index];
+        const auto found = std::ranges::find(values.properties, property.name, &StyleBlock::PropertyValue::first);
+        const bool set = found != values.properties.end() && std::holds_alternative<Style::Color>(found->second) == property.isColor();
+        const StyleProperty::Value& value = set ? found->second : property.initial;
+        StyleProperty::Resolved& resolved = out.properties[index];
+        if (const auto* color = std::get_if<Style::Color>(&value)) {
+            resolved.color = toColor(context, *color);
+        } else {
+            resolved.number = std::get<float>(value);
+        }
+    }
 }
 
 // The functions of a filter fold in their order with the colors of their drop shadows, and a backdrop of filter functions is a glass that shows what lies behind through them alone.

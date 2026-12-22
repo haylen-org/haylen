@@ -34,8 +34,8 @@ class StyleReader final {
     static constexpr std::string_view kGlass = "glass";
 
     // The keys of a style table that hold values, in the order the docs list them.
-    static constexpr std::array<std::string_view, 31> kValueKeys{
-        "background", "border", "borderAlign", "radius", "cornerShape", "shadows", "elevation", "outline", "padding", "margin", "width", "height", "minWidth", "maxWidth", "minHeight", "maxHeight", "color", "font", "size", "bold", "italic", "opacity", "tint", "transform", "transition", "transitions", "filter", "backdrop", "blendMode", "mask", "clip",
+    static constexpr std::array<std::string_view, 32> kValueKeys{
+        "background", "border", "borderAlign", "radius", "cornerShape", "shadows", "elevation", "outline", "padding", "margin", "width", "height", "minWidth", "maxWidth", "minHeight", "maxHeight", "color", "font", "size", "bold", "italic", "opacity", "tint", "transform", "transition", "transitions", "filter", "backdrop", "blendMode", "mask", "clip", "properties",
     };
 
     // Reads a transition: `none`, a number of seconds, a duration or a spring of the theme such as "motion.short" or "motion.snappy", or a table with its `duration`, `delay`, `easing` or `spring` and `motion`, where the table of `transition` may also name the `properties` it moves. The key names the value in the errors.
@@ -51,6 +51,8 @@ class StyleReader final {
     static void readPart(const core::Json& table, const std::string& path, PartStyle& part, ComponentStyle* style);
     static void readValues(PropertyReader& reader, StyleBlock& block);
     static void readBox(PropertyReader& reader, BoxStyle& box);
+    // Reads the values of the style properties of a kind, each a color or a number by its name, which the style checks against the kind once it knows it.
+    static void readProperties(PropertyReader& reader, std::vector<StyleBlock::PropertyValue>& properties);
     static void readText(PropertyReader& reader, TextStyle& text);
     static void readEffects(PropertyReader& reader, Effects& effects);
     static void readTransform(const PropertyReader& reader, const core::Json& value, Effects& effects);

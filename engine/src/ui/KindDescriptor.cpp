@@ -1,5 +1,11 @@
 #include "haylen/ui/KindDescriptor.hpp"
 
+#include <algorithm>
+#include <cctype>
+#include <cstddef>
+#include <format>
+#include <optional>
+#include <stdexcept>
 #include <utility>
 
 #include "haylen/ui/PropertyReader.hpp"
@@ -20,6 +26,30 @@ const KindDescriptor::Property* KindDescriptor::findProperty(std::string_view pr
     }
 
     return nullptr;
+}
+
+std::optional<std::size_t> KindDescriptor::findStyleProperty(std::string_view propertyName) const noexcept {
+    const auto found = std::ranges::find(styleProperties, propertyName, &StyleProperty::name);
+    return found != styleProperties.end() ? std::optional(static_cast<std::size_t>(found - styleProperties.begin())) : std::nullopt;
+}
+
+// A style property shares the tables of the parts in what a script paints with, so no part takes its name.
+void KindDescriptor::checkStyleProperties() const {
+    for (std::size_t index = 0; index < styleProperties.size(); ++index) {
+        const std::string& property = styleProperties[index].name;
+        const bool named = !property.empty() && std::islower(static_cast<unsigned char>(property.front())) != 0 && std::ranges::all_of(property, [](char letter) { return std::isalnum(static_cast<unsigned char>(letter)) != 0; });
+        if (!named) {
+            throw std::invalid_argument(std::format("The style property \"{}\" of the component kind \"{}\" needs a name of letters and digits that starts with a lowercase letter, such as \"needleColor\".", property, name));
+        }
+
+        if (std::ranges::find(styleProperties.begin(), styleProperties.begin() + static_cast<std::ptrdiff_t>(index), property, &StyleProperty::name) != styleProperties.begin() + static_cast<std::ptrdiff_t>(index)) {
+            throw std::invalid_argument(std::format("The component kind \"{}\" declares the style property \"{}\" twice.", name, property));
+        }
+
+        if (std::ranges::find(parts, property) != parts.end()) {
+            throw std::invalid_argument(std::format("The style property \"{}\" of the component kind \"{}\" has the name of a part of the kind. Give it another name.", property, name));
+        }
+    }
 }
 
 void KindDescriptor::read(PropertyReader& reader, Component& component) const {

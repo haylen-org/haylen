@@ -1723,12 +1723,14 @@ A plugin of any language reaches the GUIs, the themes and the navigation through
 
 Four registries of the contract let a plugin of any language extend the UI with what it draws itself. Each entry leaves once the plugin removes it or its owner ends, and its handle then goes stale.
 
-- `haylen.ui.ComponentKinds` adds a kind of nodes. The kind names a type that the plugin registered through `haylen.core.Types`, whose properties are the properties of the kind: a node reads them from its JSON or Lua table, `gui:get` writes them back, and tools such as tweens and the inspector write them through the type registry. Each node asks the plugin for an object of that type, and the plugin measures, arranges and paints it through the `haylen.ui.Painter` it receives. A color takes the forms of every color of the UI, an enum the name of a value and a vector a list of numbers. The `Description` of the kind names that type, how many children a node holds, the `parts` that the styles of the theme give a look, the style of the kind with its variants in the form of the component styles of a theme, and whether the focus reaches its nodes. A kind with children measures and places them through the `haylen.ui.ComponentChildren` that `measure` and `arrange` receive, in the order of the tree, and a child that it leaves unplaced fills the content of the node. A kind whose description names a `haylen.ui.ComponentControl` is a control: its nodes take the pointer, hear the keys and the navigation actions while they hold the focus, report the states of `NodeState` that the kind decides, such as `checked`, which pick the styles of their parts with the hover, the press and the focus that the UI sets, and describe themselves to screen readers, whose actions reach them through the focus as a keyboard does. A description with `replaces` makes the kind build every node of the name of a built-in kind, such as `gauge` or `button`, until it leaves, when the built-in kind builds them again.
+- `haylen.ui.ComponentKinds` adds a kind of nodes. The kind names a type that the plugin registered through `haylen.core.Types`, whose properties are the properties of the kind: a node reads them from its JSON or Lua table, `gui:get` writes them back, and tools such as tweens and the inspector write them through the type registry. Each node asks the plugin for an object of that type, and the plugin measures, arranges and paints it through the `haylen.ui.Painter` it receives. A color takes the forms of every color of the UI, an enum the name of a value and a vector a list of numbers. The `Description` of the kind names that type, how many children a node holds, the `parts` that the styles of the theme give a look, the `styleProperties` of the kind, colors and numbers that its styles set under `properties`, the style of the kind with its variants in the form of the component styles of a theme, and whether the focus reaches its nodes. The painter of a node draws the box of a part with `drawBox` and reads the text color of a part with `getTextColor` and the [style properties](styles.md#style-properties) of the node and its parts with `getStyleColor` and `getStyleNumber`, as the node resolves them in its states, and a change of their values paints the node again. A kind with children measures and places them through the `haylen.ui.ComponentChildren` that `measure` and `arrange` receive, in the order of the tree, and a child that it leaves unplaced fills the content of the node. A kind whose description names a `haylen.ui.ComponentControl` is a control: its nodes take the pointer, hear the keys and the navigation actions while they hold the focus, report the states of `NodeState` that the kind decides, such as `checked`, which pick the styles of their parts with the hover, the press and the focus that the UI sets, and describe themselves to screen readers, whose actions reach them through the focus as a keyboard does. A description with `replaces` makes the kind build every node of the name of a built-in kind, such as `gauge` or `button`, until it leaves, when the built-in kind builds them again.
 - `haylen.ui.Layers` adds a layer above or below the GUIs by its order. The layer hears the pointer, the keys and the navigation actions that the layers above it leave and paints through a `haylen.ui.Painter` in its turn.
 - `haylen.ui.TextInputSessions` edits a field that a plugin draws itself through the native text input of the platform, one session at a time, as [the text input guide](text-input.md#from-c) describes.
 - `haylen.ui.AccessibilityProviders` adds what screen readers read for what a plugin draws without nodes, such as a game in a play area. The tree grafts the elements of the provider under a group with its label, and the actions of screen readers on them reach the provider by the ids it gave them.
 
 ```cpp
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/ui/ComponentControlProvider.hpp"
 #include "haylen/ui/ComponentKindProvider.hpp"
 #include "haylen/ui/ComponentKindsClient.hpp"
@@ -1740,7 +1742,8 @@ class DialKind final : public haylen::ui::ComponentKindProvider {
     haylen::math::Vec2 measure(HaylenInstance node, haylen::math::Vec2 available, haylen::ui::ComponentChildrenClient children) override;
     void arrange(HaylenInstance node, haylen::math::Rect2D bounds, haylen::ui::ComponentChildrenClient children) override;
     void paint(HaylenInstance node, haylen::ui::PainterClient painter, haylen::math::Rect2D bounds) override {
-        painter.fillRect(bounds, 4.0F, haylen::math::Color::white());
+        painter.drawBox("track", bounds);
+        painter.fillRect(bounds, 4.0F, painter.getStyleColor("", "needle"));
     }
 };
 
@@ -1754,7 +1757,9 @@ class DialControl final : public haylen::ui::ComponentControlProvider {
 };
 
 const auto kinds = engine.getClient<haylen::ui::ComponentKindsClient>();
-const HaylenHandle dial = kinds.add("dial", {.type = dialType, .focusable = true, .control = dialControl.getClient()}, dialKind.getClient(), owner);
+const std::array<HaylenString, 1> parts{haylen::core::ContractValues::toC(std::string_view("track"))};
+const haylen::core::Variant styleProperties = haylen::core::Variant::fromMap({{"needle", haylen::core::Variant::fromString("accent")}});
+const HaylenHandle dial = kinds.add("dial", {.type = dialType, .parts = parts, .styleProperties = styleProperties, .focusable = true, .control = dialControl.getClient()}, dialKind.getClient(), owner);
 ```
 
 ```cpp

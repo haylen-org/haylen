@@ -4,6 +4,7 @@
 #include <deque>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -13,13 +14,14 @@
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/ui/Invalidation.hpp"
 #include "haylen/ui/Theme.hpp"
+#include "haylen/ui/style/StyleProperty.hpp"
 
 namespace haylen::ui {
 
 class Component;
 class PropertyReader;
 
-// Describes one kind of node, such as `slider`: each property with how JSON and Lua tables set it, how it reads back and what a change of it invalidates, the parts that its style names, the states of its own and the events it reports. The descriptor of its C++ type in the type registry of the engine holds the properties whose values a variant holds, so the inspector and tweens reach them by name. `KindBuilder` writes it through the static method `describe` of the class of the kind.
+// Describes one kind of node, such as `slider`: each property with how JSON and Lua tables set it, how it reads back and what a change of it invalidates, the parts that its style names, the values of the style that it declares for itself, the states of its own and the events it reports. The descriptor of its C++ type in the type registry of the engine holds the properties whose values a variant holds, so the inspector and tweens reach them by name. `KindBuilder` writes it through the static method `describe` of the class of the kind.
 class KindDescriptor final {
   public:
     // How a property reads and what tools do with it.
@@ -125,6 +127,17 @@ class KindDescriptor final {
         return states;
     }
 
+    // The values of the style that the kind declares for itself, such as the color of the needle of a gauge, which its styles set under `properties` for the node and for each part.
+    [[nodiscard]] std::span<const StyleProperty> getStyleProperties() const noexcept {
+        return styleProperties;
+    }
+
+    // Returns the place of a style property of the kind in `getStyleProperties`, or none.
+    [[nodiscard]] std::optional<std::size_t> findStyleProperty(std::string_view propertyName) const noexcept;
+
+    // Throws `std::invalid_argument` for a style property without a name of letters and digits that starts with a lowercase letter, for a name that two style properties share and for a name of a part of the kind.
+    void checkStyleProperties() const;
+
     // The style that a kind added while the app runs gives its nodes over the defaults of every node, and the styles of its variants, which apply in that order under the component styles of the theme.
     [[nodiscard]] const Theme::KindStyles& getStyles() const noexcept {
         return styles;
@@ -164,6 +177,7 @@ class KindDescriptor final {
     std::deque<Property> properties;
     std::vector<std::string> parts;
     std::vector<std::string> states;
+    std::vector<StyleProperty> styleProperties;
     Theme::KindStyles styles;
     std::vector<const core::TypeDescriptor*> events;
     std::unique_ptr<ThemeUse> themeUse = std::make_unique<ThemeUse>();

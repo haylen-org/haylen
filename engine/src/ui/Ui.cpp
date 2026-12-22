@@ -1057,11 +1057,11 @@ void Ui::checkComponentStyles(const ui::Theme& theme) const {
 
         const std::string path = "theme.components." + kind;
         if (styles.style) {
-            styles.style->requireParts(*descriptor, path);
+            styles.style->requireKind(*descriptor, path);
         }
 
         for (const auto& [variant, style] : styles.variants) {
-            style->requireParts(*descriptor, path + ".variants." + variant);
+            style->requireKind(*descriptor, path + ".variants." + variant);
         }
     }
 }

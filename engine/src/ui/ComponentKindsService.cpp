@@ -17,6 +17,7 @@
 #include "haylen/ui/ComponentRegistry.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "haylen/ui/Ui.hpp"
+#include "haylen/ui/style/StyleProperty.hpp"
 #include "ui/ContractComponent.hpp"
 
 namespace haylen::ui {
@@ -53,6 +54,7 @@ HaylenHandle ComponentKindsService::add(std::string_view kind, const ComponentKi
                 return std::make_unique<ContractComponent>(shared, made);
             },
             .parts = std::move(parts),
+            .styleProperties = StyleProperty::readAll(core::VariantJson::toJson(description.styleProperties), name),
             .styles = Theme::KindStyles::fromJson(core::VariantJson::toJson(description.styles), name),
             .replaces = description.replaces,
         };

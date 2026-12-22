@@ -91,6 +91,7 @@ void StyleReader::readValues(PropertyReader& reader, StyleBlock& block) {
     readText(reader, block.text);
     readEffects(reader, block.effects);
     readMotion(reader, block.motion);
+    readProperties(reader, block.properties);
 }
 
 // The values of an edge are values only, without blocks or transitions, since the node moves between them and its style with the transitions of its style.
@@ -221,6 +222,28 @@ void StyleReader::readText(PropertyReader& reader, TextStyle& text) {
             bool flag = false;
             reader.read(key, none, flag);
             *field = flag;
+        }
+    }
+}
+
+void StyleReader::readProperties(PropertyReader& reader, std::vector<StyleBlock::PropertyValue>& properties) {
+    const core::Json* table = reader.take("properties", {});
+    if (table == nullptr) {
+        return;
+    }
+
+    if (!table->is_object()) {
+        reader.fail("properties", "must be a table that maps the name of each style property of the kind to a color or a number");
+    }
+
+    for (const auto& [name, value] : table->items()) {
+        const std::string key = "properties." + name;
+        if (value.is_number()) {
+            properties.emplace_back(name, readNumber(reader, key, value, "must be a color or a finite number", std::numeric_limits<float>::lowest()));
+        } else if (const std::optional<Style::Color> color = parseColor(value)) {
+            properties.emplace_back(name, *color);
+        } else {
+            reader.fail(key, "must be a color or a finite number");
         }
     }
 }

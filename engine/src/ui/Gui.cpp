@@ -490,7 +490,7 @@ void Gui::remakeChildren(Component& component) {
 
 void Gui::setStyle(std::string_view id, ComponentStyle style) {
     Component& component = require(id);
-    style.requireParts(component.getKindDescriptor(), std::string(component.getKind()) + ".style");
+    style.requireKind(component.getKindDescriptor(), std::string(component.getKind()) + ".style");
     component.setStyle(std::make_shared<const ComponentStyle>(std::move(style)));
 }
 

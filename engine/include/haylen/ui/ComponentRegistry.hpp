@@ -16,6 +16,7 @@
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/KindDescriptor.hpp"
 #include "haylen/ui/Theme.hpp"
+#include "haylen/ui/style/StyleProperty.hpp"
 #include "haylen/ui/tools/FilePreviews.hpp"
 #include "haylen/ui/tools/PropertyEditors.hpp"
 
@@ -28,12 +29,13 @@ namespace haylen::ui {
 // Holds the kinds of nodes that trees name, each with the description of its properties, parts, states and events, and creates their nodes, so a kind nobody registered is refused by name rather than drawn as nothing. Registering a kind of C++ registers its C++ type and its events in the type registry of the engine, where the inspector and tweens find its properties, and a kind that a plugin or a script adds while the app runs takes its properties from a type that the type registry already holds.
 class ComponentRegistry final {
   public:
-    // A kind that a plugin or a script adds while the app runs: the registered type whose properties its nodes take, read and written through its accessors on the object that `Component::getTarget` of each node returns, the function that makes a node, the parts and states that its styles name, the style of the kind with the styles of its variants, which the component styles of the theme apply over, and whether it replaces the built-in kind of its name while it lives.
+    // A kind that a plugin or a script adds while the app runs: the registered type whose properties its nodes take, read and written through its accessors on the object that `Component::getTarget` of each node returns, the function that makes a node, the parts and states that its styles name, the values of the style that it declares for itself, the style of the kind with the styles of its variants, which the component styles of the theme apply over, and whether it replaces the built-in kind of its name while it lives.
     struct Kind {
         const core::TypeDescriptor* type = nullptr;
         std::function<std::unique_ptr<Component>()> create;
         std::vector<std::string> parts;
         std::vector<std::string> states;
+        std::vector<StyleProperty> styleProperties;
         Theme::KindStyles styles;
         bool replaces = false;
     };
@@ -139,6 +141,7 @@ class ComponentRegistry final {
         descriptor->parts = common->parts;
         KindBuilder<T> builder(*descriptor, types);
         T::describe(builder);
+        descriptor->checkStyleProperties();
         descriptor->type = &types.add(builder.take());
         return descriptor;
     }

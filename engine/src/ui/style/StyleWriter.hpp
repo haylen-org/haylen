@@ -4,6 +4,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "haylen/core/Json.hpp"
 #include "haylen/math/Color.hpp"
@@ -30,6 +31,7 @@ class StyleWriter final {
     static void writeText(const TextStyle& text, core::Json& out);
     static void writeEffects(const Effects& effects, core::Json& out);
     static void writeMotion(const MotionStyle& motion, core::Json& out);
+    static void writeProperties(const std::vector<StyleBlock::PropertyValue>& properties, core::Json& out);
     [[nodiscard]] static core::Json writeColor(const Style::Color& color);
     [[nodiscard]] static core::Json writeLiteral(math::Color color);
     [[nodiscard]] static core::Json writePaint(const Paint& paint);

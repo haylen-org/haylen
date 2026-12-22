@@ -1663,6 +1663,41 @@ TEST_F(ComponentTest, StylesTheNodesOfAKindOfAScriptWithItsStyleAndItsVariants) 
     EXPECT_NE(script.lua("ui.addComponent('knobTile', {variants = 2, build = print})").find("must map the name of each variant to its style"), std::string::npos);
 }
 
+// A kind of a script declares style properties, which its style, its variants and the theme set for the node and its parts, and its function "paint" reads them in the style that it receives and runs again when they change.
+TEST_F(ComponentTest, PaintsAKindOfAScriptWithTheStylePropertiesItDeclares) {
+    test::LuaFixture& script = getLuaFixture();
+    // clang-format off
+    script.runLua(R"(
+        ui = require('haylen.ui')
+        trackWidth = 0
+        ui.addComponent('gauge', {
+            parts = {'track'},
+            styleProperties = {needle = '#C0392B', needleWidth = 3},
+            style = {properties = {needle = '#2E9E62'}, track = {properties = {needleWidth = 2}}},
+            variants = {warn = {properties = {needle = '#E67E22', needleWidth = 5}}},
+            paint = function(_, bounds, list, style)
+                list[#list + 1] = {draw = 'shape', bounds = {x = 0, y = 0, width = style.needleWidth, height = bounds.height}, color = style.needle}
+                trackWidth = style.track.needleWidth
+            end,
+        })
+    )");
+    // clang-format on
+    auto gui = mount(R"({"kind": "column", "padding": 20, "children": [{"kind": "gauge", "id": "fuel", "width": 200, "height": 40}]})");
+    frames();
+    const haylen::math::Rect2D fuel = getBounds(*gui, "fuel");
+    EXPECT_EQ(findShape(0x2E9E62FF), haylen::math::Rect2D(fuel.x, fuel.y, 3.0F, 40.0F));
+    EXPECT_EQ(script.lua("return tostring(trackWidth == 2)"), "true");
+
+    gui->set("fuel", haylen::core::Json::parse(R"({"variant": "warn"})"));
+    frames();
+    EXPECT_EQ(findShape(0xE67E22FF), haylen::math::Rect2D(fuel.x, fuel.y, 5.0F, 40.0F));
+
+    EXPECT_THROW(gui->set("fuel", haylen::core::Json::parse(R"({"style": {"properties": {"needles": "#FFFFFF"}}})")), std::invalid_argument);
+    EXPECT_NE(script.lua("ui.addComponent('dial', {styleProperties = {needle = true}, build = print})").find("takes a color or a finite number as its initial value."), std::string::npos);
+    EXPECT_NE(script.lua("ui.addComponent('dial', {parts = {'needle'}, styleProperties = {needle = 1}, build = print})").find("has the name of a part of the kind."), std::string::npos);
+    EXPECT_NE(script.lua("ui.addComponent('dial', {styleProperties = {needle = 1}, style = {properties = {needle = 'accent'}}, build = print})").find("takes a number, as the style property \"needle\" of a \"dial\" does."), std::string::npos);
+}
+
 // A script describes to screen readers the pieces that a play area draws, every frame if it likes, and hears the actions of a screen reader on them as an event of the node.
 TEST_F(ComponentTest, DescribesTheElementsThatAPlayAreaDrawsFromLua) {
     test::LuaFixture& script = getLuaFixture();

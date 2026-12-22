@@ -23,6 +23,7 @@
 #include "haylen/ui/motion/Transition.hpp"
 #include "haylen/ui/style/Corners.hpp"
 #include "haylen/ui/style/Effects.hpp"
+#include "haylen/ui/style/StyleProperty.hpp"
 
 namespace haylen::ui {
 
@@ -71,6 +72,9 @@ class ResolvedStyle final {
         std::optional<Mask> mask;
         Effects::Clip clip = Effects::Clip::None;
         std::optional<graphics2d::Glass> backdrop;
+
+        // The values of the style properties of the kind, in the order the kind declares them, which change at once when the style changes.
+        std::vector<StyleProperty::Resolved> properties;
 
         // Whether the box paints anything, without its backdrop or with it.
         [[nodiscard]] bool isBoxPainted() const noexcept;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `8410ee2374d57a102676ce3e9270ad1ba83d58b140681ebea347c18c3dc99f77`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `2ce802c08322f5394e04e627a2cd7b3de81ad1a1f63c233eadd11072d2d81f00`.
 #pragma once
 
 #include <string_view>
@@ -64,6 +64,36 @@ class PainterClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->popClip(self, failure.getError());
         failure.check(code, kName, "popClip");
+    }
+
+    void drawBox(std::string_view part, haylen::math::Rect2D bounds) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->drawBox(self, haylen::core::ContractValues::toC(part), haylen::core::ContractValues::toC(bounds), failure.getError());
+        failure.check(code, kName, "drawBox");
+    }
+
+    [[nodiscard]] haylen::math::Color getTextColor(std::string_view part) const {
+        HaylenColor result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getTextColor(self, haylen::core::ContractValues::toC(part), &result, failure.getError());
+        failure.check(code, kName, "getTextColor");
+        return haylen::core::ContractValues::fromC(result);
+    }
+
+    [[nodiscard]] haylen::math::Color getStyleColor(std::string_view part, std::string_view property) const {
+        HaylenColor result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getStyleColor(self, haylen::core::ContractValues::toC(part), haylen::core::ContractValues::toC(property), &result, failure.getError());
+        failure.check(code, kName, "getStyleColor");
+        return haylen::core::ContractValues::fromC(result);
+    }
+
+    [[nodiscard]] float getStyleNumber(std::string_view part, std::string_view property) const {
+        float result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getStyleNumber(self, haylen::core::ContractValues::toC(part), haylen::core::ContractValues::toC(property), &result, failure.getError());
+        failure.check(code, kName, "getStyleNumber");
+        return result;
     }
 
   private:

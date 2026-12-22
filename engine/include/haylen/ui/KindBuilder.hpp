@@ -23,6 +23,7 @@
 #include "haylen/ui/KindDescriptor.hpp"
 #include "haylen/ui/PropertyReader.hpp"
 #include "haylen/ui/PropertyWriter.hpp"
+#include "haylen/ui/style/StyleProperty.hpp"
 
 namespace haylen::ui {
 
@@ -40,6 +41,12 @@ template <typename Kind> class KindBuilder final {
     // Names the parts of the kind that a style names, such as the `track` and the `knob` of a slider.
     KindBuilder& parts(std::initializer_list<std::string_view> names) {
         descriptor.parts.insert(descriptor.parts.end(), names.begin(), names.end());
+        return *this;
+    }
+
+    // Declares a value of the style of the kind with its initial value, a color or a number, such as the color of the needle of a gauge, which the styles of the kind set under `properties`.
+    KindBuilder& styleProperty(std::string_view propertyName, StyleProperty::Value initial) {
+        descriptor.styleProperties.push_back({.name = std::string(propertyName), .initial = std::move(initial)});
         return *this;
     }
 

@@ -20,6 +20,7 @@
 #include "haylen/ui/ComponentRegistry.hpp"
 #include "haylen/ui/Ui.hpp"
 #include "haylen/ui/style/ComponentStyle.hpp"
+#include "haylen/ui/style/StyleProperty.hpp"
 #include "runtime/Owners.hpp"
 #include "runtime/PropertySlots.hpp"
 #include "ui/ScriptedComponent.hpp"
@@ -49,6 +50,9 @@ int ComponentKindBinding::add(lua_State* L) {
     haylen::ui::ComponentRegistry::Kind description;
     fields.read("parts", description.parts);
     fields.read("states", description.states);
+    std::optional<haylen::core::Json> styleProperties;
+    fields.read("styleProperties", styleProperties);
+    description.styleProperties = haylen::ui::StyleProperty::readAll(styleProperties.value_or(haylen::core::Json()), name);
     description.styles = readStyles(fields, name);
 
     const int build = lua_getfield(L, 2, "build");

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b171fa4d4e7c5645f48d28efd7c966dcf77cef3234f2dfc8e8dce4a82856eb65`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `86cd42535258e6fbf04a656a9b2a7c9194bd1aea84478873b10cf06dc95a0514`.
 #pragma once
 
 #include <exception>
@@ -128,6 +128,54 @@ class ScriptedPainterProvider final : public haylen::ui::PainterProvider, public
             callMethod(L, 0, 0);
         });
         // clang-format on
+    }
+
+    void drawBox(std::string_view part, haylen::math::Rect2D bounds) override {
+        // clang-format off
+        runMethod("drawBox", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, part);
+            haylen::lua::Stack::push(L, bounds);
+            callMethod(L, 2, 0);
+        });
+        // clang-format on
+    }
+
+    [[nodiscard]] haylen::math::Color getTextColor(std::string_view part) override {
+        haylen::math::Color result{};
+        // clang-format off
+        runMethod("getTextColor", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, part);
+            callMethod(L, 1, 1);
+            result = haylen::lua::Stack::read<haylen::math::Color>(L, -1);
+        });
+        // clang-format on
+        return result;
+    }
+
+    [[nodiscard]] haylen::math::Color getStyleColor(std::string_view part, std::string_view property) override {
+        haylen::math::Color result{};
+        // clang-format off
+        runMethod("getStyleColor", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, part);
+            haylen::lua::Stack::push(L, property);
+            callMethod(L, 2, 1);
+            result = haylen::lua::Stack::read<haylen::math::Color>(L, -1);
+        });
+        // clang-format on
+        return result;
+    }
+
+    [[nodiscard]] float getStyleNumber(std::string_view part, std::string_view property) override {
+        float result{};
+        // clang-format off
+        runMethod("getStyleNumber", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, part);
+            haylen::lua::Stack::push(L, property);
+            callMethod(L, 2, 1);
+            result = haylen::lua::Stack::read<float>(L, -1);
+        });
+        // clang-format on
+        return result;
     }
 };
 

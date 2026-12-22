@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 220 of the contract.
+The engine follows version 221 of the contract.
 
 ## The context ai
 
@@ -10936,6 +10936,10 @@ In Lua: the module `haylen.plugins` reaches it.
 | `drawImage(path: string, bounds: rect, tint: color)` | Nothing | `frame` | `failed` | Draws an image of the package of the app stretched over a rectangle, which the UI loads in the background and draws once it arrived. |
 | `pushClip(bounds: rect, radius: f32)` | Nothing | `frame` | None | Clips what the painter draws after the call to a rectangle whose corners round by a radius, inside the clip before it, until `popClip`. |
 | `popClip()` | Nothing | `frame` | `invalid` | Ends the clip that the last `pushClip` began. |
+| `drawBox(part: string, bounds: rect)` | Nothing | `frame` | `invalid` | Draws the box of the node or of a part of its kind as the style of the node resolves it in its states: its background, border, corners and shadows. Only the painter of a kind of node has a style, so the painter of a layer fails. |
+| `getTextColor(part: string)` | `color` | `frame` | `invalid` | Returns the text color of the node or of a part of its kind, as the style of the node resolves it in its states, or the text color of the theme when the style sets none. Only the painter of a kind of node has a style, so the painter of a layer fails. |
+| `getStyleColor(part: string, property: string)` | `color` | `frame` | `invalid` | Returns the value of a style property of the kind that holds a color, for the node or one of its parts, as the style of the node resolves it in its states. A change of the value paints the node again. Only the painter of a kind of node has a style, so the painter of a layer fails, as does a property that the kind does not declare or that holds a number. |
+| `getStyleNumber(part: string, property: string)` | `f32` | `frame` | `invalid` | Returns the value of a style property of the kind that holds a number, for the node or one of its parts, as the style of the node resolves it in its states. A change of the value paints the node again. Only the painter of a kind of node has a style, so the painter of a layer fails, as does a property that the kind does not declare or that holds a color. |
 
 ### `haylen.ui.ComponentKind`
 
@@ -11743,13 +11747,14 @@ In Lua: the module `haylen.ui` reaches it.
 
 #### The struct `ComponentKinds.Description` of ui
 
-What the nodes of a kind are: the type of their properties, the children they hold, the parts and variants that styles name, whether the focus reaches them and what makes them a control.
+What the nodes of a kind are: the type of their properties, the children they hold, the parts, style properties and variants that styles name, whether the focus reaches them and what makes them a control.
 
 | Field | Type | Description |
 | --- | --- | --- |
 | `type` | `u32` | The id of the registered type of the objects of the nodes, which `haylen.core.Types` gave. |
 | `childLimit` | `u32` | How many children a node holds, where 0 makes a leaf. |
 | `parts` | `list<string>` | The names of the parts that the styles of the theme give a look, such as `track` and `knob`, which the painter of the node draws. |
+| `styleProperties` | `variant` | The values of the style that the kind declares for itself, a map from the name of each to its initial value, a color as the styles write it, such as `accent` or `#FFE5484D`, or a number, which the styles of the kind and of the theme set under `properties`, or nothing. |
 | `styles` | `variant` | The style of the kind, a map with the `style` of the kind and its `variants` by name, in the form of the component styles of a theme, which the styles of the theme apply over, or nothing. |
 | `focusable` | `bool` | Whether the focus reaches the nodes, from the keys, the gamepads, the remotes, a press and the screen readers. |
 | `replaces` | `bool` | Whether the kind replaces the built-in kind of its name while it lives. |

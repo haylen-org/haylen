@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -14,6 +15,8 @@
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
 #include "haylen/ui/paint/PaintList.hpp"
+#include "haylen/ui/style/ResolvedStyle.hpp"
+#include "haylen/ui/style/StyleProperty.hpp"
 #include "runtime/Owners.hpp"
 #include "runtime/PropertySlots.hpp"
 
@@ -21,7 +24,7 @@ struct lua_State;
 
 namespace haylen::lua::ui {
 
-// A node of a component kind that `ui.addComponent` adds, whose properties live in C++ and whose one child the function `build` of the kind makes from them, as the node is built and again once a property changes, and whose function `paint` records drawings into a list that the node plays under its child in the parts of its style whenever its paint changed. The node takes the size of its child.
+// A node of a component kind that `ui.addComponent` adds, whose properties live in C++ and whose one child the function `build` of the kind makes from them, as the node is built and again once a property changes, and whose function `paint` records drawings into a list that the node plays under its child in the parts of its style whenever its paint changed, which a change of the values of the style properties of the kind does too. The node takes the size of its child.
 class ScriptedComponent final : public haylen::ui::Component {
   public:
     // What every node of the kind shares: the names and the defaults of its properties, the Lua state and the function that builds the tree of a node.
@@ -69,6 +72,8 @@ class ScriptedComponent final : public haylen::ui::Component {
 
     void build(lua_State* L);
     void pushProperties(lua_State* L) const;
+    void pushStyle(lua_State* L) const;
+    static void pushStyleValues(lua_State* L, std::span<const haylen::ui::StyleProperty> declared, const haylen::ui::ResolvedStyle::Part& part);
     void record(lua_State* L, const haylen::math::Rect2D& content);
     void readDrawing(lua_State* L, int entry);
     [[nodiscard]] haylen::math::Rect2D readBounds(lua_State* L, int entry, std::string_view drawn) const;

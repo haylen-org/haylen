@@ -70,12 +70,14 @@ core::Connection ComponentRegistry::add(std::string kind, Kind description, core
     descriptor->parts = common->parts;
     descriptor->parts.insert(descriptor->parts.end(), description.parts.begin(), description.parts.end());
     descriptor->states = std::move(description.states);
+    descriptor->styleProperties = std::move(description.styleProperties);
+    descriptor->checkStyleProperties();
     if (description.styles.style) {
-        description.styles.style->requireParts(*descriptor, kind + ".style");
+        description.styles.style->requireKind(*descriptor, kind + ".style");
     }
 
     for (const auto& [variant, style] : description.styles.variants) {
-        style->requireParts(*descriptor, kind + ".variants." + variant);
+        style->requireKind(*descriptor, kind + ".variants." + variant);
     }
 
     descriptor->styles = std::move(description.styles);

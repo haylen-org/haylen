@@ -39,6 +39,36 @@ ui.mount(ui.column{gap = 16,
 
 A part that the kind does not name is an error that lists the parts of the kind. Every kind has the part `focusRing`, whose `outline` draws the focus ring.
 
+## Style properties
+
+A kind of the app or of a plugin can declare values of its own style, such as the color of the needle of a gauge or the width of the needle. Each one is a style property with a name and an initial value, a color or a number. A style sets them under `properties`, for the node and for each part, in every state and condition, like the values of every node. So the style of the kind, its variants, the component styles of the theme, the classes and the style of the node all reach them. A style property takes the value that the last layer sets, or its initial value when no layer sets one.
+
+```lua
+local ui = require('haylen.ui')
+
+ui.addComponent('gauge', {
+    properties = {level = 0.5},
+    parts = {'track'},
+    styleProperties = {needle = 'accent', needleWidth = 3},
+    style = {track = {background = 'panel', radius = 4}, hovered = {properties = {needleWidth = 5}}},
+    variants = {warning = {properties = {needle = 'warning'}}},
+    paint = function(gauge, bounds, list, style)
+        list[#list + 1] = {draw = 'box', part = 'track', bounds = bounds}
+        local x = bounds.width * gauge.level
+        list[#list + 1] = {draw = 'line', points = {x, 0, x, bounds.height}, width = style.needleWidth, color = style.needle}
+    end,
+})
+
+ui.mount(ui.column{gap = 12,
+    ui.gauge{level = 0.3},
+    ui.gauge{level = 0.9, variant = 'warning', style = {properties = {needleWidth = 4}}},
+})
+```
+
+A color of a style property may name a color role of the theme, such as `accent`, so it follows the theme. A style property changes at once when the style changes, since only the values of every node move through transitions. A change of its value paints the node again, so the function `paint` of a kind of a script runs again and receives the new values. A name that the kind does not declare, or a value of the other type, is an error. A class styles every kind that holds it, so a value of a class whose type differs from the style property of the same name of a kind sets nothing there, as a part of a class that a kind lacks styles nothing.
+
+A kind of Lua declares its style properties with `styleProperties` of [`ui.addComponent`](../lua-api/ui.md#uiaddcomponentkind-definition-options) and reads them in the fourth argument of its function `paint`. A kind of a plugin declares them in the field `styleProperties` of the description of [`haylen.ui.ComponentKinds`](../reference/contract.md) and reads them through `getStyleColor` and `getStyleNumber` of its painter, which also draws the box of a part with `drawBox` and gives its text color with `getTextColor`. A kind of C++ declares them with `KindBuilder::styleProperty` and reads them in the `properties` of the resolved style of the node or of a part, at the place that `KindDescriptor::findStyleProperty` gives.
+
 ## Backgrounds
 
 A background is a list of layers from the bottom one up. Colors blend in that order, and a surface layer such as `{surface = 'button'}` frames the box with the image that the theme gives that surface. The first surface layer splits the colors in two groups. The colors under it fill a box that has no image, and they tint the image when the theme marks it with `colorize`. The colors over it paint over the image, rounded like the corners of the box, so a mark such as a selection shows on any image. A theme without the image paints only the colors under the surface layers.

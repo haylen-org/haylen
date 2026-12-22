@@ -26,7 +26,7 @@ bool ContractLayer::handleAction(const ActionEvent& event) {
 // The plugin paints into the list of the turn of the layer, in units of the UI over the whole display.
 void ContractLayer::draw(const DrawContext& drawing) {
     Painter painter(drawing.list);
-    ContractPainter target(painter, context);
+    ContractPainter target(painter, context, nullptr);
     client.draw(target.getClient());
 }
 

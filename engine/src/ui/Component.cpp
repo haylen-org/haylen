@@ -191,7 +191,7 @@ void Component::readStyle(PropertyReader& reader, std::string_view name, Invalid
 
     const std::string path = reader.getQualifiedName(name);
     ComponentStyle style = ComponentStyle::fromJson(*value, path);
-    style.requireParts(getKindDescriptor(), path);
+    style.requireKind(getKindDescriptor(), path);
     setStyle(std::make_shared<const ComponentStyle>(std::move(style)));
 }
 
@@ -1771,10 +1771,14 @@ void Component::moveStyle(Context& context, const ResolvedStyle* previous, const
     }
 }
 
-// A box that changes records the highlight, a text that changes records the paint of the node and of every node inside it, which read its text, and a value that takes room lays them out again.
+// A box that changes records the highlight, a style property of the kind that changes records the paint of the node, a text that changes records the paint of the node and of every node inside it, which read its text, and a value that takes room lays them out again.
 void Component::markStyleReach(std::uint8_t reach, bool measuring) {
-    if ((reach & StyleBlock::kReachBox) != 0) {
+    if ((reach & (StyleBlock::kReachBox | StyleBlock::kReachPaint)) != 0) {
         highlightDirty = true;
+    }
+
+    if ((reach & StyleBlock::kReachPaint) != 0) {
+        paintDirty = true;
     }
 
     if ((reach & (StyleBlock::kReachText | StyleBlock::kReachLayout)) != 0) {

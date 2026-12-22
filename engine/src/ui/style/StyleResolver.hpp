@@ -63,6 +63,11 @@ class StyleResolver final {
             }
         }
 
+        // The kind of the node, which names the parts and the style properties that the layers set.
+        [[nodiscard]] const KindDescriptor& getKind() const noexcept {
+            return kind;
+        }
+
         // Every state and condition that a block of a layer names.
         [[nodiscard]] StyleKey getKeys() const noexcept;
 
@@ -93,6 +98,7 @@ class StyleResolver final {
     static void applyEdge(const PartStyle* style, std::optional<PartStyle::Edge> edge, StyleBlock& values);
     static void writeTransitions(const Context& context, const MotionStyle& motion, const MotionStyle* node, ResolvedStyle::Part& part, ResolvedStyle& out);
     static void flatten(Context& context, const StyleBlock& values, ResolvedStyle::Part& out);
+    static void writeProperties(const Context& context, const StyleBlock& values, std::span<const StyleProperty> declared, ResolvedStyle::Part& out);
     static void writeBackground(Context& context, const BoxStyle& box, float tint, ResolvedStyle::Part& out);
     static void writeEffects(const Context& context, const Effects& effects, ResolvedStyle::Part& out);
     static void writeBorder(const Context& context, const BoxStyle& box, ResolvedStyle::Part& out);

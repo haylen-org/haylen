@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e99b2b09be1c7c6362e8e31506730f1d20c1aad1e2fbd782be489a3e5d14dacd`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f87d011e7470a47d90c564caf3e7be946946595f8a1478d448222ee82efaf190`.
 #pragma once
 
 #include <cstddef>
@@ -64,13 +64,15 @@ class ScriptedComponentKindsProvider final : public haylen::ui::ComponentKindsPr
     }
 
     static void pushUiComponentKindsDescription(lua_State* L, const haylen::ui::ComponentKindsClient::Description& value) {
-        lua_createtable(L, 0, 7);
+        lua_createtable(L, 0, 8);
         haylen::lua::Stack::push(L, value.type);
         lua_setfield(L, -2, "type");
         haylen::lua::Stack::push(L, value.childLimit);
         lua_setfield(L, -2, "childLimit");
         pushStringList(L, value.parts);
         lua_setfield(L, -2, "parts");
+        haylen::lua::VariantConverter::push(L, value.styleProperties);
+        lua_setfield(L, -2, "styleProperties");
         haylen::lua::VariantConverter::push(L, value.styles);
         lua_setfield(L, -2, "styles");
         haylen::lua::Stack::push(L, value.focusable);

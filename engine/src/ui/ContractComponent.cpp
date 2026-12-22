@@ -88,7 +88,7 @@ void ContractComponent::render(Context&, const math::Rect2D&) {
 }
 
 void ContractComponent::paint(PaintContext& paintContext, Painter& painter) {
-    ContractPainter drawing(painter, paintContext.getContext());
+    ContractPainter drawing(painter, paintContext.getContext(), this);
     kind.component.paint(object, drawing.getClient(), paintContext.getContent());
 }
 

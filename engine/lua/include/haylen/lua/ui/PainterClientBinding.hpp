@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `097ef20f54a1d814248a85c5ab0b0f420224b470fcb6d7773368708c8b4fe334`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `763569b2a93502fc7988f9daaa4d66892939f103cd5160ac8a7698c8b909c68f`.
 #pragma once
 
 #include <array>
@@ -19,7 +19,7 @@ class PainterClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 9> methods{{
+        static constexpr std::array<luaL_Reg, 13> methods{{
             {"fillRect", &fillRect},
             {"strokeRect", &strokeRect},
             {"fillCircle", &fillCircle},
@@ -28,6 +28,10 @@ class PainterClientBinding final {
             {"drawImage", &drawImage},
             {"pushClip", &pushClip},
             {"popClip", &popClip},
+            {"drawBox", &drawBox},
+            {"getTextColor", &getTextColor},
+            {"getStyleColor", &getStyleColor},
+            {"getStyleNumber", &getStyleNumber},
             {nullptr, nullptr},
         }};
         return methods.data();
@@ -134,6 +138,60 @@ class PainterClientBinding final {
             const haylen::ui::PainterClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             client.popClip();
             return 0;
+        });
+        // clang-format on
+    }
+
+    static int drawBox(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::ui::PainterClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
+            const auto part = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
+            const auto bounds = haylen::lua::Stack::read<haylen::math::Rect2D>(L, 3);
+            client.drawBox(part, bounds);
+            return 0;
+        });
+        // clang-format on
+    }
+
+    static int getTextColor(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::ui::PainterClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
+            const auto part = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
+            const auto result = client.getTextColor(part);
+            haylen::lua::Stack::push(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int getStyleColor(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::ui::PainterClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
+            const auto part = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
+            const auto property = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 3));
+            const auto result = client.getStyleColor(part, property);
+            haylen::lua::Stack::push(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int getStyleNumber(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::ui::PainterClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
+            const auto part = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
+            const auto property = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 3));
+            const auto result = client.getStyleNumber(part, property);
+            haylen::lua::Stack::push(L, result);
+            return 1;
         });
         // clang-format on
     }

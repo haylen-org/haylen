@@ -6,16 +6,19 @@
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/PainterProvider.hpp"
+#include "haylen/ui/style/ResolvedStyle.hpp"
+#include "haylen/ui/style/StyleProperty.hpp"
 
 namespace haylen::ui {
 
+class Component;
 class Context;
 class Painter;
 
-// The painter of `haylen.ui.Painter` that a kind of node or a layer of a plugin draws with during one call, which records into the painter of the UI.
+// The painter of `haylen.ui.Painter` that a kind of node or a layer of a plugin draws with during one call, which records into the painter of the UI. The painter of a kind of node reads the style of its node, which a layer does not have.
 class ContractPainter final : public PainterProvider {
   public:
-    ContractPainter(Painter& target, Context& owner) noexcept : painter(target), context(owner) {}
+    ContractPainter(Painter& target, Context& owner, const Component* styled) noexcept : painter(target), context(owner), node(styled) {}
 
     // Ends the clips that the plugin left open, so its clips never reach what draws after its call.
     ~ContractPainter() override;
@@ -33,10 +36,18 @@ class ContractPainter final : public PainterProvider {
     void drawImage(std::string_view path, math::Rect2D bounds, math::Color tint) override;
     void pushClip(math::Rect2D bounds, float radius) noexcept override;
     void popClip() override;
+    void drawBox(std::string_view part, math::Rect2D bounds) override;
+    [[nodiscard]] math::Color getTextColor(std::string_view part) override;
+    [[nodiscard]] math::Color getStyleColor(std::string_view part, std::string_view property) override;
+    [[nodiscard]] float getStyleNumber(std::string_view part, std::string_view property) override;
 
   private:
+    [[nodiscard]] const ResolvedStyle::Part& findPart(std::string_view part) const;
+    [[nodiscard]] const StyleProperty::Resolved& findProperty(std::string_view part, std::string_view property, bool color) const;
+
     Painter& painter;
     Context& context;
+    const Component* node;
     int clips = 0;
 };
 

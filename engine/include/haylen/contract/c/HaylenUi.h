@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `b1e3bbdc86475b679830696bb0fb70d6078decdbc4c5f679a758b830818997a6`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `eae2c37298386012f36b3eaec47a50773b2e3f3c508fb5878997f7057034f1cc`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -477,13 +477,14 @@ typedef struct HaylenUiNavigationPresentation {
 // The id of the type of `HaylenUiNavigationPresentation`, the hash of `haylen.ui.Navigation.Presentation`.
 static const uint64_t HAYLEN_UI_NAVIGATION_PRESENTATION_TYPE = 0x73AB1C2FE60CCAAAULL;
 
-// What the nodes of a kind are: the type of their properties, the children they hold, the parts and variants that styles name, whether the focus reaches them and what makes them a control.
+// What the nodes of a kind are: the type of their properties, the children they hold, the parts, style properties and variants that styles name, whether the focus reaches them and what makes them a control.
 typedef struct HaylenUiComponentKindsDescription {
     HaylenStruct header;
     uint32_t type;
     uint32_t childLimit;
     const HaylenString* parts;
     size_t partsCount;
+    HaylenVariant styleProperties;
     HaylenVariant styles;
     bool focusable;
     bool replaces;
@@ -511,6 +512,14 @@ typedef struct HaylenUiPainterTable {
     void (*pushClip)(void* self, HaylenRect bounds, float radius);
     // Ends the clip that the last `pushClip` began.
     HaylenResult (*popClip)(void* self, HaylenError* error);
+    // Draws the box of the node or of a part of its kind as the style of the node resolves it in its states: its background, border, corners and shadows. Only the painter of a kind of node has a style, so the painter of a layer fails.
+    HaylenResult (*drawBox)(void* self, HaylenString part, HaylenRect bounds, HaylenError* error);
+    // Returns the text color of the node or of a part of its kind, as the style of the node resolves it in its states, or the text color of the theme when the style sets none. Only the painter of a kind of node has a style, so the painter of a layer fails.
+    HaylenResult (*getTextColor)(void* self, HaylenString part, HaylenColor* result, HaylenError* error);
+    // Returns the value of a style property of the kind that holds a color, for the node or one of its parts, as the style of the node resolves it in its states. A change of the value paints the node again. Only the painter of a kind of node has a style, so the painter of a layer fails, as does a property that the kind does not declare or that holds a number.
+    HaylenResult (*getStyleColor)(void* self, HaylenString part, HaylenString property, HaylenColor* result, HaylenError* error);
+    // Returns the value of a style property of the kind that holds a number, for the node or one of its parts, as the style of the node resolves it in its states. A change of the value paints the node again. Only the painter of a kind of node has a style, so the painter of a layer fails, as does a property that the kind does not declare or that holds a color.
+    HaylenResult (*getStyleNumber)(void* self, HaylenString part, HaylenString property, float* result, HaylenError* error);
 } HaylenUiPainterTable;
 
 // A kind of node that a plugin adds to the UI, such as a gauge, a waveform or a container that lays its children out in a way of its own, whose nodes lay out and paint with the nodes of the built-in kinds. Each node holds an object of the registered type of the kind, which the kind makes and destroys, and whose properties the trees of the GUIs set through the accessors of the type. The object of the kind stays usable until it destroyed the last node it made.

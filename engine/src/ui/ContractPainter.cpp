@@ -1,12 +1,21 @@
 #include "ui/ContractPainter.hpp"
 
+#include <algorithm>
 #include <array>
+#include <cstddef>
+#include <format>
+#include <optional>
+#include <span>
+#include <string>
 
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/ui/Alignment.hpp"
+#include "haylen/ui/Component.hpp"
 #include "haylen/ui/Context.hpp"
+#include "haylen/ui/KindDescriptor.hpp"
+#include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "haylen/ui/paint/Painter.hpp"
 #include "ui/Typography.hpp"
@@ -54,6 +63,53 @@ void ContractPainter::popClip() {
 
     painter.popClip();
     --clips;
+}
+
+void ContractPainter::drawBox(std::string_view part, math::Rect2D bounds) {
+    Surfaces::drawBox(painter, context, bounds, findPart(part));
+}
+
+math::Color ContractPainter::getTextColor(std::string_view part) {
+    return findPart(part).textColor.value_or(context.getColor(Theme::Color::Text));
+}
+
+math::Color ContractPainter::getStyleColor(std::string_view part, std::string_view property) {
+    return findProperty(part, property, true).color;
+}
+
+float ContractPainter::getStyleNumber(std::string_view part, std::string_view property) {
+    return findProperty(part, property, false).number;
+}
+
+// An empty name is the node itself, and any other name is a part of its kind, at its place among the parts of the kind.
+const ResolvedStyle::Part& ContractPainter::findPart(std::string_view part) const {
+    if (node == nullptr) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The painter of a layer of the UI has no style, which only the painter of a kind of node reads.");
+    }
+
+    const ResolvedStyle& style = node->getStyle();
+    if (part.empty()) {
+        return style.getNode();
+    }
+
+    const std::span<const std::string> parts = node->getKindDescriptor().getParts();
+    const auto found = std::ranges::find(parts, part);
+    if (found == parts.end()) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The component kind \"{}\" has no part \"{}\". Declare it in the \"parts\" of the kind.", node->getKind(), part));
+    }
+
+    return style.getPart(static_cast<std::size_t>(found - parts.begin()));
+}
+
+const StyleProperty::Resolved& ContractPainter::findProperty(std::string_view part, std::string_view property, bool color) const {
+    const ResolvedStyle::Part& resolved = findPart(part);
+    const KindDescriptor& kind = node->getKindDescriptor();
+    const std::optional<std::size_t> index = kind.findStyleProperty(property);
+    if (!index || kind.getStyleProperties()[*index].isColor() != color) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The component kind \"{}\" has no style property \"{}\" that holds {}. Declare it in the \"styleProperties\" of the kind.", node->getKind(), property, color ? "a color" : "a number"));
+    }
+
+    return resolved.properties.at(*index);
 }
 
 ContractPainter::~ContractPainter() {

@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -26,8 +27,8 @@ class ComponentStyle final {
     // Reads a style table at the path of the property that holds it, such as `button.style`, which starts its errors. A key of the table is a value, such as `background`, a state or condition, or states and conditions joined by dots, whose table holds the values of that case, a part whose table holds its values and blocks, or a section of theme roles.
     [[nodiscard]] static ComponentStyle fromJson(const core::Json& value, std::string_view path);
 
-    // Throws for a part that the kind does not name, with the path of the style.
-    void requireParts(const KindDescriptor& kind, std::string_view path) const;
+    // Throws for a part that the kind does not name and for a value of `properties` that names no style property of the kind or holds a value of another type, with the path of the style.
+    void requireKind(const KindDescriptor& kind, std::string_view path) const;
 
     [[nodiscard]] PartStyle& getNode() noexcept {
         return node;
@@ -70,6 +71,9 @@ class ComponentStyle final {
     }
 
   private:
+    static void requireProperties(const PartStyle& part, const KindDescriptor& kind, const std::string& path);
+    static void requireProperties(const StyleBlock& block, const KindDescriptor& kind, const std::string& path);
+    [[nodiscard]] static std::string listNames(std::span<const std::string_view> names);
     [[nodiscard]] static bool hasLayoutValues(const PartStyle& part) noexcept;
     [[nodiscard]] static bool hasLayoutChange(const PartStyle* from, const PartStyle* to) noexcept;
     [[nodiscard]] static bool isSameLayout(const StyleBlock& first, const StyleBlock& second) noexcept;

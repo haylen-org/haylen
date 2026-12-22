@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `35d16140221a7107061a811e38ec3a2bb8b59df5875bf4e848abdc98656aee95`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `cffe5c6267b414d60f3298c36444c30c4452d8fed491df96f71ab77c611db25e`.
 #pragma once
 
 #include <array>
@@ -128,6 +128,11 @@ class ComponentKindsClientBinding final {
         lua_getfield(L, table, "parts");
         if (!lua_isnil(L, -1)) {
             result.parts = readStringList(L, -1, storage);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "styleProperties");
+        if (!lua_isnil(L, -1)) {
+            result.styleProperties = haylen::lua::VariantConverter::read(L, -1);
         }
         lua_pop(L, 1);
         lua_getfield(L, table, "styles");

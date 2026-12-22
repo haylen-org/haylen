@@ -281,6 +281,93 @@
             "invalid"
           ],
           "parameters": []
+        },
+        {
+          "name": "drawBox",
+          "documentation": "Draws the box of the node or of a part of its kind as the style of the node resolves it in its states: its background, border, corners and shadows. Only the painter of a kind of node has a style, so the painter of a layer fails.",
+          "thread": "frame",
+          "errors": [
+            "invalid"
+          ],
+          "parameters": [
+            {
+              "name": "part",
+              "type": "string",
+              "documentation": "The name of a part that the kind declares, such as `needle`, or an empty string for the node."
+            },
+            {
+              "name": "bounds",
+              "type": "rect",
+              "documentation": "Where the box lies."
+            }
+          ]
+        },
+        {
+          "name": "getTextColor",
+          "documentation": "Returns the text color of the node or of a part of its kind, as the style of the node resolves it in its states, or the text color of the theme when the style sets none. Only the painter of a kind of node has a style, so the painter of a layer fails.",
+          "thread": "frame",
+          "errors": [
+            "invalid"
+          ],
+          "parameters": [
+            {
+              "name": "part",
+              "type": "string",
+              "documentation": "The name of a part that the kind declares, such as `needle`, or an empty string for the node."
+            }
+          ],
+          "returns": {
+            "type": "color",
+            "documentation": "The color."
+          }
+        },
+        {
+          "name": "getStyleColor",
+          "documentation": "Returns the value of a style property of the kind that holds a color, for the node or one of its parts, as the style of the node resolves it in its states. A change of the value paints the node again. Only the painter of a kind of node has a style, so the painter of a layer fails, as does a property that the kind does not declare or that holds a number.",
+          "thread": "frame",
+          "errors": [
+            "invalid"
+          ],
+          "parameters": [
+            {
+              "name": "part",
+              "type": "string",
+              "documentation": "The name of a part that the kind declares, such as `needle`, or an empty string for the node."
+            },
+            {
+              "name": "property",
+              "type": "string",
+              "documentation": "The name of a style property that the kind declares."
+            }
+          ],
+          "returns": {
+            "type": "color",
+            "documentation": "The color."
+          }
+        },
+        {
+          "name": "getStyleNumber",
+          "documentation": "Returns the value of a style property of the kind that holds a number, for the node or one of its parts, as the style of the node resolves it in its states. A change of the value paints the node again. Only the painter of a kind of node has a style, so the painter of a layer fails, as does a property that the kind does not declare or that holds a color.",
+          "thread": "frame",
+          "errors": [
+            "invalid"
+          ],
+          "parameters": [
+            {
+              "name": "part",
+              "type": "string",
+              "documentation": "The name of a part that the kind declares, such as `needle`, or an empty string for the node."
+            },
+            {
+              "name": "property",
+              "type": "string",
+              "documentation": "The name of a style property that the kind declares."
+            }
+          ],
+          "returns": {
+            "type": "f32",
+            "documentation": "The number."
+          }
         }
       ]
     },
@@ -3361,7 +3448,7 @@
       "structs": [
         {
           "name": "Description",
-          "documentation": "What the nodes of a kind are: the type of their properties, the children they hold, the parts and variants that styles name, whether the focus reaches them and what makes them a control.",
+          "documentation": "What the nodes of a kind are: the type of their properties, the children they hold, the parts, style properties and variants that styles name, whether the focus reaches them and what makes them a control.",
           "fields": [
             {
               "name": "type",
@@ -3377,6 +3464,11 @@
               "name": "parts",
               "type": "list<string>",
               "documentation": "The names of the parts that the styles of the theme give a look, such as `track` and `knob`, which the painter of the node draws."
+            },
+            {
+              "name": "styleProperties",
+              "type": "variant",
+              "documentation": "The values of the style that the kind declares for itself, a map from the name of each to its initial value, a color as the styles write it, such as `accent` or `#FFE5484D`, or a number, which the styles of the kind and of the theme set under `properties`, or nothing."
             },
             {
               "name": "styles",

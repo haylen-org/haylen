@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `951885325816afd5768c08dbddf03b9d2b7b6f5900eb391d7c39f7f2cdc527e5`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `5c236d2e663d7402150d5050e9010c9d8ae52b1ddcd3e8b902716a8e2d939df7`.
 #pragma once
 
 #include <cstdint>
@@ -18,11 +18,12 @@ namespace haylen::ui {
 // The client of the service `haylen.ui.ComponentKinds`, which calls the table of its provider. The kinds of nodes that plugins add to the UI, which the trees of the GUIs name like the built-in kinds, such as `{"kind": "gauge", "level": 0.5}`, and the kinds that replace a built-in kind of the same name while they live.
 class ComponentKindsClient final {
   public:
-    // What the nodes of a kind are: the type of their properties, the children they hold, the parts and variants that styles name, whether the focus reaches them and what makes them a control.
+    // What the nodes of a kind are: the type of their properties, the children they hold, the parts, style properties and variants that styles name, whether the focus reaches them and what makes them a control.
     struct Description {
         std::uint32_t type{};
         std::uint32_t childLimit{};
         std::span<const HaylenString> parts{};
+        haylen::core::Variant styleProperties{};
         haylen::core::Variant styles{};
         bool focusable{};
         bool replaces{};
@@ -37,6 +38,7 @@ class ComponentKindsClient final {
             result.childLimit = value.childLimit;
             result.parts = value.parts.data();
             result.partsCount = value.parts.size();
+            result.styleProperties = haylen::core::ContractValues::toC(value.styleProperties);
             result.styles = haylen::core::ContractValues::toC(value.styles);
             result.focusable = value.focusable;
             result.replaces = value.replaces;
@@ -48,6 +50,7 @@ class ComponentKindsClient final {
             result.type = value.type;
             result.childLimit = value.childLimit;
             result.parts = value.partsCount == 0 ? std::span<const HaylenString>() : std::span<const HaylenString>(value.parts, value.partsCount);
+            result.styleProperties = haylen::core::ContractValues::fromC(value.styleProperties);
             result.styles = haylen::core::ContractValues::fromC(value.styles);
             result.focusable = value.focusable;
             result.replaces = value.replaces;

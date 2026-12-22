@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `e8334703d369d4eafa1ab38ae6f7b67a5526b128b5a3f663c1e9c521b088ce52`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `744128fd96b6dfafacf9133072fb0d73792f8e907b6eeddbf67295b198104355`.
 #pragma once
 
 #include <cstdint>
@@ -51,6 +51,10 @@ class PainterProvider {
     virtual void drawImage(std::string_view path, haylen::math::Rect2D bounds, haylen::math::Color tint) = 0;
     virtual void pushClip(haylen::math::Rect2D bounds, float radius) noexcept = 0;
     virtual void popClip() = 0;
+    virtual void drawBox(std::string_view part, haylen::math::Rect2D bounds) = 0;
+    [[nodiscard]] virtual haylen::math::Color getTextColor(std::string_view part) = 0;
+    [[nodiscard]] virtual haylen::math::Color getStyleColor(std::string_view part, std::string_view property) = 0;
+    [[nodiscard]] virtual float getStyleNumber(std::string_view part, std::string_view property) = 0;
 
   protected:
     PainterProvider() = default;
@@ -88,8 +92,24 @@ class PainterProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PainterClient::kName, "popClip", {}}, [&] { static_cast<PainterProvider*>(self)->popClip(); });
     }
 
+    static HaylenResult drawBoxEntry(void* self, HaylenString part, HaylenRect bounds, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PainterClient::kName, "drawBox", {}}, [&] { static_cast<PainterProvider*>(self)->drawBox(haylen::core::ContractValues::fromC(part), haylen::core::ContractValues::fromC(bounds)); });
+    }
+
+    static HaylenResult getTextColorEntry(void* self, HaylenString part, HaylenColor* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PainterClient::kName, "getTextColor", {}}, [&] { *result = haylen::core::ContractValues::toC(static_cast<PainterProvider*>(self)->getTextColor(haylen::core::ContractValues::fromC(part))); });
+    }
+
+    static HaylenResult getStyleColorEntry(void* self, HaylenString part, HaylenString property, HaylenColor* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PainterClient::kName, "getStyleColor", {}}, [&] { *result = haylen::core::ContractValues::toC(static_cast<PainterProvider*>(self)->getStyleColor(haylen::core::ContractValues::fromC(part), haylen::core::ContractValues::fromC(property))); });
+    }
+
+    static HaylenResult getStyleNumberEntry(void* self, HaylenString part, HaylenString property, float* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PainterClient::kName, "getStyleNumber", {}}, [&] { *result = static_cast<PainterProvider*>(self)->getStyleNumber(haylen::core::ContractValues::fromC(part), haylen::core::ContractValues::fromC(property)); });
+    }
+
     [[nodiscard]] static const HaylenUiPainterTable& getTable() noexcept {
-        static constexpr HaylenUiPainterTable table{.fillRect = &PainterProvider::fillRectEntry, .strokeRect = &PainterProvider::strokeRectEntry, .fillCircle = &PainterProvider::fillCircleEntry, .drawLine = &PainterProvider::drawLineEntry, .drawText = &PainterProvider::drawTextEntry, .drawImage = &PainterProvider::drawImageEntry, .pushClip = &PainterProvider::pushClipEntry, .popClip = &PainterProvider::popClipEntry};
+        static constexpr HaylenUiPainterTable table{.fillRect = &PainterProvider::fillRectEntry, .strokeRect = &PainterProvider::strokeRectEntry, .fillCircle = &PainterProvider::fillCircleEntry, .drawLine = &PainterProvider::drawLineEntry, .drawText = &PainterProvider::drawTextEntry, .drawImage = &PainterProvider::drawImageEntry, .pushClip = &PainterProvider::pushClipEntry, .popClip = &PainterProvider::popClipEntry, .drawBox = &PainterProvider::drawBoxEntry, .getTextColor = &PainterProvider::getTextColorEntry, .getStyleColor = &PainterProvider::getStyleColorEntry, .getStyleNumber = &PainterProvider::getStyleNumberEntry};
         return table;
     }
 };

@@ -3,6 +3,7 @@
 #include <lua.hpp>
 
 #include <algorithm>
+#include <cstddef>
 #include <format>
 #include <span>
 #include <stdexcept>
@@ -96,7 +97,8 @@ void ScriptedComponent::record(lua_State* L, const haylen::math::Rect2D& content
     lua::Stack::push(L, content.height);
     lua_setfield(L, -2, "height");
     lua_pushvalue(L, function);
-    lua_call(L, 3, 0);
+    pushStyle(L);
+    lua_call(L, 4, 0);
 
     const lua_Integer count = luaL_len(L, function);
     for (lua_Integer index = 1; index <= count; ++index) {
@@ -109,6 +111,34 @@ void ScriptedComponent::record(lua_State* L, const haylen::math::Rect2D& content
     }
 
     lua_pop(L, 1);
+}
+
+// The style holds the values of the style properties of the node by their names and a table of the values of each part under the name of the part, which no style property takes.
+void ScriptedComponent::pushStyle(lua_State* L) const {
+    const haylen::ui::KindDescriptor& descriptor = getKindDescriptor();
+    const std::span<const haylen::ui::StyleProperty> declared = descriptor.getStyleProperties();
+    const std::span<const std::string> parts = descriptor.getParts();
+    const haylen::ui::ResolvedStyle& style = getStyle();
+    lua_createtable(L, 0, static_cast<int>(declared.size() + parts.size()));
+    pushStyleValues(L, declared, style.getNode());
+    for (std::size_t index = 0; index < parts.size(); ++index) {
+        lua_createtable(L, 0, static_cast<int>(declared.size()));
+        pushStyleValues(L, declared, style.getPart(index));
+        lua_setfield(L, -2, parts[index].c_str());
+    }
+}
+
+void ScriptedComponent::pushStyleValues(lua_State* L, std::span<const haylen::ui::StyleProperty> declared, const haylen::ui::ResolvedStyle::Part& part) {
+    for (std::size_t index = 0; index < declared.size(); ++index) {
+        const haylen::ui::StyleProperty::Resolved& value = part.properties[index];
+        if (declared[index].isColor()) {
+            lua::Stack::push(L, value.color);
+        } else {
+            lua::Stack::push(L, value.number);
+        }
+
+        lua_setfield(L, -2, declared[index].name.c_str());
+    }
 }
 
 void ScriptedComponent::readDrawing(lua_State* L, int entry) {

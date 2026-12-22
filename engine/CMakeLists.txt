@@ -1105,6 +1105,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/style/StyleBlock.cpp
   src/ui/style/StyleCache.cpp
   src/ui/style/StyleKey.cpp
+  src/ui/style/StyleProperty.cpp
   src/ui/style/StyleReader.cpp
   src/ui/style/StyleResolver.cpp
   src/ui/style/StyleWriter.cpp

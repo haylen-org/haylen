@@ -6,6 +6,7 @@
 #include <format>
 #include <numbers>
 #include <tuple>
+#include <utility>
 #include <variant>
 
 #include "haylen/2d/graphics/Glass.hpp"
@@ -19,7 +20,22 @@ core::Json StyleWriter::write(const StyleBlock& block) {
     writeText(block.text, out);
     writeEffects(block.effects, out);
     writeMotion(block.motion, out);
+    writeProperties(block.properties, out);
     return out;
+}
+
+void StyleWriter::writeProperties(const std::vector<StyleBlock::PropertyValue>& properties, core::Json& out) {
+    if (properties.empty()) {
+        return;
+    }
+
+    core::Json values = core::Json::object();
+    for (const auto& [name, value] : properties) {
+        const auto* color = std::get_if<Style::Color>(&value);
+        values[name] = color != nullptr ? writeColor(*color) : core::Json(std::get<float>(value));
+    }
+
+    out["properties"] = std::move(values);
 }
 
 void StyleWriter::writeBox(const BoxStyle& box, core::Json& out) {
