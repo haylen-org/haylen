@@ -121,6 +121,10 @@ void Gl::readFeatures() {
         features.textureView = true;
         features.multisampledTextures = true;
         features.compute = true;
+        features.drawIndirect = true;
+        features.multiDrawIndirect = true;
+        features.indirectDrawCount = version >= 46 || hasExtension("GL_ARB_indirect_parameters");
+        suffixes.indirectDrawCount = version >= 46 ? "" : "ARB";
         features.multiview = hasExtension("GL_OVR_multiview2");
         return;
     }
@@ -163,6 +167,9 @@ void Gl::readFeatures() {
     features.cubeArrays = version >= 32;
     features.multisampledTextures = version >= 31;
     features.compute = version >= 31;
+    features.drawIndirect = version >= 31;
+    features.multiDrawIndirect = version >= 31 && hasExtension("GL_EXT_multi_draw_indirect");
+    suffixes.multiDrawIndirect = "EXT";
     features.textureView = hasExtension("GL_EXT_texture_view") || hasExtension("GL_OES_texture_view");
     suffixes.textureView = hasExtension("GL_EXT_texture_view") ? "EXT" : "OES";
 
@@ -347,6 +354,26 @@ void Gl::loadOptional(GlContext& context) {
         bindSuffixed(context, bindImageTexture, "glBindImageTexture", "");
         bindSuffixed(context, memoryBarrier, "glMemoryBarrier", "");
         features.compute = getIntegeri != nullptr && dispatchCompute != nullptr && dispatchComputeIndirect != nullptr && bindImageTexture != nullptr && memoryBarrier != nullptr;
+    }
+
+    if (features.drawIndirect) {
+        bindSuffixed(context, drawArraysIndirect, "glDrawArraysIndirect", "");
+        bindSuffixed(context, drawElementsIndirect, "glDrawElementsIndirect", "");
+        features.drawIndirect = drawArraysIndirect != nullptr && drawElementsIndirect != nullptr;
+    }
+
+    features.multiDrawIndirect = features.multiDrawIndirect && features.drawIndirect;
+    if (features.multiDrawIndirect) {
+        bindSuffixed(context, multiDrawArraysIndirect, "glMultiDrawArraysIndirect", suffixes.multiDrawIndirect);
+        bindSuffixed(context, multiDrawElementsIndirect, "glMultiDrawElementsIndirect", suffixes.multiDrawIndirect);
+        features.multiDrawIndirect = multiDrawArraysIndirect != nullptr && multiDrawElementsIndirect != nullptr;
+    }
+
+    features.indirectDrawCount = features.indirectDrawCount && features.multiDrawIndirect;
+    if (features.indirectDrawCount) {
+        bindSuffixed(context, multiDrawArraysIndirectCount, "glMultiDrawArraysIndirectCount", suffixes.indirectDrawCount);
+        bindSuffixed(context, multiDrawElementsIndirectCount, "glMultiDrawElementsIndirectCount", suffixes.indirectDrawCount);
+        features.indirectDrawCount = multiDrawArraysIndirectCount != nullptr && multiDrawElementsIndirectCount != nullptr;
     }
 
     if (features.drawBuffersIndexed) {

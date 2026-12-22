@@ -153,6 +153,38 @@ Inside a pass the renderer calls, in this order for each draw:
 
 Every device remembers what it sent last, so a binding, a pipeline or a value that does not change costs nothing. Debug groups wrap commands with `pushDebugGroup` and `popDebugGroup`, and GPU debuggers show their names. The renderers name the parts of each frame with them through the [frame composer](rendering.md#frame-composition).
 
+### Indirect draws
+
+An indirect draw takes its counts from a buffer instead of the CPU, so a compute program decides how much to draw, such as the particles that are still alive. `drawIndirect(IndirectDraws)` draws in place of step 6, with the pipeline, the bindings and the uniforms applied before it, on a device with `Capabilities::indirectBuffers`. Its `arguments` is a buffer of the usage `indirect` that is no stream, which holds `count` records from `offset` on, each `stride` bytes after the one before it, or right after it for a stride of 0. A record of a pipeline without indices holds four 32-bit counts, the vertices, the instances, the first vertex and the first instance, in `kDrawArgumentsSize` bytes. A record of a pipeline with indices holds five, the indices, the instances, the first index, a signed base added to each index and the first instance, in `kIndexedDrawArgumentsSize` bytes. These are the layouts of every graphics API, so one buffer serves them all.
+
+```cpp
+const std::array<std::uint32_t, 8> records{6, 100, 0, 0, 6, 40, 6, 0};
+const gpu::Device::Buffer arguments = device.makeBuffer({.data = std::as_bytes(std::span(records)), .usage = {.indirect = true}, .label = "sparks"});
+
+device.applyPipeline(pipeline);
+device.applyBindings(bindings);
+device.drawIndirect({.arguments = arguments, .count = 2});
+```
+
+The contract keeps to what every graphics API takes:
+
+- The first instance of every record is 0, since OpenGL ES and WebGPU read no other.
+- The index buffer of an indexed draw sits at offset 0 of the bindings, since OpenGL reads indices from the start of their buffer, and the first index of each record counts from there.
+- The offsets and the stride are multiples of 4, and a stride is never shorter than a record.
+- The pass draws one view, since Metal draws each instance once for each view of a pass of two views.
+
+The GPU writes the counts, so the rules check only that every record and the count lie inside their buffers. A buffer that a compute pass wrote serves as arguments in the passes after it, as [barriers and hazards](#barriers-and-hazards) describes.
+
+`Capabilities::multiDrawIndirect` tells whether the device runs every record of one call as one command of its graphics API, as Direct3D 12 does with `ExecuteIndirect`, Vulkan with the feature `multiDrawIndirect` and OpenGL with `glMultiDrawArraysIndirect`. The other devices run one command for each record, with the same pixels. With `Capabilities::indirectDrawCount`, a `countBuffer` of the usage `indirect` holds a 32-bit count at `countOffset` that the GPU wrote, and the call draws that many records, at most `count`. Direct3D 12, Vulkan 1.2 or `VK_KHR_draw_indirect_count`, and OpenGL 4.6 or `GL_ARB_indirect_parameters` read it. A device without it refuses a count buffer, so a renderer there draws the records that the CPU counted.
+
+```cpp
+if (device.getCapabilities().indirectDrawCount) {
+    device.drawIndirect({.arguments = arguments, .count = kMaxBatches, .countBuffer = batches});
+} else {
+    device.drawIndirect({.arguments = arguments, .count = batchCount});
+}
+```
+
 ### Attachments
 
 `PassRules` of `engine/src/gpu/PassRules.hpp` checks the attachments of every offscreen pass for every device before the device records anything, so each device refuses the same passes: every attachment is an image of its kind at a mip level and a layer it holds, all of them have one size and one sample count, and each resolve names an image of one sample of the same format and size at its own mip level and layer. The capabilities say what else a pass may ask for:
@@ -530,7 +562,7 @@ A call that would race with the GPU breaks the contract, and its `gpu::ContractE
 | `ReadAfterWrite` | A readback reads a buffer or an image that the frame that records wrote, an indirect dispatch reads its counts from a buffer that its bindings write, or the bindings of a dispatch read what they write. |
 | `WriteAfterWrite` | Two attachments or resolves of a pass reach one mip level and layer of an image, or the bindings of a dispatch write one buffer or mip level twice. |
 | `SampledAttachment` | A draw samples a mip level and a layer that its pass draws or resolves into. |
-| `OutOfBounds` | A draw reads vertices or indices past the end of its buffers, a vertex or index offset lies past them, or an indirect dispatch reads its counts past the end of its buffer. |
+| `OutOfBounds` | A draw reads vertices or indices past the end of its buffers, a vertex or index offset lies past them, or an indirect draw or dispatch reads its records or its counts past the end of their buffer. |
 
 ```cpp
 try {
@@ -582,7 +614,9 @@ The graphics device of the renderers makes the textures that compute programs wr
 | `maxVertexStorageBuffers` | The most storage buffers that a vertex stage reads, at most `kMaxStorageBuffers`. |
 | `maxFragmentStorageBuffers` | The most storage buffers that a fragment stage reads, at most `kMaxStorageBuffers`. |
 | `maxStorageBufferSize` | The most bytes of one storage buffer. |
-| `indirectBuffers` | Whether buffers take the usage `indirect`, the arguments of indirect draws and dispatches. |
+| `indirectBuffers` | Whether buffers take the usage `indirect`, the arguments of [indirect draws](#indirect-draws) and dispatches. |
+| `multiDrawIndirect` | Whether one indirect draw runs its records as one command of the graphics API. |
+| `indirectDrawCount` | Whether an indirect draw reads how many records it draws from a buffer that the GPU wrote. |
 | `compute` | Whether the device runs [compute programs](#compute), makes storage images and opens compute passes. |
 | `maxComputeStorageBuffers` | The most storage buffers that a compute stage reads and writes, at most `kMaxStorageBuffers`. |
 | `maxStorageImages` | The most storage images that a compute stage writes, at most `kMaxStorageImages`. |
@@ -717,6 +751,7 @@ A frame capture records every command of the device during some frames into a fi
 - Passes open and close in turn, with attachments of one size and sample count, and a pipeline draws only in a pass whose attachments match it.
 - An asynchronous pipeline draws only once it compiled, and the swapchain takes none. The null device compiles every pipeline at once, and `holdPipelines` keeps its asynchronous pipelines compiling until a test lets them finish.
 - A draw comes inside a pass, after a pipeline, its bindings and every uniform block of its program, and reads only indices its buffer holds and records of instances that each buffer of its instances holds past its offset.
+- An indirect draw follows the [rules of indirect draws](#indirect-draws): records and a count inside buffers of the usage `indirect` that are no streams, at offsets and a stride of whole words, a count buffer only with `indirectDrawCount`, indices from offset 0 of their buffer and a pass of one view.
 - A buffer follows the [rules of buffers](#buffers): usages that the device has and that serve together, data for an immutable buffer, no copy of a stream buffer, writes, copies and readbacks of whole words inside the buffer, vertex, index and uniform buffers with those usages, uniform buffers at aligned offsets with room for their block, which no `applyUniforms` of the same slot meets, and a storage buffer of the usage `storage` at every storage slot of the program, holding at least the bytes before its array and one record of it.
 - A texture slot takes an image or a view of its type, one that filters never takes a format the device cannot filter, a multisampled slot takes a multisampled color image at a count that its format reads and a slot of one sample takes none, and a pass never samples a mip level and a layer that it draws or resolves into, while it samples a view of the others.
 - Depth stencil attachments and resolves name a mip level and a layer that their image holds, of the size of the pass, a depth attachment takes a layer after the first only with `depthLayers`, a resolve image is no volume, and a depth resolve takes a mode the device has and a format without stencil, as the shared [rules of attachments](#attachments) say.
@@ -788,6 +823,8 @@ The matrix lists what each device reports. "From the GPU" means that the device 
 | Storage buffers in each stage | 8 | 8 | From the GPU, as `maxPerStageDescriptorStorageBuffers`, at most 8 | From the GPU, as `GL_MAX_VERTEX_SHADER_STORAGE_BLOCKS` and `GL_MAX_FRAGMENT_SHADER_STORAGE_BLOCKS`, at most 8 | As on OpenGL from OpenGL ES 3.1, and 0 when a stage reads fewer than 4 | 0 | From the adapter, as `maxStorageBuffersPerShaderStage`, at most 8 |
 | Largest storage buffer | The largest buffer of the GPU | 128 MiB on Direct3D 11, and the same on Direct3D 12 | From the GPU, as `maxStorageBufferRange` | From the GPU, as `GL_MAX_SHADER_STORAGE_BLOCK_SIZE` | From the GPU, as `GL_MAX_SHADER_STORAGE_BLOCK_SIZE` | 0 | From the adapter, as `maxStorageBufferBindingSize` |
 | Indirect buffers | Every Mac and the A9 and later | Yes | Yes | Yes | From OpenGL ES 3.1 | No | Yes |
+| Indirect records in one command | No | On Direct3D 12 | With the feature `multiDrawIndirect` | Yes | With `GL_EXT_multi_draw_indirect` | No | No |
+| Count of indirect draws from the GPU | No | On Direct3D 12 | On Vulkan 1.2 with the feature `drawIndirectCount`, or with `VK_KHR_draw_indirect_count` | On OpenGL 4.6 or with `GL_ARB_indirect_parameters` | No | No | No |
 | Largest uniform block | The largest buffer of the GPU | 65536 bytes | From the GPU, as `maxUniformBufferRange` | From the GPU, as `GL_MAX_UNIFORM_BLOCK_SIZE` | From the GPU, as `GL_MAX_UNIFORM_BLOCK_SIZE` | From the GPU, as `GL_MAX_UNIFORM_BLOCK_SIZE` | From the adapter, at most 65536 bytes |
 | GPU timing | Yes | Yes | Where the queue writes timestamps | Yes | With `GL_EXT_disjoint_timer_query` | With `EXT_disjoint_timer_query_webgl2` | With the feature `timestamp-query` |
 | First row of a render target | Top | Top | Top | Top | Top | Top | Top |

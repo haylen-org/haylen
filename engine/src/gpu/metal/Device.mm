@@ -1979,6 +1979,34 @@ void Device::draw(int first, int count, int instances) {
     [encoder drawIndexedPrimitives:applied.primitive indexCount:static_cast<NSUInteger>(count) indexType:applied.indexType indexBuffer:native->indexBuffer indexBufferOffset:native->indexOffset + static_cast<NSUInteger>(first) * applied.indexSize instanceCount:drawn];
 }
 
+// Metal reads one record of arguments for each draw, in the layout of `MTLDrawPrimitivesIndirectArguments` and `MTLDrawIndexedPrimitivesIndirectArguments`, so the records run one command each.
+void Device::drawIndirect(const IndirectDraws& indirect) {
+    if (isLost()) {
+        return;
+    }
+
+    const Native::BufferEntry& arguments = native->requireBuffer(indirect.arguments);
+    const BufferRules::Description* count = indirect.countBuffer.isValid() ? &native->requireBuffer(indirect.countBuffer).description : nullptr;
+    native->rules.drawIndirect(indirect, arguments.description, count, native->capabilities);
+
+    const id<MTLRenderCommandEncoder> encoder = native->encoder.get();
+    if (encoder == nil) {
+        return;
+    }
+
+    const Native::Applied& applied = native->applied;
+    const std::size_t stride = BufferRules::getDrawStride(indirect, applied.indexSize != 0);
+    for (int record = 0; record < indirect.count; ++record) {
+        const NSUInteger offset = static_cast<NSUInteger>(indirect.offset + (static_cast<std::size_t>(record) * stride));
+        if (applied.indexSize == 0) {
+            [encoder drawPrimitives:applied.primitive indirectBuffer:arguments.buffer indirectBufferOffset:offset];
+            continue;
+        }
+
+        [encoder drawIndexedPrimitives:applied.primitive indexType:applied.indexType indexBuffer:native->indexBuffer indexBufferOffset:native->indexOffset indirectBuffer:arguments.buffer indirectBufferOffset:offset];
+    }
+}
+
 void Device::endPass() {
     if (isLost()) {
         return;

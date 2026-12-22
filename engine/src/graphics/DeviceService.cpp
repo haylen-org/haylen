@@ -50,6 +50,8 @@ gpu::DeviceClient::Capabilities DeviceService::getCapabilities() noexcept {
         .maxFragmentStorageBuffers = capabilities.maxFragmentStorageBuffers,
         .maxStorageBufferSize = capabilities.maxStorageBufferSize,
         .indirectBuffers = capabilities.indirectBuffers,
+        .multiDrawIndirect = capabilities.multiDrawIndirect,
+        .indirectDrawCount = capabilities.indirectDrawCount,
         .compute = capabilities.compute,
         .maxComputeStorageBuffers = capabilities.maxComputeStorageBuffers,
         .maxStorageImages = capabilities.maxStorageImages,

@@ -405,6 +405,10 @@ class Device {
     // The offsets of the uniform buffers that blocks read are multiples of this many bytes, the strictest alignment of the graphics APIs.
     static constexpr std::size_t kUniformBufferAlignment = 256;
 
+    // The bytes of a record of the arguments of an indirect draw, without indices and with them.
+    static constexpr std::size_t kDrawArgumentsSize = 16;
+    static constexpr std::size_t kIndexedDrawArgumentsSize = 20;
+
     // What a device does with one pixel format. A texture of the format is made and sampled with `sample`, filtered linearly through texture slots of the type `SampleType::Float` with `filter`, while the others are sampled only through slots of `SampleType::UnfilterableFloat` with samplers of `SamplerType::NonFiltering`, drawn into as a render target or a depth stencil image with `render`, blended into with `blend`, written by shaders as a storage image with `storage`, and its dynamic images and render targets fill their smaller mip levels on the GPU through `generateMipmaps` with `mipmaps`. A depth format with `compareFilter` takes samplers with a compare function and linear filters, which blend the comparisons of the four nearest texels, as the soft edges of shadow maps need, while a depth format without it compares through nearest filters alone. The sample counts that its attachments take are bits whose values are the counts, so 5 holds one sample and four, and a multisampled color format also resolves into an image of one sample, while a format that the device does not draw into takes none. The sampled counts are the counts above one of the multisampled images of the format that programs read sample by sample through multisampled texture slots, on a device with `Capabilities::multisampledTextures`, and none elsewhere.
     struct FormatSupport {
         bool sample = false;
@@ -529,6 +533,10 @@ class Device {
 
         // Whether buffers serve as the arguments of indirect draws and dispatches, which OpenGL ES 3.0 and WebGL2 lack.
         bool indirectBuffers = false;
+
+        // Whether one indirect draw runs its records of arguments as one command of the graphics API, which Direct3D 12, Vulkan with `multiDrawIndirect` and OpenGL 4.3 do, while the other devices run a command for each record with the same result, and whether a count that the GPU wrote tells how many of the records it draws, which Direct3D 12, Vulkan 1.2 or `VK_KHR_draw_indirect_count` and OpenGL 4.6 or `GL_ARB_indirect_parameters` offer. Without the count, a renderer draws the records that the CPU counted.
+        bool multiDrawIndirect = false;
+        bool indirectDrawCount = false;
 
         // Whether the device runs compute programs, which every device of Metal, Direct3D, Vulkan and WebGPU and of OpenGL 4.3 and OpenGL ES 3.1 or newer does and WebGL2 and OpenGL ES 3.0 do not, with the most storage buffers and storage images that a compute program reads and writes, whether it reads the storage images it writes, which the Apple GPUs before the A11 do not, the most invocations of a workgroup along each axis and in all, and the most workgroups that a dispatch runs along each axis.
         bool compute = false;
@@ -905,6 +913,16 @@ class Device {
         friend bool operator==(const ComputeBindings&, const ComputeBindings&) = default;
     };
 
+    // The draws that one call of `drawIndirect` reads from a buffer of the usage `indirect` that is no stream: `count` records of arguments from `offset` on, each `stride` bytes after the one before it, or right after it for a stride of 0. A record of a pipeline without indices holds four 32-bit counts, the vertices, the instances, the first vertex and the first instance, in `kDrawArgumentsSize` bytes, and a record of a pipeline with indices holds five, the indices, the instances, the first index, a signed base added to each index and the first instance, in `kIndexedDrawArgumentsSize` bytes. The first instance of every record is 0, since OpenGL ES and WebGPU read no other, and the first index counts from the start of the index buffer, whose offset in the bindings is 0, since OpenGL reads no other. With a count buffer, a 32-bit count at `countOffset` of a buffer of the usage `indirect` that is no stream tells how many of the records the call draws, at most `count`, on a device with `indirectDrawCount`. The offsets and the stride are multiples of 4.
+    struct IndirectDraws {
+        Buffer arguments{};
+        std::size_t offset = 0;
+        int count = 1;
+        std::size_t stride = 0;
+        Buffer countBuffer{};
+        std::size_t countOffset = 0;
+    };
+
     // A rectangle of the pixels of an image, from the first row and the first column of the pixels it was made with.
     struct Region {
         int x = 0;
@@ -1054,6 +1072,9 @@ class Device {
     virtual void applyStencilReference(std::uint8_t value) = 0;
     virtual void applyBlendColor(math::Color value) = 0;
     virtual void draw(int first, int count, int instances) = 0;
+
+    // Draws the records that `indirect` names, on a device with `indirectBuffers`, as `draw` draws with the pipeline, the bindings and the uniforms applied before it, in a pass of one view. The counts come from the GPU, so the device checks only that the records and the count lie inside their buffers.
+    virtual void drawIndirect(const IndirectDraws& indirect) = 0;
     virtual void endPass() = 0;
 
     // A compute pass runs dispatches between the passes of a frame, each of them in workgroups of the size of the program along each axis. Each dispatch sees what the dispatches before it wrote, the passes and the compute passes after the pass see what it wrote, and the indirect dispatch reads its three counts of workgroups from a buffer of indirect arguments at an offset that is a multiple of 4, which no writable storage slot of its bindings names.

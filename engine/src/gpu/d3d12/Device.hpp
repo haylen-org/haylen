@@ -111,6 +111,7 @@ class Device final : public gpu::Device {
     void applyStencilReference(std::uint8_t value) override;
     void applyBlendColor(math::Color value) override;
     void draw(int first, int count, int instances) override;
+    void drawIndirect(const IndirectDraws& indirect) override;
     void endPass() override;
 
     void beginComputePass(std::string_view label) override;
@@ -171,6 +172,13 @@ class Device final : public gpu::Device {
         D3D12_RESOURCE_STATES readState = D3D12_RESOURCE_STATE_COMMON;
         D3D12_RESOURCE_STATES state = D3D12_RESOURCE_STATE_COMMON;
         std::uint64_t stateFrame = 0;
+    };
+
+    // The command signature of the indirect draws of a kind and a stride.
+    struct DrawSignature {
+        bool indexed = false;
+        UINT stride = 0;
+        Microsoft::WRL::ComPtr<ID3D12CommandSignature> signature{};
     };
 
     // A buffer that the bindings name, which the draws after them promote to the state.
@@ -361,6 +369,8 @@ class Device final : public gpu::Device {
     void setListState(BufferRecord& record, D3D12_RESOURCE_STATES state) const noexcept;
     void notePromotion(const BufferRecord& record, std::uint64_t id, D3D12_RESOURCE_STATES state) noexcept;
     void promoteBound() noexcept;
+    void promoteArguments(BufferRecord& record) noexcept;
+    [[nodiscard]] ID3D12CommandSignature* getDrawSignature(bool indexed, UINT stride);
     void copyIntoBuffer(BufferRecord& record, std::size_t offset, ID3D12Resource& source, UINT64 sourceOffset, std::size_t size);
     void bindStorageBuffers(const PipelineRecord& pipeline, const Bindings& bindings);
     void bindUniformBuffers(const PipelineRecord& pipeline, const Bindings& bindings);
@@ -423,6 +433,7 @@ class Device final : public gpu::Device {
     std::unique_ptr<RootSignatures> rootSignatures;
     // The command signature of the indirect dispatches, which read three counts of workgroups.
     Microsoft::WRL::ComPtr<ID3D12CommandSignature> dispatchSignature;
+    std::vector<DrawSignature> drawSignatures;
     std::unique_ptr<MipmapGenerator> mipmaps;
     std::unique_ptr<ExtendedRangePass> extendedPass;
     std::unique_ptr<GpuTimer> timer;

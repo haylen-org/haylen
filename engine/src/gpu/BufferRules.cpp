@@ -114,6 +114,33 @@ void BufferRules::checkIndirectDispatch(const Description& buffer, std::size_t o
     }
 }
 
+std::size_t BufferRules::getDrawStride(const Device::IndirectDraws& draws, bool indexed) noexcept {
+    if (draws.stride != 0) {
+        return draws.stride;
+    }
+
+    return indexed ? Device::kIndexedDrawArgumentsSize : Device::kDrawArgumentsSize;
+}
+
+void BufferRules::checkIndirectDraw(const Description& buffer, std::size_t offset, std::size_t stride, std::size_t record) {
+    if (!buffer.usage.indirect || buffer.update == Device::BufferUpdate::Stream || !isWhole(offset) || !isWhole(stride) || stride < record) {
+        throw ContractError(ContractError::Rule::Draw);
+    }
+}
+
+bool BufferRules::holdsRecords(const Description& buffer, std::size_t offset, int count, std::size_t stride, std::size_t record) noexcept {
+    if (count <= 0) {
+        return true;
+    }
+
+    const std::size_t last = static_cast<std::size_t>(count - 1);
+    if (last > (buffer.size / stride)) {
+        return false;
+    }
+
+    return holds(buffer, offset, (last * stride) + record);
+}
+
 bool BufferRules::holds(const Description& buffer, std::size_t offset, std::size_t size) noexcept {
     return size > 0 && offset <= buffer.size && size <= buffer.size - offset;
 }

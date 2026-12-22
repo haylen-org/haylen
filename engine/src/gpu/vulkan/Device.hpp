@@ -129,6 +129,7 @@ class Device final : public gpu::Device {
     void applyStencilReference(std::uint8_t value) override;
     void applyBlendColor(math::Color value) override;
     void draw(int first, int count, int instances) override;
+    void drawIndirect(const IndirectDraws& indirect) override;
     void endPass() override;
 
     void beginComputePass(std::string_view label) override;
@@ -503,6 +504,7 @@ class Device final : public gpu::Device {
     void recordBarrier(const AccessState::Barrier& barrier);
     void prepareDispatch(AccessState::Barrier barrier);
     void useImage(Image image, int mipLevel, Accesses access, AccessState::Barrier& barrier);
+    void bindDrawState(bool indexed);
     void bindUniforms();
     [[nodiscard]] UploadMemory::Arena::Allocation allocateUniform(std::size_t index, std::size_t size);
     void setUniformBlock(std::size_t index, VkBuffer buffer, VkDeviceSize offset) noexcept;
@@ -530,6 +532,8 @@ class Device final : public gpu::Device {
     VkPipelineCache pipelineCache = VK_NULL_HANDLE;
     PFN_vkCmdBeginRendering beginRenderingCommand = nullptr;
     PFN_vkCmdEndRendering endRenderingCommand = nullptr;
+    PFN_vkCmdDrawIndirectCount drawIndirectCountCommand = nullptr;
+    PFN_vkCmdDrawIndexedIndirectCount drawIndexedIndirectCountCommand = nullptr;
     bool dynamicRendering = false;
     bool labels = false;
     // The color space that the swapchains ask for, extended sRGB for a device of extended range and Display P3 for one of standard range that asks for it, where the loader offers them.

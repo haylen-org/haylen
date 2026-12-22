@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `f5fec37a6b1cb061ca534485dc35bba8d0042a25fd77282caf13e95582aeb22f`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `089e84aca688a5599946ee1971b268b4ce55a30cf0a0b33418f06b144e1cb609`.
 #pragma once
 
 #include <cstdint>
@@ -42,6 +42,8 @@ class DeviceClient final {
         std::int32_t maxFragmentStorageBuffers{};
         std::uint64_t maxStorageBufferSize{};
         bool indirectBuffers{};
+        bool multiDrawIndirect{};
+        bool indirectDrawCount{};
         bool compute{};
         std::int32_t maxComputeStorageBuffers{};
         std::int32_t maxStorageImages{};
@@ -82,6 +84,8 @@ class DeviceClient final {
             result.maxFragmentStorageBuffers = value.maxFragmentStorageBuffers;
             result.maxStorageBufferSize = value.maxStorageBufferSize;
             result.indirectBuffers = value.indirectBuffers;
+            result.multiDrawIndirect = value.multiDrawIndirect;
+            result.indirectDrawCount = value.indirectDrawCount;
             result.compute = value.compute;
             result.maxComputeStorageBuffers = value.maxComputeStorageBuffers;
             result.maxStorageImages = value.maxStorageImages;
@@ -120,6 +124,8 @@ class DeviceClient final {
             result.maxFragmentStorageBuffers = value.maxFragmentStorageBuffers;
             result.maxStorageBufferSize = value.maxStorageBufferSize;
             result.indirectBuffers = value.indirectBuffers;
+            result.multiDrawIndirect = value.multiDrawIndirect;
+            result.indirectDrawCount = value.indirectDrawCount;
             result.compute = value.compute;
             result.maxComputeStorageBuffers = value.maxComputeStorageBuffers;
             result.maxStorageImages = value.maxStorageImages;

@@ -72,6 +72,7 @@ class Device final : public gpu::Device {
     void applyStencilReference(std::uint8_t value) override;
     void applyBlendColor(math::Color value) override;
     void draw(int first, int count, int instances) override;
+    void drawIndirect(const IndirectDraws& indirect) override;
     void endPass() override;
 
     void beginComputePass(std::string_view label) override;

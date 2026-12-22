@@ -201,6 +201,10 @@ void EmbeddedDevice::draw(int first, int count, int instances) {
     host.draw(first, count, instances);
 }
 
+void EmbeddedDevice::drawIndirect(const IndirectDraws& indirect) {
+    host.drawIndirect(indirect);
+}
+
 void EmbeddedDevice::endPass() {
     host.endPass();
 }

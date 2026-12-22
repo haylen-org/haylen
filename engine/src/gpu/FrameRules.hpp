@@ -205,6 +205,9 @@ class FrameRules final {
     // Throws `ContractError` of the rule `PassOrder` without a pass, of the rule `PipelineState` without a pipeline, without the bindings that its draws read or without a uniform block of its program fed, and of the rule `Draw` for a negative first vertex, count or number of instances, and for the hazard of indices or instances past the end of their buffers.
     void draw(int first, int count, int instances) const;
 
+    // Throws `ContractError` as `draw` does without a pass, a pipeline, its bindings or its uniforms, of the rule `Draw` in a pass of several views, for a pipeline with indices whose bindings read them from an offset, for a negative count, for a count buffer on a device without `indirectDrawCount` and for buffers that `BufferRules::checkIndirectDraw` refuses, and for the hazard of records or a count past the end of their buffers. The count is the description of the count buffer, or null without one.
+    void drawIndirect(const Device::IndirectDraws& draws, const BufferRules::Description& arguments, const BufferRules::Description* count, const Device::Capabilities& capabilities) const;
+
     // Throws `ContractError` of the rule `DebugGroup` for a group without a name, for a pop without a group, and for a pop of a group that was pushed inside the pass or the compute pass when none is open or outside it when one is.
     void pushDebugGroup(std::string_view name);
     void popDebugGroup();
@@ -329,6 +332,7 @@ class FrameRules final {
     void beginSwapchainPass(const Device::PassDesc& desc, std::optional<int> surfaceSamples) const;
     void open(const OpenPass& opened, bool swapchain, int surface);
     [[nodiscard]] const PipelineRules::Description& requirePipeline() const;
+    void requireDrawInputs(const PipelineRules::Description& applied) const;
     void checkVertexOffset(int offset, const BufferRules::Description& buffer) const;
     void checkIndexOffset(int offset, const BufferRules::Description& buffer) const;
     void bindUniformBuffer(std::size_t slot, const BufferRules::Description& buffer, std::size_t offset);

@@ -1553,6 +1553,30 @@ void Device::draw(int first, int count, int instances) {
     context->DrawInstanced(static_cast<UINT>(count), static_cast<UINT>(instances), static_cast<UINT>(first), 0);
 }
 
+// Direct3D 11 reads one record of arguments for each draw, in the layout of `D3D11_DRAW_INSTANCED_INDIRECT_ARGS` and `D3D11_DRAW_INDEXED_INSTANCED_INDIRECT_ARGS`, so the records run one command each.
+void Device::drawIndirect(const IndirectDraws& indirect) {
+    if (isLost()) {
+        return;
+    }
+
+    const BufferRecord& arguments = buffers.get(indirect.arguments.id);
+    const BufferRules::Description* count = indirect.countBuffer.isValid() ? &buffers.get(indirect.countBuffer.id).description : nullptr;
+    rules.drawIndirect(indirect, arguments.description, count, capabilities);
+    if (skipping) {
+        return;
+    }
+
+    const std::size_t stride = BufferRules::getDrawStride(indirect, bound.indexed);
+    for (int record = 0; record < indirect.count; ++record) {
+        const auto offset = static_cast<UINT>(indirect.offset + (static_cast<std::size_t>(record) * stride));
+        if (bound.indexed) {
+            context->DrawIndexedInstancedIndirect(arguments.buffer.Get(), offset);
+        } else {
+            context->DrawInstancedIndirect(arguments.buffer.Get(), offset);
+        }
+    }
+}
+
 // Resolving reads the multisampled attachment, so the discards that tile GPUs skip writing back come after it.
 void Device::endPass() {
     if (isLost()) {

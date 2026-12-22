@@ -479,6 +479,8 @@ int GraphicsBinding::capabilities(lua_State* L) {
     lua::Stack::push(L, static_cast<lua_Integer>(device.maxStorageBufferSize));
     lua_setfield(L, -2, "maxStorageBufferSize");
     setField(L, "indirectBuffers", device.indirectBuffers);
+    setField(L, "multiDrawIndirect", device.multiDrawIndirect);
+    setField(L, "indirectDrawCount", device.indirectDrawCount);
     setField(L, "subgroups", device.subgroups);
     setField(L, "compute", device.compute);
     setField(L, "maxComputeStorageBuffers", device.maxComputeStorageBuffers);

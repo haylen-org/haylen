@@ -53,6 +53,7 @@ Uniform blocks take the buffer indices from 0 of each stage, and vertex buffers 
 | Array layers | 2048. |
 | Largest volume and cube | 2048 pixels along each side of a volume, and cubes as large as flat images. |
 | Storage buffers | 8 in each stage, as buffer arguments after the uniform blocks, each as large as `maxBufferLength` of the GPU. |
+| Indirect draws | On every Mac and the A9 and later, one `drawPrimitives:indirectBuffer:indirectBufferOffset:` or `drawIndexedPrimitives:indexType:indexBuffer:indexBufferOffset:indirectBuffer:indirectBufferOffset:` for each record, without a count from the GPU. |
 | Samples | 2, 4 and 8 where the GPU takes them, for every format, except the 32-bit floats, which resolve only on a GPU that filters them, as the feature set tables of Metal list. |
 | Sample and draw into a format | Every format of the contract. `Depth24Stencil8` takes `Depth32FloatStencil8`, the depth and stencil format of every Metal GPU. |
 | Blend into a format | Every color format, except the 32-bit floats on Apple GPUs before the A14 and M1. |

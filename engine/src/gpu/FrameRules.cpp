@@ -319,7 +319,7 @@ void FrameRules::applyUniforms(int slot, std::size_t size) {
     appliedBlocks |= bit;
 }
 
-// A draw reads the bindings and every uniform block of its program applied since its pipeline, which a device may otherwise hold from another pipeline, and every buffer that steps once for each instance holds a record for each instance of the draw past its offset.
+// The indices of a draw lie inside their buffer, and every buffer that steps once for each instance holds a record for each instance of the draw past its offset.
 void FrameRules::draw(int first, int count, int instances) const {
     const PipelineRules::Description& applied = requirePipeline();
 
@@ -327,14 +327,7 @@ void FrameRules::draw(int first, int count, int instances) const {
         throw ContractError(ContractError::Rule::Draw);
     }
 
-    if (applied.readsBindings() && !bindingsApplied) {
-        throw ContractError(ContractError::Rule::PipelineState);
-    }
-
-    if ((applied.program.blocks & ~(appliedBlocks | bufferBlocks)) != 0) {
-        throw ContractError(ContractError::Rule::PipelineState);
-    }
-
+    requireDrawInputs(applied);
     if (applied.indexType != Device::IndexType::None) {
         const std::size_t indexSize = applied.indexType == Device::IndexType::Uint16 ? 2 : 4;
         const std::size_t end = indexOffset + ((static_cast<std::size_t>(first) + static_cast<std::size_t>(count)) * indexSize);
@@ -348,6 +341,48 @@ void FrameRules::draw(int first, int count, int instances) const {
         if (layout.perInstance && static_cast<std::size_t>(instances) * static_cast<std::size_t>(layout.stride) > vertexBytes[index]) {
             raise(ContractError::Rule::Draw, ContractError::Hazard::OutOfBounds, vertexLabels[index]);
         }
+    }
+}
+
+// The GPU writes the counts of indirect draws, so only the records and the count lie inside their buffers here. A pass of several views draws each instance once for each view on some devices, which a count of the GPU cannot take, and OpenGL reads indices from the start of their buffer alone.
+void FrameRules::drawIndirect(const Device::IndirectDraws& draws, const BufferRules::Description& arguments, const BufferRules::Description* count, const Device::Capabilities& capabilities) const {
+    const PipelineRules::Description& applied = requirePipeline();
+    requireDrawInputs(applied);
+
+    const bool indexed = applied.indexType != Device::IndexType::None;
+    if (pass->targets.views > 1 || (indexed && indexOffset != 0) || draws.count < 0) {
+        throw ContractError(ContractError::Rule::Draw);
+    }
+
+    const std::size_t record = indexed ? Device::kIndexedDrawArgumentsSize : Device::kDrawArgumentsSize;
+    const std::size_t stride = BufferRules::getDrawStride(draws, indexed);
+    BufferRules::checkIndirectDraw(arguments, draws.offset, stride, record);
+    if (!BufferRules::holdsRecords(arguments, draws.offset, draws.count, stride, record)) {
+        raise(ContractError::Rule::Draw, ContractError::Hazard::OutOfBounds, arguments.label);
+    }
+
+    if (count == nullptr) {
+        return;
+    }
+
+    if (!capabilities.indirectDrawCount) {
+        throw ContractError(ContractError::Rule::Draw);
+    }
+
+    BufferRules::checkIndirectDraw(*count, draws.countOffset, sizeof(std::uint32_t), sizeof(std::uint32_t));
+    if (!BufferRules::holdsRecords(*count, draws.countOffset, 1, sizeof(std::uint32_t), sizeof(std::uint32_t))) {
+        raise(ContractError::Rule::Draw, ContractError::Hazard::OutOfBounds, count->label);
+    }
+}
+
+// A draw reads the bindings and every uniform block of its program applied since its pipeline, which a device may otherwise hold from another pipeline.
+void FrameRules::requireDrawInputs(const PipelineRules::Description& applied) const {
+    if (applied.readsBindings() && !bindingsApplied) {
+        throw ContractError(ContractError::Rule::PipelineState);
+    }
+
+    if ((applied.program.blocks & ~(appliedBlocks | bufferBlocks)) != 0) {
+        throw ContractError(ContractError::Rule::PipelineState);
     }
 }
 

@@ -66,7 +66,7 @@ class NullDevice final : public Device {
     static constexpr int kProgramPoolSize = 512;
     static constexpr int kPipelinePoolSize = 2048;
 
-    // A pass of a frame: whether it drew into a swapchain and the surface of that swapchain, its clear color, how many color images it drew into, the views it drew and the format of the first one, the write masks of the first color of the pipelines it applied, its draws with the instances they drew, and the debug groups open as it began, from the outermost, joined with slashes.
+    // A pass of a frame: whether it drew into a swapchain and the surface of that swapchain, its clear color, how many color images it drew into, the views it drew and the format of the first one, the write masks of the first color of the pipelines it applied, its draws with the instances they drew, the indirect draws among them, and the debug groups open as it began, from the outermost, joined with slashes.
     struct PassRecord {
         bool swapchain = false;
         int surface = 0;
@@ -78,6 +78,7 @@ class NullDevice final : public Device {
         std::vector<ColorMask> masks;
         int draws = 0;
         int instances = 0;
+        int indirectDraws = 0;
         std::string groups;
     };
 
@@ -182,6 +183,7 @@ class NullDevice final : public Device {
     void applyStencilReference(std::uint8_t value) override;
     void applyBlendColor(math::Color value) override;
     void draw(int first, int count, int instances) override;
+    void drawIndirect(const IndirectDraws& indirect) override;
     void endPass() override;
 
     void beginComputePass(std::string_view label) override;

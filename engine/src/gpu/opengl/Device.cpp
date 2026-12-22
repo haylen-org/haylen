@@ -276,7 +276,9 @@ void Device::readCapabilities() {
     // OpenGL 4.3 and OpenGL ES 3.1 bring the storage buffers and the indirect draws that OpenGL ES 3.0 and WebGL2 lack, and the context names the largest uniform block that it reads.
     readStorageBuffers();
     readCompute();
-    capabilities.indirectBuffers = hasComputeVersion();
+    capabilities.indirectBuffers = features.drawIndirect;
+    capabilities.multiDrawIndirect = features.multiDrawIndirect;
+    capabilities.indirectDrawCount = features.indirectDrawCount;
     gl.getIntegerv(Gl::kMaxUniformBlockSize, &value);
     capabilities.maxUniformBlockSize = static_cast<std::size_t>(value);
 }
@@ -1664,6 +1666,54 @@ void Device::draw(int first, int count, int instances) {
 
     const std::uintptr_t start = static_cast<std::uintptr_t>(indexOffset) + static_cast<std::uintptr_t>(first) * applied->indexSize;
     gl.drawElementsInstanced(applied->primitive, count, applied->indexType, reinterpret_cast<const void*>(start), instances);
+}
+
+// The arguments and the count are offsets into the buffers bound to their targets, and a context without `Gl::Features::multiDrawIndirect` draws each record through a command of its own.
+void Device::drawIndirect(const IndirectDraws& indirect) {
+    if (isLost()) {
+        return;
+    }
+
+    const BufferRecord& arguments = buffers.get(indirect.arguments.id);
+    const BufferRecord* count = indirect.countBuffer.isValid() ? &buffers.get(indirect.countBuffer.id) : nullptr;
+    rules.drawIndirect(indirect, arguments.description, count != nullptr ? &count->description : nullptr, capabilities);
+    if (pass.skipped || indirect.count == 0) {
+        return;
+    }
+
+    bindApplied();
+    state.bindBuffer(Gl::kDrawIndirectBuffer, arguments.name);
+    const auto stride = static_cast<Gl::Sizei>(BufferRules::getDrawStride(indirect, applied->indexed));
+    const auto records = static_cast<Gl::Sizei>(indirect.count);
+    const auto* start = reinterpret_cast<const void*>(static_cast<std::uintptr_t>(indirect.offset));
+    if (count != nullptr) {
+        state.bindBuffer(Gl::kParameterBuffer, count->name);
+        const auto countOffset = static_cast<Gl::IntPtr>(indirect.countOffset);
+        if (applied->indexed) {
+            gl.multiDrawElementsIndirectCount(applied->primitive, applied->indexType, start, countOffset, records, stride);
+        } else {
+            gl.multiDrawArraysIndirectCount(applied->primitive, start, countOffset, records, stride);
+        }
+        return;
+    }
+
+    if (capabilities.multiDrawIndirect) {
+        if (applied->indexed) {
+            gl.multiDrawElementsIndirect(applied->primitive, applied->indexType, start, records, stride);
+        } else {
+            gl.multiDrawArraysIndirect(applied->primitive, start, records, stride);
+        }
+        return;
+    }
+
+    for (Gl::Sizei record = 0; record < records; ++record) {
+        const auto* offset = reinterpret_cast<const void*>(static_cast<std::uintptr_t>(indirect.offset) + (static_cast<std::uintptr_t>(record) * static_cast<std::uintptr_t>(stride)));
+        if (applied->indexed) {
+            gl.drawElementsIndirect(applied->primitive, applied->indexType, offset);
+        } else {
+            gl.drawArraysIndirect(applied->primitive, offset);
+        }
+    }
 }
 
 // A multisampled attachment resolves into the mip level and the layer of its image by a blit, which the scissor and the write masks would limit, or by a blit and a draw on a driver whose blits miss that layer.

@@ -101,6 +101,14 @@ void StateCache::reset() {
         gl.bindBuffer(Gl::kDispatchIndirectBuffer, 0);
     }
 
+    if (gl.getFeatures().drawIndirect) {
+        gl.bindBuffer(Gl::kDrawIndirectBuffer, 0);
+    }
+
+    if (gl.getFeatures().indirectDrawCount) {
+        gl.bindBuffer(Gl::kParameterBuffer, 0);
+    }
+
     gl.bindFramebuffer(Gl::kFramebuffer, 0);
 
     units.fill({});
@@ -390,6 +398,10 @@ Gl::Uint& StateCache::getBufferBinding(Gl::Enum target) noexcept {
         return buffers.storage;
     case Gl::kDispatchIndirectBuffer:
         return buffers.dispatchIndirect;
+    case Gl::kDrawIndirectBuffer:
+        return buffers.drawIndirect;
+    case Gl::kParameterBuffer:
+        return buffers.parameter;
     default:
         return buffers.array;
     }
@@ -478,7 +490,7 @@ void StateCache::bindSampler(std::size_t unit, Gl::Uint sampler) {
 
 // OpenGL unbinds a deleted buffer from every binding point of the context, the binding points of uniform and storage blocks among them.
 void StateCache::forgetBuffer(Gl::Uint buffer) noexcept {
-    for (Gl::Uint* binding : {&buffers.array, &buffers.copyRead, &buffers.copyWrite, &buffers.pixelPack, &buffers.pixelUnpack, &buffers.uniform, &buffers.storage, &buffers.dispatchIndirect}) {
+    for (Gl::Uint* binding : {&buffers.array, &buffers.copyRead, &buffers.copyWrite, &buffers.pixelPack, &buffers.pixelUnpack, &buffers.uniform, &buffers.storage, &buffers.dispatchIndirect, &buffers.drawIndirect, &buffers.parameter}) {
         if (*binding == buffer) {
             *binding = 0;
         }

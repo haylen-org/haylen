@@ -72,6 +72,15 @@ class BufferRules final {
     // Throws `ContractError` of the rule `Dispatch` for a buffer of indirect arguments without that usage, at an offset that is no multiple of 4 or that leaves no room for the three counts.
     static void checkIndirectDispatch(const Description& buffer, std::size_t offset);
 
+    // The bytes from one record of the arguments of indirect draws to the next one, which a stride of 0 makes the size of a record of a pipeline with indices or without them.
+    [[nodiscard]] static std::size_t getDrawStride(const Device::IndirectDraws& draws, bool indexed) noexcept;
+
+    // Throws `ContractError` of the rule `Draw` for a buffer of the arguments or of the count of indirect draws without the usage `indirect`, that is a stream, or at an offset or a stride that is no multiple of 4 or a stride shorter than a record.
+    static void checkIndirectDraw(const Description& buffer, std::size_t offset, std::size_t stride, std::size_t record);
+
+    // Whether the buffer holds `count` records of `record` bytes from the offset, each `stride` bytes after the one before it.
+    [[nodiscard]] static bool holdsRecords(const Description& buffer, std::size_t offset, int count, std::size_t stride, std::size_t record) noexcept;
+
   private:
     [[nodiscard]] static bool holds(const Description& buffer, std::size_t offset, std::size_t size) noexcept;
     [[nodiscard]] static bool isWhole(std::size_t value) noexcept;

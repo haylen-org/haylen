@@ -68,6 +68,33 @@ class GpuDrawTest : public test::GpuFixture {
         device().applyUniforms(0, std::as_bytes(std::span(&params, 1)));
     }
 
+    // The objects of the tests of indirect draws: a corner of the target drawn as instances, and the corners of the target drawn with indices.
+    struct IndirectScene {
+        Device::Pipeline instanced;
+        Device::Pipeline indexed;
+        Device::Buffer corner;
+        Device::Buffer offsets;
+        Device::Buffer corners;
+        Device::Buffer indices;
+    };
+
+    void applyInstances(const IndirectScene& scene) {
+        device().applyPipeline(scene.instanced);
+        Device::Bindings bindings;
+        bindings.vertexBuffers[0] = scene.corner;
+        bindings.vertexBuffers[1] = scene.offsets;
+        device().applyBindings(bindings);
+    }
+
+    void applyIndices(const IndirectScene& scene) {
+        device().applyPipeline(scene.indexed);
+        Device::Bindings bindings;
+        bindings.vertexBuffers[0] = scene.corners;
+        bindings.indexBuffer = scene.indices;
+        device().applyBindings(bindings);
+        applyColorParams({});
+    }
+
     [[nodiscard]] Pixels finish() {
         device().endPass();
         device().commit();
@@ -205,6 +232,75 @@ TEST_P(GpuDrawTest, DrawsInstancesWithTheirOwnAttributes) {
     device().destroy(vertices);
     device().destroy(instances);
     device().destroy(pipeline);
+}
+
+// Indirect draws cover the same pixels as the draws that name their counts, whether the device runs their records as one command or one each, and a count that the device reads from a buffer draws only that many of them.
+TEST_P(GpuDrawTest, DrawsIndirectRecordsAsTheDrawsThatNameTheirCounts) {
+    if (!capabilities().indirectBuffers) {
+        GTEST_SKIP() << "The device reads no indirect arguments, as OpenGL ES 3.0 and WebGL2 do.";
+    }
+
+    const std::array<Vertex, 3> corner{{
+        {-1.0F, 0.5F, 0.0F, {0.0F, 0.0F, 1.0F, 1.0F}},
+        {-0.5F, 0.5F, 0.0F, {0.0F, 0.0F, 1.0F, 1.0F}},
+        {-1.0F, 1.0F, 0.0F, {0.0F, 0.0F, 1.0F, 1.0F}},
+    }};
+    const std::array<float, 4> offsets{0.0F, 0.0F, 1.5F, -1.5F};
+    const std::array<std::uint16_t, 6> indices{0, 1, 2, 2, 1, 3};
+    const std::array<std::uint32_t, 8> plainRecords{3, 1, 0, 0, 3, 2, 0, 0};
+    const std::array<std::uint32_t, 5> indexedRecords{3, 1, 3, 0, 0};
+    const std::array<std::uint32_t, 1> drawn{1};
+    const IndirectScene scene{
+        .instanced = makeColorPipeline("instanced"),
+        .indexed = makeColorPipeline("color", Device::Primitive::Triangles, Device::IndexType::Uint16),
+        .corner = makeVertices(corner),
+        .offsets = device().makeBuffer({.data = std::as_bytes(std::span(offsets)), .usage = {.vertex = true}, .label = "haylen-test-instances"}),
+        .corners = makeVertices(kCorners),
+        .indices = device().makeBuffer({.data = std::as_bytes(std::span(indices)), .usage = {.index = true}, .label = "haylen-test-indices"}),
+    };
+    const Device::Buffer plain = device().makeBuffer({.data = std::as_bytes(std::span(plainRecords)), .usage = {.indirect = true}, .label = "haylen-test-plain-records"});
+    const Device::Buffer indexed = device().makeBuffer({.data = std::as_bytes(std::span(indexedRecords)), .usage = {.indirect = true}, .label = "haylen-test-indexed-records"});
+    const Device::Buffer count = device().makeBuffer({.data = std::as_bytes(std::span(drawn)), .usage = {.indirect = true}, .label = "haylen-test-count"});
+
+    beginPass();
+    applyInstances(scene);
+    device().draw(0, 3, 1);
+    device().draw(0, 3, 2);
+    applyIndices(scene);
+    device().draw(3, 3, 1);
+    const Pixels named = finish();
+
+    beginPass();
+    applyInstances(scene);
+    device().drawIndirect({.arguments = plain, .count = 2});
+    applyIndices(scene);
+    device().drawIndirect({.arguments = indexed});
+    const Pixels read = finish();
+    EXPECT_TRUE(isNear(read.at(0, 1), {0.0F, 0.0F, 1.0F, 1.0F}));
+    EXPECT_TRUE(isNear(read.at(6, 7), {0.0F, 0.0F, 1.0F, 1.0F}));
+    EXPECT_TRUE(isNear(read.at(7, 0), {0.0F, 1.0F, 0.0F, 1.0F}));
+    EXPECT_EQ(read.bytes, named.bytes);
+
+    if (capabilities().indirectDrawCount) {
+        beginPass();
+        applyInstances(scene);
+        device().draw(0, 3, 1);
+        const Pixels first = finish();
+
+        beginPass();
+        applyInstances(scene);
+        device().drawIndirect({.arguments = plain, .count = 2, .countBuffer = count});
+        const Pixels counted = finish();
+        EXPECT_TRUE(isNear(counted.at(6, 7), math::Color::black()));
+        EXPECT_EQ(counted.bytes, first.bytes);
+    }
+
+    for (const Device::Buffer buffer : {scene.corner, scene.offsets, scene.corners, scene.indices, plain, indexed, count}) {
+        device().destroy(buffer);
+    }
+
+    device().destroy(scene.instanced);
+    device().destroy(scene.indexed);
 }
 
 // Each draw reads the uniforms applied for it, so two draws of one buffer land apart in their own tints.

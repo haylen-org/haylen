@@ -181,11 +181,13 @@ void Device::readCapabilities() {
     capabilities.imageViews = true;
     capabilities.multisampledTextures = true;
 
-    // Feature level 11_0 brings raw buffers, which each stage reads through root shader resource views, as many as the device has storage slots, within the size of a resource that every GPU of that level takes, and the arguments of indirect draws, and a constant buffer view reads at most 4096 constants of 16 bytes.
+    // Feature level 11_0 brings raw buffers, which each stage reads through root shader resource views, as many as the device has storage slots, within the size of a resource that every GPU of that level takes, and the arguments of indirect draws, which one command runs many records of with a count that a buffer holds, and a constant buffer view reads at most 4096 constants of 16 bytes.
     capabilities.maxVertexStorageBuffers = static_cast<int>(kMaxStorageBuffers);
     capabilities.maxFragmentStorageBuffers = static_cast<int>(kMaxStorageBuffers);
     capabilities.maxStorageBufferSize = std::size_t{D3D12_REQ_RESOURCE_SIZE_IN_MEGABYTES_EXPRESSION_A_TERM} * 1024 * 1024;
     capabilities.indirectBuffers = true;
+    capabilities.multiDrawIndirect = true;
+    capabilities.indirectDrawCount = true;
     capabilities.externalImages = true;
     capabilities.maxUniformBlockSize = static_cast<std::size_t>(D3D12_REQ_CONSTANT_BUFFER_ELEMENT_COUNT) * 16;
 
@@ -1899,6 +1901,56 @@ void Device::draw(int first, int count, int instances) {
     }
 
     commands->DrawInstanced(static_cast<UINT>(count), static_cast<UINT>(instances), static_cast<UINT>(first), 0);
+}
+
+// One command runs every record through the command signature of its kind and stride, and reads its count from the count buffer when the draw names one.
+void Device::drawIndirect(const IndirectDraws& indirect) {
+    if (isLost()) {
+        return;
+    }
+
+    BufferRecord& arguments = buffers.get(indirect.arguments.id);
+    BufferRecord* count = indirect.countBuffer.isValid() ? &buffers.get(indirect.countBuffer.id) : nullptr;
+    rules.drawIndirect(indirect, arguments.description, count != nullptr ? &count->description : nullptr, capabilities);
+    if (skipping || indirect.count == 0) {
+        return;
+    }
+
+    promoteBound();
+    promoteArguments(arguments);
+    const auto stride = static_cast<UINT>(BufferRules::getDrawStride(indirect, bound.indexed));
+    ID3D12CommandSignature* signature = getDrawSignature(bound.indexed, stride);
+    const UINT64 offset = arguments.range.offset + indirect.offset;
+    if (count == nullptr) {
+        commands->ExecuteIndirect(signature, static_cast<UINT>(indirect.count), arguments.resource.Get(), offset, nullptr, 0);
+        return;
+    }
+
+    promoteArguments(*count);
+    commands->ExecuteIndirect(signature, static_cast<UINT>(indirect.count), arguments.resource.Get(), offset, count->resource.Get(), count->range.offset + indirect.countOffset);
+}
+
+// A buffer that the list writes keeps the state of the arguments that an indirect draw promotes it to, as the draws promote the buffers of their bindings.
+void Device::promoteArguments(BufferRecord& record) noexcept {
+    if (isWrittenBetweenPasses(record.description)) {
+        setListState(record, getListState(record) | D3D12_RESOURCE_STATE_INDIRECT_ARGUMENT);
+    }
+}
+
+// The indirect draws of one kind and stride share a command signature, which the first of them makes.
+ID3D12CommandSignature* Device::getDrawSignature(bool indexed, UINT stride) {
+    for (const DrawSignature& known : drawSignatures) {
+        if (known.indexed == indexed && known.stride == stride) {
+            return known.signature.Get();
+        }
+    }
+
+    D3D12_INDIRECT_ARGUMENT_DESC argument{};
+    argument.Type = indexed ? D3D12_INDIRECT_ARGUMENT_TYPE_DRAW_INDEXED : D3D12_INDIRECT_ARGUMENT_TYPE_DRAW;
+    const D3D12_COMMAND_SIGNATURE_DESC desc{.ByteStride = stride, .NumArgumentDescs = 1, .pArgumentDescs = &argument, .NodeMask = 0};
+    Microsoft::WRL::ComPtr<ID3D12CommandSignature> signature;
+    HResult::check(device->CreateCommandSignature(&desc, nullptr, IID_PPV_ARGS(signature.GetAddressOf())), "create the command signature of indirect draws");
+    return drawSignatures.emplace_back(DrawSignature{.indexed = indexed, .stride = stride, .signature = std::move(signature)}).signature.Get();
 }
 
 void Device::endPass() {

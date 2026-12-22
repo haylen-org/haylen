@@ -50,6 +50,12 @@ Device::Device(const std::optional<Surface>& surface, const Settings& settings) 
             endRenderingCommand = core ? vk.vkCmdEndRendering : vk.vkCmdEndRenderingKHR;
         }
 
+        if (context->hasDrawIndirectCount()) {
+            const bool core = context->getApiVersion() >= VK_API_VERSION_1_2;
+            drawIndirectCountCommand = core ? vk.vkCmdDrawIndirectCount : vk.vkCmdDrawIndirectCountKHR;
+            drawIndexedIndirectCountCommand = core ? vk.vkCmdDrawIndexedIndirectCount : vk.vkCmdDrawIndexedIndirectCountKHR;
+        }
+
         labels = instance->hasDebugUtils() && vkCmdBeginDebugUtilsLabelEXT != nullptr;
         createFrames();
         fillCapabilities();
@@ -176,6 +182,8 @@ void Device::fillCapabilities() {
     capabilities.maxFragmentStorageBuffers = storageBuffers;
     capabilities.maxStorageBufferSize = limits.maxStorageBufferRange;
     capabilities.indirectBuffers = true;
+    capabilities.multiDrawIndirect = context->getEnabledFeatures().multiDrawIndirect == VK_TRUE;
+    capabilities.indirectDrawCount = context->hasDrawIndirectCount();
     capabilities.maxUniformBlockSize = limits.maxUniformBufferRange;
 
     // Every Vulkan device runs compute shaders on the queue that the device draws with, and reads the storage images it writes.
@@ -2690,7 +2698,54 @@ void Device::draw(int first, int count, int instances) {
     }
 
     const bool indexed = bound.pipeline->description.indexType != IndexType::None;
+    bindDrawState(indexed);
+    const VkCommandBuffer commands = frames[frameIndex].graphics;
+    if (indexed) {
+        vk.vkCmdDrawIndexed(commands, static_cast<std::uint32_t>(count), static_cast<std::uint32_t>(instances), static_cast<std::uint32_t>(first), 0, 0);
+    } else {
+        vk.vkCmdDraw(commands, static_cast<std::uint32_t>(count), static_cast<std::uint32_t>(instances), static_cast<std::uint32_t>(first), 0);
+    }
+}
 
+// A count that the GPU wrote draws its records in one command, and so does a GPU with `multiDrawIndirect`, while another one draws each record through a command of its own.
+void Device::drawIndirect(const IndirectDraws& indirect) {
+    if (isLost()) {
+        return;
+    }
+
+    const BufferRecord& arguments = buffers.get(indirect.arguments.id);
+    const BufferRecord* count = indirect.countBuffer.isValid() ? &buffers.get(indirect.countBuffer.id) : nullptr;
+    rules.drawIndirect(indirect, arguments.description, count != nullptr ? &count->description : nullptr, capabilities);
+    if (pass.skipped || indirect.count == 0) {
+        return;
+    }
+
+    const bool indexed = bound.pipeline->description.indexType != IndexType::None;
+    bindDrawState(indexed);
+    const VkCommandBuffer commands = frames[frameIndex].graphics;
+    const auto stride = static_cast<std::uint32_t>(BufferRules::getDrawStride(indirect, indexed));
+    const auto drawCount = static_cast<std::uint32_t>(indirect.count);
+    const VkDeviceSize offset = (arguments.stride * arguments.current) + indirect.offset;
+    if (count != nullptr) {
+        const VkDeviceSize countOffset = (count->stride * count->current) + indirect.countOffset;
+        const PFN_vkCmdDrawIndirectCount command = indexed ? drawIndexedIndirectCountCommand : drawIndirectCountCommand;
+        command(commands, arguments.buffer, offset, count->buffer, countOffset, drawCount, stride);
+        return;
+    }
+
+    const PFN_vkCmdDrawIndirect command = indexed ? vk.vkCmdDrawIndexedIndirect : vk.vkCmdDrawIndirect;
+    if (capabilities.multiDrawIndirect) {
+        command(commands, arguments.buffer, offset, drawCount, stride);
+        return;
+    }
+
+    for (std::uint32_t index = 0; index < drawCount; ++index) {
+        command(commands, arguments.buffer, offset + (VkDeviceSize{index} * stride), 1, stride);
+    }
+}
+
+// The vertex buffers, the index buffer, the resources and the uniforms that changed since the last draw bind before the next one.
+void Device::bindDrawState(bool indexed) {
     if (bound.vertexDirty) {
         bindVertexBuffers();
     }
@@ -2705,13 +2760,6 @@ void Device::draw(int first, int count, int instances) {
 
     if (bound.uniformsDirty) {
         bindUniforms();
-    }
-
-    const VkCommandBuffer commands = frames[frameIndex].graphics;
-    if (indexed) {
-        vk.vkCmdDrawIndexed(commands, static_cast<std::uint32_t>(count), static_cast<std::uint32_t>(instances), static_cast<std::uint32_t>(first), 0, 0);
-    } else {
-        vk.vkCmdDraw(commands, static_cast<std::uint32_t>(count), static_cast<std::uint32_t>(instances), static_cast<std::uint32_t>(first), 0);
     }
 }
 

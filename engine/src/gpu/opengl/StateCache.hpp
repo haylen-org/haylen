@@ -143,6 +143,8 @@ class StateCache final {
         Gl::Uint uniform = 0;
         Gl::Uint storage = 0;
         Gl::Uint dispatchIndirect = 0;
+        Gl::Uint drawIndirect = 0;
+        Gl::Uint parameter = 0;
     };
 
     static void toggle(Gl& functions, Gl::Enum capability, bool value);

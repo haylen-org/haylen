@@ -78,6 +78,7 @@ Compiling a shader takes time, so the engine asks the device to prepare programs
 | Layers of an array | 2048. | 2048. |
 | Largest volume and cube | 2048 pixels along each side of a volume and 16384 pixels a side of a cube. | The same. |
 | Storage buffers | 8 in each stage, as raw shader resource views of the registers `t32` to `t39`, each of at most 128 MiB. | 8 in each stage, as root shader resource views of the same registers, each of at most 128 MiB. |
+| Indirect draws | One `DrawInstancedIndirect` or `DrawIndexedInstancedIndirect` for each record, without a count from the GPU. | One `ExecuteIndirect` for every record, through a command signature of the kind and the stride of the records, with the count of a count buffer. |
 | Samples | 2, 4 and 8 for each format that the GPU draws into with them and, for a color, resolves, from `CheckMultisampleQualityLevels` and the format support of the driver. A window takes the counts that both its color and its depth take. | The same, from `CheckFeatureSupport`. |
 | Sample and draw into a format | Every format that the GPU samples and draws into, which the device reads from the driver. | The same. |
 | Blend into a color format | Every color format that the GPU blends into, which the device reads from the driver. | The same. |

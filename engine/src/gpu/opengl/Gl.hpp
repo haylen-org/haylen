@@ -137,6 +137,8 @@ class Gl final {
     static constexpr Enum kMaxComputeWorkGroupSize = 0x91BF;
     static constexpr Enum kMaxComputeWorkGroupInvocations = 0x90EB;
     static constexpr Enum kDispatchIndirectBuffer = 0x90EE;
+    static constexpr Enum kDrawIndirectBuffer = 0x8F3F;
+    static constexpr Enum kParameterBuffer = 0x80EE;
     static constexpr Enum kWriteOnly = 0x88B9;
     static constexpr Enum kReadWrite = 0x88BA;
     static constexpr Bitfield kAllBarrierBits = 0xFFFFFFFF;
@@ -319,6 +321,10 @@ class Gl final {
         bool multisampledTextures = false;
         // Whether programs run compute stages, write storage buffers and images through image units and dispatch workgroups, which OpenGL 4.3 and OpenGL ES 3.1 bring.
         bool compute = false;
+        // Whether draws read their arguments from buffers, which OpenGL 4.3 and OpenGL ES 3.1 bring, whether one command reads many records of them, which OpenGL 4.3 and `GL_EXT_multi_draw_indirect` of OpenGL ES bring, and whether a count in a buffer tells how many of them it reads, which OpenGL 4.6 and `GL_ARB_indirect_parameters` bring.
+        bool drawIndirect = false;
+        bool multiDrawIndirect = false;
+        bool indirectDrawCount = false;
         // Whether renderbuffers take their storage from images of EGL, such as the buffers that the compositor of Android shows.
         bool eglImage = false;
         // Whether framebuffers draw several views at once into layers of an array texture, through `GL_OVR_multiview2` or the extension `OVR_multiview2` of WebGL2.
@@ -470,6 +476,12 @@ class Gl final {
 
     void (*drawArraysInstanced)(Enum mode, Int first, Sizei count, Sizei instances) = nullptr;
     void (*drawElementsInstanced)(Enum mode, Sizei count, Enum type, const void* offset, Sizei instances) = nullptr;
+    void (*drawArraysIndirect)(Enum mode, const void* offset) = nullptr;
+    void (*drawElementsIndirect)(Enum mode, Enum type, const void* offset) = nullptr;
+    void (*multiDrawArraysIndirect)(Enum mode, const void* offset, Sizei count, Sizei stride) = nullptr;
+    void (*multiDrawElementsIndirect)(Enum mode, Enum type, const void* offset, Sizei count, Sizei stride) = nullptr;
+    void (*multiDrawArraysIndirectCount)(Enum mode, const void* offset, IntPtr countOffset, Sizei most, Sizei stride) = nullptr;
+    void (*multiDrawElementsIndirectCount)(Enum mode, Enum type, const void* offset, IntPtr countOffset, Sizei most, Sizei stride) = nullptr;
 
     Sync (*fenceSync)(Enum condition, Bitfield flags) = nullptr;
     Enum (*clientWaitSync)(Sync sync, Bitfield flags, Uint64 timeout) = nullptr;
@@ -512,6 +524,8 @@ class Gl final {
         std::string_view parallelShaderCompile;
         std::string_view clipControl;
         std::string_view textureView;
+        std::string_view multiDrawIndirect;
+        std::string_view indirectDrawCount;
     };
 
     // Points the entry point at the function of the name and the suffix, and leaves it null when the context knows no such function.

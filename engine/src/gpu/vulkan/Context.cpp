@@ -219,6 +219,12 @@ void Context::createDevice(const DeviceRequirements* requirements) {
     // The maps of the density of fragments shade the images of the eyes that an XR runtime foveates, whose maps are images of two channels of eight bits.
     const bool densityMapExtension = has(VK_EXT_FRAGMENT_DENSITY_MAP_EXTENSION_NAME) && hasFormatFeatures(VK_FORMAT_R8G8_UNORM, VK_FORMAT_FEATURE_FRAGMENT_DENSITY_MAP_BIT_EXT);
 
+    // The draws whose count the GPU writes are a feature of Vulkan 1.2, and before it an extension without a feature of its own.
+    const bool core12 = apiVersion >= VK_API_VERSION_1_2;
+    const bool drawCountExtension = !core12 && has(VK_KHR_DRAW_INDIRECT_COUNT_EXTENSION_NAME);
+    VkPhysicalDeviceVulkan12Features vulkan12Features{};
+    vulkan12Features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES;
+
     VkPhysicalDeviceTextureCompressionASTCHDRFeatures astcHdrFeatures{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_TEXTURE_COMPRESSION_ASTC_HDR_FEATURES, .pNext = nullptr, .textureCompressionASTC_HDR = VK_FALSE};
     VkPhysicalDevicePresentWaitFeaturesKHR presentWaitFeatures{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_WAIT_FEATURES_KHR, .pNext = nullptr, .presentWait = VK_FALSE};
     VkPhysicalDevicePresentIdFeaturesKHR presentIdFeatures{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_FEATURES_KHR, .pNext = &presentWaitFeatures, .presentId = VK_FALSE};
@@ -243,6 +249,11 @@ void Context::createDevice(const DeviceRequirements* requirements) {
         supportedTail = &densityMapFeatures.pNext;
     }
 
+    if (core12) {
+        *supportedTail = &vulkan12Features;
+        supportedTail = &vulkan12Features.pNext;
+    }
+
     if (presentWaitExtensions) {
         *supportedTail = &presentIdFeatures;
     }
@@ -261,6 +272,11 @@ void Context::createDevice(const DeviceRequirements* requirements) {
     if (densityMaps) {
         extensions.push_back(VK_EXT_FRAGMENT_DENSITY_MAP_EXTENSION_NAME);
     }
+    drawIndirectCount = drawCountExtension || (core12 && vulkan12Features.drawIndirectCount == VK_TRUE);
+    if (drawCountExtension) {
+        extensions.push_back(VK_KHR_DRAW_INDIRECT_COUNT_EXTENSION_NAME);
+    }
+
     astcHdr = canAstcHdr && astcHdrFeatures.textureCompressionASTC_HDR == VK_TRUE;
     if (astcHdr && astcHdrExtension) {
         extensions.push_back(VK_EXT_TEXTURE_COMPRESSION_ASTC_HDR_EXTENSION_NAME);
@@ -279,6 +295,10 @@ void Context::createDevice(const DeviceRequirements* requirements) {
     enabledFeatures.textureCompressionBC = supported.features.textureCompressionBC;
     enabledFeatures.textureCompressionETC2 = supported.features.textureCompressionETC2;
     enabledFeatures.textureCompressionASTC_LDR = supported.features.textureCompressionASTC_LDR;
+    enabledFeatures.multiDrawIndirect = supported.features.multiDrawIndirect;
+    VkPhysicalDeviceVulkan12Features enabledVulkan12{};
+    enabledVulkan12.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES;
+    enabledVulkan12.drawIndirectCount = VK_TRUE;
     VkPhysicalDeviceTextureCompressionASTCHDRFeatures enabledAstcHdr{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_TEXTURE_COMPRESSION_ASTC_HDR_FEATURES, .pNext = nullptr, .textureCompressionASTC_HDR = VK_TRUE};
     VkPhysicalDevicePresentWaitFeaturesKHR enabledPresentWait{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_WAIT_FEATURES_KHR, .pNext = nullptr, .presentWait = VK_TRUE};
     VkPhysicalDevicePresentIdFeaturesKHR enabledPresentId{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_FEATURES_KHR, .pNext = &enabledPresentWait, .presentId = VK_TRUE};
@@ -300,6 +320,11 @@ void Context::createDevice(const DeviceRequirements* requirements) {
     if (densityMaps) {
         *enabledTail = &enabledDensityMaps;
         enabledTail = &enabledDensityMaps.pNext;
+    }
+
+    if (core12 && drawIndirectCount) {
+        *enabledTail = &enabledVulkan12;
+        enabledTail = &enabledVulkan12.pNext;
     }
 
     if (astcHdr) {

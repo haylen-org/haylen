@@ -29,7 +29,7 @@ MappedReadback::Staging::Status NullDevice::Staging::map(MappedReadback::Mapping
 }
 
 Device::Capabilities NullDevice::getDefaultCapabilities() noexcept {
-    Capabilities capabilities{.maxImageSize = kMaxImageSize, .maxArrayLayers = kMaxArrayLayers, .maxVolumeSize = kMaxVolumeSize, .maxCubeSize = kMaxImageSize, .independentBlend = false, .gpuTiming = false, .maxAnisotropy = kMaxAnisotropy, .maxLodBias = kMaxLodBias, .borderColors = true, .maxVertexStorageBuffers = static_cast<int>(kMaxStorageBuffers), .maxFragmentStorageBuffers = static_cast<int>(kMaxStorageBuffers), .maxStorageBufferSize = kMaxStorageBufferSize, .indirectBuffers = true, .maxUniformBlockSize = kMaxUniformBlockSize};
+    Capabilities capabilities{.maxImageSize = kMaxImageSize, .maxArrayLayers = kMaxArrayLayers, .maxVolumeSize = kMaxVolumeSize, .maxCubeSize = kMaxImageSize, .independentBlend = false, .gpuTiming = false, .maxAnisotropy = kMaxAnisotropy, .maxLodBias = kMaxLodBias, .borderColors = true, .maxVertexStorageBuffers = static_cast<int>(kMaxStorageBuffers), .maxFragmentStorageBuffers = static_cast<int>(kMaxStorageBuffers), .maxStorageBufferSize = kMaxStorageBufferSize, .indirectBuffers = true, .multiDrawIndirect = true, .indirectDrawCount = true, .maxUniformBlockSize = kMaxUniformBlockSize};
     capabilities.cubeArrays = true;
     capabilities.imageViews = true;
     capabilities.multisampledTextures = true;
@@ -473,6 +473,7 @@ void NullDevice::recordPass(const PassDesc& desc) {
     record.format = firstColor ? std::optional(findImage(desc.colors.front().image)->format) : std::nullopt;
     record.masks.clear();
     record.draws = 0;
+    record.indirectDraws = 0;
     record.instances = 0;
     record.groups.assign(groupPath);
 }
@@ -577,6 +578,24 @@ void NullDevice::draw(int first, int count, int instances) {
     if (recordingDraws) {
         draws.push_back({.vertices = count, .instances = instances, .scissor = appliedScissor, .uniforms = appliedUniforms});
     }
+}
+
+// The counts of an indirect draw come from the GPU, so the record keeps the draw with no vertices or instances.
+void NullDevice::drawIndirect(const IndirectDraws& indirect) {
+    if (isLost()) {
+        return;
+    }
+
+    const BufferRules::Description* count = indirect.countBuffer.isValid() ? &ObjectRules::require(bindBuffer(indirect.countBuffer)) : nullptr;
+    rules.drawIndirect(indirect, ObjectRules::require(bindBuffer(indirect.arguments)), count, features);
+    useBuffer(indirect.arguments, Accesses::of(Accesses::Kind::Indirect));
+    if (count != nullptr) {
+        useBuffer(indirect.countBuffer, Accesses::of(Accesses::Kind::Indirect));
+    }
+
+    PassRecord& record = currentFrame.passes[recordedPasses - 1];
+    ++record.draws;
+    ++record.indirectDraws;
 }
 
 void NullDevice::endPass() {
@@ -730,6 +749,7 @@ void NullDevice::commit() {
         kept.masks.assign(made.masks.begin(), made.masks.end());
         kept.draws = made.draws;
         kept.instances = made.instances;
+        kept.indirectDraws = made.indirectDraws;
         kept.groups.assign(made.groups);
     }
 

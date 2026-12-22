@@ -188,6 +188,10 @@ void OffscreenSwapchain::draw(int first, int count, int instances) {
     device->draw(first, count, instances);
 }
 
+void OffscreenSwapchain::drawIndirect(const IndirectDraws& indirect) {
+    device->drawIndirect(indirect);
+}
+
 void OffscreenSwapchain::endPass() {
     device->endPass();
 }

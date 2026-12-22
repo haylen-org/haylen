@@ -770,6 +770,77 @@ TEST_F(NullDeviceTest, FiltersOnlyTheFormatsTheDeviceFilters) {
     device.commit();
 }
 
+// An indirect draw reads whole records of arguments inside a buffer of the usage `indirect` that is no stream, and a count from such a buffer only on a device that reads one, in a pass of one view and with its indices from the start of their buffer.
+TEST_F(NullDeviceTest, DrawsTheIndirectRecordsThatLieInsideTheirBuffers) {
+    NullDevice device;
+    const std::array<Device::ColorTarget, 1> targets{};
+    const Device::Program program = device.makeProgram({.label = "empty"});
+    const Device::Pipeline plain = device.makePipeline({.program = program, .colors = targets, .swapchain = true, .label = "plain"});
+    const Device::Pipeline indexed = device.makePipeline({.program = program, .indexType = Device::IndexType::Uint16, .colors = targets, .swapchain = true, .label = "indexed"});
+    const Device::Buffer arguments = device.makeBuffer({.size = 64, .usage = {.indirect = true}, .update = Device::BufferUpdate::Dynamic, .label = "arguments"});
+    const Device::Buffer count = device.makeBuffer({.size = 4, .usage = {.indirect = true}, .update = Device::BufferUpdate::Dynamic, .label = "count"});
+    const Device::Buffer streamed = device.makeBuffer({.size = 64, .usage = {.indirect = true}, .update = Device::BufferUpdate::Stream, .label = "streamed"});
+    const Device::Buffer indices = device.makeBuffer({.size = 12, .usage = {.index = true}, .update = Device::BufferUpdate::Dynamic, .label = "indices"});
+    const auto refuses = [&device](const Device::IndirectDraws& draws) { return test::ContractRule::of([&] { device.drawIndirect(draws); }) == gpu::ContractError::Rule::Draw; };
+
+    device.beginPass({.label = "scene"});
+    device.applyPipeline(plain);
+    EXPECT_NO_THROW(device.drawIndirect({.arguments = arguments, .count = 4}));
+    EXPECT_NO_THROW(device.drawIndirect({.arguments = arguments, .offset = 32, .count = 2}));
+    EXPECT_NO_THROW(device.drawIndirect({.arguments = arguments, .count = 4, .countBuffer = count}));
+    EXPECT_TRUE(refuses({.arguments = arguments, .offset = 2}));
+    EXPECT_TRUE(refuses({.arguments = arguments, .count = 2, .stride = 8}));
+    EXPECT_TRUE(refuses({.arguments = arguments, .count = 2, .stride = 18}));
+    EXPECT_TRUE(refuses({.arguments = arguments, .count = -1}));
+    EXPECT_TRUE(refuses({.arguments = streamed}));
+    EXPECT_TRUE(refuses({.arguments = indices}));
+    EXPECT_TRUE(refuses({.arguments = arguments, .countBuffer = streamed}));
+
+    const std::optional<ContractError> past = test::ContractRule::caught([&] { device.drawIndirect({.arguments = arguments, .offset = 16, .count = 4}); });
+    ASSERT_TRUE(past.has_value());
+    EXPECT_EQ(past->getRule(), ContractError::Rule::Draw);
+    EXPECT_EQ(past->getHazard(), ContractError::Hazard::OutOfBounds);
+    EXPECT_EQ(past->getPass(), "scene");
+    EXPECT_EQ(past->getResource(), "arguments");
+    const std::optional<ContractError> pastCount = test::ContractRule::caught([&] { device.drawIndirect({.arguments = arguments, .countBuffer = count, .countOffset = 4}); });
+    ASSERT_TRUE(pastCount.has_value());
+    EXPECT_EQ(pastCount->getHazard(), ContractError::Hazard::OutOfBounds);
+    EXPECT_EQ(pastCount->getResource(), "count");
+
+    device.applyPipeline(indexed);
+    Device::Bindings bindings;
+    bindings.indexBuffer = indices;
+    bindings.indexOffset = 2;
+    device.applyBindings(bindings);
+    EXPECT_TRUE(refuses({.arguments = arguments}));
+    bindings.indexOffset = 0;
+    device.applyBindings(bindings);
+    EXPECT_NO_THROW(device.drawIndirect({.arguments = arguments, .count = 3}));
+    EXPECT_TRUE(refuses({.arguments = arguments, .count = 4}));
+    device.endPass();
+
+    const Device::Image layers = device.makeImage({.type = Device::TextureType::Array, .width = 8, .height = 8, .layers = 2, .kind = Device::ImageKind::RenderTarget, .label = "layers"});
+    const std::array<Device::ColorAttachment, 1> both{{{.image = layers}}};
+    device.beginPass({.colors = both, .views = Device::kMultiviewViews});
+    device.applyPipeline(device.makePipeline({.program = device.makeProgram({.views = Device::kMultiviewViews, .label = "views"}), .colors = targets, .label = "views"}));
+    EXPECT_TRUE(refuses({.arguments = arguments}));
+    device.endPass();
+    device.commit();
+    EXPECT_EQ(device.getLastFrame().passes[0].draws, 4);
+    EXPECT_EQ(device.getLastFrame().passes[0].indirectDraws, 4);
+
+    Device::Capabilities capabilities = NullDevice::getDefaultCapabilities();
+    capabilities.indirectDrawCount = false;
+    NullDevice uncounted(Language::None, capabilities);
+    const Device::Buffer records = uncounted.makeBuffer({.size = 16, .usage = {.indirect = true}, .update = Device::BufferUpdate::Dynamic, .label = "records"});
+    uncounted.beginPass({});
+    uncounted.applyPipeline(uncounted.makePipeline({.program = uncounted.makeProgram({.label = "empty"}), .colors = targets, .swapchain = true, .label = "plain"}));
+    EXPECT_NO_THROW(uncounted.drawIndirect({.arguments = records}));
+    EXPECT_EQ(test::ContractRule::of([&] { uncounted.drawIndirect({.arguments = records, .countBuffer = records}); }), gpu::ContractError::Rule::Draw);
+    uncounted.endPass();
+    uncounted.commit();
+}
+
 // A frame writes each part of a dynamic buffer once, at an offset that is a multiple of four, and before a pass binds it, and an indexed draw reads only the indices its buffer holds.
 TEST_F(NullDeviceTest, WritesBuffersBeforeTheirPassesAndDrawsWithinTheirIndices) {
     NullDevice device;

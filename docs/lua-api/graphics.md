@@ -88,6 +88,8 @@ Returns a table of what the GPU device of this app can do, as the [RHI guide](..
 | `maxFragmentStorageBuffers` | integer | The most storage buffers that a fragment shader reads, at most 8, with none on the same devices. |
 | `maxStorageBufferSize` | integer | The most bytes of one storage buffer, 0 on a device without storage buffers. |
 | `indirectBuffers` | boolean | Whether buffers take the usage `'indirect'`. OpenGL ES 3.0 and WebGL2 have none. |
+| `multiDrawIndirect` | boolean | Whether one indirect draw of the engine runs its records as one command of the graphics API, which Direct3D 12, Vulkan with that feature and OpenGL 4.3 do. |
+| `indirectDrawCount` | boolean | Whether the GPU writes how many records an indirect draw of the engine runs, which Direct3D 12, Vulkan 1.2 and OpenGL 4.6 offer. |
 | `compute` | boolean | Whether the device runs [compute programs](#computeprogram). Metal, Direct3D, Vulkan, WebGPU, OpenGL 4.3 and OpenGL ES 3.1 have them, while OpenGL ES 3.0 and WebGL2 have none. |
 | `maxComputeStorageBuffers` | integer | The most storage buffers that a compute program reads and writes, 0 without compute programs. |
 | `maxStorageImages` | integer | The most storage textures that a compute program writes, 0 without compute programs. |

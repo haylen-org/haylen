@@ -94,6 +94,11 @@ class Context final {
         return densityMaps;
     }
 
+    // Whether draws take their count from a buffer that the GPU wrote, through Vulkan 1.2 or `VK_KHR_draw_indirect_count`.
+    [[nodiscard]] bool hasDrawIndirectCount() const noexcept {
+        return drawIndirectCount;
+    }
+
     [[nodiscard]] bool hasSwapchain() const noexcept {
         return swapchain;
     }
@@ -183,6 +188,7 @@ class Context final {
     bool subgroups = false;
     bool multiview = false;
     bool densityMaps = false;
+    bool drawIndirectCount = false;
     bool swapchain = false;
     bool presentWait = false;
     bool displayTiming = false;

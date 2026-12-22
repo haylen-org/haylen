@@ -1577,6 +1577,40 @@ void Device::draw(int first, int count, int instances) {
     wgpuRenderPassEncoderDrawIndexed(pass, static_cast<std::uint32_t>(count), static_cast<std::uint32_t>(instances), static_cast<std::uint32_t>(first), 0, 0);
 }
 
+// WebGPU reads one record of arguments for each draw, so the records run one command each.
+void Device::drawIndirect(const IndirectDraws& indirect) {
+    if (isLost()) {
+        return;
+    }
+
+    const BufferRecord& arguments = buffers.get(indirect.arguments.id);
+    const BufferRules::Description* count = indirect.countBuffer.isValid() ? &buffers.get(indirect.countBuffer.id).description : nullptr;
+    rules.drawIndirect(indirect, arguments.description, count, capabilities);
+    if (pass == nullptr) {
+        return;
+    }
+
+    const PipelineRecord& pipeline = pipelines.get(currentPipeline);
+    const ProgramRecord& program = programs.get(pipeline.program);
+    bindBlocks(program);
+    bindImages(program);
+
+    const bool indexed = pipeline.indexFormat != WGPUIndexFormat_Undefined;
+    if (indexed) {
+        bindIndexBuffer(pipeline.indexFormat);
+    }
+
+    const std::size_t stride = BufferRules::getDrawStride(indirect, indexed);
+    for (int record = 0; record < indirect.count; ++record) {
+        const auto offset = static_cast<std::uint64_t>(indirect.offset + (static_cast<std::size_t>(record) * stride));
+        if (indexed) {
+            wgpuRenderPassEncoderDrawIndexedIndirect(pass, arguments.buffer, offset);
+        } else {
+            wgpuRenderPassEncoderDrawIndirect(pass, arguments.buffer, offset);
+        }
+    }
+}
+
 void Device::endPass() {
     if (isLost()) {
         return;
