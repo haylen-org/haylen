@@ -15,7 +15,7 @@ from haylen.pipeline.tool_assets import ToolAssets
 
 
 class SiteRun:
-    """The run of a built web site that the web backend serves from `PlatformBackend.run`. In development, the development server answers on the same port as the site, and the page connects to it, since the site server answers its `config.json` with the path and the token of the server and the development environment of the plugins, while the file of the site stays as the build wrote it. Its manifest holds the files of the `app.zip` of the site, so a page that loads late gets only what changed since. The server sends the headers of the policy that the site names in `headers.json`, and the option `open` opens the page in the default browser.
+    """The run of a built web site that the web backend serves from `PlatformBackend.run`. In development, the development server answers on the same port as the site, and the page connects to it, since the site server answers its `config.json` with the path and the token of the server, the development environment of the plugins and the build of the site, while the file of the site stays as the build wrote it. A page of an earlier build of the run, which stayed open while a native part of the app changed and the site built again, loads again with the new build. Its manifest holds the files of the `app.zip` of the site, so a page that loads late gets only what changed since. The server sends the headers of the policy that the site names in `headers.json`, and the option `open` opens the page in the default browser.
 
     ```python
     with SiteRun(self.context, product, launch, product.path) as run:

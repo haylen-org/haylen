@@ -7,6 +7,9 @@ var Module = {
 };
 
 class HaylenLoader {
+    // How long the page waits before it opens again the stream of the build that the browser closed.
+    static kBuildRetryMilliseconds = 1000;
+
     static start() {
         new HaylenLoader().load();
     }
@@ -210,6 +213,7 @@ class HaylenLoader {
             Module.haylen.development = true;
             Module.haylen.developmentServer = (location.protocol === "https:" ? "wss://" : "ws://") + location.host + config.development.path + "?token=" + encodeURIComponent(config.development.token);
             Module.haylen.environment = config.development.environment;
+            this.followBuild();
         }
 
         // The page side of the runtime loads the web modules of the plugins of the list before the app starts, and registers the service worker of a site whose plugins add scripts to it.
@@ -219,6 +223,21 @@ class HaylenLoader {
         }
         HaylenLoader.step("The page starts the runtime.");
         await HaylenLoader.loadScript(Module.haylen.hosting === "worker" ? "haylen-page.js" : "haylen.js");
+    }
+
+    // In a run of the app in development, the page follows the build of the site that the run serves. Once a native part of the app changed and the site built again, the server of the new build tells the page, which loads again with the same address, so the new build plays in development as the old one did.
+    followBuild() {
+        const development = this.config.development;
+        const events = new EventSource(development.buildEvents + "?build=" + encodeURIComponent(development.build));
+        events.addEventListener("reload", () => location.reload());
+        events.addEventListener("error", () => this.retryBuild(events));
+    }
+
+    // A browser connects again to a stream that ended, while the site builds again, until the server of the new build answers. A browser that gives up on it instead closes it, and the page then opens it again.
+    retryBuild(events) {
+        if (events.readyState === EventSource.CLOSED) {
+            setTimeout(() => this.followBuild(), HaylenLoader.kBuildRetryMilliseconds);
+        }
     }
 }
 

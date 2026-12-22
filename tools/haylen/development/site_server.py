@@ -1,5 +1,6 @@
 import contextlib
 import functools
+import hashlib
 import json
 from collections.abc import Mapping
 from pathlib import Path
@@ -12,14 +13,15 @@ from haylen.model.web_site_files import WebSiteFiles
 
 
 class SiteServer:
-    """Serves a folder of this machine as a web site with the headers that WebAssembly pages need, through `WebHandler`, and with a development server on the same port when a run plays the site in development. The site of an app names the headers of its policy in `headers.json`, which the server sends with every file, and a folder without one takes the isolation policies that the options name, where "off" sends no header. It listens as soon as it is made, so a port that something else uses fails before anything else starts."""
+    """Serves a folder of this machine as a web site with the headers that WebAssembly pages need, through `WebHandler`, and with a development server on the same port when a run plays the site in development. The site of an app names the headers of its policy in `headers.json`, which the server sends with every file, and a folder without one takes the isolation policies that the options name, where "off" sends no header. In development, the server names the build of the site by a digest of its files, which the pages of the run follow, so a page of an earlier build of the run loads again once the site built again. It listens as soon as it is made, so a port that something else uses fails before anything else starts."""
 
     NO_POLICY = "off"
 
     def __init__(self, folder: Path, host: str, port: int, coep: str = NO_POLICY, coop: str = NO_POLICY, development: DevelopmentServer | None = None) -> None:
         self.folder = folder
         self.host = host
-        handler = functools.partial(WebHandler, directory=str(folder), headers=SiteServer.headers(folder, coep, coop), development=development)
+        build = SiteServer.build(folder) if development is not None else ""
+        handler = functools.partial(WebHandler, directory=str(folder), headers=SiteServer.headers(folder, coep, coop), development=development, build=build)
         try:
             self.server = LocalServer((host, port), handler)
         except OSError as error:
@@ -39,6 +41,16 @@ class SiteServer:
         except (ValueError, KeyError, TypeError) as error:
             raise DevelopmentError(f'The file `{path}` is damaged. Build the app again with "haylen app build --target web".') from error
         return {str(name): str(value) for name, value in headers.items()}
+
+    @staticmethod
+    def build(folder: Path) -> str:
+        """Hashes the name, the size and the time of the last change of every file of the site, which changes when a build writes a file of the site again."""
+        hashed = hashlib.sha256()
+        for path in sorted(folder.rglob("*")):
+            if path.is_file():
+                status = path.stat()
+                hashed.update(f"{path.relative_to(folder).as_posix()}\0{status.st_size}\0{status.st_mtime_ns}\0".encode())
+        return hashed.hexdigest()
 
     def __enter__(self) -> SiteServer:
         return self

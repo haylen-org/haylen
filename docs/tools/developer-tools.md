@@ -488,6 +488,16 @@ A run of `haylen app run` prints a summary of the app and the keys that act on i
 
 Those keys need the development server of the run, so a Release run offers only the keys that clear, list and quit. A run without an interactive terminal, such as one in continuous integration, reads no key and still streams the log.
 
+### Native changes on the web
+
+Hot reload brings every saved Lua file and asset into the running app. A native part of the app, such as the web module of a plugin, its engine part or the C++ of the app, needs a new build instead. So a Debug run watches those files too. Once one changes, the run stops the app, builds it again and starts it on the same ports. On the web, the run serves the new site, and every page of the run that is still open loads again by itself, with the same address, so its launch arguments and its options stay. The page plays the new build in development again, connected to the development server of the new build, and the terminal says `An open page loads the new build of the site.`
+
+The page learns of the new build through a stream of server-sent events at `/haylen/development/build` on the port of the site. The loader opens it with the build that the page loaded, which the `config.json` of the run names. While the run serves that build, the stream stays open and quiet. When the stream ends, because the run stopped to build again, the browser connects again until the server of the new build answers, and that server tells a page of an earlier build to load again.
+
+```sh
+haylen app run ~/apps/my-game --target web --open
+```
+
 ```sh
 haylen app run ~/apps/my-game --target android --device emulator-5554
 haylen app capture ~/apps/my-game --frames 2
