@@ -91,7 +91,7 @@ class Renderer3DTest : public ::testing::Test {
             width = surfaces.width;
             height = surfaces.height;
             view = surfaces.view;
-            reconstruction = surfaces.reconstruction;
+            reconstruction = surfaces.eyes.front().reconstruction;
             images = surfaces.depth.isValid() && surfaces.normals.isValid() && surfaces.occlusion.isValid();
             motion = surfaces.motion.isValid() && surfaces.previousDepth.isValid();
             previousLight = surfaces.previousLight.isValid();
@@ -225,7 +225,7 @@ class Renderer3DTest : public ::testing::Test {
             output = frame.output;
             gBuffer = frame.depth.isValid() && frame.normals.isValid();
             tile = frame.tile;
-            projection = frame.projection;
+            projection = frame.eyes.front().projection;
             return {.light = writesOutput ? frame.output : frame.light, .settling = false};
         }
 

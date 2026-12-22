@@ -1,9 +1,11 @@
 #include "haylen/3d/graphics/RadialBlur3D.hpp"
 
+#include <array>
 #include <cmath>
 #include <format>
 #include <span>
 #include <stdexcept>
+#include <string>
 
 #include "3d/graphics/CameraEffect3D.hpp"
 #include "3d/graphics/ScreenPass3D.hpp"
@@ -24,6 +26,9 @@ struct RadialBlur3D::State {
     graphics::Device& device;
     std::optional<graphics::Shader> shader;
     Options options;
+
+    // The names of the variant of the program for passes of one view and of two views, which the effect finds once.
+    std::array<std::string, 2> programs;
 };
 
 void RadialBlur3D::Options::check() const {
@@ -83,6 +88,7 @@ std::vector<std::string> RadialBlur3D::getTileChanges(int reach, const PostSetti
     return {std::format("The radial blur moves a pixel by at most {} pixels.", reach)};
 }
 
+// A view of two eyes blurs each eye around the center in its own image, in passes of two views.
 RadialBlur3D::Result RadialBlur3D::render(const Frame& frame) {
     State& current = *state;
     const Options& options = pickOptions(frame.settings, current.options);
@@ -100,16 +106,22 @@ RadialBlur3D::Result RadialBlur3D::render(const Frame& frame) {
     gpu::Device::Bindings bindings;
     bindings.textures[0] = frame.light;
     bindings.samplers[0] = current.device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
-    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(current.device, shader, 5, "radial3d", frame.format, gpu::Device::ColorMask::All);
+    const auto views = static_cast<int>(frame.eyes.size());
+    std::string& program = current.programs[views > 1 ? 1 : 0];
+    if (program.empty()) {
+        program = ScreenPass3D::getVariant(shader, "radial3d", {}, views);
+    }
+
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(current.device, shader, 5, program, frame.format, gpu::Device::ColorMask::All, views);
     const gpu::Device::ColorAttachment output{.image = frame.output, .load = gpu::Device::Load::DontCare};
-    ScreenPass3D::draw(current.device, frame.composer, output, frame.width, frame.height, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-radial3d-pass");
+    ScreenPass3D::draw(current.device, frame.composer, output, frame.width, frame.height, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-radial3d-pass", views);
     if (!frame.additive.isValid()) {
         return {.light = frame.output, .settling = false};
     }
 
     bindings.textures[0] = frame.additive;
     const gpu::Device::ColorAttachment added{.image = frame.additiveOutput, .load = gpu::Device::Load::DontCare};
-    ScreenPass3D::draw(current.device, frame.composer, added, frame.width, frame.height, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-radial3d-added-pass");
+    ScreenPass3D::draw(current.device, frame.composer, added, frame.width, frame.height, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-radial3d-added-pass", views);
     return {.light = frame.output, .additive = frame.additiveOutput, .settling = false};
 }
 

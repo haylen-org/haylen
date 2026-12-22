@@ -22,16 +22,17 @@
 
 namespace haylen::graphics3d {
 
-// The programs of the effect and the images of half the size of a view that it keeps for each slot: two that the glow of each light spreads between, and one that sums the shafts of every light, with the options that the slot drew with last.
+// The programs of the effect and the images of half the size of a view that it keeps for each slot: two that the glow of each light spreads between, and one that sums the shafts of every light, each an array of a layer for each eye of a view of two eyes, with the options that the slot drew with last.
 struct LightShafts3D::State {
     struct Images {
         std::array<graphics::GpuObject<gpu::Device::Image>, 3> images{};
         int width = 0;
         int height = 0;
+        int views = 0;
         std::optional<Options> drawn;
     };
 
-    // The block of `shafts3d_mask`, laid out under the std140 rules, whose rows `shafts3d.glsl` describes.
+    // The block of `shafts3d_mask` for one eye, laid out under the std140 rules, whose rows `shafts3d.glsl` describes, and a view of two eyes holds one for each eye.
     struct MaskBlock {
         std::array<float, 4> light{};
         std::array<float, 4> lightColor{};
@@ -40,7 +41,7 @@ struct LightShafts3D::State {
         ViewEffect3D::Reconstruction reconstruction;
     };
 
-    // The block of `shafts3d_blur`.
+    // The block of `shafts3d_blur` for one eye.
     struct BlurBlock {
         std::array<float, 4> light{};
         std::array<float, 4> settings{};
@@ -74,8 +75,8 @@ struct LightShafts3D::State {
     State(graphics::Device& graphics, const Options& settings);
 
     void loadShader(const Shaders3D& shaders);
-    [[nodiscard]] Images& prepareImages(std::size_t view, int width, int height);
-    [[nodiscard]] gpu::Device::Pipeline getSumPipeline();
+    [[nodiscard]] Images& prepareImages(std::size_t view, int width, int height, int views);
+    [[nodiscard]] gpu::Device::Pipeline getSumPipeline(int views);
     [[nodiscard]] static bool isCasting(const RenderWorld3D::LightOptions& light) noexcept;
     [[nodiscard]] static float findWeightPower(float length) noexcept;
 
@@ -110,8 +111,8 @@ void LightShafts3D::State::loadShader(const Shaders3D& shaders) {
     shader->prepare(device);
 }
 
-// The images take half the size of the view, rounded up, and a slot keeps them while the view keeps its size.
-LightShafts3D::State::Images& LightShafts3D::State::prepareImages(std::size_t view, int width, int height) {
+// The images take half the size of the view, rounded up, and a slot keeps them while the view keeps its size and its count of eyes.
+LightShafts3D::State::Images& LightShafts3D::State::prepareImages(std::size_t view, int width, int height, int views) {
     if (view >= slots.size()) {
         slots.resize(view + 1);
     }
@@ -119,32 +120,34 @@ LightShafts3D::State::Images& LightShafts3D::State::prepareImages(std::size_t vi
     Images& images = slots[view];
     const int halfWidth = (width + 1) / 2;
     const int halfHeight = (height + 1) / 2;
-    if (images.images[0].isValid() && images.width == halfWidth && images.height == halfHeight) {
+    if (images.images[0].isValid() && images.width == halfWidth && images.height == halfHeight && images.views == views) {
         return images;
     }
 
+    const gpu::Device::TextureType type = views > 1 ? gpu::Device::TextureType::Array : gpu::Device::TextureType::Flat;
     for (graphics::GpuObject<gpu::Device::Image>& image : images.images) {
-        image = device.own(device.getGpu().makeImage({.width = halfWidth, .height = halfHeight, .format = kShaftFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-shafts3d"}));
+        image = device.own(device.getGpu().makeImage({.type = type, .width = halfWidth, .height = halfHeight, .layers = views, .format = kShaftFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-shafts3d"}));
     }
 
     images.width = halfWidth;
     images.height = halfHeight;
+    images.views = views;
     return images;
 }
 
 // The last pass of the spread of each light adds its shafts to the sum of the shafts of the lights before it.
-gpu::Device::Pipeline LightShafts3D::State::getSumPipeline() {
-    constexpr std::uint64_t kKey = 1ULL << 40U;
-    if (const gpu::Device::Pipeline found = shader->findPipeline(kKey); found.isValid()) {
+gpu::Device::Pipeline LightShafts3D::State::getSumPipeline(int views) {
+    const std::uint64_t key = (1ULL << 40U) | (static_cast<std::uint64_t>(views) << 24U);
+    if (const gpu::Device::Pipeline found = shader->findPipeline(key); found.isValid()) {
         return found;
     }
 
     using Factor = gpu::Device::BlendFactor;
     gpu::Device::ColorTarget color{.format = kShaftFormat};
     color.blend = {.enabled = true, .sourceColor = Factor::One, .destinationColor = Factor::One, .sourceAlpha = Factor::One, .destinationAlpha = Factor::One};
-    const graphics::Shader::Program& program = shader->getProgram(device, kPrograms[1]);
-    graphics::GpuObject<gpu::Device::Pipeline> made = device.own(device.getGpu().makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .label = "haylen-shafts3d-sum"}));
-    return shader->keepPipeline(kKey, std::move(made));
+    const graphics::Shader::Program& blur = shader->getProgram(device, ScreenPass3D::getVariant(*shader, kPrograms[1], {}, views), views);
+    graphics::GpuObject<gpu::Device::Pipeline> made = device.own(device.getGpu().makePipeline({.program = blur.program.get(), .colors = std::span(&color, 1), .label = "haylen-shafts3d-sum"}));
+    return shader->keepPipeline(key, std::move(made));
 }
 
 bool LightShafts3D::State::isCasting(const RenderWorld3D::LightOptions& light) noexcept {
@@ -201,7 +204,7 @@ std::vector<std::string> LightShafts3D::getTileChanges(int reach, const PostSett
     return {std::format("Light shafts gather the glow at most {} pixels toward the light, so a shaft whose length reaches farther ends there.", reach)};
 }
 
-// For each light that casts shafts, the glow of the open sky around it spreads toward it in three passes, the last of which adds the shafts of the light to their sum, and the sum joins the light of the view in its output, and the added light of a view that keeps it in the output of that light. A view without such a light keeps its light as it is.
+// For each light that casts shafts, the glow of the open sky around it spreads toward it in three passes, the last of which adds the shafts of the light to their sum, and the sum joins the light of the view in its output, and the added light of a view that keeps it in the output of that light. A view without such a light keeps its light as it is. A view of two eyes draws every pass for both eyes at once, with the light placed on each eye, and an eye that sees a light behind its camera draws no glow of it.
 PostEffect3D::Result LightShafts3D::render(const Frame& frame) {
     State& current = *state;
     if (std::ranges::none_of(frame.lights, &State::isCasting)) {
@@ -209,53 +212,71 @@ PostEffect3D::Result LightShafts3D::render(const Frame& frame) {
     }
 
     current.loadShader(frame.shaders);
-    State::Images& images = current.prepareImages(frame.view, frame.width, frame.height);
+    const int views = static_cast<int>(frame.eyes.size());
+    State::Images& images = current.prepareImages(frame.view, frame.width, frame.height, views);
     const Options& options = pickOptions(frame.settings, current.options);
     const bool changed = images.drawn != options;
     images.drawn = options;
     const gpu::Device::Sampler nearest = current.device.getSampler({.filter = graphics::Texture::Filter::Nearest});
     const gpu::Device::Sampler linear = current.device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
-    const gpu::Device::Pipeline masking = ScreenPass3D::getPipeline(current.device, *current.shader, 0, State::kPrograms[0], State::kShaftFormat, gpu::Device::ColorMask::All);
-    const gpu::Device::Pipeline spreading = ScreenPass3D::getPipeline(current.device, *current.shader, 1, State::kPrograms[1], State::kShaftFormat, gpu::Device::ColorMask::All);
-    const gpu::Device::Pipeline summing = current.getSumPipeline();
-    const math::Vec3 camera = frame.viewMatrix.getAffineInverse().getTranslation();
+    const gpu::Device::Pipeline masking = ScreenPass3D::getPipeline(current.device, *current.shader, 0, State::kPrograms[0], {}, State::kShaftFormat, gpu::Device::ColorMask::All, views);
+    const gpu::Device::Pipeline spreading = ScreenPass3D::getPipeline(current.device, *current.shader, 1, State::kPrograms[1], {}, State::kShaftFormat, gpu::Device::ColorMask::All, views);
+    const gpu::Device::Pipeline summing = current.getSumPipeline(views);
     const std::array<float, 4> area{1.0F / static_cast<float>(images.width), 1.0F / static_cast<float>(images.height), 0.0F, 0.0F};
+    const std::array<float, 4> glow{options.radius * static_cast<float>(frame.tile.height) / static_cast<float>(frame.height), static_cast<float>(frame.width) / static_cast<float>(frame.height), frame.farDepth, 0.0F};
     bool summed = false;
     for (const RenderWorld3D::LightOptions& light : frame.lights) {
         if (!State::isCasting(light)) {
             continue;
         }
 
-        const std::optional<ViewLight3D::Placement> placement = ViewLight3D::place(light, frame.viewMatrix, frame.projection);
-        if (!placement) {
+        // The light places itself on each eye, and an eye that sees it behind its camera keeps a glow without light.
+        const math::Color color = light.color.getLinear();
+        std::array<State::MaskBlock, gpu::Device::kMultiviewViews> masks{};
+        bool placed = false;
+        for (std::size_t eye = 0; eye < frame.eyes.size(); ++eye) {
+            const ViewEffect3D::Eye& seen = frame.eyes[eye];
+            State::MaskBlock& mask = masks[eye];
+            mask.glow = glow;
+            mask.area = area;
+            mask.reconstruction = seen.reconstruction;
+            const std::optional<ViewLight3D::Placement> placement = ViewLight3D::place(light, seen.viewMatrix, seen.projection);
+            if (!placement) {
+                continue;
+            }
+
+            // The place of the light counts its rows from the top of the images.
+            const float across = placement->device.x * 0.5F + 0.5F;
+            const float down = 0.5F - placement->device.y * 0.5F;
+            mask.light = {across, down, placement->along, placement->directional ? 0.0F : 1.0F};
+            const math::Vec3 camera = seen.viewMatrix.getAffineInverse().getTranslation();
+            const float strength = ViewLight3D::findLightAtCamera(light, camera) * frame.exposure * options.intensity;
+            mask.lightColor = {color.r * strength, color.g * strength, color.b * strength, 0.0F};
+            placed = true;
+        }
+
+        if (!placed) {
             continue;
         }
 
-        // The place of the light counts its rows from the top of the images.
-        const float across = placement->device.x * 0.5F + 0.5F;
-        const float down = 0.5F - placement->device.y * 0.5F;
-        const std::array<float, 4> place{across, down, placement->along, placement->directional ? 0.0F : 1.0F};
-        const math::Color color = light.color.getLinear();
-        const float strength = ViewLight3D::findLightAtCamera(light, camera) * frame.exposure * options.intensity;
-        const State::MaskBlock mask{
-            .light = place,
-            .lightColor = {color.r * strength, color.g * strength, color.b * strength, 0.0F},
-            .glow = {options.radius * static_cast<float>(frame.tile.height) / static_cast<float>(frame.height), static_cast<float>(frame.width) / static_cast<float>(frame.height), frame.farDepth, 0.0F},
-            .area = area,
-            .reconstruction = frame.reconstruction,
-        };
+        const std::span<const State::MaskBlock> eyeMasks = std::span(masks).first(frame.eyes.size());
         gpu::Device::Bindings depth;
         depth.textures[State::kSourceSlot] = frame.depth;
         depth.samplers[State::kSourceSlot] = nearest;
         const gpu::Device::ColorAttachment glowing{.image = images.images[State::kGlowImage].get(), .load = gpu::Device::Load::DontCare};
-        ScreenPass3D::draw(current.device, frame.composer, glowing, images.width, images.height, masking, depth, std::as_bytes(std::span(&mask, 1)), "haylen-shafts3d-mask-pass");
+        ScreenPass3D::draw(current.device, frame.composer, glowing, images.width, images.height, masking, depth, std::as_bytes(eyeMasks), "haylen-shafts3d-mask-pass", views);
 
         // The glow spreads from the first image into the second, back into the first, and into the sum.
         const std::array<std::size_t, 3> sources{State::kGlowImage, State::kSpreadImage, State::kGlowImage};
         const std::array<std::size_t, 3> targets{State::kSpreadImage, State::kGlowImage, State::kSumImage};
         for (std::size_t pass = 0; pass < State::kSpreads.size(); ++pass) {
             const bool last = pass + 1 == State::kSpreads.size();
-            const State::BlurBlock blur{.light = place, .settings = {area[0], area[1], State::kSpreads[pass], 0.0F}, .way = {State::findWeightPower(options.length), State::kClosest, static_cast<float>(frame.tile.reach) * 0.5F, 0.0F}};
+            std::array<State::BlurBlock, gpu::Device::kMultiviewViews> blurs{};
+            for (std::size_t eye = 0; eye < frame.eyes.size(); ++eye) {
+                blurs[eye] = {.light = masks[eye].light, .settings = {area[0], area[1], State::kSpreads[pass], 0.0F}, .way = {State::findWeightPower(options.length), State::kClosest, static_cast<float>(frame.tile.reach) * 0.5F, 0.0F}};
+            }
+
+            const std::span<const State::BlurBlock> eyeBlurs = std::span(blurs).first(frame.eyes.size());
             gpu::Device::Bindings bindings;
             bindings.textures[State::kSourceSlot] = images.images[sources[pass]].get();
             bindings.samplers[State::kSourceSlot] = linear;
@@ -265,7 +286,7 @@ PostEffect3D::Result LightShafts3D::render(const Frame& frame) {
             }
 
             const gpu::Device::ColorAttachment spread{.image = images.images[targets[pass]].get(), .load = load, .clear = math::Color::transparent()};
-            ScreenPass3D::draw(current.device, frame.composer, spread, images.width, images.height, last ? summing : spreading, bindings, std::as_bytes(std::span(&blur, 1)), "haylen-shafts3d-blur-pass");
+            ScreenPass3D::draw(current.device, frame.composer, spread, images.width, images.height, last ? summing : spreading, bindings, std::as_bytes(eyeBlurs), "haylen-shafts3d-blur-pass", views);
         }
 
         summed = true;
@@ -281,16 +302,16 @@ PostEffect3D::Result LightShafts3D::render(const Frame& frame) {
     combine.samplers[State::kSourceSlot] = nearest;
     combine.textures[State::kShaftsSlot] = images.images[State::kSumImage].get();
     combine.samplers[State::kShaftsSlot] = linear;
-    const gpu::Device::Pipeline combining = ScreenPass3D::getPipeline(current.device, *current.shader, 2, State::kPrograms[2], frame.format, gpu::Device::ColorMask::All);
+    const gpu::Device::Pipeline combining = ScreenPass3D::getPipeline(current.device, *current.shader, 2, State::kPrograms[2], {}, frame.format, gpu::Device::ColorMask::All, views);
     const gpu::Device::ColorAttachment output{.image = frame.output, .load = gpu::Device::Load::DontCare};
-    ScreenPass3D::draw(current.device, frame.composer, output, frame.width, frame.height, combining, combine, std::as_bytes(std::span(&settings, 1)), "haylen-shafts3d-combine-pass");
+    ScreenPass3D::draw(current.device, frame.composer, output, frame.width, frame.height, combining, combine, std::as_bytes(std::span(&settings, 1)), "haylen-shafts3d-combine-pass", views);
     if (!frame.additive.isValid()) {
         return {.light = frame.output, .settling = changed};
     }
 
     combine.textures[State::kSourceSlot] = frame.additive;
     const gpu::Device::ColorAttachment added{.image = frame.additiveOutput, .load = gpu::Device::Load::DontCare};
-    ScreenPass3D::draw(current.device, frame.composer, added, frame.width, frame.height, combining, combine, std::as_bytes(std::span(&settings, 1)), "haylen-shafts3d-combine-added-pass");
+    ScreenPass3D::draw(current.device, frame.composer, added, frame.width, frame.height, combining, combine, std::as_bytes(std::span(&settings, 1)), "haylen-shafts3d-combine-added-pass", views);
     return {.light = frame.output, .additive = frame.additiveOutput, .settling = changed};
 }
 

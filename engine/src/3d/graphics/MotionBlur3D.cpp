@@ -7,6 +7,7 @@
 #include <optional>
 #include <span>
 #include <stdexcept>
+#include <string>
 
 #include "3d/graphics/CameraEffect3D.hpp"
 #include "3d/graphics/ScreenPass3D.hpp"
@@ -84,7 +85,7 @@ std::vector<std::string> MotionBlur3D::getTileChanges(int reach, const PostSetti
     return {std::format("The motion blur spreads a pixel over at most {} pixels.", reach * 2)};
 }
 
-// A pixel reads the light on both sides of it along half its motion each, so the bound of a tile holds for each half.
+// A pixel reads the light on both sides of it along half its motion each, so the bound of a tile holds for each half. A view of two eyes blurs both eyes at once, each along its own motion.
 MotionBlur3D::Result MotionBlur3D::render(const Frame& frame) {
     State& current = *state;
     const Options& options = pickOptions(frame.settings, current.options);
@@ -102,16 +103,17 @@ MotionBlur3D::Result MotionBlur3D::render(const Frame& frame) {
     bindings.samplers[0] = current.device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
     bindings.textures[1] = frame.motion;
     bindings.samplers[1] = current.device.getSampler({.filter = graphics::Texture::Filter::Nearest, .mipmaps = false});
-    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(current.device, shader, 4, "motion3d", frame.format, gpu::Device::ColorMask::All);
+    const int views = CameraEffect3D::getViews(frame);
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(current.device, shader, 4, "motion3d", {}, frame.format, gpu::Device::ColorMask::All, views);
     const gpu::Device::ColorAttachment output{.image = frame.output, .load = gpu::Device::Load::DontCare};
-    ScreenPass3D::draw(current.device, frame.composer, output, frame.width, frame.height, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-motion3d-pass");
+    ScreenPass3D::draw(current.device, frame.composer, output, frame.width, frame.height, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-motion3d-pass", views);
     if (!frame.additive.isValid()) {
         return {.light = frame.output, .settling = false};
     }
 
     bindings.textures[0] = frame.additive;
     const gpu::Device::ColorAttachment added{.image = frame.additiveOutput, .load = gpu::Device::Load::DontCare};
-    ScreenPass3D::draw(current.device, frame.composer, added, frame.width, frame.height, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-motion3d-added-pass");
+    ScreenPass3D::draw(current.device, frame.composer, added, frame.width, frame.height, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-motion3d-added-pass", views);
     return {.light = frame.output, .additive = frame.additiveOutput, .settling = false};
 }
 

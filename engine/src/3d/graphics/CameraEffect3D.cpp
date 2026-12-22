@@ -13,6 +13,10 @@ CameraEffect3D::Rows CameraEffect3D::getRows(const PostEffect3D::Frame& frame) n
     };
 }
 
+int CameraEffect3D::getViews(const PostEffect3D::Frame& frame) noexcept {
+    return static_cast<int>(frame.eyes.size());
+}
+
 graphics::Shader& CameraEffect3D::loadShader(graphics::Device& device, const Shaders3D& shaders, std::optional<graphics::Shader>& shader) {
     if (!shader) {
         shader = shaders.get("camera3d");

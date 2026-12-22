@@ -2,7 +2,7 @@
 @include haylen/post3d.glsl
 
 @feature bright POST_GLOW_BRIGHT
-@variants * [bright]
+@variants glow [bright] [stereo]
 
 @fs glow_fs
 @include_block haylen_post3d_fragment

@@ -1,13 +1,43 @@
-// The post materials of 3D views, shaders of an app or a plugin that a view runs on its image at a stage of its post chain, such as a vignette, scanlines, a palette of a screen, an outline or a glow. A source includes this file, pastes `haylen_post3d_fragment` into its fragment stage, declares its own uniform blocks from binding 2 and its own textures from binding 5, defines `vec4 haylen_post(HaylenPost p)`, which returns the color of the pixel, pastes `haylen_post3d_main` after it and declares its program with the vertex stage `haylen_post3d_vs`. A stage that reads the G-buffer of the view pastes `haylen_post3d_depth`, `haylen_post3d_normals` or `haylen_post3d_motion` after `haylen_post3d_fragment`, and the material asks the view for what they declare. A material of several passes declares the program of each pass as a variant of its program with `@feature` and `@variants`, and each pass reads the image of the pass before it. The image holds colors premultiplied by their alpha: light times the exposure at the stages of the scene and the lens, linear colors of the display at the stage of the display, and the encoded colors of the destination at the stage of the output.
-@include haylen/screen.glsl
+// The post materials of 3D views, shaders of an app or a plugin that a view runs on its image at a stage of its post chain, such as a vignette, scanlines, a palette of a screen, an outline or a glow. A source includes this file, pastes `haylen_post3d_fragment` into its fragment stage, declares its own uniform blocks from binding 2 and its own textures from binding 5, defines `vec4 haylen_post(HaylenPost p)`, which returns the color of the pixel, pastes `haylen_post3d_main` after it and declares its program with the vertex stage `haylen_post3d_vs`. A stage that reads the G-buffer of the view pastes `haylen_post3d_depth`, `haylen_post3d_normals` or `haylen_post3d_motion` after `haylen_post3d_fragment`, and the material asks the view for what they declare. A material of several passes declares the program of each pass as a variant of its program with `@feature` and a `@variants` tag that names its program, such as `@variants glow [bright] [stereo]`, and each pass reads the image of the pass before it. The image holds colors premultiplied by their alpha: light times the exposure at the stages of the scene and the lens, linear colors of the display at the stage of the display, and the encoded colors of the destination at the stage of the output. Every program also compiles with the feature `stereo` for a view of two eyes, which draws both eyes at once in a pass of two views into images that are arrays of two layers, the first eye in the first layer: the functions of the library read the layer of the eye of each pixel and the numbers of that eye, which `haylen_eye` names, so the same code of a material draws both kinds of view. The library gives the variant with `stereo` only to a program without a `@variants` tag of its own, so a material that declares its variants keeps the group `[stereo]` in them.
+@include haylen/stereo3d.glsl
 @include haylen/view3d.glsl
 
+@variants * [stereo]
+
 @vs haylen_post3d_vs
-@include_block haylen_screen_vertex
+@requires multiview feature=stereo
+@include_block haylen_screen_corner
+
+#ifdef HAYLEN_STEREO
+flat out int haylen_view_eye;
+#endif
+
+void main() {
+    haylen_screen_place();
+#ifdef HAYLEN_STEREO
+    haylen_view_eye = int(gl_ViewIndex);
+#endif
+}
 @end
 
 @block haylen_post3d_fragment
-// The size of the image that the pass draws in pixels in its first two numbers and 1 over it in its last two, then the numbers of the view that `haylen/view3d.glsl` reads, whose size row holds the size of the G-buffer of the view, and in the last row the depth that the depth image holds where no surface drew and the exposure that the light holds.
+@include_block haylen_stereo3d
+
+// The size of the image that the pass draws in pixels in its first two numbers and 1 over it in its last two, then the numbers of the view that `haylen/view3d.glsl` reads, whose size row holds the size of the G-buffer of the view, and in the last row the depth that the depth image holds where no surface drew and the exposure that the light holds. A view of two eyes holds the four rows of the view for each eye, which the names of the rows read for the eye of the pixel.
+#ifdef HAYLEN_STEREO
+layout(binding=0) uniform haylen_post3d_params {
+    vec4 haylen_post_size;
+    vec4 haylen_post_eye_view_size[2];
+    vec4 haylen_post_eye_view_projection[2];
+    vec4 haylen_post_eye_view_offsets[2];
+    vec4 haylen_post_eye_view_depth[2];
+    vec4 haylen_post_view_info;
+};
+#define haylen_post_view_size haylen_post_eye_view_size[haylen_eye]
+#define haylen_post_view_projection haylen_post_eye_view_projection[haylen_eye]
+#define haylen_post_view_offsets haylen_post_eye_view_offsets[haylen_eye]
+#define haylen_post_view_depth haylen_post_eye_view_depth[haylen_eye]
+#else
 layout(binding=0) uniform haylen_post3d_params {
     vec4 haylen_post_size;
     vec4 haylen_post_view_size;
@@ -16,9 +46,10 @@ layout(binding=0) uniform haylen_post3d_params {
     vec4 haylen_post_view_depth;
     vec4 haylen_post_view_info;
 };
-layout(binding=0) uniform texture2D haylen_post_image;
+#endif
+layout(binding=0) uniform haylen_layer_texture haylen_post_image;
 layout(binding=0) uniform sampler haylen_post_sampler;
-layout(binding=1) uniform texture2D haylen_post_light;
+layout(binding=1) uniform haylen_layer_texture haylen_post_light;
 layout(binding=1) uniform sampler haylen_post_light_sampler;
 
 in vec2 uv;
@@ -36,12 +67,12 @@ struct HaylenPost {
 
 // The color of the image that the pass reads at a place from 0 to 1, filtered between its pixels, such as to read the pixels around the one the material draws. The first pass reads the image of the view, and every later pass reads the image that the pass before it drew.
 vec4 haylen_post_read(vec2 place) {
-    return textureLod(sampler2D(haylen_post_image, haylen_post_sampler), place, 0.0);
+    return textureLod(haylen_layer_sampler(haylen_post_image, haylen_post_sampler), haylen_layer_point(place), 0.0);
 }
 
 // The color of the image of the view at a place from 0 to 1, as the material received it, which the last pass of a glow adds its light to.
 vec4 haylen_post_read_light(vec2 place) {
-    return textureLod(sampler2D(haylen_post_light, haylen_post_light_sampler), place, 0.0);
+    return textureLod(haylen_layer_sampler(haylen_post_light, haylen_post_light_sampler), haylen_layer_point(place), 0.0);
 }
 
 // The pixel of the G-buffer of the view under a place from 0 to 1 of the image.
@@ -54,12 +85,12 @@ ivec2 haylen_post_view_texel(vec2 place) {
 @block haylen_post3d_depth
 @sample_type haylen_post_depth depth
 @sampler_type haylen_post_depth_sampler nonfiltering
-layout(binding=2) uniform texture2D haylen_post_depth;
+layout(binding=2) uniform haylen_layer_texture haylen_post_depth;
 layout(binding=2) uniform sampler haylen_post_depth_sampler;
 
 // The depth that the depth image of the view holds at a place from 0 to 1.
 float haylen_post_read_depth(vec2 place) {
-    return texelFetch(sampler2D(haylen_post_depth, haylen_post_depth_sampler), haylen_post_view_texel(place), 0).r;
+    return texelFetch(haylen_layer_sampler(haylen_post_depth, haylen_post_depth_sampler), haylen_layer_texel(haylen_post_view_texel(place)), 0).r;
 }
 
 // Whether a surface of the view drew at a place from 0 to 1, where the sky and the clear color show otherwise.
@@ -75,35 +106,35 @@ float haylen_post_distance(vec2 place) {
 // The point in the space of the camera of the surface at a place from 0 to 1, with the camera looking along negative z.
 vec3 haylen_post_position(vec2 place) {
     ivec2 texel = haylen_post_view_texel(place);
-    float depth = texelFetch(sampler2D(haylen_post_depth, haylen_post_depth_sampler), texel, 0).r;
+    float depth = texelFetch(haylen_layer_sampler(haylen_post_depth, haylen_post_depth_sampler), haylen_layer_texel(texel), 0).r;
     return haylen_view_position(vec2(texel) + 0.5, depth, haylen_post_view_size, haylen_post_view_projection, haylen_post_view_offsets, haylen_post_view_depth);
 }
 @end
 
 @block haylen_post3d_normals
 @sampler_type haylen_post_normals_sampler nonfiltering
-layout(binding=3) uniform texture2D haylen_post_normals;
+layout(binding=3) uniform haylen_layer_texture haylen_post_normals;
 layout(binding=3) uniform sampler haylen_post_normals_sampler;
 
 // The normal in the world of the surface at a place from 0 to 1, of length 1.
 vec3 haylen_post_normal(vec2 place) {
-    return haylen_unfold_normal(texelFetch(sampler2D(haylen_post_normals, haylen_post_normals_sampler), haylen_post_view_texel(place), 0).rg);
+    return haylen_unfold_normal(texelFetch(haylen_layer_sampler(haylen_post_normals, haylen_post_normals_sampler), haylen_layer_texel(haylen_post_view_texel(place)), 0).rg);
 }
 
 // The roughness of the surface at a place from 0 to 1, from 0 for a mirror to 1.
 float haylen_post_roughness(vec2 place) {
-    return texelFetch(sampler2D(haylen_post_normals, haylen_post_normals_sampler), haylen_post_view_texel(place), 0).b;
+    return texelFetch(haylen_layer_sampler(haylen_post_normals, haylen_post_normals_sampler), haylen_layer_texel(haylen_post_view_texel(place)), 0).b;
 }
 @end
 
 @block haylen_post3d_motion
 @sampler_type haylen_post_motion_sampler nonfiltering
-layout(binding=4) uniform texture2D haylen_post_motion;
+layout(binding=4) uniform haylen_layer_texture haylen_post_motion;
 layout(binding=4) uniform sampler haylen_post_motion_sampler;
 
 // How far the surface at a place from 0 to 1 moved on the image since the frame before, as a share of the image, current minus previous, so the place it came from is the place minus the motion.
 vec2 haylen_post_read_motion(vec2 place) {
-    return texelFetch(sampler2D(haylen_post_motion, haylen_post_motion_sampler), haylen_post_view_texel(place), 0).rg / haylen_post_view_size.xy;
+    return texelFetch(haylen_layer_sampler(haylen_post_motion, haylen_post_motion_sampler), haylen_layer_texel(haylen_post_view_texel(place)), 0).rg / haylen_post_view_size.xy;
 }
 @end
 

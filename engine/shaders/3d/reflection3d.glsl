@@ -1,12 +1,27 @@
-// The reflections and the indirect light of the screen of 3D views, which read the thin G-buffer of a view and the light it drew in the frame before. At half the size of the view, the program `reflection3d` marches a ray from each surface along its reflection, spread by its roughness, through the depth that the view sees, and takes the light of the frame before where the ray meets a surface that faces it, `reflection3d_indirect`, compiled with `HAYLEN_INDIRECT`, marches a ray spread over the hemisphere above each surface by the cosine and takes the light that the surface it meets sends back, and `reflection3d_upsample`, compiled with `HAYLEN_UPSAMPLE`, brings the result to the size of the view across surfaces of one depth only. Each image keeps in its alpha the share that its light replaces of the light of the sky, and its light premultiplied by that share. Every lookup stays inside its image.
+// The reflections and the indirect light of the screen of 3D views, which read the thin G-buffer of a view and the light it drew in the frame before. At half the size of the view, the program `reflection3d` marches a ray from each surface along its reflection, spread by its roughness, through the depth that the view sees, and takes the light of the frame before where the ray meets a surface that faces it, `reflection3d_indirect`, compiled with `HAYLEN_INDIRECT`, marches a ray spread over the hemisphere above each surface by the cosine and takes the light that the surface it meets sends back, and `reflection3d_upsample`, compiled with `HAYLEN_UPSAMPLE`, brings the result to the size of the view across surfaces of one depth only. Each image keeps in its alpha the share that its light replaces of the light of the sky, and its light premultiplied by that share. Every program also compiles with `stereo` for a view of two eyes, which draws both eyes at once into the layers of its images, each eye through its own numbers, turn and matrix of the frame before, and the rays of each eye stay inside the layer of their eye. Every lookup stays inside its image.
 @feature indirect HAYLEN_INDIRECT
 @feature upsample HAYLEN_UPSAMPLE
-@include haylen/screen.glsl
+@include haylen/stereo3d.glsl
 @include haylen/view3d.glsl
 
 @fs reflection3d_fs
-// The numbers of the view that place its pixels in the space of its camera, the rows of the turn of the world into the space of the camera, the rows of the matrix that takes a point of the space of the camera to the clip space of the frame before, the settings: the farthest a ray travels and the thickness that a surface takes behind what the view sees, in meters, the roughness past which a surface reflects only the sky, and the depth that the depth image holds where no surface drew, the size of the image of half the size, and the frame that turns the rays with the offset of the pixels of the image of half the size from their place in the whole image that the view draws a part of and the most pixels of the view that a ray travels, 0 for no bound.
+@include_block haylen_stereo3d
+
+// The numbers of the view that place its pixels in the space of its camera, the rows of the turn of the world into the space of the camera, the rows of the matrix that takes a point of the space of the camera to the clip space of the frame before, the settings: the farthest a ray travels and the thickness that a surface takes behind what the view sees, in meters, the roughness past which a surface reflects only the sky, and the depth that the depth image holds where no surface drew, the size of the image of half the size, and the frame that turns the rays with the offset of the pixels of the image of half the size from their place in the whole image that the view draws a part of and the most pixels of the view that a ray travels, 0 for no bound. A view of two eyes holds the numbers, the rows of the turn and the rows of the matrix of the frame before of each eye in arrays of two, which the names of one view read for the eye of the pixel.
 layout(binding=0) uniform reflection3d_params {
+#ifdef HAYLEN_STEREO
+    vec4 eye_size[2];
+    vec4 eye_projection[2];
+    vec4 eye_offsets[2];
+    vec4 eye_depth[2];
+    vec4 eye_x[2];
+    vec4 eye_y[2];
+    vec4 eye_z[2];
+    vec4 eye_reproject_x[2];
+    vec4 eye_reproject_y[2];
+    vec4 eye_reproject_z[2];
+    vec4 eye_reproject_w[2];
+#else
     vec4 view_size;
     vec4 view_projection;
     vec4 view_offsets;
@@ -18,24 +33,39 @@ layout(binding=0) uniform reflection3d_params {
     vec4 reproject_y;
     vec4 reproject_z;
     vec4 reproject_w;
+#endif
     vec4 settings;
     vec4 half_size;
     vec4 noise;
 };
 
+#ifdef HAYLEN_STEREO
+#define view_size eye_size[haylen_eye]
+#define view_projection eye_projection[haylen_eye]
+#define view_offsets eye_offsets[haylen_eye]
+#define view_depth eye_depth[haylen_eye]
+#define view_x eye_x[haylen_eye]
+#define view_y eye_y[haylen_eye]
+#define view_z eye_z[haylen_eye]
+#define reproject_x eye_reproject_x[haylen_eye]
+#define reproject_y eye_reproject_y[haylen_eye]
+#define reproject_z eye_reproject_z[haylen_eye]
+#define reproject_w eye_reproject_w[haylen_eye]
+#endif
+
 @sample_type depth_image depth
 @sampler_type depth_sampler nonfiltering
-layout(binding=0) uniform texture2D depth_image;
+layout(binding=0) uniform haylen_layer_texture depth_image;
 layout(binding=0) uniform sampler depth_sampler;
 #ifdef HAYLEN_UPSAMPLE
 @sampler_type half_sampler nonfiltering
-layout(binding=2) uniform texture2D half_light;
+layout(binding=2) uniform haylen_layer_texture half_light;
 layout(binding=2) uniform sampler half_sampler;
 #else
 @sampler_type normals_sampler nonfiltering
-layout(binding=1) uniform texture2D normals_image;
+layout(binding=1) uniform haylen_layer_texture normals_image;
 layout(binding=1) uniform sampler normals_sampler;
-layout(binding=3) uniform texture2D previous_light;
+layout(binding=3) uniform haylen_layer_texture previous_light;
 layout(binding=3) uniform sampler previous_sampler;
 #endif
 
@@ -46,7 +76,7 @@ out vec4 frag_color;
 const float kPi = 3.14159265;
 
 float read_depth(ivec2 texel) {
-    return texelFetch(sampler2D(depth_image, depth_sampler), clamp(texel, ivec2(0), ivec2(view_size.xy) - 1), 0).r;
+    return texelFetch(haylen_layer_sampler(depth_image, depth_sampler), haylen_layer_texel(clamp(texel, ivec2(0), ivec2(view_size.xy) - 1)), 0).r;
 }
 
 // The texel of the depth image that a texel of half the size reads: the first of the four it covers.
@@ -78,7 +108,7 @@ void main() {
                 float tap_distance = haylen_view_distance(tap_depth, view_size, view_offsets, view_depth);
                 vec2 offset = vec2(tap) - center;
                 float weight = exp(-0.5 * dot(offset, offset)) * exp(-abs(tap_distance - distance) / (0.05 * distance)) + 1e-5;
-                sum += texelFetch(sampler2D(half_light, half_sampler), tap, 0) * weight;
+                sum += texelFetch(haylen_layer_sampler(half_light, half_sampler), haylen_layer_texel(tap), 0) * weight;
                 weights += weight;
             }
         }
@@ -121,7 +151,7 @@ float behind_surface(vec3 point, out vec2 landing) {
 // The light of the frame before at the point where a ray meets a surface, fading near the edges of the view and toward the end of the ray, so a reflection never ends at a hard line, or nothing where the ray meets the back of the surface or the point lies outside the frame before.
 vec4 light_at(vec3 origin, vec3 direction, float far, vec2 landing) {
     ivec2 hit = clamp(ivec2(landing), ivec2(0), ivec2(view_size.xy) - 1);
-    vec3 hit_world = haylen_unfold_normal(texelFetch(sampler2D(normals_image, normals_sampler), hit, 0).rg);
+    vec3 hit_world = haylen_unfold_normal(texelFetch(haylen_layer_sampler(normals_image, normals_sampler), haylen_layer_texel(hit), 0).rg);
     vec3 hit_normal = vec3(dot(view_x.xyz, hit_world), dot(view_y.xyz, hit_world), dot(view_z.xyz, hit_world));
     if (dot(hit_normal, direction) > 0.0) {
         return vec4(0.0);
@@ -141,7 +171,7 @@ vec4 light_at(vec3 origin, vec3 direction, float far, vec2 landing) {
     vec2 edges = min(place, 1.0 - place);
     float fade = clamp(min(edges.x, edges.y) * 10.0, 0.0, 1.0) * clamp((1.0 - far / settings.x) * 4.0, 0.0, 1.0);
     vec2 kept = clamp(place * view_size.xy, vec2(0.5), view_size.xy - 0.5) / view_size.xy;
-    return vec4(textureLod(sampler2D(previous_light, previous_sampler), kept, 0.0).rgb, 1.0) * fade;
+    return vec4(textureLod(haylen_layer_sampler(previous_light, previous_sampler), haylen_layer_point(kept), 0.0).rgb, 1.0) * fade;
 }
 
 // Marches the ray in steps of one size on the screen, from the surface to where it reaches its length, comes close to the camera or leaves the view, passing behind surfaces deeper than the thickness, and returns the light of the frame before at the surface it meets in its color with 1 in its alpha, or 0 where it leaves the view, meets the back of a surface or reaches its end. The depth of each step follows the perspective, through the w of clip space, which is linear in the space of the camera and whose reciprocal is linear on the screen. Where the ray meets a surface, it halves its last step to find the place.
@@ -218,7 +248,7 @@ void main() {
     }
 
     vec3 p = haylen_view_position(vec2(texel) + 0.5, depth, view_size, view_projection, view_offsets, view_depth);
-    vec4 surface = texelFetch(sampler2D(normals_image, normals_sampler), texel, 0);
+    vec4 surface = texelFetch(haylen_layer_sampler(normals_image, normals_sampler), haylen_layer_texel(texel), 0);
     vec3 world_normal = haylen_unfold_normal(surface.rg);
     vec3 n = normalize(vec3(dot(view_x.xyz, world_normal), dot(view_y.xyz, world_normal), dot(view_z.xyz, world_normal)));
     vec3 v = normalize(-p);
@@ -263,5 +293,5 @@ void main() {
 #endif
 @end
 
-@program reflection3d screen_vs reflection3d_fs
-@variants reflection3d [indirect|upsample]
+@program reflection3d stereo3d_vs reflection3d_fs
+@variants reflection3d [indirect|upsample] [stereo]

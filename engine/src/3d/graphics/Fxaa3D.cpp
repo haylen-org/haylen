@@ -90,7 +90,7 @@ std::vector<std::string> Fxaa3D::getTileChanges(int) const {
     return {};
 }
 
-// The light of the view reads between its pixels across the edges into the output image of the view, and the added light of a view that keeps it reads across the same edges into the output of that light.
+// The light of the view reads between its pixels across the edges into the output image of the view, and the added light of a view that keeps it reads across the same edges into the output of that light. A view of two eyes smooths both eyes in passes of two views.
 Antialiasing3D::Result Fxaa3D::render(const Frame& frame) {
     State& current = *state;
     current.loadShader(frame.shaders);
@@ -105,20 +105,19 @@ Antialiasing3D::Result Fxaa3D::render(const Frame& frame) {
     bindings.textures[0] = frame.light;
     bindings.samplers[0] = current.device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
     const gpu::Device::ColorAttachment output{.image = frame.output, .load = gpu::Device::Load::DontCare};
-    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(current.device, *current.shader, 0, "fxaa3d", frame.format, gpu::Device::ColorMask::All);
-    ScreenPass3D::draw(current.device, frame.composer, output, frame.width, frame.height, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-fxaa3d-pass");
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(current.device, *current.shader, 0, "fxaa3d", {}, frame.format, gpu::Device::ColorMask::All, frame.views);
+    ScreenPass3D::draw(current.device, frame.composer, output, frame.width, frame.height, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-fxaa3d-pass", frame.views);
     if (!frame.additive.isValid()) {
         return {.light = frame.output, .settling = false};
     }
 
     // The variant finds the edges of the light and reads the added light across them.
     const std::array<std::string_view, 1> additive{"additive"};
-    const std::optional<std::string> variant = current.shader->findVariant("fxaa3d", additive);
     bindings.textures[1] = frame.additive;
     bindings.samplers[1] = bindings.samplers[0];
     const gpu::Device::ColorAttachment added{.image = frame.additiveOutput, .load = gpu::Device::Load::DontCare};
-    const gpu::Device::Pipeline adding = ScreenPass3D::getPipeline(current.device, *current.shader, 1, variant.value(), frame.format, gpu::Device::ColorMask::All);
-    ScreenPass3D::draw(current.device, frame.composer, added, frame.width, frame.height, adding, bindings, std::as_bytes(std::span(&block, 1)), "haylen-fxaa3d-added-pass");
+    const gpu::Device::Pipeline adding = ScreenPass3D::getPipeline(current.device, *current.shader, 1, "fxaa3d", additive, frame.format, gpu::Device::ColorMask::All, frame.views);
+    ScreenPass3D::draw(current.device, frame.composer, added, frame.width, frame.height, adding, bindings, std::as_bytes(std::span(&block, 1)), "haylen-fxaa3d-added-pass", frame.views);
     return {.light = frame.output, .additive = frame.additiveOutput, .settling = false};
 }
 

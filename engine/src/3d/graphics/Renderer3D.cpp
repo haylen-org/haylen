@@ -690,6 +690,9 @@ struct Renderer3D::State {
         gpu::Device::PixelFormat stereoFormat = gpu::Device::PixelFormat::Rgba16Float;
         StereoViewBlock stereoBlock;
 
+        // The count of the views of the images of the steps between the surfaces of the view and its output, its antialiasing, its effects of the lens and the display and its scale, which hold a layer for each eye of a view of two eyes, so the view makes them again when the count changes.
+        int stepViews = 1;
+
         // The camera of the app whose anchors the view measures after its G-buffer in this frame, or null.
         const Camera3D* anchorCamera = nullptr;
 
@@ -1120,8 +1123,8 @@ struct Renderer3D::State {
     static constexpr std::uint64_t kAlphaNoiseStride = 39;
 
     // The features of the variants of every tone mapping in the order of `haylen/output3d.glsl`: a color table, an automatic exposure, the light that the blended surfaces of a view that clears only its depth add to what lies behind it, and the light of an eye of a view of two eyes, which a layer of an image of two layers holds, which the bits of a variant pick in that order.
-    static constexpr std::array<std::string_view, 4> kOutputFeatures{"lut", "auto", "additive", "stereo"};
-    static constexpr unsigned kStereoOutput = 8;
+    static constexpr std::array<std::string_view, 4> kOutputFeatures{"lut", "auto", "additive", "layer"};
+    static constexpr unsigned kLayerOutput = 8;
     static constexpr unsigned kOutputVariants = 1U << kOutputFeatures.size();
 
     // The tone mappings of the engine by their names, whose packages are the shader packages of 3D `tone3d-<name>`.
@@ -1261,7 +1264,10 @@ struct Renderer3D::State {
     [[nodiscard]] static Camera3D makeSkyCamera(const Camera3D& camera, std::size_t face);
     void claimBuffer(View& view);
     void prepareTarget(View& view);
+    void measureSurfaces(View& view);
     void prepareSurfaces(View& view);
+    static void releaseSteps(View& view);
+    [[nodiscard]] graphics::GpuObject<gpu::Device::Image> makeStepImage(const View& view, int width, int height, gpu::Device::PixelFormat format, std::string_view label);
     void checkEffects(const Camera3D& camera) const;
     void findEffects(View& view);
     void checkAntialiasing(const Camera3D& camera) const;
@@ -1283,8 +1289,7 @@ struct Renderer3D::State {
     void presentColors(const View& view, const graphics::FramePass& pass, bool over, const TurnBlock& turn);
     [[nodiscard]] gpu::Device::Bindings makeOutputBindings(const View& view);
     void preparePresentShader();
-    [[nodiscard]] std::string_view getPresentProgram(bool adds) const;
-    [[nodiscard]] gpu::Device::Pipeline getPresentPipeline(const graphics::FramePass& pass, bool over, bool adds, gpu::Device::ColorMask channels);
+    [[nodiscard]] gpu::Device::Pipeline getPresentPipeline(const graphics::FramePass& pass, bool over, bool adds, bool layer, gpu::Device::ColorMask channels);
     void checkToneMapping(const Camera3D& camera) const;
 
     // Offers the instances of a view on the screen to the picking: the nearest one under the point of a pick and the selected one.
@@ -1411,6 +1416,9 @@ struct Renderer3D::State {
     void drawShadowVolumes(const View& view, const RenderWorld3D::LightOptions& light);
     void drawPlanarCasters(View& view, const RenderWorld3D::LightOptions& light);
     [[nodiscard]] ViewEffect3D::Reconstruction makeReconstruction(const View& view) const noexcept;
+    [[nodiscard]] static int getViews(const View& view) noexcept;
+    [[nodiscard]] std::span<const ViewEffect3D::Eye> makeEyes(const View& view, bool steady, std::array<ViewEffect3D::Eye, gpu::Device::kMultiviewViews>& eyes) const noexcept;
+    [[nodiscard]] std::span<const ViewEffect3D::Eye> makePreviousEyes(const View& view, std::array<ViewEffect3D::Eye, gpu::Device::kMultiviewViews>& eyes) const noexcept;
     void drawView(const View& view);
     void mergeEyes();
     [[nodiscard]] bool canMergeEyes(const View& first, const View& second);
@@ -1437,8 +1445,8 @@ struct Renderer3D::State {
     void adaptExposure(View& view);
     [[nodiscard]] bool canAdapt(const Camera3D& camera);
     [[nodiscard]] static math::Color getClearLight(const View& view) noexcept;
-    void drawExposurePass(const graphics::RenderTarget& target, std::string_view program, const gpu::Device::Bindings& bindings, std::span<const std::byte> block);
-    [[nodiscard]] gpu::Device::Pipeline getExposurePipeline(std::string_view program);
+    void drawExposurePass(const graphics::RenderTarget& target, std::string_view program, bool layers, const gpu::Device::Bindings& bindings, std::span<const std::byte> block);
+    [[nodiscard]] gpu::Device::Pipeline getExposurePipeline(std::string_view program, bool layers);
     [[nodiscard]] gpu::Device::Pipeline getResolvePipeline(gpu::Device::PixelFormat format);
     [[nodiscard]] gpu::Device::Pipeline getCasterPipeline(const graphics::Shader& shader, std::uint32_t bits, const Mesh3D& mesh, gpu::Device::PixelFormat format, int samples, std::string_view label);
     void drawTargetDepth(const View& view);
@@ -1506,7 +1514,6 @@ struct Renderer3D::State {
     std::optional<graphics::Shader> skyShader;
     std::optional<graphics::Shader> scaleShader;
     std::optional<graphics::Shader> presentShader;
-    std::optional<std::string> presentAdditiveProgram;
     std::optional<graphics::Shader> maskShader;
     std::optional<graphics::Shader> transitionShader;
     std::vector<TransitionDraw> transitions;
@@ -2557,8 +2564,8 @@ void Renderer3D::State::prepareTarget(View& view) {
     view.sampleDepth = device.own(device.getGpu().makeImage({.width = view.width, .height = view.height, .sampleCount = view.samples, .format = depthFormat, .kind = gpu::Device::ImageKind::DepthStencil, .transient = transientDepth, .label = "haylen-view3d-depth"}));
 }
 
-// A view whose camera names effects keeps a G-buffer of its size, a depth image and an image of normals and roughness of one sample, and the images of the light of the screen that its effects write, while an image that they do not write leaves. A view with transmissive surfaces keeps one too, whose depth they read to find where the light behind them comes from, on a device that samples the depth images it draws into. Where its effects read the motion, it keeps a second depth image for the frame before and the motion image, where the device draws half floats, and where they read the light of the frame before, an image of it. A view that makes any of them starts its history over.
-void Renderer3D::State::prepareSurfaces(View& view) {
+// A view keeps the light that its blended surfaces and effects add where its camera clears only its depth, and lets its transmissive surfaces read the light behind them on a device that samples the depth images it draws into, which a pair of eyes knows before it chooses its pass.
+void Renderer3D::State::measureSurfaces(View& view) {
     const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
     const bool depthOnly = view.camera.clear == Camera3D::Clear::Depth;
     view.blendsAdded = depthOnly && view.blendedDraws > 0;
@@ -2574,6 +2581,20 @@ void Renderer3D::State::prepareSurfaces(View& view) {
     if (view.transmissiveDraws > 0 && !view.transmits && !transmissionWarned) {
         transmissionWarned = true;
         core::Log::warning("This device samples no depth image that it draws into, which the shadows and the depth of the view that transmissive surfaces read need, so the transmissive surfaces of 3D views draw without the light behind them.");
+    }
+}
+
+// A view whose camera names effects keeps a G-buffer of its size, a depth image and an image of normals and roughness of one sample, and the images of the light of the screen that its effects write, while an image that they do not write leaves. A view with transmissive surfaces keeps one too, whose depth they read to find where the light behind them comes from, on a device that samples the depth images it draws into. Where its effects read the motion, it keeps a second depth image for the frame before and the motion image, where the device draws half floats, and where they read the light of the frame before, an image of it. A view that makes any of them starts its history over.
+void Renderer3D::State::prepareSurfaces(View& view) {
+    // The second eye of a pair that draws in one pass of two views runs no step of its own between its surfaces and its output, and the first eye makes the images of its steps again when it starts or stops drawing both.
+    if (view.eyeLayer == 1) {
+        releaseSteps(view);
+        return;
+    }
+
+    if (view.stepViews != getViews(view)) {
+        releaseSteps(view);
+        view.stepViews = getViews(view);
     }
 
     prepareAntialiasing(view);
@@ -2644,6 +2665,26 @@ void Renderer3D::State::prepareSurfaces(View& view) {
 
     prepareBlackTexel();
     view.history = view.history && !resized && !made;
+}
+
+// The images of the steps between the surfaces of a view and its output leave, and the next frame that needs them makes them again.
+void Renderer3D::State::releaseSteps(View& view) {
+    view.clearedAdditive = {};
+    view.postImages = {};
+    view.postAdditive = {};
+    view.displayImages = {};
+    view.displayAdditive = {};
+    view.antialiased = {};
+    view.antialiasedAdditive = {};
+    view.scaled = {};
+    view.scaledAdditive = {};
+}
+
+// An image of a step between the surfaces of a view and its output holds one layer, or a layer for each eye of a view of two eyes, which the steps draw in passes of two views.
+graphics::GpuObject<gpu::Device::Image> Renderer3D::State::makeStepImage(const View& view, int width, int height, gpu::Device::PixelFormat format, std::string_view label) {
+    const int layers = getViews(view);
+    const gpu::Device::TextureType type = layers > 1 ? gpu::Device::TextureType::Array : gpu::Device::TextureType::Flat;
+    return device.own(device.getGpu().makeImage({.type = type, .width = width, .height = height, .layers = layers, .format = format, .kind = gpu::Device::ImageKind::RenderTarget, .label = label}));
 }
 
 // Every effect that the camera names must be connected, and the effects read the depth image of the G-buffer, which the device must sample.
@@ -2887,7 +2928,7 @@ void Renderer3D::State::preparePostEffects(View& view) {
     if (!cleared) {
         view.clearedAdditive = {};
     } else if (!view.clearedAdditive.isValid() || view.postWidth != view.width || view.postHeight != view.height || view.postFormat != view.format) {
-        view.clearedAdditive = device.own(device.getGpu().makeImage({.width = view.width, .height = view.height, .format = view.format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-added3d"}));
+        view.clearedAdditive = makeStepImage(view, view.width, view.height, view.format, "haylen-added3d");
     }
 
     prepareDisplayImages(view);
@@ -2908,7 +2949,7 @@ void Renderer3D::State::preparePostEffects(View& view) {
     view.postImages[2] = {};
     const std::size_t count = view.masksLight ? 3 : 2;
     for (std::size_t index = 0; index < count; ++index) {
-        view.postImages[index] = device.own(device.getGpu().makeImage({.width = view.width, .height = view.height, .format = view.format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-post3d"}));
+        view.postImages[index] = makeStepImage(view, view.width, view.height, view.format, "haylen-post3d");
     }
 
     view.postAdditive = {};
@@ -2917,7 +2958,7 @@ void Renderer3D::State::preparePostEffects(View& view) {
     }
 
     for (std::size_t index = 0; index < count; ++index) {
-        view.postAdditive[index] = device.own(device.getGpu().makeImage({.width = view.width, .height = view.height, .format = view.format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-post3d-added"}));
+        view.postAdditive[index] = makeStepImage(view, view.width, view.height, view.format, "haylen-post3d-added");
     }
 }
 
@@ -2939,7 +2980,7 @@ void Renderer3D::State::prepareDisplayImages(View& view) {
     view.displayImages[2] = {};
     const std::size_t count = view.masksColors ? 3 : 2;
     for (std::size_t index = 0; index < count; ++index) {
-        view.displayImages[index] = device.own(device.getGpu().makeImage({.width = view.areaWidth, .height = view.areaHeight, .format = gpu::Device::PixelFormat::Rgba16Float, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-display3d"}));
+        view.displayImages[index] = makeStepImage(view, view.areaWidth, view.areaHeight, gpu::Device::PixelFormat::Rgba16Float, "haylen-display3d");
     }
 
     view.displayAdditive = {};
@@ -2948,33 +2989,41 @@ void Renderer3D::State::prepareDisplayImages(View& view) {
     }
 
     for (std::size_t index = 0; index < count; ++index) {
-        view.displayAdditive[index] = device.own(device.getGpu().makeImage({.width = view.areaWidth, .height = view.areaHeight, .format = gpu::Device::PixelFormat::Rgba16Float, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-display3d-added"}));
+        view.displayAdditive[index] = makeStepImage(view, view.areaWidth, view.areaHeight, gpu::Device::PixelFormat::Rgba16Float, "haylen-display3d-added");
     }
 }
 
-// A view with effects of the display draws its output into the first image of its display as linear colors of the display, which its effects of the display take, then encodes them into the other image for its effects of the output, and the composite copies the colors that the last effect returned into the destination. A view that keeps added light draws it alone into the images of its added light too, which the effects take as they take the added light of the lens, so the encoding and the copy take it apart from the colors that the surfaces cover.
+// A view with effects of the display draws its output into the first image of its display as linear colors of the display, which its effects of the display take, then encodes them into the other image for its effects of the output, and the composite copies the colors that the last effect returned into the destination. A view that keeps added light draws it alone into the images of its added light too, which the effects take as they take the added light of the lens, so the encoding and the copy take it apart from the colors that the surfaces cover. A view of two eyes tones the light of each eye into its layer, and its effects and its encoding draw both eyes at once in passes of two views.
 void Renderer3D::State::drawDisplay(View& view) {
     if (!view.displays) {
         return;
     }
 
+    const int passViews = getViews(view);
     const gpu::Device::Bindings bindings = makeOutputBindings(view);
     OutputBlock block = makeOutputBlock(view);
     block.settings = {0.0F, 0.0F, block.settings[2], 1.0F};
     block.area = {0.0F, 0.0F, static_cast<float>(view.areaWidth), static_cast<float>(view.areaHeight)};
     const gpu::Device::ColorTarget target{.format = gpu::Device::PixelFormat::Rgba16Float, .writeMask = gpu::Device::ColorMask::All};
     const gpu::Device::Pipeline tone = getOutputPipeline(target, 1, false, view.tone->value, getOutputVariant(view));
-    const gpu::Device::ColorAttachment shown{.image = view.displayImages[0].get(), .load = gpu::Device::Load::DontCare};
-    ScreenPass3D::draw(device, composer, shown, view.areaWidth, view.areaHeight, tone, bindings, std::as_bytes(std::span(&block, 1)), "haylen-display3d-pass");
     const bool adds = view.additive.isValid();
-    if (adds) {
-        block.settings[3] = 2.0F;
-        const gpu::Device::ColorAttachment added{.image = view.displayAdditive[0].get(), .load = gpu::Device::Load::DontCare};
-        ScreenPass3D::draw(device, composer, added, view.areaWidth, view.areaHeight, tone, bindings, std::as_bytes(std::span(&block, 1)), "haylen-display3d-added-pass");
-        view.additive = view.displayAdditive[0].get();
+    for (int layer = 0; layer < passViews; ++layer) {
+        block.settings[3] = 1.0F;
+        block.display[2] = static_cast<float>(layer);
+        const gpu::Device::ColorAttachment shown{.image = view.displayImages[0].get(), .layer = layer, .load = gpu::Device::Load::DontCare};
+        ScreenPass3D::draw(device, composer, shown, view.areaWidth, view.areaHeight, tone, bindings, std::as_bytes(std::span(&block, 1)), "haylen-display3d-pass");
+        if (adds) {
+            block.settings[3] = 2.0F;
+            const gpu::Device::ColorAttachment added{.image = view.displayAdditive[0].get(), .layer = layer, .load = gpu::Device::Load::DontCare};
+            ScreenPass3D::draw(device, composer, added, view.areaWidth, view.areaHeight, tone, bindings, std::as_bytes(std::span(&block, 1)), "haylen-display3d-added-pass");
+        }
     }
 
     view.light = view.displayImages[0].get();
+    if (adds) {
+        view.additive = view.displayAdditive[0].get();
+    }
+
     runPostEffects(view, PostEffect3D::Stage::Display);
     if (!view.runsOutput) {
         return;
@@ -2991,25 +3040,27 @@ void Renderer3D::State::drawDisplay(View& view) {
         colors.samplers[1] = colors.samplers[0];
     }
 
+    constexpr std::array<std::string_view, 1> kAdditive{"additive"};
+    const std::span<const std::string_view> features = adds ? std::span<const std::string_view>(kAdditive) : std::span<const std::string_view>();
     const gpu::Device::Image other = view.light == view.displayImages[0].get() ? view.displayImages[1].get() : view.displayImages[0].get();
-    const gpu::Device::Pipeline encoding = ScreenPass3D::getPipeline(device, *presentShader, adds ? 1 : 0, getPresentProgram(adds), gpu::Device::PixelFormat::Rgba16Float, gpu::Device::ColorMask::All);
+    const gpu::Device::Pipeline encoding = ScreenPass3D::getPipeline(device, *presentShader, adds ? 1 : 0, "present3d", features, gpu::Device::PixelFormat::Rgba16Float, gpu::Device::ColorMask::All, passViews);
     const gpu::Device::ColorAttachment encoded{.image = other, .load = gpu::Device::Load::DontCare};
-    ScreenPass3D::draw(device, composer, encoded, view.areaWidth, view.areaHeight, encoding, colors, std::as_bytes(std::span(&present, 1)), "haylen-encode3d-pass");
+    ScreenPass3D::draw(device, composer, encoded, view.areaWidth, view.areaHeight, encoding, colors, std::as_bytes(std::span(&present, 1)), "haylen-encode3d-pass", passViews);
     view.light = other;
     if (adds) {
         present.settings[3] = 1.0F;
         colors.textures[0] = view.additive;
         const gpu::Device::Image otherAdded = view.additive == view.displayAdditive[0].get() ? view.displayAdditive[1].get() : view.displayAdditive[0].get();
-        const gpu::Device::Pipeline plain = ScreenPass3D::getPipeline(device, *presentShader, 0, getPresentProgram(false), gpu::Device::PixelFormat::Rgba16Float, gpu::Device::ColorMask::All);
+        const gpu::Device::Pipeline plain = ScreenPass3D::getPipeline(device, *presentShader, 0, "present3d", {}, gpu::Device::PixelFormat::Rgba16Float, gpu::Device::ColorMask::All, passViews);
         const gpu::Device::ColorAttachment encodedAdded{.image = otherAdded, .load = gpu::Device::Load::DontCare};
-        ScreenPass3D::draw(device, composer, encodedAdded, view.areaWidth, view.areaHeight, plain, colors, std::as_bytes(std::span(&present, 1)), "haylen-encode3d-added-pass");
+        ScreenPass3D::draw(device, composer, encodedAdded, view.areaWidth, view.areaHeight, plain, colors, std::as_bytes(std::span(&present, 1)), "haylen-encode3d-added-pass", passViews);
         view.additive = otherAdded;
     }
 
     runPostEffects(view, PostEffect3D::Stage::Output);
 }
 
-// The present shader takes its package the first time a view runs effects of the display, and the name of its variant for added light with it.
+// The present shader takes its package the first time a view runs effects of the display.
 void Renderer3D::State::preparePresentShader() {
     if (presentShader) {
         return;
@@ -3017,12 +3068,6 @@ void Renderer3D::State::preparePresentShader() {
 
     presentShader = shaders.get("present3d");
     presentShader->prepare(device);
-    const std::array<std::string_view, 1> additive{"additive"};
-    presentAdditiveProgram = presentShader->findVariant("present3d", additive);
-}
-
-std::string_view Renderer3D::State::getPresentProgram(bool adds) const {
-    return adds ? std::string_view(presentAdditiveProgram.value()) : std::string_view("present3d");
 }
 
 // Each effect of the stage runs on the light that the one before returned and writes into the image of the two that does not hold it, and the next step of the view reads the light of the last. The effects of the scene place points through the projection with the jitter of the frame, which their light holds, and those of the lens through the projection without it.
@@ -3031,6 +3076,8 @@ void Renderer3D::State::runPostEffects(View& view, PostEffect3D::Stage stage) {
     const bool shown = stage == PostEffect3D::Stage::Display || stage == PostEffect3D::Stage::Output;
     const std::array<graphics::GpuObject<gpu::Device::Image>, 3>& images = shown ? view.displayImages : view.postImages;
     const std::array<graphics::GpuObject<gpu::Device::Image>, 3>& additives = shown ? view.displayAdditive : view.postAdditive;
+    std::array<ViewEffect3D::Eye, gpu::Device::kMultiviewViews> storage{};
+    const std::span<const ViewEffect3D::Eye> eyes = makeEyes(view, !scene, storage);
     for (std::size_t index = 0; index < view.postEffects.size(); ++index) {
         if (view.postEffects[index]->getStage() != stage) {
             continue;
@@ -3057,9 +3104,7 @@ void Renderer3D::State::runPostEffects(View& view, PostEffect3D::Stage stage) {
             .output = output,
             .additive = view.additive,
             .additiveOutput = additiveOutput,
-            .viewMatrix = view.viewMatrix,
-            .projection = scene ? view.projection : view.steadyProjection,
-            .reconstruction = makeReconstruction(view),
+            .eyes = eyes,
             .lights = view.world->getLights(),
             .depth = drawsGBuffer(view) ? view.surfaceDepths[view.depthIndex].get() : gpu::Device::Image{},
             .farDepth = depth.reversedDepth ? 0.0F : 1.0F,
@@ -3095,10 +3140,10 @@ void Renderer3D::State::rescale(View& view) {
 
     const bool kept = view.scaled.isValid() && view.scaledWidth == view.areaWidth && view.scaledHeight == view.areaHeight && view.scaledFormat == view.format && view.scaledAdditive.isValid() == view.keepsAdded;
     if (!kept) {
-        view.scaled = device.own(device.getGpu().makeImage({.width = view.areaWidth, .height = view.areaHeight, .format = view.format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-scale3d"}));
+        view.scaled = makeStepImage(view, view.areaWidth, view.areaHeight, view.format, "haylen-scale3d");
         view.scaledAdditive = {};
         if (view.keepsAdded) {
-            view.scaledAdditive = device.own(device.getGpu().makeImage({.width = view.areaWidth, .height = view.areaHeight, .format = view.format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-scale3d-added"}));
+            view.scaledAdditive = makeStepImage(view, view.areaWidth, view.areaHeight, view.format, "haylen-scale3d-added");
         }
 
         view.scaledWidth = view.areaWidth;
@@ -3114,9 +3159,10 @@ void Renderer3D::State::rescale(View& view) {
     gpu::Device::Bindings bindings;
     bindings.textures[0] = view.light;
     bindings.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
-    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *scaleShader, 0, "scale3d", view.format, gpu::Device::ColorMask::All);
+    const int passViews = getViews(view);
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *scaleShader, 0, "scale3d", {}, view.format, gpu::Device::ColorMask::All, passViews);
     const gpu::Device::ColorAttachment color{.image = view.scaled.get(), .load = gpu::Device::Load::DontCare};
-    ScreenPass3D::draw(device, composer, color, view.areaWidth, view.areaHeight, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-scale3d-pass");
+    ScreenPass3D::draw(device, composer, color, view.areaWidth, view.areaHeight, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-scale3d-pass", passViews);
     view.light = view.scaled.get();
     if (!view.keepsAdded) {
         return;
@@ -3124,7 +3170,7 @@ void Renderer3D::State::rescale(View& view) {
 
     bindings.textures[0] = view.additive;
     const gpu::Device::ColorAttachment added{.image = view.scaledAdditive.get(), .load = gpu::Device::Load::DontCare};
-    ScreenPass3D::draw(device, composer, added, view.areaWidth, view.areaHeight, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-scale3d-added-pass");
+    ScreenPass3D::draw(device, composer, added, view.areaWidth, view.areaHeight, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-scale3d-added-pass", passViews);
     view.additive = view.scaledAdditive.get();
 }
 
@@ -3144,10 +3190,10 @@ void Renderer3D::State::prepareAntialiasing(View& view) {
     view.antialiasedWidth = view.width;
     view.antialiasedHeight = view.height;
     view.antialiasedFormat = view.format;
-    view.antialiased = device.own(device.getGpu().makeImage({.width = view.width, .height = view.height, .format = view.format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-antialiased3d"}));
+    view.antialiased = makeStepImage(view, view.width, view.height, view.format, "haylen-antialiased3d");
     view.antialiasedAdditive = {};
     if (view.keepsAdded) {
-        view.antialiasedAdditive = device.own(device.getGpu().makeImage({.width = view.width, .height = view.height, .format = view.format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-antialiased3d-added"}));
+        view.antialiasedAdditive = makeStepImage(view, view.width, view.height, view.format, "haylen-antialiased3d-added");
     }
 }
 
@@ -3168,6 +3214,7 @@ void Renderer3D::State::antialias(View& view) {
         .tier = tier,
         .view = static_cast<std::size_t>(&view - views.data()),
         .frame = getEffectFrame(view),
+        .views = getViews(view),
         .width = view.width,
         .height = view.height,
         .format = view.format,
@@ -5535,6 +5582,8 @@ void Renderer3D::State::runEffects(View& view) {
         return;
     }
 
+    std::array<ViewEffect3D::Eye, gpu::Device::kMultiviewViews> eyes{};
+    std::array<ViewEffect3D::Eye, gpu::Device::kMultiviewViews> previousEyes{};
     const ViewEffect3D::Surfaces surfaces{
         .device = device,
         .composer = composer,
@@ -5546,18 +5595,14 @@ void Renderer3D::State::runEffects(View& view) {
         .stillFrames = view.stillFrames,
         .width = view.width,
         .height = view.height,
-        .viewMatrix = view.viewMatrix,
-        .projection = view.projection,
-        .reconstruction = makeReconstruction(view),
+        .eyes = makeEyes(view, false, eyes),
         .depth = view.surfaceDepths[view.depthIndex].get(),
         .farDepth = depth.reversedDepth ? 0.0F : 1.0F,
         .normals = view.surfaceNormals.get(),
         .motion = view.motion.get(),
         .history = view.history,
         .previousDepth = view.motion.isValid() ? view.surfaceDepths[view.depthIndex ^ 1U].get() : gpu::Device::Image{},
-        .previousViewMatrix = view.previousViewMatrix,
-        .previousProjection = view.previousProjection,
-        .previousReconstruction = view.previousReconstruction,
+        .previousEyes = makePreviousEyes(view, previousEyes),
         .previousLight = view.previousLight.get(),
         .occlusion = view.occlusion.get(),
         .reflections = view.outputs.reflections ? view.reflections.get() : gpu::Device::Image{},
@@ -5614,6 +5659,33 @@ ViewEffect3D::Reconstruction Renderer3D::State::makeReconstruction(const View& v
     return reconstruction;
 }
 
+// A view draws one view in each pass, and the first eye of a pair that draws both eyes in one pass draws two.
+int Renderer3D::State::getViews(const View& view) noexcept {
+    return view.eyeLayer == 0 ? gpu::Device::kMultiviewViews : 1;
+}
+
+// The eyes that the steps of a view see in the order of the layers of its images: the view, and the second eye of a pair that draws both eyes in one pass, with the projection that the frame drew through, which holds the jitter of the frame, or the steady projection without it.
+std::span<const ViewEffect3D::Eye> Renderer3D::State::makeEyes(const View& view, bool steady, std::array<ViewEffect3D::Eye, gpu::Device::kMultiviewViews>& eyes) const noexcept {
+    const auto count = static_cast<std::size_t>(getViews(view));
+    for (std::size_t index = 0; index < count; ++index) {
+        const View& eye = index == 0 ? view : views[*view.partner];
+        eyes[index] = {.viewMatrix = eye.viewMatrix, .projection = steady ? eye.steadyProjection : eye.projection, .reconstruction = makeReconstruction(eye)};
+    }
+
+    return std::span<const ViewEffect3D::Eye>(eyes.data(), count);
+}
+
+// The eyes of a view in the frame before, as many as it sees in this frame, which hold this frame where the view has no frame before.
+std::span<const ViewEffect3D::Eye> Renderer3D::State::makePreviousEyes(const View& view, std::array<ViewEffect3D::Eye, gpu::Device::kMultiviewViews>& eyes) const noexcept {
+    const auto count = static_cast<std::size_t>(getViews(view));
+    for (std::size_t index = 0; index < count; ++index) {
+        const View& eye = index == 0 ? view : views[*view.partner];
+        eyes[index] = {.viewMatrix = eye.previousViewMatrix, .projection = eye.previousProjection, .reconstruction = eye.previousReconstruction};
+    }
+
+    return std::span<const ViewEffect3D::Eye>(eyes.data(), count);
+}
+
 // The clear color of a view in linear light, premultiplied, which a view of 8 bits keeps compressed as its surfaces keep their light.
 math::Color Renderer3D::State::getClearLight(const View& view) noexcept {
     math::Color light = view.camera.clearColor.getLinear();
@@ -5630,8 +5702,7 @@ void Renderer3D::State::drawView(const View& view) {
     const bool weighing = view.weightedDraws > 0;
     gpu::Device::ColorAttachment color = getViewColor(view, true, !view.split, view.transmits);
     const gpu::Device::DepthStencilAttachment depthAttachment = getViewDepth(view, true, !view.split);
-    const int passViews = view.eyeLayer == 0 ? gpu::Device::kMultiviewViews : 1;
-    composer.beginPass({.colors = std::span(&color, 1), .depthStencil = depthAttachment, .label = "haylen-view3d-pass", .views = passViews});
+    composer.beginPass({.colors = std::span(&color, 1), .depthStencil = depthAttachment, .label = "haylen-view3d-pass", .views = getViews(view)});
     ++stats.passes;
 
     const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
@@ -5766,9 +5837,9 @@ bool Renderer3D::State::canMergeEyes(const View& first, const View& second) {
     return true;
 }
 
-// A view fits a pass of two views when nothing reads its G-buffer or its light between its surfaces and its output, such as effects, antialiasing, an automatic exposure or a resolution scale, it takes no logarithmic depth and no background with a depth, which each eye measures on its own, and its surfaces draw in one pass, without weighted transparency, transmission or the light that blended surfaces add.
+// A view fits a pass of two views when nothing reads its G-buffer, it takes no logarithmic depth and no background with a depth, which each eye measures on its own, and its surfaces draw in one pass, without weighted transparency, transmission or the light that blended surfaces add. Its antialiasing, its effects of the lens and the display, its automatic exposure and its resolution scale run on both eyes at once.
 bool Renderer3D::State::fitsStereoPass(const View& view) noexcept {
-    const bool plain = view.postEffects.empty() && view.antialiasing == nullptr && !view.adapts && !view.displays && view.width == view.areaWidth && view.height == view.areaHeight && !view.logarithmicDepth && !view.camera.background.depth.isValid();
+    const bool plain = !view.logarithmicDepth && !view.camera.background.depth.isValid();
     const bool onePass = view.weightedDraws == 0 && view.transmissiveDraws == 0 && !view.keepsAdded;
     return plain && onePass && !drawsGBuffer(view);
 }
@@ -7003,13 +7074,13 @@ void Renderer3D::State::adaptExposure(View& view) {
     measure.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Linear});
     const float lookup = 1.0F / static_cast<float>(4 * kLuminanceSides[0]);
     const LuminanceBlock luminance{.settings = {lookup, lookup, view.compresses ? 1.0F : 0.0F, 0.0F}};
-    drawExposurePass(view.luminance[0], "exposure3d_luminance", measure, std::as_bytes(std::span(&luminance, 1)));
+    drawExposurePass(view.luminance[0], "exposure3d_luminance", getViews(view) > 1, measure, std::as_bytes(std::span(&luminance, 1)));
 
     for (std::size_t index = 1; index < kLuminanceSides.size(); ++index) {
         gpu::Device::Bindings reduce;
         reduce.textures[0] = view.luminance[index - 1].getTexture().getResource()->getImage();
         reduce.samplers[0] = nearest;
-        drawExposurePass(view.luminance[index], "exposure3d_reduce", reduce, {});
+        drawExposurePass(view.luminance[index], "exposure3d_reduce", false, reduce, {});
     }
 
     const std::size_t next = view.adaptedIndex ^ 1U;
@@ -7019,11 +7090,11 @@ void Renderer3D::State::adaptExposure(View& view) {
     adapt.samplers[0] = nearest;
     const float middleGray = std::log2(0.18F);
     const AdaptBlock block{.settings = {settings.speedUp * frameSeconds, settings.speedDown * frameSeconds, settings.minStops, settings.maxStops}, .target = {middleGray + settings.compensation, fresh ? 1.0F : 0.0F, 0.0F, 0.0F}};
-    drawExposurePass(view.adapted[next], "exposure3d_adapt", adapt, std::as_bytes(std::span(&block, 1)));
+    drawExposurePass(view.adapted[next], "exposure3d_adapt", false, adapt, std::as_bytes(std::span(&block, 1)));
     view.adaptedIndex = next;
 }
 
-void Renderer3D::State::drawExposurePass(const graphics::RenderTarget& target, std::string_view program, const gpu::Device::Bindings& bindings, std::span<const std::byte> block) {
+void Renderer3D::State::drawExposurePass(const graphics::RenderTarget& target, std::string_view program, bool layers, const gpu::Device::Bindings& bindings, std::span<const std::byte> block) {
     gpu::Device& gpu = device.getGpu();
     const gpu::Device::ColorAttachment color{.image = target.getTexture().getResource()->getImage(), .load = gpu::Device::Load::DontCare};
     composer.beginPass({.colors = std::span(&color, 1), .label = "haylen-exposure3d-pass"});
@@ -7032,7 +7103,7 @@ void Renderer3D::State::drawExposurePass(const graphics::RenderTarget& target, s
     const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(target.getWidth()), static_cast<float>(target.getHeight())};
     gpu.applyViewport(pixels);
     gpu.applyScissor(pixels);
-    gpu.applyPipeline(getExposurePipeline(program));
+    gpu.applyPipeline(getExposurePipeline(program, layers));
     gpu.applyBindings(bindings);
 
     const TurnBlock turn{.turn = {kIdentity[0], kIdentity[1], kIdentity[4], kIdentity[5]}};
@@ -7046,15 +7117,17 @@ void Renderer3D::State::drawExposurePass(const graphics::RenderTarget& target, s
     composer.endPass();
 }
 
-// The three programs of the exposure keep one pipeline each, which draws into one channel of half floats.
-gpu::Device::Pipeline Renderer3D::State::getExposurePipeline(std::string_view program) {
-    const std::uint64_t key = program == "exposure3d_luminance" ? 0U : program == "exposure3d_reduce" ? 1U : 2U;
+// The three programs of the exposure keep one pipeline each, which draws into one channel of half floats, and the measure of a view of two eyes one more, whose variant `layer` measures the light of both eyes, so both take one exposure.
+gpu::Device::Pipeline Renderer3D::State::getExposurePipeline(std::string_view program, bool layers) {
+    const std::uint64_t key = (program == "exposure3d_luminance" ? 0U : program == "exposure3d_reduce" ? 1U : 2U) | (layers ? 4U : 0U);
     if (const gpu::Device::Pipeline found = exposureShader->findPipeline(key); found.isValid()) {
         return found;
     }
 
+    constexpr std::array<std::string_view, 1> kLayer{"layer"};
+    const std::string name = exposureShader->findVariant(program, layers ? std::span<const std::string_view>(kLayer) : std::span<const std::string_view>()).value();
     const gpu::Device::ColorTarget color{.format = gpu::Device::PixelFormat::R16Float};
-    const graphics::Shader::Program& made = exposureShader->getProgram(device, program);
+    const graphics::Shader::Program& made = exposureShader->getProgram(device, name);
     graphics::GpuObject<gpu::Device::Pipeline> pipeline = device.own(device.getGpu().makePipeline({.program = made.program.get(), .colors = std::span(&color, 1), .label = "haylen-exposure3d"}));
     return exposureShader->keepPipeline(key, std::move(pipeline));
 }
@@ -7227,19 +7300,30 @@ std::span<const std::string_view> Renderer3D::State::getOutputFeatures(unsigned 
 
 // The variant of the tone mapping of a view: the bits of its color table, its automatic exposure, the added light that it keeps and the layer of the light of a pair of eyes that it shows, in the order of `kOutputFeatures`.
 unsigned Renderer3D::State::getOutputVariant(const View& view) noexcept {
-    return (view.camera.post.grading.lut.isValid() ? 1U : 0U) | (view.adapts ? 2U : 0U) | (view.additive.isValid() ? 4U : 0U) | (view.eyeLayer >= 0 ? kStereoOutput : 0U);
+    return (view.camera.post.grading.lut.isValid() ? 1U : 0U) | (view.adapts ? 2U : 0U) | (view.additive.isValid() ? 4U : 0U) | (view.eyeLayer >= 0 ? kLayerOutput : 0U);
 }
 
-// The copy into a destination keeps its pipelines in the present shader past those of the encoding, which `ScreenPass3D` keys by their format and channels alone.
-gpu::Device::Pipeline Renderer3D::State::getPresentPipeline(const graphics::FramePass& pass, bool over, bool adds, gpu::Device::ColorMask channels) {
+// The copy into a destination keeps its pipelines in the present shader past those of the encoding, which `ScreenPass3D` keys by their format, channels and views alone, and the copy of an eye of a pair that draws both eyes in one pass reads the layer of the eye through the variant `layer`.
+gpu::Device::Pipeline Renderer3D::State::getPresentPipeline(const graphics::FramePass& pass, bool over, bool adds, bool layer, gpu::Device::ColorMask channels) {
     const gpu::Device::ColorTarget color = makeDestinationTarget(pass, over, channels);
     const bool swapchain = pass.kind == graphics::FramePass::Kind::Swapchain;
-    const std::uint64_t key = (1ULL << 48U) | (adds ? 1ULL << 40U : 0U) | (swapchain ? 1U : 0U) | (over ? 4U : 0U) | (static_cast<std::uint64_t>(color.format) << 8U) | (static_cast<std::uint64_t>(pass.samples) << 16U) | (static_cast<std::uint64_t>(color.writeMask) << 32U);
+    const std::uint64_t key = (1ULL << 48U) | (adds ? 1ULL << 40U : 0U) | (layer ? 1ULL << 41U : 0U) | (swapchain ? 1U : 0U) | (over ? 4U : 0U) | (static_cast<std::uint64_t>(color.format) << 8U) | (static_cast<std::uint64_t>(pass.samples) << 16U) | (static_cast<std::uint64_t>(color.writeMask) << 32U);
     if (const gpu::Device::Pipeline found = presentShader->findPipeline(key); found.isValid()) {
         return found;
     }
 
-    const graphics::Shader::Program& program = presentShader->getProgram(device, getPresentProgram(adds));
+    std::array<std::string_view, 2> features{};
+    std::size_t count = 0;
+    if (adds) {
+        features[count++] = "additive";
+    }
+
+    if (layer) {
+        features[count++] = "layer";
+    }
+
+    const std::string name = presentShader->findVariant("present3d", std::span<const std::string_view>(features.data(), count)).value();
+    const graphics::Shader::Program& program = presentShader->getProgram(device, name);
     graphics::GpuObject<gpu::Device::Pipeline> made = device.own(device.getGpu().makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .sampleCount = pass.samples, .swapchain = swapchain, .label = "haylen-present3d"}));
     return presentShader->keepPipeline(key, std::move(made));
 }
@@ -7927,7 +8011,7 @@ core::Connection Renderer3D::addToneMapping(std::string name, graphics::Shader s
     const bool stereo = state->shaders.getFeatures().has("stereoViews");
     std::array<std::string_view, State::kOutputFeatures.size()> features{};
     for (unsigned variant = 0; variant < State::kOutputVariants; ++variant) {
-        if (!stereo && (variant & State::kStereoOutput) != 0) {
+        if (!stereo && (variant & State::kLayerOutput) != 0) {
             continue;
         }
 
@@ -8141,15 +8225,16 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
         current.collectPostMasks(current.views[index]);
         current.prepareDebug(current.views[index]);
         current.prepareReflectionEnvironments(current.views[index]);
-        current.prepareSurfaces(current.views[index]);
-        current.prepareOutlines(current.views[index]);
-        current.preparePostMasks(current.views[index]);
+        current.measureSurfaces(current.views[index]);
     }
 
-    // The pairs of eyes choose whether they draw in one pass of two views once each eye knows what it draws, and only the views that draw on their own make images of one view.
+    // The pairs of eyes choose whether they draw in one pass of two views once each eye knows what it draws, before any view makes its images, which hold a layer for each eye of a pair that draws in one pass, and only the views that draw on their own make images of one view.
     current.mergeEyes();
     for (std::size_t index = 0; index < current.viewCount; ++index) {
         State::View& view = current.views[index];
+        current.prepareSurfaces(view);
+        current.prepareOutlines(view);
+        current.preparePostMasks(view);
         current.prepareStereoImages(view);
         if (view.eyeLayer == -1) {
             current.prepareTarget(view);
@@ -8269,7 +8354,7 @@ void Renderer3D::renderOffscreen(graphics::FrameComposer& composer, std::size_t 
     state->environments.bake(state->frame);
     composer.popDebugGroup();
 
-    // The second eye of a pair that the first eye drew in one pass of two views shows the second layer of the light of the first, and draws only the depth of its target.
+    // The second eye of a pair that the first eye drew in passes of two views shows the second layer of the light that the steps of the first left, and draws only the depth of its target.
     composer.pushDebugGroup("haylen-view3d");
     if (view.eyeLayer == 1) {
         const State::View& first = state->views[*view.partner];
@@ -8396,8 +8481,10 @@ gpu::Device::Bindings Renderer3D::State::makeOutputBindings(const View& view) {
         bindings.samplers[1] = table.getResource()->getSampler();
     }
 
+    // The second eye of a pair that draws in one pass of two views takes the exposure that the first measured over both.
     if (view.adapts) {
-        const graphics::RenderTarget& exposure = view.lockedExposure.isValid() ? view.lockedExposure : view.adapted[view.adaptedIndex];
+        const View& measured = view.eyeLayer == 1 ? views[*view.partner] : view;
+        const graphics::RenderTarget& exposure = measured.lockedExposure.isValid() ? measured.lockedExposure : measured.adapted[measured.adaptedIndex];
         bindings.textures[2] = exposure.getTexture().getResource()->getImage();
         bindings.samplers[2] = bindings.samplers[0];
     }
@@ -8416,7 +8503,7 @@ void Renderer3D::State::presentColors(const View& view, const graphics::FramePas
     preparePresentShader();
     const bool encodes = !view.runsOutput && view.camera.outputColorSpace != graphics::Texture::ColorSpace::Linear;
     const bool adds = encodes && view.additive.isValid();
-    gpu.applyPipeline(getPresentPipeline(pass, over, adds, view.channels));
+    gpu.applyPipeline(getPresentPipeline(pass, over, adds, view.eyeLayer >= 0, view.channels));
 
     gpu::Device::Bindings bindings;
     bindings.textures[0] = view.light;
@@ -8427,7 +8514,7 @@ void Renderer3D::State::presentColors(const View& view, const graphics::FramePas
     }
 
     gpu.applyBindings(bindings);
-    const PresentBlock present{.settings = {static_cast<float>(view.lines), static_cast<float>(view.parity), encodes ? 1.0F : 0.0F, 0.0F}, .area = {view.area.x, view.area.y, view.area.width, view.area.height}, .display = {view.peak, view.wideGamut ? 1.0F : 0.0F, 0.0F, 0.0F}};
+    const PresentBlock present{.settings = {static_cast<float>(view.lines), static_cast<float>(view.parity), encodes ? 1.0F : 0.0F, 0.0F}, .area = {view.area.x, view.area.y, view.area.width, view.area.height}, .display = {view.peak, view.wideGamut ? 1.0F : 0.0F, static_cast<float>(std::max(view.eyeLayer, 0)), 0.0F}};
     gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&turn, 1)));
     gpu.applyUniforms(kOutputBlock, std::as_bytes(std::span(&present, 1)));
     gpu.draw(0, 3, 1);

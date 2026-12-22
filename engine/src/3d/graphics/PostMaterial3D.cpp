@@ -22,19 +22,21 @@ namespace haylen::graphics3d {
 
 // The values of the material, the program of each pass, the bytes and blocks of the draw, which keep their storage from frame to frame, the images of the passes before the last one for each slot of a view, the values that each slot drew last, which tell an effect of the scene when its light changed, and what the programs read of the view for the version of the shader that they were read from.
 struct PostMaterial3D::State {
-    // The program of a pass and the number that divides the size of the view into the size of its image.
+    // The program of a pass, its variant with `stereo` for a view of two eyes, which a source that names its variants may leave out, and the number that divides the size of the view into the size of its image.
     struct Program {
         std::string name;
+        std::optional<std::string> stereo;
         int scale = 1;
     };
 
-    // The images that the passes before the last one draw into for one slot of a view, of the size of the view and the format of its light that they were made for.
+    // The images that the passes before the last one draw into for one slot of a view, of the size of the view, the format of its light and the count of its eyes that they were made for.
     struct Images {
         std::vector<graphics::GpuObject<gpu::Device::Image>> images;
         std::vector<std::array<int, 2>> sizes;
         int width = 0;
         int height = 0;
         gpu::Device::PixelFormat format = gpu::Device::PixelFormat::Rgba16Float;
+        int views = 1;
     };
 
     // The bindings of the library of `haylen/post3d.glsl`: the image that a pass reads, the image of the view, the depth, normals and motion of its G-buffer, and the first binding of the textures of a material.
@@ -45,13 +47,19 @@ struct PostMaterial3D::State {
     static constexpr int kMotionSlot = 4;
     static constexpr int kFirstOwnTexture = 5;
 
+    // The floats of the block of the library: the size of the image, the four rows of the view and the row of its depth and exposure, with the four rows of the view once for each eye in the variant with `stereo`.
+    static constexpr std::size_t kLibraryFloats = 24;
+    static constexpr std::size_t kStereoLibraryFloats = 40;
+
     State(graphics::Device& graphics, Options settings) : device(graphics), options(std::move(settings)) {}
 
     [[nodiscard]] static bool declares(const graphics::Shader::Program& program, int slot) {
         return std::ranges::find(program.textures, slot) != program.textures.end();
     }
 
-    [[nodiscard]] Images& prepareImages(std::size_t view, int width, int height, gpu::Device::PixelFormat format);
+    [[nodiscard]] Images& prepareImages(std::size_t view, int width, int height, gpu::Device::PixelFormat format, int views);
+    [[nodiscard]] const std::string& getProgramName(std::size_t index, int views) const;
+    [[nodiscard]] std::span<const float> writeLibrary(const Frame& frame, int views);
     [[nodiscard]] const Needs& readNeeds();
 
     graphics::Device& device;
@@ -59,7 +67,7 @@ struct PostMaterial3D::State {
     std::vector<Program> programs;
     graphics::ShaderValues values;
     std::vector<std::byte> bytes;
-    std::array<float, 24> library{};
+    std::array<float, kStereoLibraryFloats> library{};
     std::vector<ScreenPass3D::Uniforms> uniforms;
     std::vector<Images> slots;
     std::vector<graphics::ShaderValues> drawn;
@@ -67,31 +75,65 @@ struct PostMaterial3D::State {
     Needs needs;
 };
 
-// The passes before the last one draw into images of the format of the light, each of the size of the view divided by its scale, rounded up, which a slot keeps while the view keeps its size and format.
-PostMaterial3D::State::Images& PostMaterial3D::State::prepareImages(std::size_t view, int width, int height, gpu::Device::PixelFormat format) {
+// The passes before the last one draw into images of the format of the light, each of the size of the view divided by its scale, rounded up, and an array of a layer for each eye in a view of two eyes, which a slot keeps while the view keeps its size, format and eyes.
+PostMaterial3D::State::Images& PostMaterial3D::State::prepareImages(std::size_t view, int width, int height, gpu::Device::PixelFormat format, int views) {
     if (view >= slots.size()) {
         slots.resize(view + 1);
     }
 
     Images& images = slots[view];
-    if (images.width == width && images.height == height && images.format == format) {
+    if (images.width == width && images.height == height && images.format == format && images.views == views) {
         return images;
     }
 
     images.images.clear();
     images.sizes.clear();
+    const gpu::Device::TextureType type = views > 1 ? gpu::Device::TextureType::Array : gpu::Device::TextureType::Flat;
     for (std::size_t index = 0; index + 1 < programs.size(); ++index) {
         const int scale = programs[index].scale;
         const int passWidth = (width + scale - 1) / scale;
         const int passHeight = (height + scale - 1) / scale;
-        images.images.push_back(device.own(device.getGpu().makeImage({.width = passWidth, .height = passHeight, .format = format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-post-material3d"})));
+        images.images.push_back(device.own(device.getGpu().makeImage({.type = type, .width = passWidth, .height = passHeight, .layers = views, .format = format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-post-material3d"})));
         images.sizes.push_back({passWidth, passHeight});
     }
 
     images.width = width;
     images.height = height;
     images.format = format;
+    images.views = views;
     return images;
+}
+
+// A view of two eyes draws the variant with `stereo` of each pass, which a source that declares the variants of its program by name holds only when it keeps the group of the feature in them.
+const std::string& PostMaterial3D::State::getProgramName(std::size_t index, int views) const {
+    const Program& pass = programs[index];
+    if (views == 1) {
+        return pass.name;
+    }
+
+    if (!pass.stereo) {
+        throw std::invalid_argument(std::format("The shader \"{}\" holds no variant of its program \"{}\" with the feature \"stereo\", which pass {} of the post material draws for a view of two eyes. Keep the group \"[stereo]\" in the \"@variants\" of its program.", options.shader.getName(), options.shader.getSourcePrograms().front(), index + 1));
+    }
+
+    return *pass.stereo;
+}
+
+// The rows of the view and of its depth stay the same in every pass, which only changes the size of its image, and a view of two eyes writes each row of the view for the first eye and then for the second.
+std::span<const float> PostMaterial3D::State::writeLibrary(const Frame& frame, int views) {
+    const std::size_t eyes = static_cast<std::size_t>(views);
+    for (std::size_t eye = 0; eye < eyes; ++eye) {
+        const ViewEffect3D::Reconstruction& view = frame.eyes[eye].reconstruction;
+        const std::size_t row = 4 + eye * 4;
+        std::ranges::copy(view.size, library.begin() + static_cast<std::ptrdiff_t>(row));
+        std::ranges::copy(view.projection, library.begin() + static_cast<std::ptrdiff_t>(row + eyes * 4));
+        std::ranges::copy(view.offsets, library.begin() + static_cast<std::ptrdiff_t>(row + eyes * 8));
+        std::ranges::copy(view.depth, library.begin() + static_cast<std::ptrdiff_t>(row + eyes * 12));
+    }
+
+    const std::size_t info = 4 + eyes * 16;
+    library[info] = frame.farDepth;
+    library[info + 1] = frame.exposure;
+    return std::span<const float>(library).first(views > 1 ? kStereoLibraryFloats : kLibraryFloats);
 }
 
 // What the material reads of the view follows the textures of the library that the programs of its passes declare, read again whenever the shader takes new contents.
@@ -118,7 +160,8 @@ PostMaterial3D::PostMaterial3D(graphics::Device& device, Options options) {
     const std::string source = options.shader.getSourcePrograms().front();
     std::vector<State::Program> programs;
     if (options.passes.empty()) {
-        programs.push_back({.name = source});
+        const std::array<std::string_view, 1> stereo{"stereo"};
+        programs.push_back({.name = source, .stereo = options.shader.findVariant(source, stereo)});
     }
 
     for (std::size_t index = 0; index < options.passes.size(); ++index) {
@@ -135,7 +178,9 @@ PostMaterial3D::PostMaterial3D(graphics::Device& device, Options options) {
             throw std::invalid_argument(std::format("The shader \"{}\" holds no variant of its program \"{}\" with the features {}, which pass {} of the post material draws. Declare the features with \"@feature\" and the variant with \"@variants\" in its source.", options.shader.getName(), source, named.empty() ? "none" : named, index + 1));
         }
 
-        programs.push_back({.name = std::move(*variant), .scale = pass.scale});
+        std::vector<std::string_view> stereo = features;
+        stereo.emplace_back("stereo");
+        programs.push_back({.name = std::move(*variant), .stereo = options.shader.findVariant(source, stereo), .scale = pass.scale});
     }
 
     options.shader.prepare(device);
@@ -243,23 +288,17 @@ std::vector<std::string> PostMaterial3D::getTileChanges(int reach, const PostSet
     return {std::format("The post material of the shader \"{}\" reads its image within the {} pixels around each tile, so a shader that reads farther shows the edges of the tiles.", state->options.shader.getName(), reach)};
 }
 
-// Each pass draws its program over its image: the block of the library at slot 0 gives the size of that image and the numbers of the view, and the blocks of the shader that the program declares take the values of the material or of the camera. A texture that the values leave unset reads the white texture of its kind.
+// Each pass draws its program over its image: the block of the library at slot 0 gives the size of that image and the numbers of the view, and the blocks of the shader that the program declares take the values of the material or of the camera. A texture that the values leave unset reads the white texture of its kind. A view of two eyes draws both eyes in each pass, a pass of two views into images of two layers.
 void PostMaterial3D::drawPasses(const Frame& frame, const graphics::ShaderValues& values, gpu::Device::Image source, gpu::Device::Image target, std::string_view label) {
     State& current = *state;
     graphics::Shader& shader = current.options.shader;
     const std::size_t count = current.programs.size();
-    State::Images* images = count > 1 ? &current.prepareImages(frame.view, frame.width, frame.height, frame.format) : nullptr;
+    const int views = static_cast<int>(frame.eyes.size());
+    State::Images* images = count > 1 ? &current.prepareImages(frame.view, frame.width, frame.height, frame.format, views) : nullptr;
     const gpu::Device::Sampler linear = current.device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
     const gpu::Device::Sampler nearest = current.device.getSampler({.filter = graphics::Texture::Filter::Nearest});
 
-    // The rows of the view and of its depth stay the same in every pass, which only changes the size of its image.
-    const ViewEffect3D::Reconstruction& view = frame.reconstruction;
-    std::ranges::copy(view.size, current.library.begin() + 4);
-    std::ranges::copy(view.projection, current.library.begin() + 8);
-    std::ranges::copy(view.offsets, current.library.begin() + 12);
-    std::ranges::copy(view.depth, current.library.begin() + 16);
-    current.library[20] = frame.farDepth;
-    current.library[21] = frame.exposure;
+    const std::span<const float> library = current.writeLibrary(frame, views);
 
     gpu::Device::Image read = source;
     for (std::size_t index = 0; index < count; ++index) {
@@ -267,7 +306,7 @@ void PostMaterial3D::drawPasses(const Frame& frame, const graphics::ShaderValues
         const int width = last ? frame.width : images->sizes[index][0];
         const int height = last ? frame.height : images->sizes[index][1];
         const gpu::Device::Image output = last ? target : images->images[index].get();
-        const std::string& name = current.programs[index].name;
+        const std::string& name = current.getProgramName(index, views);
         const graphics::Shader::Program& program = shader.getProgram(current.device, name);
 
         current.library[0] = static_cast<float>(width);
@@ -275,7 +314,7 @@ void PostMaterial3D::drawPasses(const Frame& frame, const graphics::ShaderValues
         current.library[2] = 1.0F / static_cast<float>(width);
         current.library[3] = 1.0F / static_cast<float>(height);
         current.uniforms.clear();
-        current.uniforms.push_back({.slot = 0, .bytes = std::as_bytes(std::span(current.library))});
+        current.uniforms.push_back({.slot = 0, .bytes = std::as_bytes(library)});
         std::size_t offset = 0;
         for (const graphics::Shader::Block& block : shader.getBlocks()) {
             if (std::ranges::find(program.blocks, block.slot) != program.blocks.end()) {
@@ -304,9 +343,9 @@ void PostMaterial3D::drawPasses(const Frame& frame, const graphics::ShaderValues
             bindings.samplers[static_cast<std::size_t>(slot.slot)] = current.device.getSampler(bound.getOptions());
         }
 
-        const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(current.device, shader, index, name, frame.format, gpu::Device::ColorMask::All);
+        const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(current.device, shader, index, name, frame.format, gpu::Device::ColorMask::All, views);
         const gpu::Device::ColorAttachment color{.image = output, .load = gpu::Device::Load::DontCare};
-        ScreenPass3D::drawUniforms(current.device, frame.composer, color, width, height, pipeline, bindings, current.uniforms, label);
+        ScreenPass3D::drawUniforms(current.device, frame.composer, color, width, height, pipeline, bindings, current.uniforms, label, views);
         read = output;
     }
 }

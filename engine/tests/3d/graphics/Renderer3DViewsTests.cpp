@@ -96,6 +96,17 @@ class Renderer3DViewsTest : public ::testing::Test {
         return count;
     }
 
+    // Counts the passes of the last frame that draw the count of views among the steps between the surfaces of the views and their output.
+    [[nodiscard]] int countStepPasses(int views) {
+        int count = 0;
+        for (const gpu::NullDevice::PassRecord& pass : getGpu().getLastFrame().passes) {
+            const bool step = pass.groups.find("haylen-post3d") != std::string::npos;
+            count += step && pass.views == views ? 1 : 0;
+        }
+
+        return count;
+    }
+
     // Returns the sentence of the refusal of the call, or an empty one when it draws.
     [[nodiscard]] static std::string refusal(const std::function<void()>& call) {
         try {
@@ -340,7 +351,7 @@ TEST_F(Renderer3DViewsTest, HidesTheWorldBehindTheRoomThatAnArSessionMeasures) {
     fixture.frames(1);
 }
 
-// The eyes of a runtime that hands them out as the two layers of one image draw the world in one pass of two views, which the first eye draws and both eyes tone into their layers, while a camera whose view needs more than a pass of two views gives draws each eye in a pass of its own.
+// The eyes of a runtime that hands them out as the two layers of one image draw the world and the steps after it in passes of two views, which the first eye draws and both eyes tone into their layers, while a camera whose view needs more than a pass of two views gives draws each eye in a pass of its own.
 TEST_F(Renderer3DViewsTest, DrawsBothEyesOfAnXrSessionInOnePassOfTwoViews) {
     static_cast<void>(addAt({0.0F, 1.6F, -2.0F}, Material3D::create()));
     static_cast<void>(world->addLight({.direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true}));
@@ -367,6 +378,17 @@ TEST_F(Renderer3DViewsTest, DrawsBothEyesOfAnXrSessionInOnePassOfTwoViews) {
     EXPECT_EQ(getRenderer().getStats().views, 2U);
     EXPECT_EQ(getRenderer().getStats().stereoViews, 1U);
     EXPECT_EQ(countStereoPasses(), 1);
+
+    // The antialiasing, the effects of the lens, the automatic exposure and the resolution scale run on both eyes at once in passes of two views, past the five passes of the exposure, which measure the light of both eyes into images of one layer, so both eyes take one exposure.
+    group.antialiasing = "fxaa";
+    group.post.effects = {{"bloom"}, {"lens"}};
+    group.autoExposure = Camera3D::AutoExposure{};
+    group.resolutionScale = 0.75F;
+    fixture.frames(2);
+    EXPECT_EQ(getRenderer().getStats().stereoViews, 1U);
+    EXPECT_GT(countStepPasses(gpu::Device::kMultiviewViews), 3);
+    EXPECT_EQ(countStepPasses(1), 5);
+    EXPECT_EQ(engine.getError(), nullptr);
 
     group.logarithmicDepth = true;
     fixture.frames(1);

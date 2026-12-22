@@ -1,11 +1,23 @@
-// The denoiser of the effects of 3D views, which takes the noise out of an image that an effect measured with few samples in each pixel, at the size of the view or a share of it. The program `denoise3d` blends each pixel with the history of the view where the motion of the view and the depth of the frame before show that the history holds the same surface, after it clips the history to the spread of the values around the pixel, and `denoise3d_spatial`, compiled with `HAYLEN_SPATIAL`, blurs the image over a widening step across surfaces of one depth and one facing only. Every lookup stays inside its image.
+// The denoiser of the effects of 3D views, which takes the noise out of an image that an effect measured with few samples in each pixel, at the size of the view or a share of it. The program `denoise3d` blends each pixel with the history of the view where the motion of the view and the depth of the frame before show that the history holds the same surface, after it clips the history to the spread of the values around the pixel, and `denoise3d_spatial`, compiled with `HAYLEN_SPATIAL`, blurs the image over a widening step across surfaces of one depth and one facing only. Both programs also compile with `stereo` for a view of two eyes, which denoises both eyes at once in the layers of its images, each eye through its own numbers. Every lookup stays inside its image.
 @feature spatial HAYLEN_SPATIAL
-@include haylen/screen.glsl
+@include haylen/stereo3d.glsl
 @include haylen/view3d.glsl
 
 @fs denoise3d_fs
-// The numbers of the view that place its pixels, the depth numbers of the frame before in the same four rows, the settings: the share of the history that a pixel keeps, the depth that the depth image holds where no surface drew, 1 when the view holds its frame before, and the step of the blur in pixels, the size of the image and the pixels of the view across each of its pixels, and 1 when the blur narrows with the roughness of each surface, with 1 when the view holds still, so the history holds what the frame shows.
+@include_block haylen_stereo3d
+
+// The numbers of the view that place its pixels, the depth numbers of the frame before in the same four rows, the settings: the share of the history that a pixel keeps, the depth that the depth image holds where no surface drew, 1 when the view holds its frame before, and the step of the blur in pixels, the size of the image and the pixels of the view across each of its pixels, and 1 when the blur narrows with the roughness of each surface, with 1 when the view holds still, so the history holds what the frame shows. A view of two eyes holds the numbers of each eye now and in the frame before in arrays of two, which the names of one view read for the eye of the pixel.
 layout(binding=0) uniform denoise3d_params {
+#ifdef HAYLEN_STEREO
+    vec4 eye_size[2];
+    vec4 eye_projection[2];
+    vec4 eye_offsets[2];
+    vec4 eye_depth[2];
+    vec4 eye_previous_size[2];
+    vec4 eye_previous_projection[2];
+    vec4 eye_previous_offsets[2];
+    vec4 eye_previous_depth[2];
+#else
     vec4 view_size;
     vec4 view_projection;
     vec4 view_offsets;
@@ -14,31 +26,43 @@ layout(binding=0) uniform denoise3d_params {
     vec4 previous_projection;
     vec4 previous_offsets;
     vec4 previous_depth;
+#endif
     vec4 settings;
     vec4 image_size;
     vec4 blur;
 };
 
+#ifdef HAYLEN_STEREO
+#define view_size eye_size[haylen_eye]
+#define view_projection eye_projection[haylen_eye]
+#define view_offsets eye_offsets[haylen_eye]
+#define view_depth eye_depth[haylen_eye]
+#define previous_size eye_previous_size[haylen_eye]
+#define previous_projection eye_previous_projection[haylen_eye]
+#define previous_offsets eye_previous_offsets[haylen_eye]
+#define previous_depth eye_previous_depth[haylen_eye]
+#endif
+
 @sampler_type noisy_sampler nonfiltering
-layout(binding=0) uniform texture2D noisy_image;
+layout(binding=0) uniform haylen_layer_texture noisy_image;
 layout(binding=0) uniform sampler noisy_sampler;
 @sample_type depth_image depth
 @sampler_type depth_sampler nonfiltering
-layout(binding=2) uniform texture2D depth_image;
+layout(binding=2) uniform haylen_layer_texture depth_image;
 layout(binding=2) uniform sampler depth_sampler;
 #ifdef HAYLEN_SPATIAL
 @sampler_type normals_sampler nonfiltering
-layout(binding=3) uniform texture2D normals_image;
+layout(binding=3) uniform haylen_layer_texture normals_image;
 layout(binding=3) uniform sampler normals_sampler;
 #else
-layout(binding=1) uniform texture2D history_image;
+layout(binding=1) uniform haylen_layer_texture history_image;
 layout(binding=1) uniform sampler history_sampler;
 @sampler_type motion_sampler nonfiltering
-layout(binding=3) uniform texture2D motion_image;
+layout(binding=3) uniform haylen_layer_texture motion_image;
 layout(binding=3) uniform sampler motion_sampler;
 @sample_type previous_depth_image depth
 @sampler_type previous_depth_sampler nonfiltering
-layout(binding=4) uniform texture2D previous_depth_image;
+layout(binding=4) uniform haylen_layer_texture previous_depth_image;
 layout(binding=4) uniform sampler previous_depth_sampler;
 #endif
 
@@ -47,7 +71,7 @@ out vec4 frag_color;
 @include_block haylen_view3d
 
 vec4 read_noisy(ivec2 texel) {
-    return texelFetch(sampler2D(noisy_image, noisy_sampler), clamp(texel, ivec2(0), ivec2(image_size.xy) - 1), 0);
+    return texelFetch(haylen_layer_sampler(noisy_image, noisy_sampler), haylen_layer_texel(clamp(texel, ivec2(0), ivec2(image_size.xy) - 1)), 0);
 }
 
 // The texel of the view under the middle of a pixel of the image.
@@ -56,7 +80,7 @@ ivec2 view_texel(ivec2 texel) {
 }
 
 float read_depth(ivec2 texel) {
-    return texelFetch(sampler2D(depth_image, depth_sampler), clamp(texel, ivec2(0), ivec2(view_size.xy) - 1), 0).r;
+    return texelFetch(haylen_layer_sampler(depth_image, depth_sampler), haylen_layer_texel(clamp(texel, ivec2(0), ivec2(view_size.xy) - 1)), 0).r;
 }
 
 #ifdef HAYLEN_SPATIAL
@@ -72,7 +96,7 @@ void main() {
     }
 
     float distance = haylen_view_distance(depth, view_size, view_offsets, view_depth);
-    vec4 surface = texelFetch(sampler2D(normals_image, normals_sampler), center, 0);
+    vec4 surface = texelFetch(haylen_layer_sampler(normals_image, normals_sampler), haylen_layer_texel(center), 0);
     vec3 normal = haylen_unfold_normal(surface.rg);
     int step = int(settings.w);
     float spread = blur.x > 0.5 ? max(surface.b * 16.0, 1e-3) : 1e3;
@@ -86,7 +110,7 @@ void main() {
             float tap_depth = read_depth(tap_center);
             if (inside && tap_depth != settings.y) {
                 float tap_distance = haylen_view_distance(tap_depth, view_size, view_offsets, view_depth);
-                vec3 tap_normal = haylen_unfold_normal(texelFetch(sampler2D(normals_image, normals_sampler), tap_center, 0).rg);
+                vec3 tap_normal = haylen_unfold_normal(texelFetch(haylen_layer_sampler(normals_image, normals_sampler), haylen_layer_texel(tap_center), 0).rg);
                 vec2 spline = vec2(3.0 / 8.0, 3.0 / 8.0);
                 spline.x = abs(x) == 1 ? 0.25 : (abs(x) == 2 ? 1.0 / 16.0 : spline.x);
                 spline.y = abs(y) == 1 ? 0.25 : (abs(y) == 2 ? 1.0 / 16.0 : spline.y);
@@ -115,7 +139,7 @@ void main() {
 
     // A pixel of a view that holds still keeps its place, and gathers whatever it shows, since the jitter of the antialiasing may move it between a surface and the sky from one frame to the next.
     if (blur.y > 0.5) {
-        frag_color = mix(current, texelFetch(sampler2D(history_image, history_sampler), texel, 0), settings.x);
+        frag_color = mix(current, texelFetch(haylen_layer_sampler(history_image, history_sampler), haylen_layer_texel(texel), 0), settings.x);
         return;
     }
 
@@ -127,7 +151,7 @@ void main() {
     }
 
     // The history reads between its pixels at the place of the frame before, which a pixel that held still finds at its own middle, kept half a pixel inside the image.
-    vec4 motion = texelFetch(sampler2D(motion_image, motion_sampler), center, 0);
+    vec4 motion = texelFetch(haylen_layer_sampler(motion_image, motion_sampler), haylen_layer_texel(center), 0);
     vec2 place = clamp(vec2(texel) + 0.5 - motion.xy / image_size.zw, vec2(0.5), image_size.xy - 0.5) / image_size.xy;
     vec2 previous_pixel = vec2(center) + 0.5 - motion.xy;
     if (any(lessThan(previous_pixel, vec2(0.0))) || any(greaterThanEqual(previous_pixel, view_size.xy)) || motion.z <= 0.0) {
@@ -135,7 +159,7 @@ void main() {
         return;
     }
 
-    float seen = texelFetch(sampler2D(previous_depth_image, previous_depth_sampler), ivec2(previous_pixel), 0).r;
+    float seen = texelFetch(haylen_layer_sampler(previous_depth_image, previous_depth_sampler), haylen_layer_texel(ivec2(previous_pixel)), 0).r;
     float seen_distance = seen == settings.y ? 1e30 : haylen_view_distance(seen, previous_size, previous_offsets, previous_depth);
     if (abs(seen_distance - motion.z) > 0.05 * motion.z + 0.02) {
         frag_color = current;
@@ -154,12 +178,12 @@ void main() {
     mean /= 9.0;
     vec4 spread = sqrt(max(square / 9.0 - mean * mean, vec4(0.0)));
 
-    vec4 history = textureLod(sampler2D(history_image, history_sampler), place, 0.0);
+    vec4 history = textureLod(haylen_layer_sampler(history_image, history_sampler), haylen_layer_point(place), 0.0);
     history = clamp(history, mean - spread * 1.5, mean + spread * 1.5);
     frag_color = mix(current, history, settings.x);
 }
 #endif
 @end
 
-@program denoise3d screen_vs denoise3d_fs
-@variants denoise3d [spatial]
+@program denoise3d stereo3d_vs denoise3d_fs
+@variants denoise3d [spatial] [stereo]

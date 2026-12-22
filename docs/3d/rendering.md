@@ -55,7 +55,7 @@ The shaders of 3D compile into many variants, one for each mix of what a surface
 | `shadows` | The shadows of lights, with the [shadows of transparent surfaces](#shadows-of-transparent-surfaces), and with `screenEffects` the [stencil volumes](#shadow-volumes) and [planar shadows](#planar-shadows). |
 | `skinning` | Meshes whose joints bend their vertices on the GPU by the palettes of their instances. |
 | `softShadows` | The `pcss`, `vsm` and `evsm` shadow filters of lights, with the `shadows` feature. |
-| `stereoViews` | The views of the two eyes of an [XR session](../xr/xr.md) drawn in one pass of two views, on a device that draws several views at once. Without it each eye draws in a pass of its own. |
+| `stereoViews` | The views of the two eyes of an [XR session](../xr/rendering.md) drawn in passes of two views, on a device that draws several views at once: the world, the antialiasing, the effects of the lens, the display and the output, the automatic exposure, which both eyes share, and the resolution scale. Without it each eye draws in passes of its own. |
 | `transmission` | Surfaces that let the light behind them through, with the depth of the thin G-buffer that they read, and the [caustics](#caustics) of their shadows. |
 | `transparentViews` | The light that the blended surfaces of a view whose camera clears only its depth add to what lies behind the view, as [views over 2D](#views-and-2d-canvases) describe. |
 | `vertexColors` | The colors of the vertices of meshes. |
@@ -979,7 +979,7 @@ A post material is a shader of the app that a view runs on its image at a stage 
 
 The views of the display and the output draw on an image of half floats of the size of the area of the view, and the view copies the result into its destination, so a material sees whole pixels of the screen at any resolution scale. A view of a stereo display or a turned display gets the same copy that a view without post materials gets.
 
-A source includes `haylen/post3d.glsl`, pastes `haylen_post3d_fragment` into its fragment stage, defines `vec4 haylen_post(HaylenPost p)`, which returns the color of a pixel, pastes `haylen_post3d_main` after it and declares its one program with the vertex stage `haylen_post3d_vs`. Its own uniform blocks start at binding 2 and its own textures at binding 5, since bindings 1 to 4 hold the images of the view, as the [shader library](../graphics/shaders.md#the-shader-library) lists. The tooling [compiles it](../graphics/shaders.md#compiling) like any other shader of the app.
+A source includes `haylen/post3d.glsl`, pastes `haylen_post3d_fragment` into its fragment stage, defines `vec4 haylen_post(HaylenPost p)`, which returns the color of a pixel, pastes `haylen_post3d_main` after it and declares its one program with the vertex stage `haylen_post3d_vs`. Its own uniform blocks start at binding 2 and its own textures at binding 5, since bindings 1 to 4 hold the images of the view, as the [shader library](../graphics/shaders.md#the-shader-library) lists. The tooling [compiles it](../graphics/shaders.md#compiling) like any other shader of the app. The library gives the program its variant `stereo`, which draws both eyes of an [XR session](../xr/rendering.md) at once in a pass of two views over images of two layers, and `HaylenPost` hands each pixel the numbers of its own eye, so the same `haylen_post` serves one eye and two.
 
 ```glsl
 @include haylen/post3d.glsl
@@ -1059,14 +1059,14 @@ A device that samples no depth image of 3D views runs no material that reads the
 
 ### Passes of post materials
 
-A post material may run in several passes, such as a glow that keeps the bright light on an image of a quarter of the size, blurs it there and adds it to the view. The source declares a feature for each kind of pass with `@feature` and the variants of its program with `@variants`, and the code of each pass follows its define. The `passes` of the material list the features of the variant that each pass draws and the number that divides the size of the view into the size of its image. Each pass reads the image of the pass before it with `haylen_post_read`, the first one the image of the view, and every pass reads the image of the view with `haylen_post_read_light`. The last pass draws the result at the size of the view, so its scale is 1.
+A post material may run in several passes, such as a glow that keeps the bright light on an image of a quarter of the size, blurs it there and adds it to the view. The source declares a feature for each kind of pass with `@feature` and the variants of its program with `@variants`, and the code of each pass follows its define. The variants of the library reach only a program that declares none of its own, so a source that declares them names its program in `@variants` and lists `[stereo]` with its own features, and a material without the variant `stereo` of a pass raises an error once a view of two eyes draws it. The `passes` of the material list the features of the variant that each pass draws and the number that divides the size of the view into the size of its image. Each pass reads the image of the pass before it with `haylen_post_read`, the first one the image of the view, and every pass reads the image of the view with `haylen_post_read_light`. The last pass draws the result at the size of the view, so its scale is 1.
 
 ```glsl
 @include haylen/post3d.glsl
 
 @feature bright GLOW_BRIGHT
 @feature blur GLOW_BLUR
-@variants * [bright] [blur]
+@variants glow [bright] [blur] [stereo]
 
 @fs glow_fs
 @include_block haylen_post3d_fragment

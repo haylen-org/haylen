@@ -1,8 +1,8 @@
-// The bloom of 3D views, the glow that bright light spreads around itself as it scatters in a lens and in the eye. The program `bloom3d` shrinks an image to half its size with thirteen lookups that overlap, which keep the shape of small lights without flicker, and `bloom3d_first`, compiled with `HAYLEN_FIRST`, takes the light of the view there, past a soft threshold, and weighs each group of lookups by the inverse of its brightness, so a single very bright pixel does not shimmer as it moves. The program `bloom3d_up`, compiled with `HAYLEN_UP`, spreads an image over the one twice its size with a tent of nine lookups, which the blend of its pipeline adds to what that image holds, and `bloom3d_combine`, compiled with `HAYLEN_COMBINE`, adds the glow to the light of the view, times its intensity, and the glow seen through the dirt of a lens.
+// The bloom of 3D views, the glow that bright light spreads around itself as it scatters in a lens and in the eye. The program `bloom3d` shrinks an image to half its size with thirteen lookups that overlap, which keep the shape of small lights without flicker, and `bloom3d_first`, compiled with `HAYLEN_FIRST`, takes the light of the view there, past a soft threshold, and weighs each group of lookups by the inverse of its brightness, so a single very bright pixel does not shimmer as it moves. The program `bloom3d_up`, compiled with `HAYLEN_UP`, spreads an image over the one twice its size with a tent of nine lookups, which the blend of its pipeline adds to what that image holds, and `bloom3d_combine`, compiled with `HAYLEN_COMBINE`, adds the glow to the light of the view, times its intensity, and the glow seen through the dirt of a lens. Every program takes `stereo` for a view of two eyes, whose images are arrays of two layers that each pass draws at once, while the dirt of the lens is one image for both eyes.
 @feature first HAYLEN_FIRST
 @feature up HAYLEN_UP
 @feature combine HAYLEN_COMBINE
-@include haylen/screen.glsl
+@include haylen/stereo3d.glsl
 @include haylen/tone3d.glsl
 
 @fs bloom3d_fs
@@ -13,10 +13,12 @@ layout(binding=0) uniform bloom3d_params {
     vec4 glow;
 };
 
-layout(binding=0) uniform texture2D source_image;
+@include_block haylen_stereo3d
+
+layout(binding=0) uniform haylen_layer_texture source_image;
 layout(binding=0) uniform sampler source_sampler;
 #ifdef HAYLEN_COMBINE
-layout(binding=1) uniform texture2D glow_image;
+layout(binding=1) uniform haylen_layer_texture glow_image;
 layout(binding=1) uniform sampler glow_sampler;
 layout(binding=2) uniform texture2D dirt_image;
 layout(binding=2) uniform sampler dirt_sampler;
@@ -27,7 +29,7 @@ out vec4 frag_color;
 @include_block haylen_tone3d
 
 vec3 read(vec2 place) {
-    return textureLod(sampler2D(source_image, source_sampler), place, 0.0).rgb;
+    return textureLod(haylen_layer_sampler(source_image, source_sampler), haylen_layer_point(place), 0.0).rgb;
 }
 
 #if defined(HAYLEN_FIRST)
@@ -46,8 +48,8 @@ void main() {
     // The places follow the pixels of the images as they lie in memory, which is the same for the source and the image it draws into.
     vec2 uv = gl_FragCoord.xy * size.zw;
 #if defined(HAYLEN_COMBINE)
-    vec4 light = textureLod(sampler2D(source_image, source_sampler), uv, 0.0);
-    vec3 spread = textureLod(sampler2D(glow_image, glow_sampler), uv, 0.0).rgb;
+    vec4 light = textureLod(haylen_layer_sampler(source_image, source_sampler), haylen_layer_point(uv), 0.0);
+    vec3 spread = textureLod(haylen_layer_sampler(glow_image, glow_sampler), haylen_layer_point(uv), 0.0).rgb;
     vec3 dirt = textureLod(sampler2D(dirt_image, dirt_sampler), uv, 0.0).rgb;
     vec3 color = settings.z > 0.5 ? haylen_expand_light(light.rgb) : light.rgb;
     color += spread * (glow.x + dirt * glow.y);
@@ -108,5 +110,5 @@ void main() {
 }
 @end
 
-@program bloom3d screen_vs bloom3d_fs
-@variants bloom3d [first|up|combine]
+@program bloom3d stereo3d_vs bloom3d_fs
+@variants bloom3d [first|up|combine] [stereo]

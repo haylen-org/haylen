@@ -7,6 +7,7 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "3d/graphics/ScreenPass3D.hpp"
@@ -26,6 +27,7 @@ struct TemporalAntialiasing3D::State {
         std::size_t index = 0;
         int width = 0;
         int height = 0;
+        int views = 0;
         gpu::Device::PixelFormat format = gpu::Device::PixelFormat::Rgba16Float;
         std::uint64_t gathered = 0;
         std::uint64_t still = 0;
@@ -47,7 +49,8 @@ struct TemporalAntialiasing3D::State {
     State(graphics::Device& graphics, const Options& settings);
 
     void loadShader(const Shaders3D& shaders);
-    [[nodiscard]] History& prepareHistory(std::size_t view, int width, int height, gpu::Device::PixelFormat format, bool adds);
+    [[nodiscard]] History& prepareHistory(const Frame& frame, bool adds);
+    [[nodiscard]] graphics::GpuObject<gpu::Device::Image> makeImage(const Frame& frame, std::string_view label);
     [[nodiscard]] std::uint64_t getGatheringFrames() const noexcept;
     [[nodiscard]] static float getRadicalInverse(std::uint64_t index, std::uint64_t base) noexcept;
 
@@ -78,29 +81,30 @@ void TemporalAntialiasing3D::State::loadShader(const Shaders3D& shaders) {
     shader->prepare(device);
 }
 
-// A slot keeps its images while the view keeps its size and format, and new images start the history over. A view with added light whose frame before wrote none starts both histories over, so the two gather the same frames.
-TemporalAntialiasing3D::State::History& TemporalAntialiasing3D::State::prepareHistory(std::size_t view, int width, int height, gpu::Device::PixelFormat format, bool adds) {
-    if (view >= histories.size()) {
-        histories.resize(view + 1);
+// A slot keeps its images while the view keeps its size, its format and its count of views, and new images start the history over. A view with added light whose frame before wrote none starts both histories over, so the two gather the same frames.
+TemporalAntialiasing3D::State::History& TemporalAntialiasing3D::State::prepareHistory(const Frame& frame, bool adds) {
+    if (frame.view >= histories.size()) {
+        histories.resize(frame.view + 1);
     }
 
-    History& history = histories[view];
-    const bool sized = history.images[0].isValid() && history.width == width && history.height == height && history.format == format;
+    History& history = histories[frame.view];
+    const bool sized = history.images[0].isValid() && history.width == frame.width && history.height == frame.height && history.format == frame.format && history.views == frame.views;
     if (!sized) {
         for (graphics::GpuObject<gpu::Device::Image>& image : history.images) {
-            image = device.own(device.getGpu().makeImage({.width = width, .height = height, .format = format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-taa3d-history"}));
+            image = makeImage(frame, "haylen-taa3d-history");
         }
 
         history.added = {};
-        history.width = width;
-        history.height = height;
-        history.format = format;
+        history.width = frame.width;
+        history.height = frame.height;
+        history.views = frame.views;
+        history.format = frame.format;
         history.fresh = true;
     }
 
     if (adds && !history.added[0].isValid()) {
         for (graphics::GpuObject<gpu::Device::Image>& image : history.added) {
-            image = device.own(device.getGpu().makeImage({.width = width, .height = height, .format = format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-taa3d-added-history"}));
+            image = makeImage(frame, "haylen-taa3d-added-history");
         }
     }
 
@@ -110,6 +114,12 @@ TemporalAntialiasing3D::State::History& TemporalAntialiasing3D::State::prepareHi
 
     history.addedKept = adds;
     return history;
+}
+
+// An image of the history of the size and format of the view, with a layer for each eye of a view of two eyes.
+graphics::GpuObject<gpu::Device::Image> TemporalAntialiasing3D::State::makeImage(const Frame& frame, std::string_view label) {
+    const gpu::Device::TextureType type = frame.views > 1 ? gpu::Device::TextureType::Array : gpu::Device::TextureType::Flat;
+    return device.own(device.getGpu().makeImage({.type = type, .width = frame.width, .height = frame.height, .layers = frame.views, .format = frame.format, .kind = gpu::Device::ImageKind::RenderTarget, .label = label}));
 }
 
 // A history that keeps the share of the feedback in every frame weighs as much as the feedback over 1 minus the feedback frames, 9 for 0.9, which a view that starts holding still gathers on from.
@@ -172,12 +182,12 @@ std::vector<std::string> TemporalAntialiasing3D::getTileChanges(int) const {
     return {};
 }
 
-// The light of the frame and the history of the frame before blend into the other image of the history, which the view then shows and which the next frame reads. While the view holds still, the history gathers the plain average of the frames without following motion or clipping, and once it gathered `ViewEffect3D::kNoiseFrames` frames in a row, which hold every offset of the jitter and every pattern of the noise of the effects, the view shows that history while it holds still. The added light of a view that keeps it gathers the same way in a history of its own.
+// The light of the frame and the history of the frame before blend into the other image of the history, which the view then shows and which the next frame reads. While the view holds still, the history gathers the plain average of the frames without following motion or clipping, and once it gathered `ViewEffect3D::kNoiseFrames` frames in a row, which hold every offset of the jitter and every pattern of the noise of the effects, the view shows that history while it holds still. The added light of a view that keeps it gathers the same way in a history of its own, and a view of two eyes gathers both eyes at once, with the same jitter, in histories of a layer for each eye.
 Antialiasing3D::Result TemporalAntialiasing3D::render(const Frame& frame) {
     State& current = *state;
     current.loadShader(frame.shaders);
     const bool adds = frame.additive.isValid();
-    State::History& history = current.prepareHistory(frame.view, frame.width, frame.height, frame.format, adds);
+    State::History& history = current.prepareHistory(frame, adds);
     const bool kept = frame.history && !history.fresh;
     const bool holds = kept && frame.stillFrames > 0 && current.options.feedback > 0.0F;
     if (holds && history.still >= ViewEffect3D::kNoiseFrames) {
@@ -219,13 +229,13 @@ Antialiasing3D::Result TemporalAntialiasing3D::render(const Frame& frame) {
     bindings.samplers[State::kDepthSlot] = nearest;
 
     const gpu::Device::ColorAttachment output{.image = history.images[next].get(), .load = gpu::Device::Load::DontCare};
-    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(current.device, *current.shader, 0, "taa3d", frame.format, gpu::Device::ColorMask::All);
-    ScreenPass3D::draw(current.device, frame.composer, output, frame.width, frame.height, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-taa3d-pass");
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(current.device, *current.shader, 0, "taa3d", {}, frame.format, gpu::Device::ColorMask::All, frame.views);
+    ScreenPass3D::draw(current.device, frame.composer, output, frame.width, frame.height, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-taa3d-pass", frame.views);
     if (adds) {
         bindings.textures[State::kLightSlot] = frame.additive;
         bindings.textures[State::kHistorySlot] = history.added[history.index].get();
         const gpu::Device::ColorAttachment added{.image = history.added[next].get(), .load = gpu::Device::Load::DontCare};
-        ScreenPass3D::draw(current.device, frame.composer, added, frame.width, frame.height, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-taa3d-added-pass");
+        ScreenPass3D::draw(current.device, frame.composer, added, frame.width, frame.height, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-taa3d-added-pass", frame.views);
     }
 
     history.index = next;

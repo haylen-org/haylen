@@ -8,7 +8,7 @@
 
 namespace haylen::graphics3d {
 
-// The parts that the effects of the camera of `camera3d.glsl` share: the rows that place a pixel of a view in the whole image it draws a part of, and the shader package that holds their programs.
+// The parts that the effects of the camera of `camera3d.glsl` share: the rows that place a pixel of a view in the whole image it draws a part of, the count of views that their passes draw, and the shader package that holds their programs.
 class CameraEffect3D final {
   public:
     // The rows `place` and `view` of the blocks of `camera3d.glsl`.
@@ -18,6 +18,9 @@ class CameraEffect3D final {
     };
 
     [[nodiscard]] static Rows getRows(const PostEffect3D::Frame& frame) noexcept;
+
+    // The count of views of the passes of an effect, one for each eye of the view, so a view of two eyes draws both at once into the layers of its images.
+    [[nodiscard]] static int getViews(const PostEffect3D::Frame& frame) noexcept;
 
     // Loads the package of the programs once and starts preparing them on the device.
     static graphics::Shader& loadShader(graphics::Device& device, const Shaders3D& shaders, std::optional<graphics::Shader>& shader);

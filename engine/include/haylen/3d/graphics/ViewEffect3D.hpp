@@ -38,6 +38,13 @@ class ViewEffect3D {
         std::array<float, 4> depth{};
     };
 
+    // The matrices of one eye of a view and the numbers that place its pixels. A view of one eye holds one, and a view of two eyes, which a pass of two views draws at once, holds the eye of each layer of its images in their order.
+    struct Eye {
+        math::Mat4 viewMatrix;
+        math::Mat4 projection;
+        Reconstruction reconstruction;
+    };
+
     // Whether an effect runs on a device as the effect it is, runs another way that the device allows, or cannot run there at all, which leaves its images to the effects around it, with the sentence that says why for the last two.
     struct Support {
         enum class State : std::uint8_t {
@@ -72,7 +79,7 @@ class ViewEffect3D {
         int channel = 1;
     };
 
-    // What an effect reads of a view: the devices it draws with, the shader packages of 3D of the app, the camera, the tier of the renderer, the slot of the view, which keeps its number while the view draws in later frames, so an effect keeps its own images for each slot, the count of the frames that the slot drew before this one, from 0 in its first frame, which its noise follows, and of those in a row that drew the same camera, instances, surfaces and lights, the size of the view in pixels, its matrices and the numbers that place its pixels, the depth image of its G-buffer with the depth it holds where no surface drew and the image of normals and roughness, and the images of the light of the screen. Where the effect asked for them, the motion image holds in each pixel the distance in pixels it moved since the frame before, current minus previous, in its red and green channels and its distance along the camera in that frame in its blue one, and the view holds its depth image, its matrices and its numbers of that frame and the light it drew, without exposure, which `history` says hold that frame of the same view. The lights that ask for contact shadows come in the order of their channels. The tile places the view in the image it draws a part of, as each tile of a capture does, where the frame counts the frames of the tile so every tile draws the same sequence of noise and jitter.
+    // What an effect reads of a view: the devices it draws with, the shader packages of 3D of the app, the camera, the tier of the renderer, the slot of the view, which keeps its number while the view draws in later frames, so an effect keeps its own images for each slot, the count of the frames that the slot drew before this one, from 0 in its first frame, which its noise follows, and of those in a row that drew the same camera, instances, surfaces and lights, the size of each eye of the view in pixels, the matrices and the numbers that place the pixels of each eye, one eye for a view of one eye and two for a view of two eyes, whose images are arrays of two layers, one for each eye, which the effect draws in passes of two views, the depth image of its G-buffer with the depth it holds where no surface drew and the image of normals and roughness, and the images of the light of the screen. Where the effect asked for them, the motion image holds in each pixel the distance in pixels it moved since the frame before, current minus previous, in its red and green channels and its distance along the camera in that frame in its blue one, and the view holds its depth image, the matrices and the numbers of each eye of that frame and the light it drew, without exposure, which `history` says hold that frame of the same view. The lights that ask for contact shadows come in the order of their channels. The tile places the view in the image it draws a part of, as each tile of a capture does, where the frame counts the frames of the tile so every tile draws the same sequence of noise and jitter.
     struct Surfaces {
         graphics::Device& device;
         graphics::FrameComposer& composer;
@@ -84,18 +91,14 @@ class ViewEffect3D {
         std::uint64_t stillFrames = 0;
         int width = 1;
         int height = 1;
-        math::Mat4 viewMatrix;
-        math::Mat4 projection;
-        Reconstruction reconstruction;
+        std::span<const Eye> eyes;
         gpu::Device::Image depth{};
         float farDepth = 1.0F;
         gpu::Device::Image normals{};
         gpu::Device::Image motion{};
         bool history = false;
         gpu::Device::Image previousDepth{};
-        math::Mat4 previousViewMatrix;
-        math::Mat4 previousProjection;
-        Reconstruction previousReconstruction;
+        std::span<const Eye> previousEyes;
         gpu::Device::Image previousLight{};
         gpu::Device::Image occlusion{};
         gpu::Device::Image reflections{};

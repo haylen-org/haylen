@@ -6,6 +6,7 @@
 #include <optional>
 #include <span>
 #include <stdexcept>
+#include <string>
 
 #include "3d/graphics/CameraEffect3D.hpp"
 #include "3d/graphics/ScreenPass3D.hpp"
@@ -30,6 +31,9 @@ struct Lens3D::State {
     graphics::Device& device;
     std::optional<graphics::Shader> shader;
     Options options;
+
+    // The names of the variant of the program for passes of one view and of two views, which the effect finds once.
+    std::array<std::string, 2> programs;
 };
 
 void Lens3D::Options::check() const {
@@ -105,7 +109,7 @@ std::vector<std::string> Lens3D::getTileChanges(int reach, const PostSettings3D&
     return {std::format("The distortion and the chromatic aberration of the lens move a pixel by at most {} pixels.", reach)};
 }
 
-// The bend scales the image so its corners reach the corners of the view again where it bulges out, whose corners it would otherwise pull in.
+// The bend scales the image so its corners reach the corners of the view again where it bulges out, whose corners it would otherwise pull in. A view of two eyes draws the lens of each eye around the middle of its own image, in passes of two views.
 Lens3D::Result Lens3D::render(const Frame& frame) {
     State& current = *state;
     graphics::Shader& shader = CameraEffect3D::loadShader(current.device, frame.shaders, current.shader);
@@ -122,16 +126,22 @@ Lens3D::Result Lens3D::render(const Frame& frame) {
     gpu::Device::Bindings bindings;
     bindings.textures[0] = frame.light;
     bindings.samplers[0] = current.device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
-    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(current.device, shader, 0, "lens3d", frame.format, gpu::Device::ColorMask::All);
+    const auto views = static_cast<int>(frame.eyes.size());
+    std::string& program = current.programs[views > 1 ? 1 : 0];
+    if (program.empty()) {
+        program = ScreenPass3D::getVariant(shader, "lens3d", {}, views);
+    }
+
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(current.device, shader, 0, program, frame.format, gpu::Device::ColorMask::All, views);
     const gpu::Device::ColorAttachment output{.image = frame.output, .load = gpu::Device::Load::DontCare};
-    ScreenPass3D::draw(current.device, frame.composer, output, frame.width, frame.height, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-lens3d-pass");
+    ScreenPass3D::draw(current.device, frame.composer, output, frame.width, frame.height, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-lens3d-pass", views);
     if (!frame.additive.isValid()) {
         return {.light = frame.output, .settling = options.grain > 0.0F && !frame.reducedMotion};
     }
 
     bindings.textures[0] = frame.additive;
     const gpu::Device::ColorAttachment added{.image = frame.additiveOutput, .load = gpu::Device::Load::DontCare};
-    ScreenPass3D::draw(current.device, frame.composer, added, frame.width, frame.height, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-lens3d-added-pass");
+    ScreenPass3D::draw(current.device, frame.composer, added, frame.width, frame.height, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-lens3d-added-pass", views);
     return {.light = frame.output, .additive = frame.additiveOutput, .settling = options.grain > 0.0F && !frame.reducedMotion};
 }
 

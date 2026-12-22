@@ -3,7 +3,7 @@
 
 @feature bright POST_GLOW_BRIGHT
 @feature blur POST_GLOW_BLUR
-@variants * [bright] [blur]
+@variants post_glow [bright] [blur] [stereo]
 
 @fs post_glow_fs
 @include_block haylen_post3d_fragment

@@ -1,8 +1,8 @@
-// The fast approximate antialiasing of 3D views, which smooths the edges that one frame shows. The program `fxaa3d` finds the edge through each pixel by the contrast of the brightness around it, follows the edge both ways until it ends, and reads the light across the edge by how far the pixel lies from the nearer end, so a stair of pixels becomes a slope, and blends a pixel that differs from all its neighbors toward them. It measures the brightness of light compressed as x / (1 + x) under a curve close to that of sRGB, as the eye sees it, so bright light does not hide the edges of dim light. Every lookup stays inside its image. Its variant `additive` finds the edges of the light in the same way and reads the added light of a view whose camera clears only its depth across them, so that light takes the same smoothing as the light of the view.
-@include haylen/screen.glsl
+// The fast approximate antialiasing of 3D views, which smooths the edges that one frame shows. The program `fxaa3d` finds the edge through each pixel by the contrast of the brightness around it, follows the edge both ways until it ends, and reads the light across the edge by how far the pixel lies from the nearer end, so a stair of pixels becomes a slope, and blends a pixel that differs from all its neighbors toward them. It measures the brightness of light compressed as x / (1 + x) under a curve close to that of sRGB, as the eye sees it, so bright light does not hide the edges of dim light. Every lookup stays inside its image. Its variant `additive` finds the edges of the light in the same way and reads the added light of a view whose camera clears only its depth across them, so that light takes the same smoothing as the light of the view. Its variant `stereo` smooths both eyes of a view of two eyes at once, in the layer of each eye.
+@include haylen/stereo3d.glsl
 
 @feature additive HAYLEN_ADDITIVE
-@variants * [additive]
+@variants * [additive] [stereo]
 
 @fs fxaa3d_fs
 // The settings: the contrast, as a share of the brightest light around the pixel, under which a pixel holds no edge, the contrast under which dim pixels hold none, how much a pixel that differs from all its neighbors blends toward them, and 1 for a view whose light is already compressed, as in a view of 8 bits. The size: the size of the view in pixels and 1 over it.
@@ -11,10 +11,12 @@ layout(binding=0) uniform fxaa3d_params {
     vec4 size;
 };
 
-layout(binding=0) uniform texture2D light_image;
+@include_block haylen_stereo3d
+
+layout(binding=0) uniform haylen_layer_texture light_image;
 layout(binding=0) uniform sampler light_sampler;
 #ifdef HAYLEN_ADDITIVE
-layout(binding=1) uniform texture2D additive_image;
+layout(binding=1) uniform haylen_layer_texture additive_image;
 layout(binding=1) uniform sampler additive_sampler;
 #endif
 
@@ -23,13 +25,13 @@ out vec4 frag_color;
 const int kSteps = 12;
 
 vec4 read_light(vec2 uv) {
-    return textureLod(sampler2D(light_image, light_sampler), uv, 0.0);
+    return textureLod(haylen_layer_sampler(light_image, light_sampler), haylen_layer_point(uv), 0.0);
 }
 
 // The image that the program writes, the light of the view or, in the variant `additive`, its added light.
 vec4 read_output(vec2 uv) {
 #ifdef HAYLEN_ADDITIVE
-    return textureLod(sampler2D(additive_image, additive_sampler), uv, 0.0);
+    return textureLod(haylen_layer_sampler(additive_image, additive_sampler), haylen_layer_point(uv), 0.0);
 #else
     return read_light(uv);
 #endif
@@ -158,4 +160,4 @@ void main() {
 }
 @end
 
-@program fxaa3d screen_vs fxaa3d_fs
+@program fxaa3d stereo3d_vs fxaa3d_fs

@@ -24,10 +24,12 @@ namespace haylen::graphics3d {
 
 // The programs of the effect, its denoiser and the image of the shares of light that it keeps for each slot of a view.
 struct ContactShadows3D::State {
+    // The image of the shares of a view, an array of a layer for each eye of a view of two eyes, which keeps its size and count of views while the view does.
     struct Shares {
         graphics::GpuObject<gpu::Device::Image> image;
         int width = 0;
         int height = 0;
+        int views = 0;
     };
 
     // The block of both programs, laid out under the std140 rules, whose rows `contact3d.glsl` describes.
@@ -41,7 +43,22 @@ struct ContactShadows3D::State {
         std::array<std::array<float, 4>, 3> lights{};
     };
 
-    static constexpr std::array<std::string_view, 2> kPrograms{"contact3d", "contact3d_apply"};
+    // The block of both programs for a view of two eyes, laid out under the std140 rules as the variants with `stereo` declare it: the rows of `Block` that each eye has of its own as arrays of two, one for each eye, the rows that both eyes share, and the lights of the first eye before those of the second.
+    struct StereoBlock {
+        std::array<std::array<float, 4>, 2> size{};
+        std::array<std::array<float, 4>, 2> projection{};
+        std::array<std::array<float, 4>, 2> offsets{};
+        std::array<std::array<float, 4>, 2> depth{};
+        std::array<std::array<float, 4>, 2> viewX{};
+        std::array<std::array<float, 4>, 2> viewY{};
+        std::array<std::array<float, 4>, 2> viewZ{};
+        std::array<float, 4> settings{};
+        std::array<float, 4> noise{};
+        std::array<std::array<float, 4>, 6> lights{};
+    };
+
+    // The features of the programs of the effect in the order of their keys, where the program that marches takes none.
+    static constexpr std::array<std::string_view, 2> kFeatures{"", "apply"};
     static constexpr std::size_t kDepthSlot = 0;
     static constexpr std::size_t kNormalsSlot = 1;
     static constexpr std::size_t kSharesSlot = 2;
@@ -50,13 +67,18 @@ struct ContactShadows3D::State {
 
     void loadShader(const Shaders3D& shaders);
     [[nodiscard]] bool gathers() const noexcept;
-    [[nodiscard]] const Shares& prepareShares(std::size_t view, int width, int height);
+    [[nodiscard]] const Shares& prepareShares(std::size_t view, int width, int height, int views);
+    [[nodiscard]] gpu::Device::Pipeline getPipeline(std::size_t program, gpu::Device::PixelFormat format, gpu::Device::ColorMask mask, int views);
+    [[nodiscard]] static std::array<float, 4> placeLight(const ContactLight& light, const math::Mat4& turn);
+    [[nodiscard]] static StereoBlock makeStereoBlock(const Block& block, std::span<const ViewEffect3D::Eye> eyes, std::span<const ContactLight> lights);
 
     graphics::Device& device;
     std::optional<graphics::Shader> shader;
     std::optional<Denoiser3D> denoiser;
     Options options;
     std::vector<Shares> shares;
+    // The names of the variants of the programs, for one view and for two, which the effect finds the first time a view of that count draws.
+    std::array<std::array<std::string, kFeatures.size()>, 2> programs;
 };
 
 ContactShadows3D::State::State(graphics::Device& graphics, const Options& settings) : device(graphics), options(settings) {}
@@ -88,21 +110,69 @@ bool ContactShadows3D::State::gathers() const noexcept {
     return support.render && support.filter;
 }
 
-const ContactShadows3D::State::Shares& ContactShadows3D::State::prepareShares(std::size_t view, int width, int height) {
+// A view of two eyes keeps a layer of the image of shares for each eye.
+const ContactShadows3D::State::Shares& ContactShadows3D::State::prepareShares(std::size_t view, int width, int height, int views) {
     if (view >= shares.size()) {
         shares.resize(view + 1);
     }
 
     Shares& slot = shares[view];
-    if (slot.image.isValid() && slot.width == width && slot.height == height) {
+    if (slot.image.isValid() && slot.width == width && slot.height == height && slot.views == views) {
         return slot;
     }
 
     const gpu::Device::PixelFormat format = gathers() ? kLightFormat : kOcclusionFormat;
-    slot.image = device.own(device.getGpu().makeImage({.width = width, .height = height, .format = format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-contact3d"}));
+    const gpu::Device::TextureType type = views > 1 ? gpu::Device::TextureType::Array : gpu::Device::TextureType::Flat;
+    slot.image = device.own(device.getGpu().makeImage({.type = type, .width = width, .height = height, .layers = views, .format = format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-contact3d"}));
     slot.width = width;
     slot.height = height;
+    slot.views = views;
     return slot;
+}
+
+gpu::Device::Pipeline ContactShadows3D::State::getPipeline(std::size_t program, gpu::Device::PixelFormat format, gpu::Device::ColorMask mask, int views) {
+    std::string& name = programs[static_cast<std::size_t>(views - 1)][program];
+    if (name.empty()) {
+        const std::span<const std::string_view> features = std::span(kFeatures).subspan(program, program == 0 ? 0U : 1U);
+        name = ScreenPass3D::getVariant(*shader, "contact3d", features, views);
+    }
+
+    return ScreenPass3D::getPipeline(device, *shader, program, name, format, mask, views);
+}
+
+// The row of a light takes the direction its light travels, or its position with 1 in its last number, after the turn from the space of the camera it comes in into the space of the camera of an eye.
+std::array<float, 4> ContactShadows3D::State::placeLight(const ContactLight& light, const math::Mat4& turn) {
+    if (light.positional) {
+        const math::Vec3 position = turn.apply(light.position);
+        return {position.x, position.y, position.z, 1.0F};
+    }
+
+    const math::Vec3 direction = turn.applyVector(light.direction);
+    return {direction.x, direction.y, direction.z, 0.0F};
+}
+
+// The rows that each eye has of its own take the numbers, the turn and the lights of its camera, where the lights, which come in the space of the camera of the first eye, go back into the world and then into the space of the camera of the eye, and the rows that the eyes share stay those of the block of one view.
+ContactShadows3D::State::StereoBlock ContactShadows3D::State::makeStereoBlock(const Block& block, std::span<const ViewEffect3D::Eye> eyes, std::span<const ContactLight> lights) {
+    StereoBlock stereo{.settings = block.settings, .noise = block.noise};
+    const math::Mat4 world = eyes.front().viewMatrix.getAffineInverse();
+    for (std::size_t eye = 0; eye < eyes.size(); ++eye) {
+        const ViewEffect3D::Reconstruction& numbers = eyes[eye].reconstruction;
+        const std::array<float, 16>& view = eyes[eye].viewMatrix.values;
+        stereo.size[eye] = numbers.size;
+        stereo.projection[eye] = numbers.projection;
+        stereo.offsets[eye] = numbers.offsets;
+        stereo.depth[eye] = numbers.depth;
+        stereo.viewX[eye] = {view[0], view[4], view[8], 0.0F};
+        stereo.viewY[eye] = {view[1], view[5], view[9], 0.0F};
+        stereo.viewZ[eye] = {view[2], view[6], view[10], 0.0F};
+
+        const math::Mat4 turn = eyes[eye].viewMatrix * world;
+        for (const ContactLight& light : lights) {
+            stereo.lights[eye * 3 + static_cast<std::size_t>(light.channel - 1)] = placeLight(light, turn);
+        }
+    }
+
+    return stereo;
 }
 
 ContactShadows3D::ContactShadows3D(graphics::Device& device) : ContactShadows3D(device, Options{}) {}
@@ -148,17 +218,20 @@ std::vector<std::string> ContactShadows3D::getTileChanges(int reach) const {
     return {std::format("Contact shadows march at most {} pixels from each pixel, so a ray whose length covers more pixels ends there.", reach)};
 }
 
-// The rays march at the size of the view into the image of shares, which the denoiser gathers over the frames, and a pass writes the shares into the green, blue and alpha channels of the occlusion image, keeping its red channel. A view without lights that ask for contact shadows writes full light there, and the rays of a view whose denoiser keeps its result march nowhere.
+// The rays march at the size of the view into the image of shares, which the denoiser gathers over the frames, and a pass writes the shares into the green, blue and alpha channels of the occlusion image, keeping its red channel. A view without lights that ask for contact shadows writes full light there, and the rays of a view whose denoiser keeps its result march nowhere. A view of two eyes draws every pass as a pass of two views, each eye in its layer through its own numbers, turn and lights.
 bool ContactShadows3D::render(const Surfaces& surfaces) {
     State& current = *state;
     current.loadShader(surfaces.shaders);
-    const State::Shares& image = current.prepareShares(surfaces.view, surfaces.width, surfaces.height);
+    const int views = static_cast<int>(surfaces.eyes.size());
+    const State::Shares& image = current.prepareShares(surfaces.view, surfaces.width, surfaces.height, views);
     const bool gathers = current.gathers() && surfaces.motion.isValid();
-    const std::array<float, 16>& view = surfaces.viewMatrix.values;
+    const ViewEffect3D::Eye& first = surfaces.eyes.front();
+    const std::array<float, 16>& view = first.viewMatrix.values;
     const std::size_t count = std::min<std::size_t>(surfaces.contactLights.size(), 3);
+    const std::span<const ContactLight> lights = surfaces.contactLights.first(count);
     const std::array<float, 3> tilePlace = TilePlace3D::locate(surfaces.tile, 1);
     State::Block block{
-        .reconstruction = surfaces.reconstruction,
+        .reconstruction = first.reconstruction,
         .viewX = {view[0], view[4], view[8], 0.0F},
         .viewY = {view[1], view[5], view[9], 0.0F},
         .viewZ = {view[2], view[6], view[10], 0.0F},
@@ -166,11 +239,13 @@ bool ContactShadows3D::render(const Surfaces& surfaces) {
         .noise = {gathers ? static_cast<float>(surfaces.frame % ViewEffect3D::kNoiseFrames) : 0.0F, tilePlace[0], tilePlace[1], tilePlace[2]},
     };
 
-    for (std::size_t index = 0; index < count; ++index) {
-        const ContactLight& light = surfaces.contactLights[index];
+    for (const ContactLight& light : lights) {
         const math::Vec3 place = light.positional ? light.position : light.direction;
         block.lights[static_cast<std::size_t>(light.channel - 1)] = {place.x, place.y, place.z, light.positional ? 1.0F : 0.0F};
     }
+
+    const State::StereoBlock stereo = views > 1 ? State::makeStereoBlock(block, surfaces.eyes, lights) : State::StereoBlock{};
+    const std::span<const std::byte> settings = views > 1 ? std::as_bytes(std::span(&stereo, 1)) : std::as_bytes(std::span(&block, 1));
 
     const gpu::Device::PixelFormat format = current.gathers() ? kLightFormat : kOcclusionFormat;
     const gpu::Device::Sampler nearest = current.device.getSampler({.filter = graphics::Texture::Filter::Nearest});
@@ -184,9 +259,9 @@ bool ContactShadows3D::render(const Surfaces& surfaces) {
     }
 
     const gpu::Device::ColorAttachment marched{.image = image.image.get(), .load = gpu::Device::Load::DontCare};
-    const gpu::Device::Pipeline marching = ScreenPass3D::getPipeline(current.device, *current.shader, 0, State::kPrograms[0], format, gpu::Device::ColorMask::All);
+    const gpu::Device::Pipeline marching = current.getPipeline(0, format, gpu::Device::ColorMask::All, views);
     if (!gathers || !current.denoiser->keeps(surfaces)) {
-        ScreenPass3D::draw(current.device, surfaces.composer, marched, surfaces.width, surfaces.height, marching, march, std::as_bytes(std::span(&block, 1)), "haylen-contact3d-pass");
+        ScreenPass3D::draw(current.device, surfaces.composer, marched, surfaces.width, surfaces.height, marching, march, settings, "haylen-contact3d-pass", views);
     }
 
     gpu::Device::Image result = image.image.get();
@@ -199,8 +274,8 @@ bool ContactShadows3D::render(const Surfaces& surfaces) {
     apply.samplers[State::kSharesSlot] = nearest;
     const gpu::Device::ColorAttachment occlusion{.image = surfaces.occlusion, .load = gpu::Device::Load::Keep};
     const ViewEffect3D::Outputs outputs = getOutputs(surfaces.tier, current.device.getGpu().getCapabilities());
-    const gpu::Device::Pipeline applying = ScreenPass3D::getPipeline(current.device, *current.shader, 1, State::kPrograms[1], kOcclusionFormat, outputs.occlusion);
-    ScreenPass3D::draw(current.device, surfaces.composer, occlusion, surfaces.width, surfaces.height, applying, apply, std::as_bytes(std::span(&block, 1)), "haylen-contact3d-apply-pass");
+    const gpu::Device::Pipeline applying = current.getPipeline(1, kOcclusionFormat, outputs.occlusion, views);
+    ScreenPass3D::draw(current.device, surfaces.composer, occlusion, surfaces.width, surfaces.height, applying, apply, settings, "haylen-contact3d-apply-pass", views);
     return gathers && current.denoiser->isSettling(surfaces);
 }
 

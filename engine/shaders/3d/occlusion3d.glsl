@@ -1,12 +1,23 @@
-// The ambient occlusion of 3D views, which reads the thin G-buffer of a view. The program `occlusion3d` measures at half the size of the view how much of the hemisphere above each surface the surfaces around it hide by points spread through the hemisphere, `occlusion3d_horizons`, compiled with `HAYLEN_HORIZONS`, measures it by the horizons that the surfaces around it raise along slices of the hemisphere, which gives the share of the cosine-weighted sky that each surface sees, and `occlusion3d_blur`, compiled with `HAYLEN_BLUR`, blurs that image at the size of the view across the surfaces of one depth only into the red channel of the occlusion image, so the occlusion of one surface never bleeds onto another. Every lookup stays inside its image.
+// The ambient occlusion of 3D views, which reads the thin G-buffer of a view. The program `occlusion3d` measures at half the size of the view how much of the hemisphere above each surface the surfaces around it hide by points spread through the hemisphere, `occlusion3d_horizons`, compiled with `HAYLEN_HORIZONS`, measures it by the horizons that the surfaces around it raise along slices of the hemisphere, which gives the share of the cosine-weighted sky that each surface sees, and `occlusion3d_blur`, compiled with `HAYLEN_BLUR`, blurs that image at the size of the view across the surfaces of one depth only into the red channel of the occlusion image, so the occlusion of one surface never bleeds onto another. Every program also compiles with `stereo` for a view of two eyes, which draws both eyes at once into the layers of its images, each eye through its own numbers and turn. Every lookup stays inside its image.
 @feature horizons HAYLEN_HORIZONS
 @feature blur HAYLEN_BLUR
-@include haylen/screen.glsl
+@include haylen/stereo3d.glsl
 @include haylen/view3d.glsl
 
 @fs occlusion3d_fs
-// The numbers of the view that place its pixels in the space of its camera, the rows of the turn of the world into the space of the camera, and the settings: the radius in meters, the intensity, the bias as a share of the radius and the depth that the depth image holds where no surface drew, then the size of the image of half the size in pixels with the most pixels of the view that the radius of the horizons covers and the most that a point of the hemisphere lands away from its pixel, 0 for no bound, and the frame whose turn of the slices the horizons take, which changes every frame while a denoiser gathers their samples, with the offset of the pixels of the image of half the size from their place in the whole image that the view draws a part of.
+@include_block haylen_stereo3d
+
+// The numbers of the view that place its pixels in the space of its camera, the rows of the turn of the world into the space of the camera, and the settings: the radius in meters, the intensity, the bias as a share of the radius and the depth that the depth image holds where no surface drew, then the size of the image of half the size in pixels with the most pixels of the view that the radius of the horizons covers and the most that a point of the hemisphere lands away from its pixel, 0 for no bound, and the frame whose turn of the slices the horizons take, which changes every frame while a denoiser gathers their samples, with the offset of the pixels of the image of half the size from their place in the whole image that the view draws a part of. A view of two eyes holds the numbers and the rows of the turn of each eye in arrays of two, which the names of one view read for the eye of the pixel.
 layout(binding=0) uniform occlusion3d_params {
+#ifdef HAYLEN_STEREO
+    vec4 eye_size[2];
+    vec4 eye_projection[2];
+    vec4 eye_offsets[2];
+    vec4 eye_depth[2];
+    vec4 eye_x[2];
+    vec4 eye_y[2];
+    vec4 eye_z[2];
+#else
     vec4 view_size;
     vec4 view_projection;
     vec4 view_offsets;
@@ -14,22 +25,33 @@ layout(binding=0) uniform occlusion3d_params {
     vec4 view_x;
     vec4 view_y;
     vec4 view_z;
+#endif
     vec4 settings;
     vec4 half_size;
     vec4 noise;
 };
 
+#ifdef HAYLEN_STEREO
+#define view_size eye_size[haylen_eye]
+#define view_projection eye_projection[haylen_eye]
+#define view_offsets eye_offsets[haylen_eye]
+#define view_depth eye_depth[haylen_eye]
+#define view_x eye_x[haylen_eye]
+#define view_y eye_y[haylen_eye]
+#define view_z eye_z[haylen_eye]
+#endif
+
 @sample_type depth_image depth
 @sampler_type depth_sampler nonfiltering
-layout(binding=0) uniform texture2D depth_image;
+layout(binding=0) uniform haylen_layer_texture depth_image;
 layout(binding=0) uniform sampler depth_sampler;
 #ifdef HAYLEN_BLUR
 @sampler_type half_sampler nonfiltering
-layout(binding=2) uniform texture2D half_occlusion;
+layout(binding=2) uniform haylen_layer_texture half_occlusion;
 layout(binding=2) uniform sampler half_sampler;
 #else
 @sampler_type normals_sampler nonfiltering
-layout(binding=1) uniform texture2D normals_image;
+layout(binding=1) uniform haylen_layer_texture normals_image;
 layout(binding=1) uniform sampler normals_sampler;
 #endif
 
@@ -45,7 +67,7 @@ const float kGoldenAngle = 2.39996323;
 
 float read_depth(ivec2 texel) {
     ivec2 last = ivec2(view_size.xy) - 1;
-    return texelFetch(sampler2D(depth_image, depth_sampler), clamp(texel, ivec2(0), last), 0).r;
+    return texelFetch(haylen_layer_sampler(depth_image, depth_sampler), haylen_layer_texel(clamp(texel, ivec2(0), last)), 0).r;
 }
 
 // The texel of the depth image that a texel of half the size measures: the first of the four it covers.
@@ -79,7 +101,7 @@ void main() {
                 float near = exp(-0.5 * dot(offset, offset));
                 float same = exp(-abs(tap_distance - distance) / (0.05 * distance));
                 float weight = near * same + 1e-5;
-                sum += texelFetch(sampler2D(half_occlusion, half_sampler), tap, 0).r * weight;
+                sum += texelFetch(haylen_layer_sampler(half_occlusion, half_sampler), haylen_layer_texel(tap), 0).r * weight;
                 weights += weight;
             }
         }
@@ -100,7 +122,7 @@ float pixel_noise(vec2 pixel, float frame) {
 
 // The normal of the surface that a pixel of the view shows, in the space of the camera.
 vec3 read_normal(ivec2 texel) {
-    vec3 world_normal = haylen_unfold_normal(texelFetch(sampler2D(normals_image, normals_sampler), texel, 0).rg);
+    vec3 world_normal = haylen_unfold_normal(texelFetch(haylen_layer_sampler(normals_image, normals_sampler), haylen_layer_texel(texel), 0).rg);
     return normalize(vec3(dot(view_x.xyz, world_normal), dot(view_y.xyz, world_normal), dot(view_z.xyz, world_normal)));
 }
 
@@ -204,7 +226,7 @@ void main() {
 
     vec2 pixel = vec2(texel) + 0.5;
     vec3 p = haylen_view_position(pixel, depth, view_size, view_projection, view_offsets, view_depth);
-    vec3 world_normal = haylen_unfold_normal(texelFetch(sampler2D(normals_image, normals_sampler), texel, 0).rg);
+    vec3 world_normal = haylen_unfold_normal(texelFetch(haylen_layer_sampler(normals_image, normals_sampler), haylen_layer_texel(texel), 0).rg);
     vec3 n = normalize(vec3(dot(view_x.xyz, world_normal), dot(view_y.xyz, world_normal), dot(view_z.xyz, world_normal)));
     if (dot(n, p) > 0.0) {
         n = -n;
@@ -243,5 +265,5 @@ void main() {
 #endif
 @end
 
-@program occlusion3d screen_vs occlusion3d_fs
-@variants occlusion3d [horizons|blur]
+@program occlusion3d stereo3d_vs occlusion3d_fs
+@variants occlusion3d [horizons|blur] [stereo]

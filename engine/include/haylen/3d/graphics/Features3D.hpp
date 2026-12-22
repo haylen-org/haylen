@@ -23,8 +23,8 @@ class Features3D final {
         std::array<std::string_view, 2> keptBy{};
     };
 
-    static constexpr std::array<ShaderFeature, 23> kShaderFeatures{{
-        {"additive", {"transparentViews"}}, {"caster", {"shadows"}}, {"caustics", {"transmission"}}, {"color", {"vertexColors"}}, {"extensions", {"materialExtensions"}}, {"gbuffer", {"screenEffects", "transmission"}}, {"logdepth", {"logarithmicDepth"}}, {"maps", {"materialTextures"}}, {"mask", {"alphaMask"}}, {"moments", {"softShadows"}}, {"morph", {"morphTargets"}}, {"motion", {"screenEffects"}}, {"occlusion", {"screenEffects"}}, {"outline", {"outlines"}}, {"pcss", {"softShadows"}}, {"projected", {"materialExtensions"}}, {"reveal", {"weightedTransparency"}}, {"shadows", {"shadows"}}, {"skin", {"skinning"}}, {"stereo", {"stereoViews"}}, {"tangent", {"materialTextures", "materialExtensions"}}, {"transmission", {"transmission"}}, {"transmittance", {"shadows"}},
+    static constexpr std::array<ShaderFeature, 24> kShaderFeatures{{
+        {"additive", {"transparentViews"}}, {"caster", {"shadows"}}, {"caustics", {"transmission"}}, {"color", {"vertexColors"}}, {"extensions", {"materialExtensions"}}, {"gbuffer", {"screenEffects", "transmission"}}, {"layer", {"stereoViews"}}, {"logdepth", {"logarithmicDepth"}}, {"maps", {"materialTextures"}}, {"mask", {"alphaMask"}}, {"moments", {"softShadows"}}, {"morph", {"morphTargets"}}, {"motion", {"screenEffects"}}, {"occlusion", {"screenEffects"}}, {"outline", {"outlines"}}, {"pcss", {"softShadows"}}, {"projected", {"materialExtensions"}}, {"reveal", {"weightedTransparency"}}, {"shadows", {"shadows"}}, {"skin", {"skinning"}}, {"stereo", {"stereoViews"}}, {"tangent", {"materialTextures", "materialExtensions"}}, {"transmission", {"transmission"}}, {"transmittance", {"shadows"}},
     }};
 
     // A shader package of 3D, which the folder `haylen-shaders` of a package holds, with the features of an app that the whole package needs, none for a package that every app that draws in 3D carries, such as the trail, whose every variant reads the tangents and the colors of its strip.

@@ -1,21 +1,22 @@
-// The subpixel morphological antialiasing of 3D views, which turns the stairs that the edges of one frame show back into the lines they came from, in three passes. The program `smaa3d_edges` marks the edges between each pixel and the pixels before it in its row and in its column, where the brightness changes past a threshold and the change is not much weaker than the strongest change around it, so a strong edge does not mark the weak stairs beside it. The program `smaa3d_weights` follows each edge both ways until it ends, finds at each end whether an edge crosses it toward one side or the other, which tells a stair from a step, and measures how much of the pixel and of its neighbor across the edge the line through the stair covers, keeping the sharp corners of shapes by a share. The program `smaa3d_blend` mixes each pixel with its neighbors across the edges by those shares. Every lookup stays inside its image, and every pass reads whole pixels.
-@include haylen/screen.glsl
+// The subpixel morphological antialiasing of 3D views, which turns the stairs that the edges of one frame show back into the lines they came from, in three passes. The program `smaa3d_edges` marks the edges between each pixel and the pixels before it in its row and in its column, where the brightness changes past a threshold and the change is not much weaker than the strongest change around it, so a strong edge does not mark the weak stairs beside it. The program `smaa3d_weights` follows each edge both ways until it ends, finds at each end whether an edge crosses it toward one side or the other, which tells a stair from a step, and measures how much of the pixel and of its neighbor across the edge the line through the stair covers, keeping the sharp corners of shapes by a share. The program `smaa3d_blend` mixes each pixel with its neighbors across the edges by those shares. Every lookup stays inside its image, and every pass reads whole pixels. Each program also compiles with `stereo`, which draws both eyes of a view of two eyes at once, each in its own layer of the images.
+@include haylen/stereo3d.glsl
 
 @fs smaa3d_edges_fs
+@include_block haylen_stereo3d
 // The settings: the change of brightness under which no edge shows, how many times a change around a pixel may be stronger than its own before its edge goes, and 1 for a view whose light is already compressed, as in a view of 8 bits.
 layout(binding=0) uniform smaa3d_edges_params {
     vec4 settings;
 };
 @sampler_type light_sampler nonfiltering
-layout(binding=0) uniform texture2D light_image;
+layout(binding=0) uniform haylen_layer_texture light_image;
 layout(binding=0) uniform sampler light_sampler;
 
 out vec4 frag_color;
 
 // The brightness of the light of a pixel, compressed as x / (1 + x) under a curve close to that of sRGB, as the eye sees it, so bright light does not hide the edges of dim light.
 float brightness(ivec2 pixel) {
-    ivec2 last = textureSize(sampler2D(light_image, light_sampler), 0) - 1;
-    vec3 light = texelFetch(sampler2D(light_image, light_sampler), clamp(pixel, ivec2(0), last), 0).rgb;
+    ivec2 last = textureSize(haylen_layer_sampler(light_image, light_sampler), 0).xy - 1;
+    vec3 light = texelFetch(haylen_layer_sampler(light_image, light_sampler), haylen_layer_texel(clamp(pixel, ivec2(0), last)), 0).rgb;
     float luma = dot(light, vec3(0.299, 0.587, 0.114));
     if (settings.z < 0.5) {
         luma = luma / (1.0 + luma);
@@ -41,21 +42,22 @@ void main() {
 @end
 
 @fs smaa3d_weights_fs
+@include_block haylen_stereo3d
 // The settings: the most pixels that the search follows an edge each way, the share of the blend that a sharp corner of a shape keeps, and the most pixels that the search follows a run of stairs one pixel long each way, 0 for none.
 layout(binding=0) uniform smaa3d_weights_params {
     vec4 settings;
 };
 @sampler_type edges_sampler nonfiltering
-layout(binding=0) uniform texture2D edges_image;
+layout(binding=0) uniform haylen_layer_texture edges_image;
 layout(binding=0) uniform sampler edges_sampler;
 
 out vec4 frag_color;
 
 // The edges of a pixel, between it and the pixel before it in its row in red and in its column in green, and none outside the image.
 vec2 edges_at(ivec2 pixel) {
-    ivec2 size = textureSize(sampler2D(edges_image, edges_sampler), 0);
+    ivec2 size = textureSize(haylen_layer_sampler(edges_image, edges_sampler), 0).xy;
     bool inside = all(greaterThanEqual(pixel, ivec2(0))) && all(lessThan(pixel, size));
-    vec2 edges = texelFetch(sampler2D(edges_image, edges_sampler), clamp(pixel, ivec2(0), size - 1), 0).rg;
+    vec2 edges = texelFetch(haylen_layer_sampler(edges_image, edges_sampler), haylen_layer_texel(clamp(pixel, ivec2(0), size - 1)), 0).rg;
     return inside ? edges : vec2(0.0);
 }
 
@@ -249,29 +251,30 @@ void main() {
 @end
 
 @fs smaa3d_blend_fs
+@include_block haylen_stereo3d
 @sampler_type light_sampler nonfiltering
-layout(binding=0) uniform texture2D light_image;
+layout(binding=0) uniform haylen_layer_texture light_image;
 layout(binding=0) uniform sampler light_sampler;
 @sampler_type weights_sampler nonfiltering
-layout(binding=1) uniform texture2D weights_image;
+layout(binding=1) uniform haylen_layer_texture weights_image;
 layout(binding=1) uniform sampler weights_sampler;
 
 out vec4 frag_color;
 
 vec4 light_at(ivec2 pixel) {
-    ivec2 last = textureSize(sampler2D(light_image, light_sampler), 0) - 1;
-    return texelFetch(sampler2D(light_image, light_sampler), clamp(pixel, ivec2(0), last), 0);
+    ivec2 last = textureSize(haylen_layer_sampler(light_image, light_sampler), 0).xy - 1;
+    return texelFetch(haylen_layer_sampler(light_image, light_sampler), haylen_layer_texel(clamp(pixel, ivec2(0), last)), 0);
 }
 
 vec4 weights_at(ivec2 pixel) {
-    ivec2 last = textureSize(sampler2D(weights_image, weights_sampler), 0) - 1;
-    return texelFetch(sampler2D(weights_image, weights_sampler), clamp(pixel, ivec2(0), last), 0);
+    ivec2 last = textureSize(haylen_layer_sampler(weights_image, weights_sampler), 0).xy - 1;
+    return texelFetch(haylen_layer_sampler(weights_image, weights_sampler), haylen_layer_texel(clamp(pixel, ivec2(0), last)), 0);
 }
 
 void main() {
     // The shares of the pixel toward the pixels before and after it in its column and in its row, from its own weights and from those of the pixels after it. A pixel past the last row or column reads the weights of the last, whose edges toward the pixel before give it nothing.
     ivec2 pixel = ivec2(gl_FragCoord.xy);
-    ivec2 last = textureSize(sampler2D(weights_image, weights_sampler), 0) - 1;
+    ivec2 last = textureSize(haylen_layer_sampler(weights_image, weights_sampler), 0).xy - 1;
     vec4 own = weights_at(pixel);
     float down = pixel.y < last.y ? weights_at(pixel + ivec2(0, 1)).g : 0.0;
     float right = pixel.x < last.x ? weights_at(pixel + ivec2(1, 0)).a : 0.0;
@@ -288,6 +291,9 @@ void main() {
 }
 @end
 
-@program smaa3d_edges screen_vs smaa3d_edges_fs
-@program smaa3d_weights screen_vs smaa3d_weights_fs
-@program smaa3d_blend screen_vs smaa3d_blend_fs
+@program smaa3d_edges stereo3d_vs smaa3d_edges_fs
+@program smaa3d_weights stereo3d_vs smaa3d_weights_fs
+@program smaa3d_blend stereo3d_vs smaa3d_blend_fs
+@variants smaa3d_edges [stereo]
+@variants smaa3d_weights [stereo]
+@variants smaa3d_blend [stereo]
