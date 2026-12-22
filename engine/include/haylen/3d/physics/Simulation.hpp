@@ -77,17 +77,21 @@ class Simulation {
         math::Vec3 torque{};
     };
 
-    // A degree that a joint holds one of its bodies at, in the world where the bodies stand, as the solve of an articulation that the body carries takes it. A row of a point moves `point` of the body along `direction` against `otherPoint` of the other body, or of the world, and a row of a turn turns the body around `direction` against the other body. The depth is how far the body stands short of where the row holds it along the direction, the velocity is the one that the row drives the body at against the other body, and the force of the row stays between its bounds in newtons or newton meters: a lock pushes both ways without a bound, a limit only pushes along its direction, and a motor or friction pushes with at most its force.
+    // A degree that a joint holds one of its bodies at, in the world where the bodies stand, as the solve of an articulation that the body carries takes it. A row moves `point` of the body along `direction`, or turns the body around it, against the other body, or the world, which moves `otherPoint` along `otherDirection` or turns around it as `otherTurn` says, so a gear turns both bodies around their own axes and a pulley pulls each along its rope. The directions carry the scale of each side, such as the ratio of a gear. The depth is how far the measure of the row, the motion of the body along its direction less that of the other body along its own, stands short of where the row holds it, the velocity is the one that the row drives that measure at, and the force of the row stays between its bounds in newtons or newton meters: a lock pushes both ways without a bound, a limit only pushes along its direction, and a motor or friction pushes with at most its force. A row with a spring closes its depth through the spring instead of at once, as a limit that a spring softens and a motor of position do.
     struct JointRow {
+        JointId joint = 0;
         std::optional<BodyId> other{};
         bool turn = false;
+        bool otherTurn = false;
         math::Vec3 point{};
         math::Vec3 otherPoint{};
         math::Vec3 direction{};
+        math::Vec3 otherDirection{};
         float depth = 0.0F;
         float velocity = 0.0F;
         float lower = 0.0F;
         float upper = 0.0F;
+        std::optional<Joint::Spring> spring{};
     };
 
     // Who a body belongs to.
@@ -234,8 +238,11 @@ class Simulation {
     virtual void addIgnoredPair(BodyId first, BodyId second) = 0;
     virtual void removeIgnoredPair(BodyId first, BodyId second) = 0;
 
-    // Fills `rows` with the degrees that the enabled joints of the body hold it at, in the order of the slots of the joints, so the solve of an articulation that the body carries holds them with the mass of the whole tree: the locks of every joint but a path, a gear, a rack and pinion and a pulley, the rigid limits of a hinge, a slider, a distance joint and the moves of a six degrees of freedom joint, and the motors of velocity and the friction of a hinge and a slider. The world keeps solving every joint as well, which then finds these degrees held already.
+    // Fills `rows` with the degrees that the enabled joints of the body hold it at, in the order of the slots of the joints, so the solve of an articulation that the body carries holds them with the mass of the whole tree: every lock, limit, spring, motor and friction of every type of joint, as the world solves them.
     virtual void readJointRows(BodyId body, std::vector<JointRow>& rows) const = 0;
+
+    // Tells the world that the solve of an articulation held the joint in this step with the force and the torque of `load`, in newtons and newton meters, so the next step of the world leaves the joint out instead of solving it a second time, and the load of the joint until the step after is that one. The loads of the articulations that hold the same joint add up.
+    virtual void markJointSolved(JointId id, const Forces& load) = 0;
 
     [[nodiscard]] virtual Body::Events getBodyEvents(BodyId id) const = 0;
     virtual void setBodyEvents(BodyId id, const Body::Events& value) = 0;

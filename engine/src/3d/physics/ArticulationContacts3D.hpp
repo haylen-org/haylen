@@ -18,7 +18,7 @@ namespace haylen::physics3d {
 
 class World;
 
-// The contacts of the links of an articulation, and of the dynamic body that carries it, with the bodies of its world, and the joints that hold that body. Each step finds them once where the links stand, at up to four points of the faces of a link and of each part of a body that touch or lie within the speculative distance of the world, as the contacts of bodies hold them, so a flat link rests on a flat body without rocking, and each substep turns them into a row along the normal and two rows of friction from where the links stand then, so a link that leaves a body within the step stops pushing it. A static body holds still, a kinematic body moves at its own velocity, and a dynamic body moves back in the solve and takes the impulses of every substep once the step ends. The degrees that the joints of the body that carries the tree hold it at join the solve the same way, so a heavy tree on a body that a joint holds weighs on the joint at once. It allocates nothing once its storage grew.
+// The contacts of the links of an articulation, and of the dynamic body that carries it, with the bodies of its world, and the joints that hold that body. Each step finds them once where the links stand, at up to four points of the faces of a link and of each part of a body that touch or lie within the speculative distance of the world, as the contacts of bodies hold them, so a flat link rests on a flat body without rocking, and each substep turns them into a row along the normal and two rows of friction from where the links stand then, so a link that leaves a body within the step stops pushing it. A static body holds still, a kinematic body moves at its own velocity, and a dynamic body moves back in the solve with its gravity and its contacts with the static and kinematic bodies that hold it up, so a link that rests on it does not sink, and takes the impulses of every substep once the step ends. The degrees that the joints of the body that carries the tree hold it at join the solve the same way, with their springs and motors, so a heavy tree on a body that a joint holds weighs on the joint at once, and the world leaves those joints out of its own step. It allocates nothing once its storage grew.
 class ArticulationContacts3D final {
   public:
     // Forgets the contacts of the last step and the bodies of the solver, before the step collects its own.
@@ -30,14 +30,17 @@ class ArticulationContacts3D final {
     // Takes the degrees that the joints of the dynamic body that carries the tree, which follows the joint 0 of the dynamics, hold it at, as the world reads them where the bodies stand. The link at each index of `links` follows the joint after it, so a joint between the body and a link holds the two inside the tree.
     void collectJoints(World& world, const ArticulationDynamics3D& dynamics, const Body& body, std::span<const Body> links, ArticulationSolver3D& solver);
 
-    // Adds the rows of every contact and joint to the solver. A contact deeper than the slop pushes the link out by a share of the rest of its depth in each substep, and one less deep, or one that does not touch yet, lets the link close in to the slop within the substep. A lock of a joint closes a share of its depth either way in each substep, and a limit as a contact does without a slop.
+    // Finds where the static and kinematic bodies that their filters meet hold up the dynamic bodies that the contacts and joints brought into the solve, besides the ignored ones, as `collect` finds the contacts of a link. The world solves the contacts of those bodies with other dynamic bodies.
+    void collectSupports(World& world, std::span<const Body> ignored);
+
+    // Adds the gravity of a substep of `seconds` to the dynamic bodies of the solve, and the rows of every support, contact and joint to the solver. A contact deeper than the slop pushes the link out by a share of the rest of its depth in each substep, and one less deep, or one that does not touch yet, lets the link close in to the slop within the substep. A lock of a joint closes a share of its depth either way in each substep, a limit as a contact does without a slop, and a row with a spring through its spring.
     void addRows(ArticulationSolver3D& solver, const ArticulationDynamics3D& dynamics, float slop, float seconds);
 
-    // Keeps the impulses that the solve of a substep of `seconds` gave the rows of the contacts and joints, and how far the bodies on the other side of the joints moved in it.
+    // Keeps the impulses that the solve of a substep of `seconds` gave the rows of the contacts and joints, and how far the bodies on the other side of the joints and on their supports moved in it.
     void gather(const ArticulationSolver3D& solver, float seconds);
 
-    // Pushes the dynamic bodies back by the impulses of every substep of the step, at the points of their contacts and joints.
-    void push();
+    // Pushes the dynamic bodies back by the impulses of every substep of a step of `deltaSeconds`, at the points of their contacts and joints, and tells the world the load that each joint held the body that carries the tree with, so its step leaves the joint out.
+    void push(World& world, float deltaSeconds);
 
   private:
     // The share of the depth past the slop that each substep closes, which pushes a link out without a kick.
@@ -61,6 +64,21 @@ class ArticulationContacts3D final {
         math::Vec3 impulse{};
     };
 
+    // A dynamic body of the solve on a static or kinematic body that holds it up: the body in the solver with its center of mass, the point on its surface, the normal that pushes it out with two tangents, the depth, the friction of the pair and the velocity of a kinematic body at the point, all where the step began, the first row of the last substep and how far the body moved out along the normal in the substeps so far.
+    struct Support {
+        std::size_t state = 0;
+        math::Vec3 center{};
+        math::Vec3 point{};
+        math::Vec3 normal{};
+        math::Vec3 tangent{};
+        math::Vec3 bitangent{};
+        float depth = 0.0F;
+        double friction = 0.0;
+        math::Vec3 velocity{};
+        std::size_t row = 0;
+        double moved = 0.0;
+    };
+
     // A degree that a joint holds the body that carries the tree at: the row as the world read it, the point of the body in the space of the joint 0 and its rotation where the step began, the link of the tree on the other side with its point in its own space and its rotation then, or the body outside the tree with the velocity and spin of a kinematic one and the dynamic one in the solver with its center of mass, the row of the last substep, the impulse that the other side took so far and how far a body outside the tree moved along the row in the substeps so far.
     struct Hold {
         Simulation::JointRow row{};
@@ -79,32 +97,45 @@ class ArticulationContacts3D final {
         double moved = 0.0;
     };
 
+    // The tangent across a normal, which crosses the normal with an axis of the world that stands well clear of it, so the same normal always gives the same tangent.
+    [[nodiscard]] static math::Vec3 tangentOf(math::Vec3 normal);
+
+    // The friction of a pair of bodies, by the rule of either that combines the most.
+    [[nodiscard]] static double frictionOf(const Body& body, const Body& other);
+
     // The velocity along a row of a hold of the body outside the tree on its other side, as the solve moves a dynamic one.
     [[nodiscard]] static double otherVelocity(const Hold& hold, const ArticulationSolver3D& solver);
 
     // The arm of the push of a row of a hold on the dynamic body on its other side.
     [[nodiscard]] static math::Vec3 armOf(const Hold& hold);
 
-    // How far a side of a hold moved along its direction since the step began, from its point at `start` or its rotation, by the joint of the dynamics that moves it.
-    [[nodiscard]] static double movedAlong(const Hold& hold, const ArticulationDynamics3D& dynamics, std::size_t joint, math::Vec3 local, const math::Quat& rotation, math::Vec3 start);
+    // How far a side of a hold, which moves its point along the direction or turns around it, moved since the step began, from its point at `start` or its rotation, by the joint of the dynamics that moves it.
+    [[nodiscard]] static double movedAlong(bool turn, math::Vec3 direction, const ArticulationDynamics3D& dynamics, std::size_t joint, math::Vec3 local, const math::Quat& rotation, math::Vec3 start);
 
-    // The push that a row of a hold gives the joint of the dynamics that moves a side of it, at the point where that side stands now.
-    [[nodiscard]] static ArticulationDynamics3D::Wrench pushOf(const Hold& hold, const ArticulationDynamics3D& dynamics, std::size_t joint, math::Vec3 local);
+    // The push that a side of a row of a hold gives the joint of the dynamics that moves it, at the point where that side stands now.
+    [[nodiscard]] static ArticulationDynamics3D::Wrench pushOf(bool turn, math::Vec3 direction, const ArticulationDynamics3D& dynamics, std::size_t joint, math::Vec3 local);
 
+    // The part of a row of a support on its body, which the row pushes along the direction.
+    [[nodiscard]] static ArticulationSolver3D::BodyPart partOf(const Support& support, math::Vec3 direction);
+
+    void addSupportRows(ArticulationSolver3D& solver, float slop, float seconds);
     void addHoldRows(ArticulationSolver3D& solver, const ArticulationDynamics3D& dynamics, float seconds);
 
     // Adds a row of the contact along the direction, at the point where the link stands now.
     std::size_t addRow(ArticulationSolver3D& solver, const ArticulationDynamics3D& dynamics, const Contact& contact, math::Vec3 point, math::Vec3 direction, const ArticulationSolver3D::Row& row) const;
 
-    // The body of the solver that moves for a dynamic body, added the first time a contact meets it.
-    [[nodiscard]] std::size_t stateOf(const Body& body, ArticulationSolver3D& solver);
+    // The body of the solver that moves for a dynamic body, added with its gravity the first time a contact or a joint meets it.
+    [[nodiscard]] std::size_t stateOf(const World& world, const Body& body, ArticulationSolver3D& solver);
 
     std::vector<Contact> contacts;
+    std::vector<Support> supports;
     std::vector<Hold> holds;
     std::vector<Simulation::JointRow> jointRows;
     std::vector<double> linkRow;
     std::vector<ShapeHit3D> hits;
     std::vector<Body> touched;
+    std::vector<math::Vec3> gravities;
+    std::vector<Body> skipped;
 };
 
 } // namespace haylen::physics3d

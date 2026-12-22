@@ -6,6 +6,8 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "3d/physics/jolt/Backend.hpp"
 #include "haylen/3d/physics/Articulation3D.hpp"
@@ -25,6 +27,7 @@ class Articulation3DTest : public ::testing::Test {
     static constexpr math::Vec3 kHook{0.0F, 5.5F, 0.0F};
     static constexpr float kLinkLength = 0.3F;
     static constexpr float kLoadRadius = 0.25F;
+    static constexpr float kSpringFrequency = 2.0F;
 
     [[nodiscard]] std::shared_ptr<const CollisionShape3D> box(math::Vec3 size) const {
         return backend.createShape({.geometry = CollisionShape3D::Box{.size = size}});
@@ -133,6 +136,36 @@ class Articulation3DTest : public ::testing::Test {
         }
 
         return drop;
+    }
+
+    // Hangs a box of 1 kilogram that carries an arm of 49 kilograms from the world on a distance joint of one length, whose spring has the frequency of the fixture and the damping, and returns the height of the box after each of the steps.
+    [[nodiscard]] std::vector<float> bounceOnSpring(float damping, int steps) {
+        World world({}, backend);
+        Body carrier = world.addBody({.shape = box({1.0F, 1.0F, 1.0F}), .position = {0.0F, 3.0F, 0.0F}, .mass = 1.0F, .linearDamping = 0.0F, .angularDamping = 0.0F});
+        const Joint::Spring spring{.mode = Joint::SpringMode::Frequency, .frequency = kSpringFrequency, .damping = damping};
+        world.addJoint(Joint::Type::Distance, carrier, std::nullopt, {.point = {0.0F, 3.5F, 0.0F}, .secondPoint = math::Vec3{0.0F, 5.0F, 0.0F}, .lower = 1.5F, .upper = 1.5F, .limitSpring = spring});
+        const Articulation3D arm(world, {.links = {{.joint = Articulation3D::JointType::Fixed, .shape = box({0.5F, 0.5F, 0.5F}), .position = {0.0F, 2.25F, 0.0F}, .mass = 49.0F, .point = {0.0F, 2.5F, 0.0F}}}, .parent = carrier});
+        std::vector<float> heights;
+        for (int step = 0; step < steps; ++step) {
+            world.step(kStep);
+            heights.push_back(carrier.getPosition().y);
+        }
+
+        return heights;
+    }
+
+    // Hangs a crane of 10 kilograms that carries an arm of 30 kilograms from a pulley against a counterweight of the mass, and returns how far the crane and the counterweight rose in a second.
+    [[nodiscard]] std::pair<float, float> liftOnPulley(float counterweight) {
+        World world({}, backend);
+        Body crane = world.addBody({.shape = box({1.0F, 1.0F, 1.0F}), .position = {-1.0F, 3.0F, 0.0F}, .mass = 10.0F, .linearDamping = 0.0F, .angularDamping = 0.0F});
+        Body weight = world.addBody({.shape = box({1.0F, 1.0F, 1.0F}), .position = {1.0F, 3.0F, 0.0F}, .mass = counterweight, .linearDamping = 0.0F, .angularDamping = 0.0F});
+        world.addJoint(Joint::Type::Pulley, crane, weight, {.point = {-1.0F, 3.5F, 0.0F}, .secondPoint = math::Vec3{1.0F, 3.5F, 0.0F}, .fixedPoint = {-1.0F, 6.0F, 0.0F}, .secondFixedPoint = {1.0F, 6.0F, 0.0F}});
+        const Articulation3D arm(world, {.links = {{.joint = Articulation3D::JointType::Fixed, .shape = box({0.5F, 0.5F, 0.5F}), .position = {-1.0F, 2.25F, 0.0F}, .mass = 30.0F, .point = {-1.0F, 2.5F, 0.0F}}}, .parent = crane});
+        for (int step = 0; step < 60; ++step) {
+            world.step(kStep);
+        }
+
+        return {crane.getPosition().y - 3.0F, weight.getPosition().y - 3.0F};
     }
 
     static void addGround(World& world, const std::shared_ptr<const CollisionShape3D>& shape) {
@@ -416,6 +449,36 @@ TEST_F(Articulation3DTest, HoldsItsBaseOnAStaticBodyThatTheAppPlaces) {
 TEST_F(Articulation3DTest, HoldsAHeavyArmLevelOnAPlankThatAJointHolds) {
     EXPECT_LT(sagUnderArm(Joint::Type::Fixed), 2.0e-3F);
     EXPECT_LT(sagUnderArm(Joint::Type::Hinge), 2.0e-3F);
+}
+
+TEST_F(Articulation3DTest, HoldsAHeavyArmOnASpringAtTheFrequencyItAsksFor) {
+    // The spring takes the mass of the whole tree, so the box and its arm bounce at the frequency of the spring and rest as far below the length of the joint as gravity stretches a spring of that frequency, while the mass of the box alone would let them sink fifty times as far and bounce seven times slower.
+    const std::vector<float> free = bounceOnSpring(0.0F, 150);
+    std::vector<std::size_t> lows;
+    for (std::size_t index = 1; index + 1 < free.size(); ++index) {
+        if (free[index] < free[index - 1] && free[index] <= free[index + 1]) {
+            lows.push_back(index);
+        }
+    }
+
+    ASSERT_GE(lows.size(), 3U);
+    const float period = static_cast<float>(lows.back() - lows.front()) * kStep / static_cast<float>(lows.size() - 1);
+    EXPECT_NEAR(period, 1.0F / kSpringFrequency, 0.04F);
+
+    const float omega = math::Math::kTau * kSpringFrequency;
+    const std::vector<float> damped = bounceOnSpring(1.0F, 180);
+    EXPECT_NEAR(3.0F - damped.back(), math::Math::kStandardGravity / (omega * omega), 0.01F);
+}
+
+TEST_F(Articulation3DTest, HangsACraneOnAPulleyAgainstACounterweightOfTheWholeTree) {
+    // The crane and its arm weigh 40 kilograms, so a counterweight of 40 holds them still, and one of 60 lifts them at a fifth of gravity as fast as it falls.
+    const auto [still, held] = liftOnPulley(40.0F);
+    EXPECT_LT(std::abs(still), 0.01F);
+    EXPECT_LT(std::abs(held), 0.01F);
+
+    const auto [rise, fall] = liftOnPulley(60.0F);
+    EXPECT_NEAR(rise, 0.1F * math::Math::kStandardGravity, 0.05F);
+    EXPECT_NEAR(rise, -fall, 0.01F);
 }
 
 TEST_F(Articulation3DTest, PlacesAndMovesAFreeRootThroughItsSetters) {

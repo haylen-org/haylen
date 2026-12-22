@@ -10,7 +10,7 @@
 
 namespace haylen::physics3d {
 
-// Solves one substep of an articulation in the space of its joints, with the degrees of a base that a body carries held at its motion: it factors the mass matrix of the tree with the terms that the joints take implicitly, finds the velocities that the forces give, and then the impulses of the rows of its contacts and limits by projected Gauss-Seidel, which keeps each impulse within its bounds, with the dynamic bodies that the contacts touch moving back in the same solve. It works in double precision in a fixed order, so it gives the same bits on every platform, and it allocates nothing once its storage grew.
+// Solves one substep of an articulation in the space of its joints, with the degrees of a base that a body carries held at its motion: it factors the mass matrix of the tree with the terms that the joints take implicitly, finds the velocities that the forces give, and then the impulses of the rows of its contacts, limits and springs by projected Gauss-Seidel, which keeps each impulse within its bounds, with the dynamic bodies that the contacts touch moving back in the same solve. It works in double precision in a fixed order, so it gives the same bits on every platform, and it allocates nothing once its storage grew.
 class ArticulationSolver3D final {
   public:
     // A dynamic body that rows push back: its velocities as the solve moves them, its inverse mass and its inverse inertia in the axes of the world.
@@ -28,7 +28,16 @@ class ArticulationSolver3D final {
         math::Vec3 arm{};
     };
 
-    // A row keeps the velocity along it at the target or above, with its impulse between the bounds. A row of friction takes its bounds from the impulse of its normal row times the friction instead.
+    // A spring that softens a row, which closes `depth` through the spring over the substep of `seconds` instead of at once: with a frequency in hertz and the ratio of its damping, which take the mass that the row moves, so the whole tree and the bodies of the row count, or, without a frequency, with a stiffness and a damping of its own.
+    struct Spring {
+        double frequency = 0.0;
+        double stiffness = 0.0;
+        double damping = 0.0;
+        double depth = 0.0;
+        double seconds = 0.0;
+    };
+
+    // A row keeps the velocity along it at the target or above, with its impulse between the bounds. A row of friction takes its bounds from the impulse of its normal row times the friction instead, and a row with a spring adds the pull of the spring to its target and gives way as the spring does.
     struct Row {
         double target = 0.0;
         double lower = 0.0;
@@ -36,6 +45,7 @@ class ArticulationSolver3D final {
         std::optional<std::size_t> normal{};
         double friction = 0.0;
         std::optional<BodyPart> body{};
+        std::optional<Spring> spring{};
     };
 
     // Starts a substep of a tree of the degrees of freedom, without rows.
@@ -62,9 +72,12 @@ class ArticulationSolver3D final {
     [[nodiscard]] const BodyState& getBody(std::size_t index) const noexcept {
         return bodies[index];
     }
+    [[nodiscard]] BodyState& changeBody(std::size_t index) noexcept {
+        return bodies[index];
+    }
 
     // Adds a row whose Jacobian starts at zero, and returns its index.
-    [[nodiscard]] std::size_t addRow(const Row& row);
+    std::size_t addRow(const Row& row);
     [[nodiscard]] std::span<double> getJacobian(std::size_t row) noexcept {
         return std::span<double>(jacobians).subspan(row * degrees, degrees);
     }
@@ -89,6 +102,8 @@ class ArticulationSolver3D final {
     std::vector<double> jacobians;
     std::vector<double> responses;
     std::vector<double> effectiveMasses;
+    std::vector<double> targets;
+    std::vector<double> softnesses;
     std::vector<double> impulses;
     std::vector<BodyState> bodies;
 };

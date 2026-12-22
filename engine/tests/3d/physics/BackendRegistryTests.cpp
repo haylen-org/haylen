@@ -301,6 +301,9 @@ class BackendRegistry3DTest : public ::testing::Test {
             void readJointRows(BodyId, std::vector<JointRow>&) const override {
                 throw std::logic_error(kNoBodies);
             }
+            void markJointSolved(JointId, const Forces&) override {
+                throw std::logic_error(kNoBodies);
+            }
             [[nodiscard]] Body::Events getBodyEvents(BodyId) const override {
                 throw std::logic_error(kNoBodies);
             }

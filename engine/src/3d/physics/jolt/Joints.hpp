@@ -4,6 +4,7 @@
 
 #include <Jolt/Physics/Constraints/MotorSettings.h>
 #include <Jolt/Physics/Constraints/PathConstraint.h>
+#include <Jolt/Physics/Constraints/SixDOFConstraint.h>
 #include <Jolt/Physics/Constraints/SpringSettings.h>
 #include <Jolt/Physics/Constraints/TwoBodyConstraint.h>
 #include <Jolt/Physics/PhysicsSystem.h>
@@ -70,8 +71,17 @@ class Joints final {
     // Fills `rows` with the degrees that the enabled joints of the body hold it at, in the order of their slots, as `Simulation::readJointRows` describes.
     void readRows(BodyId body, std::vector<Simulation::JointRow>& rows) const;
 
+    // Takes the load that the solve of an articulation held the joint with in this step, as `Simulation::markJointSolved` describes.
+    void markSolved(JointId id, const Simulation::Forces& load);
+
+    // Leaves the joints that the articulations solved out of the step that comes, and forgets the loads of those they no longer solve, before the step.
+    void beginStep();
+
+    // Gives the step after the joints that the articulations solved in the step that ended.
+    void endStep();
+
   private:
-    // A joint in its slot: the constraint, the bodies it holds, and the motors, springs, targets and axes as the app set them, which the constraint follows.
+    // A joint in its slot: the constraint, the bodies it holds, the motors, springs, targets and axes as the app set them, which the constraint follows, the hinges, or the hinge and the slider, that a gear or a rack and pinion follows, how a body on a path turns and the share of the path where it started, as Jolt measures it, and the load that the solve of articulations held the joint with, which the world leaves out of the step that comes while `solvedNext` holds.
     struct Record {
         JPH::Ref<JPH::TwoBodyConstraint> constraint;
         Joint::Type type = Joint::Type::Fixed;
@@ -86,6 +96,11 @@ class Joints final {
         math::Quat targetRotation = math::Quat::identity();
         math::Vec3 targetAngularVelocity{};
         float ratio = 1.0F;
+        std::array<JPH::Ref<JPH::TwoBodyConstraint>, 2> parts{};
+        Joint::PathRotation pathRotation = Joint::PathRotation::Free;
+        float pathStart = 0.0F;
+        std::optional<Simulation::Forces> solvedLoad{};
+        bool solvedNext = false;
     };
 
     static constexpr JointId kIndexBits = 24;
@@ -121,13 +136,33 @@ class Joints final {
     // A spring of a frequency or a stiffness of 0 leaves its limit rigid.
     [[nodiscard]] static bool isRigid(const Joint::Spring& spring) noexcept;
 
+    // The spring that softens a limit, or none for a rigid limit.
+    [[nodiscard]] static std::optional<Joint::Spring> softOf(const Joint::Spring& spring) noexcept;
+
     // Writes the rows of the joint, by its type.
     static void addRows(const Record& record, JointRows3D& reader);
     static void addHingeRows(const Record& record, JointRows3D& reader);
     static void addSliderRows(const Record& record, JointRows3D& reader);
     static void addSwingTwistRows(const Record& record, JointRows3D& reader);
     static void addSixDofRows(const Record& record, JointRows3D& reader);
+    static void addSixDofMotorRows(const Record& record, const JPH::SixDOFConstraint& six, JointRows3D& reader);
+    static void addPathRows(const Record& record, JointRows3D& reader);
+    static void addGearRows(const Record& record, JointRows3D& reader);
+    static void addRackRows(const Record& record, JointRows3D& reader);
+    static void addPulleyRows(const Record& record, JointRows3D& reader);
     [[nodiscard]] static float swingOf(const Joint::AxisSettings& settings) noexcept;
+
+    // Drives the row of the sides with the motor, at `velocity` or by `depth` through its spring, or, while it is off, holds it with the friction, as the world drives its motors.
+    static void addMotorRow(JointRows3D& reader, const JointRows3D::Part& first, const JointRows3D::Part& second, const Joint::Motor& motor, float velocity, float depth, float friction);
+
+    // How far the second frame turns around each axis of its own frame to reach the target rotation against the first, the short way round, keeping only the turns around the axes whose bits `axes` sets, as the world measures the turn that a motor of position closes.
+    [[nodiscard]] static std::array<float, 3> turnsTo(const math::Quat& relative, const math::Quat& target, unsigned axes);
+
+    // The rotation of the frame of a path at a point, in the space of the path.
+    [[nodiscard]] static math::Quat frameOf(JPH::Vec3 tangent, JPH::Vec3 normal, JPH::Vec3 binormal);
+
+    // The id of the joint in the slot.
+    [[nodiscard]] JointId idOf(std::size_t index) const noexcept;
 
     // Gives the constraint the state and targets of the motor in the slot.
     void applyMotor(Record& record, Joint::MotorSlot slot);

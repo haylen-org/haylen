@@ -9,17 +9,22 @@
 
 namespace haylen::physics3d::jolt {
 
-JointRows3D::JointRows3D(const JPH::TwoBodyConstraint& constraint, const JPH::Body& first, const JPH::Body& second, bool onSecond, std::optional<BodyId> otherBody, std::vector<JointRow>& target) : other(otherBody), rows(target), side(onSecond ? 1.0F : -1.0F) {
+JointRows3D::JointRows3D(JointId id, const JPH::TwoBodyConstraint& constraint, const JPH::Body& first, const JPH::Body& second, bool bodyOnSecond, std::optional<BodyId> otherBody, std::vector<JointRow>& target) : joint(id), other(otherBody), rows(target), onSecond(bodyOnSecond) {
     const JPH::Mat44 firstFrame = first.GetCenterOfMassTransform() * constraint.GetConstraintToBody1Matrix();
     const JPH::Mat44 secondFrame = second.GetCenterOfMassTransform() * constraint.GetConstraintToBody2Matrix();
     firstPoint = Converter::fromJolt(firstFrame.GetTranslation());
     secondPoint = Converter::fromJolt(secondFrame.GetTranslation());
+    secondCenter = Converter::fromJolt(second.GetCenterOfMassPosition());
     firstRotation = Converter::fromJolt(firstFrame.GetQuaternion());
     secondRotation = Converter::fromJolt(secondFrame.GetQuaternion());
 }
 
 math::Vec3 JointRows3D::getAxis(int index) const {
     return firstRotation.rotate(kAxes[static_cast<std::size_t>(index)]);
+}
+
+math::Vec3 JointRows3D::getSecondAxis(int index) const {
+    return secondRotation.rotate(kAxes[static_cast<std::size_t>(index)]);
 }
 
 float JointRows3D::getMove(math::Vec3 axis) const {
@@ -48,14 +53,17 @@ void JointRows3D::lockPoint() {
 
 void JointRows3D::lockMove(math::Vec3 axis) {
     const float infinite = std::numeric_limits<float>::infinity();
-    add(false, axis, -side * getMove(axis), 0.0F, -infinite, infinite);
+    addSame(false, axis, -getMove(axis), 0.0F, -infinite, infinite);
 }
 
-// The turn of the body against the other one is a vector along its axis as long as its angle, which the body turns back by.
-math::Vec3 JointRows3D::getTurn() const {
-    const math::Quat body = side > 0.0F ? secondRotation : firstRotation;
-    const math::Quat away = side > 0.0F ? firstRotation : secondRotation;
-    const math::Quat turn = body * away.getInverse();
+// The turn goes the short way round, so a frame that stands half a turn and a little away turns back by the little.
+math::Vec3 JointRows3D::getTurn(const math::Quat& relative) const {
+    const math::Quat held = firstRotation * relative;
+    math::Quat turn = secondRotation * held.getInverse();
+    if (turn.w < 0.0F) {
+        turn = {-turn.x, -turn.y, -turn.z, -turn.w};
+    }
+
     if (math::Vec3{turn.x, turn.y, turn.z}.isZero()) {
         return {};
     }
@@ -64,43 +72,60 @@ math::Vec3 JointRows3D::getTurn() const {
 }
 
 void JointRows3D::lockTurn() {
-    for (const math::Vec3 axis : kAxes) {
-        lockTurnAround(axis);
-    }
+    lockTurnAt(math::Quat::identity());
 }
 
 void JointRows3D::lockTurnAround(math::Vec3 axis) {
     const float infinite = std::numeric_limits<float>::infinity();
-    add(true, axis, -math::Vec3::dot(getTurn(), axis), 0.0F, -infinite, infinite);
+    addSame(true, axis, -math::Vec3::dot(getTurn(math::Quat::identity()), axis), 0.0F, -infinite, infinite);
 }
 
-// The axis of the hinge of the body turns onto that of the other body around their cross product, and the rows hold the two axes across the hinge of the other body.
-void JointRows3D::lockHinge() {
-    const math::Quat body = side > 0.0F ? secondRotation : firstRotation;
-    const math::Quat away = side > 0.0F ? firstRotation : secondRotation;
-    const math::Vec3 bodyAxis = body.rotate({1.0F, 0.0F, 0.0F});
-    const math::Vec3 awayAxis = away.rotate({1.0F, 0.0F, 0.0F});
-    const math::Vec3 turn = math::Vec3::cross(bodyAxis, awayAxis);
+void JointRows3D::lockTurnAt(const math::Quat& relative) {
+    const math::Vec3 turn = getTurn(relative);
     const float infinite = std::numeric_limits<float>::infinity();
-    for (const math::Vec3 across : {away.rotate({0.0F, 1.0F, 0.0F}), away.rotate({0.0F, 0.0F, 1.0F})}) {
-        add(true, across, math::Vec3::dot(turn, across), 0.0F, -infinite, infinite);
+    for (const math::Vec3 axis : kAxes) {
+        addSame(true, axis, -math::Vec3::dot(turn, axis), 0.0F, -infinite, infinite);
     }
 }
 
-void JointRows3D::limitMove(math::Vec3 axis, float value, float lower, float upper) {
+// The axis of the second body turns onto that of the first around their cross product.
+void JointRows3D::lockAxes(math::Vec3 firstAxis, math::Vec3 secondAxis, math::Vec3 across, math::Vec3 otherAcross) {
+    const math::Vec3 turn = math::Vec3::cross(secondAxis, firstAxis);
     const float infinite = std::numeric_limits<float>::infinity();
-    add(false, axis * side, lower - value, 0.0F, 0.0F, infinite);
-    add(false, axis * -side, value - upper, 0.0F, 0.0F, infinite);
+    for (const math::Vec3 axis : {across, otherAcross}) {
+        addSame(true, axis, math::Vec3::dot(turn, axis), 0.0F, -infinite, infinite);
+    }
 }
 
-void JointRows3D::limitTurn(math::Vec3 axis, float value, float lower, float upper) {
-    const float infinite = std::numeric_limits<float>::infinity();
-    add(true, axis * side, lower - value, 0.0F, 0.0F, infinite);
-    add(true, axis * -side, value - upper, 0.0F, 0.0F, infinite);
+void JointRows3D::lockHinge() {
+    lockAxes(getAxis(0), getSecondAxis(0), getAxis(1), getAxis(2));
 }
 
-// Points that stand on each other give the length no direction, so a joint that holds them together locks the point instead.
-void JointRows3D::limitLength(float lower, float upper) {
+void JointRows3D::limitBetween(bool turn, math::Vec3 axis, float value, float lower, float upper, const std::optional<Joint::Spring>& spring) {
+    const float infinite = std::numeric_limits<float>::infinity();
+    if (!spring) {
+        addSame(turn, axis, lower - value, 0.0F, 0.0F, infinite);
+        addSame(turn, -axis, value - upper, 0.0F, 0.0F, infinite);
+        return;
+    }
+
+    if (value <= lower) {
+        addSame(turn, axis, lower - value, 0.0F, 0.0F, infinite, spring);
+    } else if (value >= upper) {
+        addSame(turn, -axis, value - upper, 0.0F, 0.0F, infinite, spring);
+    }
+}
+
+void JointRows3D::limitMove(math::Vec3 axis, float value, float lower, float upper, const std::optional<Joint::Spring>& spring) {
+    limitBetween(false, axis, value, lower, upper, spring);
+}
+
+void JointRows3D::limitTurn(math::Vec3 axis, float value, float lower, float upper, const std::optional<Joint::Spring>& spring) {
+    limitBetween(true, axis, value, lower, upper, spring);
+}
+
+// Points that stand on each other give the length no direction, so a joint that holds them together locks the point instead, and a spring of one length pulls both ways.
+void JointRows3D::limitLength(float lower, float upper, const std::optional<Joint::Spring>& spring) {
     static constexpr float kShortest = 1e-5F;
     const float length = getLength();
     if (length < kShortest) {
@@ -111,7 +136,14 @@ void JointRows3D::limitLength(float lower, float upper) {
         return;
     }
 
-    limitMove((secondPoint - firstPoint) / length, length, lower, upper);
+    const math::Vec3 axis = (secondPoint - firstPoint) / length;
+    if (spring && lower == upper) {
+        const float infinite = std::numeric_limits<float>::infinity();
+        addSame(false, axis, lower - length, 0.0F, -infinite, infinite, spring);
+        return;
+    }
+
+    limitMove(axis, length, lower, upper, spring);
 }
 
 // A swing that stands straight has no axis to turn back around, which only matters to a joint that never lets it swing.
@@ -125,12 +157,12 @@ void JointRows3D::limitBend(math::Vec3 axis, float angle, float largest) {
         return;
     }
 
-    add(true, axis * -side, angle - largest, 0.0F, 0.0F, std::numeric_limits<float>::infinity());
+    addSame(true, -axis, angle - largest, 0.0F, 0.0F, std::numeric_limits<float>::infinity());
 }
 
 void JointRows3D::limitCone(float halfAngle) {
-    const math::Vec3 firstAxis = firstRotation.rotate({1.0F, 0.0F, 0.0F});
-    const math::Vec3 secondAxis = secondRotation.rotate({1.0F, 0.0F, 0.0F});
+    const math::Vec3 firstAxis = getAxis(0);
+    const math::Vec3 secondAxis = getSecondAxis(0);
     const math::Vec3 across = math::Vec3::cross(firstAxis, secondAxis);
     const float sine = across.getLength();
     const float angle = math::Math::atan2(sine, math::Vec3::dot(firstAxis, secondAxis));
@@ -159,17 +191,16 @@ void JointRows3D::limitSwing(float yHalfAngle, float zHalfAngle) {
     limitBend(firstRotation.rotate(direction), 2.0F * math::Math::asin(sine), 2.0F * math::Math::asin(largestSine));
 }
 
-void JointRows3D::driveMove(math::Vec3 axis, float velocity, float force) {
-    add(false, axis * side, 0.0F, velocity, -force, force);
+void JointRows3D::addSame(bool turn, math::Vec3 direction, float depth, float velocity, float lower, float upper, const std::optional<Joint::Spring>& spring) {
+    add(getFirstPart(turn, direction), getSecondPart(turn, direction), depth, velocity, lower, upper, spring);
 }
 
-void JointRows3D::driveTurn(math::Vec3 axis, float velocity, float torque) {
-    add(true, axis * side, 0.0F, velocity, -torque, torque);
-}
-
-void JointRows3D::add(bool turn, math::Vec3 direction, float depth, float velocity, float lower, float upper) {
-    const bool onSecond = side > 0.0F;
-    rows.push_back({.other = other, .turn = turn, .point = onSecond ? secondPoint : firstPoint, .otherPoint = onSecond ? firstPoint : secondPoint, .direction = direction, .depth = depth, .velocity = velocity, .lower = lower, .upper = upper});
+// The body on the first side moves the opposite way of its part, so its row measures the same motion of the second side against the first as the row of the body on the second side.
+void JointRows3D::add(const Part& first, const Part& second, float depth, float velocity, float lower, float upper, const std::optional<Joint::Spring>& spring) {
+    const Part& body = onSecond ? second : first;
+    const Part& away = onSecond ? first : second;
+    const float sign = onSecond ? 1.0F : -1.0F;
+    rows.push_back({.joint = joint, .other = other, .turn = body.turn, .otherTurn = away.turn, .point = body.point, .otherPoint = away.point, .direction = body.direction * sign, .otherDirection = away.direction * sign, .depth = depth, .velocity = velocity, .lower = lower, .upper = upper, .spring = spring});
 }
 
 } // namespace haylen::physics3d::jolt

@@ -77,7 +77,9 @@ Simulation::StepReport Simulation::step(float deltaSeconds) {
     subStep = deltaSeconds / static_cast<float>(collisionSteps);
     const auto start = std::chrono::steady_clock::now();
     recorder.beginStep();
+    joints.beginStep();
     const JPH::EPhysicsUpdateError errors = system.Update(deltaSeconds, collisionSteps, &allocator, jobs.get());
+    joints.endStep();
     recorder.endStep(system);
     allocator.fit();
     stepMilliseconds = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - start).count();
@@ -797,6 +799,10 @@ void Simulation::removeIgnoredPair(BodyId first, BodyId second) {
 
 void Simulation::readJointRows(BodyId body, std::vector<JointRow>& rows) const {
     joints.readRows(body, rows);
+}
+
+void Simulation::markJointSolved(JointId id, const Forces& load) {
+    joints.markSolved(id, load);
 }
 
 math::Box3D Simulation::getBodyBounds(BodyId id) const {

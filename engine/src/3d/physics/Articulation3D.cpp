@@ -512,6 +512,8 @@ void Articulation3D::step(float deltaSeconds) {
         contacts->collectJoints(world, *dynamics, *options.parent, links, *solver);
     }
 
+    contacts->collectSupports(world, ignored);
+
     for (int substep = 0; substep < options.substeps; ++substep) {
         dynamics->update();
         solver->reset(count);
@@ -544,7 +546,7 @@ void Articulation3D::step(float deltaSeconds) {
         dynamics->integrate(velocities, seconds);
     }
 
-    contacts->push();
+    contacts->push(world, deltaSeconds);
     dynamics->clearForces();
     dynamics->update();
     if (prescribed) {
@@ -572,7 +574,7 @@ bool Articulation3D::isParentDynamic() const {
     return options.parent->getType() == Body::Type::Dynamic;
 }
 
-// The tree keeps the velocity that it found for the base, and the parent keeps the velocity that the tree gave it unless something acts on it, so what the world and the app did to the parent since then, such as a push, the water it floats in or a joint, reaches the whole tree as a push at the center of mass of the parent. The forces of pushes for this step move from the parent to the tree, so the step of the world does not apply them a second time, and the gravity of the world reaches the parent through the solve with the share that its gravity scale adds or takes away.
+// The tree keeps the velocity that it found for the base, and the parent keeps the velocity that the tree gave it unless something acts on it, so what the world and the app did to the parent since then, such as a push or the water it floats in, reaches the whole tree as a push at the center of mass of the parent. The forces of pushes for this step move from the parent to the tree, so the step of the world does not apply them a second time, and the gravity of the world reaches the parent through the solve with the share that its gravity scale adds or takes away.
 void Articulation3D::readDynamicParent(float deltaSeconds) {
     const Body& parent = *options.parent;
     const Body::Transform transform = parent.getTransform();

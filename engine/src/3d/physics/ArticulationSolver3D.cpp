@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 #include <stdexcept>
 
 namespace haylen::physics3d {
@@ -116,17 +117,42 @@ double ArticulationSolver3D::bodyResponse(const Row& row) const noexcept {
     return static_cast<double>(state.inverseMass * row.body->direction.getLengthSquared()) + static_cast<double>(math::Vec3::dot(row.body->arm, turn));
 }
 
-// The response of a row is how the velocities of the tree move for a unit impulse along it, which never moves the held degrees, and its effective mass turns a missing velocity into the impulse that makes it up.
+// The response of a row is how the velocities of the tree move for a unit impulse along it, which never moves the held degrees, and its effective mass turns a missing velocity into the impulse that makes it up. A spring turns its depth into a pull on the target and into a softness that gives way to the impulse that the row holds already, from the stiffness and the damping that its frequency gives the mass of the row.
 void ArticulationSolver3D::prepareRows() {
     responses.assign(jacobians.begin(), jacobians.end());
     effectiveMasses.assign(rows.size(), 0.0);
+    targets.assign(rows.size(), 0.0);
+    softnesses.assign(rows.size(), 0.0);
     impulses.assign(rows.size(), 0.0);
     for (std::size_t index = 0; index < rows.size(); ++index) {
+        const Row& row = rows[index];
         const std::span<double> response = std::span<double>(responses).subspan(index * degrees, degrees);
         solve(response);
         std::fill_n(response.begin(), held, 0.0);
-        const double inverse = dot(getJacobian(index), response) + bodyResponse(rows[index]);
-        effectiveMasses[index] = inverse > 0.0 ? 1.0 / inverse : 0.0;
+        double inverse = dot(getJacobian(index), response) + bodyResponse(row);
+        targets[index] = row.target;
+        if (!(inverse > 0.0)) {
+            continue;
+        }
+
+        if (row.spring) {
+            const Spring& spring = *row.spring;
+            double stiffness = spring.stiffness;
+            double damping = spring.damping;
+            if (spring.frequency > 0.0) {
+                const double mass = 1.0 / inverse;
+                const double omega = 2.0 * std::numbers::pi * spring.frequency;
+                stiffness = mass * omega * omega;
+                damping = 2.0 * mass * spring.damping * omega;
+            }
+
+            const double softness = 1.0 / (spring.seconds * (damping + spring.seconds * stiffness));
+            softnesses[index] = softness;
+            targets[index] += spring.depth * spring.seconds * stiffness * softness;
+            inverse += softness;
+        }
+
+        effectiveMasses[index] = 1.0 / inverse;
     }
 }
 
@@ -144,7 +170,7 @@ void ArticulationSolver3D::solveRows(std::span<double> velocities, int iteration
             }
 
             const double previous = impulses[index];
-            impulses[index] = std::clamp(previous + (row.target - velocity) * effectiveMasses[index], lower, upper);
+            impulses[index] = std::clamp(previous + (targets[index] - velocity - softnesses[index] * previous) * effectiveMasses[index], lower, upper);
             const double change = impulses[index] - previous;
             const std::span<const double> response = std::span<const double>(responses).subspan(index * degrees, degrees);
             for (std::size_t degree = 0; degree < degrees; ++degree) {
