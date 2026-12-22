@@ -80,6 +80,11 @@ class Playhead final {
         return passed;
     }
 
+    // The count of times the last move crossed the end of the cycle into its start, negative for a move backward, so a measure of how far a clip that loops carried something adds a whole pass for each one. A start, a time set and a restore make it zero.
+    [[nodiscard]] double getWraps() const noexcept {
+        return wraps;
+    }
+
   private:
     // The length of one cycle of the phase: the duration, or twice it for a playhead that turns at the ends.
     [[nodiscard]] float getPeriod() const noexcept;
@@ -102,6 +107,7 @@ class Playhead final {
     // The place in one cycle: the time itself, or for a playhead that turns at the ends the time forward in the first half and back in the second.
     float phase = 0.0F;
     float elapsed = 0.0F;
+    double wraps = 0.0;
     std::vector<std::size_t> passed;
 };
 

@@ -157,6 +157,27 @@ TEST_F(Animator3DTest, KeepsLayersInStepAndLetsGoWithoutHolding) {
     EXPECT_EQ(lua("return string.format('%s %.2f', tostring(animator.finished), animator:modelMatrix('Hand'):translation().x)"), "true 0.00");
 }
 
+// The root motion of an animator carries its node by the walk of the root bone, or leaves the node to the app, which reads the motion of each update.
+TEST_F(Animator3DTest, CarriesItsNodeByTheRootMotion) {
+    // clang-format off
+    fixture.runLua(R"(
+        stride = animation3d.newClip({name = 'stride', tracks = {animation3d.newTrack({target = 'Root', property = 'position', type = 'vec3', times = {0, 1}, values = {0, 0, 0, 0, 0, -2}})}})
+        animator.skeleton = arm
+        animator.loop = 'loop'
+        animator:addClip(stride)
+        animator.rootMotion = {bone = 'Root'}
+        animator.clip = 'stride'
+    )");
+    // clang-format on
+    fixture.frames(30);
+    EXPECT_EQ(lua("return string.format('%.2f %.2f %s %s', character.z, animator:modelMatrix('Root'):translation().z, animator.rootMotion.bone, tostring(animator.rootMotion.moveNode))"), "-1.00 0.00 Root true");
+    EXPECT_EQ(lua("animator.rootMotion = {bone = 'Root', moveNode = false} return string.format('%.2f', character.z)"), "-1.00");
+    fixture.frames(1);
+    EXPECT_EQ(lua("local delta = animator.rootDelta return string.format('%.2f %.3f %.3f', character.z, delta.position.z, delta.turn)"), "-1.00 -0.033 0.000");
+    EXPECT_EQ(lua("local ok, message = pcall(function() animator.rootMotion = {bone = 'Tail'} end) return message:match('The skeleton .*')"), "The skeleton of the animator of \"Character\" has no bone \"Tail\", which its root motion names.");
+    EXPECT_EQ(lua("animator.rootMotion = nil return tostring(animator.rootMotion)"), "nil");
+}
+
 // A script node blends layers by the weights that its function returns once in every frame, as a list or as the share of the second of two inputs, until its owner ends.
 TEST_F(Animator3DTest, BlendsLayersByTheWeightsOfScriptNodes) {
     // clang-format off

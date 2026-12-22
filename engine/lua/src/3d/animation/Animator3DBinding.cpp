@@ -37,7 +37,7 @@ using haylen::animation3d::Animator3D;
 using haylen::animation3d::Clip3D;
 
 void Animator3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<Animator3D>(L).property("valid", &lua::Binding::native<&valid>).property("clip", &lua::Binding::native<&getClip>, &lua::Binding::native<&setClip>).property("playing", &lua::Binding::native<&playing>).property("time", &lua::Binding::native<&getTime>, &lua::Binding::native<&setTime>).property("speed", &lua::Binding::native<&getSpeed>, &lua::Binding::native<&setSpeed>).function("fadeSpeed", &lua::Binding::native<&fadeSpeed>).property("paused", &lua::Binding::native<&getPaused>, &lua::Binding::native<&setPaused>).property("holding", &lua::Binding::native<&getHolding>, &lua::Binding::native<&setHolding>).property("loop", &lua::Binding::native<&getLoop>, &lua::Binding::native<&setLoop>).property("finished", &lua::Binding::native<&finished>).property("skeleton", &lua::Binding::native<&getSkeleton>, &lua::Binding::native<&setSkeleton>).property("clips", &lua::Binding::native<&clips>).function("addClip", &lua::Binding::native<&addClip>).function("removeClip", &lua::Binding::native<&removeClip>).property("layers", &lua::Binding::native<&layers>).function("addLayer", &lua::Binding::native<&addLayer>).function("removeLayer", &lua::Binding::native<&removeLayer>).function("layerWeight", &lua::Binding::native<&layerWeight>).function("fadeLayer", &lua::Binding::native<&fadeLayer>).property("blend", &lua::Binding::native<&getBlend>, &lua::Binding::native<&setBlend>).property("blendParameter", &lua::Binding::native<&getBlendParameter>, &lua::Binding::native<&setBlendParameter>).function("addScriptNode", &lua::Binding::native<&addScriptNode>).function("value", &lua::Binding::native<&value>).function("modelMatrix", &lua::Binding::native<&modelMatrix>).function("on", &lua::Binding::native<&on>).meta("__eq", &lua::Userdata::equal<Animator3D>).install();
+    lua::ClassBuilder<Animator3D>(L).property("valid", &lua::Binding::native<&valid>).property("clip", &lua::Binding::native<&getClip>, &lua::Binding::native<&setClip>).property("playing", &lua::Binding::native<&playing>).property("time", &lua::Binding::native<&getTime>, &lua::Binding::native<&setTime>).property("speed", &lua::Binding::native<&getSpeed>, &lua::Binding::native<&setSpeed>).function("fadeSpeed", &lua::Binding::native<&fadeSpeed>).property("paused", &lua::Binding::native<&getPaused>, &lua::Binding::native<&setPaused>).property("holding", &lua::Binding::native<&getHolding>, &lua::Binding::native<&setHolding>).property("loop", &lua::Binding::native<&getLoop>, &lua::Binding::native<&setLoop>).property("finished", &lua::Binding::native<&finished>).property("skeleton", &lua::Binding::native<&getSkeleton>, &lua::Binding::native<&setSkeleton>).property("clips", &lua::Binding::native<&clips>).function("addClip", &lua::Binding::native<&addClip>).function("removeClip", &lua::Binding::native<&removeClip>).property("layers", &lua::Binding::native<&layers>).function("addLayer", &lua::Binding::native<&addLayer>).function("removeLayer", &lua::Binding::native<&removeLayer>).function("layerWeight", &lua::Binding::native<&layerWeight>).function("fadeLayer", &lua::Binding::native<&fadeLayer>).property("blend", &lua::Binding::native<&getBlend>, &lua::Binding::native<&setBlend>).property("blendParameter", &lua::Binding::native<&getBlendParameter>, &lua::Binding::native<&setBlendParameter>).property("rootMotion", &lua::Binding::native<&getRootMotion>, &lua::Binding::native<&setRootMotion>).property("rootDelta", &lua::Binding::native<&rootDelta>).function("addScriptNode", &lua::Binding::native<&addScriptNode>).function("value", &lua::Binding::native<&value>).function("modelMatrix", &lua::Binding::native<&modelMatrix>).function("on", &lua::Binding::native<&on>).meta("__eq", &lua::Userdata::equal<Animator3D>).install();
     lua::SnapshotSubjects::add<Animator3D>(L);
     lua::animation::StateGraphBinding::addTarget(L, lua::Type<Animator3D>::kName, &makeTarget);
 }
@@ -287,6 +287,56 @@ int Animator3DBinding::getBlendParameter(lua_State* L) {
 int Animator3DBinding::setBlendParameter(lua_State* L) {
     check(L).setBlendParameter(lua::Stack::read<haylen::math::Vec2>(L, 3));
     return 0;
+}
+
+int Animator3DBinding::getRootMotion(lua_State* L) {
+    const std::optional<Animator3D::RootMotion>& rootMotion = check(L).getRootMotion();
+    if (!rootMotion) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    lua_createtable(L, 0, 4);
+    lua::Stack::push(L, rootMotion->bone);
+    lua_setfield(L, -2, "bone");
+    lua::Stack::push(L, rootMotion->vertical);
+    lua_setfield(L, -2, "vertical");
+    lua::Stack::push(L, rootMotion->rotation);
+    lua_setfield(L, -2, "rotation");
+    lua::Stack::push(L, rootMotion->moveNode);
+    lua_setfield(L, -2, "moveNode");
+    return 1;
+}
+
+// Takes a table with the name of the root bone and how its motion leaves the pose, or nil to leave the motion in the pose.
+int Animator3DBinding::setRootMotion(lua_State* L) {
+    Animator3D& animator = check(L);
+    if (lua_isnil(L, 3)) {
+        animator.setRootMotion(std::nullopt);
+        return 0;
+    }
+
+    luaL_checktype(L, 3, LUA_TTABLE);
+    const lua::Options fields(L, 3, {kRootMotionFields});
+    Animator3D::RootMotion rootMotion;
+    fields.read("bone", rootMotion.bone);
+    fields.read("vertical", rootMotion.vertical);
+    fields.read("rotation", rootMotion.rotation);
+    fields.read("moveNode", rootMotion.moveNode);
+    animator.setRootMotion(std::move(rootMotion));
+    return 0;
+}
+
+int Animator3DBinding::rootDelta(lua_State* L) {
+    const Animator3D::RootDelta delta = check(L).getRootDelta();
+    lua_createtable(L, 0, 3);
+    lua::Stack::push(L, delta.position);
+    lua_setfield(L, -2, "position");
+    lua::Stack::push(L, delta.turn);
+    lua_setfield(L, -2, "turn");
+    lua::Stack::push(L, delta.seconds);
+    lua_setfield(L, -2, "seconds");
+    return 1;
 }
 
 // The node belongs to the owner of its options, or to the animator handle without one, so its function never outlives every owner.

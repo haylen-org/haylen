@@ -24,6 +24,7 @@
 #include "haylen/core/Signal.hpp"
 #include "haylen/math/Easing.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/math/Vec3.hpp"
 #include "haylen/nodes/Component.hpp"
 
 namespace haylen::animation3d {
@@ -62,6 +63,28 @@ class Animator3D final {
     struct Blend {
         std::string node{};
         std::vector<std::string> layers{};
+    };
+
+    // How the animator takes the motion of the root bone of its skeleton out of the pose, so a walk that the clip carries across the ground moves the character instead of leaving it behind: the move of the bone across the ground, and with `vertical` its height, and with `rotation` its turn around up, leave the pose, which keeps the bone over its rest, and reach the node or the app.
+    struct RootMotion {
+        // The name of the root bone, such as the hips.
+        std::string bone{};
+
+        // Whether the height of the bone leaves the pose too, as a jump that a physics character carries, or stays in it, as the bounce of a walk does.
+        bool vertical = false;
+
+        // Whether the turn of the bone around up leaves the pose and turns the node, as a clip of a turn on the spot does.
+        bool rotation = true;
+
+        // Whether the animator moves and turns its node by the motion in every update, or leaves the node where it is for the app, which reads `getRootDelta`, such as to hand it to a physics character.
+        bool moveNode = true;
+    };
+
+    // The motion of the root bone in the last update: the move in the space of the parent of the node, which the scale of the node sizes, the turn around the up axis of the node in radians, and the seconds of the update.
+    struct RootDelta {
+        math::Vec3 position{};
+        float turn = 0.0F;
+        float seconds = 0.0F;
     };
 
     // The state of the animator for the snapshots of a simulation: the clip it names, how the next clip starts, whether a clip that plays once holds its last pose, the place of the player of its clip, the speed it moves to with the rate of that change, the clip that it crossfades from by name with the place of its player and the fade with its curve, the weight, the fade and the place of the player of each layer, in their order, and the parameter of its blend.
@@ -173,6 +196,13 @@ class Animator3D final {
     // The parameter that the blend node reads in every update, such as the speed of a character in its first number, or a direction in both. Throws `std::invalid_argument` for a parameter that is not finite.
     [[nodiscard]] math::Vec2 getBlendParameter() const;
     void setBlendParameter(math::Vec2 value);
+
+    // How the animator takes the motion of the root bone out of the pose, or nothing. The clip of the animator, the clip it crossfades from and its override layers carry the bone by their share of the pose, while additive layers carry none. Throws `std::invalid_argument` for a root motion without a bone, or with a bone that the skeleton lacks, which `setSkeleton` throws too for a skeleton without it.
+    [[nodiscard]] const std::optional<RootMotion>& getRootMotion() const;
+    void setRootMotion(std::optional<RootMotion> value);
+
+    // The motion that the root bone carried in the last update, which is none without a root motion.
+    [[nodiscard]] RootDelta getRootDelta() const;
 
     // Copies the state of the animator into `state`, reusing its memory, so a `core::StatePart` of the animator keeps it by step.
     void save(State& state) const;

@@ -313,6 +313,41 @@ animator:fadeLayer('wave', 1, 0.3)
 
 A frame that plays the same layers allocates nothing, and a layer binds only the tracks of the bones of its mask, so a layer of an arm costs the tracks of the arm.
 
+## Root motion
+
+A walk that a clip carries across the ground leaves the character behind once the clip wraps, unless the motion of the root bone moves the character instead. The property `rootMotion` of an animator names the root bone, such as the hips, and takes its motion out of the pose in every update: the pose keeps the bone over its rest, and the motion moves and turns the node of the animator.
+
+- The move across the ground always leaves the pose. With `vertical = true` the height leaves it too, as a jump that a physics character carries, while by default the bounce of a walk stays in the pose.
+- With `rotation = true`, the default, the turn of the bone around up leaves the pose and turns the node. Each move counts from the heading the bone had before it, so a clip that turns as it walks carries the node along the curve it walks, pass after pass.
+- The motion blends as the bones do: the clip of the animator, the clip it crossfades from by the share of the fade that is left, and each override layer by its weight and the share of the root bone in its mask. Additive layers carry no motion.
+- The node moves in the space of its parent, so the motion grows with the scale of the node and of its parents, as the feet of the character do, and never slides.
+- A clip that loops wraps without a jump, however many passes an update covers.
+
+```lua
+animator.skeleton = hero
+animator:addClip(walk)
+animator.rootMotion = {bone = 'hips'}
+animator.clip = walk.name
+```
+
+With `moveNode = false` the animator leaves its node where it is, and `rootDelta` holds the motion of the last update for the app, such as for a [physics character](physics.md#characters), which then walks into walls and up stairs instead of through them.
+
+```lua
+local m = require('haylen.math')
+
+animator.rootMotion = {bone = 'hips', moveNode = false}
+
+function scene:update(seconds)
+    local delta = animator.rootDelta
+    if delta.seconds > 0 then
+        local velocity = hero.velocity
+        local move = delta.position / delta.seconds
+        hero.velocity = {move.x, velocity.y, move.z}
+        hero.rotation = hero.rotation * m.fromAxisAngle(m.up(), delta.turn)
+    end
+end
+```
+
 ## Script nodes
 
 A script node blends override layers of an animator by weights that code works out in every frame, such as a walk and a run by the speed of a character or four directions of a strafe by the direction it moves. `animator:addScriptNode(name, {inputs, evaluate}, {owner})` names its inputs, layers of the animator, and a function that the 3D animation plugin calls once in every frame, before the animators sample their clips, with the animator and the seconds of the frame. The function returns one weight for each input, or for two inputs the share of the second from 0 to 1, and the inputs blend by their shares of the sum over the pose below them. Since the layers override the pose one after another, the node gives each input its weight over the sum of its own and those of the inputs before it, so weights of 1 and 3 show a quarter of the first clip and three quarters of the second. The inputs blend exactly when they share a mask.
@@ -446,7 +481,7 @@ Sampling, posing, palettes, skinning and morphing run in C++, and nothing alloca
 
 ## From C++
 
-The C++ types live in `haylen/3d/animation/`, in the namespace `haylen::animation3d`: `Track3D`, `Clip3D`, `ClipPlayer3D`, `Skeleton3D`, `Pose3D`, `PoseSampler3D`, which binds a clip to a skeleton once for many characters, `Skin3D`, `SkinWeights3D`, `Skinning3D`, `PoseBatch3D`, `MorphTargets3D` and the enum `FaceExpression3D`, while the loop modes, the interpolations, the events and the state graphs are the shared types `animation::Loop`, `animation::Interpolation`, `animation::Event` and `animation::StateGraph` of `haylen/animation/`. The handle `Animator3D` wraps the `nodes::Component` of an animator, whose type `animation3d::Animation3DPlugin::getAnimatorType()` returns, next to `getBoneAttachmentType()`, its `addLayer` takes an `Animator3D::Layer` with its `Mode`, its `onEvent` and `onComplete` connect slots to its events, and its nested `StateGraphTarget` is the target of a state graph player. A clip is shared data, so players hold it as a `std::shared_ptr<const Clip3D>`, and its sample writes into a span of floats with a cursor for each track. Sampling allocates nothing, and an update of a player allocates nothing once its events of one update fit what earlier updates held. The functions that make clips, skeletons, skins, skin weights and morph targets of a glTF document refuse what the file gives wrong with the `gltf::ReadError` of the reader, whose `Problem` names the kind of mistake, and refuse a wrong call, such as an index that the document lacks or a skeleton of another skin, with `std::out_of_range` or `std::invalid_argument`.
+The C++ types live in `haylen/3d/animation/`, in the namespace `haylen::animation3d`: `Track3D`, `Clip3D`, `ClipPlayer3D`, `Skeleton3D`, `Pose3D`, `PoseSampler3D`, which binds a clip to a skeleton once for many characters, `Skin3D`, `SkinWeights3D`, `Skinning3D`, `PoseBatch3D`, `MorphTargets3D` and the enum `FaceExpression3D`, while the loop modes, the interpolations, the events and the state graphs are the shared types `animation::Loop`, `animation::Interpolation`, `animation::Event` and `animation::StateGraph` of `haylen/animation/`. The handle `Animator3D` wraps the `nodes::Component` of an animator, whose type `animation3d::Animation3DPlugin::getAnimatorType()` returns, next to `getBoneAttachmentType()`, its `addLayer` takes an `Animator3D::Layer` with its `Mode`, its `setRootMotion` takes an `Animator3D::RootMotion` and its `getRootDelta` returns an `Animator3D::RootDelta`, its `onEvent` and `onComplete` connect slots to its events, and its nested `StateGraphTarget` is the target of a state graph player. A clip is shared data, so players hold it as a `std::shared_ptr<const Clip3D>`, and its sample writes into a span of floats with a cursor for each track. Sampling allocates nothing, and an update of a player allocates nothing once its events of one update fit what earlier updates held. The functions that make clips, skeletons, skins, skin weights and morph targets of a glTF document refuse what the file gives wrong with the `gltf::ReadError` of the reader, whose `Problem` names the kind of mistake, and refuse a wrong call, such as an index that the document lacks or a skeleton of another skin, with `std::out_of_range` or `std::invalid_argument`.
 
 ```cpp
 #include <memory>

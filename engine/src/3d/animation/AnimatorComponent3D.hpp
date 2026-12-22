@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "3d/animation/RootMotion3D.hpp"
 #include "haylen/3d/animation/Animator3D.hpp"
 #include "haylen/3d/animation/Clip3D.hpp"
 #include "haylen/3d/animation/ClipPlayer3D.hpp"
@@ -97,6 +98,10 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         float rate = 0.0F;
         std::unique_ptr<ClipPlayer3D> player{};
         std::vector<BoneTrack> boneTracks{};
+
+        // The tracks of the root bone in the clip of the layer and the share of the bone in its mask.
+        RootMotion3D::Binding root{};
+        float rootShare = 0.0F;
     };
 
     // One animator, which is the values of its component: its clips, the clip it plays or waits for, how it plays, its skeleton with the pose, the tracks bound to bones, to nodes of its subtree and to the tracks of plugins, and its blend.
@@ -137,6 +142,13 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         math::Vec2 blendParameter{};
         std::vector<float> blendWeights{};
         varn::dataview::DataView blendView{};
+
+        // The root motion that the app set, the measure of it while the animator has a skeleton, the tracks of the root bone in the playing clip and in the clip that fades out, and the motion of the last update.
+        std::optional<Animator3D::RootMotion> rootMotion{};
+        std::optional<RootMotion3D> root{};
+        RootMotion3D::Binding rootClip{};
+        RootMotion3D::Binding rootFading{};
+        Animator3D::RootDelta rootDelta{};
 
         static void describe(core::TypeBuilder<Animator>& type);
 
@@ -187,6 +199,15 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         // Sets the blend or takes it away, with the errors of `Animator3D::setBlend`.
         void setBlend(std::optional<Animator3D::Blend> value);
 
+        // Sets the root motion or takes it away, with the errors of `Animator3D::setRootMotion`.
+        void setRootMotion(std::optional<Animator3D::RootMotion> value);
+
+        // Keeps where the root bone of every clip stands before the clips move.
+        void captureRoot();
+
+        // Measures the motion of the root bone of the update, blended as the pose blends the clips, and moves the node by it unless the app takes it.
+        void moveRoot(float deltaSeconds);
+
         // Asks the blend node for the weights of the layers of the blend. Throws `std::logic_error` for a blend node that left its registry and for a weight outside 0 to 1.
         void runBlend(float deltaSeconds);
 
@@ -226,6 +247,15 @@ class AnimatorComponent3D final : public nodes::ComponentType {
 
         // Throws for a bone of the mask of a layer that the skeleton lacks.
         void checkMask(const Skeleton3D* checked, std::string_view layer, const Animator3D::Layer& settings) const;
+
+        // Throws for a root motion without a bone, or with a bone that the skeleton lacks.
+        void checkRoot(const Skeleton3D* checked, const std::optional<Animator3D::RootMotion>& value) const;
+
+        // Makes the measure of the root motion for the skeleton and binds the root bone of every clip.
+        void makeRoot();
+
+        // Binds the root bone of the playing clip and of the clip that fades out.
+        void bindRoot();
         void connect(ClipPlayer3D& played) const;
         void bindLayer(Layer& layer) const;
         void writeClip();

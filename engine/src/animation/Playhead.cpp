@@ -10,6 +10,7 @@ void Playhead::start(float clipDuration) noexcept {
     duration = clipDuration;
     phase = speed < 0.0F ? duration : 0.0F;
     elapsed = 0.0F;
+    wraps = 0.0;
     finished = false;
     fresh = true;
 }
@@ -26,6 +27,7 @@ void Playhead::restore(const State& state) noexcept {
     fresh = state.fresh;
     phase = state.phase;
     elapsed = state.elapsed;
+    wraps = 0.0;
     passed.clear();
 }
 
@@ -54,6 +56,7 @@ float Playhead::getTime() const noexcept {
 void Playhead::setTime(float value) noexcept {
     phase = value;
     elapsed = value;
+    wraps = 0.0;
     finished = false;
     fresh = true;
 }
@@ -66,6 +69,7 @@ void Playhead::setLoop(Loop value) noexcept {
 bool Playhead::move(float amount, std::span<const Event> events) {
     passed.clear();
     elapsed += std::fabs(amount);
+    wraps = 0.0;
 
     // A clip without length reports its events once, as the playhead first moves.
     if (duration == 0.0F) {
@@ -142,6 +146,7 @@ void Playhead::moveForward(float amount, std::span<const Event> events) {
     }
 
     const double whole = std::round((static_cast<double>(end) - last) / period) - 1.0;
+    wraps = whole + 1.0;
     const bool reportsAll = whole + 2.0 <= kMaxReportedPasses;
     const int reported = reportsAll ? static_cast<int>(whole) : kMaxReportedPasses - 1;
     if (reportsAll) {
@@ -173,6 +178,7 @@ void Playhead::moveBackward(float amount, std::span<const Event> events) {
     }
 
     const double whole = std::round((static_cast<double>(-end) - last) / period);
+    wraps = -(whole + 1.0);
     const bool reportsAll = whole + 2.0 <= kMaxReportedPasses;
     const int reported = reportsAll ? static_cast<int>(whole) : kMaxReportedPasses - 1;
     if (reportsAll) {

@@ -238,6 +238,18 @@ void Animator3D::setBlend(std::optional<Blend> value) {
     AnimatorComponent3D::find(component).animator.setBlend(std::move(value));
 }
 
+const std::optional<Animator3D::RootMotion>& Animator3D::getRootMotion() const {
+    return AnimatorComponent3D::find(component).animator.rootMotion;
+}
+
+void Animator3D::setRootMotion(std::optional<RootMotion> value) {
+    AnimatorComponent3D::find(component).animator.setRootMotion(std::move(value));
+}
+
+Animator3D::RootDelta Animator3D::getRootDelta() const {
+    return AnimatorComponent3D::find(component).animator.rootDelta;
+}
+
 math::Vec2 Animator3D::getBlendParameter() const {
     return AnimatorComponent3D::find(component).animator.blendParameter;
 }

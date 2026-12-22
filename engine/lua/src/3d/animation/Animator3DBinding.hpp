@@ -45,6 +45,7 @@ class Animator3DBinding final {
     static constexpr std::array<std::string_view, 8> kLayerFields{"clip", "mode", "weight", "mask", "loop", "speed", "sync", "holding"};
     static constexpr std::array<std::string_view, 2> kScriptNodeFields{"inputs", "evaluate"};
     static constexpr std::array<std::string_view, 2> kBlendFields{"node", "layers"};
+    static constexpr std::array<std::string_view, 4> kRootMotionFields{"bone", "vertical", "rotation", "moveNode"};
 
     [[nodiscard]] static haylen::animation3d::Animator3D& check(lua_State* L);
 
@@ -78,6 +79,9 @@ class Animator3DBinding final {
     static int setBlend(lua_State* L);
     static int getBlendParameter(lua_State* L);
     static int setBlendParameter(lua_State* L);
+    static int getRootMotion(lua_State* L);
+    static int setRootMotion(lua_State* L);
+    static int rootDelta(lua_State* L);
     [[nodiscard]] static haylen::animation3d::Animator3D::Layer readLayer(lua_State* L, int index);
     static int addScriptNode(lua_State* L);
     static void runNode(const ScriptCall& call, float deltaSeconds, std::span<float> weights);

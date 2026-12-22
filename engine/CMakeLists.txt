@@ -1393,6 +1393,7 @@ haylen_add_plugin(haylen.animation3d CLASS haylen::animation3d::Animation3DPlugi
     src/3d/animation/Pose3D.cpp
     src/3d/animation/PoseBatch3D.cpp
     src/3d/animation/PoseSampler3D.cpp
+    src/3d/animation/RootMotion3D.cpp
     src/3d/animation/ScriptNodes3D.cpp
     src/3d/animation/Skeleton3D.cpp
     src/3d/animation/Skin3D.cpp

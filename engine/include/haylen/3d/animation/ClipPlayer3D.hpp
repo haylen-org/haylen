@@ -109,6 +109,11 @@ class ClipPlayer3D final {
     // Moves the time by `deltaSeconds` times the speed unless paused, samples the clip and then reports the events passed and the end of a clip that plays once. Allocates nothing once the events of one update fit what earlier updates held. Throws `std::invalid_argument` for a time step that is not finite or below zero, and `std::logic_error` when a listener of the player updates it.
     void update(float deltaSeconds);
 
+    // The count of times the last update or follow wrapped from the end of the clip to its start, negative while it played backward, as `animation::Playhead::getWraps` counts them.
+    [[nodiscard]] double getWraps() const noexcept {
+        return playhead.getWraps();
+    }
+
     // The share of one pass of the clip that its time reached, from 0 to 1, or 0 for a clip without length, which a clip that keeps step with this one follows.
     [[nodiscard]] float getShare() const noexcept;
 

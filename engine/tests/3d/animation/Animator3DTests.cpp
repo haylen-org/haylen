@@ -30,6 +30,7 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/StatePart.hpp"
+#include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/math/Vec4.hpp"
@@ -74,6 +75,15 @@ class Animator3DTest : public ::testing::Test {
         }
 
         return pose->getModelMatrices()[1].getTranslation().x;
+    }
+
+    // A clip of one second in which the root bone walks one meter forward a hand above the ground while it turns a quarter turn to the left, as a walk along a curve does.
+    static std::shared_ptr<const Clip3D> curve() {
+        const math::Quat turned = math::Quat::fromAxisAngle(math::Vec3::up(), math::Math::kHalfPi);
+        std::vector<Track3D> tracks;
+        tracks.push_back(Track3D({.target = "Root", .property = "position", .type = Track3D::Type::Vec3, .times = {0.0F, 1.0F}, .values = {0.0F, 0.1F, 0.0F, 0.0F, 0.1F, -1.0F}}));
+        tracks.push_back(Track3D({.target = "Root", .property = "rotation", .type = Track3D::Type::Quat, .times = {0.0F, 1.0F}, .values = {0.0F, 0.0F, 0.0F, 1.0F, turned.x, turned.y, turned.z, turned.w}}));
+        return std::make_shared<const Clip3D>(Clip3D({.name = "curve", .tracks = std::move(tracks)}));
     }
 
     // A clip that holds the root and the hand at one place, for the layers over the reach.
@@ -622,6 +632,63 @@ TEST_F(Animator3DTest, CrossfadesAWalkIntoARunInStepAlongTheCurveOfTheTransition
     app.frames(15, 1.0 / 60.0);
     const float running = std::fmod(0.9F + 15.0F / 30.0F, 1.0F);
     EXPECT_NEAR(reachOf(animator), running * 0.75F, 1e-3F);
+}
+
+TEST_F(Animator3DTest, CarriesItsNodeByTheRootMotionUnderAScaledParentAndKeepsTheBoneOverItsRest) {
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = getTree();
+    nodes3d::Node3D ground = tree->add({.name = "Ground"});
+    ground.setScale({2.0F, 2.0F, 2.0F});
+    const nodes3d::Node3D character = ground.add({.name = "Character"});
+    Animator3D animator = addAnimator(character);
+    animator.setSkeleton(arm());
+    std::vector<Track3D> tracks;
+    tracks.push_back(Track3D({.target = "Root", .property = "position", .type = Track3D::Type::Vec3, .times = {0.0F, 1.0F}, .values = {0.0F, 0.1F, 0.0F, 1.0F, 0.1F, 0.0F}}));
+    animator.addClip(std::make_shared<const Clip3D>(Clip3D({.name = "walk", .tracks = std::move(tracks)})));
+    animator.setRootMotion(Animator3D::RootMotion{.bone = "Root"});
+    animator.setClip("walk");
+
+    // Past the wrap of the loop, the node walked a meter and a half in the space of its parent, twice that in the world, while the bone stays over its rest at the height of the clip.
+    app.frames(90, 1.0 / 60.0);
+    EXPECT_NEAR(character.getPosition().x, 1.5F, 1e-3F);
+    EXPECT_NEAR(character.getWorldPosition().x, 3.0F, 2e-3F);
+    const math::Vec3 bone = animator.getPose()->getModelMatrices()[0].getTranslation();
+    EXPECT_NEAR(bone.x, 0.0F, 1e-6F);
+    EXPECT_NEAR(bone.y, 0.1F, 1e-6F);
+    const Animator3D::RootDelta delta = animator.getRootDelta();
+    EXPECT_NEAR(delta.position.x, 1.0F / 60.0F, 1e-4F);
+    EXPECT_NEAR(delta.seconds, 1.0F / 60.0F, 1e-6F);
+
+    // A root motion that names a bone the skeleton lacks, and a skeleton without the bone, are refused.
+    EXPECT_THROW(animator.setRootMotion(Animator3D::RootMotion{.bone = "Tail"}), std::invalid_argument);
+    EXPECT_THROW(animator.setSkeleton(std::make_shared<const Skeleton3D>(std::vector<Skeleton3D::Bone>{{.name = "Hips"}})), std::invalid_argument);
+}
+
+TEST_F(Animator3DTest, TurnsItsNodeAlongTheCurveOfTheClipOrLeavesTheMotionToTheApp) {
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = getTree();
+    const nodes3d::Node3D character = tree->add({.name = "Character"});
+    Animator3D animator = addAnimator(character);
+    animator.setSkeleton(arm());
+    animator.addClip(curve());
+    animator.setRootMotion(Animator3D::RootMotion{.bone = "Root"});
+    animator.setClip("curve");
+
+    // Each pass walks a meter along its heading and turns a quarter turn, so the second pass walks to the left of the first, and the bone keeps facing forward.
+    app.frames(60, 1.0 / 60.0);
+    EXPECT_NEAR(character.getPosition().x, 0.0F, 1e-3F);
+    EXPECT_NEAR(character.getPosition().z, -1.0F, 1e-3F);
+    app.frames(60, 1.0 / 60.0);
+    EXPECT_NEAR(character.getPosition().x, -1.0F, 2e-3F);
+    EXPECT_NEAR(character.getPosition().z, -1.0F, 2e-3F);
+    EXPECT_NEAR(std::abs(math::Quat::dot(character.getRotation(), math::Quat::fromAxisAngle(math::Vec3::up(), math::Math::kPi))), 1.0F, 1e-4F);
+    const math::Vec3 facing = animator.getPose()->getModelMatrices()[0].applyVector(math::Vec3::forward());
+    EXPECT_NEAR(facing.z, -1.0F, 1e-4F);
+
+    // An animator that leaves the node to the app keeps it in place and reports the motion of the update.
+    const math::Vec3 before = character.getPosition();
+    animator.setRootMotion(Animator3D::RootMotion{.bone = "Root", .moveNode = false});
+    app.frames(1, 1.0 / 60.0);
+    EXPECT_EQ(character.getPosition(), before);
+    EXPECT_NEAR(animator.getRootDelta().turn, math::Math::kHalfPi / 60.0F, 1e-4F);
 }
 
 TEST_F(Animator3DTest, KeepsItsLayersInStepAndLetsGoOfClipsThatEndWithoutHolding) {

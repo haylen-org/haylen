@@ -118,6 +118,7 @@ void AnimatorComponent3D::Pool::copy(std::size_t index, const nodes::Node& node)
 
     made.blendParameter = source.blendParameter;
     made.setBlend(source.blend);
+    made.setRootMotion(source.rootMotion);
 }
 
 void AnimatorComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
@@ -128,6 +129,9 @@ void AnimatorComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
             continue;
         }
 
+        if (animator.root) {
+            animator.captureRoot();
+        }
         if (animator.player) {
             animator.advanceSpeed(batch.deltaSeconds);
             animator.player->update(batch.deltaSeconds);
@@ -140,6 +144,9 @@ void AnimatorComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
         animator.advanceLayers(batch.deltaSeconds);
         if (animator.pose) {
             animator.writeBones();
+        }
+        if (animator.root) {
+            animator.moveRoot(batch.deltaSeconds);
         }
         if (animator.player) {
             animator.writeNodes();
@@ -253,6 +260,7 @@ void AnimatorComponent3D::Animator::setSkeleton(std::shared_ptr<const Skeleton3D
     for (const Layer& layer : layers) {
         checkMask(value.get(), layer.name, layer.settings);
     }
+    checkRoot(value.get(), rootMotion);
 
     skeleton = std::move(value);
     pose.reset();
@@ -260,6 +268,8 @@ void AnimatorComponent3D::Animator::setSkeleton(std::shared_ptr<const Skeleton3D
         pose.emplace(skeleton);
         pose->computeModelMatrices();
     }
+
+    makeRoot();
 
     if (player) {
         bind();
@@ -320,6 +330,7 @@ void AnimatorComponent3D::Animator::crossFade(std::string name, const animation:
     fadeSync = with.sync;
     bindTracks(fading->getClip(), fadingBoneTracks, fadingNodeTracks, fadingPluginTracks);
     matchFading();
+    bindRoot();
 }
 
 void AnimatorComponent3D::Animator::connect(ClipPlayer3D& played) const {
@@ -373,6 +384,91 @@ void AnimatorComponent3D::Animator::checkMask(const Skeleton3D* checked, std::st
     }
 }
 
+void AnimatorComponent3D::Animator::checkRoot(const Skeleton3D* checked, const std::optional<Animator3D::RootMotion>& value) const {
+    if (!value) {
+        return;
+    }
+    if (value->bone.empty()) {
+        throw std::invalid_argument(std::format("The root motion of the animator of \"{}\" needs the name of its root bone, such as \"hips\".", node.getPath()));
+    }
+    if (checked != nullptr && !checked->findBone(value->bone)) {
+        throw std::invalid_argument(std::format("The skeleton of the animator of \"{}\" has no bone \"{}\", which its root motion names.", node.getPath(), value->bone));
+    }
+}
+
+void AnimatorComponent3D::Animator::setRootMotion(std::optional<Animator3D::RootMotion> value) {
+    checkRoot(skeleton.get(), value);
+    rootMotion = std::move(value);
+    rootDelta = {};
+    makeRoot();
+}
+
+void AnimatorComponent3D::Animator::makeRoot() {
+    root.reset();
+    if (rootMotion && skeleton) {
+        root.emplace(*skeleton, *skeleton->findBone(rootMotion->bone), *rootMotion);
+    }
+
+    bindRoot();
+    for (Layer& layer : layers) {
+        bindLayer(layer);
+    }
+}
+
+void AnimatorComponent3D::Animator::bindRoot() {
+    if (!root) {
+        return;
+    }
+
+    if (player) {
+        root->bind(player->getClip(), rootClip);
+    }
+    if (fading) {
+        root->bind(fading->getClip(), rootFading);
+    }
+}
+
+void AnimatorComponent3D::Animator::captureRoot() {
+    if (player) {
+        root->capture(rootClip, *player);
+    }
+    if (fading) {
+        root->capture(rootFading, *fading);
+    }
+    for (Layer& layer : layers) {
+        if (layer.player) {
+            root->capture(layer.root, *layer.player);
+        }
+    }
+}
+
+// The motion blends as the bones do: the clip that fades out by the share of the fade that is left, and each override layer that shows by its weight and the share of the root bone in its mask.
+void AnimatorComponent3D::Animator::moveRoot(float deltaSeconds) {
+    RootMotion3D::Step step{};
+    if (player) {
+        step = root->measure(rootClip, *player);
+    }
+    if (fading) {
+        step = RootMotion3D::mix(step, root->measure(rootFading, *fading), getFadingShare());
+    }
+    for (const Layer& layer : layers) {
+        const float share = layer.settings.weight * layer.rootShare;
+        const bool shows = layer.player && share > 0.0F && (layer.settings.holding || !layer.player->isFinished());
+        if (shows && layer.settings.mode == Animator3D::Layer::Mode::Override) {
+            step = RootMotion3D::mix(step, root->measure(layer.root, *layer.player), share);
+        }
+    }
+
+    const math::Vec3 moved = node.getRotation().rotate(node.getScale() * step.position);
+    rootDelta = {.position = moved, .turn = step.turn, .seconds = deltaSeconds};
+    if (!rootMotion->moveNode) {
+        return;
+    }
+
+    node.setPosition(node.getPosition() + moved);
+    node.setRotation((node.getRotation() * math::Quat::fromAxisAngle(math::Vec3::up(), step.turn)).getNormalized());
+}
+
 void AnimatorComponent3D::Animator::startLayer(Layer& layer) {
     layer.player.reset();
     layer.boneTracks.clear();
@@ -405,6 +501,13 @@ void AnimatorComponent3D::Animator::bindLayer(Layer& layer) const {
     layer.boneTracks.clear();
     if (!skeleton || !layer.player) {
         return;
+    }
+
+    if (root) {
+        root->bind(layer.player->getClip(), layer.root);
+        const auto found = layer.settings.mask.find(rootMotion->bone);
+        const bool masked = !layer.settings.mask.empty();
+        layer.rootShare = !masked ? 1.0F : found != layer.settings.mask.end() ? found->second : 0.0F;
     }
 
     const Clip3D& layerClip = layer.player->getClip();
@@ -503,6 +606,7 @@ void AnimatorComponent3D::Animator::restoreFade(const Animator3D::State& state) 
         fading = std::make_unique<ClipPlayer3D>(findClip(state.fading), ClipPlayer3D::Options{});
         bindTracks(fading->getClip(), fadingBoneTracks, fadingNodeTracks, fadingPluginTracks);
         matchFading();
+        bindRoot();
     }
     fading->restore(*state.fadingPlayer);
 }
@@ -513,6 +617,7 @@ void AnimatorComponent3D::Animator::bind() {
         bindTracks(fading->getClip(), fadingBoneTracks, fadingNodeTracks, fadingPluginTracks);
     }
     matchFading();
+    bindRoot();
 }
 
 // A track of a plugin is found when the clip starts, so a plugin that adds its track later reaches the clips that start after it.
@@ -698,6 +803,9 @@ void AnimatorComponent3D::Animator::writeBones() {
     }
 
     writeLayers();
+    if (root) {
+        root->pin(pose->getLocalTransforms()[root->getBone()]);
+    }
     pose->computeModelMatrices();
 }
 
