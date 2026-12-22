@@ -11,6 +11,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Variant.hpp"
+#include "haylen/math/Box3D.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Mat3.hpp"
 #include "haylen/math/Mat4.hpp"
@@ -122,6 +123,13 @@ class ContractValues final {
     }
     [[nodiscard]] static math::Transform2D fromC(HaylenTransform2D value) noexcept {
         return {value.a, value.b, value.c, value.d, value.tx, value.ty};
+    }
+
+    [[nodiscard]] static HaylenBox3D toC(const math::Box3D& value) noexcept {
+        return {toC(value.min), toC(value.max)};
+    }
+    [[nodiscard]] static math::Box3D fromC(const HaylenBox3D& value) noexcept {
+        return {.min = fromC(value.min), .max = fromC(value.max)};
     }
 
     // The text, the list and the map of a variant stay in the variant, so the converted value lives as long as the variant. An object reaches the contract only as the handle of its registered type, which the type service converts.

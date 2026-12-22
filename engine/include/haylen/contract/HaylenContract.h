@@ -119,6 +119,12 @@ typedef struct HaylenTransform2D {
     float ty;
 } HaylenTransform2D;
 
+// A box of 3D between its smallest and its largest corner, in meters.
+typedef struct HaylenBox3D {
+    HaylenVec3 min;
+    HaylenVec3 max;
+} HaylenBox3D;
+
 // The kinds of value that a variant holds.
 enum HaylenVariantKind { HAYLEN_VARIANT_NULL = 0, HAYLEN_VARIANT_BOOL = 1, HAYLEN_VARIANT_INTEGER = 2, HAYLEN_VARIANT_NUMBER = 3, HAYLEN_VARIANT_STRING = 4, HAYLEN_VARIANT_VEC2 = 5, HAYLEN_VARIANT_VEC3 = 6, HAYLEN_VARIANT_VEC4 = 7, HAYLEN_VARIANT_QUAT = 8, HAYLEN_VARIANT_COLOR = 9, HAYLEN_VARIANT_HANDLE = 10, HAYLEN_VARIANT_LIST = 11, HAYLEN_VARIANT_MAP = 12 };
 

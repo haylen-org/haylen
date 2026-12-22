@@ -12,10 +12,12 @@ class LuaValues:
     """Writes the C++ that moves each value kind of the contract between the Lua stack and the C++ layer for one generated class of the Lua layer, and gathers the helpers of its structs, lists, objects, callbacks and sinks and the headers they use, so the class lists them once."""
 
     # The kinds that `lua::Stack` moves as one Lua value.
-    STACK: ClassVar[frozenset[str]] = frozenset({"bool", "i32", "u32", "i64", "u64", "f32", "f64", "vec2", "vec3", "vec4", "quat", "mat3", "mat4", "rect", "color", "transform2d", "handle", "enum"})
+    STACK: ClassVar[frozenset[str]] = frozenset(
+        {"bool", "i32", "u32", "i64", "u64", "f32", "f64", "vec2", "vec3", "vec4", "quat", "mat3", "mat4", "rect", "color", "transform2d", "box3d", "handle", "enum"}
+    )
     # The kinds that `lua::ContractValues` moves by functions of their own names.
     OWN: ClassVar[dict[str, str]] = {"char": "Character", "name": "Name", "bytes": "Bytes", "view": "View", "instance": "Instance", "owner": "Owner"}
-    MATH: ClassVar[frozenset[str]] = frozenset({"vec2", "vec3", "vec4", "quat", "mat3", "mat4", "rect", "color", "transform2d"})
+    MATH: ClassVar[frozenset[str]] = frozenset({"vec2", "vec3", "vec4", "quat", "mat3", "mat4", "rect", "color", "transform2d", "box3d"})
     # The kinds whose reading keeps something in the storage of the call.
     KEPT: ClassVar[frozenset[str]] = frozenset({"string", "bytes", "view", "sink", "list"})
 

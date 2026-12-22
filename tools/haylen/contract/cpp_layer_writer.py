@@ -38,6 +38,7 @@ class CppLayerWriter:
         "rect": "Rect2D",
         "color": "Color",
         "transform2d": "Transform2D",
+        "box3d": "Box3D",
     }
 
     def __init__(self, description: ContractDescription) -> None:

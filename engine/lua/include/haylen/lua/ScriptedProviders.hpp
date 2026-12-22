@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `57f1fadba07dfdd56b7d0e9a0b1ba00d75a212498fec80ba5e70992d4ad82158`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `877678f7fedd89903260814299ab8b47bf0e92724111ac9ba901d14ec151a2b9`.
 #pragma once
 
 #include <array>
@@ -10,6 +10,7 @@
 #include "haylen/lua/2d/procedural/ScriptedGenerators2D.hpp"
 #include "haylen/lua/2d/spatial/ScriptedIndexes2D.hpp"
 #include "haylen/lua/2d/tiled/ScriptedMaps2D.hpp"
+#include "haylen/lua/3d/spatial/ScriptedIndexes3D.hpp"
 #include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/ScriptedServices.hpp"
 #include "haylen/lua/ai/ScriptedInfluenceMaps.hpp"
@@ -281,6 +282,9 @@ class ScriptedProviders final {
         }
         if (service == "haylen.spatial2d.Indexes2D") {
             return std::make_unique<haylen::lua::spatial2d::ScriptedIndexes2D>();
+        }
+        if (service == "haylen.spatial3d.Indexes3D") {
+            return std::make_unique<haylen::lua::spatial3d::ScriptedIndexes3D>();
         }
         if (service == "haylen.storage.Preferences") {
             return std::make_unique<haylen::lua::storage::ScriptedPreferences>();

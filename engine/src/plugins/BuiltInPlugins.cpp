@@ -9,6 +9,7 @@
 #include "2d/procedural/Procedural2DPlugin.hpp"
 #include "2d/spatial/Spatial2DPlugin.hpp"
 #include "2d/tiled/TiledPlugin.hpp"
+#include "3d/spatial/Spatial3DPlugin.hpp"
 #include "ai/AiPlugin.hpp"
 #include "content/ContentPlugin.hpp"
 #include "content/HttpTransportPlugin.hpp"
@@ -91,6 +92,7 @@ void BuiltInPlugins::addAll(core::PluginSet& set, const core::Engine::Setup& set
     addLinked(set, linked, "haylen.audio.vorbis");
     set.addBuiltIn(std::make_unique<graphics::VideoPlugin>());
     set.addBuiltIn(std::make_unique<spatial2d::Spatial2DPlugin>());
+    set.addBuiltIn(std::make_unique<spatial3d::Spatial3DPlugin>());
     set.addBuiltIn(std::make_unique<procedural2d::Procedural2DPlugin>());
     set.addBuiltIn(std::make_unique<tiled::TiledPlugin>());
     addLinked(set, linked, "haylen.gltf");

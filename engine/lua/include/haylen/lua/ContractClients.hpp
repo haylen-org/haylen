@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `68649807dc1ab61681e5d90876608d47b556767ecf9a0b55a24c9b4da057ff70`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c139ddf157ffcad939c21053398461f59ffe89b4eb0096fdaf8934d9d8081185`.
 #pragma once
 
 #include <array>
@@ -12,6 +12,7 @@
 #include "haylen/lua/2d/procedural/Generators2DClientBinding.hpp"
 #include "haylen/lua/2d/spatial/Indexes2DClientBinding.hpp"
 #include "haylen/lua/2d/tiled/Maps2DClientBinding.hpp"
+#include "haylen/lua/3d/spatial/Indexes3DClientBinding.hpp"
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/ServiceClientBinding.hpp"
 #include "haylen/lua/ServicesClientBinding.hpp"
@@ -289,6 +290,7 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::scenes::SceneTypesClientBinding::kMetatable, haylen::lua::scenes::SceneTypesClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::scenes::SceneTypeClientBinding::kMetatable, haylen::lua::scenes::SceneTypeClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::spatial2d::Indexes2DClientBinding::kMetatable, haylen::lua::spatial2d::Indexes2DClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::spatial3d::Indexes3DClientBinding::kMetatable, haylen::lua::spatial3d::Indexes3DClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::storage::PreferencesClientBinding::kMetatable, haylen::lua::storage::PreferencesClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::storage::SettingsSectionsClientBinding::kMetatable, haylen::lua::storage::SettingsSectionsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::storage::ResumeStoreClientBinding::kMetatable, haylen::lua::storage::ResumeStoreClientBinding::getMethods());

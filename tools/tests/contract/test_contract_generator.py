@@ -45,6 +45,7 @@ class ContractGeneratorTest:
         ("rect", "HaylenRect area", "haylen::math::Rect2D area{};"),
         ("color", "HaylenColor tint", "haylen::math::Color tint{};"),
         ("transform2d", "HaylenTransform2D placement", "haylen::math::Transform2D placement{};"),
+        ("box3d", "HaylenBox3D region", "haylen::math::Box3D region{};"),
         ("variant", "HaylenVariant value", "haylen::core::Variant value{};"),
         ("view", "varn_dataview* memory", "varn_dataview* memory = nullptr;"),
         ("owner", "HaylenOwner lifetime", "HaylenOwner lifetime{};"),

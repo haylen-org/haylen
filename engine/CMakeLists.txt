@@ -208,9 +208,11 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/spatial/Bvh.cpp
   src/3d/spatial/BvhNodes.cpp
   src/3d/spatial/HashGrid3D.cpp
+  src/3d/spatial/Indexes3DService.cpp
   src/3d/spatial/KdTree3D.cpp
   src/3d/spatial/MeshBvh.cpp
   src/3d/spatial/Octree.cpp
+  src/3d/spatial/Spatial3DPlugin.cpp
   src/ai/AiPlugin.cpp
   src/ai/BehaviorTree.cpp
   src/ai/InfluenceMap.cpp

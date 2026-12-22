@@ -181,6 +181,20 @@ The command `haylen engine bench --suite algorithms` times every structure again
 
 The frustum sees about one box in six, so its time is mostly the list of the boxes it returns. A `MeshBvh` builds over the 200000 triangles in 59 ms, finds the first hit of a ray in 1.6 µs and the closest point of the surface in 2.4 µs, where testing every triangle takes 4.4 ms for each ray.
 
+## Indexes from plugins
+
+A plugin of any language makes and queries the spatial indexes of 3D through the service `haylen.spatial3d.Indexes3D` of the plugin contract, which the [contract reference](../reference/contract.md#haylenspatial3dindexes3d) lists, such as the culling of a renderer or the broad phase of a physics engine written in another language. The plugin hands `create` the structure of the index, `aabbTree`, `hashGrid`, `kdTree` or `octree`, with the settings of that structure, and gets a handle of the index. It keys each entry by an id of its own, sets the boxes of entries one by one with `set` or in a batch with `setAll`, gives the spheres of a k-d tree with `setSphere`, which take effect when `build` runs, and asks with `query`, `querySphere`, `queryPoint`, `queryFrustum`, `raycast` and `nearest`, whose results reach a sink of the plugin from lists that the index keeps between calls, so queries that repeat allocate nothing. The query `queryFrustum` takes the projection of a camera times its view with the range of depth that the projection writes, so a plugin culls with the same frustum as the renderer. An index ends with `release` or with its owner. Settings that the structure refuses, boxes given to a k-d tree or spheres to any other structure, batches of different counts and queries of a k-d tree that changed after its last build fail with `invalid`, while a released handle, or one whose owner ended, fails with `stale`.
+
+```cpp
+const auto indexes = engine.getClient<haylen::spatial3d::Indexes3DClient>();
+const HaylenHandle tree = indexes.create(0, {.structure = haylen::spatial3d::Indexes3DClient::Structure::AabbTree, .margin = 0.1F});
+indexes.set(tree, 7, {.min = {-1.0F, 0.0F, -1.0F}, .max = {1.0F, 2.0F, 1.0F}});
+haylen::core::Log::info("The tree holds {} entries.", indexes.getCount(tree));
+indexes.release(tree);
+```
+
+The contract describes the four indexes alone. The class templates of `haylen/spatial/` take the geometry of their dimension when they compile, so no running plugin reaches them, and a plugin uses their classes of 3D through this service. The bounding volume hierarchies of meshes and the voxel walks stay classes of C++ and objects of Lua.
+
 ## C++
 
 The C++ types live in `haylen/3d/spatial/` in the namespace `haylen::spatial3d`: `HashGrid3D`, `Octree`, `AabbTree3D`, `Bvh`, `KdTree3D`, `MeshBvh`, `GridRay` and `BvhNodes`, the nodes and walks that `Bvh` and `MeshBvh` share and that a plugin builds its own hierarchy with. The structures of 2D and of 3D are one code: the class templates `spatial::HashGrid`, `spatial::AabbTree` and `spatial::KdTree` of `haylen/spatial/` take the bounds of a dimension, `Rect2D` or `Box3D`, and its hit, and `HashGrid3D`, `AabbTree3D` and `KdTree3D` are their classes of 3D with the queries by a sphere and a frustum. A ray hit of a structure is a `SpatialRayHit3D`, the id of the entry with the `math::RayHit3D` of the ray in `hit`, and a nearest query fills `spatial::Neighbor` values. Their queries fill vectors that the caller owns and walk on fixed stacks, so a query that repeats allocates nothing.

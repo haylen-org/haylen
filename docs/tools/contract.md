@@ -83,7 +83,7 @@ Every field, parameter and return names one kind. A type of the same holder or c
 | `string` | `HaylenString`, a pointer and a size in UTF-8 | `std::string_view` |
 | `bytes` | `HaylenBytes` | `std::span<const std::byte>` |
 | `name` | `HaylenName`, a name that the kernel interns | `HaylenName` |
-| `vec2`, `vec3`, `vec4`, `quat`, `mat3`, `mat4`, `rect`, `color`, `transform2d` | `HaylenVec2` and the other math types | `math::Vec2` and the other math types |
+| `vec2`, `vec3`, `vec4`, `quat`, `mat3`, `mat4`, `rect`, `color`, `transform2d`, `box3d` | `HaylenVec2` and the other math types | `math::Vec2` and the other math types |
 | `variant` | `HaylenVariant`, one value of a kind of `HaylenVariantKind`, with the borrowed items of a list and the borrowed keys and values of a map | `core::Variant` |
 | `view` | `varn_dataview*`, memory that every language shares | `varn_dataview*` |
 | `owner` | `HaylenOwner`, the lifetime that ends what a plugin registered | `HaylenOwner` |

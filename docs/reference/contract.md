@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 181 of the contract.
+The engine follows version 182 of the contract.
 
 ## The context ai
 
@@ -7362,6 +7362,98 @@ Where a ray meets the bounds of an entry. Bounds are solid, so a ray that starts
 | `distance` | `f32` | The distance from the origin of the ray to the point. |
 
 #### The struct `Indexes2D.Neighbor` of spatial2d
+
+An entry near a point.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `id` | `u64` | The id of the entry. |
+| `distance` | `f32` | The distance from the point to the bounds of the entry, 0 for bounds that hold the point. |
+
+## The context spatial3d
+
+The spatial indexes of 3D, which the built-in plugin `haylen.spatial3d` provides: the dynamic tree of boxes, the spatial hash, the k-d tree of spheres and the loose octree, which plugins of every language make, fill and query by their handles, each entry known by an id of the plugin, in meters.
+
+The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.spatial3d`.
+
+### `haylen.spatial3d.Indexes3D`
+
+A singleton service. The spatial indexes of plugins, each one kept until it is released or its owner ends. The queries fill sinks from lists that each index keeps between calls, so queries that repeat allocate nothing. The C++ layer calls it through `spatial3d::Indexes3DClient` and implements it through `spatial3d::Indexes3DProvider`.
+
+In Lua: the module `haylen.spatial3d` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `create(owner: owner, options: struct<Options>)` | `handle<Index3D>` | `frame` | `invalid`, `unsupported` | Makes an empty index of a structure, kept until it is released or the owner ends. |
+| `release(index: handle<Index3D>)` | Nothing | `frame` | `stale` | Lets go of an index and its entries. |
+| `set(index: handle<Index3D>, id: u64, bounds: box3d)` | Nothing | `frame` | `invalid`, `stale` | Adds an entry with its bounds to a tree of boxes, a spatial hash or an octree, or moves an entry that it holds. |
+| `setAll(index: handle<Index3D>, ids: list<u64>, bounds: list<box3d>)` | Nothing | `frame` | `invalid`, `stale` | Sets every entry of a batch in order, as `set` does for each id with the bounds at the same place, and checks every entry before it sets any, so a batch with a wrong entry or with counts that differ changes nothing. |
+| `setSphere(index: handle<Index3D>, id: u64, center: vec3, radius: f32)` | Nothing | `frame` | `invalid`, `stale` | Adds an entry with its sphere to a k-d tree, or moves an entry that it holds, which takes effect when `build` runs. |
+| `removeEntry(index: handle<Index3D>, id: u64)` | `bool` | `frame` | `stale` | Takes an entry out of an index, and returns whether the index held it. |
+| `clear(index: handle<Index3D>)` | Nothing | `frame` | `stale` | Takes every entry out of an index. |
+| `build(index: handle<Index3D>)` | Nothing | `frame` | `stale` | Builds a k-d tree again from its entries, in time proportional to n log n, so its changes take effect. Every other structure is always ready. |
+| `getCount(index: handle<Index3D>)` | `u64` | `frame` | `stale` | Returns how many entries an index holds. |
+| `query(index: handle<Index3D>, area: box3d, entries: sink<Entry>)` | Nothing | `frame` | `invalid`, `stale` | Writes each entry whose bounds touch a box once, in ascending order of ids. A k-d tree changed since its last build fails with `invalid`, as every query of it does. |
+| `querySphere(index: handle<Index3D>, center: vec3, radius: f32, entries: sink<Entry>)` | Nothing | `frame` | `invalid`, `stale` | Writes each entry whose bounds touch a sphere once, in ascending order of ids. |
+| `queryPoint(index: handle<Index3D>, point: vec3, entries: sink<Entry>)` | Nothing | `frame` | `invalid`, `stale` | Writes each entry whose bounds hold a point once, in ascending order of ids. |
+| `queryFrustum(index: handle<Index3D>, viewProjection: mat4, depthRange: enum<DepthRange>, entries: sink<Entry>)` | Nothing | `frame` | `invalid`, `stale` | Writes each entry whose bounds the frustum of a camera does not hold wholly outside once, in ascending order of ids, so a plugin culls what the camera cannot see. |
+| `raycast(index: handle<Index3D>, from: vec3, to: vec3, limit: u32, hits: sink<Hit>)` | Nothing | `frame` | `invalid`, `stale` | Writes the entries that a segment crosses, by distance and then by id. |
+| `nearest(index: handle<Index3D>, point: vec3, count: u32, maxDistance: f32, neighbors: sink<Neighbor>)` | Nothing | `frame` | `invalid`, `stale` | Writes the entries whose bounds lie within a distance of a point, closest first and then by id. |
+
+#### The enum `Indexes3D.Structure` of spatial3d
+
+The structure of an index.
+
+| Value | Description |
+| --- | --- |
+| `aabbTree` | A dynamic tree of enlarged boxes, which suits many moving entries of any size over unbounded space. |
+| `hashGrid` | A spatial hash of cubic cells, which suits many entries of similar size that move every frame. |
+| `kdTree` | A balanced k-d tree of spheres, which suits points that rarely change when nearest queries come most often, and whose changes take effect when `build` runs. |
+| `octree` | A loose octree over a fixed region, which suits entries of varied sizes spread over a known region, such as the objects of a level. |
+
+#### The enum `Indexes3D.DepthRange` of spatial3d
+
+The range of depth in clip space that a projection writes.
+
+| Value | Description |
+| --- | --- |
+| `zeroToOne` | Depth from 0 to 1, as Metal, Direct3D, Vulkan and WebGPU take it. |
+| `negativeOneToOne` | Depth from -1 to 1, as OpenGL and WebGL2 take it. |
+
+#### The struct `Indexes3D.Options` of spatial3d
+
+How an index is made.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `structure` | `enum<Structure>` | The structure of the index. |
+| `margin` | `f32` | The margin that enlarges the box of each entry of a dynamic tree on every side, in meters. |
+| `cellSize` | `f32` | The edge of every cubic cell of a spatial hash, in meters. |
+| `region` | `box3d` | The region of an octree, which its root node covers, with a volume. |
+| `maxEntries` | `u32` | The entries that a node of an octree holds before it splits, at least 1. |
+| `maxDepth` | `u32` | The levels of nodes below the root of an octree, from 0 to 16. |
+| `looseness` | `f32` | How far each node of an octree reaches past its cell, in halves of the size of the cell on every side, from 0 to 4. |
+
+#### The struct `Indexes3D.Entry` of spatial3d
+
+An entry that a query found.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `id` | `u64` | The id of the entry. |
+
+#### The struct `Indexes3D.Hit` of spatial3d
+
+Where a ray meets the bounds of an entry. Bounds are solid, so a ray that starts inside them hits at distance zero with a zero normal.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `id` | `u64` | The id of the entry. |
+| `point` | `vec3` | The point where the ray meets the bounds. |
+| `normal` | `vec3` | The normal of the bounds at the point. |
+| `distance` | `f32` | The distance from the origin of the ray to the point, in meters. |
+
+#### The struct `Indexes3D.Neighbor` of spatial3d
 
 An entry near a point.
 
