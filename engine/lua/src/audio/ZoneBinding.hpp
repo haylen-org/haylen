@@ -1,10 +1,8 @@
 #pragma once
 
 #include <array>
-#include <optional>
 #include <string_view>
 
-#include "haylen/audio/Mixer.hpp"
 #include "haylen/audio/MixerClient.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Connection.hpp"
@@ -18,9 +16,10 @@ namespace haylen::lua::audio {
 // Installs `audio.addZone` and the `AudioZone` class, an area of the world or the plane that routes the voices inside it to a bus and sends them to a reverb bus.
 class ZoneBinding final {
   public:
-    // A zone of the mixer, which lives until `remove` or the end of its owner.
+    // A zone of the mixer with what the script gave it, which lives until `remove` or the end of its owner.
     struct AudioZone {
         HaylenHandle id = 0;
+        haylen::audio::MixerClient::Zone zone{};
         haylen::core::Connection owner;
     };
 
@@ -34,13 +33,14 @@ class ZoneBinding final {
     static constexpr std::array<std::string_view, 11> kSetFields{"space", "shape", "center", "halfExtents", "radius", "rotation", "blend", "bus", "reverbBus", "send", "priority"};
 
     // Reads the keys that the options hold over the zone, and keeps the rest of it.
-    static void readZone(lua_State* L, const lua::Options& fields, haylen::audio::MixerClient::Zone& zone);
+    static void readZone(const lua::Options& fields, haylen::audio::MixerClient::Zone& zone);
 
     // Returns the handle of the bus that the field names, or 0 for a field that names none.
-    [[nodiscard]] static HaylenHandle readBus(lua_State* L, const lua::Options& fields, const char* field, HaylenHandle current);
-    [[nodiscard]] static HaylenHandle toHandle(lua_State* L, std::optional<haylen::audio::Mixer::BusId> bus);
+    [[nodiscard]] static HaylenHandle readBus(const lua::Options& fields, const char* field, HaylenHandle current);
     [[nodiscard]] static haylen::audio::MixerClient getClient(lua_State* L);
-    [[nodiscard]] static haylen::audio::Mixer& getMixer(lua_State* L);
+
+    // Returns the zone of a zone that is still active, or null for one that its owner or `remove` ended.
+    [[nodiscard]] static const haylen::audio::MixerClient::Zone* findZone(lua_State* L);
 
     static int set(lua_State* L);
     static int remove(lua_State* L);

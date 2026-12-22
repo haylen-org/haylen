@@ -23,6 +23,9 @@ class SoundObject final {
         return client;
     }
 
+    // Returns the sound of the engine behind an object of the contract, or an empty sound for a sound of another implementation, such as the sound of a plugin.
+    [[nodiscard]] static Sound find(const SoundClient& sound) noexcept;
+
   private:
     SoundClient client;
 };

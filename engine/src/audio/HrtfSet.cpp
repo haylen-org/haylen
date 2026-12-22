@@ -3,11 +3,14 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
 #include <limits>
 #include <stdexcept>
 #include <string>
 #include <utility>
 
+#include "audio/HrtfFile.hpp"
 #include "audio/SphericalHead.hpp"
 
 namespace haylen::audio {
@@ -45,6 +48,13 @@ HrtfSet::HrtfSet(std::uint32_t rate, std::vector<Response> responses) : sampleRa
     for (float& sample : samples) {
         sample *= scale;
     }
+
+    file = HrtfFile::encode(rate, responses);
+}
+
+HrtfSet HrtfSet::decode(std::span<const std::byte> bytes, std::string_view name) {
+    const std::span<const std::uint8_t> data(reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size());
+    return HrtfFile::decode(data, name);
 }
 
 HrtfSet HrtfSet::generate(std::uint32_t rate) {

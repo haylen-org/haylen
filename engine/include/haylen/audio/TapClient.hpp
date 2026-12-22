@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `d789a8a8be529b08ef7a44dbf0f9f55d780101169d4357049c8c31ac697a7dbc`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `52eaed50b6f8a53501c85375aa32b5f7d1dda81dbff1d6731b65fd0a2ccbec4e`.
 #pragma once
 
 #include <cstdint>
@@ -13,6 +13,29 @@ namespace haylen::audio {
 // The client of the interface `haylen.audio.Tap`, which calls the table of its provider. A tap on the master bus of the mixer, which hears each block of the mix as it leaves for the output, at the sample rate and in the channels of the mixer, such as to record the sound of the app or to send it to a plugin. The mix never waits for a tap and drops what does not fit.
 class TapClient final {
   public:
+    // The format of the frames of a tap.
+    struct Format {
+        std::uint32_t sampleRate{};
+        std::uint32_t channels{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenAudioTapFormat toC(const Format& value) noexcept {
+            HaylenAudioTapFormat result{};
+            result.header.type = HAYLEN_AUDIO_TAP_FORMAT_TYPE;
+            result.header.next = value.next;
+            result.sampleRate = value.sampleRate;
+            result.channels = value.channels;
+            return result;
+        }
+        [[nodiscard]] static Format fromC(const HaylenAudioTapFormat& value) noexcept {
+            Format result;
+            result.sampleRate = value.sampleRate;
+            result.channels = value.channels;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
     static constexpr std::string_view kName = "haylen.audio.Tap";
 
     TapClient() = default;
@@ -31,6 +54,20 @@ class TapClient final {
 
     [[nodiscard]] std::uint64_t getDroppedFrames() const noexcept {
         return table->getDroppedFrames(self);
+    }
+
+    [[nodiscard]] TapClient::Format getFormat() const noexcept {
+        HaylenAudioTapFormat result{};
+        table->getFormat(self, &result);
+        return TapClient::Format::fromC(result);
+    }
+
+    [[nodiscard]] std::uint64_t getAvailableFrames() const noexcept {
+        return table->getAvailableFrames(self);
+    }
+
+    [[nodiscard]] bool isOpen() const noexcept {
+        return table->isOpen(self);
     }
 
     void release() const noexcept {

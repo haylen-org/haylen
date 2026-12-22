@@ -1,18 +1,17 @@
 #include "audio/TapBinding.hpp"
 
 #include <lua.hpp>
-#include <optional>
 
-#include <algorithm>
-#include <array>
 #include <cmath>
-#include <cstring>
-#include <span>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
 #include <stdexcept>
+#include <utility>
 
 #include "core/FloatBufferBinding.hpp"
-#include "haylen/audio/Audio.hpp"
-#include "haylen/audio/Mixer.hpp"
+#include "haylen/audio/MixerClient.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -22,11 +21,30 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "runtime/Owners.hpp"
+#include "varn/dataview/DataView.h"
 
 namespace haylen::lua::audio {
 
+TapBinding::AudioTap::~AudioTap() {
+    close();
+}
+
+bool TapBinding::AudioTap::isOpen() const noexcept {
+    return client.isPresent() && client.isOpen();
+}
+
+const haylen::audio::TapClient* TapBinding::AudioTap::findClient() const noexcept {
+    return client.isPresent() ? &client : nullptr;
+}
+
+void TapBinding::AudioTap::close() noexcept {
+    if (client.isPresent()) {
+        std::exchange(client, haylen::audio::TapClient()).release();
+    }
+}
+
 void TapBinding::OwnerLink::disconnect() {
-    if (const std::shared_ptr<haylen::audio::Tap> locked = tap.lock()) {
+    if (const std::shared_ptr<AudioTap> locked = tap.lock()) {
         locked->close();
     }
 
@@ -34,10 +52,11 @@ void TapBinding::OwnerLink::disconnect() {
 }
 
 bool TapBinding::OwnerLink::isConnected() const noexcept {
-    const std::shared_ptr<haylen::audio::Tap> locked = tap.lock();
+    const std::shared_ptr<AudioTap> locked = tap.lock();
     return locked && locked->isOpen();
 }
 
+// The tap goes through the service of the contract, so a plugin that provides the mixer of the app feeds it.
 int TapBinding::tapMaster(lua_State* L) {
     float seconds = kDefaultSeconds;
     const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kTapFields});
@@ -51,76 +70,80 @@ int TapBinding::tapMaster(lua_State* L) {
 
     const int owner = lua::Owners::pushOwner(L, fields);
 
-    haylen::audio::Mixer& mixer = lua::Runtime::getEngine(L).getService<haylen::audio::Audio>().getMixer();
-    const auto frames = static_cast<std::size_t>(std::ceil(static_cast<double>(seconds) * static_cast<double>(mixer.getSampleRate())));
-    std::shared_ptr<haylen::audio::Tap> tap = mixer.tapMaster(frames);
+    const auto mixer = lua::Runtime::getEngine(L).findClient<haylen::audio::MixerClient>();
+    const auto frames = static_cast<std::uint32_t>(std::ceil(static_cast<double>(seconds) * static_cast<double>(mixer.getFormat().sampleRate)));
+    const haylen::audio::TapClient client = mixer.openTap(frames);
+    auto tap = std::make_shared<AudioTap>(client, client.getFormat());
     if (owner != 0) {
         lua::Owners::add(L, owner, std::make_shared<OwnerLink>(tap));
     }
 
-    lua::Userdata::emplace<haylen::audio::Tap>(L, std::move(tap));
+    lua::Userdata::emplace<AudioTap>(L, std::move(tap));
     return 1;
 }
 
 // Moves the frames that arrived into a float buffer of `haylen.collections` with `read(buffer)`, interleaved from the first value, as many as fit, and returns how many values it wrote, or returns them as a string of float samples, the raw samples that `audio.newSound` takes, with `read()`.
 int TapBinding::read(lua_State* L) {
-    haylen::audio::Tap& tap = lua::Userdata::check<haylen::audio::Tap>(L, 1);
+    const AudioTap& tap = lua::Userdata::check<AudioTap>(L, 1);
+    const haylen::audio::TapClient* client = tap.findClient();
+    const std::size_t channels = tap.getFormat().channels;
     if (!lua_isnoneornil(L, 2)) {
-        const std::size_t frames = tap.read(lua::Userdata::check<haylen::core::FloatBuffer>(L, 2).getValues());
-        lua::Stack::push(L, frames * tap.getChannels());
+        const haylen::core::FloatBuffer& buffer = lua::Userdata::check<haylen::core::FloatBuffer>(L, 2);
+        const std::uint64_t frames = client != nullptr ? client->read(buffer.getView().handle()) : 0;
+        lua::Stack::push(L, frames * channels);
         return 1;
     }
 
     // The frames that wait now are the frames of this read, and the ones that arrive meanwhile wait for the next one.
-    const std::size_t channels = tap.getChannels();
-    const std::size_t wanted = tap.getAvailableFrames();
+    const std::uint64_t waiting = client != nullptr ? client->getAvailableFrames() : 0;
+    const std::size_t bytes = static_cast<std::size_t>(waiting) * channels * sizeof(float);
     luaL_Buffer buffer;
-    char* bytes = luaL_buffinitsize(L, &buffer, wanted * channels * sizeof(float));
-    std::array<float, kChunk> chunk{};
-    const std::size_t chunkFrames = kChunk / channels;
-    std::size_t done = 0;
-    while (done < wanted) {
-        const std::size_t moved = tap.read(std::span<float>(chunk.data(), std::min(chunkFrames, wanted - done) * channels));
-        std::memcpy(bytes + done * channels * sizeof(float), chunk.data(), moved * channels * sizeof(float));
-        done += moved;
+    char* target = luaL_buffinitsize(L, &buffer, bytes);
+    std::uint64_t frames = 0;
+    if (client != nullptr) {
+        const varn::dataview::DataView view = varn::dataview::DataView::wrap(target, bytes, {});
+        frames = client->read(view.handle());
     }
 
-    luaL_pushresultsize(&buffer, done * channels * sizeof(float));
+    luaL_pushresultsize(&buffer, static_cast<std::size_t>(frames) * channels * sizeof(float));
     return 1;
 }
 
 int TapBinding::close(lua_State* L) {
-    lua::Userdata::check<haylen::audio::Tap>(L, 1).close();
+    lua::Userdata::check<AudioTap>(L, 1).close();
     return 0;
 }
 
+// A tap that the script closed holds no frames, counts no drops and keeps the format it had.
 int TapBinding::getAvailable(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::audio::Tap>(L, 1).getAvailableFrames());
+    const haylen::audio::TapClient* client = lua::Userdata::check<AudioTap>(L, 1).findClient();
+    lua::Stack::push(L, client != nullptr ? client->getAvailableFrames() : 0);
     return 1;
 }
 
 int TapBinding::getDropped(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::audio::Tap>(L, 1).getDroppedFrames());
+    const haylen::audio::TapClient* client = lua::Userdata::check<AudioTap>(L, 1).findClient();
+    lua::Stack::push(L, client != nullptr ? client->getDroppedFrames() : 0);
     return 1;
 }
 
 int TapBinding::getSampleRate(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::audio::Tap>(L, 1).getSampleRate());
+    lua::Stack::push(L, lua::Userdata::check<AudioTap>(L, 1).getFormat().sampleRate);
     return 1;
 }
 
 int TapBinding::getChannels(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::audio::Tap>(L, 1).getChannels());
+    lua::Stack::push(L, lua::Userdata::check<AudioTap>(L, 1).getFormat().channels);
     return 1;
 }
 
 int TapBinding::isClosed(lua_State* L) {
-    lua::Stack::push(L, !lua::Userdata::check<haylen::audio::Tap>(L, 1).isOpen());
+    lua::Stack::push(L, !lua::Userdata::check<AudioTap>(L, 1).isOpen());
     return 1;
 }
 
 void TapBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::audio::Tap>(L).function("read", &lua::Binding::native<&read>).function("close", &lua::Binding::native<&close>).property("available", &getAvailable).property("dropped", &getDropped).property("sampleRate", &getSampleRate).property("channels", &getChannels).property("closed", &isClosed).meta("__eq", &lua::Userdata::equal<haylen::audio::Tap>).install();
+    lua::ClassBuilder<AudioTap>(L).function("read", &lua::Binding::native<&read>).function("close", &lua::Binding::native<&close>).property("available", &lua::Binding::native<&getAvailable>).property("dropped", &lua::Binding::native<&getDropped>).property("sampleRate", &getSampleRate).property("channels", &getChannels).property("closed", &isClosed).meta("__eq", &lua::Userdata::equal<AudioTap>).install();
 }
 
 } // namespace haylen::lua::audio

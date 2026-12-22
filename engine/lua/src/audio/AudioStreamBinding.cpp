@@ -11,7 +11,7 @@
 
 #include "audio/AudioBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
-#include "haylen/audio/Audio.hpp"
+#include "haylen/audio/LiveStream.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -71,8 +71,8 @@ std::span<const float> AudioStreamBinding::readSamples(lua_State* L, int index) 
 // Plays the stream as a voice with `play(options)` and returns its `Voice`. A new voice of the stream takes it over from the voice that played it before.
 int AudioStreamBinding::play(lua_State* L) {
     const std::shared_ptr<haylen::platform::AudioStream>& stream = lua::Userdata::checkShared<haylen::platform::AudioStream>(L, 1);
-    haylen::audio::Mixer& mixer = lua::Runtime::getEngine(L).getService<haylen::audio::Audio>().getMixer();
-    lua::Stack::push(L, AudioBinding::Voice{mixer.play(stream, AudioBinding::readPlayOptions(L, 2, kPlayFields))});
+    AudioBinding::PlayRequest request = AudioBinding::readPlayOptions(L, 2, kPlayFields);
+    lua::Stack::push(L, AudioBinding::Voice{AudioBinding::getClient(L).playStream(haylen::audio::LiveStream::lend(stream), AudioBinding::takeEffects(request))});
     return 1;
 }
 

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a5c87e675f1e2687fef0350a95ff3cbaada59e75cea6dc3cd51e1f9d474119cd`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `090aca665a6a89c582e1fd77f3784c2315cf11a94b35301809259c53285f3a80`.
 #pragma once
 
 #include <array>
@@ -26,8 +26,8 @@ class MixerClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 77> methods{{
-            {"play", &play}, {"playMusic", &playMusic}, {"playStream", &playStream}, {"stopMusic", &stopMusic}, {"stop", &stop}, {"stopAll", &stopAll}, {"pause", &pause}, {"resume", &resume}, {"isPaused", &isPaused}, {"isActive", &isActive}, {"setVolume", &setVolume}, {"getVolume", &getVolume}, {"setPitch", &setPitch}, {"getPitch", &getPitch}, {"setPan", &setPan}, {"getPan", &getPan}, {"setLowFrequencySend", &setLowFrequencySend}, {"getLowFrequencySend", &getLowFrequencySend}, {"setEmitter", &setEmitter}, {"getEmitter", &getEmitter}, {"setPanningModel", &setPanningModel}, {"getPanningModel", &getPanningModel}, {"getSpatialMix", &getSpatialMix}, {"setCursor", &setCursor}, {"getCursor", &getCursor}, {"addEffect", &addEffect}, {"removeEffect", &removeEffect}, {"setOcclusion", &setOcclusion}, {"getOcclusion", &getOcclusion}, {"setSend", &setSend}, {"getSend", &getSend}, {"setVoiceBus", &setVoiceBus}, {"getVoiceBus", &getVoiceBus}, {"addZone", &addZone}, {"setZone", &setZone}, {"removeZone", &removeZone}, {"setLimit", &setLimit}, {"getLimit", &getLimit}, {"seedVariation", &seedVariation}, {"getVoiceCount", &getVoiceCount}, {"isPlaying", &isPlaying}, {"pauseAll", &pauseAll}, {"resumeAll", &resumeAll}, {"setHoldingPlays", &setHoldingPlays}, {"isHoldingPlays", &isHoldingPlays}, {"createBus", &createBus}, {"findBus", &findBus}, {"readBuses", &readBuses}, {"setBusVolume", &setBusVolume}, {"getBusVolume", &getBusVolume}, {"muteBus", &muteBus}, {"unmuteBus", &unmuteBus}, {"isBusMuted", &isBusMuted}, {"setBusSession", &setBusSession}, {"getBusSession", &getBusSession}, {"isHoldingSession", &isHoldingSession}, {"setBusProcessMode", &setBusProcessMode}, {"getBusProcessMode", &getBusProcessMode}, {"setBusPanningModel", &setBusPanningModel}, {"getBusPanningModel", &getBusPanningModel}, {"addBusEffect", &addBusEffect}, {"removeBusEffect", &removeBusEffect}, {"setListener", &setListener}, {"getListener", &getListener}, {"setSpatialization", &setSpatialization}, {"getSpatialization", &getSpatialization}, {"setSpatializer", &setSpatializer}, {"setHrtfSet", &setHrtfSet}, {"getHeadphones", &getHeadphones}, {"getFormat", &getFormat}, {"getOutputState", &getOutputState}, {"getOutputLatency", &getOutputLatency}, {"isOutputMuted", &isOutputMuted}, {"isInterrupted", &isInterrupted}, {"restartOutput", &restartOutput}, {"openTap", &openTap}, {nullptr, nullptr},
+        static constexpr std::array<luaL_Reg, 87> methods{{
+            {"play", &play}, {"playMusic", &playMusic}, {"getMusic", &getMusic}, {"playStream", &playStream}, {"stopMusic", &stopMusic}, {"stop", &stop}, {"stopAll", &stopAll}, {"pause", &pause}, {"resume", &resume}, {"isPaused", &isPaused}, {"isActive", &isActive}, {"getProcessMode", &getProcessMode}, {"setVolume", &setVolume}, {"getVolume", &getVolume}, {"setPitch", &setPitch}, {"getPitch", &getPitch}, {"setPan", &setPan}, {"getPan", &getPan}, {"setLowFrequencySend", &setLowFrequencySend}, {"getLowFrequencySend", &getLowFrequencySend}, {"setEmitter", &setEmitter}, {"getEmitter", &getEmitter}, {"setPanningModel", &setPanningModel}, {"getPanningModel", &getPanningModel}, {"getSpatialMix", &getSpatialMix}, {"setCursor", &setCursor}, {"getCursor", &getCursor}, {"addEffect", &addEffect}, {"removeEffect", &removeEffect}, {"listEffects", &listEffects}, {"setOcclusion", &setOcclusion}, {"getOcclusion", &getOcclusion}, {"setSend", &setSend}, {"getSend", &getSend}, {"setVoiceBus", &setVoiceBus}, {"getVoiceBus", &getVoiceBus}, {"addZone", &addZone}, {"setZone", &setZone}, {"removeZone", &removeZone}, {"setLimit", &setLimit}, {"getLimit", &getLimit}, {"seedVariation", &seedVariation}, {"getVoiceCount", &getVoiceCount}, {"isPlaying", &isPlaying}, {"pauseAll", &pauseAll}, {"resumeAll", &resumeAll}, {"setHoldingPlays", &setHoldingPlays}, {"isHoldingPlays", &isHoldingPlays}, {"createBus", &createBus}, {"findBus", &findBus}, {"getBusName", &getBusName}, {"readBuses", &readBuses}, {"setBusVolume", &setBusVolume}, {"getBusVolume", &getBusVolume}, {"muteBus", &muteBus}, {"unmuteBus", &unmuteBus}, {"isBusMuted", &isBusMuted}, {"setBusSession", &setBusSession}, {"getBusSession", &getBusSession}, {"isHoldingSession", &isHoldingSession}, {"setBusProcessMode", &setBusProcessMode}, {"getBusProcessMode", &getBusProcessMode}, {"setBusPanningModel", &setBusPanningModel}, {"getBusPanningModel", &getBusPanningModel}, {"addBusEffect", &addBusEffect}, {"removeBusEffect", &removeBusEffect}, {"listBusEffects", &listBusEffects}, {"setListener", &setListener}, {"getListener", &getListener}, {"setSpatialization", &setSpatialization}, {"getSpatialization", &getSpatialization}, {"setSpatializer", &setSpatializer}, {"setHrtfSet", &setHrtfSet}, {"getHrtfSet", &getHrtfSet}, {"getHeadphones", &getHeadphones}, {"getFormat", &getFormat}, {"getSpeaker", &getSpeaker}, {"hasDevice", &hasDevice}, {"isOutputAvailable", &isOutputAvailable}, {"isOutputOpening", &isOutputOpening}, {"getOutputState", &getOutputState}, {"getOutputLatency", &getOutputLatency}, {"isOutputMuted", &isOutputMuted}, {"isInterrupted", &isInterrupted}, {"restartOutput", &restartOutput}, {"openTap", &openTap}, {nullptr, nullptr},
         }};
         return methods.data();
     }
@@ -55,6 +55,17 @@ class MixerClientBinding final {
             const auto options = readAudioMixerMusicOptions(L, 3);
             const auto result = client.playMusic(sound, options);
             haylen::lua::Stack::push(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int getMusic(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::audio::MixerClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto result = client.getMusic();
+            haylen::lua::ContractValues::pushObject(L, result.getObject(), "haylen.audio.Sound");
             return 1;
         });
         // clang-format on
@@ -148,6 +159,18 @@ class MixerClientBinding final {
             const haylen::audio::MixerClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             const auto voice = haylen::lua::Stack::read<HaylenHandle>(L, 2);
             const auto result = client.isActive(voice);
+            haylen::lua::Stack::push(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int getProcessMode(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::audio::MixerClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto voice = haylen::lua::Stack::read<HaylenHandle>(L, 2);
+            const auto result = client.getProcessMode(voice);
             haylen::lua::Stack::push(L, result);
             return 1;
         });
@@ -353,6 +376,19 @@ class MixerClientBinding final {
             const auto voice = haylen::lua::Stack::read<HaylenHandle>(L, 2);
             const auto effect = readAudioEffectObject(L, 3);
             client.removeEffect(voice, effect);
+            return 0;
+        });
+        // clang-format on
+    }
+
+    static int listEffects(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::audio::MixerClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
+            const auto voice = haylen::lua::Stack::read<HaylenHandle>(L, 2);
+            const auto effects = haylen::lua::ContractValues::readSink(L, 3, &pushCAudioMixerEffectEntry, storage);
+            client.listEffects(voice, effects);
             return 0;
         });
         // clang-format on
@@ -593,6 +629,18 @@ class MixerClientBinding final {
         // clang-format on
     }
 
+    static int getBusName(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::audio::MixerClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto bus = haylen::lua::Stack::read<HaylenHandle>(L, 2);
+            const auto result = client.getBusName(bus);
+            haylen::lua::Stack::push(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
     static int readBuses(lua_State* L) {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
@@ -771,6 +819,19 @@ class MixerClientBinding final {
         // clang-format on
     }
 
+    static int listBusEffects(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::audio::MixerClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
+            const auto bus = haylen::lua::Stack::read<HaylenHandle>(L, 2);
+            const auto effects = haylen::lua::ContractValues::readSink(L, 3, &pushCAudioMixerEffectEntry, storage);
+            client.listBusEffects(bus, effects);
+            return 0;
+        });
+        // clang-format on
+    }
+
     static int setListener(lua_State* L) {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
@@ -841,6 +902,17 @@ class MixerClientBinding final {
         // clang-format on
     }
 
+    static int getHrtfSet(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::audio::MixerClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto result = client.getHrtfSet();
+            haylen::lua::ContractValues::pushBytes(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
     static int getHeadphones(lua_State* L) {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
@@ -858,6 +930,51 @@ class MixerClientBinding final {
             const haylen::audio::MixerClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             const auto result = client.getFormat();
             pushAudioMixerFormat(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int getSpeaker(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::audio::MixerClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto channel = haylen::lua::Stack::read<std::uint32_t>(L, 2);
+            const auto result = client.getSpeaker(channel);
+            haylen::lua::Stack::push(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int hasDevice(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::audio::MixerClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto result = client.hasDevice();
+            haylen::lua::Stack::push(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int isOutputAvailable(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::audio::MixerClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto result = client.isOutputAvailable();
+            haylen::lua::Stack::push(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int isOutputOpening(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::audio::MixerClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto result = client.isOutputOpening();
+            haylen::lua::Stack::push(L, result);
             return 1;
         });
         // clang-format on
@@ -943,6 +1060,12 @@ class MixerClientBinding final {
         lua_setfield(L, -2, "paused");
         haylen::lua::Stack::push(L, value.processing);
         lua_setfield(L, -2, "processing");
+    }
+
+    static void pushAudioMixerEffectEntry(lua_State* L, const haylen::audio::MixerClient::EffectEntry& value) {
+        lua_createtable(L, 0, 1);
+        haylen::lua::ContractValues::pushObject(L, value.effect.getObject(), "haylen.audio.Effect");
+        lua_setfield(L, -2, "effect");
     }
 
     static void pushAudioMixerFormat(lua_State* L, const haylen::audio::MixerClient::Format& value) {
@@ -1053,6 +1176,10 @@ class MixerClientBinding final {
 
     static void pushCAudioMixerBusStats(lua_State* L, const void* value) {
         pushAudioMixerBusStats(L, haylen::audio::MixerClient::BusStats::fromC(*static_cast<const HaylenAudioMixerBusStats*>(value)));
+    }
+
+    static void pushCAudioMixerEffectEntry(lua_State* L, const void* value) {
+        pushAudioMixerEffectEntry(L, haylen::audio::MixerClient::EffectEntry::fromC(*static_cast<const HaylenAudioMixerEffectEntry*>(value)));
     }
 
     [[nodiscard]] static std::span<const HaylenObject> readAudioEffectList(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {

@@ -35,4 +35,8 @@ SoundObject& SoundObject::operator=(SoundObject&& other) noexcept {
     return *this;
 }
 
+Sound SoundObject::find(const SoundClient& sound) noexcept {
+    return LentSound::find(sound);
+}
+
 } // namespace haylen::audio

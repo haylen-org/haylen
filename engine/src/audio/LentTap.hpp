@@ -17,6 +17,9 @@ class LentTap final : public TapProvider {
 
     [[nodiscard]] std::uint64_t read(varn_dataview* target) noexcept override;
     [[nodiscard]] std::uint64_t getDroppedFrames() noexcept override;
+    [[nodiscard]] TapClient::Format getFormat() noexcept override;
+    [[nodiscard]] std::uint64_t getAvailableFrames() noexcept override;
+    [[nodiscard]] bool isOpen() noexcept override;
     void release() noexcept override;
 
   private:

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `2787c9fea865141304f2cb531610eb6490cf0071e10d2649269dd2d373f002b2`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `25237cbbbdc67224d3d91a0be3403527a7662a2d74bbcb75690f6f218a0d34ec`.
 #pragma once
 
 #include <array>
@@ -60,6 +60,21 @@ class MixerClient final {
     enum class ZoneShape : std::uint32_t {
         Box,
         Sphere,
+    };
+
+    // The speaker that a channel of the mix plays to.
+    enum class Speaker : std::uint32_t {
+        Mono,
+        FrontLeft,
+        FrontRight,
+        FrontCenter,
+        LowFrequency,
+        BackLeft,
+        BackRight,
+        BackCenter,
+        SideLeft,
+        SideRight,
+        Other,
     };
 
     // How a voice plays.
@@ -291,6 +306,26 @@ class MixerClient final {
         }
     };
 
+    // One effect of a chain of effects.
+    struct EffectEntry {
+        EffectClient effect{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenAudioMixerEffectEntry toC(const EffectEntry& value) noexcept {
+            HaylenAudioMixerEffectEntry result{};
+            result.header.type = HAYLEN_AUDIO_MIXER_EFFECT_ENTRY_TYPE;
+            result.header.next = value.next;
+            result.effect = value.effect.getObject();
+            return result;
+        }
+        [[nodiscard]] static EffectEntry fromC(const HaylenAudioMixerEffectEntry& value) noexcept {
+            EffectEntry result;
+            result.effect = EffectClient(value.effect);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
     // What a bus plays now.
     struct BusStats {
         HaylenHandle bus{};
@@ -379,6 +414,14 @@ class MixerClient final {
         return result;
     }
 
+    [[nodiscard]] SoundClient getMusic() const {
+        HaylenObject result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getMusic(self, &result, failure.getError());
+        failure.check(code, kName, "getMusic");
+        return SoundClient(result);
+    }
+
     [[nodiscard]] HaylenHandle playStream(SoundStreamClient stream, const MixerClient::PlayOptions& options) const {
         const HaylenAudioMixerPlayOptions optionsValue = MixerClient::PlayOptions::toC(options);
         HaylenHandle result{};
@@ -420,6 +463,10 @@ class MixerClient final {
 
     [[nodiscard]] bool isActive(HaylenHandle voice) const noexcept {
         return table->isActive(self, voice);
+    }
+
+    [[nodiscard]] haylen::core::ProcessMode getProcessMode(HaylenHandle voice) const noexcept {
+        return static_cast<haylen::core::ProcessMode>(table->getProcessMode(self, voice));
     }
 
     void setVolume(HaylenHandle voice, float volume) const {
@@ -513,6 +560,12 @@ class MixerClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->removeEffect(self, voice, effect.getObject(), failure.getError());
         failure.check(code, kName, "removeEffect");
+    }
+
+    void listEffects(HaylenHandle voice, HaylenSink effects) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->listEffects(self, voice, effects, failure.getError());
+        failure.check(code, kName, "listEffects");
     }
 
     void setOcclusion(HaylenHandle voice, const MixerClient::Occlusion& occlusion) const {
@@ -634,6 +687,14 @@ class MixerClient final {
         return result;
     }
 
+    [[nodiscard]] std::string_view getBusName(HaylenHandle bus) const {
+        HaylenString result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getBusName(self, bus, &result, failure.getError());
+        failure.check(code, kName, "getBusName");
+        return haylen::core::ContractValues::fromC(result);
+    }
+
     void readBuses(HaylenSink buses) const {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->readBuses(self, buses, failure.getError());
@@ -732,6 +793,12 @@ class MixerClient final {
         failure.check(code, kName, "removeBusEffect");
     }
 
+    void listBusEffects(HaylenHandle bus, HaylenSink effects) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->listBusEffects(self, bus, effects, failure.getError());
+        failure.check(code, kName, "listBusEffects");
+    }
+
     void setListener(const SpatializerClient::Listener& listener) const {
         const HaylenAudioSpatializerListener listenerValue = SpatializerClient::Listener::toC(listener);
         haylen::core::ContractGuard::Collector failure;
@@ -770,6 +837,14 @@ class MixerClient final {
         failure.check(code, kName, "setHrtfSet");
     }
 
+    [[nodiscard]] std::span<const std::byte> getHrtfSet() const {
+        HaylenBytes result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getHrtfSet(self, &result, failure.getError());
+        failure.check(code, kName, "getHrtfSet");
+        return haylen::core::ContractValues::fromC(result);
+    }
+
     [[nodiscard]] haylen::platform::AudioRouteClient::Headphones getHeadphones() const noexcept {
         return static_cast<haylen::platform::AudioRouteClient::Headphones>(table->getHeadphones(self));
     }
@@ -778,6 +853,26 @@ class MixerClient final {
         HaylenAudioMixerFormat result{};
         table->getFormat(self, &result);
         return MixerClient::Format::fromC(result);
+    }
+
+    [[nodiscard]] MixerClient::Speaker getSpeaker(std::uint32_t channel) const {
+        uint32_t result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getSpeaker(self, channel, &result, failure.getError());
+        failure.check(code, kName, "getSpeaker");
+        return static_cast<MixerClient::Speaker>(result);
+    }
+
+    [[nodiscard]] bool hasDevice() const noexcept {
+        return table->hasDevice(self);
+    }
+
+    [[nodiscard]] bool isOutputAvailable() const noexcept {
+        return table->isOutputAvailable(self);
+    }
+
+    [[nodiscard]] bool isOutputOpening() const noexcept {
+        return table->isOutputOpening(self);
     }
 
     [[nodiscard]] MixerClient::OutputState getOutputState() const noexcept {
@@ -837,6 +932,10 @@ template <> struct EnumNames<haylen::audio::MixerClient::BusSession> : EnumTable
 
 template <> struct EnumNames<haylen::audio::MixerClient::ZoneShape> : EnumTable<haylen::audio::MixerClient::ZoneShape> {
     static constexpr std::array<Entry, 2> kNames{{{"box", Value::Box}, {"sphere", Value::Sphere}}};
+};
+
+template <> struct EnumNames<haylen::audio::MixerClient::Speaker> : EnumTable<haylen::audio::MixerClient::Speaker> {
+    static constexpr std::array<Entry, 11> kNames{{{"mono", Value::Mono}, {"frontLeft", Value::FrontLeft}, {"frontRight", Value::FrontRight}, {"frontCenter", Value::FrontCenter}, {"lowFrequency", Value::LowFrequency}, {"backLeft", Value::BackLeft}, {"backRight", Value::BackRight}, {"backCenter", Value::BackCenter}, {"sideLeft", Value::SideLeft}, {"sideRight", Value::SideRight}, {"other", Value::Other}}};
 };
 
 } // namespace haylen::core

@@ -26,6 +26,18 @@ std::uint64_t LentTap::getDroppedFrames() noexcept {
     return tap->getDroppedFrames();
 }
 
+TapClient::Format LentTap::getFormat() noexcept {
+    return {.sampleRate = tap->getSampleRate(), .channels = tap->getChannels(), .next = nullptr};
+}
+
+std::uint64_t LentTap::getAvailableFrames() noexcept {
+    return tap->getAvailableFrames();
+}
+
+bool LentTap::isOpen() noexcept {
+    return tap->isOpen();
+}
+
 // The mixer stops feeding a tap that nothing else holds, so ending the lent object ends the tap.
 void LentTap::release() noexcept {
     delete this;

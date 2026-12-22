@@ -261,6 +261,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/audio/EarlyReflections.cpp
   src/audio/EffectChain.cpp
   src/audio/EffectNode.cpp
+  src/audio/EffectObject.cpp
   src/audio/EffectRules.cpp
   src/audio/Emitter.cpp
   src/audio/Fft.cpp

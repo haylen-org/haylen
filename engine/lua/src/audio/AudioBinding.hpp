@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
+#include <exception>
 #include <memory>
 #include <optional>
 #include <span>
@@ -10,11 +12,13 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/audio/Effect.hpp"
+#include "haylen/audio/EffectObject.hpp"
 #include "haylen/audio/Emitter.hpp"
-#include "haylen/audio/Mixer.hpp"
 #include "haylen/audio/MixerClient.hpp"
 #include "haylen/audio/Spatialization.hpp"
 #include "haylen/audio/Waveform.hpp"
+#include "haylen/contract/HaylenContract.h"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/lua/Type.hpp"
 #include "haylen/net/RemoteFile.hpp"
@@ -37,9 +41,16 @@ class AudioBinding final {
   public:
     // A voice of the mixer, which `audio.play`, `audio.playMusic` and the audio streams of plugins return. It stays valid once the voice ended, and its calls then change nothing.
     struct Voice {
-        haylen::audio::Mixer::VoiceId id = 0;
+        HaylenHandle id = 0;
 
         friend bool operator==(const Voice&, const Voice&) = default;
+    };
+
+    // The options of a play with the effects that they name, which the mixer takes with the call that plays, while a request that never reaches the mixer lets go of them.
+    struct PlayRequest {
+        haylen::audio::MixerClient::PlayOptions options{};
+        std::vector<haylen::audio::EffectObject> effects;
+        std::vector<HaylenObject> taken;
     };
 
     // The samples of the raw bytes of `audio.newSound`, interleaved by channel: floats of 32 bits or whole numbers of 16 bits.
@@ -50,9 +61,21 @@ class AudioBinding final {
     static void install(lua_State* L);
 
     // Reads the options of `audio.play` at `index`, which may only hold the fields given, such as the options that apply to the voices of streams.
-    [[nodiscard]] static haylen::audio::Mixer::PlayOptions readPlayOptions(lua_State* L, int index, std::span<const std::string_view> fields);
+    [[nodiscard]] static PlayRequest readPlayOptions(lua_State* L, int index, std::span<const std::string_view> fields);
+
+    // Hands the effects of the request to its options, whose call of the mixer takes them.
+    [[nodiscard]] static const haylen::audio::MixerClient::PlayOptions& takeEffects(PlayRequest& request);
+
+    [[nodiscard]] static haylen::audio::MixerClient getClient(lua_State* L);
+
+    // Returns the bus of a name that the mixer makes from the start, such as `sfx`.
+    [[nodiscard]] static HaylenHandle findBus(lua_State* L, std::string_view name);
 
   private:
+    // The buses that voices and music play on unless their options name another.
+    static constexpr std::string_view kEffectsBus = "sfx";
+    static constexpr std::string_view kMusicBus = "music";
+    static constexpr std::string_view kMasterBus = "master";
     static constexpr std::array<std::string_view, 3> kLimitFields{"voices", "cooldown", "steal"};
     static constexpr std::array<std::string_view, 7> kMusicFields{"bus", "volume", "fade", "loop", "startAt", "loopStart", "loopEnd"};
     static constexpr std::array<std::string_view, 4> kSoundFields{"stream", "format", "sampleRate", "channels"};
@@ -66,9 +89,34 @@ class AudioBinding final {
     static constexpr std::array<std::string_view, 1> kStopFields{"fadeOut"};
     static constexpr std::array<std::string_view, 2> kOcclusionFields{"direct", "reverb"};
 
-    [[nodiscard]] static haylen::audio::Mixer& getMixer(lua_State* L);
-    [[nodiscard]] static haylen::audio::MixerClient getClient(lua_State* L);
-    static void pushEffects(lua_State* L, const std::vector<std::shared_ptr<haylen::audio::Effect>>& effects);
+    // The effects of a chain that the mixer writes, and the failure of a write, which the call raises once the mixer returns.
+    struct EffectList {
+        std::vector<std::shared_ptr<haylen::audio::Effect>> effects;
+        bool foreign = false;
+        std::exception_ptr failure;
+    };
+
+    static void collectEffect(void* user, const void* item) noexcept;
+
+    // What a bus plays, as the mixer writes it, with a name that outlives the write.
+    struct BusEntry {
+        std::string name;
+        std::uint32_t voices = 0;
+        std::uint32_t playing = 0;
+        std::uint32_t paused = 0;
+        bool processing = false;
+    };
+
+    // The buses that the mixer writes, and the failure of a write, which the call raises once the mixer returns.
+    struct BusList {
+        std::vector<BusEntry> buses;
+        std::exception_ptr failure;
+    };
+
+    static void collectBus(void* user, const void* item) noexcept;
+
+    // Pushes the effects that the mixer listed as a Lua list of their classes.
+    static void pushEffects(lua_State* L, EffectList& list);
 
     // Reads the table of a cone on top of the stack, whose keys it leaves out keep the angles that sound the same in every direction.
     [[nodiscard]] static haylen::audio::Emitter::Cone readCone(lua_State* L);
@@ -143,7 +191,7 @@ class AudioBinding final {
     static void pushWaveform(lua_State* L, const haylen::audio::Waveform& waveform);
     static int open(lua_State* L);
 
-    [[nodiscard]] static haylen::audio::Mixer::VoiceId checkVoice(lua_State* L);
+    [[nodiscard]] static HaylenHandle checkVoice(lua_State* L);
     static int getVoiceId(lua_State* L);
     static int getVoiceVolume(lua_State* L);
     static int setVoiceVolume(lua_State* L);
@@ -163,6 +211,8 @@ class AudioBinding final {
     static int setVoiceSend(lua_State* L);
     static int getVoicePosition(lua_State* L);
     static int setVoicePosition(lua_State* L);
+
+    [[nodiscard]] static std::optional<haylen::audio::Emitter> findEmitter(lua_State* L, HaylenHandle voice);
 
     // Whether the value at the index is a table that holds a `z`, by name or third in its list, which places a voice in the world of a 3D scene.
     [[nodiscard]] static bool hasDepth(lua_State* L, int index);

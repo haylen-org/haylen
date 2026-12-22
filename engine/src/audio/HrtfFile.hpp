@@ -5,6 +5,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "haylen/audio/HrtfSet.hpp"
 
@@ -23,10 +24,14 @@ class HrtfFile final {
     // Throws `content::Error` that names the file for bytes that break any rule of the format.
     [[nodiscard]] static HrtfSet decode(std::span<const std::uint8_t> bytes, std::string_view file);
 
+    // Writes the responses as they are, which `HrtfSet` checked, so decoding the bytes gives the same set.
+    [[nodiscard]] static std::vector<std::byte> encode(std::uint32_t sampleRate, std::span<const HrtfSet::Response> responses);
+
   private:
     [[nodiscard]] static std::string getSubject(std::string_view file);
     [[nodiscard]] static float readFloat(content::BinaryReader& reader);
     [[nodiscard]] static std::size_t readCount(content::BinaryReader& reader, std::size_t maximum);
+    static void writeWord(std::vector<std::byte>& bytes, std::uint32_t value);
 };
 
 } // namespace haylen::audio

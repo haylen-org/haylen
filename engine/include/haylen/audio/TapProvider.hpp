@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `0373d68191f177d375ea671dc35f24f1d2fcec5c9fb53a14da1aab3309f90bac`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `bf6372de994d3ca8dc046bf878cacf65fc710ace7cbd3f3d782a0539e357027a`.
 #pragma once
 
 #include <cstdint>
@@ -40,6 +40,9 @@ class TapProvider {
 
     [[nodiscard]] virtual std::uint64_t read(varn_dataview* target) noexcept = 0;
     [[nodiscard]] virtual std::uint64_t getDroppedFrames() noexcept = 0;
+    [[nodiscard]] virtual TapClient::Format getFormat() noexcept = 0;
+    [[nodiscard]] virtual std::uint64_t getAvailableFrames() noexcept = 0;
+    [[nodiscard]] virtual bool isOpen() noexcept = 0;
     virtual void release() noexcept = 0;
 
   protected:
@@ -54,12 +57,24 @@ class TapProvider {
         return haylen::core::ContractGuard::call([&]() noexcept { return static_cast<TapProvider*>(self)->getDroppedFrames(); });
     }
 
+    static void getFormatEntry(void* self, HaylenAudioTapFormat* result) noexcept {
+        haylen::core::ContractGuard::call([&]() noexcept { *result = TapClient::Format::toC(static_cast<TapProvider*>(self)->getFormat()); });
+    }
+
+    static uint64_t getAvailableFramesEntry(void* self) noexcept {
+        return haylen::core::ContractGuard::call([&]() noexcept { return static_cast<TapProvider*>(self)->getAvailableFrames(); });
+    }
+
+    static bool isOpenEntry(void* self) noexcept {
+        return haylen::core::ContractGuard::call([&]() noexcept { return static_cast<TapProvider*>(self)->isOpen(); });
+    }
+
     static void releaseEntry(void* self) noexcept {
         haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, TapClient::kName, "release", {}}, [&]() noexcept { static_cast<TapProvider*>(self)->release(); });
     }
 
     [[nodiscard]] static const HaylenAudioTapTable& getTable() noexcept {
-        static constexpr HaylenAudioTapTable table{.read = &TapProvider::readEntry, .getDroppedFrames = &TapProvider::getDroppedFramesEntry, .release = &TapProvider::releaseEntry};
+        static constexpr HaylenAudioTapTable table{.read = &TapProvider::readEntry, .getDroppedFrames = &TapProvider::getDroppedFramesEntry, .getFormat = &TapProvider::getFormatEntry, .getAvailableFrames = &TapProvider::getAvailableFramesEntry, .isOpen = &TapProvider::isOpenEntry, .release = &TapProvider::releaseEntry};
         return table;
     }
 };

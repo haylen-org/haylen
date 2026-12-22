@@ -1,6 +1,9 @@
 #include "audio/HrtfFile.hpp"
 
 #include <bit>
+#include <cstddef>
+#include <cstdint>
+#include <span>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -61,6 +64,37 @@ HrtfSet HrtfFile::decode(std::span<const std::uint8_t> bytes, std::string_view f
     } catch (const std::invalid_argument&) {
         reader.fail();
     }
+}
+
+std::vector<std::byte> HrtfFile::encode(std::uint32_t sampleRate, std::span<const HrtfSet::Response> responses) {
+    const std::size_t length = responses.empty() ? 0 : responses.front().left.size();
+    std::vector<std::byte> bytes;
+    bytes.reserve((5 + responses.size() * (2 + 2 * length)) * sizeof(std::uint32_t));
+    writeWord(bytes, kMagic);
+    writeWord(bytes, kVersion);
+    writeWord(bytes, sampleRate);
+    writeWord(bytes, static_cast<std::uint32_t>(length));
+    writeWord(bytes, static_cast<std::uint32_t>(responses.size()));
+
+    for (const HrtfSet::Response& response : responses) {
+        writeWord(bytes, std::bit_cast<std::uint32_t>(response.azimuth));
+        writeWord(bytes, std::bit_cast<std::uint32_t>(response.elevation));
+        for (const float sample : response.left) {
+            writeWord(bytes, std::bit_cast<std::uint32_t>(sample));
+        }
+        for (const float sample : response.right) {
+            writeWord(bytes, std::bit_cast<std::uint32_t>(sample));
+        }
+    }
+
+    return bytes;
+}
+
+void HrtfFile::writeWord(std::vector<std::byte>& bytes, std::uint32_t value) {
+    bytes.push_back(static_cast<std::byte>(value & 0xFFU));
+    bytes.push_back(static_cast<std::byte>((value >> 8U) & 0xFFU));
+    bytes.push_back(static_cast<std::byte>((value >> 16U) & 0xFFU));
+    bytes.push_back(static_cast<std::byte>((value >> 24U) & 0xFFU));
 }
 
 } // namespace haylen::audio

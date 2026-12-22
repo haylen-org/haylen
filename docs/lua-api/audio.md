@@ -842,7 +842,7 @@ audio.setHrtfSet(nil)
 
 #### audio.hrtfSet()
 
-Returns the [`HrtfSet`](#hrtfset) that the binaural voices play, or `nil` while they play the head that the engine generates.
+Returns the [`HrtfSet`](#hrtfset) that the binaural voices play, read again from the responses that the mixer keeps, or `nil` while they play the head that the engine generates.
 
 ```lua
 local audio = require('haylen.audio')
@@ -1969,7 +1969,7 @@ end
 
 ## HrtfSet
 
-An `HrtfSet`, named `haylen.HrtfSet`, holds the impulse responses of the ears of a head, which [`audio.newHrtfSet`](#audionewhrtfsetoptions) makes or an asset of the type `hrtfSet` loads, and [`audio.setHrtfSet`](#audiosethrtfsetset) gives the binaural voices. Two values of the same set compare equal with `==`.
+An `HrtfSet`, named `haylen.HrtfSet`, holds the impulse responses of the ears of a head, which [`audio.newHrtfSet`](#audionewhrtfsetoptions) makes or an asset of the type `hrtfSet` loads, and [`audio.setHrtfSet`](#audiosethrtfsetset) gives the binaural voices. Two sets of the same responses compare equal with `==`, so the set that `audio.hrtfSet` returns equals the set that the app gave.
 
 | Property | Type | Meaning |
 | --- | --- | --- |

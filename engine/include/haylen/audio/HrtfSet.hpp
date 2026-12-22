@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <string_view>
 #include <vector>
 
 namespace haylen::audio {
@@ -35,6 +36,9 @@ class HrtfSet final {
     // Takes measured responses, which the set aligns and scales so that the direction ahead plays as loud as the sound itself. Throws `std::invalid_argument` for a sample rate out of range, no response, more than `kMaxResponses`, responses of different lengths, longer than `kMaxLength` or holding a value that is not finite, a direction that is not finite and a response that is silent.
     HrtfSet(std::uint32_t sampleRate, std::vector<Response> responses);
 
+    // Reads a file of the `.hrtf` format, and throws `content::Error` that names the file by its name for bytes that break a rule of the format.
+    [[nodiscard]] static HrtfSet decode(std::span<const std::byte> bytes, std::string_view name);
+
     // Computes the set of a spherical head of average size at the sample rate, every 10 degrees of azimuth and elevation from 40 degrees below the horizon to straight up.
     [[nodiscard]] static HrtfSet generate(std::uint32_t sampleRate);
 
@@ -46,6 +50,11 @@ class HrtfSet final {
     }
     [[nodiscard]] std::size_t getResponseCount() const noexcept {
         return directions.size();
+    }
+
+    // Returns the responses that made the set in the bytes of a file of the `.hrtf` format, which a mixer of the contract receives and which two sets of the same responses share.
+    [[nodiscard]] std::span<const std::byte> getFile() const noexcept {
+        return file;
     }
 
     // Writes the responses of the direction into spans of at least `getLength` values and returns the delay of each ear in samples. It allocates nothing.
@@ -80,6 +89,7 @@ class HrtfSet final {
 
     // The aligned responses of every direction, one after the other, the left ear of each before its right ear.
     std::vector<float> samples;
+    std::vector<std::byte> file;
 };
 
 } // namespace haylen::audio

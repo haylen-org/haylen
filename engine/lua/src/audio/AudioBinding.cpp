@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <exception>
 #include <format>
 #include <memory>
 #include <optional>
@@ -16,8 +17,8 @@
 #include <utility>
 #include <vector>
 
+#include "audio/AudioBus.hpp"
 #include "audio/AudioStreamBinding.hpp"
-#include "audio/BusConverter.hpp"
 #include "audio/CaptureBinding.hpp"
 #include "audio/EffectBinding.hpp"
 #include "audio/HrtfSetBinding.hpp"
@@ -27,8 +28,12 @@
 #include "haylen/audio/Audio.hpp"
 #include "haylen/audio/ChannelLayout.hpp"
 #include "haylen/audio/Decoders.hpp"
+#include "haylen/audio/EffectObject.hpp"
+#include "haylen/audio/MixerValues.hpp"
+#include "haylen/audio/SoundObject.hpp"
 #include "haylen/audio/Spatializer.hpp"
 #include "haylen/audio/Waveform.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Names.hpp"
@@ -49,26 +54,23 @@
 
 namespace haylen::lua::audio {
 
-haylen::audio::Mixer& AudioBinding::getMixer(lua_State* L) {
-    return lua::Runtime::getEngine(L).getService<haylen::audio::Audio>().getMixer();
-}
-
-// What a script tells the mixer to do goes through the service of the contract, so a plugin that provides the mixer of the app hears it.
+// Everything a script asks of the mixer goes through the service of the contract, so a plugin that provides the mixer of the app hears it and answers it.
 haylen::audio::MixerClient AudioBinding::getClient(lua_State* L) {
-    static const HaylenName name = haylen::core::Names::intern(haylen::audio::MixerClient::kName);
-    return haylen::audio::MixerClient(lua::Runtime::getEngine(L).findObject(name));
+    return lua::Runtime::getEngine(L).findClient<haylen::audio::MixerClient>();
 }
 
-// The options of a play are read in one pass over the keys the table holds, because sound effects play often.
-haylen::audio::Mixer::PlayOptions AudioBinding::readPlayOptions(lua_State* L, int index, std::span<const std::string_view> fields) {
-    haylen::audio::Mixer::PlayOptions options;
+// The options of a play are read in one pass over the keys the table holds, because sound effects play often, and a voice plays on the bus `sfx` unless they name another.
+AudioBinding::PlayRequest AudioBinding::readPlayOptions(lua_State* L, int index, std::span<const std::string_view> fields) {
+    PlayRequest request;
+    request.options = haylen::audio::MixerValues::makePlayOptions(findBus(L, kEffectsBus));
     if (lua_isnoneornil(L, index)) {
-        return options;
+        return request;
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
 
     // A voice becomes positional when the options give it a place on the plane of a 2D scene or in the world of a 3D scene.
+    haylen::audio::MixerClient::PlayOptions& options = request.options;
     std::optional<float> x;
     std::optional<float> y;
     std::optional<haylen::math::Vec3> position;
@@ -76,9 +78,11 @@ haylen::audio::Mixer::PlayOptions AudioBinding::readPlayOptions(lua_State* L, in
     std::optional<haylen::math::Vec3> direction;
     std::optional<haylen::audio::Emitter::Cone> cone;
     // clang-format off
-    lua::Table::readFields(L, index, fields, {}, [L, &options, &x, &y, &position, &velocity, &direction, &cone](std::string_view key) {
+    lua::Table::readFields(L, index, fields, {}, [L, &request, &options, &x, &y, &position, &velocity, &direction, &cone](std::string_view key) {
         if (key == "bus") {
-            lua::Table::readValue(L, key, options.bus);
+            AudioBus bus;
+            lua::Table::readValue(L, key, bus);
+            options.bus = bus.handle;
         } else if (key == "volume") {
             lua::Table::readValue(L, key, options.volume);
         } else if (key == "pitch") {
@@ -100,7 +104,9 @@ haylen::audio::Mixer::PlayOptions AudioBinding::readPlayOptions(lua_State* L, in
         } else if (key == "panningModel") {
             lua::Table::readValue(L, key, options.panningModel);
         } else if (key == "effects") {
-            options.effects = EffectBinding::readChain(L, -1, "The option \"effects\" must be a list of audio effects and descriptions of them.");
+            for (std::shared_ptr<haylen::audio::Effect>& effect : EffectBinding::readChain(L, -1, "The option \"effects\" must be a list of audio effects and descriptions of them.")) {
+                request.effects.emplace_back(std::move(effect));
+            }
         } else if (key == "priority") {
             int priority = 0;
             lua::Table::readValue(L, key, priority);
@@ -108,11 +114,11 @@ haylen::audio::Mixer::PlayOptions AudioBinding::readPlayOptions(lua_State* L, in
                 luaL_error(L, "The priority of a voice runs from 0 to 255.");
             }
 
-            options.priority = static_cast<std::uint8_t>(priority);
+            options.priority = static_cast<std::uint32_t>(priority);
         } else if (key == "loopStart") {
             lua::Table::readValue(L, key, options.loopStart);
         } else if (key == "loopEnd") {
-            lua::Table::readValue(L, key, options.loopEnd.emplace());
+            lua::Table::readValue(L, key, options.loopEnd);
         } else if (key == "x") {
             lua::Table::readValue(L, key, x.emplace());
         } else if (key == "y") {
@@ -138,15 +144,32 @@ haylen::audio::Mixer::PlayOptions AudioBinding::readPlayOptions(lua_State* L, in
             luaL_error(L, "The options \"velocity\", \"direction\" and \"cone\" need the place of the voice in \"x\" and \"y\" or in \"position\".");
         }
 
-        return options;
+        return request;
     }
 
     haylen::audio::Emitter placed = plane ? haylen::audio::Emitter::onPlane({x.value_or(0.0F), y.value_or(0.0F)}) : haylen::audio::Emitter{.position = *position};
     placed.velocity = velocity;
     placed.direction = direction.value_or(placed.direction);
     placed.cone = cone.value_or(placed.cone);
-    options.emitter = placed;
-    return options;
+    options.positional = true;
+    options.emitter = haylen::audio::MixerValues::fromEmitter(placed);
+    return request;
+}
+
+// The mixer owns the effects from the call on, also when the call fails, so the request lets go of none of them.
+const haylen::audio::MixerClient::PlayOptions& AudioBinding::takeEffects(PlayRequest& request) {
+    request.taken.clear();
+    request.taken.reserve(request.effects.size());
+    for (haylen::audio::EffectObject& effect : request.effects) {
+        request.taken.push_back(effect.take().getObject());
+    }
+
+    request.options.effects = request.taken;
+    return request.options;
+}
+
+HaylenHandle AudioBinding::findBus(lua_State* L, std::string_view name) {
+    return getClient(L).findBus(name);
 }
 
 haylen::audio::Emitter::Cone AudioBinding::readCone(lua_State* L) {
@@ -209,10 +232,35 @@ haylen::audio::Emitter::Space AudioBinding::readSpace(lua_State* L, int index) {
     return lua_isnoneornil(L, index) ? haylen::audio::Emitter::Space::Plane : lua::Stack::read<haylen::audio::Emitter::Space>(L, index);
 }
 
-void AudioBinding::pushEffects(lua_State* L, const std::vector<std::shared_ptr<haylen::audio::Effect>>& effects) {
-    lua_createtable(L, static_cast<int>(effects.size()), 0);
+// The sink reaches each effect during its write alone, so it keeps the effect of the engine behind it, and an effect of a plugin has no Lua class to keep.
+void AudioBinding::collectEffect(void* user, const void* item) noexcept {
+    auto& list = *static_cast<EffectList*>(user);
+    try {
+        const haylen::audio::MixerClient::EffectEntry entry = haylen::audio::MixerClient::EffectEntry::fromC(*static_cast<const HaylenAudioMixerEffectEntry*>(item));
+        std::shared_ptr<haylen::audio::Effect> effect = haylen::audio::EffectObject::find(entry.effect);
+        if (effect == nullptr) {
+            list.foreign = true;
+            return;
+        }
+
+        list.effects.push_back(std::move(effect));
+    } catch (...) {
+        list.failure = std::current_exception();
+    }
+}
+
+void AudioBinding::pushEffects(lua_State* L, EffectList& list) {
+    if (list.failure) {
+        std::rethrow_exception(list.failure);
+    }
+
+    if (list.foreign) {
+        throw std::invalid_argument("The chain holds an audio effect of a plugin, which has no Lua class.");
+    }
+
+    lua_createtable(L, static_cast<int>(list.effects.size()), 0);
     lua_Integer position = 1;
-    for (const std::shared_ptr<haylen::audio::Effect>& effect : effects) {
+    for (const std::shared_ptr<haylen::audio::Effect>& effect : list.effects) {
         EffectBinding::push(L, effect);
         lua_rawseti(L, -2, position++);
     }
@@ -353,7 +401,9 @@ haylen::audio::Sound AudioBinding::openRemote(const std::shared_ptr<haylen::net:
 }
 
 int AudioBinding::play(lua_State* L) {
-    lua::Stack::push(L, Voice{getMixer(L).play(lua::Stack::read<haylen::audio::Sound>(L, 1), readPlayOptions(L, 2, kPlayFields))});
+    const haylen::audio::SoundObject sound(lua::Stack::read<haylen::audio::Sound>(L, 1));
+    PlayRequest request = readPlayOptions(L, 2, kPlayFields);
+    lua::Stack::push(L, Voice{getClient(L).play(sound.getClient(), takeEffects(request))});
     return 1;
 }
 
@@ -362,13 +412,13 @@ int AudioBinding::setLimit(lua_State* L) {
     const haylen::audio::Sound sound = lua::Stack::read<haylen::audio::Sound>(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
     const lua::Options fields(L, 2, {kLimitFields});
-    haylen::audio::Mixer::Limit limit;
+    haylen::audio::MixerClient::Limit limit{.steal = haylen::audio::MixerClient::Steal::Oldest};
     fields.read("voices", limit.voices);
     fields.read("cooldown", limit.cooldown);
     std::string steal;
     fields.read("steal", steal);
     if (!steal.empty()) {
-        const std::optional<haylen::audio::Mixer::Limit::Steal> found = haylen::core::EnumNames<haylen::audio::Mixer::Limit::Steal>::fromName(steal);
+        const std::optional<haylen::audio::MixerClient::Steal> found = haylen::core::EnumNames<haylen::audio::MixerClient::Steal>::fromName(steal);
         if (!found) {
             return luaL_error(L, "The \"steal\" of a sound limit must be \"oldest\", \"quietest\" or \"none\".");
         }
@@ -376,23 +426,31 @@ int AudioBinding::setLimit(lua_State* L) {
         limit.steal = *found;
     }
 
-    getMixer(L).setLimit(sound, limit);
+    getClient(L).setLimit(haylen::audio::SoundObject(sound).getClient(), limit);
     return 0;
 }
 
+// A sound without a limit answers nil, which the mixer tells with `notFound`.
 int AudioBinding::limit(lua_State* L) {
-    const std::optional<haylen::audio::Mixer::Limit> found = getMixer(L).getLimit(lua::Stack::read<haylen::audio::Sound>(L, 1));
-    if (!found) {
+    const haylen::audio::SoundObject sound(lua::Stack::read<haylen::audio::Sound>(L, 1));
+    haylen::audio::MixerClient::Limit found{};
+    try {
+        found = getClient(L).getLimit(sound.getClient());
+    } catch (const haylen::core::ContractError& error) {
+        if (error.getResult() != HAYLEN_RESULT_NOT_FOUND) {
+            throw;
+        }
+
         lua_pushnil(L);
         return 1;
     }
 
     lua_createtable(L, 0, 3);
-    lua_pushinteger(L, static_cast<lua_Integer>(found->voices));
+    lua_pushinteger(L, static_cast<lua_Integer>(found.voices));
     lua_setfield(L, -2, "voices");
-    lua::Stack::push(L, found->cooldown);
+    lua::Stack::push(L, found.cooldown);
     lua_setfield(L, -2, "cooldown");
-    lua::Stack::push(L, haylen::core::EnumNames<haylen::audio::Mixer::Limit::Steal>::name(found->steal));
+    lua::Stack::push(L, haylen::core::EnumNames<haylen::audio::MixerClient::Steal>::name(found.steal));
     lua_setfield(L, -2, "steal");
     return 1;
 }
@@ -408,7 +466,7 @@ int AudioBinding::stopAll(lua_State* L) {
 }
 
 int AudioBinding::voiceCount(lua_State* L) {
-    lua::Stack::push(L, getMixer(L).getVoiceCount());
+    lua::Stack::push(L, getClient(L).getVoiceCount());
     return 1;
 }
 
@@ -423,16 +481,20 @@ int AudioBinding::resumeAll(lua_State* L) {
 }
 
 int AudioBinding::interrupted(lua_State* L) {
-    lua::Stack::push(L, getMixer(L).isInterrupted());
+    lua::Stack::push(L, getClient(L).isInterrupted());
     return 1;
 }
 
+// Plays a track with the defaults of the music of the mixer, on the bus `music`, unless the options name others.
 int AudioBinding::playMusic(lua_State* L) {
-    haylen::audio::Mixer::MusicOptions options;
+    const haylen::audio::SoundObject sound(lua::Stack::read<haylen::audio::Sound>(L, 1));
+    haylen::audio::MixerClient::MusicOptions options = haylen::audio::MixerValues::makeMusicOptions(findBus(L, kMusicBus));
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
         const lua::Options fields(L, 2, {kMusicFields});
-        fields.read("bus", options.bus);
+        AudioBus bus{.handle = options.bus};
+        fields.read("bus", bus);
+        options.bus = bus.handle;
         fields.read("volume", options.volume);
         fields.read("fade", options.fade);
         fields.read("loop", options.loop);
@@ -441,7 +503,7 @@ int AudioBinding::playMusic(lua_State* L) {
         fields.read("loopEnd", options.loopEnd);
     }
 
-    lua::Stack::push(L, Voice{getMixer(L).playMusic(lua::Stack::read<haylen::audio::Sound>(L, 1), options)});
+    lua::Stack::push(L, Voice{getClient(L).playMusic(sound.getClient(), options)});
     return 1;
 }
 
@@ -450,11 +512,24 @@ int AudioBinding::stopMusic(lua_State* L) {
     return 0;
 }
 
+// Answers nil while no track plays, which the mixer tells with `notFound`.
 int AudioBinding::music(lua_State* L) {
-    const haylen::audio::Sound current = getMixer(L).getMusic();
-    if (!current.isValid()) {
+    haylen::audio::SoundClient track;
+    try {
+        track = getClient(L).getMusic();
+    } catch (const haylen::core::ContractError& error) {
+        if (error.getResult() != HAYLEN_RESULT_NOT_FOUND) {
+            throw;
+        }
+
         lua_pushnil(L);
         return 1;
+    }
+
+    const haylen::audio::Sound current = haylen::audio::SoundObject::find(track);
+    track.release();
+    if (!current.isValid()) {
+        throw std::invalid_argument("The music track that plays is a sound of a plugin, which has no Lua class.");
     }
 
     lua::Stack::push(L, current);
@@ -462,94 +537,123 @@ int AudioBinding::music(lua_State* L) {
 }
 
 int AudioBinding::addBus(lua_State* L) {
-    const haylen::audio::Mixer::BusId parent = lua_isnoneornil(L, 2) ? haylen::audio::Mixer::kMaster : lua::Stack::read<haylen::audio::Mixer::BusId>(L, 2);
-    getMixer(L).createBus(lua::Stack::read<std::string>(L, 1), parent);
+    const std::string name = lua::Stack::read<std::string>(L, 1);
+    const HaylenHandle parent = lua_isnoneornil(L, 2) ? findBus(L, kMasterBus) : lua::Stack::read<AudioBus>(L, 2).handle;
+    static_cast<void>(getClient(L).createBus({.name = name, .parent = parent}));
     return 0;
 }
 
 int AudioBinding::setBusVolume(lua_State* L) {
-    getMixer(L).setBusVolume(lua::Stack::read<haylen::audio::Mixer::BusId>(L, 1), lua::Stack::read<float>(L, 2), lua::Converter<float>::readOr(L, 3, 0.0));
+    getClient(L).setBusVolume(lua::Stack::read<AudioBus>(L, 1).handle, lua::Stack::read<float>(L, 2), lua::Converter<float>::readOr(L, 3, 0.0));
     return 0;
 }
 
 int AudioBinding::busVolume(lua_State* L) {
-    lua::Stack::push(L, getMixer(L).getBusVolume(lua::Stack::read<haylen::audio::Mixer::BusId>(L, 1)));
+    lua::Stack::push(L, getClient(L).getBusVolume(lua::Stack::read<AudioBus>(L, 1).handle));
     return 1;
 }
 
 int AudioBinding::setBusMuted(lua_State* L) {
-    getMixer(L).setBusMuted(lua::Stack::read<haylen::audio::Mixer::BusId>(L, 1), lua::Stack::read<bool>(L, 2));
+    const HaylenHandle bus = lua::Stack::read<AudioBus>(L, 1).handle;
+    if (lua::Stack::read<bool>(L, 2)) {
+        getClient(L).muteBus(bus);
+        return 0;
+    }
+
+    getClient(L).unmuteBus(bus);
     return 0;
 }
 
 int AudioBinding::busMuted(lua_State* L) {
-    lua::Stack::push(L, getMixer(L).isBusMuted(lua::Stack::read<haylen::audio::Mixer::BusId>(L, 1)));
+    lua::Stack::push(L, getClient(L).isBusMuted(lua::Stack::read<AudioBus>(L, 1).handle));
     return 1;
 }
 
 int AudioBinding::setBusProcessMode(lua_State* L) {
-    getMixer(L).setBusProcessMode(lua::Stack::read<haylen::audio::Mixer::BusId>(L, 1), lua::Stack::read<haylen::core::ProcessMode>(L, 2));
+    getClient(L).setBusProcessMode(lua::Stack::read<AudioBus>(L, 1).handle, lua::Stack::read<haylen::core::ProcessMode>(L, 2));
     return 0;
 }
 
 int AudioBinding::busProcessMode(lua_State* L) {
-    lua::Stack::push(L, getMixer(L).getBusProcessMode(lua::Stack::read<haylen::audio::Mixer::BusId>(L, 1)));
+    lua::Stack::push(L, getClient(L).getBusProcessMode(lua::Stack::read<AudioBus>(L, 1).handle));
     return 1;
 }
 
 int AudioBinding::setBusPanningModel(lua_State* L) {
-    getMixer(L).setBusPanningModel(lua::Stack::read<haylen::audio::Mixer::BusId>(L, 1), lua::Stack::read<haylen::audio::Mixer::PanningModel>(L, 2));
+    getClient(L).setBusPanningModel(lua::Stack::read<AudioBus>(L, 1).handle, lua::Stack::read<haylen::audio::MixerClient::PanningModel>(L, 2));
     return 0;
 }
 
 int AudioBinding::busPanningModel(lua_State* L) {
-    lua::Stack::push(L, getMixer(L).getBusPanningModel(lua::Stack::read<haylen::audio::Mixer::BusId>(L, 1)));
+    lua::Stack::push(L, getClient(L).getBusPanningModel(lua::Stack::read<AudioBus>(L, 1).handle));
     return 1;
 }
 
 int AudioBinding::headphones(lua_State* L) {
-    lua::Stack::push(L, getMixer(L).getHeadphones());
+    lua::Stack::push(L, getClient(L).getHeadphones());
     return 1;
 }
 
 // Adds an effect with `addBusEffect(bus, effect)`, or every effect of a chain in order with `addBusEffect(bus, list)`, whose entries are effects and descriptions of them.
 int AudioBinding::addBusEffect(lua_State* L) {
-    const haylen::audio::Mixer::BusId bus = lua::Stack::read<haylen::audio::Mixer::BusId>(L, 1);
-    haylen::audio::Mixer& mixer = getMixer(L);
+    const HaylenHandle bus = lua::Stack::read<AudioBus>(L, 1).handle;
+    const haylen::audio::MixerClient mixer = getClient(L);
     if (std::shared_ptr<haylen::audio::Effect> effect = EffectBinding::test(L, 2)) {
-        mixer.addBusEffect(bus, std::move(effect));
+        haylen::audio::EffectObject lent(std::move(effect));
+        mixer.addBusEffect(bus, lent.take());
         return 0;
     }
 
     for (std::shared_ptr<haylen::audio::Effect>& effect : EffectBinding::readChain(L, 2, "A bus takes an audio effect or a list of audio effects and descriptions of them.")) {
-        mixer.addBusEffect(bus, std::move(effect));
+        haylen::audio::EffectObject lent(std::move(effect));
+        mixer.addBusEffect(bus, lent.take());
     }
 
     return 0;
 }
 
 int AudioBinding::removeBusEffect(lua_State* L) {
-    getMixer(L).removeBusEffect(lua::Stack::read<haylen::audio::Mixer::BusId>(L, 1), *EffectBinding::check(L, 2));
+    const HaylenHandle bus = lua::Stack::read<AudioBus>(L, 1).handle;
+    const haylen::audio::EffectObject lent(EffectBinding::check(L, 2));
+    getClient(L).removeBusEffect(bus, lent.getClient());
     return 0;
 }
 
 int AudioBinding::busEffects(lua_State* L) {
-    pushEffects(L, getMixer(L).getBusEffects(lua::Stack::read<haylen::audio::Mixer::BusId>(L, 1)));
+    EffectList list;
+    getClient(L).listBusEffects(lua::Stack::read<AudioBus>(L, 1).handle, HaylenSink{.write = &AudioBinding::collectEffect, .user = &list});
+    pushEffects(L, list);
     return 1;
 }
 
 int AudioBinding::buses(lua_State* L) {
-    lua::Stack::push(L, getMixer(L).getBuses());
+    BusList list;
+    getClient(L).readBuses(HaylenSink{.write = &AudioBinding::collectBus, .user = &list});
+    if (list.failure) {
+        std::rethrow_exception(list.failure);
+    }
+
+    lua_createtable(L, static_cast<int>(list.buses.size()), 0);
+    lua_Integer position = 1;
+    for (const BusEntry& bus : list.buses) {
+        lua::Stack::push(L, bus.name);
+        lua_rawseti(L, -2, position++);
+    }
+
     return 1;
 }
 
 // Lists every bus in the order the mixer made them as `{name, voices, playing, paused, processing}`.
 int AudioBinding::busStats(lua_State* L) {
-    std::vector<haylen::audio::Mixer::BusStats> stats;
-    getMixer(L).readBusStats(stats);
-    lua_createtable(L, static_cast<int>(stats.size()), 0);
+    BusList list;
+    getClient(L).readBuses(HaylenSink{.write = &AudioBinding::collectBus, .user = &list});
+    if (list.failure) {
+        std::rethrow_exception(list.failure);
+    }
+
+    lua_createtable(L, static_cast<int>(list.buses.size()), 0);
     lua_Integer position = 1;
-    for (const haylen::audio::Mixer::BusStats& bus : stats) {
+    for (const BusEntry& bus : list.buses) {
         lua_createtable(L, 0, 5);
         lua::Stack::push(L, bus.name);
         lua_setfield(L, -2, "name");
@@ -567,13 +671,24 @@ int AudioBinding::busStats(lua_State* L) {
     return 1;
 }
 
+// The sink reaches the name of each bus during its write alone, so the list keeps a copy of it.
+void AudioBinding::collectBus(void* user, const void* item) noexcept {
+    auto& list = *static_cast<BusList*>(user);
+    try {
+        const haylen::audio::MixerClient::BusStats stats = haylen::audio::MixerClient::BusStats::fromC(*static_cast<const HaylenAudioMixerBusStats*>(item));
+        list.buses.push_back({.name = std::string(stats.name), .voices = stats.voices, .playing = stats.playing, .paused = stats.paused, .processing = stats.processing});
+    } catch (...) {
+        list.failure = std::current_exception();
+    }
+}
+
 int AudioBinding::setListener(lua_State* L) {
-    getMixer(L).setListener(lua::Stack::read<haylen::audio::Listener>(L, 1));
+    getClient(L).setListener(haylen::audio::MixerValues::fromListener(lua::Stack::read<haylen::audio::Listener>(L, 1)));
     return 0;
 }
 
 int AudioBinding::listener(lua_State* L) {
-    lua::Stack::push(L, getMixer(L).getListener());
+    lua::Stack::push(L, haylen::audio::MixerValues::toListener(getClient(L).getListener()));
     return 1;
 }
 
@@ -583,8 +698,8 @@ int AudioBinding::setSpatialization(lua_State* L) {
     const lua::Options fields(L, 1, {kSpatializationFields});
     haylen::audio::Emitter::Space space = haylen::audio::Emitter::Space::Plane;
     fields.read("space", space);
-    haylen::audio::Mixer& mixer = getMixer(L);
-    haylen::audio::Spatialization settings = mixer.getSpatialization(space);
+    const haylen::audio::MixerClient mixer = getClient(L);
+    haylen::audio::Spatialization settings = haylen::audio::MixerValues::toSpatialization(mixer.getSpatialization(space));
     fields.read("model", settings.model);
     fields.read("minDistance", settings.minDistance);
     fields.read("maxDistance", settings.maxDistance);
@@ -593,13 +708,13 @@ int AudioBinding::setSpatialization(lua_State* L) {
     fields.read("doppler", settings.doppler);
     fields.read("speedOfSound", settings.speedOfSound);
     fields.read("airAbsorption", settings.airAbsorption);
-    mixer.setSpatialization(space, settings);
+    mixer.setSpatialization(space, haylen::audio::MixerValues::fromSpatialization(settings));
     return 0;
 }
 
 int AudioBinding::spatialization(lua_State* L) {
     const haylen::audio::Emitter::Space space = readSpace(L, 1);
-    const haylen::audio::Spatialization& settings = getMixer(L).getSpatialization(space);
+    const haylen::audio::Spatialization settings = haylen::audio::MixerValues::toSpatialization(getClient(L).getSpatialization(space));
     lua_createtable(L, 0, 9);
     lua::Stack::push(L, space);
     lua_setfield(L, -2, "space");
@@ -624,33 +739,42 @@ int AudioBinding::spatialization(lua_State* L) {
 
 int AudioBinding::distanceGain(lua_State* L) {
     const auto distance = lua::Stack::read<float>(L, 1);
-    lua::Stack::push(L, getMixer(L).getSpatialization(readSpace(L, 2)).getGain(distance));
+    const haylen::audio::Spatialization settings = haylen::audio::MixerValues::toSpatialization(getClient(L).getSpatialization(readSpace(L, 2)));
+    lua::Stack::push(L, settings.getGain(distance));
     return 1;
 }
 
 int AudioBinding::sampleRate(lua_State* L) {
-    lua::Stack::push(L, getMixer(L).getSampleRate());
+    lua::Stack::push(L, getClient(L).getFormat().sampleRate);
     return 1;
 }
 
 int AudioBinding::channels(lua_State* L) {
-    lua::Stack::push(L, getMixer(L).getChannels());
+    lua::Stack::push(L, getClient(L).getFormat().channels);
     return 1;
 }
 
 // Returns `{kind, speakers}`, the named layout of the mix, or nil for another layout that the output reports, and the names of its speakers in the order of its channels.
 int AudioBinding::channelLayout(lua_State* L) {
-    const haylen::audio::ChannelLayout& layout = getMixer(L).getLayout();
-    const std::vector<haylen::audio::ChannelLayout::Speaker>& speakers = layout.getSpeakers();
+    const haylen::audio::MixerClient mixer = getClient(L);
+    const std::uint32_t count = mixer.getFormat().channels;
+    std::vector<haylen::audio::ChannelLayout::Speaker> speakers;
+    speakers.reserve(count);
+    for (std::uint32_t channel = 0; channel < count; ++channel) {
+        speakers.push_back(mixer.getSpeaker(channel));
+    }
+
+    const haylen::audio::ChannelLayout layout(std::move(speakers));
     lua_createtable(L, 0, 2);
     if (const std::optional<haylen::audio::ChannelLayout::Kind> kind = layout.getKind()) {
         lua::Stack::push(L, *kind);
         lua_setfield(L, -2, "kind");
     }
 
-    lua_createtable(L, static_cast<int>(speakers.size()), 0);
-    for (std::size_t index = 0; index < speakers.size(); ++index) {
-        lua::Stack::push(L, speakers[index]);
+    const std::vector<haylen::audio::ChannelLayout::Speaker>& listed = layout.getSpeakers();
+    lua_createtable(L, static_cast<int>(listed.size()), 0);
+    for (std::size_t index = 0; index < listed.size(); ++index) {
+        lua::Stack::push(L, listed[index]);
         lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
     }
 
@@ -659,32 +783,32 @@ int AudioBinding::channelLayout(lua_State* L) {
 }
 
 int AudioBinding::hasDevice(lua_State* L) {
-    lua::Stack::push(L, getMixer(L).hasDevice());
+    lua::Stack::push(L, getClient(L).hasDevice());
     return 1;
 }
 
 int AudioBinding::outputAvailable(lua_State* L) {
-    lua::Stack::push(L, getMixer(L).isOutputAvailable());
+    lua::Stack::push(L, getClient(L).isOutputAvailable());
     return 1;
 }
 
 int AudioBinding::outputOpening(lua_State* L) {
-    lua::Stack::push(L, getMixer(L).isOutputOpening());
+    lua::Stack::push(L, getClient(L).isOutputOpening());
     return 1;
 }
 
 int AudioBinding::outputState(lua_State* L) {
-    lua::Stack::push(L, haylen::audio::Mixer::outputStateName(getMixer(L).getOutputState()));
+    lua::Stack::push(L, getClient(L).getOutputState());
     return 1;
 }
 
 int AudioBinding::outputLatency(lua_State* L) {
-    lua::Stack::push(L, getMixer(L).getOutputLatency());
+    lua::Stack::push(L, getClient(L).getOutputLatency());
     return 1;
 }
 
 int AudioBinding::outputMuted(lua_State* L) {
-    lua::Stack::push(L, getMixer(L).isOutputMuted());
+    lua::Stack::push(L, getClient(L).isOutputMuted());
     return 1;
 }
 
@@ -705,7 +829,7 @@ int AudioBinding::setHoldingPlays(lua_State* L) {
 }
 
 int AudioBinding::holdingPlays(lua_State* L) {
-    lua::Stack::push(L, getMixer(L).isHoldingPlays());
+    lua::Stack::push(L, getClient(L).isHoldingPlays());
     return 1;
 }
 
@@ -785,7 +909,7 @@ void AudioBinding::pushWaveform(lua_State* L, const haylen::audio::Waveform& wav
     lua_setfield(L, -2, "low");
 }
 
-haylen::audio::Mixer::VoiceId AudioBinding::checkVoice(lua_State* L) {
+HaylenHandle AudioBinding::checkVoice(lua_State* L) {
     return lua::Userdata::check<Voice>(L, 1).id;
 }
 
@@ -795,7 +919,7 @@ int AudioBinding::getVoiceId(lua_State* L) {
 }
 
 int AudioBinding::getVoiceVolume(lua_State* L) {
-    lua::Stack::push(L, getMixer(L).getVolume(checkVoice(L)));
+    lua::Stack::push(L, getClient(L).getVolume(checkVoice(L)));
     return 1;
 }
 
@@ -805,7 +929,7 @@ int AudioBinding::setVoiceVolume(lua_State* L) {
 }
 
 int AudioBinding::getVoicePitch(lua_State* L) {
-    lua::Stack::push(L, getMixer(L).getPitch(checkVoice(L)));
+    lua::Stack::push(L, getClient(L).getPitch(checkVoice(L)));
     return 1;
 }
 
@@ -815,7 +939,7 @@ int AudioBinding::setVoicePitch(lua_State* L) {
 }
 
 int AudioBinding::getVoicePan(lua_State* L) {
-    lua::Stack::push(L, getMixer(L).getPan(checkVoice(L)));
+    lua::Stack::push(L, getClient(L).getPan(checkVoice(L)));
     return 1;
 }
 
@@ -825,7 +949,7 @@ int AudioBinding::setVoicePan(lua_State* L) {
 }
 
 int AudioBinding::getVoiceLowFrequencySend(lua_State* L) {
-    lua::Stack::push(L, getMixer(L).getLowFrequencySend(checkVoice(L)));
+    lua::Stack::push(L, getClient(L).getLowFrequencySend(checkVoice(L)));
     return 1;
 }
 
@@ -835,18 +959,18 @@ int AudioBinding::setVoiceLowFrequencySend(lua_State* L) {
 }
 
 int AudioBinding::getVoicePanningModel(lua_State* L) {
-    lua::Stack::push(L, getMixer(L).getPanningModel(checkVoice(L)));
+    lua::Stack::push(L, getClient(L).getPanningModel(checkVoice(L)));
     return 1;
 }
 
 int AudioBinding::setVoicePanningModel(lua_State* L) {
-    getClient(L).setPanningModel(checkVoice(L), lua::Stack::read<haylen::audio::Mixer::PanningModel>(L, 3));
+    getClient(L).setPanningModel(checkVoice(L), lua::Stack::read<haylen::audio::MixerClient::PanningModel>(L, 3));
     return 0;
 }
 
 // Returns the place of a positional voice, a `Vec2` on the plane of a 2D scene or a `Vec3` in the world of a 3D scene, or nil for a voice that is not positional.
 int AudioBinding::getVoiceOcclusion(lua_State* L) {
-    const haylen::audio::Mixer::Occlusion occlusion = getMixer(L).getOcclusion(checkVoice(L));
+    const haylen::audio::MixerClient::Occlusion occlusion = getClient(L).getOcclusion(checkVoice(L));
     lua_createtable(L, 0, 2);
     lua::Stack::push(L, occlusion.direct);
     lua_setfield(L, -2, "direct");
@@ -866,38 +990,53 @@ int AudioBinding::setVoiceOcclusion(lua_State* L) {
     return 0;
 }
 
+// Answers nil for a voice that ended, which the mixer tells with the handle 0.
 int AudioBinding::getVoiceBus(lua_State* L) {
-    const std::optional<haylen::audio::Mixer::BusId> bus = getMixer(L).getVoiceBus(checkVoice(L));
-    if (!bus) {
+    const HaylenHandle bus = getClient(L).getVoiceBus(checkVoice(L));
+    if (bus == 0) {
         lua_pushnil(L);
         return 1;
     }
 
-    lua::Stack::push(L, *bus);
+    lua::Stack::push(L, AudioBus{.handle = bus});
     return 1;
 }
 
 int AudioBinding::setVoiceBus(lua_State* L) {
-    const haylen::audio::Mixer::BusId bus = lua::Stack::read<haylen::audio::Mixer::BusId>(L, 3);
-    getClient(L).setVoiceBus(checkVoice(L), getClient(L).findBus(getMixer(L).getBusName(bus)));
+    const HaylenHandle bus = lua::Stack::read<AudioBus>(L, 3).handle;
+    getClient(L).setVoiceBus(checkVoice(L), bus);
     return 0;
 }
 
 // Returns the level that `send(bus)` sends the voice to the bus at, besides its own bus.
 int AudioBinding::getVoiceSend(lua_State* L) {
-    lua::Stack::push(L, getMixer(L).getSend(checkVoice(L), lua::Stack::read<haylen::audio::Mixer::BusId>(L, 2)));
+    const HaylenHandle bus = lua::Stack::read<AudioBus>(L, 2).handle;
+    lua::Stack::push(L, getClient(L).getSend(checkVoice(L), bus));
     return 1;
 }
 
 // Sends the voice to another bus with `setSend(bus, level)`, such as a reverb bus, besides its own bus, where a level of 0 ends the send.
 int AudioBinding::setVoiceSend(lua_State* L) {
-    const haylen::audio::Mixer::BusId bus = lua::Stack::read<haylen::audio::Mixer::BusId>(L, 2);
-    getClient(L).setSend(checkVoice(L), getClient(L).findBus(getMixer(L).getBusName(bus)), lua::Stack::read<float>(L, 3));
+    const HaylenHandle bus = lua::Stack::read<AudioBus>(L, 2).handle;
+    getClient(L).setSend(checkVoice(L), bus, lua::Stack::read<float>(L, 3));
     return 0;
 }
 
+// A voice that is not positional answers nil, which the mixer tells with `notFound`.
+std::optional<haylen::audio::Emitter> AudioBinding::findEmitter(lua_State* L, HaylenHandle voice) {
+    try {
+        return haylen::audio::MixerValues::toEmitter(getClient(L).getEmitter(voice));
+    } catch (const haylen::core::ContractError& error) {
+        if (error.getResult() != HAYLEN_RESULT_NOT_FOUND) {
+            throw;
+        }
+
+        return std::nullopt;
+    }
+}
+
 int AudioBinding::getVoicePosition(lua_State* L) {
-    const std::optional<haylen::audio::Emitter> found = getMixer(L).getEmitter(checkVoice(L));
+    const std::optional<haylen::audio::Emitter> found = findEmitter(L, checkVoice(L));
     if (!found) {
         lua_pushnil(L);
         return 1;
@@ -912,11 +1051,14 @@ int AudioBinding::getVoicePosition(lua_State* L) {
     return 1;
 }
 
-// Moves a voice to a `Vec2` or a table with `x` and `y` on the plane of a 2D scene, or to a `Vec3` or a table with `z` too in the world of a 3D scene, which makes it positional.
+// Moves a voice to a `Vec2` or a table with `x` and `y` on the plane of a 2D scene, or to a `Vec3` or a table with `z` too in the world of a 3D scene, which makes it positional, and keeps the rest of the emitter of a positional voice.
 int AudioBinding::setVoicePosition(lua_State* L) {
-    const haylen::audio::Mixer::VoiceId voice = checkVoice(L);
+    const HaylenHandle voice = checkVoice(L);
+    haylen::audio::Emitter emitter = findEmitter(L, voice).value_or(haylen::audio::Emitter{});
     if (lua::Userdata::test<haylen::math::Vec3>(L, 3) != nullptr || hasDepth(L, 3)) {
-        getMixer(L).setPosition(voice, lua::Stack::read<haylen::math::Vec3>(L, 3));
+        emitter.space = haylen::audio::Emitter::Space::World;
+        emitter.position = lua::Stack::read<haylen::math::Vec3>(L, 3);
+        getClient(L).setEmitter(voice, haylen::audio::MixerValues::fromEmitter(emitter));
         return 0;
     }
 
@@ -924,7 +1066,11 @@ int AudioBinding::setVoicePosition(lua_State* L) {
         throw std::invalid_argument("The position of a voice is a \"Vec2\" on the plane of a 2D scene or a \"Vec3\" in the world of a 3D scene.");
     }
 
-    getMixer(L).setPosition(voice, lua::Stack::read<haylen::math::Vec2>(L, 3));
+    const haylen::math::Vec2 place = lua::Stack::read<haylen::math::Vec2>(L, 3);
+    const haylen::audio::Emitter onPlane = haylen::audio::Emitter::onPlane(place);
+    emitter.space = onPlane.space;
+    emitter.position = onPlane.position;
+    getClient(L).setEmitter(voice, haylen::audio::MixerValues::fromEmitter(emitter));
     return 0;
 }
 
@@ -940,7 +1086,7 @@ bool AudioBinding::hasDepth(lua_State* L, int index) {
 }
 
 int AudioBinding::getVoiceEmitter(lua_State* L) {
-    const std::optional<haylen::audio::Emitter> found = getMixer(L).getEmitter(checkVoice(L));
+    const std::optional<haylen::audio::Emitter> found = findEmitter(L, checkVoice(L));
     if (!found) {
         lua_pushnil(L);
         return 1;
@@ -951,12 +1097,12 @@ int AudioBinding::getVoiceEmitter(lua_State* L) {
 }
 
 int AudioBinding::setVoiceEmitter(lua_State* L) {
-    getMixer(L).setEmitter(checkVoice(L), readEmitter(L, 3));
+    getClient(L).setEmitter(checkVoice(L), haylen::audio::MixerValues::fromEmitter(readEmitter(L, 3)));
     return 0;
 }
 
 int AudioBinding::getVoiceCursor(lua_State* L) {
-    lua::Stack::push(L, getMixer(L).getCursor(checkVoice(L)));
+    lua::Stack::push(L, getClient(L).getCursor(checkVoice(L)));
     return 1;
 }
 
@@ -966,24 +1112,30 @@ int AudioBinding::setVoiceCursor(lua_State* L) {
 }
 
 int AudioBinding::isVoicePaused(lua_State* L) {
-    lua::Stack::push(L, getMixer(L).isPaused(checkVoice(L)));
+    lua::Stack::push(L, getClient(L).isPaused(checkVoice(L)));
     return 1;
 }
 
 int AudioBinding::isVoiceActive(lua_State* L) {
-    lua::Stack::push(L, getMixer(L).isActive(checkVoice(L)));
+    lua::Stack::push(L, getClient(L).isActive(checkVoice(L)));
     return 1;
 }
 
 int AudioBinding::getVoiceProcessMode(lua_State* L) {
-    lua::Stack::push(L, getMixer(L).getProcessMode(checkVoice(L)));
+    lua::Stack::push(L, getClient(L).getProcessMode(checkVoice(L)));
     return 1;
 }
 
 // Returns `{gain, pan, pitch, highGain, azimuth, spread, elevation, distance, left, right}`, what the spatializer gave a positional voice with the gain that each ear hears, or nil for a voice that is not positional.
 int AudioBinding::getVoiceSpatialMix(lua_State* L) {
-    const std::optional<haylen::audio::Spatializer::Mix> mix = getMixer(L).getSpatialMix(checkVoice(L));
-    if (!mix) {
+    std::optional<haylen::audio::Spatializer::Mix> mix;
+    try {
+        mix = haylen::audio::MixerValues::toMix(getClient(L).getSpatialMix(checkVoice(L)));
+    } catch (const haylen::core::ContractError& error) {
+        if (error.getResult() != HAYLEN_RESULT_NOT_FOUND) {
+            throw;
+        }
+
         lua_pushnil(L);
         return 1;
     }
@@ -1013,13 +1165,15 @@ int AudioBinding::getVoiceSpatialMix(lua_State* L) {
 }
 
 int AudioBinding::getVoiceEffects(lua_State* L) {
-    pushEffects(L, getMixer(L).getEffects(checkVoice(L)));
+    EffectList list;
+    getClient(L).listEffects(checkVoice(L), HaylenSink{.write = &AudioBinding::collectEffect, .user = &list});
+    pushEffects(L, list);
     return 1;
 }
 
 // Stops a voice with `voice:stop({fadeOut})`, at once or over `fadeOut` seconds.
 int AudioBinding::stopVoice(lua_State* L) {
-    const haylen::audio::Mixer::VoiceId voice = checkVoice(L);
+    const HaylenHandle voice = checkVoice(L);
     float fadeOut = 0.0F;
     if (const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kStopFields})) {
         fields->read("fadeOut", fadeOut);
@@ -1040,12 +1194,14 @@ int AudioBinding::resumeVoice(lua_State* L) {
 }
 
 int AudioBinding::addVoiceEffect(lua_State* L) {
-    getMixer(L).addEffect(checkVoice(L), EffectBinding::check(L, 2));
+    haylen::audio::EffectObject lent(EffectBinding::check(L, 2));
+    getClient(L).addEffect(checkVoice(L), lent.take());
     return 0;
 }
 
 int AudioBinding::removeVoiceEffect(lua_State* L) {
-    getMixer(L).removeEffect(checkVoice(L), *EffectBinding::check(L, 2));
+    const haylen::audio::EffectObject lent(EffectBinding::check(L, 2));
+    getClient(L).removeEffect(checkVoice(L), lent.getClient());
     return 0;
 }
 

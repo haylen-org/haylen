@@ -74,6 +74,11 @@ MixerClient::PlayOptions MixerValues::makePlayOptions(HaylenHandle bus) noexcept
     return {.bus = bus, .volume = defaults.volume, .pitch = defaults.pitch, .pitchVariation = defaults.pitchVariation, .pan = defaults.pan, .lowFrequencySend = defaults.lowFrequencySend, .loop = defaults.loop, .fadeIn = defaults.fadeIn, .startAt = defaults.startAt, .positional = false, .emitter = {}, .processMode = defaults.processMode, .effects = {}, .priority = defaults.priority, .loopStart = defaults.loopStart, .loopEnd = 0.0F, .panningModel = defaults.panningModel, .next = nullptr};
 }
 
+MixerClient::MusicOptions MixerValues::makeMusicOptions(HaylenHandle bus) noexcept {
+    const Mixer::MusicOptions defaults;
+    return {.bus = bus, .volume = defaults.volume, .fade = defaults.fade, .loop = defaults.loop, .startAt = defaults.startAt, .loopStart = defaults.loopStart, .loopEnd = 0.0F, .next = nullptr};
+}
+
 // A mixer answers `notFound` for a name without a bus, and every other failure goes on to the caller.
 std::optional<HaylenHandle> MixerValues::findBus(const MixerClient& mixer, std::string_view name) {
     try {

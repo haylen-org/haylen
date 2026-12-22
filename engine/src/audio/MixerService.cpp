@@ -8,7 +8,9 @@
 #include <optional>
 #include <span>
 #include <stdexcept>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 #include "audio/ContractSoundStream.hpp"
 #include "audio/ContractSpatializer.hpp"
@@ -17,6 +19,9 @@
 #include "audio/LentSound.hpp"
 #include "audio/LentTap.hpp"
 #include "core/kernel/LifetimesService.hpp"
+#include "haylen/audio/ChannelLayout.hpp"
+#include "haylen/audio/EffectObject.hpp"
+#include "haylen/audio/HrtfSet.hpp"
 #include "haylen/audio/LiveStream.hpp"
 #include "haylen/audio/MixerValues.hpp"
 #include "haylen/audio/PanSpatializer.hpp"
@@ -46,7 +51,7 @@ void MixerService::stop() noexcept {
     zoneOwners.clear();
     pumpedStreams.clear();
     sounds.clear();
-    effects.clear();
+    pluginEffects.clear();
     busStats.clear();
     lifetimes = nullptr;
     audio = nullptr;
@@ -54,9 +59,9 @@ void MixerService::stop() noexcept {
 
 void MixerService::update(core::Engine& engine) {
     std::erase_if(sounds, [](const auto& entry) { return entry.second.expired(); });
-    std::erase_if(effects, [](const auto& entry) { return entry.second.expired(); });
+    std::erase_if(pluginEffects, [](const auto& entry) { return entry.second.expired(); });
 
-    for (const auto& [object, held] : effects) {
+    for (const auto& [object, held] : pluginEffects) {
         const std::shared_ptr<ContractEffect> effect = held.lock();
         if (effect != nullptr && effect->takeWrongBlock()) {
             engine.reportError("An audio effect of a plugin answered a block of another size than it received, which the mixer played as silence.");
@@ -88,6 +93,16 @@ HaylenHandle MixerService::playMusic(SoundClient sound, const MixerClient::Music
 }
 
 // A stream of the engine plays as it is, and a stream of a plugin plays through a stream of the engine that `update` fills from the next frame on, since the mixing thread reads only what waits in memory.
+// A track of the engine goes out as a new lent sound, which the caller releases.
+SoundClient MixerService::getMusic() {
+    Sound music = getMixer().getMusic();
+    if (!music.isValid()) {
+        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, "No music track plays.");
+    }
+
+    return LentSound::lend(std::move(music));
+}
+
 HaylenHandle MixerService::playStream(SoundStreamClient stream, const MixerClient::PlayOptions& options) {
     if (std::shared_ptr<platform::AudioStream> found = LiveStream::find(stream)) {
         stream.release();
@@ -218,13 +233,21 @@ float MixerService::getCursor(HaylenHandle voice) noexcept {
 }
 
 void MixerService::addEffect(HaylenHandle voice, EffectClient effect) {
-    std::shared_ptr<Effect> added = toEffect(effect);
+    std::shared_ptr<Effect> added = takeEffect(effect);
     refuseInvalid([&] { getMixer().addEffect(voice, std::move(added)); });
 }
 
 void MixerService::removeEffect(HaylenHandle voice, EffectClient effect) {
-    const std::shared_ptr<Effect> removed = toEffect(effect);
+    const std::shared_ptr<Effect> removed = findEffect(effect);
     getMixer().removeEffect(voice, *removed);
+}
+
+void MixerService::listEffects(HaylenHandle voice, HaylenSink effects) {
+    writeEffects(getMixer().getEffects(voice), effects);
+}
+
+core::ProcessMode MixerService::getProcessMode(HaylenHandle voice) noexcept {
+    return getMixer().getProcessMode(voice);
 }
 
 void MixerService::setLimit(SoundClient sound, const MixerClient::Limit& limit) {
@@ -354,14 +377,32 @@ MixerClient::PanningModel MixerService::getBusPanningModel(HaylenHandle bus) {
 
 void MixerService::addBusEffect(HaylenHandle bus, EffectClient effect) {
     const Mixer::BusId target = MixerValues::toBus(bus);
-    std::shared_ptr<Effect> added = toEffect(effect);
+    std::shared_ptr<Effect> added = takeEffect(effect);
     refuseInvalid([&] { getMixer().addBusEffect(target, std::move(added)); });
 }
 
 void MixerService::removeBusEffect(HaylenHandle bus, EffectClient effect) {
     const Mixer::BusId target = MixerValues::toBus(bus);
-    const std::shared_ptr<Effect> removed = toEffect(effect);
+    const std::shared_ptr<Effect> removed = findEffect(effect);
     refuseInvalid([&] { getMixer().removeBusEffect(target, *removed); });
+}
+
+void MixerService::listBusEffects(HaylenHandle bus, HaylenSink effects) {
+    const Mixer::BusId target = MixerValues::toBus(bus);
+    if (!getMixer().hasBus(target)) {
+        throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The handle {} names no bus of the mixer.", bus));
+    }
+
+    writeEffects(getMixer().getBusEffects(target), effects);
+}
+
+std::string_view MixerService::getBusName(HaylenHandle bus) {
+    const Mixer::BusId target = MixerValues::toBus(bus);
+    if (!getMixer().hasBus(target)) {
+        throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The handle {} names no bus of the mixer.", bus));
+    }
+
+    return getMixer().getBusName(target);
 }
 
 void MixerService::setListener(const SpatializerClient::Listener& listener) {
@@ -482,12 +523,39 @@ void MixerService::setHrtfSet(std::span<const std::byte> data) {
     }
 }
 
+// The set of the engine keeps the file that made it, so its bytes stay valid while the mixer keeps the set.
+std::span<const std::byte> MixerService::getHrtfSet() {
+    const std::shared_ptr<const HrtfSet>& set = getMixer().getHrtfSet();
+    return set != nullptr ? set->getFile() : std::span<const std::byte>();
+}
+
 platform::AudioRouteClient::Headphones MixerService::getHeadphones() noexcept {
     return getMixer().getHeadphones();
 }
 
 MixerClient::Format MixerService::getFormat() noexcept {
     return {.sampleRate = getMixer().getSampleRate(), .channels = getMixer().getChannels(), .next = nullptr};
+}
+
+MixerClient::Speaker MixerService::getSpeaker(std::uint32_t channel) {
+    const std::vector<ChannelLayout::Speaker>& speakers = getMixer().getLayout().getSpeakers();
+    if (channel >= speakers.size()) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The mix has {} channels, so it has no channel {}.", speakers.size(), channel));
+    }
+
+    return speakers[channel];
+}
+
+bool MixerService::hasDevice() noexcept {
+    return getMixer().hasDevice();
+}
+
+bool MixerService::isOutputAvailable() noexcept {
+    return getMixer().isOutputAvailable();
+}
+
+bool MixerService::isOutputOpening() noexcept {
+    return getMixer().isOutputOpening();
 }
 
 MixerClient::OutputState MixerService::getOutputState() noexcept {
@@ -555,22 +623,53 @@ Sound MixerService::toSound(SoundClient sound) {
 }
 
 // An effect of a plugin keeps its object until the mixer lets go of it, and every later call with the same object finds that effect while it lives.
-std::shared_ptr<Effect> MixerService::toEffect(EffectClient effect) {
+std::shared_ptr<Effect> MixerService::takeEffect(EffectClient effect) {
     if (std::shared_ptr<Effect> found = LentEffect::find(effect)) {
+        effect.release();
         return found;
     }
 
     const HaylenObject object = effect.getObject();
     const std::pair<const void*, void*> key{object.table, object.self};
-    if (const auto known = effects.find(key); known != effects.end()) {
+    if (const auto known = pluginEffects.find(key); known != pluginEffects.end()) {
         if (std::shared_ptr<ContractEffect> held = known->second.lock()) {
             return held;
         }
     }
 
     std::shared_ptr<ContractEffect> made = std::make_shared<ContractEffect>(effect);
-    effects.insert_or_assign(key, made);
+    pluginEffects.insert_or_assign(key, made);
     return made;
+}
+
+std::shared_ptr<Effect> MixerService::findEffect(EffectClient effect) const {
+    if (std::shared_ptr<Effect> found = LentEffect::find(effect)) {
+        return found;
+    }
+
+    const HaylenObject object = effect.getObject();
+    if (const auto known = pluginEffects.find({object.table, object.self}); known != pluginEffects.end()) {
+        if (std::shared_ptr<ContractEffect> held = known->second.lock()) {
+            return held;
+        }
+    }
+
+    throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, "The mixer processes no such audio effect.");
+}
+
+// An effect of a plugin goes out as the object that the plugin gave, and an effect of the engine as an object lent for the write, which the sink must not keep.
+void MixerService::writeEffects(const std::vector<std::shared_ptr<Effect>>& chain, HaylenSink sink) {
+    for (const std::shared_ptr<Effect>& effect : chain) {
+        if (const auto* contract = dynamic_cast<const ContractEffect*>(effect.get())) {
+            const HaylenAudioMixerEffectEntry written = MixerClient::EffectEntry::toC({.effect = contract->getClient(), .next = nullptr});
+            sink.write(sink.user, &written);
+            continue;
+        }
+
+        const EffectObject lent(effect);
+        const HaylenAudioMixerEffectEntry written = MixerClient::EffectEntry::toC({.effect = lent.getClient(), .next = nullptr});
+        sink.write(sink.user, &written);
+    }
 }
 
 Mixer::PlayOptions MixerService::toPlayOptions(const MixerClient::PlayOptions& options) {
@@ -589,7 +688,7 @@ Mixer::PlayOptions MixerService::toPlayOptions(const MixerClient::PlayOptions& o
 
     converted.effects.reserve(options.effects.size());
     for (const HaylenObject object : options.effects) {
-        converted.effects.push_back(toEffect(EffectClient(object)));
+        converted.effects.push_back(takeEffect(EffectClient(object)));
     }
 
     return converted;

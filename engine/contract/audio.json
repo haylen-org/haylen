@@ -182,9 +182,22 @@
       "name": "Tap",
       "documentation": "A tap on the master bus of the mixer, which hears each block of the mix as it leaves for the output, at the sample rate and in the channels of the mixer, such as to record the sound of the app or to send it to a plugin. The mix never waits for a tap and drops what does not fit.",
       "lua": {"module": "haylen.audio"},
+      "structs": [
+        {
+          "name": "Format",
+          "documentation": "The format of the frames of a tap.",
+          "fields": [
+            {"name": "sampleRate", "type": "u32", "documentation": "The samples of each second."},
+            {"name": "channels", "type": "u32", "documentation": "The channels of each frame."}
+          ]
+        }
+      ],
       "functions": [
         {"name": "read", "documentation": "Moves the oldest frames that wait into the view, interleaved 32-bit floats in whole frames, and returns how many frames it moved.", "thread": "any", "errors": [], "parameters": [{"name": "target", "type": "view", "documentation": "The view that receives the frames."}], "returns": {"type": "u64", "documentation": "The frames that the tap moved."}},
         {"name": "getDroppedFrames", "documentation": "Returns the frames that the mix dropped because the tap was full.", "thread": "any", "errors": [], "parameters": [], "returns": {"type": "u64", "documentation": "The frames dropped."}},
+        {"name": "getFormat", "documentation": "Returns the sample rate and the channels of the frames that the tap moves, which are those of the mix when the tap opened.", "thread": "any", "errors": [], "parameters": [], "returns": {"type": "struct<Format>", "documentation": "The format of the frames."}},
+        {"name": "getAvailableFrames", "documentation": "Returns how many frames wait for the next read.", "thread": "any", "errors": [], "parameters": [], "returns": {"type": "u64", "documentation": "The frames that wait."}},
+        {"name": "isOpen", "documentation": "Returns whether the mixer still feeds the tap, which it stops doing once the tap is released or the mix changes its layout.", "thread": "any", "errors": [], "parameters": [], "returns": {"type": "bool", "documentation": "Whether the tap is open."}},
         {"name": "release", "documentation": "Closes the tap, which the mixer feeds no more.", "thread": "frame", "errors": [], "parameters": []}
       ]
     },
@@ -360,6 +373,23 @@
             {"name": "box", "documentation": "A box of its half extents around its center, turned by its rotation."},
             {"name": "sphere", "documentation": "A sphere of its radius around its center."}
           ]
+        },
+        {
+          "name": "Speaker",
+          "documentation": "The speaker that a channel of the mix plays to.",
+          "values": [
+            {"name": "mono", "documentation": "The one speaker of a mono mix."},
+            {"name": "frontLeft", "documentation": "The front left speaker."},
+            {"name": "frontRight", "documentation": "The front right speaker."},
+            {"name": "frontCenter", "documentation": "The front center speaker."},
+            {"name": "lowFrequency", "documentation": "The low-frequency channel."},
+            {"name": "backLeft", "documentation": "The back left speaker."},
+            {"name": "backRight", "documentation": "The back right speaker."},
+            {"name": "backCenter", "documentation": "The back center speaker."},
+            {"name": "sideLeft", "documentation": "The side left speaker."},
+            {"name": "sideRight", "documentation": "The side right speaker."},
+            {"name": "other", "documentation": "A speaker without a place that the output reports."}
+          ]
         }
       ],
       "structs": [
@@ -442,6 +472,13 @@
           ]
         },
         {
+          "name": "EffectEntry",
+          "documentation": "One effect of a chain of effects.",
+          "fields": [
+            {"name": "effect", "type": "object<Effect>", "documentation": "The effect, which the mixer keeps and the sink reaches during its write alone."}
+          ]
+        },
+        {
           "name": "BusStats",
           "documentation": "What a bus plays now.",
           "fields": [
@@ -465,6 +502,7 @@
       "functions": [
         {"name": "play", "documentation": "Starts a voice of a sound. When every voice is busy, the voice that is not music with the lowest priority stops to make room, and the limit of the sound may stop one of its own voices or start nothing, which answers a voice that already ended.", "thread": "frame", "errors": ["failed", "invalid", "unsupported"], "parameters": [{"name": "sound", "type": "object<Sound>", "documentation": "The sound, which stays with the caller while the mixer keeps a reference of its own as long as it plays it."}, {"name": "options", "type": "struct<PlayOptions>", "documentation": "How the voice plays."}], "returns": {"type": "handle<Voice>", "documentation": "The voice."}},
         {"name": "playMusic", "documentation": "Plays one music track at a time, crossfading from the track before, and returns its voice. Asking for the track that plays keeps its voice and only changes its volume.", "thread": "frame", "errors": ["failed", "invalid", "unsupported"], "parameters": [{"name": "sound", "type": "object<Sound>", "documentation": "The track, which stays with the caller while the mixer keeps a reference of its own as long as it plays it."}, {"name": "options", "type": "struct<MusicOptions>", "documentation": "How the track plays."}], "returns": {"type": "handle<Voice>", "documentation": "The voice of the track."}},
+        {"name": "getMusic", "documentation": "Returns the music track that plays, failing with `notFound` while none plays.", "thread": "frame", "errors": ["notFound"], "parameters": [], "returns": {"type": "object<Sound>", "documentation": "The track, which the caller releases."}},
         {"name": "playStream", "documentation": "Starts a voice of a live stream, such as the sound of a video or the samples that a script or a plugin pushes, which never ends by itself and plays until it is stopped. A read of the stream that returns fewer frames than the view holds means that the rest has not arrived yet, so the voice plays silence for them and reads again, and the voice never seeks the stream.", "thread": "frame", "errors": ["failed", "invalid", "unsupported"], "parameters": [{"name": "stream", "type": "object<SoundStream>", "documentation": "The stream, which the mixer owns from the call on, also when the call fails, and releases once the voice ends."}, {"name": "options", "type": "struct<PlayOptions>", "documentation": "How the voice plays."}], "returns": {"type": "handle<Voice>", "documentation": "The voice."}},
         {"name": "stopMusic", "documentation": "Fades the music track out and stops it.", "thread": "frame", "errors": ["invalid"], "parameters": [{"name": "fadeOut", "type": "f32", "documentation": "The seconds of the fade."}]},
         {"name": "stop", "documentation": "Fades a voice out and stops it, which ends it at once.", "thread": "frame", "errors": ["invalid"], "parameters": [{"name": "voice", "type": "handle<Voice>", "documentation": "The voice."}, {"name": "fadeOut", "type": "f32", "documentation": "The seconds of the fade."}]},
@@ -473,6 +511,7 @@
         {"name": "resume", "documentation": "Resumes a voice that the app paused.", "thread": "frame", "errors": [], "parameters": [{"name": "voice", "type": "handle<Voice>", "documentation": "The voice."}]},
         {"name": "isPaused", "documentation": "Returns whether the app paused a voice.", "thread": "frame", "errors": [], "parameters": [{"name": "voice", "type": "handle<Voice>", "documentation": "The voice."}], "returns": {"type": "bool", "documentation": "Whether the voice is paused."}},
         {"name": "isActive", "documentation": "Returns whether a voice plays or is paused, which a stopped voice is not, even while it fades out.", "thread": "frame", "errors": [], "parameters": [{"name": "voice", "type": "handle<Voice>", "documentation": "The voice."}], "returns": {"type": "bool", "documentation": "Whether the voice is active."}},
+        {"name": "getProcessMode", "documentation": "Returns the process mode of a voice, `inherit` for a voice that ended.", "thread": "frame", "errors": [], "parameters": [{"name": "voice", "type": "handle<Voice>", "documentation": "The voice."}], "returns": {"type": "enum<core.ProcessMode>", "documentation": "The mode."}},
         {"name": "setVolume", "documentation": "Sets the volume of a voice.", "thread": "frame", "errors": ["invalid"], "parameters": [{"name": "voice", "type": "handle<Voice>", "documentation": "The voice."}, {"name": "volume", "type": "f32", "documentation": "The volume from 0."}]},
         {"name": "getVolume", "documentation": "Returns the volume of a voice.", "thread": "frame", "errors": [], "parameters": [{"name": "voice", "type": "handle<Voice>", "documentation": "The voice."}], "returns": {"type": "f32", "documentation": "The volume."}},
         {"name": "setPitch", "documentation": "Sets the pitch of a voice.", "thread": "frame", "errors": ["invalid"], "parameters": [{"name": "voice", "type": "handle<Voice>", "documentation": "The voice."}, {"name": "pitch", "type": "f32", "documentation": "The pitch, above 0."}]},
@@ -490,6 +529,7 @@
         {"name": "getCursor", "documentation": "Returns the time in seconds that a voice plays.", "thread": "frame", "errors": [], "parameters": [{"name": "voice", "type": "handle<Voice>", "documentation": "The voice."}], "returns": {"type": "f32", "documentation": "The time."}},
         {"name": "addEffect", "documentation": "Adds an effect at the end of the chain of a voice.", "thread": "frame", "errors": ["invalid", "unsupported"], "parameters": [{"name": "voice", "type": "handle<Voice>", "documentation": "The voice."}, {"name": "effect", "type": "object<Effect>", "documentation": "The effect, which processes no other voice or bus and which the mixer releases once nothing processes it."}]},
         {"name": "removeEffect", "documentation": "Takes an effect out of the chain of a voice.", "thread": "frame", "errors": ["notFound"], "parameters": [{"name": "voice", "type": "handle<Voice>", "documentation": "The voice."}, {"name": "effect", "type": "object<Effect>", "documentation": "The effect."}]},
+        {"name": "listEffects", "documentation": "Writes the effects of the chain of a voice into the sink in the order they process it, none for a voice that ended.", "thread": "frame", "errors": ["failed"], "parameters": [{"name": "voice", "type": "handle<Voice>", "documentation": "The voice."}, {"name": "effects", "type": "sink<EffectEntry>", "documentation": "The sink of the effects."}]},
         {"name": "setOcclusion", "documentation": "Sets what lies between a positional voice and the listener.", "thread": "frame", "errors": ["invalid", "unsupported"], "parameters": [{"name": "voice", "type": "handle<Voice>", "documentation": "The voice, which must be positional."}, {"name": "occlusion", "type": "struct<Occlusion>", "documentation": "The shares, each from 0 to 1."}]},
         {"name": "getOcclusion", "documentation": "Returns what lies between a voice and the listener, nothing for a voice that ended.", "thread": "frame", "errors": [], "parameters": [{"name": "voice", "type": "handle<Voice>", "documentation": "The voice."}], "returns": {"type": "struct<Occlusion>", "documentation": "The shares."}},
         {"name": "setSend", "documentation": "Sends a share of a voice after its effects to another bus too, such as a bus with a reverb, where a level of 0 takes the send away.", "thread": "frame", "errors": ["invalid", "stale"], "parameters": [{"name": "voice", "type": "handle<Voice>", "documentation": "The voice."}, {"name": "bus", "type": "handle<Bus>", "documentation": "The bus, other than the bus of the voice."}, {"name": "level", "type": "f32", "documentation": "The level from 0 to 1."}]},
@@ -510,6 +550,7 @@
         {"name": "isHoldingPlays", "documentation": "Returns whether the plays of sounds are held.", "thread": "frame", "errors": [], "parameters": [], "returns": {"type": "bool", "documentation": "Whether the plays are held."}},
         {"name": "createBus", "documentation": "Creates a bus under its parent and returns it, failing with `invalid` for an empty name or a name that another bus has.", "thread": "frame", "errors": ["invalid", "stale", "unsupported"], "parameters": [{"name": "options", "type": "struct<BusOptions>", "documentation": "The name and the parent of the bus."}], "returns": {"type": "handle<Bus>", "documentation": "The bus."}},
         {"name": "findBus", "documentation": "Returns the bus of a name.", "thread": "frame", "errors": ["notFound"], "parameters": [{"name": "name", "type": "string", "documentation": "The name."}], "returns": {"type": "handle<Bus>", "documentation": "The bus."}},
+        {"name": "getBusName", "documentation": "Returns the name of a bus.", "thread": "frame", "errors": ["stale"], "parameters": [{"name": "bus", "type": "handle<Bus>", "documentation": "The bus."}], "returns": {"type": "string", "documentation": "The name, which stays valid while the bus exists."}},
         {"name": "readBuses", "documentation": "Writes what every bus plays now into the sink, in the order the mixer made them, the buses it starts with first.", "thread": "frame", "errors": ["failed"], "parameters": [{"name": "buses", "type": "sink<BusStats>", "documentation": "The sink of the buses."}]},
         {"name": "setBusVolume", "documentation": "Fades the volume of a bus.", "thread": "frame", "errors": ["invalid", "stale"], "parameters": [{"name": "bus", "type": "handle<Bus>", "documentation": "The bus."}, {"name": "volume", "type": "f32", "documentation": "The volume from 0."}, {"name": "fadeSeconds", "type": "f32", "documentation": "The seconds of the fade."}]},
         {"name": "getBusVolume", "documentation": "Returns the volume of a bus.", "thread": "frame", "errors": ["stale"], "parameters": [{"name": "bus", "type": "handle<Bus>", "documentation": "The bus."}], "returns": {"type": "f32", "documentation": "The volume."}},
@@ -525,14 +566,20 @@
         {"name": "getBusPanningModel", "documentation": "Returns the panning model of a bus.", "thread": "frame", "errors": ["stale"], "parameters": [{"name": "bus", "type": "handle<Bus>", "documentation": "The bus."}], "returns": {"type": "enum<PanningModel>", "documentation": "The model."}},
         {"name": "addBusEffect", "documentation": "Adds an effect at the end of the chain of a bus.", "thread": "frame", "errors": ["invalid", "stale", "unsupported"], "parameters": [{"name": "bus", "type": "handle<Bus>", "documentation": "The bus."}, {"name": "effect", "type": "object<Effect>", "documentation": "The effect, which processes no other voice or bus and which the mixer releases once nothing processes it."}]},
         {"name": "removeBusEffect", "documentation": "Takes an effect out of the chain of a bus.", "thread": "frame", "errors": ["notFound", "stale"], "parameters": [{"name": "bus", "type": "handle<Bus>", "documentation": "The bus."}, {"name": "effect", "type": "object<Effect>", "documentation": "The effect."}]},
+        {"name": "listBusEffects", "documentation": "Writes the effects of the chain of a bus into the sink in the order they process it.", "thread": "frame", "errors": ["stale", "failed"], "parameters": [{"name": "bus", "type": "handle<Bus>", "documentation": "The bus."}, {"name": "effects", "type": "sink<EffectEntry>", "documentation": "The sink of the effects."}]},
         {"name": "setListener", "documentation": "Places the listener, which places every positional voice for it at once.", "thread": "frame", "errors": ["invalid", "unsupported"], "parameters": [{"name": "listener", "type": "struct<Spatializer.Listener>", "documentation": "The listener."}]},
         {"name": "getListener", "documentation": "Returns the listener.", "thread": "frame", "errors": [], "parameters": [], "returns": {"type": "struct<Spatializer.Listener>", "documentation": "The listener."}},
         {"name": "setSpatialization", "documentation": "Sets how the positional voices of a space sound, which they follow at once.", "thread": "frame", "errors": ["invalid", "unsupported"], "parameters": [{"name": "space", "type": "enum<Spatializer.Space>", "documentation": "The space."}, {"name": "settings", "type": "struct<Spatializer.Spatialization>", "documentation": "The settings."}]},
         {"name": "getSpatialization", "documentation": "Returns how the positional voices of a space sound.", "thread": "frame", "errors": [], "parameters": [{"name": "space", "type": "enum<Spatializer.Space>", "documentation": "The space."}], "returns": {"type": "struct<Spatializer.Spatialization>", "documentation": "The settings."}},
         {"name": "setSpatializer", "documentation": "Places every positional voice with a spatializer, such as the spatializer of a plugin, until its owner ends and the built-in spatializer places them again.", "thread": "frame", "errors": ["invalid", "stale"], "parameters": [{"name": "spatializer", "type": "object<Spatializer>", "documentation": "The spatializer, which stays valid until its owner ends."}, {"name": "owner", "type": "owner", "documentation": "The owner of the spatializer."}]},
         {"name": "setHrtfSet", "documentation": "Gives the binaural voices that start from then on the responses of a head, in the bytes of a file of the `.hrtf` format at the sample rate of the mixer, or the head that the mixer generates for empty bytes.", "thread": "frame", "errors": ["invalid"], "parameters": [{"name": "data", "type": "bytes", "documentation": "The file, or no bytes."}]},
+        {"name": "getHrtfSet", "documentation": "Returns the responses of the head that the binaural voices that start take, in the bytes of a file of the `.hrtf` format, or no bytes for the head that the mixer generates.", "thread": "frame", "errors": ["failed"], "parameters": [], "returns": {"type": "bytes", "documentation": "The file, which stays valid until the next call of the mixer."}},
         {"name": "getHeadphones", "documentation": "Returns whether headphones play the mix, which the voices of the panning model `auto` follow.", "thread": "frame", "errors": [], "parameters": [], "returns": {"type": "enum<platform.AudioRoute.Headphones>", "documentation": "Whether headphones play the mix."}},
         {"name": "getFormat", "documentation": "Returns the format of the mix.", "thread": "any", "errors": [], "parameters": [], "returns": {"type": "struct<Format>", "documentation": "The format."}},
+        {"name": "getSpeaker", "documentation": "Returns the speaker that a channel of the mix plays to.", "thread": "frame", "errors": ["invalid"], "parameters": [{"name": "channel", "type": "u32", "documentation": "The channel, below the channels of the format, or the call fails with `invalid`."}], "returns": {"type": "enum<Speaker>", "documentation": "The speaker."}},
+        {"name": "hasDevice", "documentation": "Returns whether the mixer plays to an output at all, which a mixer that only keeps time does not.", "thread": "frame", "errors": [], "parameters": [], "returns": {"type": "bool", "documentation": "Whether the mixer has an output."}},
+        {"name": "isOutputAvailable", "documentation": "Returns whether the mix reaches the output, which it does not while the system opens the output, refuses it or holds it.", "thread": "frame", "errors": [], "parameters": [], "returns": {"type": "bool", "documentation": "Whether the mix reaches the output."}},
+        {"name": "isOutputOpening", "documentation": "Returns whether the system still opens the output, which it does on a thread of its own when the mixer starts and when an interruption ends.", "thread": "frame", "errors": [], "parameters": [], "returns": {"type": "bool", "documentation": "Whether the output opens."}},
         {"name": "getOutputState", "documentation": "Returns what the output does.", "thread": "frame", "errors": [], "parameters": [], "returns": {"type": "enum<OutputState>", "documentation": "The state of the output."}},
         {"name": "getOutputLatency", "documentation": "Returns the seconds that the buffers of the open output hold between the mix and the speaker, 0 without one.", "thread": "frame", "errors": [], "parameters": [], "returns": {"type": "f32", "documentation": "The latency."}},
         {"name": "isOutputMuted", "documentation": "Returns whether the engine silences the output after every bus, while the app state or a cover asks for it.", "thread": "frame", "errors": [], "parameters": [], "returns": {"type": "bool", "documentation": "Whether the output is muted."}},

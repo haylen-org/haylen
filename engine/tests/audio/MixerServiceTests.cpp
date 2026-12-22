@@ -14,12 +14,17 @@
 #include "haylen/audio/DecoderClient.hpp"
 #include "haylen/audio/DecoderProvider.hpp"
 #include "haylen/audio/DecodersClient.hpp"
+#include "haylen/audio/Effect.hpp"
+#include "haylen/audio/EffectObject.hpp"
+#include "haylen/audio/Gain.hpp"
+#include "haylen/audio/HrtfSet.hpp"
 #include "haylen/audio/LiveStream.hpp"
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/audio/MixerClient.hpp"
 #include "haylen/audio/MixerValues.hpp"
 #include "haylen/audio/PanSpatializer.hpp"
 #include "haylen/audio/SoundClient.hpp"
+#include "haylen/audio/SoundObject.hpp"
 #include "haylen/audio/SoundProvider.hpp"
 #include "haylen/audio/SoundStreamClient.hpp"
 #include "haylen/audio/SoundStreamProvider.hpp"
@@ -155,6 +160,19 @@ class MixerServiceTest : public ::testing::Test {
         return peak;
     }
 
+    // Keeps the effects of the engine that the mixer writes into a sink.
+    static void collectEffect(void* user, const void* item) noexcept {
+        const MixerClient::EffectEntry entry = MixerClient::EffectEntry::fromC(*static_cast<const HaylenAudioMixerEffectEntry*>(item));
+        static_cast<std::vector<std::shared_ptr<Effect>>*>(user)->push_back(EffectObject::find(entry.effect));
+    }
+
+    [[nodiscard]] std::vector<std::shared_ptr<Effect>> listBusEffects(HaylenHandle bus) const {
+        std::vector<std::shared_ptr<Effect>> effects;
+        effects.reserve(4);
+        mixer.listBusEffects(bus, HaylenSink{.write = &MixerServiceTest::collectEffect, .user = &effects});
+        return effects;
+    }
+
     [[nodiscard]] static HaylenResult resultOf(const std::function<void()>& call) {
         try {
             call();
@@ -241,6 +259,46 @@ TEST_F(MixerServiceTest, PlaysTheLiveStreamsOfTheEngineAndOfPlugins) {
     fixture.frames(1);
     EXPECT_TRUE(getMixer().isActive(foreign));
     EXPECT_GT(renderPeak(), 0.0F);
+    mixer.stopAll(0.0F);
+}
+
+// A script hands the mixer of the contract the effects, the head and the music of the engine and reads them back through it, as a plugin that provides the mixer reads what the scripts give it.
+TEST_F(MixerServiceTest, HandsBackTheEffectsOfTheEngineThatItKeeps) {
+    const HaylenHandle bus = mixer.findBus("sfx");
+    const auto gain = std::make_shared<Gain>(Gain::Settings{});
+    EffectObject added(gain);
+    mixer.addBusEffect(bus, added.take());
+    const std::vector<std::shared_ptr<Effect>> listed = listBusEffects(bus);
+    ASSERT_EQ(listed.size(), 1U);
+    EXPECT_EQ(listed.front(), gain);
+
+    const EffectObject removed(gain);
+    mixer.removeBusEffect(bus, removed.getClient());
+    EXPECT_TRUE(listBusEffects(bus).empty());
+    EXPECT_EQ(resultOf([&] { mixer.removeBusEffect(bus, removed.getClient()); }), HAYLEN_RESULT_NOT_FOUND);
+    EXPECT_EQ(resultOf([&] { (void)listBusEffects(0); }), HAYLEN_RESULT_STALE);
+}
+
+TEST_F(MixerServiceTest, HandsBackTheHeadTheSpeakersTheBusesAndTheMusic) {
+    EXPECT_TRUE(mixer.getHrtfSet().empty());
+    const HrtfSet head = HrtfSet::generate(kRate);
+    mixer.setHrtfSet(head.getFile());
+    EXPECT_TRUE(std::ranges::equal(mixer.getHrtfSet(), head.getFile()));
+    mixer.setHrtfSet({});
+    EXPECT_TRUE(mixer.getHrtfSet().empty());
+
+    const std::uint32_t channels = mixer.getFormat().channels;
+    EXPECT_EQ(mixer.getSpeaker(0), getMixer().getLayout().getSpeakers().front());
+    EXPECT_EQ(resultOf([&] { (void)mixer.getSpeaker(channels); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(mixer.getBusName(mixer.findBus("music")), "music");
+    EXPECT_EQ(resultOf([&] { (void)mixer.getBusName(0); }), HAYLEN_RESULT_STALE);
+
+    EXPECT_EQ(resultOf([&] { mixer.getMusic().release(); }), HAYLEN_RESULT_NOT_FOUND);
+    const HaylenHandle track = mixer.playMusic(sound.getClient(), MixerValues::makeMusicOptions(mixer.findBus("music")));
+    const SoundClient music = mixer.getMusic();
+    EXPECT_TRUE(SoundObject::find(music).isValid());
+    music.release();
+    EXPECT_EQ(mixer.getProcessMode(track), getMixer().getProcessMode(track));
     mixer.stopAll(0.0F);
 }
 

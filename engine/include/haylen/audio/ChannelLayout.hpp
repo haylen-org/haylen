@@ -7,6 +7,7 @@
 #include <span>
 #include <vector>
 
+#include "haylen/audio/MixerClient.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Math.hpp"
 
@@ -23,19 +24,7 @@ class ChannelLayout final {
         Surround71,
     };
 
-    enum class Speaker : std::uint8_t {
-        Mono,
-        FrontLeft,
-        FrontRight,
-        FrontCenter,
-        LowFrequency,
-        BackLeft,
-        BackRight,
-        BackCenter,
-        SideLeft,
-        SideRight,
-        Other,
-    };
+    using Speaker = MixerClient::Speaker;
 
     // The azimuth of the front pair, which a pan of 1 reaches on a layout that places sounds around the listener.
     static constexpr float kFrontAngle = math::Math::kPi / 6.0F;
@@ -92,10 +81,6 @@ namespace haylen::core {
 
 template <> struct EnumNames<haylen::audio::ChannelLayout::Kind> : EnumTable<haylen::audio::ChannelLayout::Kind> {
     static constexpr std::array<Entry, 5> kNames{{{"mono", Value::Mono}, {"stereo", Value::Stereo}, {"quad", Value::Quad}, {"surround51", Value::Surround51}, {"surround71", Value::Surround71}}};
-};
-
-template <> struct EnumNames<haylen::audio::ChannelLayout::Speaker> : EnumTable<haylen::audio::ChannelLayout::Speaker> {
-    static constexpr std::array<Entry, 11> kNames{{{"mono", Value::Mono}, {"frontLeft", Value::FrontLeft}, {"frontRight", Value::FrontRight}, {"frontCenter", Value::FrontCenter}, {"lowFrequency", Value::LowFrequency}, {"backLeft", Value::BackLeft}, {"backRight", Value::BackRight}, {"backCenter", Value::BackCenter}, {"sideLeft", Value::SideLeft}, {"sideRight", Value::SideRight}, {"other", Value::Other}}};
 };
 
 } // namespace haylen::core

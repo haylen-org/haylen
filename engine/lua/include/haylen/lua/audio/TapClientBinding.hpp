@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0d1cf0e3e878bf405f66c70c4c4ec87385f1c5e7b3d192fbc111568e27e5fbae`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3243075d1d4eaa364b535f38d62c6b6379be60e3d36035f51ab21a746d3bee1d`.
 #pragma once
 
 #include <array>
@@ -18,9 +18,12 @@ class TapClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 4> methods{{
+        static constexpr std::array<luaL_Reg, 7> methods{{
             {"read", &read},
             {"getDroppedFrames", &getDroppedFrames},
+            {"getFormat", &getFormat},
+            {"getAvailableFrames", &getAvailableFrames},
+            {"isOpen", &isOpen},
             {"release", &release},
             {nullptr, nullptr},
         }};
@@ -52,6 +55,39 @@ class TapClientBinding final {
         // clang-format on
     }
 
+    static int getFormat(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::audio::TapClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto result = client.getFormat();
+            pushAudioTapFormat(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int getAvailableFrames(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::audio::TapClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto result = client.getAvailableFrames();
+            haylen::lua::Stack::push(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int isOpen(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::audio::TapClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto result = client.isOpen();
+            haylen::lua::Stack::push(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
     static int release(lua_State* L) {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
@@ -60,6 +96,14 @@ class TapClientBinding final {
             return 0;
         });
         // clang-format on
+    }
+
+    static void pushAudioTapFormat(lua_State* L, const haylen::audio::TapClient::Format& value) {
+        lua_createtable(L, 0, 2);
+        haylen::lua::Stack::push(L, value.sampleRate);
+        lua_setfield(L, -2, "sampleRate");
+        haylen::lua::Stack::push(L, value.channels);
+        lua_setfield(L, -2, "channels");
     }
 };
 

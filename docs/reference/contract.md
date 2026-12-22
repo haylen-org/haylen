@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 190 of the contract.
+The engine follows version 191 of the contract.
 
 ## The context ai
 
@@ -521,7 +521,19 @@ In Lua: the module `haylen.audio` reaches it.
 | --- | --- | --- | --- | --- |
 | `read(target: view)` | `u64` | `any` | None | Moves the oldest frames that wait into the view, interleaved 32-bit floats in whole frames, and returns how many frames it moved. |
 | `getDroppedFrames()` | `u64` | `any` | None | Returns the frames that the mix dropped because the tap was full. |
+| `getFormat()` | `struct<Format>` | `any` | None | Returns the sample rate and the channels of the frames that the tap moves, which are those of the mix when the tap opened. |
+| `getAvailableFrames()` | `u64` | `any` | None | Returns how many frames wait for the next read. |
+| `isOpen()` | `bool` | `any` | None | Returns whether the mixer still feeds the tap, which it stops doing once the tap is released or the mix changes its layout. |
 | `release()` | Nothing | `frame` | None | Closes the tap, which the mixer feeds no more. |
+
+#### The struct `Tap.Format` of audio
+
+The format of the frames of a tap.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `sampleRate` | `u32` | The samples of each second. |
+| `channels` | `u32` | The channels of each frame. |
 
 ### `haylen.audio.Playback`
 
@@ -602,6 +614,7 @@ In Lua: the module `haylen.audio` reaches it.
 | --- | --- | --- | --- | --- |
 | `play(sound: object<Sound>, options: struct<PlayOptions>)` | `handle<Voice>` | `frame` | `failed`, `invalid`, `unsupported` | Starts a voice of a sound. When every voice is busy, the voice that is not music with the lowest priority stops to make room, and the limit of the sound may stop one of its own voices or start nothing, which answers a voice that already ended. |
 | `playMusic(sound: object<Sound>, options: struct<MusicOptions>)` | `handle<Voice>` | `frame` | `failed`, `invalid`, `unsupported` | Plays one music track at a time, crossfading from the track before, and returns its voice. Asking for the track that plays keeps its voice and only changes its volume. |
+| `getMusic()` | `object<Sound>` | `frame` | `notFound` | Returns the music track that plays, failing with `notFound` while none plays. |
 | `playStream(stream: object<SoundStream>, options: struct<PlayOptions>)` | `handle<Voice>` | `frame` | `failed`, `invalid`, `unsupported` | Starts a voice of a live stream, such as the sound of a video or the samples that a script or a plugin pushes, which never ends by itself and plays until it is stopped. A read of the stream that returns fewer frames than the view holds means that the rest has not arrived yet, so the voice plays silence for them and reads again, and the voice never seeks the stream. |
 | `stopMusic(fadeOut: f32)` | Nothing | `frame` | `invalid` | Fades the music track out and stops it. |
 | `stop(voice: handle<Voice>, fadeOut: f32)` | Nothing | `frame` | `invalid` | Fades a voice out and stops it, which ends it at once. |
@@ -610,6 +623,7 @@ In Lua: the module `haylen.audio` reaches it.
 | `resume(voice: handle<Voice>)` | Nothing | `frame` | None | Resumes a voice that the app paused. |
 | `isPaused(voice: handle<Voice>)` | `bool` | `frame` | None | Returns whether the app paused a voice. |
 | `isActive(voice: handle<Voice>)` | `bool` | `frame` | None | Returns whether a voice plays or is paused, which a stopped voice is not, even while it fades out. |
+| `getProcessMode(voice: handle<Voice>)` | `enum<core.ProcessMode>` | `frame` | None | Returns the process mode of a voice, `inherit` for a voice that ended. |
 | `setVolume(voice: handle<Voice>, volume: f32)` | Nothing | `frame` | `invalid` | Sets the volume of a voice. |
 | `getVolume(voice: handle<Voice>)` | `f32` | `frame` | None | Returns the volume of a voice. |
 | `setPitch(voice: handle<Voice>, pitch: f32)` | Nothing | `frame` | `invalid` | Sets the pitch of a voice. |
@@ -627,6 +641,7 @@ In Lua: the module `haylen.audio` reaches it.
 | `getCursor(voice: handle<Voice>)` | `f32` | `frame` | None | Returns the time in seconds that a voice plays. |
 | `addEffect(voice: handle<Voice>, effect: object<Effect>)` | Nothing | `frame` | `invalid`, `unsupported` | Adds an effect at the end of the chain of a voice. |
 | `removeEffect(voice: handle<Voice>, effect: object<Effect>)` | Nothing | `frame` | `notFound` | Takes an effect out of the chain of a voice. |
+| `listEffects(voice: handle<Voice>, effects: sink<EffectEntry>)` | Nothing | `frame` | `failed` | Writes the effects of the chain of a voice into the sink in the order they process it, none for a voice that ended. |
 | `setOcclusion(voice: handle<Voice>, occlusion: struct<Occlusion>)` | Nothing | `frame` | `invalid`, `unsupported` | Sets what lies between a positional voice and the listener. |
 | `getOcclusion(voice: handle<Voice>)` | `struct<Occlusion>` | `frame` | None | Returns what lies between a voice and the listener, nothing for a voice that ended. |
 | `setSend(voice: handle<Voice>, bus: handle<Bus>, level: f32)` | Nothing | `frame` | `invalid`, `stale` | Sends a share of a voice after its effects to another bus too, such as a bus with a reverb, where a level of 0 takes the send away. |
@@ -647,6 +662,7 @@ In Lua: the module `haylen.audio` reaches it.
 | `isHoldingPlays()` | `bool` | `frame` | None | Returns whether the plays of sounds are held. |
 | `createBus(options: struct<BusOptions>)` | `handle<Bus>` | `frame` | `invalid`, `stale`, `unsupported` | Creates a bus under its parent and returns it, failing with `invalid` for an empty name or a name that another bus has. |
 | `findBus(name: string)` | `handle<Bus>` | `frame` | `notFound` | Returns the bus of a name. |
+| `getBusName(bus: handle<Bus>)` | `string` | `frame` | `stale` | Returns the name of a bus. |
 | `readBuses(buses: sink<BusStats>)` | Nothing | `frame` | `failed` | Writes what every bus plays now into the sink, in the order the mixer made them, the buses it starts with first. |
 | `setBusVolume(bus: handle<Bus>, volume: f32, fadeSeconds: f32)` | Nothing | `frame` | `invalid`, `stale` | Fades the volume of a bus. |
 | `getBusVolume(bus: handle<Bus>)` | `f32` | `frame` | `stale` | Returns the volume of a bus. |
@@ -662,14 +678,20 @@ In Lua: the module `haylen.audio` reaches it.
 | `getBusPanningModel(bus: handle<Bus>)` | `enum<PanningModel>` | `frame` | `stale` | Returns the panning model of a bus. |
 | `addBusEffect(bus: handle<Bus>, effect: object<Effect>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Adds an effect at the end of the chain of a bus. |
 | `removeBusEffect(bus: handle<Bus>, effect: object<Effect>)` | Nothing | `frame` | `notFound`, `stale` | Takes an effect out of the chain of a bus. |
+| `listBusEffects(bus: handle<Bus>, effects: sink<EffectEntry>)` | Nothing | `frame` | `stale`, `failed` | Writes the effects of the chain of a bus into the sink in the order they process it. |
 | `setListener(listener: struct<Spatializer.Listener>)` | Nothing | `frame` | `invalid`, `unsupported` | Places the listener, which places every positional voice for it at once. |
 | `getListener()` | `struct<Spatializer.Listener>` | `frame` | None | Returns the listener. |
 | `setSpatialization(space: enum<Spatializer.Space>, settings: struct<Spatializer.Spatialization>)` | Nothing | `frame` | `invalid`, `unsupported` | Sets how the positional voices of a space sound, which they follow at once. |
 | `getSpatialization(space: enum<Spatializer.Space>)` | `struct<Spatializer.Spatialization>` | `frame` | None | Returns how the positional voices of a space sound. |
 | `setSpatializer(spatializer: object<Spatializer>, owner: owner)` | Nothing | `frame` | `invalid`, `stale` | Places every positional voice with a spatializer, such as the spatializer of a plugin, until its owner ends and the built-in spatializer places them again. |
 | `setHrtfSet(data: bytes)` | Nothing | `frame` | `invalid` | Gives the binaural voices that start from then on the responses of a head, in the bytes of a file of the `.hrtf` format at the sample rate of the mixer, or the head that the mixer generates for empty bytes. |
+| `getHrtfSet()` | `bytes` | `frame` | `failed` | Returns the responses of the head that the binaural voices that start take, in the bytes of a file of the `.hrtf` format, or no bytes for the head that the mixer generates. |
 | `getHeadphones()` | `enum<platform.AudioRoute.Headphones>` | `frame` | None | Returns whether headphones play the mix, which the voices of the panning model `auto` follow. |
 | `getFormat()` | `struct<Format>` | `any` | None | Returns the format of the mix. |
+| `getSpeaker(channel: u32)` | `enum<Speaker>` | `frame` | `invalid` | Returns the speaker that a channel of the mix plays to. |
+| `hasDevice()` | `bool` | `frame` | None | Returns whether the mixer plays to an output at all, which a mixer that only keeps time does not. |
+| `isOutputAvailable()` | `bool` | `frame` | None | Returns whether the mix reaches the output, which it does not while the system opens the output, refuses it or holds it. |
+| `isOutputOpening()` | `bool` | `frame` | None | Returns whether the system still opens the output, which it does on a thread of its own when the mixer starts and when an interruption ends. |
 | `getOutputState()` | `enum<OutputState>` | `frame` | None | Returns what the output does. |
 | `getOutputLatency()` | `f32` | `frame` | None | Returns the seconds that the buffers of the open output hold between the mix and the speaker, 0 without one. |
 | `isOutputMuted()` | `bool` | `frame` | None | Returns whether the engine silences the output after every bus, while the app state or a cover asks for it. |
@@ -726,6 +748,24 @@ The shape of the area of a zone.
 | --- | --- |
 | `box` | A box of its half extents around its center, turned by its rotation. |
 | `sphere` | A sphere of its radius around its center. |
+
+#### The enum `Mixer.Speaker` of audio
+
+The speaker that a channel of the mix plays to.
+
+| Value | Description |
+| --- | --- |
+| `mono` | The one speaker of a mono mix. |
+| `frontLeft` | The front left speaker. |
+| `frontRight` | The front right speaker. |
+| `frontCenter` | The front center speaker. |
+| `lowFrequency` | The low-frequency channel. |
+| `backLeft` | The back left speaker. |
+| `backRight` | The back right speaker. |
+| `backCenter` | The back center speaker. |
+| `sideLeft` | The side left speaker. |
+| `sideRight` | The side right speaker. |
+| `other` | A speaker without a place that the output reports. |
 
 #### The struct `Mixer.PlayOptions` of audio
 
@@ -810,6 +850,14 @@ How a bus is made.
 | --- | --- | --- |
 | `name` | `string` | The name of the bus, which no other bus has. |
 | `parent` | `handle<Bus>` | The bus that the new bus plays through. |
+
+#### The struct `Mixer.EffectEntry` of audio
+
+One effect of a chain of effects.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `effect` | `object<Effect>` | The effect, which the mixer keeps and the sink reaches during its write alone. |
 
 #### The struct `Mixer.BusStats` of audio
 

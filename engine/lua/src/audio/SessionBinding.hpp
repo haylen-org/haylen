@@ -3,7 +3,6 @@
 #include <array>
 #include <string_view>
 
-#include "haylen/audio/Mixer.hpp"
 #include "haylen/audio/SessionClient.hpp"
 
 struct lua_State;
@@ -26,7 +25,6 @@ class SessionBinding final {
     static constexpr std::array<std::string_view, 5> kRequestFields{"category", "mixWithOthers", "record", "voice", "yield"};
 
     [[nodiscard]] static haylen::audio::SessionClient getClient(lua_State* L);
-    [[nodiscard]] static haylen::audio::Mixer& getMixer(lua_State* L);
 };
 
 } // namespace haylen::lua::audio

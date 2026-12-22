@@ -4,9 +4,8 @@
 
 #include <utility>
 
-#include "audio/BusConverter.hpp"
-#include "haylen/audio/Audio.hpp"
-#include "haylen/audio/Mixer.hpp"
+#include "audio/AudioBus.hpp"
+#include "haylen/audio/MixerClient.hpp"
 #include "haylen/audio/Session.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
@@ -22,10 +21,6 @@ namespace haylen::lua::audio {
 haylen::audio::SessionClient SessionBinding::getClient(lua_State* L) {
     static const HaylenName name = haylen::core::Names::intern(haylen::audio::SessionClient::kName);
     return haylen::audio::SessionClient(lua::Runtime::getEngine(L).findObject(name));
-}
-
-haylen::audio::Mixer& SessionBinding::getMixer(lua_State* L) {
-    return lua::Runtime::getEngine(L).getService<haylen::audio::Audio>().getMixer();
 }
 
 int SessionBinding::addSessionRequest(lua_State* L) {
@@ -73,12 +68,14 @@ int SessionBinding::session(lua_State* L) {
 }
 
 int SessionBinding::setBusSession(lua_State* L) {
-    getMixer(L).setBusSession(lua::Stack::read<haylen::audio::Mixer::BusId>(L, 1), lua::Stack::read<haylen::audio::Mixer::BusSession>(L, 2));
+    const HaylenHandle bus = lua::Stack::read<AudioBus>(L, 1).handle;
+    lua::Runtime::getEngine(L).findClient<haylen::audio::MixerClient>().setBusSession(bus, lua::Stack::read<haylen::audio::MixerClient::BusSession>(L, 2));
     return 0;
 }
 
 int SessionBinding::busSession(lua_State* L) {
-    lua::Stack::push(L, getMixer(L).getBusSession(lua::Stack::read<haylen::audio::Mixer::BusId>(L, 1)));
+    const HaylenHandle bus = lua::Stack::read<AudioBus>(L, 1).handle;
+    lua::Stack::push(L, lua::Runtime::getEngine(L).findClient<haylen::audio::MixerClient>().getBusSession(bus));
     return 1;
 }
 

@@ -51,6 +51,7 @@ class MixerService final : public MixerProvider {
 
     [[nodiscard]] HaylenHandle play(SoundClient sound, const MixerClient::PlayOptions& options) override;
     [[nodiscard]] HaylenHandle playMusic(SoundClient sound, const MixerClient::MusicOptions& options) override;
+    [[nodiscard]] SoundClient getMusic() override;
     [[nodiscard]] HaylenHandle playStream(SoundStreamClient stream, const MixerClient::PlayOptions& options) override;
     void stopMusic(float fadeOut) override;
     void stop(HaylenHandle voice, float fadeOut) override;
@@ -59,6 +60,7 @@ class MixerService final : public MixerProvider {
     void resume(HaylenHandle voice) noexcept override;
     [[nodiscard]] bool isPaused(HaylenHandle voice) noexcept override;
     [[nodiscard]] bool isActive(HaylenHandle voice) noexcept override;
+    [[nodiscard]] core::ProcessMode getProcessMode(HaylenHandle voice) noexcept override;
     void setVolume(HaylenHandle voice, float volume) override;
     [[nodiscard]] float getVolume(HaylenHandle voice) noexcept override;
     void setPitch(HaylenHandle voice, float pitch) override;
@@ -85,6 +87,7 @@ class MixerService final : public MixerProvider {
     void removeZone(HaylenHandle zone) override;
     void addEffect(HaylenHandle voice, EffectClient effect) override;
     void removeEffect(HaylenHandle voice, EffectClient effect) override;
+    void listEffects(HaylenHandle voice, HaylenSink effects) override;
     void setLimit(SoundClient sound, const MixerClient::Limit& limit) override;
     [[nodiscard]] MixerClient::Limit getLimit(SoundClient sound) override;
     void seedVariation(std::uint64_t seed) noexcept override;
@@ -96,6 +99,7 @@ class MixerService final : public MixerProvider {
     [[nodiscard]] bool isHoldingPlays() noexcept override;
     [[nodiscard]] HaylenHandle createBus(const MixerClient::BusOptions& options) override;
     [[nodiscard]] HaylenHandle findBus(std::string_view name) override;
+    [[nodiscard]] std::string_view getBusName(HaylenHandle bus) override;
     void readBuses(HaylenSink buses) override;
     void setBusVolume(HaylenHandle bus, float volume, float fadeSeconds) override;
     [[nodiscard]] float getBusVolume(HaylenHandle bus) override;
@@ -111,14 +115,20 @@ class MixerService final : public MixerProvider {
     [[nodiscard]] MixerClient::PanningModel getBusPanningModel(HaylenHandle bus) override;
     void addBusEffect(HaylenHandle bus, EffectClient effect) override;
     void removeBusEffect(HaylenHandle bus, EffectClient effect) override;
+    void listBusEffects(HaylenHandle bus, HaylenSink effects) override;
     void setListener(const SpatializerClient::Listener& listener) override;
     [[nodiscard]] SpatializerClient::Listener getListener() noexcept override;
     void setSpatialization(SpatializerClient::Space space, const SpatializerClient::Spatialization& settings) override;
     [[nodiscard]] SpatializerClient::Spatialization getSpatialization(SpatializerClient::Space space) noexcept override;
     void setSpatializer(SpatializerClient spatializer, HaylenOwner owner) override;
     void setHrtfSet(std::span<const std::byte> data) override;
+    [[nodiscard]] std::span<const std::byte> getHrtfSet() override;
     [[nodiscard]] platform::AudioRouteClient::Headphones getHeadphones() noexcept override;
     [[nodiscard]] MixerClient::Format getFormat() noexcept override;
+    [[nodiscard]] MixerClient::Speaker getSpeaker(std::uint32_t channel) override;
+    [[nodiscard]] bool hasDevice() noexcept override;
+    [[nodiscard]] bool isOutputAvailable() noexcept override;
+    [[nodiscard]] bool isOutputOpening() noexcept override;
     [[nodiscard]] MixerClient::OutputState getOutputState() noexcept override;
     [[nodiscard]] float getOutputLatency() noexcept override;
     [[nodiscard]] bool isOutputMuted() noexcept override;
@@ -156,7 +166,15 @@ class MixerService final : public MixerProvider {
 
     [[nodiscard]] Mixer& getMixer() const;
     [[nodiscard]] Sound toSound(SoundClient sound);
-    [[nodiscard]] std::shared_ptr<Effect> toEffect(EffectClient effect);
+
+    // Takes an effect that a call hands the mixer to keep, which lets go of the lent object of an effect of the engine at once, since the mixer keeps the effect itself.
+    [[nodiscard]] std::shared_ptr<Effect> takeEffect(EffectClient effect);
+
+    // Finds an effect that a call only names, such as one that it removes, without keeping its object, and throws `notFound` for an effect of a plugin that the mixer never took.
+    [[nodiscard]] std::shared_ptr<Effect> findEffect(EffectClient effect) const;
+
+    // Writes each effect into the sink, lending an effect of the engine for the write alone.
+    static void writeEffects(const std::vector<std::shared_ptr<Effect>>& chain, HaylenSink sink);
     [[nodiscard]] Mixer::PlayOptions toPlayOptions(const MixerClient::PlayOptions& options);
 
     // Moves what the live stream of a plugin holds into the room of the stream of its voice.
@@ -165,7 +183,7 @@ class MixerService final : public MixerProvider {
     Audio* audio = nullptr;
     core::LifetimesService* lifetimes = nullptr;
     std::map<std::pair<const void*, void*>, std::weak_ptr<const SoundData>> sounds;
-    std::map<std::pair<const void*, void*>, std::weak_ptr<ContractEffect>> effects;
+    std::map<std::pair<const void*, void*>, std::weak_ptr<ContractEffect>> pluginEffects;
     std::vector<Mixer::BusStats> busStats;
     core::Connection spatializerOwner;
     std::map<HaylenHandle, core::Connection> zoneOwners;

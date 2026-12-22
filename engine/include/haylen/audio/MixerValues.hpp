@@ -32,6 +32,9 @@ class MixerValues final {
     // The options of a play through the bus with the defaults of `Mixer::PlayOptions`, which a part of the engine changes before it plays through a client of the mixer, whose bus it found by its name.
     [[nodiscard]] static MixerClient::PlayOptions makePlayOptions(HaylenHandle bus) noexcept;
 
+    // The options of a music track through the bus with the defaults of `Mixer::MusicOptions`.
+    [[nodiscard]] static MixerClient::MusicOptions makeMusicOptions(HaylenHandle bus) noexcept;
+
     // Returns the bus of a mixer that the name names, or nothing when the mixer has no such bus, so a part of the engine refuses it with a sentence of its own.
     [[nodiscard]] static std::optional<HaylenHandle> findBus(const MixerClient& mixer, std::string_view name);
 

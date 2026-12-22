@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "haylen/audio/HrtfSet.hpp"
+#include "haylen/audio/MixerClient.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Type.hpp"
 
@@ -45,6 +46,8 @@ class HrtfSetBinding final {
     static int getSampleRate(lua_State* L);
     static int getLength(lua_State* L);
     static int getResponseCount(lua_State* L);
+    static int equal(lua_State* L);
+    [[nodiscard]] static haylen::audio::MixerClient getClient(lua_State* L);
 };
 
 } // namespace haylen::lua::audio
