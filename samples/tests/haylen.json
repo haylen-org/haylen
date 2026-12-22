@@ -25,7 +25,7 @@
         "console": true
     },
     "lua": {
-        "autoloads": ["categories.events.player-data"]
+        "autoloads": ["categories.events.player-data", "categories.plugins.watch-messages"]
     },
     "localization": {
         "folder": "localization/locale",
@@ -79,5 +79,12 @@
         },
         "native-test": {},
         "platform-handlers": {}
+    },
+    "profiles": {
+        "watch": {
+            "plugins": {
+                "native-watch": {}
+            }
+        }
     }
 }

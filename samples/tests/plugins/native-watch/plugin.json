@@ -1,0 +1,16 @@
+{
+    "contract": 191,
+    "id": "native-watch",
+    "name": "Native Watch",
+    "version": "1.0.0",
+    "description": "A plugin of the build profile \"watch\" of the test project that brings a watch app, whose message wakes the iPhone app in the background and gets the answer of Lua.",
+    "platforms": ["ios"],
+    "parts": {
+        "lua": {},
+        "apple": {"class": "NativeWatchPlugin", "sources": "apple"}
+    },
+    "contributions": [
+        {"type": "apple.framework", "platforms": ["ios"], "name": "WatchConnectivity.framework"},
+        {"type": "companionApp", "platforms": ["ios"], "name": "TestsWatch", "sources": "watch", "minimumSystemVersion": "10.0", "frameworks": ["WatchConnectivity.framework"]}
+    ]
+}
