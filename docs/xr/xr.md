@@ -226,7 +226,7 @@ The rig offers the motions that keep a person comfortable, since a world that mo
 
 - Turning in steps, the default `'snap'`, turns by `snapAngle` each time the stick goes past its threshold, so the person never sees the world turn. A smooth turn, `'smooth'`, turns at `turnSpeed` in proportion to the stick.
 - A smooth move goes along the floor where the head looks, at `moveSpeed` for a stick pushed all the way.
-- A teleport puts the feet of the person on a point that the app chose and checked, such as a point of a navigation mesh or the top of a body of physics that the ray of a controller met, and turns the head to a yaw when the app names one.
+- A teleport puts the feet of the person on a point that the app chose and checked, such as the landing of the [arc of a teleport](../3d/navigation.md#teleport-arcs) that the controller aims, which falls onto level ground or a navigation mesh, and turns the head to a yaw when the app names one.
 - The vignette darkens the edges of the views while the person turns or moves smoothly, which narrows what the eyes see of the motion. The rig tells its strength in `rig.vignette`, which a camera shows through the vignette of the post effect `lens`, round and over a wide band.
 - Recentering puts the person at a point looking along a yaw. A standing person keeps the height that the floor of a session in `localFloor` or `stage` gives, and a seated person, like a session in `local`, which knows no floor, rises to `eyeHeight` through `calibrateHeight`, so a seated person plays a standing game.
 - Reduced motion, which the person asks the system for and the rig takes when the app creates it, turns only in steps and darkens the edges at once.

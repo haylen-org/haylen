@@ -121,6 +121,7 @@ set(HAYLEN_LUA_SOURCES
   src/3d/navigation/NavMeshBinding.cpp
   src/3d/navigation/NavVolumeBinding.cpp
   src/3d/navigation/QueryFilterBinding.cpp
+  src/3d/navigation/TeleportArcBinding.cpp
   src/3d/nodes/NodeList3DBinding.cpp
   src/3d/nodes/Nodes3DBinding.cpp
   src/3d/particles/Emitter3DBinding.cpp

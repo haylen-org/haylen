@@ -20,6 +20,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`navigation3d.buildVolume(geometry, settings)`](#navigation3dbuildvolumegeometry-settings) | A baked navigation volume | [NavVolume3D](#navvolume3d) |
 | [`navigation3d.buildVolumeAsync(geometry, settings)`](#navigation3dbuildvolumeasyncgeometry-settings) | A promise of a baked navigation volume | [NavVolume3D](#navvolume3d) |
 | [`navigation3d.newAgent(options)`](#navigation3dnewagentoptions) | A steering agent | [SteeringAgent3D](#steeringagent3d) |
+| [`navigation3d.newTeleportArc(options)`](#navigation3dnewteleportarcoptions) | The arc of a teleport | [TeleportArc3D](#teleportarc3d) |
 
 ### Settings
 
@@ -873,11 +874,62 @@ scene.push({
 })
 ```
 
+## TeleportArc3D
+
+A `TeleportArc3D` is the arc of a teleport, which a person aims with a controller of XR, a hand, a gamepad or the camera, and which [`navigation3d.newTeleportArc`](#navigation3dnewteleportarcoptions) returns. It throws a point along the aim that falls under gravity, casts each segment of its flight into a world of physics or a render world until one meets a surface, and lands there when the surface is level enough to stand on. With a navigation mesh, the landing moves to the nearest point of the mesh and is refused where the mesh holds no point near it, so the person lands only where an agent could walk. The arc keeps its points for the app to draw, such as a line of `haylen.graphics3d` with a marker at the landing, and a [rig of XR](xr.md#xrrig) moves the person there with `rig:teleport`.
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `speed` | number | read and write | The speed of the throw in meters per second. |
+| `gravity` | number | read and write | The gravity that pulls the throw down in meters per second squared. |
+| `maxSeconds` | number | read and write | The longest flight in seconds. |
+| `segments` | integer | read and write | The segments that the flight casts, from 1 to 256. |
+| `maxSlope` | number | read and write | The steepest surface in radians from level that the person stands on. |
+| `meshDistance` | number | read and write | The farthest in meters that the landing may lie from the nearest point of the navigation mesh. |
+| `points` | table | read | The points of the last trace as a list of `Vec3`, from the start of the aim to where it met the world or ended its flight. |
+| `hit` | table or nil | read | Where the last trace met the world, `{point, normal, distance, fraction}` with the distance and the fraction along the segment that met it, or `nil`. |
+| `landing` | Vec3 or nil | read | Where the person lands after the last trace, or `nil` when it found no valid landing. |
+
+### navigation3d.newTeleportArc(options)
+
+Creates an arc. Every option is a property of the same name.
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `speed` | `8` | The speed of the throw in meters per second, above 0. |
+| `gravity` | `9.81` | The gravity in meters per second squared, 0 or more. |
+| `maxSeconds` | `2` | The longest flight in seconds, above 0. |
+| `segments` | `32` | The segments of the flight, from 1 to 256. |
+| `maxSlope` | `0.7` | The steepest surface that the person stands on, in radians from 0 to a right angle. |
+| `meshDistance` | `0.5` | The farthest that the landing lies from the navigation mesh in meters, above 0. |
+
+### arc:trace(aim, world, options)
+
+Throws the arc along the `Ray3D` of the aim, casts it into `world`, a `PhysicsWorld3D` or a `RenderWorld3D`, and returns `true` when it found a landing. The options take `navMesh`, the `NavMesh3D` that the landing must stand on, with the `filter` and `searchExtents` of its queries, and the filter of the world: `mask`, `sensors` and `ignore` for a world of physics, as its `raycast` takes them, or `layers` and `hidden` for a render world.
+
+```lua
+local arc = navigation3d.newTeleportArc({speed = 7})
+
+function scene:update(dt)
+    local source = self.session.inputSources[1]
+    if not source or not source.aim.tracked then
+        return
+    end
+
+    local aim = self.rig:toWorld(source.aim)
+    local ray = m.ray3d(aim.position, aim.orientation:rotate(m.forward()))
+    if arc:trace(ray, self.physics, {navMesh = self.mesh}) and input.pressed('teleport') then
+        self.rig:teleport(self.session, arc.landing)
+    end
+end
+```
+
 ## Errors
 
 | Message | Cause |
 | --- | --- |
 | `Unknown option "<key>".` | An option table holds a key that its function does not take. |
+| `The "<option>" of the arc of a teleport is <range>.` | An option of `navigation3d.newTeleportArc` or a property of an arc is out of its range. |
 | `The setting "<setting>" of a navigation mesh must be <range>.` | A setting of a bake is out of its range. |
 | `The geometry of a navigation mesh holds no triangles, so there is nothing to bake.` | A bake got an empty geometry. |
 | `The tile <x>, <z> of a navigation mesh holds more <part> than one tile fits. Bake it with a smaller "tileSize" or a larger "cellSize".` | A tile holds more regions, polygons, floors or vertices than one tile of the mesh keeps. |

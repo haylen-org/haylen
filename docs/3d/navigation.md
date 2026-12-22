@@ -240,6 +240,23 @@ scene.push({
 
 Each behavior is a call from Lua, so steering suits tens or a few hundred agents, and a crowd walks more of them on a mesh.
 
+## Teleport arcs
+
+A person in XR often moves by pointing where to go: a curve leaves the controller, bends down like a thrown ball and shows where the person will stand. A [`TeleportArc3D`](../lua-api/navigation3d.md#teleportarc3d) computes that curve. Its flight starts at the aim, falls under gravity and is cast in short straight segments into a world of physics or a render world, and the first surface it meets ends it. That surface takes the person only when it is level enough, so a wall or a steep roof refuses the teleport. With a navigation mesh, the landing snaps to the mesh, and a surface far from the mesh, such as the top of a shelf, refuses it, so people land only where agents walk. The arc keeps its points between traces, so tracing it in every frame allocates nothing once it grew.
+
+```lua
+local m = require('haylen.math')
+local navigation3d = require('haylen.navigation3d')
+
+local arc = navigation3d.newTeleportArc({speed = 7, maxSlope = 0.5})
+local aim = m.ray3d(m.vec3(0, 1.4, 0), m.vec3(0, 0.3, -1):normalized())
+if arc:trace(aim, physicsWorld, {navMesh = mesh}) then
+    print('Land at', arc.landing, 'after', #arc.points, 'points')
+end
+```
+
+The [XR guide](../xr/xr.md#comfort-and-the-play-area) shows how a rig moves the person to the landing.
+
 ## Debug drawing
 
 The debug drawing `navigation3d` shows what the navigation knows over every view of 3D, so a person sees at once why an agent takes a path or stops short. The edges of the polygons of every mesh draw a few centimeters above the surface, faint inside an area and in one color for each area, white along the walls and blue between tiles. Each link draws a circle of its radius at each end and an arc from its start to its end, flat for a ladder, with a head at every end that it leads to. Each obstacle draws its cylinder or its box in red. Each navigation volume draws the box it fills in blue with a label above it of the radius of its agent and its count of cells, and the edges of every open cell, faint in the area `open` and in the color of its area in the space of a marked volume, so the size of the cells shows where the open space comes close to the geometry. Each agent of a crowd draws as a cylinder of its radius and height, green while it walks, orange on a link and red when it is not on the mesh, with a line of its velocity, the corners of its path ahead of it in yellow and a cross at its target, which turns red when the path ends short of it.
@@ -271,7 +288,7 @@ The command `haylen engine bench --suite algorithms` times the parts of 3D navig
 
 ## C++
 
-The C++ types live in `haylen/3d/navigation/` in the namespace `haylen::navigation3d`: `SourceGeometry3D`, `NavMeshSettings3D`, `NavMesh3D` with its queries, obstacles, links, rebuilds and files, `NavQueryFilter3D`, `NavObstacle3D`, `NavLink3D`, `NavRayHit3D`, `Crowd3D`, `SteeringAgent3D`, `Wanderer3D`, `NavVolume3D` with its settings and queries, and `VolumeSearch3D`, which keeps its buffers between the searches of a volume, so a search on the frame thread allocates nothing once its buffers grew. The plugin `navigation3d::Navigation3DPlugin` registers the asset type `navMesh3d` and starts the rebuilds of the tiles of the meshes that it follows at the start of every frame. A C++ app that keeps a mesh of its own calls `mesh.update(&engine.getJobs())` once a frame instead.
+The C++ types live in `haylen/3d/navigation/` in the namespace `haylen::navigation3d`: `SourceGeometry3D`, `NavMeshSettings3D`, `NavMesh3D` with its queries, obstacles, links, rebuilds and files, `NavQueryFilter3D`, `NavObstacle3D`, `NavLink3D`, `NavRayHit3D`, `Crowd3D`, `SteeringAgent3D`, `Wanderer3D`, `TeleportArc3D`, whose `trace` casts each segment through a function that the app gives, such as a raycast of `physics3d::World` or of `graphics3d::RenderWorld3D`, `NavVolume3D` with its settings and queries, and `VolumeSearch3D`, which keeps its buffers between the searches of a volume, so a search on the frame thread allocates nothing once its buffers grew. The plugin `navigation3d::Navigation3DPlugin` registers the asset type `navMesh3d` and starts the rebuilds of the tiles of the meshes that it follows at the start of every frame. A C++ app that keeps a mesh of its own calls `mesh.update(&engine.getJobs())` once a frame instead.
 
 ```cpp
 #include "haylen/3d/navigation/Crowd3D.hpp"

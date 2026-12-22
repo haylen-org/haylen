@@ -285,6 +285,30 @@ TEST_F(Navigation3DTest, AnswersWithClearSentencesForWrongVolumes) {
     EXPECT_NE(lua("volume:newFilter():cost('lava')").find("The filter has no area \"lava\", since the navigation mesh or volume it was made for has none."), std::string::npos);
 }
 
+TEST_F(Navigation3DTest, ThrowsATeleportArcThatLandsOnTheFloorOfAWorldAndOnTheMesh) {
+    // clang-format off
+    fixture.runLua(R"(
+        physics3d = require('haylen.physics3d')
+        nodes = require('haylen.nodes')
+        place = nodes.newWorld()
+        world = physics3d.world(place)
+        world:addBody({type = 'static', shape = physics3d.newBox({40, 1, 40}), position = {0, -0.5, 0}})
+        world:step(1 / 60)
+        mesh = navigation3d.buildNavMesh(room, settings)
+        arc = navigation3d.newTeleportArc({segments = 48})
+        aim = m.ray3d({5, 1.5, 0}, {0, 0, -1})
+    )");
+    // clang-format on
+
+    EXPECT_EQ(lua("local landed = arc:trace(aim, world) return string.format('%s %.1f %.2f %.1f %s', tostring(landed), arc.landing.y, arc.landing.z, arc.hit.normal.y, tostring(#arc.points > 2))"), "true 0.0 -4.42 1.0 true");
+    EXPECT_EQ(lua("local landed = arc:trace(aim, world, {navMesh = mesh}) return string.format('%s %.0f', tostring(landed), arc.landing.x)"), "true 5");
+    EXPECT_EQ(lua("arc.speed = 30 return tostring(arc:trace(aim, world, {navMesh = mesh})) .. ' ' .. tostring(arc.landing) .. ' ' .. tostring(arc.hit ~= nil)"), "false nil true");
+    EXPECT_EQ(lua("arc.gravity = 0 arc.speed = 1 return tostring(arc:trace(aim, world)) .. ' ' .. tostring(arc.hit) .. ' ' .. #arc.points .. ' ' .. arc.segments"), "false nil 49 48");
+    EXPECT_NE(lua("arc:trace(aim, mesh)").find("PhysicsWorld3D or RenderWorld3D expected"), std::string::npos);
+    EXPECT_NE(lua("arc:trace(aim, world, {layers = 1})").find("Unknown option \"layers\"."), std::string::npos);
+    EXPECT_NE(lua("arc.segments = 0").find("The \"segments\" of the arc of a teleport are from 1 to 256."), std::string::npos);
+}
+
 // The bakes, rebuilds and searches that answer a promise give their call up when the owner ends or the cancellation is cancelled first, and the app goes on.
 TEST_F(Navigation3DTest, GivesUpBakesRebuildsAndSearchesWhenTheOwnerOrTheCancellationEndsFirst) {
     // clang-format off

@@ -393,6 +393,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/navigation/RandomPoints.cpp
   src/3d/navigation/SourceGeometry3D.cpp
   src/3d/navigation/SteeringAgent3D.cpp
+  src/3d/navigation/TeleportArc3D.cpp
   src/3d/navigation/TileAssembler.cpp
   src/3d/navigation/TileBaker.cpp
   src/3d/navigation/TileGrid.cpp
