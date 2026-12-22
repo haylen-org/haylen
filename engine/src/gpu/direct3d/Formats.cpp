@@ -101,6 +101,14 @@ DXGI_FORMAT Formats::getDepthFormat(PixelFormat format) noexcept {
     }
 }
 
+bool Formats::isFrameFormat(DXGI_FORMAT resource, PixelFormat format) noexcept {
+    if (resource == getViewFormat(format)) {
+        return true;
+    }
+
+    return (format == PixelFormat::Rgba8 && resource == DXGI_FORMAT_R8G8B8A8_TYPELESS) || (format == PixelFormat::Bgra8 && resource == DXGI_FORMAT_B8G8R8A8_TYPELESS);
+}
+
 std::array<float, 4> Formats::getBorderColor(Device::BorderColor color) noexcept {
     switch (color) {
     case Device::BorderColor::TransparentBlack:

@@ -987,7 +987,7 @@ TEST_P(GpuTextureTest, SamplesFramesOfEveryBufferThatTheDeviceImports) {
             continue;
         }
 
-        test::PlatformBuffer buffer(kind, 4, 4, kColor);
+        test::PlatformBuffer buffer(device(), kind, 4, 4, kColor);
         const Device::Image image = device().importFrame(buffer.makeFrame());
         const Pixels pixels = sample("textured", image, sampler, {0.0F, 0.0F, 0.0F, 1.0F});
         EXPECT_TRUE(isNear(pixels.at(0, 0), kColor, 3)) << static_cast<int>(kind);

@@ -32,7 +32,7 @@ class PlatformBuffer::Native final {
 };
 
 // The buffer lives over an IOSurface that Metal reads, as the buffers of a camera do.
-PlatformBuffer::PlatformBuffer(gpu::Device::ExternalFrame::Kind kind, int width, int height, math::Color color) : native(std::make_unique<Native>()), bufferKind(kind), bufferWidth(width), bufferHeight(height) {
+PlatformBuffer::PlatformBuffer(const gpu::Device&, gpu::Device::ExternalFrame::Kind kind, int width, int height, math::Color color) : native(std::make_unique<Native>()), bufferKind(kind), bufferWidth(width), bufferHeight(height) {
     if (kind != gpu::Device::ExternalFrame::Kind::PixelBuffer) {
         throw std::runtime_error("The GPU tests make only pixel buffers on Apple platforms.");
     }

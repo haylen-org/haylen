@@ -81,8 +81,10 @@ Device::~Device() {
     if (context != nullptr) {
         context->ClearState();
         context->Flush();
+        waitForFrames();
     }
 
+    endedFrames.clear();
     chains.clear();
 }
 
@@ -164,6 +166,10 @@ void Device::readCapabilities() {
     capabilities.indirectBuffers = true;
     capabilities.externalImages = true;
     capabilities.maxUniformBlockSize = kMaxBlockSize;
+
+    // The device opens the shared textures of Direct3D 11 that other devices and processes make, such as those of a video decoder, with their shared fences.
+    capabilities.frameImports = static_cast<std::uint8_t>(1U << static_cast<unsigned>(ExternalFrame::Kind::SharedHandle));
+    capabilities.frameFormats = static_cast<std::uint8_t>((1U << static_cast<unsigned>(ExternalFrame::Format::Rgba8)) | (1U << static_cast<unsigned>(ExternalFrame::Format::Bgra8)));
 
     // Feature level 11_0 brings compute shaders, which write raw buffers and typed images through the unordered access views of its 8 registers and load the typed images of one 32-bit float channel, in workgroups and dispatches as large as Direct3D 11 allows.
     capabilities.compute = true;
@@ -527,10 +533,42 @@ gpu::Device::Image Device::importImage(const ExternalImage& desc) {
     return {images.add(std::move(record))};
 }
 
-// The device imports no frames of buffers of the platform, as its capabilities tell, so a frame breaks the contract and its release runs at once.
+// A video frame in a shared texture of Direct3D 11 opens on the device by its NT handle, and the context waits for the shared fence of the producer before the commands after it. The release of the frame runs once the GPU finished the last frame that may read it.
 gpu::Device::Image Device::importFrame(ExternalFrame&& desc) {
-    const FrameHold hold(std::move(desc.release));
-    ImageRules::refuseFrame();
+    FrameHold hold(std::move(desc.release));
+    const ImageRules::Description description = ImageRules::checkFrame(desc, capabilities);
+    if (isLost()) {
+        return {};
+    }
+
+    ComPtr<ID3D11Texture2D> texture;
+    const auto sharedTexture = reinterpret_cast<HANDLE>(static_cast<std::uintptr_t>(desc.handle));
+    if (FAILED(device->OpenSharedResource1(sharedTexture, IID_PPV_ARGS(texture.GetAddressOf())))) {
+        ImageRules::refuseFrame();
+    }
+
+    D3D11_TEXTURE2D_DESC shared{};
+    texture->GetDesc(&shared);
+    const bool sized = shared.Width == static_cast<UINT>(desc.width) && shared.Height == static_cast<UINT>(desc.height) && shared.ArraySize == 1 && shared.SampleDesc.Count == 1;
+    if (!sized || (shared.BindFlags & static_cast<UINT>(D3D11_BIND_SHADER_RESOURCE)) == 0 || !Formats::isFrameFormat(shared.Format, description.format)) {
+        ImageRules::refuseFrame();
+    }
+
+    ImageRecord record{.resource = texture, .description = description, .frameHold = std::move(hold)};
+    if (desc.fence != -1) {
+        const auto sharedFence = reinterpret_cast<HANDLE>(static_cast<std::uintptr_t>(desc.fence));
+        if (FAILED(device->OpenSharedFence(sharedFence, IID_PPV_ARGS(record.frameFence.GetAddressOf())))) {
+            ImageRules::refuseFrame();
+        }
+
+        HResult::check(context->Wait(record.frameFence.Get(), desc.fenceValue), "wait for the fence of a video frame");
+    }
+
+    record.view = makeTextureView(*texture.Get(), description, desc.label);
+    endedFrames.reserve(endedFrames.size() + heldFrames + 1);
+    const Image made{images.add(std::move(record))};
+    ++heldFrames;
+    return made;
 }
 
 // The view shares the resource of its image, which keeps the id of the view, so destroying the image destroys the view with it. The image takes room for the id before the view exists, so a view that the table holds always joins its image.
@@ -722,6 +760,12 @@ void Device::destroy(Image image) noexcept {
     for (const std::uint64_t view : record->views) {
         images.remove(view);
     }
+
+    // The commands that read a video frame signal the fence of the frames with the next value at the latest.
+    if (record->description.frame) {
+        --heldFrames;
+        endedFrames.push_back({.value = fenceValue + 1, .hold = std::move(record->frameHold), .fence = std::move(record->frameFence)});
+    }
 }
 
 void Device::destroy(Sampler sampler) noexcept {
@@ -870,7 +914,33 @@ void Device::openFrame() {
         WaitForSingleObject(fenceEvent.Get(), INFINITE);
     }
 
+    endFrames();
+
     timer->begin(*context.Get());
+}
+
+// The producers of the video frames that the GPU no longer reads take their buffers back, in the order the device let go of them, and a removed device passes every value of the fence at once.
+void Device::endFrames() noexcept {
+    const std::uint64_t completed = fence->GetCompletedValue();
+    const auto pending = std::ranges::find_if(endedFrames, [completed](const EndedFrame& ended) { return ended.value > completed; });
+    for (auto ended = endedFrames.begin(); ended != pending; ++ended) {
+        ended->hold.end();
+    }
+
+    endedFrames.erase(endedFrames.begin(), pending);
+}
+
+// The GPU finishes every command that may read a video frame before the device goes, so every producer takes its buffers back.
+void Device::waitForFrames() noexcept {
+    if ((heldFrames == 0 && endedFrames.empty()) || lost || fence == nullptr || FAILED(context->Signal(fence.Get(), fenceValue + 1))) {
+        return;
+    }
+
+    ++fenceValue;
+    context->Flush();
+    if (fence->GetCompletedValue() < fenceValue && SUCCEEDED(fence->SetEventOnCompletion(fenceValue, fenceEvent.Get()))) {
+        WaitForSingleObject(fenceEvent.Get(), INFINITE);
+    }
 }
 
 bool Device::prepareSwapchain(SurfaceChain& chain) {

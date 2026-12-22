@@ -31,7 +31,7 @@ class PlatformBuffer::Native final {
 };
 
 // The buffer is one that the GPU samples and the CPU writes, as the buffers that a plugin draws or decodes into are.
-PlatformBuffer::PlatformBuffer(gpu::Device::ExternalFrame::Kind kind, int width, int height, math::Color color) : native(std::make_unique<Native>()), bufferKind(kind), bufferWidth(width), bufferHeight(height) {
+PlatformBuffer::PlatformBuffer(const gpu::Device&, gpu::Device::ExternalFrame::Kind kind, int width, int height, math::Color color) : native(std::make_unique<Native>()), bufferKind(kind), bufferWidth(width), bufferHeight(height) {
     if (kind != gpu::Device::ExternalFrame::Kind::HardwareBuffer) {
         throw std::runtime_error("The GPU tests make only hardware buffers on Android.");
     }

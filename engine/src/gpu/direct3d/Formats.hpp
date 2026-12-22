@@ -23,6 +23,9 @@ class Formats final {
     // The format that samples the image, which is `DXGI_FORMAT_UNKNOWN` for the ETC2, EAC and ASTC formats that Direct3D has none of, so the devices of Direct3D report them unsupported.
     [[nodiscard]] static DXGI_FORMAT getViewFormat(PixelFormat format) noexcept;
     [[nodiscard]] static DXGI_FORMAT getDepthFormat(PixelFormat format) noexcept;
+
+    // Whether the shared texture of a producer in the resource format samples through the view of the format of a frame, which takes the format itself or its typeless family.
+    [[nodiscard]] static bool isFrameFormat(DXGI_FORMAT resource, PixelFormat format) noexcept;
     [[nodiscard]] static DXGI_FORMAT getVertexFormat(Device::VertexFormat format) noexcept;
 
     // The border color of a sampler as the four floats of its description.

@@ -20,6 +20,7 @@
 #include "core/WideText.hpp"
 #include "gpu/BufferRules.hpp"
 #include "gpu/FrameCapture.hpp"
+#include "gpu/FrameHold.hpp"
 #include "gpu/FrameRules.hpp"
 #include "gpu/HandleTable.hpp"
 #include "gpu/ImageRules.hpp"
@@ -184,6 +185,16 @@ class Device final : public gpu::Device {
         std::vector<Attachment> attachments{};
         ImageRules::Description description{};
         std::vector<std::uint64_t> views{};
+        // The release of a video frame of a producer and the shared fence that the context waited for before it read the frame.
+        FrameHold frameHold{};
+        Microsoft::WRL::ComPtr<ID3D11Fence> frameFence{};
+    };
+
+    // A video frame that the device let go of, which waits for the value of the fence of the frames that the GPU reaches once it no longer reads the frame.
+    struct EndedFrame {
+        std::uint64_t value = 0;
+        FrameHold hold{};
+        Microsoft::WRL::ComPtr<ID3D11Fence> fence{};
     };
 
     // Where a storage buffer, a storage image, a texture or a sampler of a program binds: its stage and its register.
@@ -345,6 +356,8 @@ class Device final : public gpu::Device {
     void applyStorageBuffers(const PipelineRecord& pipeline, std::span<const Buffer> boundBuffers);
     void bindShaderResource(const Register& resource, ID3D11ShaderResourceView* view);
     void applySamplers(const PipelineRecord& pipeline, std::span<const Sampler> boundSamplers);
+    void endFrames() noexcept;
+    void waitForFrames() noexcept;
     void drainMessages();
     static void setName(ID3D11DeviceChild& object, std::string_view label) noexcept;
 
@@ -382,6 +395,10 @@ class Device final : public gpu::Device {
     std::size_t frameIndex = 0;
     std::uint64_t frameNumber = 1;
     bool frameOpen = false;
+
+    // The video frames that the device holds and those that wait for the GPU before their producers take them back, whose room the imports keep, so a destroy never allocates.
+    std::size_t heldFrames = 0;
+    std::vector<EndedFrame> endedFrames;
 
     // The swapchains of the surfaces at their numbers, the window at 0, with an empty place for a surface that went away, and the samples of the window, which every surface draws with, so the pipelines of the swapchain draw into each of them.
     std::vector<std::unique_ptr<SurfaceChain>> chains;

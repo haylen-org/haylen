@@ -191,6 +191,10 @@ void Device::readCapabilities() {
     capabilities.externalImages = true;
     capabilities.maxUniformBlockSize = static_cast<std::size_t>(D3D12_REQ_CONSTANT_BUFFER_ELEMENT_COUNT) * 16;
 
+    // The device opens the shared textures of Direct3D 11 that other devices and processes make, such as those of a video decoder, with their shared fences.
+    capabilities.frameImports = static_cast<std::uint8_t>(1U << static_cast<unsigned>(ExternalFrame::Kind::SharedHandle));
+    capabilities.frameFormats = static_cast<std::uint8_t>((1U << static_cast<unsigned>(ExternalFrame::Format::Rgba8)) | (1U << static_cast<unsigned>(ExternalFrame::Format::Bgra8)));
+
     // Feature level 11_0 brings compute shaders, which write raw buffers through root unordered access views and typed images through tables of them and load the typed images of one 32-bit float channel, in workgroups and dispatches as large as Direct3D 12 allows.
     capabilities.compute = true;
     capabilities.maxComputeStorageBuffers = static_cast<int>(kMaxStorageBuffers);
@@ -371,6 +375,8 @@ void Device::releaseGarbage(Garbage& entry) {
 
     bufferArena->free(entry.range);
     entry.object.Reset();
+    entry.frameFence.Reset();
+    entry.frame.end();
 }
 
 void Device::release(std::uint64_t completedValue) {
@@ -773,10 +779,41 @@ gpu::Device::Image Device::importImage(const ExternalImage& desc) {
     return made;
 }
 
-// The device imports no frames of buffers of the platform, as its capabilities tell, so a frame breaks the contract and its release runs at once.
+// A video frame in a shared texture of Direct3D 11 opens on the device by its NT handle, and the queue waits for the shared fence of the producer before the commands after it. The texture rests in the common state, from which the draws that sample it promote it to a state of shader resources that decays back once their list ran, as Direct3D 12 does for textures that other devices share. The release of the frame runs once the GPU finished the last frame that may read it.
 gpu::Device::Image Device::importFrame(ExternalFrame&& desc) {
-    const FrameHold hold(std::move(desc.release));
-    ImageRules::refuseFrame();
+    FrameHold hold(std::move(desc.release));
+    const ImageRules::Description description = ImageRules::checkFrame(desc, capabilities);
+    if (isLost()) {
+        return {};
+    }
+
+    RetireQueue<Garbage>::Hold room = garbage.hold();
+    ImageRecord record{.description = description, .home = D3D12_RESOURCE_STATE_COMMON, .frameHold = std::move(hold)};
+    const auto sharedTexture = reinterpret_cast<HANDLE>(static_cast<std::uintptr_t>(desc.handle));
+    if (FAILED(device->OpenSharedHandle(sharedTexture, IID_PPV_ARGS(record.resource.GetAddressOf())))) {
+        ImageRules::refuseFrame();
+    }
+
+    const D3D12_RESOURCE_DESC shared = record.resource->GetDesc();
+    const bool sized = shared.Width == static_cast<UINT64>(desc.width) && shared.Height == static_cast<UINT>(desc.height) && shared.DepthOrArraySize == 1 && shared.SampleDesc.Count == 1;
+    const bool sampled = shared.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE2D && (shared.Flags & D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE) == 0;
+    if (!sized || !sampled || !Formats::isFrameFormat(shared.Format, description.format)) {
+        ImageRules::refuseFrame();
+    }
+
+    if (desc.fence != -1) {
+        const auto sharedFence = reinterpret_cast<HANDLE>(static_cast<std::uintptr_t>(desc.fence));
+        if (FAILED(device->OpenSharedHandle(sharedFence, IID_PPV_ARGS(record.frameFence.GetAddressOf())))) {
+            ImageRules::refuseFrame();
+        }
+
+        HResult::check(queue->Wait(record.frameFence.Get(), desc.fenceValue), "wait for the fence of a video frame");
+    }
+
+    record.view = makeTextureView(*record.resource.Get(), description);
+    const Image made{images.add(std::move(record))};
+    room.keep();
+    return made;
 }
 
 // The view shares the resource of its image and rests in its state, and the image keeps the id of the view, so destroying the image destroys the view with it. The image takes room for the id before the view exists, so a view that the table holds always joins its image.
@@ -983,7 +1020,7 @@ void Device::destroy(Image image) noexcept {
     // An image of a runtime has no view that shaders read.
     DescriptorHeap* attachmentHeap = record->description.kind == ImageKind::DepthStencil ? depthViews.get() : targetViews.get();
     DescriptorHeap* viewHeap = record->description.external ? nullptr : textureViews.get();
-    garbage.retire({.object = std::move(record->resource), .heap = viewHeap, .handle = record->view, .levelViews = std::move(record->levelViews), .attachmentHeap = attachmentHeap, .attachments = std::move(record->attachments)}, fenceValue + 1);
+    garbage.retire({.object = std::move(record->resource), .heap = viewHeap, .handle = record->view, .levelViews = std::move(record->levelViews), .attachmentHeap = attachmentHeap, .attachments = std::move(record->attachments), .frame = std::move(record->frameHold), .frameFence = std::move(record->frameFence)}, fenceValue + 1);
 }
 
 void Device::destroy(Sampler sampler) noexcept {

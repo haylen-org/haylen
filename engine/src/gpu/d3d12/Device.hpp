@@ -19,6 +19,7 @@
 
 #include "gpu/BufferRules.hpp"
 #include "gpu/FrameCapture.hpp"
+#include "gpu/FrameHold.hpp"
 #include "gpu/FrameRules.hpp"
 #include "gpu/HandleTable.hpp"
 #include "gpu/ImageRules.hpp"
@@ -208,6 +209,9 @@ class Device final : public gpu::Device {
         // The layer of the texture of a runtime that the image draws into, and the layers of that texture.
         UINT externalLayer = 0;
         UINT externalLayers = 1;
+        // The release of a video frame of a producer and the shared fence that the queue waited for before it read the frame.
+        FrameHold frameHold{};
+        Microsoft::WRL::ComPtr<ID3D12Fence> frameFence{};
     };
 
     struct SamplerRecord {
@@ -253,6 +257,8 @@ class Device final : public gpu::Device {
         DescriptorHeap* attachmentHeap = nullptr;
         std::vector<Attachment> attachments{};
         BufferArena::Range range{};
+        FrameHold frame{};
+        Microsoft::WRL::ComPtr<ID3D12Fence> frameFence{};
     };
 
     // The state that the list of the frame holds, so a call that would set what it holds already is skipped.
