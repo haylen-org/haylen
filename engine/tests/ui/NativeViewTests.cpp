@@ -368,9 +368,14 @@ TEST_F(NativeViewTest, KeepsItsViewThroughARebuildAndHidesAndReleasesIt) {
     EXPECT_TRUE(view.isReleased());
 }
 
-// The inspector lists the view of a native view with its plugin, its mode and its state, which the console command "guiTree" prints.
+// The inspector lists the view of a native view with its plugin, its mode and its state, where the last frame placed it and the bands that the content of the GUI over it covers, which the console command "guiTree" prints.
 TEST_F(NativeViewTest, DescribesItsViewToTheInspector) {
-    auto gui = mount(std::string(R"({"kind": "column", "children": [)") + kMap + "]}");
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "column", "width": 300, "height": 200, "children": [
+        {"kind": "nativeView", "id": "map", "plugin": "maps", "view": "map", "width": 300, "height": 200},
+        {"kind": "button", "id": "menu", "text": "Menu", "position": "absolute", "inset": {"top": 0, "start": 0}, "width": 100, "height": 40, "zIndex": 1}
+    ]}]})");
+    // clang-format on
     frames(2);
     const test::RecordingNativeViews::View& view = getViews().getLast();
 
@@ -378,9 +383,31 @@ TEST_F(NativeViewTest, DescribesItsViewToTheInspector) {
     getUi().getContext().getInspector().collectNodes(getUi().getContext(), *gui, nodes);
     const auto found = std::ranges::find(nodes, std::string_view("map"), &GuiInspector::Node::id);
     ASSERT_NE(found, nodes.end());
-    EXPECT_EQ(found->details.value("state", ""), "shown");
-    EXPECT_EQ(found->details.value("mode", ""), "layered");
-    EXPECT_EQ(found->details.value("number", std::uint64_t{0}), view.getId());
+    const core::Json& details = found->details;
+    EXPECT_EQ(details.value("state", ""), "shown");
+    EXPECT_EQ(details.value("mode", ""), "layered");
+    EXPECT_EQ(details.value("number", std::uint64_t{0}), view.getId());
+
+    const math::Rect2D frame = view.getFrame().rect;
+    ASSERT_TRUE(details.contains("frame"));
+    EXPECT_EQ(details["frame"].value("width", 0.0F), frame.width);
+    EXPECT_EQ(details["frame"].value("height", 0.0F), frame.height);
+    EXPECT_EQ(details.value("layer", 1U), 0U);
+
+    const math::Rect2D covered = toPixels(getBounds(*gui, "menu").intersection(getBounds(*gui, "map")));
+    ASSERT_EQ(details["touchRegions"].size(), 1U);
+    EXPECT_EQ(details["touchRegions"][0].value("width", 0.0F), covered.width);
+    ASSERT_TRUE(details.contains("overlay"));
+    EXPECT_EQ(details["overlay"].value("width", 0.0F), frame.intersection(view.getFrame().clip).width);
+
+    gui->set("menu", {{"visible", false}});
+    frames(2);
+    nodes.clear();
+    getUi().getContext().getInspector().collectNodes(getUi().getContext(), *gui, nodes);
+    const auto uncovered = std::ranges::find(nodes, std::string_view("map"), &GuiInspector::Node::id);
+    ASSERT_NE(uncovered, nodes.end());
+    EXPECT_TRUE(uncovered->details["touchRegions"].empty());
+    EXPECT_FALSE(uncovered->details.contains("overlay"));
 }
 
 // A view that takes the focus is a control of the focus of its GUI: Tab enters it at its first control and Shift and Tab at its last one, the Tab that leaves its controls goes on from its node, and the focus that the GUI moves off the node takes the keyboard back from a view that holds it.

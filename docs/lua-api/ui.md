@@ -6670,7 +6670,7 @@ Returns the nodes of the GUI in the order of its tree, each a table with these f
 | `margin` and `padding` | The sides of the margin and of the padding, with `left`, `top`, `right` and `bottom`, which follow the direction of the UI. |
 | `states` | The states of the node, as in [`gui:states`](#guistatesid). |
 | `visible` and `enabled` | Whether the node shows and takes input. |
-| `details` | What the kind adds, `nil` for the kinds that add nothing. A `nativeView` adds its `plugin` and `view`, its `mode` and `interaction`, whether it is `exclusive`, the `number` of the view that the platform made, and its `state`: `'waiting'` until the view is ready, `'shown'` while the platform shows it, `'picture'` while the node draws it as a picture, or `'failed'`. |
+| `details` | What the kind adds, `nil` for the kinds that add nothing. A `nativeView` adds its `plugin` and `view`, its `mode` and `interaction`, whether it is `exclusive`, the `number` of the view that the platform made, and its `state`: `'waiting'` until the view is ready, `'shown'` while the platform shows it, `'picture'` while the node draws it as a picture, or `'failed'`. A view that the platform shows adds where the last frame placed it, its `frame` and its `clip` as tables of `x`, `y`, `width` and `height` in framebuffer pixels, its `layer` among the native views and its `opacity`, the `touchRegions` where the content of the GUI over it keeps the pointer, and the `overlay`, the band of the window that the GUI drew over the view, which it leaves out while nothing draws over the view. |
 
 The cells of a collection are not listed, since the collection draws them from its items.
 

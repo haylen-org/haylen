@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -9,13 +10,14 @@
 #include "haylen/platform/TextInput.hpp"
 #include "runtime/headless/Device.hpp"
 #include "support/LuaFixture.hpp"
+#include "support/RecordingNativeViews.hpp"
 #include "support/TestFiles.hpp"
 
 namespace haylen::lua::ui {
 
 class GuiReloadTest : public ::testing::Test {
   protected:
-    // A module that mounts its GUI as it runs, which the reload of the module unmounts and runs again, with the text of its second button.
+    // A module that mounts its GUI as it runs, which the reload of the module unmounts and runs again, with the text of its second button and a native view of a map.
     [[nodiscard]] static std::string hud(const std::string& second) {
         // clang-format off
         return R"(
@@ -28,6 +30,7 @@ class GuiReloadTest : public ::testing::Test {
                     ui.label{id = 'top', text = 'Top', height = 300},
                     ui.label{text = 'Bottom', height = 300},
                 }},
+                ui.nativeView{id = 'map', plugin = 'maps', view = 'map', width = 200, height = 100},
             }, {placement = 'screen'})
             return {}
         )";
@@ -42,7 +45,15 @@ class GuiReloadTest : public ::testing::Test {
         fixture.frames(4);
     }
 
-    test::LuaFixture fixture{{{"source/main.lua", "require('hud')"}, {"source/hud.lua", hud("Second")}}, nullptr, {.development = true}};
+    // The native views of the platform, which show the map of the GUI.
+    [[nodiscard]] static std::shared_ptr<test::RecordingNativeViews> makeViews() {
+        auto made = std::make_shared<test::RecordingNativeViews>();
+        made->addView("map");
+        return made;
+    }
+
+    std::shared_ptr<test::RecordingNativeViews> views = makeViews();
+    test::LuaFixture fixture{{{"source/main.lua", "require('hud')"}, {"source/hud.lua", hud("Second")}}, nullptr, {.development = true, .nativeViews = views}};
 };
 
 // The reload of a module that mounts a GUI builds the GUI again, and the new GUI keeps the focus and the scroll that the person left in the old one.
@@ -85,6 +96,21 @@ TEST_F(GuiReloadTest, KeepsTheFieldBeingEditedWithItsSelectionThroughAReload) {
     EXPECT_EQ(kept.text, "Hello world");
     EXPECT_EQ(kept.selectionStart, 6);
     EXPECT_EQ(kept.selectionEnd, 11);
+}
+
+// The reload of a module that mounts a GUI keeps the native view of its node, which the platform goes on showing without making it again.
+TEST_F(GuiReloadTest, KeepsTheNativeViewOfAGuiThatAReloadBuildsAgain) {
+    fixture.frames(2);
+    ASSERT_EQ(views->getViews().size(), 1U);
+    const test::RecordingNativeViews::View& view = views->getLast();
+    ASSERT_TRUE(view.getFrame().visible);
+
+    reload("Second again");
+
+    EXPECT_EQ(views->getViews().size(), 1U);
+    EXPECT_FALSE(view.isReleased());
+    EXPECT_TRUE(view.getFrame().visible);
+    EXPECT_EQ(fixture.lua("return tostring(hud:node('map') ~= nil)"), "true");
 }
 
 } // namespace haylen::lua::ui

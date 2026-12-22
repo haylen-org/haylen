@@ -394,6 +394,23 @@ void NativeView::describeInspection(core::Json& details) const {
         details["number"] = *id;
     }
 
+    if (platformView != nullptr && platformView->isShown()) {
+        const platform::NativeViewClient::Frame& frame = platformView->getPlacedFrame();
+        details["frame"] = writeRect(frame.rect);
+        details["clip"] = writeRect(frame.clip);
+        details["layer"] = frame.layer;
+        details["opacity"] = frame.opacity;
+        core::Json regions = core::Json::array();
+        for (const HaylenRect& region : frame.touchRegions) {
+            regions.push_back(writeRect({region.x, region.y, region.width, region.height}));
+        }
+
+        details["touchRegions"] = std::move(regions);
+        if (!platformView->getOverlayBand().isEmpty()) {
+            details["overlay"] = writeRect(platformView->getOverlayBand());
+        }
+    }
+
     if (failedRequest) {
         details["state"] = "failed";
     } else if (showsPicture()) {
@@ -403,6 +420,10 @@ void NativeView::describeInspection(core::Json& details) const {
     } else {
         details["state"] = "waiting";
     }
+}
+
+core::Json NativeView::writeRect(const math::Rect2D& rect) {
+    return {{"x", rect.x}, {"y", rect.y}, {"width", rect.width}, {"height", rect.height}};
 }
 
 bool NativeView::isShowingView() const noexcept {

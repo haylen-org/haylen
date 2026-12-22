@@ -10,6 +10,7 @@
 
 #include "haylen/core/ContractError.hpp"
 #include "haylen/graphics/Texture.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/NativeViewClient.hpp"
 #include "haylen/platform/NativeViewsClient.hpp"
@@ -75,6 +76,19 @@ class PlatformView final {
         return failed;
     }
 
+    // The last frame that showed the view, whose touch regions are the parts that the GUI covered and kept for its pointer, which the inspector lists.
+    [[nodiscard]] const platform::NativeViewClient::Frame& getPlacedFrame() const noexcept {
+        return placed;
+    }
+
+    // The band of the window that the GUI drew over the view in the overlay of its layer in the last frame, in framebuffer pixels, which is empty while nothing draws over the view.
+    [[nodiscard]] const math::Rect2D& getOverlayBand() const noexcept {
+        return overlayBand;
+    }
+    void setOverlayBand(const math::Rect2D& value) noexcept {
+        overlayBand = value;
+    }
+
     // The video stream of its plugin that holds the frames of a view of the `texture` or the `stream` mode, which the platform names once the view is ready.
     [[nodiscard]] const std::string& getStream() const noexcept {
         return stream;
@@ -129,6 +143,8 @@ class PlatformView final {
     Request request;
     platform::NativeViewClient client;
     platform::NativeViewClient::Frame placed;
+    std::vector<HaylenRect> placedTouchRegions;
+    math::Rect2D overlayBand;
     std::string stream;
     graphics::Texture picture;
     std::vector<Notice> notices;

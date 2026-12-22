@@ -56,7 +56,8 @@ void PlatformView::send(const platform::NativeViewClient::Frame& frame) {
         shown = frame.visible;
         if (frame.visible) {
             placed = frame;
-            placed.touchRegions = {};
+            placedTouchRegions.assign(frame.touchRegions.begin(), frame.touchRegions.end());
+            placed.touchRegions = placedTouchRegions;
         }
     });
     // clang-format on

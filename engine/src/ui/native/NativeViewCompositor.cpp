@@ -123,8 +123,10 @@ void NativeViewCompositor::publish(const Mapping& value, graphics2d::Renderer2D&
             engine.getFrameComposer().cutWindow();
         }
 
-        if (covered && stacking == platform::NativeViewsClient::Stacking::Overlays && !overlaysFailed) {
-            drawOverlay(used, frame.layer, frame.rect.intersection(frame.clip), entry.placement.cut, renderer, backend);
+        const bool overlaid = covered && stacking == platform::NativeViewsClient::Stacking::Overlays && !overlaysFailed;
+        view->setOverlayBand(overlaid ? frame.rect.intersection(frame.clip) : math::Rect2D());
+        if (overlaid) {
+            drawOverlay(used, frame.layer, view->getOverlayBand(), entry.placement.cut, renderer, backend);
             ++used;
         }
     }

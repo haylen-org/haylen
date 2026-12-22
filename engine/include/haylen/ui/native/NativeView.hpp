@@ -111,7 +111,7 @@ class NativeView final : public Component {
         return showsPicture();
     }
 
-    // The view of the node with its number, its mode, who takes the pointer over it, whether it covers the content over it, and whether it shows, draws as a picture, waits or failed.
+    // The view of the node with its number, its mode, who takes the pointer over it, whether it covers the content over it, and whether it shows, draws as a picture, waits or failed. A view that shows adds where the last frame placed it in framebuffer pixels, its clip, its layer and its opacity, the touch regions where the GUI over it keeps the pointer, and the band of the overlay that the GUI drew over it.
     void describeInspection(core::Json& details) const override;
 
     // A view that the platform shows itself is an element whose own elements a screen reader reaches in the place of the node.
@@ -156,6 +156,8 @@ class NativeView final : public Component {
 
     // Whether the node draws the view as a picture, which a view of the `texture` or the `stream` mode is once it is ready.
     [[nodiscard]] bool showsPicture() const noexcept;
+
+    [[nodiscard]] static core::Json writeRect(const math::Rect2D& rect);
 
     std::string plugin;
     std::string view;
