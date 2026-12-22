@@ -108,6 +108,7 @@ class Device final : public gpu::Device {
     void popDebugGroup() override;
 
     void commit() override;
+    void presentWithWindow() override;
     void waitForDisplay() override;
     [[nodiscard]] bool canTakeFrame() const noexcept override;
 

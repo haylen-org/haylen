@@ -1475,6 +1475,9 @@ void Device::commit() {
     ++frame;
 }
 
+// A page shows the frame of its canvas with the changes of the document that the same task made, the places of native views among them, so every frame presents with the window already.
+void Device::presentWithWindow() {}
+
 bool Device::paceWindow(int, std::function<void()>) {
     rules.requireNoPass();
     return false;

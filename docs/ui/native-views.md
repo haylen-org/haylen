@@ -57,7 +57,7 @@ The view lies in the window, over the content of the GUI that draws before its n
 - Whether the view shows. A view hides when its node scrolls out of its clip, when its opacity reaches zero and when its node or its GUI stops drawing.
 - The layer of the view, its place among the views of the window in the order their nodes draw, from 0 at the bottom.
 
-So the view moves with the scroll, the layout and the transitions of its GUI in the same frame.
+So the view moves with the scroll, the layout and the transitions of its GUI in the same frame. A frame that moves, shows or hides a view asks the GPU device to present with the window, through `presentWithWindow` of the [render hardware interface](../graphics/rhi.md#presents-with-the-window), so where the platform shows the frame of the GPU and the changes of its views together, the view never lies a frame apart from the GUI around it, and the frames that leave every view in its place present as always.
 
 ## Content over a view
 
@@ -164,7 +164,7 @@ The platform shows native views through the service `haylen.platform.NativeViews
 
 ## Apple platforms
 
-On Apple platforms a view is a `UIView` or an `NSView` that the Apple part of its plugin makes, as [Apple native views](../platform/plugins.md#apple-native-views) describes. The runtime holds the views in a layer over the view of the app, clips each one to the clip of its node, rounds its corners with a mask and gives it the transform and the opacity of its node, and places every view of a frame in one transaction of Core Animation without its animations. Every Apple platform draws the app with Metal, so the stacking is `overlays`, and the overlay of each view is a view backed by a Metal layer of its own right over it, which takes no pointer.
+On Apple platforms a view is a `UIView` or an `NSView` that the Apple part of its plugin makes, as [Apple native views](../platform/plugins.md#apple-native-views) describes. The runtime holds the views in a layer over the view of the app, clips each one to the clip of its node, rounds its corners with a mask and gives it the transform and the opacity of its node, and places every view and overlay of a frame in one transaction of Core Animation without its animations, which the drawables of a frame that moves a view join, so the views move in the frame that draws the GUI around them. Every Apple platform draws the app with Metal, so the stacking is `overlays`, and the overlay of each view is a view backed by a Metal layer of its own right over it, which takes no pointer.
 
 | Platform | The pointer over a view |
 | --- | --- |
@@ -178,7 +178,6 @@ A view of the `texture` mode fails, since UIKit and AppKit draw the views of the
 
 | Limit | Why |
 | --- | --- |
-| A view may lie a frame apart from the GUI around it while its node moves. | The Metal layer of the app presents its frames apart from the transaction of Core Animation that moves the views. |
 | Apple TV has no web view. | The SDK of tvOS holds no `WKWebView`. |
 
 ## Android

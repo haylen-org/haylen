@@ -73,6 +73,7 @@ class Device final : public gpu::Device {
     void popDebugGroup() override;
 
     void commit() override;
+    void presentWithWindow() override;
 
     // Claims the slot of the next frame, once the GPU finished the frame before the last, and takes the next drawable of every surface that presented, which comes once the display took the frame before, so the next frame reads its input with a drawable at hand.
     void waitForDisplay() override;

@@ -1859,6 +1859,9 @@ void Device::commit() {
     HResult::check(failedPresent, "present the swapchain of a window");
 }
 
+// Windows moves the child windows of native views through its window manager, which takes no part in the presents of DXGI, so the frame presents as always.
+void Device::presentWithWindow() {}
+
 // The age of the input is the one of the window, whose frames the input of the app reaches.
 std::optional<double> Device::getInputAge() const noexcept {
     const std::unique_ptr<SurfaceChain>& window = chains.front();

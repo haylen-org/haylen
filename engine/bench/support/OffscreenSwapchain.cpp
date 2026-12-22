@@ -196,6 +196,10 @@ void OffscreenSwapchain::commit() {
     device->commit();
 }
 
+void OffscreenSwapchain::presentWithWindow() {
+    device->presentWithWindow();
+}
+
 bool OffscreenSwapchain::paceWindow(int, std::function<void()>) {
     return false;
 }

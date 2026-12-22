@@ -99,6 +99,9 @@ class NativeViewCompositor final {
     // Sends every view placed in the frame where it lies, once every GUI drew, and draws the content of the GUIs over each view into the overlay right over it where the platform stacks its views with overlays. Where the platform stacks its views under the canvas of the window, a frame that shows a view writes the alpha of the window, which the nodes of the views erase.
     void publish(const Mapping& value, graphics2d::Renderer2D& renderer, Backend& backend);
 
+    // A view that showed leaves the window in this frame, which presents with that change of the window.
+    void noteHidden();
+
     // A length in framebuffer pixels in units of the UI, by the mapping of the last frame.
     [[nodiscard]] math::Vec2 toUnits(math::Vec2 pixels) const noexcept;
 

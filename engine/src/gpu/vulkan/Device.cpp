@@ -554,6 +554,9 @@ void Device::commit() {
     Context::check(failure, "present the swapchain of a surface");
 }
 
+// Vulkan hands its frames to the window system through the swapchain of the surface, which joins no transaction of the window, so the frame presents as always.
+void Device::presentWithWindow() {}
+
 bool Device::paceWindow(int, std::function<void()>) {
     rules.requireNoPass();
     return false;

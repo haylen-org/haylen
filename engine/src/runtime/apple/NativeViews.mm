@@ -4,6 +4,8 @@
 #include <cmath>
 #include <cstdint>
 
+#import <QuartzCore/CATransaction.h>
+
 #include "haylen/core/ContractError.hpp"
 #include "runtime/NativeWindow.hpp"
 #import "runtime/apple/Bridge.hpp"
@@ -18,7 +20,7 @@ NativeViewsClient::Stacking NativeViews::getStacking() noexcept {
 
 NativeOverlayClient NativeViews::openOverlay() {
     HaylenNativeOverlayView* view = [[HaylenNativeOverlayView alloc] initWithFrame:CGRectZero];
-    auto* overlay = new HostOverlay(view, layer);
+    auto* overlay = new HostOverlay(*this, view);
     return overlay->getClient();
 }
 
@@ -33,7 +35,7 @@ NativeViewClient NativeViews::create(HaylenCallback events, const NativeViewsCli
     HaylenNativeViewHost* host = [[HaylenNativeViewHost alloc] initWithOptions:options events:events layer:layer];
     [layer addHost:host];
     [host startWithFactory:factories[@[ plugin, name ]] plugin:plugin name:name];
-    auto* view = new HostView(host);
+    auto* view = new HostView(*this, host);
     return view->getClient();
 }
 
@@ -58,13 +60,33 @@ void NativeViews::attach(UIView* content) {
     [layer attachToView:content];
 }
 
-NativeViews::HostView::HostView(HaylenNativeViewHost* value) : host(value) {}
+// A transaction that the frame opens before the first change of the window holds every change of the frame, also the ones that the hosts gather in transactions of their own, which nest in it.
+void NativeViews::openTransaction() {
+    if (transacting) {
+        return;
+    }
+
+    [CATransaction begin];
+    transacting = true;
+}
+
+void NativeViews::commitTransaction() {
+    if (!transacting) {
+        return;
+    }
+
+    [CATransaction commit];
+    transacting = false;
+}
+
+NativeViews::HostView::HostView(NativeViews& owner, HaylenNativeViewHost* value) : views(owner), host(value) {}
 
 NativeViews::HostView::~HostView() {
     [host close];
 }
 
 void NativeViews::HostView::update(const NativeViewClient::Frame& frame) {
+    views.openTransaction();
     [host place:frame];
 }
 
@@ -115,14 +137,15 @@ NSMutableDictionary<NSString*, id>* NativeViews::HostView::describe(const Native
     return [NSMutableDictionary dictionaryWithDictionary:@{@"shift" : @(held.shift), @"control" : @(held.control), @"alt" : @(held.alt), @"super" : @(held.super)}];
 }
 
-NativeViews::HostOverlay::HostOverlay(HaylenNativeOverlayView* value, HaylenNativeViewsLayer* views) : view(value), layer(views) {}
+NativeViews::HostOverlay::HostOverlay(NativeViews& owner, HaylenNativeOverlayView* value) : views(owner), view(value) {}
 
 NativeViews::HostOverlay::~HostOverlay() {
-    [layer removeChild:view];
+    [views.getLayer() removeChild:view];
 }
 
 // The overlay spans the whole pixels of its rectangle, and its drawable takes one pixel for each pixel of the window, so it lies in the layer right over the view of its layer.
 void NativeViews::HostOverlay::update(const NativeOverlayClient::Frame& frame) {
+    views.openTransaction();
     const CGFloat scale = NativeWindow::getScale();
     if (frame.visible) {
         width = std::max(1, static_cast<std::int32_t>(std::lround(frame.rect.width)));
@@ -131,7 +154,7 @@ void NativeViews::HostOverlay::update(const NativeOverlayClient::Frame& frame) {
     }
 
     view.hidden = !frame.visible;
-    [layer placeChild:view order:(static_cast<std::uint64_t>(frame.layer) * 2) + 1];
+    [views.getLayer() placeChild:view order:(static_cast<std::uint64_t>(frame.layer) * 2) + 1];
 }
 
 GpuSurface NativeViews::HostOverlay::getSurface() noexcept {

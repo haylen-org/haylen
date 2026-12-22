@@ -183,11 +183,18 @@ void NativeView::paint(PaintContext& paintContext, Painter& painter) {
     }
 }
 
-void NativeView::drawingStopped(Context&) {
-    if (platformView != nullptr) {
-        platformView->followFocus(std::nullopt);
-        platformView->hide();
+void NativeView::drawingStopped(Context& context) {
+    if (platformView == nullptr) {
+        return;
     }
+
+    NativeViewCompositor* views = context.getNativeViews();
+    if (views != nullptr && platformView->isShown() && mode == platform::NativeViewsClient::Mode::Layered) {
+        views->noteHidden();
+    }
+
+    platformView->followFocus(std::nullopt);
+    platformView->hide();
 }
 
 // The view goes on to the node that takes the place of this one when its GUI builds it again, which keeps it if it asks for the same view.

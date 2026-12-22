@@ -1624,6 +1624,9 @@ void Device::commit() {
     frameStarted = false;
 }
 
+// OpenGL hands its frames to the window system through the swap of its context, which joins no transaction of the window, and a page shows the frame of WebGL2 with the changes of the document that the same task made, so the frame presents as always.
+void Device::presentWithWindow() {}
+
 bool Device::paceWindow(int, std::function<void()>) {
     rules.requireNoPass();
     return false;

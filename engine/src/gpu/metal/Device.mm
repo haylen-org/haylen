@@ -223,6 +223,9 @@ struct Device::Native {
     std::size_t frameSlot = 0;
     bool frameOpen = false;
 
+    // Whether the frame that records presents in the transaction of Core Animation with the changes of the window.
+    bool withWindow = false;
+
     // Whether the wait for the display claimed the slot of the next frame, whether a frame presented since the last wait, and the host time in seconds when the last wait returned, when the next frame reads its input.
     bool slotClaimed = false;
     bool presentedSinceWait = false;
@@ -1689,6 +1692,7 @@ void Device::reportErrors() {
 // The copies of objects made with contents run before the frame, which presents its drawable once the GPU drew it.
 // A lost device ends its frame wherever it stood and records nothing.
 void Device::commit() {
+    const bool presentsWithWindow = std::exchange(native->withWindow, false);
     if (isLost()) {
         native->rules.abandonFrame();
         return;
@@ -1721,24 +1725,41 @@ void Device::commit() {
     }
 #endif
 
-    native->presentedSinceWait = native->swapchain.present(native->commands) || native->presentedSinceWait;
-
+    bool presented = native->swapchain.present(native->commands, presentsWithWindow);
     for (const std::unique_ptr<Swapchain>& chain : native->surfaces) {
         if (chain != nullptr) {
-            native->presentedSinceWait = chain->present(native->commands) || native->presentedSinceWait;
+            presented = chain->present(native->commands, presentsWithWindow) || presented;
         }
     }
+
+    native->presentedSinceWait = presented || native->presentedSinceWait;
 
     const std::shared_ptr<Native::Signals> signals = native->signals;
     const std::uint64_t frame = native->frameNumber;
     @autoreleasepool {
         [native->commands addCompletedHandler:^(id<MTLCommandBuffer> commands) { platform::BoundaryGuard::run("addCompletedHandler", [&] { Native::complete(*signals, commands, frame); }); }];
         [native->commands commit];
+
+        // Core Animation takes a drawable into its transaction once the GPU scheduled the commands that draw it, which takes far less than drawing them.
+        if (presentsWithWindow && presented) {
+            [native->commands waitUntilScheduled];
+            native->swapchain.presentScheduled();
+            for (const std::unique_ptr<Swapchain>& chain : native->surfaces) {
+                if (chain != nullptr) {
+                    chain->presentScheduled();
+                }
+            }
+        }
     }
 
     native->commands = nil;
     native->frameOpen = false;
     ++native->frameNumber;
+}
+
+// The platform moves the views of the window on the main thread, the frame thread of Apple platforms, inside the transaction of Core Animation that the drawables of the frame join.
+void Device::presentWithWindow() {
+    native->withWindow = true;
 }
 
 bool Device::paceWindow(int framesPerSecond, std::function<void()> due) {

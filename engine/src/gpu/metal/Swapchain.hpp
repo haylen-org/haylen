@@ -83,8 +83,11 @@ class Swapchain final {
         return depth;
     }
 
-    // Presents the drawable of the frame once the command buffer finished drawing it, and gives whether the frame drew one.
-    bool present(id<MTLCommandBuffer> commands);
+    // Presents the drawable of the frame once the command buffer finished drawing it, or with `withWindow` keeps it for `presentScheduled`, which presents it in the transaction of Core Animation, and gives whether the frame drew one.
+    bool present(id<MTLCommandBuffer> commands, bool withWindow);
+
+    // Presents the drawable that `present` kept for the transaction of Core Animation, once the command buffer that draws it was scheduled.
+    void presentScheduled();
 
   private:
     using ColorSpace = std::unique_ptr<std::remove_pointer_t<CGColorSpaceRef>, decltype(&CGColorSpaceRelease)>;
@@ -100,6 +103,9 @@ class Swapchain final {
     const std::uint64_t& recordingFrame;
     CAMetalLayer* layer = nil;
     id<CAMetalDrawable> drawable = nil;
+
+    // The drawable that waits between the commit of its frame and its present in the transaction of Core Animation.
+    id<CAMetalDrawable> scheduled = nil;
 
     // Whether a pass of the frame that records drew the drawable.
     bool drawn = false;

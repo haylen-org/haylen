@@ -69,6 +69,7 @@ class OffscreenSwapchain final : public gpu::Device {
     void pushDebugGroup(std::string_view name) override;
     void popDebugGroup() override;
     void commit() override;
+    void presentWithWindow() override;
     void waitForDisplay() override;
     [[nodiscard]] bool canTakeFrame() const noexcept override;
 

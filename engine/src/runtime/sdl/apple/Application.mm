@@ -79,7 +79,13 @@ void Application::hearPlayer(const core::EmbeddingClient::Report& report) {
         return;
     }
 
+    if (report.kind == core::EmbeddingClient::ReportKind::FrameFinished) {
+        nativeViews->commitTransaction();
+        return;
+    }
+
     if (report.kind == core::EmbeddingClient::ReportKind::Stopped) {
+        nativeViews->commitTransaction();
         [pacer followDevice:nullptr];
     }
 }

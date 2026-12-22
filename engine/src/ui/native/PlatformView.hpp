@@ -42,6 +42,9 @@ class PlatformView final {
     void update(const platform::NativeViewClient::Frame& frame);
     void hide();
 
+    // Whether the frame shows the view where the last frame that showed it did not, or shows a view that is hidden.
+    [[nodiscard]] bool moves(const platform::NativeViewClient::Frame& frame) const noexcept;
+
     void setParams(std::string_view params) const noexcept {
         client.setParams(params);
     }

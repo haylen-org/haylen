@@ -95,6 +95,7 @@ void NativeViewCompositor::place(const std::shared_ptr<PlatformView>& view, cons
 void NativeViewCompositor::publish(const Mapping& value, graphics2d::Renderer2D& renderer, Backend& backend) {
     mapping = value;
     std::size_t used = 0;
+    bool moved = false;
     for (std::size_t layer = 0; layer < placed.size(); ++layer) {
         const Placed& entry = placed[layer];
         const std::shared_ptr<PlatformView> view = entry.view.lock();
@@ -107,6 +108,7 @@ void NativeViewCompositor::publish(const Mapping& value, graphics2d::Renderer2D&
         touchRegions.clear();
         const bool covered = frame.visible && !entry.placement.picture && collectCovers(entry);
         frame.touchRegions = touchRegions;
+        moved = moved || (!entry.placement.picture && view->moves(frame));
         view->update(frame);
         if (frame.visible && !entry.placement.picture && stacking == platform::NativeViewsClient::Stacking::Cutouts) {
             engine.getFrameComposer().cutWindow();
@@ -122,6 +124,15 @@ void NativeViewCompositor::publish(const Mapping& value, graphics2d::Renderer2D&
     lists.clear();
     placed.clear();
     layerCovers.clear();
+
+    // The views move in the window while the GPU draws what lies around them, so the frame that moves one presents with the window, where the platform has such a present, and the view never lags behind its node.
+    if (moved) {
+        engine.getGraphics().getGpu().presentWithWindow();
+    }
+}
+
+void NativeViewCompositor::noteHidden() {
+    engine.getGraphics().getGpu().presentWithWindow();
 }
 
 math::Vec2 NativeViewCompositor::toUnits(math::Vec2 pixels) const noexcept {

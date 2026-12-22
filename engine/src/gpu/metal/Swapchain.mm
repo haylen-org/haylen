@@ -182,15 +182,34 @@ bool Swapchain::acquire() {
     return drawn;
 }
 
-// A drawable that the frame did not draw stays for the next frame.
-bool Swapchain::present(id<MTLCommandBuffer> commands) {
+// A drawable that the frame did not draw stays for the next frame. A layer that presents with the transaction of Core Animation shows its drawable together with the changes of the other layers in the same transaction, such as the places of native views, so the frames that move them present that way, and every other frame presents as soon as the GPU drew it, without waiting for the GPU to schedule it.
+bool Swapchain::present(id<MTLCommandBuffer> commands, bool withWindow) {
     if (!std::exchange(drawn, false)) {
         return false;
     }
 
-    [commands presentDrawable:drawable];
+    const BOOL transacted = withWindow ? YES : NO;
+    if (layer.presentsWithTransaction != transacted) {
+        layer.presentsWithTransaction = transacted;
+    }
+
+    if (withWindow) {
+        scheduled = drawable;
+    } else {
+        [commands presentDrawable:drawable];
+    }
+
     drawable = nil;
     return true;
+}
+
+void Swapchain::presentScheduled() {
+    if (scheduled == nil) {
+        return;
+    }
+
+    [scheduled present];
+    scheduled = nil;
 }
 
 // The attachments of the old size may still be drawn by frames in flight, so they wait for them in the retire queue, while the new ones take rooms of their own.

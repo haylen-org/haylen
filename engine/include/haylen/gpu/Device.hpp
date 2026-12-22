@@ -910,6 +910,9 @@ class Device {
     // Submits the passes of the frame and presents the swapchain of every surface that a pass drew into.
     virtual void commit() = 0;
 
+    // Presents the swapchains of the frame that records in one transaction with the changes that the platform makes to its window in the same frame, such as the places of native views, where the graphics API takes part in the transaction of the window, as Metal does in the transaction of Core Animation. A device without such a transaction presents as always and says why in its code. The commit of the frame ends the request, so each frame that moves something of the window asks again.
+    virtual void presentWithWindow() = 0;
+
     // Waits until every surface that the frames since the last wait presented can take another frame, which the platform calls between frames, outside a pass and after the readbacks that it started for the frame it committed, before it reads the input of the next one, so that input reaches the screen as soon as the displays allow. A frame that presented nothing leaves nothing to wait for.
     virtual void waitForDisplay() = 0;
 

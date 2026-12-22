@@ -512,12 +512,18 @@ void NullDevice::commit() {
     lastFrame.bufferWrites = std::exchange(currentFrame.bufferWrites, 0);
     lastFrame.bufferCopies = std::exchange(currentFrame.bufferCopies, 0);
     lastFrame.mipmapGenerations = std::exchange(currentFrame.mipmapGenerations, 0);
+    lastFrame.withWindow = std::exchange(currentFrame.withWindow, false);
     recordedPasses = 0;
     std::swap(lastBufferWrites, bufferWrites);
     bufferWrites.clear();
     std::swap(lastDraws, draws);
     draws.clear();
     ++frame;
+}
+
+// The headless platform has no window, so the device only records that the frame asked.
+void NullDevice::presentWithWindow() {
+    currentFrame.withWindow = true;
 }
 
 bool NullDevice::paceWindow(int framesPerSecond, std::function<void()>) {

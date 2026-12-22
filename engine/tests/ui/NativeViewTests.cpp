@@ -13,6 +13,7 @@
 #include <variant>
 #include <vector>
 
+#include "gpu/NullDevice.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
@@ -41,6 +42,7 @@
 #include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/RecordingNativeViews.hpp"
+#include "support/TestDevice.hpp"
 #include "support/UiFixture.hpp"
 
 namespace haylen::ui {
@@ -115,6 +117,27 @@ TEST_F(NativeViewTest, TellsTheViewTheAxesThatTheAreasAroundItDrag) {
     const platform::NativeViewClient::Frame& frame = getViews().getLast().getFrame();
     EXPECT_TRUE(frame.dragsVertically);
     EXPECT_FALSE(frame.dragsHorizontally);
+}
+
+// The views move in the window while the GPU draws what lies around them, so only a frame that moves, shows or hides a view presents with the window.
+TEST_F(NativeViewTest, PresentsWithTheWindowTheFramesThatMoveAView) {
+    auto gui = mount(std::string(R"({"kind": "scroll", "id": "page", "width": 300, "height": 150, "children": [{"kind": "column", "children": [)") + kMap + R"(, {"kind": "label", "text": "Below", "height": 400}]}]})");
+    frames(2);
+    const gpu::NullDevice& gpu = getFixture().device().getGpu();
+    frames(kSettleFrames);
+    EXPECT_FALSE(gpu.getLastFrame().withWindow);
+
+    // The wheel turns beside the view, which would take the pointer over it.
+    wheel(getBounds(*gui, "page").getMin() + math::Vec2(250.0F, 120.0F), -1.0F);
+    EXPECT_TRUE(gpu.getLastFrame().withWindow);
+    frames(kSettleFrames);
+    EXPECT_FALSE(gpu.getLastFrame().withWindow);
+
+    gui->set("map", {{"visible", false}});
+    frames();
+    EXPECT_TRUE(gpu.getLastFrame().withWindow);
+    frames();
+    EXPECT_FALSE(gpu.getLastFrame().withWindow);
 }
 
 TEST(NativeViewPlaceholderTest, ShowsThePlaceholderWhereThePlatformHasNoViews) {

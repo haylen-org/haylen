@@ -43,6 +43,12 @@ class NativeViews final : public NativeViewsProvider {
     void attach(UIView* content);
 #endif
 
+    // Gathers what the views and their overlays change in the window during the frame into one transaction of Core Animation, which the drawables of a frame that the GPU device presents with the window join, so the views move in the frame that draws the GUIs around them.
+    void openTransaction();
+
+    // Commits the transaction of the frame once the frame ended or the app stopped.
+    void commitTransaction();
+
     // The layer that holds the hosts of the views, which the screen readers reach inside the elements of their nodes.
     [[nodiscard]] HaylenNativeViewsLayer* getLayer() const noexcept {
         return layer;
@@ -52,7 +58,7 @@ class NativeViews final : public NativeViewsProvider {
     // One view of a node, which ends once the node releases it.
     class HostView final : public NativeViewProvider {
       public:
-        explicit HostView(HaylenNativeViewHost* value);
+        HostView(NativeViews& owner, HaylenNativeViewHost* value);
         ~HostView() override;
 
         HostView(const HostView&) = delete;
@@ -70,13 +76,14 @@ class NativeViews final : public NativeViewsProvider {
       private:
         [[nodiscard]] static NSMutableDictionary<NSString*, id>* describe(const NativeViewClient::Modifiers& held);
 
+        NativeViews& views;
         HaylenNativeViewHost* host;
     };
 
     // One overlay, a Metal layer right over the view of its layer.
     class HostOverlay final : public NativeOverlayProvider {
       public:
-        HostOverlay(HaylenNativeOverlayView* value, HaylenNativeViewsLayer* views);
+        HostOverlay(NativeViews& owner, HaylenNativeOverlayView* value);
         ~HostOverlay() override;
 
         HostOverlay(const HostOverlay&) = delete;
@@ -87,14 +94,15 @@ class NativeViews final : public NativeViewsProvider {
         void release() noexcept override;
 
       private:
+        NativeViews& views;
         HaylenNativeOverlayView* view;
-        HaylenNativeViewsLayer* layer;
         std::int32_t width = 1;
         std::int32_t height = 1;
     };
 
     HaylenNativeViewsLayer* layer = [[HaylenNativeViewsLayer alloc] initWithFrame:CGRectZero];
     NSMutableDictionary<NSArray<NSString*>*, HaylenViewFactory>* factories = [NSMutableDictionary dictionary];
+    bool transacting = false;
 };
 
 } // namespace haylen::platform::apple

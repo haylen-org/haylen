@@ -39,6 +39,15 @@ void PlatformView::hide() {
     }
 }
 
+bool PlatformView::moves(const platform::NativeViewClient::Frame& frame) const noexcept {
+    if (!frame.visible) {
+        return shown;
+    }
+
+    const bool placedAlike = frame.rect == placed.rect && frame.linear == placed.linear && frame.translation == placed.translation && frame.clip == placed.clip;
+    return !shown || !placedAlike || frame.radii != placed.radii || frame.opacity != placed.opacity || frame.layer != placed.layer;
+}
+
 // A frame that the platform cannot show, such as a transform that its views do not take, fails the view, so its node shows the placeholder.
 void PlatformView::send(const platform::NativeViewClient::Frame& frame) {
     // clang-format off

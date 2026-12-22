@@ -84,6 +84,9 @@ class NullDevice final : public Device {
         int bufferWrites = 0;
         int bufferCopies = 0;
         int mipmapGenerations = 0;
+
+        // Whether the frame asked to present in one transaction with the changes of the window.
+        bool withWindow = false;
     };
 
     static constexpr std::string_view kMissingCaptureTool = "The headless platform draws nothing, so no capture tool records its frames. Capture on a platform whose graphics API has one, such as Metal on macOS or Vulkan and Direct3D under RenderDoc.";
@@ -154,6 +157,7 @@ class NullDevice final : public Device {
     void popDebugGroup() override;
 
     void commit() override;
+    void presentWithWindow() override;
     void waitForDisplay() override;
     [[nodiscard]] bool canTakeFrame() const noexcept override;
 
