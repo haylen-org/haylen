@@ -363,7 +363,7 @@ TEST_F(Renderer3DViewsTest, HidesTheWorldBehindTheRoomThatAnArSessionMeasures) {
     fixture.frames(1);
 }
 
-// The eyes of a runtime that hands them out as the two layers of one image draw the world and the steps after it in passes of two views, which the first eye draws and both eyes tone into their layers, while a camera whose view needs more than a pass of two views gives draws each eye in a pass of its own.
+// The eyes of a runtime that hands them out as the two layers of one image draw the world and the steps after it in passes of two views, which the first eye draws and both eyes tone into their layers, while eyes that take several samples draw each in a pass of their own, since a pass of two views draws images of one sample.
 TEST_F(Renderer3DViewsTest, DrawsBothEyesOfAnXrSessionInOnePassOfTwoViews) {
     const MeshInstance3D first = addAt({0.0F, 1.6F, -2.0F}, Material3D::create());
     static_cast<void>(world->addLight({.direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true}));
@@ -472,7 +472,36 @@ TEST_F(Renderer3DViewsTest, DrawsBothEyesOfAnXrSessionInOnePassOfTwoViews) {
     EXPECT_EQ(getRenderer().getStats().stereoViews, 1U);
     EXPECT_EQ(engine.getError(), nullptr);
 
+    // Logarithmic depth draws both eyes at once with the numbers that both eyes share.
     group.logarithmicDepth = true;
+    fixture.frames(2);
+    EXPECT_EQ(getRenderer().getStats().stereoViews, 1U);
+    EXPECT_GT(countStereoPasses(), 0);
+    EXPECT_EQ(engine.getError(), nullptr);
+
+    // Weighted transparency draws the sums and the revealage of both eyes at once and lays them over both eyes.
+    group.transparency = Camera3D::Transparency::Weighted;
+    fixture.frames(2);
+    EXPECT_EQ(getRenderer().getStats().stereoViews, 1U);
+    EXPECT_GT(countPasses("haylen-surfaces3d", gpu::Device::kMultiviewViews), 3);
+    EXPECT_EQ(countPasses("haylen-surfaces3d", 1), 0);
+    EXPECT_EQ(engine.getError(), nullptr);
+
+    // A transmissive surface reads the copy of the light of both eyes, which one pass of two views copies, at the layer of its eye.
+    static_cast<void>(addAt({0.5F, 1.6F, -2.2F}, Material3D::create({.transmission = 1.0F})));
+    fixture.frames(2);
+    EXPECT_EQ(getRenderer().getStats().stereoViews, 1U);
+    EXPECT_EQ(countPasses("haylen-surfaces3d", 1), 0);
+    EXPECT_EQ(engine.getError(), nullptr);
+
+    // A camera that clears only its depth keeps the light that its blended surfaces add for both eyes in a second color of two layers.
+    group.clear = Camera3D::Clear::Depth;
+    fixture.frames(2);
+    EXPECT_EQ(getRenderer().getStats().stereoViews, 1U);
+    EXPECT_EQ(countPasses("haylen-surfaces3d", 1), 0);
+    EXPECT_EQ(engine.getError(), nullptr);
+
+    group.samples = 4;
     fixture.frames(1);
     EXPECT_EQ(getRenderer().getStats().views, 2U);
     EXPECT_EQ(getRenderer().getStats().stereoViews, 0U);

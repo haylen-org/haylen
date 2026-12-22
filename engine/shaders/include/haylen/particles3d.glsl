@@ -1,4 +1,4 @@
-// The particle contract of 3D on the surface contract of `haylen/surface3d.glsl`, which the particles of the engine and the surface shaders of particles of an app or a plugin include: each copy of a batch of a quad is one particle, which turns to face the camera at the origin of its copy, sized and turned around the line of sight by the first axis of its matrix, and tinted by the tint of its copy. A source pastes `haylen_particle3d_vertex` into its `surface_vertex` block, calls `haylen_particle_billboard` from its vertex hook and gives each point its color and its additive share in its surface hook, and the library declares the variants of particles, lit or unlit, soft or with hard edges, in the views with the soft filters of the shadows of their lights, the revealage of weighted transparency, the mask of outlines and the shadow maps with the moments of the variance filters, while blended particles cast into the transmittance map of the shadows and draw with the variants of `additive` in a view whose camera clears only its depth. Particles in the views of two eyes that a pass of two views draws at once take the variants of the views, soft or with hard edges, of the mask of their outlines and of the casters of their planar shadows again with `stereo`, with the light of the screen and without logarithmic depth. The quad of `particles3d.newQuadMesh` runs from -0.5 to 0.5 along x and y.
+// The particle contract of 3D on the surface contract of `haylen/surface3d.glsl`, which the particles of the engine and the surface shaders of particles of an app or a plugin include: each copy of a batch of a quad is one particle, which turns to face the camera at the origin of its copy, sized and turned around the line of sight by the first axis of its matrix, and tinted by the tint of its copy. A source pastes `haylen_particle3d_vertex` into its `surface_vertex` block, calls `haylen_particle_billboard` from its vertex hook and gives each point its color and its additive share in its surface hook, and the library declares the variants of particles, lit or unlit, soft or with hard edges, in the views with the soft filters of the shadows of their lights, the revealage of weighted transparency, the mask of outlines and the shadow maps with the moments of the variance filters, while blended particles cast into the transmittance map of the shadows and draw with the variants of `additive` in a view whose camera clears only its depth. Particles in the views of two eyes that a pass of two views draws at once take every variant of the views, soft and `additive` ones among them, of the revealage, of the mask of their outlines and of the casters of their planar shadows again with `stereo`. The quad of `particles3d.newQuadMesh` runs from -0.5 to 0.5 along x and y.
 @include haylen/surface3d.glsl
 
 @block haylen_particle3d_vertex
@@ -25,7 +25,10 @@ void haylen_particle_billboard(inout HaylenVertex v) {
 @variants surface3d (caster) (uv) [mask] [moments]
 @variants surface3d (caster) (transmittance) (uv)
 @variants surface3d (outline) (uv) [mask] [logdepth]
-@variants surface3d (stereo) (lit) (normal) (uv) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [soft]
-@variants surface3d (stereo) (uv) [soft]
+@variants surface3d (stereo) (lit) (normal) (uv) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [soft] [logdepth]
+@variants surface3d (stereo) (uv) [soft] [logdepth]
 @variants surface3d (stereo) (caster) (uv) [mask]
-@variants surface3d (stereo) (outline) (uv) [mask]
+@variants surface3d (stereo) (outline) (uv) [mask] [logdepth]
+@variants surface3d (stereo) (additive) (lit) (normal) (uv) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [soft] [logdepth]
+@variants surface3d (stereo) (additive) (uv) [soft] [logdepth]
+@variants surface3d (stereo) (reveal) (uv) [logdepth]

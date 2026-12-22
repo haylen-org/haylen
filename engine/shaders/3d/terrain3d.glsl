@@ -194,12 +194,12 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 }
 @end
 
-// A terrain is lit, with the normals and the texture coordinates of the meshes of its tiles, and takes shadows with the soft filters of their lights, the light of the screen, the G-buffer, the mask of outlines, the shadow maps with the moments of the variance filters and logarithmic depth. A terrain in the views of two eyes that a pass of two views draws at once takes the variants of the views, of the G-buffer of their depth prepass, of the mask of their outlines and of the casters of their planar shadows again with `stereo`, with the light of the screen and without logarithmic depth.
+// A terrain is lit, with the normals and the texture coordinates of the meshes of its tiles, and takes shadows with the soft filters of their lights, the light of the screen, the G-buffer, the mask of outlines, the shadow maps with the moments of the variance filters and logarithmic depth. A terrain in the views of two eyes that a pass of two views draws at once takes every variant of the views, of the G-buffer of their depth prepass, of the mask of their outlines and of the casters of their planar shadows again with `stereo`.
 @variants surface3d (lit) (normal) (uv) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth]
 @variants surface3d (gbuffer) (normal) (uv) [motion] [logdepth]
 @variants surface3d (caster) (uv) [moments]
 @variants surface3d (outline) (normal) (uv) [logdepth]
-@variants surface3d (stereo) (lit) (normal) (uv) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion]
-@variants surface3d (stereo) (gbuffer) (normal) (uv) [motion]
+@variants surface3d (stereo) (lit) (normal) (uv) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth]
+@variants surface3d (stereo) (gbuffer) (normal) (uv) [motion] [logdepth]
 @variants surface3d (stereo) (caster) (uv)
-@variants surface3d (stereo) (outline) (normal) (uv)
+@variants surface3d (stereo) (outline) (normal) (uv) [logdepth]

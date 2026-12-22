@@ -497,7 +497,7 @@ struct Renderer3D::State {
         // Whether a draw of the view reads the time of the world, which keeps the view from holding still while the time goes on.
         bool readsTime = false;
 
-        // Whether the camera weighs the blended surfaces and the device draws weighted transparency, the count of the draws that it weighs in the frame, whether the view draws its surfaces in more than one pass, so its pass keeps its samples and its depth for the passes after it, and the images of weighted transparency: the sums of light and alpha and the revealage, of one sample, and their images of the samples of the view, which resolve into them.
+        // Whether the camera weighs the blended surfaces and the device draws weighted transparency, the count of the draws that it weighs in the frame, whether the view draws its surfaces in more than one pass, so its pass keeps its samples and its depth for the passes after it, and the images of weighted transparency: the sums of light and alpha and the revealage, of one sample and a layer for each eye that the view draws, and their images of the samples of the view, which resolve into them.
         bool weighs = false;
         std::size_t weightedDraws = 0;
         std::size_t softDraws = 0;
@@ -510,6 +510,7 @@ struct Renderer3D::State {
         int weightedWidth = 0;
         int weightedHeight = 0;
         int weightedSamples = 0;
+        int weightedLayers = 0;
 
         // The count of the draws of blended surfaces in the frame. A view whose camera clears only its depth keeps the light that its blended surfaces and the effects that add light add to what lies behind it, which `additive` names as `light` names the light, through its effects, its antialiasing and its scale, in an image of each step that the light has one of: its blended surfaces draw it into a second color of the image of the view in a pass of their own, and without them it starts as a cleared image.
         std::size_t blendedDraws = 0;
@@ -521,13 +522,14 @@ struct Renderer3D::State {
         graphics::GpuObject<gpu::Device::Image> antialiasedAdditive;
         graphics::GpuObject<gpu::Device::Image> scaledAdditive;
 
-        // The count of the draws of transmissive surfaces in the frame, whether the device lets them transmit, and the copy of the light of the view behind them, with its mip levels.
+        // The count of the draws of transmissive surfaces in the frame, whether the device lets them transmit, and the copy of the light of the view behind them, with its mip levels and a layer for each eye that the view draws.
         std::size_t transmissiveDraws = 0;
         bool transmits = false;
         graphics::GpuObject<gpu::Device::Image> lightCopy;
         int copyWidth = 0;
         int copyHeight = 0;
         int copyLevels = 0;
+        int copyLayers = 0;
         gpu::Device::PixelFormat copyFormat = gpu::Device::PixelFormat::Rgba16Float;
 
         // The turn of the noise of hashed alpha in the frame: below 0 for noise that stays on the surface, or from 0 to 1 for noise of the screen that turns every frame while the antialiasing of the view gathers frames.
@@ -692,11 +694,12 @@ struct Renderer3D::State {
         math::Mat4 groupProjection;
         graphics::RenderTarget depthTarget;
 
-        // For a view of an eye of a pair whose images are the two layers of one image: the other view of the pair, and the layer of the light of the pair that the view shows while both eyes draw in one pass of two views, 0 for the first eye, which draws both into images of two layers of its own through the block of both eyes, and 1 for the second, which shows the second layer of the light of the first, or -1 while each eye draws in a pass of its own.
+        // For a view of an eye of a pair whose images are the two layers of one image: the other view of the pair, and the layer of the light of the pair that the view shows while both eyes draw in one pass of two views, 0 for the first eye, which draws both into images of two layers of its own through the block of both eyes, with a second color for the light that its blended surfaces add where the view keeps it, and 1 for the second, which shows the second layer of the light of the first, or -1 while each eye draws in a pass of its own.
         std::optional<std::size_t> partner;
         int eyeLayer = -1;
         graphics::GpuObject<gpu::Device::Image> stereoColor;
         graphics::GpuObject<gpu::Device::Image> stereoDepth;
+        graphics::GpuObject<gpu::Device::Image> stereoAdded;
         int stereoWidth = 0;
         int stereoHeight = 0;
         gpu::Device::PixelFormat stereoFormat = gpu::Device::PixelFormat::Rgba16Float;
@@ -763,9 +766,17 @@ struct Renderer3D::State {
         std::array<std::array<float, 4>, 42> maps{};
     };
 
-    // The block of the transmission of the mesh program: the turn of the world into the clip space of the view, and the size of the view in pixels with the count of the mip levels of the copy of its light in its fourth number.
+    // The block of the transmission of the mesh program: the turn of the world into the clip space of the view, the row that gives the depth of a point along its camera, and the size of the view in pixels with the count of the mip levels of the copy of its light in its fourth number.
     struct TransmissionBlock {
         std::array<float, 16> viewProjection{};
+        std::array<float, 4> depthRow{};
+        std::array<float, 4> pixels{};
+    };
+
+    // The block of the transmission in a pass of two views, with the turn and the row of each eye.
+    struct StereoTransmissionBlock {
+        std::array<std::array<float, 16>, 2> viewProjection{};
+        std::array<std::array<float, 4>, 2> depthRow{};
         std::array<float, 4> pixels{};
     };
 
@@ -1426,6 +1437,7 @@ struct Renderer3D::State {
     [[nodiscard]] gpu::Device::Pipeline getRevealPipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, const View& view);
     void layWeighted(const View& view);
     void copyLight(const View& view);
+    void applyTransmissionBlock(const View& view);
     void prepareShadowSampler();
     void prepareScaleShader();
     void prepareBlackTexel();
@@ -1454,7 +1466,6 @@ struct Renderer3D::State {
     void drawView(const View& view);
     void mergeEyes();
     [[nodiscard]] bool canMergeEyes(const View& first, const View& second);
-    [[nodiscard]] static bool fitsStereoPass(const View& view) noexcept;
     [[nodiscard]] bool drawsStereo(const graphics::Shader& shader);
     void prepareStereoImages(View& view);
     static void writeStereoBlock(View& view, const View& second);
@@ -2575,7 +2586,6 @@ bool Renderer3D::State::weighsSamples(int samples, gpu::Device::PixelFormat form
 
 // The image of a view keeps its size, its format and its samples while the view does, so a frame that draws what the frame before drew makes nothing. A view that weighs its samples keeps them for the pass that resolves them, with a depth of its own that lives only inside the pass of a view that clears, and the samples of a view that the hardware resolves live only inside its pass when it clears, which a tile GPU keeps in the memory of its tiles. A view that keeps what it drew before keeps its samples and its depth too, and a view that keeps the light that its blended surfaces add holds it in a second color, which its blended surfaces draw in a pass of their own.
 void Renderer3D::State::prepareTarget(View& view) {
-    view.split = view.weightedDraws > 0 || view.transmits || view.blendsAdded;
     const bool cleared = view.camera.clear != Camera3D::Clear::None && !view.split;
     const bool weighted = view.samples > 1 && weighsSamples(view.samples, view.format);
     const bool memoryless = view.samples > 1 && !weighted && cleared;
@@ -2605,7 +2615,7 @@ void Renderer3D::State::prepareTarget(View& view) {
     view.sampleDepth = device.own(device.getGpu().makeImage({.width = view.width, .height = view.height, .sampleCount = view.samples, .format = depthFormat, .kind = gpu::Device::ImageKind::DepthStencil, .transient = transientDepth, .label = "haylen-view3d-depth"}));
 }
 
-// A view keeps the light that its blended surfaces and effects add where its camera clears only its depth, and lets its transmissive surfaces read the light behind them on a device that samples the depth images it draws into, which a pair of eyes knows before it chooses its pass.
+// A view keeps the light that its blended surfaces and effects add where its camera clears only its depth, and lets its transmissive surfaces read the light behind them on a device that samples the depth images it draws into. Either one draws the surfaces of the view in more than one pass, as weighted transparency does, and the images of a pair of eyes follow them.
 void Renderer3D::State::measureSurfaces(View& view) {
     const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
     const bool depthOnly = view.camera.clear == Camera3D::Clear::Depth;
@@ -2619,6 +2629,7 @@ void Renderer3D::State::measureSurfaces(View& view) {
     }
 
     view.transmits = view.transmissiveDraws > 0 && shadowFormat.has_value() && capabilities.getFormat(depthFormat).sample;
+    view.split = view.weightedDraws > 0 || view.transmits || view.blendsAdded;
     if (view.transmissiveDraws > 0 && !view.transmits && !transmissionWarned) {
         transmissionWarned = true;
         core::Log::warning("This device samples no depth image that it draws into, which the shadows and the depth of the view that transmissive surfaces read need, so the transmissive surfaces of 3D views draw without the light behind them.");
@@ -5886,7 +5897,7 @@ void Renderer3D::State::drawView(const View& view) {
     }
 }
 
-// A pair of eyes draws in one pass of two views in a frame where the device draws two views at once into the layers of its images, the app keeps the variants of `stereoViews`, both eyes draw images of one sample of the same size and format, neither eye needs what a pass of two views does not give and every shader of its surfaces draws two views. The first eye then lists its lights in the clusters of the group camera, which both eyes read, and otherwise each eye draws in a pass of its own as any view of a group camera does.
+// A pair of eyes draws in one pass of two views in a frame where the device draws two views at once into the layers of its images, the app keeps the variants of `stereoViews`, both eyes draw images of the same size and format of one sample, which is all a pass of two views draws into, and every shader of their surfaces draws two views. Everything the eyes draw then runs on both at once: the background with its depth, the logarithmic depth, the G-buffer and every step that reads it, the effects of the screen, the volumes and planar shadows of the lights, the soft, weighted, transmissive and blended surfaces with the light they add, the outlines, the masks of the effects, the debug drawings, the antialiasing, the effects of the lens and the display. The first eye then lists its lights in the clusters of the group camera, which both eyes read, and otherwise each eye draws in a pass of its own as any view of a group camera does.
 void Renderer3D::State::mergeEyes() {
     for (const auto& [first, second] : eyePairs) {
         if (!canMergeEyes(views[first], views[second])) {
@@ -5911,7 +5922,7 @@ bool Renderer3D::State::canMergeEyes(const View& first, const View& second) {
     }
 
     const bool alike = first.width == second.width && first.height == second.height && first.format == second.format && first.samples == 1 && second.samples == 1;
-    if (!alike || !fitsStereoPass(first) || !fitsStereoPass(second)) {
+    if (!alike) {
         return false;
     }
 
@@ -5923,12 +5934,6 @@ bool Renderer3D::State::canMergeEyes(const View& first, const View& second) {
     }
 
     return true;
-}
-
-// A view fits a pass of two views when it takes no logarithmic depth and its surfaces draw in one pass, without weighted transparency, transmission or the light that blended surfaces add. Its background with its depth, its G-buffer and everything that reads it, the effects of its screen, the volumes and planar shadows of its lights, its soft surfaces, its outlines, the masks of its effects and the depth that its debug drawing tests, and its antialiasing, effects of the lens and the display, automatic exposure and resolution scale then run on both eyes at once or read the layer of each eye.
-bool Renderer3D::State::fitsStereoPass(const View& view) noexcept {
-    const bool onePass = view.weightedDraws == 0 && view.transmissiveDraws == 0 && !view.keepsAdded;
-    return !view.logarithmicDepth && onePass;
 }
 
 // A shader draws the surfaces of a pass of two views when its variants take `stereo` and none of them writes the depth of the points that its hook moves, which follows the matrix of one eye. The answer stays with the contents of the shader, so a frame that draws what the frame before drew asks no shader again.
@@ -5953,26 +5958,32 @@ bool Renderer3D::State::drawsStereo(const graphics::Shader& shader) {
     return draws;
 }
 
-// The first eye of a pair that draws both eyes in one pass draws into a color and a depth of two layers, which it keeps while its size and format stay, and which go once the eyes draw apart.
+// The first eye of a pair that draws both eyes in one pass draws into a color and a depth of two layers, and into a second color of two layers for the light that its blended surfaces add where it keeps it, which it keeps while its size and format stay, and which go once the eyes draw apart.
 void Renderer3D::State::prepareStereoImages(View& view) {
     if (view.eyeLayer != 0) {
         view.stereoColor = {};
         view.stereoDepth = {};
-        return;
-    }
-
-    const bool kept = view.stereoColor.isValid() && view.stereoWidth == view.width && view.stereoHeight == view.height && view.stereoFormat == view.format;
-    if (kept) {
+        view.stereoAdded = {};
         return;
     }
 
     gpu::Device& gpu = device.getGpu();
     constexpr auto kArray = gpu::Device::TextureType::Array;
-    view.stereoColor = device.own(gpu.makeImage({.type = kArray, .width = view.width, .height = view.height, .layers = gpu::Device::kMultiviewViews, .format = view.format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-view3d-stereo"}));
-    view.stereoDepth = device.own(gpu.makeImage({.type = kArray, .width = view.width, .height = view.height, .layers = gpu::Device::kMultiviewViews, .format = depthFormat, .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-view3d-stereo-depth"}));
-    view.stereoWidth = view.width;
-    view.stereoHeight = view.height;
-    view.stereoFormat = view.format;
+    const bool kept = view.stereoColor.isValid() && view.stereoWidth == view.width && view.stereoHeight == view.height && view.stereoFormat == view.format;
+    if (!kept) {
+        view.stereoColor = device.own(gpu.makeImage({.type = kArray, .width = view.width, .height = view.height, .layers = gpu::Device::kMultiviewViews, .format = view.format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-view3d-stereo"}));
+        view.stereoDepth = device.own(gpu.makeImage({.type = kArray, .width = view.width, .height = view.height, .layers = gpu::Device::kMultiviewViews, .format = depthFormat, .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-view3d-stereo-depth"}));
+        view.stereoAdded = {};
+        view.stereoWidth = view.width;
+        view.stereoHeight = view.height;
+        view.stereoFormat = view.format;
+    }
+
+    if (!view.blendsAdded) {
+        view.stereoAdded = {};
+    } else if (!view.stereoAdded.isValid()) {
+        view.stereoAdded = device.own(gpu.makeImage({.type = kArray, .width = view.width, .height = view.height, .layers = gpu::Device::kMultiviewViews, .format = view.format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-added3d-stereo"}));
+    }
 }
 
 // The block of both eyes takes the matrices, rows and axes of each eye from the block of its view, and what the eyes share from the first, with the sight of the group camera that the clusters of the first eye follow.
@@ -6091,13 +6102,14 @@ void Renderer3D::State::resolveAdded(const View& view, DrawPass lastPass) {
     composer.endPass();
 }
 
-// A pass of the blended surfaces keeps the light and the depth of the view, and takes the light that they add as its second color where they draw it, cleared in the first such pass. Its last pass resolves the samples of both.
+// A pass of the blended surfaces keeps the light and the depth of the view, and takes the light that they add as its second color where they draw it, cleared in the first such pass, for both eyes at once in a pass of two views. Its last pass resolves the samples of both.
 void Renderer3D::State::beginBlendedPass(const View& view, DrawPass pass, bool clearsAdded, bool last, std::string_view label) {
     std::array<gpu::Device::ColorAttachment, 2> colors{};
     colors[0] = getViewColor(view, false, last, false);
     std::size_t count = 1;
     if (pass == DrawPass::Added) {
-        colors[1] = {.image = view.target.getColorAttachment(1), .load = clearsAdded ? gpu::Device::Load::Clear : gpu::Device::Load::Keep, .clear = math::Color::transparent()};
+        const gpu::Device::Image added = view.eyeLayer == 0 ? view.stereoAdded.get() : view.target.getColorAttachment(1);
+        colors[1] = {.image = added, .load = clearsAdded ? gpu::Device::Load::Clear : gpu::Device::Load::Keep, .clear = math::Color::transparent()};
         if (view.samples > 1 && !view.weighted && last) {
             colors[1].resolve = view.target.getTexture(1).getResource()->getImage();
         }
@@ -6106,7 +6118,7 @@ void Renderer3D::State::beginBlendedPass(const View& view, DrawPass pass, bool c
     }
 
     const gpu::Device::DepthStencilAttachment depthAttachment = getViewDepth(view, false, last);
-    composer.beginPass({.colors = std::span(colors.data(), count), .depthStencil = depthAttachment, .label = label});
+    composer.beginPass({.colors = std::span(colors.data(), count), .depthStencil = depthAttachment, .label = label, .views = getViews(view)});
     ++stats.passes;
 
     const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
@@ -6159,19 +6171,31 @@ bool Renderer3D::State::canWeigh(int samples) const noexcept {
     return sums.render && sums.blend && revealed.render && revealed.blend && drawsSamples(samples, kSumsFormat) && drawsSamples(samples, kRevealageFormat);
 }
 
-// A view that weighs blended surfaces keeps the images of its weighted transparency at its size, with images of its samples that live in the memory of the tiles of a tile GPU for the passes that resolve them.
+// A view that weighs blended surfaces keeps the images of its weighted transparency at its size, with images of its samples that live in the memory of the tiles of a tile GPU for the passes that resolve them. The second eye of a pair that draws in one pass of two views keeps none, since the images of the first hold a layer for each eye.
 void Renderer3D::State::prepareTransparency(View& view) {
+    if (view.eyeLayer == 1) {
+        view.lightCopy = {};
+        view.weightedSums = {};
+        view.revealage = {};
+        view.sumSamples = {};
+        view.revealSamples = {};
+        return;
+    }
+
     gpu::Device& gpu = device.getGpu();
+    const int layers = getViews(view);
+    const gpu::Device::TextureType type = layers > 1 ? gpu::Device::TextureType::Array : gpu::Device::TextureType::Flat;
     if (view.transmits) {
         // The copy keeps a mip level down to one pixel where the device makes the smaller levels of the format of the view, and the shadows of a frame without an atlas read a stand-in of one texel, which no light reads.
         const bool levels = gpu.getCapabilities().getFormat(view.format).mipmaps;
         const int count = levels ? static_cast<int>(std::bit_width(static_cast<unsigned>(std::max(view.width, view.height)))) : 1;
-        const bool copyKept = view.lightCopy.isValid() && view.copyWidth == view.width && view.copyHeight == view.height && view.copyLevels == count && view.copyFormat == view.format;
+        const bool copyKept = view.lightCopy.isValid() && view.copyWidth == view.width && view.copyHeight == view.height && view.copyLevels == count && view.copyLayers == layers && view.copyFormat == view.format;
         if (!copyKept) {
-            view.lightCopy = device.own(gpu.makeImage({.width = view.width, .height = view.height, .mipLevels = count, .format = view.format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-copy3d"}));
+            view.lightCopy = device.own(gpu.makeImage({.type = type, .width = view.width, .height = view.height, .layers = layers, .mipLevels = count, .format = view.format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-copy3d"}));
             view.copyWidth = view.width;
             view.copyHeight = view.height;
             view.copyLevels = count;
+            view.copyLayers = layers;
             view.copyFormat = view.format;
         }
 
@@ -6192,7 +6216,7 @@ void Renderer3D::State::prepareTransparency(View& view) {
         weightedShader = shaders.get("weighted3d");
     }
 
-    const bool kept = view.weightedSums.isValid() && view.weightedWidth == view.width && view.weightedHeight == view.height && view.weightedSamples == view.samples;
+    const bool kept = view.weightedSums.isValid() && view.weightedWidth == view.width && view.weightedHeight == view.height && view.weightedSamples == view.samples && view.weightedLayers == layers;
     if (kept) {
         return;
     }
@@ -6200,8 +6224,9 @@ void Renderer3D::State::prepareTransparency(View& view) {
     view.weightedWidth = view.width;
     view.weightedHeight = view.height;
     view.weightedSamples = view.samples;
-    view.weightedSums = device.own(gpu.makeImage({.width = view.width, .height = view.height, .format = kSumsFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-weighted3d-sums"}));
-    view.revealage = device.own(gpu.makeImage({.width = view.width, .height = view.height, .format = kRevealageFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-weighted3d-revealage"}));
+    view.weightedLayers = layers;
+    view.weightedSums = device.own(gpu.makeImage({.type = type, .width = view.width, .height = view.height, .layers = layers, .format = kSumsFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-weighted3d-sums"}));
+    view.revealage = device.own(gpu.makeImage({.type = type, .width = view.width, .height = view.height, .layers = layers, .format = kRevealageFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-weighted3d-revealage"}));
     view.sumSamples = {};
     view.revealSamples = {};
     if (view.samples > 1) {
@@ -6210,7 +6235,7 @@ void Renderer3D::State::prepareTransparency(View& view) {
     }
 }
 
-// The weighted surfaces add their weighted light and alpha into the sums in one pass and multiply the revealage by 1 minus their alpha in another, in any order, both tested against the depth of the view without writing it.
+// The weighted surfaces add their weighted light and alpha into the sums in one pass and multiply the revealage by 1 minus their alpha in another, in any order, both tested against the depth of the view without writing it, and both for the two eyes at once in passes of two views.
 void Renderer3D::State::drawWeighted(const View& view) {
     gpu::Device& gpu = device.getGpu();
     const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
@@ -6219,7 +6244,7 @@ void Renderer3D::State::drawWeighted(const View& view) {
     const RenderWorld3D::Instances instances = view.world->getInstances();
 
     const gpu::Device::ColorAttachment sums{.image = resolves ? view.sumSamples.get() : view.weightedSums.get(), .load = gpu::Device::Load::Clear, .store = resolves ? gpu::Device::Store::Discard : gpu::Device::Store::Store, .clear = math::Color::transparent(), .resolve = resolves ? view.weightedSums.get() : gpu::Device::Image{}};
-    composer.beginPass({.colors = std::span(&sums, 1), .depthStencil = depthAttachment, .label = "haylen-weighted3d-sums-pass"});
+    composer.beginPass({.colors = std::span(&sums, 1), .depthStencil = depthAttachment, .label = "haylen-weighted3d-sums-pass", .views = getViews(view)});
     ++stats.passes;
     gpu.applyViewport(pixels);
     gpu.applyScissor(pixels);
@@ -6235,7 +6260,7 @@ void Renderer3D::State::drawWeighted(const View& view) {
     composer.endPass();
 
     const gpu::Device::ColorAttachment revealed{.image = resolves ? view.revealSamples.get() : view.revealage.get(), .load = gpu::Device::Load::Clear, .store = resolves ? gpu::Device::Store::Discard : gpu::Device::Store::Store, .clear = math::Color::white(), .resolve = resolves ? view.revealage.get() : gpu::Device::Image{}};
-    composer.beginPass({.colors = std::span(&revealed, 1), .depthStencil = depthAttachment, .label = "haylen-reveal3d-pass"});
+    composer.beginPass({.colors = std::span(&revealed, 1), .depthStencil = depthAttachment, .label = "haylen-reveal3d-pass", .views = getViews(view)});
     ++stats.passes;
     gpu.applyViewport(pixels);
     gpu.applyScissor(pixels);
@@ -6248,6 +6273,21 @@ void Renderer3D::State::drawWeighted(const View& view) {
     }
 
     composer.endPass();
+}
+
+// The transmissive surfaces of a view read the turn and the row of its camera, or of each eye in a pass of two views, and the size of the copy of its light.
+void Renderer3D::State::applyTransmissionBlock(const View& view) {
+    gpu::Device& gpu = device.getGpu();
+    const std::array<float, 4> pixels{static_cast<float>(view.width), static_cast<float>(view.height), 0.0F, static_cast<float>(view.copyLevels)};
+    if (view.eyeLayer == 0) {
+        const View& second = views[*view.partner];
+        const StereoTransmissionBlock block{.viewProjection = {view.viewProjection.values, second.viewProjection.values}, .depthRow = {view.block.depthRow, second.block.depthRow}, .pixels = pixels};
+        gpu.applyUniforms(kTransmissionBlock, std::as_bytes(std::span(&block, 1)));
+        return;
+    }
+
+    const TransmissionBlock block{.viewProjection = view.viewProjection.values, .depthRow = view.block.depthRow, .pixels = pixels};
+    gpu.applyUniforms(kTransmissionBlock, std::as_bytes(std::span(&block, 1)));
 }
 
 // Draws the alpha of a weighted surface into the revealage with the variant of the revealage of its surface program.
@@ -6263,7 +6303,7 @@ void Renderer3D::State::drawRevealage(const View& view, const Draw& draw, Applie
     }
 
     const std::uint64_t pipelineBits = getPipelineBits(mesh, material, false, false);
-    const std::uint64_t bits = getRevealBits(mesh, material, pipelineBits) | (view.logarithmicDepth ? kLogDepthBit : 0U);
+    const std::uint64_t bits = getRevealBits(mesh, material, pipelineBits) | getViewBits(view);
     const gpu::Device::Pipeline pipeline = getRevealPipeline(getSurfaceShader(material), bits, mesh, view);
     if (pipeline != applied.pipeline) {
         if (waitsForPipeline(pipeline)) {
@@ -6271,7 +6311,7 @@ void Renderer3D::State::drawRevealage(const View& view, const Draw& draw, Applie
         }
 
         gpu.applyPipeline(pipeline);
-        gpu.applyUniforms(kViewBlock, std::as_bytes(std::span(&view.block, 1)));
+        applyViewBlock(view);
         applied = {.pipeline = pipeline};
         ++stats.pipelineChanges;
     }
@@ -6335,38 +6375,49 @@ gpu::Device::Pipeline Renderer3D::State::getRevealPipeline(const graphics::Shade
     return keepPipeline(shader, key, program, std::move(made));
 }
 
-// Copies the light of the view, resolved into one sample, into the copy that transmissive surfaces read, and fills its smaller mip levels, which blur it for rough surfaces.
+// Copies the light of the view, resolved into one sample, into the copy that transmissive surfaces read, both eyes at once in a pass of two views, and fills its smaller mip levels, which blur it for rough surfaces.
 void Renderer3D::State::copyLight(const View& view) {
     if (view.weighted) {
         resolveView(view, 0);
     }
 
+    const int passViews = getViews(view);
     const ScaleBlock block{.settings = {1.0F, 1.0F, 1.0F, 0.0F}, .size = {1.0F / static_cast<float>(view.width), 1.0F / static_cast<float>(view.height), 0.0F, 0.0F}};
     gpu::Device::Bindings bindings;
-    bindings.textures[0] = view.target.getTexture().getResource()->getImage();
+    bindings.textures[0] = view.eyeLayer == 0 ? view.stereoColor.get() : view.target.getTexture().getResource()->getImage();
     bindings.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
-    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *scaleShader, 0, "scale3d", view.format, gpu::Device::ColorMask::All);
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *scaleShader, 0, "scale3d", {}, view.format, gpu::Device::ColorMask::All, passViews);
     const gpu::Device::ColorAttachment color{.image = view.lightCopy.get(), .load = gpu::Device::Load::DontCare};
-    ScreenPass3D::draw(device, composer, color, view.width, view.height, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-copy3d-pass");
+    ScreenPass3D::draw(device, composer, color, view.width, view.height, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-copy3d-pass", passViews);
     ++stats.passes;
     if (view.copyLevels > 1) {
         device.getGpu().generateMipmaps(view.lightCopy.get());
     }
 }
 
-// Lays the weighted average of the light of the weighted surfaces over the view, premultiplied by the share of each pixel that they cover, into every sample of the view, with the depth of the view that the overlays after it draw with.
+// Lays the weighted average of the light of the weighted surfaces over the view, premultiplied by the share of each pixel that they cover, into every sample of the view, or over both eyes at once in a pass of two views, with the depth of the view that the overlays after it draw with.
 void Renderer3D::State::layWeighted(const View& view) {
     gpu::Device& gpu = device.getGpu();
     const bool adds = view.blendsAdded;
-    const std::uint64_t key = static_cast<std::uint64_t>(view.format) | (static_cast<std::uint64_t>(view.samples) << 8U) | (adds ? 1ULL << 16U : 0U);
+    const bool stereo = view.eyeLayer == 0;
+    const std::uint64_t key = static_cast<std::uint64_t>(view.format) | (static_cast<std::uint64_t>(view.samples) << 8U) | (adds ? 1ULL << 16U : 0U) | (stereo ? 1ULL << 17U : 0U);
     gpu::Device::Pipeline pipeline = weightedShader->findPipeline(key);
     if (!pipeline.isValid()) {
         using Factor = gpu::Device::BlendFactor;
         const gpu::Device::ColorTarget color{.format = view.format, .blend = {.enabled = true, .sourceColor = Factor::One, .destinationColor = Factor::OneMinusSourceAlpha, .sourceAlpha = Factor::One, .destinationAlpha = Factor::OneMinusSourceAlpha}};
         const std::array<gpu::Device::ColorTarget, 2> colors{color, color};
         const gpu::Device::DepthStencil depthStencil{.format = depthFormat, .depthCompare = gpu::Device::CompareFunction::Always, .depthWrite = false};
-        const std::array<std::string_view, 1> additive{"additive"};
-        const std::optional<std::string> name = weightedShader->findVariant("weighted3d", adds ? std::span<const std::string_view>(additive) : std::span<const std::string_view>());
+        std::array<std::string_view, 2> features{};
+        std::size_t count = 0;
+        if (adds) {
+            features[count++] = "additive";
+        }
+
+        if (stereo) {
+            features[count++] = "stereo";
+        }
+
+        const std::optional<std::string> name = weightedShader->findVariant("weighted3d", std::span(features).first(count));
         const graphics::Shader::Program& program = weightedShader->getProgram(device, name.value());
         pipeline = weightedShader->keepPipeline(key, device.own(gpu.makePipeline({.program = program.program.get(), .colors = std::span(colors.data(), adds ? 2 : 1), .depthStencil = depthStencil, .sampleCount = view.samples, .label = "haylen-weighted3d"})));
     }
@@ -6430,8 +6481,7 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Me
         gpu.applyPipeline(pipeline);
         applyViewBlock(view);
         if (transmits) {
-            const TransmissionBlock block{.viewProjection = view.viewProjection.values, .pixels = {static_cast<float>(view.width), static_cast<float>(view.height), 0.0F, static_cast<float>(view.copyLevels)}};
-            gpu.applyUniforms(kTransmissionBlock, std::as_bytes(std::span(&block, 1)));
+            applyTransmissionBlock(view);
         }
 
         applied = {.pipeline = pipeline};
@@ -7285,10 +7335,10 @@ void Renderer3D::State::resolveView(const View& view, std::size_t index) {
     composer.endPass();
 }
 
-// The light that the blended surfaces of a view add lies in the second color of its image, and a view whose effects alone add light starts it as an image that a pass clears.
+// The light that the blended surfaces of a view add lies in the second color of its image, or of the images of both eyes in a pass of two views, and a view whose effects alone add light starts it as an image that a pass clears.
 gpu::Device::Image Renderer3D::State::getAdded(const View& view) {
     if (view.blendsAdded) {
-        return view.target.getTexture(1).getResource()->getImage();
+        return view.eyeLayer == 0 ? view.stereoAdded.get() : view.target.getTexture(1).getResource()->getImage();
     }
 
     if (!view.keepsAdded) {
@@ -7296,7 +7346,7 @@ gpu::Device::Image Renderer3D::State::getAdded(const View& view) {
     }
 
     const gpu::Device::ColorAttachment cleared{.image = view.clearedAdditive.get(), .load = gpu::Device::Load::Clear, .clear = math::Color::transparent()};
-    composer.beginPass({.colors = std::span(&cleared, 1), .label = "haylen-added3d-pass"});
+    composer.beginPass({.colors = std::span(&cleared, 1), .label = "haylen-added3d-pass", .views = getViews(view)});
     ++stats.passes;
     composer.endPass();
     return view.clearedAdditive.get();

@@ -143,12 +143,26 @@ layout(binding=12) uniform texture2D haylen_view_indirect;
 #endif
 #endif
 #ifdef HAYLEN_TRANSMISSION
-// The copy of the light of the view that the transmissive surfaces show behind them, the light times the exposure of the view, kept compressed in a view of 8 bits, with smaller mip levels that blur it for rough surfaces, and the turn of the world into the clip space of the view with the size of the view in pixels and the count of the mip levels of the copy in its fourth number.
+// The copy of the light of the view that the transmissive surfaces show behind them, the light times the exposure of the view, kept compressed in a view of 8 bits, with smaller mip levels that blur it for rough surfaces, and the turn of the world into the clip space of the view and the row that gives the depth of a point along its camera, with the size of the view in pixels and the count of the mip levels of the copy in its fourth number. A pass of two views takes the turn and the row of each eye and a copy with a layer for each eye, which each fragment reads at the layer of its eye.
+#ifdef HAYLEN_STEREO
+layout(binding=5) uniform haylen_surface_transmission {
+    mat4 haylen_transmission_eye_view_projection[2];
+    vec4 haylen_transmission_eye_depth_row[2];
+    vec4 haylen_transmission_pixels;
+};
+layout(binding=13) uniform texture2DArray haylen_view_copy;
+#define haylen_transmission_view_projection haylen_transmission_eye_view_projection[haylen_stereo_layer]
+#define haylen_transmission_depth_row haylen_transmission_eye_depth_row[haylen_stereo_layer]
+#define haylen_view_copy_lod(place, level) textureLod(sampler2DArray(haylen_view_copy, haylen_view_copy_sampler), vec3(place, float(haylen_stereo_layer)), level)
+#else
 layout(binding=5) uniform haylen_surface_transmission {
     mat4 haylen_transmission_view_projection;
+    vec4 haylen_transmission_depth_row;
     vec4 haylen_transmission_pixels;
 };
 layout(binding=13) uniform texture2D haylen_view_copy;
+#define haylen_view_copy_lod(place, level) textureLod(sampler2D(haylen_view_copy, haylen_view_copy_sampler), place, level)
+#endif
 layout(binding=11) uniform sampler haylen_view_copy_sampler;
 #endif
 
@@ -1194,16 +1208,16 @@ vec3 haylen_sky_light(vec3 direction) {
 
 // Where the light that leaves the volume of a transmissive surface meets the scene, as a point, or as a direction with a w of 0: on the plane that faces the camera at the distance whose reciprocal the scene gives, inside the volume where the scene lies closer than the point where the light leaves, as the floor of a pool does, and along the light where nothing lies or the light runs away from the plane. The distance that the light crossed inside the volume comes back in `crossed`.
 vec4 haylen_transmission_hit(vec3 p, vec3 inside, float chord, vec3 exit_point, vec3 leaving, float scene_inverse, out float crossed) {
-    float exit_depth = dot(haylen_depth_row, vec4(exit_point, 1.0));
+    float exit_depth = dot(haylen_transmission_depth_row, vec4(exit_point, 1.0));
     if (exit_depth * scene_inverse > 1.0) {
-        float entry_depth = dot(haylen_depth_row, vec4(p, 1.0));
-        float inside_along = max(dot(haylen_depth_row.xyz, inside), 1e-4);
+        float entry_depth = dot(haylen_transmission_depth_row, vec4(p, 1.0));
+        float inside_along = max(dot(haylen_transmission_depth_row.xyz, inside), 1e-4);
         crossed = clamp((1.0 - entry_depth * scene_inverse) / (inside_along * scene_inverse), 0.0, chord);
         return vec4(p + inside * crossed, 1.0);
     }
 
     crossed = chord;
-    float along = dot(haylen_depth_row.xyz, leaving) * scene_inverse;
+    float along = dot(haylen_transmission_depth_row.xyz, leaving) * scene_inverse;
     if (along <= 0.0) {
         return vec4(leaving, 0.0);
     }
@@ -1258,7 +1272,7 @@ vec3 haylen_transmission_target(vec3 n, vec3 v, vec3 p, float ior, int refractio
 
 // The light that reaches a place of the copy of the light of the view at a mip level, or the light of the sky along the direction the light leaves in, where the place lies outside the view.
 vec3 haylen_transmission_light(vec3 place, vec3 leaving, float level) {
-    vec3 copied = textureLod(sampler2D(haylen_view_copy, haylen_view_copy_sampler), place.xy, level).rgb;
+    vec3 copied = haylen_view_copy_lod(place.xy, level).rgb;
     if (haylen_light_counts.z > 0.5) {
         copied = haylen_expand_light(copied);
     }
