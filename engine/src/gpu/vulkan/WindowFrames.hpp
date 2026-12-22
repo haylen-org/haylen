@@ -1,12 +1,11 @@
 #pragma once
 
-#include <condition_variable>
 #include <cstdint>
-#include <mutex>
 #include <vector>
 
 #include <volk.h>
 
+#include "gpu/WindowBuffers.hpp"
 #include "gpu/vulkan/HardwareBuffers.hpp"
 #include "haylen/gpu/WindowTransactions.hpp"
 
@@ -14,11 +13,9 @@ namespace haylen::gpu::vulkan {
 
 class Context;
 
-// The frames of a window that present with its transactions: a few images in buffers of the platform that the device draws the frames that move native views into in place of the images of the swapchain, which it makes the first time a frame needs them, so an app that moves no native view keeps no such memory. Each image has a semaphore that the GPU signals once it drew the image, whose fence the window waits for before it shows it, and one that the next frame that draws into the image waits for until the window let go of it. The window holds the image that it shows until the next frame replaces it, and takes a frame only once it showed the one before, so no frame overwrites another before the window showed it.
-class WindowFrames final : public WindowTransactions::Listener {
+// The frames of a window that present with its transactions: a few images in buffers of the platform that the device draws the frames that move native views into in place of the images of the swapchain, which it makes the first time a frame needs them, so an app that moves no native view keeps no such memory. Each image has a semaphore that the GPU signals once it drew the image, whose fence the window waits for before it shows it, and one that the next frame that draws into the image waits for until the window let go of it, as `WindowBuffers` follows.
+class WindowFrames final {
   public:
-    static constexpr std::uint32_t kImages = 3;
-
     // The images of the frames: the size and turns of the images of the swapchain, their color format and space, and whether the window is transparent.
     struct Settings {
         VkExtent2D extent{};
@@ -29,7 +26,7 @@ class WindowFrames final : public WindowTransactions::Listener {
     };
 
     WindowFrames(const Context& owner, WindowTransactions& transactions);
-    ~WindowFrames() override;
+    ~WindowFrames();
 
     WindowFrames(const WindowFrames&) = delete;
     WindowFrames& operator=(const WindowFrames&) = delete;
@@ -45,18 +42,22 @@ class WindowFrames final : public WindowTransactions::Listener {
 
     // Whether the window takes a frame now, for settings whose format a buffer of the platform may hold.
     [[nodiscard]] bool isAvailable() const {
-        return !refused && window.isAvailable();
+        return !refused && buffers.getWindow().isAvailable();
     }
 
     [[nodiscard]] WindowTransactions& getWindow() const noexcept {
-        return window;
+        return buffers.getWindow();
     }
 
     // Takes an image that the window let go of, once the window showed the frame before, waiting at most `timeout` nanoseconds, and gives false when none came that long.
-    [[nodiscard]] bool acquire(std::uint64_t timeout, std::uint32_t& index);
+    [[nodiscard]] bool acquire(std::uint64_t timeout, std::uint32_t& index) {
+        return buffers.acquire(timeout, index);
+    }
 
     // Gives back the image of a frame that submitted nothing.
-    void abandon(std::uint32_t index) noexcept;
+    void abandon(std::uint32_t index) noexcept {
+        buffers.abandon(index);
+    }
 
     [[nodiscard]] VkImage getImage(std::uint32_t index) const noexcept {
         return images[index].made.image;
@@ -80,18 +81,12 @@ class WindowFrames final : public WindowTransactions::Listener {
     // Hands the window the image that the frame drew, with the fence of the semaphore that the submission signals. Throws `std::runtime_error` when Vulkan gives no fence.
     void present(std::uint32_t index);
 
-    void released(std::uint32_t id, int fence) noexcept override;
-    void committed() noexcept override;
-
   private:
     struct Image {
         HardwareBuffers::Image made;
         VkImageView view = VK_NULL_HANDLE;
         VkSemaphore drawn = VK_NULL_HANDLE;
         VkSemaphore released = VK_NULL_HANDLE;
-        // The fence with which the window let go of the image, and whether the image is free for a frame.
-        int fence = -1;
-        bool free = true;
     };
 
     [[nodiscard]] Image makeImage() const;
@@ -100,17 +95,10 @@ class WindowFrames final : public WindowTransactions::Listener {
     [[nodiscard]] static WindowTransactions::ColorSpace toColorSpace(VkColorSpaceKHR space) noexcept;
 
     const Context& context;
-    WindowTransactions& window;
+    WindowBuffers buffers;
     std::vector<Image> images;
     Settings current;
     bool refused = false;
-
-    // The images carry ids of their generation, so the window letting go of an image that the images of a new size replaced frees none of these.
-    std::uint32_t generation = 0;
-
-    // The window tells the images it let go of from another thread.
-    std::mutex lock;
-    std::condition_variable changed;
 };
 
 } // namespace haylen::gpu::vulkan

@@ -1,20 +1,15 @@
 #include "gpu/vulkan/WindowFrames.hpp"
 
-#include <algorithm>
-#include <chrono>
-#include <ranges>
+#include <optional>
 #include <utility>
 
 #include "gpu/vulkan/Context.hpp"
 
 namespace haylen::gpu::vulkan {
 
-WindowFrames::WindowFrames(const Context& owner, WindowTransactions& transactions) : context(owner), window(transactions) {
-    window.listen(this);
-}
+WindowFrames::WindowFrames(const Context& owner, WindowTransactions& transactions) : context(owner), buffers(transactions, &HardwareBuffers::closeFence) {}
 
 WindowFrames::~WindowFrames() {
-    window.listen(nullptr);
     destroyImages();
 }
 
@@ -35,7 +30,7 @@ bool WindowFrames::makeImages() {
 
     std::vector<Image> made;
     try {
-        for (std::uint32_t index = 0; index < kImages; ++index) {
+        for (std::uint32_t index = 0; index < WindowBuffers::kCount; ++index) {
             Image image = makeImage();
             if (image.made.image == VK_NULL_HANDLE) {
                 break;
@@ -52,7 +47,7 @@ bool WindowFrames::makeImages() {
     }
 
     // A format that no buffer holds makes no image, and the window presents through the swapchain alone.
-    if (made.size() < kImages) {
+    if (made.size() < WindowBuffers::kCount) {
         for (Image& image : made) {
             destroyImage(image);
         }
@@ -61,22 +56,18 @@ bool WindowFrames::makeImages() {
         return false;
     }
 
-    const std::scoped_lock guard(lock);
-    ++generation;
     images = std::move(made);
+    buffers.start();
     return true;
 }
 
 void WindowFrames::destroyImages() noexcept {
-    std::vector<Image> destroyed;
-    {
-        const std::scoped_lock guard(lock);
-        destroyed = std::exchange(images, {});
-    }
-
-    for (Image& image : destroyed) {
+    buffers.end();
+    for (Image& image : images) {
         destroyImage(image);
     }
+
+    images.clear();
 }
 
 WindowFrames::Image WindowFrames::makeImage() const {
@@ -107,7 +98,6 @@ void WindowFrames::destroyImage(Image& image) const noexcept {
     vk.vkDestroySemaphore(device, image.drawn, nullptr);
     vk.vkDestroyImageView(device, image.view, nullptr);
     HardwareBuffers::destroy(context, image.made);
-    HardwareBuffers::closeFence(std::exchange(image.fence, -1));
 }
 
 // The semaphore that the GPU signals hands the window a fence of the platform, while the one that the GPU waits for takes such a fence for one wait.
@@ -117,28 +107,6 @@ VkSemaphore WindowFrames::makeSemaphore(bool exported) const {
     VkSemaphore semaphore = VK_NULL_HANDLE;
     Context::check(context.getFunctions().vkCreateSemaphore(context.getDevice(), &info, nullptr, &semaphore), "make a semaphore of a buffer of the window");
     return semaphore;
-}
-
-bool WindowFrames::acquire(std::uint64_t timeout, std::uint32_t& index) {
-    std::unique_lock guard(lock);
-    // clang-format off
-    const auto ready = [this] {
-        return window.isCommitted() && std::ranges::any_of(images, [](const Image& image) { return image.free; });
-    };
-    // clang-format on
-    if (!changed.wait_for(guard, std::chrono::nanoseconds(timeout), ready)) {
-        return false;
-    }
-
-    const auto found = std::ranges::find_if(images, [](const Image& image) { return image.free; });
-    found->free = false;
-    index = static_cast<std::uint32_t>(found - images.begin());
-    return true;
-}
-
-void WindowFrames::abandon(std::uint32_t index) noexcept {
-    const std::scoped_lock guard(lock);
-    images[index].free = true;
 }
 
 std::vector<VkImageView> WindowFrames::getViews() const {
@@ -152,13 +120,8 @@ std::vector<VkImageView> WindowFrames::getViews() const {
 
 // The fence that the window let go of the image with becomes a temporary payload of the semaphore, which the submission consumes as it waits, and a fence that already signaled needs no wait.
 VkSemaphore WindowFrames::takeReleased(std::uint32_t index) {
-    Image& image = images[index];
-    int fence = -1;
-    {
-        const std::scoped_lock guard(lock);
-        fence = std::exchange(image.fence, -1);
-    }
-
+    const Image& image = images[index];
+    const int fence = buffers.takeFence(index);
     if (fence < 0) {
         return VK_NULL_HANDLE;
     }
@@ -179,32 +142,8 @@ void WindowFrames::present(std::uint32_t index) {
     int fence = -1;
     Context::check(context.getFunctions().vkGetSemaphoreFdKHR(context.getDevice(), &info, &fence), "hand the window the fence of a frame");
 
-    const WindowTransactions::Frame frame{.id = generation * kImages + index, .buffer = image.made.buffer, .fence = fence, .turns = current.turns, .width = static_cast<int>(current.extent.width), .height = static_cast<int>(current.extent.height), .colorSpace = toColorSpace(current.colorSpace), .opaque = !current.transparent};
-    window.present(frame);
-}
-
-// An image of an older generation went with its buffers, so only its fence remains to close.
-void WindowFrames::released(std::uint32_t id, int fence) noexcept {
-    {
-        const std::scoped_lock guard(lock);
-        const std::uint32_t index = id % kImages;
-        if (id / kImages == generation && index < images.size()) {
-            Image& image = images[index];
-            HardwareBuffers::closeFence(std::exchange(image.fence, fence));
-            image.free = true;
-            fence = -1;
-        }
-    }
-
-    HardwareBuffers::closeFence(fence);
-    changed.notify_all();
-}
-
-// The lock orders the notice after a wait that read the state of the window before it changed, so that wait hears it.
-void WindowFrames::committed() noexcept {
-    { const std::scoped_lock guard(lock); }
-
-    changed.notify_all();
+    const WindowTransactions::Frame frame{.id = buffers.getId(index), .buffer = image.made.buffer, .fence = fence, .turns = current.turns, .width = static_cast<int>(current.extent.width), .height = static_cast<int>(current.extent.height), .colorSpace = toColorSpace(current.colorSpace), .opaque = !current.transparent};
+    buffers.getWindow().present(frame);
 }
 
 WindowTransactions::ColorSpace WindowFrames::toColorSpace(VkColorSpaceKHR space) noexcept {
