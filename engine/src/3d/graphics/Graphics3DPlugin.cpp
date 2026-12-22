@@ -31,6 +31,7 @@
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/core/TypeRegistry.hpp"
+#include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -85,6 +86,12 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     postEffectsService->start(engine);
     toneMappingsService->start(engine);
     renderer.setDrawings(debug::DrawingsClient(drawingsObject));
+    // The views of 3D offer their draws to the picking of the debug plugin only in development, as the 2D renderer does, and the debug plugin starts first, since it provides the drawings.
+    if (engine.getDevelopmentSession() != nullptr) {
+        if (debug::DebugPlugin* debug = engine.findService<debug::DebugPlugin>()) {
+            renderer.setPicking(&debug->getPicking());
+        }
+    }
     extendedRange = engine.getGraphics().getGpu().getDynamicRange().extended;
     renderer.setScreenColorSpace(engine.getGraphics().getGpu().getGamut().displayP3 ? graphics::Texture::ColorSpace::DisplayP3 : graphics::Texture::ColorSpace::Srgb);
 
@@ -163,6 +170,7 @@ void Graphics3DPlugin::stop(core::Engine& engine) {
         engine.getFrameComposer().removeSource(renderer);
     }
 
+    renderer.setPicking(nullptr);
     renderer.stop();
     shaders.reset();
 }
