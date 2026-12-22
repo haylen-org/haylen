@@ -311,6 +311,12 @@ class RenderWorld3D final {
     void setBatch(MeshInstance3D instance, std::span<const math::Mat4> copies, std::span<const math::Color> copyTints = {});
     void setBatch(MeshInstance3D instance, std::span<const float> copies, std::span<const float> copyTints = {});
 
+    // Throws as `setBatch` does for copies and tints that no batch takes, so an owner that keeps them before it has an instance refuses them at once.
+    static void checkBatch(std::span<const math::Mat4> copies, std::span<const math::Color> copyTints);
+
+    // Reads the float form of copies and tints into matrices and colors, whose storage it reuses, and throws as the float form of `setBatch` does.
+    static void readBatch(std::span<const float> copies, std::span<const float> copyTints, std::vector<math::Mat4>& transforms, std::vector<math::Color>& tints);
+
     // Draws the instance once again at its own transform.
     void clearBatch(MeshInstance3D instance);
     [[nodiscard]] bool isBatched(MeshInstance3D instance) const;

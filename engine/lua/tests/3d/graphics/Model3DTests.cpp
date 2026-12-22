@@ -96,6 +96,21 @@ TEST_F(Model3DTest, ChangesTheMorphWeightsOfAMesh) {
     EXPECT_NE(lua("graphics3d.setMorphWeights(face, {1})").find("The mesh of the component takes one morph weight for each of its 2 targets, while 1 were given."), std::string::npos);
 }
 
+// The copies of a node of a file are the batch of its mesh component, which a script reads, replaces and clears.
+TEST_F(Model3DTest, ChangesTheCopiesOfAMesh) {
+    // clang-format off
+    fixture.runLua(R"(
+        collections = require('haylen.collections')
+        fence = assets.load('instancing.glb'):instantiate(tree):find('Fence'):component('mesh3d')
+    )");
+    // clang-format on
+
+    EXPECT_EQ(lua("local copies = graphics3d.batch(fence) return #copies .. ' ' .. copies[13] .. ' ' .. copies[16 + 13]"), "48 0.0 2.0");
+    EXPECT_EQ(lua("local one = collections.newFloatBuffer(16) one[1] = 1 one[6] = 1 one[11] = 1 one[16] = 1 graphics3d.setBatch(fence, one) return #graphics3d.batch(fence)"), "16");
+    EXPECT_EQ(lua("graphics3d.clearBatch(fence) return tostring(graphics3d.batch(fence))"), "nil");
+    EXPECT_NE(lua("graphics3d.setBatch(fence, collections.newFloatBuffer(15))").find("A batch takes 16 floats for each copy, and 15 floats are no whole number of copies."), std::string::npos);
+}
+
 // A model made from the bytes of a file reads them on the workers and makes its meshes on the frame thread, and a file that is no glTF rejects the promise.
 TEST_F(Model3DTest, MakesAModelFromBytesOnTheWorkers) {
     // clang-format off

@@ -273,6 +273,7 @@ void LinkValidator::validateNodes() {
             continue;
         }
 
+        validateInstances(node, index);
         const Mesh& mesh = document.meshes[*node.mesh];
         if (!node.weights.empty() && node.weights.size() != mesh.getTargetCount()) {
             diagnostics.invalid(Problem::WeightsCount, "node " + std::to_string(index) + " gives " + std::to_string(node.weights.size()) + " weights for the " + std::to_string(mesh.getTargetCount()) + " morph targets of mesh " + std::to_string(*node.mesh));
@@ -287,6 +288,30 @@ void LinkValidator::validateNodes() {
                 diagnostics.invalid(Problem::SkinMesh, "node " + std::to_string(index) + " bends mesh " + std::to_string(*node.mesh) + " with a skin, while a primitive of the mesh has no joints and weights");
             }
         }
+    }
+}
+
+// The copies of `EXT_mesh_gpu_instancing` take the formats of the transforms of nodes, and the attributes of the app any format, as long as every attribute gives one element for each copy.
+void LinkValidator::validateInstances(const Node& node, std::size_t index) {
+    const std::string owner = "the copies of node " + std::to_string(index);
+    std::optional<std::uint64_t> count;
+    for (const Mesh::Attribute& attribute : node.instanceAttributes) {
+        const std::string attributeOwner = "the attribute \"" + attribute.name + "\" of " + owner;
+        if (attribute.name == "TRANSLATION" || attribute.name == "SCALE") {
+            requireFormat(attribute.accessor, {{Type::Vec3, Component::Float, false}}, attributeOwner);
+        } else if (attribute.name == "ROTATION") {
+            requireFormat(attribute.accessor, {{Type::Vec4, Component::Float, false}, {Type::Vec4, Component::Byte, true}, {Type::Vec4, Component::Short, true}}, attributeOwner);
+        } else if (!attribute.name.starts_with('_')) {
+            diagnostics.invalid(Problem::InvalidAttribute, owner + " have the attribute \"" + attribute.name + "\", which the extension \"EXT_mesh_gpu_instancing\" does not define and which does not start with an underscore");
+        }
+
+        const std::uint64_t elements = document.accessors[attribute.accessor].count;
+        if (count && *count != elements) {
+            diagnostics.invalid(Problem::AttributeCount, "the attributes of " + owner + " hold different numbers of copies");
+        }
+
+        count = elements;
+        useAccessorView(attribute.accessor, ViewUse::Vertices, attributeOwner);
     }
 }
 

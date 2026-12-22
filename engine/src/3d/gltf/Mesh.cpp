@@ -4,13 +4,17 @@
 
 namespace haylen::gltf {
 
-std::optional<std::size_t> Mesh::Primitive::findAttribute(std::string_view attribute) const noexcept {
+std::optional<std::size_t> Mesh::Attribute::find(std::span<const Attribute> attributes, std::string_view attribute) noexcept {
     const auto found = std::ranges::lower_bound(attributes, attribute, {}, &Attribute::name);
     if (found == attributes.end() || found->name != attribute) {
         return std::nullopt;
     }
 
     return found->accessor;
+}
+
+std::optional<std::size_t> Mesh::Primitive::findAttribute(std::string_view attribute) const noexcept {
+    return Attribute::find(attributes, attribute);
 }
 
 std::optional<std::size_t> Mesh::Primitive::findMaterial(std::size_t variant) const noexcept {

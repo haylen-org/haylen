@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -22,6 +23,8 @@
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
+#include "haylen/math/Color.hpp"
+#include "haylen/math/Mat4.hpp"
 
 namespace haylen::graphics3d {
 class CameraComponent3D;
@@ -109,6 +112,15 @@ class Graphics3DPlugin final : public core::Plugin {
     // The weights of the morph targets that a mesh component starts from, which the tracks of weights of the animator above it replace while they play, or none, which leaves every weight at 0. Throws `std::invalid_argument` for a component of another type, weights of a mesh without morph targets, another count of weights than the targets of its mesh and weights that are not finite.
     void setMorphWeights(const nodes::Component& component, std::vector<float> weights) const;
     [[nodiscard]] std::span<const float> getMorphWeights(const nodes::Component& component) const;
+
+    // Draws the mesh of a mesh component once for each copy, as `RenderWorld3D::setBatch` draws an instance, with each matrix in the space of its node, until `clearBatch` draws it once at its node again. The copies of a glTF file of `EXT_mesh_gpu_instancing` come this way. The float form takes 16 floats for each matrix by columns and 4 floats for each tint. Throws `std::invalid_argument` for a component of another type, and as `RenderWorld3D::setBatch` does.
+    void setBatch(const nodes::Component& component, std::span<const math::Mat4> copyTransforms, std::span<const math::Color> copyTints = {}) const;
+    void setBatch(const nodes::Component& component, std::span<const float> copyTransforms, std::span<const float> copyTints = {}) const;
+    void clearBatch(const nodes::Component& component) const;
+    [[nodiscard]] bool isBatched(const nodes::Component& component) const;
+
+    // The matrices of the copies of a batched mesh component, or none for one without a batch.
+    [[nodiscard]] std::span<const math::Mat4> getBatch(const nodes::Component& component) const;
 
     // The `environment3d` component type, and the environment that a component of it gives the render world of its tree, or none. Throws `std::invalid_argument` for a component of another type, and as `nodes::Component` does once its node is gone.
     [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getEnvironmentType() const noexcept;

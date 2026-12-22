@@ -59,6 +59,7 @@ class LinkValidator final {
     void validatePrimitive(const Mesh::Primitive& primitive, const std::string& owner);
     void validateAttributes(const std::vector<Mesh::Attribute>& attributes, const std::string& owner, bool morph);
     void validateNodes();
+    void validateInstances(const Node& node, std::size_t index);
     void validateSkins();
     void validateAnimations();
     void validateTextures();

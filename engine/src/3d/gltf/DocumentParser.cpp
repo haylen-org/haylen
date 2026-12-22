@@ -1145,6 +1145,18 @@ void DocumentParser::readNodes() {
         node.visible = readNodeFlag(node.extensions, "KHR_node_visibility", "visible", owner);
         node.selectable = readNodeFlag(node.extensions, "KHR_node_selectability", "selectable", owner);
         node.hoverable = readNodeFlag(node.extensions, "KHR_node_hoverability", "hoverable", owner);
+        if (const core::Json* instancing = findObject(node.extensions, kGpuInstancing, owner)) {
+            const std::string instancingOwner = Diagnostics::key(kGpuInstancing, owner);
+            if (!node.mesh) {
+                diagnostics.invalid(Problem::InvalidValue, instancingOwner + " places copies of a mesh on a node without one");
+            }
+
+            node.instanceAttributes = readAttributes(require(*instancing, "attributes", instancingOwner), Diagnostics::key("attributes", instancingOwner));
+            if (node.instanceAttributes.empty()) {
+                diagnostics.invalid(Problem::EmptyElement, Diagnostics::key("attributes", instancingOwner) + " holds no attribute");
+            }
+        }
+
         if (const core::Json* light = findObject(node.extensions, kLightsPunctual, owner)) {
             node.light = readOptionalIndex(*light, "light", Diagnostics::key(kLightsPunctual, owner), counts.lights, "light");
             if (!node.light) {

@@ -3,8 +3,10 @@
 #include <cstddef>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
+#include "haylen/3d/gltf/Mesh.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Quat.hpp"
@@ -12,7 +14,7 @@
 
 namespace haylen::gltf {
 
-// A place in the hierarchy of a scene, with its transform relative to its parent and what it holds: a mesh, with the skin that bends it, a camera, a light of `KHR_lights_punctual` and its children. A node gives its transform either as a matrix or as translation, rotation and scale, and the reader fills both forms, decomposing a matrix.
+// A place in the hierarchy of a scene, with its transform relative to its parent and what it holds: a mesh, with the skin that bends it and the copies of `EXT_mesh_gpu_instancing`, a camera, a light of `KHR_lights_punctual` and its children. A node gives its transform either as a matrix or as translation, rotation and scale, and the reader fills both forms, decomposing a matrix.
 struct Node {
     std::string name;
     std::vector<std::size_t> children;
@@ -33,6 +35,9 @@ struct Node {
     // The morph weights that replace the default weights of the mesh, empty when the node keeps them.
     std::vector<float> weights;
 
+    // The attributes of the copies of the mesh of the node that `EXT_mesh_gpu_instancing` gives, sorted by name: `TRANSLATION`, `ROTATION` and `SCALE`, which place each copy in the space of the node, and the attributes of the app, which start with an underscore. Every accessor holds one element for each copy, and the list is empty for a node without copies.
+    std::vector<Mesh::Attribute> instanceAttributes;
+
     // Whether the node and its descendants show, as `KHR_node_visibility` gives it, and whether a person may select it and hover over it, as `KHR_node_selectability` and `KHR_node_hoverability` give them, each true without its extension.
     bool visible = true;
     bool selectable = true;
@@ -42,6 +47,9 @@ struct Node {
 
     // The transform relative to the parent: the matrix of the file, or the composition of translation, rotation and scale.
     [[nodiscard]] math::Mat4 getLocalMatrix() const noexcept;
+
+    // The accessor of an attribute of the copies, or nothing when the node lacks it.
+    [[nodiscard]] std::optional<std::size_t> findInstanceAttribute(std::string_view attribute) const noexcept;
 };
 
 } // namespace haylen::gltf

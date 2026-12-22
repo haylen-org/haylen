@@ -560,6 +560,21 @@ TEST_F(ReaderTest, ReadsTheDoublesOfItsAccessors) {
     EXPECT_EQ(AccessorReader::readDoubles(document, sampler.output)[3], 0.000001);
 }
 
+// The copies of `EXT_mesh_gpu_instancing` keep their attributes by name, those of the app among them, each with one element for each copy.
+TEST_F(ReaderTest, ReadsTheCopiesOfANode) {
+    const Document document = read("instancing.glb");
+    const Node& fence = document.nodes.at(0);
+    ASSERT_EQ(fence.instanceAttributes.size(), 4U);
+    const std::optional<std::size_t> translations = fence.findInstanceAttribute("TRANSLATION");
+    ASSERT_TRUE(translations);
+    EXPECT_EQ(AccessorReader::readFloats(document, *translations), (std::vector<float>{0, 0, 0, 2, 0, 0, 4, 0, 0}));
+    const std::optional<std::size_t> numbers = fence.findInstanceAttribute("_ID");
+    ASSERT_TRUE(numbers);
+    EXPECT_EQ(AccessorReader::readFloats(document, *numbers), (std::vector<float>{0, 1, 2}));
+    EXPECT_FALSE(fence.findInstanceAttribute("COLOR"));
+    EXPECT_TRUE(document.nodes.at(1).instanceAttributes.empty());
+}
+
 // A decode of an image names the image and the file, and refuses an image longer than the largest side that the caller names.
 TEST_F(ReaderTest, DecodesImagesWithinTheLargestSide) {
     const Document document = read("cube.glb");

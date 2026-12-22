@@ -31,6 +31,7 @@ class DocumentParser final {
 
   private:
     static constexpr std::string_view kLightsPunctual = "KHR_lights_punctual";
+    static constexpr std::string_view kGpuInstancing = "EXT_mesh_gpu_instancing";
     static constexpr std::string_view kMaterialsVariants = "KHR_materials_variants";
     static constexpr std::string_view kXmp = "KHR_xmp_json_ld";
 

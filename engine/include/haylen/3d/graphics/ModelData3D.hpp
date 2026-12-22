@@ -18,6 +18,7 @@
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/TextureImage.hpp"
+#include "haylen/math/Mat4.hpp"
 #include "haylen/math/Transform3D.hpp"
 
 namespace haylen::gltf {
@@ -67,7 +68,7 @@ class ModelData3D final {
         float farPlane = 0.0F;
     };
 
-    // A node of the file: its name by the rule of `animation3d::GltfNodeNames3D`, which the clips of the file name it by, its parent and children, its transform relative to its parent, its mesh with the skin that bends it and the morph weights it starts from, its camera, its light of `KHR_lights_punctual` in the units of the render world, whether it is a bone of the skeleton of the model, whether it shows and whether a person may select it and hover over it, as the extensions of visibility, selectability and hoverability give them, and the `extras` of the file.
+    // A node of the file: its name by the rule of `animation3d::GltfNodeNames3D`, which the clips of the file name it by, its parent and children, its transform relative to its parent, its mesh with the skin that bends it, the morph weights it starts from and the matrices of the copies of `EXT_mesh_gpu_instancing` in its space, which draw the mesh in place of the node itself, its camera, its light of `KHR_lights_punctual` in the units of the render world, whether it is a bone of the skeleton of the model, whether it shows and whether a person may select it and hover over it, as the extensions of visibility, selectability and hoverability give them, and the `extras` of the file.
     struct Node {
         std::string name{};
         std::optional<std::size_t> parent{};
@@ -76,6 +77,7 @@ class ModelData3D final {
         std::optional<std::size_t> mesh{};
         std::optional<std::size_t> skin{};
         std::vector<float> weights{};
+        std::vector<math::Mat4> copies{};
         std::optional<Camera> camera{};
         std::optional<RenderWorld3D::LightOptions> light{};
         bool bone = false;
@@ -115,6 +117,7 @@ class ModelData3D final {
     static constexpr float kLightReachIlluminance = 0.01F;
 
     void readNodes(const gltf::Document& document);
+    [[nodiscard]] static std::vector<math::Mat4> readCopies(const gltf::Document& document, std::size_t node);
     [[nodiscard]] static Camera readCamera(const gltf::Camera& camera);
     [[nodiscard]] static RenderWorld3D::LightOptions readLight(const gltf::Light& light);
     void readSkins(const gltf::Document& document);

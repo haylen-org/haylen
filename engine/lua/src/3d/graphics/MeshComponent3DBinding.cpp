@@ -3,19 +3,23 @@
 #include <lua.hpp>
 
 #include <cstddef>
+#include <memory>
 #include <span>
 #include <utility>
 #include <vector>
 
 #include "3d/graphics/Mesh3DBinding.hpp"
 #include "3d/graphics/RenderWorld3DBinding.hpp"
+#include "core/FloatBufferBinding.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/FloatBuffer.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/math/Mat4.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "nodes/ComponentBinding.hpp"
 
@@ -58,6 +62,44 @@ int MeshComponent3DBinding::getMorphWeights(lua_State* L) {
         lua_rawseti(L, -2, static_cast<lua_Integer>(target + 1));
     }
 
+    return 1;
+}
+
+// Draws the mesh of a mesh component once for each copy with `setBatch(component, copies, tints)`, from float buffers of 16 floats for each matrix and 4 floats for each tint.
+int MeshComponent3DBinding::setBatch(lua_State* L) {
+    const haylen::nodes::Component& component = lua::Userdata::check<haylen::nodes::Component>(L, 1);
+    const std::span<const float> copies = lua::Userdata::check<haylen::core::FloatBuffer>(L, 2).getValues();
+    std::span<const float> tints;
+    if (!lua_isnoneornil(L, 3)) {
+        tints = lua::Userdata::check<haylen::core::FloatBuffer>(L, 3).getValues();
+    }
+
+    lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().setBatch(component, copies, tints);
+    return 0;
+}
+
+int MeshComponent3DBinding::clearBatch(lua_State* L) {
+    const haylen::nodes::Component& component = lua::Userdata::check<haylen::nodes::Component>(L, 1);
+    lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().clearBatch(component);
+    return 0;
+}
+
+// Returns a float buffer of the matrices of the copies of a batched mesh component with `batch(component)`, or nil for one without a batch.
+int MeshComponent3DBinding::getBatch(lua_State* L) {
+    const haylen::nodes::Component& component = lua::Userdata::check<haylen::nodes::Component>(L, 1);
+    const haylen::graphics3d::Graphics3DPlugin& graphics = lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>();
+    if (!graphics.isBatched(component)) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    const std::span<const haylen::math::Mat4> copies = graphics.getBatch(component);
+    auto buffer = std::make_shared<haylen::core::FloatBuffer>(copies.size() * 16);
+    for (std::size_t copy = 0; copy < copies.size(); ++copy) {
+        buffer->set(copy * 16, copies[copy].values);
+    }
+
+    lua::Userdata::emplace<haylen::core::FloatBuffer>(L, std::move(buffer));
     return 1;
 }
 

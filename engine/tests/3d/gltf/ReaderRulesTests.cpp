@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <cstdint>
 #include <cstring>
 #include <functional>
 #include <limits>
@@ -344,6 +345,29 @@ TEST_F(ReaderRulesTest, RefusesStreamsOfMeshoptimizerThatBreakTheirRules) {
     };
     // clang-format on
     EXPECT_EQ(meshopt(withoutQuantization), Problem::AccessorFormat);
+}
+
+// The copies of `EXT_mesh_gpu_instancing` belong to a node with a mesh, take the formats of the transforms of nodes and the names that the extension or the app gives, give one element for each copy in every attribute and turn by unit quaternions.
+TEST_F(ReaderRulesTest, RefusesCopiesThatBreakTheirRules) {
+    const auto copies = [](const Change& change) { return problemOfFile("instancing.glb", change); };
+    // clang-format off
+    const auto attributes = [](test::GltfFiles::File& file) -> core::Json& {
+        return file.document["nodes"][0]["extensions"]["EXT_mesh_gpu_instancing"]["attributes"];
+    };
+    const auto turnFirstCopy = [attributes](test::GltfFiles::File& file) {
+        const core::Json& accessor = file.document["accessors"][attributes(file)["ROTATION"].get<std::size_t>()];
+        const std::size_t offset = file.document["bufferViews"][accessor["bufferView"].get<std::size_t>()]["byteOffset"].get<std::size_t>();
+        const std::int16_t half = 16000;
+        std::memcpy(file.binary.data() + offset + 6, &half, sizeof(half));
+    };
+    // clang-format on
+    EXPECT_EQ(copies([](test::GltfFiles::File&) {}), std::nullopt);
+    EXPECT_EQ(copies([](test::GltfFiles::File& file) { file.document["nodes"][0].erase("mesh"); }), Problem::InvalidValue);
+    EXPECT_EQ(copies([attributes](test::GltfFiles::File& file) { attributes(file) = core::Json::object(); }), Problem::EmptyElement);
+    EXPECT_EQ(copies([attributes](test::GltfFiles::File& file) { attributes(file)["COLOR"] = attributes(file)["_ID"]; }), Problem::InvalidAttribute);
+    EXPECT_EQ(copies([attributes](test::GltfFiles::File& file) { attributes(file)["TRANSLATION"] = attributes(file)["ROTATION"]; }), Problem::AccessorFormat);
+    EXPECT_EQ(copies([attributes](test::GltfFiles::File& file) { file.document["accessors"][attributes(file)["SCALE"].get<std::size_t>()]["count"] = 2; }), Problem::AttributeCount);
+    EXPECT_EQ(copies(turnFirstCopy), Problem::NotUnit);
 }
 
 // Doubles come only from a file that requires `KHR_accessor_float64`, are never normalized and go only where floats go.

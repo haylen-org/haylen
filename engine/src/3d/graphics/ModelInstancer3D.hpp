@@ -2,10 +2,13 @@
 
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
+#include "3d/graphics/MeshComponent3D.hpp"
 #include "haylen/3d/graphics/Model3D.hpp"
+#include "haylen/3d/graphics/ModelData3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeProperties3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
@@ -33,6 +36,9 @@ class ModelInstancer3D final {
 
     // Gives a node of the tree the part that a node of the file holds, as `instantiate` gives it.
     static void addMesh(const Model3D& model, std::size_t node, const nodes3d::Node3D& holder, const Types& types);
+
+    // The copies of `EXT_mesh_gpu_instancing` that draw the mesh of a node of a file, or none.
+    [[nodiscard]] static std::optional<MeshComponent3D::Copies> getCopies(const ModelData3D::Node& node);
     static void addCamera(const Model3D& model, std::size_t node, const nodes3d::Node3D& holder, const Types& types);
     static void addLight(const Model3D& model, std::size_t node, const nodes3d::Node3D& holder, const Types& types);
 

@@ -43,6 +43,9 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.setMesh(component, mesh, materials)`](#graphics3dsetmeshcomponent-mesh-materials) | Nothing | [The mesh component](#the-mesh-component) |
 | [`graphics3d.setMorphWeights(component, weights)`](#graphics3dsetmorphweightscomponent-weights) | Nothing | [The mesh component](#the-mesh-component) |
 | [`graphics3d.morphWeights(component)`](#graphics3dmorphweightscomponent) | A list of numbers | [The mesh component](#the-mesh-component) |
+| [`graphics3d.setBatch(component, copies, tints)`](#graphics3dsetbatchcomponent-copies-tints) | Nothing | [The mesh component](#the-mesh-component) |
+| [`graphics3d.clearBatch(component)`](#graphics3dclearbatchcomponent) | Nothing | [The mesh component](#the-mesh-component) |
+| [`graphics3d.batch(component)`](#graphics3dbatchcomponent) | A `FloatBuffer` or nil | [The mesh component](#the-mesh-component) |
 | [`graphics3d.setEnvironment(component, environment)`](#graphics3dsetenvironmentcomponent-environment) | Nothing | [The environment component](#the-environment-component) |
 | [`graphics3d.environment(component)`](#graphics3denvironmentcomponent) | An [`Environment3D`](lighting3d.md#environment3d) or `nil` | [The environment component](#the-environment-component) |
 | [`graphics3d.camera(component, into)`](#graphics3dcameracomponent-into) | A [`Camera3D`](#camera3d) | [The camera component](#the-camera-component) |
@@ -458,6 +461,39 @@ graphics3d.setMorphWeights(face, {0.8, 0, 0.3})
 #### graphics3d.morphWeights(component)
 
 Returns the list of the weights of the morph targets that a [`Component`](nodes.md#component) of the type `mesh3d` starts from, the weights of its node in the file for a model, and an empty list for a mesh that holds none. A component of another type raises `A mesh of a node needs a component of the type "mesh3d".`.
+
+#### graphics3d.setBatch(component, copies, tints)
+
+Draws the mesh of a [`Component`](nodes.md#component) of the type `mesh3d` once for each copy in one draw call, as [`world:setBatch`](#worldsetbatchinstance-copies-tints) draws an instance, with the `FloatBuffer` `copies` of 16 floats by columns for the matrix of each copy in the space of its node and the optional `FloatBuffer` `tints` of 4 floats in sRGB for each copy. The copies of a node of a glTF file that uses `EXT_mesh_gpu_instancing` come this way, and a model keeps the batch that the app gives a copy when the file reloads. A component of another type raises `A mesh of a node needs a component of the type "mesh3d".`, and copies and tints that no batch takes raise the errors of `world:setBatch`.
+
+```lua
+local collections = require('haylen.collections')
+
+local fence = tree:add()
+graphics3d.setMesh(fence:addComponent('mesh3d'), post, {wood})
+local copies = collections.newFloatBuffer(16 * 10)
+for copy = 0, 9 do
+    for axis = 0, 3 do
+        copies[copy * 16 + axis * 5 + 1] = 1
+    end
+    copies[copy * 16 + 13] = copy * 0.5
+end
+graphics3d.setBatch(fence:component('mesh3d'), copies)
+```
+
+#### graphics3d.clearBatch(component)
+
+Draws the mesh of a [`Component`](nodes.md#component) of the type `mesh3d` once at its node again. A component of another type raises `A mesh of a node needs a component of the type "mesh3d".`.
+
+#### graphics3d.batch(component)
+
+Returns a `FloatBuffer` of the matrices of the copies of a batched [`Component`](nodes.md#component) of the type `mesh3d`, 16 floats by columns for each copy, or nil for a component without a batch. A component of another type raises `A mesh of a node needs a component of the type "mesh3d".`.
+
+```lua
+local trees = assets.load('models/orchard.glb'):instantiate(tree)
+local copies = graphics3d.batch(trees:find('Apple Trees'):component('mesh3d'))
+print(#copies / 16)
+```
 
 #### Mesh component properties
 
@@ -3711,15 +3747,15 @@ camera.effects = {'ambientOcclusion', 'wideBounce'}
 | `Placing mesh instances takes finite positions and rotations that are not zero.` | Raised by `world:writeTransforms`, as its section explains. |
 | `A mesh instance was placed by a matrix with a shear, which a position and a rotation cannot keep, so place it by its matrix instead.` | Raised by `world:writeTransforms`, as its section explains. |
 | `The scale of placed mesh instances must be a finite number above 0.` | Raised by `world:writeTransforms`, as its section explains. |
-| `A batch takes 16 floats for each copy, and <count> floats are no whole number of copies.` | Raised by `world:setBatch`, as its section explains. |
-| `A batch holds at most 65536 copies, not <count>.` | Raised by `world:setBatch`, as its section explains. |
-| `A batch takes 4 floats of tint for each copy or none, <count> floats against <count> copies.` | Raised by `world:setBatch`, as its section explains. |
-| `The matrices and tints of a batch must hold finite numbers.` | Raised by `world:setBatch`, as its section explains. |
+| `A batch takes 16 floats for each copy, and <count> floats are no whole number of copies.` | Raised by `world:setBatch` and `graphics3d.setBatch`, as their sections explain. |
+| `A batch holds at most 65536 copies, not <count>.` | Raised by `world:setBatch` and `graphics3d.setBatch`, as their sections explain. |
+| `A batch takes 4 floats of tint for each copy or none, <count> floats against <count> copies.` | Raised by `world:setBatch` and `graphics3d.setBatch`, as their sections explain. |
+| `The matrices and tints of a batch must hold finite numbers.` | Raised by `world:setBatch` and `graphics3d.setBatch`, as their sections explain. |
 | `The light is not in this render world, since it was removed or belongs to another world.` | Raised by `world:removeLight`, as its section explains. |
 | `This light belongs to another render world.` | Raised by `world:removeLight`, as its section explains. |
 | `The occluder is not in this render world, since it was removed or belongs to another world.` | Raised by `world:removeOccluder`, as its section explains. |
 | `This occluder belongs to another render world.` | Raised by `world:removeOccluder`, as its section explains. |
-| `A mesh of a node needs a component of the type "mesh3d".` | Raised by `graphics3d.setMesh`, `graphics3d.setMorphWeights` and `graphics3d.morphWeights`, as their sections explain. |
+| `A mesh of a node needs a component of the type "mesh3d".` | Raised by `graphics3d.setMesh`, `graphics3d.setMorphWeights`, `graphics3d.morphWeights`, `graphics3d.setBatch`, `graphics3d.clearBatch` and `graphics3d.batch`, as their sections explain. |
 | `The mesh of the component has no morph targets, so it takes no morph weights.` | Raised by `graphics3d.setMorphWeights` for a mesh without morph targets. |
 | `The mesh of the component takes one morph weight for each of its <count> targets, while <count> were given.` | Raised by `graphics3d.setMorphWeights` for another count of weights. |
 | `The morph weights of a mesh component must be finite numbers.` | Raised by `graphics3d.setMorphWeights` for weights that are not finite. |

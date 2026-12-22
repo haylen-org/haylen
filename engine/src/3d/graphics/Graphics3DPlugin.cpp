@@ -310,6 +310,34 @@ std::span<const float> Graphics3DPlugin::getMorphWeights(const nodes::Component&
     return MeshComponent3D::getMorphWeights(component);
 }
 
+void Graphics3DPlugin::setBatch(const nodes::Component& component, std::span<const math::Mat4> copyTransforms, std::span<const math::Color> copyTints) const {
+    checkMeshComponent(component);
+    MeshComponent3D::setCopies(component, MeshComponent3D::Copies{.transforms = {copyTransforms.begin(), copyTransforms.end()}, .tints = {copyTints.begin(), copyTints.end()}});
+}
+
+void Graphics3DPlugin::setBatch(const nodes::Component& component, std::span<const float> copyTransforms, std::span<const float> copyTints) const {
+    checkMeshComponent(component);
+    MeshComponent3D::Copies read;
+    RenderWorld3D::readBatch(copyTransforms, copyTints, read.transforms, read.tints);
+    MeshComponent3D::setCopies(component, std::move(read));
+}
+
+void Graphics3DPlugin::clearBatch(const nodes::Component& component) const {
+    checkMeshComponent(component);
+    MeshComponent3D::setCopies(component, std::nullopt);
+}
+
+bool Graphics3DPlugin::isBatched(const nodes::Component& component) const {
+    checkMeshComponent(component);
+    return MeshComponent3D::getCopies(component).has_value();
+}
+
+std::span<const math::Mat4> Graphics3DPlugin::getBatch(const nodes::Component& component) const {
+    checkMeshComponent(component);
+    const std::optional<MeshComponent3D::Copies>& batch = MeshComponent3D::getCopies(component);
+    return batch ? std::span<const math::Mat4>(batch->transforms) : std::span<const math::Mat4>();
+}
+
 void Graphics3DPlugin::checkMeshComponent(const nodes::Component& component) const {
     if (component.getType() != mesh) {
         throw std::invalid_argument("A mesh of a node needs a component of the type \"mesh3d\".");

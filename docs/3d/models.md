@@ -123,6 +123,16 @@ local placed = boxes:instantiate(tree)
 placed:find('Hidden').visible = true
 ```
 
+## Copies of a mesh
+
+A node of a file that uses `EXT_mesh_gpu_instancing` draws its mesh once for each copy that the extension lists, as the trees of an orchard, the posts of a fence or the grass of a field, in one draw call. Each copy is its `TRANSLATION` times its `ROTATION` times its `SCALE` in the space of the node, so moving the node moves every copy, and the mesh never draws at the node itself. The copies become the batch of the `mesh3d` component of the node, which [`graphics3d.batch`](../lua-api/graphics3d.md#graphics3dbatchcomponent) reads and [`graphics3d.setBatch`](../lua-api/graphics3d.md#graphics3dsetbatchcomponent-copies-tints) changes, and the attributes of the app, such as `_ID`, stay in the `instanceAttributes` of the node in the document of [`haylen.gltf`](../lua-api/gltf.md#nodes). A node of more copies than the 65536 of one batch fails to load with a sentence that says to split them over several nodes.
+
+```lua
+local orchard = assets.load('models/orchard.glb'):instantiate(tree)
+local trees = orchard:find('Apple Trees'):component('mesh3d')
+print(#graphics3d.batch(trees) / 16)
+```
+
 ## Cameras and lights of a file
 
 Each camera of the file becomes a `camera3d` component of its node and each light of the `KHR_lights_punctual` extension a `light3d` component, so the camera of an architect walking through a house or the lamps that an artist placed in a room come with the model. A camera of the file keeps the camera that the app starts its cameras from and takes the projection of the file: its vertical field of view or the height of an orthographic view, which is twice the `ymag` of glTF, and its near and far planes, with a far plane at infinity for a perspective without one, while the width of the view follows the aspect of the view that draws it. A light keeps the units of glTF, which are those of the render world, candela for a point or spot light and lux for a directional one, with its linear color turned into sRGB, and a point or spot light without a range reaches as far as it gives a surface that faces it 0.01 lux, the light of a dim night.
@@ -151,6 +161,8 @@ const haylen::graphics3d::Model3D ship = engine.getAssets().load<haylen::graphic
 haylen::graphics3d::Graphics3DPlugin& graphics = engine.getService<haylen::graphics3d::Graphics3DPlugin>();
 const haylen::nodes3d::Node3D root = graphics.instantiate(ship, tree, {}, {.name = "ship", .position = {0.0F, 0.0F, -10.0F}});
 graphics.setMaterialVariant(root, "Racing");
+const haylen::nodes::Component posts = root.find("Fence").findComponent(graphics.getMeshType());
+const std::span<const haylen::math::Mat4> copies = graphics.getBatch(posts);
 ```
 
 The function `ModelData3D::fromGltf` builds the data of any `gltf::Document`, so a tool or a plugin that reads a file itself, such as a file that it converts from another format, makes a model of it with `Graphics3DPlugin::createModel` on the frame thread.

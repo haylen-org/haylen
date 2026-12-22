@@ -921,6 +921,7 @@ void GltfBinding::fillNode(lua_State* L, int graph, const haylen::gltf::Node& no
     set(L, "scale", node.scale);
     set(L, "localMatrix", node.getLocalMatrix());
     set(L, "weights", node.weights);
+    setAttributes(L, graph, "instanceAttributes", node.instanceAttributes);
     set(L, "visible", node.visible);
     set(L, "selectable", node.selectable);
     set(L, "hoverable", node.hoverable);

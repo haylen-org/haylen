@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -18,6 +19,9 @@ struct Mesh {
     struct Attribute {
         std::string name;
         std::size_t accessor = 0;
+
+        // Returns the accessor of an attribute of a list sorted by name, or nothing when the list lacks it.
+        [[nodiscard]] static std::optional<std::size_t> find(std::span<const Attribute> attributes, std::string_view attribute) noexcept;
 
         friend bool operator==(const Attribute&, const Attribute&) = default;
     };

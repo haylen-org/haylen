@@ -58,6 +58,12 @@ void DataValidator::collect() {
         }
     }
 
+    for (std::size_t index = 0; index < document.nodes.size(); ++index) {
+        if (const std::optional<std::size_t> rotations = document.nodes[index].findInstanceAttribute("ROTATION")) {
+            checks[*rotations].rotations = "the rotations of the copies of " + Diagnostics::item("node", index);
+        }
+    }
+
     for (std::size_t index = 0; index < document.skins.size(); ++index) {
         const Skin& skin = document.skins[index];
         if (skin.inverseBindMatrices) {

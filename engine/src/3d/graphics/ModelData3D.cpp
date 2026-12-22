@@ -13,7 +13,9 @@
 #include "3d/graphics/GltfMaterial3D.hpp"
 #include "3d/graphics/GltfMesh3D.hpp"
 #include "haylen/3d/animation/GltfNodeNames3D.hpp"
+#include "haylen/3d/gltf/AccessorReader.hpp"
 #include "haylen/3d/gltf/Document.hpp"
+#include "haylen/3d/gltf/ReadError.hpp"
 #include "haylen/math/Color.hpp"
 
 namespace haylen::graphics3d {
@@ -70,6 +72,7 @@ void ModelData3D::readNodes(const gltf::Document& document) {
         Node node{.name = std::move(names[index]), .parent = source.parent, .children = source.children, .mesh = source.mesh, .skin = source.skin, .weights = source.weights, .visible = source.visible, .selectable = source.selectable, .hoverable = source.hoverable, .data = source.extras};
         node.transform = source.matrix ? math::Transform3D::fromMatrix(*source.matrix) : math::Transform3D{.position = source.translation, .rotation = source.rotation, .scale = source.scale};
         node.bone = skeleton && skeleton->findBone(node.name).has_value();
+        node.copies = readCopies(document, index);
         if (source.camera) {
             node.camera = readCamera(document.cameras[*source.camera]);
         }
@@ -80,6 +83,48 @@ void ModelData3D::readNodes(const gltf::Document& document) {
 
         nodes.push_back(std::move(node));
     }
+}
+
+// Each copy is its translation times its rotation times its scale, as the transform of a node is, and an attribute that the node lacks leaves its part of every copy as it is.
+std::vector<math::Mat4> ModelData3D::readCopies(const gltf::Document& document, std::size_t node) {
+    const gltf::Node& source = document.nodes[node];
+    if (source.instanceAttributes.empty()) {
+        return {};
+    }
+
+    const std::size_t count = static_cast<std::size_t>(document.accessors[source.instanceAttributes.front().accessor].count);
+    if (count > RenderWorld3D::kMaxBatchSize) {
+        throw gltf::ReadError(gltf::ReadError::Problem::LimitExceeded, std::format("The node {} of the glTF file \"{}\" places {} copies of its mesh, more than the {} that one batch draws. Split the copies over several nodes.", node, document.file, count, RenderWorld3D::kMaxBatchSize));
+    }
+
+    const std::optional<std::size_t> translationAccessor = source.findInstanceAttribute("TRANSLATION");
+    const std::optional<std::size_t> rotationAccessor = source.findInstanceAttribute("ROTATION");
+    const std::optional<std::size_t> scaleAccessor = source.findInstanceAttribute("SCALE");
+    const std::vector<float> translations = translationAccessor ? gltf::AccessorReader::readFloats(document, *translationAccessor) : std::vector<float>();
+    const std::vector<float> rotations = rotationAccessor ? gltf::AccessorReader::readFloats(document, *rotationAccessor) : std::vector<float>();
+    const std::vector<float> scales = scaleAccessor ? gltf::AccessorReader::readFloats(document, *scaleAccessor) : std::vector<float>();
+
+    std::vector<math::Mat4> copies(count);
+    for (std::size_t copy = 0; copy < count; ++copy) {
+        math::Vec3 translation{0.0F, 0.0F, 0.0F};
+        math::Quat rotation;
+        math::Vec3 scale{1.0F, 1.0F, 1.0F};
+        if (!translations.empty()) {
+            translation = {translations[copy * 3], translations[copy * 3 + 1], translations[copy * 3 + 2]};
+        }
+
+        if (!rotations.empty()) {
+            rotation = {rotations[copy * 4], rotations[copy * 4 + 1], rotations[copy * 4 + 2], rotations[copy * 4 + 3]};
+        }
+
+        if (!scales.empty()) {
+            scale = {scales[copy * 3], scales[copy * 3 + 1], scales[copy * 3 + 2]};
+        }
+
+        copies[copy] = math::Mat4::compose(translation, rotation, scale);
+    }
+
+    return copies;
 }
 
 // A glTF orthographic view gives the half of its height, and its width follows the aspect of the view that draws it, as the aspect of a perspective does.

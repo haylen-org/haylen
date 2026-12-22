@@ -764,6 +764,25 @@ class GltfFixtures:
         files["float64.glb"] = builder.glb()
 
     @staticmethod
+    def instancing_file(files: dict) -> None:
+        """Adds three copies of the cube on one node through the extension of copies, the second stretched upward and the third turned a quarter about the vertical by a rotation of normalized shorts and halved, with an attribute of the app that numbers them."""
+        builder = GltfBuilder()
+        builder.document["extensionsUsed"] = ["EXT_mesh_gpu_instancing"]
+        builder.document["extensionsRequired"] = ["EXT_mesh_gpu_instancing"]
+        mesh = GltfFixtures.add_mesh(builder, GltfFixtures.cube(), None, "unsignedShort")
+        quarter = round(math.sqrt(0.5) * 32767)
+        attributes = {
+            "TRANSLATION": builder.accessor([(0.0, 0.0, 0.0), (2.0, 0.0, 0.0), (4.0, 0.0, 0.0)], "float", "VEC3", bounds=False),
+            "ROTATION": builder.accessor([(0, 0, 0, 32767), (0, 0, 0, 32767), (0, quarter, 0, quarter)], "short", "VEC4", normalized=True, bounds=False),
+            "SCALE": builder.accessor([(1.0, 1.0, 1.0), (1.0, 2.0, 1.0), (0.5, 0.5, 0.5)], "float", "VEC3", bounds=False),
+            "_ID": builder.accessor([0.0, 1.0, 2.0], "float", "SCALAR", bounds=False),
+        }
+        builder.add("nodes", {"name": "Fence", "mesh": mesh, "extensions": {"EXT_mesh_gpu_instancing": {"attributes": attributes}}})
+        builder.add("nodes", {"name": "Single", "mesh": mesh, "translation": [0, 3, 0]})
+        builder.add("scenes", {"nodes": [0, 1]})
+        files["instancing.glb"] = builder.glb()
+
+    @staticmethod
     def stream(name: str) -> bytes:
         """Returns the bytes of a compressed stream of the cube in `engine/tests/data/gltf/streams`, which the encoders of meshoptimizer and Draco made from `GltfFixtures.cube`."""
         return (Repository.ENGINE / "tests" / "data" / "gltf" / "streams" / name).read_bytes()
@@ -945,6 +964,7 @@ class GltfFixtures:
         GltfFixtures.material_variants_file(files)
         GltfFixtures.node_metadata_file(files)
         GltfFixtures.float64_file(files)
+        GltfFixtures.instancing_file(files)
         GltfFixtures.meshopt_file(files)
         GltfFixtures.meshopt_version_file(files)
         GltfFixtures.draco_file(files)

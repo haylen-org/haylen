@@ -65,6 +65,13 @@ TEST_F(GltfTest, ReadsTheFlagsOfNodesAndThePacketsOfMetadata) {
     EXPECT_EQ(fixture.lua("return #boxes.xmpPackets .. ' ' .. boxes.xmpPackets[2]['dc:title'] .. ' ' .. boxes.asset.extensions.KHR_xmp_json_ld.packet"), "2 Locked box 0");
 }
 
+// The copies of a node of `EXT_mesh_gpu_instancing` list their attributes by name with their accessor tables.
+TEST_F(GltfTest, ReadsTheCopiesOfANode) {
+    test::LuaFixture fixture(files());
+    fixture.runLua("gltf = require('haylen.gltf') fence = gltf.read('instancing.glb').nodes[1]");
+    EXPECT_EQ(fixture.lua("local copies = fence.instanceAttributes return copies.TRANSLATION.count .. ' ' .. copies.ROTATION.componentType .. ' ' .. copies._ID.type .. ' ' .. tostring(next(gltf.read('instancing.glb').nodes[2].instanceAttributes))"), "3 short scalar nil");
+}
+
 // The doubles of `KHR_accessor_float64` name their component type and read with every digit, while a float buffer rounds them.
 TEST_F(GltfTest, ReadsTheDoublesOfItsAccessors) {
     test::LuaFixture fixture(files());

@@ -184,6 +184,18 @@ void ModelInstancer3D::addMesh(const Model3D& model, std::size_t node, const nod
     if (!weights.empty()) {
         MeshComponent3D::setMorphWeights(component, std::move(weights));
     }
+
+    if (std::optional<MeshComponent3D::Copies> copies = getCopies(source)) {
+        MeshComponent3D::setCopies(component, std::move(copies));
+    }
+}
+
+std::optional<MeshComponent3D::Copies> ModelInstancer3D::getCopies(const ModelData3D::Node& node) {
+    if (node.copies.empty()) {
+        return std::nullopt;
+    }
+
+    return MeshComponent3D::Copies{.transforms = node.copies};
 }
 
 // A camera of the file takes over the projection of the camera that the app starts its cameras from, and keeps how that camera draws.

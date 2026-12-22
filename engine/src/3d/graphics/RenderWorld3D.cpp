@@ -496,6 +496,15 @@ bool RenderWorld3D::isVisible(MeshInstance3D instance) const {
 
 void RenderWorld3D::setBatch(MeshInstance3D instance, std::span<const math::Mat4> copies, std::span<const math::Color> copyTints) {
     const std::uint32_t place = placeOf(instance);
+    checkBatch(copies, copyTints);
+    std::vector<math::Mat4> keptCopies = std::move(batches[place].transforms);
+    std::vector<math::Color> keptTints = std::move(batches[place].tints);
+    keptCopies.assign(copies.begin(), copies.end());
+    keptTints.assign(copyTints.begin(), copyTints.end());
+    placeBatch(place, std::move(keptCopies), std::move(keptTints));
+}
+
+void RenderWorld3D::checkBatch(std::span<const math::Mat4> copies, std::span<const math::Color> copyTints) {
     if (copies.size() > kMaxBatchSize) {
         throw std::invalid_argument(std::format("A batch holds at most {} copies, not {}.", kMaxBatchSize, copies.size()));
     }
@@ -513,16 +522,17 @@ void RenderWorld3D::setBatch(MeshInstance3D instance, std::span<const math::Mat4
             throw std::invalid_argument("The tints of a batch must hold finite numbers.");
         }
     }
-
-    std::vector<math::Mat4> keptCopies = std::move(batches[place].transforms);
-    std::vector<math::Color> keptTints = std::move(batches[place].tints);
-    keptCopies.assign(copies.begin(), copies.end());
-    keptTints.assign(copyTints.begin(), copyTints.end());
-    placeBatch(place, std::move(keptCopies), std::move(keptTints));
 }
 
 void RenderWorld3D::setBatch(MeshInstance3D instance, std::span<const float> copies, std::span<const float> copyTints) {
     const std::uint32_t place = placeOf(instance);
+    std::vector<math::Mat4> keptCopies = std::move(batches[place].transforms);
+    std::vector<math::Color> keptTints = std::move(batches[place].tints);
+    readBatch(copies, copyTints, keptCopies, keptTints);
+    placeBatch(place, std::move(keptCopies), std::move(keptTints));
+}
+
+void RenderWorld3D::readBatch(std::span<const float> copies, std::span<const float> copyTints, std::vector<math::Mat4>& transforms, std::vector<math::Color>& tints) {
     if (copies.size() % 16 != 0) {
         throw std::invalid_argument(std::format("A batch takes 16 floats for each copy, and {} floats are no whole number of copies.", copies.size()));
     }
@@ -540,19 +550,15 @@ void RenderWorld3D::setBatch(MeshInstance3D instance, std::span<const float> cop
         throw std::invalid_argument("The matrices and tints of a batch must hold finite numbers.");
     }
 
-    std::vector<math::Mat4> keptCopies = std::move(batches[place].transforms);
-    std::vector<math::Color> keptTints = std::move(batches[place].tints);
-    keptCopies.resize(count);
+    transforms.resize(count);
     for (std::size_t index = 0; index < count; ++index) {
-        std::ranges::copy(copies.subspan(index * 16, 16), keptCopies[index].values.begin());
+        std::ranges::copy(copies.subspan(index * 16, 16), transforms[index].values.begin());
     }
 
-    keptTints.resize(copyTints.size() / 4);
-    for (std::size_t index = 0; index < keptTints.size(); ++index) {
-        keptTints[index] = {copyTints[index * 4], copyTints[index * 4 + 1], copyTints[index * 4 + 2], copyTints[index * 4 + 3]};
+    tints.resize(copyTints.size() / 4);
+    for (std::size_t index = 0; index < tints.size(); ++index) {
+        tints[index] = {copyTints[index * 4], copyTints[index * 4 + 1], copyTints[index * 4 + 2], copyTints[index * 4 + 3]};
     }
-
-    placeBatch(place, std::move(keptCopies), std::move(keptTints));
 }
 
 void RenderWorld3D::clearBatch(MeshInstance3D instance) {

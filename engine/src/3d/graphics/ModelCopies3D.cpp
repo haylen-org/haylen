@@ -228,7 +228,7 @@ void ModelCopies3D::Change::refreshNode(std::size_t from, std::size_t to, const 
     }
 }
 
-// The weights of the morph targets start again from those of the new file, unless the app changed them and the count of the targets stays.
+// The weights of the morph targets and the copies of the mesh start again from those of the new file, unless the app changed them, and the weights only while the count of the targets stays.
 void ModelCopies3D::Change::refreshMesh(std::size_t from, std::size_t to, const nodes3d::Node3D& node) const {
     const ModelData3D::Node& was = before.getNodes()[from];
     const ModelData3D::Node& is = after.getNodes()[to];
@@ -251,6 +251,7 @@ void ModelCopies3D::Change::refreshMesh(std::size_t from, std::size_t to, const 
     const std::vector<float> held = entry.weights;
     const std::vector<float> starts = getStartWeights(after, to);
     const bool weightsKept = was.mesh && held != getStartWeights(before, from) && held.size() == starts.size();
+    const bool copiesKept = was.mesh && entry.copies != ModelInstancer3D::getCopies(was);
     const std::shared_ptr<const animation3d::Skin3D> skin = is.skin ? after.getSkins()[*is.skin] : nullptr;
     const bool skinChanged = skin != entry.skin;
     MeshComponent3D::setMesh(component, after.getMeshes()[*is.mesh], getMaterials(*is.mesh, entry.materials));
@@ -259,6 +260,9 @@ void ModelCopies3D::Change::refreshMesh(std::size_t from, std::size_t to, const 
     }
 
     MeshComponent3D::setMorphWeights(component, weightsKept ? held : starts);
+    if (!copiesKept) {
+        MeshComponent3D::setCopies(component, ModelInstancer3D::getCopies(is));
+    }
 }
 
 void ModelCopies3D::Change::refreshTree(nodes::NodeTree& tree) const {

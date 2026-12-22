@@ -30,7 +30,10 @@
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/io/Package.hpp"
+#include "haylen/math/Mat4.hpp"
+#include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/math/Vec4.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
 #include "support/EngineFixture.hpp"
@@ -316,6 +319,31 @@ TEST_F(Model3DTest, PlacesTheVisibilityOfNodesAndKeepsTheMetadataOfTheFile) {
     app.frames(1);
     EXPECT_EQ(renderWorld->size(), 3U);
     EXPECT_TRUE(load("cube.glb").getMetadata().is_null());
+}
+
+// The copies of a node of `EXT_mesh_gpu_instancing` become the batch of its mesh component, each its translation times its rotation times its scale in the space of the node, and the app takes the batch back.
+TEST_F(Model3DTest, PlacesTheCopiesOfANodeAsTheBatchOfItsMesh) {
+    const Model3D model = load("instancing.glb");
+    const std::vector<math::Mat4>& copies = model.getNodes()[0].copies;
+    ASSERT_EQ(copies.size(), 3U);
+    EXPECT_EQ(copies[1], math::Mat4::compose({2.0F, 0.0F, 0.0F}, math::Quat{}, {1.0F, 2.0F, 1.0F}));
+    const math::Vec4 turned = copies[2] * math::Vec4{1.0F, 0.0F, 0.0F, 1.0F};
+    EXPECT_NEAR(turned.x, 4.0F, 1.0e-3F);
+    EXPECT_NEAR(turned.z, -0.5F, 1.0e-3F);
+    EXPECT_TRUE(model.getNodes()[1].copies.empty());
+
+    const nodes3d::Node3D root = graphics().instantiate(model, *tree, {}, {});
+    const nodes::Component fence = root.find("Fence").findComponent(graphics().getMeshType());
+    EXPECT_TRUE(graphics().isBatched(fence));
+    EXPECT_EQ(graphics().getBatch(fence).size(), 3U);
+    EXPECT_FALSE(graphics().isBatched(root.find("Single").findComponent(graphics().getMeshType())));
+    app.frames(1);
+    EXPECT_EQ(std::ranges::count_if(renderWorld->getInstances().batches, [](const RenderWorld3D::Batch& batch) { return batch.batched; }), 1);
+
+    graphics().clearBatch(fence);
+    app.frames(1);
+    EXPECT_FALSE(graphics().isBatched(fence));
+    EXPECT_EQ(std::ranges::count_if(renderWorld->getInstances().batches, [](const RenderWorld3D::Batch& batch) { return batch.batched; }), 0);
 }
 
 // A model of a file of doubles takes them as the floats that the GPU and the animators work in, its mesh around the radius of the Earth and its clip.

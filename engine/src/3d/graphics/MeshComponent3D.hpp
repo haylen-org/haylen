@@ -22,6 +22,7 @@
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/math/Color.hpp"
+#include "haylen/math/Mat4.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/ComponentPool.hpp"
 #include "haylen/nodes/ComponentType.hpp"
@@ -46,7 +47,15 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
         friend bool operator==(const Settings&, const Settings&) = default;
     };
 
-    // One mesh: its node, its settings, the mesh and materials that `setMesh` gave it, the skin that bends it and the morph weights it starts from, and its instance in the render world of its tree.
+    // The copies that draw the mesh of a component, each placed by its matrix in the space of the node and tinted by its tint, as `RenderWorld3D::setBatch` draws them.
+    struct Copies {
+        std::vector<math::Mat4> transforms{};
+        std::vector<math::Color> tints{};
+
+        friend bool operator==(const Copies&, const Copies&) = default;
+    };
+
+    // One mesh: its node, its settings, the mesh and materials that `setMesh` gave it, the skin that bends it, the morph weights it starts from, the copies that draw it, and its instance in the render world of its tree.
     struct Entry {
         nodes3d::Node3D node{};
         Settings settings{};
@@ -54,6 +63,7 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
         std::vector<Material3D> materials{};
         std::shared_ptr<const animation3d::Skin3D> skin{};
         std::vector<float> weights{};
+        std::optional<Copies> copies{};
         std::optional<MeshInstance3D> instance{};
         bool pending = false;
     };
@@ -106,6 +116,9 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
         // Moves the mesh of the component by the weights of its morph targets, as `RenderWorld3D::setMorphWeights` moves an instance, or leaves them at 0 for no weights. Throws `std::invalid_argument` for weights of a mesh without morph targets, another count of weights than the targets of the mesh and weights that are not finite.
         void setMorphWeights(std::size_t index, std::vector<float> weights);
 
+        // Draws the mesh of the component once for each copy in place of once at its node, or once at its node again for no copies. Throws as `RenderWorld3D::checkBatch` does.
+        void setCopies(std::size_t index, std::optional<Copies> copies);
+
         // Follows the render world of the tree, adds the instances that wait, places those of the nodes that moved, poses the skinned ones and moves the morphed ones by the weights of the animator above them.
         void sync();
 
@@ -124,6 +137,7 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
         void wait(std::size_t index);
         void pose(const Entry& entry);
         void morph(const Entry& entry);
+        void batch(const Entry& entry);
         void followMorphs(std::size_t index);
         static void checkMorphWeights(const Mesh3D& mesh, std::span<const float> weights);
 
@@ -164,6 +178,10 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
     // Gives a component of this type its skin and its morph weights, as `Pool::setSkin` and `Pool::setMorphWeights` do.
     static void setSkin(const nodes::Component& component, std::shared_ptr<const animation3d::Skin3D> skin);
     static void setMorphWeights(const nodes::Component& component, std::vector<float> weights);
+
+    // Gives a component of this type its copies, as `Pool::setCopies` does, and reads them.
+    static void setCopies(const nodes::Component& component, std::optional<Copies> copies);
+    [[nodiscard]] static const std::optional<Copies>& getCopies(const nodes::Component& component);
 
     // The morph weights that a component of this type starts from, which the tracks of weights of the animator above it replace while they play.
     [[nodiscard]] static std::span<const float> getMorphWeights(const nodes::Component& component);
